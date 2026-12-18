@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { normalizeItems } from '../normalize';
 import type { LodgingBooking, Shipment, TransportBooking } from '../types';

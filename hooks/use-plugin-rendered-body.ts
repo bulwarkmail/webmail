@@ -6,6 +6,7 @@ import type { Email } from "@/lib/jmap/types";
 import { renderHooks } from "@/lib/plugin-hooks";
 import { dataUrlToBytes } from "@/lib/decoded-attachment";
 import { debug } from "@/lib/debug";
+import { afterPaint } from "@/lib/plugin-sandbox/frame-start-queue";
 
 export interface PluginRenderedBody {
   /** HTML a crypto plugin (PGP, S/MIME) rendered for the message, unsanitized. */
@@ -78,7 +79,10 @@ export function usePluginRenderedBody(email: Email | null | undefined): PluginRe
     let cancelled = false;
     const done = (body: PluginRenderedBody) => setResult({ key, body });
 
-    (async () => {
+    // Asked once the host's own rendering of the body has been drawn: the
+    // question carries the whole body to each plugin, and the reader shows
+    // the host's body until an answer replaces it anyway.
+    const cancelAsk = afterPaint(() => void (async () => {
       try {
         const rawContentType = email.headers?.['content-type'] || email.headers?.['Content-Type'];
         const contentType = Array.isArray(rawContentType) ? rawContentType[0] : rawContentType;
@@ -124,9 +128,9 @@ export function usePluginRenderedBody(email: Email | null | undefined): PluginRe
         debug.error('onRenderEmailBody hook failed:', err);
         done(EMPTY);
       }
-    })();
+    })());
 
-    return () => { cancelled = true; };
+    return () => { cancelled = true; cancelAsk(); };
     // The latest message is read inside; see pluginRenderKey for what should run this again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, nonce]);

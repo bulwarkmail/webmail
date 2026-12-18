@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import JSZip from 'jszip';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { JMAPClient } from '@/lib/jmap/client';
+import { SessionConnection } from '@/lib/jmap/core/session';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
@@ -92,7 +93,11 @@ async function connect(secondary: boolean) {
   return client;
 }
 
+const networkRetryDelay = SessionConnection.NETWORK_RETRY_DELAY_MS;
+
 beforeEach(() => {
+  // The one retry after a dropped connection comes at once here.
+  SessionConnection.NETWORK_RETRY_DELAY_MS = 0;
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   URL.createObjectURL = vi.fn(() => 'blob:download-all');
@@ -102,6 +107,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  SessionConnection.NETWORK_RETRY_DELAY_MS = networkRetryDelay;
   cleanup();
   clients.splice(0).forEach(client => client.disconnect());
   useAuthStore.setState(initialAuth);
@@ -365,10 +371,13 @@ describe('Save all attachments to a folder', () => {
     setDownloadGuard(null);
   });
 
-  it('is not offered where the browser cannot ask for a folder, and the zip stays', async () => {
+  it('is not offered where the browser cannot ask for a folder, and the zip button stays as it was', async () => {
     await openViewer();
     expect(screen.queryByTestId('attachments-save-to-folder')).toBeNull();
-    expect(screen.getAllByTitle('Download all')[0]).toBeVisible();
+    const download = screen.getAllByTitle('Download all')[0];
+    expect(download).toBeVisible();
+    expect(download.querySelector('span')?.className ?? '').not.toContain('hidden');
+    expect(download.textContent).toContain('Download all');
   });
 
   it('keeps one row in a narrow pane: with two buttons, just the icons there, and always a name', async () => {
@@ -381,13 +390,6 @@ describe('Save all attachments to a folder', () => {
     expect(download.getAttribute('aria-label')).toBe('Download all');
     expect(download.querySelector('span')?.className).toContain('hidden @md:inline');
     expect(screen.getAllByTestId('reader-attachments')[0].className).toContain('@container');
-  });
-
-  it('shows the zip button as it was where there is only that one', async () => {
-    await openViewer();
-    const download = screen.getAllByTitle('Download all')[0];
-    expect(download.querySelector('span')?.className ?? '').not.toContain('hidden');
-    expect(download.textContent).toContain('Download all');
   });
 
   it('writes each attachment to the folder, names the folder, and starts no zip', async () => {

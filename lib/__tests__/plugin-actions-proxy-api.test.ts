@@ -111,6 +111,14 @@ describe('ui.setActions', () => {
     }
   });
 
+  it('takes primary as true or false and keeps it', () => {
+    expect(checkActions([{ id: 'x', label: 'X', primary: true }])[0].primary).toBe(true);
+    expect(checkActions([{ id: 'x', label: 'X' }])[0]).not.toHaveProperty('primary');
+    for (const primary of [1, 'yes', null]) {
+      expect(() => checkActions([{ id: 'x', label: 'X', primary }])).toThrow(/primary must be true or false/);
+    }
+  });
+
   it('takes pressed as true or false', () => {
     expect(checkActions([{ id: 'x', label: 'X', pressed: true }])[0].pressed).toBe(true);
     // false is kept: the button is a toggle that is off.

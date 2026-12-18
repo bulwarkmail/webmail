@@ -136,6 +136,8 @@ describe('tightening the policy destroys nothing', () => {
   it('a plugin the admin really removed still goes, with the policy on', async () => {
     setPolicy({ PluginsMode: 'allowlist', PluginAllowlist: ['kept'] });
     serve([]);
+    // An answer a refresh earlier said so too (lib/plugin-gone.ts).
+    localStorage.setItem('plugin-gone-seen', JSON.stringify({ 'refused-one': Date.now() - 2 * 60_000 }));
     await usePluginStore.getState().initializePlugins();
     expect(usePluginStore.getState().plugins.some((p) => p.id === 'refused-one')).toBe(false);
     expect(localStorage.getItem('plugin:refused-one:@acct:notes')).toBeNull();

@@ -87,11 +87,6 @@ describe('appPath — locale prefix and mount prefix', () => {
     const { appPath } = await loadLinks({ localePrefix: 'always', basePath: '/webmail' });
     expect(appPath('/mail/thread/t1', 'de')).toBe('/webmail/de/mail/thread/t1');
   });
-
-  it('builds an absolute URL for copy-link', async () => {
-    const { appUrl } = await loadLinks({});
-    expect(appUrl('/mail/message/abc')).toBe(`${window.location.origin}/mail/message/abc`);
-  });
 });
 
 describe('mail folder references', () => {
@@ -291,11 +286,6 @@ describe('mail paths', () => {
       id: '%E0%A4%A',
       accountId: undefined,
     });
-  });
-
-  it('carries the account disambiguator', () => {
-    const link = parseMailPath(['message', 'm1'], new URLSearchParams('account=acc-2'));
-    expect(link).toEqual({ kind: 'message', id: 'm1', accountId: 'acc-2' });
   });
 
   // Email ids repeat across accounts: a link to a shared account's message

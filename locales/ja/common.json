@@ -586,6 +586,10 @@
       "position": "{more, select, yes {{pages} ページ以上中 {page} ページ目} other {{pages} ページ中 {page} ページ目}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "前のカテゴリ",
+    "later": "ほかのカテゴリ"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, other {#件の会話を選択中}}",
     "search_count": "{conversations, plural, other {#件の会話}}（{messages, plural, other {#件のメッセージ}}）",
@@ -7139,6 +7143,8 @@
       "toast_removed": "{name} を削除しました",
       "toast_forced": "{name} は管理者によって常にオンになっています",
       "toast_approval_requested": "{name} は管理者の承認を待っています",
+      "toast_approved": "管理者が {name} を承認しました。使うにはオンにしてください。",
+      "toast_approved_turn_on": "オンにする",
       "empty_title": "プラグインはまだありません",
       "empty_admin": "管理者はまだプラグインを追加していません。",
       "empty_uploads": "ZIP ファイルからプラグインをインストールして始めましょう。",
@@ -7179,7 +7185,11 @@
       "forward_remove": "削除",
       "forward_remove_label": "{address} への転送を停止",
       "disconnect": "接続を解除",
-      "disconnect_failed": "{label} の接続を解除できませんでした"
+      "disconnect_failed": "{label} の接続を解除できませんでした",
+      "install_needs_version": "このプラグインには Bulwark {required} 以降が必要です。これは Bulwark {current} です。管理者に更新を依頼するか、プラグインの古いバージョンをインストールしてください。",
+      "install_storage": "このブラウザーにプラグインを保存できませんでした ({details})。空き容量を増やすか、このサイトにデータの保存を許可してから、もう一度お試しください。",
+      "toast_updated": "{name} を {version} に更新しました",
+      "toast_updated_off": "{name} {version} をインストールしました。オフのままです。求められた権限を許可するにはオンにしてください。"
     },
     "consent": {
       "title": "{name} にこの操作を許可しますか？",
@@ -7187,7 +7197,9 @@
       "high_risk_note": "印の付いた項目は、プラグインにメールの内容へのアクセスや外部へのデータ送信を許可します。信頼できるプラグインにのみ許可してください。",
       "revoke_hint": "プラグインはいつでも設定でオフにしたり削除したりできます。",
       "deny": "許可しない",
-      "allow": "許可"
+      "allow": "許可",
+      "update_title": "{name} {version} が追加の権限を求めています",
+      "update_intro": "新しいバージョンには以下の権限も必要です。許可しない場合、オンにするまでオフのままです。"
     },
     "permissions": {
       "none": "特別な権限は必要ありません。",
@@ -7339,6 +7351,10 @@
       "http_post": {
         "title": "あなたの代わりにウェブメールサーバーを使う",
         "body": "あなたのログイン情報で次のサーバーエンドポイントを呼び出せます:"
+      },
+      "translate": {
+        "title": "このサーバー経由でテキストを翻訳",
+        "body": "翻訳するメッセージの本文を、管理者がこのサーバー用に設定した翻訳サービスに送信します。"
       },
       "http_fetch": {
         "title": "他のウェブサイトに接続",
@@ -7496,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "プラグイン {name} から",
+      "together_title": "このメッセージを送信しますか？",
+      "together_send": "送信",
       "ok": "OK",
       "submit": "送信",
       "confirm": "確認",
@@ -7504,6 +7522,7 @@
       "turn_off": "{name} をオフにする",
       "plugin_menu": "{name} のオプション",
       "password_note": "このフォームはウェブメールではなく、プラグイン {name} が表示しています。このプラグインを信頼できる場合にのみパスワードを入力してください。",
+      "validate_failed": "プラグインが確認できませんでした。もう一度お試しください。",
       "toast_auto_disabled": "{name} は繰り返し失敗したためオフになりました。"
     },
     "connect": {
@@ -7536,6 +7555,10 @@
       "error_server": "サーバーのアドレスを入力してください (例: https://cloud.example.com)",
       "error_save": "保存できませんでした: {error}"
     }
+  },
+  "plugin_actions": {
+    "section": "プラグインの操作",
+    "not_ready": "{name} はまだ準備ができていません。少ししてからもう一度お試しください。"
   },
   "send_guards": {
     "not_running": "送信されませんでした。組織で必須のチェックが動作していません。しばらくしてからもう一度お試しください。",
@@ -7629,6 +7652,35 @@
     "not_available_description": "このページを追加したプラグインがオフになっているか、インストールされていません。",
     "back_to_mail": "メールに戻る"
   },
+  "plugin_frames": {
+    "could_not_show": "{name} を表示できませんでした",
+    "retry": "再試行",
+    "frame_name": "{name}：{what}",
+    "banner": "バナー",
+    "message_banner": "メッセージのバナー",
+    "message_footer": "メッセージの下",
+    "list_banner": "メッセージ一覧の上",
+    "empty_list": "空のメッセージ一覧",
+    "panel": "サイドパネル",
+    "page": "ページ",
+    "dialog": "ダイアログ",
+    "notice": "お知らせ",
+    "sidebar": "サイドバー",
+    "toolbar": "ツールバー",
+    "composer": "メール作成",
+    "message_details": "メッセージの詳細",
+    "menu": "メニュー",
+    "event": "予定",
+    "contact": "連絡先",
+    "tasks": "タスク",
+    "file_preview": "ファイルのプレビュー",
+    "settings": "設定",
+    "admin": "管理"
+  },
+  "plugin_views": {
+    "back": "戻る",
+    "selection_actions": "選択範囲の操作"
+  },
   "plugin_surfaces": {
     "dropdown_list": "プラグイン {name} のリスト",
     "dropdown_list_labelled": "{label}(プラグイン {name} のリスト)",
@@ -7636,6 +7688,11 @@
     "banners_more": "その他のバナー（{count}）: {names}",
     "banners_fewer": "バナーを折りたたむ",
     "opened_by_plugin": "プラグイン {name} が開きました"
+  },
+  "plugin_data_surfaces": {
+    "dismiss": "閉じる",
+    "copied": "コピーしました",
+    "copy_failed": "クリップボードにコピーできませんでした。もう一度お試しください。"
   },
   "command_palette": {
     "title": "コマンドパレット",
@@ -8880,6 +8937,52 @@
   "selectionView": {
     "starred": "スターを付けました",
     "unstarred": "スターを外しました"
+  },
+  "plugin_fields": {
+    "error_required": "入力してください。この設定は空にできません。",
+    "error_required_list": "少なくとも 1 件追加してください。",
+    "error_number_range": "{min} から {max} までの数値を入力してください。",
+    "error_number_min": "{min} 以上の数値を入力してください。",
+    "error_number_max": "{max} 以下の数値を入力してください。",
+    "error_number": "数値を入力してください。",
+    "error_step": "{step} 刻みの数値を入力してください。",
+    "error_email": "「{entry}」はメールアドレスではありません。name@example.org の形で書いてください。",
+    "error_domain": "「{entry}」はドメインではありません。https:// やパスを付けずに example.org の形で書いてください。",
+    "error_entry_custom": "「{entry}」: {message}",
+    "error_entry_pattern_example": "「{entry}」は想定された形式ではありません。{example} の形で書いてください。",
+    "error_entry_pattern": "「{entry}」は想定された形式ではありません。必要な内容は説明にあります。",
+    "error_pattern_example": "想定された形式ではありません。{example} の形で書いてください。",
+    "error_pattern": "想定された形式ではありません。必要な内容は説明にあります。",
+    "learn_more": "詳しく見る",
+    "help_label": "「{label}」について",
+    "saved": "保存しました",
+    "choose": "選択",
+    "remove_entry": "{entry} を削除",
+    "secret_stored": "保存済みです。置き換えるには入力してください。",
+    "show_secret": "表示",
+    "hide_secret": "隠す"
+  },
+  "plugin_page": {
+    "open": "{name} を開く",
+    "details": "詳細",
+    "version": "バージョン",
+    "made_by": "作成者: {author}",
+    "source": "提供元",
+    "reset": "設定をリセット",
+    "reset_description": "このページの設定をすべてプラグインの初期状態に戻します。",
+    "reset_button": "リセット",
+    "reset_title": "{name} の設定をリセットしますか?",
+    "reset_message": "このプラグインの設定はすべて既定値に戻ります。プラグインが保存したデータは残ります。",
+    "reset_done": "{name} の設定をリセットしました",
+    "remove": "プラグインを削除"
+  },
+  "plugin_safety": {
+    "section_title": "{id} のルール",
+    "section_description": "ここにインストールされていないプラグインが追加したルールです。引き続きメールに適用されます。",
+    "section_remove": "削除",
+    "section_removed": "{id} のルールを削除しました",
+    "notice_label": "{title}（{plugin} より）",
+    "uninstall_starts_once": "{name} はオフです。アカウントに設定したものを削除するため、許可した権限でもう一度だけ起動します。"
   },
   "impersonation": {
     "return_notice": "なりすましで {mailbox} を開いています。",

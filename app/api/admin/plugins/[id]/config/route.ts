@@ -10,6 +10,7 @@ import { adminSettings, declarationOf, isOrdinarySetting, ordinarySettings } fro
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 import { notAuthenticated } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
+import { credentialOriginProblem } from '@/lib/plugin-secrets/credentials';
 
 /** Resolve a plugin from the persisted registry first, then PLUGIN_DEV_DIR. */
 async function resolvePlugin(id: string) {
@@ -122,6 +123,11 @@ export async function PUT(
         { status: 400 },
       );
     }
+
+    // A server the proxy could never reach would leave the plugin's users
+    // with "not set up": refuse it and say how to fix it.
+    const originProblem = credentialOriginProblem(plugin.credentials, body.key, body.value);
+    if (originProblem) return NextResponse.json({ error: originProblem }, { status: 400 });
 
     // Stored with how the field is declared now: plain only into a field of
     // an ordinary kind, a secret otherwise, and it stays what it was stored as

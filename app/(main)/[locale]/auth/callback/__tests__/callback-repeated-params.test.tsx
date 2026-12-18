@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // An authorization answer carries each parameter once (RFC 6749 section
@@ -46,13 +46,14 @@ beforeEach(() => {
   sessionStorage.clear();
 });
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 200));
+// The page refuses such an address while it renders, before anything is sent.
+const refused = () => screen.findByText('oauth_error.token_exchange_failed');
 
 describe('a callback address that repeats a parameter', () => {
   it('signs nobody in when it names the issuer twice', async () => {
     query = `iss=${encodeURIComponent('https://other.example')}&code=abc&state=xyz&iss=${encodeURIComponent(ISSUER)}`;
     render(<OAuthCallbackPage />);
-    await settle();
+    await refused();
     expect(loginWithServerSso).not.toHaveBeenCalled();
     expect(loginWithOAuth).not.toHaveBeenCalled();
     expect(apiFetch).not.toHaveBeenCalled();
@@ -61,12 +62,13 @@ describe('a callback address that repeats a parameter', () => {
   it('signs nobody in when it names the code or the state twice', async () => {
     query = `code=first&state=xyz&code=second&iss=${encodeURIComponent(ISSUER)}`;
     render(<OAuthCallbackPage />);
-    await settle();
+    await refused();
     expect(loginWithServerSso).not.toHaveBeenCalled();
+    cleanup();
 
     query = `code=abc&state=one&state=two&iss=${encodeURIComponent(ISSUER)}`;
     render(<OAuthCallbackPage />);
-    await settle();
+    await refused();
     expect(loginWithServerSso).not.toHaveBeenCalled();
     expect(apiFetch).not.toHaveBeenCalled();
   });
@@ -74,7 +76,6 @@ describe('a callback address that repeats a parameter', () => {
   it('still takes an address with each parameter once (control)', async () => {
     query = `code=abc&state=xyz&iss=${encodeURIComponent(ISSUER)}`;
     render(<OAuthCallbackPage />);
-    await settle();
-    expect(loginWithServerSso).toHaveBeenCalledWith('abc', 'xyz', ISSUER);
+    await waitFor(() => expect(loginWithServerSso).toHaveBeenCalledWith('abc', 'xyz', ISSUER));
   });
 });

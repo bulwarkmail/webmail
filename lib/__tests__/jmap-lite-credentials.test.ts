@@ -1,4 +1,14 @@
-import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+// The build target is a constant the client reads when it builds its hooks,
+// once per client: each test picks it before it creates one.
+const build = vi.hoisted(() => ({ liteOnStalwart: false }));
+vi.mock('@/lib/lite', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/lite')>(),
+  get IS_LITE_STALWART() { return build.liteOnStalwart; },
+}));
+
+import { JMAPClient } from '../jmap/client';
 
 /**
  * #1396: in the Lite bundle served by Stalwart, JMAP requests share the page's
@@ -53,29 +63,11 @@ class FakeXHR {
   }
 }
 
-type Client = typeof import('../jmap/client').JMAPClient;
-
-// The build target is read once at import, so each mode needs a fresh module.
-// A cold import of the client takes a few seconds, hence the hook timeout.
-const IMPORT_TIMEOUT = 30_000;
-const clients: Partial<Record<'lite' | 'regular', Client>> = {};
-
-async function loadClient(liteTarget: 'stalwart' | null): Promise<Client> {
-  vi.resetModules();
-  vi.stubEnv('NEXT_PUBLIC_BULWARK_LITE', liteTarget ? '1' : '');
-  vi.stubEnv('NEXT_PUBLIC_LITE_TARGET', liteTarget ?? '');
-  const { JMAPClient } = await import('../jmap/client');
-  vi.unstubAllEnvs();
-  return JMAPClient;
-}
+const liteOnStalwart = () => { build.liteOnStalwart = true; };
+const regularBuild = () => { build.liteOnStalwart = false; };
 
 describe('JMAP request credentials mode', () => {
   let fetchSpy: ReturnType<typeof vi.spyOn>;
-
-  beforeAll(async () => {
-    clients.lite = await loadClient('stalwart');
-    clients.regular = await loadClient(null);
-  }, IMPORT_TIMEOUT);
 
   beforeEach(() => {
     fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url) =>
@@ -87,7 +79,7 @@ describe('JMAP request credentials mode', () => {
   });
 
   it('omits credentials on the session fetch, the request and its refresh retry in Lite on Stalwart', async () => {
-    const JMAPClient = clients.lite!;
+    liteOnStalwart();
     const refresh = vi.fn().mockResolvedValue('fresh-token');
     fetchSpy.mockResolvedValueOnce(json(200, session));
     const client = JMAPClient.withBearer('https://mail.example.com', 'expired', 'user@test.com', refresh);
@@ -107,7 +99,7 @@ describe('JMAP request credentials mode', () => {
   });
 
   it('keeps an explicit credentials mode chosen by the caller', async () => {
-    const JMAPClient = clients.lite!;
+    liteOnStalwart();
     fetchSpy.mockResolvedValueOnce(json(200, session));
     const client = JMAPClient.withBearer('https://mail.example.com', 'token', 'user@test.com');
     await client.connect();
@@ -123,7 +115,7 @@ describe('JMAP request credentials mode', () => {
   });
 
   it('leaves the browser default in the regular build', async () => {
-    const JMAPClient = clients.regular!;
+    regularBuild();
     fetchSpy.mockResolvedValueOnce(json(200, session));
     const client = JMAPClient.withBearer('https://mail.example.com', 'token', 'user@test.com');
     await client.connect();
@@ -146,7 +138,7 @@ describe('JMAP request credentials mode', () => {
     });
 
     it('refreshes an access token that may have expired before the XHR goes out in Lite on Stalwart', async () => {
-      const JMAPClient = clients.lite!;
+      liteOnStalwart();
       const refresh = vi.fn().mockResolvedValue('fresh-token');
       fetchSpy.mockResolvedValueOnce(json(200, session));
       const client = JMAPClient.withBearer('https://mail.example.com', 'expired', 'user@test.com', refresh);
@@ -168,7 +160,7 @@ describe('JMAP request credentials mode', () => {
     });
 
     it('sends the XHR straight away when a request just confirmed the token', async () => {
-      const JMAPClient = clients.lite!;
+      liteOnStalwart();
       fetchSpy.mockResolvedValueOnce(json(200, session));
       const client = JMAPClient.withBearer('https://mail.example.com', 'token', 'user@test.com', vi.fn());
       await client.connect();
@@ -181,7 +173,7 @@ describe('JMAP request credentials mode', () => {
     });
 
     it('sends the XHR straight away in the regular build', async () => {
-      const JMAPClient = clients.regular!;
+      regularBuild();
       fetchSpy.mockResolvedValueOnce(json(200, session));
       const client = JMAPClient.withBearer('https://mail.example.com', 'token', 'user@test.com', vi.fn());
       await client.connect();

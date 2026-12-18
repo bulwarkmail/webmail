@@ -12,8 +12,7 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useTranslations } from 'next-intl';
 import { saveBlobAs } from '@/lib/download-guard';
 import { closePluginFile, currentFileView, registerFileViewerHost, subscribeFileView } from '@/lib/plugin-sandbox/file-viewer';
-import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
-import { usePluginStore } from '@/stores/plugin-store';
+import { usePluginDisplayName } from '@/lib/plugin-sandbox/plugin-display';
 
 // Loaded with the first file a plugin opens, not with the page.
 const FilePreviewModal = dynamic(() => import('@/components/files/file-preview-modal').then((m) => m.FilePreviewModal), { ssr: false });
@@ -22,7 +21,7 @@ export function PluginFileViewerHost() {
   const t = useTranslations('plugin_surfaces');
   useEffect(() => registerFileViewerHost(), []);
   const view = useSyncExternalStore(subscribeFileView, currentFileView, () => null);
-  const installedName = usePluginStore((s) => (view ? s.plugins.find((p) => p.id === view.pluginId)?.name : undefined));
+  const installedName = usePluginDisplayName(view?.pluginId);
   // Stable per file: the preview loads again when this changes.
   const getFileContent = useMemo(
     () => (view ? async () => ({ blob: view.blob, contentType: view.blob.type }) : null),
@@ -30,7 +29,7 @@ export function PluginFileViewerHost() {
   );
   const close = useCallback(() => { if (view) closePluginFile(view.id); }, [view]);
   if (!view || !getFileContent) return null;
-  const pluginName = installedName || getActivePlugin(view.pluginId)?.plugin.name || view.pluginId;
+  const pluginName = installedName || view.pluginId;
   return (
     <FilePreviewModal
       key={view.id}

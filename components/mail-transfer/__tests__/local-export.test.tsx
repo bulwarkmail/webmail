@@ -677,11 +677,25 @@ describe('stopped while the file is being finished', () => {
     expect(slow.file.discard).toHaveBeenCalledWith(true);
   });
 
+  /** Runs a clean-up that waits up to 1.5 s for the job to stop, with that wait on fake timers. */
+  async function pastTheWait(cleanUp: () => Promise<unknown>) {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const done = cleanUp();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1500);
+        await done;
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
   it('a wipe that outlasts its wait: the job and its file still go when it ends', async () => {
     render(<MailTransferHost />);
     const slow = slowClose();
     const job = await closing(slow.sink);
-    await act(async () => { await runWipeCleaners('acc'); });
+    await pastTheWait(() => runWipeCleaners('acc'));
     expect(job.controller.signal.aborted).toBe(true);
     // Still running after the 1.5 s the wipe gives it.
     expect(useMailTransferStore.getState().job).not.toBeNull();
@@ -695,7 +709,7 @@ describe('stopped while the file is being finished', () => {
     render(<MailTransferHost />);
     const slow = slowClose();
     const job = await closing(slow.sink);
-    await act(async () => { await runBeforeSignOut('acc'); });
+    await pastTheWait(() => runBeforeSignOut('acc'));
     slow.finish();
     await act(async () => { await job.finished; });
     await waitFor(() => expect(useMailTransferStore.getState().job).toBeNull());

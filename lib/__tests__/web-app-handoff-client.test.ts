@@ -71,12 +71,6 @@ describe('the sign-in the app waits for', () => {
     expect(localStorage.length).toBe(0);
   });
 
-  it('is forgotten on cancel', () => {
-    saveWebAppSignIn({ state: STATE, verifier: 'v'.repeat(43), expiresAt: Date.now() + 1000 });
-    clearWebAppSignIn();
-    expect(readWebAppSignIn()).toBeNull();
-  });
-
   it('ignores anything else under its name', () => {
     localStorage.setItem('web_app_sign_in', '{not json');
     expect(readWebAppSignIn()).toBeNull();

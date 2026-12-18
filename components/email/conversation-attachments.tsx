@@ -18,7 +18,7 @@ import { cn } from "@/lib/cn";
 import { formatFileSize } from "@/lib/file-size";
 import { isFilePreviewable } from "@/lib/file-preview";
 import { attachmentIcon } from "./attachment-chips";
-import { AttachmentPluginMenu } from "./reader-plugin-surfaces";
+import { AttachmentPluginFrames, AttachmentPluginMenu } from "./reader-plugin-surfaces";
 
 /** An attachment chip of a conversation message: a part of it, or one decoded in the browser. */
 export interface ConversationAttachment {
@@ -138,7 +138,9 @@ export function renderConversationAttachments({
                 <CloudUpload className="h-4 w-4" />
               </IconButton>
             )}
-            <AttachmentPluginMenu emailId={email.id} attachment={attachment} className="-ms-1.5 self-center p-2 rounded-lg" />
+            <AttachmentPluginMenu emailId={email.id} email={email} attachment={attachment} className="-ms-1.5 self-center p-2 rounded-lg" />
+            {/* Plugins' buttons on each attachment (attachment-actions), as in the single reader. */}
+            <AttachmentPluginFrames emailId={email.id} attachment={attachment} className="self-center" />
             </span>
           );
         })}

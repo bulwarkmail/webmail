@@ -38,6 +38,7 @@ vi.mock('@/lib/plugin-sandbox/host-bridge', async () => {
     // What the frame said at start: its slots, as the plugin made them.
     createBackgroundInstance: () => ({
       initPromise: Promise.resolve({ hooks: [], slots: mocks.slots, shortcuts: [] }),
+      hooksDeclared: Promise.resolve([]),
       invokeHook: v.fn(),
       destroy: v.fn(),
     }),

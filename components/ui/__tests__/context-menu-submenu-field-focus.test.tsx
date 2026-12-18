@@ -32,16 +32,19 @@ function Menu({ children }: { children: React.ReactNode }) {
 
 const openSubmenu = (testId: string) => act(() => { fireEvent.mouseEnter(screen.getByTestId(testId).parentElement!); });
 const hoverReply = () => act(() => { fireEvent.mouseEnter(screen.getByRole('menuitem', { name: 'Reply' })); });
-const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 /** Longer than the menu's hover close delay (150 ms). */
 const afterCloseDelay = () => wait(250);
 
 beforeEach(() => {
+  // The close delay and the frames the filter waits for its box run on fake timers.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] });
   // jsdom lays nothing out: the filter takes the focus once it has a box.
   vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue({ length: 1 } as unknown as DOMRectList);
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 

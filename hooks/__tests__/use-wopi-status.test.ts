@@ -1,5 +1,7 @@
 import { renderHook, waitFor, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
+import { resetWopiStatusForTests, useWopiStatus } from '@/hooks/use-wopi-status';
+import { useAuthStore } from '@/stores/auth-store';
 
 // /api/wopi/status needs the sign-in context cookie. The mail and files views
 // can mount before it exists, so a 401 there says nothing about the editor and
@@ -10,21 +12,17 @@ const ENABLED = { enabled: true, editExtensions: ['docx', 'odt'], viewExtensions
 const answer = (status: number, body: unknown = {}) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
 
 let fetchMock: Mock<(url: string, init?: RequestInit) => Promise<unknown>>;
-let useWopiStatus: typeof import('@/hooks/use-wopi-status').useWopiStatus;
-let useAuthStore: typeof import('@/stores/auth-store').useAuthStore;
 
 const signIn = (client: object) => useAuthStore.setState({ isAuthenticated: true, client: client as never });
 
-beforeEach(async () => {
+beforeEach(() => {
   fetchMock = vi.fn();
-  // Only the status route counts: the auth store asks for other things on import.
+  // Only the status route counts.
   vi.stubGlobal('fetch', (url: string, init?: RequestInit) => (
     url.includes('/api/wopi/status') ? fetchMock(url, init) : Promise.resolve(answer(404))
   ));
-  // The hook shares its answer through module state, like a page load does.
-  vi.resetModules();
-  ({ useWopiStatus } = await import('@/hooks/use-wopi-status'));
-  ({ useAuthStore } = await import('@/stores/auth-store'));
+  // The hook keeps its answer for the page: each test starts as a new page load.
+  resetWopiStatusForTests();
   useAuthStore.setState({ isAuthenticated: false, client: null });
 });
 

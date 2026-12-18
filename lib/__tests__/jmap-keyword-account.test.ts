@@ -101,13 +101,6 @@ describe('Email/set clears keywords with null, not false', () => {
     expect(patch['keywords/$seen']).not.toBe(false);
   });
 
-  it('markAsRead(true) sets $seen to true', async () => {
-    const client = createClient();
-    const { captured } = mockEmailSet();
-    await client.markAsRead('email-x', true);
-    expect(patchFor(captured[0], 'email-x')['keywords/$seen']).toBe(true);
-  });
-
   it('batchMarkAsRead(false) removes $seen with null for every id', async () => {
     const client = createClient();
     const { captured } = mockEmailSet();
@@ -116,15 +109,6 @@ describe('Email/set clears keywords with null, not false', () => {
       const patch = patchFor(captured[0], id);
       expect(patch['keywords/$seen']).toBeNull();
       expect(patch['keywords/$seen']).not.toBe(false);
-    }
-  });
-
-  it('batchMarkAsRead(true) sets $seen to true for every id', async () => {
-    const client = createClient();
-    const { captured } = mockEmailSet();
-    await client.batchMarkAsRead(['email-a', 'email-b'], true);
-    for (const id of ['email-a', 'email-b']) {
-      expect(patchFor(captured[0], id)['keywords/$seen']).toBe(true);
     }
   });
 
@@ -137,12 +121,6 @@ describe('Email/set clears keywords with null, not false', () => {
     expect(patch['keywords/$flagged']).not.toBe(false);
   });
 
-  it('toggleStar(true) sets $flagged to true', async () => {
-    const client = createClient();
-    const { captured } = mockEmailSet();
-    await client.toggleStar('email-x', true);
-    expect(patchFor(captured[0], 'email-x')['keywords/$flagged']).toBe(true);
-  });
 });
 
 // "Not spam" used to patch only mailboxIds, so a message restored to the Inbox

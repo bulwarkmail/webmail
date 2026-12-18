@@ -104,6 +104,7 @@ import { useTitleBadgeCount } from "@/hooks/use-title-badge";
 import { mailTitleContext, mailboxTitleLine } from "@/lib/tab-title";
 import { useOtherAccountsUnread } from "@/hooks/use-all-inboxes-unread";
 import { usePluginStore } from "@/stores/plugin-store";
+import { expectMailContent } from "@/lib/plugin-sandbox/start-gate";
 import { AppTopBannerSlot } from "@/components/plugins/app-top-banner-slot";
 import { setNotificationReplyOpener } from "@/lib/pwa-notify/page-actions";
 import { setMailLinkOpener } from "@/lib/desktop/mail-links";
@@ -981,7 +982,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // Initialize plugins on mount (re-activates enabled plugins after refresh)
   // Also syncs server-managed plugins to the client; themes sync from
   // PluginAppEvents on every page.
+  // They start once the list (or the message opened) has been drawn.
   useEffect(() => {
+    expectMailContent();
     usePluginStore.getState().initializePlugins();
   }, []);
 

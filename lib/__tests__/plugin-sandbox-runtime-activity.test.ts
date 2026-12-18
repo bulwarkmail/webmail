@@ -90,6 +90,21 @@ describe('plugin sandbox runtime activity reports', () => {
     expect(reports).toHaveBeenCalledTimes(2);
   });
 
+  it('says when the user clicked or typed, at most once per ACTED_REPORT_MS, apart from mere activity', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const { reports, trusted } = await mountRuntime();
+    const { ACTED_REPORT_MS } = await import('@/lib/plugin-sandbox/runtime');
+    trusted('pointermove');
+    now.mockReturnValue(1_000_001);
+    trusted('pointerdown');
+    now.mockReturnValue(1_000_002);
+    trusted('keydown');
+    now.mockReturnValue(1_000_001 + ACTED_REPORT_MS);
+    trusted('keydown');
+    await delivered();
+    expect(reports.mock.calls.map(([ev]) => (ev as MessageEvent).data)).toEqual([null, 'acted', 'acted']);
+  });
+
   it('does not report input a script dispatched, or focus', async () => {
     const { reports } = await mountRuntime();
     fireEvent.keyDown(window, { key: 'a' });

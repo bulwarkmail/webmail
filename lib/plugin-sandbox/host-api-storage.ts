@@ -5,6 +5,7 @@ import { useAccountStore } from '@/stores/account-store';
 import { claimLegacyPluginStorage, pluginStoragePrefix } from './storage-scope';
 import { isSyncedStorageKey, stampSyncedStorage, stampSyncedStorageRemoved } from './synced-prefs';
 import { readObject } from './host-api-input';
+import { notifyPluginStorageChange } from './storage-events';
 
 /** The signed-in account's namespace; see storage-scope.ts. */
 function storagePrefix(pluginId: string): string {
@@ -57,13 +58,19 @@ function storageSet(pluginId: string, key: string, value: unknown, options?: unk
   if (accountId && (sync === true || isSyncedStorageKey(pluginId, accountId, key))) {
     stampSyncedStorage(pluginId, accountId, key, serialized, window.localStorage.getItem(prefix + key));
   }
+  const previous = window.localStorage.getItem(prefix + key);
   window.localStorage.setItem(prefix + key, serialized);
+  // The same value again is no change: a listener that writes back must not loop.
+  if (previous !== serialized) notifyPluginStorageChange(pluginId, accountId, key, serialized);
 }
 function storageRemove(pluginId: string, key: string): void {
   if (typeof window === 'undefined') return;
   const accountId = useAccountStore.getState().activeAccountId;
   if (accountId && typeof key === 'string') stampSyncedStorageRemoved(pluginId, accountId, key);
-  window.localStorage.removeItem(storagePrefix(pluginId) + key);
+  const storageKey = storagePrefix(pluginId) + key;
+  if (window.localStorage.getItem(storageKey) === null) return;
+  window.localStorage.removeItem(storageKey);
+  notifyPluginStorageChange(pluginId, accountId, key, null);
 }
 function storageKeys(pluginId: string): string[] {
   if (typeof window === 'undefined') return [];

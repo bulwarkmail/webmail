@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultZone, fileDropZones, filesWithinLimits, kindForName, kindForType, MAX_ZONES, type DropFiles, type DropPlace } from '../zones';
+import { defaultZone, fileDropZones, filesTakeDropsAsIs, filesWithinLimits, kindForName, kindForType, MAX_ZONES, type DropFiles, type DropPlace } from '../zones';
 
 const place = (patch: Partial<DropPlace> = {}): DropPlace => ({
   composer: false,
@@ -134,5 +134,31 @@ describe('the keyboard default', () => {
     expect(defaultZone(zones)?.id).toBe('attach-here');
     const offline = fileDropZones(drag(['other']), place({ offline: true, keepsOffline: true }));
     expect(defaultZone(offline, 'upload')?.id).toBe('new-message');
+  });
+});
+
+describe('on the Files screen a drop uploads where you are, with no question (pim-p2-6)', () => {
+  it('has only the upload into the folder in view, for any kind of file', () => {
+    for (const kinds of [['other'], ['calendar'], ['eml', 'eml'], ['image']] as DropFiles['kinds'][]) {
+      expect(fileDropZones(drag(kinds), place({ onFiles: true, filesFolder: 'Documents' }))).toEqual([{ id: 'upload', folder: 'Documents' }]);
+    }
+    expect(filesTakeDropsAsIs(place({ onFiles: true }))).toBe(true);
+  });
+
+  it('still asks with a composer open, and on every other screen', () => {
+    expect(filesTakeDropsAsIs(place({ onFiles: true, composer: true }))).toBe(false);
+    expect(ids(drag(['other']), place({ onFiles: true, composer: true }))).toEqual(['attach-here', 'new-message', 'upload']);
+    expect(filesTakeDropsAsIs(place())).toBe(false);
+  });
+});
+
+describe('several .ics or .vcf can be added together (pim-p2-10)', () => {
+  it('offers "Add all to calendar" for two .ics, the plain choice for one', () => {
+    expect(fileDropZones(drag(['calendar', 'calendar']), place())[0]).toEqual({ id: 'calendar', several: true });
+    expect(fileDropZones(drag(['calendar']), place())[0]).toEqual({ id: 'calendar' });
+  });
+
+  it('offers "Add all to contacts" for three .vcf', () => {
+    expect(fileDropZones(drag(['contacts', 'contacts', 'contacts']), place())[0]).toEqual({ id: 'contacts', several: true });
   });
 });

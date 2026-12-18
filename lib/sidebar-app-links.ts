@@ -115,7 +115,8 @@ export function gateAppLinkClick(
   extra: Partial<ExternalLinkContext> = {},
 ): void {
   const link = (event.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
-  const href = link?.getAttribute('href')?.trim() ?? '';
+  // A page link gatePageLinks pointed at the open-link page keeps its own address aside.
+  const href = (link?.getAttribute('data-link-href') ?? link?.getAttribute('href'))?.trim() ?? '';
   if (!link || !isPlainLinkClick(event) || !/^https?:/i.test(href)
     || (!linkCheckActive() && !sidebarTarget(normaliseLinkHref(href)))) {
     gateLinkClick(event, extra);

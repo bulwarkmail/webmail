@@ -12,6 +12,8 @@
  * Deliberately free of store imports: the auth store calls into it.
  */
 
+import { AVATARS_PREFIX } from './host-keys';
+
 const PLUGIN_PREFIX = 'plugin:';
 /** Where plugin sync keeps its record per account (synced-prefs.ts). */
 export const PLUGIN_SYNC_RECORD_PREFIX = 'plugin-sync:@';
@@ -81,11 +83,32 @@ export function hostOnlyPluginKey(pluginId: string, accountId: string, name: str
 }
 
 /** Delete what every plugin stored for this account. */
+/**
+ * Records the plugin system keeps for an account outside api.storage, in
+ * memory or under keys of their own (the sender pictures plugins resolved,
+ * the notices plugins drew in the reader). Each module registers how to
+ * forget them; 
+ull is every account.
+ */
+const forgetters = new Set<(accountId: string | null) => void>();
+
+export function onForgetPluginAccount(forget: (accountId: string | null) => void): () => void {
+  forgetters.add(forget);
+  return () => { forgetters.delete(forget); };
+}
+
+function runForgetters(accountId: string | null): void {
+  for (const forget of forgetters) {
+    try { forget(accountId); } catch { /* one failing must not keep the others' data */ }
+  }
+}
+
 export function clearPluginStorageForAccount(accountId: string): void {
+  runForgetters(accountId);
   const tag = accountTag(accountId);
   const syncRecord = `${PLUGIN_SYNC_RECORD_PREFIX}${encodeURIComponent(accountId)}`;
   removeKeys((key) => {
-    if (key === syncRecord) return true;
+    if (key === syncRecord || key === AVATARS_PREFIX + accountId) return true;
     if (!key.startsWith(PLUGIN_PREFIX)) return false;
     const idEnd = key.indexOf(':', PLUGIN_PREFIX.length);
     if (idEnd <= 0) return false;
@@ -99,6 +122,7 @@ export function clearPluginStorageForAccount(accountId: string): void {
 
 /** Delete all plugin storage: nobody is signed in any more. */
 export function clearAllPluginStorage(): void {
-  removeKeys((key) => key.startsWith(PLUGIN_PREFIX) || key.startsWith(PLUGIN_SYNC_RECORD_PREFIX));
+  runForgetters(null);
+  removeKeys((key) => key.startsWith(PLUGIN_PREFIX) || key.startsWith(PLUGIN_SYNC_RECORD_PREFIX) || key.startsWith(AVATARS_PREFIX));
   claimed.clear();
 }

@@ -14,11 +14,14 @@ export interface ContractTarget {
   makeStores: (n: number) => SharedStore[];
   /** Called after each test file; drop the keys the run used. */
   cleanup?: () => Promise<void>;
+  /** Lets `ms` pass for the store's expiry. Without it the contract waits that long. */
+  passTime?: (ms: number) => Promise<void>;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function runStoreContract(target: ContractTarget): void {
+  const pass = target.passTime ?? sleep;
   describe(`shared store contract: ${target.name}`, () => {
     let dir: string;
     let run = 0;
@@ -60,7 +63,7 @@ export function runStoreContract(target: ContractTarget): void {
         const [s] = await open(1);
         await s.kv.set(key('t'), 'x', { ttlMs: 150 });
         expect(await s.kv.get(key('t'))).toBe('x');
-        await sleep(400);
+        await pass(400);
         expect(await s.kv.get(key('t'))).toBeNull();
       });
 
@@ -273,7 +276,7 @@ export function runStoreContract(target: ContractTarget): void {
         const docs = s.collection('ttl', coll('ttl', { ttlMs: 300 }));
         expect((await docs.put('m', '', { ifVersion: null })).ok).toBe(true);
         expect((await docs.put('m', '', { ifVersion: null })).ok).toBe(false);
-        await sleep(1200);
+        await pass(1200);
         expect(await docs.get('m')).toBeNull();
         expect(await docs.list()).toEqual([]);
         expect((await docs.put('m', '', { ifVersion: null })).ok).toBe(true);
@@ -344,7 +347,7 @@ export function runStoreContract(target: ContractTarget): void {
         expect(await b.leases.acquire(name, 'B', 300)).toBe(false);
         expect(await a.leases.acquire(name, 'A', 300)).toBe(true); // renew
         expect(await b.leases.holder(name)).toBe('A');
-        await sleep(500);
+        await pass(500);
         expect(await b.leases.acquire(name, 'B', 300)).toBe(true);
         await a.leases.release(name, 'A'); // not A's any more
         expect(await a.leases.holder(name)).toBe('B');

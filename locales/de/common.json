@@ -586,6 +586,10 @@
       "position": "{more, select, yes {Seite {page} von {pages} oder mehr} other {Seite {page} von {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Vorherige Kategorien",
+    "later": "Weitere Kategorien"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {# Unterhaltung ausgewählt} other {# Unterhaltungen ausgewählt}}",
     "search_count": "{conversations, plural, one {# Unterhaltung} other {# Unterhaltungen}} ({messages, plural, one {# Nachricht} other {# Nachrichten}})",
@@ -7139,6 +7143,8 @@
       "toast_removed": "{name} wurde entfernt",
       "toast_forced": "Ihr Administrator lässt {name} eingeschaltet",
       "toast_approval_requested": "{name} wartet auf die Freigabe durch Ihren Administrator",
+      "toast_approved": "Ihr Administrator hat {name} freigegeben. Schalten Sie es ein, um es zu nutzen.",
+      "toast_approved_turn_on": "Einschalten",
       "empty_title": "Noch keine Plugins",
       "empty_admin": "Ihr Administrator hat keine Plugins hinzugefügt.",
       "empty_uploads": "Installieren Sie zum Start ein Plugin aus einer ZIP-Datei.",
@@ -7179,7 +7185,11 @@
       "forward_remove": "Entfernen",
       "forward_remove_label": "Weiterleitung an {address} beenden",
       "disconnect": "Trennen",
-      "disconnect_failed": "{label} konnte nicht getrennt werden"
+      "disconnect_failed": "{label} konnte nicht getrennt werden",
+      "install_needs_version": "Dieses Plugin braucht Bulwark {required} oder neuer. Dies ist Bulwark {current}: Bitten Sie Ihre Administration um ein Update oder installieren Sie eine ältere Version des Plugins.",
+      "install_storage": "Dieser Browser konnte das Plugin nicht speichern ({details}). Geben Sie Speicherplatz frei oder erlauben Sie dieser Seite, Daten zu speichern, und versuchen Sie es noch einmal.",
+      "toast_updated": "{name} auf {version} aktualisiert",
+      "toast_updated_off": "{name} {version} ist installiert und bleibt aus. Schalten Sie es ein, um zu erlauben, was es braucht."
     },
     "consent": {
       "title": "{name} Folgendes erlauben?",
@@ -7187,7 +7197,9 @@
       "high_risk_note": "Markierte Punkte geben dem Plugin Zugriff auf den Inhalt Ihrer E-Mails oder erlauben ihm, Daten anderswohin zu senden. Erlauben Sie sie nur Plugins, denen Sie vertrauen.",
       "revoke_hint": "Sie können das Plugin jederzeit in den Einstellungen ausschalten oder entfernen.",
       "deny": "Nicht erlauben",
-      "allow": "Erlauben"
+      "allow": "Erlauben",
+      "update_title": "{name} {version} braucht mehr",
+      "update_intro": "Die neue Version braucht zusätzlich die Berechtigungen unten. Ohne sie bleibt sie aus, bis Sie sie einschalten."
     },
     "permissions": {
       "none": "Es braucht keine besonderen Berechtigungen.",
@@ -7339,6 +7351,10 @@
       "http_post": {
         "title": "Den Webmail-Server für Sie nutzen",
         "body": "Diese Server-Endpunkte mit Ihrer Anmeldung aufrufen:"
+      },
+      "translate": {
+        "title": "Text über diesen Server übersetzen",
+        "body": "Den Text von Nachrichten, die Sie übersetzen, an den Übersetzungsdienst senden, den Ihre Administration für diesen Server eingerichtet hat."
       },
       "http_fetch": {
         "title": "Mit anderen Websites verbinden",
@@ -7496,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "Vom Plugin {name}",
+      "together_title": "Diese Nachricht senden?",
+      "together_send": "Senden",
       "ok": "OK",
       "submit": "Senden",
       "confirm": "Bestätigen",
@@ -7504,6 +7522,7 @@
       "turn_off": "{name} ausschalten",
       "plugin_menu": "Optionen für {name}",
       "password_note": "Dieses Formular stammt vom Plugin {name}, nicht vom Webmail. Geben Sie ein Passwort nur ein, wenn Sie diesem Plugin vertrauen.",
+      "validate_failed": "Das Plugin konnte das nicht prüfen. Versuchen Sie es noch einmal.",
       "toast_auto_disabled": "{name} wurde ausgeschaltet, weil es wiederholt fehlgeschlagen ist."
     },
     "connect": {
@@ -7536,6 +7555,10 @@
       "error_server": "Geben Sie die Adresse des Servers ein, zum Beispiel https://cloud.example.com",
       "error_save": "Speichern fehlgeschlagen: {error}"
     }
+  },
+  "plugin_actions": {
+    "section": "Plugin-Aktionen",
+    "not_ready": "{name} ist noch nicht bereit. Versuchen Sie es gleich noch einmal."
   },
   "send_guards": {
     "not_running": "Nicht gesendet. Eine Prüfung, die Ihre Organisation vorschreibt, läuft gerade nicht. Versuchen Sie es gleich noch einmal.",
@@ -7629,6 +7652,35 @@
     "not_available_description": "Das Plugin, das sie hinzugefügt hat, ist ausgeschaltet oder nicht mehr installiert.",
     "back_to_mail": "Zurück zu E-Mails"
   },
+  "plugin_frames": {
+    "could_not_show": "{name} konnte nicht angezeigt werden",
+    "retry": "Erneut versuchen",
+    "frame_name": "{name}: {what}",
+    "banner": "Banner",
+    "message_banner": "Nachrichtenbanner",
+    "message_footer": "Unter der Nachricht",
+    "list_banner": "Über der Nachrichtenliste",
+    "empty_list": "Leere Nachrichtenliste",
+    "panel": "Seitenleiste",
+    "page": "Seite",
+    "dialog": "Dialog",
+    "notice": "Hinweis",
+    "sidebar": "Seitenleiste",
+    "toolbar": "Werkzeugleiste",
+    "composer": "Verfassen",
+    "message_details": "Nachrichtendetails",
+    "menu": "Menü",
+    "event": "Termin",
+    "contact": "Kontakt",
+    "tasks": "Aufgaben",
+    "file_preview": "Dateivorschau",
+    "settings": "Einstellungen",
+    "admin": "Verwaltung"
+  },
+  "plugin_views": {
+    "back": "Zurück",
+    "selection_actions": "Aktionen für Auswahl"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Liste vom Plugin {name}",
     "dropdown_list_labelled": "{label}, Liste vom Plugin {name}",
@@ -7636,6 +7688,11 @@
     "banners_more": "Weitere Banner ({count}): {names}",
     "banners_fewer": "Weniger Banner",
     "opened_by_plugin": "Geöffnet vom Plugin {name}"
+  },
+  "plugin_data_surfaces": {
+    "dismiss": "Ausblenden",
+    "copied": "Kopiert",
+    "copy_failed": "Konnte nicht in die Zwischenablage kopieren. Versuchen Sie es erneut."
   },
   "command_palette": {
     "title": "Befehlspalette",
@@ -8880,6 +8937,52 @@
   "selectionView": {
     "starred": "Mit Stern markiert",
     "unstarred": "Stern entfernt"
+  },
+  "plugin_fields": {
+    "error_required": "Bitte ausfüllen. Diese Einstellung darf nicht leer sein.",
+    "error_required_list": "Mindestens einen Eintrag hinzufügen.",
+    "error_number_range": "Eine Zahl von {min} bis {max} eingeben.",
+    "error_number_min": "Eine Zahl ab {min} eingeben.",
+    "error_number_max": "Eine Zahl bis {max} eingeben.",
+    "error_number": "Eine Zahl eingeben.",
+    "error_step": "Eine Zahl in Schritten von {step} eingeben.",
+    "error_email": "„{entry}“ ist keine E-Mail-Adresse. So schreiben: name@example.org.",
+    "error_domain": "„{entry}“ ist keine Domain. So schreiben: example.org, ohne https:// und ohne Pfad.",
+    "error_entry_custom": "„{entry}“: {message}",
+    "error_entry_pattern_example": "„{entry}“ hat nicht die erwartete Form. So schreiben: {example}.",
+    "error_entry_pattern": "„{entry}“ hat nicht die erwartete Form. Die Beschreibung sagt, was nötig ist.",
+    "error_pattern_example": "Das hat nicht die erwartete Form. So schreiben: {example}.",
+    "error_pattern": "Das hat nicht die erwartete Form. Die Beschreibung sagt, was nötig ist.",
+    "learn_more": "Mehr erfahren",
+    "help_label": "Mehr zu „{label}“",
+    "saved": "Gespeichert",
+    "choose": "Auswählen",
+    "remove_entry": "{entry} entfernen",
+    "secret_stored": "Gespeichert. Zum Ersetzen neu eingeben.",
+    "show_secret": "Anzeigen",
+    "hide_secret": "Verbergen"
+  },
+  "plugin_page": {
+    "open": "{name} öffnen",
+    "details": "Details",
+    "version": "Version",
+    "made_by": "Von {author}",
+    "source": "Herkunft",
+    "reset": "Einstellungen zurücksetzen",
+    "reset_description": "Setzt alle Einstellungen dieser Seite auf den Auslieferungszustand des Plugins zurück.",
+    "reset_button": "Zurücksetzen",
+    "reset_title": "Einstellungen von {name} zurücksetzen?",
+    "reset_message": "Jede Einstellung dieses Plugins geht auf ihren Standardwert zurück. Was das Plugin gespeichert hat, bleibt.",
+    "reset_done": "Einstellungen von {name} zurückgesetzt",
+    "remove": "Plugin entfernen"
+  },
+  "plugin_safety": {
+    "section_title": "Regeln von {id}",
+    "section_description": "Von einem Plugin angelegt, das hier nicht installiert ist. Die Regeln gelten weiterhin für Ihre E-Mails.",
+    "section_remove": "Entfernen",
+    "section_removed": "Regeln von {id} entfernt",
+    "notice_label": "{title}, von {plugin}",
+    "uninstall_starts_once": "{name} ist ausgeschaltet. Es startet noch einmal mit den Berechtigungen, die Sie ihm gegeben haben, um zu entfernen, was es in Ihrem Konto eingerichtet hat."
   },
   "impersonation": {
     "return_notice": "Sie haben {mailbox} per Impersonation geöffnet.",

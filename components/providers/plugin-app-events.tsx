@@ -9,6 +9,7 @@ import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { appLifecycleHooks, routerHooks, toastHooks, uiHooks } from '@/lib/plugin-hooks';
 import { usePluginStore } from '@/stores/plugin-store';
+import { expectMailContent, isMailPath } from '@/lib/plugin-sandbox/start-gate';
 import { useThemeStore } from '@/stores/theme-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
@@ -132,11 +133,20 @@ export function PluginAppEvents() {
   // were missing on Calendar, Contacts, Files or Settings opened directly.
   // Server themes had the same problem: one installed by the admin never
   // reached the theme picker until the mail view had been opened.
+  // Not on the sign-in page: the page it goes to next starts them, after its
+  // own content (start-gate.ts), so the plugins don't load beside the list.
+  const onSignInPage = !!pathname && /(^|\/)login\/?$/.test(pathname);
+  // On the mail page they wait for its list (start-gate.ts). Said here too:
+  // this runs as soon as the route changes, before the mail page's segment
+  // has mounted and said so itself.
+  const onMailPage = !!pathname && isMailPath(pathname);
   useEffect(() => {
     if (!signedIn) return;
-    void usePluginStore.getState().initializePlugins();
     void useThemeStore.getState().syncServerThemes();
-  }, [signedIn]);
+    if (onSignInPage) return;
+    if (onMailPage) expectMailContent();
+    void usePluginStore.getState().initializePlugins();
+  }, [signedIn, onSignInPage, onMailPage]);
 
   // A start that hit a 401 before the session was renewed (a tab that slept
   // past its token) gave up; the renewed token starts it again (#1895).

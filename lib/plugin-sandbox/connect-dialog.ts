@@ -8,7 +8,8 @@
 
 import type { UserCredentialSpec } from '@/lib/plugin-secrets/credentials';
 import { apiFetch } from '../browser-navigation';
-import { getActiveAccountSlotHeaders } from '../auth/active-account-slot';
+import { getAccountSlotsActiveFirst, getActiveAccountSlotHeaders } from '../auth/active-account-slot';
+import { appLifecycleHooks } from '../plugin-hooks';
 
 export interface ConnectRequest {
   id: string;
@@ -50,10 +51,43 @@ export function currentConnect(): ConnectRequest | null {
   return current;
 }
 
+// Settings lists a plugin's connected accounts. A connect or disconnect made
+// elsewhere (the plugin's own Connect, api.proxy.disconnect, a sign-in flow
+// the server finished) redraws that list.
+const accountListeners = new Set<(pluginId: string) => void>();
+/** What the server said last about each plugin's accounts, to notice a change. */
+const seenAccounts = new Map<string, string>();
+
+export function subscribeConnectedAccounts(listener: (pluginId: string) => void): () => void {
+  accountListeners.add(listener);
+  return () => { accountListeners.delete(listener); };
+}
+
+function accountsChanged(pluginId: string): void {
+  seenAccounts.delete(pluginId);
+  for (const l of accountListeners) {
+    try { l(pluginId); } catch { /* ignore */ }
+  }
+}
+
 export class ConnectBusyError extends Error {
   constructor() {
     super('Another account connection is already open');
   }
+}
+
+// Servers the user approved in the host's dialog for a plugin's sign-in flow
+// (mode `signin`), per plugin: the plugin opens that server's sign-in page
+// next, and other plugins' link checks needn't ask about it again.
+const SIGN_IN_APPROVAL_MS = 15 * 60_000;
+const approvedSignIns = new Map<string, { origin: string; until: number }>();
+
+/** Whether the user approved `origin` for `pluginId`'s sign-in in the host's dialog in the last 15 minutes. */
+export function isApprovedSignInOrigin(pluginId: string, origin: string, now = Date.now()): boolean {
+  const entry = approvedSignIns.get(pluginId);
+  if (!entry) return false;
+  if (entry.until < now) { approvedSignIns.delete(pluginId); return false; }
+  return entry.origin === origin;
 }
 
 /** Ask the user to connect an account. One request at a time, app-wide. */
@@ -66,6 +100,12 @@ export function requestConnect(input: Omit<ConnectRequest, 'id' | 'resolve'>): P
       resolve: (result) => {
         current = null;
         notify();
+        if (input.mode === 'signin' && result.origin) {
+          let origin: string | null = null;
+          try { origin = new URL(result.origin).origin; } catch { /* not an address */ }
+          if (origin) approvedSignIns.set(input.pluginId, { origin, until: Date.now() + SIGN_IN_APPROVAL_MS });
+        }
+        if (result.connected) accountsChanged(input.pluginId);
         resolve(result);
       },
     };
@@ -75,6 +115,7 @@ export function requestConnect(input: Omit<ConnectRequest, 'id' | 'resolve'>): P
 
 /** Close an open request of this plugin (it was turned off or removed). */
 export function cancelConnectFor(pluginId: string): void {
+  approvedSignIns.delete(pluginId);
   if (current?.pluginId === pluginId) current.resolve({ connected: false });
 }
 
@@ -104,15 +145,41 @@ export async function saveCredential(input: SaveCredentialInput): Promise<string
   }
 }
 
-/** Remove a plugin's stored credentials (all of them without credentialId). */
-export async function forgetCredentials(pluginId: string, credentialId?: string): Promise<boolean> {
+/**
+ * The user disconnects one of a plugin's accounts (Settings): the plugin
+ * hears it first (onDisconnect, with a short budget) while the credential
+ * still works, so it can revoke what it made on the other service; then the
+ * credential goes, whatever the plugin did.
+ */
+export async function forgetCredentials(pluginId: string, credentialId: string): Promise<boolean> {
+  await appLifecycleHooks.onDisconnect.emitTo(pluginId, { credentialId });
+  return deleteCredentials(pluginId, credentialId);
+}
+
+/**
+ * Remove a plugin's stored credentials (all of them without credentialId),
+ * without asking the plugin: it asked itself (api.proxy.disconnect) or is
+ * being removed.
+ */
+export async function deleteCredentials(pluginId: string, credentialId?: string, headers: Record<string, string> = getActiveAccountSlotHeaders()): Promise<boolean> {
   const query = new URLSearchParams({ plugin: pluginId, ...(credentialId ? { credential: credentialId } : {}) });
   try {
-    const res = await apiFetch(`/api/plugin-secrets?${query}`, { method: 'DELETE', headers: getActiveAccountSlotHeaders() });
+    const res = await apiFetch(`/api/plugin-secrets?${query}`, { method: 'DELETE', headers });
+    if (res.ok) accountsChanged(pluginId);
     return res.ok;
   } catch {
     return false;
   }
+}
+
+/**
+ * Remove what every login in this browser connected for the plugin: each
+ * account has its own credentials on the server. The plugin is gone.
+ */
+export async function forgetCredentialsOfAllAccounts(pluginId: string): Promise<void> {
+  const slots = getAccountSlotsActiveFirst();
+  const all = slots.length > 0 ? slots.map((slot) => ({ 'X-JMAP-Cookie-Slot': String(slot) })) : [getActiveAccountSlotHeaders()];
+  await Promise.all(all.map((headers) => deleteCredentials(pluginId, undefined, headers)));
 }
 
 export interface ConnectedAccount {
@@ -143,11 +210,18 @@ export async function credentialOverview(pluginId?: string): Promise<CredentialO
     const res = await apiFetch(`/api/plugin-secrets${query}`, { headers: getActiveAccountSlotHeaders() });
     if (!res.ok) return { credentials: [], admin: [], adminOrigins: [] };
     const body = await res.json() as Partial<CredentialOverview>;
-    return {
+    const overview = {
       credentials: Array.isArray(body.credentials) ? body.credentials : [],
       admin: Array.isArray(body.admin) ? body.admin : [],
       adminOrigins: Array.isArray(body.adminOrigins) ? body.adminOrigins.filter((o): o is string => typeof o === 'string') : [],
     };
+    if (pluginId) {
+      const seen = overview.credentials.map((c) => `${c.credentialId}:${c.connected}:${c.origin}`).sort().join('|');
+      const before = seenAccounts.get(pluginId);
+      seenAccounts.set(pluginId, seen);
+      if (before !== undefined && before !== seen) accountsChanged(pluginId);
+    }
+    return overview;
   } catch {
     return { credentials: [], admin: [], adminOrigins: [] };
   }

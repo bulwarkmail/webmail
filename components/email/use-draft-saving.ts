@@ -236,6 +236,8 @@ interface DraftFields {
   bccStr: string;
   firstEditSeen: boolean;
   onDraftChange: () => void;
+  /** The id plugins know this composer by (onBeforeDraftAutoSave's `composerId`). */
+  composerId?: string | null;
 }
 
 export function useDraftSaving(version: Version, session: ReturnType<typeof useDraftSession>, fields: DraftFields) {
@@ -564,11 +566,18 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
       const { hookAttachmentSources } = prepared;
       let { savedDraft } = prepared;
       if (hookAttachmentSources) {
+        // Plugins learn which composer's draft it is (each handler, whatever
+        // the one before returned); the id is theirs to read, not to save.
+        const withId = (draft: typeof savedDraft) => (fields.composerId ? { ...draft, composerId: fields.composerId } : draft);
         const outcome = await emailHooks.onBeforeDraftAutoSave.interceptWithValue(
-          savedDraft,
-          (result) => (result && typeof result === 'object' ? result as typeof savedDraft : undefined),
+          withId(savedDraft),
+          (result) => (result && typeof result === 'object' ? withId(result as typeof savedDraft) : undefined),
           { timeoutMs: DRAFT_HOOK_TIMEOUT_MS },
         );
+        if (outcome.allowed && fields.composerId) {
+          const { composerId: _composerId, ...draft } = outcome.value as typeof savedDraft & { composerId?: string };
+          outcome.value = draft;
+        }
         if (!outcome.allowed && auto) {
           // Skipped: leave lastSavedDataRef alone so the next save retries.
           setSaveStatus('idle');

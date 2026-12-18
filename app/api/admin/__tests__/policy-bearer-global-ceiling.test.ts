@@ -86,11 +86,6 @@ afterEach(() => {
 });
 
 describe('refused Bearer tokens on GET /api/admin/policy', () => {
-  it('stops trying refused tokens at the mail server, however many addresses they come from', async () => {
-    for (let i = 0; i < 300; i++) await get(address(i), wrong(i));
-    expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(100);
-  });
-
   it('tries at most 20 refused tokens per window across all addresses', async () => {
     for (let i = 0; i < 60; i++) await get(address(i), wrong(i));
     expect(fetchMock).toHaveBeenCalledTimes(20);

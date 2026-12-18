@@ -7,6 +7,8 @@ import {
   VACATION_SCRIPT_NAME,
 } from '@/lib/sieve/generator';
 import { filterHooks } from '@/lib/plugin-hooks';
+import { dropReplacedSections } from '@/lib/filters/plugin-section-owners';
+import { extractPluginSections, pluginSectionIds } from '@/lib/sieve/plugin-sections';
 import type { FilterRuleView } from '@/lib/plugin-types';
 
 /**
@@ -156,11 +158,26 @@ export async function isVacationAudienceIdle(
 }
 
 // Let plugins graft their managed sections (e.g. an inbox-category
-// classifier) into the script before it becomes the active one. A handler
-// returning a non-string is ignored to keep the upload valid.
+// classifier) into the script before it becomes the active one. Sections a
+// running plugin writes again, and those of a removed plugin, come out
+// first; the others stay as the script had them (plugin-section-owners.ts).
+// A handler returning a non-string is ignored to keep the upload valid.
 export async function applyScriptTransforms(content: string, accountId: string | null): Promise<string> {
-  const transformed = await filterHooks.onSieveScriptGenerate.transform(content, { accountId });
-  return typeof transformed === 'string' && transformed.trim().length > 0 ? transformed : content;
+  const base = dropReplacedSections(content);
+  const { value: transformed, failed } = await filterHooks.onSieveScriptGenerate.transformOutcome(base, { accountId });
+  let out = typeof transformed === 'string' && transformed.trim().length > 0 ? transformed : base;
+  // A plugin whose handler threw or timed out put nothing back: its section
+  // from before stays (at the end; the script's require line still names
+  // what it needs), instead of the rules going with this save.
+  if (failed.length > 0) {
+    const present = new Set(pluginSectionIds(out));
+    const old = extractPluginSections(content).sections.filter((s) => failed.includes(s.id) && !present.has(s.id));
+    for (const section of old) out = `${out.replace(/s*$/, '')}
+
+${section.text.replace(/s*$/, '')}
+`;
+  }
+  return out;
 }
 
 export async function readAccountFilters(client: IJMAPClient, accountId: string): Promise<AccountFilters> {
@@ -222,6 +239,7 @@ export function renderFiltersScript(
     vacationAudienceIdle: filters.vacationAudienceIdle,
     extensions: filters.capabilities?.sieveExtensions,
     serverRules: filters.parsed.serverRules,
+    pluginSections: filters.parsed.pluginSections,
   });
 }
 

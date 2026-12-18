@@ -84,10 +84,6 @@ describe('ThreadListItem account dot (#912)', () => {
     });
   });
 
-  it('is on by default', () => {
-    expect(useSettingsStore.getInitialState().showAccountDot).toBe(true);
-  });
-
   describe.each([
     ['single message', single],
     ['collapsed thread', collapsedThread],

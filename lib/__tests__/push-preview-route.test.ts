@@ -98,11 +98,6 @@ describe('push preview route account resolution', () => {
     mockJmap();
   });
 
-  it('resolves the primary mail account', async () => {
-    const { status } = await callRoute('a');
-    expect(status).toBe(200);
-  });
-
   it('resolves a shared/group account listed in session.accounts', async () => {
     const { status, body } = await callRoute('g');
 
@@ -136,7 +131,6 @@ describe('push preview route account resolution', () => {
     expect(status).toBe(401);
   });
 });
-
 
 describe('push preview JMAP failures', () => {
   beforeEach(() => {
@@ -204,7 +198,6 @@ describe('push preview JMAP failures', () => {
   });
 });
 
-
 it('previews a delivered message outside an empty Inbox', async () => {
   fetchJmapServer.mockReset()
     .mockResolvedValueOnce(jsonResponse(SESSION))
@@ -263,7 +256,6 @@ it('answers 502 instead of buffering a mailbox answer that never ends', async ()
   expect((await callRoute('a')).status).toBe(502);
   expect(endless.pulled()).toBeLessThan(10);
 });
-
 
 // ── Team notes ───────────────────────────────────────────────────────────
 // A note in a group account wakes every member's push (Stalwart 0.16 sends a

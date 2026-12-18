@@ -24,6 +24,7 @@ import { useEmailTagScope } from "@/hooks/use-account-tags";
 import { useRowTagDisplay } from "@/hooks/use-tag-display";
 import { TagBadge } from "./tag-badge";
 import { ROW_TAG_GROUP_CLASS } from "./row-tag-classes";
+import { PluginRowBadges } from "./plugin-row-badges";
 import { useListRowShape, LIST_COLUMN_CLASS } from "@/hooks/use-list-row-shape";
 import { SizeCell, listLeadClass } from "./list-columns";
 import { densityShowsAvatar } from "@/lib/density";
@@ -199,6 +200,8 @@ export function ThreadEmailItem({
                 </span>
               </span>
               <div className="flex min-w-0 flex-1 items-center gap-2 text-sm">
+                {/* Plugins' badges, as on the conversation's own row. */}
+                <PluginRowBadges email={email} />
                 {showTagChips && tagIds.length > 0 && (
                   <span className={ROW_TAG_GROUP_CLASS}>
                     {tagIds.map((id) => (
@@ -345,6 +348,7 @@ export function ThreadEmailItem({
                 <Paperclip className="w-3 h-3 text-muted-foreground" />
               )}
             </div>
+            <PluginRowBadges email={email} />
             {showTagChips && tagIds.length > 0 && (
               <span className={ROW_TAG_GROUP_CLASS}>
                 {tagIds.map((id) => (

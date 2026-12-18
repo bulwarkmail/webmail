@@ -1,0 +1,1 @@
+{ "id": "pg-throw", "name": "Guard broken banner", "version": "1.0.0", "author": "Perf guard", "description": "Perf guard fixture: a reader banner that throws.", "type": "ui-extension", "permissions": ["email:read", "ui:email-banner"], "entrypoint": "index.js" }

@@ -17,6 +17,7 @@ import {
 import { useLocale } from "next-intl";
 import { type MessageActionTarget } from "@/components/plugins/plugin-actions";
 import { PluginPanelEntries } from "./reader-plugin-surfaces";
+import { ReaderPanelPhoneEntries, useReaderPanelPhoneProps } from "./plugin-detail-panel";
 import { RulesPanel } from "./rules-menu";
 import type { QuickRuleTarget } from "@/lib/filters/quick-rule-target";
 
@@ -131,6 +132,7 @@ export function ReaderMorePanelBody({
   const { email } = options;
   const locale = useLocale();
   const { tagColor } = useKeywordFormat(tagScope);
+  const readerPanelProps = useReaderPanelPhoneProps();
   const { ownTarget, copyTargets, copyToAccount } = useCopyToAccount(email, true);
   // A copy into the message's own login: the folders Move offers (#1888).
   const ownCopy = ownTarget && !moveMenuIsEmpty(moveModel) ? ownTarget : null;
@@ -245,6 +247,8 @@ export function ReaderMorePanelBody({
         mailboxRole={options.currentMailboxRole ?? null}
         onRan={close}
       />
+      {/* Plugins' panels beside the message, which open over the screen here. */}
+      {readerPanelProps && <ReaderPanelPhoneEntries props={readerPanelProps} onRan={close} />}
     </>
   );
 }

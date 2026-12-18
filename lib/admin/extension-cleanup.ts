@@ -1,5 +1,9 @@
 import { configManager } from './config-manager';
 import { deletePluginConfig } from './plugin-config';
+import { forgetPluginForAllUsers } from '@/lib/plugin-secrets/vault';
+import { revokeConnectedAccounts } from '@/lib/plugin-secrets/revoke';
+import type { CredentialSpec } from '@/lib/plugin-secrets/credentials';
+import { logger } from '@/lib/logger';
 
 /**
  * Drop a deleted plugin or theme from the policy lists that refer to it by
@@ -20,10 +24,17 @@ export async function forgetExtensionInPolicy(kind: 'plugin' | 'theme', id: stri
 
 /**
  * Everything the server keeps about an admin plugin besides its registry
- * entry: the forced flag and its config (which can hold secrets). A plugin
- * installed later under the same id starts clean.
+ * entry: the forced flag, its config (which can hold secrets), and the
+ * accounts every user connected for it (lib/plugin-secrets/vault.ts
+ * forgetPluginForAllUsers). A plugin installed later under the same id
+ * starts clean. `credentials`, the removed version's: the accounts of those
+ * that declare `revoke` are revoked on their servers first, best effort and
+ * bounded in time (lib/plugin-secrets/revoke.ts).
  */
-export async function cleanUpDeletedPlugin(id: string): Promise<void> {
+export async function cleanUpDeletedPlugin(id: string, removed?: { credentials?: Record<string, CredentialSpec> }): Promise<void> {
   await forgetExtensionInPolicy('plugin', id);
   await deletePluginConfig(id);
+  await revokeConnectedAccounts(id, removed?.credentials);
+  const accounts = await forgetPluginForAllUsers(id);
+  if (accounts > 0) logger.info('Removed plugin credentials of users', { plugin: id, accounts });
 }

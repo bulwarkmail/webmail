@@ -1,26 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { TARGETS, TARGET_NAMES, getTarget, resolveTarget } from '@/lib/connector/registry';
+import { TARGET_NAMES, getTarget, resolveTarget } from '@/lib/connector/registry';
 import { safeAdminNext } from '@/lib/connector/admin-next';
 
 const resolve = (name: string, search: Record<string, string> = {}) =>
   resolveTarget(name, search);
 
-const path = (name: string, search: Record<string, string> = {}) => {
+const resolution = (name: string, search: Record<string, string> = {}) => {
   const result = resolve(name, search);
   if (result.kind !== 'ok') throw new Error(`${name} did not resolve: ${result.kind}`);
-  return result.resolution.path;
+  return result.resolution;
 };
+
+const path = (name: string, search: Record<string, string> = {}) => resolution(name, search).path;
 
 describe('the registry', () => {
   it('has unique names that are safe as one path segment', () => {
     expect(new Set(TARGET_NAMES).size).toBe(TARGET_NAMES.length);
     for (const name of TARGET_NAMES) expect(name).toMatch(/^[a-z][a-z0-9_]*$/);
-  });
-
-  it('labels every target for the "unknown link" card', () => {
-    for (const target of TARGETS) expect(target.label.length).toBeGreaterThan(0);
   });
 
   it('does not inherit names from Object.prototype', () => {
@@ -67,19 +65,9 @@ describe('resolving to app paths', () => {
   });
 
   it('marks the admin targets and resolves a tab to that page\'s URL', () => {
-    const admin = resolve('admin', { tab: 'policy' });
-    expect(admin.kind).toBe('ok');
-    if (admin.kind === 'ok') {
-      expect(admin.resolution).toEqual({ path: '/admin/policy', admin: true });
-    }
-
-    const auth = resolve('admin_auth');
-    if (auth.kind === 'ok') expect(auth.resolution).toEqual({ path: '/admin/auth', admin: true });
-
-    const ext = resolve('admin_extension', { slug: 'quick-reply' });
-    if (ext.kind === 'ok') {
-      expect(ext.resolution).toEqual({ path: '/admin/marketplace/quick-reply', admin: true });
-    }
+    expect(resolution('admin', { tab: 'policy' })).toEqual({ path: '/admin/policy', admin: true });
+    expect(resolution('admin_auth')).toEqual({ path: '/admin/auth', admin: true });
+    expect(resolution('admin_extension', { slug: 'quick-reply' })).toEqual({ path: '/admin/marketplace/quick-reply', admin: true });
   });
 
   it('carries the version an install link asked for into the marketplace page', () => {
@@ -101,15 +89,12 @@ describe('resolving to app paths', () => {
   });
 
   it('opens the panel front page when the link named no tab', () => {
-    const admin = resolve('admin');
-    expect(admin.kind).toBe('ok');
-    if (admin.kind === 'ok') expect(admin.resolution).toEqual({ path: '/admin', admin: true });
+    expect(resolution('admin')).toEqual({ path: '/admin', admin: true });
   });
 
   it('leaves the user targets unmarked, so they take the normal login path', () => {
     for (const name of ['app', 'settings', 'calendar', 'contacts', 'files', 'mail_folder']) {
-      const result = resolve(name);
-      if (result.kind === 'ok') expect(result.resolution.admin).toBeUndefined();
+      expect(resolution(name).admin).toBeUndefined();
     }
   });
 });

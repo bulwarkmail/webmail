@@ -11,7 +11,7 @@ import { useAccountStore } from "@/stores/account-store";
 import { generateAvatarColor } from "@/lib/account-utils";
 import { useConfig } from "@/hooks/use-config";
 import { useContactPhotoSrc } from "@/hooks/use-contact-photo";
-import { avatarHooks } from "@/lib/plugin-hooks";
+import { usePluginAvatar } from "@/hooks/use-plugin-avatar";
 import { withBasePath } from "@/lib/browser-navigation";
 import { IS_LITE } from "@/lib/lite";
 import { avatarUrlAllowed, sampleAvatarsAllowed, senderFaviconsAllowed } from "@/lib/outgoing-hosts";
@@ -231,9 +231,11 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   const [imgError, setImgError] = useQuietState(false);
   // The BIMI logo of this domain answered with no logo (or didn't load).
   const [failedBrand, setFailedBrand] = useQuietState<string | null>(null);
-  const [pluginAvatarUrl, setPluginAvatarUrl] = useQuietState<string | null>(null);
-  // Reset for every sender shown: quiet, so an avatar with nothing to reset is not drawn again.
-  const [pluginAvatarFailed, setPluginAvatarFailed] = useQuietState(false);
+  // A plugin's picture (Gravatar and the like): remembered, asked for while
+  // shown, never waited for (hooks/use-plugin-avatar.ts).
+  const pluginAvatarUrl = usePluginAvatar(email, name, disableImages);
+  // The plugin picture that would not load: the next source shows instead.
+  const [failedPluginAvatar, setFailedPluginAvatar] = useQuietState<string | null>(null);
   // A contact photo that downloaded but would not render (an SVG made inert,
   // corrupt bytes) falls through to the next source instead of an empty circle.
   const [failedContactPhoto, setFailedContactPhoto] = useState<string | null>(null);
@@ -249,19 +251,6 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   const { devMode } = useConfig();
   // Re-render when the config arrives: until then nothing outside is asked (#903).
   useNoThirdPartyTraffic();
-
-  // Ask plugins (e.g. Gravatar) to resolve an avatar URL for this email address.
-  // Runs whenever email or name changes; resets plugin avatar state on each change.
-  useEffect(() => {
-    setPluginAvatarUrl(null);
-    setPluginAvatarFailed(false);
-    if (!email || avatarHooks.onAvatarResolve.size === 0) return;
-    let cancelled = false;
-    avatarHooks.onAvatarResolve.transform(null as string | null, { email, name })
-      .then((url) => { if (!cancelled) setPluginAvatarUrl(url); })
-      .catch(() => { if (!cancelled) setPluginAvatarFailed(true); });
-    return () => { cancelled = true; };
-  }, [email, name, setPluginAvatarFailed, setPluginAvatarUrl]);
 
   // The caller's contact photo, else the photo of a contact with this address.
   const photoRef = useMemo(() => {
@@ -305,7 +294,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   // Priority: contact photo > BIMI logo > plugin avatar (e.g. Gravatar) > custom avatar > profile picture > company favicon > initials
   const customAvatar = devMode && email && sampleAvatarsAllowed() ? CUSTOM_AVATARS[email.toLowerCase()] : null;
   // Gravatar and the like are outside hosts: initials instead in the no-third-party mode.
-  const pluginAvatar = pluginAvatarFailed || !avatarUrlAllowed(pluginAvatarUrl) ? null : pluginAvatarUrl;
+  const pluginAvatar = !pluginAvatarUrl || pluginAvatarUrl === failedPluginAvatar || !avatarUrlAllowed(pluginAvatarUrl) ? null : pluginAvatarUrl;
   // BIMI logos come from /api/bimi under the same switches as favicons, and
   // only for the address shown: a thread row may show another participant
   // than the message whose DMARC pass named the domain.
@@ -330,7 +319,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
     }
     // If the plugin avatar just failed, mark it and fall through to the next source
     if (pluginAvatar && imgSrc === pluginAvatar) {
-      setPluginAvatarFailed(true);
+      setFailedPluginAvatar(pluginAvatar);
       return;
     }
     setImgError(true);
@@ -338,7 +327,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
     if (faviconDomain && !resolvedContactPhoto && !pluginAvatar && !customAvatar && !profilePic) {
       failedFaviconDomains.add(faviconDomain);
     }
-  }, [imgSrc, pluginAvatar, faviconDomain, resolvedContactPhoto, brandSrc, brandDomain, customAvatar, profilePic, setFailedBrand, setImgError, setPluginAvatarFailed]);
+  }, [imgSrc, pluginAvatar, faviconDomain, resolvedContactPhoto, brandSrc, brandDomain, customAvatar, profilePic, setFailedBrand, setImgError, setFailedPluginAvatar]);
 
   const initialsBackground = fallbackColor ?? accountColor ?? avatarColor(name, email);
 

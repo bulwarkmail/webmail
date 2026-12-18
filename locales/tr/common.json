@@ -586,6 +586,10 @@
       "position": "{more, select, yes {Sayfa {page} / {pages} veya daha fazla} other {Sayfa {page} / {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Önceki kategoriler",
+    "later": "Diğer kategoriler"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {# konuşma seçildi} other {# konuşma seçildi}}",
     "search_count": "{conversations, plural, one {# konuşma} other {# konuşma}} ({messages, plural, one {# ileti} other {# ileti}})",
@@ -7139,6 +7143,8 @@
       "toast_removed": "{name} eklentisi kaldırıldı",
       "toast_forced": "Yöneticiniz {name} eklentisini açık tutuyor",
       "toast_approval_requested": "{name} eklentisi yöneticinizin onayını bekliyor",
+      "toast_approved": "Yöneticiniz {name} eklentisini onayladı. Kullanmak için açın.",
+      "toast_approved_turn_on": "Aç",
       "empty_title": "Henüz eklenti yok",
       "empty_admin": "Yöneticiniz henüz eklenti eklemedi.",
       "empty_uploads": "Başlamak için bir ZIP dosyasından eklenti yükleyin.",
@@ -7179,7 +7185,11 @@
       "forward_remove": "Kaldır",
       "forward_remove_label": "{address} adresine iletmeyi durdur",
       "disconnect": "Bağlantıyı kes",
-      "disconnect_failed": "{label} bağlantısı kesilemedi"
+      "disconnect_failed": "{label} bağlantısı kesilemedi",
+      "install_needs_version": "Bu eklenti Bulwark {required} veya daha yenisini gerektiriyor. Bu Bulwark {current}: yöneticinizden güncellemesini isteyin ya da eklentinin daha eski bir sürümünü yükleyin.",
+      "install_storage": "Bu tarayıcı eklentiyi kaydedemedi ({details}). Disk alanı açın veya bu sitenin veri depolamasına izin verin, sonra tekrar deneyin.",
+      "toast_updated": "{name}, {version} sürümüne güncellendi",
+      "toast_updated_off": "{name} {version} yüklendi ve kapalı kalıyor. İstediği izinleri vermek için açın."
     },
     "consent": {
       "title": "{name} eklentisine bu izin verilsin mi?",
@@ -7187,7 +7197,9 @@
       "high_risk_note": "İşaretli öğeler eklentiye e-postalarınızın içeriğine erişim verir veya verileri başka yerlere göndermesine izin verir. Bunlara yalnızca güvendiğiniz eklentiler için izin verin.",
       "revoke_hint": "Eklentiyi istediğiniz zaman Ayarlar'dan kapatabilir veya kaldırabilirsiniz.",
       "deny": "İzin verme",
-      "allow": "İzin ver"
+      "allow": "İzin ver",
+      "update_title": "{name} {version} daha fazla izin istiyor",
+      "update_intro": "Yeni sürüm aşağıdaki izinlere de ihtiyaç duyuyor. Bunlar olmadan siz açana kadar kapalı kalır."
     },
     "permissions": {
       "none": "Özel bir izne ihtiyacı yok.",
@@ -7339,6 +7351,10 @@
       "http_post": {
         "title": "Sizin adınıza webmail sunucusunu kullanma",
         "body": "Şu sunucu uç noktalarını oturum bilgilerinizle çağırma:"
+      },
+      "translate": {
+        "title": "Metni bu sunucu üzerinden çevir",
+        "body": "Çevirdiğiniz iletilerin metnini, yöneticinizin bu sunucu için kurduğu çeviri hizmetine gönderir."
       },
       "http_fetch": {
         "title": "Başka web sitelerine bağlanma",
@@ -7496,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "{name} eklentisinden",
+      "together_title": "Bu ileti gönderilsin mi?",
+      "together_send": "Gönder",
       "ok": "Tamam",
       "submit": "Gönder",
       "confirm": "Onayla",
@@ -7504,6 +7522,7 @@
       "turn_off": "{name} eklentisini kapat",
       "plugin_menu": "{name} seçenekleri",
       "password_note": "Bu form web postasından değil, {name} eklentisinden geliyor. Yalnızca bu eklentiye güveniyorsanız parola girin.",
+      "validate_failed": "Eklenti bunu denetleyemedi. Yeniden deneyin.",
       "toast_auto_disabled": "{name} sürekli hata verdiği için kapatıldı."
     },
     "connect": {
@@ -7536,6 +7555,10 @@
       "error_server": "Sunucunun adresini girin, örneğin https://cloud.example.com",
       "error_save": "Kaydedilemedi: {error}"
     }
+  },
+  "plugin_actions": {
+    "section": "Eklenti eylemleri",
+    "not_ready": "{name} henüz hazır değil. Biraz sonra yeniden deneyin."
   },
   "send_guards": {
     "not_running": "Gönderilmedi. Kuruluşunuzun zorunlu tuttuğu bir denetim şu anda çalışmıyor. Biraz sonra yeniden deneyin.",
@@ -7629,6 +7652,35 @@
     "not_available_description": "Bu sayfayı ekleyen eklenti kapalı veya artık yüklü değil.",
     "back_to_mail": "Postaya Dön"
   },
+  "plugin_frames": {
+    "could_not_show": "{name} gösterilemedi",
+    "retry": "Yeniden dene",
+    "frame_name": "{name}: {what}",
+    "banner": "Başlık şeridi",
+    "message_banner": "İleti şeridi",
+    "message_footer": "İletinin altında",
+    "list_banner": "İleti listesinin üstünde",
+    "empty_list": "Boş ileti listesi",
+    "panel": "Yan panel",
+    "page": "Sayfa",
+    "dialog": "İletişim kutusu",
+    "notice": "Bildirim",
+    "sidebar": "Kenar çubuğu",
+    "toolbar": "Araç çubuğu",
+    "composer": "Yazma",
+    "message_details": "İleti ayrıntıları",
+    "menu": "Menü",
+    "event": "Etkinlik",
+    "contact": "Kişi",
+    "tasks": "Görevler",
+    "file_preview": "Dosya önizlemesi",
+    "settings": "Ayarlar",
+    "admin": "Yönetim"
+  },
+  "plugin_views": {
+    "back": "Geri",
+    "selection_actions": "Seçim işlemleri"
+  },
   "plugin_surfaces": {
     "dropdown_list": "{name} eklentisinden liste",
     "dropdown_list_labelled": "{label}, {name} eklentisinden liste",
@@ -7636,6 +7688,11 @@
     "banners_more": "Diğer başlıklar ({count}): {names}",
     "banners_fewer": "Daha az başlık",
     "opened_by_plugin": "{name} eklentisi tarafından açıldı"
+  },
+  "plugin_data_surfaces": {
+    "dismiss": "Kapat",
+    "copied": "Kopyalandı",
+    "copy_failed": "Panoya kopyalanamadı. Tekrar deneyin."
   },
   "command_palette": {
     "title": "Komut paleti",
@@ -8880,6 +8937,52 @@
   "selectionView": {
     "starred": "Yıldız eklendi",
     "unstarred": "Yıldız kaldırıldı"
+  },
+  "plugin_fields": {
+    "error_required": "Bu alanı doldurun. Ayar boş bırakılamaz.",
+    "error_required_list": "En az bir giriş ekleyin.",
+    "error_number_range": "{min} ile {max} arasında bir sayı girin.",
+    "error_number_min": "{min} veya daha büyük bir sayı girin.",
+    "error_number_max": "En fazla {max} olan bir sayı girin.",
+    "error_number": "Bir sayı girin.",
+    "error_step": "{step} adımlarla bir sayı girin.",
+    "error_email": "“{entry}” bir e-posta adresi değil. ad@example.org gibi yazın.",
+    "error_domain": "“{entry}” bir alan adı değil. https:// ve yol olmadan example.org gibi yazın.",
+    "error_entry_custom": "“{entry}”: {message}",
+    "error_entry_pattern_example": "“{entry}” beklenen biçimde değil. {example} gibi yazın.",
+    "error_entry_pattern": "“{entry}” beklenen biçimde değil. Açıklama neyin gerektiğini söylüyor.",
+    "error_pattern_example": "Bu, beklenen biçimde değil. {example} gibi yazın.",
+    "error_pattern": "Bu, beklenen biçimde değil. Açıklama neyin gerektiğini söylüyor.",
+    "learn_more": "Daha fazla bilgi",
+    "help_label": "“{label}” hakkında daha fazla",
+    "saved": "Kaydedildi",
+    "choose": "Seçin",
+    "remove_entry": "{entry} kaldır",
+    "secret_stored": "Kaydedildi. Değiştirmek için yenisini yazın.",
+    "show_secret": "Göster",
+    "hide_secret": "Gizle"
+  },
+  "plugin_page": {
+    "open": "{name} aç",
+    "details": "Ayrıntılar",
+    "version": "Sürüm",
+    "made_by": "Geliştiren: {author}",
+    "source": "Kaynak",
+    "reset": "Ayarları sıfırla",
+    "reset_description": "Bu sayfadaki her ayarı eklentinin geldiği hâline döndürür.",
+    "reset_button": "Sıfırla",
+    "reset_title": "{name} ayarları sıfırlansın mı?",
+    "reset_message": "Bu eklentinin her ayarı varsayılana döner. Eklentinin kaydettikleri kalır.",
+    "reset_done": "{name} ayarları sıfırlandı",
+    "remove": "Eklentiyi kaldır"
+  },
+  "plugin_safety": {
+    "section_title": "{id} kuralları",
+    "section_description": "Burada yüklü olmayan bir eklenti ekledi. E-postalarınıza hâlâ uygulanıyorlar.",
+    "section_remove": "Kaldır",
+    "section_removed": "{id} kuralları kaldırıldı",
+    "notice_label": "{title}, {plugin} eklentisinden",
+    "uninstall_starts_once": "{name} kapalı. Hesabınızda kurduklarını kaldırmak için verdiğiniz izinlerle bir kez daha başlar."
   },
   "impersonation": {
     "return_notice": "{mailbox} posta kutusunu kimliğe bürünerek açtınız.",

@@ -6,6 +6,15 @@ import { requestPanel, resetPanelRequests } from '@/lib/plugin-sandbox/panel-req
 import { setActionDispatcher } from '@/lib/plugin-sandbox/actions';
 import { deregister, register, type ActivePlugin } from '@/lib/plugin-sandbox/registry';
 import { registerShortcuts } from '@/lib/plugin-sandbox/shortcuts';
+import { awaitCustomDialog, head, resolveHead } from '@/lib/plugin-sandbox/host-dialog';
+import { currentPhoneView, resetPhoneViews } from '@/lib/plugin-sandbox/phone-views';
+import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
+
+/** Gives a fake plugin's background an onAction hook, as a started frame reports it. */
+function withOnAction(pluginId: string) {
+  const entry = getActivePlugin(pluginId) as unknown as { background: Record<string, unknown> };
+  entry.background.initPromise = Promise.resolve({ hooks: ['onAction'], slots: [], shortcuts: [] });
+}
 
 // The plugin side panel of Calendar, Contacts, Files and Settings
 // (app-side-panel): its button, folding, width, the overlay on a narrow
@@ -58,6 +67,7 @@ afterEach(() => {
   cleanup();
   clearOffers();
   resetPanelRequests();
+  resetPhoneViews();
   setActionDispatcher(null);
   vi.unstubAllGlobals();
 });
@@ -165,11 +175,15 @@ describe('app-side-panel', () => {
     expect(requestPanel('p1', 'app-side-panel', 'open', undefined)).toBeNull();
   });
 
-  it('asks the plugin for its dialog on a phone, with the view and what it shows', async () => {
+  it('asks a plugin with an onAction hook for its dialog on a phone, with the view and what it shows', async () => {
     device.isMobile = true;
-    const dispatch = vi.fn().mockResolvedValue(undefined);
+    // The plugin opens its own dialog: that is the panel here, and no view of the host's.
+    const dispatch = vi.fn(async (pluginId: string) => {
+      void awaitCustomDialog({ pluginId, title: 'Assistant', message: '', slot: 'plugin-dialog' });
+    });
     setActionDispatcher(dispatch);
     offerSlots('p1', ['app-side-panel']);
+    withOnAction('p1');
     render(<Harness view="calendar" context={{ selectedCount: 2 }} />);
     // No panel and no toolbar button; the phone header has the button.
     expect(screen.queryByTestId('toolbar')!.childElementCount).toBe(0);
@@ -177,25 +191,52 @@ describe('app-side-panel', () => {
     const phone = screen.getByRole('button', { name: 'plugin_panel_show' });
     expect(screen.getByTestId('phone-header')).toContainElement(phone);
 
-    fireEvent.click(phone);
+    await act(async () => { fireEvent.click(phone); });
     expect(dispatch).toHaveBeenCalledWith('p1', 'app-side-panel', 'open', { view: 'calendar', context: { selectedCount: 2 } });
+    expect(currentPhoneView()).toBeNull();
+    while (head()) resolveHead(null);
 
     // The plugin's own open request goes the same way; the panel stays closed.
     let answer: boolean | null = null;
-    act(() => { answer = requestPanel('p1', 'app-side-panel', 'toggle', undefined); });
+    await act(async () => { answer = requestPanel('p1', 'app-side-panel', 'toggle', undefined); });
     expect(answer).toBe(false);
-    expect(dispatch).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(dispatch).toHaveBeenCalledTimes(2));
     act(() => { answer = requestPanel('p1', 'app-side-panel', 'close', undefined); });
     expect(dispatch).toHaveBeenCalledTimes(2);
+    while (head()) resolveHead(null);
   });
 
-  it('uses the dialog where the view says it has no room (Settings below 1024 px)', () => {
+  it('opens over the whole screen on a phone when the plugin has no onAction hook', async () => {
+    device.isMobile = true;
     const dispatch = vi.fn().mockResolvedValue(undefined);
     setActionDispatcher(dispatch);
     offerSlots('p1', ['app-side-panel']);
+    render(<Harness view="calendar" context={{ selectedCount: 2 }} />);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'plugin_panel_show' })); });
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(currentPhoneView()).toMatchObject({ slot: 'app-side-panel', pluginId: 'p1' });
+  });
+
+  it('opens over the whole screen when the plugin\'s onAction opens no dialog', async () => {
+    device.isMobile = true;
+    const dispatch = vi.fn().mockResolvedValue(undefined);
+    setActionDispatcher(dispatch);
+    offerSlots('p1', ['app-side-panel']);
+    withOnAction('p1');
+    render(<Harness view="calendar" context={{ selectedCount: 2 }} />);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'plugin_panel_show' })); });
+    await waitFor(() => expect(currentPhoneView()).toMatchObject({ slot: 'app-side-panel', pluginId: 'p1' }));
+    expect(dispatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the dialog where the view says it has no room (Settings below 1024 px)', async () => {
+    const dispatch = vi.fn().mockResolvedValue(undefined);
+    setActionDispatcher(dispatch);
+    offerSlots('p1', ['app-side-panel']);
+    withOnAction('p1');
     const { unmount } = render(<Harness dock={false} />);
     expect(screen.getByTestId('toolbar').childElementCount).toBe(0);
-    fireEvent.click(screen.getByRole('button', { name: 'plugin_panel_show' }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'plugin_panel_show' })); });
     expect(dispatch).toHaveBeenCalledWith('p1', 'app-side-panel', 'open', { view: 'settings', context: EVENT_CONTEXT });
     // Leaving the view takes the phone header's button away.
     unmount();
@@ -212,7 +253,7 @@ describe('app-side-panel', () => {
     } as unknown as ActivePlugin);
     try {
       render(<Harness view="calendar" context={{ selectedCount: 1 }} />);
-      await waitFor(() => expect(evaluateShouldShow).toHaveBeenCalledWith('app-side-panel', { view: 'calendar', context: {} }));
+      await waitFor(() => expect(evaluateShouldShow).toHaveBeenCalledWith('app-side-panel', { deviceType: 'desktop', view: 'calendar', context: {} }));
       expect(screen.queryByRole('button')).toBeNull();
       expect(document.querySelector('[data-app-side-panel]')).toBeNull();
       expect(requestPanel('p2', 'app-side-panel', 'open', undefined)).toBeNull();

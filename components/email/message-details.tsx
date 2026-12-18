@@ -17,6 +17,8 @@ import { ReceivedLabelChip } from "./received-label-chip";
 import { RecipientPopover } from "./recipient-popover";
 import { parseSubAddress } from "@/lib/sub-addressing";
 import { useSettingsStore } from "@/stores/settings-store";
+import type { DetailCategory } from "@/lib/plugin-sandbox/detail-rows";
+import { PluginDetailRows, PluginDetailSections, useDetailRowsWanted, usePluginDetailGroups } from "./plugin-detail-rows";
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 type ViewContact = (contact: ContactCard | null, email: string) => void;
@@ -417,12 +419,18 @@ export function MessageDetailsPanel({
   const hasListInfo = !!(listHeaders?.listId || listHeaders?.listUnsubscribe || listHeaders?.listHelp || listHeaders?.listPost);
   const hasAuthSection = !!(auth?.spf || auth?.dkim || auth?.dmarc || auth?.iprev || email.spamScore !== undefined || email.spamLLM);
   const spamLLMTone = email.spamLLM ? spamVerdictTone(email.spamLLM.verdict) : undefined;
+  // Plugins' rows as data (onEmailDetailRows), asked only while a plugin gives some.
+  const detailRowsWanted = useDetailRowsWanted();
+  const pluginGroups = usePluginDetailGroups(email, detailRowsWanted);
 
   // Lets a plugin add rows under an existing category. The plugin's
   // own `shouldShow({ email, category })` decides which category it
   // appears under (or `category === null` for the new bottom section).
-  const categorySlot = (category: string) => (
-    <DetailsCategorySlot email={pluginEmailView} category={category} />
+  const categorySlot = (category: DetailCategory) => (
+    <>
+      <PluginDetailRows groups={pluginGroups} category={category} />
+      <DetailsCategorySlot email={pluginEmailView} category={category} />
+    </>
   );
 
   return (
@@ -669,6 +677,12 @@ export function MessageDetailsPanel({
             {categorySlot("mailing_list")}
           </section>
         )}
+
+        <PluginDetailSections
+          groups={pluginGroups}
+          shown={new Set<DetailCategory>(['recipients_routing', 'message_properties', ...(hasAuthSection ? ['authentication_security' as const] : []), ...(hasIdentifiers ? ['identifiers_threading' as const] : []), ...(hasListInfo ? ['mailing_list' as const] : [])])}
+          heading={(title) => <SectionHeader>{title}</SectionHeader>}
+        />
 
         {/* Plugin-supplied category. Plugins whose shouldShow accepts
             `category === null` render their own titled section here. */}

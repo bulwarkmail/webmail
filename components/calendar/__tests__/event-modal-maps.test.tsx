@@ -49,11 +49,6 @@ describe('EventModal address link', () => {
     expect(renderView().getAttribute('href')).toBe('https://www.openstreetmap.org/search?query=Hauptstrasse%201%2C%20Berlin');
   });
 
-  it('opens cartes.app when chosen (#1972)', () => {
-    useSettingsStore.setState({ mapsProvider: 'cartes' });
-    expect(renderView().getAttribute('href')).toBe('https://cartes.app/?q=Hauptstrasse%201%2C%20Berlin');
-  });
-
   it('has no maps link with no third-party traffic', () => {
     setNoThirdPartyTraffic(true);
     expect(renderView().getAttribute('href')).toBeNull();

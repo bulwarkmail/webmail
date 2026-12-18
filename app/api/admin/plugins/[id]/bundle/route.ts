@@ -59,13 +59,16 @@ export async function GET(
       return new NextResponse(code, { headers });
     }
 
-    // Use the registry's bundleHash as the ETag so the browser can revalidate
-    // cheaply. Cache-Control: no-cache forces revalidation on every request,
-    // but a matching If-None-Match returns 304 with no body.
+    // The registry's bundleHash is the ETag. A URL that names that hash
+    // (bundle-fetch.ts bundleUrl) always means the same bytes, so the browser
+    // keeps it; any other URL is revalidated on every request (a matching
+    // If-None-Match gets 304 with no body). Private: bundles go to signed-in
+    // users only, and the client still asks /api/plugins which may run.
     const etag = plugin.bundleHash ? `"${plugin.bundleHash}"` : undefined;
+    const immutable = !!plugin.bundleHash && request.nextUrl.searchParams.get('v') === plugin.bundleHash;
     const headers: Record<string, string> = {
       'Content-Type': 'application/javascript; charset=utf-8',
-      'Cache-Control': 'private, no-cache, must-revalidate',
+      'Cache-Control': immutable ? 'private, max-age=31536000, immutable' : 'private, no-cache, must-revalidate',
     };
     if (etag) headers['ETag'] = etag;
 

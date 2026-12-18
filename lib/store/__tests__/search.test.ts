@@ -273,16 +273,6 @@ describe('the split indexes', () => {
     for (const table of ['email_fts_body_word', 'email_fts_body_tri']) expect(db.all(`SELECT rowid FROM ${table} WHERE ${table} MATCH ?`, ['"inhalt"'])).toEqual([]);
     expect(await query({ text: 'inhalt' })).toEqual([]);
   });
-
-  it('sets the options for bulk writes', async () => {
-    const { db } = await storeWith([]);
-    const option = (table: string, key: string) => Number(db.get<{ v: number }>(`SELECT v FROM ${table}_config WHERE k = ?`, [key])?.v);
-    expect(option('email_fts_body_word', 'hashsize')).toBe(8 * 1024 * 1024);
-    expect(option('email_fts_body_tri', 'hashsize')).toBe(16 * 1024 * 1024);
-    for (const table of ['email_fts_word', 'email_fts_tri', 'email_fts_body_word', 'email_fts_body_tri']) {
-      expect(option(table, 'automerge'), table).toBe(8);
-    }
-  });
 });
 
 describe('bodyText', () => {

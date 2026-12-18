@@ -171,19 +171,6 @@ describe('Mail after the tour on a phone', () => {
     id, threadId: `t-${id}`, subject: id, receivedAt: '2026-10-31T10:00:00Z', keywords: {}, mailboxIds: { inbox: true },
   }) as unknown as Email;
 
-  it('keeps an open message in view when the window narrows to a phone', () => {
-    device.isMobile = false;
-    const message = unread('m1');
-    useEmailStore.setState({ emails: [message], selectedEmail: message, fetchEmailContent: vi.fn().mockResolvedValue(undefined) } as never);
-    const view = render(<MailApp />);
-    expect(useUIStore.getState().activeView).toBe('list');
-
-    device.isMobile = true;
-    view.rerender(<MailApp />);
-
-    expect(useUIStore.getState().activeView).toBe('viewer');
-  });
-
   it('does not open a message left selected behind the list when Mail is entered again', () => {
     const message = unread('m1');
     useEmailStore.setState({ emails: [message], selectedEmail: message, fetchEmailContent: vi.fn().mockResolvedValue(undefined) } as never);

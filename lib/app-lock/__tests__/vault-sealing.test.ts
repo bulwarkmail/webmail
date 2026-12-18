@@ -114,7 +114,6 @@ import {
   removeVaultPrf,
   rotateVaultKey,
   sealDraft,
-  SealingCodeMissingError,
   sealLocal,
   setVaultPauseForTests,
   upgradeVaultSealing,
@@ -127,6 +126,9 @@ import {
 import { setVaultLockDeadlineForTests, VaultBusyError } from '../vault-lock';
 import { installFakeLocks } from './fake-locks';
 import * as before from './fixtures/vault-before-xwing';
+
+// PBKDF2 at the app's 600,000 rounds takes seconds per PIN; vault.test.ts checks that count.
+vi.mock('../crypto', async (original) => ({ ...(await original<typeof import('../crypto')>()), PBKDF2_ITERATIONS: 1_000 }));
 
 const PIN = 'correct-pin';
 const XWING_DB = `${VAULT_DB}-xwing`;
@@ -417,7 +419,6 @@ describe('a PIN change on this build', () => {
     }
     expect(await readVault()).toEqual(vault);
     expect(await openSealedDrafts(await importLockKey(oldRaw))).toEqual([{ subject: 'X-Wing, before' }]);
-    expect(SealingCodeMissingError).toBeDefined();
   });
 
   it('leaves a row no key opens, and one of a format it doesn\'t know, where they are', async () => {

@@ -586,6 +586,10 @@
       "position": "{more, select, yes {Strana {page} z {pages} alebo viac} other {Strana {page} z {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Predchádzajúce kategórie",
+    "later": "Ďalšie kategórie"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {Vybraná # konverzácia} few {Vybrané # konverzácie} many {Vybraných # konverzácií} other {Vybraných # konverzácií}}",
     "search_count": "{conversations, plural, one {# konverzácia} few {# konverzácie} many {# konverzácií} other {# konverzácií}} ({messages, plural, one {# správa} few {# správy} many {# správ} other {# správ}})",
@@ -7139,6 +7143,8 @@
       "toast_removed": "Doplnok {name} bol odstránený",
       "toast_forced": "Váš správca ponecháva doplnok {name} zapnutý",
       "toast_approval_requested": "Doplnok {name} čaká na schválenie správcom",
+      "toast_approved": "Správca schválil {name}. Zapnite ho, aby ste ho mohli používať.",
+      "toast_approved_turn_on": "Zapnúť",
       "empty_title": "Zatiaľ žiadne doplnky",
       "empty_admin": "Váš správca zatiaľ nepridal žiadne doplnky.",
       "empty_uploads": "Začnite inštaláciou doplnku zo súboru ZIP.",
@@ -7179,7 +7185,11 @@
       "forward_remove": "Odstrániť",
       "forward_remove_label": "Prestať preposielať na {address}",
       "disconnect": "Odpojiť",
-      "disconnect_failed": "{label} sa nepodarilo odpojiť"
+      "disconnect_failed": "{label} sa nepodarilo odpojiť",
+      "install_needs_version": "Tento doplnok potrebuje Bulwark {required} alebo novší. Toto je Bulwark {current}: požiadajte správcu o aktualizáciu alebo nainštalujte staršiu verziu doplnku.",
+      "install_storage": "Tento prehliadač nemohol doplnok uložiť ({details}). Uvoľnite miesto na disku alebo povoľte tejto stránke ukladať údaje a skúste to znova.",
+      "toast_updated": "{name} aktualizovaný na {version}",
+      "toast_updated_off": "{name} {version} je nainštalovaný a zostáva vypnutý. Zapnite ho, aby ste povolili, čo potrebuje."
     },
     "consent": {
       "title": "Povoliť doplnku {name} tieto akcie?",
@@ -7187,7 +7197,9 @@
       "high_risk_note": "Označené položky dávajú doplnku prístup k obsahu vašej pošty alebo mu umožňujú posielať údaje inam. Povoľte ich len doplnkom, ktorým dôverujete.",
       "revoke_hint": "Doplnok môžete kedykoľvek vypnúť alebo odstrániť v Nastaveniach.",
       "deny": "Nepovoliť",
-      "allow": "Povoliť"
+      "allow": "Povoliť",
+      "update_title": "{name} {version} žiada o viac",
+      "update_intro": "Nová verzia potrebuje aj oprávnenia nižšie. Bez nich zostane vypnutá, kým ju nezapnete."
     },
     "permissions": {
       "none": "Nepotrebuje žiadne zvláštne oprávnenia.",
@@ -7339,6 +7351,10 @@
       "http_post": {
         "title": "Používať server webmailu vo vašom mene",
         "body": "Volá tieto koncové body servera s vaším prihlásením:"
+      },
+      "translate": {
+        "title": "Prekladať text cez tento server",
+        "body": "Odosielať text správ, ktoré prekladáte, do prekladovej služby, ktorú pre tento server nastavil správca."
       },
       "http_fetch": {
         "title": "Pripájať sa k iným webom",
@@ -7496,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "Od doplnku {name}",
+      "together_title": "Odoslať túto správu?",
+      "together_send": "Odoslať",
       "ok": "OK",
       "submit": "Odoslať",
       "confirm": "Potvrdiť",
@@ -7504,6 +7522,7 @@
       "turn_off": "Vypnúť {name}",
       "plugin_menu": "Možnosti pre {name}",
       "password_note": "Tento formulár pochádza z doplnku {name}, nie z webmailu. Heslo zadajte, len ak tomuto doplnku dôverujete.",
+      "validate_failed": "Doplnok to nemohol overiť. Skúste to znova.",
       "toast_auto_disabled": "{name} bol vypnutý, pretože opakovane zlyhával."
     },
     "connect": {
@@ -7536,6 +7555,10 @@
       "error_server": "Zadajte adresu servera, napríklad https://cloud.example.com",
       "error_save": "Uloženie zlyhalo: {error}"
     }
+  },
+  "plugin_actions": {
+    "section": "Akcie doplnkov",
+    "not_ready": "{name} ešte nie je pripravený. Skúste to o chvíľu znova."
   },
   "send_guards": {
     "not_running": "Neodoslané. Kontrola, ktorú vyžaduje vaša organizácia, práve nebeží. Skúste to o chvíľu znova.",
@@ -7629,6 +7652,35 @@
     "not_available_description": "Doplnok, ktorý ju pridal, je vypnutý alebo už nie je nainštalovaný.",
     "back_to_mail": "Späť na poštu"
   },
+  "plugin_frames": {
+    "could_not_show": "{name} sa nepodarilo zobraziť",
+    "retry": "Skúsiť znova",
+    "frame_name": "{name}: {what}",
+    "banner": "Banner",
+    "message_banner": "Banner správy",
+    "message_footer": "Pod správou",
+    "list_banner": "Nad zoznamom správ",
+    "empty_list": "Prázdny zoznam správ",
+    "panel": "Bočný panel",
+    "page": "Stránka",
+    "dialog": "Dialógové okno",
+    "notice": "Oznámenie",
+    "sidebar": "Bočný panel",
+    "toolbar": "Panel nástrojov",
+    "composer": "Písanie správy",
+    "message_details": "Podrobnosti správy",
+    "menu": "Ponuka",
+    "event": "Udalosť",
+    "contact": "Kontakt",
+    "tasks": "Úlohy",
+    "file_preview": "Náhľad súboru",
+    "settings": "Nastavenia",
+    "admin": "Správa systému"
+  },
+  "plugin_views": {
+    "back": "Späť",
+    "selection_actions": "Akcie s výberom"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Zoznam od doplnku {name}",
     "dropdown_list_labelled": "{label}, zoznam od doplnku {name}",
@@ -7636,6 +7688,11 @@
     "banners_more": "Ďalšie bannery ({count}): {names}",
     "banners_fewer": "Menej bannerov",
     "opened_by_plugin": "Otvorené doplnkom {name}"
+  },
+  "plugin_data_surfaces": {
+    "dismiss": "Zavrieť",
+    "copied": "Skopírované",
+    "copy_failed": "Do schránky sa nepodarilo kopírovať. Skúste to znova."
   },
   "command_palette": {
     "title": "Paleta príkazov",
@@ -8880,6 +8937,52 @@
   "selectionView": {
     "starred": "Označené hviezdičkou",
     "unstarred": "Hviezdička odstránená"
+  },
+  "plugin_fields": {
+    "error_required": "Vyplňte toto pole. Nastavenie nesmie byť prázdne.",
+    "error_required_list": "Pridajte aspoň jednu položku.",
+    "error_number_range": "Zadajte číslo od {min} do {max}.",
+    "error_number_min": "Zadajte číslo {min} alebo vyššie.",
+    "error_number_max": "Zadajte číslo najviac {max}.",
+    "error_number": "Zadajte číslo.",
+    "error_step": "Zadajte číslo v krokoch po {step}.",
+    "error_email": "„{entry}“ nie je e-mailová adresa. Napíšte ju ako meno@example.org.",
+    "error_domain": "„{entry}“ nie je doména. Napíšte ju ako example.org, bez https:// a bez cesty.",
+    "error_entry_custom": "„{entry}“: {message}",
+    "error_entry_pattern_example": "„{entry}“ nemá očakávaný tvar. Napíšte ho ako {example}.",
+    "error_entry_pattern": "„{entry}“ nemá očakávaný tvar. Popis hovorí, čo je potrebné.",
+    "error_pattern_example": "Hodnota nemá očakávaný tvar. Napíšte ju ako {example}.",
+    "error_pattern": "Hodnota nemá očakávaný tvar. Popis hovorí, čo je potrebné.",
+    "learn_more": "Ďalšie informácie",
+    "help_label": "Viac o „{label}“",
+    "saved": "Uložené",
+    "choose": "Vyberte",
+    "remove_entry": "Odstrániť {entry}",
+    "secret_stored": "Uložené. Na nahradenie napíšte novú hodnotu.",
+    "show_secret": "Zobraziť",
+    "hide_secret": "Skryť"
+  },
+  "plugin_page": {
+    "open": "Otvoriť {name}",
+    "details": "Podrobnosti",
+    "version": "Verzia",
+    "made_by": "Od {author}",
+    "source": "Pôvod",
+    "reset": "Obnoviť nastavenia",
+    "reset_description": "Vráti všetky nastavenia na tejto stránke do stavu, v akom doplnok prišiel.",
+    "reset_button": "Obnoviť",
+    "reset_title": "Obnoviť nastavenia doplnku {name}?",
+    "reset_message": "Každé nastavenie tohto doplnku sa vráti na predvolenú hodnotu. Čo doplnok uložil, zostane.",
+    "reset_done": "Nastavenia doplnku {name} boli obnovené",
+    "remove": "Odstrániť doplnok"
+  },
+  "plugin_safety": {
+    "section_title": "Pravidlá z {id}",
+    "section_description": "Pridal ich doplnok, ktorý tu nie je nainštalovaný. Na vašu poštu sa stále uplatňujú.",
+    "section_remove": "Odstrániť",
+    "section_removed": "Pravidlá z {id} odstránené",
+    "notice_label": "{title}, od {plugin}",
+    "uninstall_starts_once": "{name} je vypnutý. Spustí sa ešte raz s oprávneniami, ktoré ste mu dali, aby odstránil, čo vo vašom účte nastavil."
   },
   "impersonation": {
     "return_notice": "Schránku {mailbox} ste otvorili cez zosobnenie.",

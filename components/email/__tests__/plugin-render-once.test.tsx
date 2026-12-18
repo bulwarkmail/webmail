@@ -110,6 +110,17 @@ describe('usePluginRenderedBody', () => {
     expect(result.current.text).toBe('Decrypted');
   });
 
+  // The question carries the whole body to each plugin; it used to go out in
+  // the commit that drew the message, before the body was painted.
+  it('asks once the host\'s body has been drawn, not in the render that shows it', async () => {
+    const handler = renders();
+    const { result } = renderHook(() => usePluginRenderedBody(message()));
+    await act(async () => {});
+    expect(handler).not.toHaveBeenCalled();
+    await waitFor(() => expect(handler).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(result.current.text).toBe('Decrypted'));
+  });
+
   it('runs it again for an asked-for render, and for another message', async () => {
     const handler = renders();
     const { rerender } = renderHook(({ email }) => usePluginRenderedBody(email), { initialProps: { email: message() } });
@@ -118,6 +129,17 @@ describe('usePluginRenderedBody', () => {
     await waitFor(() => expect(handler).toHaveBeenCalledTimes(2));
     rerender({ email: message({ id: 'e2', blobId: 'b2' }) });
     await waitFor(() => expect(handler).toHaveBeenCalledTimes(3));
+  });
+
+  it('runs a render hook that registers after the message opened', async () => {
+    // Another plugin's hook is there first; this one starts late.
+    renderHooks.onRenderEmailBody.register('translate', (async (body: unknown) => body) as never);
+    const { result } = renderHook(() => usePluginRenderedBody(message()));
+    await act(async () => {});
+    expect(result.current.text).toBeNull();
+    const handler = renders();
+    await waitFor(() => expect(handler).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(result.current.text).toBe('Decrypted'));
   });
 
   it('says when the plugin wants external content off', async () => {

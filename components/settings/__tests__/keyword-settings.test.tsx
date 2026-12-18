@@ -64,34 +64,6 @@ describe('KeywordSettings', () => {
     expect(screen.queryByText('empty')).toBeNull();
   });
 
-  it('renders add keyword button', () => {
-    render(<KeywordSettings />);
-    expect(screen.getByText('add_keyword')).toBeInTheDocument();
-  });
-
-  it('shows add form when add button clicked', () => {
-    render(<KeywordSettings />);
-    fireEvent.click(screen.getByText('add_keyword'));
-    expect(screen.getByPlaceholderText('label_placeholder')).toBeInTheDocument();
-    // Cancel and save buttons should appear
-    expect(screen.getByText('cancel')).toBeInTheDocument();
-    expect(screen.getByText('add')).toBeInTheDocument();
-  });
-
-  it('adds a new keyword through the form', () => {
-    render(<KeywordSettings />);
-    fireEvent.click(screen.getByText('add_keyword'));
-
-    const input = screen.getByPlaceholderText('label_placeholder');
-    fireEvent.change(input, { target: { value: 'Important' } });
-    fireEvent.click(screen.getByText('add'));
-
-    const keywords = useSettingsStore.getState().emailKeywords;
-    expect(keywords).toHaveLength(DEFAULT_KEYWORDS.length + 1);
-    expect(keywords[keywords.length - 1].label).toBe('Important');
-    expect(keywords[keywords.length - 1].id).toBe('important');
-  });
-
   it('prevents adding a tag with a name that is already used', () => {
     render(<KeywordSettings />);
     fireEvent.click(screen.getByText('add_keyword'));
@@ -136,16 +108,6 @@ describe('KeywordSettings', () => {
     expect(deletes[0].className).toContain('h-8 w-8');
   });
 
-  it('shows edit form when edit button clicked', () => {
-    render(<KeywordSettings />);
-    const editButtons = screen.getAllByTitle('edit');
-    fireEvent.click(editButtons[0]); // edit first keyword (Red)
-
-    const input = screen.getByDisplayValue('Red');
-    expect(input).toBeInTheDocument();
-    expect(screen.getByText('save')).toBeInTheDocument();
-  });
-
   it('updates keyword label through edit form', () => {
     render(<KeywordSettings />);
     const editButtons = screen.getAllByTitle('edit');
@@ -168,6 +130,7 @@ describe('KeywordSettings', () => {
     fireEvent.click(screen.getByText('add'));
 
     const keywords = useSettingsStore.getState().emailKeywords;
+    expect(keywords).toHaveLength(DEFAULT_KEYWORDS.length + 1);
     const added = keywords[keywords.length - 1];
     expect(added.id).toBe('my-custom-tag');
     expect(added.label).toBe('My Custom Tag!');
@@ -342,7 +305,7 @@ describe('KeywordSettings unrecognized tags', () => {
     expect(screen.getByText('$label:q3-invoices')).toBeInTheDocument();
   });
 
-  it('adds the tag under the keyword the messages already carry', async () => {
+  it('adds the tag under the keyword the messages already carry, and drops its row from the list', async () => {
     discoverKeywords.mockResolvedValue({
       keywords: { '$label:q3-invoices': 7 },
       scanned: 9,
@@ -358,6 +321,10 @@ describe('KeywordSettings unrecognized tags', () => {
     expect(useSettingsStore.getState().emailKeywords).toContainEqual(
       expect.objectContaining({ id: 'q3-invoices', label: 'Q3 Invoices' }),
     );
+    // The name field belongs to the unrecognized row alone - the tag itself is
+    // now in the list above, where it is named by a badge rather than an input.
+    expect(screen.queryByDisplayValue('Q3 Invoices')).not.toBeInTheDocument();
+    expect(screen.getByText('unrecognized.none')).toBeInTheDocument();
   });
 
   it('keeps the id when the proposed name is edited first', async () => {
@@ -376,25 +343,6 @@ describe('KeywordSettings unrecognized tags', () => {
     expect(useSettingsStore.getState().emailKeywords).toContainEqual(
       expect.objectContaining({ id: 'q3-invoices', label: 'Invoices' }),
     );
-  });
-
-  it('drops a row from the list once its tag is defined', async () => {
-    discoverKeywords.mockResolvedValue({
-      keywords: { '$label:q3-invoices': 7 },
-      scanned: 9,
-      total: 9,
-      complete: true,
-    });
-    render(<KeywordSettings />);
-    await scan();
-    await screen.findByDisplayValue('Q3 Invoices');
-
-    fireEvent.click(screen.getAllByText('add').slice(-1)[0]);
-
-    // The name field belongs to the unrecognized row alone - the tag itself is
-    // now in the list above, where it is named by a badge rather than an input.
-    expect(screen.queryByDisplayValue('Q3 Invoices')).not.toBeInTheDocument();
-    expect(screen.getByText('unrecognized.none')).toBeInTheDocument();
   });
 
   it('adds every found tag at once', async () => {

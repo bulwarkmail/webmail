@@ -1,6 +1,7 @@
 import type { Email } from "@/lib/jmap/types";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { emailToReadView } from "@/lib/plugin-projection";
+import { afterPaint } from "@/lib/plugin-sandbox/frame-start-queue";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { NO_SELECTION } from "@/stores/email/row-patches";
 import type { EmailStore, ListRow, StoreGet, StoreSet } from "@/stores/email/types";
@@ -30,14 +31,48 @@ export function announceOpenEmail(email: Email | null): void {
   if (announcedEmailId !== null && email?.id !== announcedEmailId) {
     const closing = announcedEmailId;
     announcedEmailId = null;
-    // Plain data only: handlers in a sandbox get a copy, and the raw store
-    // object carries fields no plugin permission covers.
-    if (emailHooks.onEmailClose.size > 0) emailHooks.onEmailClose.emitSync({ emailId: closing });
+    if (pendingOpen) {
+      // Closed before the plugins heard it open: they hear neither.
+      pendingOpen.cancel();
+      pendingOpen = null;
+    } else if (emailHooks.onEmailClose.size > 0) {
+      // Plain data only: handlers in a sandbox get a copy, and the raw store
+      // object carries fields no plugin permission covers.
+      emailHooks.onEmailClose.emitSync({ emailId: closing });
+    }
   }
   if (!email || email.id === announcedEmailId || email === openingRow) return;
   if (!selectingEmail && !email.bodyValues) return;
   announcedEmailId = email.id;
-  if (emailHooks.onEmailOpen.size > 0) emailHooks.onEmailOpen.emitSync(emailToReadView(email));
+  if (emailHooks.onEmailOpen.size === 0) return;
+  // After the body has been drawn: the message's view goes to every plugin
+  // with the hook (a copy each, made on this thread), which used to happen
+  // in the click's own task, before the reader rendered.
+  const open: PendingOpen = { emailId: email.id, email, cancel: () => {} };
+  open.cancel = afterPaint(() => deliverOpen(open));
+  pendingOpen = open;
+}
+
+interface PendingOpen { emailId: string; email: Email; cancel: () => void }
+/** An onEmailOpen waiting for the body to be drawn. */
+let pendingOpen: PendingOpen | null = null;
+
+function deliverOpen(open: PendingOpen): void {
+  if (pendingOpen !== open) return;
+  pendingOpen = null;
+  if (announcedEmailId === open.emailId && emailHooks.onEmailOpen.size > 0) emailHooks.onEmailOpen.emitSync(emailToReadView(open.email));
+}
+
+/** Deliver a waiting onEmailOpen now (tests; what the paint does). */
+export function flushOpenAnnouncement(): void {
+  if (!pendingOpen) return;
+  pendingOpen.cancel();
+  deliverOpen(pendingOpen);
+}
+
+/** Whether plugins are about to hear onEmailOpen for this message (loader.ts: a plugin starting now gets it from there). */
+export function openAnnouncementPending(emailId: string): boolean {
+  return pendingOpen?.emailId === emailId;
 }
 
 export function createSelectionSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'selectEmail' | 'beginOpenEmail' | 'finishOpenEmail' | 'abandonOpenEmail' | 'toggleEmailSelection' | 'setListRows' | 'selectRangeEmails' | 'extendSelection' | 'selectAllEmails' | 'clearSelection'> {

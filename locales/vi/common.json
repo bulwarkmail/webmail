@@ -586,6 +586,10 @@
       "position": "{more, select, yes {Trang {page} trong số {pages} trở lên} other {Trang {page} trong số {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Danh mục trước",
+    "later": "Thêm danh mục"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, other {Đã chọn # cuộc trò chuyện}}",
     "search_count": "{conversations, plural, other {# cuộc trò chuyện}} ({messages, plural, other {# thư}})",
@@ -7151,6 +7155,8 @@
       "toast_removed": "{name} đã bị xóa",
       "toast_forced": "Quản trị viên của bạn luôn bật {name}",
       "toast_approval_requested": "{name} đang chờ quản trị viên của bạn phê duyệt",
+      "toast_approved": "Quản trị viên đã duyệt {name}. Bật lên để sử dụng.",
+      "toast_approved_turn_on": "Bật",
       "empty_title": "Chưa có plugin nào",
       "empty_admin": "Quản trị viên của bạn chưa thêm bất kỳ plugin nào.",
       "empty_uploads": "Cài đặt plugin từ tệp ZIP để bắt đầu.",
@@ -7191,7 +7197,11 @@
       "forward_remove": "Xóa",
       "forward_remove_label": "Dừng chuyển tiếp tới {address}",
       "disconnect": "Ngắt kết nối",
-      "disconnect_failed": "Không thể ngắt kết nối {label}"
+      "disconnect_failed": "Không thể ngắt kết nối {label}",
+      "install_needs_version": "Plugin này cần Bulwark {required} trở lên. Đây là Bulwark {current}: hãy nhờ quản trị viên cập nhật, hoặc cài phiên bản cũ hơn của plugin.",
+      "install_storage": "Trình duyệt này không lưu được plugin ({details}). Hãy giải phóng dung lượng hoặc cho phép trang này lưu dữ liệu, rồi thử lại.",
+      "toast_updated": "Đã cập nhật {name} lên {version}",
+      "toast_updated_off": "{name} {version} đã được cài và vẫn tắt. Bật nó lên để cho phép những gì nó yêu cầu."
     },
     "consent": {
       "title": "Cho phép {name} thực hiện việc này?",
@@ -7199,7 +7209,9 @@
       "high_risk_note": "Các mục được đánh dấu cung cấp cho plugin quyền truy cập vào nội dung thư của bạn hoặc cho phép plugin gửi dữ liệu đi nơi khác. Chỉ cho phép chúng đối với các plugin mà bạn tin tưởng.",
       "revoke_hint": "Bạn có thể tắt hoặc xóa plugin này trong Cài đặt bất kỳ lúc nào.",
       "deny": "Không cho phép",
-      "allow": "Cho phép"
+      "allow": "Cho phép",
+      "update_title": "{name} {version} yêu cầu thêm quyền",
+      "update_intro": "Phiên bản mới cũng cần các quyền bên dưới. Không có chúng, plugin vẫn tắt cho đến khi bạn bật."
     },
     "permissions": {
       "none": "Nó không cần sự cho phép đặc biệt.",
@@ -7351,6 +7363,10 @@
       "http_post": {
         "title": "Sử dụng máy chủ webmail cho bạn",
         "body": "Gọi các điểm cuối máy chủ này bằng thông tin đăng nhập của bạn:"
+      },
+      "translate": {
+        "title": "Dịch văn bản qua máy chủ này",
+        "body": "Gửi nội dung các thư bạn dịch tới dịch vụ dịch thuật mà quản trị viên đã thiết lập cho máy chủ này."
       },
       "http_fetch": {
         "title": "Kết nối với các trang web khác",
@@ -7508,6 +7524,8 @@
     },
     "dialog": {
       "from_plugin": "Từ plugin {name}",
+      "together_title": "Gửi thư này?",
+      "together_send": "Gửi",
       "ok": "OK",
       "submit": "Gửi",
       "confirm": "Xác nhận",
@@ -7516,6 +7534,7 @@
       "turn_off": "Tắt {name}",
       "plugin_menu": "Tùy chọn cho {name}",
       "password_note": "Biểu mẫu này do plugin {name} cung cấp, không phải webmail. Chỉ nhập mật khẩu nếu bạn tin tưởng plugin này.",
+      "validate_failed": "Plugin không kiểm tra được. Hãy thử lại.",
       "toast_auto_disabled": "Đã tắt {name} vì plugin liên tục gặp lỗi."
     },
     "connect": {
@@ -7548,6 +7567,10 @@
       "error_server": "Nhập địa chỉ của máy chủ, ví dụ https://cloud.example.com",
       "error_save": "Không thể lưu: {error}"
     }
+  },
+  "plugin_actions": {
+    "section": "Thao tác của plugin",
+    "not_ready": "{name} chưa sẵn sàng. Hãy thử lại sau giây lát."
   },
   "send_guards": {
     "not_running": "Chưa gửi. Một bước kiểm tra mà tổ chức của bạn yêu cầu hiện không chạy. Hãy thử lại sau giây lát.",
@@ -7641,6 +7664,35 @@
     "not_available_description": "Plugin đã thêm nó đã bị tắt hoặc không còn được cài đặt.",
     "back_to_mail": "Quay lại thư"
   },
+  "plugin_frames": {
+    "could_not_show": "Không thể hiển thị {name}",
+    "retry": "Thử lại",
+    "frame_name": "{name}: {what}",
+    "banner": "Biểu ngữ",
+    "message_banner": "Biểu ngữ thư",
+    "message_footer": "Bên dưới thư",
+    "list_banner": "Phía trên danh sách thư",
+    "empty_list": "Danh sách thư trống",
+    "panel": "Bảng bên",
+    "page": "Trang",
+    "dialog": "Hộp thoại",
+    "notice": "Thông báo",
+    "sidebar": "Thanh bên",
+    "toolbar": "Thanh công cụ",
+    "composer": "Soạn thư",
+    "message_details": "Chi tiết thư",
+    "menu": "Menu",
+    "event": "Sự kiện",
+    "contact": "Liên hệ",
+    "tasks": "Công việc",
+    "file_preview": "Xem trước tệp",
+    "settings": "Cài đặt",
+    "admin": "Quản trị"
+  },
+  "plugin_views": {
+    "back": "Quay lại",
+    "selection_actions": "Thao tác với vùng chọn"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Danh sách từ plugin {name}",
     "dropdown_list_labelled": "{label}, danh sách từ plugin {name}",
@@ -7648,6 +7700,11 @@
     "banners_more": "Thêm biểu ngữ ({count}): {names}",
     "banners_fewer": "Bớt biểu ngữ",
     "opened_by_plugin": "Được mở bởi plugin {name}"
+  },
+  "plugin_data_surfaces": {
+    "dismiss": "Bỏ qua",
+    "copied": "Đã sao chép",
+    "copy_failed": "Không sao chép được vào bộ nhớ tạm. Hãy thử lại."
   },
   "command_palette": {
     "title": "Bảng lệnh",
@@ -8892,6 +8949,52 @@
   "selectionView": {
     "starred": "Đã gắn dấu sao",
     "unstarred": "Đã bỏ dấu sao"
+  },
+  "plugin_fields": {
+    "error_required": "Hãy điền ô này. Cài đặt này không được để trống.",
+    "error_required_list": "Thêm ít nhất một mục.",
+    "error_number_range": "Nhập một số từ {min} đến {max}.",
+    "error_number_min": "Nhập một số từ {min} trở lên.",
+    "error_number_max": "Nhập một số tối đa {max}.",
+    "error_number": "Nhập một số.",
+    "error_step": "Nhập một số theo bước {step}.",
+    "error_email": "“{entry}” không phải địa chỉ email. Viết theo dạng name@example.org.",
+    "error_domain": "“{entry}” không phải tên miền. Viết theo dạng example.org, không có https:// hay đường dẫn.",
+    "error_entry_custom": "“{entry}”: {message}",
+    "error_entry_pattern_example": "“{entry}” không đúng dạng mong đợi. Viết theo dạng {example}.",
+    "error_entry_pattern": "“{entry}” không đúng dạng mong đợi. Phần mô tả cho biết cần gì.",
+    "error_pattern_example": "Giá trị không đúng dạng mong đợi. Viết theo dạng {example}.",
+    "error_pattern": "Giá trị không đúng dạng mong đợi. Phần mô tả cho biết cần gì.",
+    "learn_more": "Tìm hiểu thêm",
+    "help_label": "Thêm về “{label}”",
+    "saved": "Đã lưu",
+    "choose": "Chọn",
+    "remove_entry": "Xóa {entry}",
+    "secret_stored": "Đã lưu. Nhập giá trị mới để thay thế.",
+    "show_secret": "Hiện",
+    "hide_secret": "Ẩn"
+  },
+  "plugin_page": {
+    "open": "Mở {name}",
+    "details": "Chi tiết",
+    "version": "Phiên bản",
+    "made_by": "Của {author}",
+    "source": "Nguồn",
+    "reset": "Đặt lại cài đặt",
+    "reset_description": "Đưa mọi cài đặt trên trang này về như lúc plugin được cài.",
+    "reset_button": "Đặt lại",
+    "reset_title": "Đặt lại cài đặt của {name}?",
+    "reset_message": "Mọi cài đặt của plugin này trở về mặc định. Dữ liệu plugin đã lưu vẫn còn.",
+    "reset_done": "Đã đặt lại cài đặt của {name}",
+    "remove": "Gỡ plugin"
+  },
+  "plugin_safety": {
+    "section_title": "Quy tắc từ {id}",
+    "section_description": "Do một plugin chưa được cài ở đây thêm vào. Chúng vẫn áp dụng cho thư của bạn.",
+    "section_remove": "Gỡ bỏ",
+    "section_removed": "Đã gỡ quy tắc từ {id}",
+    "notice_label": "{title}, từ {plugin}",
+    "uninstall_starts_once": "{name} đang tắt. Nó sẽ chạy thêm một lần với các quyền bạn đã cấp để gỡ những gì nó đã thiết lập trong tài khoản của bạn."
   },
   "impersonation": {
     "return_notice": "Bạn đã mở {mailbox} bằng cách mạo danh.",

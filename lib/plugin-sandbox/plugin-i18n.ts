@@ -62,11 +62,34 @@ export function interpolate(text: string, vars?: Record<string, string | number>
   return out;
 }
 
+/** Keys a plugin's translations (manifest `locales`) give its own name and description under. */
+export const NAME_KEY = 'plugin.name';
+export const DESCRIPTION_KEY = 'plugin.description';
+
+function translated(tables: LocaleTables | undefined, locale: string, keys: string[]): string | undefined {
+  if (!tables) return undefined;
+  // Language before key: a French entry under the English name wins over `plugin.name` in English.
+  for (const loc of localeChain(locale)) {
+    const table = findTable(tables, loc);
+    for (const key of keys) {
+      const value = key ? table?.[key] : undefined;
+      if (typeof value === 'string' && value.trim()) return value.trim();
+    }
+  }
+  return undefined;
+}
+
 /**
- * A plugin's name in `locale`, for its entry in Settings: the entry its own
- * translations (manifest `locales`) have under the name, like a
- * `settingsSchema` label, else the name as it is.
+ * A plugin's name in `locale`: its translations' `plugin.name`, else the entry
+ * they have under the English name (like a `settingsSchema` label), else the
+ * manifest's name as it is. Hosts and directories that don't know the keys
+ * show the manifest's name.
  */
 export function pluginName(plugin: { name: string; locales?: LocaleTables }, locale: string): string {
-  return (plugin.locales && lookup(plugin.locales, locale, plugin.name)?.trim()) || plugin.name;
+  return translated(plugin.locales, locale, [NAME_KEY, plugin.name]) || plugin.name;
+}
+
+/** A plugin's description in `locale`, the same way as its name (`plugin.description`). */
+export function pluginDescription(plugin: { description?: string; locales?: LocaleTables }, locale: string): string {
+  return translated(plugin.locales, locale, [DESCRIPTION_KEY, plugin.description ?? '']) || (plugin.description ?? '');
 }

@@ -11,7 +11,11 @@ vi.mock('@/lib/admin/session', async () => {
 });
 vi.mock('@/lib/stalwart/credentials', () => ({ getStalwartCredentials: async () => ({ username: 'alice@example.org' }) }));
 vi.mock('@/lib/admin/plugin-registry', () => ({
-  getPlugin: async () => ({ id: 'paperless', configSchema: { serverUrl: { type: 'string' }, apiToken: { type: 'secret' } } }),
+  getPlugin: async () => ({
+    id: 'paperless',
+    configSchema: { serverUrl: { type: 'string' }, apiToken: { type: 'secret' }, helpUrl: { type: 'string' } },
+    credentials: { paperless: { scope: 'admin', inject: { type: 'header', name: 'Authorization', prefix: 'Token ' }, secretKey: 'apiToken', originKey: 'serverUrl' } },
+  }),
 }));
 vi.mock('@/lib/admin/plugin-dev', () => ({ getDevPlugin: async () => null }));
 vi.mock('@/lib/admin/plugin-config', () => ({
@@ -19,13 +23,14 @@ vi.mock('@/lib/admin/plugin-config', () => ({
   setPluginConfig: vi.fn(), deletePluginConfigKey: vi.fn(),
 }));
 
-import { GET } from '../route';
+import { GET, PUT } from '../route';
+import { setPluginConfig } from '@/lib/admin/plugin-config';
 
 function get(query = '') {
   return GET(new NextRequest(`http://localhost/api/admin/plugins/paperless/config${query}`), { params: Promise.resolve({ id: 'paperless' }) });
 }
 
-beforeEach(() => { admin = true; });
+beforeEach(() => { admin = true; vi.mocked(setPluginConfig).mockClear(); delete process.env.PLUGIN_PROXY_PRIVATE_ORIGINS; });
 
 describe('GET plugin config', () => {
   it('gives an admin every field', async () => {
@@ -39,5 +44,48 @@ describe('GET plugin config', () => {
   it('gives a user only the fields that aren\'t secrets', async () => {
     admin = false;
     expect(await (await get()).json()).toEqual({ serverUrl: 'https://paperless.example.org' });
+  });
+});
+
+function put(key: string, value: unknown) {
+  return PUT(new NextRequest('http://localhost/api/admin/plugins/paperless/config', {
+    method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key, value }),
+  }), { params: Promise.resolve({ id: 'paperless' }) });
+}
+
+describe('PUT plugin config: the server of a credential', () => {
+  it('refuses an http address the proxy could never reach, and says how to allow it', async () => {
+    const res = await put('serverUrl', 'http://192.168.1.20:8000');
+    expect(res.status).toBe(400);
+    const { error } = await res.json();
+    expect(error).toContain('https');
+    expect(error).toContain('PLUGIN_PROXY_PRIVATE_ORIGINS');
+    expect(error).toContain('http://192.168.1.20:8000');
+    expect(setPluginConfig).not.toHaveBeenCalled();
+  });
+
+  it('refuses an address that is not one', async () => {
+    const res = await put('serverUrl', 'paperless.example.org');
+    expect(res.status).toBe(400);
+    expect(setPluginConfig).not.toHaveBeenCalled();
+  });
+
+  it('stores an https address', async () => {
+    const res = await put('serverUrl', 'https://paperless.example.org');
+    expect(res.status).toBe(200);
+    expect(setPluginConfig).toHaveBeenCalledWith('paperless', 'serverUrl', 'https://paperless.example.org', 'plain');
+  });
+
+  it('stores an http address the admin listed in PLUGIN_PROXY_PRIVATE_ORIGINS', async () => {
+    process.env.PLUGIN_PROXY_PRIVATE_ORIGINS = 'http://paperless.lan:8000';
+    const res = await put('serverUrl', 'http://paperless.lan:8000/');
+    expect(res.status).toBe(200);
+    expect(setPluginConfig).toHaveBeenCalled();
+  });
+
+  it('leaves fields that are no credential\'s server alone', async () => {
+    const res = await put('helpUrl', 'http://intranet.lan/help');
+    expect(res.status).toBe(200);
+    expect(setPluginConfig).toHaveBeenCalled();
   });
 });

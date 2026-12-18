@@ -101,7 +101,6 @@ describe('what an account keeps', () => {
     expect(toggle.getAttribute('aria-checked')).toBe('false');
     expect(toggle.closest('[inert]')).not.toBeNull();
     expect(screen.queryByText('attachment_cap_label')).toBeNull();
-    fireEvent.click(toggle);
   });
 
   it('caps the size choice', () => {

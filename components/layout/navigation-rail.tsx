@@ -34,7 +34,8 @@ import { useRailOverflow } from "@/hooks/use-rail-overflow";
 import { type NavItem, type RailItemId } from "@/components/layout/navigation-rail/rail-items";
 import { renderRailFooter } from "@/components/layout/navigation-rail/rail-footer";
 import { renderRailEntries } from "@/components/layout/navigation-rail/rail-entries";
-import { renderPhoneTabBar } from "@/components/layout/navigation-rail/tab-bar";
+import { renderPhoneTabBar, tabBarFit } from "@/components/layout/navigation-rail/tab-bar";
+import { isPluginPageActive } from "@/hooks/use-plugin-pages";
 import { moreMenuEntries } from "@/components/layout/navigation-rail/more-entries";
 
 interface NavigationRailProps {
@@ -109,8 +110,10 @@ export function NavigationRail({
   useEffect(() => {
     const bar = tabBarScrollRef.current;
     if (!bar || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => setTabBarWidth(bar.clientWidth));
-    observer.observe(bar);
+    // The whole bar, Settings included: what fits decides what goes into More.
+    const nav = bar.parentElement ?? bar;
+    const observer = new ResizeObserver(() => setTabBarWidth(nav.clientWidth));
+    observer.observe(nav);
     return () => observer.disconnect();
   }, [orientation]);
   const router = useRouter();
@@ -222,8 +225,26 @@ export function NavigationRail({
     ...(sidebarAppsEnabled && onManageApps ? ["add-app"] : []),
   ];
   const { navRef: railNavRef, shown: railShown } = useRailOverflow(railKeys, orientation === "vertical", collapsed);
-  const onRail = (key: string) => railShown === null || railKeys.indexOf(key) < railShown;
+  // The open plugin page or app is always on the rail: past what fits, it
+  // takes the place of the last one that does.
+  const activeEntryKey = activeAppId
+    ? `sidebar-app:${activeAppId}`
+    : (() => {
+      const page = pluginPages.find((p) => isPluginPageActive(pathname, p));
+      return page ? `page:${page.pluginId}/${page.id}` : null;
+    })();
+  const railOn = railShown === null ? null : new Set(railKeys.slice(0, railShown));
+  if (railOn && activeEntryKey && railKeys.includes(activeEntryKey) && !railOn.has(activeEntryKey)) {
+    const last = railKeys.slice(0, railShown!).reverse().find((key) => key.startsWith("page:") || key.startsWith("sidebar-app:"));
+    if (last) {
+      railOn.delete(last);
+      railOn.add(activeEntryKey);
+    }
+  }
+  const onRail = (key: string) => railOn === null || railOn.has(key);
   const moreMenu = useContextMenu<null>();
+  // The phone tab bar's More, for the plugin pages and apps that don't fit it.
+  const tabMoreMenu = useContextMenu<null>();
   const moreMenuOpen = moreMenu.contextMenu.isOpen;
   // More gone (the rail grew): its menu goes with it, not to come back later.
   const moreShown = railShown !== null;
@@ -301,12 +322,31 @@ export function NavigationRail({
       }
     };
 
-  if (orientation === "horizontal") return renderPhoneTabBar({
-    activeAppId, adminActive, appBadge, badgeShown, className, getIsActive, handleNavClick,
-    hasUpdate, isSettingsActive, isStalwartAdmin, itemName, mountainView, onCloseInlineApp,
-    onInlineApp, pageBadgeShown, pageName, pathname, pluginPages, prefetchLinks, t, tabBarRef, tabBarScrollRef,
-    tabBarWidth, unreadCountStyle, updateImportant, updateLabel, visibleItems, visibleSidebarApps,
-  });
+  if (orientation === "horizontal") {
+    // The tab bar: the apps and Admin stay, plugin pages and the user's
+    // apps past what fits go into More, the open one always on the bar.
+    const mobileApps = visibleSidebarApps.filter((app) => app.showOnMobile);
+    const tabKeys = [
+      ...visibleItems.map((item) => `app:${item.id}`),
+      ...pluginPages.map((page) => `page:${page.pluginId}/${page.id}`),
+      ...mobileApps.map((app) => `sidebar-app:${app.id}`),
+      ...(isStalwartAdmin || adminActive ? ["admin"] : []),
+    ];
+    const tabOn = tabBarFit(tabKeys, tabBarWidth, activeEntryKey, (key) => key.startsWith("page:") || key.startsWith("sidebar-app:"));
+    const onBar = (key: string) => tabOn === null || tabOn.has(key);
+    const tabMore = moreMenuEntries({
+      activeAppId, appBadge, badgeShown, getIsActive, onCloseInlineApp, onInlineApp, onManageApps: undefined, onNavigate,
+      onRail: onBar, pageBadgeShown, pathname, pluginPages, router, sidebarAppsEnabled, t, unreadCountStyle,
+      visibleItems, visibleSidebarApps: mobileApps,
+    });
+    return renderPhoneTabBar({
+      activeAppId, adminActive, appBadge, badgeShown, className, getIsActive, handleNavClick,
+      hasUpdate, isSettingsActive, isStalwartAdmin, itemName, mountainView, onCloseInlineApp,
+      onInlineApp, onBar, pageBadgeShown, pageName, pathname, pluginPages, prefetchLinks, t, tabBarRef, tabBarScrollRef,
+      more: { entries: tabMore.moreEntries, marked: tabMore.moreMarked, current: tabMore.moreCurrent, menu: tabMoreMenu },
+      unreadCountStyle, updateImportant, updateLabel, visibleItems, visibleSidebarApps,
+    });
+  }
 
   const quotaUsagePercent = quota && quota.total > 0 ? Math.min((quota.used / quota.total) * 100, 100) : 0;
 

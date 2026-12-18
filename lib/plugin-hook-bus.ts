@@ -91,6 +91,13 @@ let dialogGate: HookDialogGate | null = null;
  * so the timer stops while that plugin has a dialog open and starts over with
  * the full budget once the user has answered (#1302).
  */
+/** Holds plugins' confirms during interceptOutcomeTogether (host-dialog.ts gatherConfirms; the loader sets it). */
+export type ConfirmGatherer = (pluginIds: readonly string[], onHeld: () => void) => { waiting(): number; flush(): void; cancel(): void; end(): void };
+let confirmGatherer: ConfirmGatherer | null = null;
+export function setConfirmGatherer(gatherer: ConfirmGatherer | null): void {
+  confirmGatherer = gatherer;
+}
+
 export function setHookDialogGate(gate: HookDialogGate | null): void {
   dialogGate = gate;
 }
@@ -290,6 +297,45 @@ export class HookBus<T extends (...args: any[]) => any> {
   }
 
   /**
+   * Like `interceptOutcome`, with the handlers run together, and the plain
+   * confirms they ask held until every handler still running waits on one:
+   * then they show as one dialog (host-dialog.ts gatherConfirms). One message
+   * gets one confirmation however many plugins ask. A handler that says no
+   * or fails answers the held confirms with no. Without a gatherer (tests,
+   * the sandbox not loaded) or with one handler: as interceptOutcome.
+   */
+  async interceptOutcomeTogether(...args: Parameters<T>): Promise<'allowed' | 'vetoed' | 'failed'> {
+    const active = this.handlers.filter(({ pluginId }) => !pluginErrorTracker.isDisabled(pluginId));
+    if (!confirmGatherer || active.length < 2) return this.interceptOutcome(...args);
+    let outcome: 'allowed' | 'vetoed' | 'failed' = 'allowed';
+    let running = active.length;
+    const budget = this.opts.interceptTimeoutMs ?? Math.max(this.timeoutMs, INTERCEPT_TIMEOUT_MS);
+    // Called once a confirm is held and when a handler ends: both after `gathering` is set.
+    const check = () => {
+      if (outcome !== 'allowed') gathering.cancel();
+      else if (gathering.waiting() > 0 && gathering.waiting() >= running) gathering.flush();
+    };
+    const gathering = confirmGatherer(active.map(({ pluginId }) => pluginId), () => queueMicrotask(check));
+    try {
+      await Promise.all(active.map(async ({ pluginId, handler }) => {
+        try {
+          const result = await withTimeout(pluginId, handler(...args), budget);
+          if (result === false && outcome === 'allowed') outcome = 'vetoed';
+        } catch (err) {
+          pluginErrorTracker.record(pluginId, err);
+          if (this.opts.failClosed && outcome === 'allowed') outcome = 'failed';
+        } finally {
+          running -= 1;
+          check();
+        }
+      }));
+    } finally {
+      gathering.end();
+    }
+    return outcome;
+  }
+
+  /**
    * Fire handlers that may take an operation over (see `onComposeSend`).
    * Unlike `intercept`, this fails closed: a handler that throws or runs out
    * of time stops the operation instead of letting the host's default run,
@@ -374,9 +420,49 @@ export class HookBus<T extends (...args: any[]) => any> {
     }));
   }
 
+  /**
+   * The transform chain for something the user waits for (a list's first
+   * paint): resolves with the chain's result when it is done within
+   * `budgetMs`, else with what the handlers done so far made of it (the
+   * chain keeps its order) and `late`, the whole chain's result to come.
+   * One slow plugin then holds nothing; its change comes when it is ready.
+   */
+  async transformInTime<V>(initial: V, budgetMs: number, ...rest: unknown[]): Promise<{ value: V; late: Promise<V> | null }> {
+    if (this.handlers.length === 0) return { value: initial, late: null };
+    let soFar = initial;
+    let done = false;
+    const chain = (async () => {
+      for (const { pluginId, handler } of this.handlers) {
+        if (pluginErrorTracker.isDisabled(pluginId)) continue;
+        try {
+          const result = await withTimeout(pluginId, handler(soFar, ...rest), this.timeoutMs);
+          if (result !== undefined && result !== false) soFar = result as V;
+        } catch (err) {
+          pluginErrorTracker.record(pluginId, err);
+        }
+      }
+      done = true;
+      return soFar;
+    })();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([chain, new Promise<void>((resolve) => { timer = setTimeout(resolve, budgetMs); })]);
+    clearTimeout(timer);
+    return done ? { value: soFar, late: null } : { value: soFar, late: chain };
+  }
+
   /** Fire handlers as transforms - each receives the output of the previous */
   async transform<V>(initial: V, ...rest: unknown[]): Promise<V> {
+    return (await this.transformOutcome(initial, ...rest)).value;
+  }
+
+  /**
+   * Like `transform`, and says which plugins' handlers threw or ran out of
+   * time (their part of the value is missing): a caller that took something
+   * out for a handler to put back can keep the old one for those.
+   */
+  async transformOutcome<V>(initial: V, ...rest: unknown[]): Promise<{ value: V; failed: string[] }> {
     let value = initial;
+    const failed: string[] = [];
     for (const { pluginId, handler } of this.handlers) {
       if (pluginErrorTracker.isDisabled(pluginId)) continue;
       try {
@@ -386,8 +472,9 @@ export class HookBus<T extends (...args: any[]) => any> {
         }
       } catch (err) {
         pluginErrorTracker.record(pluginId, err);
+        if (!failed.includes(pluginId)) failed.push(pluginId);
       }
     }
-    return value;
+    return { value, failed };
   }
 }

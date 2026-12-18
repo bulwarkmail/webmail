@@ -586,6 +586,10 @@
       "position": "{more, select, yes {Stran {page} od {pages} ali več} other {Stran {page} od {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Prejšnje kategorije",
+    "later": "Več kategorij"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {Izbran je # pogovor} two {Izbrana sta # pogovora} few {Izbrani so # pogovori} other {Izbranih je # pogovorov}}",
     "search_count": "{conversations, plural, one {# pogovor} two {# pogovora} few {# pogovori} other {# pogovorov}} ({messages, plural, one {# sporočilo} two {# sporočili} few {# sporočila} other {# sporočil}})",
@@ -7153,6 +7157,8 @@
       "toast_removed": "{name} je odstranjen",
       "toast_forced": "Skrbnik ima {name} stalno vklopljen",
       "toast_approval_requested": "{name} čaka na odobritev skrbnika",
+      "toast_approved": "Skrbnik je odobril {name}. Vklopite ga, da ga boste lahko uporabljali.",
+      "toast_approved_turn_on": "Vklopi",
       "empty_title": "Ni še vtičnikov",
       "empty_admin": "Skrbnik ni dodal nobenega vtičnika.",
       "empty_uploads": "Za začetek namestite vtičnik iz datoteke ZIP.",
@@ -7193,7 +7199,11 @@
       "forward_remove": "Odstrani",
       "forward_remove_label": "Ne posreduj več na {address}",
       "disconnect": "Prekini povezavo",
-      "disconnect_failed": "Povezave {label} ni bilo mogoče prekiniti"
+      "disconnect_failed": "Povezave {label} ni bilo mogoče prekiniti",
+      "install_needs_version": "Ta vtičnik potrebuje Bulwark {required} ali novejši. To je Bulwark {current}: prosite skrbnika za posodobitev ali namestite starejšo različico vtičnika.",
+      "install_storage": "Ta brskalnik ni mogel shraniti vtičnika ({details}). Sprostite prostor ali dovolite tej strani shranjevanje podatkov in poskusite znova.",
+      "toast_updated": "{name} posodobljen na {version}",
+      "toast_updated_off": "{name} {version} je nameščen in ostane izklopljen. Vklopite ga, da dovolite, kar zahteva."
     },
     "consent": {
       "title": "Dovolite vtičniku {name} to?",
@@ -7201,7 +7211,9 @@
       "high_risk_note": "Označeni elementi vtičniku omogočajo dostop do vsebine vaše pošte ali pošiljanje podatkov drugam. Dovolite jih le vtičnikom, ki jim zaupate.",
       "revoke_hint": "Vtičnik lahko kadar koli izklopite ali odstranite v Nastavitvah.",
       "deny": "Ne dovoli",
-      "allow": "Dovoli"
+      "allow": "Dovoli",
+      "update_title": "{name} {version} zahteva več",
+      "update_intro": "Nova različica potrebuje tudi spodnja dovoljenja. Brez njih ostane izklopljena, dokler je ne vklopite."
     },
     "permissions": {
       "none": "Ne potrebuje posebnih dovoljenj.",
@@ -7353,6 +7365,10 @@
       "http_post": {
         "title": "Uporaba strežnika spletne pošte v vašem imenu",
         "body": "Kliče te končne točke strežnika z vašo prijavo:"
+      },
+      "translate": {
+        "title": "Prevajanje besedila prek tega strežnika",
+        "body": "Pošiljanje besedila sporočil, ki jih prevajate, prevajalski storitvi, ki jo je skrbnik nastavil za ta strežnik."
       },
       "http_fetch": {
         "title": "Povezovanje z drugimi spletnimi mesti",
@@ -7510,6 +7526,8 @@
     },
     "dialog": {
       "from_plugin": "Od vtičnika {name}",
+      "together_title": "Želite poslati to sporočilo?",
+      "together_send": "Pošlji",
       "ok": "V redu",
       "submit": "Pošlji",
       "confirm": "Potrdi",
@@ -7518,6 +7536,7 @@
       "turn_off": "Izklopi {name}",
       "plugin_menu": "Možnosti za {name}",
       "password_note": "Ta obrazec prihaja od vtičnika {name}, ne od spletne pošte. Geslo vnesite le, če temu vtičniku zaupate.",
+      "validate_failed": "Vtičnik tega ni mogel preveriti. Poskusite znova.",
       "toast_auto_disabled": "{name} je bil izklopljen, ker je vedno znova odpovedoval."
     },
     "connect": {
@@ -7550,6 +7569,10 @@
       "error_server": "Vnesite naslov strežnika, na primer https://oblak.example.com",
       "error_save": "Ni bilo mogoče shraniti: {error}"
     }
+  },
+  "plugin_actions": {
+    "section": "Dejanja vtičnikov",
+    "not_ready": "{name} še ni pripravljen. Poskusite znova čez trenutek."
   },
   "send_guards": {
     "not_running": "Ni poslano. Preverjanje, ki ga zahteva vaša organizacija, ne teče. Čez trenutek poskusite znova.",
@@ -7643,6 +7666,35 @@
     "not_available_description": "Vtičnik, ki jo je dodal, je izklopljen ali ni več nameščen.",
     "back_to_mail": "Nazaj na pošto"
   },
+  "plugin_frames": {
+    "could_not_show": "{name} ni bilo mogoče prikazati",
+    "retry": "Poskusi znova",
+    "frame_name": "{name}: {what}",
+    "banner": "Pasica",
+    "message_banner": "Pasica sporočila",
+    "message_footer": "Pod sporočilom",
+    "list_banner": "Nad seznamom sporočil",
+    "empty_list": "Prazen seznam sporočil",
+    "panel": "Stranska plošča",
+    "page": "Stran",
+    "dialog": "Pogovorno okno",
+    "notice": "Obvestilo",
+    "sidebar": "Stranska vrstica",
+    "toolbar": "Orodna vrstica",
+    "composer": "Pisanje",
+    "message_details": "Podrobnosti sporočila",
+    "menu": "Meni",
+    "event": "Dogodek",
+    "contact": "Stik",
+    "tasks": "Opravila",
+    "file_preview": "Predogled datoteke",
+    "settings": "Nastavitve",
+    "admin": "Skrbništvo"
+  },
+  "plugin_views": {
+    "back": "Nazaj",
+    "selection_actions": "Dejanja za izbor"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Seznam vtičnika {name}",
     "dropdown_list_labelled": "{label}, seznam vtičnika {name}",
@@ -7650,6 +7702,11 @@
     "banners_more": "Več pasic ({count}): {names}",
     "banners_fewer": "Manj pasic",
     "opened_by_plugin": "Odprl vtičnik {name}"
+  },
+  "plugin_data_surfaces": {
+    "dismiss": "Opusti",
+    "copied": "Kopirano",
+    "copy_failed": "Kopiranje v odložišče ni uspelo. Poskusite znova."
   },
   "command_palette": {
     "title": "Paleta ukazov",
@@ -8894,6 +8951,52 @@
   "selectionView": {
     "starred": "Z zvezdico",
     "unstarred": "Zvezdica je odstranjena"
+  },
+  "plugin_fields": {
+    "error_required": "Izpolnite to polje. Nastavitev ne sme biti prazna.",
+    "error_required_list": "Dodajte vsaj en vnos.",
+    "error_number_range": "Vnesite število od {min} do {max}.",
+    "error_number_min": "Vnesite število {min} ali več.",
+    "error_number_max": "Vnesite število do {max}.",
+    "error_number": "Vnesite število.",
+    "error_step": "Vnesite število v korakih po {step}.",
+    "error_email": "»{entry}« ni e-poštni naslov. Zapišite ga kot ime@example.org.",
+    "error_domain": "»{entry}« ni domena. Zapišite jo kot example.org, brez https:// in poti.",
+    "error_entry_custom": "»{entry}«: {message}",
+    "error_entry_pattern_example": "»{entry}« nima pričakovane oblike. Zapišite ga kot {example}.",
+    "error_entry_pattern": "»{entry}« nima pričakovane oblike. Opis pove, kaj je potrebno.",
+    "error_pattern_example": "Vrednost nima pričakovane oblike. Zapišite jo kot {example}.",
+    "error_pattern": "Vrednost nima pričakovane oblike. Opis pove, kaj je potrebno.",
+    "learn_more": "Več o tem",
+    "help_label": "Več o »{label}«",
+    "saved": "Shranjeno",
+    "choose": "Izberite",
+    "remove_entry": "Odstrani {entry}",
+    "secret_stored": "Shranjeno. Za zamenjavo vnesite novo vrednost.",
+    "show_secret": "Pokaži",
+    "hide_secret": "Skrij"
+  },
+  "plugin_page": {
+    "open": "Odpri {name}",
+    "details": "Podrobnosti",
+    "version": "Različica",
+    "made_by": "Avtor: {author}",
+    "source": "Izvor",
+    "reset": "Ponastavi nastavitve",
+    "reset_description": "Vse nastavitve na tej strani vrne v stanje, v katerem je prišel vtičnik.",
+    "reset_button": "Ponastavi",
+    "reset_title": "Želite ponastaviti nastavitve za {name}?",
+    "reset_message": "Vsaka nastavitev tega vtičnika se vrne na privzeto. Kar je vtičnik shranil, ostane.",
+    "reset_done": "Nastavitve za {name} so ponastavljene",
+    "remove": "Odstrani vtičnik"
+  },
+  "plugin_safety": {
+    "section_title": "Pravila iz {id}",
+    "section_description": "Dodal jih je vtičnik, ki tu ni nameščen. Še vedno veljajo za vašo pošto.",
+    "section_remove": "Odstrani",
+    "section_removed": "Pravila iz {id} odstranjena",
+    "notice_label": "{title}, od {plugin}",
+    "uninstall_starts_once": "{name} je izklopljen. Še enkrat se zažene, z dovoljenji, ki ste mu jih dali, da odstrani, kar je nastavil v vašem računu."
   },
   "impersonation": {
     "return_notice": "Poštni predal {mailbox} ste odprli z vstopom v imenu uporabnika.",

@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarToolbar } from "@/components/calendar/calendar-toolbar";
-import { PluginActions } from "@/components/plugins/plugin-actions";
+import { PluginActions, PluginMenuSection } from "@/components/plugins/plugin-actions";
 import { CalendarSearchField } from "@/components/calendar/calendar-search";
 import { IS_DESKTOP_BUILD } from "@/lib/desktop/flag";
 import { IS_LITE } from "@/lib/lite";
@@ -48,7 +48,8 @@ export function CalendarPageToolbar({ page }: { page: CalendarPage }) {
       enableCalendarTasks={enableCalendarTasks && !tasksAppOn}
       title={tasksSurface ? appName : undefined}
       showViewSwitcher={!tasksSurface}
-      actions={tasksSurface && !isMobile ? <PluginActions surface="task-list-actions" context={taskPluginContext} /> : undefined}
+      actions={tasksSurface && !isMobile ? <PluginActions surface="task-list-actions" context={taskPluginContext} fold className="justify-end" /> : undefined}
+      moreExtra={tasksSurface && !isMobile ? (close) => <PluginMenuSection surface="task-list-actions" context={taskPluginContext} root="document" onRan={close} /> : undefined}
       onMenuClick={isNarrow ? () => setNarrowSidebarOpen(true) : isMobile ? undefined : toggleSidebarCollapsed}
       sidebarOpen={isNarrow ? narrowSidebarOpen : !sidebarCollapsed}
       menuTogglesSidebar={!isNarrow}

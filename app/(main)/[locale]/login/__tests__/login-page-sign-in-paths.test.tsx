@@ -438,11 +438,4 @@ describe('SSO only', () => {
     expect(password()).toBeNull();
     expect(screen.queryByText('password_toggle')).toBeNull();
   }, 30_000);
-
-  it('names a provider that answers for another issuer', async () => {
-    config.current = { oauthEnabled: true, oauthOnly: true, oauthClientId: 'webmail' };
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'issuer_mismatch' }), { status: 502 })));
-    render(<LoginPage />);
-    expect(await screen.findByText('error.oauth_issuer_mismatch', {}, { timeout: 10000 })).toBeInTheDocument();
-  }, 30_000);
 });

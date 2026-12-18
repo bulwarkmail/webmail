@@ -221,6 +221,75 @@ export function setUserCredentialSecret(
   });
 }
 
+/**
+ * The administrator removed the plugin: every account's credentials for it
+ * go, also of users who never open the webmail again. The secrets are
+ * deleted. An app password the server made on a user's mail server can only
+ * be revoked with that user's session, so a stub without the secret stays:
+ * the user's browser removes the plugin's data at its next start, and that
+ * DELETE /api/plugin-secrets revokes the app password the stub names.
+ * Returns how many accounts had credentials for it.
+ */
+export async function forgetPluginForAllUsers(pluginId: string): Promise<number> {
+  const docs = collection();
+  let accounts = 0;
+  for (const id of await docs.list()) {
+    try {
+      let touched = false;
+      await docs.update(id, (current) => {
+        touched = false;
+        if (!current) return undefined;
+        const payload = decryptPayload(current.toString('utf8'), 'plugin-secrets');
+        // One that doesn't decrypt holds nothing this server could use.
+        if (!payload || typeof payload.u !== 'string' || payload.u !== id) return undefined;
+        const data = (payload.d && typeof payload.d === 'object' ? payload.d : {}) as VaultData;
+        const creds = data[pluginId];
+        if (!creds) return undefined;
+        touched = true;
+        const stubs: Record<string, StoredCredential> = {};
+        for (const [cid, c] of Object.entries(creds)) {
+          if (!c.appPasswordId) continue;
+          stubs[cid] = { origin: c.origin, inject: c.inject, label: c.label, appPasswordId: c.appPasswordId, createdAt: c.createdAt, updatedAt: c.updatedAt };
+        }
+        if (Object.keys(stubs).length > 0) data[pluginId] = stubs;
+        else delete data[pluginId];
+        if (Object.keys(data).length === 0) return null;
+        return encryptPayload({ u: id, d: data }, 'plugin-secrets');
+      });
+      if (touched) accounts++;
+    } catch (error) {
+      if (isStoreUnavailable(error)) throw error;
+      // One account's unreadable document doesn't stop the others.
+    }
+  }
+  return accounts;
+}
+
+/**
+ * Every account users connected for a plugin that still holds its secret,
+ * for revoking them on their servers before forgetPluginForAllUsers deletes
+ * them (revoke.ts). Read only; a document that doesn't decrypt is skipped.
+ */
+export async function connectedAccountsOfPlugin(pluginId: string): Promise<{ credentialId: string; credential: StoredCredential }[]> {
+  const docs = collection();
+  const out: { credentialId: string; credential: StoredCredential }[] = [];
+  for (const id of await docs.list()) {
+    try {
+      const stored = await docs.get(id);
+      if (!stored?.data) continue;
+      const payload = decryptPayload(stored.data.toString('utf8'), 'plugin-secrets');
+      if (!payload || typeof payload.u !== 'string' || payload.u !== id) continue;
+      const data = (payload.d && typeof payload.d === 'object' ? payload.d : {}) as VaultData;
+      for (const [credentialId, credential] of Object.entries(data[pluginId] ?? {})) {
+        if (credential?.secret) out.push({ credentialId, credential });
+      }
+    } catch (error) {
+      if (isStoreUnavailable(error)) throw error;
+    }
+  }
+  return out;
+}
+
 /** Everything this user connected, for every plugin. */
 export async function deleteAllUserCredentials(user: VaultUser): Promise<void> {
   await collection().delete(userKey(user));

@@ -13,7 +13,8 @@ import { openPluginSignInInApp } from '../desktop/browser-sign-in';
 import { linkCheckActive, normaliseLinkHref, resolveExternalLink } from '../plugin-hook-result';
 import { openCheckedLink } from '../sidebar-app-links';
 import { mayOfferSlot, pluginHasPermission } from './permissions';
-import { checkActions, isActionSurface, setPluginActions } from './actions';
+import { checkActions, checkActionState, isActionSurface, isComposerActionSurface, setActionState as setComposerActionState, setPluginActions } from './actions';
+import { composerHandle } from './composer-registry';
 import { checkDayLabels, setDayLabels } from './day-labels';
 import { registerPrintTheme, unregisterPrintTheme } from './print-themes';
 import { refreshRowBadges } from './row-badges';
@@ -21,18 +22,23 @@ import { checkListFilters, setPluginListFilters } from './list-filters';
 import { checkPages, setPluginPageBadge, setPluginPages } from './pages';
 import { rememberPages } from './remembered-pages';
 import { dismissPluginToast, showPluginProgressToast, showPluginToast } from './host-api-toasts';
-import { awaitDialog, awaitPrompt, awaitCustomDialog, type PromptField } from './host-dialog';
+import { awaitChoice, awaitDialog, awaitPrompt, awaitCustomDialog, type DialogChoice, type DialogRequest, type PromptField, type PromptVerdict } from './host-dialog';
 import { frameAnchor, rectAnchor, triggerAnchor, type AnchorRect } from './dialog-anchor';
 import { setSectionTitle } from './section-titles';
 import { setSidePanel } from './side-panels';
 import { closeNotice, showNotice } from './notices';
 import { requestPanel } from './panel-requests';
+import { actedRecentlyOrSoon, opensFullScreen, UserActionRequiredError } from './user-actions';
 import { requestPageNavigation } from './page-navigation';
 import { requestCalendarView } from './calendar-navigation';
 import { requestOpenEmail } from './open-email';
+import { requestOpenEvent } from './open-event';
+import { isApprovedSignInOrigin } from './connect-dialog';
+import { doCopyText } from './copy-text';
 import { doUiPrint } from './host-api-print';
 import { doUiOpenFile } from './host-api-file-viewer';
 import { doNotificationsShow } from './host-api-notify';
+import { displayName } from './plugin-display';
 
 // ─── Files the plugin made (not the user's files or attachments) ─────
 
@@ -102,32 +108,101 @@ async function downloadFile(args: { content: string | ArrayBuffer | Uint8Array; 
 // default); host-dialog.ts cuts the lengths, the number of prompt fields and
 // the width before the dialog is queued.
 
-function confirmDialog(plugin: InstalledPlugin, args: unknown[]): Promise<boolean> {
-  const opts = (args[0] ?? {}) as { title?: unknown; message?: unknown; confirmLabel?: unknown; cancelLabel?: unknown; danger?: boolean };
-  return awaitDialog({
+/**
+ * The parts a confirm or alert may have besides its text: a list, a second
+ * paragraph, a checkbox and a link. Anything of the wrong shape is left out.
+ */
+function structuredParts(plugin: InstalledPlugin, opts: Record<string, unknown>, method: string): Pick<DialogRequest, 'items' | 'detail' | 'checkbox' | 'link'> {
+  const out: Pick<DialogRequest, 'items' | 'detail' | 'checkbox' | 'link'> = {};
+  if (Array.isArray(opts.items)) {
+    const items = opts.items.filter((item): item is string => typeof item === 'string' && item.length > 0);
+    if (items.length) out.items = items;
+  }
+  if (typeof opts.detail === 'string' && opts.detail) out.detail = opts.detail;
+  const box = opts.checkbox as { label?: unknown; checked?: unknown } | undefined;
+  if (box && typeof box === 'object' && typeof box.label === 'string' && box.label) {
+    out.checkbox = { label: box.label, checked: box.checked === true };
+  }
+  const link = opts.link as { label?: unknown; url?: unknown } | undefined;
+  if (link && typeof link === 'object' && typeof link.url === 'string') {
+    let parsed: URL;
+    try { parsed = new URL(link.url); } catch { throw new Error(`${method}: link.url is not a valid address`); }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error(`${method}: link.url must be http or https`);
+    const url = parsed.toString();
+    out.link = {
+      label: typeof link.label === 'string' && link.label ? link.label : url,
+      url,
+      // As ui.openExternalUrl: other plugins' link checks see it, a new tab.
+      open: () => { void openExternalUrl(plugin, [url]).catch(() => {}); },
+    };
+  }
+  return out;
+}
+
+function confirmDialog(plugin: InstalledPlugin, args: unknown[]): Promise<boolean | DialogChoice> {
+  const opts = (args[0] ?? {}) as Record<string, unknown>;
+  const request = {
     pluginId: plugin.id,
-    kind: 'confirm',
-    title: typeof opts.title === 'string' ? opts.title : (plugin.name ?? 'Confirm'),
+    kind: 'confirm' as const,
+    title: typeof opts.title === 'string' ? opts.title : (displayName(plugin) || 'Confirm'),
     message: typeof opts.message === 'string' ? opts.message : '',
     confirmLabel: typeof opts.confirmLabel === 'string' ? opts.confirmLabel : undefined,
     cancelLabel: typeof opts.cancelLabel === 'string' ? opts.cancelLabel : undefined,
     danger: !!opts.danger,
-  });
+    ...structuredParts(plugin, opts, 'ui.confirm'),
+  };
+  // Without a checkbox the answer stays the boolean it always was.
+  return request.checkbox ? awaitChoice({ ...request, checkbox: request.checkbox }) : awaitDialog(request);
 }
 
-async function alertDialog(plugin: InstalledPlugin, args: unknown[]): Promise<void> {
-  const opts = (args[0] ?? {}) as { title?: unknown; message?: unknown; confirmLabel?: unknown };
-  await awaitDialog({
+async function alertDialog(plugin: InstalledPlugin, args: unknown[]): Promise<void | { checked: boolean }> {
+  const opts = (args[0] ?? {}) as Record<string, unknown>;
+  const request = {
     pluginId: plugin.id,
-    kind: 'alert',
-    title: typeof opts.title === 'string' ? opts.title : (plugin.name ?? 'Notice'),
+    kind: 'alert' as const,
+    title: typeof opts.title === 'string' ? opts.title : (displayName(plugin) || 'Notice'),
     message: typeof opts.message === 'string' ? opts.message : '',
     confirmLabel: typeof opts.confirmLabel === 'string' ? opts.confirmLabel : undefined,
-  });
+    ...structuredParts(plugin, opts, 'ui.alert'),
+  };
+  if (request.checkbox) {
+    const { checked } = await awaitChoice({ ...request, checkbox: request.checkbox });
+    return { checked };
+  }
+  await awaitDialog(request);
 }
 
-function promptDialog(plugin: InstalledPlugin, args: unknown[]): Promise<Record<string, string> | null> {
-  const opts = (args[0] ?? {}) as { title?: unknown; message?: unknown; confirmLabel?: unknown; cancelLabel?: unknown; fields?: unknown };
+/** How long a prompt waits for the plugin's validator; past it the dialog says the check failed and stays open. */
+export const PROMPT_VALIDATE_TIMEOUT_MS = 30_000;
+
+/** A validator's answer as the dialog shows it; anything else counts as fine. */
+function readVerdict(value: unknown): PromptVerdict {
+  if (typeof value === 'string') return value || null;
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(value)) if (typeof v === 'string' && v) out[k] = v;
+    return Object.keys(out).length ? out : null;
+  }
+  return null;
+}
+
+function promptDialog(plugin: InstalledPlugin, args: unknown[], context?: ApiCallContext): Promise<Record<string, string> | null> {
+  const opts = (args[0] ?? {}) as { title?: unknown; message?: unknown; confirmLabel?: unknown; cancelLabel?: unknown; fields?: unknown; validate?: unknown };
+  // The runtime registered the plugin's validator as a handler in the
+  // calling frame (runtime.tsx); the host runs it there on submit.
+  const handler = typeof opts.validate === 'string' && opts.validate.startsWith('__prompt-validate:') ? opts.validate : null;
+  const target = context?.hookTarget;
+  const validate = handler && target
+    ? async (values: Record<string, string>): Promise<PromptVerdict> => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), PROMPT_VALIDATE_TIMEOUT_MS); });
+        try {
+          return readVerdict(await Promise.race([target.invokeHook(handler, [{ ...values }]), timeout]));
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+    : undefined;
   // A field needs a name; only the known parts of it are kept.
   const fields: PromptField[] = Array.isArray(opts.fields)
     ? opts.fields
@@ -143,11 +218,12 @@ function promptDialog(plugin: InstalledPlugin, args: unknown[]): Promise<Record<
   return awaitPrompt({
     pluginId: plugin.id,
     kind: 'prompt',
-    title: typeof opts.title === 'string' ? opts.title : (plugin.name ?? 'Enter details'),
+    title: typeof opts.title === 'string' ? opts.title : (displayName(plugin) || 'Enter details'),
     message: typeof opts.message === 'string' ? opts.message : '',
     confirmLabel: typeof opts.confirmLabel === 'string' ? opts.confirmLabel : undefined,
     cancelLabel: typeof opts.cancelLabel === 'string' ? opts.cancelLabel : undefined,
     fields,
+    ...(validate ? { validate } : {}),
   });
 }
 
@@ -179,14 +255,18 @@ function dialogAnchor(asked: unknown, frame: Element | undefined): { anchor?: An
  * 'plugin-dialog' SlotName / host-dialog.ts comments for why this exists (a
  * small toolbar/row slot can't show a large custom UI).
  */
-function customDialog(plugin: InstalledPlugin, args: unknown[], context: ApiCallContext | undefined): Promise<unknown> {
+async function customDialog(plugin: InstalledPlugin, args: unknown[], context: ApiCallContext | undefined): Promise<unknown> {
   const dialogOpts = (args[0] ?? {}) as { title?: unknown; slot?: string; extraProps?: Record<string, unknown>; width?: number; fill?: boolean; anchor?: unknown };
   if (!dialogOpts.slot || typeof dialogOpts.slot !== 'string') {
     throw new Error('ui.openDialog requires a "slot" name');
   }
+  const anchor = dialogAnchor(dialogOpts.anchor, context?.frame === 'slot' ? context.frameElement : undefined);
+  // On a phone a dialog without a place beside something covers the whole
+  // screen: only right after the user acted on the plugin.
+  if (!anchor.anchor && opensFullScreen() && !(await actedRecentlyOrSoon(plugin.id))) throw new UserActionRequiredError('ui.openDialog');
   return awaitCustomDialog({
     pluginId: plugin.id,
-    title: typeof dialogOpts.title === 'string' ? dialogOpts.title : (plugin.name ?? ''),
+    title: typeof dialogOpts.title === 'string' ? dialogOpts.title : displayName(plugin),
     message: '',
     slot: dialogOpts.slot,
     extraProps: (dialogOpts.extraProps && typeof dialogOpts.extraProps === 'object') ? dialogOpts.extraProps : {},
@@ -198,7 +278,7 @@ function customDialog(plugin: InstalledPlugin, args: unknown[], context: ApiCall
     // The host measures the place; a background frame has none, so the
     // dialog stays centred. With fill the popover takes the filled
     // dialog's height.
-    ...dialogAnchor(dialogOpts.anchor, context?.frame === 'slot' ? context.frameElement : undefined),
+    ...anchor,
   });
 }
 
@@ -226,7 +306,9 @@ async function openExternalUrl(plugin: InstalledPlugin, args: unknown[]): Promis
   // click in a message; the plugin's own handler isn't asked again, so a
   // link check opens the link after its dialog.
   const href = parsed.toString();
-  const target = linkCheckActive(plugin.id)
+  // Except the sign-in page of the server the user has just approved for this
+  // plugin in the host's Connect dialog: asking again there only gets in the way.
+  const target = linkCheckActive(plugin.id) && !isApprovedSignInOrigin(plugin.id, parsed.origin)
     ? await resolveExternalLink({ href, target: '_blank' }, { skipPluginId: plugin.id })
     : normaliseLinkHref(href);
   // A link to an admin inline app (a chat's direct message) opens that
@@ -248,12 +330,37 @@ function setActions(plugin: InstalledPlugin, args: unknown[]): void {
   if (actions.some((a) => a.protects) && !pluginHasPermission(plugin, 'crypto:full') && !pluginHasPermission(plugin, 'email:raw-send')) {
     throw new Error('protects needs the crypto:full or email:raw-send permission');
   }
-  setPluginActions(plugin.id, plugin.name, surface, actions);
+  setPluginActions(plugin.id, displayName(plugin), surface, actions);
 }
 
-function setPanel(plugin: InstalledPlugin, args: unknown[]): unknown {
+/**
+ * ui.setActionState(surface, actionId, { composerId, ...state }): what one
+ * composer shows for one of the plugin's actions on a composer surface
+ * (checked, pressed, label, description, disabled), on top of what
+ * setActions declared; `null` as the state part clears it. Goes when the
+ * composer closes.
+ */
+function setActionStateFor(plugin: InstalledPlugin, args: unknown[]): void {
+  const method = 'ui.setActionState';
+  const [surface, actionId, value] = args;
+  if (typeof surface !== 'string' || !isComposerActionSurface(surface)) throw new Error(`${method}: "${String(surface)}" is not a composer surface that takes actions`);
+  if (!mayOfferSlot(plugin, surface)) throw new Error(`Plugin "${plugin.id}" may not add actions to "${surface}"`);
+  if (typeof actionId !== 'string' || !actionId) throw new Error(`${method}: actionId must be a string`);
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${method}: pass { composerId, ...state }`);
+  const { composerId, ...rest } = value as Record<string, unknown>;
+  if (typeof composerId !== 'string' || !composerHandle(composerId)) throw new Error(`${method}: that composer is not open`);
+  // { composerId } alone clears what the plugin set for that composer.
+  const state = Object.keys(rest).length === 0 ? null : checkActionState(rest);
+  setComposerActionState(plugin.id, surface, actionId, composerId, state);
+}
+
+async function setPanel(plugin: InstalledPlugin, args: unknown[]): Promise<unknown> {
   const slot = args[0];
   if (typeof slot !== 'string' || !mayOfferSlot(plugin, slot)) throw new Error(`Plugin "${plugin.id}" may not open the panel "${String(slot)}"`);
+  // On a phone the panel covers the whole screen: only right after the user acted on the plugin.
+  if (args[1] !== 'close' && opensFullScreen() && !(await actedRecentlyOrSoon(plugin.id))) {
+    throw new UserActionRequiredError(args[1] === 'open' ? 'ui.openPanel' : 'ui.togglePanel');
+  }
   return requestPanel(plugin.id, slot, args[1], args[2]);
 }
 
@@ -268,7 +375,7 @@ export const UI_METHODS: ApiMethods = {
   // Any plugin can ask the host to render a modal or open a URL.
   'ui.confirm': { permission: null, run: (plugin, args) => confirmDialog(plugin, args) },
   'ui.alert': { permission: null, run: (plugin, args) => alertDialog(plugin, args) },
-  'ui.prompt': { permission: null, run: (plugin, args) => promptDialog(plugin, args) },
+  'ui.prompt': { permission: null, run: (plugin, args, context) => promptDialog(plugin, args, context) },
   'ui.openDialog': { permission: null, run: (plugin, args, context) => customDialog(plugin, args, context) },
   // One of the plugin's frames in the toasts' stack, without taking the
   // focus; at most a few at a time.
@@ -303,19 +410,20 @@ export const UI_METHODS: ApiMethods = {
   // Buttons and menu entries drawn by the host; the surface's own
   // permission is checked per call (see the slot catalogue).
   'ui.setActions': { permission: null, run: (plugin, args) => setActions(plugin, args) },
+  'ui.setActionState': { permission: null, run: (plugin, args) => setActionStateFor(plugin, args) },
   // Ask the rows again for onEmailListItemRender badges (rate limited).
   'ui.refreshRowBadges': { permission: null, run: () => { refreshRowBadges(); } },
-  'ui.setListFilters': { permission: 'ui:message-list', run: (plugin, args) => { setPluginListFilters(plugin.id, plugin.name, checkListFilters(args[0])); } },
-  'ui.setDayLabels': { permission: 'ui:calendar-action', run: (plugin, args) => { setDayLabels(plugin.id, plugin.name, checkDayLabels(args[0])); } },
+  'ui.setListFilters': { permission: 'ui:message-list', run: (plugin, args) => { setPluginListFilters(plugin.id, displayName(plugin), checkListFilters(args[0])); } },
+  'ui.setDayLabels': { permission: 'ui:calendar-action', run: (plugin, args) => { setDayLabels(plugin.id, displayName(plugin), checkDayLabels(args[0])); } },
   // A print style the user may pick for printouts: sanitised CSS and a
   // plain-text letterhead, applied only to printouts and only when picked.
-  'ui.registerPrintTheme': { permission: null, run: (plugin, args) => registerPrintTheme(plugin.id, plugin.name, args[0]) },
+  'ui.registerPrintTheme': { permission: null, run: (plugin, args) => registerPrintTheme(plugin.id, displayName(plugin), args[0]) },
   'ui.unregisterPrintTheme': { permission: null, run: (plugin, args) => { unregisterPrintTheme(plugin.id, args[0]); } },
   'ui.setPages': {
     permission: 'ui:app-page',
     run: (plugin, args) => {
       const pages = checkPages(args[0]);
-      setPluginPages(plugin.id, plugin.name, pages);
+      setPluginPages(plugin.id, displayName(plugin), pages);
       // Drawn from the first render at the next page load (remembered-pages.ts).
       rememberPages(plugin, pages);
     },
@@ -330,6 +438,10 @@ export const UI_METHODS: ApiMethods = {
   'ui.openCalendar': { permission: null, run: (plugin, args) => requestCalendarView(plugin, args[0]) },
   // Opening a message shows its content, as reading it does.
   'ui.openEmail': { permission: 'email:read', run: (plugin, args) => requestOpenEmail(plugin, args[0]) },
+  // One of the user's events, in the calendar (in place, or the tab moves to its link).
+  'ui.openEvent': { permission: 'calendar:read', run: (plugin, args) => requestOpenEvent(plugin, args[0]) },
+  // Text on the clipboard right after a click or key press, with the app's "Copied" toast.
+  'ui.copyText': { permission: null, run: (plugin, args) => doCopyText(plugin, args[0]) },
   'ui.setSectionTitle': { permission: 'ui:sidebar-widget', run: (plugin, args) => { setSectionTitle(plugin.id, args[0]); } },
   // The button and header of the plugin's side-panel slot beside the mail.
   'ui.setSidePanel': { permission: 'ui:sidebar-widget', run: (plugin, args) => { setSidePanel(plugin.id, args[0]); } },

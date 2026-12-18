@@ -105,13 +105,6 @@ describe('the app-like behaviour', () => {
     }
   });
 
-  it('covers UI chrome and what the spec names', () => {
-    expect(css).toMatch(/user-select: none/);
-    expect(css).toMatch(/cursor: default/);
-    expect(css).toMatch(/overscroll-behavior: none/);
-    expect(css).toMatch(/-webkit-user-drag: none/);
-  });
-
   it('keeps fields selectable and what the app drags draggable', () => {
     expect(css).toMatch(/:is\(input, textarea, select, \[contenteditable="true"\][^{]*\{\s*-webkit-user-select: text;\s*user-select: text;/);
     expect(css).toMatch(/\[draggable="true"\]\s*\{\s*-webkit-user-drag: element;/);

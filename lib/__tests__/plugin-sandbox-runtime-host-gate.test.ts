@@ -50,8 +50,8 @@ function post(source: unknown, origin: string, data: unknown): void {
 }
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
-/** Long enough for a signature check (WebCrypto) before the bundle runs. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
+/** Waits out the signature check (WebCrypto) for what it decides. */
+const decided = (check: () => void) => vi.waitFor(check, { timeout: 5_000, interval: 2 });
 
 let hostWindow: { postMessage: ReturnType<typeof vi.fn> };
 let framed = false;
@@ -184,8 +184,10 @@ describe('plugin sandbox runtime host gate (GHSA-96cx-gx36-3g79)', () => {
     await flush();
 
     expect(marker.__sandboxBundleRan).toBe(HOST_ORIGIN);
+    // hooks-declared: the bundle has run and its hooks take calls (before activate() is done).
     expect(postedTypes()).toEqual([
       ['sandbox-ready', HOST_ORIGIN],
+      ['hooks-declared', HOST_ORIGIN],
       ['init-done', HOST_ORIGIN],
     ]);
   });
@@ -240,8 +242,7 @@ describe('plugin sandbox runtime on the plugin origin', () => {
 
     expect(postedTypes()).toEqual([['sandbox-ready', WEBMAIL_ORIGIN]]);
     post(hostWindow, WEBMAIL_ORIGIN, signedInit(sign(PREFIX + BUNDLE)));
-    await settle();
-    expect(marker.__sandboxBundleRan).toBe(HOST_ORIGIN);
+    await decided(() => expect(marker.__sandboxBundleRan).toBe(HOST_ORIGIN));
     expect(initErrors()).toEqual([]);
   });
 
@@ -257,8 +258,7 @@ describe('plugin sandbox runtime on the plugin origin', () => {
 
     expect(postedTypes()).toEqual([['sandbox-ready', WEBMAIL_ORIGIN]]);
     post(hostWindow, WEBMAIL_ORIGIN, signedInit(sign(PREFIX + BUNDLE)));
-    await settle();
-    expect(marker.__sandboxBundleRan).toBe(HOST_ORIGIN);
+    await decided(() => expect(marker.__sandboxBundleRan).toBe(HOST_ORIGIN));
   });
 
   // The page that frames it is what the plugin origin is kept apart from: a
@@ -277,10 +277,9 @@ describe('plugin sandbox runtime on the plugin origin', () => {
     await mountRuntime();
 
     post(hostWindow, WEBMAIL_ORIGIN, signedInit(signature()));
-    await settle();
+    await decided(() => expect(initErrors()).toHaveLength(1));
 
     expect(marker.__sandboxBundleRan).toBeUndefined();
-    expect(initErrors()).toHaveLength(1);
   });
 
   it('runs a bundle with the hybrid signature when the document names the hybrid key', async () => {
@@ -293,9 +292,8 @@ describe('plugin sandbox runtime on the plugin origin', () => {
     const statement = statementText({ id: 'x', version: '1.0.0', bundleHash: createHash('sha256').update(BUNDLE).digest('hex'), tier: 'privileged', permissions: [] });
     const signature = Buffer.from(await signComposite(hybrid.secretKey, new TextEncoder().encode(statement), SIGNATURE_CONTEXTS.privilegedFrameBundle)).toString('base64');
     post(hostWindow, WEBMAIL_ORIGIN, signedInit([{ alg: 'ed25519', signature: sign(PREFIX + BUNDLE) }, { alg: 'mldsa65-ed25519', statement, signature }]));
-    await settle();
+    await decided(() => expect(marker.__sandboxBundleRan).toBe(HOST_ORIGIN));
     expect(initErrors()).toEqual([]);
-    expect(marker.__sandboxBundleRan).toBe(HOST_ORIGIN);
   });
 
   it('does not run a bundle with an Ed25519 signature alone when the document names the hybrid key', async () => {
@@ -306,9 +304,8 @@ describe('plugin sandbox runtime on the plugin origin', () => {
     await mountRuntime();
 
     post(hostWindow, WEBMAIL_ORIGIN, signedInit(sign(PREFIX + BUNDLE)));
-    await settle();
+    await decided(() => expect(initErrors()).toHaveLength(1));
     expect(marker.__sandboxBundleRan).toBeUndefined();
-    expect(initErrors()).toHaveLength(1);
   });
 
   it('runs nothing when the document carries no key', async () => {
@@ -317,10 +314,9 @@ describe('plugin sandbox runtime on the plugin origin', () => {
     await mountRuntime();
 
     post(hostWindow, WEBMAIL_ORIGIN, signedInit(sign(PREFIX + BUNDLE)));
-    await settle();
+    await decided(() => expect(initErrors()).toHaveLength(1));
 
     expect(marker.__sandboxBundleRan).toBeUndefined();
-    expect(initErrors()).toHaveLength(1);
   });
 
   it('does not take a key the page hands over with the bundle', async () => {
@@ -332,7 +328,7 @@ describe('plugin sandbox runtime on the plugin origin', () => {
 
     const msg = signedInit(sign(PREFIX + BUNDLE, attacker.privateKey));
     post(hostWindow, WEBMAIL_ORIGIN, { ...msg, payload: { ...msg.payload, bundleKey: rawKey(attacker.publicKey), key: rawKey(attacker.publicKey) } });
-    await settle();
+    await decided(() => expect(initErrors()).toHaveLength(1));
 
     expect(marker.__sandboxBundleRan).toBeUndefined();
   });

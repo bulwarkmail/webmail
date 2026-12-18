@@ -43,7 +43,13 @@ const DROP_REQUEST_HEADERS = new Set([
   'content-length', 'accept-encoding', 'expect', 'priority',
   // Which of the browser's logins the webmail answers as: ours, not the service's.
   'x-jmap-cookie-slot',
+  // The user's browser and system are none of the service's business; the
+  // proxy names itself (USER_AGENT), which is also the name services such as
+  // Nextcloud give an app password made through it.
+  'user-agent',
 ]);
+/** What the proxy calls itself towards the services plugins reach. */
+export const USER_AGENT = 'Bulwark Webmail';
 const DROP_REQUEST_PREFIXES = ['x-forwarded-', 'x-real-', 'sec-', 'proxy-', 'x-bulwark-', 'cf-'];
 
 /** Response headers passed back to the plugin. */
@@ -252,6 +258,7 @@ function forwardHeaders(input: Headers, credential: ResolvedCredential): Record<
     try { dest = new URL(out.destination); } catch { throw new ProxyError('Invalid Destination header', 400, 'bad_destination'); }
     if (dest.origin !== credential.origin) throw new ProxyError('Destination must be on the same server', 400, 'bad_destination');
   }
+  out['user-agent'] = USER_AGENT;
   const auth = authHeaderFor(credential.inject, credential.secret, credential.username);
   if (auth) out[auth[0]] = auth[1];
   return out;

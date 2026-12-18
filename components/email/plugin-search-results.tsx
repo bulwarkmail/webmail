@@ -18,6 +18,7 @@ import { type OpenableEmail, reachableEmail } from "@/lib/plugin-sandbox/open-em
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { usePluginStore } from "@/stores/plugin-store";
+import { displayName } from '@/lib/plugin-sandbox/plugin-display';
 
 interface Group {
   id: string;
@@ -218,7 +219,7 @@ export function PluginSearchResults({ surface, onOpenEmail }: PluginSearchResult
   const blockRef = useRef<HTMLDivElement>(null);
 
   const groups = useMemo(
-    () => groupResults(results, (id) => plugins.find((p) => p.id === id)?.name ?? id),
+    () => groupResults(results, (id) => { const p = plugins.find((x) => x.id === id); return p ? displayName(p) : id; }),
     [results, plugins],
   );
 

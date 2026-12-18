@@ -2,7 +2,7 @@
 // Licences the licensing service's signer made (bulwarkmail/licensing,
 // tests/licence-vectors.test.ts), checked by this verifier. The file is a
 // byte-for-byte copy of the licensing service's tests/fixtures file;
-// lib/pqc/__tests__/licensing-copy.test.ts holds its hash.
+// lib/pqc/__tests__/copied-files.test.ts holds its hash.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';

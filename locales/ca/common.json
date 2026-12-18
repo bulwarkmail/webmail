@@ -586,6 +586,10 @@
       "position": "{more, select, yes {Pàgina {page} de {pages} o més} other {Pàgina {page} de {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Categories anteriors",
+    "later": "Més categories"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {# conversa seleccionada} other {# converses seleccionades}}",
     "search_count": "{conversations, plural, one {# conversa} other {# converses}} ({messages, plural, one {# missatge} other {# missatges}})",
@@ -7139,6 +7143,8 @@
       "toast_removed": "S'ha eliminat {name}",
       "toast_forced": "L'administrador manté {name} activat",
       "toast_approval_requested": "{name} està pendent de l'aprovació de l'administrador",
+      "toast_approved": "L'administrador ha aprovat {name}. Activa'l per fer-lo servir.",
+      "toast_approved_turn_on": "Activa",
       "empty_title": "Encara no hi ha connectors",
       "empty_admin": "L'administrador no ha afegit cap connector.",
       "empty_uploads": "Per començar, instal·leu un connector des d'un fitxer ZIP.",
@@ -7179,7 +7185,11 @@
       "forward_remove": "Elimina",
       "forward_remove_label": "Deixa de reenviar a {address}",
       "disconnect": "Desconnecta",
-      "disconnect_failed": "No s'ha pogut desconnectar {label}"
+      "disconnect_failed": "No s'ha pogut desconnectar {label}",
+      "install_needs_version": "Aquest connector necessita Bulwark {required} o posterior. Aquest és Bulwark {current}: demaneu a l'administrador que l'actualitzi o instal·leu una versió anterior del connector.",
+      "install_storage": "Aquest navegador no ha pogut desar el connector ({details}). Allibereu espai o permeteu que aquest lloc desi dades i torneu-ho a provar.",
+      "toast_updated": "{name} s'ha actualitzat a {version}",
+      "toast_updated_off": "{name} {version} s'ha instal·lat i queda desactivat. Activeu-lo per permetre el que demana."
     },
     "consent": {
       "title": "Voleu permetre que {name} faci això?",
@@ -7187,7 +7197,9 @@
       "high_risk_note": "Els elements marcats donen al connector accés al contingut del vostre correu o li permeten enviar dades a altres llocs. Permeteu-los només als connectors de confiança.",
       "revoke_hint": "Podeu desactivar o eliminar el connector a Configuració en qualsevol moment.",
       "deny": "No ho permetis",
-      "allow": "Permet"
+      "allow": "Permet",
+      "update_title": "{name} {version} demana més permisos",
+      "update_intro": "La versió nova també necessita els permisos següents. Sense ells queda desactivada fins que l'activeu."
     },
     "permissions": {
       "none": "No necessita cap permís especial.",
@@ -7339,6 +7351,10 @@
       "http_post": {
         "title": "Fer servir el servidor del webmail en nom vostre",
         "body": "Cridar aquests punts d'accés del servidor amb el vostre inici de sessió:"
+      },
+      "translate": {
+        "title": "Traduir text a través d'aquest servidor",
+        "body": "Enviar el text dels missatges que tradueixis al servei de traducció que l'administrador ha configurat per a aquest servidor."
       },
       "http_fetch": {
         "title": "Connectar-se a altres llocs web",
@@ -7496,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "Del connector {name}",
+      "together_title": "Vols enviar aquest missatge?",
+      "together_send": "Envia",
       "ok": "D'acord",
       "submit": "Envia",
       "confirm": "Confirma",
@@ -7504,6 +7522,7 @@
       "turn_off": "Desactiva {name}",
       "plugin_menu": "Opcions de {name}",
       "password_note": "Aquest formulari ve del connector {name}, no del correu web. Introduïu una contrasenya només si confieu en aquest connector.",
+      "validate_failed": "El connector no ho ha pogut comprovar. Torna-ho a provar.",
       "toast_auto_disabled": "{name} s'ha desactivat perquè fallava repetidament."
     },
     "connect": {
@@ -7536,6 +7555,10 @@
       "error_server": "Introduïu l'adreça del servidor, per exemple https://cloud.example.com",
       "error_save": "No s'ha pogut desar: {error}"
     }
+  },
+  "plugin_actions": {
+    "section": "Accions de complements",
+    "not_ready": "{name} encara no està a punt. Torna-ho a provar d'aquí a un moment."
   },
   "send_guards": {
     "not_running": "No s'ha enviat. Una comprovació que exigeix la vostra organització no s'està executant. Torneu-ho a provar d'aquí a un moment.",
@@ -7629,6 +7652,35 @@
     "not_available_description": "El connector que l'ha afegida està desactivat o ja no està instal·lat.",
     "back_to_mail": "Torna al correu"
   },
+  "plugin_frames": {
+    "could_not_show": "No s’ha pogut mostrar {name}",
+    "retry": "Torna-ho a provar",
+    "frame_name": "{name}: {what}",
+    "banner": "Bàner",
+    "message_banner": "Bàner del missatge",
+    "message_footer": "Sota el missatge",
+    "list_banner": "Damunt de la llista de missatges",
+    "empty_list": "Llista de missatges buida",
+    "panel": "Tauler lateral",
+    "page": "Pàgina",
+    "dialog": "Diàleg",
+    "notice": "Avís",
+    "sidebar": "Barra lateral",
+    "toolbar": "Barra d’eines",
+    "composer": "Redacció",
+    "message_details": "Detalls del missatge",
+    "menu": "Menú",
+    "event": "Esdeveniment",
+    "contact": "Contacte",
+    "tasks": "Tasques",
+    "file_preview": "Previsualització del fitxer",
+    "settings": "Configuració",
+    "admin": "Administració"
+  },
+  "plugin_views": {
+    "back": "Enrere",
+    "selection_actions": "Accions de la selecció"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Llista del connector {name}",
     "dropdown_list_labelled": "{label}, llista del connector {name}",
@@ -7636,6 +7688,11 @@
     "banners_more": "Més bàners ({count}): {names}",
     "banners_fewer": "Menys bàners",
     "opened_by_plugin": "Obert pel connector {name}"
+  },
+  "plugin_data_surfaces": {
+    "dismiss": "Descarta",
+    "copied": "Copiat",
+    "copy_failed": "No s'ha pogut copiar al porta-retalls. Torna-ho a provar."
   },
   "command_palette": {
     "title": "Paleta d'ordres",
@@ -8880,6 +8937,52 @@
   "selectionView": {
     "starred": "Marcat amb estrella",
     "unstarred": "Estrella eliminada"
+  },
+  "plugin_fields": {
+    "error_required": "Omple aquest camp. Aquest ajust no pot quedar buit.",
+    "error_required_list": "Afegeix com a mínim una entrada.",
+    "error_number_range": "Escriu un nombre de {min} a {max}.",
+    "error_number_min": "Escriu un nombre de {min} o més.",
+    "error_number_max": "Escriu un nombre fins a {max}.",
+    "error_number": "Escriu un nombre.",
+    "error_step": "Escriu un nombre en passos de {step}.",
+    "error_email": "«{entry}» no és una adreça de correu. Escriu-la com nom@example.org.",
+    "error_domain": "«{entry}» no és un domini. Escriu-lo com example.org, sense https:// ni camí.",
+    "error_entry_custom": "«{entry}»: {message}",
+    "error_entry_pattern_example": "«{entry}» no té la forma esperada. Escriu-lo com {example}.",
+    "error_entry_pattern": "«{entry}» no té la forma esperada. La descripció diu què cal.",
+    "error_pattern_example": "Això no té la forma esperada. Escriu-ho com {example}.",
+    "error_pattern": "Això no té la forma esperada. La descripció diu què cal.",
+    "learn_more": "Més informació",
+    "help_label": "Més sobre «{label}»",
+    "saved": "Desat",
+    "choose": "Tria",
+    "remove_entry": "Treu {entry}",
+    "secret_stored": "Desat. Escriu per substituir-lo.",
+    "show_secret": "Mostra",
+    "hide_secret": "Amaga"
+  },
+  "plugin_page": {
+    "open": "Obre {name}",
+    "details": "Detalls",
+    "version": "Versió",
+    "made_by": "De {author}",
+    "source": "Origen",
+    "reset": "Restableix els ajustos",
+    "reset_description": "Torna cada ajust d’aquesta pàgina a com venia el connector.",
+    "reset_button": "Restableix",
+    "reset_title": "Vols restablir els ajustos de {name}?",
+    "reset_message": "Cada ajust d’aquest connector torna al valor per defecte. El que el connector ha desat es manté.",
+    "reset_done": "Ajustos de {name} restablerts",
+    "remove": "Treu el connector"
+  },
+  "plugin_safety": {
+    "section_title": "Regles de {id}",
+    "section_description": "Afegides per un connector que no està instal·lat aquí. Encara s'apliquen al teu correu.",
+    "section_remove": "Elimina",
+    "section_removed": "Regles de {id} eliminades",
+    "notice_label": "{title}, de {plugin}",
+    "uninstall_starts_once": "{name} està desactivat. S'inicia un cop més, amb els permisos que li vas donar, per treure el que va configurar al teu compte."
   },
   "impersonation": {
     "return_notice": "Has obert {mailbox} mitjançant una suplantació.",

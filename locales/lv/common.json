@@ -586,6 +586,10 @@
       "position": "{more, select, yes {{page}. lapa no {pages} vai vairāk} other {{page}. lapa no {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Iepriekšējās kategorijas",
+    "later": "Vairāk kategoriju"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, zero {Atlasītas # sarunas} one {Atlasīta # saruna} other {Atlasītas # sarunas}}",
     "search_count": "{conversations, plural, zero {# sarunas} one {# saruna} other {# sarunas}} ({messages, plural, zero {# ziņojumu} one {# ziņojums} other {# ziņojumi}})",
@@ -7139,6 +7143,8 @@
       "toast_removed": "Spraudnis {name} ir noņemts",
       "toast_forced": "Jūsu administrators patur spraudni {name} ieslēgtu",
       "toast_approval_requested": "Spraudnis {name} gaida jūsu administratora apstiprinājumu",
+      "toast_approved": "Administrators apstiprināja {name}. Ieslēdziet to, lai lietotu.",
+      "toast_approved_turn_on": "Ieslēgt",
       "empty_title": "Vēl nav spraudņu",
       "empty_admin": "Jūsu administrators nav pievienojis nevienu spraudni.",
       "empty_uploads": "Lai sāktu, instalējiet spraudni no ZIP faila.",
@@ -7179,7 +7185,11 @@
       "forward_remove": "Noņemt",
       "forward_remove_label": "Pārtraukt pārsūtīšanu uz {address}",
       "disconnect": "Atvienot",
-      "disconnect_failed": "Neizdevās atvienot {label}"
+      "disconnect_failed": "Neizdevās atvienot {label}",
+      "install_needs_version": "Šim spraudnim vajag Bulwark {required} vai jaunāku. Šis ir Bulwark {current}: lūdziet administratoram to atjaunināt vai instalējiet vecāku spraudņa versiju.",
+      "install_storage": "Šī pārlūkprogramma nevarēja saglabāt spraudni ({details}). Atbrīvojiet vietu vai atļaujiet šai vietnei glabāt datus un mēģiniet vēlreiz.",
+      "toast_updated": "{name} atjaunināts uz {version}",
+      "toast_updated_off": "{name} {version} ir instalēts un paliek izslēgts. Ieslēdziet to, lai atļautu to, ko tas prasa."
     },
     "consent": {
       "title": "Atļaut spraudnim {name} to darīt?",
@@ -7187,7 +7197,9 @@
       "high_risk_note": "Atzīmētie punkti dod spraudnim piekļuvi jūsu pasta saturam vai ļauj tam sūtīt datus citur. Atļaujiet tos tikai spraudņiem, kuriem uzticaties.",
       "revoke_hint": "Spraudni jebkurā laikā varat izslēgt vai noņemt iestatījumos.",
       "deny": "Neatļaut",
-      "allow": "Atļaut"
+      "allow": "Atļaut",
+      "update_title": "{name} {version} prasa vairāk",
+      "update_intro": "Jaunajai versijai vajag arī tālāk norādītās atļaujas. Bez tām tā paliek izslēgta, līdz to ieslēdzat."
     },
     "permissions": {
       "none": "Tam nav vajadzīgas īpašas atļaujas.",
@@ -7339,6 +7351,10 @@
       "http_post": {
         "title": "Izmantot webmail serveri jūsu vārdā",
         "body": "Izsaukt šos servera galapunktus ar jūsu pieteikšanās datiem:"
+      },
+      "translate": {
+        "title": "Tulkot tekstu caur šo serveri",
+        "body": "Sūtīt tulkojamo ziņojumu tekstu tulkošanas pakalpojumam, ko administrators šim serverim ir iestatījis."
       },
       "http_fetch": {
         "title": "Savienoties ar citām vietnēm",
@@ -7496,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "No spraudņa {name}",
+      "together_title": "Vai sūtīt šo vēstuli?",
+      "together_send": "Sūtīt",
       "ok": "Labi",
       "submit": "Nosūtīt",
       "confirm": "Apstiprināt",
@@ -7504,6 +7522,7 @@
       "turn_off": "Izslēgt {name}",
       "plugin_menu": "{name} opcijas",
       "password_note": "Šī veidlapa nāk no spraudņa {name}, nevis no tīmekļa pasta. Ievadiet paroli tikai tad, ja uzticaties šim spraudnim.",
+      "validate_failed": "Spraudnis to nevarēja pārbaudīt. Mēģiniet vēlreiz.",
       "toast_auto_disabled": "{name} tika izslēgts, jo atkārtoti neizdevās."
     },
     "connect": {
@@ -7536,6 +7555,10 @@
       "error_server": "Ievadiet servera adresi, piemēram, https://cloud.example.com",
       "error_save": "Neizdevās saglabāt: {error}"
     }
+  },
+  "plugin_actions": {
+    "section": "Spraudņu darbības",
+    "not_ready": "{name} vēl nav gatavs. Mēģiniet vēlreiz pēc brīža."
   },
   "send_guards": {
     "not_running": "Nav nosūtīts. Jūsu organizācijas pieprasītā pārbaude pašlaik nedarbojas. Mēģiniet vēlreiz pēc brīža.",
@@ -7629,6 +7652,35 @@
     "not_available_description": "Spraudnis, kas to pievienoja, ir izslēgts vai vairs nav instalēts.",
     "back_to_mail": "Atgriezties pie pasta"
   },
+  "plugin_frames": {
+    "could_not_show": "{name} nevarēja parādīt",
+    "retry": "Mēģināt vēlreiz",
+    "frame_name": "{name}: {what}",
+    "banner": "Reklāmjosla",
+    "message_banner": "Ziņojuma josla",
+    "message_footer": "Zem ziņojuma",
+    "list_banner": "Virs ziņojumu saraksta",
+    "empty_list": "Tukšs ziņojumu saraksts",
+    "panel": "Sānu panelis",
+    "page": "Lapa",
+    "dialog": "Dialoglodziņš",
+    "notice": "Paziņojums",
+    "sidebar": "Sānjosla",
+    "toolbar": "Rīkjosla",
+    "composer": "Rakstīšana",
+    "message_details": "Ziņojuma informācija",
+    "menu": "Izvēlne",
+    "event": "Notikums",
+    "contact": "Kontakts",
+    "tasks": "Uzdevumi",
+    "file_preview": "Faila priekšskatījums",
+    "settings": "Iestatījumi",
+    "admin": "Administrēšana"
+  },
+  "plugin_views": {
+    "back": "Atpakaļ",
+    "selection_actions": "Atlases darbības"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Saraksts no spraudņa {name}",
     "dropdown_list_labelled": "{label}, saraksts no spraudņa {name}",
@@ -7636,6 +7688,11 @@
     "banners_more": "Vairāk reklāmjoslu ({count}): {names}",
     "banners_fewer": "Mazāk reklāmjoslu",
     "opened_by_plugin": "Atvēra spraudnis {name}"
+  },
+  "plugin_data_surfaces": {
+    "dismiss": "Aizvērt",
+    "copied": "Nokopēts",
+    "copy_failed": "Neizdevās kopēt starpliktuvē. Mēģiniet vēlreiz."
   },
   "command_palette": {
     "title": "Komandu palete",
@@ -8880,6 +8937,52 @@
   "selectionView": {
     "starred": "Atzīmēts ar zvaigznīti",
     "unstarred": "Zvaigznīte noņemta"
+  },
+  "plugin_fields": {
+    "error_required": "Aizpildiet šo lauku. Iestatījums nevar būt tukšs.",
+    "error_required_list": "Pievienojiet vismaz vienu ierakstu.",
+    "error_number_range": "Ievadiet skaitli no {min} līdz {max}.",
+    "error_number_min": "Ievadiet skaitli {min} vai lielāku.",
+    "error_number_max": "Ievadiet skaitli līdz {max}.",
+    "error_number": "Ievadiet skaitli.",
+    "error_step": "Ievadiet skaitli ar soli {step}.",
+    "error_email": "“{entry}” nav e-pasta adrese. Rakstiet to kā vards@example.org.",
+    "error_domain": "“{entry}” nav domēns. Rakstiet to kā example.org, bez https:// un ceļa.",
+    "error_entry_custom": "“{entry}”: {message}",
+    "error_entry_pattern_example": "“{entry}” nav gaidītajā formā. Rakstiet to kā {example}.",
+    "error_entry_pattern": "“{entry}” nav gaidītajā formā. Aprakstā teikts, kas vajadzīgs.",
+    "error_pattern_example": "Vērtība nav gaidītajā formā. Rakstiet to kā {example}.",
+    "error_pattern": "Vērtība nav gaidītajā formā. Aprakstā teikts, kas vajadzīgs.",
+    "learn_more": "Uzzināt vairāk",
+    "help_label": "Vairāk par “{label}”",
+    "saved": "Saglabāts",
+    "choose": "Izvēlieties",
+    "remove_entry": "Noņemt {entry}",
+    "secret_stored": "Saglabāts. Ierakstiet jaunu, lai aizstātu.",
+    "show_secret": "Rādīt",
+    "hide_secret": "Slēpt"
+  },
+  "plugin_page": {
+    "open": "Atvērt {name}",
+    "details": "Sīkāka informācija",
+    "version": "Versija",
+    "made_by": "Autors: {author}",
+    "source": "Avots",
+    "reset": "Atiestatīt iestatījumus",
+    "reset_description": "Atjauno visus šīs lapas iestatījumus tādus, kādi tie bija spraudnim sākotnēji.",
+    "reset_button": "Atiestatīt",
+    "reset_title": "Vai atiestatīt spraudņa {name} iestatījumus?",
+    "reset_message": "Katrs šī spraudņa iestatījums atgriežas pie noklusējuma. Spraudņa saglabātais paliek.",
+    "reset_done": "Spraudņa {name} iestatījumi atiestatīti",
+    "remove": "Noņemt spraudni"
+  },
+  "plugin_safety": {
+    "section_title": "Kārtulas no {id}",
+    "section_description": "Pievienojis spraudnis, kas šeit nav instalēts. Tās joprojām darbojas ar jūsu pastu.",
+    "section_remove": "Noņemt",
+    "section_removed": "Kārtulas no {id} noņemtas",
+    "notice_label": "{title}, no {plugin}",
+    "uninstall_starts_once": "{name} ir izslēgts. Tas startēs vēl vienu reizi ar jūsu dotajām atļaujām, lai noņemtu to, ko tas iestatīja jūsu kontā."
   },
   "impersonation": {
     "return_notice": "Jūs atvērāt {mailbox}, uzdodoties par lietotāju.",

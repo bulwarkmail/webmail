@@ -404,14 +404,17 @@ describe('http.eventSource against a server', () => {
   });
 
   it('receives a real server\'s events and comes back after the server cuts the connection', async () => {
+    // The socket runs on real time; only the host's wait before it reconnects is faked.
     vi.useRealTimers();
+    const realSetTimeout = setTimeout;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const asked: (string | undefined)[] = [];
     server = createServer((req, res) => {
       asked.push(req.headers['last-event-id'] as string | undefined);
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
       if (asked.length === 1) {
         res.write('retry: 1000\nid: 1\nevent: ringing\ndata: [1]\n\n');
-        setTimeout(() => res.destroy(), 50);
+        realSetTimeout(() => res.destroy(), 50);
       } else {
         res.write(': heartbeat\n\nid: 2\nevent: ringing\ndata: []\n\n');
       }
@@ -421,7 +424,9 @@ describe('http.eventSource against a server', () => {
     const sink = frame();
 
     openEventStream('p1', url, () => true, { streamId: nextId(), headers: { Authorization: 'Bearer t' } }, sink);
-    await vi.waitFor(() => expect(sink.events().filter((e) => e.kind === 'event')).toHaveLength(2), { timeout: 10_000 });
+    await vi.waitFor(() => expect(sink.events().filter((e) => e.kind === 'error')).toHaveLength(1), { timeout: 10_000, interval: 10 });
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.waitFor(() => expect(sink.events().filter((e) => e.kind === 'event')).toHaveLength(2), { timeout: 10_000, interval: 10 });
 
     expect(sink.events().filter((e) => e.kind !== 'error')).toEqual([
       { kind: 'open' },

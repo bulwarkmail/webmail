@@ -27,6 +27,16 @@ describe('PluginListFilters', () => {
     expect(screen.getByRole('group')).toHaveAttribute('aria-label', 'filters');
   });
 
+  // Drawn as the app's own team mailbox filters: the label only, no icon of
+  // the plugin's (team-inbox's chips read as pills with icons), and a row
+  // that scrolls sideways on a phone instead of wrapping.
+  it('draws the chips as the team mailbox filters, without the plugin icons', () => {
+    render(<PluginListFilters mailboxRole="inbox" accountKind="group" onChange={() => {}} />);
+    const mine = screen.getByRole('button', { name: 'Assigned to me' });
+    expect(mine.querySelector('svg')).toBeNull();
+    expect(screen.getByRole('group').className).toContain('overflow-x-auto');
+  });
+
   it('shows nothing in the user\'s own folders', () => {
     const { container } = render(<PluginListFilters mailboxRole="inbox" accountKind="personal" onChange={() => {}} />);
     expect(container).toBeEmptyDOMElement();

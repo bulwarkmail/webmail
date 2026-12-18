@@ -95,7 +95,8 @@ describe('the plugins master switch', () => {
     await waitFor(() => expect(screen.getAllByRole('switch')[0].getAttribute('aria-checked')).toBe('true'));
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File(['x'], 'p.zip')] } });
-    await waitFor(() => expect(writes().map((c) => c.method)).toEqual(['POST']));
+    // The review (it asks for nothing here), then the upload.
+    await waitFor(() => expect(writes().map((c) => c.method)).toEqual(['POST', 'POST']));
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 });

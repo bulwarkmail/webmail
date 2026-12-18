@@ -25,22 +25,34 @@
 
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslations } from 'next-intl';
-import { cancelForPlugin, head, overlay, resolveDialog, subscribe, type DialogRequest } from '@/lib/plugin-sandbox/host-dialog';
+import { cancelForPlugin, head, overlay, resolveDialog, subscribe, type DialogRequest, type PromptVerdict } from '@/lib/plugin-sandbox/host-dialog';
 import { placePopover, POPOVER_MARGIN, trackTriggers, type AnchorRect, type PopoverSide } from '@/lib/plugin-sandbox/dialog-anchor';
 import type { DialogButtonSpec } from '@/lib/plugin-sandbox/ui-kit/dialog-buttons';
 import { usePluginStore } from '@/stores/plugin-store';
 import { useFocusTrap } from '@/hooks/use-focus-trap';
 import { toast } from '@/stores/toast-store';
 import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
-import { ContextMenu, ContextMenuItem } from '@/components/ui/context-menu';
-import { useContextMenu } from '@/hooks/use-context-menu';
-import { iconForName, Loader2, MoreVertical, Power, Puzzle, X } from '@/components/icons';
+import { iconForName, Loader2, Puzzle, X } from '@/components/icons';
+import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
+import { useDeviceDetection } from '@/hooks/use-media-query';
+import { useCloseOnBack } from '@/hooks/use-close-on-back';
+import { PluginDialogMenu } from './plugin-dialog-menu';
+import { FocusGuardEnd, FocusGuardStart } from './frame-focus-guards';
+import { PluginPhoneViewHost } from './plugin-phone-view-host';
 import { cn } from '@/lib/cn';
 import { askInWindow, dialogWindowsAvailable } from '@/lib/desktop/dialog-window';
 import { DialogSurfacePortal, useDialogSurface } from '@/components/ui/dialog-surface';
 import { PluginIframeSlot } from './plugin-iframe-slot';
 import type { SlotName } from '@/lib/plugin-types';
+import { displayNameById, usePluginDisplayName } from '@/lib/plugin-sandbox/plugin-display';
+import { Spinner } from '@/components/ui/spinner';
+
+/** How long a custom dialog's body stays empty before the spinner shows: a quick frame comes without one. */
+const FRAME_WAIT_SPINNER_MS = 150;
+/** The body's height while the frame starts, so the sheet doesn't open as a title bar and then jump. */
+const FRAME_WAIT_MIN_HEIGHT = 160;
 
 /**
  * How many ** delimiters a message's bold runs use at most (an even number,
@@ -73,6 +85,11 @@ function renderMessage(message?: string): React.ReactNode {
 }
 
 export function PluginDialogHost(): React.JSX.Element | null {
+  // The device type plugins see (and the host's phone forms below) comes from the UI store,
+  // which only the mail view kept in step with the window: a page opened straight
+  // into Calendar, Contacts, Files or Settings counted as a desktop on a phone. This
+  // host is on every page.
+  useDeviceDetection();
   const base = useSyncExternalStore(subscribe, head, () => null);
   const top = useSyncExternalStore(subscribe, overlay, () => null);
   const t = useTranslations('plugins.dialog');
@@ -85,7 +102,7 @@ export function PluginDialogHost(): React.JSX.Element | null {
   useEffect(() => {
     const onDisabled = (e: Event) => {
       const id = (e as CustomEvent<{ pluginId: string }>).detail?.pluginId;
-      const name = usePluginStore.getState().plugins.find((p) => p.id === id)?.name ?? id;
+      const name = (id && displayNameById(id)) || id;
       if (id) toast.warning(t('toast_auto_disabled', { name }));
     };
     window.addEventListener('plugin:auto-disabled', onDisabled);
@@ -94,6 +111,8 @@ export function PluginDialogHost(): React.JSX.Element | null {
 
   return (
     <>
+      {/* Plugin panels over the whole screen on a phone; a plugin's dialog stands above them. */}
+      <PluginPhoneViewHost />
       {base && (inWindow(base)
         ? <PluginDialogWindow key={base.id} current={base} layer={top ? 'below' : 'only'} />
         : <PluginDialogView key={base.id} current={base} layer={top ? 'below' : 'only'} />)}
@@ -106,7 +125,9 @@ export function PluginDialogHost(): React.JSX.Element | null {
 
 /** A confirm or alert, in the desktop app: a window of its own. */
 function inWindow(request: DialogRequest): boolean {
-  return (request.kind === 'confirm' || request.kind === 'alert') && dialogWindowsAvailable();
+  // A list, a checkbox or a link are drawn in the page; the window takes text and buttons only.
+  const structured = !!(request.items?.length || request.detail || request.checkbox || request.link || request.sections?.length);
+  return (request.kind === 'confirm' || request.kind === 'alert') && !structured && dialogWindowsAvailable();
 }
 
 const TURN_OFF = 'turn-off';
@@ -118,7 +139,7 @@ const TURN_OFF = 'turn-off';
  */
 function PluginDialogWindow({ current, layer }: { current: DialogRequest; layer: 'only' | 'below' | 'above' }): React.JSX.Element | null {
   const t = useTranslations('plugins.dialog');
-  const pluginName = usePluginStore((s) => s.plugins.find((p) => p.id === current.pluginId)?.name);
+  const pluginName = usePluginDisplayName(current.pluginId);
   const disablePlugin = usePluginStore((s) => s.disablePlugin);
   const [refused, setRefused] = useState(false);
   const name = pluginName ?? current.pluginId;
@@ -202,8 +223,9 @@ export function readDialogButtons(value: unknown): DialogButtonSpec[] {
  */
 function PluginDialogView({ current, layer }: { current: DialogRequest; layer: 'only' | 'below' | 'above' }): React.JSX.Element | null {
   const t = useTranslations('plugins.dialog');
+  const tCommon = useTranslations('common');
   const titleId = useId();
-  const pluginName = usePluginStore((s) => s.plugins.find((p) => p.id === current?.pluginId)?.name);
+  const pluginName = usePluginDisplayName(current?.pluginId);
   const disablePlugin = usePluginStore((s) => s.disablePlugin);
   const resolveThis = (result: unknown) => resolveDialog(current.id, result);
 
@@ -241,10 +263,50 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
     };
   }, [current, setDialogButtons, buttonClick]);
 
-  const canSubmit = fields.every((f) => !f.required || (values[f.name] ?? '').length > 0);
+  // A confirm's or alert's checkbox; the answer then carries its state.
+  const [checked, setChecked] = useState(false);
+  useEffect(() => { setChecked(current?.checkbox?.checked === true); }, [current]);
 
-  const cancel = () => resolveThis(current?.kind === 'prompt' || current?.kind === 'custom' ? null : false);
-  const submitPrompt = () => { if (canSubmit) resolveThis(values); };
+  // A custom dialog's frame stays hidden until it has drawn (plugin-iframe-slot.tsx).
+  // Meanwhile the body shows the app's spinner, after a moment, at a height
+  // that keeps the sheet from jumping when the content comes.
+  // Settled: the frame has drawn, or it failed and the slot shows its line.
+  const [frameSettled, setFrameSettled] = useState(false);
+  const [slowStart, setSlowStart] = useState(false);
+  const frameSettles = useCallback(() => setFrameSettled(true), []);
+  useEffect(() => {
+    setFrameSettled(false);
+    setSlowStart(false);
+    if (current?.kind !== 'custom') return;
+    const timer = setTimeout(() => setSlowStart(true), FRAME_WAIT_SPINNER_MS);
+    return () => clearTimeout(timer);
+  }, [current?.id, current?.kind]);
+  const answer = (yes: boolean) => (current?.checkbox ? { confirmed: yes, checked } : yes);
+
+  // What the plugin's validator said about the prompt's values, and whether it is still checking.
+  const [verdict, setVerdict] = useState<PromptVerdict>(null);
+  const [checking, setChecking] = useState(false);
+  useEffect(() => { setVerdict(null); setChecking(false); }, [current]);
+
+  const canSubmit = !checking && fields.every((f) => !f.required || (values[f.name] ?? '').length > 0);
+
+  const cancel = () => resolveThis(current?.kind === 'prompt' || current?.kind === 'custom' ? null : answer(false));
+  const submitPrompt = async () => {
+    if (!canSubmit) return;
+    const validate = current?.validate;
+    if (!validate) { resolveThis(values); return; }
+    setChecking(true);
+    setVerdict(null);
+    let result: PromptVerdict;
+    try {
+      result = await validate({ ...values });
+    } catch {
+      result = t('validate_failed');
+    }
+    setChecking(false);
+    if (result) setVerdict(result);
+    else resolveThis(values);
+  };
   const turnOff = () => {
     if (!current) return;
     const id = current.pluginId;
@@ -272,16 +334,16 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
         // host's X/Escape - an Enter press has no defined meaning for them.
         // On a button Enter is that button's: Cancel must not answer yes. And
         // a destructive confirm only says yes from its own button.
-        if ((e.target as Element | null)?.closest?.('button') || current.danger) return;
+        if ((e.target as Element | null)?.closest?.('button, input, a') || current.danger) return;
         e.preventDefault();
-        resolveThis(true);
+        resolveThis(answer(true));
       }
     }
     const doc = surfaceDoc ?? document;
     doc.addEventListener('keydown', onKey, true);
     return () => doc.removeEventListener('keydown', onKey, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current, canSubmit, values, surfaceDoc]);
+  }, [current, canSubmit, values, surfaceDoc, checked]);
 
   // Tab stays in the dialog and the focus goes back to what opened it. The
   // first field of a prompt takes the focus, a confirm's safe button (Cancel
@@ -296,7 +358,9 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
       if (current?.kind === 'prompt') return panelRef.current?.querySelector<HTMLElement>('input');
       if (current?.kind === 'confirm' && current.danger) return cancelButtonRef.current;
       if (current?.kind === 'confirm' || current?.kind === 'alert') return confirmButtonRef.current;
-      return undefined;
+      // A custom dialog: its first host control (the plugin menu), not the focus guard before it.
+      const panel = panelRef.current;
+      return panel?.querySelector<HTMLElement>('button:not(:disabled)') ?? undefined;
     },
   });
 
@@ -322,13 +386,23 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
 
   const anchor = current?.kind === 'custom' ? current.anchor : undefined;
   const side = current?.kind === 'custom' ? current.anchorSide : undefined;
-  const place = usePopoverPlace(anchor, side, panelRef);
+  // On a phone: a sheet from the bottom (confirm, alert, prompt, a popover)
+  // or a full-screen view (a custom dialog), never a fixed plugin width; it
+  // stands on the keyboard, and Back or a swipe down closes it.
+  const phone = useUIStore(pluginDeviceType) === 'mobile' && surface.mode !== 'window';
+  const place = usePopoverPlace(phone ? undefined : anchor, side, panelRef);
+  const keyboardInset = useKeyboardInset(phone);
+  const drag = useSheetDrag(() => cancel());
+  useCloseOnBack({ onBack: () => cancel(), active: phone && !!current });
 
   if (!current || surface.mode === 'pending') return null;
   const inWindow = surface.mode === 'window';
 
   const name = pluginName ?? current.pluginId;
-  const confirmLabel = current.confirmLabel ?? (current.kind === 'alert' ? t('ok') : current.kind === 'prompt' ? t('submit') : t('confirm'));
+  // Several plugins' confirms during one send, as one dialog (host-dialog.ts gatherConfirms):
+  // the title and buttons are the host's, each section names its plugin.
+  const together = !!current.sections?.length;
+  const confirmLabel = current.confirmLabel ?? (together ? t('together_send') : current.kind === 'alert' ? t('ok') : current.kind === 'prompt' ? t('submit') : t('confirm'));
   const cancelLabel = current.cancelLabel ?? t('cancel');
   const custom = current.kind === 'custom';
   const fill = custom && current.fill === true;
@@ -341,29 +415,84 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
   const titleClass = 'max-h-[30vh] overflow-y-auto text-lg font-semibold text-foreground [overflow-wrap:anywhere]';
   // Who is asking, under the title: plugins choose the title and message, so
   // the host names the plugin in a place the plugin can't change.
-  const attribution = (
+  const attribution = together ? null : (
     <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground" data-plugin-dialog-source="">
       <Puzzle className="h-3 w-3 flex-shrink-0" aria-hidden="true" />
       <span className="min-w-0 truncate">{t('from_plugin', { name })}</span>
     </p>
   );
+  const sections = together ? (
+    <div className="mb-4 flex flex-col gap-5 text-sm" data-plugin-dialog-sections="">
+      {current.sections!.map((section) => (
+        <section key={section.pluginId} data-plugin-dialog-section={section.pluginId} className="flex flex-col gap-1.5">
+          <p className="flex items-center gap-1 text-xs text-muted-foreground" data-plugin-dialog-source="">
+            <Puzzle className="h-3 w-3 flex-shrink-0" aria-hidden="true" />
+            <span className="min-w-0 truncate">{t('from_plugin', { name: displayNameById(section.pluginId) ?? section.pluginId })}</span>
+          </p>
+          {section.title && <h3 className="font-medium text-foreground [overflow-wrap:anywhere]">{section.title}</h3>}
+          {section.message && <p className="whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">{renderMessage(section.message)}</p>}
+          {section.items && section.items.length > 0 && (
+            <ul className="flex flex-col gap-1 text-foreground [overflow-wrap:anywhere]">
+              {section.items.map((item, i) => <li key={i}>{item}</li>)}
+            </ul>
+          )}
+          {section.detail && <p className="whitespace-pre-wrap text-xs text-muted-foreground [overflow-wrap:anywhere]">{section.detail}</p>}
+        </section>
+      ))}
+    </div>
+  ) : null;
   const message = current.message ? (
     <p className="mb-4 whitespace-pre-wrap text-sm text-muted-foreground [overflow-wrap:anywhere]">
       {renderMessage(current.message)}
     </p>
   ) : null;
+  // A confirm's or alert's list, second paragraph and link (ui.confirm `items`, `detail`, `link`).
+  const structured = together ? sections : !custom && (current.items?.length || current.detail || current.link) ? (
+    <div className="mb-4 flex flex-col gap-3 text-sm" data-plugin-dialog-structured="">
+      {current.items && current.items.length > 0 && (
+        <ul className="flex flex-col gap-1 text-foreground [overflow-wrap:anywhere]" data-plugin-dialog-items="">
+          {current.items.map((item, i) => <li key={i}>{item}</li>)}
+        </ul>
+      )}
+      {current.detail && <p className="whitespace-pre-wrap text-xs text-muted-foreground [overflow-wrap:anywhere]">{current.detail}</p>}
+      {current.link && (
+        <button
+          type="button"
+          className="self-start text-start text-primary underline underline-offset-2 [overflow-wrap:anywhere]"
+          title={current.link.url}
+          onClick={() => current.link?.open()}
+        >
+          {current.link.label}
+        </button>
+      )}
+    </div>
+  ) : null;
+  const checkbox = current.checkbox && !custom ? (
+    <label className="flex items-center gap-2 px-6 pb-3 text-sm text-foreground" data-plugin-dialog-checkbox="">
+      <input type="checkbox" className="h-4 w-4" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
+      <span className="[overflow-wrap:anywhere]">{current.checkbox.label}</span>
+    </label>
+  ) : null;
+  const fieldError = (name: string): string | null => (verdict && typeof verdict === 'object' ? verdict[name] ?? null : null);
 
   const footer = buttons.length > 0 && (
-    <div className={cn('flex flex-wrap items-center justify-end gap-2 border-t border-border', anchor ? 'px-3 py-2' : 'px-6 py-4')} data-plugin-dialog-buttons="">
+    <div
+      className={cn(
+        'flex flex-wrap items-center justify-end gap-2 border-t border-border',
+        // On a phone at the bottom of the sheet, side by side and 44 px high, in reach of a thumb.
+        phone ? 'px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]' : anchor ? 'px-3 py-2' : 'px-6 py-4',
+      )}
+      data-plugin-dialog-buttons=""
+    >
       {buttons.map((b) => (
         <Button
           key={b.id}
           type="button"
           variant={DIALOG_BUTTON_VARIANT[b.variant ?? 'primary']}
-          size={anchor ? 'sm' : undefined}
+          size={phone ? 'lg' : anchor ? 'sm' : undefined}
           disabled={b.disabled || b.busy}
           aria-busy={b.busy || undefined}
-          className="gap-1.5"
+          className={cn('gap-1.5', phone && 'min-w-[7rem] grow basis-auto whitespace-nowrap px-4')}
           onClick={() => pressButton(b.id)}
         >
           {b.busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <FooterIcon name={b.icon} />}
@@ -373,14 +502,190 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
     </div>
   );
   const frame = (
-    <PluginIframeSlot
-      pluginId={current.pluginId}
-      slot={(current.slot ?? 'plugin-dialog') as SlotName}
-      extraProps={customProps}
-      fill={fill}
-      takeFocus={frameTakesFocus}
-    />
+    <div
+      className={cn('relative', fill && 'flex min-h-0 flex-1 flex-col')}
+      style={frameSettled ? undefined : { minHeight: FRAME_WAIT_MIN_HEIGHT }}
+      aria-busy={frameSettled ? undefined : true}
+    >
+      <PluginIframeSlot
+        pluginId={current.pluginId}
+        slot={(current.slot ?? 'plugin-dialog') as SlotName}
+        extraProps={customProps}
+        fill={fill}
+        takeFocus={frameTakesFocus}
+        onShownChange={frameSettles}
+      />
+      {!frameSettled && slowStart && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center" data-plugin-dialog-waiting="">
+          <Spinner label={tCommon('loading')} />
+        </div>
+      )}
+    </div>
   );
+
+  // A prompt's fields, its validator's message and the password note.
+  const promptFields = (
+    <div className="mb-6 flex flex-col gap-4">
+      {fields.map((f) => (
+        <label key={f.name} className="block">
+          <span className="text-sm font-medium mb-1 block text-foreground">
+            {f.label}{f.required && <span className="text-destructive" aria-hidden="true"> *</span>}
+          </span>
+          <Input
+            type={f.type === 'password' ? 'password' : 'text'}
+            value={values[f.name] ?? ''}
+            placeholder={f.placeholder}
+            aria-required={f.required || undefined}
+            aria-invalid={fieldError(f.name) ? true : undefined}
+            aria-describedby={fieldError(f.name) ? `${titleId}-err-${f.name}` : undefined}
+            autoComplete={f.type === 'password' ? 'off' : undefined}
+            onChange={(e) => {
+              setValues((v) => ({ ...v, [f.name]: e.target.value }));
+              if (verdict) setVerdict(null);
+            }}
+          />
+          {fieldError(f.name) && (
+            <span id={`${titleId}-err-${f.name}`} role="alert" className="mt-1 block text-xs text-destructive">{fieldError(f.name)}</span>
+          )}
+        </label>
+      ))}
+      {typeof verdict === 'string' && (
+        <p role="alert" className="text-sm text-destructive" data-plugin-dialog-error="">{verdict}</p>
+      )}
+      {hasPassword && (
+        <p className="rounded-md bg-warning/10 px-3 py-2 text-xs text-foreground">{t('password_note', { name })}</p>
+      )}
+    </div>
+  );
+
+  if (phone) {
+    // A custom dialog fills the screen, as the app's own large dialogs do on
+    // a phone; the rest is a sheet from the bottom that grows with its
+    // content. Either stands on the keyboard.
+    const full = custom && !anchor;
+    // As wide as its label and sharing the rest of the row; a label too long for the row puts its button on a line of its own.
+    const phoneButton = 'h-11 min-w-[7rem] grow basis-auto whitespace-nowrap';
+    const handle = !full && (
+      <div
+        {...drag.handlers}
+        aria-hidden="true"
+        className="flex h-6 shrink-0 cursor-grab touch-none items-center justify-center"
+        data-plugin-dialog-handle=""
+      >
+        <span className="h-1 w-10 rounded-full bg-muted-foreground/40" />
+      </div>
+    );
+    const header = custom ? (
+      <div
+        {...(full ? {} : drag.handlers)}
+        className={cn('flex shrink-0 items-center gap-1 border-b border-border ps-4 pe-1', full ? 'min-h-14 py-1' : 'touch-none pb-1')}
+        data-plugin-dialog-header=""
+      >
+        <div className="min-w-0 flex-1 pe-1">
+          <h2 id={titleId} className={cn(titleClass, 'text-base')}>{current.title || name}</h2>
+          {attribution}
+        </div>
+        <PluginDialogMenu name={name} onTurnOff={turnOff} size="touch" />
+        <IconButton size="icon-lg" label={t('close')} onClick={cancel}>
+          <X />
+        </IconButton>
+      </div>
+    ) : (
+      <div className="flex shrink-0 items-start gap-1 ps-4 pe-1" data-plugin-dialog-header="">
+        <div className="min-w-0 flex-1 pe-1 pt-1">
+          <h2 id={titleId} className={titleClass}>{current.title || (together ? t('together_title') : '')}</h2>
+          {attribution}
+        </div>
+        {!together && <PluginDialogMenu name={name} onTurnOff={turnOff} size="touch" />}
+      </div>
+    );
+    const sheetButtonRow = 'flex shrink-0 flex-wrap gap-2 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]';
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-hidden={layer === 'below' ? true : undefined}
+        className={cn(
+          'fixed inset-0 flex flex-col justify-end',
+          layer === 'above' ? 'z-[100001] bg-black/30' : 'z-[100000] bg-black/50 animate-in fade-in duration-150',
+        )}
+        style={keyboardInset ? { paddingBottom: keyboardInset } : undefined}
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) cancel();
+        }}
+        data-plugin-dialog-layer=""
+        data-plugin-dialog-sheet={full ? 'full' : 'sheet'}
+      >
+        <div
+          ref={panelRef}
+          className={cn(
+            'flex w-full flex-col overflow-hidden bg-background text-foreground',
+            full
+              ? 'h-full pt-[var(--app-top-inset)]'
+              : 'max-h-[calc(100%-0.75rem-var(--app-top-inset))] rounded-t-xl border-t border-border animate-in slide-in-from-bottom-4 duration-200',
+          )}
+          style={drag.style}
+          data-plugin-dialog={current.pluginId}
+          {...(anchor ? { 'data-plugin-dialog-popover': '' } : {})}
+          onKeyDownCapture={custom ? noteMove : undefined}
+          onMouseDownCapture={custom ? noteMove : undefined}
+          // A host field the keyboard came up for stays in view above it.
+          onFocusCapture={(e) => {
+            const el = e.target as HTMLElement;
+            if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') setTimeout(() => el.scrollIntoView?.({ block: 'nearest' }), 300);
+          }}
+        >
+          <FocusGuardStart containerRef={panelRef} />
+          {handle}
+          {header}
+          {custom ? (
+            <>
+              <div className={cn('min-h-0 flex-1 px-4 py-3 overflow-y-auto', (fill || full) && 'flex flex-col')}>
+                {message}
+                {frame}
+              </div>
+              {footer}
+            </>
+          ) : isPrompt ? (
+            <form onSubmit={(e) => { e.preventDefault(); void submitPrompt(); }} className="flex min-h-0 flex-1 flex-col" aria-busy={checking || undefined}>
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3" tabIndex={message ? 0 : undefined}>
+                {message}
+                {promptFields}
+              </div>
+              <div className={sheetButtonRow}>
+                <Button type="button" variant="outline" className={phoneButton} onClick={cancel}>{cancelLabel}</Button>
+                <Button type="submit" disabled={!canSubmit} aria-busy={checking || undefined} className={cn(phoneButton, 'gap-1.5')}>
+                  {checking && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                  {confirmLabel}
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <>
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3" tabIndex={message || structured ? 0 : undefined}>{message}{structured}</div>
+              {checkbox && <div className="-mx-2">{checkbox}</div>}
+              <div className={sheetButtonRow}>
+                {current.kind === 'confirm' && (
+                  <Button ref={cancelButtonRef} type="button" variant="outline" className={phoneButton} onClick={cancel}>{cancelLabel}</Button>
+                )}
+                <Button
+                  ref={confirmButtonRef}
+                  type="button"
+                  variant={current.danger ? 'destructive' : 'default'}
+                  className={phoneButton}
+                  onClick={() => resolveThis(answer(true))}
+                >
+                  {confirmLabel}
+                </Button>
+              </div>
+            </>
+          )}
+          <FocusGuardEnd containerRef={panelRef} />
+        </div>
+      </div>
+    );
+  }
 
   // Beside the control the user clicked: no backdrop, no big header. The
   // plugin is still named in the host's own line, with the way to turn it
@@ -415,16 +720,18 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
           onKeyDownCapture={noteMove}
           onMouseDownCapture={noteMove}
         >
+          <FocusGuardStart containerRef={panelRef} />
           <div className="flex items-center gap-1 border-b border-border ps-3 pe-1 py-0.5" data-plugin-dialog-header="">
             <h2 id={titleId} className="sr-only">{current.title || name}</h2>
             <p className="flex min-w-0 flex-1 items-center gap-1 text-xs text-muted-foreground" data-plugin-dialog-source="">
               <Puzzle className="h-3 w-3 flex-shrink-0" aria-hidden="true" />
               <span className="min-w-0 truncate">{t('from_plugin', { name })}</span>
             </p>
-            <PluginDialogMenu name={name} onTurnOff={turnOff} compact />
+            <PluginDialogMenu name={name} onTurnOff={turnOff} size="compact" />
           </div>
           <div className={cn('min-h-0 flex-1', fill ? 'flex flex-col overflow-hidden' : 'overflow-y-auto')}>{frame}</div>
           {footer}
+          <FocusGuardEnd containerRef={panelRef} />
         </div>
       </div>
     );
@@ -458,6 +765,7 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
         onKeyDownCapture={custom ? noteMove : undefined}
         onMouseDownCapture={custom ? noteMove : undefined}
       >
+        <FocusGuardStart containerRef={panelRef} />
         {custom ? (
           <>
             <div className="flex items-start gap-1 px-6 py-4 border-b border-border" data-plugin-dialog-header="">
@@ -485,48 +793,33 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
           <>
             <div className="flex shrink-0 items-start gap-1 px-6 pt-6" data-dialog-drag="" data-plugin-dialog-header="">
               <div className="min-w-0 flex-1 pe-2">
-                <h2 id={titleId} className={titleClass}>{current.title}</h2>
+                <h2 id={titleId} className={titleClass}>{current.title || (together ? t('together_title') : '')}</h2>
                 {attribution}
               </div>
-              <PluginDialogMenu name={name} onTurnOff={turnOff} />
+              {!together && <PluginDialogMenu name={name} onTurnOff={turnOff} />}
             </div>
             {/* A long message scrolls here, under the title and over the buttons.
                 The panel itself clips: the focus on a button would scroll the
                 title away for good. A stop for Tab, so the arrow keys can scroll it. */}
             {isPrompt ? (
-              <form onSubmit={(e) => { e.preventDefault(); submitPrompt(); }} className="flex min-h-0 flex-1 flex-col">
+              <form onSubmit={(e) => { e.preventDefault(); void submitPrompt(); }} className="flex min-h-0 flex-1 flex-col" aria-busy={checking || undefined}>
                 <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-3" tabIndex={message ? 0 : undefined}>
                   {message}
-                  <div className="mb-6 flex flex-col gap-4">
-                    {fields.map((f) => (
-                      <label key={f.name} className="block">
-                        <span className="text-sm font-medium mb-1 block text-foreground">
-                          {f.label}{f.required && <span className="text-destructive" aria-hidden="true"> *</span>}
-                        </span>
-                        <Input
-                          type={f.type === 'password' ? 'password' : 'text'}
-                          value={values[f.name] ?? ''}
-                          placeholder={f.placeholder}
-                          aria-required={f.required || undefined}
-                          autoComplete={f.type === 'password' ? 'off' : undefined}
-                          onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))}
-                        />
-                      </label>
-                    ))}
-                    {hasPassword && (
-                      <p className="rounded-md bg-warning/10 px-3 py-2 text-xs text-foreground">{t('password_note', { name })}</p>
-                    )}
-                  </div>
+                  {promptFields}
                 </div>
                 <div className="flex shrink-0 items-center justify-end gap-3 px-6 pb-6">
                   <Button type="button" variant="outline" onClick={cancel}>{cancelLabel}</Button>
-                  <Button type="submit" disabled={!canSubmit}>{confirmLabel}</Button>
+                  <Button type="submit" disabled={!canSubmit} aria-busy={checking || undefined} className="gap-1.5">
+                    {checking && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                    {confirmLabel}
+                  </Button>
                 </div>
               </form>
             ) : (
               <>
-                <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-3" tabIndex={message ? 0 : undefined}>{message}</div>
-                <div className={cn('flex shrink-0 items-center justify-end gap-3 px-6 pb-6', !current.message && 'mt-3')}>
+                <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-3" tabIndex={message || structured ? 0 : undefined}>{message}{structured}</div>
+                {checkbox}
+                <div className={cn('flex shrink-0 items-center justify-end gap-3 px-6 pb-6', !current.message && !structured && 'mt-3')}>
                   {current.kind === 'confirm' && (
                     <Button ref={cancelButtonRef} type="button" variant="outline" onClick={cancel}>{cancelLabel}</Button>
                   )}
@@ -534,7 +827,7 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
                     ref={confirmButtonRef}
                     type="button"
                     variant={current.danger ? 'destructive' : 'default'}
-                    onClick={() => resolveThis(true)}
+                    onClick={() => resolveThis(answer(true))}
                   >
                     {confirmLabel}
                   </Button>
@@ -543,6 +836,7 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
             )}
           </>
         )}
+        <FocusGuardEnd containerRef={panelRef} />
       </div>
     </div>
   );
@@ -603,40 +897,60 @@ function FooterIcon({ name }: { name?: string }) {
 }
 
 /**
- * Where the menu in a plugin dialog's header stands: above every plugin
- * dialog layer (z-index 100000, and 100001 for a dialog on top of another)
- * and the lists drawn in them (plugin-iframe-slot.tsx). Nothing the plugin
- * draws can cover "Turn off", however many dialogs it opens.
+ * How far a phone's keyboard reaches into the window from the bottom (0 without
+ * one), followed while `on`: a sheet stands on it instead of under it.
  */
-export const PLUGIN_DIALOG_MENU_Z = 100002;
+export function useKeyboardInset(on: boolean): number {
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    if (!on || typeof window === 'undefined' || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    const update = () => setInset(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+    };
+  }, [on]);
+  return on ? inset : 0;
+}
 
-/** The "⋯" menu in a plugin dialog's header: the way out of a plugin that keeps asking. */
-function PluginDialogMenu({ name, onTurnOff, compact }: { name: string; onTurnOff: () => void; compact?: boolean }) {
-  const t = useTranslations('plugins.dialog');
-  const menu = useContextMenu<null>();
-  const open = menu.contextMenu.isOpen;
-  return (
-    <div className="relative flex-shrink-0">
-      <button
-        type="button"
-        onClick={(e) => (open ? menu.closeContextMenu() : menu.openContextMenuFrom(e.currentTarget, null, 'end'))}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={t('plugin_menu', { name })}
-        title={t('plugin_menu', { name })}
-        data-plugin-dialog-menu=""
-        className={cn(compact ? 'p-1' : 'p-1.5', 'rounded-md hover:bg-muted transition-colors duration-150 text-muted-foreground hover:text-foreground', open && 'bg-muted text-foreground')}
-      >
-        <MoreVertical className={compact ? 'w-4 h-4' : 'w-5 h-5'} />
-      </button>
-      <ContextMenu ref={menu.menuRef} isOpen={open} position={menu.contextMenu.position} onClose={menu.closeContextMenu} label={t('plugin_menu', { name })} zIndex={PLUGIN_DIALOG_MENU_Z}>
-        <ContextMenuItem
-          icon={Power}
-          label={t('turn_off', { name })}
-          destructive
-          onClick={() => { menu.closeContextMenu(); onTurnOff(); }}
-        />
-      </ContextMenu>
-    </div>
-  );
+/** How far a sheet is dragged down before letting go closes it. */
+export const SHEET_CLOSE_DRAG = 80;
+
+/**
+ * Dragging a phone sheet down by its handle: it follows the finger, and
+ * closes when let go far enough down (or flicked); else it goes back.
+ */
+export function useSheetDrag(onClose: () => void) {
+  const [offset, setOffset] = useState(0);
+  const start = useRef<{ y: number; t: number; id: number } | null>(null);
+  const handlers = {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.button !== 0) return;
+      start.current = { y: e.clientY, t: e.timeStamp, id: e.pointerId };
+      (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      if (!start.current || start.current.id !== e.pointerId) return;
+      setOffset(Math.max(0, e.clientY - start.current.y));
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      const s = start.current;
+      start.current = null;
+      if (!s) return;
+      const dy = Math.max(0, e.clientY - s.y);
+      const fast = dy > 24 && dy / Math.max(1, e.timeStamp - s.t) > 0.6;
+      setOffset(0);
+      if (dy >= SHEET_CLOSE_DRAG || fast) onClose();
+    },
+    onPointerCancel: () => {
+      start.current = null;
+      setOffset(0);
+    },
+  };
+  const style: React.CSSProperties | undefined = offset > 0 ? { transform: `translateY(${offset}px)`, transition: 'none' } : undefined;
+  return { handlers, style, dragging: offset > 0 };
 }

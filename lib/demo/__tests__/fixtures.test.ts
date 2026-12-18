@@ -6,7 +6,7 @@
  * banner, the verification-code chip, the sender-authentication warning,
  * unsubscribe, read receipts).
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getDemoData } from '../demo-data';
@@ -18,6 +18,9 @@ import { GONOGO_EVENT_ID, createGoNoGoInvitationIcs } from '../fixtures/calendar
 import { SUPPORT_ACCOUNT_ID, SMB, MB } from '../fixtures/mailboxes';
 import { DEMO_KEYWORDS } from '../fixtures/keywords';
 import { getSenderVerification, extractListHeaders } from '@/lib/email-headers';
+import { DEFAULT_MAILBOX_RIGHTS } from '@/lib/jmap/types';
+import { NOTE_INDEX_PROPERTIES, noteKeyFor, parseNote } from '@/lib/team-mailboxes/note-format';
+import { isTeamNotesFolder } from '@/lib/team-mailboxes/hidden-folders';
 import { findVerificationCode } from '@/lib/verification-code';
 import { findCalendarAttachment } from '@/lib/calendar-invitation';
 import { mentionFromLink } from '@/lib/recipient-mentions';
@@ -595,5 +598,133 @@ describe('demo fixtures: audience screenshots', () => {
     expect([leg.carrierCode, leg.number, leg.departure.place.code, leg.arrival?.place.code]).toEqual(['TQ', '482', 'LIS', 'BER']);
     expect(leg.departure.at).toMatchObject({ date: demoISODate(FLIGHT_DAY).slice(0, 10), time: '17:10:00', zone: 'Europe/Lisbon' });
     expect(leg.arrival?.at).toMatchObject({ time: '21:35:00', zone: 'Europe/Berlin' });
+  });
+});
+
+describe('the in-memory demo client', () => {
+  it('keeps grants on the same folders that the mail client creates', async () => {
+    const client = new DemoJMAPClient();
+    const [principal] = await client.getPrincipals();
+    const folder = await client.createMailbox('Shared project');
+    await client.setMailboxShare(folder.id, principal.id, DEFAULT_MAILBOX_RIGHTS);
+    const { targets } = await client.getShareTargets();
+    expect(targets.find(t => t.id === folder.id)?.shareWith).toEqual({ [principal.id]: DEFAULT_MAILBOX_RIGHTS });
+    await client.setMailboxShare(folder.id, principal.id, null);
+    expect(await client.getMailboxShareWith(folder.id)).toBeNull();
+    expect(await new DemoJMAPClient('personal').getPrincipals()).toEqual([]);
+  });
+
+  it('keeps personal and shared entries separate and reports changes to the current listener', async () => {
+    const client = new DemoJMAPClient();
+    const listener = vi.fn();
+    client.onStateChange(listener);
+    await client.setBulwarkMetadata(SUPPORT_ACCOUNT_ID, 'project', { open: true });
+    const { newState } = await client.patchBulwarkMetadata(SUPPORT_ACCOUNT_ID, 'project', [{ path: ['open'], value: false }]);
+    expect(listener).toHaveBeenLastCalledWith({
+      '@type': 'StateChange', changed: { [SUPPORT_ACCOUNT_ID]: { Mailbox: newState } },
+    });
+    expect(await client.getBulwarkMetadata(SUPPORT_ACCOUNT_ID)).toMatchObject({ project: { open: false } });
+    expect(await client.getBulwarkMetadata(SUPPORT_ACCOUNT_ID, { private: true })).not.toHaveProperty('project');
+  });
+
+  it('restores a message once, updates counts and emits the email and folder states', async () => {
+    const client = new DemoJMAPClient();
+    const inbox = async () => (await client.getMailboxes()).find(m => m.role === 'inbox')!.totalEmails;
+    const before = await inbox();
+    const [id] = (await client.queryArchivedItemIds()).ids;
+    const listener = vi.fn();
+    client.onStateChange(listener);
+    expect(await client.restoreArchivedItems([id, id])).toEqual([
+      { id, ok: true }, { id, ok: false, error: 'notFound', type: 'notFound' },
+    ]);
+    expect(await inbox()).toBe(before + 1);
+    expect(listener).toHaveBeenCalledWith({
+      '@type': 'StateChange', changed: { [client.getAccountId()]: { Email: expect.any(String), Mailbox: expect.any(String) } },
+    });
+  });
+
+  it('keeps a scheduled message accessible after cancellation', async () => {
+    const client = new DemoJMAPClient();
+    const when = '2040-01-01T10:00:00Z';
+    const sent = await client.sendRawEmail(undefined, undefined, undefined, undefined, when);
+    const pending = async () => (await client.getScheduledEmails()).emails.find(e => e.id === sent.emailId);
+    expect(await pending()).toMatchObject({ scheduledSendAt: when, isSmimeScheduled: true });
+    await client.cancelEmailSubmission(sent.emailSubmissionId!);
+    expect(await pending()).toBeUndefined();
+    expect(await client.getEmail(sent.emailId!)).toMatchObject({ subject: 'S/MIME message' });
+  });
+
+  it('reads the new script body after editing and keeps only one active script', async () => {
+    const client = new DemoJMAPClient();
+    const script = await client.createSieveScript('New rules', 'keep;', true);
+    await client.updateSieveScript(script.id, 'stop;');
+    const active = (await client.getSieveScripts()).filter(s => s.isActive);
+    expect(active.map(s => s.id)).toEqual([script.id]);
+    expect(await client.getSieveScriptContent(active[0].blobId)).toBe('stop;');
+  });
+
+  it('uses the same address book and calendar in lists and individual reads', async () => {
+    const client = new DemoJMAPClient();
+    const book = await client.createAddressBook('Workshop');
+    const contact = await client.createContact({ addressBookIds: { [book.id]: true } });
+    expect(await client.getContacts(book.id)).toContainEqual(await client.getContact(contact.id));
+    const calendar = await client.createCalendar({ name: 'Milestones' });
+    const task = await client.createCalendarTask({ title: 'Review', calendarIds: { [calendar.id]: true } });
+    expect(await client.getCalendarTasks([calendar.id])).toContainEqual(await client.getCalendarTask(task.id));
+  });
+});
+
+// The team mailbox screenshots read these notes the way the store does: the
+// index from queryTeamNotes, the texts from getTeamNotes.
+
+async function index(client: DemoJMAPClient) {
+  const filter = { operator: 'AND', conditions: [{ inMailbox: SMB.notes }, { after: new Date(Date.now() - 90 * 86_400_000).toISOString() }] };
+  const page = await client.queryTeamNotes(SUPPORT_ACCOUNT_ID, filter, { limit: 100, properties: NOTE_INDEX_PROPERTIES });
+  return page.list.map((raw) => parseNote(raw)).filter((n) => n !== null);
+}
+
+describe('demo team notes', () => {
+  it('names the Support account by its address, as Stalwart names group accounts', () => {
+    const client = new DemoJMAPClient('work');
+    expect(client.getAccountInfo(SUPPORT_ACCOUNT_ID)).toMatchObject({ name: 'support@meridianlabs.example', isPersonal: false });
+    expect(new DemoJMAPClient('personal').getAccountInfo(SUPPORT_ACCOUNT_ID)).toBeNull();
+  });
+
+  it('keeps the Team notes folder out of every folder list', async () => {
+    const client = new DemoJMAPClient('work');
+    const all = await client.getMailboxes(SUPPORT_ACCOUNT_ID, { includeHidden: true });
+    expect(all.filter((m) => isTeamNotesFolder(m, false)).map((m) => m.id)).toEqual([SMB.notes]);
+    expect((await client.getMailboxes(SUPPORT_ACCOUNT_ID)).map((m) => m.id)).not.toContain(SMB.notes);
+    expect((await client.getAllMailboxes()).map((m) => m.originalId ?? m.id)).not.toContain(SMB.notes);
+  });
+
+  it('hands the notes back newest first, each about a message in the Support mailbox', async () => {
+    const client = new DemoJMAPClient('work');
+    const notes = await index(client);
+    expect(notes.length).toBe(6);
+    expect(notes.map((n) => n.at)).toEqual([...notes.map((n) => n.at)].sort((a, b) => b - a));
+    const { emails } = await client.getEmails(SMB.inbox, SUPPORT_ACCOUNT_ID, 50);
+    const keys = new Set(emails.map((e) => noteKeyFor(e, SUPPORT_ACCOUNT_ID)));
+    for (const note of notes) expect(keys).toContain(note.key);
+    const tomas = emails.find((e) => e.id === 'demo-support-tomas')!;
+    const mention = notes.find((n) => n.kind === 'note' && n.key === noteKeyFor(tomas, SUPPORT_ACCOUNT_ID) && n.mentions.length > 0);
+    expect(mention).toMatchObject({ author: { email: 'bob.chen@meridianlabs.example', id: 'demo-bob' }, mentions: ['demo-account'] });
+  });
+
+  it('gives the texts on request and keeps a note written in the demo until it is deleted', async () => {
+    const client = new DemoJMAPClient('work');
+    const [first] = await index(client);
+    const { list } = await client.getTeamNotes(SUPPORT_ACCOUNT_ID, [first.id], NOTE_INDEX_PROPERTIES, { text: true });
+    expect(parseNote(list[0])?.text).toContain('billing');
+
+    const created = await client.createTeamNote(SUPPORT_ACCOUNT_ID, {
+      mailboxIds: { [SMB.notes]: true }, keywords: { $seen: true },
+      from: [{ name: 'Nora Lindqvist', email: 'nora@meridianlabs.example' }], subject: 'Note: Invoice address change',
+      'header:X-Bulwark-Note-For:asText': '<x@y>', 'header:X-Bulwark-Note-Kind:asText': 'note',
+      bodyStructure: { type: 'text/plain', partId: '1' }, bodyValues: { '1': { value: 'Changed in the CRM.' } },
+    });
+    expect((await index(client)).map((n) => n.id)).toContain(created.id);
+    await client.destroyTeamNote(SUPPORT_ACCOUNT_ID, created.id);
+    expect((await index(client)).map((n) => n.id)).not.toContain(created.id);
   });
 });

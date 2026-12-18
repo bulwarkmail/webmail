@@ -19,7 +19,9 @@
  * extensions it uses are listed in the script's top-level one, where
  * Bulwark keeps them.
  */
-export const SERVER_RULES_BEGIN = '# --- Server rules (managed outside Bulwark) ---';
+import { lineAt, pastLine, topLevelCommentLines } from '@/lib/sieve/scan';
+
+export const SERVER_RULES_BEGIN ='# --- Server rules (managed outside Bulwark) ---';
 export const SERVER_RULES_END = '# --- End of server rules ---';
 
 /**
@@ -30,10 +32,10 @@ export const SERVER_RULES_END = '# --- End of server rules ---';
 export function extractServerRules(content: string): { cleaned: string; serverRules: string } {
   const begin = findMarkerLine(content, SERVER_RULES_BEGIN, 0);
   if (begin === -1) return { cleaned: content, serverRules: '' };
-  const interiorStart = lineEnd(content, begin);
+  const interiorStart = pastLine(content, begin);
   const end = findMarkerLine(content, SERVER_RULES_END, interiorStart);
   if (end === -1) return { cleaned: content, serverRules: '' };
-  const after = lineEnd(content, end);
+  const after = pastLine(content, end);
   return {
     cleaned: content.slice(0, begin) + content.slice(after),
     serverRules: content.slice(interiorStart, end).trim(),
@@ -46,21 +48,9 @@ export function renderServerRules(serverRules: string): string[] {
 }
 
 // The index of a line that is exactly `marker` (surrounding blanks allowed),
-// at or after `from`, or -1.
+// at or after `from`, or -1. Only a comment line at the script's top level
+// counts: the same text inside a string (a rule's value, an auto-reply) is
+// data, and read as the region it would be written back as live Sieve.
 function findMarkerLine(content: string, marker: string, from: number): number {
-  let i = from;
-  while (true) {
-    const idx = content.indexOf(marker, i);
-    if (idx === -1) return -1;
-    const start = content.lastIndexOf('\n', idx - 1) + 1;
-    const stop = lineEnd(content, idx);
-    if (content.slice(start, stop).trim() === marker) return start;
-    i = idx + marker.length;
-  }
-}
-
-// The index just past the line holding `at` (past its newline).
-function lineEnd(content: string, at: number): number {
-  const nl = content.indexOf('\n', at);
-  return nl === -1 ? content.length : nl + 1;
+  return topLevelCommentLines(content).find((start) => start >= from && lineAt(content, start).trim() === marker) ?? -1;
 }

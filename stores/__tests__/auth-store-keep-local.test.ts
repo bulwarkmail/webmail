@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createConfig } from '@/lib/__tests__/fixtures/config';
 
 // What an automatic sign-out does to the mail on this device: it waits for the
@@ -10,13 +10,22 @@ const purge = vi.hoisted(() => ({ files: 0 }));
 vi.mock('@/lib/store/client/purge', () => ({ purgeStoreFiles: async () => { purge.files += 1; }, deleteStorePool: async () => {} }));
 vi.mock('@/lib/compose-flush-registry', () => ({ flushComposers: vi.fn(async () => ({ total: 0, settled: 0, failed: 0, timedOut: false })) }));
 
-let useAuthStore: typeof import('../auth-store').useAuthStore;
-let useAccountStore: typeof import('../account-store').useAccountStore;
-let state: typeof import('@/lib/offline/state');
-let offline: typeof import('@/lib/offline/offline-mode');
-let queue: typeof import('@/lib/offline/queue');
-let lost: typeof import('@/lib/offline/lost');
-let store: import('@/lib/store/__tests__/helpers/in-process-store').InProcessStore;
+import { useAuthStore } from '../auth-store';
+import { useAccountStore } from '../account-store';
+import * as state from '@/lib/offline/state';
+import * as offline from '@/lib/offline/offline-mode';
+import * as queue from '@/lib/offline/queue';
+import * as lost from '@/lib/offline/lost';
+import * as browserNavigation from '@/lib/browser-navigation';
+import { InProcessStore } from '@/lib/store/__tests__/helpers/in-process-store';
+import { setStoreBackend } from '@/lib/store/client/api';
+import { clients as connectedClients, refusedAtConnect } from '@/stores/auth/connected-clients';
+
+let store: InProcessStore;
+const stops: Array<() => void> = [];
+/** Offline mode runs once per page: each test's run stops after it. */
+const start = () => { stops.push(offline.startOfflineMode()); };
+afterEach(() => { for (const stop of stops.splice(0)) stop(); });
 
 const ALICE = 'alice@mail.example.test';
 
@@ -45,27 +54,19 @@ async function refresh(times = 1): Promise<void> {
 }
 
 beforeEach(async () => {
-  vi.resetModules();
   purge.files = 0;
   localStorage.clear();
   sessionStorage.clear();
-  ({ useAuthStore } = await import('../auth-store'));
-  ({ useAccountStore } = await import('../account-store'));
-  state = await import('@/lib/offline/state');
-  offline = await import('@/lib/offline/offline-mode');
-  queue = await import('@/lib/offline/queue');
-  lost = await import('@/lib/offline/lost');
-  const browserNavigation = await import('@/lib/browser-navigation');
+  connectedClients.clear();
+  refusedAtConnect.clear();
   vi.spyOn(browserNavigation, 'replaceWindowLocation').mockImplementation(() => {});
-  const { InProcessStore } = await import('@/lib/store/__tests__/helpers/in-process-store');
-  const { setStoreBackend } = await import('@/lib/store/client/api');
   store = new InProcessStore();
   setStoreBackend(store);
   useAccountStore.setState({ accounts: [entry(ALICE, 0)], activeAccountId: ALICE, defaultAccountId: ALICE } as never);
   useAuthStore.setState({ isAuthenticated: true, activeAccountId: ALICE, authMode: 'oauth', serverUrl: 'https://mail.example.test', username: 'alice' });
   state.writeEnabled([ALICE]);
   await queue.queueSend(ALICE, { subject: 'Unsent', to: [] }, { kind: 'email', args: [] });
-}, 60_000);
+});
 
 function expectKept(): void {
   expect(purge.files).toBe(0);
@@ -105,7 +106,7 @@ describe('an automatic sign-out of the active account', () => {
 
   it('keeps the data on a real invalid_grant: a password changed elsewhere gets it back with the new one', async () => {
     tokenAnswers(() => answer(401, { error: 'invalid_grant' }));
-    offline.startOfflineMode();
+    start();
     await refresh();
     await vi.waitFor(() => expect(useAccountStore.getState().getAccountById(ALICE)?.awaitingSignIn).toBe(true));
     expectKept();
@@ -114,7 +115,7 @@ describe('an automatic sign-out of the active account', () => {
   it('keeps the data at the organisation\'s session limit: that says nothing about the password', async () => {
     const { SESSION_TOO_OLD } = await import('@/lib/session-policy/constants');
     tokenAnswers(() => answer(401, { error: SESSION_TOO_OLD, maxHours: 8 }));
-    offline.startOfflineMode();
+    start();
     await refresh();
     await vi.waitFor(() => expect(useAccountStore.getState().getAccountById(ALICE)?.awaitingSignIn).toBe(true));
     expectKept();
@@ -128,7 +129,7 @@ describe('a background account', () => {
   beforeEach(() => {
     useAccountStore.setState({ accounts: [entry(ALICE, 0), entry(BOB, 1)] } as never);
     state.writeEnabled([ALICE, BOB]);
-    offline.startOfflineMode();
+    start();
   });
 
   it('keeps its data on an unknown refusal', async () => {
@@ -184,21 +185,21 @@ describe('data waiting for a sign-in', () => {
 
   it('goes after 30 days', async () => {
     localStorage.setItem(state.OFFLINE_EVICTED_KEY, JSON.stringify({ [BOB]: Date.now() - state.EVICTED_KEEP_MS - 1000 }));
-    offline.startOfflineMode();
+    start();
     await vi.waitFor(() => expect(store.removed).toEqual([BOB]));
     expect(state.isEvicted(BOB)).toBe(false);
     expect(state.useOfflineStore.getState().enabled).toEqual([ALICE]);
   });
 
   it('stays before that', async () => {
-    offline.startOfflineMode();
+    start();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(store.removed).toEqual([]);
     expect(state.useOfflineStore.getState().enabled).toEqual([ALICE, BOB]);
   });
 
   it('survives someone else\'s full sign-out, whose own data goes', async () => {
-    offline.startOfflineMode();
+    start();
     await useAuthStore.getState().logout({ endProviderSession: false });
     await vi.waitFor(() => expect(store.removed).toEqual([ALICE]));
     expect(purge.files).toBe(0);
@@ -214,7 +215,7 @@ describe('a sign-out that has to drop another account', () => {
     useAccountStore.setState({ accounts: [entry(ALICE, 0), { ...entry(BOB, 1), hasError: true }] } as never);
     state.writeEnabled([ALICE, BOB]);
     await queue.queueSend(BOB, { subject: 'Bob\'s', to: [] }, { kind: 'email', args: [] });
-    offline.startOfflineMode();
+    start();
     tokenAnswers(() => answer(200));
     await useAuthStore.getState().logout({ endProviderSession: false });
     await vi.waitFor(() => expect(useAccountStore.getState().accounts.map((account) => account.id)).toEqual([BOB]));
@@ -234,7 +235,7 @@ describe('a login without "remember me"', () => {
     await useAuthStore.getState().checkAuth();
     expect(useAccountStore.getState().getAccountById(ALICE)).toBeUndefined();
     expect(state.isEvicted(ALICE)).toBe(false);
-    offline.startOfflineMode();
+    start();
     await vi.waitFor(() => expect(purge.files).toBeGreaterThan(0));
     expect(lost.consumeLost()).toEqual(['Unsent']);
   });
@@ -246,7 +247,7 @@ describe('a login without "remember me"', () => {
     await useAuthStore.getState().checkAuth();
     expect(useAccountStore.getState().getAccountById(ALICE)).toBeUndefined();
     expect(state.isEvicted(ALICE)).toBe(true);
-    offline.startOfflineMode();
+    start();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(purge.files).toBe(0);
     expect(lost.consumeLost()).toEqual([]);

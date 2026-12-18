@@ -1,5 +1,5 @@
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
 import en from '@/locales/en/common.json';
 import { RuleEditor } from '../rule-editor';
@@ -38,6 +38,12 @@ const pick = (title: string) => fireEvent.click(screen.getByRole('button', { nam
 const addAction = (key: string) => fireEvent.change(screen.getByLabelText('Add an action'), { target: { value: key } });
 const actionRows = () => [...document.querySelectorAll('[data-action]')].map((el) => el.getAttribute('data-action'));
 const moreOptions = () => fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+
+// The editor asks for the mail a rule would catch 500 ms after the conditions stop changing. The
+// timers are fake but still run with the clock, so the waits of the queries below work as usual.
+beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); });
+afterEach(() => { vi.useRealTimers(); });
+const afterPreviewPause = () => act(async () => { await vi.advanceTimersByTimeAsync(500); });
 
 // ui-pass settings-03: a new rule starts from what should happen, then asks
 // which mail; the editor shows the actions the rule has, not all of them.
@@ -210,7 +216,8 @@ describe('RuleEditor', () => {
     });
     render(<RuleEditor rule={existing()} mailboxes={[]} previewMatches={previewMatches} onSave={() => {}} onClose={() => {}} />);
 
-    const summary = await screen.findByText('1 message matches', {}, { timeout: 3000 });
+    await afterPreviewPause();
+    const summary = await screen.findByText('1 message matches');
     expect(previewMatches.mock.calls[0][0].conditions).toEqual([{ field: 'from', comparator: 'contains', value: 'revolut.com' }]);
     fireEvent.click(summary);
     await waitFor(() => expect(screen.getByText('Your account statement is available')).toBeTruthy());
@@ -221,7 +228,8 @@ describe('RuleEditor', () => {
     render(<RuleEditor rule={existing()} mailboxes={[]} previewMatches={previewMatches} onSave={() => {}} onClose={() => {}} />);
     const region = screen.getByText(en.settings.filters.editor.checking).closest('[aria-live]');
     expect(region).not.toBeNull();
-    await screen.findByText('4 messages match', {}, { timeout: 3000 });
+    await afterPreviewPause();
+    await screen.findByText('4 messages match');
     expect(region!.isConnected).toBe(true);
     expect(region!.textContent).toBe('4 messages match');
   });
@@ -233,7 +241,8 @@ describe('RuleEditor', () => {
       <RuleEditor rule={existing()} mailboxes={[]} previewMatches={previewMatches} offerApplyToExisting applyExistingFolder="Inbox" onSave={onSave} onClose={() => {}} />,
     );
 
-    const choice = (await screen.findByLabelText('Apply to', {}, { timeout: 3000 })) as HTMLSelectElement;
+    await afterPreviewPause();
+    const choice = (await screen.findByLabelText('Apply to')) as HTMLSelectElement;
     expect([...choice.options].map((o) => o.textContent)).toEqual(['New mail only', 'New mail and Inbox (3)', 'New mail and all mail (7)']);
     expect(choice.value).toBe('new');
     fireEvent.change(choice, { target: { value: 'all' } });
@@ -247,7 +256,8 @@ describe('RuleEditor', () => {
     render(
       <RuleEditor rule={existing()} mailboxes={[]} previewMatches={previewMatches} offerApplyToExisting applyExistingFolder="Inbox" onSave={() => {}} onClose={() => {}} />,
     );
-    const choice = (await screen.findByLabelText('Apply to', {}, { timeout: 3000 })) as HTMLSelectElement;
+    await afterPreviewPause();
+    const choice = (await screen.findByLabelText('Apply to')) as HTMLSelectElement;
     expect([...choice.options].map((o) => o.textContent)).toEqual(['New mail only', 'New mail and Inbox (40+)', 'New mail and all mail (1000+)']);
   });
 
@@ -264,7 +274,8 @@ describe('RuleEditor', () => {
         onClose={() => {}}
       />,
     );
-    await screen.findByText('7 messages match', {}, { timeout: 3000 });
+    await afterPreviewPause();
+    await screen.findByText('7 messages match');
     expect(screen.queryByLabelText('Apply to')).toBeNull();
   });
 
@@ -311,7 +322,8 @@ describe('RuleEditor', () => {
     render(
       <RuleEditor rule={existing()} mailboxes={[]} previewMatches={previewMatches} offerApplyToExisting applyExistingFolder="Inbox" onSave={() => {}} onClose={() => {}} />,
     );
-    await screen.findByText('No recent messages match', {}, { timeout: 3000 });
+    await afterPreviewPause();
+    await screen.findByText('No recent messages match');
     const choice = screen.getByLabelText('Apply to') as HTMLSelectElement;
     expect([...choice.options].map((o) => o.textContent)).toEqual(['New mail only', 'New mail and Inbox', 'New mail and all mail']);
   });
@@ -335,7 +347,8 @@ describe('RuleEditor', () => {
 
     it('asks first, naming how many messages go to Trash, and saves only when confirmed', async () => {
       const onSave = renderWith({ total: 7, complete: true, inFolder: 3 });
-      const choice = (await screen.findByLabelText('Apply to', {}, { timeout: 3000 })) as HTMLSelectElement;
+      await afterPreviewPause();
+      const choice = (await screen.findByLabelText('Apply to')) as HTMLSelectElement;
       fireEvent.change(choice, { target: { value: 'folder' } });
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -348,7 +361,8 @@ describe('RuleEditor', () => {
 
     it('does not save when the question is cancelled', async () => {
       const onSave = renderWith({ total: 1, complete: true, inFolder: 1 });
-      const choice = (await screen.findByLabelText('Apply to', {}, { timeout: 3000 })) as HTMLSelectElement;
+      await afterPreviewPause();
+      const choice = (await screen.findByLabelText('Apply to')) as HTMLSelectElement;
       fireEvent.change(choice, { target: { value: 'all' } });
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -361,7 +375,8 @@ describe('RuleEditor', () => {
 
     it('says the count is a lower bound when the scan stopped early', async () => {
       renderWith({ total: 1000, complete: false, inFolder: 40 });
-      const choice = (await screen.findByLabelText('Apply to', {}, { timeout: 3000 })) as HTMLSelectElement;
+      await afterPreviewPause();
+      const choice = (await screen.findByLabelText('Apply to')) as HTMLSelectElement;
       fireEvent.change(choice, { target: { value: 'all' } });
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       expect(await screen.findByText('This moves 1,000+ existing messages to Trash.')).toBeTruthy();
@@ -369,7 +384,8 @@ describe('RuleEditor', () => {
 
     it('does not ask when the rule is for new mail only', async () => {
       const onSave = renderWith({ total: 7, complete: true, inFolder: 3 });
-      await screen.findByLabelText('Apply to', {}, { timeout: 3000 });
+      await afterPreviewPause();
+      await screen.findByLabelText('Apply to');
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ actions: [{ type: 'discard' }] }), { applyTo: 'new' });
       expect(screen.queryByText(filters.editor.trash_title)).toBeNull();
@@ -382,7 +398,8 @@ describe('RuleEditor', () => {
     render(
       <RuleEditor rule={existing()} mailboxes={[]} previewMatches={previewMatches} offerApplyToExisting applyExistingFolder="Inbox" onSave={onSave} onClose={() => {}} />,
     );
-    const choice = (await screen.findByLabelText('Apply to', {}, { timeout: 3000 })) as HTMLSelectElement;
+    await afterPreviewPause();
+    const choice = (await screen.findByLabelText('Apply to')) as HTMLSelectElement;
     fireEvent.change(choice, { target: { value: 'all' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledWith(expect.anything(), { applyTo: 'all' });
@@ -415,7 +432,7 @@ describe('RuleEditor', () => {
       />,
     );
     expect(screen.getByText(filters.editor.delivered_to_new_only)).toBeTruthy();
-    await new Promise((resolve) => setTimeout(resolve, 700));
+    await afterPreviewPause();
     expect(previewMatches).not.toHaveBeenCalled();
     expect(screen.queryByText(filters.editor.checking)).toBeNull();
     expect(screen.queryByLabelText('Apply to')).toBeNull();

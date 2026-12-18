@@ -1,4 +1,5 @@
 import { render, waitFor } from '@testing-library/react';
+import { setKnownPlugins } from '@/lib/plugin-sandbox/known-plugins';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { setNoThirdPartyTraffic } from '@/lib/third-party-mode';
 
@@ -41,6 +42,8 @@ describe('plugin avatars (Gravatar and the like)', () => {
   afterEach(() => avatarHooks.onAvatarResolve.clear());
 
   async function renderWithGravatar() {
+    // The plugin store has read its list (pictures wait for it, review L7).
+    setKnownPlugins([]);
     avatarHooks.onAvatarResolve.register('gravatar', (async () => 'https://www.gravatar.com/avatar/abc?d=404') as never);
     const view = render(<Avatar name="Zoe" email="zoe@corp.example.net" />);
     await new Promise((r) => setTimeout(r, 20));

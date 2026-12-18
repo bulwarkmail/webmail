@@ -18,6 +18,8 @@ export interface ApiCallContext {
   toastSignal?: AbortSignal;
   frame?: 'background' | 'slot';
   frameElement?: Element;
+  /** Runs one of the calling frame's own handlers (a prompt's validator). */
+  hookTarget?: { invokeHook(hookName: string, args: unknown[]): Promise<unknown> };
 }
 
 export interface ApiMethod {

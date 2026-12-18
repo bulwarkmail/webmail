@@ -169,6 +169,17 @@ describe('tag chips in message rows', () => {
     expect(screen.getByText('Alice')).toBeInTheDocument();
   });
 
+  it("shows plugins' keyword badges in an expanded conversation's message rows too", async () => {
+    const { setKeywordBadges, resetKeywordBadges } = await import('@/lib/plugin-sandbox/keyword-badges');
+    setKeywordBadges({ id: 'einv', version: '1.0.0', bundleHash: 'h' }, [{ keyword: '$einvoice', label: 'E-invoice', tone: 'info' }]);
+    try {
+      const { container } = render(<ThreadEmailItem email={makeTaggedEmail({ keywords: { $seen: true, $einvoice: true } })} />);
+      expect(container.querySelector('[data-plugin-keyword-badge="$einvoice"]')?.textContent).toBe('E-invoice');
+    } finally {
+      resetKeywordBadges();
+    }
+  });
+
   it('shows tag badges in expanded child ThreadEmailItem when showTagChips is true', () => {
     useSettingsStore.setState({ showTagChips: true });
     const email = makeTaggedEmail();

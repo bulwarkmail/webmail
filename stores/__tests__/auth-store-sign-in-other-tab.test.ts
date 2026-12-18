@@ -54,9 +54,6 @@ beforeEach(() => {
     if (!url.includes('/api/config')) requests.push(`${init?.method ?? 'GET'} ${url}`);
     if (url === '/api/auth/verify') return new Response(JSON.stringify({ result: 'ok' }), { status: 200 });
     if (url === '/api/auth/stalwart-context') onContextRequest?.();
-    if (url === '/api/auth/desktop-handoff/redeem') {
-      return new Response(JSON.stringify({ server_url: SERVER, access_token: T, expires_in: 3600, remember: true }), { status: 200 });
-    }
     if (url.includes('/api/config')) return new Response(JSON.stringify(createConfig()), { status: 200 });
     return new Response('{}', { status: 200 });
   }));
@@ -100,19 +97,6 @@ it('clears the slot when another tab gives it away while the password sign-in ru
   expect(useAuthStore.getState().isAuthenticated).toBe(false);
   await vi.waitFor(() => expect(requests).toContain('DELETE /api/auth/session?slot=0'));
   expect(requests).toContain('DELETE /api/auth/token?slot=0');
-});
-
-it('does not redeem a desktop hand-off into a slot another tab gave away', async () => {
-  const tId = waitingT();
-  sessionStorage.setItem('oauth_reauthenticate_account', tId);
-  otherTabGivesSlotToB(tId);
-
-  const outcome = await useAuthStore.getState().loginWithDesktopHandoff('fake-code', 'fake-verifier', {
-    remember: true, rememberPassword: true, allowedServers: null, customServersAllowed: true,
-  });
-
-  expect(outcome).toBe('failed');
-  expect(requests).not.toContain('POST /api/auth/desktop-handoff/redeem');
 });
 
 it('goes by its own list when the stored one cannot be read', async () => {

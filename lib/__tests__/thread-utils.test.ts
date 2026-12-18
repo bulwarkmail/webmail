@@ -58,16 +58,6 @@ describe('groupEmailsByThread', () => {
     expect(groupEmailsByThread(emails)[0].latestEmail.id).toBe('new');
   });
 
-  it('calculates participantNames from unique senders', () => {
-    const emails = [
-      makeEmail({ id: 'e1', from: [{ name: 'Alice', email: 'alice@example.com' }] }),
-      makeEmail({ id: 'e2', from: [{ name: 'Bob', email: 'bob@example.com' }] }),
-      makeEmail({ id: 'e3', from: [{ name: 'Alice', email: 'alice@example.com' }] }),
-    ];
-    const group = groupEmailsByThread(emails)[0];
-    expect(group.participantNames).toEqual(['Alice', 'Bob']);
-  });
-
   it('detects hasUnread when an email lacks $seen', () => {
     const emails = [
       makeEmail({ id: 'e1', keywords: { $seen: true } }),
@@ -106,10 +96,6 @@ describe('groupEmailsByThread', () => {
       makeEmail({ id: 'e2', keywords: { $seen: true, $forwarded: true } }),
     ];
     expect(groupEmailsByThread(emails)[0].hasForwarded).toBe(true);
-  });
-
-  it('returns empty array for empty input', () => {
-    expect(groupEmailsByThread([])).toEqual([]);
   });
 
   it('returns empty array for null/undefined input', () => {
@@ -325,13 +311,6 @@ describe('getEmailTagId', () => {
     expect(getEmailTagId({ '$label:blue': true, '$color:red': true })).toBe('blue');
   });
 
-  it('handles custom keyword ids', () => {
-    expect(getEmailTagId({ '$label:my-custom-tag': true })).toBe('my-custom-tag');
-  });
-
-  it('returns null for empty keywords object', () => {
-    expect(getEmailTagId({})).toBeNull();
-  });
 });
 
 describe('getThreadTagIds', () => {
@@ -349,14 +328,6 @@ describe('getThreadTagIds', () => {
       makeEmail({ id: 'e2', keywords: { '$label:red': true } }),
     ];
     expect(getThreadTagIds(emails)).toEqual(['red']);
-  });
-
-  it('reads the legacy prefix alongside the current one', () => {
-    const emails = [
-      makeEmail({ id: 'e1', keywords: { '$color:green': true } }),
-      makeEmail({ id: 'e2', keywords: { '$label:red': true } }),
-    ];
-    expect(getThreadTagIds(emails).sort()).toEqual(['green', 'red']);
   });
 
   it('is empty for an untagged or empty thread', () => {

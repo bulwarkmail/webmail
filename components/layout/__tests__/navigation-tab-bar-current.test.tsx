@@ -91,8 +91,8 @@ describe('the phone tab bar brings the current plugin page into view', () => {
     others();
     tasks();
     const { container } = render(<NavigationRail orientation="horizontal" />);
-    const scroller = container.querySelector<HTMLElement>('[data-mobile-navigation-scroll]')!;
-    Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 338 });
+    const bar = container.querySelector<HTMLElement>('[data-mobile-navigation]')!;
+    Object.defineProperty(bar, 'clientWidth', { configurable: true, value: 390 });
     const before = scrollIntoView.mock.calls.length;
     act(() => { for (const cb of observers) cb(); });
     expect(scrollIntoView.mock.calls.length).toBeGreaterThan(before);

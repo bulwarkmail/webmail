@@ -1,6 +1,13 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from 'vitest';
 import { JMAPClient } from '../jmap/client';
 import { KEYWORDS_CAPABILITY } from '../jmap/email-list';
+import { SessionConnection } from '../jmap/core/session';
+
+// A dropped connection is retried after a pause; the pause is not what these
+// tests are about, so it doesn't hold them up.
+const networkRetryDelay = SessionConnection.NETWORK_RETRY_DELAY_MS;
+beforeAll(() => { SessionConnection.NETWORK_RETRY_DELAY_MS = 0; });
+afterAll(() => { SessionConnection.NETWORK_RETRY_DELAY_MS = networkRetryDelay; });
 
 // JMAP has no way to ask which keywords an account uses, so `discoverKeywords`
 // finds them by walking the message list: an Email/query for the next slice of

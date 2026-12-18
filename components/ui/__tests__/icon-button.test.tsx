@@ -12,13 +12,6 @@ describe('IconButton', () => {
     expect(button).toHaveAttribute('type', 'button');
   });
 
-  it('defaults to ghost icon-sm and takes another size', () => {
-    const { rerender } = render(<IconButton label="More"><X /></IconButton>);
-    expect(screen.getByRole('button')).toHaveClass('h-8', 'w-8', 'hover:bg-accent');
-    rerender(<IconButton label="More" size="icon-lg"><X /></IconButton>);
-    expect(screen.getByRole('button')).toHaveClass('h-11', 'w-11');
-  });
-
   it('forwards the ref and other props', () => {
     const ref = createRef<HTMLButtonElement>();
     const onClick = vi.fn();

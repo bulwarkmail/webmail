@@ -44,11 +44,25 @@ describe('plugin sandbox build', () => {
 
     const manifest = JSON.parse(await readFile(path.join(outdir, 'manifest.json'), 'utf8'));
     expect(manifest).toMatchObject({ script, style, preload: [...eager].filter((n) => n !== script) });
-    // Slot frames preload React DOM and the kit, but not every icon.
-    const slotInputs = (manifest.slotPreload as string[]).flatMap((n) => Object.keys(byName.get(n)!.inputs)).map((f) => f.replace(/\\/g, '/'));
+    // Slot frames load their own script with React DOM and the kit in it,
+    // and the chunks it imports: a handful of files where there were 14, and
+    // none of the bundle check's post-quantum code (frames on the plugin
+    // origin load it when they need it).
+    const slotFiles = [manifest.slotScript as string, ...(manifest.slotPreload as string[])];
+    expect(slotFiles.length).toBeLessThanOrEqual(4);
+    const slotInputs = slotFiles.flatMap((n) => Object.keys(byName.get(n)!.inputs)).map((f) => f.replace(/\\/g, '/'));
+    expect(slotInputs.filter((f) => /frame-bundle-check|post-quantum|ml-dsa/.test(f))).toEqual([]);
+    expect(slotInputs.some((f) => f.endsWith('lib/plugin-sandbox/runtime.tsx'))).toBe(true);
     expect(slotInputs.some((f) => f.includes('node_modules/react-dom/'))).toBe(true);
     expect(slotInputs.some((f) => f.includes('ui-kit/components'))).toBe(true);
-    expect((manifest.slotPreload as string[]).every((n) => byName.get(n)!.bytes < 1_000_000)).toBe(true);
+    expect(slotFiles.every((n) => byName.get(n)!.bytes < 1_000_000)).toBe(true);
+    // The kit's date fields, colour picker and Markdown (17 kB) come with a
+    // slot frame's script: kept lazy there, they split what they share with
+    // it into eight more files. Background frames never load them.
+    expect(eagerInputs.filter((f) => /ui-kit\/(date-fields|markdown|color-swatches|kit-strings-extra)\.tsx?$/.test(f))).toEqual([]);
+    const allInputs = [...byName.values()].flatMap((o) => Object.keys(o.inputs)).map((f) => f.replace(/\\/g, '/'));
+    expect(allInputs.some((f) => f.endsWith('ui-kit/date-fields.tsx'))).toBe(true);
+    expect(allInputs.some((f) => f.endsWith('ui-kit/markdown.tsx'))).toBe(true);
     expect(await readFile(path.join(outdir, style), 'utf8')).toContain('.bk');
 
     // What a slot frame imports on demand, as the browser will get it: Vitest's

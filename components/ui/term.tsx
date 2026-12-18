@@ -40,6 +40,33 @@ interface TermInfoProps {
  */
 export function TermInfo({ id, className }: TermInfoProps) {
   const t = useTranslations('glossary');
+  const term = t(`terms.${id}.term`);
+  return (
+    <InfoTip
+      label={t('what_is', { term })}
+      title={term}
+      text={t(`terms.${id}.text`)}
+      className={className}
+      glossaryTerm={id}
+    />
+  );
+}
+
+interface InfoTipProps {
+  /** The button's name ("What does “JMAP” mean?"). */
+  label: string;
+  /** A first line in bold. */
+  title?: string;
+  text: string;
+  className?: string;
+  glossaryTerm?: GlossaryId;
+}
+
+/**
+ * The info button with a short text behind it, as TermInfo draws it for a
+ * glossary term. Plugin settings use it for a field's help.
+ */
+export function InfoTip({ label, title, text, className, glossaryTerm }: InfoTipProps) {
   const [open, setOpen] = useState(false);
   const [shift, setShift] = useState(0);
   const panelId = useId();
@@ -47,7 +74,6 @@ export function TermInfo({ id, className }: TermInfoProps) {
   const wrapperRef = useRef<HTMLSpanElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLSpanElement>(null);
-  const term = t(`terms.${id}.term`);
 
   const close = useCallback((refocus: boolean) => {
     setOpen(false);
@@ -84,11 +110,11 @@ export function TermInfo({ id, className }: TermInfoProps) {
       <button
         ref={buttonRef}
         type="button"
-        aria-label={t('what_is', { term })}
+        aria-label={label}
         aria-expanded={open}
         aria-controls={panelId}
         aria-describedby={explanationId}
-        data-glossary-term={id}
+        data-glossary-term={glossaryTerm}
         onClick={(event) => {
           // Rows and labels around the term must not react to it.
           event.preventDefault();
@@ -112,8 +138,8 @@ export function TermInfo({ id, className }: TermInfoProps) {
           'rounded-md border border-border bg-popover p-3 text-start text-xs font-normal normal-case leading-relaxed tracking-normal text-popover-foreground shadow-md whitespace-normal',
         )}
       >
-        <span className="block font-medium text-foreground">{term}</span>
-        <span id={explanationId} className="mt-1 block">{t(`terms.${id}.text`)}</span>
+        {title && <span className="block font-medium text-foreground">{title}</span>}
+        <span id={explanationId} className={cn('block whitespace-pre-line', title && 'mt-1')}>{text}</span>
       </span>
     </span>
   );

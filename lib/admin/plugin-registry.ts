@@ -1,4 +1,5 @@
 import type { CredentialSpec } from '@/lib/plugin-secrets/credentials';
+import type { SettingFieldSchema } from '@/lib/plugin-types';
 import { createHash, randomBytes } from 'node:crypto';
 import { logger } from '@/lib/logger';
 import { getStore, isSharedMode, replicaId, StoreUnavailableError } from '@/lib/shared-store';
@@ -13,32 +14,18 @@ import { entryDamage, removeSignatures, sha256Hex, signForInstall, storeSignatur
 
 // ─── Types ───────────────────────────────────────────────────
 
-export interface PluginConfigField {
-  type: 'string' | 'secret' | 'boolean' | 'number' | 'select';
-  label: string;
-  description?: string;
-  required?: boolean;
-  default?: unknown;
-  placeholder?: string;
-  options?: { label: string; value: string }[];
-  /** `type: 'string'` only: the admin form shows a full-width text box. */
-  multiline?: boolean;
-}
+/**
+ * Admin-level setting (`configSchema`): the same fields as a user setting
+ * (lib/plugin-types.ts SettingFieldSchema), with `default` optional.
+ */
+export type PluginConfigField = Omit<SettingFieldSchema, 'default'> & { default?: unknown };
 
 /**
  * Per-user setting field, mirrors the manifest's `settingsSchema` shape
  * (see lib/plugin-types.ts SettingFieldSchema). The server passes these
  * through unchanged so the client can render the per-user settings UI.
  */
-export interface PluginSettingsField {
-  type: 'boolean' | 'string' | 'number' | 'select';
-  label: string;
-  description?: string;
-  default: unknown;
-  options?: string[];
-  min?: number;
-  max?: number;
-}
+export type PluginSettingsField = SettingFieldSchema;
 
 /**
  * Where an installed extension came from. Set on install; entries written
@@ -166,18 +153,65 @@ interface ThemeRegistry {
 
 type RegistryKind = 'plugins' | 'themes';
 
+interface ParsedRegistry {
+  /** The document's stamp (DocCollection.stamp) when it was parsed. */
+  stamp: string;
+  /** Deep-frozen; readers get copies (handOut). */
+  value: unknown;
+}
+
 interface RegistryGlobals {
   /** One change at a time per registry in this process. */
   queues: Map<string, Promise<unknown>>;
   /** Shared mode: the last registry read, served while the store is down. */
   lastGood: Map<RegistryKind, string>;
+  /**
+   * The last registry parsed, until its document changes. Every read still
+   * asks the store for the document's stamp (a stat, or the version in
+   * shared mode), so an admin change is seen by every instance on its next
+   * read, as before; only the read and parse of an unchanged document are
+   * saved. The plugin registry is megabytes (the plugins' translations),
+   * and each bundle and signature request at sign-in read it.
+   */
+  parsed: Map<RegistryKind, ParsedRegistry>;
 }
 
 const GLOBAL_KEY = Symbol.for('bulwark.admin.pluginRegistry');
 
 function registryGlobals(): RegistryGlobals {
   const g = globalThis as typeof globalThis & { [GLOBAL_KEY]?: RegistryGlobals };
-  return (g[GLOBAL_KEY] ??= { queues: new Map(), lastGood: new Map() });
+  return (g[GLOBAL_KEY] ??= { queues: new Map(), lastGood: new Map(), parsed: new Map() });
+}
+
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const child of Object.values(value as Record<string, unknown>)) deepFreeze(child);
+  }
+  return value;
+}
+
+/**
+ * A copy of a cached registry a reader may change: the document and each
+ * entry of its lists are copies, what they hold is frozen and shared (no
+ * reader changes it in place; a change would throw instead of reaching the
+ * next reader).
+ */
+function handOut<T>(value: T): T {
+  if (!value || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = { ...(value as Record<string, unknown>) };
+  for (const [key, field] of Object.entries(out)) {
+    if (Array.isArray(field)) out[key] = field.map((entry) => (entry && typeof entry === 'object' && !Array.isArray(entry) ? { ...entry } : entry));
+  }
+  return out as T;
+}
+
+/** For tests: how often a registry document was parsed in this process. */
+export const registryParseCount = { plugins: 0, themes: 0 };
+
+/** For tests: forget the parsed registries. */
+export function clearParsedRegistriesForTests(): void {
+  registryGlobals().parsed.clear();
 }
 
 const docsFor = (kind: RegistryKind) => (kind === 'plugins' ? pluginDocs() : themeDocs());
@@ -192,6 +226,7 @@ function serialize(registry: unknown): string {
 function parseRegistry<T>(kind: RegistryKind, data: Buffer | null, fallback: () => T): T {
   if (!data) return fallback();
   try {
+    registryParseCount[kind]++;
     return JSON.parse(data.toString('utf-8')) as T;
   } catch (error) {
     logger.warn(`Failed to read the ${kind} registry`, { error: error instanceof Error ? error.message : 'Unknown error' });
@@ -200,26 +235,60 @@ function parseRegistry<T>(kind: RegistryKind, data: Buffer | null, fallback: () 
 }
 
 /**
- * Read a registry. A store outage serves the last copy this replica read
- * (config reads keep the last good copy, plan §6); with none it throws.
+ * Read a registry. A registry that isn't there is an empty one. One that
+ * can't be read (a store outage, a file the system won't open right now, a
+ * document that doesn't parse) is never taken for empty: that would tell
+ * every open browser that the admin removed every plugin, and each would
+ * delete their data. It serves the last copy this process read (config reads
+ * keep the last good copy, plan §6), else throws StoreUnavailableError, so
+ * a route answers 503.
  */
 async function readRegistry<T>(kind: RegistryKind, fallback: () => T): Promise<T> {
   const g = registryGlobals();
-  let data: Buffer | null;
-  try {
-    data = (await docsFor(kind).get(REGISTRY_ID))?.data ?? null;
-  } catch (error) {
-    if (isStoreUnavailable(error)) {
-      const last = g.lastGood.get(kind);
-      if (last !== undefined) return JSON.parse(last) as T;
-      throw error;
-    }
+  const docs = docsFor(kind);
+  const unreadable = (error: unknown): T => {
     logger.warn(`Failed to read the ${kind} registry`, { error: error instanceof Error ? error.message : 'Unknown error' });
-    return fallback();
+    const last = g.lastGood.get(kind);
+    if (last !== undefined) return JSON.parse(last) as T;
+    if (isStoreUnavailable(error)) throw error;
+    throw new StoreUnavailableError(`The ${kind} registry can't be read`, { cause: error });
+  };
+  let data: Buffer | null;
+  let stamp: string | null = null;
+  try {
+    if (docs.stamp) {
+      stamp = await docs.stamp(REGISTRY_ID);
+      const cached = g.parsed.get(kind);
+      if (stamp !== null && cached?.stamp === stamp) return handOut(cached.value as T);
+    }
+    data = (await docs.get(REGISTRY_ID))?.data ?? null;
+  } catch (error) {
+    return unreadable(error);
   }
-  const registry = parseRegistry(kind, data, fallback);
-  if (isSharedMode()) g.lastGood.set(kind, serialize(registry));
-  return registry;
+  let registry: T;
+  if (!data) {
+    registry = fallback();
+  } else {
+    try {
+      registryParseCount[kind]++;
+      registry = JSON.parse(data.toString('utf-8')) as T;
+    } catch (error) {
+      return unreadable(error);
+    }
+    const list = (registry as Record<string, unknown> | null)?.[kind];
+    if (!Array.isArray(list)) return unreadable(new Error(`no ${kind} list`));
+  }
+  g.lastGood.set(kind, serialize(registry));
+  // Kept only for a document that was there and parsed: an error is never
+  // kept, and a missing registry is asked for again. The stamp was read
+  // before the data: a write in between pairs the old stamp with the new
+  // data, which the next read (new stamp) parses again.
+  if (stamp === null || data === null) {
+    g.parsed.delete(kind);
+    return registry;
+  }
+  g.parsed.set(kind, { stamp, value: deepFreeze(registry) });
+  return handOut(registry);
 }
 
 /** Change a registry with update(); `change` may run more than once. */

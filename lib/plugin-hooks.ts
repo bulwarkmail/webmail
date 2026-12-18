@@ -5,7 +5,14 @@ import type { CalendarEventFormView } from './plugin-types';
 import { DEFAULT_TIMEOUT_MS, HookBus } from './plugin-hook-bus';
 import { rowBadgeHandlersChanged } from './plugin-sandbox/row-badges';
 import { senderHandlersChanged } from './plugin-sandbox/sender-resolve';
+import { avatarHandlersChanged } from './plugin-sandbox/avatar-resolve';
 import { linkChecksChanged } from './link-check-changes';
+import { bumpSurfaceSignal } from './plugin-sandbox/surface-signals';
+
+/** The open message renders again with the render hooks there now (use-plugin-rendered-body). */
+function renderHandlersChanged(): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('plugin:rerender-email'));
+}
 
 // ─── Hook budgets ─────────────────────────────────────────────
 
@@ -67,6 +74,12 @@ export function isExternalAttachmentResult(value: unknown): value is ExternalAtt
 export const emailHooks = {
   onEmailOpen: new HookBus(),
   onEmailClose: new HookBus(),
+  // Asked for each message the reader shows, with { email }; answers with
+  // the plugin's notices for it, drawn by the host (plugin-sandbox/reader-notices.ts).
+  onReaderNotices: new HookBus(undefined, { onChange: () => bumpSurfaceSignal('reader-notices') }),
+  // Asked with { email } when a message's details open; answers with groups
+  // of label and value rows the panel draws (plugin-sandbox/detail-rows.ts).
+  onEmailDetailRows: new HookBus(undefined, { onChange: () => bumpSurfaceSignal('detail-rows') }),
   onEmailContentRender: new HookBus(),
   onThreadExpand: new HookBus(),
   // Intercept hook - fires before the composer opens.
@@ -327,6 +340,9 @@ export const authHooks = {
   onAccountSwitch: new HookBus(),
   onAccountAdd: new HookBus(),
   onAccountRemove: new HookBus(),
+  // The mail accounts of the signed-in login changed: another login, or the
+  // server named a team mailbox as one (lib/plugin-sandbox/mail-accounts-events.ts).
+  onMailAccountsChange: new HookBus(),
   onTokenRefresh: new HookBus(),
   onAuthReady: new HookBus(),
   /**
@@ -482,8 +498,20 @@ export const keyboardHooks = {
 };
 
 // §7.18 App Lifecycle Hooks
+/** How long a plugin's onUninstall may take before its frames go anyway. */
+export const UNINSTALL_HOOK_BUDGET_MS = 5000;
+/** How long a plugin's onDisconnect may take before the credential goes anyway. */
+export const DISCONNECT_HOOK_BUDGET_MS = 5000;
+
 export const appLifecycleHooks = {
   onAppReady: new HookBus(),
+  // Observer for one plugin only (emitTo): it is about to be uninstalled by
+  // the user or removed by the administrator, while its frames still run.
+  onUninstall: new HookBus<(info: { reason: 'user' | 'admin' }) => void>(UNINSTALL_HOOK_BUDGET_MS),
+  // Observer for one plugin only (emitTo): the user disconnects one of its
+  // accounts in Settings; it runs while the proxy and the credential still
+  // work, then the host deletes the credential (connect-dialog.ts).
+  onDisconnect: new HookBus<(info: { credentialId: string }) => void>(DISCONNECT_HOOK_BUDGET_MS),
   onVisibilityChange: new HookBus(),
   onBeforeUnload: new HookBus(),
   onAppError: new HookBus(),
@@ -516,13 +544,19 @@ export const sidebarAppHooks = {
 // §7.21 Avatar Hooks
 // Transform hook: handlers receive (currentUrl: string | null, context: { email: string; name?: string })
 // and return a URL string to use as the avatar, or undefined/null to pass through to the next handler.
+// The answers are kept per address (plugin-sandbox/avatar-resolve.ts), which
+// asks again when handlers come or go.
 export const avatarHooks = {
-  onAvatarResolve: new HookBus(),
+  onAvatarResolve: new HookBus(undefined, { onChange: avatarResolversChanged }),
   // Transform hook (#633): handlers receive (current: { name, email } | null,
   // { email: EmailSummary }) and return the sender to show for the message
   // instead of its From, or undefined/null to pass through. Display only.
   onSenderResolve: new HookBus(undefined, { onChange: senderHandlersChanged }),
 };
+
+function avatarResolversChanged(): void {
+  avatarHandlersChanged(avatarHooks.onAvatarResolve.pluginIds());
+}
 
 // §7.23 Router Hooks
 // Observers fired by the app router. Handlers receive a RouteContext; on
@@ -561,7 +595,11 @@ export const renderHooks = {
   // A handler cannot opt out of this — a decrypted newsletter must not leak a
   // read receipt the user asked to suppress (#797) — so plugins do NOT need to
   // reimplement the check themselves.
-  onRenderEmailBody: new HookBus(),
+  //
+  // A plugin that starts after the message opened (a privileged one, with many
+  // plugins starting) would miss it, as the open message renders once: when a
+  // handler comes or goes, the open message renders again.
+  onRenderEmailBody: new HookBus(DEFAULT_TIMEOUT_MS, { onChange: renderHandlersChanged }),
 };
 
 // §7.24 Message-List Tab Hooks (Gmail-style category tabs)

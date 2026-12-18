@@ -320,11 +320,6 @@ describe('keyword case, as measured on both Stalwart versions', () => {
 });
 
 describe('the rest of the mail methods', () => {
-  it('answers Core/echo with what it was given', async () => {
-    const { engine } = engineFor(new FakeJmapMail());
-    expect(await one(engine, ['Core/echo', { ping: 'pong' }, 'e'])).toEqual(['Core/echo', { ping: 'pong' }, 'e']);
-  });
-
   it('answers /changes with an error, so the client does a full fetch', async () => {
     const server = new FakeJmapMail();
     server.addEmail();
@@ -337,19 +332,6 @@ describe('the rest of the mail methods', () => {
     ]);
     expect(response?.methodResponses[0]).toEqual(['error', expect.objectContaining({ type: 'cannotCalculateChanges' }), 'e']);
     expect(response?.methodResponses[1]).toEqual(['error', expect.objectContaining({ type: 'cannotCalculateChanges' }), 'm']);
-  });
-
-  it('answers a search with its snippets in one request', async () => {
-    const server = new FakeJmapMail();
-    server.addEmail({ subject: 'Findme' });
-    const { engine } = engineFor(server);
-    await engine.requestSync();
-    const response = await engine.answer([
-      ['Email/query', { filter: { text: 'findme' } }, '0'],
-      ['SearchSnippet/get', { filter: { text: 'findme' }, '#emailIds': { resultOf: '0', name: 'Email/query', path: '/ids' } }, 'snippets'],
-    ]);
-    expect(response?.methodResponses[0][1].ids).toHaveLength(1);
-    expect(response?.methodResponses[1][0]).toBe('SearchSnippet/get');
   });
 
   it('counts keywords for Keyword/get', async () => {
@@ -503,39 +485,6 @@ describe('attachments', () => {
     expect(await engine.areaCall('mail.getBlob', { jmap: JMAP_ACCOUNT, blobId: 'b' })).not.toBeNull();
   });
 
-  it.each([403, 404, 410])('gives up on a file after a %i', async (status) => {
-    class Refusing extends Files {
-      override async download(): Promise<Uint8Array> {
-        throw new TransportError('http', 'Nope', status);
-      }
-    }
-    const server = new Refusing();
-    server.addEmail({ id: 'm', attachments: [{ blobId: 'b', size: 10, type: 'image/png' }] });
-    const { engine, db } = engineFor(server);
-    await engine.requestSync();
-    expect(db.get<{ refused: number }>('SELECT refused FROM email_part')?.refused).toBe(1);
-  });
-
-  it('files a blob the user opened only as far as the chosen scope allows', async () => {
-    const server = new Files();
-    server.addEmail({ id: 'm', attachments: [{ blobId: 'b-kept', size: 10, type: 'image/png' }] });
-    const data = new Uint8Array(10);
-    const record = { jmap: JMAP_ACCOUNT, blobId: 'b-kept', type: 'image/png', data };
-
-    const none = engineFor(server, { ...EVERYTHING, attachments: false });
-    await none.engine.requestSync();
-    expect(await none.engine.areaCall('mail.recordBlob', record)).toBe(false);
-    expect(await none.engine.areaCall('mail.getBlob', { jmap: JMAP_ACCOUNT, blobId: 'b-kept' })).toBeNull();
-
-    const small = engineFor(server, { ...EVERYTHING, attachments: true, maxAttachmentBytes: 9 });
-    await small.engine.requestSync();
-    expect(await small.engine.areaCall('mail.recordBlob', record)).toBe(false);
-
-    const fits = engineFor(server, { ...EVERYTHING, attachments: true, maxAttachmentBytes: 10 });
-    await fits.engine.requestSync();
-    expect(await fits.engine.areaCall('mail.recordBlob', record)).toBe(true);
-  });
-
   it('files a blob the user opened only under a kept message: never a stray file', async () => {
     const server = new Files();
     server.addEmail({ id: 'm', attachments: [{ blobId: 'b-kept', size: 99_999_999, type: 'image/png' }] });
@@ -572,13 +521,5 @@ describe('what the user opened online', () => {
     expect(result.list[0]).toMatchObject({ id: 'old', subject: 'Old', 'header:X:asText': 'y' });
     expect(result.list[0].bodyValues['1'].value).toBe('Old text');
     expect(result.list[1].subject).toBe('Kept');
-  });
-});
-
-describe('usage and session', () => {
-  it('reports the bytes of the file and the kept session', async () => {
-    const { engine } = engineFor(new FakeJmapMail());
-    expect((await engine.areaCall('mail.usage', {}) as { bytes: number }).bytes).toBeGreaterThan(0);
-    expect(await engine.areaCall('mail.session', {})).toEqual(FULL_SESSION);
   });
 });

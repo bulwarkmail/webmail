@@ -39,9 +39,19 @@ describe('SelectableAvatar', () => {
     // And from the keyboard.
     expect(hover.className.split(/\s+/)).toContain('group-focus-visible/select:opacity-100');
     expect(hover.querySelector('svg')).toBeNull();
+    // The hover circle sat on an opaque page-coloured disc, a black hole on a
+    // hovered row in dark mode. The avatar fades out instead and the circle
+    // lets the row's own background through.
+    const hoverClasses = hover.className.split(/\s+/);
+    expect(hoverClasses).not.toContain('bg-background');
+    expect(hoverClasses).toContain('bg-foreground/10');
+    const face = screen.getByTestId('avatar-face').className.split(/\s+/);
+    expect(face).toContain('group-hover/select:opacity-0');
+    expect(face).toContain('group-focus-visible/select:opacity-0');
     rerender(<SelectableAvatar name="Marta" checked onToggle={() => {}} selectLabel="Select" />);
     expect(screen.getByTestId('avatar-check').querySelector('svg')).not.toBeNull();
     expect(screen.queryByTestId('avatar-check-hover')).toBeNull();
+    expect(screen.getByTestId('avatar-face').className).not.toContain('group-hover/select:opacity-0');
   });
 
   it('reflects the checked state via aria-checked', () => {

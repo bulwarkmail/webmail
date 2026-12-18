@@ -586,6 +586,10 @@
       "position": "{more, select, yes {Side {page} af {pages} eller flere} other {Side {page} af {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Forrige kategorier",
+    "later": "Flere kategorier"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {# samtale valgt} other {# samtaler valgt}}",
     "search_count": "{conversations, plural, one {# samtale} other {# samtaler}} ({messages, plural, one {# besked} other {# beskeder}})",
@@ -7139,6 +7143,8 @@
       "toast_removed": "{name} er fjernet",
       "toast_forced": "Din administrator holder {name} slået til",
       "toast_approval_requested": "{name} venter på godkendelse fra din administrator",
+      "toast_approved": "Din administrator har godkendt {name}. Slå det til for at bruge det.",
+      "toast_approved_turn_on": "Slå til",
       "empty_title": "Ingen plugins endnu",
       "empty_admin": "Din administrator har ikke tilføjet nogen plugins.",
       "empty_uploads": "Installer et plugin fra en ZIP-fil for at komme i gang.",
@@ -7179,7 +7185,11 @@
       "forward_remove": "Fjern",
       "forward_remove_label": "Stop videresendelse til {address}",
       "disconnect": "Afbryd forbindelse",
-      "disconnect_failed": "Kunne ikke afbryde forbindelsen til {label}"
+      "disconnect_failed": "Kunne ikke afbryde forbindelsen til {label}",
+      "install_needs_version": "Dette plugin kræver Bulwark {required} eller nyere. Dette er Bulwark {current}: bed din administrator om at opdatere, eller installer en ældre version af pluginnet.",
+      "install_storage": "Denne browser kunne ikke gemme pluginnet ({details}). Frigør diskplads eller tillad dette websted at gemme data, og prøv igen.",
+      "toast_updated": "{name} opdateret til {version}",
+      "toast_updated_off": "{name} {version} er installeret og forbliver slået fra. Slå det til for at tillade det, det beder om."
     },
     "consent": {
       "title": "Vil du tillade {name} at gøre dette?",
@@ -7187,7 +7197,9 @@
       "high_risk_note": "Markerede punkter giver pluginnet adgang til indholdet af dine e-mails eller lader det sende data andre steder hen. Tillad dem kun for plugins, du stoler på.",
       "revoke_hint": "Du kan altid slå pluginnet fra eller fjerne det under Indstillinger.",
       "deny": "Tillad ikke",
-      "allow": "Tillad"
+      "allow": "Tillad",
+      "update_title": "{name} {version} beder om mere",
+      "update_intro": "Den nye version har også brug for tilladelserne herunder. Uden dem forbliver den slået fra, indtil du slår den til."
     },
     "permissions": {
       "none": "Det kræver ingen særlige tilladelser.",
@@ -7339,6 +7351,10 @@
       "http_post": {
         "title": "Bruge webmail-serveren for dig",
         "body": "Kalde disse server-endpoints med dit login:"
+      },
+      "translate": {
+        "title": "Oversæt tekst via denne server",
+        "body": "Send teksten i de beskeder, du oversætter, til den oversættelsestjeneste, som din administrator har sat op til denne server."
       },
       "http_fetch": {
         "title": "Forbinde til andre websteder",
@@ -7496,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "Fra pluginet {name}",
+      "together_title": "Send denne besked?",
+      "together_send": "Send",
       "ok": "OK",
       "submit": "Send",
       "confirm": "Bekræft",
@@ -7504,6 +7522,7 @@
       "turn_off": "Slå {name} fra",
       "plugin_menu": "Indstillinger for {name}",
       "password_note": "Denne formular kommer fra pluginet {name}, ikke fra webmailen. Indtast kun en adgangskode, hvis du stoler på dette plugin.",
+      "validate_failed": "Pluginnet kunne ikke kontrollere dette. Prøv igen.",
       "toast_auto_disabled": "{name} blev slået fra, fordi det blev ved med at fejle."
     },
     "connect": {
@@ -7536,6 +7555,10 @@
       "error_server": "Angiv serverens adresse, for eksempel https://cloud.example.com",
       "error_save": "Kunne ikke gemme: {error}"
     }
+  },
+  "plugin_actions": {
+    "section": "Plugin-handlinger",
+    "not_ready": "{name} er ikke klar endnu. Prøv igen om et øjeblik."
   },
   "send_guards": {
     "not_running": "Ikke sendt. En kontrol, som din organisation kræver, kører ikke. Prøv igen om et øjeblik.",
@@ -7629,6 +7652,35 @@
     "not_available_description": "Det plugin, der tilføjede den, er slået fra eller ikke længere installeret.",
     "back_to_mail": "Tilbage til mail"
   },
+  "plugin_frames": {
+    "could_not_show": "{name} kunne ikke vises",
+    "retry": "Prøv igen",
+    "frame_name": "{name}: {what}",
+    "banner": "Banner",
+    "message_banner": "Beskedbanner",
+    "message_footer": "Under beskeden",
+    "list_banner": "Over beskedlisten",
+    "empty_list": "Tom beskedliste",
+    "panel": "Sidepanel",
+    "page": "Side",
+    "dialog": "Dialog",
+    "notice": "Meddelelse",
+    "sidebar": "Sidebjælke",
+    "toolbar": "Værktøjslinje",
+    "composer": "Skriv",
+    "message_details": "Beskeddetaljer",
+    "menu": "Menu",
+    "event": "Begivenhed",
+    "contact": "Kontakt",
+    "tasks": "Opgaver",
+    "file_preview": "Filvisning",
+    "settings": "Indstillinger",
+    "admin": "Administration"
+  },
+  "plugin_views": {
+    "back": "Tilbage",
+    "selection_actions": "Handlinger for markering"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Liste fra pluginet {name}",
     "dropdown_list_labelled": "{label}, liste fra pluginet {name}",
@@ -7636,6 +7688,11 @@
     "banners_more": "Flere bannere ({count}): {names}",
     "banners_fewer": "Færre bannere",
     "opened_by_plugin": "Åbnet af pluginet {name}"
+  },
+  "plugin_data_surfaces": {
+    "dismiss": "Afvis",
+    "copied": "Kopieret",
+    "copy_failed": "Kunne ikke kopiere til udklipsholderen. Prøv igen."
   },
   "command_palette": {
     "title": "Kommandopalet",
@@ -8880,6 +8937,52 @@
   "selectionView": {
     "starred": "Stjernemarkeret",
     "unstarred": "Stjerne fjernet"
+  },
+  "plugin_fields": {
+    "error_required": "Udfyld feltet. Indstillingen må ikke være tom.",
+    "error_required_list": "Tilføj mindst én post.",
+    "error_number_range": "Indtast et tal fra {min} til {max}.",
+    "error_number_min": "Indtast et tal på {min} eller mere.",
+    "error_number_max": "Indtast et tal op til {max}.",
+    "error_number": "Indtast et tal.",
+    "error_step": "Indtast et tal i trin på {step}.",
+    "error_email": "“{entry}” er ikke en e-mailadresse. Skriv den som navn@example.org.",
+    "error_domain": "“{entry}” er ikke et domæne. Skriv det som example.org uden https:// eller sti.",
+    "error_entry_custom": "“{entry}”: {message}",
+    "error_entry_pattern_example": "“{entry}” har ikke den forventede form. Skriv det som {example}.",
+    "error_entry_pattern": "“{entry}” har ikke den forventede form. Beskrivelsen siger, hvad der skal til.",
+    "error_pattern_example": "Dette har ikke den forventede form. Skriv det som {example}.",
+    "error_pattern": "Dette har ikke den forventede form. Beskrivelsen siger, hvad der skal til.",
+    "learn_more": "Læs mere",
+    "help_label": "Mere om “{label}”",
+    "saved": "Gemt",
+    "choose": "Vælg",
+    "remove_entry": "Fjern {entry}",
+    "secret_stored": "Gemt. Skriv for at erstatte den.",
+    "show_secret": "Vis",
+    "hide_secret": "Skjul"
+  },
+  "plugin_page": {
+    "open": "Åbn {name}",
+    "details": "Detaljer",
+    "version": "Version",
+    "made_by": "Fra {author}",
+    "source": "Kilde",
+    "reset": "Nulstil indstillinger",
+    "reset_description": "Sætter alle indstillinger på siden tilbage til, som plugin’et kom.",
+    "reset_button": "Nulstil",
+    "reset_title": "Nulstil indstillingerne for {name}?",
+    "reset_message": "Hver indstilling i dette plugin går tilbage til standard. Det, plugin’et har gemt, bliver.",
+    "reset_done": "Indstillingerne for {name} er nulstillet",
+    "remove": "Fjern plugin"
+  },
+  "plugin_safety": {
+    "section_title": "Regler fra {id}",
+    "section_description": "Tilføjet af et plugin, der ikke er installeret her. De gælder stadig for din post.",
+    "section_remove": "Fjern",
+    "section_removed": "Regler fra {id} fjernet",
+    "notice_label": "{title}, fra {plugin}",
+    "uninstall_starts_once": "{name} er slået fra. Det starter én gang til med de tilladelser, du gav det, for at fjerne det, det har sat op på din konto."
   },
   "impersonation": {
     "return_notice": "Du har åbnet {mailbox} via impersonering.",

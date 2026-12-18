@@ -115,13 +115,6 @@ describe('a menu from a button', () => {
       MENU.height = 300;
     }
   });
-
-  it('mirrors in RTL: start is the right edge', () => {
-    document.documentElement.dir = 'rtl';
-    const at = openAt({ x: 0, y: 0, anchor: { left: 500, top: 40, right: 532, bottom: 72 } });
-    // jsdom computes no direction from dir; the pure function covers RTL below.
-    expect([500, 532 - MENU.width]).toContain(at.left);
-  });
 });
 
 describe('placeMenu', () => {

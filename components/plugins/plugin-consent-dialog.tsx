@@ -19,10 +19,14 @@ export function PluginConsentDialog(): React.JSX.Element | null {
 
   if (!current) return null;
   const risky = current.permissions.some((p) => HIGH_RISK_PERMISSIONS.has(p));
+  // An update asks only for what is new in it.
+  const title = current.updatedTo
+    ? t('update_title', { name: current.pluginName, version: current.updatedTo })
+    : t('title', { name: current.pluginName });
 
   return (
     <ModalShell
-      title={t('title', { name: current.pluginName })}
+      title={title}
       onClose={() => resolveHead(false)}
       closeOnBackdrop
       labelledBy={`${id}-title`}
@@ -31,9 +35,9 @@ export function PluginConsentDialog(): React.JSX.Element | null {
     >
       <div className="p-5 pb-3">
         <h2 id={`${id}-title`} className="text-lg font-semibold text-foreground">
-          {t('title', { name: current.pluginName })}
+          {title}
         </h2>
-        <p className="mt-1 text-sm text-muted-foreground">{t('intro')}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{current.updatedTo ? t('update_intro') : t('intro')}</p>
         {risky && (
           <p className="mt-2 rounded-md bg-warning/10 px-3 py-2 text-xs text-foreground">{t('high_risk_note')}</p>
         )}

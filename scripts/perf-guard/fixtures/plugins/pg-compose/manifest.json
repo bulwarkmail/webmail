@@ -1,0 +1,1 @@
+{ "id": "pg-compose", "name": "Guard compose", "version": "1.0.0", "author": "Perf guard", "description": "Perf guard fixture: a composer action the host draws.", "type": "ui-extension", "permissions": ["ui:composer-toolbar"], "entrypoint": "index.js" }

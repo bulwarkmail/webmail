@@ -5,6 +5,7 @@ import { Email, ThreadGroup } from "@/lib/jmap/types";
 import { emailIframeCsp, sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { gateAppLinkClick } from "@/lib/sidebar-app-links";
+import { useGatedPageLinks } from "@/hooks/use-gated-page-links";
 
 import { emailListDate } from "@/lib/email-date";
 import { getRenderableHtmlBody } from "@/lib/email-body-selection";
@@ -78,6 +79,9 @@ import { useWopiStatus } from "@/hooks/use-wopi-status";
 import { useOwnDomainAddress } from "@/hooks/use-own-domain-address";
 import { emitThreadExpand } from "@/lib/plugin-thread-expand";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
+import { PluginReaderNotices, useReaderNoticesWanted } from "./plugin-reader-notices";
+import { MessageDetailsPanel } from "./message-details";
+import { extractListHeaders } from "@/lib/email-headers";
 import { ReaderSelectionMenu, useReaderSelectionMenu } from "./reader-selection-menu";
 import { PluginActions, targetFilter, useMessageActionTarget, usePluginActions } from "@/components/plugins/plugin-actions";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
@@ -96,6 +100,10 @@ import { renderConversationAttachments, type ConversationAttachment } from "./co
 import { openCidPartLink } from "@/lib/cid-part-link";
 import { emailToReadView } from "@/lib/plugin-projection";
 import { ReaderAboveQuoteSlot } from "./reader-plugin-surfaces";
+import { PluginIframeSlot } from "@/components/plugins/plugin-iframe-slot";
+import { PluginPhoneView } from "@/components/plugins/plugin-phone-view";
+import { PluginPanelOpenEntries, usePanelEntryPluginIds } from "@/components/plugins/plugin-panel-entries";
+import { onPanelRequest } from "@/lib/plugin-sandbox/panel-requests";
 import { useRemoteContentBlockedByOrg } from "@/hooks/use-third-party-mode";
 import { ConversationHeaderActions, type ConversationActions } from "./conversation-header-actions";
 import { PhishingMarkBanner } from "./phishing-mark-banner";
@@ -375,13 +383,60 @@ function useConversationPluginProps(email: Email) {
   const emailProps = useMemo(() => ({ email: wantsView ? emailToReadView(email) : null, deviceType }), [email, wantsView, deviceType]);
   const idProps = useMemo(() => ({ emailId: email.id }), [email.id]);
   const actionTarget = useMessageActionTarget(email);
-  return { emailProps, idProps, actionTarget };
+  const noticesWanted = useReaderNoticesWanted();
+  return { emailProps, idProps, actionTarget, noticesWanted };
 }
+
+/**
+ * A message's plugin panel (email-detail-sidebar) on a phone: one plugin's
+ * panel over the whole screen, opened from the message's ⋮, or by the
+ * plugin (api.ui.openPanel) for the newest message.
+ */
+function useConversationDetailPanel(email: Email, isLatest: boolean) {
+  const offers = usePluginSlotOffers('email-detail-sidebar');
+  const has = offers.length > 0;
+  const props = useMemo(() => (has ? { email: emailToReadView(email), selection: null, listSelection: null } : NO_DETAIL_PROPS), [email, has]);
+  const entryIds = usePanelEntryPluginIds('email-detail-sidebar', props);
+  const [open, setOpen] = useState<{ pluginId: string; focusRequest: number } | null>(null);
+  const latest = useRef({ offers, open });
+  latest.current = { offers, open };
+  useEffect(() => {
+    if (!isLatest) return;
+    return onPanelRequest((request) => {
+      if (request.slot !== 'email-detail-sidebar') return null;
+      const now = latest.current;
+      if (!now.offers.some((o) => o.pluginId === request.pluginId)) return null;
+      const isOpen = now.open?.pluginId === request.pluginId;
+      const want = request.mode === 'open' ? true : request.mode === 'close' ? false : !isOpen;
+      if (want) setOpen((prev) => ({ pluginId: request.pluginId, focusRequest: (prev?.focusRequest ?? 0) + 1 }));
+      else if (isOpen) setOpen(null);
+      return want;
+    });
+  }, [isLatest]);
+  const shown = open && offers.some((o) => o.pluginId === open.pluginId) ? open : null;
+  const frameProps = useMemo(() => ({ ...props, focusRequest: shown?.focusRequest ?? 0 }), [props, shown?.focusRequest]);
+  const view = shown ? (
+    <PluginPhoneView pluginId={shown.pluginId} slot="email-detail-sidebar" onClose={() => setOpen(null)}>
+      <PluginIframeSlot
+        key={shown.pluginId}
+        pluginId={shown.pluginId}
+        slot="email-detail-sidebar"
+        extraProps={frameProps}
+        fill={!!offers.find((o) => o.pluginId === shown.pluginId)?.fill}
+        hostShowsTitle
+      />
+    </PluginPhoneView>
+  ) : null;
+  const openFor = (pluginId: string) => setOpen((prev) => ({ pluginId, focusRequest: (prev?.focusRequest ?? 0) + 1 }));
+  return { props, hasEntries: entryIds.length > 0, view, openFor };
+}
+
+const NO_DETAIL_PROPS: Record<string, unknown> = {};
 
 function EmailCard({
   email,
   isExpanded,
-  isLatest: _isLatest,
+  isLatest,
   isOwn = false,
   allowExternal,
   allowDecodedExternal,
@@ -406,12 +461,15 @@ function EmailCard({
   const plugin = useConversationPluginProps(email);
   // The same filter PluginActions uses, so the ⋮ shows only when its menu has a plugin item.
   const readerActions = usePluginActions("reader-actions", { mailboxRole: mailboxRole ?? null, ...targetFilter(plugin.actionTarget, undefined) });
+  const detailPanel = useConversationDetailPanel(email, isLatest);
   const sender = email.from?.[0];
   const senderWarning = useSenderWarning(email);
   const brandDomain = useBrandDomain(email);
   const formatAddress = useOwnDomainAddress();
   const isUnread = !email.keywords?.$seen;
   const isStarred = email.keywords?.$flagged;
+  // The details the single reader shows behind "Show details", from the ⋮.
+  const [detailsShown, setDetailsShown] = useState(false);
 
   // Mark as read when email is expanded
   useMarkReadWhenShown(email, isExpanded, onMarkAsRead);
@@ -518,8 +576,10 @@ function EmailCard({
               </span>
             </div>
           )}
+          {detailsShown && <ConversationMessageDetails email={email} brandDomain={brandDomain} />}
           <PluginSlot name="reader-below-subject" className="w-full" extraProps={plugin.emailProps} />
           <PluginSlot name="email-banner" className="w-full" extraProps={plugin.emailProps} />
+          {plugin.noticesWanted && <PluginReaderNotices email={email} padding="px-4" />}
           <ConversationEmailBody
             email={email}
             allowExternal={allowExternal}
@@ -564,22 +624,62 @@ function EmailCard({
               blobSource={blobSource}
               onPrint={onPrint}
               onDelete={onDelete}
+              onToggleDetails={() => setDetailsShown((shown) => !shown)}
+              detailsShown={detailsShown}
               className="w-auto h-8 @max-md/actions:h-auto px-2 flex-shrink-0 rounded-md border border-border"
               iconClassName="w-4 h-4"
-              renderExtraActions={readerActions.length > 0 ? (closeMenu) => (
-                <PluginActions
-                  surface="reader-actions"
-                  variant="menu"
-                  context={plugin.idProps}
-                  target={plugin.actionTarget}
-                  mailboxRole={mailboxRole ?? null}
-                  onRan={closeMenu}
-                />
+              renderExtraActions={readerActions.length > 0 || detailPanel.hasEntries ? (closeMenu) => (
+                <>
+                  <PluginActions
+                    surface="reader-actions"
+                    variant="menu"
+                    context={plugin.idProps}
+                    target={plugin.actionTarget}
+                    mailboxRole={mailboxRole ?? null}
+                    onRan={closeMenu}
+                  />
+                  {/* Plugins' panels beside the message: over the screen on a phone. */}
+                  <PluginPanelOpenEntries
+                    slot="email-detail-sidebar"
+                    props={detailPanel.props}
+                    variant="menu"
+                    onRan={closeMenu}
+                    onOpen={detailPanel.openFor}
+                  />
+                </>
               ) : undefined}
             />
+            {detailPanel.view}
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * One conversation message's details, opened from its ⋮: the panel the
+ * single reader shows, scrolled into view since the ⋮ is under the body.
+ */
+function ConversationMessageDetails({ email, brandDomain }: { email: Email; brandDomain?: string }) {
+  const timeFormat = useSettingsStore((state) => state.timeFormat);
+  const username = useAuthStore((state) => state.client?.getUsername());
+  const hasPluginSection = usePluginSlotOffers('email-details-section').length > 0;
+  const pluginEmailView = useMemo(() => (hasPluginSection ? emailToReadView(email) : null), [email, hasPluginSection]);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { ref.current?.scrollIntoView?.({ block: "nearest" }); }, []);
+  return (
+    <div ref={ref} data-conversation-details="">
+      <MessageDetailsPanel
+        email={email}
+        timeFormat={timeFormat}
+        currentUserEmail={username}
+        brandDomain={brandDomain}
+        listHeaders={email.headers ? extractListHeaders(email.headers) : null}
+        pluginEmailView={pluginEmailView}
+        hasPluginSection={hasPluginSection}
+        className="px-4"
+      />
     </div>
   );
 }
@@ -817,6 +917,8 @@ export function ConversationEmailBody({
     () => ({ __html: sanitizePlainTextRenderedHtml(emailContent.html) }),
     [emailContent.html],
   );
+  // Its links meet the link check also from the browser's menu and a drag.
+  useGatedPageLinks(emailContent.isHtml ? null : plainBodyEl, plainBodyHtml, email.id);
 
   // A cid: part's link goes through the attachment gate, and the download policy with it.
   const openCidLink = useCallback((href: string) => {

@@ -81,6 +81,9 @@ describe('script hidden behind a number, a hash or any other character', () => {
   ];
   const functions = ['url', 'URL', String.raw`\75 rl`, 'src', 'image-set', 'expression'];
   const attr = (style: string) => style.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  const vectors = ['background-image:url(javascript:alert(1))', 'width:expression(alert(1))'].flatMap((tail) =>
+    prefixes.flatMap((prefix) => functions.map((fn) => `a:${prefix}${fn}(x/*);"*/);${tail};"`)),
+  );
 
   for (const [name, sanitize] of Object.entries(SANITIZERS)) {
     it(`${name} drops the review's cases`, () => {
@@ -97,22 +100,20 @@ describe('script hidden behind a number, a hash or any other character', () => {
     });
 
     it(`${name} drops it`, () => {
-      for (const tail of ['background-image:url(javascript:alert(1))', 'width:expression(alert(1))']) {
-        for (const prefix of prefixes) {
-          for (const fn of functions) {
-            const style = `a:${prefix}${fn}(x/*);"*/);${tail};"`;
-            // The words may stay inside a string the browser ignores; read as
-            // the browser reads it, no declaration may run them.
-            const div = document.createElement('div');
-            div.innerHTML = sanitize(`<p style="${attr(style)}">x</p>`);
-            const kept = div.firstElementChild?.getAttribute('style') ?? '';
-            for (const declaration of scanDeclarations(kept)) {
-              expect(declaration.urls.join(' '), style).not.toMatch(/javascript:/i);
-              expect(declaration.plain, style).not.toMatch(/expression\s*\(/i);
-            }
-          }
+      // One element per vector in a single call: each call costs a fresh
+      // jsdom document, and the style rule reads every element on its own.
+      const div = document.createElement('div');
+      div.innerHTML = sanitize(vectors.map((style) => `<p style="${attr(style)}">x</p>`).join(''));
+      const kept = div.querySelectorAll(':scope > p');
+      expect(kept).toHaveLength(vectors.length);
+      vectors.forEach((style, i) => {
+        // The words may stay inside a string the browser ignores; read as
+        // the browser reads it, no declaration may run them.
+        for (const declaration of scanDeclarations(kept[i].getAttribute('style') ?? '')) {
+          expect(declaration.urls.join(' '), style).not.toMatch(/javascript:/i);
+          expect(declaration.plain, style).not.toMatch(/expression\s*\(/i);
         }
-      }
+      });
     });
   }
 });

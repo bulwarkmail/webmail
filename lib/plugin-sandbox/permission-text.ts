@@ -24,6 +24,8 @@ export const HIGH_RISK_PERMISSIONS: ReadonlySet<string> = new Set([
   'email:render-takeover',
   'http:fetch',
   'http:post',
+  // Sends the text of messages to the translation service of this server.
+  'translate',
   // Sees every link the user opens and can send the click to another address.
   'links:check',
   'filters:write',

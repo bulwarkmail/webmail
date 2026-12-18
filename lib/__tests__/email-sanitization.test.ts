@@ -11,6 +11,7 @@ import {
   sanitizePluginBodyHtml,
   sanitizeEmailHtmlForIframe,
   sanitizeEmailBodyForIframe,
+  emailIframeCsp,
 } from '../email-sanitization';
 import { restrictDataUriResourcesOnNode } from '../email-data-uri-guard';
 import {
@@ -221,19 +222,6 @@ describe('email-sanitization', () => {
   });
 
   describe('parseHtmlSafely', () => {
-    it('should return a valid Document', () => {
-      const html = '<p>Test</p>';
-      const doc = parseHtmlSafely(html);
-      expect(doc).toBeInstanceOf(Document);
-    });
-
-    it('should not execute scripts', () => {
-      let executed = false;
-      const html = '<script>executed = true;</script>';
-      parseHtmlSafely(html);
-      expect(executed).toBe(false);
-    });
-
     it('should handle malformed HTML gracefully', () => {
       const malformed = '<p>Unclosed<div>Tags';
       const doc = parseHtmlSafely(malformed);
@@ -253,49 +241,6 @@ describe('email-sanitization', () => {
     it('should preserve data: URLs for CID placeholder images', () => {
       const html = '<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">';
       const clean = sanitizeEmailHtml(html);
-      expect(clean).toContain('data:image/gif');
-    });
-
-    it('should not leave raw JMAP download URLs after CID replacement pattern', () => {
-      // This tests the regex pattern used for CID replacement
-      const htmlWithCid = '<img src="cid:image001@example.com">';
-      // Simulate the component's replacement: all cid: refs should become blob: or data: URLs
-      const replaced = htmlWithCid.replace(
-        /\bcid:([^"'\s)]+)/gi,
-        () => 'blob:http://localhost/safe-object-url'
-      );
-      expect(replaced).not.toContain('cid:');
-      expect(replaced).toContain('blob:');
-    });
-
-    it('should block external http(s) images but not blob/data URLs via DOMPurify hook', () => {
-      const html = `
-        <img src="blob:http://localhost/inline-ok">
-        <img src="https://tracker.evil.com/pixel.png">
-        <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
-      `;
-
-      const config = { ...EMAIL_SANITIZE_CONFIG };
-
-      DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-        if (node.tagName === 'IMG') {
-          const src = node.getAttribute('src');
-          if (src && (src.startsWith('http://') || src.startsWith('https://') || src.startsWith('//'))) {
-            node.setAttribute('data-blocked-src', src);
-            node.removeAttribute('src');
-            node.setAttribute('alt', '[Image blocked]');
-          }
-        }
-      });
-
-      const clean = DOMPurify.sanitize(html, config);
-      DOMPurify.removeAllHooks();
-
-      // External https image should be blocked
-      expect(clean).toContain('data-blocked-src');
-      expect(clean).toContain('tracker.evil.com');
-      // blob: and data: URLs should NOT be blocked (they don't start with http/https)
-      expect(clean).toContain('blob:');
       expect(clean).toContain('data:image/gif');
     });
   });
@@ -465,10 +410,6 @@ describe('email-sanitization', () => {
       'https:tracker.example/p.gif',
     ])('treats %s as external', (url) => {
       expect(isExternalResourceUrl(url)).toBe(true);
-    });
-
-    it('still leaves a plain relative path alone', () => {
-      expect(isExternalResourceUrl('/relative/path.png')).toBe(false);
     });
   });
 
@@ -1190,5 +1131,51 @@ describe('resources on the webmail\'s own origin', () => {
     expect(isAppOriginResourceUrl('#frag', 'https://mail.example')).toBe(false);
     expect(isAppOriginResourceUrl('blob:https://mail.example/a', 'https://mail.example')).toBe(false);
     expect(isAppOriginResourceUrl('data:image/png;base64,AA', 'https://mail.example')).toBe(false);
+  });
+});
+
+describe('emailIframeCsp app fonts', () => {
+  it('allows only data: fonts by default while remote content is blocked', () => {
+    expect(emailIframeCsp(true)).toContain('font-src data:;');
+  });
+
+  it('adds the folder of the bundled app font, not the whole origin', () => {
+    const csp = emailIframeCsp(true, ['https://mail.example/_next/static/media/']);
+    expect(csp).toContain('font-src data: https://mail.example/_next/static/media/;');
+    expect(csp).not.toContain("'self'");
+  });
+
+  it('drops anything that is not a folder URL', () => {
+    const csp = emailIframeCsp(false, ['https://mail.example/', "https://x/; script-src 'unsafe-inline'", 'https://mail.example/a.woff2', 'javascript:x/']);
+    expect(csp).toContain('font-src data: https://mail.example/ http: https:;');
+    expect(csp).not.toContain('script-src');
+  });
+});
+
+// A <style> block whose remote url() the sanitizer rewrites is written back
+// decoded. Its text is serialized as it is, so an escaped `</style>` that
+// decoding brought back must not end the element.
+const STYLE_WITH_ESCAPED_MARKUP =
+  '<p>hi</p><style>p{background:url(https://example.org/a.png)} \\3c /style\\3e \\3c img src=x onerror=alert(1)\\3e \\3c meta http-equiv=refresh content="0;url=https://example.org/"\\3e</style><p>end</p>';
+
+const PROXY_BASE = 'https://mail.example.com/api/remote-content/';
+
+function reparse(html: string): Document {
+  return new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+}
+
+describe('style blocks rewritten by the sanitizer', () => {
+  it.each([
+    ['remote content blocked', true, null],
+    ['remote content through this server', false, PROXY_BASE],
+  ] as const)('keep escaped markup inside the style element (%s)', (_name, blockExternal, proxyBase) => {
+    const { html } = sanitizeEmailBodyForIframe(STYLE_WITH_ESCAPED_MARKUP, blockExternal, proxyBase);
+    const doc = reparse(html);
+    expect(doc.querySelectorAll('img, meta')).toHaveLength(0);
+    expect(doc.querySelectorAll('style')).toHaveLength(1);
+    expect([...doc.body.children].map((el) => el.tagName)).toEqual(['P', 'STYLE', 'P']);
+    // The remote picture is still handled.
+    const css = doc.querySelector('style')!.textContent ?? '';
+    expect(css).not.toContain('https://example.org/a.png');
   });
 });

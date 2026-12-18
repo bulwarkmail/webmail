@@ -12,6 +12,7 @@ import {
   type ProvidedAppSearchResult,
 } from "@/lib/plugin-app-search-results";
 import { usePluginStore } from "@/stores/plugin-store";
+import { displayName } from '@/lib/plugin-sandbox/plugin-display';
 
 /**
  * ms an app's search box must rest before plugins are asked. The app filters
@@ -164,7 +165,7 @@ export function PluginAppSearchResults<R extends ProvidedAppSearchResult>({
   const plugins = usePluginStore((s) => s.plugins);
   const slow = useSlow(pending);
   const groups = useMemo(
-    () => groupResults(results, (id) => plugins.find((p) => p.id === id)?.name ?? id),
+    () => groupResults(results, (id) => { const p = plugins.find((x) => x.id === id); return p ? displayName(p) : id; }),
     [results, plugins],
   );
   if (groups.length === 0 && !slow) return null;

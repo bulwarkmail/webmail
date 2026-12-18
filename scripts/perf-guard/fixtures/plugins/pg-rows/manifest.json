@@ -1,0 +1,1 @@
+{ "id": "pg-rows", "name": "Guard rows", "version": "1.0.0", "author": "Perf guard", "description": "Perf guard fixture: a sidebar section given as rows.", "type": "ui-extension", "permissions": ["ui:sidebar-widget"], "entrypoint": "index.js" }

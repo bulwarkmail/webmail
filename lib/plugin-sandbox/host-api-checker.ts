@@ -22,6 +22,7 @@ import {
 import { readId, withinRate } from './host-api-input';
 import { MAX_ANNOTATIONS } from '@/lib/proofreading/annotations';
 import { pluginHasPermission } from './permissions';
+import { displayName } from './plugin-display';
 
 const CALLS_PER_MINUTE = 60;
 const MAX_PUSHED = 2 * MAX_ANNOTATIONS;
@@ -52,7 +53,7 @@ export function doRegisterChecker(plugin: InstalledPlugin, data: unknown, frame:
   const checked = checkCheckerData(data);
   requirePermission('composer.registerChecker', plugin, checked.mode);
   rate('composer.registerChecker', plugin);
-  setPluginChecker(plugin.id, plugin.name, checked);
+  setPluginChecker(plugin.id, displayName(plugin), checked);
   return true;
 }
 

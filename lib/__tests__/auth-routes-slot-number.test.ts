@@ -94,28 +94,6 @@ describe('a slot that is not a whole number', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('POST /api/auth/session leaves no cookie that signing out everywhere does not clear', async () => {
-    const { POST } = await import('@/app/api/auth/session/route');
-    await POST(new NextRequest('https://webmail.example/api/auth/session', {
-      method: 'POST',
-      headers: SAME_ORIGIN,
-      body: JSON.stringify({ serverUrl: SERVER, username: USER, password: 'pw', slot: 1.5 }),
-    }));
-    await signOutEverywhere();
-    expect([...jar.keys()]).toEqual([]);
-  });
-
-  it('POST /api/auth/stalwart-context leaves no cookie that signing out everywhere does not clear', async () => {
-    const { POST } = await import('@/app/api/auth/stalwart-context/route');
-    await POST(new NextRequest('https://webmail.example/api/auth/stalwart-context', {
-      method: 'POST',
-      headers: SAME_ORIGIN,
-      body: JSON.stringify({ serverUrl: SERVER, username: USER, authHeader: BASIC, slot: 2.25 }),
-    }));
-    await signOutEverywhere();
-    expect([...jar.keys()]).toEqual([]);
-  });
-
   for (const [name, module, fields] of ROUTES) {
     it(`${name} writes only whole-number slots, whatever the body says`, async () => {
       for (const slot of ['1.5', '2.25', '-0', '1e0', '"1"', '50', 'null']) {

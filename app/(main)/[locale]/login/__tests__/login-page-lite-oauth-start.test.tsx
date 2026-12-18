@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Lite on Stalwart has no API routes: a provider sign-in is the browser's
@@ -41,6 +41,12 @@ const PROVIDER = {
   scopes_supported: ['openid', 'offline_access'],
 };
 
+const OWN = {
+  issuer: 'https://mail.example.com',
+  authorization_endpoint: 'https://mail.example.com/login',
+  token_endpoint: 'https://mail.example.com/auth/token',
+};
+
 let fetched: string[];
 let sessionWrites: string[];
 let navigatedTo: string[];
@@ -79,11 +85,14 @@ beforeEach(() => {
     const url = String(input);
     fetched.push(url);
     if (url.includes('/api/discover/')) return new Response(JSON.stringify(PROVIDER), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    // Stalwart's own metadata, which tells its own sign-in from an outside one.
+    if (url.startsWith('https://mail.example.com/.well-known/')) return new Response(JSON.stringify(OWN), { status: 200, headers: { 'Content-Type': 'application/json' } });
     return new Response('not found', { status: 404 });
   }));
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   Object.defineProperty(window, 'location', { configurable: true, value: realLocation });
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -95,18 +104,16 @@ afterAll(() => {
 
 describe('Lite: an account at an outside provider', () => {
   it('turns the form into the SSO button, parks the flow and leaves with the PKCE request', async () => {
+    // Only the page's 600 ms pause in typing runs on fake time.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     render(<LoginPage />);
-    const email = await waitFor(() => {
-      const input = document.getElementById('username');
-      if (!input) throw new Error('no address field yet');
-      return input;
-    }, { timeout: 10000 });
-    fireEvent.change(email, { target: { value: 'hana@example.com' } });
+    fireEvent.change(document.getElementById('username')!, { target: { value: 'hana@example.com' } });
+    await act(() => vi.advanceTimersByTimeAsync(600));
     const submit = screen.getByTestId('login-submit');
-    await waitFor(() => expect(submit).toHaveTextContent('sign_in_sso'), { timeout: 10000 });
+    await vi.waitFor(() => expect(submit).toHaveTextContent('sign_in_sso'));
     sessionWrites = [];
     fireEvent.click(submit);
-    await waitFor(() => expect(navigatedTo).toHaveLength(1), { timeout: 10000 });
+    await vi.waitFor(() => expect(navigatedTo).toHaveLength(1));
     const url = new URL(navigatedTo[0]);
     expect(`${url.origin}${url.pathname}`).toBe('https://id.example.org/authorize');
     expect([...url.searchParams.keys()]).toEqual([
@@ -126,5 +133,5 @@ describe('Lite: an account at an outside provider', () => {
     expect(sessionStorage.getItem('oauth_server_url')).toBe('https://mail.example.com');
     // Nothing went to this page's own origin: Lite has no API routes.
     expect(fetched.every((u) => u.startsWith('https://mail.example.com/'))).toBe(true);
-  }, 30_000);
+  });
 });

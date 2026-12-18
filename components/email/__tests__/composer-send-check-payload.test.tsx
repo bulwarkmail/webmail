@@ -206,6 +206,7 @@ vi.mock('@/lib/plugin-hooks', () => ({
       get size() { return sendChecks.size; },
       intercept: async () => true,
       interceptOutcome: async (email: unknown) => { sendChecks.seen.push(email); return sendChecks.answers.shift() ?? 'allowed'; },
+      interceptOutcomeTogether: async (email: unknown) => { sendChecks.seen.push(email); return sendChecks.answers.shift() ?? 'allowed'; },
     },
     onBeforeAttachmentUpload: {
       size: 1,

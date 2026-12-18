@@ -9,8 +9,10 @@ The full guide is in the documentation under [Contributing](https://bulwarkmail.
 Read [What fits in Bulwark](https://bulwarkmail.org/docs/development/contributing#what-fits-in-bulwark) before you start on a feature. In short:
 
 - Bulwark is built for Stalwart. Changes for other JMAP servers are welcome if they cost Stalwart users nothing.
-- Core is for what most people expect from a mail, calendar, contacts and files client. Niche workflows and integrations with other services belong in plugins.
-- Not in core: IMAP or other non-JMAP backends, integrations with other services, Stalwart server administration, and changes to the look that go beyond themes.
+- Core is for what people expect from a mail, calendar, contacts and files client, and for the settings an organisation makes for its users.
+- A feature goes into core when it runs on the user's mail account alone (no other service, no storage of its own), extends what is there instead of adding a second way or a new subsystem, and couldn't be done as well by a plugin.
+- Everything else is a plugin: integrations with other services, apps of their own such as notes, and one team's workflow. If an API, slot or hook is missing for it, a pull request that adds the extension point is welcome.
+- Never in core: IMAP or other non-JMAP backends, what the mail server has to do (ask Stalwart), Stalwart server administration, and changes to the look that go beyond themes.
 - New behaviour gets one good default. If deployments really need different behaviour, add an admin setting, not a per-user toggle.
 - Features must work in Bulwark Lite, or be hidden there, and UI changes must work at phone width.
 

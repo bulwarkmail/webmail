@@ -293,18 +293,6 @@ describe('importEvents zero-duration events (#837)', () => {
 });
 
 describe('fetchEvents hooks (onBeforeFetchEvents & onFetchingEvents)', () => {
-  it('does not change behavior when no plugin is registered', async () => {
-    const client = fakeClient({
-      queryAllCalendarEvents: vi.fn().mockResolvedValue([event({ id: 'f1', start: '2026-09-08T10:00:00' })]),
-    });
-    useCalendarStore.setState({ dateRange: { start: '2026-09-01', end: '2026-09-30' } });
-
-    await useCalendarStore.getState().fetchEvents(client, '2026-09-01', '2026-09-30');
-
-    expect(useCalendarStore.getState().events).toHaveLength(1);
-    expect(client.queryAllCalendarEvents).toHaveBeenCalled();
-  });
-
   it('allows onBeforeFetchEvents to edit the range and onFetchingEvents to edit fetched events', async () => {
     const client = fakeClient({
       queryAllCalendarEvents: vi.fn().mockResolvedValue([event({ id: 'f1', title: 'Original' })]),

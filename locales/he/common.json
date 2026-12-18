@@ -530,6 +530,10 @@
       "position": "{more, select, yes {עמוד {page} מתוך {pages} או יותר} other {עמוד {page} מתוך {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "קטגוריות קודמות",
+    "later": "קטגוריות נוספות"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {נבחרה שיחה אחת} two {נבחרו שתי שיחות} other {נבחרו # שיחות}}",
     "search_count": "{conversations, plural, one {שיחה אחת} two {שתי שיחות} other {# שיחות}} ({messages, plural, one {הודעה אחת} two {שתי הודעות} other {# הודעות}})",
@@ -7140,6 +7144,8 @@
       "toast_removed": "{name} הוסר",
       "toast_forced": "מנהל המערכת משאיר את {name} פועל",
       "toast_approval_requested": "{name} ממתין לאישור מנהל המערכת",
+      "toast_approved": "המנהל אישר את {name}. הפעל אותו כדי להשתמש בו.",
+      "toast_approved_turn_on": "הפעלה",
       "empty_title": "אין עדיין תוספים",
       "empty_admin": "מנהל המערכת לא הוסיף תוספים.",
       "empty_uploads": "כדי להתחיל, התקינו תוסף מקובץ ZIP.",
@@ -7180,7 +7186,11 @@
       "forward_remove": "הסרה",
       "forward_remove_label": "הפסקת ההעברה אל {address}",
       "disconnect": "ניתוק",
-      "disconnect_failed": "לא ניתן לנתק את {label}"
+      "disconnect_failed": "לא ניתן לנתק את {label}",
+      "install_needs_version": "התוסף הזה דורש Bulwark {required} ומעלה. זו גרסה {current} של Bulwark: בקשו מהמנהל לעדכן אותה, או התקינו גרסה ישנה יותר של התוסף.",
+      "install_storage": "הדפדפן לא הצליח לשמור את התוסף ({details}). פנו מקום בדיסק או אפשרו לאתר הזה לשמור נתונים, ונסו שוב.",
+      "toast_updated": "{name} עודכן לגרסה {version}",
+      "toast_updated_off": "{name} {version} הותקן ונשאר כבוי. הפעילו אותו כדי לאשר את מה שהוא מבקש."
     },
     "consent": {
       "title": "לאפשר ל-{name} לעשות זאת?",
@@ -7188,7 +7198,9 @@
       "high_risk_note": "פריטים מסומנים נותנים לתוסף גישה לתוכן הדואר שלכם או מאפשרים לו לשלוח נתונים למקום אחר. אפשרו אותם רק לתוספים שאתם סומכים עליהם.",
       "revoke_hint": "אפשר לכבות את התוסף או להסיר אותו בהגדרות בכל עת.",
       "deny": "לא לאפשר",
-      "allow": "לאפשר"
+      "allow": "לאפשר",
+      "update_title": "{name} {version} מבקש יותר",
+      "update_intro": "הגרסה החדשה צריכה גם את ההרשאות שלמטה. בלעדיהן היא נשארת כבויה עד שתפעילו אותה."
     },
     "permissions": {
       "none": "אינו צריך הרשאות מיוחדות.",
@@ -7340,6 +7352,10 @@
       "http_post": {
         "title": "שימוש בשרת ה-Webmail בשמכם",
         "body": "פנייה לנקודות הקצה האלה בשרת עם פרטי ההתחברות שלכם:"
+      },
+      "translate": {
+        "title": "תרגום טקסט דרך השרת הזה",
+        "body": "שליחת הטקסט של הודעות שאתה מתרגם לשירות התרגום שמנהל המערכת הגדיר לשרת הזה."
       },
       "http_fetch": {
         "title": "התחברות לאתרים אחרים",
@@ -7497,6 +7513,8 @@
     },
     "dialog": {
       "from_plugin": "מהתוסף {name}",
+      "together_title": "לשלוח את ההודעה הזו?",
+      "together_send": "שליחה",
       "ok": "אישור",
       "submit": "שליחה",
       "confirm": "אישור",
@@ -7505,6 +7523,7 @@
       "turn_off": "כיבוי {name}",
       "plugin_menu": "אפשרויות עבור {name}",
       "password_note": "הטופס הזה מגיע מהתוסף {name}, לא מהדואר האינטרנטי. הזינו סיסמה רק אם אתם סומכים על התוסף הזה.",
+      "validate_failed": "התוסף לא הצליח לבדוק זאת. נסה שוב.",
       "toast_auto_disabled": "{name} כובה כי נכשל שוב ושוב."
     },
     "connect": {
@@ -7537,6 +7556,10 @@
       "error_server": "הזינו את כתובת השרת, למשל https://cloud.example.com",
       "error_save": "השמירה נכשלה: {error}"
     }
+  },
+  "plugin_actions": {
+    "section": "פעולות תוספים",
+    "not_ready": "{name} עדיין לא מוכן. נסו שוב בעוד רגע."
   },
   "send_guards": {
     "not_running": "לא נשלח. בדיקה שהארגון שלך מחייב לא פועלת כרגע. נסו שוב בעוד רגע.",
@@ -7630,6 +7653,35 @@
     "not_available_description": "התוסף שהוסיף אותו כבוי או שאינו מותקן עוד.",
     "back_to_mail": "חזרה לדואר"
   },
+  "plugin_frames": {
+    "could_not_show": "לא ניתן היה להציג את {name}",
+    "retry": "ניסיון נוסף",
+    "frame_name": "{name}: {what}",
+    "banner": "באנר",
+    "message_banner": "באנר הודעה",
+    "message_footer": "מתחת להודעה",
+    "list_banner": "מעל רשימת ההודעות",
+    "empty_list": "רשימת הודעות ריקה",
+    "panel": "חלונית צד",
+    "page": "עמוד",
+    "dialog": "תיבת דו-שיח",
+    "notice": "התראה",
+    "sidebar": "סרגל צד",
+    "toolbar": "סרגל כלים",
+    "composer": "כתיבה",
+    "message_details": "פרטי ההודעה",
+    "menu": "תפריט",
+    "event": "אירוע",
+    "contact": "איש קשר",
+    "tasks": "משימות",
+    "file_preview": "תצוגה מקדימה של קובץ",
+    "settings": "הגדרות",
+    "admin": "ניהול"
+  },
+  "plugin_views": {
+    "back": "חזרה",
+    "selection_actions": "פעולות על הבחירה"
+  },
   "plugin_surfaces": {
     "dropdown_list": "רשימה מהתוסף {name}",
     "dropdown_list_labelled": "{label}, רשימה מהתוסף {name}",
@@ -7637,6 +7689,11 @@
     "banners_more": "באנרים נוספים ({count}): {names}",
     "banners_fewer": "פחות באנרים",
     "opened_by_plugin": "נפתח על ידי התוסף {name}"
+  },
+  "plugin_data_surfaces": {
+    "dismiss": "סגירה",
+    "copied": "הועתק",
+    "copy_failed": "לא ניתן להעתיק ללוח. נסו שוב."
   },
   "command_palette": {
     "title": "לוח פקודות",
@@ -8881,6 +8938,52 @@
   "selectionView": {
     "starred": "סומן בכוכב",
     "unstarred": "הכוכב הוסר"
+  },
+  "plugin_fields": {
+    "error_required": "יש למלא את השדה. ההגדרה לא יכולה להיות ריקה.",
+    "error_required_list": "יש להוסיף לפחות רשומה אחת.",
+    "error_number_range": "יש להזין מספר בין {min} ל-{max}.",
+    "error_number_min": "יש להזין מספר {min} ומעלה.",
+    "error_number_max": "יש להזין מספר עד {max}.",
+    "error_number": "יש להזין מספר.",
+    "error_step": "יש להזין מספר בקפיצות של {step}.",
+    "error_email": "\"{entry}\" אינה כתובת דוא\"ל. יש לכתוב כמו name@example.org.",
+    "error_domain": "\"{entry}\" אינו דומיין. יש לכתוב כמו example.org, בלי https:// ובלי נתיב.",
+    "error_entry_custom": "\"{entry}\": {message}",
+    "error_entry_pattern_example": "\"{entry}\" אינו בצורה הצפויה. יש לכתוב כמו {example}.",
+    "error_entry_pattern": "\"{entry}\" אינו בצורה הצפויה. התיאור מסביר מה נדרש.",
+    "error_pattern_example": "הערך אינו בצורה הצפויה. יש לכתוב כמו {example}.",
+    "error_pattern": "הערך אינו בצורה הצפויה. התיאור מסביר מה נדרש.",
+    "learn_more": "מידע נוסף",
+    "help_label": "עוד על \"{label}\"",
+    "saved": "נשמר",
+    "choose": "בחירה",
+    "remove_entry": "הסרת {entry}",
+    "secret_stored": "נשמר. יש להקליד ערך חדש כדי להחליף.",
+    "show_secret": "הצגה",
+    "hide_secret": "הסתרה"
+  },
+  "plugin_page": {
+    "open": "פתיחת {name}",
+    "details": "פרטים",
+    "version": "גרסה",
+    "made_by": "מאת {author}",
+    "source": "מקור",
+    "reset": "איפוס הגדרות",
+    "reset_description": "מחזיר כל הגדרה בעמוד הזה למצב שבו התוסף הגיע.",
+    "reset_button": "איפוס",
+    "reset_title": "לאפס את ההגדרות של {name}?",
+    "reset_message": "כל הגדרה של התוסף חוזרת לברירת המחדל. מה שהתוסף שמר נשאר.",
+    "reset_done": "ההגדרות של {name} אופסו",
+    "remove": "הסרת התוסף"
+  },
+  "plugin_safety": {
+    "section_title": "כללים מ-{id}",
+    "section_description": "נוספו על ידי תוסף שאינו מותקן כאן. הם עדיין פועלים על הדואר שלך.",
+    "section_remove": "הסרה",
+    "section_removed": "הכללים מ-{id} הוסרו",
+    "notice_label": "{title}, מאת {plugin}",
+    "uninstall_starts_once": "{name} כבוי. הוא יופעל פעם נוספת, עם ההרשאות שנתת לו, כדי להסיר את מה שהגדיר בחשבון שלך."
   },
   "impersonation": {
     "return_notice": "פתחת את {mailbox} באמצעות התחזות.",

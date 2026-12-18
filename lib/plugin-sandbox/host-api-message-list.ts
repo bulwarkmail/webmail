@@ -7,6 +7,7 @@ import { useEmailStore } from '@/stores/email-store';
 import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 import { DEFAULT_SEARCH_FILTERS, isFilterEmpty, normalizePluginFilter, type PluginListedEmail } from '../jmap/search-utils';
 import { readId, readObject, requireClient } from './host-api-input';
+import { displayName } from './plugin-display';
 
 // ─── Message-list category tabs ───────────────────────────────
 
@@ -61,7 +62,7 @@ async function doSearchRun(plugin: InstalledPlugin, query: unknown, options: unk
   if (rawLabel !== undefined && typeof rawLabel !== 'string') {
     throw new Error('search.run: label must be a string');
   }
-  const label = (rawLabel?.trim() || plugin.name).slice(0, MAX_SEARCH_LABEL_LENGTH);
+  const label = (rawLabel?.trim() || displayName(plugin)).slice(0, MAX_SEARCH_LABEL_LENGTH);
 
   const client = requireClient();
   const store = useEmailStore.getState();
@@ -101,7 +102,7 @@ async function doSearchShowMessages(plugin: InstalledPlugin, emails: unknown, op
   }
   const rawLabel = readObject(options, method, 'options', ['label'], true).label;
   if (rawLabel !== undefined && typeof rawLabel !== 'string') throw new Error(`${method}: label must be a string`);
-  const label = (rawLabel?.trim() || plugin.name).slice(0, MAX_SEARCH_LABEL_LENGTH);
+  const label = (rawLabel?.trim() || displayName(plugin)).slice(0, MAX_SEARCH_LABEL_LENGTH);
 
   const client = requireClient();
   const store = useEmailStore.getState();

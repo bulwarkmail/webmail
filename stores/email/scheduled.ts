@@ -5,6 +5,8 @@ import { jmapIdOf } from "@/lib/unified-mailbox";
 import { useAuthStore } from "@/stores/auth-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
 import type { EmailStore, PendingUndoSend, ScheduledSubmissionMetadata } from "@/stores/email/types";
+import { emailStoreIfCreated } from "@/stores/email/store-handle";
+import { captureEmailListRequest } from "@/stores/email/list-requests";
 
 export const VIRTUAL_SCHEDULED_MAILBOX_ID = '__scheduled__';
 
@@ -70,13 +72,89 @@ export function annotateScheduledEmail(
   };
 }
 
+/** How long a list waits for the plugins' onEmailsFetched before it shows its rows. */
+export const LIST_HOOK_BUDGET_MS = 300;
+
 /**
  * Fetched rows as the list shows them: as the plugins' onEmailsFetched hands
  * them back, with the scheduled sends they are.
+ *
+ * The list waits for the plugins at most LIST_HOOK_BUDGET_MS. Plugins slower
+ * than that don't hold it: it shows the rows as the plugins done by then made
+ * them (the handlers still run in their order, each on what the one before
+ * made), and the rest of the chain's rows replace them when it is done, the
+ * rows the list still shows as they were. A plugin that hides or replaces a
+ * row then does so a moment after the list appears.
  */
 export async function prepareFetchedRows(emails: Email[], get: () => EmailStore): Promise<Email[]> {
-  const transformed = await emailHooks.onEmailsFetched.transform(emails);
-  return annotateScheduledEmails(transformed, get().scheduledSubmissionByEmailId);
+  // A late answer is for this list: once the user went to another folder or
+  // search (a newer list request), it is dropped, also when they come back
+  // to rows that look the same; their next fetch asks the plugins again.
+  const stillThisList = captureEmailListRequest();
+  const { value, late } = await emailHooks.onEmailsFetched.transformInTime(emails, LIST_HOOK_BUDGET_MS);
+  const rows = annotateScheduledEmails(value, get().scheduledSubmissionByEmailId);
+  if (late) {
+    void late.then((final) => {
+      if (stillThisList()) replaceLateRows(rows, annotateScheduledEmails(final, get().scheduledSubmissionByEmailId));
+    });
+  }
+  return rows;
+}
+
+/**
+ * The rows the plugins finished late, in place of the ones shown: only rows
+ * the list still shows as they were (nothing newer from the server is
+ * overwritten); a row the plugins left out goes.
+ */
+function replaceLateRows(shown: Email[], final: Email[]): void {
+  const store = emailStoreIfCreated();
+  if (!store) return;
+  const shownById = new Map(shown.map((e) => [e.id, e]));
+  const finalById = new Map(final.map((e) => [e.id, e]));
+  store.setState((state) => {
+    let changed = false;
+    const emails: Email[] = [];
+    for (const e of state.emails) {
+      if (shownById.get(e.id) !== e) { emails.push(e); continue; }
+      const next = finalById.get(e.id);
+      if (next !== e) changed = true;
+      if (next) emails.push(next);
+    }
+    return changed ? { emails } : state;
+  });
+}
+
+/**
+ * The Scheduled folder's rows as the list shows them: as the plugins'
+ * onEmailsFetched hands them back within LIST_HOOK_BUDGET_MS, like every
+ * other folder (prepareFetchedRows). A slower chain's rows replace the shown
+ * ones when it is done, the rows the folder still shows as they were.
+ */
+export async function prepareScheduledRows(emails: ScheduledEmail[]): Promise<ScheduledEmail[]> {
+  const { value, late } = await emailHooks.onEmailsFetched.transformInTime(emails, LIST_HOOK_BUDGET_MS);
+  if (late) void late.then((final) => replaceLateScheduledRows(value as ScheduledEmail[], final as ScheduledEmail[]));
+  return value as ScheduledEmail[];
+}
+
+const scheduledRowKey = (email: ScheduledEmail) => `${email.scheduledAccountId ?? ''}|${email.emailSubmissionId ?? ''}|${email.id}`;
+
+function replaceLateScheduledRows(shown: ScheduledEmail[], final: ScheduledEmail[]): void {
+  const store = emailStoreIfCreated();
+  if (!store) return;
+  const shownByKey = new Map(shown.map((e) => [scheduledRowKey(e), e]));
+  const finalByKey = new Map(final.map((e) => [scheduledRowKey(e), e]));
+  store.setState((state) => {
+    let changed = false;
+    const rows: ScheduledEmail[] = [];
+    for (const e of state.scheduledEmails) {
+      const key = scheduledRowKey(e);
+      if (shownByKey.get(key) !== e) { rows.push(e); continue; }
+      const next = finalByKey.get(key);
+      if (next !== e) changed = true;
+      if (next) rows.push(next);
+    }
+    return changed ? { scheduledEmails: rows, scheduledEmailIds: new Set(rows.map((e) => e.id)) } : state;
+  });
 }
 
 /** One scheduled send: submission and email ids repeat across accounts. */

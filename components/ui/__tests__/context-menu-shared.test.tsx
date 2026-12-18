@@ -3,25 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { ContextMenu, ContextMenuCheckItem, ContextMenuItem } from '../context-menu';
 
 // One right-click menu everywhere: rows with an icon column, a tick for what's on,
-// red only on a destructive row's icon (and the row under the pointer), and letters
-// that jump to a row.
+// and letters that jump to a row.
 
 const Icon = ({ className }: { className?: string }) => <svg data-testid="icon" className={className} />;
 
 function open(children: React.ReactNode) {
   return render(<ContextMenu isOpen position={{ x: 10, y: 10 }} onClose={vi.fn()}>{children}</ContextMenu>);
 }
-
-describe('a destructive row', () => {
-  it('has the colour on its icon, not on its words', () => {
-    open(<ContextMenuItem icon={Icon} label="Delete" destructive onClick={vi.fn()} testId="del" />);
-    const row = screen.getByTestId('del');
-    expect(row.querySelector('[data-testid="icon"]')!.getAttribute('class')).toContain('text-destructive');
-    // Only under the pointer or the focus.
-    expect(row.className.split(/\s+/)).not.toContain('text-destructive');
-    expect(row.className).toContain('hover:text-destructive');
-  });
-});
 
 describe('a check row', () => {
   it('ticks in the icon column and says so to a screen reader', () => {

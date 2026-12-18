@@ -21,7 +21,9 @@ interface SandboxAssets {
   style: string;
   /** Chunks the script imports statically. */
   preload: string[];
-  /** Chunks of the renderer (React DOM and the UI kit), for slot frames. */
+  /** Slot frames' script: the runtime with the renderer (React DOM and the UI kit) in it. */
+  slotScript: string | null;
+  /** The chunks the slot script imports statically. */
   slotPreload: string[];
 }
 
@@ -35,7 +37,8 @@ function loadAssets(): Promise<SandboxAssets> {
       const m = JSON.parse(text) as Partial<SandboxAssets>;
       if (typeof m.script !== 'string' || typeof m.style !== 'string') throw new Error('bad manifest');
       const names = (v: unknown) => (Array.isArray(v) ? v.filter((p): p is string => typeof p === 'string') : []);
-      return { script: m.script, style: m.style, preload: names(m.preload), slotPreload: names(m.slotPreload) };
+      const slotScript = typeof (m as { slotScript?: unknown }).slotScript === 'string' ? (m as { slotScript: string }).slotScript : null;
+      return { script: m.script, style: m.style, preload: names(m.preload), slotScript, slotPreload: names(m.slotPreload) };
     });
   cached.catch(() => { cached = null; });
   return cached;
@@ -56,7 +59,10 @@ export async function sandboxDocument(request: Request): Promise<Response> {
   const nonce = escapeAttr(request.headers.get('x-nonce') ?? '');
   const base = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}${SANDBOX_ASSETS_PATH}`;
   const slot = new URL(request.url).searchParams.get('frame') === 'slot';
-  const preload = slot ? [...assets.preload, ...assets.slotPreload] : assets.preload;
+  // A slot frame loads its own script (the renderer in it); a manifest of an
+  // older build has none, and its slot frames preload the renderer's chunks.
+  const script = slot && assets.slotScript ? assets.slotScript : assets.script;
+  const preload = !slot ? assets.preload : assets.slotScript ? assets.slotPreload : [...assets.preload, ...assets.slotPreload];
   // On the plugin origin (frame-origin.ts) the frame's host is not served
   // from this document's origin. proxy.ts works out the webmail's origin from
   // the host name and hands it over; the runtime takes its host from here.
@@ -78,7 +84,7 @@ export async function sandboxDocument(request: Request): Promise<Response> {
     + (bundleKey ? `<meta name="${BUNDLE_KEY_META}" content="${escapeAttr(bundleKey)}">` : '')
     + `<link rel="stylesheet" href="${escapeAttr(`${base}/${assets.style}`)}">`
     + preload.map((p) => `<link rel="modulepreload" nonce="${nonce}" href="${escapeAttr(`${base}/${p}`)}">`).join('')
-    + `<script type="module" nonce="${nonce}" src="${escapeAttr(`${base}/${assets.script}`)}"></script>`
+    + `<script type="module" nonce="${nonce}" src="${escapeAttr(`${base}/${script}`)}"></script>`
     + '</head><body style="margin:0;padding:0;background:transparent"><div id="plugin-sandbox-root"></div></body></html>';
   return new Response(html, {
     headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },

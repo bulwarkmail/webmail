@@ -36,7 +36,6 @@ import { resetInstantErrorsForTests, sendInstantErrors } from '@/lib/telemetry/i
 import { flushErrors, recordError, resetAggregateForTests } from '@/lib/error-reporting/aggregate';
 import { shouldCollectErrors } from '@/lib/error-reporting/settings';
 import { fetchTelemetryTarget } from '@/lib/telemetry/endpoint-guard';
-import { OUTGOING_HOSTS } from '@/lib/admin/outgoing-hosts-registry';
 import { DESKTOP_CATCH_UP_MAX_MS, DESKTOP_CATCH_UP_MIN_MS } from '@/lib/desktop/desktop-telemetry';
 import { loadCollectorValidator } from './collector-validator';
 
@@ -184,11 +183,6 @@ describe('quit within an hour of each start', () => {
     expect(wait).toBeLessThanOrEqual(expected);
   });
 
-  it('the wait is between 30 s and 10 min, and differs from start to start', () => {
-    expect(DESKTOP_CATCH_UP_MIN_MS).toBe(30_000);
-    expect(DESKTOP_CATCH_UP_MAX_MS).toBe(600_000);
-  });
-
   it('the first run with consent does not wait an hour either', async () => {
     shellSays({ telemetry: true, crashReports: false });
     await startScheduler();
@@ -248,12 +242,6 @@ describe('BULWARK_TELEMETRY=off', () => {
     expect(received).toEqual([]);
   });
 
-  it('the list of outgoing hosts says how the desktop app differs', () => {
-    const entry = OUTGOING_HOSTS.find((host) => host.id === 'telemetry')!;
-    expect(entry.usedBy).toMatch(/crash report consent alone/i);
-    expect(entry.off).toMatch(/desktop app/i);
-    expect(entry.off).toMatch(/no admin page/i);
-  });
 });
 
 describe('a refusal from the collector', () => {

@@ -4,7 +4,6 @@ import type { IJMAPClient } from '../jmap/client-interface';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { listSelectionOf, MAX_LIST_SELECTION } from '../plugin-sandbox/assistant/b.list-selection';
-import { snapshotHostFeatures } from '../plugin-sandbox/host-features';
 import { SLOT_CATALOG } from '../plugin-slot-catalog';
 
 const client = { getAccountId: () => 'acc1' } as unknown as IJMAPClient;
@@ -48,12 +47,10 @@ describe('listSelectionOf', () => {
     expect(listSelectionOf(state([row('a'), foreign], ['a', 'login2/acc-2:x']), client)).toEqual({ emails: [{ id: 'a', accountId: 'acc1' }], total: 2 });
   });
 
-  it('is announced and reaches only plugins that may read mail', () => {
-    expect(snapshotHostFeatures()).toMatchObject({ listSelection: true });
+  it('reaches only plugins that may read mail', () => {
     const spec = SLOT_CATALOG['email-detail-sidebar'];
     expect(spec.props === '*' ? null : spec.props.listSelection).toBe('email:read');
     // The panel outside Mail (area f) has no list to tick in.
-    const app = SLOT_CATALOG['app-side-panel' as keyof typeof SLOT_CATALOG];
-    if (app && app.props !== '*') expect(app.props).not.toHaveProperty('listSelection');
+    expect(SLOT_CATALOG['app-side-panel'].props).not.toHaveProperty('listSelection');
   });
 });

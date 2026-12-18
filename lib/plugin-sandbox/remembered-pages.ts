@@ -17,6 +17,7 @@
 import { preloadIcons } from '@/components/icons/named';
 import type { InstalledPlugin } from '../plugin-types';
 import { allPages, checkPages, dropRememberedPages, isRememberedOnly, showRememberedPages, type PluginPage } from './pages';
+import { displayName } from './plugin-display';
 
 const PAGES_KEY_PREFIX = 'plugin-pages:';
 /** The plugins in the order the rail listed them last (they come in as they start). */
@@ -72,7 +73,16 @@ export function rememberedPagesOf(plugin: PluginKey): PluginPage[] | null {
 }
 
 export function forgetRememberedPages(pluginId: string): void {
-  try { localStorage.removeItem(PAGES_KEY_PREFIX + pluginId); } catch { /* ignore */ }
+  try {
+    localStorage.removeItem(PAGES_KEY_PREFIX + pluginId);
+    // Its place in the rail's order goes too.
+    const order = rememberedOrder();
+    if (order.includes(pluginId)) {
+      const rest = order.filter((id) => id !== pluginId);
+      if (rest.length > 0) localStorage.setItem(ORDER_KEY, JSON.stringify(rest));
+      else localStorage.removeItem(ORDER_KEY);
+    }
+  } catch { /* ignore */ }
 }
 
 function rememberedOrder(): string[] {
@@ -99,7 +109,7 @@ export function showRememberedPagesOf(plugins: readonly InstalledPlugin[]): void
     if (!plugin.enabled || plugin.status === 'error') continue;
     const pages = rememberedPagesOf(plugin);
     if (!pages) continue;
-    showRememberedPages(plugin.id, plugin.name, pages);
+    showRememberedPages(plugin.id, displayName(plugin), pages);
     for (const page of pages) if (page.icon) icons.push(page.icon);
   }
   // An icon outside the curated set waits for the whole set: start it now, so

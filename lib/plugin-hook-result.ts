@@ -125,7 +125,8 @@ export function gateLinkClick(event: { target: EventTarget | null; button: numbe
   if (event.type === 'auxclick' ? event.button !== 1 : event.button !== 0) return;
   const link = (event.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
   if (!link) return;
-  const href = link.getAttribute('href') ?? '';
+  // A page link gatePageLinks pointed at the open-link page keeps its own address aside.
+  const href = link.getAttribute('data-link-href') ?? link.getAttribute('href') ?? '';
   if (!/^https?:/i.test(href.trim())) return;
   event.preventDefault();
   event.stopPropagation();

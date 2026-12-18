@@ -586,6 +586,10 @@
       "position": "{more, select, yes {{page}. oldal, összesen {pages} vagy több} other {{page}. oldal, összesen {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Előző kategóriák",
+    "later": "További kategóriák"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {# beszélgetés kijelölve} other {# beszélgetés kijelölve}}",
     "search_count": "{conversations, plural, one {# beszélgetés} other {# beszélgetés}} ({messages, plural, one {# üzenet} other {# üzenet}})",
@@ -7139,6 +7143,8 @@
       "toast_removed": "Bővítmény eltávolítva: {name}",
       "toast_forced": "A rendszergazda bekapcsolva tartja ezt a bővítményt: {name}",
       "toast_approval_requested": "Rendszergazdai jóváhagyásra vár: {name}",
+      "toast_approved": "A rendszergazda jóváhagyta ezt: {name}. Kapcsold be a használatához.",
+      "toast_approved_turn_on": "Bekapcsolás",
       "empty_title": "Még nincsenek bővítmények",
       "empty_admin": "A rendszergazda még nem adott hozzá bővítményt.",
       "empty_uploads": "Kezdésként telepíts egy bővítményt ZIP-fájlból.",
@@ -7179,7 +7185,11 @@
       "forward_remove": "Eltávolítás",
       "forward_remove_label": "Továbbítás leállítása ide: {address}",
       "disconnect": "Leválasztás",
-      "disconnect_failed": "Nem sikerült leválasztani: {label}"
+      "disconnect_failed": "Nem sikerült leválasztani: {label}",
+      "install_needs_version": "Ehhez a bővítményhez Bulwark {required} vagy újabb kell. Ez a Bulwark {current}: kérd meg a rendszergazdát a frissítésre, vagy telepítsd a bővítmény egy régebbi verzióját.",
+      "install_storage": "A böngésző nem tudta tárolni a bővítményt ({details}). Szabadíts fel helyet, vagy engedélyezd, hogy ez az oldal adatot tároljon, majd próbáld újra.",
+      "toast_updated": "{name} frissítve: {version}",
+      "toast_updated_off": "{name} {version} telepítve, de kikapcsolva marad. Kapcsold be, hogy engedélyezd, amit kér."
     },
     "consent": {
       "title": "{name}: engedélyezed ezeket a műveleteket?",
@@ -7187,7 +7197,9 @@
       "high_risk_note": "A megjelölt elemek hozzáférést adnak a bővítménynek a leveleid tartalmához, vagy lehetővé teszik, hogy adatokat küldjön máshová. Csak megbízható bővítményeknek engedélyezd őket.",
       "revoke_hint": "A bővítményt bármikor kikapcsolhatod vagy eltávolíthatod a Beállításokban.",
       "deny": "Nem engedélyezem",
-      "allow": "Engedélyezés"
+      "allow": "Engedélyezés",
+      "update_title": "{name} {version} többet kér",
+      "update_intro": "Az új verziónak az alábbi engedélyek is kellenek. Nélkülük kikapcsolva marad, amíg be nem kapcsolod."
     },
     "permissions": {
       "none": "Nincs szüksége különleges engedélyre.",
@@ -7339,6 +7351,10 @@
       "http_post": {
         "title": "A webmail szerverének használata a nevedben",
         "body": "Meghívja ezeket a szervervégpontokat a bejelentkezéseddel:"
+      },
+      "translate": {
+        "title": "Szöveg fordítása ezen a szerveren keresztül",
+        "body": "A lefordított üzenetek szövegének elküldése a fordítószolgáltatásnak, amelyet a rendszergazda beállított ehhez a szerverhez."
       },
       "http_fetch": {
         "title": "Kapcsolódás más webhelyekhez",
@@ -7496,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "A(z) {name} bővítménytől",
+      "together_title": "Elküldöd ezt az üzenetet?",
+      "together_send": "Küldés",
       "ok": "OK",
       "submit": "Küldés",
       "confirm": "Megerősítés",
@@ -7504,6 +7522,7 @@
       "turn_off": "{name} kikapcsolása",
       "plugin_menu": "{name} beállításai",
       "password_note": "Ez az űrlap a(z) {name} bővítménytől származik, nem a webmailtől. Csak akkor adjon meg jelszót, ha megbízik ebben a bővítményben.",
+      "validate_failed": "A bővítmény nem tudta ellenőrizni. Próbálja újra.",
       "toast_auto_disabled": "{name} ki lett kapcsolva, mert többször is hibát okozott."
     },
     "connect": {
@@ -7536,6 +7555,10 @@
       "error_server": "Add meg a szerver címét, például https://cloud.example.com",
       "error_save": "Nem sikerült menteni: {error}"
     }
+  },
+  "plugin_actions": {
+    "section": "Bővítményműveletek",
+    "not_ready": "A(z) {name} még nem áll készen. Próbáld újra egy pillanat múlva."
   },
   "send_guards": {
     "not_running": "Nincs elküldve. Egy, a szervezete által előírt ellenőrzés most nem fut. Próbálja újra egy pillanat múlva.",
@@ -7629,6 +7652,35 @@
     "not_available_description": "A bővítmény, amely hozzáadta, ki van kapcsolva, vagy már nincs telepítve.",
     "back_to_mail": "Vissza a levelekhez"
   },
+  "plugin_frames": {
+    "could_not_show": "A(z) {name} nem jeleníthető meg",
+    "retry": "Újra",
+    "frame_name": "{name}: {what}",
+    "banner": "Szalag",
+    "message_banner": "Üzenetszalag",
+    "message_footer": "Az üzenet alatt",
+    "list_banner": "Az üzenetlista felett",
+    "empty_list": "Üres üzenetlista",
+    "panel": "Oldalpanel",
+    "page": "Oldal",
+    "dialog": "Párbeszédablak",
+    "notice": "Értesítés",
+    "sidebar": "Oldalsáv",
+    "toolbar": "Eszköztár",
+    "composer": "Levélírás",
+    "message_details": "Üzenet részletei",
+    "menu": "Menü",
+    "event": "Esemény",
+    "contact": "Névjegy",
+    "tasks": "Feladatok",
+    "file_preview": "Fájl előnézete",
+    "settings": "Beállítások",
+    "admin": "Adminisztráció"
+  },
+  "plugin_views": {
+    "back": "Vissza",
+    "selection_actions": "Műveletek a kijelöléssel"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Lista a(z) {name} bővítménytől",
     "dropdown_list_labelled": "{label}, lista a(z) {name} bővítménytől",
@@ -7636,6 +7688,11 @@
     "banners_more": "További bannerek ({count}): {names}",
     "banners_fewer": "Kevesebb banner",
     "opened_by_plugin": "A(z) {name} bővítmény nyitotta meg"
+  },
+  "plugin_data_surfaces": {
+    "dismiss": "Elvetés",
+    "copied": "Másolva",
+    "copy_failed": "Nem sikerült a vágólapra másolni. Próbálja újra."
   },
   "command_palette": {
     "title": "Parancspaletta",
@@ -8880,6 +8937,52 @@
   "selectionView": {
     "starred": "Csillagozva",
     "unstarred": "Csillag eltávolítva"
+  },
+  "plugin_fields": {
+    "error_required": "Töltse ki ezt a mezőt. A beállítás nem lehet üres.",
+    "error_required_list": "Adjon hozzá legalább egy bejegyzést.",
+    "error_number_range": "Adjon meg egy számot {min} és {max} között.",
+    "error_number_min": "Adjon meg legalább {min} értékű számot.",
+    "error_number_max": "Adjon meg legfeljebb {max} értékű számot.",
+    "error_number": "Adjon meg egy számot.",
+    "error_step": "Adjon meg egy számot {step} lépésközzel.",
+    "error_email": "„{entry}” nem e-mail-cím. Így írja: nev@example.org.",
+    "error_domain": "„{entry}” nem domain. Így írja: example.org, https:// és útvonal nélkül.",
+    "error_entry_custom": "„{entry}”: {message}",
+    "error_entry_pattern_example": "„{entry}” formája nem megfelelő. Így írja: {example}.",
+    "error_entry_pattern": "„{entry}” formája nem megfelelő. A leírás megmondja, mi kell.",
+    "error_pattern_example": "Ennek a formája nem megfelelő. Így írja: {example}.",
+    "error_pattern": "Ennek a formája nem megfelelő. A leírás megmondja, mi kell.",
+    "learn_more": "További információ",
+    "help_label": "Bővebben: „{label}”",
+    "saved": "Mentve",
+    "choose": "Válasszon",
+    "remove_entry": "{entry} eltávolítása",
+    "secret_stored": "Mentve. A cseréhez írjon be újat.",
+    "show_secret": "Megjelenítés",
+    "hide_secret": "Elrejtés"
+  },
+  "plugin_page": {
+    "open": "{name} megnyitása",
+    "details": "Részletek",
+    "version": "Verzió",
+    "made_by": "Készítő: {author}",
+    "source": "Forrás",
+    "reset": "Beállítások visszaállítása",
+    "reset_description": "Az oldal minden beállítását visszaállítja a bővítmény eredeti állapotára.",
+    "reset_button": "Visszaállítás",
+    "reset_title": "Visszaállítja a(z) {name} beállításait?",
+    "reset_message": "A bővítmény minden beállítása visszaáll az alapértékre. Amit a bővítmény eltárolt, megmarad.",
+    "reset_done": "A(z) {name} beállításai visszaállítva",
+    "remove": "Bővítmény eltávolítása"
+  },
+  "plugin_safety": {
+    "section_title": "Szabályok innen: {id}",
+    "section_description": "Egy itt nem telepített bővítmény vette fel őket. Továbbra is érvényesek a leveleidre.",
+    "section_remove": "Eltávolítás",
+    "section_removed": "Szabályok eltávolítva: {id}",
+    "notice_label": "{title}, forrás: {plugin}",
+    "uninstall_starts_once": "A(z) {name} ki van kapcsolva. Még egyszer elindul a tőled kapott engedélyekkel, hogy eltávolítsa, amit a fiókodban beállított."
   },
   "impersonation": {
     "return_notice": "A(z) {mailbox} postafiókot megszemélyesítéssel nyitotta meg.",

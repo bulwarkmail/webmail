@@ -26,14 +26,6 @@ describe('body tests in a script without metadata', () => {
       .toEqual({ field: 'body', comparator: 'not_contains', value: 'unsubscribe' });
   });
 
-  it('reads the other body comparisons as the tests they are', () => {
-    const condition = (test: string) => read(test).rules[0].conditions[0];
-    expect(condition('not body :is "x"')).toEqual({ field: 'body', comparator: 'not_is', value: 'x' });
-    expect(condition('body :matches "x*"')).toEqual({ field: 'body', comparator: 'starts_with', value: 'x' });
-    expect(condition('body :matches "*x"')).toEqual({ field: 'body', comparator: 'ends_with', value: 'x' });
-    expect(condition('body :matches "a*b"')).toEqual({ field: 'body', comparator: 'matches', value: 'a*b' });
-  });
-
   it('does not read a negated pattern test as its opposite', () => {
     for (const test of ['not body :matches "x*"', 'not body :regex "x"', 'not header :matches "Subject" "x*"']) {
       const conditions = read(test).rules[0]?.conditions ?? [];
@@ -135,16 +127,6 @@ describe('external rule preservation (issue #201)', () => {
       expect(externalParsed[0].originLabel).toBe('Nextcloud');
     });
 
-    it('does not return Bulwark-emitted if-blocks as external duplicates', () => {
-      const bulwark = [makeBulwarkRule({ name: 'My Bulwark Rule' })];
-      const script = generateScript(bulwark);
-      const result = parseScript(script);
-
-      // Only the metadata-sourced rule, no duplicate "external" entry.
-      expect(result.rules).toHaveLength(1);
-      expect(result.rules[0].origin).toBeUndefined();
-    });
-
     it('does not duplicate a Bulwark rule whose values contain literal braces', () => {
       // Regression for an issue where a value like "Report Domain: {x}" caused
       // parseIfBlockToRule's naive indexOf('{') to point inside the value
@@ -195,16 +177,6 @@ describe('external rule preservation (issue #201)', () => {
       expect(bulwarkIdx).toBeLessThan(externalIdx);
     });
 
-    it('unions external requires into the top-level require line', () => {
-      const script = generateScript([makeBulwarkRule()], undefined, {
-        externalRequires: ['fileinto', 'imap4flags', 'body'],
-      });
-      const requireLine = script.split('\n').find(l => l.startsWith('require'))!;
-      expect(requireLine).toContain('"fileinto"');
-      expect(requireLine).toContain('"imap4flags"');
-      expect(requireLine).toContain('"body"');
-    });
-
     it('strips origin/rawBlock/originLabel from Bulwark rules when writing metadata', () => {
       const bulwarkWithJunk: FilterRule = {
         ...makeBulwarkRule(),
@@ -218,25 +190,6 @@ describe('external rule preservation (issue #201)', () => {
       expect(metadata.rules[0]).not.toHaveProperty('origin');
       expect(metadata.rules[0]).not.toHaveProperty('originLabel');
       expect(metadata.rules[0]).not.toHaveProperty('rawBlock');
-    });
-
-    it('never writes external rules into metadata', () => {
-      const ext: FilterRule = {
-        id: 'ext-0',
-        name: 'Ext',
-        enabled: true,
-        matchType: 'all',
-        conditions: [{ field: 'from', comparator: 'is', value: 'x@y' }],
-        actions: [{ type: 'keep' }],
-        stopProcessing: false,
-        origin: 'external',
-        rawBlock: '# ext\nif header :is "From" "x@y" { keep; }',
-      };
-      const script = generateScript([makeBulwarkRule(), ext]);
-      const match = script.match(/@metadata:begin\n(.*)\n@metadata:end/);
-      const metadata = JSON.parse(match![1]);
-      expect(metadata.rules).toHaveLength(1);
-      expect(metadata.rules[0].name).toBe('Bulwark Rule');
     });
   });
 

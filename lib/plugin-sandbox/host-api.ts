@@ -27,13 +27,17 @@ import { RAW_MAIL_METHODS } from './host-api-raw-mail';
 import { SETTINGS_METHODS } from './host-api-settings';
 import { SIEVE_METHODS } from './host-api-sieve';
 import { STORAGE_METHODS } from './host-api-storage';
+import { TRANSLATE_METHODS } from './host-api-translate';
 import { UI_METHODS } from './host-api-ui';
+import { SURFACE_METHODS } from './host-api-surfaces';
 
 /** Every area's table. No method is in more than one (plugin-api-method-list.test.ts). */
 export const API_AREAS: readonly ApiMethods[] = [
   STORAGE_METHODS,
   UI_METHODS,
+  SURFACE_METHODS,
   NETWORK_METHODS,
+  TRANSLATE_METHODS,
   RAW_MAIL_METHODS,
   KEYWORD_METHODS,
   MESSAGE_LIST_METHODS,

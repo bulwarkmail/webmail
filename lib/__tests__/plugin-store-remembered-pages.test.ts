@@ -121,6 +121,8 @@ describe('remembered plugin pages', { timeout: 30_000 }, () => {
       { notes: [{ id: 'list', title: 'Notes' }], gone: [{ id: 'x', title: 'X' }] },
     );
     localStorage.setItem('server-managed-plugin-ids', JSON.stringify(['notes', 'gone']));
+    // The list a refresh earlier lacked it too: one list alone isn't enough (lib/plugin-gone.ts).
+    localStorage.setItem('plugin-gone-seen', JSON.stringify({ gone: Date.now() - 2 * 60_000 }));
     mocks.apiFetch.mockResolvedValue({
       ok: true,
       json: async () => ({ plugins: [{ ...record({ id: 'notes' }), forceEnabled: true }], themes: [] }),

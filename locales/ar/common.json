@@ -586,6 +586,10 @@
       "position": "{more, select, yes {الصفحة {page} من {pages} أو أكثر} other {الصفحة {page} من {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "الفئات السابقة",
+    "later": "مزيد من الفئات"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {تم تحديد محادثة واحدة} two {تم تحديد محادثتين} few {تم تحديد # محادثات} many {تم تحديد # محادثة} other {تم تحديد # محادثة}}",
     "search_count": "{conversations, plural, one {محادثة واحدة} two {محادثتان} few {# محادثات} many {# محادثة} other {# محادثة}} ({messages, plural, one {رسالة واحدة} two {رسالتان} few {# رسائل} many {# رسالة} other {# رسالة}})",
@@ -7139,6 +7143,8 @@
       "toast_removed": "تمت إزالة {name}",
       "toast_forced": "يُبقي المسؤول {name} مفعّلة",
       "toast_approval_requested": "{name} بانتظار موافقة المسؤول",
+      "toast_approved": "وافق المسؤول على {name}. شغّله لتستخدمه.",
+      "toast_approved_turn_on": "تشغيل",
       "empty_title": "لا توجد إضافات بعد",
       "empty_admin": "لم يُضف المسؤول أي إضافات.",
       "empty_uploads": "ثبّت إضافة من ملف ZIP للبدء.",
@@ -7179,7 +7185,11 @@
       "forward_remove": "إزالة",
       "forward_remove_label": "إيقاف إعادة التوجيه إلى {address}",
       "disconnect": "فصل",
-      "disconnect_failed": "تعذّر فصل {label}"
+      "disconnect_failed": "تعذّر فصل {label}",
+      "install_needs_version": "تحتاج هذه الإضافة إلى Bulwark {required} أو أحدث. هذا Bulwark {current}: اطلب من المسؤول تحديثه، أو ثبّت إصدارًا أقدم من الإضافة.",
+      "install_storage": "تعذّر على هذا المتصفح حفظ الإضافة ({details}). حرّر بعض المساحة أو اسمح لهذا الموقع بتخزين البيانات، ثم حاول مجددًا.",
+      "toast_updated": "تم تحديث {name} إلى {version}",
+      "toast_updated_off": "تم تثبيت {name} {version} وسيبقى متوقفًا. فعّله للسماح بما يطلبه."
     },
     "consent": {
       "title": "هل تسمح لـ {name} بذلك؟",
@@ -7187,7 +7197,9 @@
       "high_risk_note": "العناصر المميّزة تمنح الإضافة وصولًا إلى محتوى بريدك أو تتيح لها إرسال البيانات إلى جهات أخرى. لا تسمح بها إلا للإضافات التي تثق بها.",
       "revoke_hint": "يمكنك إيقاف الإضافة أو إزالتها من الإعدادات في أي وقت.",
       "deny": "عدم السماح",
-      "allow": "سماح"
+      "allow": "سماح",
+      "update_title": "يطلب {name} {version} المزيد",
+      "update_intro": "يحتاج الإصدار الجديد أيضًا إلى الأذونات أدناه. بدونها يبقى متوقفًا حتى تفعّله."
     },
     "permissions": {
       "none": "لا تحتاج إلى أذونات خاصة.",
@@ -7339,6 +7351,10 @@
       "http_post": {
         "title": "استخدام خادم البريد نيابةً عنك",
         "body": "استدعاء نقاط النهاية هذه على الخادم ببيانات دخولك:"
+      },
+      "translate": {
+        "title": "ترجمة النص عبر هذا الخادم",
+        "body": "إرسال نص الرسائل التي تترجمها إلى خدمة الترجمة التي أعدّها المسؤول لهذا الخادم."
       },
       "http_fetch": {
         "title": "الاتصال بمواقع أخرى",
@@ -7496,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "من الإضافة {name}",
+      "together_title": "إرسال هذه الرسالة؟",
+      "together_send": "إرسال",
       "ok": "حسنًا",
       "submit": "إرسال",
       "confirm": "تأكيد",
@@ -7504,6 +7522,7 @@
       "turn_off": "إيقاف {name}",
       "plugin_menu": "خيارات {name}",
       "password_note": "هذا النموذج من الإضافة {name} وليس من بريد الويب. لا تدخل كلمة مرور إلا إذا كنت تثق بهذه الإضافة.",
+      "validate_failed": "تعذّر على الإضافة التحقق من ذلك. حاول مرة أخرى.",
       "toast_auto_disabled": "تم إيقاف {name} لأنها فشلت مرارًا."
     },
     "connect": {
@@ -7536,6 +7555,10 @@
       "error_server": "أدخل عنوان الخادم، مثل https://cloud.example.com",
       "error_save": "تعذّر الحفظ: {error}"
     }
+  },
+  "plugin_actions": {
+    "section": "إجراءات الإضافات",
+    "not_ready": "{name} ليس جاهزًا بعد. حاول مرة أخرى بعد قليل."
   },
   "send_guards": {
     "not_running": "لم تُرسل. هناك فحص تشترطه مؤسستك لا يعمل حاليًا. حاول مرة أخرى بعد قليل.",
@@ -7629,6 +7652,35 @@
     "not_available_description": "الإضافة التي أضافتها متوقفة أو لم تعد مثبتة.",
     "back_to_mail": "العودة إلى البريد"
   },
+  "plugin_frames": {
+    "could_not_show": "تعذّر عرض {name}",
+    "retry": "إعادة المحاولة",
+    "frame_name": "{name}: {what}",
+    "banner": "شريط",
+    "message_banner": "شريط الرسالة",
+    "message_footer": "أسفل الرسالة",
+    "list_banner": "أعلى قائمة الرسائل",
+    "empty_list": "قائمة رسائل فارغة",
+    "panel": "لوحة جانبية",
+    "page": "صفحة",
+    "dialog": "مربع حوار",
+    "notice": "إشعار",
+    "sidebar": "شريط جانبي",
+    "toolbar": "شريط الأدوات",
+    "composer": "كتابة رسالة",
+    "message_details": "تفاصيل الرسالة",
+    "menu": "قائمة",
+    "event": "حدث",
+    "contact": "جهة اتصال",
+    "tasks": "مهام",
+    "file_preview": "معاينة الملف",
+    "settings": "الإعدادات",
+    "admin": "الإدارة"
+  },
+  "plugin_views": {
+    "back": "رجوع",
+    "selection_actions": "إجراءات التحديد"
+  },
   "plugin_surfaces": {
     "dropdown_list": "قائمة من الإضافة {name}",
     "dropdown_list_labelled": "{label}، قائمة من الإضافة {name}",
@@ -7636,6 +7688,11 @@
     "banners_more": "لافتات أخرى ({count}): {names}",
     "banners_fewer": "لافتات أقل",
     "opened_by_plugin": "فتحته الإضافة {name}"
+  },
+  "plugin_data_surfaces": {
+    "dismiss": "تجاهل",
+    "copied": "نُسخ",
+    "copy_failed": "تعذّر النسخ إلى الحافظة. حاول مرة أخرى."
   },
   "command_palette": {
     "title": "لوحة الأوامر",
@@ -8880,6 +8937,52 @@
   "selectionView": {
     "starred": "تمت إضافة النجمة",
     "unstarred": "تمت إزالة النجمة"
+  },
+  "plugin_fields": {
+    "error_required": "املأ هذا الحقل. لا يمكن أن يبقى هذا الإعداد فارغًا.",
+    "error_required_list": "أضف إدخالًا واحدًا على الأقل.",
+    "error_number_range": "أدخل رقمًا من {min} إلى {max}.",
+    "error_number_min": "أدخل رقمًا يساوي {min} أو أكثر.",
+    "error_number_max": "أدخل رقمًا حتى {max}.",
+    "error_number": "أدخل رقمًا.",
+    "error_step": "أدخل رقمًا بخطوات قدرها {step}.",
+    "error_email": "\"{entry}\" ليس عنوان بريد إلكتروني. اكتبه مثل name@example.org.",
+    "error_domain": "\"{entry}\" ليس نطاقًا. اكتبه مثل example.org، دون https:// أو مسار.",
+    "error_entry_custom": "\"{entry}\": {message}",
+    "error_entry_pattern_example": "\"{entry}\" ليس بالشكل المتوقع. اكتبه مثل {example}.",
+    "error_entry_pattern": "\"{entry}\" ليس بالشكل المتوقع. يوضح الوصف المطلوب.",
+    "error_pattern_example": "هذه القيمة ليست بالشكل المتوقع. اكتبها مثل {example}.",
+    "error_pattern": "هذه القيمة ليست بالشكل المتوقع. يوضح الوصف المطلوب.",
+    "learn_more": "اعرف المزيد",
+    "help_label": "المزيد عن \"{label}\"",
+    "saved": "تم الحفظ",
+    "choose": "اختر",
+    "remove_entry": "إزالة {entry}",
+    "secret_stored": "تم الحفظ. اكتب قيمة جديدة لاستبدالها.",
+    "show_secret": "إظهار",
+    "hide_secret": "إخفاء"
+  },
+  "plugin_page": {
+    "open": "فتح {name}",
+    "details": "التفاصيل",
+    "version": "الإصدار",
+    "made_by": "من {author}",
+    "source": "المصدر",
+    "reset": "إعادة تعيين الإعدادات",
+    "reset_description": "يعيد كل إعداد في هذه الصفحة كما جاء مع الإضافة.",
+    "reset_button": "إعادة تعيين",
+    "reset_title": "إعادة تعيين إعدادات {name}؟",
+    "reset_message": "يعود كل إعداد في هذه الإضافة إلى قيمته الافتراضية. ما حفظته الإضافة يبقى.",
+    "reset_done": "تمت إعادة تعيين إعدادات {name}",
+    "remove": "إزالة الإضافة"
+  },
+  "plugin_safety": {
+    "section_title": "قواعد من {id}",
+    "section_description": "أضافها ملحق غير مثبت هنا. لا تزال تُطبَّق على بريدك.",
+    "section_remove": "إزالة",
+    "section_removed": "أُزيلت قواعد {id}",
+    "notice_label": "{title}، من {plugin}",
+    "uninstall_starts_once": "{name} متوقف. سيعمل مرة أخرى بالأذونات التي منحتها له ليزيل ما أعده في حسابك."
   },
   "impersonation": {
     "return_notice": "لقد فتحت {mailbox} عبر انتحال الهوية.",

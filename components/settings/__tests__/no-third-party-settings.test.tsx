@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { MessageListSettings } from '../message-list-settings';
 import { NotificationSettings } from '../notification-settings';
@@ -98,7 +98,6 @@ describe('Settings > Plugins', () => {
     } as unknown as InstalledPlugin;
     usePluginStore.setState({ plugins: [plugin], initialized: true, initializePlugins: vi.fn() } as never);
     render(<PluginsSettings />);
-    fireEvent.click(screen.getByText('Fetcher'));
     expect(screen.getByText('plugin_refused')).toBeInTheDocument();
   });
 });

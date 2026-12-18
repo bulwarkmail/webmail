@@ -586,6 +586,10 @@
       "position": "{more, select, yes {Pagina {page} din {pages} sau mai multe} other {Pagina {page} din {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Categoriile anterioare",
+    "later": "Mai multe categorii"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {# conversație selectată} few {# conversații selectate} other {# de conversații selectate}}",
     "search_count": "{conversations, plural, one {# conversație} few {# conversații} other {# de conversații}} ({messages, plural, one {# mesaj} few {# mesaje} other {# de mesaje}})",
@@ -7139,6 +7143,8 @@
       "toast_removed": "{name} a fost eliminat",
       "toast_forced": "Administratorul dvs. menține {name} activat",
       "toast_approval_requested": "{name} așteaptă aprobarea administratorului",
+      "toast_approved": "Administratorul a aprobat {name}. Pornește-l ca să-l folosești.",
+      "toast_approved_turn_on": "Pornește",
       "empty_title": "Niciun plugin încă",
       "empty_admin": "Administratorul dvs. nu a adăugat niciun plugin.",
       "empty_uploads": "Pentru a începe, instalați un plugin dintr-un fișier ZIP.",
@@ -7179,7 +7185,11 @@
       "forward_remove": "Eliminați",
       "forward_remove_label": "Opriți redirecționarea către {address}",
       "disconnect": "Deconectați",
-      "disconnect_failed": "{label} nu a putut fi deconectat"
+      "disconnect_failed": "{label} nu a putut fi deconectat",
+      "install_needs_version": "Acest plugin necesită Bulwark {required} sau mai nou. Aceasta este Bulwark {current}: cereți administratorului să îl actualizeze sau instalați o versiune mai veche a pluginului.",
+      "install_storage": "Acest browser nu a putut salva pluginul ({details}). Eliberați spațiu sau permiteți acestui site să stocheze date și încercați din nou.",
+      "toast_updated": "{name} a fost actualizat la {version}",
+      "toast_updated_off": "{name} {version} este instalat și rămâne oprit. Activați-l pentru a permite ce cere."
     },
     "consent": {
       "title": "Permiteți ca {name} să facă acest lucru?",
@@ -7187,7 +7197,9 @@
       "high_risk_note": "Elementele marcate oferă pluginului acces la conținutul e-mailurilor dvs. sau îi permit să trimită date în altă parte. Permiteți-le doar pluginurilor în care aveți încredere.",
       "revoke_hint": "Puteți dezactiva sau elimina pluginul oricând din Setări.",
       "deny": "Nu permiteți",
-      "allow": "Permiteți"
+      "allow": "Permiteți",
+      "update_title": "{name} {version} cere mai mult",
+      "update_intro": "Versiunea nouă are nevoie și de permisiunile de mai jos. Fără ele rămâne oprită până o activați."
     },
     "permissions": {
       "none": "Nu are nevoie de permisiuni speciale.",
@@ -7339,6 +7351,10 @@
       "http_post": {
         "title": "Folosirea serverului webmail în numele dvs.",
         "body": "Apelează aceste endpointuri ale serverului cu datele dvs. de autentificare:"
+      },
+      "translate": {
+        "title": "Traducere text prin acest server",
+        "body": "Trimite textul mesajelor pe care le traduci către serviciul de traducere configurat de administrator pentru acest server."
       },
       "http_fetch": {
         "title": "Conectarea la alte site-uri",
@@ -7496,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "De la pluginul {name}",
+      "together_title": "Trimiți acest mesaj?",
+      "together_send": "Trimite",
       "ok": "OK",
       "submit": "Trimite",
       "confirm": "Confirmă",
@@ -7504,6 +7522,7 @@
       "turn_off": "Dezactivează {name}",
       "plugin_menu": "Opțiuni pentru {name}",
       "password_note": "Acest formular vine de la pluginul {name}, nu de la webmail. Introduceți o parolă doar dacă aveți încredere în acest plugin.",
+      "validate_failed": "Pluginul nu a putut verifica acest lucru. Încearcă din nou.",
       "toast_auto_disabled": "{name} a fost dezactivat pentru că a eșuat în mod repetat."
     },
     "connect": {
@@ -7536,6 +7555,10 @@
       "error_server": "Introduceți adresa serverului, de exemplu https://cloud.example.com",
       "error_save": "Nu s-a putut salva: {error}"
     }
+  },
+  "plugin_actions": {
+    "section": "Acțiuni ale pluginurilor",
+    "not_ready": "{name} nu este încă pregătit. Încearcă din nou peste un moment."
   },
   "send_guards": {
     "not_running": "Nu a fost trimis. O verificare cerută de organizația ta nu rulează. Încearcă din nou peste o clipă.",
@@ -7629,6 +7652,35 @@
     "not_available_description": "Pluginul care a adăugat-o este dezactivat sau nu mai este instalat.",
     "back_to_mail": "Înapoi la e-mail"
   },
+  "plugin_frames": {
+    "could_not_show": "{name} nu a putut fi afișat",
+    "retry": "Reîncearcă",
+    "frame_name": "{name}: {what}",
+    "banner": "Banner",
+    "message_banner": "Bannerul mesajului",
+    "message_footer": "Sub mesaj",
+    "list_banner": "Deasupra listei de mesaje",
+    "empty_list": "Listă de mesaje goală",
+    "panel": "Panou lateral",
+    "page": "Pagină",
+    "dialog": "Dialog",
+    "notice": "Notificare",
+    "sidebar": "Bară laterală",
+    "toolbar": "Bară de instrumente",
+    "composer": "Compunere",
+    "message_details": "Detaliile mesajului",
+    "menu": "Meniu",
+    "event": "Eveniment",
+    "contact": "Contact",
+    "tasks": "Sarcini",
+    "file_preview": "Previzualizare fișier",
+    "settings": "Setări",
+    "admin": "Administrare"
+  },
+  "plugin_views": {
+    "back": "Înapoi",
+    "selection_actions": "Acțiuni pentru selecție"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Listă de la pluginul {name}",
     "dropdown_list_labelled": "{label}, listă de la pluginul {name}",
@@ -7636,6 +7688,11 @@
     "banners_more": "Mai multe bannere ({count}): {names}",
     "banners_fewer": "Mai puține bannere",
     "opened_by_plugin": "Deschis de pluginul {name}"
+  },
+  "plugin_data_surfaces": {
+    "dismiss": "Închide",
+    "copied": "Copiat",
+    "copy_failed": "Nu s-a putut copia în clipboard. Încercați din nou."
   },
   "command_palette": {
     "title": "Paleta de comenzi",
@@ -8880,6 +8937,52 @@
   "selectionView": {
     "starred": "Marcat cu stea",
     "unstarred": "Stea eliminată"
+  },
+  "plugin_fields": {
+    "error_required": "Completați acest câmp. Setarea nu poate fi goală.",
+    "error_required_list": "Adăugați cel puțin o intrare.",
+    "error_number_range": "Introduceți un număr de la {min} la {max}.",
+    "error_number_min": "Introduceți un număr de cel puțin {min}.",
+    "error_number_max": "Introduceți un număr de cel mult {max}.",
+    "error_number": "Introduceți un număr.",
+    "error_step": "Introduceți un număr în pași de {step}.",
+    "error_email": "„{entry}” nu este o adresă de email. Scrieți-o ca nume@example.org.",
+    "error_domain": "„{entry}” nu este un domeniu. Scrieți-l ca example.org, fără https:// sau cale.",
+    "error_entry_custom": "„{entry}”: {message}",
+    "error_entry_pattern_example": "„{entry}” nu are forma așteptată. Scrieți-l ca {example}.",
+    "error_entry_pattern": "„{entry}” nu are forma așteptată. Descrierea spune ce trebuie.",
+    "error_pattern_example": "Valoarea nu are forma așteptată. Scrieți-o ca {example}.",
+    "error_pattern": "Valoarea nu are forma așteptată. Descrierea spune ce trebuie.",
+    "learn_more": "Aflați mai multe",
+    "help_label": "Mai multe despre „{label}”",
+    "saved": "Salvat",
+    "choose": "Alegeți",
+    "remove_entry": "Eliminați {entry}",
+    "secret_stored": "Salvat. Tastați pentru a-l înlocui.",
+    "show_secret": "Afișați",
+    "hide_secret": "Ascundeți"
+  },
+  "plugin_page": {
+    "open": "Deschideți {name}",
+    "details": "Detalii",
+    "version": "Versiune",
+    "made_by": "De la {author}",
+    "source": "Sursă",
+    "reset": "Resetați setările",
+    "reset_description": "Readuce fiecare setare de pe această pagină cum a venit pluginul.",
+    "reset_button": "Resetați",
+    "reset_title": "Resetați setările pentru {name}?",
+    "reset_message": "Fiecare setare a acestui plugin revine la valoarea implicită. Ce a salvat pluginul rămâne.",
+    "reset_done": "Setările pentru {name} au fost resetate",
+    "remove": "Eliminați pluginul"
+  },
+  "plugin_safety": {
+    "section_title": "Reguli din {id}",
+    "section_description": "Adăugate de un plugin care nu este instalat aici. Se aplică în continuare mesajelor tale.",
+    "section_remove": "Elimină",
+    "section_removed": "Reguli din {id} eliminate",
+    "notice_label": "{title}, de la {plugin}",
+    "uninstall_starts_once": "{name} este oprit. Pornește încă o dată, cu permisiunile pe care i le-ai dat, pentru a elimina ce a configurat în contul tău."
   },
   "impersonation": {
     "return_notice": "Ați deschis {mailbox} prin impersonare.",

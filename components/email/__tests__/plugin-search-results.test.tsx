@@ -283,12 +283,6 @@ describe('PluginSearchResults sections', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('shares the list half and half until the edge is dragged', () => {
-    const { container } = render(<PluginSearchResults surface="search-results" />);
-    expect(DEFAULT_SHARE).toBe(0.5);
-    expect(block(container).style.maxHeight).toBe(capped('50%'));
-  });
-
   it('gives the plugins\' results the whole height on a click on their heading, the shares back on the next', () => {
     const { container } = render(<PluginSearchResults surface="search-results" />);
     fireEvent.click(heading());

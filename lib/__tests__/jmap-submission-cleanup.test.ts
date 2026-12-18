@@ -1,10 +1,17 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, beforeAll, afterAll } from 'vitest';
 import { JMAPClient } from '../jmap/client';
 import { REPLACEMENT_REREAD_MS } from '../jmap/submission';
 import { RescheduleDroppedError, RescheduleRestoredError } from '../jmap/reschedule-error';
 import { NoLongerScheduledError, RecipientsRejectedError, ScheduleTooLateError, SubmissionQuotaError, prunableSubmissionIds } from '../jmap/email-submission';
 import { jmapErrorType } from '../jmap/core/errors';
 import { undoDelayUntil } from '../outgoing/undo-delay';
+import { SessionConnection } from '../jmap/core/session';
+
+// A dropped connection is retried after a pause; the pause is not what these
+// tests are about, so it doesn't hold them up.
+const networkRetryDelay = SessionConnection.NETWORK_RETRY_DELAY_MS;
+beforeAll(() => { SessionConnection.NETWORK_RETRY_DELAY_MS = 0; });
+afterAll(() => { SessionConnection.NETWORK_RETRY_DELAY_MS = networkRetryDelay; });
 
 /**
  * Stalwart 1.0 counts every EmailSubmission record of an account against

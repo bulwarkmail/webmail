@@ -17,6 +17,7 @@ import { useToastStore } from '@/stores/toast-store';
 import { usePluginStore } from '@/stores/plugin-store';
 import type { SlotName } from '@/lib/plugin-types';
 import { PluginIframeSlot } from './plugin-iframe-slot';
+import { displayName } from '@/lib/plugin-sandbox/plugin-display';
 
 const NONE: readonly NoticeRequest[] = [];
 
@@ -140,7 +141,7 @@ export function PluginNoticeHost(): null {
     for (const notice of list) {
       if (ids.has(notice.id)) continue;
       const plugin = usePluginStore.getState().plugins.find((p) => p.id === notice.pluginId);
-      const pluginName = plugin?.name || notice.pluginId;
+      const pluginName = (plugin && displayName(plugin)) || notice.pluginId;
       const toastId = store.addToast({
         type: 'info',
         title: notice.title || pluginName,

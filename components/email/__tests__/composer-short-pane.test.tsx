@@ -148,7 +148,7 @@ vi.mock('@/lib/plugin-hooks', () => ({
     getRecipientSuggestions: { call: async () => [] },
     onRecipientChipsChange: { transform: async (chips: unknown) => chips },
     onDraftChange: { emit: () => {} },
-    onBeforeEmailSend: { intercept: async () => true, interceptOutcome: async () => 'allowed' },
+    onBeforeEmailSend: { intercept: async () => true, interceptOutcome: async () => 'allowed', interceptOutcomeTogether: async () => 'allowed' },
     onComposeSend: { takeOver: async () => 'default' },
     onTransformOutgoingEmail: { transform: async (email: unknown) => email },
   },
@@ -239,16 +239,6 @@ describe('composer in a short pane (#1114)', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
-  });
-
-  it('pins the fields above a body scroller while the pane has room', () => {
-    render(<EmailComposer initialData={DRAFT} />);
-    const { main, fields, body } = layout();
-
-    resize(main, fields, 500, 160);
-
-    expect(body.className).toContain('overflow-auto');
-    expect(main.className).not.toContain('overflow-y-auto');
   });
 
   it('scrolls fields and body together once the body would be squeezed', () => {

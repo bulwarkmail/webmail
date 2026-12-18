@@ -67,13 +67,14 @@ describe("a plugin's info bar", () => {
     }
   });
 
-  it('puts the label above the line, and the children under both, in one column', () => {
+  it('puts the label muted at the start of the line, and the children under it, in one column', () => {
     const { getByText, getByTestId } = render(
       <InfoBar icon="sparkles" eyebrow="Assistant" title="Summary"><div data-testid="result">Three points</div></InfoBar>,
     );
     const label = getByText('Assistant');
     const title = getByText('Summary');
-    expect(label.nextElementSibling).toBe(title);
+    expect(title.firstElementChild).toBe(label);
+    expect(label.className).toContain('text-muted-foreground');
     const column = getByTestId('result').parentElement!;
     expect(column.contains(title)).toBe(true);
     expect(column.lastElementChild).toBe(getByTestId('result'));

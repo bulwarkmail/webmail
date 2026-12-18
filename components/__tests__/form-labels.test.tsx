@@ -1,14 +1,18 @@
-import { render } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { unnamedFields } from '@/lib/__tests__/helpers/form-labels';
 import { ContactForm } from '@/components/contacts/contact-form';
-import type { ContactCard } from '@/lib/jmap/types';
+import type { Calendar, ContactCard } from '@/lib/jmap/types';
 import { TemplateForm } from '@/components/templates/template-form';
 import { MvSearchForm } from '@/components/search/mv-search-form';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { JmapServersSection } from '@/app/(main)/admin/_pages/_jmap-servers-section';
 import { ContactGroupForm } from '@/components/contacts/contact-group-form';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
+import { EventModal } from '@/components/calendar/event-modal';
+import { AccountSecuritySettings } from '@/components/settings/account-security-settings';
+import { useAccountSecurityStore } from '@/stores/account-security-store';
+import { useAuthStore } from '@/stores/auth-store';
 
 // Every field of the big forms has a name a screen reader reads out (WCAG
 // 1.3.1, 3.3.2, 4.1.2): a <label> tied to it or an aria-label, never just
@@ -73,6 +77,47 @@ describe('form fields have labels', () => {
 
   it('the shared one-field prompt', () => {
     render(<PromptDialog isOpen onClose={vi.fn()} onSubmit={vi.fn()} title="Rename" placeholder="New name" />);
+    expect(unnamedFields()).toEqual([]);
+  });
+});
+
+// The event editor: the live audit found the title, the date and time
+// fields and two selects unnamed.
+const calendars = [
+  { id: 'cal-1', name: 'Work', isDefault: true, myRights: { mayWriteAll: true, mayWriteOwn: true } },
+  { id: 'cal-2', name: 'Home', myRights: { mayWriteAll: true, mayWriteOwn: true } },
+] as unknown as Calendar[];
+
+describe('event editor fields have labels', () => {
+  it('names the title, dates, times, calendar and repeat fields', () => {
+    render(<EventModal calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getByRole('textbox', { name: 'form.title' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'form.start_date' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'form.start_time' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'form.end_time' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'form.calendar_select' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'recurrence.title' })).toBeInTheDocument();
+    expect(unnamedFields()).toEqual([]);
+  });
+});
+
+// Settings > Security: the password, app password, API key and public key
+// forms.
+describe('security settings fields have labels', () => {
+  it('names every field, with each add form open', () => {
+    useAuthStore.setState({ isAuthenticated: false, authMode: 'basic', client: null } as never);
+    useAccountSecurityStore.setState({
+      isStalwart: true, isProbing: false, otpEnabled: false, isSaving: false,
+      isLoadingAuth: false, isLoadingPrincipal: false, displayName: 'Ann',
+      appPasswords: [], apiKeys: [], publicKeys: [],
+    } as never);
+    render(<AccountSecuritySettings />);
+    // Open every add form there is.
+    for (const name of [/app_passwords\.new/, /api_keys\.new/, /public_keys\.add/]) {
+      const button = screen.getAllByRole('button', { name })[0];
+      act(() => { fireEvent.click(button); });
+    }
+    expect(document.querySelectorAll('input, select, textarea').length).toBeGreaterThan(5);
     expect(unnamedFields()).toEqual([]);
   });
 });

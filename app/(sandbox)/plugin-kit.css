@@ -15,6 +15,7 @@
 @source "../../lib/plugin-sandbox/ui-kit";
 @source "../../components/ui/button.tsx";
 @source "../../components/ui/input.tsx";
+@source "../../components/ui/tag-input.tsx";
 @source "../../components/files/file-icons.tsx";
 
 
@@ -72,6 +73,43 @@
   }
   :where(.dark .bk select) {
     color-scheme: dark;
+  }
+}
+
+/* The kit's Skeleton: the page skeleton's shapes (.sk-shape in
+   app/boot-skeleton.css), with the same pulse, reduced-motion, contrast and
+   forced-colours rules. The frame's <html> carries the page's data-motion
+   and data-contrast (lib/plugin-sandbox/host-theme.ts). */
+.bk-sk {
+  background-color: color-mix(in oklab, var(--color-foreground) 9%, transparent);
+  animation: bk-sk-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+@keyframes bk-sk-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) .bk-sk {
+    animation: none;
+  }
+}
+:root[data-motion="reduce"] .bk-sk {
+  animation: none;
+}
+@media (prefers-contrast: more) {
+  :root:not([data-contrast="normal"]) .bk-sk {
+    background-color: color-mix(in oklab, var(--color-foreground) 28%, transparent);
+  }
+}
+:root[data-contrast="more"] .bk-sk {
+  background-color: color-mix(in oklab, var(--color-foreground) 28%, transparent);
+}
+@media (forced-colors: active) {
+  .bk-sk {
+    forced-color-adjust: none;
+    background-color: GrayText;
+    animation: none;
   }
 }
 

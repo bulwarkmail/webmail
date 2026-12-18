@@ -1,10 +1,7 @@
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { ContactList } from '../contact-list';
-import { exportContacts } from '../contact-export';
 import { useSettingsStore } from '@/stores/settings-store';
-import { useAuthStore } from '@/stores/auth-store';
-import type { BlobBatch } from '@/lib/jmap/core/blobs';
 import type { ContactCard } from '@/lib/jmap/types';
 
 function makeContact(overrides: Partial<ContactCard> & { id: string }): ContactCard {
@@ -24,13 +21,6 @@ const bob = makeContact({
   id: '2',
   name: { components: [{ kind: 'given', value: 'Bob' }, { kind: 'surname', value: 'Jones' }], isOrdered: true },
   emails: { e0: { address: 'bob@example.com' } },
-});
-
-const _group = makeContact({
-  id: '3',
-  kind: 'group',
-  name: { components: [{ kind: 'given', value: 'Team' }], isOrdered: true },
-  members: { '1': true },
 });
 
 const defaultProps = {
@@ -54,11 +44,6 @@ const defaultProps = {
 };
 
 describe('ContactList', () => {
-  it('renders contact names', () => {
-    render(<ContactList {...defaultProps} />);
-    expect(screen.getByText('Alice Smith')).toBeInTheDocument();
-    expect(screen.getByText('Bob Jones')).toBeInTheDocument();
-  });
 
   it('filters contacts by search query', () => {
     render(<ContactList {...defaultProps} searchQuery="alice" />);
@@ -91,19 +76,6 @@ describe('ContactList', () => {
     render(<ContactList {...defaultProps} contacts={[]} isLoading />);
     expect(screen.queryByText('empty_state_title')).toBeNull();
     expect(screen.getByTestId('contact-list-skeleton')).toBeInTheDocument();
-  });
-
-  it('draws the loading rows at the list density, as the page skeleton does', () => {
-    const avatars = () => [...screen.getByTestId('contact-list-skeleton').querySelectorAll('.rounded-full')];
-    act(() => { useSettingsStore.setState({ density: 'extra-compact', groupContactsByLetter: false }); });
-    const { unmount } = render(<ContactList {...defaultProps} contacts={[]} isLoading />);
-    expect(avatars().length).toBeGreaterThan(0);
-    expect(avatars().every((el) => el.classList.contains('hidden'))).toBe(true);
-    unmount();
-
-    act(() => { useSettingsStore.setState({ density: 'regular', groupContactsByLetter: true }); });
-    render(<ContactList {...defaultProps} contacts={[]} isLoading />);
-    expect(avatars().some((el) => el.classList.contains('hidden'))).toBe(false);
   });
 
   it('puts a banner at the top of the scrolling list, so its arrival moves nothing on screen', () => {

@@ -33,10 +33,18 @@ export const MAX_TOP_BANNER_HEIGHT = 120;
 /** Banners in the reader and over the message list, so the message or the list stays in reach. */
 export const MAX_BANNER_HEIGHT = 400;
 
+/**
+ * Slots that are a page, or a part of one, in a column that scrolls: a
+ * plugin's settings and admin page, a plugin page that doesn't fill its
+ * area. Their frames grow with long content instead of scrolling inside,
+ * next to the page's own scrollbar.
+ */
+export const MAX_PAGE_SLOT_HEIGHT = 10_000;
+
 /** A plugin's notice in the toasts' stack (api.ui.showNotice), so the page stays in sight. */
 export const MAX_NOTICE_HEIGHT = 400;
 
-/** Slots with a lower limit than MAX_SLOT_HEIGHT. */
+/** Slots with another limit than MAX_SLOT_HEIGHT. */
 const SLOT_HEIGHT_LIMITS: Partial<Record<SlotName, number>> = {
   'app-top-banner': MAX_TOP_BANNER_HEIGHT,
   'reader-header': MAX_BANNER_HEIGHT,
@@ -45,6 +53,10 @@ const SLOT_HEIGHT_LIMITS: Partial<Record<SlotName, number>> = {
   'reader-above-quote': MAX_BANNER_HEIGHT,
   'message-list-header': MAX_BANNER_HEIGHT,
   'plugin-notice': MAX_NOTICE_HEIGHT,
+  'settings-section': MAX_PAGE_SLOT_HEIGHT,
+  'settings-page': MAX_PAGE_SLOT_HEIGHT,
+  'admin-plugin-page': MAX_PAGE_SLOT_HEIGHT,
+  'app-page': MAX_PAGE_SLOT_HEIGHT,
 };
 
 /** Tallest the frame of `slot` gets. */
@@ -87,4 +99,47 @@ export const FILLABLE_SLOTS: readonly string[] = ['composer-sidebar', 'composer-
 
 export function isFillableSlot(slot: string): boolean {
   return FILLABLE_SLOTS.includes(slot);
+}
+
+/**
+ * What a frame slot is, for the frame's name ("Parcels: Message banner"):
+ * a key of the plugin_frames strings. Null for a slot with no frame.
+ */
+const SLOT_PURPOSE: Record<string, string> = {
+  'app-top-banner': 'banner',
+  'plugin-dialog': 'dialog',
+  'plugin-notice': 'notice',
+  'app-side-panel': 'panel', 'side-panel': 'panel', 'email-detail-sidebar': 'panel', 'composer-sidebar': 'panel', 'composer-sidebar-right': 'panel',
+  'navigation-rail-bottom': 'sidebar', 'sidebar-widget': 'sidebar', 'sidebar-section': 'sidebar', 'sidebar-section-actions': 'sidebar',
+  'app-page': 'page',
+  'message-list-header': 'list_banner',
+  'message-list-empty': 'empty_list',
+  'context-menu-email': 'menu',
+  'toolbar-actions': 'toolbar', 'composer-toolbar': 'toolbar', 'composer-attachment-source': 'toolbar', 'attachment-actions': 'toolbar', 'calendar-event-actions': 'toolbar',
+  'reader-header': 'message_banner', 'reader-below-subject': 'message_banner', 'email-banner': 'message_banner', 'reader-above-quote': 'message_banner', 'thread-summary': 'message_banner',
+  'email-footer': 'message_footer',
+  'email-details-section': 'message_details',
+  'composer-above-body': 'composer', 'composer-below-body': 'composer',
+  'calendar-event-detail': 'event', 'calendar-event-form': 'event',
+  'contact-cryptokeys': 'contact', 'contact-detail-section': 'contact',
+  'task-detail-section': 'tasks', 'calendar-task-view': 'tasks',
+  'file-preview-section': 'file_preview',
+  'settings-section': 'settings', 'settings-page': 'settings',
+  'admin-plugin-page': 'admin',
+};
+
+export function slotPurposeKey(slot: string): string | null {
+  return Object.prototype.hasOwnProperty.call(SLOT_PURPOSE, slot) ? SLOT_PURPOSE[slot] : null;
+}
+
+/**
+ * Slots that fill a page or a panel and get the host's layout as props:
+ * deviceType ("mobile" | "tablet" | "desktop") and hostShowsTitle (the
+ * host's own header shows the page's or panel's title, so the plugin's
+ * PageHeader leaves it out).
+ */
+const HOST_LAYOUT_SLOTS: ReadonlySet<string> = new Set(['app-page', 'side-panel', 'app-side-panel', 'email-detail-sidebar', 'composer-sidebar', 'composer-sidebar-right']);
+
+export function getsHostLayout(slot: string): boolean {
+  return HOST_LAYOUT_SLOTS.has(slot);
 }

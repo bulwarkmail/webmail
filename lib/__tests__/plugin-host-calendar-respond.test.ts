@@ -6,7 +6,6 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
-import { useVacationStore } from '@/stores/vacation-store';
 import { clearUndoTokens } from '../plugin-sandbox/assistant/c.undo';
 
 vi.mock('@/stores/toast-store', () => ({
@@ -22,7 +21,7 @@ function plugin(id: string, perms: string[]): InstalledPlugin {
     enabled: true, status: 'running', settings: {},
   };
 }
-const ASSISTANT = plugin('assistant', ['calendar:respond', 'calendar:write', 'vacation:read']);
+const ASSISTANT = plugin('assistant', ['calendar:respond', 'calendar:write']);
 const call = (p: InstalledPlugin, method: string, ...args: unknown[]) => dispatchApiCall(p, method, args);
 
 const alice = { email: 'alice@example.org', name: 'Alice', roles: { owner: true } };
@@ -131,12 +130,44 @@ describe('api.calendar.deleteEvent and undoDelete', () => {
   });
 });
 
-describe('api.vacation.get', () => {
-  it('says whether the out-of-office forwards mail', async () => {
-    const fetch = vi.fn(async () => { useVacationStore.setState({ isEnabled: false, forward: { enabled: true, to: 'x@example.com' }, error: null } as never); });
-    useVacationStore.setState({ fetchVacationResponse: fetch } as never);
-    expect(await call(ASSISTANT, 'vacation.get')).toMatchObject({ isEnabled: false, forwardActive: true });
-    useVacationStore.setState({ fetchVacationResponse: vi.fn(async () => { useVacationStore.setState({ forward: null } as never); }) } as never);
-    expect(await call(ASSISTANT, 'vacation.get')).toMatchObject({ forwardActive: false });
+// #1674: a location with null description, locationTypes or links members
+// is exported by Stalwart as a VLOCATION only, which guests' calendars don't
+// read. A plugin's location goes out with its name, and an existing
+// location keeps its other members.
+
+const WRITER: InstalledPlugin = {
+  id: 'writer', name: 'writer', version: '1.0.0', author: 'test', description: '',
+  type: 'hook', permissions: ['calendar:write'], grantedPermissions: ['calendar:write'], entrypoint: 'index.js',
+  enabled: true, status: 'running', settings: {},
+};
+
+describe('api.calendar.updateEvent location', () => {
+  const updateEvent = vi.fn(async () => true);
+
+  beforeEach(() => {
+    updateEvent.mockClear();
+    useAuthStore.setState({ client: { getAccountId: () => 'acc1', getCalendarEvent: vi.fn(async () => null) } as unknown as IJMAPClient } as never);
+    useCalendarStore.setState({
+      supportsCalendar: true,
+      calendars: [{ id: 'cal1', isDefault: true }],
+      events: [{
+        id: 'e1', uid: 'u1', title: 'Review', start: '2026-11-20T10:00:00', duration: 'PT1H', calendarIds: { cal1: true },
+        locations: { x7: { '@type': 'Location', name: 'HQ', description: 'Second floor', links: null } },
+      }],
+      updateEvent,
+    } as never);
+  });
+
+  it('changes the name and keeps the members the location had', async () => {
+    await dispatchApiCall(WRITER, 'calendar.updateEvent', ['e1', { location: 'HQ Berlin' }]);
+    expect(updateEvent).toHaveBeenCalledTimes(1);
+    expect((updateEvent.mock.calls[0] as unknown[])[2]).toEqual({
+      locations: { x7: { '@type': 'Location', name: 'HQ Berlin', description: 'Second floor' } },
+    });
+  });
+
+  it('clears the location with an empty string', async () => {
+    await dispatchApiCall(WRITER, 'calendar.updateEvent', ['e1', { location: '' }]);
+    expect((updateEvent.mock.calls[0] as unknown[])[2]).toEqual({ locations: null });
   });
 });

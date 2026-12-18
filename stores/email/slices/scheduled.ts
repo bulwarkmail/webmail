@@ -4,7 +4,6 @@ import { RescheduleDroppedError, RescheduleRestoredError } from "@/lib/jmap/resc
 import type { ScheduledEmail, SendEmailResult } from "@/lib/jmap/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { DEFAULT_SEARCH_FILTERS } from "@/lib/jmap/search-utils";
-import { emailHooks } from "@/lib/plugin-hooks";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { Email } from "@/lib/jmap/types";
 import { SendCancelledCleanupError } from "@/lib/send-failure-message";
@@ -12,7 +11,7 @@ import { SendUnconfirmedError } from "@/lib/jmap/email-submission";
 import { pauseHeldSend, replaceHeldSend, takeHeldSend } from "@/lib/outgoing/held-registry";
 import { cancelHeldSubmission, confirmUndo, CancelledCopyError } from "@/lib/outgoing/undo";
 import { dropFromSelection } from "@/stores/email/row-patches";
-import { UNDO_HOLD_RECHECK_MS, VIRTUAL_SCHEDULED_MAILBOX_ID, annotateScheduledEmails, isSameScheduledSend, restoreSentToDraft, scheduledSubmissionMap, shouldClearPendingUndoSend, withoutUndoHolds } from "@/stores/email/scheduled";
+import { UNDO_HOLD_RECHECK_MS, VIRTUAL_SCHEDULED_MAILBOX_ID, annotateScheduledEmails, isSameScheduledSend, prepareScheduledRows, restoreSentToDraft, scheduledSubmissionMap, shouldClearPendingUndoSend, withoutUndoHolds } from "@/stores/email/scheduled";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'noteUndoHold' | 'setScheduledView' | 'clearPendingUndoSend' | 'fetchScheduledEmails' | 'loadMoreScheduledEmails' | 'refreshScheduledMetadata' | 'cancelScheduledEmail' | 'cancelScheduledEmailForEdit' | 'rescheduleScheduledEmail' | 'cancelUndoSend'> {
@@ -115,7 +114,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       try {
         const emailsPerPage = useSettingsStore.getState().emailsPerPage;
         const result = await client.getScheduledEmails(emailsPerPage, 0);
-        result.emails = await emailHooks.onEmailsFetched.transform(result.emails);
+        result.emails = await prepareScheduledRows(result.emails);
         const listed = withoutUndoHolds(get().undoHolds, result.emails, result.total, result.totalByAccount ?? {}, client.getAccountId());
         const scheduledEmailIds = new Set(listed.emails.map(email => email.id));
         const scheduledSubmissionByEmailId = scheduledSubmissionMap(client, listed.emails);
@@ -161,7 +160,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       try {
         const emailsPerPage = useSettingsStore.getState().emailsPerPage;
         const result = await client.getScheduledEmails(emailsPerPage, scheduledNextPosition);
-        result.emails = await emailHooks.onEmailsFetched.transform(result.emails);
+        result.emails = await prepareScheduledRows(result.emails);
         const merged = [...scheduledEmails, ...result.emails.filter(email => !scheduledEmails.some(existing => isSameScheduledSend(existing, email)))];
         const pendingUndoSend = get().pendingUndoSend;
         setHere({

@@ -92,6 +92,12 @@ export interface SlotInit extends SignedCode {
    * controls at the bottom (a chat input). Only for panel slots.
    */
   fill?: boolean;
+  /**
+   * Started ahead of need into the host's lot of kept frames
+   * (frame-keeper.ts prewarmFrame): the bundle runs, the component doesn't
+   * mount until a `props-update` with `remount`.
+   */
+  parked?: boolean;
   /** Same bundle code as the background instance. */
   code: string;
   /**
@@ -149,7 +155,7 @@ export interface InitDoneMsg {
   /** Hook names the plugin registered. The host installs proxy handlers. */
   hooks: string[];
   /** Slots the plugin claims. Used by the host to know when a slot is offered. `fill`: a panel slot that fills its panel (see slot-layout.ts). */
-  slots: Array<{ name: SlotName; hasShouldShow: boolean; order: number; fill?: boolean; startFolded?: boolean }>;
+  slots: Array<{ name: SlotName; hasShouldShow: boolean; order: number; fill?: boolean; startFolded?: boolean; placeholderHeight?: number }>;
   /**
    * Keyboard shortcuts the plugin declares. The host installs a global
    * keydown listener that dispatches to the `shortcut:<id>` hook when the
@@ -215,6 +221,18 @@ export interface SlotResizeMsg {
  */
 export interface FrameEscapeMsg { type: 'frame-escape'; }
 
+/**
+ * A background frame has run the bundle: its hook handlers (and shortcuts as
+ * `shortcut:<id>`) can be called from now, while activate() may still run.
+ */
+export interface HooksDeclaredMsg { type: 'hooks-declared'; hooks: string[]; }
+
+/** A kept frame has drawn the props of `props-update` number `seq` (its size went out just before). */
+export interface PropsDrawnMsg { type: 'props-drawn'; seq: number; }
+
+/** The plugin's slot component threw while rendering; the frame draws nothing. */
+export interface SlotErrorMsg { type: 'slot-error'; error: string; }
+
 export interface SlotShouldShowResultMsg {
   type: 'slot-should-show-result';
   id: string;
@@ -263,6 +281,56 @@ export interface FloatingDropdownCloseMsg {
   id: string;
 }
 
+// ─── Kit Menu drawn by the host ──────────────────────────────
+// The kit's Menu (ui-kit/menu.tsx) hands its items to the host, which draws
+// them outside the frame (plugin-floating-menu.tsx) and answers with the id
+// of the item picked. Only text, an app icon name and flags cross; the host
+// checks them (floating-menu-sanitize.ts) and names the plugin in the menu.
+
+export interface FloatingMenuItem {
+  /** Answered back in floating-menu-select. */
+  id: string;
+  kind: 'item' | 'check' | 'radio' | 'separator' | 'header';
+  label?: string;
+  /** An app icon name, as api.ui.setActions takes. */
+  icon?: string;
+  /** A second line under the label. */
+  hint?: string;
+  /** A key combination shown at the row's end, e.g. "Ctrl+Shift+K". */
+  shortcut?: string;
+  checked?: boolean;
+  danger?: boolean;
+  disabled?: boolean;
+}
+
+export interface FloatingMenuOpenMsg {
+  type: 'floating-menu-open';
+  id: string;
+  /** The trigger's box in the frame. */
+  rect: FloatingDropdownRect;
+  /** Line the menu up with the trigger's start (default) or end edge. */
+  align?: 'start' | 'end';
+  /** The menu's accessible name. */
+  label?: string;
+  items: FloatingMenuItem[];
+}
+
+export interface FloatingMenuCloseMsg {
+  type: 'floating-menu-close';
+  id: string;
+}
+
+export interface FloatingMenuSelectMsg {
+  type: 'floating-menu-select';
+  id: string;
+  itemId: string;
+}
+
+export interface FloatingMenuDismissMsg {
+  type: 'floating-menu-dismiss';
+  id: string;
+}
+
 export type SandboxToHost =
   | ReadyMsg
   | InitDoneMsg
@@ -272,11 +340,16 @@ export type SandboxToHost =
   | HookResultMsg
   | SlotResizeMsg
   | FrameEscapeMsg
+  | SlotErrorMsg
+  | PropsDrawnMsg
+  | HooksDeclaredMsg
   | ThemeAppliedMsg
   | SlotShouldShowResultMsg
   | FloatingDropdownOpenMsg
   | FloatingDropdownUpdateMsg
-  | FloatingDropdownCloseMsg;
+  | FloatingDropdownCloseMsg
+  | FloatingMenuOpenMsg
+  | FloatingMenuCloseMsg;
 
 // ─── Host → Sandbox messages ─────────────────────────────────
 
@@ -298,6 +371,8 @@ export interface HookInvokeMsg {
   id: string;
   hookName: string;
   args: unknown[];
+  /** The arguments as JSON in place of `args`: one copy shared by every plugin (plain-data.ts). */
+  argsJson?: string;
 }
 
 export interface LocaleChangeMsg {
@@ -317,16 +392,49 @@ export interface DevicePolicyMsg { type: 'device-policy'; noDownloads: boolean; 
 /** Host → sandbox: the user changed this plugin's settings. */
 export interface SettingsChangeMsg { type: 'settings-change'; settings: Record<string, unknown>; }
 
+/**
+ * Host → sandbox: one of the plugin's storage keys changed (api.storage.onChange),
+ * in this tab, another tab or another browser of the account. `value` is the
+ * new value, null with `removed` when the key went.
+ */
+export interface StorageChangeMsg { type: 'storage-change'; key: string; value: unknown; removed: boolean; }
+
+/**
+ * Host → sandbox: the administrator changed the plugin's settings
+ * (api.config.onChange). `config` is what plugin.getConfig returns now:
+ * the settings any user may read, never secrets.
+ */
+export interface ConfigChangeMsg { type: 'config-change'; config: Record<string, unknown>; }
+
 /** Host → sandbox: a Bulwark feature that replaces plugins was turned on or off. */
 export interface HostChangeMsg { type: 'host-change'; features: HostFeaturesView; }
 
-export interface PropsUpdateMsg { type: 'props-update'; props: Record<string, unknown>; }
+/**
+ * New props for a slot frame. With `remount`, a kept frame taken back for a
+ * new place (frame-keeper.ts): the component mounts afresh with these props,
+ * and the frame answers `props-drawn` with the same number once it has.
+ */
+export interface PropsUpdateMsg {
+  type: 'props-update';
+  props: Record<string, unknown>;
+  /** The props as JSON in place of `props`: one copy shared by every frame they go to (plain-data.ts). */
+  propsJson?: string;
+  remount?: number;
+}
+
+/**
+ * A slot frame goes into the host's lot of kept frames: the runtime unmounts
+ * the component and drops its props until a `props-update` with `remount`.
+ */
+export interface SlotParkMsg { type: 'slot-park'; }
 
 export interface SlotShouldShowMsg {
   type: 'slot-should-show';
   id: string;
   slot: SlotName;
   context: unknown;
+  /** The context as JSON in place of `context` (plain-data.ts). */
+  contextJson?: string;
 }
 
 /** Host → sandbox: a piece of a streamed api.proxy.fetch response. */
@@ -380,12 +488,17 @@ export type HostToSandbox =
   | ThemeChangeMsg
   | DevicePolicyMsg
   | SettingsChangeMsg
+  | StorageChangeMsg
+  | ConfigChangeMsg
   | HostChangeMsg
   | PropsUpdateMsg
+  | SlotParkMsg
   | SlotShouldShowMsg
   | FloatingDropdownSelectMsg
   | FloatingDropdownHighlightMsg
-  | FloatingDropdownDismissMsg;
+  | FloatingDropdownDismissMsg
+  | FloatingMenuSelectMsg
+  | FloatingMenuDismissMsg;
 
 // ─── Constants ───────────────────────────────────────────────
 

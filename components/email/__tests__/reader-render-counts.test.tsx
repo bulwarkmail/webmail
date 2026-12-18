@@ -79,7 +79,10 @@ function counter() {
   };
 }
 
-const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+// Fake timers, frames included: each step runs everything that was due in its
+// 30 ms, whatever the machine's load. On real timers a frame the reader asked
+// for while mounting could still be pending when the step being counted began.
+const settle = () => act(() => vi.advanceTimersByTimeAsync(30));
 
 function mount() {
   const c = counter();
@@ -108,12 +111,14 @@ function mount() {
 const measured: Record<string, { commits: number; renders: number }> = {};
 
 beforeEach(() => {
+  vi.useFakeTimers();
   clearAllHooks();
   device.isMobile = false;
   useSettingsStore.setState({ externalContentPolicy: 'ask', markAsReadDelay: -1 });
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   // READER_RENDER_COUNTS_OUT: a file to write the counts to, for comparing two versions of the reader.
   const out = process.env.READER_RENDER_COUNTS_OUT;
   if (out) writeFileSync(out, JSON.stringify(measured));

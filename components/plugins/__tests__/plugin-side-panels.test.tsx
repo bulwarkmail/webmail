@@ -65,7 +65,7 @@ describe('PluginSidePanel (default layout)', () => {
     await waitFor(() => expect(createSlotInstance).toHaveBeenCalled());
     const opts = createSlotInstance.mock.calls[0][0] as { slot: string; extraProps: Record<string, unknown>; fill?: boolean };
     expect(opts.slot).toBe('side-panel');
-    expect(opts.extraProps).toEqual({ focusRequest: 0 });
+    expect(opts.extraProps).toEqual({ focusRequest: 0, deviceType: 'desktop', hostShowsTitle: true });
     expect(container.querySelector('[data-plugin-iframe-fill]')).not.toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'close' }));
@@ -118,7 +118,7 @@ describe('PluginSidePanel (default layout)', () => {
     expect(answer).toBe(true);
     expect(container.querySelector('[data-plugin-side-panel="fu"]')).not.toBeNull();
     await waitFor(() => expect(createSlotInstance).toHaveBeenCalled());
-    expect((createSlotInstance.mock.calls[0][0] as { extraProps: unknown }).extraProps).toEqual({ focusRequest: 1 });
+    expect((createSlotInstance.mock.calls[0][0] as { extraProps: unknown }).extraProps).toEqual({ focusRequest: 1, deviceType: 'desktop', hostShowsTitle: true });
 
     await act(async () => { answer = await dispatchApiCall(plugin, 'ui.setPanel', ['side-panel', 'toggle']); });
     expect(answer).toBe(false);

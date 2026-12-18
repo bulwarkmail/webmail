@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { comparableAddress, comparableBaseAddress, sanitizeDisplayName, splitMailbox, unquoteDisplayName } from '../rfc5322-mailbox';
+import { comparableBaseAddress, sanitizeDisplayName, splitMailbox, unquoteDisplayName } from '../rfc5322-mailbox';
 
 describe('unquoteDisplayName', () => {
   it('strips a surrounding quoted-string and its escapes', () => {
@@ -13,11 +13,7 @@ describe('unquoteDisplayName', () => {
   });
 });
 
-describe('comparableAddress / comparableBaseAddress', () => {
-  it('compares trimmed and lowercased', () => {
-    expect(comparableAddress('  Info@Example.COM ')).toBe('info@example.com');
-  });
-
+describe('comparableBaseAddress', () => {
   it('drops a +tag from the local part only', () => {
     expect(comparableBaseAddress('Info+News@Example.com')).toBe('info@example.com');
     expect(comparableBaseAddress('info@sub+domain.example')).toBe('info@sub+domain.example');

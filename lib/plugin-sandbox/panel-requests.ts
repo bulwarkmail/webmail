@@ -5,10 +5,12 @@
 // plugin's panel up instead of a dialog. The app-side-panel is the panel of
 // Calendar, Contacts, Files and Settings (components/plugins/app-side-panel.tsx).
 // The panels subscribe here while they are on screen; a request nobody
-// answers (no composer open, no message open, a phone) resolves to null, so
-// the plugin can fall back to a dialog. Where the app-side-panel can't dock
-// (phones, Settings below 1024 px) it answers false and asks the plugin for
-// its dialog.
+// answers (no composer open, no message open) resolves to null, so the plugin
+// can fall back to a dialog. On a phone the same request opens the plugin's
+// panel over the whole screen (components/plugins/plugin-phone-view.tsx) and
+// is answered as on a desktop. Where the app-side-panel can't dock (phones,
+// Settings below 1024 px) it answers false and opens the plugin's own dialog
+// when the plugin has one, else the full-screen view.
 //
 // When a panel opens on request, its slot gets a new `focusRequest` number
 // in its props, so the plugin can put the focus where it belongs.

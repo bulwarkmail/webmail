@@ -172,11 +172,21 @@ describe('composerPopoutsAvailable', () => {
 
   it('lets the hook offer a composer its own window from a tab, and still not a message', async () => {
     stubDisplay({ standalone: false });
-    const { renderHook } = await import('@testing-library/react');
-    const { usePopoutsAvailable } = await import('@/hooks/use-popouts-available');
-    expect(renderHook(() => usePopoutsAvailable()).result.current).toBe(true);
-    expect(renderHook(() => usePopoutsAvailable('message')).result.current).toBe(false);
-  }, 60_000);
+    // The stores the hook's other exports use are not under test, and loading them took most of a second.
+    vi.doMock('@/stores/auth-store', () => ({ useAuthStore: (select: (s: { isDemoMode: boolean }) => unknown) => select({ isDemoMode: false }) }));
+    vi.doMock('@/stores/email/routing', () => ({ resolveEmailBlobContext: vi.fn() }));
+    vi.doMock('@/stores/toast-store', () => ({ toast: {} }));
+    try {
+      const { renderHook } = await import('@testing-library/react');
+      const { usePopoutsAvailable } = await import('@/hooks/use-popouts-available');
+      expect(renderHook(() => usePopoutsAvailable()).result.current).toBe(true);
+      expect(renderHook(() => usePopoutsAvailable('message')).result.current).toBe(false);
+    } finally {
+      vi.doUnmock('@/stores/auth-store');
+      vi.doUnmock('@/stores/email/routing');
+      vi.doUnmock('@/stores/toast-store');
+    }
+  });
 });
 
 describe('opening windows', () => {

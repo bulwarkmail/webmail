@@ -18,7 +18,6 @@ export const BUILT_IN_HOSTNAMES: readonly string[] = [
   'extensions.bulwarkmail.org',
   'connector.bulwarkmail.org',
   'icons.duckduckgo.com',
-  'api.mymemory.translated.net',
   'www.google.com',
   'www.openstreetmap.org',
   'cartes.app',

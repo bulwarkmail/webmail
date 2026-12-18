@@ -586,6 +586,10 @@
       "position": "{more, select, yes {Página {page} de {pages} o más} other {Página {page} de {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Categorías anteriores",
+    "later": "Más categorías"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {# conversación seleccionada} other {# conversaciones seleccionadas}}",
     "search_count": "{conversations, plural, one {# conversación} other {# conversaciones}} ({messages, plural, one {# mensaje} other {# mensajes}})",
@@ -7139,6 +7143,8 @@
       "toast_removed": "Se eliminó {name}",
       "toast_forced": "Tu administrador mantiene {name} activado",
       "toast_approval_requested": "{name} está pendiente de la aprobación de tu administrador",
+      "toast_approved": "Tu administrador aprobó {name}. Actívalo para usarlo.",
+      "toast_approved_turn_on": "Activar",
       "empty_title": "Aún no hay complementos",
       "empty_admin": "Tu administrador no ha añadido ningún complemento.",
       "empty_uploads": "Instala un complemento desde un archivo ZIP para empezar.",
@@ -7179,7 +7185,11 @@
       "forward_remove": "Quitar",
       "forward_remove_label": "Dejar de reenviar a {address}",
       "disconnect": "Desconectar",
-      "disconnect_failed": "No se pudo desconectar {label}"
+      "disconnect_failed": "No se pudo desconectar {label}",
+      "install_needs_version": "Este complemento necesita Bulwark {required} o posterior. Esta es Bulwark {current}: pide a tu administrador que la actualice o instala una versión anterior del complemento.",
+      "install_storage": "Este navegador no pudo guardar el complemento ({details}). Libera espacio o permite que este sitio guarde datos e inténtalo de nuevo.",
+      "toast_updated": "{name} actualizado a {version}",
+      "toast_updated_off": "{name} {version} está instalado y sigue desactivado. Actívalo para permitir lo que pide."
     },
     "consent": {
       "title": "¿Permitir que {name} haga esto?",
@@ -7187,7 +7197,9 @@
       "high_risk_note": "Los elementos marcados dan al complemento acceso al contenido de tu correo o le permiten enviar datos a otros sitios. Permítelos solo en complementos de confianza.",
       "revoke_hint": "Puedes desactivar o eliminar el complemento en Configuración en cualquier momento.",
       "deny": "No permitir",
-      "allow": "Permitir"
+      "allow": "Permitir",
+      "update_title": "{name} {version} pide más permisos",
+      "update_intro": "La nueva versión también necesita los permisos de abajo. Sin ellos sigue desactivada hasta que la actives."
     },
     "permissions": {
       "none": "No necesita permisos especiales.",
@@ -7339,6 +7351,10 @@
       "http_post": {
         "title": "Usar el servidor del webmail por ti",
         "body": "Llamar a estos endpoints del servidor con tu inicio de sesión:"
+      },
+      "translate": {
+        "title": "Traducir texto a través de este servidor",
+        "body": "Enviar el texto de los mensajes que traduzcas al servicio de traducción que tu administrador configuró para este servidor."
       },
       "http_fetch": {
         "title": "Conectarse a otros sitios web",
@@ -7496,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "Del complemento {name}",
+      "together_title": "¿Enviar este mensaje?",
+      "together_send": "Enviar",
       "ok": "Aceptar",
       "submit": "Enviar",
       "confirm": "Confirmar",
@@ -7504,6 +7522,7 @@
       "turn_off": "Desactivar {name}",
       "plugin_menu": "Opciones de {name}",
       "password_note": "Este formulario viene del complemento {name}, no del correo web. Introduce una contraseña solo si confías en este complemento.",
+      "validate_failed": "El complemento no pudo comprobarlo. Inténtalo de nuevo.",
       "toast_auto_disabled": "{name} se desactivó porque fallaba una y otra vez."
     },
     "connect": {
@@ -7536,6 +7555,10 @@
       "error_server": "Indica la dirección del servidor, por ejemplo https://cloud.example.com",
       "error_save": "No se pudo guardar: {error}"
     }
+  },
+  "plugin_actions": {
+    "section": "Acciones de complementos",
+    "not_ready": "{name} aún no está listo. Inténtalo de nuevo en un momento."
   },
   "send_guards": {
     "not_running": "No enviado. Una comprobación que exige tu organización no está en marcha. Vuelve a intentarlo en un momento.",
@@ -7629,6 +7652,35 @@
     "not_available_description": "El complemento que la añadió está desactivado o ya no está instalado.",
     "back_to_mail": "Volver al correo"
   },
+  "plugin_frames": {
+    "could_not_show": "No se pudo mostrar {name}",
+    "retry": "Reintentar",
+    "frame_name": "{name}: {what}",
+    "banner": "Banner",
+    "message_banner": "Banner del mensaje",
+    "message_footer": "Debajo del mensaje",
+    "list_banner": "Encima de la lista de mensajes",
+    "empty_list": "Lista de mensajes vacía",
+    "panel": "Panel lateral",
+    "page": "Página",
+    "dialog": "Diálogo",
+    "notice": "Aviso",
+    "sidebar": "Barra lateral",
+    "toolbar": "Barra de herramientas",
+    "composer": "Redacción",
+    "message_details": "Detalles del mensaje",
+    "menu": "Menú",
+    "event": "Evento",
+    "contact": "Contacto",
+    "tasks": "Tareas",
+    "file_preview": "Vista previa del archivo",
+    "settings": "Ajustes",
+    "admin": "Administración"
+  },
+  "plugin_views": {
+    "back": "Atrás",
+    "selection_actions": "Acciones de la selección"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Lista del complemento {name}",
     "dropdown_list_labelled": "{label}, lista del complemento {name}",
@@ -7636,6 +7688,11 @@
     "banners_more": "Más banners ({count}): {names}",
     "banners_fewer": "Menos banners",
     "opened_by_plugin": "Abierto por el complemento {name}"
+  },
+  "plugin_data_surfaces": {
+    "dismiss": "Descartar",
+    "copied": "Copiado",
+    "copy_failed": "No se pudo copiar al portapapeles. Inténtalo de nuevo."
   },
   "command_palette": {
     "title": "Paleta de comandos",
@@ -8880,6 +8937,52 @@
   "selectionView": {
     "starred": "Destacado",
     "unstarred": "Estrella quitada"
+  },
+  "plugin_fields": {
+    "error_required": "Rellena este campo. Este ajuste no puede quedar vacío.",
+    "error_required_list": "Añade al menos una entrada.",
+    "error_number_range": "Escribe un número entre {min} y {max}.",
+    "error_number_min": "Escribe un número de {min} o más.",
+    "error_number_max": "Escribe un número hasta {max}.",
+    "error_number": "Escribe un número.",
+    "error_step": "Escribe un número en pasos de {step}.",
+    "error_email": "«{entry}» no es una dirección de correo. Escríbela como nombre@example.org.",
+    "error_domain": "«{entry}» no es un dominio. Escríbelo como example.org, sin https:// ni ruta.",
+    "error_entry_custom": "«{entry}»: {message}",
+    "error_entry_pattern_example": "«{entry}» no tiene la forma esperada. Escríbelo como {example}.",
+    "error_entry_pattern": "«{entry}» no tiene la forma esperada. La descripción dice lo que necesita.",
+    "error_pattern_example": "Esto no tiene la forma esperada. Escríbelo como {example}.",
+    "error_pattern": "Esto no tiene la forma esperada. La descripción dice lo que necesita.",
+    "learn_more": "Más información",
+    "help_label": "Más sobre «{label}»",
+    "saved": "Guardado",
+    "choose": "Elegir",
+    "remove_entry": "Quitar {entry}",
+    "secret_stored": "Guardado. Escribe para reemplazarlo.",
+    "show_secret": "Mostrar",
+    "hide_secret": "Ocultar"
+  },
+  "plugin_page": {
+    "open": "Abrir {name}",
+    "details": "Detalles",
+    "version": "Versión",
+    "made_by": "De {author}",
+    "source": "Origen",
+    "reset": "Restablecer ajustes",
+    "reset_description": "Devuelve todos los ajustes de esta página a como venía el plugin.",
+    "reset_button": "Restablecer",
+    "reset_title": "¿Restablecer los ajustes de {name}?",
+    "reset_message": "Cada ajuste de este plugin vuelve a su valor predeterminado. Lo que el plugin guardó se conserva.",
+    "reset_done": "Ajustes de {name} restablecidos",
+    "remove": "Quitar plugin"
+  },
+  "plugin_safety": {
+    "section_title": "Reglas de {id}",
+    "section_description": "Añadidas por un plugin que no está instalado aquí. Se siguen aplicando a tu correo.",
+    "section_remove": "Quitar",
+    "section_removed": "Reglas de {id} quitadas",
+    "notice_label": "{title}, de {plugin}",
+    "uninstall_starts_once": "{name} está desactivado. Se inicia una vez más, con los permisos que le diste, para quitar lo que configuró en tu cuenta."
   },
   "impersonation": {
     "return_notice": "Has abierto {mailbox} mediante suplantación.",

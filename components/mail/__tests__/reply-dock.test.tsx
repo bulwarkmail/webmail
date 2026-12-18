@@ -67,9 +67,4 @@ describe('the reply dock', () => {
     expect(screen.getByLabelText('reply text').closest('.hidden')).toBeNull();
     expect(document.activeElement).toBe(container.querySelector('[data-dock-message]'));
   });
-
-  it('has no divider to drag any more', () => {
-    renderInPane();
-    expect(screen.queryByTestId('reply-dock-resize')).toBeNull();
-  });
 });

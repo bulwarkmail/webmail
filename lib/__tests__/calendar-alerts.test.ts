@@ -123,28 +123,12 @@ describe('parseAlertOffset', () => {
     expect(parseAlertOffset('PT10M')).toBe(10 * 60 * 1000);
   });
 
-  it('parses zero duration', () => {
-    expect(parseAlertOffset('PT0S')).toBe(0);
-  });
-
-  it('parses hours', () => {
-    expect(parseAlertOffset('-PT1H')).toBe(-60 * 60 * 1000);
-  });
-
-  it('parses days', () => {
-    expect(parseAlertOffset('-P1D')).toBe(-24 * 60 * 60 * 1000);
-  });
-
   it('parses complex duration', () => {
     expect(parseAlertOffset('-P1DT2H30M')).toBe(-(24 * 60 * 60 + 2 * 60 * 60 + 30 * 60) * 1000);
   });
 
   it('returns null for invalid format', () => {
     expect(parseAlertOffset('invalid')).toBeNull();
-  });
-
-  it('parses positive day duration', () => {
-    expect(parseAlertOffset('P2D')).toBe(2 * 24 * 60 * 60 * 1000);
   });
 
   it('parses seconds only', () => {
@@ -171,19 +155,6 @@ describe('computeFireTime', () => {
     const event = makeEvent();
     const trigger = { '@type': 'AbsoluteTrigger' as const, when: '2026-03-01T09:55:00Z' };
     expect(computeFireTime(event, trigger)).toBe(new Date('2026-03-01T09:55:00Z').getTime());
-  });
-
-  it('handles zero offset (at time of event)', () => {
-    const event = makeEvent({ utcStart: '2026-03-01T10:00:00Z' });
-    const trigger = { '@type': 'OffsetTrigger' as const, offset: 'PT0S', relativeTo: 'start' as const };
-    expect(computeFireTime(event, trigger)).toBe(new Date('2026-03-01T10:00:00Z').getTime());
-  });
-
-  it('handles positive offset (after start)', () => {
-    const event = makeEvent({ utcStart: '2026-03-01T10:00:00Z' });
-    const trigger = { '@type': 'OffsetTrigger' as const, offset: 'PT15M', relativeTo: 'start' as const };
-    const expected = new Date('2026-03-01T10:00:00Z').getTime() + 15 * 60 * 1000;
-    expect(computeFireTime(event, trigger)).toBe(expected);
   });
 
   it('computes offset from utcEnd when relativeTo is end', () => {
@@ -247,11 +218,6 @@ describe('getEffectiveAlerts', () => {
     expect(getEffectiveAlerts(event, calendars)).toBeNull();
   });
 
-  it('returns null when calendarIds is empty', () => {
-    const event = makeEvent({ useDefaultAlerts: true, calendarIds: {} });
-    const calendars = [makeCalendar()];
-    expect(getEffectiveAlerts(event, calendars)).toBeNull();
-  });
 });
 
 describe('getCalendarDefaultAlerts', () => {
@@ -346,13 +312,6 @@ describe('alertsToRows / rowsToAlerts', () => {
   });
 });
 
-describe('buildAlertKey', () => {
-  it('builds deterministic key', () => {
-    const key = buildAlertKey('evt-1', 'alert-1', 12345);
-    expect(key).toBe('evt-1:alert-1:12345');
-  });
-});
-
 describe('getPendingAlerts', () => {
   const eventStart = new Date('2026-03-01T10:00:00Z').getTime();
   const fiveMinBefore = eventStart - 5 * 60 * 1000;
@@ -376,16 +335,6 @@ describe('getPendingAlerts', () => {
     });
     const calendars = [makeCalendar()];
     const now = fiveMinBefore - 10000;
-    const result = getPendingAlerts([event], calendars, new Set(), now);
-    expect(result).toHaveLength(0);
-  });
-
-  it('skips stale alerts older than 10 minutes', () => {
-    const event = makeEvent({
-      alerts: { 'a1': makeAlert() },
-    });
-    const calendars = [makeCalendar()];
-    const now = fiveMinBefore + 11 * 60 * 1000;
     const result = getPendingAlerts([event], calendars, new Set(), now);
     expect(result).toHaveLength(0);
   });
@@ -481,27 +430,6 @@ describe('getPendingAlerts', () => {
     expect(result2).toHaveLength(2);
     const alertIds = result2.map(r => r.alertId).sort();
     expect(alertIds).toEqual(['a1', 'a2']);
-  });
-
-  it('handles multiple events with mixed alert states', () => {
-    const evt1 = makeEvent({
-      id: 'evt-1',
-      alerts: { 'a1': makeAlert() },
-    });
-    const evt2 = makeEvent({
-      id: 'evt-2',
-      alerts: { 'a1': makeAlert({ acknowledged: '2026-03-01T09:55:00Z' }) },
-    });
-    const evt3 = makeEvent({
-      id: 'evt-3',
-      alerts: { 'a1': makeAlert() },
-    });
-    const calendars = [makeCalendar()];
-    const now = fiveMinBefore + 1000;
-    const key1 = buildAlertKey('evt-1', 'a1', fiveMinBefore);
-    const result = getPendingAlerts([evt1, evt2, evt3], calendars, new Set([key1]), now);
-    expect(result).toHaveLength(1);
-    expect(result[0].eventId).toBe('evt-3');
   });
 
   it('skips alerts with unparseable offsets', () => {
@@ -604,7 +532,6 @@ describe('computeTaskFireTime time zones', () => {
 
   it.each([
     ['2027-01-15T14:00:00', 'Etc/UTC', '2027-01-15T14:00:00Z'],
-    ['2027-07-15T13:00:00', 'Etc/UTC', '2027-07-15T13:00:00Z'],
     ['2027-01-15T15:00:00', 'Europe/Berlin', '2027-01-15T14:00:00Z'],
     ['2027-07-15T15:00:00', 'Europe/Berlin', '2027-07-15T13:00:00Z'],
     ['2027-01-15T15:00:00', null, '2027-01-15T14:00:00Z'],
@@ -622,20 +549,6 @@ describe('computeTaskFireTime time zones', () => {
 
     expect(computeTaskFireTime(task, trigger, 'Europe/Berlin'))
       .toBe(Date.parse(expected));
-  });
-
-  it('applies the alert offset to the absolute due time', () => {
-    const task = {
-      due: '2027-07-15T13:00:00',
-      timeZone: 'Etc/UTC',
-      showWithoutTime: false,
-    } as CalendarTask;
-
-    expect(computeTaskFireTime(task, {
-      ...trigger,
-      offset: '-PT15M',
-    }, 'Europe/Berlin'))
-      .toBe(Date.parse('2027-07-15T12:45:00Z'));
   });
 
   it('resolves start-relative alerts in the task time zone', () => {

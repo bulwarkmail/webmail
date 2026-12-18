@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
@@ -97,13 +97,18 @@ async function fillRule(from: string, action: string) {
   fireEvent.click(document.querySelector<HTMLElement>(`[data-intent="${action}"]`)!);
   fireEvent.change(screen.getByLabelText('rule_name'), { target: { value: 'News' } });
   fireEvent.change(screen.getByLabelText('condition_value'), { target: { value: from } });
+  // The dialog counts the matching mail 500 ms after the last change.
+  await act(() => vi.advanceTimersByTimeAsync(500));
 }
 
 describe('a rule in Settings › Filters', () => {
+  beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); });
+  afterEach(() => { vi.useRealTimers(); });
+
   it('can also run on the messages already in the Inbox when saved', async () => {
     showSettings();
     await fillRule('news@example.org', 'star');
-    const choice = (await screen.findByLabelText('apply_to', {}, { timeout: 2000 })) as HTMLSelectElement;
+    const choice = (await screen.findByLabelText('apply_to')) as HTMLSelectElement;
     expect([...choice.options].find((o) => o.value === 'folder')?.disabled).toBe(false);
     fireEvent.change(choice, { target: { value: 'folder' } });
     queryEmailFields.mockClear();
@@ -116,11 +121,11 @@ describe('a rule in Settings › Filters', () => {
   it('runs nothing on old mail while "New mail only" stays chosen', async () => {
     showSettings();
     await fillRule('news@example.org', 'star');
-    await screen.findByLabelText('apply_to', {}, { timeout: 2000 });
+    await screen.findByLabelText('apply_to');
     queryEmailFields.mockClear();
     fireEvent.click(screen.getByText('save'));
     await waitFor(() => expect(client.updateSieveScript).toHaveBeenCalled());
-    await new Promise((r) => setTimeout(r, 0));
+    await act(() => vi.advanceTimersByTimeAsync(0));
     expect(queryEmailFields).not.toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
   });
@@ -128,14 +133,14 @@ describe('a rule in Settings › Filters', () => {
   it('asks nothing when no message matches', async () => {
     showSettings();
     await fillRule('nobody@example.com', 'star');
-    await screen.findByText('matching', {}, { timeout: 2000 });
+    await screen.findByText('matching');
     expect(screen.queryByLabelText('apply_to')).toBeNull();
   });
 
   it('asks nothing for a rule that only forwards, so old mail is never sent on', async () => {
     showSettings();
     await fillRule('news@example.org', 'forward');
-    await screen.findByText('matching', {}, { timeout: 2000 });
+    await screen.findByText('matching');
     expect(screen.queryByLabelText('apply_to')).toBeNull();
   });
 });

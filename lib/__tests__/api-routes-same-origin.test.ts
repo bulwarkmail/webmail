@@ -118,7 +118,6 @@ describe('handler origin gate', () => {
     ['@/app/api/fetch-ical/route', 'POST'],
     ['@/app/api/translate/route', 'POST'],
     ['@/app/api/caldav/discover/route', 'POST'],
-    ['@/app/api/calendar-agenda/route', 'POST'],
     ['@/app/api/webdav/route', 'POST'],
   ];
 

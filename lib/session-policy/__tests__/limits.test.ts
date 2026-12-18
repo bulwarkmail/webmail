@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_SKEW_MARGIN_MS, sessionLimits } from '../limits';
+import { sessionLimits } from '../limits';
 
 const HOUR = 60 * 60 * 1000;
 const session = (idleMinutes: number, maxHours: number, warnSeconds = 60) => ({ idleMinutes, maxHours, warnSeconds });
@@ -26,7 +26,6 @@ describe('session limits of the signed-in accounts', () => {
       { session: session(0, 4, 30), signedInAt: 9 * HOUR },
     ]);
     expect(limits.max).toEqual({ at: 12 * HOUR - 60 * 1000, hours: 12, warnSeconds: 60 });
-    expect(MAX_SKEW_MARGIN_MS).toBe(60 * 1000);
   });
 
   it('needs a sign-in time to count a maximum', () => {

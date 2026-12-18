@@ -124,6 +124,12 @@ const CORNER_CLASSES = {
 const STRIP_INSET = "var(--focus-ring-width, 2px)";
 
 /**
+ * How many plugin buttons a row's hover shows: more would cover the row's
+ * sender and subject. The row's menu lists them all.
+ */
+export const ROW_HOVER_PLUGIN_MAX = 2;
+
+/**
  * Tells the row how wide the shown strip is: `--row-actions-w` and
  * `data-hover-actions-shown` on the row (the `[data-menu-row]` around it),
  * while the strip is on screen. In a right-to-left list the row's text keeps
@@ -335,7 +341,8 @@ export function EmailHoverActions({
   if (pluginActionCount > 0) {
     actionButtons.push(
       // In a narrow list the row's menu has these: all of them in a row would
-      // lie over the avatar, where a click meant to select hits Delete.
+      // lie over the avatar, where a click meant to select hits Delete. In a
+      // wide one the first few, and the row's menu has them all.
       <div key="plugin-actions" className="hidden @[20rem]/mail-row:flex">
         <PluginActions
           surface="message-row-actions"
@@ -343,7 +350,10 @@ export function EmailHoverActions({
           target={pluginTarget}
           mailboxRole={mailboxRole}
           compact
-          className="flex-nowrap gap-0.5"
+          max={ROW_HOVER_PLUGIN_MAX}
+          className="gap-0.5"
+          buttonClassName={mountainView ? "h-auto p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10" : "h-auto p-1.5 rounded-md hover:bg-black/5 dark:hover:bg-white/10"}
+          iconClassName={mountainView ? "w-5 h-5" : undefined}
         />
       </div>,
     );

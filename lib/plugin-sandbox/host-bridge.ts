@@ -13,34 +13,43 @@ import { closeEventStreamsOf } from './event-streams';
 import { apiErrorFields } from './api-errors';
 import { SANDBOX_PATH, SANDBOX_PRIVILEGED_PATH, type BundleSignature, type RegionalSnapshot } from './protocol';
 import { privilegedFramePlace } from './frame-origin';
+import { FRAME_ESCAPE_EVENT } from './frame-escape';
 export type { RegionalSnapshot };
 import { withBasePath } from '../browser-navigation';
-import { snapshotHostTheme, type ThemeSnapshot } from './host-theme';
+import { MIRRORED_ROOT_ATTRIBUTES, snapshotHostTheme, type ThemeSnapshot } from './host-theme';
 import { snapshotHostFeatures, watchHostFeatures } from './host-features';
+import { watchPluginStorage } from './storage-events';
 import { assistantFeatures } from './assistant';
 import { keystoreFeature } from './host-api-keystore';
 import { effectiveSettings } from '../plugin-settings';
 import { clampSlotHeight, clampSlotWidth, isInlineSlot, MAX_INLINE_SLOT_WIDTH } from './slot-layout';
 import { resolveDateLocale } from '../date-format';
 import { tablesFor } from './plugin-i18n';
+import { localesOf } from './plugin-locales';
 import { getEffectiveTimeZone } from '../timezone';
 import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { reportFrameActivity } from '@/lib/session-policy/frame-activity';
+import { noteUserAction } from './user-actions';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAuthStore } from '@/stores/auth-store';
+import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { useAccountSubjects } from '@/lib/org/account-subjects';
 import { getStrictestDevices } from '@/lib/device-policy';
 import type { DateLocale } from '@/stores/settings-state';
 import { thrownText } from '../error-message';
+import { sanitizeFloatingMenuMsg, type FloatingMenuHostMsg } from './floating-menu-sanitize';
 import type {
   SandboxToHost, HostToSandbox, InitMsg, InitPayload, StreamChunkMsg, StreamEndMsg, StreamProgressMsg, EventStreamMsg,
   FloatingDropdownOpenMsg, FloatingDropdownUpdateMsg, FloatingDropdownCloseMsg,
   FloatingDropdownSelectMsg, FloatingDropdownHighlightMsg, FloatingDropdownDismissMsg,
-  FloatingDropdownOption, FloatingDropdownRect,
+  FloatingDropdownOption, FloatingDropdownRect, FloatingMenuSelectMsg, FloatingMenuDismissMsg, PropsUpdateMsg,
 } from './protocol';
+import { isPlainData, sharedJson } from './plain-data';
 
 export type FloatingDropdownHostMsg = FloatingDropdownOpenMsg | FloatingDropdownUpdateMsg | FloatingDropdownCloseMsg;
+/** What a slot frame asks the host to draw for it: a Combobox list or a kit Menu. */
+export type FloatingHostMsg = FloatingDropdownHostMsg | FloatingMenuHostMsg;
 
 // ─── Floating dropdown messages ──────────────────────────────
 
@@ -148,6 +157,8 @@ function encodeCallbacks(
     return { __pluginCallback: id };
   }
   if (t !== 'object') return value;
+  // Has no functions to encode; kept as it is so its shared JSON is used (plain-data.ts).
+  if (isPlainData(value)) return value;
   if (Array.isArray(value)) {
     return value.map((v) => encodeCallbacks(v, table, depth + 1));
   }
@@ -219,17 +230,21 @@ export interface SlotOptions {
   extraProps: Record<string, unknown>;
   /** The frame fills its panel instead of growing with its content (SlotInit.fill). */
   fill?: boolean;
+  /** Started ahead of need into the lot of kept frames, parked from the start (SlotInit.parked). */
+  parked?: boolean;
   /** Container element the visible slot iframe is mounted into. */
   hostContainer: HTMLElement;
   /** Called whenever the sandbox reports a new content size (width only for inline slots). */
   onResize: (height: number, width?: number) => void;
   /** Called whenever the sandbox requests to open/update/close a floating dropdown. */
-  onFloatingDropdown?: (msg: FloatingDropdownHostMsg) => void;
+  onFloatingDropdown?: (msg: FloatingHostMsg) => void;
+  /** The plugin's slot component threw while rendering; the frame shows nothing. */
+  onSlotError?: (error: string) => void;
 }
 
 export interface InitDoneInfo {
   hooks: string[];
-  slots: Array<{ name: SlotName; hasShouldShow: boolean; order: number; fill?: boolean; startFolded?: boolean }>;
+  slots: Array<{ name: SlotName; hasShouldShow: boolean; order: number; fill?: boolean; startFolded?: boolean; placeholderHeight?: number }>;
   shortcuts: Array<{ id: string; keys: string; label: string; category?: string }>;
 }
 
@@ -308,7 +323,7 @@ function ensureThemeWatcher(): void {
     scheduled = true;
     requestAnimationFrame(() => { scheduled = false; pushThemeToFrames(); });
   });
-  themeWatcher.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
+  themeWatcher.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme', ...MIRRORED_ROOT_ATTRIBUTES] });
   themeWatcher.observe(document.head, { childList: true, subtree: true, characterData: true });
   // Breakpoint-dependent tokens (the touch row height) change with the
   // page width, which no mutation reports.
@@ -354,6 +369,12 @@ export class SandboxInstance {
   private readonly toastLifetime = new AbortController();
   /** The frame has answered init-done: its hooks and slots are in place. */
   private initialized = false;
+  /** The frame has run the bundle (hooks-declared): its hooks can be called, activate() may still run. */
+  private hooksCallable = false;
+  /** The hooks the frame declared, once it has run the bundle. */
+  readonly hooksDeclared: Promise<string[]>;
+  private resolveHooks!: (hooks: string[]) => void;
+  private rejectHooks!: (err: Error) => void;
 
   private pendingHookInvokes = new Map<string, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   private pendingShouldShow = new Map<string, (show: boolean) => void>();
@@ -363,13 +384,21 @@ export class SandboxInstance {
   private propCallbackIds = new Set<string>();
   /** The init payload until it has been sent; props updates before that go into it. */
   private pendingInit: InitPayload | null;
+  /** In the host's lot of kept frames (frame-keeper.ts): see park(). */
+  private parked = false;
+  /** API calls the frame made while parked, answered once it is shown again. */
+  private heldApiRequests: Array<{ id: string; method: string; args: unknown[] | undefined }> = [];
+  /** The last remount sent (reuse()), and who waits for the frame to draw it. */
+  private remountSeq = 0;
+  private remountDrawn: { seq: number; resolve: () => void } | null = null;
 
   constructor(
     private plugin: InstalledPlugin,
     initPayload: InitPayload,
     hostContainer: HTMLElement,
     private slotResizeCb: ((height: number, width?: number) => void) | null,
-    private slotFloatingDropdownCb?: ((msg: FloatingDropdownHostMsg) => void) | null,
+    private slotFloatingDropdownCb?: ((msg: FloatingHostMsg) => void) | null,
+    private slotErrorCb?: ((error: string) => void) | null,
   ) {
     this.pluginId = plugin.id;
     this.mode = initPayload.mode;
@@ -387,6 +416,13 @@ export class SandboxInstance {
       this.propCallbackIds = new Set([...this.callbackTable.keys()].filter((k) => !before.has(k)));
     }
     this.pendingInit = initPayload;
+    // Started ahead of need: parked from the start (see park()).
+    if (initPayload.mode === 'slot' && initPayload.parked) {
+      this.parked = true;
+      this.slotResizeCb = null;
+      this.slotFloatingDropdownCb = null;
+      this.slotErrorCb = null;
+    }
 
     this.readyPromise = new Promise<void>((res) => { this.resolveReady = res; });
     this.initPromise = new Promise<InitDoneInfo>((res, rej) => {
@@ -395,6 +431,11 @@ export class SandboxInstance {
     });
     // Nobody waits on a slot frame's init; its rejection is not an error.
     this.initPromise.catch(() => {});
+    this.hooksDeclared = new Promise<string[]>((res, rej) => {
+      this.resolveHooks = res;
+      this.rejectHooks = rej;
+    });
+    this.hooksDeclared.catch(() => {});
 
     this.iframe = document.createElement('iframe');
     // Privileged tier: allow-same-origin in BOTH dev and prod, so the iframe
@@ -425,6 +466,10 @@ export class SandboxInstance {
       ? 'clipboard-write; publickey-credentials-get; publickey-credentials-create'
       : 'clipboard-write');
     this.iframe.title = `plugin-${plugin.id}-${initPayload.mode}`;
+    // Which plugin and slot, for tests and tools: a slot frame's title is its
+    // name for screen readers, set by the page in the user's language.
+    this.iframe.dataset.pluginFrame = plugin.id;
+    this.iframe.dataset.pluginFrameSlot = initPayload.mode === 'slot' ? initPayload.slot : 'background';
     this.iframe.style.border = 'none';
     // The frame's document declares the theme's color-scheme (themeSnapshotToCSS).
     // When the iframe element's own color-scheme differs, the browser paints
@@ -508,6 +553,8 @@ export class SandboxInstance {
       ensureDevicePolicyWatcher();
     }
     watchHostFeatures(pushHostFeaturesToFrames);
+    // Other tabs' and browsers' changes of plugin storage (api.storage.onChange).
+    watchPluginStorage();
 
     // Send init after the iframe runtime signals it's ready.
     this.readyPromise.then(() => {
@@ -564,10 +611,32 @@ export class SandboxInstance {
         this.resolveReady();
         return;
 
+      case 'hooks-declared':
+        if (this.mode !== 'background' || this.hooksCallable) return;
+        this.hooksCallable = true;
+        this.resolveHooks(Array.isArray(msg.hooks) ? msg.hooks.filter((h): h is string => typeof h === 'string') : []);
+        return;
+
       case 'init-done':
         this.initialized = true;
-        if (this.mode === 'slot') this.iframe.style.visibility = '';
+        this.hooksCallable = true;
+        this.resolveHooks(msg.hooks ?? []);
+        if (this.mode === 'slot' && !this.parked) this.iframe.style.visibility = '';
         this.resolveInit({ hooks: msg.hooks, slots: msg.slots, shortcuts: msg.shortcuts ?? [] });
+        return;
+
+      case 'props-drawn':
+        // A kept frame drew the props it was taken back with: it shows now.
+        if (this.mode !== 'slot' || this.parked || !this.remountDrawn || msg.seq !== this.remountDrawn.seq) return;
+        this.iframe.style.visibility = '';
+        this.remountDrawn.resolve();
+        this.remountDrawn = null;
+        return;
+
+      case 'slot-error':
+        if (this.mode !== 'slot' || this.parked) return;
+        console.error(`[plugin-sandbox] "${this.pluginId}" slot "${this.slot}" failed to render: ${typeof msg.error === 'string' ? msg.error.slice(0, 500) : ''}`);
+        this.slotErrorCb?.(typeof msg.error === 'string' ? msg.error.slice(0, 500) : '');
         return;
 
       case 'theme-applied':
@@ -579,20 +648,23 @@ export class SandboxInstance {
         // slot frame's init, so say it here or it fails without a trace.
         if (this.mode === 'slot') console.error(`[plugin-sandbox] "${this.pluginId}" slot failed to start: ${msg.error}`);
         this.rejectInit(new Error(msg.error));
+        this.rejectHooks(new Error(msg.error));
         return;
 
       case 'api-request': {
         const { id, method, args } = msg;
-        void (async () => {
-          try {
-            const result = await dispatchApiCall(this.plugin, method, args ?? [], { privileged: this.privileged, sink: this, eventSink: this, toastSignal: this.toastLifetime.signal, frame: this.mode, frameElement: this.iframe });
-            this.send({ type: 'api-response', id, ok: true, result });
-          } catch (err) {
-            // The sandbox recreates an Error from this. Outcomes a plugin
-            // handles itself keep their name and code (api-errors.ts).
-            this.send({ type: 'api-response', id, ok: false, ...apiErrorFields(err) });
+        // A kept frame in the lot gets nothing new until it is shown again.
+        // At most MAX_HELD_API_REQUESTS wait; one more is refused at once
+        // (nothing waiting is dropped, so what runs later keeps its order).
+        if (this.parked) {
+          if (this.heldApiRequests.length >= MAX_HELD_API_REQUESTS) {
+            this.send({ type: 'api-response', id, ok: false, error: PARKED_QUEUE_FULL });
+            return;
           }
-        })();
+          this.heldApiRequests.push({ id, method, args });
+          return;
+        }
+        this.answerApiRequest(id, method, args);
         return;
       }
 
@@ -634,15 +706,21 @@ export class SandboxInstance {
       }
 
       case 'frame-escape': {
-        // Only for a dialog's own frame: elsewhere Escape in a frame means
-        // nothing to the host, and shouldn't close the message around it.
+        if (this.mode !== 'slot' || this.parked) return;
+        // A dialog's own frame: the dialog closes as on Escape anywhere in it.
+        // Elsewhere it is no key for the page (it would close the message
+        // around the frame); a panel the frame is in closes on its own event.
         if (this.iframe.closest('[data-plugin-dialog], [data-plugin-dialog-popover]')) {
           this.iframe.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        } else {
+          this.iframe.dispatchEvent(new CustomEvent(FRAME_ESCAPE_EVENT, { bubbles: true, cancelable: true }));
         }
         return;
       }
 
       case 'slot-resize': {
+        // In the lot the frame has nothing to show; it reports its size again when it is taken back.
+        if (this.parked) return;
         // The iframe has no intrinsic height - sync it to the content height
         // the sandbox reported, otherwise the wrapper reserves space but the
         // iframe stays at 0px and the slot appears blank. The plugin reports
@@ -664,6 +742,7 @@ export class SandboxInstance {
       case 'floating-dropdown-open':
       case 'floating-dropdown-update':
       case 'floating-dropdown-close': {
+        if (this.parked) return;
         // The host draws this dropdown in its own DOM, so a malformed message
         // must not crash the app, and the anchor must stay inside the frame.
         const frame = this.iframe.getBoundingClientRect();
@@ -671,7 +750,29 @@ export class SandboxInstance {
         if (clean) this.slotFloatingDropdownCb?.(clean);
         return;
       }
+
+      case 'floating-menu-open':
+      case 'floating-menu-close': {
+        if (this.parked) return;
+        const frame = this.iframe.getBoundingClientRect();
+        const clean = sanitizeFloatingMenuMsg(msg, frame.width, frame.height);
+        if (clean) this.slotFloatingDropdownCb?.(clean);
+        return;
+      }
     }
+  }
+
+  private answerApiRequest(id: string, method: string, args: unknown[] | undefined): void {
+    void (async () => {
+      try {
+        const result = await dispatchApiCall(this.plugin, method, args ?? [], { privileged: this.privileged, sink: this, eventSink: this, toastSignal: this.toastLifetime.signal, frame: this.mode, frameElement: this.iframe, hookTarget: this });
+        this.send({ type: 'api-response', id, ok: true, result });
+      } catch (err) {
+        // The sandbox recreates an Error from this. Outcomes a plugin
+        // handles itself keep their name and code (api-errors.ts).
+        this.send({ type: 'api-response', id, ok: false, ...apiErrorFields(err) });
+      }
+    })();
   }
 
   /**
@@ -682,20 +783,29 @@ export class SandboxInstance {
   private listenForActivity(port: MessagePort | undefined): void {
     if (!port) return;
     this.activityPort = port;
-    port.onmessage = () => {
-      if (!this.destroyed) reportFrameActivity();
+    port.onmessage = (ev) => {
+      if (this.destroyed) return;
+      reportFrameActivity();
+      // A click or a key in the frame (user-actions.ts); none counts from a frame in the lot.
+      if (ev.data === 'acted' && !this.parked) noteUserAction(this.pluginId);
     };
   }
 
   // ─── Public ─────────────────────────────────────────────────
+
+  /** Whether the frame's hook handlers can be called now (it has run the bundle). */
+  get hooksReady(): boolean {
+    return this.hooksCallable && !this.destroyed;
+  }
 
   /** Dispatch a hook handler inside the sandbox; resolves with its return value. */
   invokeHook(hookName: string, args: unknown[]): Promise<unknown> {
     if (this.destroyed) return Promise.reject(new Error('sandbox destroyed'));
     // A plugin offering remembered slots is in the registry before its frame
     // has booted; a click on one of its actions waits for it (a message
-    // posted before init is lost).
-    if (!this.initialized) return this.initPromise.then(() => this.invokeHook(hookName, args));
+    // posted before the frame has run the bundle is lost). Its activate()
+    // may still be running.
+    if (!this.hooksCallable) return this.hooksDeclared.then(() => this.invokeHook(hookName, args));
     const id = uid();
     const p = new Promise<unknown>((resolve, reject) => {
       // The bus gives up on a slow handler, but the entry used to stay here
@@ -709,7 +819,9 @@ export class SandboxInstance {
       });
     });
     try {
-      this.send({ type: 'hook-invoke', id, hookName, args });
+      // The open message's view and the like: one JSON copy for every plugin (plain-data.ts).
+      const argsJson = sharedJson(args);
+      this.send(argsJson === null ? { type: 'hook-invoke', id, hookName, args } : { type: 'hook-invoke', id, hookName, args: [], argsJson });
     } catch (err) {
       // Arguments that can't be cloned: fail this call, don't leak it.
       this.pendingHookInvokes.get(id)?.reject(err as Error);
@@ -725,13 +837,24 @@ export class SandboxInstance {
       return this.initPromise.then(() => this.evaluateShouldShow(slot, context), () => false);
     }
     const id = uid();
-    const p = new Promise<boolean>((resolve) => {
-      this.pendingShouldShow.set(id, resolve);
+    const p = new Promise<boolean>((resolve, reject) => {
+      // A frame that never answers (busy, hung) would leave the slot waiting
+      // and its entry here for ever.
+      const timer = setTimeout(() => {
+        if (this.pendingShouldShow.delete(id)) reject(new ShouldShowTimeoutError(`"${this.pluginId}" did not answer shouldShow for "${slot}"`));
+      }, SHOULD_SHOW_ANSWER_MS);
+      this.pendingShouldShow.set(id, (show) => { clearTimeout(timer); resolve(show); });
     });
     // shouldShow only decides; it gets the data, not the host callbacks.
     // Functions can't be posted at all - sending them threw and took the
-    // composer or event form down with it.
-    this.send({ type: 'slot-should-show', id, slot, context: withoutFunctions(context) });
+    // composer or event form down with it. Every slot's context says which
+    // device the app is laid out for (a slot's own deviceType prop wins).
+    const data = withoutFunctions(context);
+    const withDevice = data === null || data === undefined || (typeof data === 'object' && !Array.isArray(data))
+      ? { deviceType: pluginDeviceType(useUIStore.getState()), ...(data as Record<string, unknown> | null | undefined) }
+      : data;
+    const contextJson = sharedJson(withDevice);
+    this.send(contextJson === null ? { type: 'slot-should-show', id, slot, context: withDevice } : { type: 'slot-should-show', id, slot, context: null, contextJson });
     return p;
   }
 
@@ -754,12 +877,17 @@ export class SandboxInstance {
 
   setLocale(locale: string, regional?: RegionalSnapshot): void {
     if (this.destroyed) return;
-    this.send({
-      type: 'locale-change',
-      locale,
-      regional: regional ?? snapshotRegionalSettings(locale),
-      locales: tablesFor(this.plugin.locales, locale),
-    });
+    const next = regional ?? snapshotRegionalSettings(locale);
+    const locales = tablesFor(localesOf(this.plugin), locale);
+    // Before init the frame is not listening yet and the message was lost:
+    // a frame started during the change booted in the old language.
+    if (this.pendingInit) {
+      this.pendingInit.locale = locale;
+      this.pendingInit.regional = next;
+      this.pendingInit.manifest.locales = locales;
+      return;
+    }
+    this.send({ type: 'locale-change', locale, regional: next, locales });
   }
 
   /** "No downloads" turned on or off: the frame's runtime refuses saving pictures, or stops. */
@@ -807,11 +935,32 @@ export class SandboxInstance {
   /** Push the plugin's current settings (see effectiveSettings). */
   setSettings(settings: Record<string, unknown>): void {
     if (this.destroyed) return;
+    // Before init: the frame boots with them (a message now would be lost).
+    if (this.pendingInit) {
+      this.pendingInit.manifest.settings = settings;
+      return;
+    }
     this.send({ type: 'settings-change', settings });
   }
 
+  /** The admin changed the plugin's settings (config-events.ts). A frame not yet started reads them at boot. */
+  sendConfigChange(config: Record<string, unknown>): void {
+    if (this.destroyed || this.pendingInit) return;
+    this.send({ type: 'config-change', config });
+  }
+
+  /** One of the plugin's storage keys changed (storage-events.ts). A frame not yet started reads it at boot. */
+  sendStorageChange(key: string, value: unknown, removed: boolean): void {
+    if (this.destroyed || this.pendingInit) return;
+    this.send({ type: 'storage-change', key, value, removed });
+  }
+
   updateProps(props: Record<string, unknown>): void {
-    if (this.destroyed) return;
+    if (this.destroyed || this.parked) return;
+    this.sendProps(props);
+  }
+
+  private sendProps(props: Record<string, unknown>, remount?: number): void {
     // Callbacks from the props being replaced are dropped, so the table
     // holds only what the slot can currently reach.
     const fresh = new Map<string, (...args: unknown[]) => unknown>();
@@ -826,10 +975,59 @@ export class SandboxInstance {
       this.pendingInit.extraProps = encoded;
       return;
     }
-    this.send({ type: 'props-update', props: encoded });
+    const propsJson = sharedJson(encoded);
+    const msg: PropsUpdateMsg = propsJson === null ? { type: 'props-update', props: encoded } : { type: 'props-update', props: {}, propsJson };
+    this.send(remount === undefined ? msg : { ...msg, remount });
   }
 
-  sendFloatingDropdownEvent(msg: FloatingDropdownSelectMsg | FloatingDropdownHighlightMsg | FloatingDropdownDismissMsg): void {
+  /** True while the frame waits in the host's lot of kept frames. */
+  get isParked(): boolean {
+    return this.parked;
+  }
+
+  /**
+   * The frame goes into the host's lot of kept frames (frame-keeper.ts): it
+   * is hidden, its component is unmounted and its props are dropped. Until
+   * reuse() it gets no callbacks of the place it was in, no event streams
+   * and no answers to its API calls, and the host ignores its sizes, lists,
+   * menus and keys.
+   */
+  park(): void {
+    if (this.destroyed || this.mode !== 'slot' || this.parked) return;
+    this.parked = true;
+    for (const id of this.propCallbackIds) this.callbackTable.delete(id);
+    this.propCallbackIds = new Set();
+    this.slotResizeCb = null;
+    this.slotFloatingDropdownCb = null;
+    this.slotErrorCb = null;
+    this.remountDrawn = null;
+    closeEventStreamsOf(this);
+    this.iframe.style.visibility = 'hidden';
+    this.send({ type: 'slot-park' });
+  }
+
+  /**
+   * A kept frame taken back for a new place: the component mounts afresh
+   * with `props`. The frame stays hidden until it has drawn them (its size
+   * comes through `onResize` first); the promise resolves then.
+   */
+  reuse(props: Record<string, unknown>, callbacks: SlotCallbacks): Promise<void> {
+    if (this.destroyed) return Promise.reject(new Error('sandbox destroyed'));
+    this.parked = false;
+    this.slotResizeCb = callbacks.onResize;
+    this.slotFloatingDropdownCb = callbacks.onFloatingDropdown ?? null;
+    this.slotErrorCb = callbacks.onSlotError ?? null;
+    this.iframe.style.visibility = 'hidden';
+    const seq = ++this.remountSeq;
+    const drawn = new Promise<void>((resolve) => { this.remountDrawn = { seq, resolve }; });
+    this.sendProps(props, seq);
+    const held = this.heldApiRequests;
+    this.heldApiRequests = [];
+    for (const r of held) this.answerApiRequest(r.id, r.method, r.args);
+    return drawn;
+  }
+
+  sendFloatingDropdownEvent(msg: FloatingDropdownSelectMsg | FloatingDropdownHighlightMsg | FloatingDropdownDismissMsg | FloatingMenuSelectMsg | FloatingMenuDismissMsg): void {
     if (this.destroyed) return;
     this.send(msg);
   }
@@ -846,6 +1044,7 @@ export class SandboxInstance {
     closeEventStreamsOf(this);
     // Whoever waits for init (the loader, calls held back below) stops waiting.
     this.rejectInit(new Error('sandbox destroyed'));
+    this.rejectHooks(new Error('sandbox destroyed'));
     liveInstances.delete(this);
     window.removeEventListener('message', this.listener);
     this.activityPort?.close();
@@ -857,13 +1056,23 @@ export class SandboxInstance {
     this.pendingHookInvokes.clear();
     this.pendingShouldShow.clear();
     this.callbackTable.clear();
+    this.heldApiRequests = [];
+    this.remountDrawn = null;
   }
+}
+
+/** What a slot frame tells the page that shows it (createSlotInstance, SandboxInstance.reuse). */
+export interface SlotCallbacks {
+  onResize: (height: number, width?: number) => void;
+  onFloatingDropdown?: (msg: FloatingHostMsg) => void;
+  onSlotError?: (error: string) => void;
 }
 
 /** Copy of a props object with every function left out. */
 export function withoutFunctions(value: unknown, depth = 0): unknown {
   if (depth > 6 || typeof value === 'function') return undefined;
   if (value === null || typeof value !== 'object') return value;
+  if (isPlainData(value)) return value;
   if (Array.isArray(value)) return value.map((v) => withoutFunctions(v, depth + 1));
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
@@ -880,6 +1089,15 @@ function warnDevSandboxOnce(): void {
   console.warn('[plugin-sandbox] next dev runs untrusted plugins same-origin (Next needs it for HMR). '
     + 'They can reach the whole app here; test isolation against a production build.');
 }
+
+/** API calls a kept (parked) frame may have waiting until it is shown again. */
+export const MAX_HELD_API_REQUESTS = 32;
+export const PARKED_QUEUE_FULL = `The plugin's frame is parked; at most ${MAX_HELD_API_REQUESTS} calls wait`;
+
+/** How long the background frame has to answer whether a slot shows, once it has started. */
+export const SHOULD_SHOW_ANSWER_MS = 5000;
+
+export class ShouldShowTimeoutError extends Error { readonly code = 'should-show-timeout'; }
 
 /** How long the host waits for a hook answer; longer than any bus budget. */
 const HOOK_INVOKE_TTL_MS = 11 * 60_000;
@@ -902,7 +1120,7 @@ export function createBackgroundInstance(opts: BackgroundOptions): SandboxInstan
       version: opts.plugin.version,
       permissions: opts.plugin.permissions,
       settings: effectiveSettings(opts.plugin),
-      locales: tablesFor(opts.plugin.locales, opts.locale),
+      locales: tablesFor(localesOf(opts.plugin), opts.locale),
       httpOrigins: opts.plugin.httpOrigins,
     },
     code: opts.code,
@@ -932,16 +1150,17 @@ export function createSlotInstance(opts: SlotOptions): SandboxInstance {
       version: opts.plugin.version,
       permissions: opts.plugin.permissions,
       settings: effectiveSettings(opts.plugin),
-      locales: tablesFor(opts.plugin.locales, opts.locale),
+      locales: tablesFor(localesOf(opts.plugin), opts.locale),
       httpOrigins: opts.plugin.httpOrigins,
     },
     extraProps: opts.extraProps,
     ...(opts.fill ? { fill: true } : {}),
+    ...(opts.parked ? { parked: true } : {}),
     locale: opts.locale,
     regional: opts.regional ?? snapshotRegionalSettings(opts.locale),
     theme: snapshotHostTheme(),
     hostFeatures: snapshotHostFeatures(opts.plugin),
     noDownloads: getStrictestDevices().noDownloads,
   };
-  return new SandboxInstance(opts.plugin, payload, opts.hostContainer, opts.onResize, opts.onFloatingDropdown);
+  return new SandboxInstance(opts.plugin, payload, opts.hostContainer, opts.onResize, opts.onFloatingDropdown, opts.onSlotError);
 }

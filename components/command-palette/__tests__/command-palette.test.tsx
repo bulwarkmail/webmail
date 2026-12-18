@@ -170,8 +170,16 @@ describe('command palette', () => {
     expect(input).toHaveAttribute('aria-activedescendant', screen.getByRole('option').id);
 
     await act(async () => { fireEvent.keyDown(input, { key: 'Enter' }); });
-    expect(dispatch).toHaveBeenCalledWith('jira', 'command-palette', 'new-issue', {});
+    // What the user had open when the palette opened (app-context.ts).
+    expect(dispatch).toHaveBeenCalledWith('jira', 'command-palette', 'new-issue', expect.objectContaining({ view: expect.any(String) }));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('draws an icon on a plugin entry that names none, like on every other row', () => {
+    act(() => setPluginActions('jira', 'Jira', 'command-palette', [{ id: 'new-issue', label: 'Create issue' }]));
+    render(<CommandPaletteHost />);
+    pressCtrlK();
+    expect(screen.getByRole('option', { name: /Create issue/ }).querySelector('svg')).not.toBeNull();
   });
 
   it('finds plugin entries by plugin name too', () => {

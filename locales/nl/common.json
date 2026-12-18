@@ -586,6 +586,10 @@
       "position": "{more, select, yes {Pagina {page} van {pages} of meer} other {Pagina {page} van {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Vorige categorieën",
+    "later": "Meer categorieën"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {# gesprek geselecteerd} other {# gesprekken geselecteerd}}",
     "search_count": "{conversations, plural, one {# gesprek} other {# gesprekken}} ({messages, plural, one {# bericht} other {# berichten}})",
@@ -7139,6 +7143,8 @@
       "toast_removed": "{name} is verwijderd",
       "toast_forced": "Je beheerder houdt {name} aan",
       "toast_approval_requested": "{name} wacht op goedkeuring door je beheerder",
+      "toast_approved": "Je beheerder heeft {name} goedgekeurd. Zet het aan om het te gebruiken.",
+      "toast_approved_turn_on": "Aanzetten",
       "empty_title": "Nog geen plug-ins",
       "empty_admin": "Je beheerder heeft geen plug-ins toegevoegd.",
       "empty_uploads": "Installeer een plug-in vanuit een ZIP-bestand om te beginnen.",
@@ -7179,7 +7185,11 @@
       "forward_remove": "Verwijderen",
       "forward_remove_label": "Niet meer doorsturen naar {address}",
       "disconnect": "Ontkoppelen",
-      "disconnect_failed": "Kan {label} niet ontkoppelen"
+      "disconnect_failed": "Kan {label} niet ontkoppelen",
+      "install_needs_version": "Deze plug-in heeft Bulwark {required} of nieuwer nodig. Dit is Bulwark {current}: vraag je beheerder om bij te werken, of installeer een oudere versie van de plug-in.",
+      "install_storage": "Deze browser kon de plug-in niet opslaan ({details}). Maak ruimte vrij of sta deze site toe gegevens op te slaan en probeer het opnieuw.",
+      "toast_updated": "{name} bijgewerkt naar {version}",
+      "toast_updated_off": "{name} {version} is geïnstalleerd en blijft uit. Zet hem aan om toe te staan wat hij vraagt."
     },
     "consent": {
       "title": "{name} dit toestaan?",
@@ -7187,7 +7197,9 @@
       "high_risk_note": "Gemarkeerde items geven de plug-in toegang tot de inhoud van je e-mail of laten hem gegevens elders naartoe sturen. Sta ze alleen toe voor plug-ins die je vertrouwt.",
       "revoke_hint": "Je kunt de plug-in op elk moment uitzetten of verwijderen in Instellingen.",
       "deny": "Niet toestaan",
-      "allow": "Toestaan"
+      "allow": "Toestaan",
+      "update_title": "{name} {version} vraagt om meer",
+      "update_intro": "De nieuwe versie heeft ook de rechten hieronder nodig. Zonder blijft hij uit tot je hem aanzet."
     },
     "permissions": {
       "none": "Hij heeft geen speciale rechten nodig.",
@@ -7339,6 +7351,10 @@
       "http_post": {
         "title": "De webmailserver voor je gebruiken",
         "body": "Deze servereindpunten aanroepen met je aanmelding:"
+      },
+      "translate": {
+        "title": "Tekst vertalen via deze server",
+        "body": "De tekst van berichten die je vertaalt naar de vertaaldienst sturen die je beheerder voor deze server heeft ingesteld."
       },
       "http_fetch": {
         "title": "Verbinding maken met andere websites",
@@ -7496,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "Van de plug-in {name}",
+      "together_title": "Dit bericht versturen?",
+      "together_send": "Versturen",
       "ok": "OK",
       "submit": "Versturen",
       "confirm": "Bevestigen",
@@ -7504,6 +7522,7 @@
       "turn_off": "{name} uitzetten",
       "plugin_menu": "Opties voor {name}",
       "password_note": "Dit formulier komt van de plug-in {name}, niet van de webmail. Vul alleen een wachtwoord in als je deze plug-in vertrouwt.",
+      "validate_failed": "De plug-in kon dit niet controleren. Probeer het opnieuw.",
       "toast_auto_disabled": "{name} is uitgezet omdat het steeds misging."
     },
     "connect": {
@@ -7536,6 +7555,10 @@
       "error_server": "Vul het adres van de server in, bijvoorbeeld https://cloud.example.com",
       "error_save": "Opslaan mislukt: {error}"
     }
+  },
+  "plugin_actions": {
+    "section": "Plug-inacties",
+    "not_ready": "{name} is nog niet klaar. Probeer het zo meteen opnieuw."
   },
   "send_guards": {
     "not_running": "Niet verzonden. Een controle die je organisatie verplicht stelt, draait niet. Probeer het zo meteen opnieuw.",
@@ -7629,6 +7652,35 @@
     "not_available_description": "De plug-in die hem heeft toegevoegd, staat uit of is niet meer geïnstalleerd.",
     "back_to_mail": "Terug naar mail"
   },
+  "plugin_frames": {
+    "could_not_show": "{name} kon niet worden weergegeven",
+    "retry": "Opnieuw proberen",
+    "frame_name": "{name}: {what}",
+    "banner": "Banner",
+    "message_banner": "Berichtbanner",
+    "message_footer": "Onder het bericht",
+    "list_banner": "Boven de berichtenlijst",
+    "empty_list": "Lege berichtenlijst",
+    "panel": "Zijpaneel",
+    "page": "Pagina",
+    "dialog": "Dialoogvenster",
+    "notice": "Melding",
+    "sidebar": "Zijbalk",
+    "toolbar": "Werkbalk",
+    "composer": "Opstellen",
+    "message_details": "Berichtdetails",
+    "menu": "Menu",
+    "event": "Afspraak",
+    "contact": "Contact",
+    "tasks": "Taken",
+    "file_preview": "Bestandsvoorbeeld",
+    "settings": "Instellingen",
+    "admin": "Beheer"
+  },
+  "plugin_views": {
+    "back": "Terug",
+    "selection_actions": "Acties voor selectie"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Lijst van de plug-in {name}",
     "dropdown_list_labelled": "{label}, lijst van de plug-in {name}",
@@ -7636,6 +7688,11 @@
     "banners_more": "Meer banners ({count}): {names}",
     "banners_fewer": "Minder banners",
     "opened_by_plugin": "Geopend door de plug-in {name}"
+  },
+  "plugin_data_surfaces": {
+    "dismiss": "Sluiten",
+    "copied": "Gekopieerd",
+    "copy_failed": "Kopiëren naar het klembord is mislukt. Probeer het opnieuw."
   },
   "command_palette": {
     "title": "Opdrachtenpalet",
@@ -8880,6 +8937,52 @@
   "selectionView": {
     "starred": "Met ster gemarkeerd",
     "unstarred": "Ster verwijderd"
+  },
+  "plugin_fields": {
+    "error_required": "Vul dit in. Deze instelling mag niet leeg zijn.",
+    "error_required_list": "Voeg minstens één item toe.",
+    "error_number_range": "Vul een getal van {min} tot {max} in.",
+    "error_number_min": "Vul een getal van {min} of meer in.",
+    "error_number_max": "Vul een getal tot {max} in.",
+    "error_number": "Vul een getal in.",
+    "error_step": "Vul een getal in stappen van {step} in.",
+    "error_email": "‘{entry}’ is geen e-mailadres. Schrijf het als naam@example.org.",
+    "error_domain": "‘{entry}’ is geen domein. Schrijf het als example.org, zonder https:// of pad.",
+    "error_entry_custom": "‘{entry}’: {message}",
+    "error_entry_pattern_example": "‘{entry}’ heeft niet de verwachte vorm. Schrijf het als {example}.",
+    "error_entry_pattern": "‘{entry}’ heeft niet de verwachte vorm. De beschrijving zegt wat nodig is.",
+    "error_pattern_example": "Dit heeft niet de verwachte vorm. Schrijf het als {example}.",
+    "error_pattern": "Dit heeft niet de verwachte vorm. De beschrijving zegt wat nodig is.",
+    "learn_more": "Meer informatie",
+    "help_label": "Meer over ‘{label}’",
+    "saved": "Opgeslagen",
+    "choose": "Kiezen",
+    "remove_entry": "{entry} verwijderen",
+    "secret_stored": "Opgeslagen. Typ om te vervangen.",
+    "show_secret": "Tonen",
+    "hide_secret": "Verbergen"
+  },
+  "plugin_page": {
+    "open": "{name} openen",
+    "details": "Details",
+    "version": "Versie",
+    "made_by": "Door {author}",
+    "source": "Herkomst",
+    "reset": "Instellingen herstellen",
+    "reset_description": "Zet elke instelling op deze pagina terug zoals de plug-in werd geleverd.",
+    "reset_button": "Herstellen",
+    "reset_title": "Instellingen van {name} herstellen?",
+    "reset_message": "Elke instelling van deze plug-in gaat terug naar de standaardwaarde. Wat de plug-in heeft opgeslagen, blijft.",
+    "reset_done": "Instellingen van {name} hersteld",
+    "remove": "Plug-in verwijderen"
+  },
+  "plugin_safety": {
+    "section_title": "Regels van {id}",
+    "section_description": "Toegevoegd door een plug-in die hier niet is geïnstalleerd. Ze werken nog steeds op je e-mail.",
+    "section_remove": "Verwijderen",
+    "section_removed": "Regels van {id} verwijderd",
+    "notice_label": "{title}, van {plugin}",
+    "uninstall_starts_once": "{name} staat uit. Het start nog één keer, met de rechten die je het gaf, om te verwijderen wat het in je account heeft ingesteld."
   },
   "impersonation": {
     "return_notice": "Je hebt {mailbox} geopend via impersonatie.",

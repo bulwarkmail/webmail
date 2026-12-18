@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 import { framePropsOf } from '@/components/plugins/__tests__/fake-slot-offer';
@@ -36,6 +36,7 @@ vi.mock('@/components/settings/accessibility-settings', () => ({ AccessibilitySe
 
 const { SettingsApp } = await import('../settings-app');
 const registry = await import('@/lib/plugin-sandbox/registry');
+const phoneViews = await import('@/lib/plugin-sandbox/phone-views');
 const { useAuthStore } = await import('@/stores/auth-store');
 const { usePluginStore } = await import('@/stores/plugin-store');
 const { useThemeStore } = await import('@/stores/theme-store');
@@ -110,19 +111,23 @@ describe('Settings side panel', () => {
     expect((framePropsOf(screen.getByTestId('plugin-frame-app-side-panel')).context as { page: { id: string } }).page.id).toBe('accessibility');
   });
 
-  it('asks for the dialog below 1024 px, from the phone header', () => {
+  it('asks for the dialog below 1024 px, from the phone header', async () => {
     media.desktop = false;
     const dispatch = vi.fn().mockResolvedValue(undefined);
     setActionDispatcher(dispatch);
     activate('assistant', 'Assistant', ['app-side-panel']);
+    // A plugin with an onAction hook is asked for its dialog first.
+    (registry.get('assistant') as unknown as { background: Record<string, unknown> }).background.initPromise =
+      Promise.resolve({ hooks: ['onAction'], slots: [], shortcuts: [] });
     render(<SettingsApp linkSegments={[]} />);
     expect(document.querySelector('[data-settings-panel-row]')).toBeNull();
     expect(document.querySelector('[data-app-side-panel]')).toBeNull();
     const buttons = document.querySelectorAll<HTMLElement>('[data-app-side-panel-phone]');
     expect(buttons.length).toBeGreaterThan(0);
-    fireEvent.click(buttons[0]);
-    expect(dispatch).toHaveBeenCalledWith('assistant', 'app-side-panel', 'open', expect.objectContaining({ view: 'settings' }));
+    await act(async () => { fireEvent.click(buttons[0]); });
+    await waitFor(() => expect(dispatch).toHaveBeenCalledWith('assistant', 'app-side-panel', 'open', expect.objectContaining({ view: 'settings' })));
     setActionDispatcher(null);
+    phoneViews.resetPhoneViews();
   });
 
   it('keeps the page (and what was typed on it) when the panel starts docking', () => {

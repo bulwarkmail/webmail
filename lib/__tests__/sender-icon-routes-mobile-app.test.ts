@@ -117,3 +117,24 @@ describe('/api/bimi for the mobile app, without a session', () => {
     expect(lookedUp('waiting.example')).toBe(true);
   });
 });
+
+// The mail view is always signed in. A browser page without any session is refused before the
+// first lookup, and the refusal is nothing a shared cache may keep as the answer for signed-in
+// users. (bimi-favicon-from-plugin-frame.test.ts in app/api/bimi/__tests__ asks the same for a
+// cross-site request from a plugin frame.)
+describe('sender icon routes for a browser page without a session', () => {
+  const page = { 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'image' };
+
+  it('/api/bimi?format=json does no DNS lookup', async () => {
+    const res = await bimi(get('/api/bimi?domain=anything.unknown.example&format=json', page));
+    expect(resolveTxt).not.toHaveBeenCalled();
+    expect([401, 403]).toContain(res.status);
+  });
+
+  it('/api/favicon asks no outside service', async () => {
+    const res = await favicon(get('/api/favicon?domain=anything.unknown.example', page));
+    expect(upstream).not.toHaveBeenCalled();
+    expect([401, 403]).toContain(res.status);
+    expect((res.headers.get('cache-control') ?? '').toLowerCase()).not.toContain('public');
+  });
+});

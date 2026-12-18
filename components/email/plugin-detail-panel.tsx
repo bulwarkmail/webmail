@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { choiceFormat, usePersistedState, widthFormat } from "@/hooks/use-persisted-state";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { onPanelRequest } from "@/lib/plugin-sandbox/panel-requests";
@@ -8,6 +8,10 @@ import { cn } from "@/lib/cn";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { PluginPanelToggle, panelLabelOf, panelShortcutOf } from "@/components/plugins/app-side-panel";
 import { ResizeHandle } from "@/components/layout/resize-handle";
+import { useFrameEscape } from "@/components/plugins/use-frame-escape";
+import { PluginIframeSlot } from "@/components/plugins/plugin-iframe-slot";
+import { PluginPhoneView } from "@/components/plugins/plugin-phone-view";
+import { PluginPanelOpenEntries } from "@/components/plugins/plugin-panel-entries";
 
 /** The panel's width, as its handle keeps it. */
 const DETAIL_SIDEBAR_WIDTH_FORMAT = widthFormat(200, 500);
@@ -58,8 +62,12 @@ export function usePluginDetailPanel({ isMobile, mvViewer, viewerRootEl }: Plugi
   const sidebarOverlay = !sidebarCollapsed && readerTooNarrow;
   // Plugins opening their panel (api.ui.openPanel): the same as the user's
   // click on the toggle, plus a new focusRequest for the slot.
-  const detailPanelRef = useRef({ hasDetailSidebar, sidebarCollapsed, readerTooNarrow, isMobile });
-  detailPanelRef.current = { hasDetailSidebar, sidebarCollapsed, readerTooNarrow, isMobile };
+  // On a phone there is no room beside the message: one plugin's panel at a
+  // time opens over the whole screen, from the More panel or on request.
+  const [phonePanel, setPhonePanel] = useState<string | null>(null);
+  const phoneOpen = isMobile && phonePanel && detailSlots.some((o) => o.pluginId === phonePanel) ? phonePanel : null;
+  const detailPanelRef = useRef({ hasDetailSidebar, sidebarCollapsed, readerTooNarrow, isMobile, phoneOpen, detailSlots });
+  detailPanelRef.current = { hasDetailSidebar, sidebarCollapsed, readerTooNarrow, isMobile, phoneOpen, detailSlots };
   // The toolbar's panel button, like a plugin's request: opening focuses the panel.
   const toggleDetailSidebar = () => {
     if (sidebarCollapsed) {
@@ -74,13 +82,32 @@ export function usePluginDetailPanel({ isMobile, mvViewer, viewerRootEl }: Plugi
   // The one button that shows and hides the plugin side panel, at the end of
   // the toolbar row in every state of the reader (message, loading, none, scheduled).
   // The same button as in the other views' side panels (app-side-panel.tsx).
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  // Escape in the panel's frame: the panel folds and the focus goes to this button.
+  const close = () => {
+    setDetailSidebarCollapsed(true);
+    setDetailSidebarForcedOpen(false);
+    requestAnimationFrame(() => toggleRef.current?.focus({ preventScroll: true }));
+  };
   const toggle = hasDetailSidebar && !isMobile ? (
-    <PluginPanelToggle open={!sidebarCollapsed} onClick={toggleDetailSidebar} className={cn(mvViewer && "order-10")} shortcut={panelShortcutOf(detailSlots.map((o) => o.pluginId))} />
+    <PluginPanelToggle open={!sidebarCollapsed} onClick={toggleDetailSidebar} buttonRef={toggleRef} className={cn(mvViewer && "order-10")} shortcut={panelShortcutOf(detailSlots.map((o) => o.pluginId))} />
   ) : null;
   useEffect(() => onPanelRequest((request) => {
     if (request.slot !== 'email-detail-sidebar') return null;
     const state = detailPanelRef.current;
-    if (!state.hasDetailSidebar || state.isMobile) return null;
+    if (!state.hasDetailSidebar) return null;
+    if (state.isMobile) {
+      if (!state.detailSlots.some((o) => o.pluginId === request.pluginId)) return null;
+      const isOpen = state.phoneOpen === request.pluginId;
+      const want = request.mode === 'open' ? true : request.mode === 'close' ? false : !isOpen;
+      if (want) {
+        setPhonePanel(request.pluginId);
+        setDetailFocusRequest((n) => n + 1);
+      } else if (isOpen) {
+        setPhonePanel(null);
+      }
+      return want;
+    }
     const isOpen = !state.sidebarCollapsed;
     const wantOpen = request.mode === 'open' ? true : request.mode === 'close' ? false : !isOpen;
     if (wantOpen) {
@@ -107,6 +134,10 @@ export function usePluginDetailPanel({ isMobile, mvViewer, viewerRootEl }: Plugi
     setWidth: setDetailSidebarWidth,
     widthRef: detailSidebarWidthRef,
     viewerWidth,
+    close,
+    /** The plugin whose panel covers the screen on a phone, or null. */
+    phoneOpen,
+    closePhone: () => setPhonePanel(null),
   };
 }
 
@@ -125,6 +156,20 @@ export function PluginDetailPanel({ panel, extraProps, label }: {
     width: detailSidebarWidth, setWidth: setDetailSidebarWidth, widthRef: detailSidebarWidthRef, viewerWidth,
   } = panel;
   const pluginDetailProps = extraProps;
+  const panelRef = useRef<HTMLDivElement>(null);
+  useFrameEscape(panelRef, panel.close);
+  // What the More panel's entries ask the plugins' shouldShow with.
+  usePublishReaderPanelProps(panel.isMobile ? pluginDetailProps : null);
+  if (panel.isMobile) {
+    const pluginId = panel.phoneOpen;
+    if (!pluginId) return null;
+    const offer = detailSlots.find((o) => o.pluginId === pluginId);
+    return (
+      <PluginPhoneView pluginId={pluginId} slot="email-detail-sidebar" onClose={panel.closePhone}>
+        <PluginIframeSlot key={pluginId} pluginId={pluginId} slot="email-detail-sidebar" extraProps={pluginDetailProps} fill={!!offer?.fill} hostShowsTitle />
+      </PluginPhoneView>
+    );
+  }
   return (
     <div className="contents" data-reader-side-panel="">
       {!sidebarCollapsed && (
@@ -145,6 +190,7 @@ export function PluginDetailPanel({ panel, extraProps, label }: {
             />
           )}
           <div
+            ref={panelRef}
             role="complementary"
             aria-label={panelLabelOf(detailSlots.map((o) => o.pluginId), label)}
             data-plugin-detail-panel={sidebarOverlay ? 'overlay' : 'docked'}
@@ -164,4 +210,45 @@ export function PluginDetailPanel({ panel, extraProps, label }: {
       )}
     </div>
   );
+}
+
+// ─── Phones: the entries in the reader's More panel ───────────────
+
+let readerPanelProps: Record<string, unknown> | null = null;
+const readerPanelListeners = new Set<() => void>();
+
+function usePublishReaderPanelProps(props: Record<string, unknown> | null) {
+  useEffect(() => {
+    if (!props) return;
+    readerPanelProps = props;
+    for (const listener of readerPanelListeners) listener();
+    return () => {
+      if (readerPanelProps !== props) return;
+      readerPanelProps = null;
+      for (const listener of readerPanelListeners) listener();
+    };
+  }, [props]);
+}
+
+const subscribeReaderPanelProps = (listener: () => void) => {
+  readerPanelListeners.add(listener);
+  return () => { readerPanelListeners.delete(listener); };
+};
+
+/**
+ * What the reader's panel frame gets while a phone shows a message whose
+ * plugins have a panel beside it, else null. The phone's More panel reads it
+ * itself and mounts ReaderPanelPhoneEntries only then, so a More panel
+ * without plugin panels draws no extra component.
+ */
+export function useReaderPanelPhoneProps(): Record<string, unknown> | null {
+  return useSyncExternalStore(subscribeReaderPanelProps, () => readerPanelProps, () => null);
+}
+
+/**
+ * One entry per plugin with a panel beside the message, for the phone's More
+ * panel: each opens that plugin's panel over the whole screen.
+ */
+export function ReaderPanelPhoneEntries({ props, onRan }: { props: Record<string, unknown>; onRan: () => void }) {
+  return <PluginPanelOpenEntries slot="email-detail-sidebar" props={props} variant="panel" onRan={onRan} />;
 }

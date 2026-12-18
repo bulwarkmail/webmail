@@ -304,6 +304,11 @@ export function createRedisStore(options: RedisStoreOptions): SharedStore {
     return {
       name,
       get,
+      async stamp(id: string) {
+        assertDocId(id);
+        const version = await call(() => client.hget(k.doc(name, id), 'v'));
+        return version ?? null;
+      },
       put,
       async update(id, fn, updateOpts = {}) {
         const retries = updateOpts.maxRetries ?? 10;

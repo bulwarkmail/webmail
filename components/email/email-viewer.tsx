@@ -67,7 +67,7 @@ import { useKeywordFormat } from "@/hooks/use-keyword-format";
 import { useAccountTags, useEmailTagScope } from "@/hooks/use-account-tags";
 import { getEmailTagIds, emailKeyFor } from "@/lib/thread-utils";
 import { extractListHeaders } from "@/lib/email-headers";
-import { emailToReadView } from "@/lib/plugin-projection";
+import { emailToReadView, readViewWith } from "@/lib/plugin-projection";
 import { ViewSourceDialog } from "./view-source-dialog";
 import { moveMenuIsEmpty, useMoveMenu } from "./move-target-list";
 import { useChooseMoveFolder } from "./move-to-dialog";
@@ -132,6 +132,7 @@ import { TeamAssigneeLine, useTeamActions } from "@/components/team-mailboxes/te
 
 import { CalendarInvitationBanner } from "./calendar-invitation-banner";
 import { ReadReceiptBanner } from "./read-receipt-banner";
+import { PluginReaderNotices, useReaderNoticesWanted } from "./plugin-reader-notices";
 import { useTour } from "@/components/tour/tour-provider";
 
 import { findCalendarAttachment } from "@/lib/calendar-invitation";
@@ -159,6 +160,7 @@ import { emailHooks } from "@/lib/plugin-hooks";
 import { emitThreadExpand } from "@/lib/plugin-thread-expand";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { gateAppLinkClick } from "@/lib/sidebar-app-links";
+import { useGatedPageLinks } from "@/hooks/use-gated-page-links";
 
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import { archiveInboxTarget } from "@/lib/archive-inbox";
@@ -180,6 +182,7 @@ import { useReaderContactCards } from "./use-reader-contact-cards";
 import { useReaderMenus } from "./use-reader-menus";
 import { useReaderConversationFolds } from "./use-reader-conversation-folds";
 import { renderReaderToolbarItems, renderReaderTopToolbar, useReaderToolbarOverflow, type ReaderToolbarProps, type ToolbarCompact } from "./reader-toolbar";
+import { noteMailContentPainted } from "@/lib/plugin-sandbox/start-gate";
 
 /** What a message from a file can't do: it is in no folder and has no address in the app. */
 const SAVED_FILE_OMIT: readonly MessageActionKey[] = [
@@ -722,6 +725,8 @@ export function EmailViewer({
   const hasHeaderOffers = usePluginSlotOffers('reader-header').length > 0;
   const hasBelowSubjectOffers = usePluginSlotOffers('reader-below-subject').length > 0;
   const hasAboveQuoteOffers = usePluginSlotOffers('reader-above-quote').length > 0;
+  // Plugins' host-drawn notices: mounted only while a plugin gives some.
+  const readerNoticesWanted = useReaderNoticesWanted();
   // One projected view per message for all plugin slots on it, built only
   // when a plugin is there to see it. A fresh object on every render made
   // each slot post its props to the plugin again and re-run shouldShow.
@@ -730,7 +735,7 @@ export function EmailViewer({
   // A message of another connected login (unified view, Pro tab): the host
   // reads parts only through the signed-in login, so plugins hear they can't.
   const pluginEmailView = useMemo(
-    () => (email && wantsPluginEmailView ? { ...emailToReadView(email), ...readability(blobClient === client) } : null),
+    () => (email && wantsPluginEmailView ? readViewWith(emailToReadView(email), readability(blobClient === client)) : null),
     [email, wantsPluginEmailView, blobClient, client],
   );
   // Reader frames learn the layout: the bar a plugin shows on phones has no
@@ -742,6 +747,8 @@ export function EmailViewer({
   // message; the body documents report changes a moment after they happen.
   const [bodySelection, setBodySelection] = useState<{ text: string }>(NO_BODY_SELECTION);
   useEffect(() => { setBodySelection(NO_BODY_SELECTION); }, [email?.id]);
+  // A page opened on a message: the plugins start once it is drawn (start-gate.ts).
+  useEffect(() => { if (email && !isLoading) noteMailContentPainted(); }, [email, isLoading]);
   const onBodySelection = useCallback((text: string) => {
     setBodySelection((prev) => (prev.text === text ? prev : (text ? { text } : NO_BODY_SELECTION)));
   }, []);
@@ -1022,7 +1029,7 @@ export function EmailViewer({
     onSaveToFiles: canSaveToFiles && !downloadsOff ? setSaveToFilesTarget : undefined,
     // The name only matters for a copy, and there are none to save.
     onRename: downloadsOff ? undefined : setRenameTarget,
-    pluginMenu: (attachment: EffectiveAttachment) => <AttachmentPluginMenu emailId={email?.id} attachment={attachment} className="p-2 rounded-md" />,
+    pluginMenu: (attachment: EffectiveAttachment) => <AttachmentPluginMenu emailId={email?.id} email={email} attachment={attachment} className="p-2 rounded-md" />,
     renderItem: (attachment: EffectiveAttachment, tile: (drag: AttachmentDragProps) => React.ReactNode) => (
       <DraggableAttachmentChip attachment={attachment} client={blobClient} accountId={blobAccountId} sourceAccountId={messageSource?.clientAccountId} sourceJmapAccountId={blobAccountId ?? messageSource?.accountId} enabled={!downloadsOff} downloadName={resolveAttachmentName(attachment)}>
         {(dragProps) => (<>
@@ -1205,6 +1212,8 @@ export function EmailViewer({
     () => ({ __html: plainBodyIsShown ? sanitizePlainTextRenderedHtml(effectiveEmailContent.html) : '' }),
     [effectiveEmailContent.html, plainBodyIsShown],
   );
+  // Its links meet the link check also from the browser's menu and a drag.
+  useGatedPageLinks(plainBodyEl, plainBodyHtml, email?.id);
   // onEmailContentRender: once per opened message, after its body is on
   // screen (the iframe has loaded an HTML body; a text body renders at once).
   const contentRenderedForRef = useRef<string | null>(null);
@@ -1417,9 +1426,10 @@ export function EmailViewer({
   // The plugin side panel. One element in the same place whatever the viewer
   // shows (a message, the next one loading, none), so its frame lives on while
   // the user reads on instead of starting over with every message. Its button
-  // is always at the end of the toolbar row above it.
-  const sidePanel = hasDetailSidebar && !detailPanel.isMobile
-    ? <PluginDetailPanel panel={detailPanel} extraProps={pluginDetailProps} label={t('plugin_panel')} />
+  // is always at the end of the toolbar row above it. On a phone it is one
+  // plugin's panel over the whole screen, opened from the More panel.
+  const sidePanel = hasDetailSidebar
+    ?<PluginDetailPanel panel={detailPanel} extraProps={pluginDetailProps} label={t('plugin_panel')} />
     : null;
   // `top` is the row above the message row; by default the one holding only
   // the panel button (none without a panel or on a phone).
@@ -1847,6 +1857,7 @@ export function EmailViewer({
         {phishingMarked && <PhishingMarkBanner />}
 
         <PluginSlot name="email-banner" extraProps={pluginEmailProps} />
+        {readerNoticesWanted && <PluginReaderNotices email={email} />}
 
         {/* === ATTACHMENTS: under the header and its security warnings,
             above the other notices (remote content, invitations, drafts)

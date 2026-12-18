@@ -1,5 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { extractText } from '@/lib/attachment-text';
+import { MAX_HTML_CHARS } from '@/lib/attachment-text/plain';
+
+// The HTML cap, lowered from 5 million characters: reading that many takes seconds.
+// Every other input here stays under it.
+vi.mock('@/lib/attachment-text/plain', async (original) => ({
+  ...(await original<typeof import('@/lib/attachment-text/plain')>()),
+  MAX_HTML_CHARS: 500_000,
+}));
 
 // HTML and calendar files: reading takes time in step with the file, and an
 // event is described by its own properties only.
@@ -28,9 +36,9 @@ describe('HTML', () => {
     expect(out.text).toBe('Body');
   });
 
-  it('reads at most 5 million characters of HTML, and says so', async () => {
+  it('reads HTML only up to its cap, and says so', async () => {
     // Little text, a lot of source: only the cap can make this truncated.
-    const out = await extractText(text(`<p>Body</p><!--${'x'.repeat(5_100_000)}-->`), { name: 'huge.html' });
+    const out = await extractText(text(`<p>Body</p><!--${'x'.repeat(MAX_HTML_CHARS + 100_000)}-->`), { name: 'huge.html' });
     expect(out).toMatchObject({ status: 'ok', text: 'Body', truncated: true });
   });
 });

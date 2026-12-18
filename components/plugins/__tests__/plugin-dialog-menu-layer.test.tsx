@@ -21,6 +21,9 @@ vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Webmail' })
 
 const plugins = new Map<string, InstalledPlugin>();
 vi.mock('@/lib/plugin-sandbox/registry', () => ({
+  // The phone panel views beside the dialogs ask which plugins offer panels: none here.
+  subscribe: () => () => {},
+  offersForSlot: ((none: never[]) => () => none)([]),
   get: (id: string) => {
     const plugin = plugins.get(id);
     return plugin && {

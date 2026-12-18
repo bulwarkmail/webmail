@@ -109,7 +109,7 @@ export function PluginPageApp({ linkSegments = [] }: PluginPageAppProps) {
   if (available) {
     content = (
       <div className={cn("flex-1 min-h-0", fillsPage ? "flex flex-col overflow-hidden" : "overflow-y-auto")} data-plugin-page={`${pluginId}/${pageId}`}>
-        <PluginIframeSlot key={`${pluginId}/${pageId}`} pluginId={pluginId} slot="app-page" extraProps={extraProps} fill={fillsPage} />
+        <PluginIframeSlot key={`${pluginId}/${pageId}`} pluginId={pluginId} slot="app-page" extraProps={extraProps} fill={fillsPage} heightKey={pageId} hostShowsTitle={isMobile && !isEmbedded} />
       </div>
     );
   } else if (!pluginsReady) {

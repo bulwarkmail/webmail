@@ -170,7 +170,6 @@ describe('an address with a view (#1727)', () => {
   const views = ['month', 'week', 'day', 'agenda'] as const;
   describe.each([
     ['a stored view', 'week'],
-    ['another stored view', 'month'],
     ['no stored view', null],
   ] as const)('on a direct load with %s', (_label, stored) => {
     it.each(views)('opens /calendar/%s/<date> in that view and keeps it in the address', async (view) => {

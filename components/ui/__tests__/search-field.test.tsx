@@ -14,11 +14,4 @@ describe('SearchField', () => {
     fireEvent.change(field, { target: { value: 'x' } });
     expect(onChange).toHaveBeenCalled();
   });
-
-  it('sits in a relative box unless told otherwise', () => {
-    const { container, rerender } = render(<SearchField label="Find" />);
-    expect((container.firstChild as HTMLElement).className).toBe('relative');
-    rerender(<SearchField label="Find" wrapperClassName="relative mb-2" />);
-    expect((container.firstChild as HTMLElement).className).toBe('relative mb-2');
-  });
 });

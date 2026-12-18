@@ -135,9 +135,9 @@ describe('message-bulk-actions', () => {
     render(<EmailList emails={emails} />);
 
     const button = screen.getByRole('button', { name: 'Make tasks' });
-    // In the toolbar that holds the app's own batch buttons.
-    const toolbar = screen.getByText('batch_actions.clear_selection', { selector: 'button' }).parentElement!;
-    expect(toolbar).toContainElement(button);
+    // In the bar that holds the app's own batch buttons.
+    const bar = screen.getByText('batch_actions.clear_selection', { selector: 'button' }).closest('[data-batch-bar]')!;
+    expect(bar).toContainElement(button);
     await act(async () => { fireEvent.click(button); });
     expect(dispatch).toHaveBeenCalledWith('tasks', 'message-bulk-actions', 'make', { emailIds: ['a', 'c'] });
   });
@@ -155,17 +155,16 @@ describe('message-bulk-actions', () => {
     expect(screen.queryByRole('button', { name: 'Make tasks' })).toBeNull();
   });
 
-  it('puts them behind one "more" button when the list is narrow', async () => {
-    // The list next to an open folder sidebar, or on a phone.
-    class NarrowObserver {
-      constructor(private cb: ResizeObserverCallback) {}
-      observe(el: Element) {
-        this.cb([{ target: el, contentRect: { width: 384, height: 48 } } as unknown as ResizeObserverEntry], this as unknown as ResizeObserver);
-      }
-      unobserve() {}
-      disconnect() {}
-    }
-    vi.stubGlobal('ResizeObserver', NarrowObserver);
+  it("folds the buttons that don't fit into the bar's ⋮, at its end", async () => {
+    // The list next to an open folder sidebar, or on a phone: room for one button.
+    const spies = [
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.getAttribute('data-plugin-actions') === 'message-bulk-actions' ? 40 : 0;
+      }),
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.hasAttribute('data-plugin-action-key') ? 32 : 0;
+      }),
+    ];
     try {
       const emails = [mail('a'), mail('b')];
       useEmailStore.setState({ emails, selectedEmailKeys: new Set(['a', 'b']) });
@@ -175,18 +174,19 @@ describe('message-bulk-actions', () => {
       ]));
       render(<EmailList emails={emails} />);
 
-      expect(screen.queryByRole('button', { name: 'Make tasks' })).toBeNull();
-      // "Clear selection" keeps its name for screen readers but drops the text.
-      const clear = screen.getByRole('button', { name: 'batch_actions.clear_selection' });
-      expect(clear).not.toHaveTextContent('batch_actions.clear_selection');
+      expect(screen.getByRole('button', { name: 'Make tasks' })).toBeVisible();
+      expect(document.querySelector('[data-plugin-action-key="tasks:more"]')).not.toBeVisible();
+      // One menu: no second "more" button for the plugins.
+      expect(document.querySelector('[data-plugin-actions-overflow], [data-plugin-fold-more]')).toBeNull();
 
-      fireEvent.click(screen.getByRole('button', { name: 'more_actions' }));
-      const item = await screen.findByRole('menuitem', { name: 'Make tasks' });
-      expect(screen.getByRole('menuitem', { name: 'Remind me' })).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('batch-more'));
+      const section = await screen.findByRole('group', { name: 'section' });
+      const item = within(section).getByRole('menuitem', { name: 'Remind me' });
+      expect(within(section).queryByRole('menuitem', { name: 'Make tasks' })).toBeNull();
       await act(async () => { fireEvent.click(item); });
-      expect(dispatch).toHaveBeenCalledWith('tasks', 'message-bulk-actions', 'make', { emailIds: ['a', 'b'] });
+      expect(dispatch).toHaveBeenCalledWith('tasks', 'message-bulk-actions', 'more', { emailIds: ['a', 'b'] });
     } finally {
-      vi.unstubAllGlobals();
+      spies.forEach((spy) => spy.mockRestore());
     }
   });
 

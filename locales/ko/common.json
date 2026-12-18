@@ -586,6 +586,10 @@
       "position": "{more, select, yes {{pages}페이지 이상 중 {page}페이지} other {{pages}페이지 중 {page}페이지}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "이전 카테고리",
+    "later": "더 많은 카테고리"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, other {대화 #개 선택됨}}",
     "search_count": "{conversations, plural, other {대화 #개}} ({messages, plural, other {메시지 #개}})",
@@ -7139,6 +7143,8 @@
       "toast_removed": "{name}을(를) 삭제했어요",
       "toast_forced": "관리자가 {name}을(를) 항상 켜 두도록 설정했어요",
       "toast_approval_requested": "{name}이(가) 관리자의 승인을 기다리고 있어요",
+      "toast_approved": "관리자가 {name}을(를) 승인했습니다. 사용하려면 켜세요.",
+      "toast_approved_turn_on": "켜기",
       "empty_title": "아직 플러그인이 없어요",
       "empty_admin": "관리자가 추가한 플러그인이 없어요.",
       "empty_uploads": "ZIP 파일에서 플러그인을 설치해 시작해 보세요.",
@@ -7179,7 +7185,11 @@
       "forward_remove": "삭제",
       "forward_remove_label": "{address}(으)로 전달 중지",
       "disconnect": "연결 해제",
-      "disconnect_failed": "{label} 연결을 해제하지 못했어요"
+      "disconnect_failed": "{label} 연결을 해제하지 못했어요",
+      "install_needs_version": "이 플러그인에는 Bulwark {required} 이상이 필요해요. 현재는 Bulwark {current}예요. 관리자에게 업데이트를 요청하거나 플러그인의 이전 버전을 설치하세요.",
+      "install_storage": "이 브라우저에 플러그인을 저장하지 못했어요({details}). 저장 공간을 확보하거나 이 사이트의 데이터 저장을 허용한 뒤 다시 시도하세요.",
+      "toast_updated": "{name}을(를) {version}(으)로 업데이트했어요",
+      "toast_updated_off": "{name} {version}을(를) 설치했지만 꺼진 상태로 둬요. 요청한 권한을 허용하려면 켜세요."
     },
     "consent": {
       "title": "{name}에 이 권한을 허용할까요?",
@@ -7187,7 +7197,9 @@
       "high_risk_note": "표시된 항목은 플러그인이 메일 내용에 접근하거나 데이터를 외부로 보낼 수 있게 해요. 신뢰하는 플러그인에만 허용하세요.",
       "revoke_hint": "언제든지 설정에서 플러그인을 끄거나 삭제할 수 있어요.",
       "deny": "허용 안 함",
-      "allow": "허용"
+      "allow": "허용",
+      "update_title": "{name} {version}이(가) 권한을 더 요청해요",
+      "update_intro": "새 버전에는 아래 권한도 필요해요. 허용하지 않으면 켤 때까지 꺼져 있어요."
     },
     "permissions": {
       "none": "특별한 권한이 필요하지 않아요.",
@@ -7339,6 +7351,10 @@
       "http_post": {
         "title": "나 대신 웹메일 서버 사용",
         "body": "내 로그인 정보로 다음 서버 엔드포인트를 호출할 수 있어요:"
+      },
+      "translate": {
+        "title": "이 서버를 통해 텍스트 번역",
+        "body": "번역하는 메시지의 텍스트를 관리자가 이 서버에 설정한 번역 서비스로 보냅니다."
       },
       "http_fetch": {
         "title": "다른 웹사이트에 연결",
@@ -7496,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "플러그인 {name}에서",
+      "together_title": "이 메시지를 보낼까요?",
+      "together_send": "보내기",
       "ok": "확인",
       "submit": "제출",
       "confirm": "확인",
@@ -7504,6 +7522,7 @@
       "turn_off": "{name} 끄기",
       "plugin_menu": "{name} 옵션",
       "password_note": "이 양식은 웹메일이 아니라 플러그인 {name}에서 표시한 것입니다. 이 플러그인을 신뢰할 때만 비밀번호를 입력하세요.",
+      "validate_failed": "플러그인이 확인하지 못했습니다. 다시 시도하세요.",
       "toast_auto_disabled": "{name}이(가) 계속 실패해서 꺼졌습니다."
     },
     "connect": {
@@ -7536,6 +7555,10 @@
       "error_server": "서버 주소를 입력하세요. 예: https://cloud.example.com",
       "error_save": "저장하지 못했어요: {error}"
     }
+  },
+  "plugin_actions": {
+    "section": "플러그인 작업",
+    "not_ready": "{name}이(가) 아직 준비되지 않았습니다. 잠시 후 다시 시도하세요."
   },
   "send_guards": {
     "not_running": "보내지 않았습니다. 조직에서 요구하는 검사가 실행되고 있지 않습니다. 잠시 후 다시 시도하세요.",
@@ -7629,6 +7652,35 @@
     "not_available_description": "이 페이지를 추가한 플러그인이 꺼져 있거나 더 이상 설치되어 있지 않습니다.",
     "back_to_mail": "메일로 돌아가기"
   },
+  "plugin_frames": {
+    "could_not_show": "{name}을(를) 표시할 수 없습니다",
+    "retry": "다시 시도",
+    "frame_name": "{name}: {what}",
+    "banner": "배너",
+    "message_banner": "메시지 배너",
+    "message_footer": "메시지 아래",
+    "list_banner": "메시지 목록 위",
+    "empty_list": "빈 메시지 목록",
+    "panel": "사이드 패널",
+    "page": "페이지",
+    "dialog": "대화 상자",
+    "notice": "알림",
+    "sidebar": "사이드바",
+    "toolbar": "도구 모음",
+    "composer": "메일 쓰기",
+    "message_details": "메시지 세부 정보",
+    "menu": "메뉴",
+    "event": "일정",
+    "contact": "연락처",
+    "tasks": "할 일",
+    "file_preview": "파일 미리 보기",
+    "settings": "설정",
+    "admin": "관리"
+  },
+  "plugin_views": {
+    "back": "뒤로",
+    "selection_actions": "선택 항목 작업"
+  },
   "plugin_surfaces": {
     "dropdown_list": "플러그인 {name}의 목록",
     "dropdown_list_labelled": "{label}, 플러그인 {name}의 목록",
@@ -7636,6 +7688,11 @@
     "banners_more": "배너 더 보기 ({count}): {names}",
     "banners_fewer": "배너 접기",
     "opened_by_plugin": "플러그인 {name}이(가) 열었습니다"
+  },
+  "plugin_data_surfaces": {
+    "dismiss": "닫기",
+    "copied": "복사됨",
+    "copy_failed": "클립보드에 복사하지 못했습니다. 다시 시도하세요."
   },
   "command_palette": {
     "title": "명령 팔레트",
@@ -8880,6 +8937,52 @@
   "selectionView": {
     "starred": "별표를 추가했습니다",
     "unstarred": "별표를 삭제했습니다"
+  },
+  "plugin_fields": {
+    "error_required": "이 항목을 입력하세요. 이 설정은 비워 둘 수 없습니다.",
+    "error_required_list": "항목을 하나 이상 추가하세요.",
+    "error_number_range": "{min}에서 {max} 사이의 숫자를 입력하세요.",
+    "error_number_min": "{min} 이상의 숫자를 입력하세요.",
+    "error_number_max": "{max} 이하의 숫자를 입력하세요.",
+    "error_number": "숫자를 입력하세요.",
+    "error_step": "{step} 단위로 숫자를 입력하세요.",
+    "error_email": "\"{entry}\"은(는) 이메일 주소가 아닙니다. name@example.org 형식으로 쓰세요.",
+    "error_domain": "\"{entry}\"은(는) 도메인이 아닙니다. https:// 나 경로 없이 example.org 형식으로 쓰세요.",
+    "error_entry_custom": "\"{entry}\": {message}",
+    "error_entry_pattern_example": "\"{entry}\"이(가) 예상한 형식이 아닙니다. {example} 형식으로 쓰세요.",
+    "error_entry_pattern": "\"{entry}\"이(가) 예상한 형식이 아닙니다. 필요한 내용은 설명에 있습니다.",
+    "error_pattern_example": "예상한 형식이 아닙니다. {example} 형식으로 쓰세요.",
+    "error_pattern": "예상한 형식이 아닙니다. 필요한 내용은 설명에 있습니다.",
+    "learn_more": "자세히 알아보기",
+    "help_label": "\"{label}\" 자세히",
+    "saved": "저장됨",
+    "choose": "선택",
+    "remove_entry": "{entry} 삭제",
+    "secret_stored": "저장되었습니다. 바꾸려면 새로 입력하세요.",
+    "show_secret": "표시",
+    "hide_secret": "숨기기"
+  },
+  "plugin_page": {
+    "open": "{name} 열기",
+    "details": "세부 정보",
+    "version": "버전",
+    "made_by": "만든 이: {author}",
+    "source": "출처",
+    "reset": "설정 초기화",
+    "reset_description": "이 페이지의 모든 설정을 플러그인의 처음 상태로 되돌립니다.",
+    "reset_button": "초기화",
+    "reset_title": "{name}의 설정을 초기화할까요?",
+    "reset_message": "이 플러그인의 모든 설정이 기본값으로 돌아갑니다. 플러그인이 저장한 데이터는 남습니다.",
+    "reset_done": "{name}의 설정을 초기화했습니다",
+    "remove": "플러그인 제거"
+  },
+  "plugin_safety": {
+    "section_title": "{id}의 규칙",
+    "section_description": "여기에 설치되지 않은 플러그인이 추가한 규칙입니다. 여전히 메일에 적용됩니다.",
+    "section_remove": "제거",
+    "section_removed": "{id}의 규칙을 제거했습니다",
+    "notice_label": "{title}, {plugin}에서",
+    "uninstall_starts_once": "{name}이(가) 꺼져 있습니다. 계정에 설정한 것을 제거하기 위해, 허용한 권한으로 한 번 더 실행됩니다."
   },
   "impersonation": {
     "return_notice": "사용자 가장으로 {mailbox}을(를) 열었습니다.",

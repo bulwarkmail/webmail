@@ -40,16 +40,6 @@ describe('useKeywordFormat', () => {
       expect(result.current.tagColor('archive')).toBe(KEYWORD_PALETTE['red-dark']);
     });
 
-    it('gives a keyword it has no definition for a hue of its own', () => {
-      // Set on the message by another client, applied by a server-side filter,
-      // or its tag was deleted here. One shared grey made every such tag look
-      // alike, which is when telling them apart matters most.
-      const { result } = renderHook(() => useKeywordFormat());
-
-      expect(result.current.tagColor('never-heard-of-it'))
-        .toBe(KEYWORD_PALETTE[suggestKeywordColor('never-heard-of-it')]);
-    });
-
     it('matches the colour the settings screen would propose for that tag', () => {
       // Adopting a discovered tag must not make its colour jump.
       const { result } = renderHook(() => useKeywordFormat());
@@ -57,13 +47,6 @@ describe('useKeywordFormat', () => {
       for (const id of ['netflix', 'humb', 'ebay']) {
         expect(result.current.tagColor(id)).toBe(KEYWORD_PALETTE[suggestKeywordColor(id)]);
       }
-    });
-
-    it('keeps an undefined tag on the same hue across renders', () => {
-      const a = renderHook(() => useKeywordFormat());
-      const b = renderHook(() => useKeywordFormat());
-
-      expect(a.result.current.tagColor('humb')).toBe(b.result.current.tagColor('humb'));
     });
 
     it('spreads undefined tags over several hues', () => {
@@ -122,14 +105,6 @@ describe('useKeywordFormat', () => {
         'work/clients',
         'archive',
       ]);
-    });
-
-    it('is stable however the keywords happen to arrive', () => {
-      const { result } = renderHook(() => useKeywordFormat());
-      const expected = ['work', 'work/clients', 'archive'];
-
-      expect(result.current.sortTagIds(['work', 'archive', 'work/clients'])).toEqual(expected);
-      expect(result.current.sortTagIds(['archive', 'work', 'work/clients'])).toEqual(expected);
     });
 
     it('follows a reordering of the settings list', () => {

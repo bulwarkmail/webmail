@@ -14,6 +14,7 @@ vi.mock('next-intl', () => ({
 
 const plugins = new Map<string, InstalledPlugin>();
 vi.mock('@/lib/plugin-sandbox/registry', () => ({
+  subscribe: () => () => {},
   get: (id: string) => {
     const plugin = plugins.get(id);
     return plugin && {
@@ -39,6 +40,7 @@ vi.mock('@/lib/plugin-sandbox/host-theme', () => ({ snapshotHostTheme: () => ({}
 
 import { PluginIframeSlot } from '@/components/plugins/plugin-iframe-slot';
 import { usePluginStore } from '@/stores/plugin-store';
+import { useUIStore } from '@/stores/ui-store';
 
 const disablePlugin = vi.fn();
 
@@ -97,6 +99,23 @@ describe('the host\'s control beside a plugin\'s top banner', () => {
     // With no menu, the name itself shows at every width.
     expect(note.textContent).toBe('Calendar agenda');
     expect(note.querySelector('.hidden')).toBeNull();
+  });
+
+  it('on a phone leaves the banner the width: the plugin mark alone, its menu naming the plugin', async () => {
+    useUIStore.setState({ isMobile: true, isCompact: false });
+    try {
+      install({ forceEnabled: true });
+      await mount('app-top-banner', 40);
+      // No name beside the banner, also for a plugin the administrator keeps on.
+      const chip = screen.getByRole('button', { name: 'from_plugin Calendar agenda' });
+      expect(chip.textContent).toBe('');
+      fireEvent.click(chip);
+      expect(screen.getByRole('menu').querySelector('[data-context-menu-header]')?.textContent).toBe('from_plugin Calendar agenda');
+      // The administrator keeps it on: nothing to turn off.
+      expect(screen.queryByRole('menuitem', { name: /turn_off/ })).toBeNull();
+    } finally {
+      useUIStore.setState({ isMobile: false, isCompact: false });
+    }
   });
 
   it('names the plugin beside a banner that shows nothing too', async () => {

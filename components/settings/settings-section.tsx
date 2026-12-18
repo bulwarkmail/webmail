@@ -310,7 +310,7 @@ export function SettingsSection({ title, description, children, advanced, id, te
 
 interface SettingItemProps {
   label: string;
-  description?: string;
+  description?: ReactNode;
   children: ReactNode;
   locked?: boolean;
   /** Hidden until the Advanced switch is on. */
@@ -323,6 +323,8 @@ interface SettingItemProps {
    * row's control keeps the label alone as its name.
    */
   term?: GlossaryId;
+  /** Beside the label, after the term's button: an info button of the row's own. */
+  info?: ReactNode;
 }
 
 /** A field that has a name of its own: aria-label, aria-labelledby or a <label>. */
@@ -332,7 +334,7 @@ function hasOwnName(el: HTMLElement): boolean {
   return !!el.id && !!el.ownerDocument.querySelector(`label[for="${CSS.escape(el.id)}"]`);
 }
 
-export function SettingItem({ label, description, children, locked, advanced, nested, term }: SettingItemProps) {
+export function SettingItem({ label, description, children, locked, advanced, nested, term, info }: SettingItemProps) {
   const labelId = useId();
   const { visible, marker } = useAdvancedVisibility(advanced);
   // A row with one text field, select or textarea and nothing naming it
@@ -368,6 +370,7 @@ export function SettingItem({ label, description, children, locked, advanced, ne
         <div className="flex items-center gap-1.5">
           <label id={labelId} className="text-sm font-medium text-foreground">{label}</label>
           {term && <TermInfo id={term} />}
+          {info}
           {advanced && <AdvancedBadge />}
         </div>
         {description && (

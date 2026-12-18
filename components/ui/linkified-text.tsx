@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { useGatedPageLinks } from "@/hooks/use-gated-page-links";
 import { sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
 import { plainTextToSafeHtml } from "@/lib/email-text";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
@@ -33,5 +34,9 @@ export function LinkifiedText({ text, className }: LinkifiedTextProps) {
     [text],
   );
 
-  return <span className={className} onClick={gateLinkClick} onAuxClick={gateLinkClick} dangerouslySetInnerHTML={{ __html: html }} />;
+  // The browser's own menu and dragging meet the check too (gatePageLinks).
+  const [root, setRoot] = useState<HTMLSpanElement | null>(null);
+  useGatedPageLinks(root, html);
+
+  return <span ref={setRoot} className={className} onClick={gateLinkClick} onAuxClick={gateLinkClick} dangerouslySetInnerHTML={{ __html: html }} />;
 }

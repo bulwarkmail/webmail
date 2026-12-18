@@ -586,6 +586,10 @@
       "position": "{more, select, yes {第 {page} 頁，共 {pages} 頁或更多} other {第 {page} 頁，共 {pages} 頁}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "上一組分類",
+    "later": "更多分類"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, other {已選取 # 個對話串}}",
     "search_count": "{conversations, plural, other {# 個對話串}}（{messages, plural, other {# 封郵件}}）",
@@ -7139,6 +7143,8 @@
       "toast_removed": "{name} 已移除",
       "toast_forced": "管理員要求 {name} 保持開啟",
       "toast_approval_requested": "{name} 正在等待管理員核准",
+      "toast_approved": "管理員已核准 {name}。開啟即可使用。",
+      "toast_approved_turn_on": "開啟",
       "empty_title": "尚無外掛程式",
       "empty_admin": "管理員尚未新增任何外掛程式。",
       "empty_uploads": "從 ZIP 檔案安裝外掛程式即可開始使用。",
@@ -7179,7 +7185,11 @@
       "forward_remove": "移除",
       "forward_remove_label": "停止轉寄到 {address}",
       "disconnect": "中斷連線",
-      "disconnect_failed": "無法中斷 {label} 的連線"
+      "disconnect_failed": "無法中斷 {label} 的連線",
+      "install_needs_version": "此外掛程式需要 Bulwark {required} 或更新版本。目前是 Bulwark {current}：請管理員更新，或安裝此外掛程式的舊版本。",
+      "install_storage": "此瀏覽器無法儲存外掛程式（{details}）。請釋出空間或允許此網站儲存資料，然後再試一次。",
+      "toast_updated": "{name} 已更新至 {version}",
+      "toast_updated_off": "{name} {version} 已安裝，但維持關閉。開啟它以允許它要求的權限。"
     },
     "consent": {
       "title": "要允許 {name} 執行這些動作嗎？",
@@ -7187,7 +7197,9 @@
       "high_risk_note": "標示的項目會讓外掛程式存取您的郵件內容，或將資料傳送到其他地方。請只對您信任的外掛程式允許。",
       "revoke_hint": "您隨時可以在設定中關閉或移除此外掛程式。",
       "deny": "不允許",
-      "allow": "允許"
+      "allow": "允許",
+      "update_title": "{name} {version} 要求更多權限",
+      "update_intro": "新版本還需要以下權限。若不允許，在你開啟之前它會維持關閉。"
     },
     "permissions": {
       "none": "不需要特殊權限。",
@@ -7339,6 +7351,10 @@
       "http_post": {
         "title": "代表您使用網頁郵件伺服器",
         "body": "使用您的登入資訊呼叫下列伺服器端點："
+      },
+      "translate": {
+        "title": "透過此伺服器翻譯文字",
+        "body": "將你翻譯的郵件文字傳送到管理員為此伺服器設定的翻譯服務。"
       },
       "http_fetch": {
         "title": "連線到其他網站",
@@ -7496,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "來自外掛程式 {name}",
+      "together_title": "要寄出這封郵件嗎？",
+      "together_send": "寄出",
       "ok": "確定",
       "submit": "送出",
       "confirm": "確認",
@@ -7504,6 +7522,7 @@
       "turn_off": "關閉 {name}",
       "plugin_menu": "{name} 選項",
       "password_note": "此表單來自外掛程式 {name}，而不是網頁郵件。只有在您信任此外掛程式時才輸入密碼。",
+      "validate_failed": "外掛無法檢查此內容。請再試一次。",
       "toast_auto_disabled": "{name} 因反覆出錯已被關閉。"
     },
     "connect": {
@@ -7536,6 +7555,10 @@
       "error_server": "請輸入伺服器位址，例如 https://cloud.example.com",
       "error_save": "無法儲存：{error}"
     }
+  },
+  "plugin_actions": {
+    "section": "外掛程式動作",
+    "not_ready": "{name} 尚未就緒，請稍後再試。"
   },
   "send_guards": {
     "not_running": "未傳送。貴組織要求的一項檢查目前未執行。請稍後再試。",
@@ -7629,6 +7652,35 @@
     "not_available_description": "新增此頁面的外掛程式已關閉或已不再安裝。",
     "back_to_mail": "回到郵件"
   },
+  "plugin_frames": {
+    "could_not_show": "無法顯示 {name}",
+    "retry": "重試",
+    "frame_name": "{name}：{what}",
+    "banner": "橫幅",
+    "message_banner": "郵件橫幅",
+    "message_footer": "郵件下方",
+    "list_banner": "郵件清單上方",
+    "empty_list": "空的郵件清單",
+    "panel": "側邊面板",
+    "page": "頁面",
+    "dialog": "對話方塊",
+    "notice": "通知",
+    "sidebar": "側邊欄",
+    "toolbar": "工具列",
+    "composer": "撰寫",
+    "message_details": "郵件詳細資料",
+    "menu": "選單",
+    "event": "行程",
+    "contact": "聯絡人",
+    "tasks": "工作",
+    "file_preview": "檔案預覽",
+    "settings": "設定",
+    "admin": "管理"
+  },
+  "plugin_views": {
+    "back": "返回",
+    "selection_actions": "選取內容動作"
+  },
   "plugin_surfaces": {
     "dropdown_list": "來自外掛程式 {name} 的清單",
     "dropdown_list_labelled": "{label},來自外掛程式 {name} 的清單",
@@ -7636,6 +7688,11 @@
     "banners_more": "更多橫幅（{count}）：{names}",
     "banners_fewer": "收起橫幅",
     "opened_by_plugin": "由外掛程式 {name} 開啟"
+  },
+  "plugin_data_surfaces": {
+    "dismiss": "關閉",
+    "copied": "已複製",
+    "copy_failed": "無法複製到剪貼簿。請再試一次。"
   },
   "command_palette": {
     "title": "命令面板",
@@ -8880,6 +8937,52 @@
   "selectionView": {
     "starred": "已加星號",
     "unstarred": "已移除星號"
+  },
+  "plugin_fields": {
+    "error_required": "請填寫此欄。此設定不能空白。",
+    "error_required_list": "請至少新增一項。",
+    "error_number_range": "請輸入 {min} 到 {max} 之間的數字。",
+    "error_number_min": "請輸入不小於 {min} 的數字。",
+    "error_number_max": "請輸入不大於 {max} 的數字。",
+    "error_number": "請輸入數字。",
+    "error_step": "請輸入以 {step} 為間隔的數字。",
+    "error_email": "「{entry}」不是電子郵件地址。請寫成 name@example.org 的形式。",
+    "error_domain": "「{entry}」不是網域。請寫成 example.org 的形式，不含 https:// 或路徑。",
+    "error_entry_custom": "「{entry}」：{message}",
+    "error_entry_pattern_example": "「{entry}」的格式不符。請寫成 {example} 的形式。",
+    "error_entry_pattern": "「{entry}」的格式不符。說明中寫有需求。",
+    "error_pattern_example": "格式不符。請寫成 {example} 的形式。",
+    "error_pattern": "格式不符。說明中寫有需求。",
+    "learn_more": "了解更多",
+    "help_label": "關於「{label}」",
+    "saved": "已儲存",
+    "choose": "請選擇",
+    "remove_entry": "移除 {entry}",
+    "secret_stored": "已儲存。輸入新值即可取代。",
+    "show_secret": "顯示",
+    "hide_secret": "隱藏"
+  },
+  "plugin_page": {
+    "open": "開啟 {name}",
+    "details": "詳細資料",
+    "version": "版本",
+    "made_by": "作者：{author}",
+    "source": "來源",
+    "reset": "重設設定",
+    "reset_description": "將此頁的所有設定恢復為外掛的初始狀態。",
+    "reset_button": "重設",
+    "reset_title": "要重設 {name} 的設定嗎？",
+    "reset_message": "此外掛的每項設定都會恢復為預設值。外掛儲存的資料會保留。",
+    "reset_done": "已重設 {name} 的設定",
+    "remove": "移除外掛"
+  },
+  "plugin_safety": {
+    "section_title": "來自 {id} 的規則",
+    "section_description": "由此處未安裝的外掛程式新增，仍會套用到你的郵件。",
+    "section_remove": "移除",
+    "section_removed": "已移除來自 {id} 的規則",
+    "notice_label": "{title}，來自 {plugin}",
+    "uninstall_starts_once": "{name} 已關閉。它會以你授予的權限再啟動一次，以移除它在你帳戶中設定的內容。"
   },
   "impersonation": {
     "return_notice": "你透過模擬登入開啟了 {mailbox}。",

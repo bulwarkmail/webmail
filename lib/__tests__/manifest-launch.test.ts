@@ -41,7 +41,6 @@ type Manifest = {
   shortcuts: Array<{ name: string; url: string; icons: Array<{ src: string }> }>;
   file_handlers: Array<{ action: string; accept: Record<string, string[]> }>;
   share_target: { action: string; method: string; enctype: string; params: Record<string, unknown> };
-  protocol_handlers: Array<{ protocol: string; url: string }>;
 };
 
 async function load(): Promise<Manifest> {
@@ -120,10 +119,6 @@ describe('manifest launch fields', () => {
     expect(m.shortcuts[0].icons[0].src).toBe('/api/pwa-icon/192');
     expect(m.file_handlers).toHaveLength(3);
     expect(m.share_target.action).toBe('/protocol/share');
-  });
-
-  it('leaves the protocol handlers as they are', async () => {
-    expect((await load()).protocol_handlers.map((h) => h.url)).toEqual(['/protocol/mailto?url=%s', '/protocol/webcal?url=%s']);
   });
 });
 

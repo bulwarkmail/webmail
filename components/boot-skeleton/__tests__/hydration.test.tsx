@@ -23,8 +23,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('page skeletons hydrate without a mismatch', () => {
-  it.each(SURFACES)('%s', async (surface) => {
+describe('page skeletons', () => {
+  // One test per surface: the big ones take a while to draw and parse.
+  it.each(SURFACES)('%s hydrates without a mismatch, with one status message, busy, and nothing focusable', async (surface) => {
     const element = <RouteSkeleton surface={surface} label="Loading..." labels={LABELS} />;
     const html = renderToString(element);
     expect(html).toContain(`data-boot-skeleton="${surface}"`);
@@ -40,11 +41,7 @@ describe('page skeletons hydrate without a mismatch', () => {
     consoleError.mockRestore();
     expect(errors).toEqual([]);
     expect(container.innerHTML).toBe(html);
-  });
 
-  it.each(SURFACES)('%s: one status message, busy, and nothing focusable', (surface) => {
-    const container = document.createElement('div');
-    container.innerHTML = renderToString(<RouteSkeleton surface={surface} label="Loading..." labels={LABELS} />);
     // A signed-in page also carries the login card for signed-out visitors,
     // hidden by CSS; count per region.
     for (const region of container.querySelectorAll('[data-boot-skeleton]')) {

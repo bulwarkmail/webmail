@@ -64,13 +64,6 @@ describe('withBasePath — asset-URL fallbacks under a subpath', () => {
     expect(getPathPrefix()).toBe('/webmail');
     expect(withBasePath(DEFAULT_FAVICON)).toBe('/webmail/branding/Bulwark_Favicon.svg');
   });
-
-  it('getPathPrefix reports the static base path on the server (no window needed)', async () => {
-    const { getPathPrefix } = await loadNav('/webmail');
-    // SSR consumers (layout.tsx favicon metadata, manifest.ts) rely on this
-    // resolving from the build-time constant rather than window.location.
-    expect(getPathPrefix()).toBe('/webmail');
-  });
 });
 
 describe('toRouterPath — router.push paths under a subpath', () => {

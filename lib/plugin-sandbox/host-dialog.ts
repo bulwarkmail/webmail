@@ -21,10 +21,22 @@ export interface PromptField {
 }
 
 /**
- * confirm/alert resolve to a boolean; prompt resolves to a name→value map on
- * submit, or `null` when cancelled.
+ * confirm/alert resolve to a boolean (with a checkbox: a DialogChoice);
+ * prompt resolves to a name→value map on submit, or `null` when cancelled.
  */
-export type DialogResult = boolean | Record<string, string> | null;
+export type DialogResult = boolean | DialogChoice | Record<string, string> | null;
+
+/** A confirm or alert with a checkbox: which button, and the box's state. */
+export interface DialogChoice {
+  confirmed: boolean;
+  checked: boolean;
+}
+
+/**
+ * What a prompt's validator says about the values: null when they are fine,
+ * else a message under the fields, or messages per field name.
+ */
+export type PromptVerdict = string | Record<string, string> | null;
 
 export interface DialogRequest {
   id: string;
@@ -44,6 +56,30 @@ export interface DialogRequest {
   danger?: boolean;
   /** Fields to collect, for `kind === 'prompt'`. */
   fields?: PromptField[];
+  /**
+   * Confirm and alert: a list shown under the message, one line each (the
+   * recipients of a reply to all, the files that will go out).
+   */
+  items?: string[];
+  /** Confirm and alert: a smaller second paragraph under the list. */
+  detail?: string;
+  /**
+   * Confirm and alert: a checkbox above the buttons ("Always trust this
+   * site"). The dialog then resolves to a DialogChoice.
+   */
+  checkbox?: { label: string; checked: boolean };
+  /**
+   * Confirm and alert: a link under the text. `open` opens it the way
+   * ui.openExternalUrl does (through other plugins' link checks, in a new
+   * tab); the dialog stays open.
+   */
+  link?: { label: string; url: string; open: () => void };
+  /**
+   * Prompt: asked with the values on submit before the dialog closes; what
+   * it answers is shown in the dialog and the dialog stays open. The
+   * plugin's own code runs it (runtime: ui.prompt `validate`).
+   */
+  validate?: (values: Record<string, string>) => Promise<PromptVerdict>;
   /**
    * For `kind === 'custom'`: the plugin's own slot name to render in place of
    * the confirm/prompt body, and the props to pass it. Unlike every other
@@ -71,9 +107,28 @@ export interface DialogRequest {
    * (beside the calling frame, bottoms lined up), else below.
    */
   anchorSide?: PopoverSide;
+  /**
+   * Confirms of several plugins asked during one send, drawn as one dialog
+   * with a section per plugin, each named (gatherConfirms). The dialog's own
+   * title and buttons are the host's; one answer goes to all of them.
+   */
+  sections?: DialogSection[];
   /** Called when the dialog closes with its typed result (see DialogResult). */
   resolve: (result: unknown) => void;
 }
+
+/** One plugin's confirm inside a gathered dialog. */
+export interface DialogSection {
+  pluginId: string;
+  title: string;
+  message: string;
+  items?: string[];
+  detail?: string;
+  danger?: boolean;
+}
+
+/** The host's own id for a gathered dialog (not a plugin's). */
+export const GATHERED_DIALOG_ID = 'host:send-checks';
 
 /**
  * The most a dialog shows of what a plugin hands it. Longer texts are cut,
@@ -85,6 +140,8 @@ export const MAX_DIALOG_MESSAGE = 20_000;
 /** A button's label, and a prompt field's name, label and placeholder. */
 export const MAX_DIALOG_LABEL = 500;
 export const MAX_PROMPT_FIELDS = 100;
+/** Lines in a confirm's or alert's list. */
+export const MAX_DIALOG_ITEMS = 100;
 /** The width a custom dialog may ask for, in px. */
 export const MIN_DIALOG_WIDTH = 280;
 export const MAX_DIALOG_WIDTH = 1200;
@@ -103,6 +160,10 @@ function withinLimits(req: Omit<DialogRequest, 'id'>): Omit<DialogRequest, 'id'>
   };
   if (req.confirmLabel !== undefined) out.confirmLabel = cutText(req.confirmLabel, MAX_DIALOG_LABEL);
   if (req.cancelLabel !== undefined) out.cancelLabel = cutText(req.cancelLabel, MAX_DIALOG_LABEL);
+  if (req.items) out.items = req.items.slice(0, MAX_DIALOG_ITEMS).map((item) => cutText(item, MAX_DIALOG_LABEL));
+  if (req.detail !== undefined) out.detail = cutText(req.detail, MAX_DIALOG_MESSAGE);
+  if (req.checkbox) out.checkbox = { label: cutText(req.checkbox.label, MAX_DIALOG_LABEL), checked: req.checkbox.checked === true };
+  if (req.link) out.link = { ...req.link, label: cutText(req.link.label, MAX_DIALOG_LABEL) };
   if (req.fields) {
     out.fields = req.fields.slice(0, MAX_PROMPT_FIELDS).map((field) => ({
       name: cutText(field.name, MAX_DIALOG_LABEL),
@@ -245,7 +306,100 @@ export function holdForUser(pluginId: string): () => void {
 
 /** Whether the plugin has a dialog showing or waiting in the queue, or a hold. */
 export function hasDialogFor(pluginId: string): boolean {
-  return userHolds.has(pluginId) || queue.some((d) => d.pluginId === pluginId);
+  return userHolds.has(pluginId) || queue.some((d) => d.pluginId === pluginId || d.sections?.some((x) => x.pluginId === pluginId))
+    || !!gathering?.held.some((h) => h.req.pluginId === pluginId);
+}
+
+// ─── Confirms gathered during a send ──────────────────────────
+//
+// The plugins' send checks (onBeforeEmailSend) ran one after another, and
+// each that asked showed its own dialog: with External Mail Warning and Send
+// Checks on, one message got two confirmations. They now run together
+// (plugin-hook-bus.ts interceptOutcomeTogether), and a plain confirm one of
+// them asks is held here until every check still running is waiting on one;
+// then they show as one dialog, a section per plugin, and one answer goes to
+// all. Alone, a confirm shows as it always did. Alerts, prompts, a confirm
+// with a checkbox or a link, and custom dialogs are not held.
+
+interface Held {
+  req: Omit<DialogRequest, 'id' | 'resolve'>;
+  resolve: (result: boolean) => void;
+}
+
+let gathering: { pluginIds: Set<string>; held: Held[]; onHeld: () => void } | null = null;
+
+export interface ConfirmGathering {
+  /** Plugins waiting on a held confirm. */
+  waiting(): number;
+  /** Show what is held: one plugin's confirm as it is, several as one dialog. */
+  flush(): void;
+  /** Answer what is held with no (the send stopped already). */
+  cancel(): void;
+  /** Stop holding; what is still held is shown. */
+  end(): void;
+}
+
+/**
+ * Hold the plain confirms of `pluginIds` from now until end(). `onHeld` runs
+ * after each one is held. A gathered dialog's title and button words are the
+ * host's (plugin-dialog-host.tsx), unless the plugins' button words agree.
+ */
+export function gatherConfirms(pluginIds: readonly string[], onHeld: () => void): ConfirmGathering {
+  const mine = { pluginIds: new Set(pluginIds), held: [] as Held[], onHeld };
+  gathering = mine;
+  const take = () => {
+    const held = mine.held.splice(0);
+    notify();
+    return held;
+  };
+  const flush = () => {
+    const held = take();
+    if (held.length === 0) return;
+    if (held.length === 1) {
+      const [only] = held;
+      try { enqueueDialog({ ...only.req, resolve: (r) => only.resolve(r === true) }); } catch { only.resolve(false); }
+      return;
+    }
+    const sections: DialogSection[] = held.map(({ req }) => ({
+      pluginId: req.pluginId, title: req.title, message: req.message,
+      ...(req.items?.length ? { items: req.items } : {}),
+      ...(req.detail ? { detail: req.detail } : {}),
+      ...(req.danger ? { danger: true } : {}),
+    }));
+    // The plugins' own button words when they agree ("Send anyway"), else the host's.
+    const labels = new Set(held.map(({ req }) => req.confirmLabel ?? ''));
+    const label = labels.size === 1 && [...labels][0] ? [...labels][0] : undefined;
+    try {
+      enqueueDialog({
+        pluginId: GATHERED_DIALOG_ID, kind: 'confirm', title: '', message: '', ...(label ? { confirmLabel: label } : {}),
+        danger: held.some(({ req }) => req.danger), sections,
+        resolve: (r) => { for (const h of held) h.resolve(r === true); },
+      });
+    } catch {
+      for (const h of held) h.resolve(false);
+    }
+  };
+  return {
+    waiting: () => mine.held.length,
+    flush,
+    cancel: () => { for (const h of take()) h.resolve(false); },
+    end: () => {
+      if (gathering === mine) gathering = null;
+      flush();
+    },
+  };
+}
+
+/** Held instead of shown when it is a plain confirm of a plugin in the running gathering. */
+function hold(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> | null {
+  const g = gathering;
+  if (!g || req.kind !== 'confirm' || !g.pluginIds.has(req.pluginId) || req.checkbox || req.link) return null;
+  if (g.held.some((h) => h.req.pluginId === req.pluginId)) return null;
+  return new Promise<boolean>((resolve) => {
+    g.held.push({ req: withinLimits(req as Omit<DialogRequest, 'id'>), resolve });
+    notify();
+    g.onHeld();
+  });
 }
 
 /**
@@ -275,12 +429,35 @@ export function subscribe(listener: () => void): () => void {
  * call into a boolean Promise the plugin-side `await` can land on.
  */
 export function awaitDialog(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> {
+  const held = hold(req);
+  if (held) return held;
   return new Promise<boolean>((resolve) => {
     enqueueDialog({ ...req, resolve: (r) => resolve(r === true) });
   });
 }
 // (enqueueDialog throws synchronously inside the executor, which rejects
 // the promise, so the plugin's await sees the limit error.)
+
+/**
+ * A confirm or alert with a checkbox: which button the user pressed and the
+ * box's state then. Closed without a button (Escape, the plugin turned off):
+ * not confirmed, the box as it was set up.
+ */
+export function awaitChoice(req: Omit<DialogRequest, 'id' | 'resolve'> & { checkbox: { label: string; checked: boolean } }): Promise<DialogChoice> {
+  return new Promise<DialogChoice>((resolve) => {
+    enqueueDialog({
+      ...req,
+      resolve: (r) => {
+        if (r && typeof r === 'object' && 'confirmed' in r) {
+          const choice = r as DialogChoice;
+          resolve({ confirmed: choice.confirmed === true, checked: choice.checked === true });
+        } else {
+          resolve({ confirmed: r === true, checked: req.checkbox.checked === true });
+        }
+      },
+    });
+  });
+}
 
 /**
  * Prompt variant of `awaitDialog`: resolves to the collected name→value map on

@@ -586,6 +586,10 @@
       "position": "{more, select, yes {Leht {page} / {pages} või rohkem} other {Leht {page} / {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Eelmised kategooriad",
+    "later": "Rohkem kategooriaid"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {# vestlus valitud} other {# vestlust valitud}}",
     "search_count": "{conversations, plural, one {# vestlus} other {# vestlust}} ({messages, plural, one {# sõnum} other {# sõnumit}})",
@@ -7139,6 +7143,8 @@
       "toast_removed": "{name} eemaldati",
       "toast_forced": "Sinu administraator hoiab {name} sisse lülitatuna",
       "toast_approval_requested": "{name} ootab administraatori heakskiitu",
+      "toast_approved": "Administraator kinnitas {name}. Lülita see sisse, et seda kasutada.",
+      "toast_approved_turn_on": "Lülita sisse",
       "empty_title": "Pistikprogramme pole veel",
       "empty_admin": "Sinu administraator pole ühtegi pistikprogrammi lisanud.",
       "empty_uploads": "Alustamiseks paigalda pistikprogramm ZIP-failist.",
@@ -7179,7 +7185,11 @@
       "forward_remove": "Eemalda",
       "forward_remove_label": "Lõpeta edasisaatmine aadressile {address}",
       "disconnect": "Katkesta ühendus",
-      "disconnect_failed": "Ühenduse katkestamine ebaõnnestus: {label}"
+      "disconnect_failed": "Ühenduse katkestamine ebaõnnestus: {label}",
+      "install_needs_version": "See pistikprogramm vajab Bulwarki {required} või uuemat. See on Bulwark {current}: palu administraatoril seda uuendada või paigalda pistikprogrammi vanem versioon.",
+      "install_storage": "See brauser ei saanud pistikprogrammi salvestada ({details}). Vabasta kettaruumi või luba sellel saidil andmeid salvestada ja proovi uuesti.",
+      "toast_updated": "{name} uuendati versioonile {version}",
+      "toast_updated_off": "{name} {version} on paigaldatud ja jääb välja lülitatuks. Lülita see sisse, et lubada seda, mida see küsib."
     },
     "consent": {
       "title": "Kas lubada pistikprogrammil {name} seda teha?",
@@ -7187,7 +7197,9 @@
       "high_risk_note": "Märgitud üksused annavad pistikprogrammile juurdepääsu sinu kirjade sisule või võimaldavad tal andmeid mujale saata. Luba need ainult pistikprogrammidele, mida usaldad.",
       "revoke_hint": "Võid pistikprogrammi igal ajal seadetes välja lülitada või eemaldada.",
       "deny": "Ära luba",
-      "allow": "Luba"
+      "allow": "Luba",
+      "update_title": "{name} {version} küsib rohkem",
+      "update_intro": "Uus versioon vajab lisaks allolevaid õigusi. Ilma nendeta jääb see välja, kuni selle sisse lülitad."
     },
     "permissions": {
       "none": "See ei vaja erilisi õigusi.",
@@ -7339,6 +7351,10 @@
       "http_post": {
         "title": "Kasuta veebimeili serverit sinu eest",
         "body": "Kutsuda neid serveri lõpp-punkte sinu sisselogimisega:"
+      },
+      "translate": {
+        "title": "Tõlgi teksti selle serveri kaudu",
+        "body": "Saada tõlgitavate kirjade tekst tõlketeenusele, mille administraator on selle serveri jaoks seadistanud."
       },
       "http_fetch": {
         "title": "Ühendu teiste veebisaitidega",
@@ -7496,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "Pistikprogrammilt {name}",
+      "together_title": "Kas saata see kiri?",
+      "together_send": "Saada",
       "ok": "OK",
       "submit": "Saada",
       "confirm": "Kinnita",
@@ -7504,6 +7522,7 @@
       "turn_off": "Lülita {name} välja",
       "plugin_menu": "Valikud: {name}",
       "password_note": "See vorm pärineb pistikprogrammilt {name}, mitte veebimeililt. Sisesta parool ainult siis, kui usaldad seda pistikprogrammi.",
+      "validate_failed": "Pistikprogramm ei saanud seda kontrollida. Proovi uuesti.",
       "toast_auto_disabled": "{name} lülitati välja, kuna see jäi ebaõnnestuma."
     },
     "connect": {
@@ -7536,6 +7555,10 @@
       "error_server": "Sisesta serveri aadress, näiteks https://cloud.example.com",
       "error_save": "Salvestamine ebaõnnestus: {error}"
     }
+  },
+  "plugin_actions": {
+    "section": "Pistikprogrammide toimingud",
+    "not_ready": "{name} pole veel valmis. Proovi hetke pärast uuesti."
   },
   "send_guards": {
     "not_running": "Ei saadetud. Teie organisatsiooni nõutud kontroll praegu ei tööta. Proovige hetke pärast uuesti.",
@@ -7629,6 +7652,35 @@
     "not_available_description": "Pistikprogramm, mis selle lisas, on välja lülitatud või enam paigaldamata.",
     "back_to_mail": "Tagasi postkasti"
   },
+  "plugin_frames": {
+    "could_not_show": "{name} ei saanud kuvada",
+    "retry": "Proovi uuesti",
+    "frame_name": "{name}: {what}",
+    "banner": "Bänner",
+    "message_banner": "Kirja bänner",
+    "message_footer": "Kirja all",
+    "list_banner": "Kirjade loendi kohal",
+    "empty_list": "Tühi kirjade loend",
+    "panel": "Külgpaan",
+    "page": "Leht",
+    "dialog": "Dialoog",
+    "notice": "Teade",
+    "sidebar": "Külgriba",
+    "toolbar": "Tööriistariba",
+    "composer": "Kirja koostamine",
+    "message_details": "Kirja üksikasjad",
+    "menu": "Menüü",
+    "event": "Sündmus",
+    "contact": "Kontakt",
+    "tasks": "Ülesanded",
+    "file_preview": "Faili eelvaade",
+    "settings": "Seaded",
+    "admin": "Haldus"
+  },
+  "plugin_views": {
+    "back": "Tagasi",
+    "selection_actions": "Valiku toimingud"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Loend pistikprogrammilt {name}",
     "dropdown_list_labelled": "{label}, loend pistikprogrammilt {name}",
@@ -7636,6 +7688,11 @@
     "banners_more": "Veel ribasid ({count}): {names}",
     "banners_fewer": "Vähem ribasid",
     "opened_by_plugin": "Avas pistikprogramm {name}"
+  },
+  "plugin_data_surfaces": {
+    "dismiss": "Sulge",
+    "copied": "Kopeeritud",
+    "copy_failed": "Lõikelauale kopeerimine ebaõnnestus. Proovi uuesti."
   },
   "command_palette": {
     "title": "Käsupalett",
@@ -8880,6 +8937,52 @@
   "selectionView": {
     "starred": "Tärniga märgitud",
     "unstarred": "Tärn eemaldatud"
+  },
+  "plugin_fields": {
+    "error_required": "Täida see väli. Säte ei tohi olla tühi.",
+    "error_required_list": "Lisa vähemalt üks kirje.",
+    "error_number_range": "Sisesta arv vahemikus {min} kuni {max}.",
+    "error_number_min": "Sisesta arv {min} või suurem.",
+    "error_number_max": "Sisesta arv kuni {max}.",
+    "error_number": "Sisesta arv.",
+    "error_step": "Sisesta arv sammuga {step}.",
+    "error_email": "„{entry}“ ei ole e-posti aadress. Kirjuta see kujul nimi@example.org.",
+    "error_domain": "„{entry}“ ei ole domeen. Kirjuta see kujul example.org, ilma https:// ja rajata.",
+    "error_entry_custom": "„{entry}“: {message}",
+    "error_entry_pattern_example": "„{entry}“ ei ole oodatud kujul. Kirjuta see kujul {example}.",
+    "error_entry_pattern": "„{entry}“ ei ole oodatud kujul. Kirjeldus ütleb, mida on vaja.",
+    "error_pattern_example": "See ei ole oodatud kujul. Kirjuta see kujul {example}.",
+    "error_pattern": "See ei ole oodatud kujul. Kirjeldus ütleb, mida on vaja.",
+    "learn_more": "Loe lisaks",
+    "help_label": "Lisateave: „{label}“",
+    "saved": "Salvestatud",
+    "choose": "Vali",
+    "remove_entry": "Eemalda {entry}",
+    "secret_stored": "Salvestatud. Asendamiseks kirjuta uus.",
+    "show_secret": "Näita",
+    "hide_secret": "Peida"
+  },
+  "plugin_page": {
+    "open": "Ava {name}",
+    "details": "Üksikasjad",
+    "version": "Versioon",
+    "made_by": "Autor: {author}",
+    "source": "Päritolu",
+    "reset": "Lähtesta sätted",
+    "reset_description": "Taastab kõik selle lehe sätted nii, nagu pistikprogramm need tõi.",
+    "reset_button": "Lähtesta",
+    "reset_title": "Kas lähtestada pistikprogrammi {name} sätted?",
+    "reset_message": "Iga selle pistikprogrammi säte läheb tagasi vaikeväärtusele. Pistikprogrammi salvestatu jääb alles.",
+    "reset_done": "Pistikprogrammi {name} sätted lähtestati",
+    "remove": "Eemalda pistikprogramm"
+  },
+  "plugin_safety": {
+    "section_title": "Reeglid: {id}",
+    "section_description": "Lisas lisandmoodul, mida siin pole paigaldatud. Need kehtivad endiselt sinu kirjadele.",
+    "section_remove": "Eemalda",
+    "section_removed": "Reeglid eemaldatud: {id}",
+    "notice_label": "{title}, allikas: {plugin}",
+    "uninstall_starts_once": "{name} on välja lülitatud. See käivitub veel korra sinu antud õigustega, et eemaldada, mida see sinu kontol seadistas."
   },
   "impersonation": {
     "return_notice": "Avasid postkasti {mailbox} kasutaja asendamise kaudu.",

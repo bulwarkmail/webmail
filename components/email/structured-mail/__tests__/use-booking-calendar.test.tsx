@@ -103,9 +103,13 @@ afterEach(() => {
   usePolicyStore.setState(initialPolicy, true);
 });
 
+/** One macrotask: the mocked calendar lookup resolves in microtasks, so it has settled after it. */
+const afterLookup = () => act(() => new Promise<void>((resolve) => { setTimeout(resolve, 0); }));
+
 async function settled(card: StructuredCard) {
   const hook = renderHook(({ b }) => useBookingCalendar(b, EMAIL), { initialProps: { b: card } });
-  await waitFor(() => expect(hook.result.current.status).not.toBe('loading'));
+  await afterLookup();
+  expect(hook.result.current.status).not.toBe('loading');
   return hook;
 }
 
@@ -150,7 +154,8 @@ describe('useBookingCalendar', () => {
       logins();
       const booking = await bookingFrom([OUT, BACK]);
       const hook = renderHook(() => useBookingCalendar(booking, { ...EMAIL, sourceClientAccountId: 'login-a' } as Email));
-      await waitFor(() => expect(hook.result.current.status).toBe('add'));
+      await afterLookup();
+      expect(hook.result.current.status).toBe('add');
       expect(client.queryCalendarEvents).toHaveBeenCalledTimes(2);
     });
   });

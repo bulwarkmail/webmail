@@ -179,6 +179,16 @@ let newMailQueue: Promise<void> = Promise.resolve();
 
 const NEW_MAIL_MAX_PAGES = 5;
 
+/**
+ * A list load's Email state as the new-mail baseline, while the account has
+ * none yet. Also from the views the list itself can't delta-sync (a category
+ * tab, Unread first, a plugin's list filter): without it the first mail after
+ * the load only set the baseline and never reached the plugins.
+ */
+export function seedNewMailBaseline(accountId: string | undefined, state: string | undefined): void {
+  if (accountId && state && !newMailBaselines.has(accountId)) newMailBaselines.set(accountId, state);
+}
+
 export function reportNewInboxMail(client: IJMAPClient, accountId: string, pushedState: string, seedState: string | undefined, get: StoreGet): Promise<void> {
   const run = async () => {
     const since = newMailBaselines.get(accountId) ?? seedState;

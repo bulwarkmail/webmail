@@ -175,6 +175,7 @@ export function renderMailSearchBar({
             />
             {/* The folder's actions, as the Mountain View list ⋮ has them. */}
             <MailFolderMenu
+              pluginActions={!isMobile}
               disabled={isScheduledView}
               folderRole={conversationRole}
               onRefresh={handleManualRefresh}
@@ -183,10 +184,12 @@ export function renderMailSearchBar({
               onMarkAllFoldersRead={folderMenuMarkAllRead}
               onEmptyFolder={folderIsEmptyable && selectedMailbox ? folderMenuEmpty : undefined}
             />
-            {/* Plugin buttons (top-bar-actions). On phones they sit in
-                the header's overflow menu instead (MobileHeader). */}
+            {/* Plugin buttons (top-bar-actions), in the room the search
+                field leaves above its minimum; those that don't fit are in
+                the ⋮ before them. On phones they sit in the header's
+                overflow menu instead (MobileHeader). */}
             {!isMobile && (
-              <PluginActions surface="top-bar-actions" context={TOP_BAR_CONTEXT} compact className="flex-shrink-0 flex-nowrap" />
+              <PluginActions surface="top-bar-actions" context={TOP_BAR_CONTEXT} compact fold="shrink" />
             )}
           </div>
         </div>

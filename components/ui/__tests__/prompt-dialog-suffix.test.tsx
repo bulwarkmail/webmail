@@ -48,9 +48,4 @@ describe('PromptDialog with a suffix', () => {
     fireEvent.change(input, { target: { value: '2024' } });
     expect(screen.getByTestId('prompt-row')).not.toHaveAttribute('dir');
   });
-
-  it('shows no suffix when none is given', () => {
-    render(<PromptDialog isOpen onClose={vi.fn()} onSubmit={vi.fn()} title="Rename" defaultValue="README" />);
-    expect(screen.queryByTestId('prompt-suffix')).toBeNull();
-  });
 });

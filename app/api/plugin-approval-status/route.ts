@@ -12,12 +12,14 @@ import {
   getApprovalStatus,
   requestApproval,
   saveApprovalBundle,
+  withdrawApproval,
   type ApprovalEntry,
 } from '@/lib/admin/plugin-approvals';
 import { ExtensionPackageError, packageHash, readPluginPackage } from '@/lib/extension-package';
 import { MAX_PLUGIN_SIZE } from '@/lib/plugin-types';
 import { isApprovalBundleHash, isApprovalPluginId } from '@/lib/admin/extension-id';
 import { internalServerError } from '@/lib/api/responses';
+import { readBodyCapped } from '@/lib/security/capped-body';
 
 /**
  * GET /api/plugin-approval-status?pluginId=X&bundleHash=Y
@@ -29,6 +31,9 @@ import { internalServerError } from '@/lib/api/responses';
  * POST same path with the plugin ZIP as multipart `file` creates a pending
  * approval entry (or returns the existing one) for the package hash the
  * server computes, and keeps the ZIP for the admin to review.
+ *
+ * DELETE same path with ?pluginId=X&bundleHash=Y withdraws the caller's own
+ * pending request: they removed the plugin before an admin decided.
  */
 
 async function resolveUsername(): Promise<string | null> {
@@ -94,8 +99,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Plugin approval requests are turned off' }, { status: 403 });
     }
 
-    // formData() buffers the whole body; refuse what can't be a package first.
-    if (Number(request.headers.get('content-length') ?? 0) > MAX_UPLOAD_BYTES) {
+    // formData() buffers the whole body, and a chunked request names no
+    // length: read at most what a package can be, then parse that.
+    const body = await readBodyCapped(request, MAX_UPLOAD_BYTES);
+    if (!body) {
       return NextResponse.json({ error: 'Plugin package too large' }, { status: 413 });
     }
 
@@ -104,12 +111,17 @@ export async function POST(request: NextRequest) {
     // the hash the server computed, not to anything the client claims.
     let file: File | null = null;
     try {
-      const form = await request.formData();
+      const form = await new Response(body, {
+        headers: { 'content-type': request.headers.get('content-type') ?? '' },
+      }).formData();
       const value = form.get('file');
       file = value instanceof File ? value : null;
     } catch { /* not multipart */ }
     if (!file) {
       return NextResponse.json({ error: 'Send the plugin ZIP as "file"' }, { status: 400 });
+    }
+    if (file.size > MAX_PLUGIN_SIZE) {
+      return NextResponse.json({ error: 'Plugin package too large' }, { status: 413 });
     }
     const bytes = new Uint8Array(await file.arrayBuffer());
 
@@ -153,5 +165,25 @@ export async function POST(request: NextRequest) {
     const unavailable = storeUnavailableResponse(err);
     if (unavailable) return unavailable;
     return internalServerError('plugin-approval-status POST', err);
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const crossOrigin = rejectCrossOriginRequest(request);
+  if (crossOrigin) return crossOrigin;
+  try {
+    const username = await resolveUsername();
+    if (!username) return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+    const pluginId = request.nextUrl.searchParams.get('pluginId');
+    const bundleHash = request.nextUrl.searchParams.get('bundleHash');
+    if (!isApprovalPluginId(pluginId) || !isApprovalBundleHash(bundleHash)) {
+      return NextResponse.json({ error: 'invalid pluginId or bundleHash' }, { status: 400 });
+    }
+    const withdrawn = await withdrawApproval(pluginId, bundleHash, username);
+    return NextResponse.json({ withdrawn }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch (err) {
+    const unavailable = storeUnavailableResponse(err);
+    if (unavailable) return unavailable;
+    return internalServerError('plugin-approval-status DELETE', err);
   }
 }

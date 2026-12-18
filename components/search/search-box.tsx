@@ -2,6 +2,7 @@
 
 import { useCallback, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
+import { cn } from "@/lib/cn";
 import { ToolbarSearch } from "@/components/ui/toolbar";
 import { useContactStore } from "@/stores/contact-store";
 import { useSearchHistoryStore } from "@/stores/search-history-store";
@@ -27,6 +28,8 @@ interface SearchBoxProps {
   placeholder?: string;
   /** A control at the end of the field, after the clear button (the filter toggle). */
   trailing?: React.ReactNode;
+  /** Classes for the box, e.g. a minimum width in a bar it shares. */
+  className?: string;
   /**
    * Escape closes the innermost open thing first: the suggestions, then
    * what this returns true for having closed (the filter panel), and only
@@ -42,7 +45,7 @@ interface SearchBoxProps {
  * reuses the composer's contact autocomplete lookup so directory principals,
  * address-book contacts and recent recipients all surface here too.
  */
-export function SearchBox({ value, onChange, onSubmit, onClear, onSelectContact, disabled = false, title, autoFocus, placeholder, trailing, onEscape }: SearchBoxProps) {
+export function SearchBox({ value, onChange, onSubmit, onClear, onSelectContact, disabled = false, title, autoFocus, placeholder, trailing, onEscape, className }: SearchBoxProps) {
   const t = useTranslations("sidebar");
   const listId = `search-suggestions-${useId().replace(/:/g, "")}`;
 
@@ -142,7 +145,7 @@ export function SearchBox({ value, onChange, onSubmit, onClear, onSelectContact,
   };
 
   return (
-    <div className="relative flex-1">
+    <div className={cn("relative flex-1", className)}>
       <form
         onSubmit={(e) => {
           e.preventDefault();

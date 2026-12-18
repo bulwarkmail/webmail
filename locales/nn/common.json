@@ -586,6 +586,10 @@
       "position": "{more, select, yes {Side {page} av {pages} eller fleire} other {Side {page} av {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Førre kategoriar",
+    "later": "Fleire kategoriar"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {# samtale vald} other {# samtalar valde}}",
     "search_count": "{conversations, plural, one {# samtale} other {# samtalar}} ({messages, plural, one {# melding} other {# meldingar}})",
@@ -7147,6 +7151,8 @@
       "toast_removed": "{name} vart fjerna",
       "toast_forced": "Administratoren din held {name} slått på",
       "toast_approval_requested": "{name} ventar på godkjenning frå administratoren din",
+      "toast_approved": "Administratoren har godkjent {name}. Slå det på for å bruke det.",
+      "toast_approved_turn_on": "Slå på",
       "empty_title": "Ingen programtillegg enno",
       "empty_admin": "Administratoren din har ikkje lagt til nokon programtillegg.",
       "empty_uploads": "Installer eit programtillegg frå ei ZIP-fil for å kome i gang.",
@@ -7187,7 +7193,11 @@
       "forward_remove": "Fjern",
       "forward_remove_label": "Stopp vidareføring til {address}",
       "disconnect": "Kople frå",
-      "disconnect_failed": "Klarte ikkje kople frå {label}"
+      "disconnect_failed": "Klarte ikkje kople frå {label}",
+      "install_needs_version": "Dette programtillegget krev Bulwark {required} eller nyare. Dette er Bulwark {current}: be administratoren om å oppdatere, eller installer ein eldre versjon av tillegget.",
+      "install_storage": "Denne nettlesaren kunne ikkje lagre tillegget ({details}). Frigjer diskplass eller la denne nettstaden lagre data, og prøv igjen.",
+      "toast_updated": "{name} oppdatert til {version}",
+      "toast_updated_off": "{name} {version} er installert og blir verande av. Slå det på for å tillate det det ber om."
     },
     "consent": {
       "title": "Løy {name} å gjere dette?",
@@ -7195,7 +7205,9 @@
       "high_risk_note": "Markerte element gjev appen tilgang til innhaldet i e-posten din eller lèt han sende data andre stadar. Lat berre tilgang til dei appane du stoler på.",
       "revoke_hint": "Du kan slå av appen eller fjerne han i Innstillingar når som helst.",
       "deny": "Ikkje tillat",
-      "allow": "Stadfest"
+      "allow": "Stadfest",
+      "update_title": "{name} {version} ber om meir",
+      "update_intro": "Den nye versjonen treng òg løyva nedanfor. Utan dei blir han verande av til du slår han på."
     },
     "permissions": {
       "none": "Det krev inga særskild løyve.",
@@ -7347,6 +7359,10 @@
       "http_post": {
         "title": "Bruk webmail-tenaren for deg",
         "body": "Kall desse tenar-endepunkta med innlogginga di:"
+      },
+      "translate": {
+        "title": "Omset tekst via denne tenaren",
+        "body": "Send teksten i meldingane du omset til omsetjingstenesta administratoren har sett opp for denne tenaren."
       },
       "http_fetch": {
         "title": "Kople til andre nettstader",
@@ -7504,6 +7520,8 @@
     },
     "dialog": {
       "from_plugin": "Frå plugin {name}",
+      "together_title": "Senda denne meldinga?",
+      "together_send": "Send",
       "ok": "OK",
       "submit": "Stadfest",
       "confirm": "Stadfest",
@@ -7512,6 +7530,7 @@
       "turn_off": "Slå av {name}",
       "plugin_menu": "Innstillingar for {name}",
       "password_note": "Dette skjemaet kjem frå {name}-tillegget, ikkje frå webmailen. Tast berre inn eit passord viss du stoler på dette tillegget.",
+      "validate_failed": "Programtillegget kunne ikkje kontrollere dette. Prøv igjen.",
       "toast_auto_disabled": "{name} vart slått av fordi det stadig feila."
     },
     "connect": {
@@ -7544,6 +7563,10 @@
       "error_server": "Skriv inn tenaren si adresse, til dømes https://cloud.example.com",
       "error_save": "Klarte ikkje lagre: {error}"
     }
+  },
+  "plugin_actions": {
+    "section": "Handlingar frå programtillegg",
+    "not_ready": "{name} er ikkje klar enno. Prøv igjen om litt."
   },
   "send_guards": {
     "not_running": "Ikkje sendt. Ein kontroll som organisasjonen din krev, køyrer ikkje. Prøv igjen om eit augeblikk.",
@@ -7637,6 +7660,35 @@
     "not_available_description": "Appet som la til det er slått av eller ikkje lenger installert.",
     "back_to_mail": "Tilbake til e-post"
   },
+  "plugin_frames": {
+    "could_not_show": "{name} kunne ikkje visast",
+    "retry": "Prøv igjen",
+    "frame_name": "{name}: {what}",
+    "banner": "Banner",
+    "message_banner": "Meldingsbanner",
+    "message_footer": "Under meldinga",
+    "list_banner": "Over meldingslista",
+    "empty_list": "Tom meldingsliste",
+    "panel": "Sidepanel",
+    "page": "Side",
+    "dialog": "Dialog",
+    "notice": "Varsel",
+    "sidebar": "Sidefelt",
+    "toolbar": "Verktøylinje",
+    "composer": "Skriv",
+    "message_details": "Meldingsdetaljar",
+    "menu": "Meny",
+    "event": "Avtale",
+    "contact": "Kontakt",
+    "tasks": "Oppgåver",
+    "file_preview": "Førehandsvising av fil",
+    "settings": "Innstillingar",
+    "admin": "Administrasjon"
+  },
+  "plugin_views": {
+    "back": "Tilbake",
+    "selection_actions": "Handlingar for markering"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Liste frå plugin {name}",
     "dropdown_list_labelled": "{label}, liste frå plugin {name}",
@@ -7644,6 +7696,11 @@
     "banners_more": "Fleire bannerar ({count}): {names}",
     "banners_fewer": "Færre bannerar",
     "opened_by_plugin": "Opna av plugin {name}"
+  },
+  "plugin_data_surfaces": {
+    "dismiss": "Lukk",
+    "copied": "Kopiert",
+    "copy_failed": "Kunne ikkje kopiere til utklippstavla. Prøv igjen."
   },
   "command_palette": {
     "title": "Kommando-palett",
@@ -8888,6 +8945,52 @@
   "selectionView": {
     "starred": "Stjernemerka",
     "unstarred": "Stjerna fjerna"
+  },
+  "plugin_fields": {
+    "error_required": "Fyll ut feltet. Innstillinga kan ikkje vere tom.",
+    "error_required_list": "Legg til minst éi oppføring.",
+    "error_number_range": "Skriv eit tal frå {min} til {max}.",
+    "error_number_min": "Skriv eit tal på {min} eller meir.",
+    "error_number_max": "Skriv eit tal opp til {max}.",
+    "error_number": "Skriv eit tal.",
+    "error_step": "Skriv eit tal i steg på {step}.",
+    "error_email": "«{entry}» er ikkje ei e-postadresse. Skriv ho som namn@example.org.",
+    "error_domain": "«{entry}» er ikkje eit domene. Skriv det som example.org, utan https:// eller sti.",
+    "error_entry_custom": "«{entry}»: {message}",
+    "error_entry_pattern_example": "«{entry}» har ikkje venta form. Skriv det som {example}.",
+    "error_entry_pattern": "«{entry}» har ikkje venta form. Skildringa seier kva som trengst.",
+    "error_pattern_example": "Dette har ikkje venta form. Skriv det som {example}.",
+    "error_pattern": "Dette har ikkje venta form. Skildringa seier kva som trengst.",
+    "learn_more": "Les meir",
+    "help_label": "Meir om «{label}»",
+    "saved": "Lagra",
+    "choose": "Vel",
+    "remove_entry": "Fjern {entry}",
+    "secret_stored": "Lagra. Skriv for å byte ut.",
+    "show_secret": "Vis",
+    "hide_secret": "Gøym"
+  },
+  "plugin_page": {
+    "open": "Opne {name}",
+    "details": "Detaljar",
+    "version": "Versjon",
+    "made_by": "Frå {author}",
+    "source": "Kjelde",
+    "reset": "Tilbakestill innstillingar",
+    "reset_description": "Set alle innstillingar på sida tilbake slik utvidinga kom.",
+    "reset_button": "Tilbakestill",
+    "reset_title": "Tilbakestille innstillingane for {name}?",
+    "reset_message": "Kvar innstilling i denne utvidinga går tilbake til standard. Det utvidinga har lagra, blir verande.",
+    "reset_done": "Innstillingane for {name} er tilbakestilte",
+    "remove": "Fjern utviding"
+  },
+  "plugin_safety": {
+    "section_title": "Reglar frå {id}",
+    "section_description": "Lagt til av eit programtillegg som ikkje er installert her. Dei gjeld framleis for e-posten din.",
+    "section_remove": "Fjern",
+    "section_removed": "Reglar frå {id} fjerna",
+    "notice_label": "{title}, frå {plugin}",
+    "uninstall_starts_once": "{name} er slått av. Det startar éin gong til med løyva du gav det, for å fjerne det det har sett opp i kontoen din."
   },
   "impersonation": {
     "return_notice": "Du opna {mailbox} via imitering.",

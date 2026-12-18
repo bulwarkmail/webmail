@@ -161,7 +161,7 @@ vi.mock('@/lib/plugin-hooks', () => ({
     onRecipientChipsChange: { transform: async (chips: unknown) => chips },
     onDraftChange: { emit: () => {} },
     onBeforeDraftAutoSave: { transform: async (draft: unknown) => draft },
-    onBeforeEmailSend: { intercept: async () => true, interceptOutcome: async () => 'allowed' },
+    onBeforeEmailSend: { intercept: async () => true, interceptOutcome: async () => 'allowed', interceptOutcomeTogether: async () => 'allowed' },
     onComposeSend: { takeOver: async () => 'default' },
     onTransformOutgoingEmail: { transform: async (email: unknown) => email },
   },
@@ -242,15 +242,6 @@ describe('the formatting toolbar', () => {
 
     render(<EmailComposer initialData={DATA} />);
     expect(screen.getByTestId('rich-text-editor')).toHaveAttribute('data-toolbar', 'hidden');
-  });
-
-  it('is kept as "1" under its key while open, and nothing once folded again', () => {
-    render(<EmailComposer initialData={DATA} />);
-    const toggle = screen.getByRole('button', { name: 'formatting' });
-    fireEvent.click(toggle);
-    expect(localStorage.getItem('composer-formatting-bar')).toBe('1');
-    fireEvent.click(toggle);
-    expect(localStorage.getItem('composer-formatting-bar')).toBeNull();
   });
 
   it('opens from the keyboard (Alt+F10 in the text)', () => {

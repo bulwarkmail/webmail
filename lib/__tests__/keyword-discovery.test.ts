@@ -101,11 +101,6 @@ describe('findUnrecognizedKeywords', () => {
     });
   });
 
-  it('finds tags still written under the legacy prefix', () => {
-    const found = findUnrecognizedKeywords({ '$color:receipts': 4 }, [], false);
-    expect(found.map((entry) => entry.id)).toEqual(['receipts']);
-  });
-
   it('treats both prefixes as one tag and adds their counts up', () => {
     const found = findUnrecognizedKeywords(
       { '$label:receipts': 4, '$color:receipts': 3 },
@@ -158,10 +153,6 @@ describe('findUnrecognizedKeywords', () => {
     const existing: KeywordDefinition[] = [{ id: 'work', label: 'Work', color: 'blue' }];
     const found = findUnrecognizedKeywords({ '$label:blue': 5 }, existing, false);
     expect(found[0].color).toBe('blue');
-  });
-
-  it('returns nothing when the account carries no tags at all', () => {
-    expect(findUnrecognizedKeywords({ $seen: 40, $draft: 2 }, defined('work'), false)).toEqual([]);
   });
 
   it('proposes ids that keep pointing at the same messages', () => {

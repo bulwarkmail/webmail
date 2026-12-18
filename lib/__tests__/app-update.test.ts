@@ -10,7 +10,7 @@ vi.mock('@/lib/lite', async (importOriginal) => {
   };
 });
 
-import { adoptWaitingWorker, currentBuildId, fetchDeployedBuildId, isChunkLoadFailure, newerBuildId, serviceWorkerUrl } from '../app-update';
+import { adoptWaitingWorker, currentBuildId, fetchDeployedBuildId, isChunkLoadFailure, newerBuildId } from '../app-update';
 
 function answer(body: unknown, ok = true) {
   return vi.fn(async () => ({ ok, json: async () => body }) as Response);
@@ -25,11 +25,6 @@ describe('app update', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
-  });
-
-  it('registers the service worker with the build id', () => {
-    expect(currentBuildId()).toBe('build-a');
-    expect(serviceWorkerUrl()).toBe('/sw.js?v=build-a');
   });
 
   it('asks /api/version which build the server runs', async () => {

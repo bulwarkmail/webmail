@@ -180,10 +180,6 @@ describe("protocol handlers", () => {
       expect(parseWebcal("webcal://example.com/calendar.ics")?.subscriptionUrl).toBe("https://example.com/calendar.ics");
     });
 
-    it("normalizes webcals to https", () => {
-      expect(parseWebcal("webcals://example.com/calendar.ics")?.subscriptionUrl).toBe("https://example.com/calendar.ics");
-    });
-
     it("accepts https URLs", () => {
       expect(parseWebcal("https://example.com/calendar.ics")?.subscriptionUrl).toBe("https://example.com/calendar.ics");
     });

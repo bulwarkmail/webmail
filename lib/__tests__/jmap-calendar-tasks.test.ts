@@ -217,8 +217,7 @@ describe('JMAPClient task operations (#958)', () => {
   // Timed tasks need a zone for consistent CalDAV and ActiveSync
   // due times (#1974).
   it.each([
-    ['winter', '2026-12-03T17:00:00'],
-    ['summer', '2026-07-03T17:00:00'],
+    ['afternoon', '2026-12-03T17:00:00'],
     ['midnight', '2026-12-03T00:00:00'],
   ])('creates a timed task with the user time zone (%s)', async (_season, due) => {
     const previous = useSettingsStore.getState().timeZone;

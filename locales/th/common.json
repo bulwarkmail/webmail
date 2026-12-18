@@ -1101,6 +1101,10 @@
       "position": "{more, select, yes {หน้า {page} จาก {pages} หรือมากกว่า} other {หน้า {page} จาก {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "หมวดหมู่ก่อนหน้า",
+    "later": "หมวดหมู่เพิ่มเติม"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, other {เลือกแล้ว # การสนทนา}}",
     "search_count": "{conversations, plural, other {# การสนทนา}} ({messages, plural, other {# ข้อความ}})",
@@ -2838,6 +2842,35 @@
     "not_available_description": "ปลั๊กอินที่เพิ่มหน้านี้ถูกปิดใช้งานหรือไม่ได้ติดตั้งแล้ว",
     "back_to_mail": "กลับไปยังอีเมล"
   },
+  "plugin_frames": {
+    "could_not_show": "ไม่สามารถแสดง {name} ได้",
+    "retry": "ลองอีกครั้ง",
+    "frame_name": "{name}: {what}",
+    "banner": "แบนเนอร์",
+    "message_banner": "แบนเนอร์ข้อความ",
+    "message_footer": "ใต้ข้อความ",
+    "list_banner": "เหนือรายการข้อความ",
+    "empty_list": "รายการข้อความว่าง",
+    "panel": "แผงด้านข้าง",
+    "page": "หน้า",
+    "dialog": "กล่องโต้ตอบ",
+    "notice": "การแจ้งเตือน",
+    "sidebar": "แถบด้านข้าง",
+    "toolbar": "แถบเครื่องมือ",
+    "composer": "เขียนข้อความ",
+    "message_details": "รายละเอียดข้อความ",
+    "menu": "เมนู",
+    "event": "กิจกรรม",
+    "contact": "รายชื่อติดต่อ",
+    "tasks": "งาน",
+    "file_preview": "ตัวอย่างไฟล์",
+    "settings": "การตั้งค่า",
+    "admin": "การดูแลระบบ"
+  },
+  "plugin_views": {
+    "back": "ย้อนกลับ",
+    "selection_actions": "การทำงานกับข้อความที่เลือก"
+  },
   "plugin_surfaces": {
     "dropdown_list": "รายการจากปลั๊กอิน {name}",
     "dropdown_list_labelled": "{label}, รายการจากปลั๊กอิน {name}",
@@ -2845,6 +2878,11 @@
     "banners_more": "แบนเนอร์เพิ่มเติม ({count}): {names}",
     "banners_fewer": "แบนเนอร์น้อยลง",
     "opened_by_plugin": "เปิดโดยปลั๊กอิน {name}"
+  },
+  "plugin_data_surfaces": {
+    "dismiss": "ปิด",
+    "copied": "คัดลอกแล้ว",
+    "copy_failed": "คัดลอกไปยังคลิปบอร์ดไม่ได้ ลองอีกครั้ง"
   },
   "tour": {
     "step_counter": "ขั้นตอนที่ {current} จาก {total}",
@@ -3651,6 +3689,8 @@
       "toast_removed": "ลบ {name} ออกแล้ว",
       "toast_forced": "ผู้ดูแลระบบของคุณกำหนดให้เปิดใช้งาน {name} ไว้เสมอ",
       "toast_approval_requested": "{name} กำลังรอการอนุมัติจากผู้ดูแลระบบของคุณ",
+      "toast_approved": "ผู้ดูแลระบบอนุมัติ {name} แล้ว เปิดใช้เพื่อเริ่มใช้งาน",
+      "toast_approved_turn_on": "เปิด",
       "empty_title": "ยังไม่มีปลั๊กอิน",
       "empty_admin": "ผู้ดูแลระบบของคุณยังไม่ได้เพิ่มปลั๊กอินใดๆ",
       "empty_uploads": "ติดตั้งปลั๊กอินจากไฟล์ ZIP เพื่อเริ่มต้นใช้งาน",
@@ -3691,7 +3731,11 @@
       "forward_remove": "นำออก",
       "forward_remove_label": "หยุดส่งต่อไปยัง {address}",
       "disconnect": "ยกเลิกการเชื่อมต่อ",
-      "disconnect_failed": "ไม่สามารถยกเลิกการเชื่อมต่อ {label} ได้"
+      "disconnect_failed": "ไม่สามารถยกเลิกการเชื่อมต่อ {label} ได้",
+      "install_needs_version": "ปลั๊กอินนี้ต้องใช้ Bulwark {required} ขึ้นไป ขณะนี้เป็น Bulwark {current} โปรดขอให้ผู้ดูแลระบบอัปเดต หรือติดตั้งปลั๊กอินเวอร์ชันเก่ากว่า",
+      "install_storage": "เบราว์เซอร์นี้บันทึกปลั๊กอินไม่ได้ ({details}) โปรดเพิ่มพื้นที่ว่างหรืออนุญาตให้เว็บไซต์นี้จัดเก็บข้อมูล แล้วลองอีกครั้ง",
+      "toast_updated": "อัปเดต {name} เป็น {version} แล้ว",
+      "toast_updated_off": "ติดตั้ง {name} {version} แล้วแต่ยังปิดอยู่ เปิดใช้งานเพื่ออนุญาตสิ่งที่ปลั๊กอินขอ"
     },
     "consent": {
       "title": "อนุญาตให้ {name} ดำเนินการต่อไปนี้หรือไม่?",
@@ -3699,7 +3743,9 @@
       "high_risk_note": "รายการที่มีเครื่องหมายจะให้ปลั๊กอินเข้าถึงเนื้อหาอีเมลของคุณ หรือส่งข้อมูลออกไปยังภายนอกได้ ควรอนุญาตเฉพาะปลั๊กอินที่คุณไว้วางใจอย่างยิ่งเท่านั้น",
       "revoke_hint": "คุณสามารถปิดการใช้งานหรือลบปลั๊กอินออกได้ในการตั้งค่าได้ตลอดเวลา",
       "deny": "ไม่อนุญาต",
-      "allow": "อนุญาต"
+      "allow": "อนุญาต",
+      "update_title": "{name} {version} ขอสิทธิ์เพิ่ม",
+      "update_intro": "เวอร์ชันใหม่ต้องใช้สิทธิ์ด้านล่างนี้ด้วย หากไม่อนุญาต ปลั๊กอินจะปิดอยู่จนกว่าคุณจะเปิด"
     },
     "permissions": {
       "none": "ไม่จำเป็นต้องใช้สิทธิ์พิเศษใดๆ",
@@ -3851,6 +3897,10 @@
       "http_post": {
         "title": "ใช้งานเซิร์ฟเวอร์เว็บเมลแทนคุณ",
         "body": "เรียกใช้ปลายทาง API ของเซิร์ฟเวอร์เหล่านี้ด้วยข้อมูลการเข้าสู่ระบบของคุณ:"
+      },
+      "translate": {
+        "title": "แปลข้อความผ่านเซิร์ฟเวอร์นี้",
+        "body": "ส่งข้อความของอีเมลที่คุณแปลไปยังบริการแปลภาษาที่ผู้ดูแลระบบตั้งค่าไว้สำหรับเซิร์ฟเวอร์นี้"
       },
       "http_fetch": {
         "title": "เชื่อมต่อไปยังเว็บไซต์ภายนอก",
@@ -4008,6 +4058,8 @@
     },
     "dialog": {
       "from_plugin": "จากปลั๊กอิน {name}",
+      "together_title": "ส่งข้อความนี้หรือไม่",
+      "together_send": "ส่ง",
       "ok": "ตกลง",
       "submit": "ส่งข้อมูล",
       "confirm": "ยืนยัน",
@@ -4016,6 +4068,7 @@
       "turn_off": "ปิดใช้งาน {name}",
       "plugin_menu": "ตัวเลือกสำหรับ {name}",
       "password_note": "แบบฟอร์มนี้มาจากปลั๊กอิน {name} ไม่ได้มาจากเว็บเมล กรุณากรอกรหัสผ่านเฉพาะเมื่อคุณไว้วางใจปลั๊กอินนี้เท่านั้น",
+      "validate_failed": "ปลั๊กอินตรวจสอบไม่ได้ ลองอีกครั้ง",
       "toast_auto_disabled": "{name} ถูกปิดใช้งานโดยอัตโนมัติเนื่องจากเกิดข้อผิดพลาดซ้ำๆ"
     },
     "connect": {
@@ -4048,6 +4101,10 @@
       "error_server": "กรุณาระบุที่อยู่เซิร์ฟเวอร์ เช่น https://cloud.example.com",
       "error_save": "บันทึกไม่สำเร็จ: {error}"
     }
+  },
+  "plugin_actions": {
+    "section": "การทำงานของปลั๊กอิน",
+    "not_ready": "{name} ยังไม่พร้อม ลองอีกครั้งในอีกสักครู่"
   },
   "send_guards": {
     "not_running": "ยังไม่ได้ส่ง การตรวจสอบที่องค์กรของคุณกำหนดไม่ได้ทำงานอยู่ ลองอีกครั้งในอีกสักครู่",
@@ -8888,6 +8945,52 @@
   "selectionView": {
     "starred": "ติดดาวแล้ว",
     "unstarred": "นำดาวออกแล้ว"
+  },
+  "plugin_fields": {
+    "error_required": "กรอกช่องนี้ การตั้งค่านี้เว้นว่างไม่ได้",
+    "error_required_list": "เพิ่มอย่างน้อยหนึ่งรายการ",
+    "error_number_range": "ใส่ตัวเลขตั้งแต่ {min} ถึง {max}",
+    "error_number_min": "ใส่ตัวเลขตั้งแต่ {min} ขึ้นไป",
+    "error_number_max": "ใส่ตัวเลขไม่เกิน {max}",
+    "error_number": "ใส่ตัวเลข",
+    "error_step": "ใส่ตัวเลขทีละ {step}",
+    "error_email": "“{entry}” ไม่ใช่ที่อยู่อีเมล เขียนแบบ name@example.org",
+    "error_domain": "“{entry}” ไม่ใช่โดเมน เขียนแบบ example.org โดยไม่มี https:// หรือพาธ",
+    "error_entry_custom": "“{entry}”: {message}",
+    "error_entry_pattern_example": "“{entry}” ไม่อยู่ในรูปแบบที่ต้องการ เขียนแบบ {example}",
+    "error_entry_pattern": "“{entry}” ไม่อยู่ในรูปแบบที่ต้องการ คำอธิบายบอกว่าต้องใช้อะไร",
+    "error_pattern_example": "ค่านี้ไม่อยู่ในรูปแบบที่ต้องการ เขียนแบบ {example}",
+    "error_pattern": "ค่านี้ไม่อยู่ในรูปแบบที่ต้องการ คำอธิบายบอกว่าต้องใช้อะไร",
+    "learn_more": "ดูเพิ่มเติม",
+    "help_label": "เพิ่มเติมเกี่ยวกับ “{label}”",
+    "saved": "บันทึกแล้ว",
+    "choose": "เลือก",
+    "remove_entry": "ลบ {entry}",
+    "secret_stored": "บันทึกแล้ว พิมพ์ค่าใหม่เพื่อแทนที่",
+    "show_secret": "แสดง",
+    "hide_secret": "ซ่อน"
+  },
+  "plugin_page": {
+    "open": "เปิด {name}",
+    "details": "รายละเอียด",
+    "version": "เวอร์ชัน",
+    "made_by": "โดย {author}",
+    "source": "ที่มา",
+    "reset": "รีเซ็ตการตั้งค่า",
+    "reset_description": "คืนทุกการตั้งค่าในหน้านี้เป็นค่าตอนที่ได้ปลั๊กอินมา",
+    "reset_button": "รีเซ็ต",
+    "reset_title": "รีเซ็ตการตั้งค่าของ {name} ไหม",
+    "reset_message": "ทุกการตั้งค่าของปลั๊กอินนี้จะกลับเป็นค่าเริ่มต้น ข้อมูลที่ปลั๊กอินบันทึกไว้ยังอยู่",
+    "reset_done": "รีเซ็ตการตั้งค่าของ {name} แล้ว",
+    "remove": "ลบปลั๊กอิน"
+  },
+  "plugin_safety": {
+    "section_title": "กฎจาก {id}",
+    "section_description": "เพิ่มโดยปลั๊กอินที่ไม่ได้ติดตั้งที่นี่ และยังคงทำงานกับอีเมลของคุณ",
+    "section_remove": "ลบ",
+    "section_removed": "ลบกฎจาก {id} แล้ว",
+    "notice_label": "{title} จาก {plugin}",
+    "uninstall_starts_once": "{name} ปิดอยู่ จะเริ่มทำงานอีกครั้งด้วยสิทธิ์ที่คุณให้ไว้ เพื่อลบสิ่งที่ตั้งค่าไว้ในบัญชีของคุณ"
   },
   "impersonation": {
     "return_notice": "คุณเปิด {mailbox} ผ่านการสวมสิทธิ์ผู้ใช้",

@@ -114,13 +114,14 @@ describe('Settings > Offline', () => {
     useOfflineStore.setState({ localDrafts: [], outbox: [] });
   });
 
-  it('asks for one draft alone', () => {
+  it('asks for one draft alone', async () => {
     useOfflineStore.setState({
       enabled: ['acc'],
       localDrafts: [{ account: 'acc', localId: 'local-1', jmap: 'j', subject: 'Only here', status: 'waiting', createdAt: 0 }],
     });
     render(<OfflineSettings />);
     fireEvent.click(screen.getByTestId('offline-switch'));
+    expect(await screen.findByText('off_confirm_title')).toBeInTheDocument();
     expect(offline.disableOffline).not.toHaveBeenCalled();
     useOfflineStore.setState({ localDrafts: [] });
   });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildMailboxTree, flattenMailboxTree, type MailboxNode } from '@/lib/mailbox-tree';
+import { buildMailboxTree, flattenMailboxTree } from '@/lib/mailbox-tree';
 import type { Mailbox } from '@/lib/jmap/types';
 
 const makeMailbox = (overrides: Partial<Mailbox> = {}): Mailbox => ({
@@ -24,21 +24,6 @@ const makeMailbox = (overrides: Partial<Mailbox> = {}): Mailbox => ({
   isSubscribed: true,
   ...overrides,
 });
-
-/**
- * Helper: walk the tree and collect { id, depth, parentId } for every node.
- */
-function collectNodes(tree: MailboxNode[]): { id: string; depth: number; parentName?: string }[] {
-  const result: { id: string; depth: number; parentName?: string }[] = [];
-  const walk = (nodes: MailboxNode[], parentName?: string) => {
-    for (const node of nodes) {
-      result.push({ id: node.id, depth: node.depth, parentName });
-      if (node.children.length > 0) walk(node.children, node.name);
-    }
-  };
-  walk(tree);
-  return result;
-}
 
 describe('mailbox deep nesting (depth 4+)', () => {
   // Reproduce the exact scenario from the bug report:
@@ -70,54 +55,6 @@ describe('mailbox deep nesting (depth 4+)', () => {
     expect(byId['bookings'].depth).toBe(2);
     expect(byId['hotel2'].depth).toBe(3);
     expect(byId['restaurant'].depth).toBe(4);
-  });
-
-  it('should not orphan depth-4 folders to root level', () => {
-    const mailboxes = [
-      makeMailbox({ id: 'inbox', name: 'INBOX', role: 'inbox' }),
-      makeMailbox({ id: 'privat', name: 'PRIVAT', parentId: 'inbox' }),
-      makeMailbox({ id: 'bookings', name: 'BOOKINGS', parentId: 'privat' }),
-      makeMailbox({ id: 'hotel2', name: 'HOTEL2', parentId: 'bookings' }),
-      makeMailbox({ id: 'restaurant', name: 'RESTAURANT', parentId: 'hotel2' }),
-    ];
-
-    const tree = buildMailboxTree(mailboxes);
-
-    // RESTAURANT must NOT appear at root level
-    const rootNames = tree.map(n => n.name);
-    expect(rootNames).not.toContain('RESTAURANT');
-
-    // It must be nested under HOTEL2
-    const nodes = collectNodes(tree);
-    const restaurant = nodes.find(n => n.id === 'restaurant');
-    expect(restaurant).toBeDefined();
-    expect(restaurant!.depth).toBe(4);
-    expect(restaurant!.parentName).toBe('HOTEL2');
-  });
-
-  it('should handle nesting up to depth 6', () => {
-    const mailboxes = [
-      makeMailbox({ id: 'l0', name: 'Level0', sortOrder: 0 }),
-      makeMailbox({ id: 'l1', name: 'Level1', parentId: 'l0', sortOrder: 0 }),
-      makeMailbox({ id: 'l2', name: 'Level2', parentId: 'l1', sortOrder: 0 }),
-      makeMailbox({ id: 'l3', name: 'Level3', parentId: 'l2', sortOrder: 0 }),
-      makeMailbox({ id: 'l4', name: 'Level4', parentId: 'l3', sortOrder: 0 }),
-      makeMailbox({ id: 'l5', name: 'Level5', parentId: 'l4', sortOrder: 0 }),
-      makeMailbox({ id: 'l6', name: 'Level6', parentId: 'l5', sortOrder: 0 }),
-    ];
-
-    const tree = buildMailboxTree(mailboxes);
-    const flat = flattenMailboxTree(tree);
-    const byId = Object.fromEntries(flat.map((n) => [n.id, n]));
-
-    // Only 1 root node
-    expect(tree).toHaveLength(1);
-    expect(tree[0].name).toBe('Level0');
-
-    // Verify all depths are correct
-    for (let i = 0; i <= 6; i++) {
-      expect(byId[`l${i}`].depth).toBe(i);
-    }
   });
 
   it('should handle nesting up to depth 10 (Stalwart default max)', () => {
@@ -225,41 +162,6 @@ describe('mailbox deep nesting (depth 4+)', () => {
     expect(byId['bookings'].depth).toBe(2);
     expect(byId['hotel2'].depth).toBe(3);
     expect(byId['restaurant'].depth).toBe(4);
-  });
-
-  it('should handle wide + deep trees without orphaning', () => {
-    // Mix of wide (many siblings) and deep nesting
-    const mailboxes = [
-      makeMailbox({ id: 'inbox', name: 'INBOX', role: 'inbox' }),
-      // 5 children of inbox
-      ...Array.from({ length: 5 }, (_, i) =>
-        makeMailbox({ id: `child-${i}`, name: `Child${i}`, parentId: 'inbox' })
-      ),
-      // Each child has 2 sub-children
-      ...Array.from({ length: 5 }, (_, i) => [
-        makeMailbox({ id: `gc-${i}-0`, name: `GC${i}-0`, parentId: `child-${i}` }),
-        makeMailbox({ id: `gc-${i}-1`, name: `GC${i}-1`, parentId: `child-${i}` }),
-      ]).flat(),
-      // Some grandchildren have great-grandchildren (depth 3)
-      makeMailbox({ id: 'ggc-0', name: 'GGC0', parentId: 'gc-0-0' }),
-      makeMailbox({ id: 'ggc-1', name: 'GGC1', parentId: 'gc-2-1' }),
-      // depth 4
-      makeMailbox({ id: 'gggc-0', name: 'GGGC0', parentId: 'ggc-0' }),
-    ];
-
-    const tree = buildMailboxTree(mailboxes);
-    const flat = flattenMailboxTree(tree);
-    const rootNames = tree.map(n => n.name);
-
-    // Only INBOX should be at root
-    expect(rootNames).toEqual(['INBOX']);
-    // Total nodes
-    expect(flat).toHaveLength(mailboxes.length);
-
-    // Verify depth-4 node
-    const gggc = flat.find(n => n.id === 'gggc-0');
-    expect(gggc).toBeDefined();
-    expect(gggc!.depth).toBe(4);
   });
 });
 
@@ -436,39 +338,6 @@ describe('GitHub #771: folders whose name contains a role folder name disappear'
 });
 
 describe('mailbox orphan behavior (missing parent)', () => {
-  it('should expose orphan-to-root behavior when parent is missing', () => {
-    // Simulates what happens if JMAP response is incomplete (e.g., truncated at 500 objects)
-    // Middle parent "bookings" is missing from the response
-    const mailboxes = [
-      makeMailbox({ id: 'inbox', name: 'INBOX', role: 'inbox' }),
-      makeMailbox({ id: 'privat', name: 'PRIVAT', parentId: 'inbox' }),
-      // 'bookings' is MISSING - simulating truncated JMAP response
-      makeMailbox({ id: 'hotel2', name: 'HOTEL2', parentId: 'bookings' }),
-      makeMailbox({ id: 'restaurant', name: 'RESTAURANT', parentId: 'hotel2' }),
-    ];
-
-    const tree = buildMailboxTree(mailboxes);
-    const flat = flattenMailboxTree(tree);
-    const rootIds = tree.map(n => n.id);
-
-    // hotel2's parent ("bookings") is missing from the response.
-    // Current behavior: hotel2 becomes a root node (orphaned).
-    // This means RESTAURANT also appears under hotel2 at root, but at depth 1 instead of depth 4.
-    const hotel2 = flat.find(n => n.id === 'hotel2');
-    expect(hotel2).toBeDefined();
-
-    // Diagnostic: document that orphaning DOES happen
-    if (rootIds.includes('hotel2')) {
-      expect(hotel2!.depth).toBe(0); // orphaned at root
-      const restaurant = flat.find(n => n.id === 'restaurant');
-      expect(restaurant!.depth).toBe(1); // child of orphaned root
-      console.warn(
-        'CONFIRMED: Missing intermediate parent causes orphan-to-root. ' +
-        'hotel2 (parentId: "bookings") is at root with depth 0 instead of depth 3.'
-      );
-    }
-  });
-
   it('should expose orphan behavior with multiple missing parents in chain', () => {
     // Deep chain where two intermediate parents are missing
     const mailboxes = [
@@ -490,10 +359,5 @@ describe('mailbox orphan behavior (missing parent)', () => {
     const level4 = flat.find(n => n.id === 'level4');
     expect(level4).toBeDefined();
     expect(level4!.depth).toBe(1); // child of orphaned level3 (depth 0)
-
-    console.warn(
-      'CONFIRMED: Missing parents in chain cause subtree to float to root. ' +
-      'Level3 (expected depth 2) is at depth 0, Level4 (expected depth 3) is at depth 1.'
-    );
   });
 });

@@ -390,6 +390,8 @@ const SIGNING_TOGETHER: Record<Permission, 'together' | 'alone'> = {
   'http:fetch': 'alone',
   'http:post': 'alone',
   'http:proxy': 'alone',
+  // Hands text the plugin holds to the translation service set up on this server.
+  'translate': 'alone',
   // Writes, or changes the account or what the user sees.
   // Puts text at the caret of the user's open draft (insertText), with no click needed.
   'compose:open': 'alone',

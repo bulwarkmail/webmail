@@ -14,6 +14,23 @@ import { useAuthStore } from "@/stores/auth-store";
 import { cn } from "@/lib/cn";
 import { iconForName } from "@/components/icons";
 import { TAG_GROUP_CLASS, TAG_LOZENGE_CLASS } from "./tag-badge";
+import { allKeywordBadges, keywordBadgesFor, subscribeKeywordBadges } from "@/lib/plugin-sandbox/keyword-badges";
+import { TONE_TEXT_CLASS, type PluginTone } from "@/lib/plugin-sandbox/surface-data";
+
+// The catalogue's name for the keyword badges (lib/plugin-slot-catalog.ts).
+const surface = 'keyword-badges';
+
+/**
+ * A keyword badge as the kit's Badge draws it: small text with a dot in its
+ * tone (or its icon in the tone), no box around it.
+ */
+const TONE_DOT_CLASS: Record<PluginTone, string> = {
+  neutral: "",
+  info: "bg-info",
+  success: "bg-success",
+  warning: "bg-warning",
+  danger: "bg-destructive",
+};
 
 // Badges plugins add to a message-list row through onEmailListItemRender.
 //
@@ -171,13 +188,43 @@ export function usePluginRowBadges(email: Email): EmailListBadge[] {
   return state.key === key ? state.badges : cache.get(key) ?? [];
 }
 
-/** Plugin badges next to a row's subject. Renders nothing when there are none. */
+/**
+ * Plugin badges next to a row's subject: those declared for the message's
+ * keywords (api.ui.setKeywordBadges), then the hook's, at most
+ * MAX_ROW_BADGES together. Renders nothing when there are none.
+ */
 export function PluginRowBadges({ email, className }: { email: Email; className?: string }) {
   const badges = usePluginRowBadges(email);
-  if (badges.length === 0) return null;
+  const keywordDefs = useSyncExternalStore(subscribeKeywordBadges, allKeywordBadges, allKeywordBadges);
+  const fromKeywords = keywordBadgesFor(keywordDefs, email.keywords).slice(0, MAX_ROW_BADGES);
+  if (badges.length === 0 && fromKeywords.length === 0) return null;
   return (
     <span className={cn(TAG_GROUP_CLASS, className)} data-testid="plugin-row-badges">
-      {badges.map((badge) => {
+      {fromKeywords.map((badge) => {
+        const Icon = iconForName(badge.icon);
+        const iconOnly = !badge.label && !!Icon;
+        return (
+          <span
+            key={badge.key}
+            title={badge.title}
+            role={iconOnly ? "img" : undefined}
+            aria-label={iconOnly ? badge.title : undefined}
+            data-plugin-row-badge={badge.key}
+            data-plugin-keyword-badge={badge.keyword}
+            data-plugin-surface={surface}
+            className={cn(
+              "inline-flex items-center gap-1 max-w-[8rem] text-xs font-medium whitespace-nowrap",
+              badge.tone === "neutral" ? "text-muted-foreground" : "text-foreground",
+            )}
+          >
+            {Icon
+              ? <Icon className={cn("w-3 h-3 flex-shrink-0", TONE_TEXT_CLASS[badge.tone])} aria-hidden data-badge-icon={badge.icon} />
+              : badge.tone !== "neutral" && <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", TONE_DOT_CLASS[badge.tone])} data-badge-dot="" />}
+            {badge.label ? <span className="truncate">{badge.label}</span> : null}
+          </span>
+        );
+      })}
+      {badges.slice(0, MAX_ROW_BADGES - fromKeywords.length).map((badge) => {
         const Icon = iconForName(badge.icon);
         // An icon-only badge is read out by its title.
         const iconOnly = !badge.label && !!Icon;

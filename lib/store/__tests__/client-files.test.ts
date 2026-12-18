@@ -11,7 +11,7 @@ import { type OfflineHooks } from '@/lib/jmap/offline-hooks';
 import { DEFAULT_SCOPE } from '../area';
 import { AccountEngine } from '../engine/account-engine';
 import { filesArea } from '../files';
-import { FakeFiles, FILES, FILES_SESSION, SHARED_FILES_ACCOUNT } from './helpers/fake-files';
+import { FakeFiles, FILES_SESSION, SHARED_FILES_ACCOUNT } from './helpers/fake-files';
 import { openMemoryStore } from './helpers/node-adapter';
 
 afterEach(() => setOfflineHooks(null));
@@ -79,7 +79,6 @@ describe('file listing offline', () => {
     const server = new FakeFiles();
     const client = await offlineClient(server);
     await expect(client.createFileDirectory('New', null)).rejects.toThrow();
-    expect(FILES in FILES_SESSION.capabilities).toBe(true);
     expect(server.calls.some(([n]) => n === 'FileNode/set')).toBe(false);
   });
 });

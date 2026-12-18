@@ -6,13 +6,15 @@ import { iconForName, Puzzle, X, type AppIcon } from '@/components/icons';
 import { usePersistedState, widthFormat } from '@/hooks/use-persisted-state';
 import { usePluginSlotOffers } from '@/hooks/use-plugin-slot-offers';
 import { useCloseBesideControls } from '@/hooks/use-close-beside-controls';
-import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
 import { onPanelRequest } from '@/lib/plugin-sandbox/panel-requests';
 import { sidePanelLooks, subscribeSidePanels } from '@/lib/plugin-sandbox/side-panels';
+import { SIDE_PANEL_OPEN_KEY } from '@/lib/plugin-sandbox/host-keys';
 import { cn } from '@/lib/cn';
 import { ResizeHandle } from '@/components/layout/resize-handle';
 import { APP_SIDE_PANEL_MAX_WIDTH, APP_SIDE_PANEL_MIN_WIDTH } from './app-side-panel';
 import { PluginIframeSlot } from './plugin-iframe-slot';
+import { useFrameEscape } from './use-frame-escape';
+import { displayNameById } from '@/lib/plugin-sandbox/plugin-display';
 
 // The `side-panel` slot: one panel per plugin beside the mail and beside a
 // plugin's pages (plugin-page-app.tsx), opened from
@@ -25,7 +27,7 @@ import { PluginIframeSlot } from './plugin-iframe-slot';
 // app side panel's does; the width is kept in this browser, one for both
 // layouts.
 
-const STORAGE_KEY = 'plugin-side-panel-open';
+const STORAGE_KEY = SIDE_PANEL_OPEN_KEY;
 export const SIDE_PANEL_WIDTH_KEY = 'pluginSidePanelWidth';
 export const SIDE_PANEL_DEFAULT_WIDTH = 300;
 
@@ -89,7 +91,7 @@ export function usePluginSidePanelEntries(): SidePanelEntry[] {
       const look = looks.get(offer.pluginId);
       return {
         pluginId: offer.pluginId,
-        title: look?.title || getActivePlugin(offer.pluginId)?.plugin.name || offer.pluginId,
+        title: look?.title || displayNameById(offer.pluginId) || offer.pluginId,
         Icon: iconForName(look?.icon) ?? Puzzle,
         fill: !!offer.fill,
         inRail: look?.rail !== false,
@@ -143,6 +145,14 @@ export function PluginSidePanelBody({ entry, focusRequest, onClose }: {
   // Right under the window's own close, at the window's end: this one goes to the start.
   const [head, setHead] = useState<HTMLDivElement | null>(null);
   const closeFirst = useCloseBesideControls(head);
+  // Escape in the plugin's frame closes the panel; the focus goes to the
+  // plugin's button in the rail, where there is one.
+  const slotRef = useRef<HTMLDivElement>(null);
+  useFrameEscape(slotRef, () => {
+    const button = document.querySelector<HTMLElement>(`[data-plugin-side-panel-button="${CSS.escape(entry.pluginId)}"]`);
+    onClose();
+    requestAnimationFrame(() => button?.focus({ preventScroll: true }));
+  });
   const close = (
     <button
       type="button"
@@ -162,10 +172,11 @@ export function PluginSidePanelBody({ entry, focusRequest, onClose }: {
         {!closeFirst && close}
       </div>
       <div
+        ref={slotRef}
         data-plugin-slot="side-panel"
         className={cn('min-h-0 flex-1', entry.fill ? 'flex flex-col' : 'overflow-y-auto')}
       >
-        <PluginIframeSlot key={entry.pluginId} pluginId={entry.pluginId} slot="side-panel" extraProps={extraProps} fill={entry.fill} />
+        <PluginIframeSlot key={entry.pluginId} pluginId={entry.pluginId} slot="side-panel" extraProps={extraProps} fill={entry.fill} hostShowsTitle />
       </div>
     </>
   );

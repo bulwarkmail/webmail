@@ -56,8 +56,9 @@ import { useRecipientAutocomplete } from "@/components/email/use-recipient-autoc
 import type { MessagePriority } from "@/lib/message-priority";
 import { readSelection as readEditorSelection, replaceTextareaRange } from "@/lib/plugin-sandbox/composer-edit";
 import { useComposerPluginBridge } from "./use-composer-plugin-bridge";
-import { actionsFor, runAction } from "@/lib/plugin-sandbox/actions";
+import { actionsForComposer, runAction } from "@/lib/plugin-sandbox/actions";
 import { matchesCombo } from "@/lib/plugin-sandbox/shortcuts";
+import { noteUserAction } from "@/lib/plugin-sandbox/user-actions";
 import { cn } from "@/lib/cn";
 import { formatFileSize } from "@/lib/file-size";
 import { generateUUID } from "@/lib/uuid";
@@ -118,7 +119,7 @@ import { useAccountStore } from "@/stores/account-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useThemeStore } from "@/stores/theme-store";
-import { ComposerPanelButton, ComposerPanelHead, ComposerPanelToggle, ComposerPluginSidebar, isPanelOpen, useComposerSidebars } from "./composer-plugin-sidebars";
+import { ComposerPanelButton, ComposerPanelHead, ComposerPanelPhoneEntries, ComposerPanelToggle, ComposerPluginSidebar, isPanelOpen, useComposerSidebars } from "./composer-plugin-sidebars";
 import { useIsShellDrag } from "@/components/email/use-is-shell-drag";
 import { attachmentDragPayloadFromDataTransfer, hasAttachmentDrag } from "@/lib/attachment-drag-payload";
 import { ComposerSelectionMenu, useComposerSelectionMenu } from "./composer-selection-menu";
@@ -2441,6 +2442,10 @@ export function EmailComposer({
         const stopProgress = onUploadProgress(fileId, reportProgress);
 
         try {
+          // The user just attached this file: a plugin that asks about it
+          // (Nextcloud's offer for a large file) may open its dialog, which
+          // covers the whole screen on a phone. Not for files handed in.
+          if (!opts?.handedIn) for (const id of emailHooks.onBeforeBlobUpload.pluginIds?.() ?? []) noteUserAction(id);
           const transformed = await emailHooks.onBeforeBlobUpload.transform<unknown>(fileId);
 
           // A handler can offload the file elsewhere and hand back replacement
@@ -2686,6 +2691,9 @@ export function EmailComposer({
   const pluginToolbarOffers = usePluginSlotOffers('composer-toolbar');
   // The plugin side panels fold when the composer gets too narrow for them.
   const [composerRootEl, setComposerRootEl] = useState<HTMLDivElement | null>(null);
+  // The plugin buttons of the header, the tools row and the format row that
+  // didn't fit are listed at the end of the Options menu.
+  const composerRootRef = useMemo(() => ({ current: composerRootEl as HTMLElement | null }), [composerRootEl]);
 
   // The desktop app: files dropped or pasted anywhere on the window come here, if this one's on screen.
   const loadAttachmentForEdit = useCallback(async (att: ComposerAttachment): Promise<Blob> => {
@@ -2748,7 +2756,7 @@ export function EmailComposer({
   };
   const hasAttachMenuActions = usePluginActions('composer-attach-menu').length > 0;
   // Ticked plugin options count in the Options button's badge like the app's own.
-  const pluginOptionsOn = usePluginActions('composer-options-menu').filter((a) => a.checked).length;
+  const pluginOptionsOn = usePluginActions('composer-options-menu', { composerId: pluginComposerId }).filter((a) => a.checked).length;
 
   // Files from the Files app are already blobs on the server, so they are
   // attached by blobId with no download or upload (#1179). Stalwart resolves a
@@ -3044,7 +3052,7 @@ export function EmailComposer({
     signatureSeparatorEnabled, imageAltText, priority, selectedTagIds, replyThreadingHeaders,
     classification: classification.draftChoice,
     attachments, attachmentsRef, setAttachments, rehomeForeignBlobs, removeDraftVersion,
-    toStr, ccStr, bccStr, firstEditSeen, onDraftChange: notifyDraftChange,
+    toStr, ccStr, bccStr, firstEditSeen, onDraftChange: notifyDraftChange, composerId: pluginComposerId,
   });
 
   // Groups expand here so validation and every outgoing payload see the
@@ -4011,7 +4019,7 @@ export function EmailComposer({
   // The end of a docked reply's To row: what the title row held (save state,
   // plugin buttons, the panels' Show and Hide, Full screen, Pop out, Close).
   const dockWindowCluster = dockCompact ? (
-    <div className="flex shrink-0 items-center gap-0.5 ms-0.5 ps-1.5 border-s border-border/60" data-dock-window-buttons="">
+    <div className="flex min-w-0 shrink items-center gap-0.5 ms-0.5 ps-1.5 border-s border-border/60" data-dock-window-buttons="">
       <span
         className={cn("grid place-items-center", saveStatus === 'idle' ? "w-0 overflow-hidden" : "h-7 w-6")}
         data-testid="composer-save-status"
@@ -4023,7 +4031,7 @@ export function EmailComposer({
         {saveStatus === 'error' && <X className="w-3.5 h-3.5 text-red-600 dark:text-red-400" aria-hidden="true" />}
         {saveStatusText && <span className="sr-only">{saveStatusText}</span>}
       </span>
-      <ComposerHeaderPluginActions composerId={pluginComposerId} />
+      <ComposerHeaderPluginActions composerId={pluginComposerId} shrink />
       {pluginSidebars.modes.left && (
         <ComposerPanelButton side="left" open={isPanelOpen(pluginSidebars.modes.left)} name={pluginSidebars.names.left} shortcut={pluginSidebars.shortcuts.left} onToggle={() => pluginSidebars.toggle('left')} />
       )}
@@ -4119,8 +4127,8 @@ export function EmailComposer({
       // A plugin's composer button with a shortcut (composer-toolbar-actions)
       // works while the composer has focus, also while typing.
       if (!e.altKey && !hasPrimaryModifier) return;
-      const action = actionsFor('composer-toolbar-actions').find((a) => a.shortcut && matchesCombo(a.shortcut, e.nativeEvent));
-      if (!action) return;
+      const action = actionsForComposer('composer-toolbar-actions', pluginComposerIdRef.current).find((a) => a.shortcut && matchesCombo(a.shortcut, e.nativeEvent));
+      if (!action || action.disabled) return;
       e.preventDefault();
       void runAction(action, 'composer-toolbar-actions', composerActionContext());
       return;
@@ -4265,7 +4273,7 @@ export function EmailComposer({
             dockCompact && "px-3",
           )}
         >
-          {/* Left side actions. Plugins add to them: past the room they wrap, not under Discard. */}
+          {/* Left side actions. Plugin buttons take the room the row's own leave; the rest are in Options. */}
           <ComposerBarLabelsFitContext.Provider value={barLabelsFit}>
           <div ref={footerToolsRef} className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
             <input
@@ -4414,7 +4422,10 @@ export function EmailComposer({
                   </>
                 )}
                 <ComposerPluginMenuItems surface="composer-options-menu" context={composerActionContext} onSelect={close} separator />
-                <ComposerPluginMenuItems surface="composer-toolbar-actions" context={composerActionContext} onSelect={close} separator onlyWhenNarrow />
+                <ComposerPluginMenuItems surface="composer-toolbar-actions" context={composerActionContext} onSelect={close} separator foldRoot={composerRootRef} />
+                <ComposerPluginMenuItems surface="composer-format-actions" context={composerActionContext} onSelect={close} separator foldRoot={composerRootRef} />
+                <ComposerPluginMenuItems surface="composer-header-actions" context={composerActionContext} onSelect={close} separator foldRoot={composerRootRef} />
+                <ComposerPanelPhoneEntries sidebars={pluginSidebars} leftProps={pluginSidebarLeftProps} rightProps={pluginSidebarRightProps} onSelect={close} />
               </>}
             </ComposerToolbarMenu>
             <ComposerToolbarMenu
@@ -4444,18 +4455,18 @@ export function EmailComposer({
                 testId="composer-insert-signature"
               />
             )}
-            <ComposerPluginToolbarButtons surface="composer-toolbar-actions" context={composerActionContext} />
             <ProofreadingStatus proofreading={proofreading} plainTextMode={plainTextMode} />
+            <ComposerPluginToolbarButtons surface="composer-toolbar-actions" context={composerActionContext} />
+            {/* Plugins' formatting buttons, while the toolbar is folded away: at the row's end, next to Formatting. */}
+            {!plainTextMode && !mvWindow && !showFormatting && (
+              <ComposerPluginFormatButtons surface="composer-format-actions" context={composerActionContext} />
+            )}
           </div>
           </ComposerBarLabelsFitContext.Provider>
 
           {/* The end: Formatting, which opens the toolbar over the text. Without a
               title row (a docked reply, Mountain View's window) Discard and Send too. */}
           <div className="flex shrink-0 items-center gap-2">
-            {/* Plugins' formatting buttons beside it, while the toolbar is folded away. */}
-            {!plainTextMode && !mvWindow && !showFormatting && (
-              <ComposerPluginFormatButtons surface="composer-format-actions" context={composerActionContext} />
-            )}
             {!plainTextMode && !mvWindow && (
               <Button
                 type="button"
@@ -4481,6 +4492,8 @@ export function EmailComposer({
     <div
       ref={setComposerRootEl}
       data-testid="email-composer"
+      // Which composer a plugin's shortcut or command means (app-context.ts).
+      data-plugin-composer-id={pluginComposerId ?? undefined}
       // Edits made while the draft moves wouldn't move with it.
       inert={isPoppingOut || undefined}
       // The header row on top, across the plugin panels too, so the window
@@ -4520,7 +4533,7 @@ export function EmailComposer({
               : titleMode === 'forward'
                 ? <Forward className="w-4 h-4 text-muted-foreground flex-shrink-0" />
                 : <Reply className="w-4 h-4 text-muted-foreground flex-shrink-0" />}
-            <h3 className="flex-1 min-w-0 truncate text-sm" data-testid="composer-save-status" data-status={saveStatus}>
+            <h3 className="flex-auto min-w-0 truncate text-sm" data-testid="composer-save-status" data-status={saveStatus}>
               {composerTitle}
             </h3>
             {saveStatus === 'saving' && <Save className="w-3.5 h-3.5 animate-pulse text-muted-foreground flex-shrink-0" aria-label={t('saving')} />}
@@ -4543,7 +4556,7 @@ export function EmailComposer({
         >
           {mvWindow.state !== "minimized" && panelHead('left', 'px-1.5')}
           <div className="flex-1 min-w-0 flex items-center gap-1 ps-4 pe-1.5">
-            <h3 className="flex-1 min-w-0 truncate text-sm font-medium" data-testid="composer-save-status" data-status={saveStatus}>
+            <h3 className="flex-auto min-w-0 truncate text-sm font-medium" data-testid="composer-save-status" data-status={saveStatus}>
               {titleMode !== 'compose'
                 ? (subject || t('new_message'))
                 : t('new_message')}
@@ -4562,8 +4575,8 @@ export function EmailComposer({
         <div className="flex-1 min-w-0 flex items-center gap-3 px-4 py-2 md:py-0">
         {closeBesideControls && composerCloseButton}
         {/* A folded panel's Show button where the panel goes: the left one's at the start, the right one's before the window buttons. */}
-        {leftPanelToggle && <div className="hidden md:flex -ms-2">{leftPanelToggle}</div>}
-        <div className="flex-1 min-w-0 flex items-center gap-3">
+        {leftPanelToggle && !pluginSidebars.phone && <div className="flex -ms-2">{leftPanelToggle}</div>}
+        <div className="flex-auto min-w-0 flex items-center gap-3">
 
           <ComposerTitle title={composerTitle} saveStatus={saveStatus} phoneLayout={phoneLayout} savedOnDevice={savedOnDevice} />
         </div>
@@ -4581,7 +4594,7 @@ export function EmailComposer({
 
       {/* The left panel, the message and the right panel, under the header. */}
       <div className="flex flex-1 min-h-0 relative" data-composer-panels="">
-      <ComposerPluginSidebar side="left" mode={pluginSidebars.modes.left} extraProps={pluginSidebarLeftProps} width={pluginSidebars.widths.left} onWidthChange={(w) => pluginSidebars.setSideWidth('left', w)} />
+      <ComposerPluginSidebar side="left" mode={pluginSidebars.modes.left} extraProps={pluginSidebarLeftProps} width={pluginSidebars.widths.left} onWidthChange={(w) => pluginSidebars.setSideWidth('left', w)} onClose={() => pluginSidebars.close('left')} phoneView={pluginSidebars.phoneView('left')} onPhoneClose={pluginSidebars.closePhone} />
     <div
       className="flex flex-col h-full bg-background relative flex-1 min-w-0"
       inert={sendLocked || undefined}
@@ -5233,7 +5246,7 @@ export function EmailComposer({
 
       {attachmentActions.dialogs}
     </div>
-      <ComposerPluginSidebar side="right" mode={pluginSidebars.modes.right} extraProps={pluginSidebarRightProps} width={pluginSidebars.widths.right} onWidthChange={(w) => pluginSidebars.setSideWidth('right', w)} />
+      <ComposerPluginSidebar side="right" mode={pluginSidebars.modes.right} extraProps={pluginSidebarRightProps} width={pluginSidebars.widths.right} onWidthChange={(w) => pluginSidebars.setSideWidth('right', w)} onClose={() => pluginSidebars.close('right')} phoneView={pluginSidebars.phoneView('right')} onPhoneClose={pluginSidebars.closePhone} />
       </div>
       <ComposerSelectionMenu menu={selectionMenu} composerId={pluginComposerId} onClipboard={clipboardFromMenu} />
     </div>

@@ -150,7 +150,7 @@ vi.mock('@/lib/plugin-hooks', () => ({
     onRecipientChipsChange: { transform: async (chips: unknown) => chips },
     onDraftChange: { emit: () => {} },
     onBeforeDraftAutoSave: { transform: async (draft: unknown) => draft },
-    onBeforeEmailSend: { intercept: async () => true, interceptOutcome: async () => 'allowed' },
+    onBeforeEmailSend: { intercept: async () => true, interceptOutcome: async () => 'allowed', interceptOutcomeTogether: async () => 'allowed' },
     onComposeSend: { takeOver: async () => 'default' },
     onTransformOutgoingEmail: { transform: async (email: unknown) => email },
   },
@@ -273,10 +273,16 @@ describe('composer flush before an automatic sign-out', () => {
   });
 
   it('autosaves a composer opened with stashed edits', async () => {
-    render(<EmailComposer initialData={{ ...DRAFT, unsaved: true }} onClose={vi.fn()} />);
+    vi.useFakeTimers();
+    try {
+      render(<EmailComposer initialData={{ ...DRAFT, unsaved: true }} onClose={vi.fn()} />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
 
-    await waitFor(() => expect(createDraft).toHaveBeenCalledTimes(1), { timeout: 4000 });
-    expect(createDraft.mock.calls[0][1]).toBe('Half-written');
+      expect(createDraft).toHaveBeenCalledTimes(1);
+      expect(createDraft.mock.calls[0][1]).toBe('Half-written');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('hands nothing back for stashed edits it did not change: the host has them', () => {
