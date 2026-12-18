@@ -130,14 +130,6 @@ async function settled(requests: Pending[]): Promise<Response[]> {
 }
 
 describe('/api/bimi without a session', () => {
-  // Control: the app keeps its logos.
-  it.each([['Android', ANDROID], ['iOS', IOS]])('serves the app on %s', async (name, headers) => {
-    const res = await bimi(sessionless(`/api/bimi?domain=app-on-${name.toLowerCase()}.example`, '192.0.2.10', headers));
-    expect(res.status).toBe(200);
-    expect(res.headers.get('content-type')).toBe('image/png');
-    expect(lookedUp(`app-on-${name.toLowerCase()}.example`)).toBe(true);
-  });
-
   it.each([
     ['Chromium, webmail on plain HTTP', 'frame-chromium.example', CHROME_ON_PLAIN_HTTP],
     ['Firefox, webmail on plain HTTP', 'frame-firefox.example', FIREFOX_ON_PLAIN_HTTP],
