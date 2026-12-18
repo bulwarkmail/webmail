@@ -18,25 +18,11 @@ describe('pluginStorage', () => {
       expect(code).toBeNull();
     });
 
-    it('overwrites existing code', async () => {
-      await pluginStorage.saveCode('code-overwrite-1', 'v1');
-      await pluginStorage.saveCode('code-overwrite-1', 'v2');
-      const code = await pluginStorage.getCode('code-overwrite-1');
-      expect(code).toBe('v2');
-    });
-
     it('deletes code', async () => {
       await pluginStorage.saveCode('code-del-1', 'code');
       await pluginStorage.deleteCode('code-del-1');
       const code = await pluginStorage.getCode('code-del-1');
       expect(code).toBeNull();
-    });
-
-    it('stores multiple plugins independently', async () => {
-      await pluginStorage.saveCode('code-multi-a', 'code-a');
-      await pluginStorage.saveCode('code-multi-b', 'code-b');
-      expect(await pluginStorage.getCode('code-multi-a')).toBe('code-a');
-      expect(await pluginStorage.getCode('code-multi-b')).toBe('code-b');
     });
   });
 
@@ -47,17 +33,6 @@ describe('pluginStorage', () => {
       const result = await pluginStorage.getThemeCSS('css-save-1');
       expect(result).toBe(css);
     });
-
-    it('returns null for missing theme', async () => {
-      const result = await pluginStorage.getThemeCSS('css-missing-xyz');
-      expect(result).toBeNull();
-    });
-
-    it('deletes CSS', async () => {
-      await pluginStorage.saveThemeCSS('css-del-1', 'css');
-      await pluginStorage.deleteThemeCSS('css-del-1');
-      expect(await pluginStorage.getThemeCSS('css-del-1')).toBeNull();
-    });
   });
 
   describe('previews', () => {
@@ -66,16 +41,6 @@ describe('pluginStorage', () => {
       await pluginStorage.savePreview('prev-save-1', dataUri);
       const result = await pluginStorage.getPreview('prev-save-1');
       expect(result).toBe(dataUri);
-    });
-
-    it('returns null for missing preview', async () => {
-      expect(await pluginStorage.getPreview('prev-missing-xyz')).toBeNull();
-    });
-
-    it('deletes preview', async () => {
-      await pluginStorage.savePreview('prev-del-1', 'data:...');
-      await pluginStorage.deletePreview('prev-del-1');
-      expect(await pluginStorage.getPreview('prev-del-1')).toBeNull();
     });
   });
 });

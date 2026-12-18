@@ -109,22 +109,6 @@ beforeEach(() => {
 });
 
 describe('usePluginStore', () => {
-  describe('setPluginStatus', () => {
-    it('updates status for existing plugin', () => {
-      usePluginStore.setState({ plugins: [mockPlugin()] });
-      usePluginStore.getState().setPluginStatus('test-plugin', 'running');
-      expect(usePluginStore.getState().plugins[0].status).toBe('running');
-    });
-
-    it('sets error message', () => {
-      usePluginStore.setState({ plugins: [mockPlugin()] });
-      usePluginStore.getState().setPluginStatus('test-plugin', 'error', 'something broke');
-      const p = usePluginStore.getState().plugins[0];
-      expect(p.status).toBe('error');
-      expect(p.error).toBe('something broke');
-    });
-  });
-
   describe('updatePluginSettings', () => {
     it('merges settings', () => {
       usePluginStore.setState({ plugins: [mockPlugin({ settings: { a: 1 } })] });

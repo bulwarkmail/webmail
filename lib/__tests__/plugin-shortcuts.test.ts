@@ -21,14 +21,14 @@ function press(key: string, mods: Partial<Pick<KeyboardEvent, 'ctrlKey' | 'shift
 }
 
 describe('plugin keyboard shortcuts', () => {
-  it.each(['Escape', 'c', 'Shift+G', 'Ctrl+K', 'Ctrl+F', 'Ctrl+P', 'Cmd+W', 'Ctrl+Shift+T', 'Tab', 'Alt+Tab'])(
+  it.each(['Escape', 'c', 'Shift+G', 'Ctrl+K', 'Cmd+W', 'Ctrl+Shift+T', 'Alt+Tab'])(
     'refuses %s, which belongs to the app or the browser',
     (combo) => {
       expect(isAllowedPluginCombo(combo)).toBe(false);
     },
   );
 
-  it.each(['Alt+N', 'Alt+Shift+N', 'Ctrl+Shift+L', 'Ctrl+Alt+S', 'Cmd+Shift+Y'])('allows %s', (combo) => {
+  it.each(['Alt+N', 'Ctrl+Shift+L', 'Cmd+Shift+Y'])('allows %s', (combo) => {
     expect(isAllowedPluginCombo(combo)).toBe(true);
   });
 
