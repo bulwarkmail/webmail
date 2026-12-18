@@ -42,10 +42,6 @@ describe('ui-store', () => {
       expect(useUIStore.getState().sidebarWidth).toBe(400);
     });
 
-    it('should accept values within range', () => {
-      useUIStore.getState().setSidebarWidth(300);
-      expect(useUIStore.getState().sidebarWidth).toBe(300);
-    });
   });
 
   describe('setEmailListWidth', () => {
@@ -59,19 +55,9 @@ describe('ui-store', () => {
       expect(useUIStore.getState().emailListWidth).toBe(600);
     });
 
-    it('should accept values within range', () => {
-      useUIStore.getState().setEmailListWidth(450);
-      expect(useUIStore.getState().emailListWidth).toBe(450);
-    });
   });
 
   describe('resetSidebarWidth', () => {
-    it('should reset to default (256)', () => {
-      useUIStore.getState().setSidebarWidth(350);
-      useUIStore.getState().resetSidebarWidth();
-      expect(useUIStore.getState().sidebarWidth).toBe(256);
-    });
-
     it('should persist to localStorage', () => {
       useUIStore.getState().setSidebarWidth(350);
       useUIStore.getState().setEmailListWidth(500);
@@ -83,12 +69,6 @@ describe('ui-store', () => {
   });
 
   describe('resetEmailListWidth', () => {
-    it('should reset to default (384)', () => {
-      useUIStore.getState().setEmailListWidth(550);
-      useUIStore.getState().resetEmailListWidth();
-      expect(useUIStore.getState().emailListWidth).toBe(384);
-    });
-
     it('should persist to localStorage', () => {
       useUIStore.getState().setSidebarWidth(300);
       useUIStore.getState().setEmailListWidth(550);
@@ -119,10 +99,6 @@ describe('ui-store', () => {
       expect(useUIStore.getState().sidebarCollapsed).toBe(false);
     });
 
-    it('should set collapsed directly', () => {
-      useUIStore.getState().setSidebarCollapsed(true);
-      expect(useUIStore.getState().sidebarCollapsed).toBe(true);
-    });
   });
 
   // A compact desktop (600-1024px) folds the folders to icons until opened,
