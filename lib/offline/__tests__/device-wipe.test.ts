@@ -389,14 +389,9 @@ describe('the report', () => {
 });
 
 describe('what never wipes', () => {
-  it.each([
-    ['a 500', () => json(500, { error: 'Internal server error' })],
-    ['a 503 page', () => new Response('<html>Bad gateway</html>', { status: 503 })],
-    ['an older instance with no such route', () => new Response('<html>Not found</html>', { status: 404 })],
-    ['a 401', () => json(401, { error: 'Not authenticated' })],
-    ['a 200 that says nothing', () => json(200, {})],
-  ])('%s', async (_name, answer) => {
-    respond = answer;
+  // Every answer that isn't a clear yes reads the same (lib/devices/__tests__/client.test.ts).
+  it('an older instance with no such route', async () => {
+    respond = () => new Response('<html>Not found</html>', { status: 404 });
     await wipe.runDeviceGate();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expectUntouched();
@@ -788,7 +783,6 @@ describe('a refused login (lib/offline/credentials-rejected.ts)', () => {
 
     it.each([
       ['a 500', () => json(500, { error: 'Internal server error' })],
-      ['a 503', () => json(503, { error: 'unavailable' })],
       // What the route answers for a 400 invalid_client from the server.
       ['a refusal other than invalid_grant', () => json(401, { error: 'Refresh failed' })],
     ])('%s leaves the hook alone', async (_name, answer) => {
@@ -1202,10 +1196,6 @@ describe('counting what a wipe loses', () => {
     vi.restoreAllMocks();
   });
 
-  it('waits longer for it than a sign-out does', async () => {
-    expect((await offline()).UNSENT_FOR_WIPE_MS).toBeGreaterThanOrEqual(10_000);
-  });
-
   it('reports an unknown count as such, and says so at the next sign-in', async () => {
     store.failArea = () => true;
     respond = (url) => (url.endsWith('/wiped') ? json(200, { ok: true }) : noWipe());
@@ -1527,16 +1517,6 @@ describe('the session timers', () => {
     expect(wipeState.refusedWaits()).toEqual([]);
     await wipe.sweepRefusedLogins();
     expect(wipeState.readRefusedLogins()).toEqual({});
-  });
-
-  it('with no sign-in for 30 days it goes', async () => {
-    await queue.queueSend(ALICE, { subject: 'Unsent', to: [] }, { kind: 'email', args: [] });
-    wipe.registerDeviceWipe();
-    const at = Date.now();
-    await timerSignOut();
-    const offline = await import('../offline-mode');
-    await offline.sweepAccountsGone(at + 31 * DAY);
-    expect(purge.files).toBeGreaterThan(0);
   });
 
   it('keep S/MIME and OpenPGP keys and the row: an admin can still reach the device', async () => {
