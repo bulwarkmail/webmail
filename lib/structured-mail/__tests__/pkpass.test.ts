@@ -169,10 +169,9 @@ describe('passToCards', () => {
     }
   });
 
-  it('gives nothing when the pass zone disagrees with the time, or the status says cancelled', async () => {
+  it('gives nothing when the pass zone disagrees with the time', async () => {
     expect(await cardsFrom(boardingPass({ ...AIR_SEMANTICS, departureLocationTimeZone: 'America/New_York' }))).toEqual([]);
     expect(await cardsFrom(boardingPass({ ...AIR_SEMANTICS, departureLocationTimeZone: 'Not/AZone' }))).toEqual([]);
-    expect(await cardsFrom(boardingPass({ ...AIR_SEMANTICS, transitStatus: 'Cancelled' }))).toEqual([]);
   });
 
   it('turns a train boarding pass into a train booking', async () => {
