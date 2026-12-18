@@ -37,13 +37,17 @@ const sources = ['app', 'components', 'contexts', 'hooks', 'lib', 'stores'].flat
   .join('\n');
 
 /**
- * A call site that fires the hook: `xHooks.onFoo.emit(` and friends, or the
- * bus handed to the rounds that ask it per message (ask-rounds.ts).
+ * Every `group.hook` some call site fires: `xHooks.onFoo.emit(` and friends,
+ * or the bus handed to the rounds that ask it per message (ask-rounds.ts).
+ * One pass over the sources: a regex per hook read them a hundred times.
  */
+const fired = new Set([
+  ...sources.matchAll(/\b(\w+Hooks)\.(\w+)\s*\.(?:emit|emitSync|emitTo|intercept|interceptOutcome|interceptOutcomeTogether|interceptWithValue|transform|transformInTime|transformOutcome|takeOver|collect)\b/g),
+  ...sources.matchAll(/new AskRounds\(\s*(\w+Hooks)\.(\w+)\b/g),
+].map(([, group, hook]) => `${group}.${hook}`));
+
 function isFired(hookName: string, groupName: string): boolean {
-  const re = new RegExp(`\\b${groupName}\\.${hookName}\\s*\\.(emit|emitSync|emitTo|intercept|interceptOutcome|interceptOutcomeTogether|interceptWithValue|transform|transformInTime|transformOutcome|takeOver|collect)\\b`);
-  const rounds = new RegExp(`new AskRounds\\(\\s*${groupName}\\.${hookName}\\b`);
-  return re.test(sources) || rounds.test(sources);
+  return fired.has(`${groupName}.${hookName}`);
 }
 
 // Groups whose call sites are still being wired in this branch. Each
