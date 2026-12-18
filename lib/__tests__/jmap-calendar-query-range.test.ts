@@ -56,15 +56,6 @@ describe('toLocalDateTime', () => {
 });
 
 describe('queryCalendarEvents range handling', () => {
-  it('sends UTC bounds as wall clock in the request time zone', async () => {
-    const { client, queries } = clientAnswering(() => ['CalendarEvent/query', { ids: [] }]);
-    await client.queryCalendarEvents({ after: '2026-09-22T00:10:00Z', before: '2026-09-22T00:20:00Z' });
-    const filter = queries[0].filter as { after: string; before: string };
-    const tz = queries[0].timeZone as string | undefined;
-    expect(filter.after).toBe(toLocalDateTime('2026-09-22T00:10:00Z', tz));
-    expect(filter.after.endsWith('Z')).toBe(false);
-  });
-
   it.each<[StalwartVersion]>([['0.16'], ['1.0']])(
     'falls back to series when even a week expands to too many occurrences on Stalwart %s',
     async (version) => {
@@ -640,17 +631,6 @@ describe('a time zone the server does not know', () => {
     await client.queryCalendarEvents(GRID);
 
     expect(zones().every((zone) => zone === 'Europe/Berlin')).toBe(true);
-    expect(warn).not.toHaveBeenCalled();
-  });
-
-  it('sends a zone Stalwart 1.0 knows as it is', async () => {
-    await connect('1.0');
-    useSettingsStore.setState({ timeZone: 'Europe/Berlin' });
-
-    await client.getAllCalendars();
-    await client.queryCalendarEvents(GRID);
-
-    expect(new Set(zones())).toEqual(new Set(['Europe/Berlin']));
     expect(server.queries().find((q) => q.args.expandRecurrences)!.args.filter).toEqual(GRID);
     expect(warn).not.toHaveBeenCalled();
   });

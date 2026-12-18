@@ -69,11 +69,12 @@ describe('when the desktop app closes its connections', () => {
     const client = await connectedClient();
     vi.mocked(fetch).mockClear();
     vi.mocked(fetch).mockImplementation(silent);
+    vi.useFakeTimers();
     const send = requestOf(client)([['EmailSubmission/set', { accountId: 'acct-1', create: { s: {} } }, '0']]);
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
     reset();
     await expect(send).rejects.toBeInstanceOf(RequestTimeoutError);
-    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await vi.advanceTimersByTimeAsync(1200);
     expect(fetch, 'the client retries other failures of a read after 1 s: never this').toHaveBeenCalledTimes(1);
   });
 
