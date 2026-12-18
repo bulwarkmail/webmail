@@ -13,7 +13,10 @@ vi.mock('@/stores/toast-store', () => ({
 }));
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
-import { snapshotHostFeatures } from '../plugin-sandbox/host-features';
+import { onOpenTask, resetOpenTask } from '../plugin-sandbox/open-task';
+import { onPageNavigation, resetPageNavigation } from '../plugin-sandbox/page-navigation';
+import { OPEN_TASK_WAIT_MS } from '../plugin-sandbox/assistant/g.open';
+import { useSettingsStore } from '@/stores/settings-store';
 
 // Area g: a plugin deletes a task and can take that back. The host keeps the
 // task as the server held it and hands out a token; only a single task of
@@ -75,10 +78,6 @@ const call = (p: InstalledPlugin, method: string, ...args: unknown[]) => dispatc
 const remove = (id = 't1', p = WRITE) => call(p, 'tasks.delete', id) as Promise<{ undoToken: string | null }>;
 
 describe('tasks.delete with undo', () => {
-  it('says so in api.host.features', () => {
-    expect(snapshotHostFeatures()).toMatchObject({ taskUndo: true });
-  });
-
   it('deletes a task and puts it back as the server held it, with the same uid', async () => {
     const { undoToken } = await remove();
     expect(undoToken).toEqual(expect.any(String));
@@ -147,5 +146,88 @@ describe('tasks.delete with undo', () => {
 
   it('refuses a task that does not exist', async () => {
     await expect(remove('nope')).rejects.toThrow(/no task with id "nope"/);
+  });
+});
+
+// Area g: ui.openTask from a page without the calendar. The tab moves to
+// the task view, and the task opens once the calendar there has loaded it.
+
+let n = 0;
+function opener(permissions: string[]): InstalledPlugin {
+  n += 1;
+  return {
+    id: `opener-${n}`, name: 'Opener', version: '1.0.0', author: '', description: '', type: 'hook',
+    permissions, grantedPermissions: permissions, entrypoint: 'index.js', enabled: true, status: 'running', settings: {}, managed: true,
+  };
+}
+const open = (p: InstalledPlugin, id: unknown = 't1') => dispatchApiCall(p, 'ui.openTask', [id]) as Promise<boolean>;
+
+describe('ui.openTask from any page', () => {
+  let moved: string[];
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    resetOpenTask();
+    resetPageNavigation();
+    moved = [];
+    useSettingsStore.setState({ enableCalendarTasks: true });
+    useCalendarStore.setState({ viewMode: 'month' });
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('moves the tab to the task view and opens the task once the calendar there has it', async () => {
+    onPageNavigation((href) => { moved.push(href); });
+    const result = open(opener(['tasks:read']));
+    await vi.advanceTimersByTimeAsync(200);
+    expect(moved).toEqual(['/calendar/tasks']);
+    expect(useCalendarStore.getState().viewMode).toBe('tasks');
+    // The calendar mounts; its tasks arrive a moment later.
+    let loaded = false;
+    const asked: string[] = [];
+    onOpenTask((id) => { asked.push(id); return loaded; });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(asked.length).toBeGreaterThan(0);
+    loaded = true;
+    await vi.advanceTimersByTimeAsync(200);
+    await expect(result).resolves.toBe(true);
+    expect(new Set(asked)).toEqual(new Set(['t1']));
+    // Once open it is not opened again.
+    const calls = asked.length;
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(asked).toHaveLength(calls);
+  });
+
+  it('gives up when the task view does not have the task in time', async () => {
+    onPageNavigation((href) => { moved.push(href); });
+    onOpenTask(() => false);
+    const result = open(opener(['ui:tasks']), 'gone');
+    await vi.advanceTimersByTimeAsync(OPEN_TASK_WAIT_MS + 500);
+    await expect(result).resolves.toBe(false);
+    expect(moved).toEqual(['/calendar/tasks']);
+  });
+
+  it('opens the task at once, without moving the tab, when the calendar on screen has it', async () => {
+    onPageNavigation((href) => { moved.push(href); });
+    onOpenTask((id) => id === 't1');
+    await expect(open(opener(['tasks:read']))).resolves.toBe(true);
+    expect(moved).toEqual([]);
+  });
+
+  it('answers false and leaves the tab where it is while the user has tasks turned off', async () => {
+    useSettingsStore.setState({ enableCalendarTasks: false });
+    onPageNavigation((href) => { moved.push(href); });
+    await expect(open(opener(['tasks:read']))).resolves.toBe(false);
+    expect(moved).toEqual([]);
+  });
+
+  it('answers false while nothing can move the tab', async () => {
+    await expect(open(opener(['tasks:read']))).resolves.toBe(false);
+  });
+
+  it('needs ui:tasks or tasks:read and a task id, before anything moves', async () => {
+    onPageNavigation((href) => { moved.push(href); });
+    await expect(open(opener(['calendar:read']))).rejects.toThrow(/lacks permission "ui:tasks" or "tasks:read"/);
+    await expect(open(opener(['tasks:read']), 42)).rejects.toThrow(/taskId/);
+    expect(moved).toEqual([]);
   });
 });

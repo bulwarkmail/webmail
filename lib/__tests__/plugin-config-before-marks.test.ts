@@ -4,11 +4,11 @@
  * A key an admin stored in a `secret` field before the config store kept a
  * list of its secrets (`$secret`) is in a file without that list. This file
  * follows a key stored that way through every order in which a later version
- * can declare its setting as plain text: the installed version declares it
- * `secret`, the installed version dropped the setting, nothing is installed
- * under the id any more, and a version change that goes around the install
- * routes. Same setup as plugin-config-sealed.test.ts: the real store on a
- * scratch folder, the registry a map.
+ * can declare its setting as plain text: the installed version dropped the
+ * setting, nothing is installed under the id any more, and a version change
+ * that goes around the install routes. (The installed version declaring it
+ * `secret` is in plugin-config-sealed.test.ts.) Same setup as that file: the
+ * real store on a scratch folder, the registry a map.
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -74,24 +74,20 @@ vi.mock('@/lib/plugin-secrets/vault', () => ({
   setUserCredentialSecret: vi.fn(async () => {}),
   userKey: () => 'k',
 }));
-let kept: Record<string, unknown> = {};
 vi.mock('@/lib/admin/extension-history', () => ({
   HistoryError: class HistoryError extends Error { status = 404; },
-  readHistoryEntry: vi.fn(async () => ({ kind: 'plugin', entry: { ...kept }, code: 'module.exports = {};' })),
+  readHistoryEntry: vi.fn(async () => ({ kind: 'plugin', entry: {}, code: 'module.exports = {};' })),
   listHistory: vi.fn(async () => []),
   keptVersions: () => ({}),
 }));
 
 import { GET as readConfig } from '@/app/api/admin/plugins/[id]/config/route';
 import { POST as marketplaceInstall } from '@/app/api/admin/marketplace/route';
-import { POST as rollbackRoute } from '@/app/api/admin/extensions/[kind]/[id]/rollback/route';
 import { POST as uploadRoute } from '@/app/api/admin/plugins/route';
-import { resolveCredential } from '@/lib/plugin-secrets/proxy';
 import { deletePluginConfig } from '@/lib/admin/plugin-config';
 
 const ID = 'pretty-dates';
 const FAKE = 'fake-key-stored-before-the-upgrade';
-const user = { username: 'alice@example.org', serverUrl: 'https://mail.example.org' };
 const BASE = {
   id: ID, name: 'Pretty Dates', author: 'x', description: 'd', type: 'hook', entrypoint: 'index.js',
   enabled: true, installedAt: '2026-09-01T00:00:00.000Z', updatedAt: '2026-09-01T00:00:00.000Z',
@@ -114,7 +110,6 @@ async function userReads(): Promise<Record<string, unknown>> {
   admin = false;
   try { return await (await readConfig(config(), params)).json(); } finally { admin = true; }
 }
-const adminReads = async (): Promise<Record<string, unknown>> => (await readConfig(config(), params)).json();
 
 const storedFile = () => path.join(dir, 'plugin-config', `${ID}.json`);
 /** A config file as a webmail before the marks wrote it: the settings and nothing else. */
@@ -164,65 +159,15 @@ async function installAcceptingEverything(manifest: Record<string, unknown>) {
   const second = await install(manifest, { acceptPermissions: first.body.permissionsAdded, acceptGrants: first.body.grantsAdded });
   return { asked: first.body as Record<string, unknown>, ...second };
 }
-async function rollback(body: Record<string, unknown>) {
-  const res = await rollbackRoute(
-    new NextRequest(`http://localhost/api/admin/extensions/plugin/${ID}/rollback`, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }),
-    { params: Promise.resolve({ kind: 'plugin', id: ID }) },
-  );
-  return { status: res.status, body: await res.json() };
-}
-
-/** Everyone who is not the credential's server. */
-async function nobodyReadsTheKey(): Promise<void> {
-  expect({ plugin: await pluginReads(), user: await userReads(), adminPage: await adminReads() })
-    .toEqual({ plugin: {}, user: {}, adminPage: {} });
-}
 
 beforeEach(async () => {
   admin = true;
   registry.clear();
   audit.mockClear();
-  kept = {};
   await deletePluginConfig(ID);
 });
 afterEach(() => { vi.unstubAllGlobals(); });
 afterAll(() => { rmSync(dir, { recursive: true, force: true }); });
-
-describe('a key stored before the upgrade, the installed version declares it `secret`', () => {
-  beforeEach(() => {
-    registry.set(ID, V1);
-    storedBeforeMarks({ apiKey: FAKE });
-  });
-
-  it('control: the upgraded webmail still sends it through the proxy and hands it to nobody', async () => {
-    expect(await pluginReads()).toEqual({});
-    expect(await userReads()).toEqual({});
-    expect(await resolveCredential(user, ID, 'svc')).toMatchObject({ secret: FAKE });
-  });
-
-  it('a marketplace update that declares it plain, the question accepted', async () => {
-    const res = await installAcceptingEverything(manifestOf(PLAIN));
-    expect(res.asked?.grantsAdded).toMatchObject({ formerSecrets: ['apiKey'] });
-    expect(res.status).toBe(200);
-    expect(registry.get(ID)!.version).toBe('1.2.0');
-    await nobodyReadsTheKey();
-    expect(onDisk()).toEqual({ apiKey: FAKE, $secret: ['apiKey'] });
-  });
-
-  it('an uploaded ZIP that declares it plain (no question)', async () => {
-    expect((await upload(manifestOf(PLAIN))).status).toBe(200);
-    expect(registry.get(ID)!.version).toBe('1.2.0');
-    await nobodyReadsTheKey();
-  });
-
-  it('a rollback to a kept version that declared it plain, the question accepted', async () => {
-    kept = { ...PLAIN, version: '0.9.0' };
-    const asked = await rollback({ version: '0.9.0' });
-    expect(asked.status).toBe(409);
-    expect((await rollback({ version: '0.9.0', acceptGrants: asked.body.grantsAdded })).status).toBe(200);
-    await nobodyReadsTheKey();
-  });
-});
 
 describe('a key stored before the upgrade, in the other orders', () => {
   it('control: a setting that always was plain text is still read by the plugin', async () => {

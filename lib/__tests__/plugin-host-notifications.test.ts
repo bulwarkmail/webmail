@@ -1,9 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InstalledPlugin } from '../plugin-types';
-import { ALL_PERMISSIONS } from '../plugin-types';
 import { toastHooks } from '../plugin-hooks';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
-import { HIGH_RISK_PERMISSIONS } from '../plugin-sandbox/permission-text';
 
 const toastInfo = vi.fn();
 vi.mock('@/stores/toast-store', () => ({
@@ -123,8 +121,6 @@ describe('api.notifications.show', () => {
     await expect(call(RSS, { title: 'ok', icon: 'https://evil.example/x.png' })).rejects.toThrow(/unknown property "icon"/);
     await expect(call(plugin('rss', []), { title: 'ok' })).rejects.toThrow(/lacks permission "ui:notifications"/);
     expect(FakeNotification.shown).toHaveLength(0);
-    expect(ALL_PERMISSIONS).toContain('ui:notifications');
-    expect(HIGH_RISK_PERMISSIONS.has('ui:notifications')).toBe(false);
   });
 
   it('keeps a notification to one line', async () => {

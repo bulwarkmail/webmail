@@ -44,33 +44,29 @@ beforeEach(() => {
 });
 
 describe('the size of what a plugin dialog draws', () => {
-  it.each(['ui.confirm', 'ui.alert', 'ui.prompt'])('%s: a message of a megabyte is cut or refused', async (method) => {
+  it.each(['ui.confirm', 'ui.alert', 'ui.prompt'])('%s: a message of a megabyte is cut', async (method) => {
     const dialog = await queued(method, { title: 't', message: 'a**'.repeat(350_000) });
-    if (dialog) expect(dialog.message.length).toBeLessThanOrEqual(MAX_MESSAGE);
+    expect(dialog!.message).toHaveLength(MAX_MESSAGE);
   });
 
-  it.each(['ui.confirm', 'ui.alert', 'ui.prompt', 'ui.openDialog'])('%s: a title of megabytes is cut or refused', async (method) => {
+  it.each(['ui.confirm', 'ui.alert', 'ui.prompt', 'ui.openDialog'])('%s: a title of megabytes is cut', async (method) => {
     const dialog = await queued(method, { title: 'T'.repeat(2 * 1024 * 1024), message: 'm', slot: 'plugin-dialog' });
-    if (dialog) expect(dialog.title.length).toBeLessThanOrEqual(MAX_TITLE);
+    expect(dialog!.title).toHaveLength(MAX_TITLE);
   });
 
-  it('ui.confirm: button labels are cut or refused', async () => {
+  it('ui.confirm: button labels are cut', async () => {
     const dialog = await queued('ui.confirm', { title: 't', confirmLabel: 'Y'.repeat(100_000), cancelLabel: 'N'.repeat(100_000) });
-    if (dialog) {
-      expect((dialog.confirmLabel ?? '').length).toBeLessThanOrEqual(MAX_LABEL);
-      expect((dialog.cancelLabel ?? '').length).toBeLessThanOrEqual(MAX_LABEL);
-    }
+    expect(dialog!.confirmLabel).toHaveLength(MAX_LABEL);
+    expect(dialog!.cancelLabel).toHaveLength(MAX_LABEL);
   });
 
-  it('ui.prompt: thousands of fields are cut or refused, and so are their labels', async () => {
+  it('ui.prompt: thousands of fields are cut, and so are their labels', async () => {
     const fields = Array.from({ length: 20_000 }, (_, i) => ({ name: `f${i}`, label: 'L'.repeat(5000), placeholder: 'P'.repeat(5000) }));
     const dialog = await queued('ui.prompt', { title: 't', fields });
-    if (dialog) {
-      expect((dialog.fields ?? []).length).toBeLessThanOrEqual(MAX_FIELDS);
-      for (const field of dialog.fields ?? []) {
-        expect(field.label.length).toBeLessThanOrEqual(MAX_LABEL);
-        expect((field.placeholder ?? '').length).toBeLessThanOrEqual(MAX_LABEL);
-      }
+    expect(dialog!.fields).toHaveLength(MAX_FIELDS);
+    for (const field of dialog!.fields!) {
+      expect(field.label).toHaveLength(MAX_LABEL);
+      expect(field.placeholder).toHaveLength(MAX_LABEL);
     }
   });
 
