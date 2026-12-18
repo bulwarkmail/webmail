@@ -46,6 +46,9 @@ import { DEFAULT_API_TIMEOUT_MS, NETWORK_API_TIMEOUT_MS } from './api-timeouts';
 import { apiErrorFromHost, apiTimeoutError } from './api-errors';
 import { thrownText } from '@/lib/error-message';
 import { EncryptionAtRestConfig, PublicKeyInput } from '@/stores/account-security-store';
+import { parseSharedJson, type PlainDataCache } from './plain-data';
+
+const plainDataCache: PlainDataCache = new Map();
 
 // ─── Module-scope state ──────────────────────────────────────
 
@@ -2159,7 +2162,7 @@ function handleHostMessage(ev: MessageEvent): void {
         return;
       }
       try {
-        const args = typeof msg.argsJson === 'string' ? JSON.parse(msg.argsJson) as unknown[] : (msg.args ?? []);
+        const args = typeof msg.argsJson === 'string' ? parseSharedJson(msg.argsJson, plainDataCache) as unknown[] : (msg.args ?? []);
         const result = handler(...args);
         Promise.resolve(result).then(
           (v) => sendToHost({ type: 'hook-result', id: msg.id, ok: true, result: v }),
@@ -2177,7 +2180,7 @@ function handleHostMessage(ev: MessageEvent): void {
       let show = true;
       try {
         if (slotDef && typeof slotDef.shouldShow === 'function') {
-          show = !!slotDef.shouldShow(typeof msg.contextJson === 'string' ? JSON.parse(msg.contextJson) : msg.context);
+          show = !!slotDef.shouldShow(typeof msg.contextJson === 'string' ? parseSharedJson(msg.contextJson, plainDataCache) : msg.context);
         }
       } catch {
         show = false;
@@ -2219,7 +2222,7 @@ function handleHostMessage(ev: MessageEvent): void {
       break;
 
     case 'props-update': {
-      const props = typeof msg.propsJson === 'string' ? JSON.parse(msg.propsJson) as Record<string, unknown> : (msg.props ?? {});
+      const props = typeof msg.propsJson === 'string' ? parseSharedJson(msg.propsJson, plainDataCache) as Record<string, unknown> : (msg.props ?? {});
       if (slotPropsUpdater) slotPropsUpdater(props, typeof msg.remount === 'number' ? msg.remount : undefined);
       else if (mode === 'slot') propsBeforeBoot = props;
       break;

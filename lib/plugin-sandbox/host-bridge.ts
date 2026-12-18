@@ -45,7 +45,7 @@ import type {
   FloatingDropdownSelectMsg, FloatingDropdownHighlightMsg, FloatingDropdownDismissMsg,
   FloatingDropdownOption, FloatingDropdownRect, FloatingMenuSelectMsg, FloatingMenuDismissMsg, PropsUpdateMsg,
 } from './protocol';
-import { isPlainData, sharedJson } from './plain-data';
+import { isPlainData, sharedJson, type PlainDataChannel } from './plain-data';
 
 export type FloatingDropdownHostMsg = FloatingDropdownOpenMsg | FloatingDropdownUpdateMsg | FloatingDropdownCloseMsg;
 /** What a slot frame asks the host to draw for it: a Combobox list or a kit Menu. */
@@ -391,6 +391,8 @@ export class SandboxInstance {
   /** The last remount sent (reuse()), and who waits for the frame to draw it. */
   private remountSeq = 0;
   private remountDrawn: { seq: number; resolve: () => void } | null = null;
+  /** Marked plain objects already delivered to this frame, for reference encoding. */
+  private readonly plainDataChannel: PlainDataChannel = new Map();
 
   constructor(
     private plugin: InstalledPlugin,
@@ -569,6 +571,10 @@ export class SandboxInstance {
 
   private send(msg: HostToSandbox): void {
     this.iframe.contentWindow?.postMessage(msg, this.targetOrigin());
+  }
+
+  private encodeSharedJson(value: unknown): string | null {
+    return sharedJson(value, this.ready && this.iframe.contentWindow ? this.plainDataChannel : undefined);
   }
 
   /**
@@ -820,7 +826,7 @@ export class SandboxInstance {
     });
     try {
       // The open message's view and the like: one JSON copy for every plugin (plain-data.ts).
-      const argsJson = sharedJson(args);
+      const argsJson = this.encodeSharedJson(args);
       this.send(argsJson === null ? { type: 'hook-invoke', id, hookName, args } : { type: 'hook-invoke', id, hookName, args: [], argsJson });
     } catch (err) {
       // Arguments that can't be cloned: fail this call, don't leak it.
@@ -853,7 +859,7 @@ export class SandboxInstance {
     const withDevice = data === null || data === undefined || (typeof data === 'object' && !Array.isArray(data))
       ? { deviceType: pluginDeviceType(useUIStore.getState()), ...(data as Record<string, unknown> | null | undefined) }
       : data;
-    const contextJson = sharedJson(withDevice);
+    const contextJson = this.encodeSharedJson(withDevice);
     this.send(contextJson === null ? { type: 'slot-should-show', id, slot, context: withDevice } : { type: 'slot-should-show', id, slot, context: null, contextJson });
     return p;
   }
@@ -975,7 +981,7 @@ export class SandboxInstance {
       this.pendingInit.extraProps = encoded;
       return;
     }
-    const propsJson = sharedJson(encoded);
+    const propsJson = this.encodeSharedJson(encoded);
     const msg: PropsUpdateMsg = propsJson === null ? { type: 'props-update', props: encoded } : { type: 'props-update', props: {}, propsJson };
     this.send(remount === undefined ? msg : { ...msg, remount });
   }
@@ -1058,6 +1064,7 @@ export class SandboxInstance {
     this.callbackTable.clear();
     this.heldApiRequests = [];
     this.remountDrawn = null;
+    this.plainDataChannel.clear();
   }
 }
 
