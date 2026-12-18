@@ -89,15 +89,20 @@ describe('api.app.setSettings', () => {
   });
 
   it('says so when another plugin stops the change', async () => {
+    // The host waits a few seconds for the change to stick before it says it was stopped.
+    vi.useFakeTimers();
     const off = settingsHooks.onBeforeSettingChange.register('guard', (async () => false) as never);
     try {
-      const result = await call(ASSISTANT, 'app.setSettings', { timeFormat: '12h' }) as Change;
+      const pending = call(ASSISTANT, 'app.setSettings', { timeFormat: '12h' }) as Promise<Change>;
+      await vi.advanceTimersByTimeAsync(3_100);
+      const result = await pending;
       expect(result.refused).toEqual({ timeFormat: 'stopped' });
       expect(useSettingsStore.getState().timeFormat).toBe('24h');
     } finally {
       off.dispose();
+      vi.useRealTimers();
     }
-  }, 10_000);
+  });
 
   it('undo writes the exact old value, but not where the admin has locked it since', async () => {
     useSettingsStore.setState({ deleteAction: 'permanent' } as never);
