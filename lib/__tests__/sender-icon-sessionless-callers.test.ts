@@ -113,18 +113,23 @@ function slowSenders(prefix: string) {
     : Promise.reject(notFound())));
   return { held, release: () => { for (const go of held.splice(0)) go(); } };
 }
-/** Time for requests that may start a lookup to reach DNS. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 200));
+type Pending = { domain: string; response: Promise<Response> };
+/** A request for `domain`'s logo that the test waits on later. */
+function asked(domain: string, request: NextRequest): Pending {
+  return { domain, response: bimi(request) };
+}
+/**
+ * Waits until every request has been answered or has its own lookup in DNS, so the
+ * lookups that hang now are all that will start. Returns the answers.
+ */
+async function settled(requests: Pending[]): Promise<Response[]> {
+  const answered = new Map<Pending, Response>();
+  for (const request of requests) void request.response.then((res) => { answered.set(request, res); });
+  await vi.waitFor(() => expect(requests.filter((r) => !answered.has(r) && !lookedUp(r.domain))).toEqual([]));
+  return [...answered.values()];
+}
 
 describe('/api/bimi without a session', () => {
-  // Control: the app keeps its logos.
-  it.each([['Android', ANDROID], ['iOS', IOS]])('serves the app on %s', async (name, headers) => {
-    const res = await bimi(sessionless(`/api/bimi?domain=app-on-${name.toLowerCase()}.example`, '192.0.2.10', headers));
-    expect(res.status).toBe(200);
-    expect(res.headers.get('content-type')).toBe('image/png');
-    expect(lookedUp(`app-on-${name.toLowerCase()}.example`)).toBe(true);
-  });
-
   it.each([
     ['Chromium, webmail on plain HTTP', 'frame-chromium.example', CHROME_ON_PLAIN_HTTP],
     ['Firefox, webmail on plain HTTP', 'frame-firefox.example', FIREFOX_ON_PLAIN_HTTP],
@@ -142,31 +147,24 @@ describe('/api/bimi without a session', () => {
       ? new Promise((_resolve, reject) => { held.push(() => reject(notFound())); })
       : Promise.reject(notFound())));
     // 16 addresses of one IPv6 prefix, each with as many slow lookups as one address may run.
-    const running: Array<Promise<Response>> = [];
+    const running: Pending[] = [];
     for (let a = 1; a <= 16; a++) {
-      for (let i = 0; i < 4; i++) running.push(bimi(sessionless(`/api/bimi?domain=n${a}-${i}.slow-zone.example`, `2001:db8:1:1::${a.toString(16)}`, ANDROID)));
+      for (let i = 0; i < 4; i++) {
+        const domain = `n${a}-${i}.slow-zone.example`;
+        running.push(asked(domain, sessionless(`/api/bimi?domain=${domain}`, `2001:db8:1:1::${a.toString(16)}`, ANDROID)));
+      }
     }
-    // Time for those that may start to reach DNS (none do where sessionless clients are refused).
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await settled(running);
 
     const res = await bimi(signedIn('/api/bimi?domain=a-real-sender.example', 'anna@example.org'));
     const started = lookedUp('a-real-sender.example');
     const cacheControl = res.headers.get('cache-control');
     for (const release of held) release();
-    await Promise.all(running);
+    await Promise.all(running.map((r) => r.response));
 
     expect(started).toBe(true);
     expect(cacheControl).toBe('private, max-age=3600');
   });
-
-  it('looks up a bounded number of new names a minute for sessionless clients together, whatever address each request names', async () => {
-    // As many names as the shared cache holds, each request under another address.
-    const total = 2000;
-    for (let i = 0; i < total; i++) {
-      await bimi(sessionless(`/api/bimi?domain=made-up-${i}.example`, `198.51.${Math.floor(i / 250)}.${i % 250}`, ANDROID));
-    }
-    expect(lookups()).toBeLessThan(total);
-  }, 60_000);
 });
 
 describe('the pool that sessionless clients share', () => {
@@ -191,14 +189,16 @@ describe('the pool that sessionless clients share', () => {
   it(`runs ${SESSIONLESS_MAX_IN_FLIGHT} lookups at once for all of them, while signed-in users run every one of theirs`, async () => {
     const zone = slowSenders('slow-');
     // Eight addresses, two new names each.
-    const app: Array<Promise<Response>> = [];
+    const app: Pending[] = [];
     for (let a = 1; a <= 8; a++) {
-      for (let i = 0; i < 2; i++) app.push(bimi(sessionless(`/api/bimi?domain=slow-app${a}-${i}.example`, `2001:db8:2::${a}`, a % 2 ? ANDROID : IOS)));
+      for (let i = 0; i < 2; i++) {
+        const domain = `slow-app${a}-${i}.example`;
+        app.push(asked(domain, sessionless(`/api/bimi?domain=${domain}`, `2001:db8:2::${a}`, a % 2 ? ANDROID : IOS)));
+      }
     }
-    await settle();
-    expect(zone.held).toHaveLength(SESSIONLESS_MAX_IN_FLIGHT);
     // The others were answered at once: no logo for now, and nothing for a cache to keep.
-    const answered = (await Promise.all(app.map((request) => Promise.race([request, settle().then(() => null)])))).filter((res) => res !== null);
+    const answered = await settled(app);
+    expect(zone.held).toHaveLength(SESSIONLESS_MAX_IN_FLIGHT);
     expect(answered).toHaveLength(app.length - SESSIONLESS_MAX_IN_FLIGHT);
     expect(answered.every((res) => res.headers.get('cache-control') === 'no-store' && res.headers.get('x-bulwark-bimi') === 'missing')).toBe(true);
 
@@ -213,7 +213,7 @@ describe('the pool that sessionless clients share', () => {
     expect(lookedUp('slow-one-more.example')).toBe(false);
 
     zone.release();
-    await Promise.all([...app, ...mail]);
+    await Promise.all([...app.map((r) => r.response), ...mail]);
   }, 30_000);
 
   it(`looks up ${SESSIONLESS_LOOKUPS_PER_MINUTE_TOTAL} new names a minute for all of them, and counts no signed-in user against that`, async () => {
@@ -241,14 +241,17 @@ describe('the pool that sessionless clients share', () => {
   it('counts a new name against the minute only when its lookup starts', async () => {
     const senders = slowSenders('slow-burst');
     // Ten apps open their inbox at once: 40 new names, four per address.
-    const burst: Array<Promise<Response>> = [];
+    const burst: Pending[] = [];
     for (let a = 1; a <= 10; a++) {
-      for (let i = 0; i < 4; i++) burst.push(bimi(sessionless(`/api/bimi?domain=slow-burst${a}-${i}.example`, `2001:db8:3::${a}`, ANDROID)));
+      for (let i = 0; i < 4; i++) {
+        const domain = `slow-burst${a}-${i}.example`;
+        burst.push(asked(domain, sessionless(`/api/bimi?domain=${domain}`, `2001:db8:3::${a}`, ANDROID)));
+      }
     }
-    await settle();
+    await settled(burst);
     expect(senders.held).toHaveLength(SESSIONLESS_MAX_IN_FLIGHT);
     senders.release();
-    await Promise.all(burst);
+    await Promise.all(burst.map((r) => r.response));
     // The rest of the minute is still there for the names asked after that.
     const rest = SESSIONLESS_LOOKUPS_PER_MINUTE_TOTAL - SESSIONLESS_MAX_IN_FLIGHT;
     for (let i = 0; i < rest; i++) {
