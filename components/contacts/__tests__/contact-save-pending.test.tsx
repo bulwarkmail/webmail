@@ -9,6 +9,7 @@ import { hasUnsavedChanges } from '@/lib/leave-guard';
 import { useAuthStore } from '@/stores/auth-store';
 import { useContactStore } from '@/stores/contact-store';
 import { useToastStore } from '@/stores/toast-store';
+import { button, queryButton } from './button-queries';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),
@@ -71,9 +72,9 @@ function key(element: HTMLElement, value: string) {
   if (!element.matches(':disabled')) fireEvent.keyDown(element, { key: value });
 }
 function pickPhoto() {
-  const button = screen.getByRole('button', { name: /^(upload_photo|change_photo)$/ });
-  const enabled = !button.matches(':disabled');
-  click(button);
+  const photoButton = button(/^(upload_photo|change_photo)$/);
+  const enabled = !photoButton.matches(':disabled');
+  click(photoButton);
   const input = form().querySelector<HTMLInputElement>('input[type=file]')!;
   if (enabled && !input.matches(':disabled')) fireEvent.change(input, { target: { files: [new File(['synthetic'], 'photo.png', { type: 'image/png' })] } });
 }
@@ -107,12 +108,12 @@ async function open(readOnly = false) {
   render(<ContactsApp />);
   click(await screen.findByText('Alice Original'));
   if (!readOnly) {
-    click(screen.getByRole('button', { name: 'form.edit_title' }));
+    click(button('form.edit_title'));
     await screen.findByPlaceholderText('given_name');
   }
 }
 async function save() {
-  click(screen.getByRole('button', { name: 'save' }));
+  click(button('save'));
   await waitFor(() => expect(submitted).toHaveLength(1));
 }
 async function succeed(index = 0) {
@@ -134,7 +135,7 @@ afterEach(() => {
 
 it('locks every rendered field and row/photo/type control while Save is pending, then confirms A normally', async () => {
   await open();
-  if (!screen.queryByRole('textbox', { name: 'online_service_url' })) click(within(form()).getByRole('button', { name: 'more_fields' }));
+  if (!screen.queryByRole('textbox', { name: 'online_service_url' })) click(button('more_fields', form()));
   const editor = form();
   for (const el of mutations(editor)) expect(el).toBeEnabled();
   change(firstName(), 'Value A');
@@ -144,8 +145,8 @@ it('locks every rendered field and row/photo/type control while Save is pending,
   const controls = mutations(editor);
   await save();
   for (const el of controls) expect(el).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'updating' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'cancel' })).toBeDisabled();
+  expect(button('updating')).toBeDisabled();
+  expect(button('cancel')).toBeDisabled();
   // Try typing/selecting, row additions/removals, type toggles and photo actions
   // through helpers that obey the same disabled semantics as a browser.
   for (const el of controls) {
@@ -154,7 +155,7 @@ it('locks every rendered field and row/photo/type control while Save is pending,
     else if (el instanceof HTMLTextAreaElement) change(el, 'Note B');
     else if (el instanceof HTMLButtonElement) click(el);
   }
-  pickPhoto(); key(firstName(), 'Enter'); click(screen.getByRole('button', { name: 'updating' }));
+  pickPhoto(); key(firstName(), 'Enter'); click(button('updating'));
   expect(mutations(editor)).toHaveLength(controls.length);
   expect([...editor.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input,select,textarea')].map(el => el.value)).toEqual(before);
   expect(firstName()).toHaveValue('Value A'); expect(submitted).toHaveLength(1);
@@ -171,8 +172,8 @@ it('disables an already-open category menu, its keyboard input and badge removal
   await open(); change(firstName(), 'Value A');
   const input = screen.getByRole('textbox', { name: 'categories' }) as HTMLInputElement;
   change(input, 'New category'); fireEvent.focus(input);
-  const add = screen.getByRole('button', { name: /category_add:/ });
-  const remove = screen.getByRole('button', { name: 'remove_category' });
+  const add = button(/category_add:/);
+  const remove = button('remove_category');
   expect(add).toBeEnabled(); expect(remove).toBeEnabled();
   await save();
   expect(add).toBeDisabled(); expect(remove).toBeDisabled(); expect(input).toBeDisabled();
@@ -198,7 +199,7 @@ it.each(['method refusal', 'record refusal', 'transport rejection'] as const)('%
   expect(server).toEqual(original()); expect(useContactStore.getState().contacts[0]).toEqual(original());
   expect(useToastStore.getState().toasts).toEqual([]); expect(hasUnsavedChanges()).toBe(true);
   change(firstName(), 'Value B'); service = deferred<Response>();
-  click(screen.getByRole('button', { name: 'save' }));
+  click(button('save'));
   await waitFor(() => expect(submitted).toHaveLength(2));
   expect(firstName()).toBeDisabled();
   expect(submitted[1].methodCalls[0][1].update[ID].name?.full).toBe('Value B Original');
@@ -222,49 +223,49 @@ function imagePipeline() {
 }
 it('waits for an in-flight photo read and resize before allowing Save, then locks the resulting photo', async () => {
   await open(); change(firstName(), 'Value A'); const pipeline = imagePipeline(); pickPhoto();
-  expect(screen.getByRole('button', { name: 'save' })).toBeDisabled();
-  click(screen.getByRole('button', { name: 'save' })); expect(submitted).toEqual([]);
+  expect(button('save')).toBeDisabled();
+  click(button('save')); expect(submitted).toEqual([]);
   await act(async () => pipeline.read());
-  expect(screen.getByRole('button', { name: 'save' })).toBeDisabled();
+  expect(button('save')).toBeDisabled();
   await act(async () => pipeline.decode());
-  expect(screen.getByRole('button', { name: 'save' })).toBeEnabled();
+  expect(button('save')).toBeEnabled();
   await save();
-  expect(screen.getByRole('button', { name: 'remove_photo' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'change_photo' })).toBeDisabled();
+  expect(button('remove_photo')).toBeDisabled();
+  expect(button('change_photo')).toBeDisabled();
   expect(submitted[0].methodCalls[0][1].update[ID].media?.photo.uri).toBe(NEW_PHOTO);
   await succeed();
 });
 it('unlocks Save when a photo read fails instead of leaving a pending field update', async () => {
   await open(); const pipeline = imagePipeline(); pickPhoto();
-  expect(screen.getByRole('button', { name: 'save' })).toBeDisabled();
+  expect(button('save')).toBeDisabled();
   await act(async () => pipeline.fail());
   expect(screen.getByText('photo_invalid')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'save' })).toBeEnabled();
+  expect(button('save')).toBeEnabled();
   change(firstName(), 'Value A'); await save();
   expect(submitted[0].methodCalls[0][1].update[ID].media).toBeUndefined(); await succeed();
 });
 
 it('keeps validation, ordinary Cancel and the existing pending Close confirmation intact', async () => {
   await open();
-  click(screen.getByRole('button', { name: 'cancel' })); expect(screen.queryByRole('alertdialog')).toBeNull();
-  click(screen.getByRole('button', { name: 'form.edit_title' }));
+  click(button('cancel')); expect(screen.queryByRole('alertdialog')).toBeNull();
+  click(button('form.edit_title'));
   change(firstName(), ''); change(screen.getByPlaceholderText('surname') as HTMLInputElement, '');
   change(screen.getByPlaceholderText('organization_placeholder') as HTMLInputElement, '');
-  click(screen.getByRole('button', { name: 'save' })); expect(within(form()).getByRole('alert')).toHaveTextContent('name_required');
+  click(button('save')); expect(within(form()).getByRole('alert')).toHaveTextContent('name_required');
   expect(firstName()).toBeEnabled(); expect(submitted).toEqual([]);
   change(firstName(), 'Value A'); change(screen.getAllByRole('textbox', { name: 'email' })[0] as HTMLInputElement, 'invalid@');
-  click(screen.getByRole('button', { name: 'save' })); expect(within(form()).getByRole('alert')).toHaveTextContent('email_invalid');
+  click(button('save')); expect(within(form()).getByRole('alert')).toHaveTextContent('email_invalid');
   expect(firstName()).toBeEnabled(); expect(submitted).toEqual([]);
   change(screen.getAllByRole('textbox', { name: 'email' })[0] as HTMLInputElement, 'valid@example.test');
   await save();
-  const close = within(form()).getByRole('button', { name: 'close' }); expect(close).toBeEnabled(); click(close);
+  const close = button('close', form()); expect(close).toBeEnabled(); click(close);
   const dialog = await screen.findByRole('alertdialog');
-  click(within(dialog).getByRole('button', { name: 'form.keep_editing' }));
+  click(button('form.keep_editing', dialog));
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
   expect(firstName()).toHaveValue('Value A'); expect(firstName()).toBeDisabled(); await succeed();
 });
 it('does not expose Edit for a contact in a read-only address book', async () => {
-  await open(true); expect(screen.queryByRole('button', { name: 'form.edit_title' })).toBeNull();
-  click(screen.getByRole('button', { name: 'detail.more_actions' }));
+  await open(true); expect(queryButton('form.edit_title')).toBeNull();
+  click(button('detail.more_actions'));
   expect(screen.queryByText('context_menu.edit')).toBeNull(); expect(submitted).toEqual([]);
 });
