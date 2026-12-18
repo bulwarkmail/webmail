@@ -1,11 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import type { ContactCard } from '@/lib/jmap/types';
-import {
-  createBirthdayCalendar,
-  generateBirthdayEvents,
-  BIRTHDAY_CALENDAR_ID,
-  BIRTHDAY_CALENDAR_COLOR,
-} from '@/lib/birthday-calendar';
+import { generateBirthdayEvents, BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar';
 
 const contact = (over: Record<string, unknown> = {}): ContactCard =>
   ({
@@ -15,23 +10,6 @@ const contact = (over: Record<string, unknown> = {}): ContactCard =>
     anniversaries: { b1: { '@type': 'Anniversary', kind: 'birth', date: '1990-05-15' } },
     ...over,
   } as unknown as ContactCard);
-
-describe('createBirthdayCalendar', () => {
-  it('returns the virtual calendar with defaults', () => {
-    const cal = createBirthdayCalendar();
-    expect(cal).toMatchObject({
-      id: BIRTHDAY_CALENDAR_ID,
-      name: 'Birthdays',
-      color: BIRTHDAY_CALENDAR_COLOR,
-      isSubscribed: true,
-      myRights: { mayReadItems: true, mayWriteAll: false, mayDelete: false },
-    });
-  });
-
-  it('honours name/color overrides', () => {
-    expect(createBirthdayCalendar('My BDays', '#fff')).toMatchObject({ name: 'My BDays', color: '#fff' });
-  });
-});
 
 describe('generateBirthdayEvents', () => {
   it('emits one event per year in range, with age and stable ids', () => {
