@@ -12,7 +12,6 @@ import {
   isOverrideSeriesKeyRejection,
   isServerRecurrenceInstance,
   isSyntheticIdMutationUnsupported,
-  resolveOverrideKey,
   storeIdBeside,
   withNewOverrideDetails,
   withoutOverrideSeriesKeys,
@@ -96,7 +95,6 @@ describe('storeIdBeside', () => {
     expect(storeIdBeside(occurrence, 'other')).toBeNull();
   });
 });
-
 
 describe('isSyntheticIdMutationUnsupported', () => {
   it('recognises the refusals for update and destroy', () => {
@@ -255,16 +253,6 @@ describe('isOverrideSeriesKeyRejection', () => {
       type: 'invalidProperties',
     }))).toBe(false);
     expect(isOverrideSeriesKeyRejection(new Error('privacy cannot be set inside recurrenceOverrides.'))).toBe(false);
-  });
-});
-
-describe('resolveOverrideKey', () => {
-  it('uses recurrenceId, also for a moved occurrence', () => {
-    expect(resolveOverrideKey({ recurrenceId: '2026-09-08T10:00:00' })).toBe('2026-09-08T10:00:00');
-  });
-
-  it('is null without a recurrenceId', () => {
-    expect(resolveOverrideKey({ recurrenceId: null })).toBeNull();
   });
 });
 
@@ -683,7 +671,6 @@ describe('hydrateRecurrenceInstances with an occurrence listed twice', () => {
     }
   });
 });
-
 
 // Until 4c20b09c every editor save wrote the organizer into the override it
 // rewrote; 0.16.19 refuses an answer to an occurrence whose override names

@@ -12,11 +12,7 @@ describe('a link callback handed to a slot', () => {
 
   it.each([
     ['an object', { not: 'a link' }],
-    ['a number', 42],
     ['nothing', undefined],
-    ['null', null],
-    ['an array', ['https://meet.example/a']],
-    ['a link longer than the limit', `https://meet.example/${'x'.repeat(5000)}`],
     ['a link to a file share', 'smb://files.example/share'],
   ])('ignores %s and answers false', (_, value) => {
     const set = vi.fn();

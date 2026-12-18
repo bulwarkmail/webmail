@@ -2,7 +2,7 @@
  * Plugins with a part on every page start first, a few at a time; plugins
  * needed only around a message start when one opens or the page is idle.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { START_STEP_MS, byNoticesLately, startNeed, startPlugins } from '../plugin-sandbox/start-order';
 import { useAccountStore } from '@/stores/account-store';
 import { hostOnlyPluginKey } from '../plugin-sandbox/storage-scope';
@@ -82,10 +82,17 @@ describe('startPlugins', () => {
   });
 
   it('goes on after a while when a start hangs', async () => {
-    const started: string[] = [];
-    const done = startPlugins(['hang', 'next'], (id) => { started.push(id); return id === 'hang' ? new Promise<void>(() => {}) : Promise.resolve(); }, 1);
-    await new Promise((r) => setTimeout(r, START_STEP_MS + 100));
-    expect(started).toEqual(['hang', 'next']);
-    void done;
+    vi.useFakeTimers();
+    try {
+      const started: string[] = [];
+      const done = startPlugins(['hang', 'next'], (id) => { started.push(id); return id === 'hang' ? new Promise<void>(() => {}) : Promise.resolve(); }, 1);
+      await vi.advanceTimersByTimeAsync(START_STEP_MS - 1);
+      expect(started).toEqual(['hang']);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(started).toEqual(['hang', 'next']);
+      void done;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
