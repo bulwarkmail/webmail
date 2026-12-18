@@ -22,7 +22,8 @@ const setPanel = (mode: string) => UI_METHODS['ui.setPanel'].run(plugin, ['app-s
 const phone = (on: boolean) => useUIStore.setState({ isMobile: on, isCompact: false });
 
 /** A refusal comes once the host has waited a moment for a late report of the tap: on fake timers. */
-async function refusedOnFakeTimers(call: Promise<unknown>, message: RegExp): Promise<unknown> {
+async function refusedOnFakeTimers(started: unknown, message: RegExp): Promise<unknown> {
+  const call = Promise.resolve(started);
   const outcome = call.then(() => null, (err: unknown) => err);
   await vi.advanceTimersByTimeAsync(ACTION_REPORT_GRACE_MS + 1);
   const err = await outcome;
