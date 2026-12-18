@@ -10,7 +10,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useIdentityStore } from '@/stores/identity-store';
 import { useManagedAccountStore } from '@/stores/managed-account-store';
 import type { VacationForward } from '@/lib/jmap/sieve-types';
-import { isPeriodBoundary } from '@/lib/sieve/period';
+import { isPeriodBoundary, periodStatus } from '@/lib/sieve/period';
 import { ownDomains } from '@/lib/sieve/vacation-audience';
 import { sanitizeEmailHtml, sanitizeEmailHtmlForPreview } from '@/lib/email-sanitization';
 import { htmlToPlainText } from '@/lib/html-to-text';
@@ -60,7 +60,9 @@ function isBlankReply(stored: { isEnabled: boolean; subject: string; textBody: s
 /**
  * A switch with its state written out next to it: "Active" or "Inactive", and
  * for one that is on outside the period, where the server does not act on it,
- * "Scheduled" before the period and "Expired" after it.
+ * "Scheduled" before the period and "Expired" after it. A stored period that
+ * is over loads as off, so "Expired" is only seen where the switch or the end
+ * date was set here.
  */
 function StatusSwitch({ checked, onChange, from, until }: {
   checked: boolean;
@@ -88,6 +90,11 @@ function StatusSwitch({ checked, onChange, from, until }: {
       <ToggleSwitch checked={checked} onChange={onChange} />
     </div>
   );
+}
+
+/** Whether a stored period is over: the server no longer answers or forwards for it. */
+function hasEnded(from: string | null | undefined, until: string | null | undefined): boolean {
+  return periodStatus({ activeFrom: from || undefined, activeUntil: until || undefined }) === 'expired';
 }
 
 /** A stored moment as the date field shows it: the wall clock in the user's time zone (Settings > Language and region). */
@@ -161,7 +168,7 @@ export function VacationSettings() {
     updateVacationResponse,
   } = useVacationStore();
 
-  const [localEnabled, setLocalEnabled] = useState(isEnabled);
+  const [localEnabled, setLocalEnabled] = useState(() => isEnabled && !hasEnded(fromDate, toDate));
   // The date fields as typed ("yyyy-mm-ddThh:mm" on the browser's clock).
   const [fromInput, setFromInput] = useState(() => (fromDate ? utcToLocalDatetime(fromDate, timeZone) : ''));
   const [toInput, setToInput] = useState(() => (toDate ? utcToLocalDatetime(toDate, timeZone) : ''));
@@ -210,7 +217,7 @@ export function VacationSettings() {
   const [needMessage, setNeedMessage] = useState(false);
   const [needAddress, setNeedAddress] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
-  const [forwardEnabled, setForwardEnabled] = useState(forward?.enabled ?? false);
+  const [forwardEnabled, setForwardEnabled] = useState(() => (forward?.enabled ?? false) && !hasEnded(fromDate, toDate));
   const [forwardTo, setForwardTo] = useState(forward?.to ?? '');
   const [forwardKeep, setForwardKeep] = useState(forward?.keepCopy ?? false);
   const [audienceOnly, setAudienceOnly] = useState<'all' | 'internal' | 'external'>(audience?.only ?? 'all');
@@ -262,9 +269,15 @@ export function VacationSettings() {
     const sent = newAccount ? null : lastSent.current;
     if (newAccount) lastSent.current = null;
     const stored = useVacationStore.getState();
-    if (!sent || sent.reply !== storedReply) {
+    // Loaded, or changed elsewhere since this card saved.
+    const fresh = !sent || sent.reply !== storedReply;
+    // Taken fresh, switches whose period is over are off, as the server no
+    // longer answers or forwards for them; the next save made here stores
+    // that. One switched on here stays on.
+    const ended = fresh && hasEnded(stored.fromDate, stored.toDate);
+    if (fresh) {
       touched.current = false;
-      setLocalEnabled(stored.isEnabled);
+      setLocalEnabled(stored.isEnabled && !ended);
       setFromInput(stored.fromDate ? utcToLocalDatetime(stored.fromDate, timeZone) : '');
       setToInput(stored.toDate ? utcToLocalDatetime(stored.toDate, timeZone) : '');
       setInputZone(timeZone);
@@ -287,13 +300,13 @@ export function VacationSettings() {
     // sent stays as set here, also when its filters part failed and it
     // waits to be saved again. So does forwarding changed here while the
     // save ran, which the next save sends; the same goes for the recipients.
-    if (!sent || sent.reply !== storedReply || (!sent.forward && sent.forwardFields === forwardFields)) {
-      setForwardEnabled(stored.forward?.enabled ?? false);
+    if (fresh || (!sent.forward && sent.forwardFields === forwardFields)) {
+      setForwardEnabled((stored.forward?.enabled ?? false) && !ended);
       setForwardTo(stored.forward?.to ?? '');
       setForwardKeep(stored.forward?.keepCopy ?? false);
       setNeedAddress(false);
     }
-    if (!sent || sent.reply !== storedReply || (!sent.audience && sent.audienceOnly === audienceOnly)) {
+    if (fresh || (!sent.audience && sent.audienceOnly === audienceOnly)) {
       setAudienceOnly(stored.audience?.only ?? 'all');
     }
     // The time zone is read when the fields load, not followed while typing.
@@ -534,6 +547,26 @@ export function VacationSettings() {
     }, saveDelay.current);
     return () => clearTimeout(timer);
   }, [canAutoSave, isSaving, snapshot]);
+
+  // The period running out while the card is open: the server stops
+  // answering and forwarding, and the switches go off with it, unless they or
+  // the dates were changed here. That alone is not saved; the next change
+  // made here saves both off.
+  const storedEnded = usePeriodStatus(fromDate, toDate) === 'expired';
+  const lastPeriod = useRef({ ended: storedEnded, from: fromDate, until: toDate });
+  useEffect(() => {
+    const last = lastPeriod.current;
+    lastPeriod.current = { ended: storedEnded, from: fromDate, until: toDate };
+    // Only the clock running past the end: dates loaded or saved are taken
+    // as the sync above has them, an end typed here included.
+    if (!storedEnded || last.ended || last.from !== fromDate || last.until !== toDate) return;
+    if ((localFromDate || null) !== (fromDate || null) || (localToDate || null) !== (toDate || null)) return;
+    if (!userChanges) touched.current = false;
+    if (localEnabled === isEnabled) setLocalEnabled(false);
+    if (forwardEnabled === (forward?.enabled ?? false)) setForwardEnabled(false);
+    // With what the card holds at that moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storedEnded, fromDate, toDate]);
 
   if (!isSupported) {
     return (
