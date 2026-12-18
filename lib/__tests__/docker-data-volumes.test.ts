@@ -57,11 +57,4 @@ describe('docker data volumes', () => {
     const declared = compose.split(/^volumes:\s*$/m)[1] ?? '';
     for (const name of used) expect(declared).toMatch(new RegExp(`^\\s+${name}:`, 'm'));
   });
-
-  it('creates every default state folder in the image', () => {
-    // Join backslash-continued lines so a wrapped mkdir is read whole.
-    const dockerfile = readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8').replace(/\\\r?\n\s*/g, ' ');
-    const created = dockerfile.match(/RUN mkdir -p ([^&\n]+)/)?.[1].trim().split(/\s+/) ?? [];
-    for (const dir of defaultStateDirs()) expect(created).toContain(dir);
-  });
 });

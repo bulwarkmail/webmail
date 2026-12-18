@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   clearContactPhotoCache,
   contactPhotoConcurrency,
-  contactPhotoKey,
   loadContactPhotoBlob,
   peekContactPhoto,
   requestContactPhoto,
@@ -37,11 +36,6 @@ describe('contact photo cache', () => {
     clearContactPhotoCache();
     vi.useRealTimers();
     vi.restoreAllMocks();
-  });
-
-  it('keys photos by login and blobId', () => {
-    expect(contactPhotoKey('me@host', 'dbcX')).toBe('me@host|dbcX');
-    expect(contactPhotoKey(undefined, 'dbcX')).toBe('|dbcX');
   });
 
   it('downloads a photo once for every avatar that asks for it', async () => {

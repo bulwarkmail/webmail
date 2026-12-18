@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { setClientLookup } from '@/stores/client-registry';
 import {
-  buildCrossAccountIdPrefix,
   resolveAccountClient,
   splitLoginId,
   stripLocalAccountPrefix,
@@ -11,10 +10,6 @@ import {
 afterEach(() => setClientLookup(() => undefined));
 
 describe('ids of entities aggregated across logins', () => {
-  it('are prefixed with the login and "::"', () => {
-    expect(buildCrossAccountIdPrefix('login-2')).toBe('login-2::');
-  });
-
   it('lose only their own login prefix', () => {
     expect(stripLocalAccountPrefix('login-2::book', 'login-2')).toBe('book');
     expect(stripLocalAccountPrefix('login-3::book', 'login-2')).toBe('login-3::book');

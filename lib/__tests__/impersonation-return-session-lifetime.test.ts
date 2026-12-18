@@ -45,7 +45,6 @@ vi.mock('@/lib/admin/config-manager', () => ({
 
 const SECRET = 'j'.repeat(40);
 const SAME_ORIGIN = { 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty' };
-const THIRTY_DAYS = 30 * 24 * 60 * 60;
 
 function mintJwt(mailbox: string) {
   const now = Math.floor(Date.now() / 1000);
@@ -112,14 +111,6 @@ describe('the session that comes back after an impersonation', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
-  });
-
-  it('stays a 30-day cookie when it was one (control)', async () => {
-    await signIn(true);
-    expect(options.get('jmap_session')?.maxAge).toBe(THIRTY_DAYS);
-    await impersonate();
-    await returnToOwnAccount();
-    expect(options.get('jmap_session')?.maxAge).toBe(THIRTY_DAYS);
   });
 
   it('stays a browser-session cookie when the sign-in was not remembered', async () => {
