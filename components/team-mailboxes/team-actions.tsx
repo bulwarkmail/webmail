@@ -9,7 +9,7 @@
  * the message. Try again."
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { create } from 'zustand';
 import type { Email } from '@/lib/jmap/types';
@@ -18,6 +18,7 @@ import { Check, CheckCircle, RotateCcw, UserCheck, UserMinus, UserPlus, X } from
 import { Avatar } from '@/components/ui/avatar';
 import { useTeamPeople } from '@/hooks/use-team-people';
 import { useIsMobile } from '@/hooks/use-media-query';
+import { useQuietState } from '@/hooks/use-quiet-state';
 import { shortName } from '@/lib/team-mailboxes/names';
 import { cn } from '@/lib/cn';
 import { toast } from '@/stores/toast-store';
@@ -222,7 +223,7 @@ export function TeamAssigneeLine({ email, className }: { email: ActionEmail | nu
   const people = useTeamPeople(context?.ref ?? null, context?.client ?? null);
   const isMobile = useIsMobile();
   const assignBtnRef = useRef<HTMLButtonElement>(null);
-  const [popoverAnchor, setPopoverAnchor] = useState<PopoverAnchorRect | null>(null);
+  const [popoverAnchor, setPopoverAnchor] = useQuietState<PopoverAnchorRect | null>(null);
   const emailIdRef = useRef<string | null>(email?.id ?? null);
   const latestKeywordsRef = useRef<Record<string, boolean>>({ ...(email?.keywords ?? {}) });
   const inFlightRef = useRef(0);
@@ -248,7 +249,7 @@ export function TeamAssigneeLine({ email, className }: { email: ActionEmail | nu
     if (inFlightRef.current === 0) {
       latestKeywordsRef.current = { ...(email?.keywords ?? {}) };
     }
-  }, [email?.id, email?.keywords]);
+  }, [email?.id, email?.keywords, setPopoverAnchor]);
   if (!context || !email) return null;
   const { t } = texts;
   const writable = maySetKeywords(email, context.ref.accountId, context.client);
