@@ -202,3 +202,21 @@ Your final message, in plain text, short:
 - Per sped-up file: before and after in ms on this machine.
 - Tests you repaired, product bugs you fixed, tests left as `it.fails`.
 - Anything in your list you did not get to, by file name.
+
+## Second pass (only when your task says "second pass")
+
+The files in `.test-prune/pass2-NN.tsv` were already reviewed once, under a
+narrower rule set: only tests that cannot fail, test a mock, repeat another
+test, pin source text or restate a constant were removed, and the slow files
+were already reworked. That pass removed few tests. Yours applies the full
+list under "Useless tests: remove them", above all the owner's rule: one test
+per behaviour, and no tests for trivial code, copy, styling, config, or what
+the type checker catches.
+
+- Removals and repairs only. Don't rework tests for speed again, and don't
+  split files an earlier pass merged. Merging further small files with the
+  same mocks is welcome.
+- Your branch is `prune2-NN`, created from `origin/speed-up-and-prune-tests`.
+- Everything else in this brief applies: read every file, try a test when
+  you are not sure it can fail, keep regression, security and accessibility
+  tests, commit step by step, push, report.
