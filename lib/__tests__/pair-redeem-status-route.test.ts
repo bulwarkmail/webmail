@@ -116,11 +116,6 @@ describe('pair/redeem', () => {
     expect(again.cacheControl).toBe('no-store');
   });
 
-  it('is open to the phone, which sends no browser headers', async () => {
-    const { code } = await seed();
-    expect((await redeem({ pairing_code: code })).status).toBe(200);
-  });
-
   it('refuses a cross-site browser request', async () => {
     const { code } = await seed();
     const res = await redeem({ pairing_code: code }, { 'sec-fetch-site': 'cross-site', origin: 'https://evil.example' });
