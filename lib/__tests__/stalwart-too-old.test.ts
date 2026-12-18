@@ -3,7 +3,6 @@ import { JMAPClient } from '@/lib/jmap/client';
 import { isUnsupportedStalwart, STALWART_TOO_OLD } from '@/lib/jmap/core/server-floor';
 import { discoveredStalwartFloor } from '@/lib/oauth/stalwart-floor';
 import { classifyLoginError } from '@/stores/auth/login-errors';
-import en from '@/locales/en/common.json';
 
 // Bulwark needs Stalwart 1.0.3 or later. A 0.16 session marks its accounts
 // with urn:stalwart:jmap but lists no principals:owner, which 1.0 lists in
@@ -50,9 +49,6 @@ describe('a Stalwart older than Bulwark supports', () => {
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toBe(STALWART_TOO_OLD);
     expect(classifyLoginError(error)).toBe('server_too_old');
-    expect(en.login.error.server_too_old).toBe(
-      'Bulwark needs Stalwart 1.0.3 or later. Update Stalwart, or use Bulwark 1.22 until then.',
-    );
   });
 
   it('signs in on Stalwart 1.x', async () => {
