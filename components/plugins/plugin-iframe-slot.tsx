@@ -25,11 +25,13 @@
 // resizing, and when the frame stops showing.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { shallow } from 'zustand/shallow';
 import { createPortal, flushSync } from 'react-dom';
 import { useLocale, useTranslations } from 'next-intl';
 import type { SlotName } from '@/lib/plugin-types';
 import { kitStringFor } from '@/lib/plugin-sandbox/ui-kit/kit-strings';
 import { useOutsidePress } from '@/hooks/use-dismiss';
+import { useQuietState } from '@/hooks/use-quiet-state';
 import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
 import type { SandboxInstance, SlotCallbacks } from '@/lib/plugin-sandbox/host-bridge';
 import { loadHostBridge } from '@/lib/plugin-sandbox/load-host-bridge';
@@ -397,8 +399,10 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   useEffect(() => { takeFocusRef.current = takeFocus; }, [takeFocus]);
   // The size the frame reported, once it counts (see onResize below); null until then.
   const [size, setSize] = useState<RememberedSize | null>(null);
+  const sizeRef = useRef<RememberedSize | null>(size);
+  sizeRef.current = size;
   // The frame has drawn something: a stop for Tab (also while it keeps the reserved height).
-  const [drawn, setDrawn] = useState(false);
+  const [drawn, setDrawn] = useQuietState(false);
   const [floatingDropdown, setFloatingDropdown] = useState<FloatingDropdownState | null>(null);
   const openDropdownRef = useRef<string | null>(null);
   openDropdownRef.current = floatingDropdown?.id ?? null;
@@ -428,11 +432,11 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   // null = pending, true/false = decided. A slot without shouldShow is
   // decided from the first render, so its frame can start (or a kept one be
   // taken back) in the same commit as the place around it.
-  const [show, setShow] = useState<boolean | null>(() => initialShow(pluginId, slot));
+  const [show, setShow] = useQuietState<boolean | null>(() => initialShow(pluginId, slot));
   // The slot could not be shown: its frame failed to start or to render
   // ('error'), or it didn't start or answer within its limit ('timeout'). The
   // host draws a line in its place; Retry starts it again (attempt).
-  const [failure, setFailure] = useState<'error' | 'timeout' | null>(null);
+  const [failure, setFailure] = useQuietState<'error' | 'timeout' | null>(null);
   const [attempt, setAttempt] = useState(0);
   // The plugin failed to start: read on every render, so the line comes as
   // soon as the registry says so (every host re-renders on that).
@@ -441,11 +445,12 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   // A caller that builds its props inline hands over a new object on every
   // render; each one used to cost a shouldShow round trip to the plugin and a
   // props-update for the frame. Keep the last object while its values are
-  // the same ones.
-  const [stableProps, setStableProps] = useState(extraProps);
-  const sameValues = shallowEqual(stableProps, extraProps);
-  if (!sameValues) setStableProps(extraProps);
-  const currentProps = sameValues ? stableProps : extraProps;
+  // the same ones, without render-phase setState so React can bail out cleanly.
+  const stablePropsRef = useRef(extraProps);
+  if (!shallow(stablePropsRef.current, extraProps)) {
+    stablePropsRef.current = extraProps;
+  }
+  const currentProps = stablePropsRef.current;
 
   // What the plugin may see of the surface the slot sits on. Everything the
   // plugin receives (shouldShow context, mount props, updates) goes through
@@ -466,7 +471,11 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
     const offer = active.slotOffers.find((o) => o.name === slot);
     if (!offer) { setShow(false); return; }
     // The plugin failed to start: nothing to ask, the slot says so.
-    if (active.failed) { setShow(false); setFailure('error'); return; }
+    if (active.failed) {
+      setShow(false);
+      setFailure('error');
+      return;
+    }
     if (!offer.hasShouldShow) { setShow(true); return; }
     let cancelled = false;
     // A plugin that doesn't answer (still starting after the limit, or hung)
@@ -494,7 +503,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
         else setShow(false);
       });
     return () => { cancelled = true; clearTimeout(limit); };
-  }, [pluginId, slot, props, deviceType, attempt, startFailed]);
+  }, [pluginId, slot, props, deviceType, attempt, startFailed, setShow, setFailure]);
 
   // A message the plugin was asked about before on this page load: its
   // answer then holds from the first paint (with the body, no banner that
@@ -576,7 +585,10 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
     const apply = (next: RememberedSize) => {
       // With the frame's own height in the same task, so the frame and the
       // page around it never show a frame between the two.
-      flushSync(() => setSize(next));
+      if (!sizeRef.current || sizeRef.current.height !== next.height || sizeRef.current.width !== next.width) {
+        sizeRef.current = next;
+        flushSync(() => setSize(next));
+      }
       onHeightChangeRef.current?.(Math.min(next.height, maxSlotHeight(slot)));
       if (fill) return;
       if (rememberTimer) clearTimeout(rememberTimer);
@@ -812,7 +824,8 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
         clearTimeout(rememberTimer);
         remember();
       }
-      setSize(null);
+      sizeRef.current = null;
+      setSize((prev) => (prev === null ? prev : null));
       setDrawn(false);
       if (pendingOpenRef.current) clearTimeout(pendingOpenRef.current.timer);
       pendingOpenRef.current = null;
@@ -1005,19 +1018,36 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   }
 }
 
+function areSlotPropsEqual(prev: Props, next: Props): boolean {
+  return (
+    !activeFailed(next.pluginId)
+    && prev.pluginId === next.pluginId
+    && prev.slot === next.slot
+    && prev.fill === next.fill
+    && prev.minFillHeight === next.minFillHeight
+    && prev.onShownChange === next.onShownChange
+    && prev.onHeightChange === next.onHeightChange
+    && prev.takeFocus === next.takeFocus
+    && prev.heightKey === next.heightKey
+    && prev.hostShowsTitle === next.hostShowsTitle
+    && prev.failedStart === next.failedStart
+    && shallow(prev.extraProps, next.extraProps)
+  );
+}
+
 /**
  * A plugin's slot. When the slot can't be shown (the plugin's component
  * throws, its frame doesn't start, the host's own part of it breaks) the host
  * draws one quiet line in its place with a Retry; the rest of the page, the
  * plugin's other slots and other plugins' slots go on as they are.
  */
-export function PluginIframeSlot(props: Props) {
+export const PluginIframeSlot = React.memo(function PluginIframeSlot(props: Props) {
   return (
     <SlotBoundary pluginId={props.pluginId} slot={props.slot} roomy={!!props.fill || props.slot === 'app-page'}>
       <PluginIframeSlotFrame {...props} />
     </SlotBoundary>
   );
-}
+}, areSlotPropsEqual);
 
 class SlotBoundary extends React.Component<{ pluginId: string; slot: SlotName; roomy: boolean; children: React.ReactNode }, { failed: boolean; attempt: number }> {
   state = { failed: false, attempt: 0 };
@@ -1124,14 +1154,6 @@ function activeFailed(pluginId: string): boolean {
   } catch {
     return false;
   }
-}
-
-function shallowEqual(a: Record<string, unknown> | undefined, b: Record<string, unknown> | undefined): boolean {
-  if (a === b) return true;
-  if (!a || !b) return false;
-  const keys = Object.keys(a);
-  if (keys.length !== Object.keys(b).length) return false;
-  return keys.every((k) => Object.prototype.hasOwnProperty.call(b, k) && Object.is(a[k], b[k]));
 }
 
 /**

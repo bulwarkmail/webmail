@@ -53,7 +53,7 @@ export function useQuickReply({ email, source, identities, activeAccountId, onQu
   const tDock = useTranslations('compose_dock');
   const tNotifications = useTranslations('notifications');
   const quickReplyEnabled = useSettingsStore((state) => state.quickReplyEnabled);
-  const [quickReplyText, setQuickReplyText] = useState("");
+  const [quickReplyText, setQuickReplyText] = useQuietState("");
   const quickReplyRef = useRef<HTMLTextAreaElement>(null);
   const [isQuickReplyFocused, setIsQuickReplyFocused] = useQuietState(false);
   const quickReplyBoxRef = useRef<HTMLDivElement>(null);
@@ -77,12 +77,11 @@ export function useQuickReply({ email, source, identities, activeAccountId, onQu
   const openedAs = email
     ? JSON.stringify([email.id, email.sourceClientAccountId ?? null, email.sourceAccountId ?? null, source?.clientAccountId ?? null, source?.accountId ?? null])
     : '';
-  const [opened, setOpened] = useState<{ as: string; identity: MessageIdentity | null }>(() => ({ as: openedAs, identity: email ? messageIdentity(email, source) : null }));
-  let identity = opened.identity;
-  if (opened.as !== openedAs) {
-    identity = email ? messageIdentity(email, source) : null;
-    setOpened({ as: openedAs, identity });
+  const openedRef = useRef<{ as: string; identity: MessageIdentity | null } | null>(null);
+  if (!openedRef.current || openedRef.current.as !== openedAs) {
+    openedRef.current = { as: openedAs, identity: email ? messageIdentity(email, source) : null };
   }
+  const identity = openedRef.current.identity;
   const quickReplyKey = email ? messageKeyOf(identity, email) : '';
   // The reader stays mounted from message to message: a quick reply on its
   // way belongs to the message it was written under. It shows as sending
@@ -220,7 +219,7 @@ export function useQuickReply({ email, source, identities, activeAccountId, onQu
         box.setSelectionRange(box.value.length, box.value.length);
       });
     },
-  }), [setIsQuickReplyFocused]);
+  }), [setIsQuickReplyFocused, setQuickReplyText]);
   const handleSendQuickReply = async () => {
     if (!quickReplyText.trim() || !onQuickReply || isSendingQuickReply) return;
     const key = quickReplyKey;

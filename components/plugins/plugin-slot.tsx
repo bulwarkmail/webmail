@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { SlotName } from '@/lib/plugin-types';
+import { shallow } from 'zustand/shallow';
 import { PluginIframeSlot } from './plugin-iframe-slot';
 import { LIST_AVOID_ATTRIBUTE, READER_BANNER_SLOTS } from '@/lib/plugin-sandbox/list-avoid';
 import { isFillableSlot, isInlineSlot, MAX_TOP_BANNER_HEIGHT } from '@/lib/plugin-sandbox/slot-layout';
@@ -31,7 +32,7 @@ export const TOP_BANNERS_SHARE = 0.3;
 /** What a banner row takes at least: the row of its name chip. */
 const BANNER_ROW_MIN = 32;
 
-export function PluginSlot({ name, className, extraProps }: PluginSlotProps) {
+export const PluginSlot = React.memo(function PluginSlot({ name, className, extraProps }: PluginSlotProps) {
   // Without a retired plugin's offer while Bulwark does its job (host-features.ts).
   const allOffers = usePluginSlotOffers(name);
   // One frame per plugin, and a frame fills its panel only in a slot made
@@ -86,7 +87,11 @@ export function PluginSlot({ name, className, extraProps }: PluginSlotProps) {
       ))}
     </div>
   );
-}
+}, (prev, next) => (
+  prev.name === next.name
+  && prev.className === next.className
+  && shallow(prev.extraProps, next.extraProps)
+));
 
 function useWindowHeight(): number {
   const read = () => (typeof window === 'undefined' ? 800 : window.innerHeight);

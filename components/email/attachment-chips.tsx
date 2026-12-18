@@ -159,7 +159,9 @@ export function useListAttachments(email: Email, load?: LoadListAttachments): At
     // The peek ran during render, before the list's owner had caught up with
     // a view change, so it may have read another account's entry for the
     // same id. The loader's answer is the real one; without one yet, wait.
-    if (!answered) setLoaded({ id, attachments: null });
+    if (!answered) {
+      setLoaded((prev) => ((prev?.id === id && prev.attachments === null) || (prev === null && !load.peek?.(email)) ? prev : { id, attachments: null }));
+    }
     return cancel;
     // The row's email object is replaced on every keyword change; only a
     // different message needs a different answer.

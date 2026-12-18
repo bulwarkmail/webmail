@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type RefObject } from "react";
+import { useQuietState } from "@/hooks/use-quiet-state";
 import type { TagBadgeVariant } from "@/components/email/tag-badge";
 
 /**
@@ -133,7 +134,7 @@ export function useMeasuredTagDisplaySource(ref: RefObject<HTMLElement | null>):
  * rendering, and jsdom under test - since that is the most informative form.
  */
 export function useMeasuredTagDisplay(ref: RefObject<HTMLElement | null>): TagDisplay {
-  const [width, setWidth] = useState<number | null>(null);
+  const [width, setWidth] = useQuietState<number | null>(null);
 
   useEffect(() => {
     const element = ref.current;
@@ -145,7 +146,7 @@ export function useMeasuredTagDisplay(ref: RefObject<HTMLElement | null>): TagDi
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [ref]);
+  }, [ref, setWidth]);
 
   return useMemo(() => {
     if (width === null) return NAMED_BESIDE_SUBJECT;

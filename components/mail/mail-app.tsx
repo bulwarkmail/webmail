@@ -777,6 +777,13 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     return () => clearTimeout(timer);
   }, [scheduledSends, scheduledClock]);
 
+  // A send in its Undo window isn't counted in Sent or Scheduled yet (mail-p2-8),
+  // nor once its time has come and the server still lists it (mail-p3, p2-1).
+  const heldSendView = useMemo(
+    () => withoutHeldSend(mailboxes, scheduledShownTotal(scheduledTotal, scheduledSends.values(), scheduledClock), pendingUndoSend),
+    [mailboxes, scheduledTotal, scheduledSends, scheduledClock, pendingUndoSend],
+  );
+
   // A reload during a reply's Undo window: its answered flag is still set
   // once the reply has gone (#2130).
   const hasClient = !!client;
@@ -1702,9 +1709,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         if (cross) return t(cross === 'all' ? 'sidebar.unified_all_mail' : `sidebar.unified_all_${cross}`);
         return t('sidebar.mailboxes.inbox');
       })();
-  // A send in its Undo window isn't counted in Sent or Scheduled yet (mail-p2-8),
-  // nor once its time has come and the server still lists it (mail-p3, p2-1).
-  const heldSendView = withoutHeldSend(mailboxes, scheduledShownTotal(scheduledTotal, scheduledSends.values(), scheduledClock), pendingUndoSend);
   const isFocusedMailLayout = mailLayout === 'focus';
   const isHorizontalMailLayout = mailLayout === 'horizontal' && !isMobile;
   // Under Mountain View on desktop the composer floats over the list in a

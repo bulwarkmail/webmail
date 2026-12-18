@@ -33,7 +33,7 @@ import { currentStoreEpoch } from "@/lib/store-epoch";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { useAccountStore } from "@/stores/account-store";
 import { usePhishingReport } from "@/hooks/use-phishing-report";
-import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, type MouseEvent as ReactMouseEvent } from "react";
+import { memo, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, type MouseEvent as ReactMouseEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { selectionRowCount } from "@/lib/selection-toast";
@@ -215,7 +215,7 @@ const SWITCH_SKELETON_DELAY_MS = 300;
 /** Rows per page in simple mode's paged list. */
 const LIST_PAGE_SIZE = 50;
 
-export function EmailList({
+export const EmailList = memo(function EmailList({
   emails,
   selectedEmailKey,
   onEmailSelect,
@@ -1883,4 +1883,4 @@ export function EmailList({
     </TagDisplaySourceContext.Provider>
     </RowTranslatorsProvider>
   );
-}
+});

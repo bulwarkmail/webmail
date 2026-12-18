@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import type { Attachment as PostalMimeAttachment } from "postal-mime";
 import type { Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -52,12 +52,12 @@ export function useDecodedEmailBody(
   // TNEF (winmail.dat) support
   const [tnefHtml, setTnefHtml] = useQuietState<string | null>(null);
   const [tnefText, setTnefText] = useQuietState<string | null>(null);
-  const [tnefAttachments, setTnefAttachments] = useState<TnefAttachment[]>(NO_TNEF_ATTACHMENTS);
+  const [tnefAttachments, setTnefAttachments] = useQuietState<TnefAttachment[]>(NO_TNEF_ATTACHMENTS);
 
   // Embedded message/rfc822 unwrapping (Outlook forward-as-attachment)
   const [embeddedEmailHtml, setEmbeddedEmailHtml] = useQuietState<string | null>(null);
   const [embeddedEmailText, setEmbeddedEmailText] = useQuietState<string | null>(null);
-  const [embeddedEmailAttachments, setEmbeddedEmailAttachments] = useState<PostalMimeAttachment[]>(NO_POSTAL_ATTACHMENTS);
+  const [embeddedEmailAttachments, setEmbeddedEmailAttachments] = useQuietState<PostalMimeAttachment[]>(NO_POSTAL_ATTACHMENTS);
 
   // What the decoding reads, as plain values: a keyword change (marking the
   // message read) replaces the email object, and must not fetch and parse
@@ -87,7 +87,7 @@ export function useDecodedEmailBody(
     setEmbeddedEmailHtml(null);
     setEmbeddedEmailText(null);
     setEmbeddedEmailAttachments(NO_POSTAL_ATTACHMENTS);
-  }, [email?.id, setTnefHtml, setTnefText, setEmbeddedEmailHtml, setEmbeddedEmailText]);
+  }, [email?.id, setTnefHtml, setTnefText, setTnefAttachments, setEmbeddedEmailHtml, setEmbeddedEmailText, setEmbeddedEmailAttachments]);
 
   // TNEF (winmail.dat) detection and processing
   useEffect(() => {
@@ -180,7 +180,7 @@ export function useDecodedEmailBody(
     processTnef();
 
     return () => { cancelled = true; };
-  }, [enabled, bodyLoaded, emailId, tnefBlobId, tnefName, tnefType, tnefSize, outerHtml, blobClient, blobAccountId, setTnefHtml, setTnefText]);
+  }, [enabled, bodyLoaded, emailId, tnefBlobId, tnefName, tnefType, tnefSize, outerHtml, blobClient, blobAccountId, setTnefHtml, setTnefText, setTnefAttachments]);
 
   // Embedded message/rfc822 unwrapping
   // When Outlook forwards an email as an attachment, the outer email body is
@@ -253,7 +253,7 @@ export function useDecodedEmailBody(
     unwrapEmbedded();
 
     return () => { cancelled = true; };
-  }, [enabled, bodyLoaded, rfc822BlobId, rfc822Name, rfc822Size, outerHtml, outerText, blobClient, blobAccountId, setEmbeddedEmailHtml, setEmbeddedEmailText]);
+  }, [enabled, bodyLoaded, rfc822BlobId, rfc822Name, rfc822Size, outerHtml, outerText, blobClient, blobAccountId, setEmbeddedEmailHtml, setEmbeddedEmailText, setEmbeddedEmailAttachments]);
 
   return {
     tnefHtml,

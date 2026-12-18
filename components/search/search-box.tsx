@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/cn";
 import { ToolbarSearch } from "@/components/ui/toolbar";
@@ -38,6 +38,62 @@ interface SearchBoxProps {
   onEscape?: () => boolean;
 }
 
+const EMPTY_SUGGESTIONS: SearchSuggestion[] = [];
+
+function readSearchSuggestions(draft: string): SearchSuggestion[] {
+  const query = draft.trim();
+  const matches = query ? useContactStore.getState().getAutocomplete(query).filter((r) => !r.group && r.email) : [];
+  const senders = query ? listSenderMatches(useEmailStore.getState().emails, query) : [];
+  return buildSearchSuggestions(draft, useSearchHistoryStore.getState().recentSearches, [...matches, ...senders]);
+}
+
+function SearchBoxDropdown({
+  id,
+  draft,
+  suggestions,
+  selectedIndex,
+  onSelect,
+  onSelectContactTo,
+  onStoreChange,
+}: {
+  id: string;
+  draft: string;
+  suggestions: SearchSuggestion[];
+  selectedIndex: number;
+  onSelect: (suggestion: SearchSuggestion) => void;
+  onSelectContactTo: (contact: { name: string; email: string }) => void;
+  onStoreChange: () => void;
+}) {
+  // Subscriptions live here so closed SearchBox never re-renders when
+  // contacts, directory principals, or recent searches finish loading.
+  const contacts = useContactStore((s) => s.contacts);
+  const recentRecipients = useContactStore((s) => s.recentRecipients);
+  const directoryPrincipals = useContactStore((s) => s.directoryPrincipals);
+  const recentSearches = useSearchHistoryStore((s) => s.recentSearches);
+  const removeRecentSearch = useSearchHistoryStore((s) => s.removeRecentSearch);
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    if (!mountedRef.current) {
+      mountedRef.current = true;
+      return;
+    }
+    onStoreChange();
+  }, [contacts, recentRecipients, directoryPrincipals, recentSearches, onStoreChange]);
+
+  if (suggestions.length === 0) return null;
+  return (
+    <SearchSuggestions
+      id={id}
+      query={draft}
+      suggestions={suggestions}
+      selectedIndex={selectedIndex}
+      onSelect={onSelect}
+      onSelectContactTo={onSelectContactTo}
+      onRemoveRecent={removeRecentSearch}
+    />
+  );
+}
+
 /**
  * The mail search bar (#845): a text input with a suggestion dropdown that
  * offers recent searches and contact / sender matches while typing. The
@@ -51,6 +107,8 @@ export function SearchBox({ value, onChange, onSubmit, onClear, onSelectContact,
 
   const [open, setOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
+  const [storeTick, setStoreTick] = useState(0);
+  const bumpStoreTick = useCallback(() => setStoreTick((n) => n + 1), []);
   // The text being typed belongs to the box until it is submitted, cleared or
   // the box loses focus. `value` is the search in force; handing it every
   // keystroke re-rendered the whole mail view per character typed.
@@ -61,28 +119,16 @@ export function SearchBox({ value, onChange, onSubmit, onClear, onSelectContact,
     setDraft(value);
   }
   const commitDraft = () => {
-    if (draft !== value) onChange(draft);
+    if (draft !== value) {
+      onChange(draft);
+    }
   };
 
-  const getAutocomplete = useContactStore((s) => s.getAutocomplete);
-  // Subscribed only so the memo below recomputes as the lookup's inputs load.
-  const contacts = useContactStore((s) => s.contacts);
-  const recentRecipients = useContactStore((s) => s.recentRecipients);
-  const directoryPrincipals = useContactStore((s) => s.directoryPrincipals);
-  const recentSearches = useSearchHistoryStore((s) => s.recentSearches);
-  const removeRecentSearch = useSearchHistoryStore((s) => s.removeRecentSearch);
-
   const suggestions = useMemo<SearchSuggestion[]>(() => {
-    const query = draft.trim();
-    const matches = query ? getAutocomplete(query).filter((r) => !r.group && r.email) : [];
-    // Then the senders of the mail on screen, read as typed (no subscription:
-    // the list changing doesn't need the box drawn again).
-    const senders = query ? listSenderMatches(useEmailStore.getState().emails, query) : [];
-    return buildSearchSuggestions(draft, recentSearches, [...matches, ...senders]);
-    // The three store slices are inputs of getAutocomplete (read via get()),
-    // not of this closure — list them so the memo recomputes when they load.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft, recentSearches, getAutocomplete, contacts, recentRecipients, directoryPrincipals]);
+    if (!open || disabled) return EMPTY_SUGGESTIONS;
+    void storeTick;
+    return readSearchSuggestions(draft);
+  }, [open, disabled, draft, storeTick]);
 
   const showDropdown = open && !disabled && suggestions.length > 0;
   const activeIndex = showDropdown && selectedIndex < suggestions.length ? selectedIndex : -1;
@@ -120,7 +166,7 @@ export function SearchBox({ value, onChange, onSubmit, onClear, onSelectContact,
         if (value) onClear();
         return;
       }
-      if (e.key === "ArrowDown" && suggestions.length > 0 && !disabled) {
+      if (e.key === "ArrowDown" && !disabled && readSearchSuggestions(draft).length > 0) {
         e.preventDefault();
         setOpen(true);
         setSelectedIndex(0);
@@ -206,10 +252,10 @@ export function SearchBox({ value, onChange, onSubmit, onClear, onSelectContact,
           title={title}
         />
       </form>
-      {showDropdown && (
-        <SearchSuggestions
+      {open && !disabled && (
+        <SearchBoxDropdown
           id={listId}
-          query={draft}
+          draft={draft}
           suggestions={suggestions}
           selectedIndex={activeIndex}
           onSelect={select}
@@ -217,7 +263,7 @@ export function SearchBox({ value, onChange, onSubmit, onClear, onSelectContact,
             close();
             onSelectContact(contact, "to");
           }}
-          onRemoveRecent={removeRecentSearch}
+          onStoreChange={bumpStoreTick}
         />
       )}
     </div>

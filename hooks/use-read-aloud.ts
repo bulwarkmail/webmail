@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useQuietState } from "@/hooks/use-quiet-state";
 import { useSettingsStore } from "@/stores/settings-store";
 import {
   SENTENCE_HIGHLIGHT,
@@ -40,7 +41,7 @@ function speech(): SpeechSynthesis | null {
 export function useReadAloud({ getRoot, lang, resetKey }: Options) {
   const rate = useSettingsStore((state) => state.readAloudRate);
   const voiceName = useSettingsStore((state) => state.readAloudVoice);
-  const [state, setState] = useState<ReadAloudState>('idle');
+  const [state, setState] = useQuietState<ReadAloudState>('idle');
   const supported = speech() !== null;
   // Bumped by every start and stop, so callbacks of an old run do nothing.
   const runRef = useRef(0);
@@ -58,7 +59,7 @@ export function useReadAloud({ getRoot, lang, resetKey }: Options) {
     speech()?.cancel();
     clearHighlights();
     setState('idle');
-  }, [clearHighlights]);
+  }, [clearHighlights, setState]);
 
   const start = useCallback(() => {
     const synth = speech();
@@ -119,17 +120,17 @@ export function useReadAloud({ getRoot, lang, resetKey }: Options) {
     };
     setState('speaking');
     speakChunk(0);
-  }, [getRoot, lang, rate, voiceName, clearHighlights, stop]);
+  }, [getRoot, lang, rate, voiceName, clearHighlights, stop, setState]);
 
   const pause = useCallback(() => {
     speech()?.pause();
     setState('paused');
-  }, []);
+  }, [setState]);
 
   const resume = useCallback(() => {
     speech()?.resume();
     setState('speaking');
-  }, []);
+  }, [setState]);
 
   // Another message, or the reader closed: stop talking.
   useEffect(() => stop, [resetKey, stop]);

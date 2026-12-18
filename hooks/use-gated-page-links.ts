@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, type RefObject } from 'react';
 import { gatePageLinks } from '@/lib/link-gate-holder';
 import { onLinkChecksChange } from '@/lib/link-check-changes';
 import type { ExternalLinkContext } from '@/lib/plugin-types';
@@ -10,11 +10,12 @@ import type { ExternalLinkContext } from '@/lib/plugin-types';
  * (gatePageLinks), after each render of `content` and when a check comes or
  * goes.
  */
-export function useGatedPageLinks(root: HTMLElement | null, content: unknown, emailId?: string): void {
+export function useGatedPageLinks(root: HTMLElement | RefObject<HTMLElement | null> | null, content: unknown, emailId?: string): void {
   useEffect(() => {
-    if (!root) return;
+    const el = root && 'current' in root ? root.current : root;
+    if (!el) return;
     const extra: Partial<ExternalLinkContext> = emailId ? { emailId } : {};
-    gatePageLinks(root, extra);
-    return onLinkChecksChange(() => gatePageLinks(root, extra));
+    gatePageLinks(el, extra);
+    return onLinkChecksChange(() => gatePageLinks(el, extra));
   }, [root, content, emailId]);
 }

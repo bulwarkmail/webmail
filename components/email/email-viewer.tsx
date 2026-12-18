@@ -1,7 +1,7 @@
 "use client";
 
 import "./email-content.css";
-import { useState, useEffect, useMemo, useRef, useCallback, type CSSProperties } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback, type ComponentProps, type CSSProperties } from "react";
 import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
 import { spamApplicableIn } from "@/lib/spam-applicable";
 import { useOutsidePress } from "@/hooks/use-dismiss";
@@ -173,7 +173,7 @@ import { MessageDetailsPanel, senderCheckText } from "./message-details";
 import { ContactSidebarPanel } from "./contact-sidebar-panel";
 import { replyScrollTop, MvConversationCard, MvConversationRun, MvExpandedConversationCard } from "./mv-conversation";
 
-import { readerBarActions } from "./reader-bar-actions";
+import { readerBarActions, type ReaderBarAction } from "./reader-bar-actions";
 import { renderReaderPhoneBar, renderReaderPhoneMorePanel } from "./reader-phone-actions";
 import { renderReaderSenderHeaders } from "./reader-sender-header";
 import { DraggableAttachmentChip } from "./draggable-attachment-chip";
@@ -662,10 +662,10 @@ export function EmailViewer({
   // message opens without it (mail-7).
   const shownEmailId = email?.id ?? null;
   const [details, setDetails] = useState<{ emailId: string | null; open: boolean }>({ emailId: shownEmailId, open: false });
-  if (details.emailId !== shownEmailId) setDetails({ emailId: shownEmailId, open: false });
+  if (details.open && details.emailId !== shownEmailId) setDetails({ emailId: shownEmailId, open: false });
   const showFullHeaders = details.open && details.emailId === shownEmailId;
   const setShowFullHeaders = (open: boolean) => setDetails({ emailId: shownEmailId, open });
-  const [allowExternalContent, setAllowExternalContent] = useState(false);
+  const [allowExternalContent, setAllowExternalContent] = useQuietState(false);
   // The quick reply under the message: its text, the identity it goes out
   // from, sending, and its draft when the user is signed out.
   const quickReply = useQuickReply({ email, source: blobSource, identities, activeAccountId, onQuickReply, onSaveQuickReplyDraft, onOpenQuickReplyDraft });
@@ -746,13 +746,13 @@ export function EmailViewer({
   // The text selected in the body, for the side panel (a plugin working on
   // what the user highlights) and the right-click menu on it. Reset per
   // message; the body documents report changes a moment after they happen.
-  const [bodySelection, setBodySelection] = useState<{ text: string }>(NO_BODY_SELECTION);
-  useEffect(() => { setBodySelection(NO_BODY_SELECTION); }, [email?.id]);
+  const [bodySelection, setBodySelection] = useQuietState<{ text: string }>(NO_BODY_SELECTION);
+  useEffect(() => { setBodySelection(NO_BODY_SELECTION); }, [email?.id, setBodySelection]);
   // A page opened on a message: the plugins start once it is drawn (start-gate.ts).
   useEffect(() => { if (email && !isLoading) noteMailContentPainted(); }, [email, isLoading]);
   const onBodySelection = useCallback((text: string) => {
     setBodySelection((prev) => (prev.text === text ? prev : (text ? { text } : NO_BODY_SELECTION)));
-  }, []);
+  }, [setBodySelection]);
   // The messages ticked in the list, for the AI assistant (lib/plugin-sandbox/assistant).
   const listSelection = useListSelection(withListSelection);
   const pluginDetailProps = useMemo(
@@ -1135,16 +1135,26 @@ export function EmailViewer({
   }, [isLoading, loadCount]);
   const isBodyLoading = (isLoading && (!hasBody || slowLoad === loadCount)) || (hasBodyParts && !hasBody);
 
-  // Gates the quick reply on the iframe having loaded the current srcDoc, so
-  // it doesn't flash in below a still-resizing iframe.
-  // The srcDoc whose document has been wired up (handleIframeLoad), or null.
-  // Readiness is derived from it rather than reset per message: a reset in
-  // the srcDoc layout effect rendered this component a second time, during
-  // the commit, on every open.
-  const [iframeReadyFor, setIframeReadyFor] = useState<string | null>(null);
-  const onFrameReady = useCallback((_doc: Document, srcDoc: string) => setIframeReadyFor(srcDoc), []);
+  // Gates the quick reply and body overlays on the iframe having loaded the
+  // current srcDoc, stored outside React state so only the tiny bottom/mask
+  // leaves re-render when the iframe finishes loading instead of EmailViewer.
+  const [frameReadyStore] = useState<FrameReadyStore>(() => {
+    let readyFor: string | null = null;
+    const listeners = new Set<() => void>();
+    return {
+      subscribe: (cb) => {
+        listeners.add(cb);
+        return () => { listeners.delete(cb); };
+      },
+      getSnapshot: () => readyFor,
+      setReady: (srcDoc) => {
+        if (readyFor === srcDoc) return;
+        readyFor = srcDoc;
+        for (const cb of listeners) cb();
+      },
+    };
+  });
   const onFrameHeight = useCallback((height: number) => { lastBodyHeightRef.current = height; }, []);
-  const iframeReady = iframeReadyFor !== null && iframeReadyFor === emailIframeSrcDoc;
   // Not on spam: a reply confirms the address to the sender.
   // A reply docks under the message it answers: keep that message in view
   // above it, its end just over the dock, or its start when it is taller
@@ -1188,21 +1198,16 @@ export function EmailViewer({
       </span>
     </div>
   );
-  const showQuickReply = !!email && quickReplyEnabled && !mvReplyRow && !replyComposerOpen && !showReplyDraft && !isDraft && !isScheduled && !isBodyLoading && !isInJunkFolder
-    && (!effectiveEmailContent.isHtml || iframeReady);
-  // The plain-text body, where reader-above-quote mounts between text and quote.
-  const [plainBodyEl, setPlainBodyEl] = useState<HTMLDivElement | null>(null);
+  const showQuickReplyBase = !!email && quickReplyEnabled && !mvReplyRow && !replyComposerOpen && !showReplyDraft && !isDraft && !isScheduled && !isBodyLoading && !isInJunkFolder;
+  // The plain-text body, kept in a ref so attaching the element never
+  // forces a second full-tree commit of EmailViewer on plain-text open.
+  const plainBodyElRef = useRef<HTMLDivElement | null>(null);
   // Read aloud (browser speech): the body as shown, HTML frame or plain text.
   const getReadAloudRoot = useCallback(
-    () => (effectiveEmailContent.isHtml ? iframeRef.current?.contentDocument?.body ?? null : plainBodyEl),
-    [effectiveEmailContent.isHtml, plainBodyEl],
+    () => (effectiveEmailContent.isHtml ? iframeRef.current?.contentDocument?.body ?? null : plainBodyElRef.current),
+    [effectiveEmailContent.isHtml],
   );
   const readAloud = useReadAloud({ getRoot: getReadAloudRoot, lang: bodyLanguage, resetKey: effectiveEmailContent.isHtml ? emailIframeSrcDoc : effectiveEmailContent.html });
-  // A plain-text body sits in the page: watch the page's selection for it.
-  useEffect(() => {
-    if (!plainBodyEl || !hasDetailSidebar) return;
-    return watchElementSelection(plainBodyEl, { emailId: email?.id, onSelection: onBodySelection });
-  }, [plainBodyEl, hasDetailSidebar, email?.id, onBodySelection]);
   // One object per body: React writes innerHTML again whenever this object
   // changes, which would drop what was mounted in the body and fold the quote
   // back up on every render. Only a plain-text body is drawn from it: an HTML
@@ -1213,19 +1218,25 @@ export function EmailViewer({
     () => ({ __html: plainBodyIsShown ? sanitizePlainTextRenderedHtml(effectiveEmailContent.html) : '' }),
     [effectiveEmailContent.html, plainBodyIsShown],
   );
-  // Its links meet the link check also from the browser's menu and a drag.
-  useGatedPageLinks(plainBodyEl, plainBodyHtml, email?.id);
   // onEmailContentRender: once per opened message, after its body is on
   // screen (the iframe has loaded an HTML body; a text body renders at once).
   const contentRenderedForRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!email || isBodyLoading) return;
-    if (effectiveEmailContent.isHtml && !iframeReady) return;
-    if (contentRenderedForRef.current === email.id) return;
-    contentRenderedForRef.current = email.id;
+  const latestRenderContextRef = useRef<{
+    email: Email | null;
+    isBodyLoading: boolean;
+    isHtml: boolean;
+    emailIframeSrcDoc: string;
+    hasBlockedContent: boolean;
+  }>({ email: null, isBodyLoading: true, isHtml: false, emailIframeSrcDoc: '', hasBlockedContent: false });
+  const maybeEmitContentRender = useCallback(() => {
+    const ctx = latestRenderContextRef.current;
+    if (!ctx.email || ctx.isBodyLoading) return;
+    if (ctx.isHtml && frameReadyStore.getSnapshot() !== ctx.emailIframeSrcDoc) return;
+    if (contentRenderedForRef.current === ctx.email.id) return;
+    contentRenderedForRef.current = ctx.email.id;
     if (emailHooks.onEmailContentRender.size === 0) return;
-    let hasExternalContent = hasBlockedContent;
-    if (!hasExternalContent && effectiveEmailContent.isHtml) {
+    let hasExternalContent = ctx.hasBlockedContent;
+    if (!hasExternalContent && ctx.isHtml) {
       // Loaded rather than blocked (allowed by the user or the policy): look
       // at what the rendered body actually references.
       const doc = iframeRef.current?.contentDocument;
@@ -1233,11 +1244,25 @@ export function EmailViewer({
         ['src', 'srcset', 'background', 'poster'].some((attr) => isExternalResourceUrl(el.getAttribute(attr))));
     }
     void emailHooks.onEmailContentRender.emit({
-      emailId: email.id,
-      hasHtml: effectiveEmailContent.isHtml,
+      emailId: ctx.email.id,
+      hasHtml: ctx.isHtml,
       hasExternalContent,
     });
-  }, [email, isBodyLoading, effectiveEmailContent.isHtml, iframeReady, hasBlockedContent]);
+  }, [frameReadyStore]);
+  useEffect(() => {
+    latestRenderContextRef.current = {
+      email,
+      isBodyLoading,
+      isHtml: effectiveEmailContent.isHtml,
+      emailIframeSrcDoc,
+      hasBlockedContent,
+    };
+    maybeEmitContentRender();
+  }, [email, isBodyLoading, effectiveEmailContent.isHtml, emailIframeSrcDoc, hasBlockedContent, maybeEmitContentRender]);
+  const onFrameReady = useCallback((_doc: Document, srcDoc: string) => {
+    frameReadyStore.setReady(srcDoc);
+    maybeEmitContentRender();
+  }, [frameReadyStore, maybeEmitContentRender]);
 
   // A blob: link the rendered body points at a cid: part (lib/cid-part-link.ts).
   const openCidLink = useCallback((href: string) => {
@@ -1976,9 +2001,12 @@ export function EmailViewer({
             <ReadAloudBar state={readAloud.state} onPause={readAloud.pause} onResume={readAloud.resume} onStop={readAloud.stop} />
             <Watermark text={watermark} />
             {readingMaskOn && !isBodyLoading && (
-              <ReadingMask
+              <ViewerReadingMask
+                store={frameReadyStore}
+                isHtml={effectiveEmailContent.isHtml}
+                srcDoc={emailIframeSrcDoc}
                 containerRef={bodyWrapRef}
-                frame={effectiveEmailContent.isHtml && iframeReady ? iframeRef.current : null}
+                iframeRef={iframeRef}
                 bandHeight={Math.round(14 * reading.textFactor * 1.7 * 3)}
               />
             )}
@@ -2033,19 +2061,14 @@ export function EmailViewer({
                 onHeight={onFrameHeight}
               />
             ) : (
-              <div
-                ref={setPlainBodyEl}
-                className="email-content-text text-foreground"
-                dir="auto"
-                lang={bodyLanguage ?? undefined}
-                data-plugin-source="email-body"
-                data-email-id={email?.id}
-                onContextMenu={(e) => selectionMenu.onElementContextMenu(e, email?.id)}
-                // A plain-text body renders in the page, not the iframe: its
-                // links go through the link check here.
-                onClick={(e) => gateAppLinkClick(e, { emailId: email?.id })}
-                onAuxClick={(e) => gateLinkClick(e, { emailId: email?.id })}
-                dangerouslySetInnerHTML={plainBodyHtml}
+              <PlainEmailBody
+                plainBodyElRef={plainBodyElRef}
+                plainBodyHtml={plainBodyHtml}
+                bodyLanguage={bodyLanguage}
+                emailId={email?.id}
+                hasDetailSidebar={hasDetailSidebar}
+                onBodySelection={onBodySelection}
+                onElementContextMenu={selectionMenu.onElementContextMenu}
                 style={{
                   ...(plainTextFont === 'mono' && { fontFamily: 'ui-monospace, "SF Mono", Consolas, monospace' }),
                   fontSize: reading.plainFontSize(14),
@@ -2054,12 +2077,16 @@ export function EmailViewer({
                   wordBreak: 'break-word',
                   whiteSpace: 'pre-wrap',
                 }}
+                isBodyLoading={isBodyLoading}
+                pluginEmailProps={pluginEmailProps}
+                version={effectiveEmailContent.html}
               />
             )}
-            {!isBodyLoading && (
-              <ReaderAboveQuoteSlot
-                root={effectiveEmailContent.isHtml ? (iframeReady ? iframeRef.current?.contentDocument?.body ?? null : null) : plainBodyEl}
-                frame={effectiveEmailContent.isHtml ? iframeRef.current : null}
+            {!isBodyLoading && effectiveEmailContent.isHtml && (
+              <ViewerReaderAboveQuote
+                store={frameReadyStore}
+                srcDoc={emailIframeSrcDoc}
+                iframeRef={iframeRef}
                 extraProps={pluginEmailProps}
                 version={effectiveEmailContent.html}
               />
@@ -2083,7 +2110,18 @@ export function EmailViewer({
 
           {/* Team mailboxes: the note line at the conversation's newest end,
               where there is no reply box to sit above. */}
-          {!isDraft && !isScheduled && !showQuickReply && <TeamNoteArea messages={teamMessages} />}
+          {!isDraft && !isScheduled && (
+            showQuickReplyBase ? (
+              <ViewerTeamNoteArea
+                store={frameReadyStore}
+                isHtml={effectiveEmailContent.isHtml}
+                srcDoc={emailIframeSrcDoc}
+                messages={teamMessages}
+              />
+            ) : (
+              <TeamNoteArea messages={teamMessages} />
+            )
+          )}
 
           {/* Mountain View: a reply being written in place. */}
           {mvViewer && mvInlineComposer && (
@@ -2100,18 +2138,14 @@ export function EmailViewer({
           )}
 
           {/* Mountain View: Reply / Reply all / Forward as buttons under the message. */}
-          {mvReplyRow && !mvAwaitingConversation && !(mvViewer && mvInlineComposer) && !isDraft && !isScheduled && !isBodyLoading && (effectiveEmailContent.isHtml ? iframeReady : true) && (
-            <div
-              className={cn("pb-6 pt-2", isMobile ? "grid grid-cols-3 gap-2 px-4" : "flex flex-wrap items-center gap-3 px-6 lg:ps-[80px] pt-6")}
-              data-mv-reply-row=""
-            >
-              {barActions.replies.filter(({ key }) => key !== 'extra:team_note').map(({ key, icon: Icon, label, run }) => (
-                <Button key={key} variant="outline" size="sm" className={cn("rounded-full gap-2", isMobile ? "min-w-0 px-2 text-xs" : "px-5")} onClick={run}>
-                  <Icon className="w-4 h-4" />
-                  {label}
-                </Button>
-              ))}
-            </div>
+          {Boolean(mvReplyRow && !mvAwaitingConversation && !(mvViewer && mvInlineComposer) && !isDraft && !isScheduled && !isBodyLoading) && (
+            <ViewerMvReplyRow
+              store={frameReadyStore}
+              isHtml={effectiveEmailContent.isHtml}
+              srcDoc={emailIframeSrcDoc}
+              isMobile={isMobile}
+              replies={barActions.replies}
+            />
           )}
 
           {/* The reply already started on this message, as Gmail shows it. */}
@@ -2122,8 +2156,11 @@ export function EmailViewer({
           )}
 
           {/* Quick Reply Section - hidden for drafts and while loading a new email */}
-          {showQuickReply && (
-            <QuickReplyBox
+          {showQuickReplyBase && (
+            <ViewerQuickReplyBox
+              store={frameReadyStore}
+              isHtml={effectiveEmailContent.isHtml}
+              srcDoc={emailIframeSrcDoc}
               quickReply={quickReply}
               account={{
                 name: activeAccount?.displayName || currentUserName || "You",
@@ -2131,7 +2168,8 @@ export function EmailViewer({
                 color: activeAccount?.avatarColor,
               }}
               onOpenFullEditor={(text) => onReply?.(text)}
-              above={!isDraft && !isScheduled ? <TeamNoteArea messages={teamMessages} docked /> : null}
+              showTeamNote={!isDraft && !isScheduled}
+              teamMessages={teamMessages}
             />
           )}
         </div>
@@ -2217,5 +2255,199 @@ export function EmailViewer({
     </div>
     </div>
     </TeamNotesProvider>
+  );
+}
+
+type FrameReadyStore = {
+  subscribe: (cb: () => void) => () => void;
+  getSnapshot: () => string | null;
+  setReady: (srcDoc: string) => void;
+};
+
+function useIframeReady(store: FrameReadyStore, isHtml: boolean, srcDoc: string): boolean {
+  const [readyFor, setReadyFor] = useState<string | null>(() => store.getSnapshot());
+  const readyForRef = useRef(readyFor);
+  readyForRef.current = readyFor;
+  useEffect(() => {
+    const sync = () => setReadyFor(store.getSnapshot());
+    const unsub = store.subscribe(sync);
+    if (store.getSnapshot() !== readyForRef.current) queueMicrotask(sync);
+    return unsub;
+  }, [store]);
+  return !isHtml || (readyFor !== null && readyFor === srcDoc);
+}
+
+function ViewerReadingMask({ store, isHtml, srcDoc, containerRef, iframeRef, bandHeight }: {
+  store: FrameReadyStore;
+  isHtml: boolean;
+  srcDoc: string;
+  containerRef: React.RefObject<HTMLDivElement | null>;
+  iframeRef: React.RefObject<HTMLIFrameElement | null>;
+  bandHeight: number;
+}) {
+  const ready = useIframeReady(store, isHtml, srcDoc);
+  return <ReadingMask containerRef={containerRef} frame={isHtml && ready ? iframeRef.current : null} bandHeight={bandHeight} />;
+}
+
+function ViewerReaderAboveQuote(props: {
+  store: FrameReadyStore;
+  srcDoc: string;
+  iframeRef: React.RefObject<HTMLIFrameElement | null>;
+  extraProps: Record<string, unknown>;
+  version: string;
+}) {
+  const offered = usePluginSlotOffers("reader-above-quote").length > 0;
+  if (!offered) return null;
+  return <ViewerReaderAboveQuoteSubscribed {...props} />;
+}
+
+function ViewerReaderAboveQuoteSubscribed({ store, srcDoc, iframeRef, extraProps, version }: {
+  store: FrameReadyStore;
+  srcDoc: string;
+  iframeRef: React.RefObject<HTMLIFrameElement | null>;
+  extraProps: Record<string, unknown>;
+  version: string;
+}) {
+  const ready = useIframeReady(store, true, srcDoc);
+  return (
+    <ReaderAboveQuoteSlot
+      root={ready ? iframeRef.current?.contentDocument?.body ?? null : null}
+      frame={iframeRef.current}
+      extraProps={extraProps}
+      version={version}
+    />
+  );
+}
+
+function ViewerTeamNoteArea({ store, isHtml, srcDoc, messages }: {
+  store: FrameReadyStore;
+  isHtml: boolean;
+  srcDoc: string;
+  messages: ComponentProps<typeof TeamNoteArea>['messages'];
+}) {
+  const ready = useIframeReady(store, isHtml, srcDoc);
+  if (ready) return null;
+  return <TeamNoteArea messages={messages} />;
+}
+
+function ViewerMvReplyRow({ store, isHtml, srcDoc, isMobile, replies }: {
+  store: FrameReadyStore;
+  isHtml: boolean;
+  srcDoc: string;
+  isMobile: boolean;
+  replies: ReaderBarAction[];
+}) {
+  const ready = useIframeReady(store, isHtml, srcDoc);
+  if (!ready) return null;
+  return (
+    <div
+      className={cn("pb-6 pt-2", isMobile ? "grid grid-cols-3 gap-2 px-4" : "flex flex-wrap items-center gap-3 px-6 lg:ps-[80px] pt-6")}
+      data-mv-reply-row=""
+    >
+      {replies.filter(({ key }) => key !== 'extra:team_note').map(({ key, icon: Icon, label, run }) => (
+        <Button key={key} variant="outline" size="sm" className={cn("rounded-full gap-2", isMobile ? "min-w-0 px-2 text-xs" : "px-5")} onClick={run}>
+          <Icon className="w-4 h-4" />
+          {label}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+function ViewerQuickReplyBox({ store, isHtml, srcDoc, quickReply, account, onOpenFullEditor, showTeamNote, teamMessages }: {
+  store: FrameReadyStore;
+  isHtml: boolean;
+  srcDoc: string;
+  quickReply: ComponentProps<typeof QuickReplyBox>['quickReply'];
+  account: ComponentProps<typeof QuickReplyBox>['account'];
+  onOpenFullEditor: (text: string) => void;
+  showTeamNote: boolean;
+  teamMessages: ComponentProps<typeof TeamNoteArea>['messages'];
+}) {
+  const ready = useIframeReady(store, isHtml, srcDoc);
+  if (!ready) return null;
+  return (
+    <QuickReplyBox
+      quickReply={quickReply}
+      account={account}
+      onOpenFullEditor={onOpenFullEditor}
+      above={showTeamNote ? <TeamNoteArea messages={teamMessages} docked /> : null}
+    />
+  );
+}
+
+function PlainReaderAboveQuote({ bodyRef, extraProps, version }: {
+  bodyRef: React.RefObject<HTMLDivElement | null>;
+  extraProps: Record<string, unknown>;
+  version: string;
+}) {
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(root);
+  rootRef.current = root;
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (el !== rootRef.current) queueMicrotask(() => setRoot((prev) => (prev === el ? prev : el)));
+  }, [bodyRef, version]);
+  return <ReaderAboveQuoteSlot root={root} frame={null} extraProps={extraProps} version={version} />;
+}
+
+function PlainEmailBody({
+  plainBodyElRef,
+  plainBodyHtml,
+  bodyLanguage,
+  emailId,
+  hasDetailSidebar,
+  onBodySelection,
+  onElementContextMenu,
+  style,
+  isBodyLoading,
+  pluginEmailProps,
+  version,
+}: {
+  plainBodyElRef: React.RefObject<HTMLDivElement | null>;
+  plainBodyHtml: { __html: string };
+  bodyLanguage: string | null | undefined;
+  emailId: string | undefined;
+  hasDetailSidebar: boolean;
+  onBodySelection: (text: string) => void;
+  onElementContextMenu: (e: React.MouseEvent, id?: string) => void;
+  style: CSSProperties;
+  isBodyLoading: boolean;
+  pluginEmailProps: Record<string, unknown>;
+  version: string;
+}) {
+  const localRef = useRef<HTMLDivElement | null>(null);
+  const attachRef = useCallback((el: HTMLDivElement | null) => {
+    localRef.current = el;
+    plainBodyElRef.current = el;
+  }, [plainBodyElRef]);
+  useGatedPageLinks(localRef, plainBodyHtml, emailId);
+  useEffect(() => {
+    const el = localRef.current;
+    if (!el || !hasDetailSidebar) return;
+    return watchElementSelection(el, { emailId, onSelection: onBodySelection });
+  }, [hasDetailSidebar, emailId, onBodySelection]);
+  const aboveQuoteOffered = usePluginSlotOffers("reader-above-quote").length > 0;
+  return (
+    <>
+      <div
+        ref={attachRef}
+        className="email-content-text text-foreground"
+        dir="auto"
+        lang={bodyLanguage ?? undefined}
+        data-plugin-source="email-body"
+        data-email-id={emailId}
+        onContextMenu={(e) => onElementContextMenu(e, emailId)}
+        // A plain-text body renders in the page, not the iframe: its
+        // links go through the link check here.
+        onClick={(e) => gateAppLinkClick(e, { emailId })}
+        onAuxClick={(e) => gateLinkClick(e, { emailId })}
+        dangerouslySetInnerHTML={plainBodyHtml}
+        style={style}
+      />
+      {aboveQuoteOffered && !isBodyLoading && (
+        <PlainReaderAboveQuote bodyRef={localRef} extraProps={pluginEmailProps} version={version} />
+      )}
+    </>
   );
 }

@@ -1,11 +1,11 @@
 {
   "open": {
     "commits": 5,
-    "renders": 395,
+    "renders": 355,
     "requests": 1
   },
   "search": {
-    "commits": 9,
+    "commits": 8,
     "renders": 380,
     "requests": 2
   },
