@@ -26,8 +26,18 @@ const makeEmail = (id: string): Email => ({
 const page = (...ids: string[]) => ({ emails: ids.map(makeEmail), hasMore: false, total: ids.length, errors: new Map() });
 const subjects = () => useEmailStore.getState().emails.map((e) => e.subject);
 
+/** Starts a list load and lets the plugins' budget pass: the rows must be up by then. */
+async function loadWithinBudget(load: () => Promise<unknown>) {
+  let shown = false;
+  const done = load().then(() => { shown = true; });
+  await vi.advanceTimersByTimeAsync(LIST_HOOK_BUDGET_MS);
+  expect(shown).toBe(true);
+  await done;
+}
+
 let release!: () => void;
 beforeEach(() => {
+  vi.useFakeTimers();
   vi.clearAllMocks();
   useSettingsStore.setState({ emailsPerPage: 25 });
   useEmailStore.setState({ emails: [], isUnifiedView: false, unifiedRole: null, crossView: null, isLoadingMore: false });
@@ -37,20 +47,21 @@ beforeEach(() => {
     release = () => resolve(emails.filter((e) => e.id !== 'hidden').map((e) => ({ ...e, subject: `${e.subject} +slow` })));
   })) as never);
 });
-afterEach(() => clearAllHooks());
+afterEach(() => {
+  clearAllHooks();
+  vi.useRealTimers();
+});
 
 describe('a slow onEmailsFetched', () => {
   it('shows the rows within the budget, as the plugins done by then made them', async () => {
     fetchUnifiedMock.mockResolvedValue(page('a', 'hidden'));
-    const t0 = Date.now();
-    await useEmailStore.getState().fetchUnifiedEmails([], 'inbox');
-    expect(Date.now() - t0).toBeLessThan(LIST_HOOK_BUDGET_MS + 1000);
+    await loadWithinBudget(() => useEmailStore.getState().fetchUnifiedEmails([], 'inbox'));
     expect(subjects()).toEqual(['a +fast', 'hidden +fast']);
   });
 
   it("puts the chain's rows in place when it is done, the slow plugin working on the fast one's", async () => {
     fetchUnifiedMock.mockResolvedValue(page('a', 'hidden'));
-    await useEmailStore.getState().fetchUnifiedEmails([], 'inbox');
+    await loadWithinBudget(() => useEmailStore.getState().fetchUnifiedEmails([], 'inbox'));
     release();
     await vi.waitFor(() => expect(subjects()).toEqual(['a +fast +slow']));
   });
@@ -64,9 +75,7 @@ describe('a slow onEmailsFetched', () => {
     };
     useEmailStore.setState({ undoHolds: new Map(), scheduledEmails: [] } as never);
     const scheduledSubjects = () => useEmailStore.getState().scheduledEmails.map((e) => e.subject);
-    const t0 = Date.now();
-    await useEmailStore.getState().fetchScheduledEmails(client as never);
-    expect(Date.now() - t0).toBeLessThan(LIST_HOOK_BUDGET_MS + 1000);
+    await loadWithinBudget(() => useEmailStore.getState().fetchScheduledEmails(client as never));
     expect(scheduledSubjects()).toEqual(['a +fast', 'hidden +fast']);
     release();
     await vi.waitFor(() => expect(scheduledSubjects()).toEqual(['a +fast +slow']));
@@ -76,8 +85,9 @@ describe('a slow onEmailsFetched', () => {
   // perhaps came back to) gets its rows from the next fetch.
   it('drops the late rows once the user went to another list', async () => {
     fetchUnifiedMock.mockResolvedValue(page('a', 'hidden'));
-    await useEmailStore.getState().fetchUnifiedEmails([], 'inbox');
+    await loadWithinBudget(() => useEmailStore.getState().fetchUnifiedEmails([], 'inbox'));
     beginEmailListRequest();
+    vi.useRealTimers();
     release();
     await new Promise((r) => setTimeout(r, 20));
     expect(subjects()).toEqual(['a +fast', 'hidden +fast']);
@@ -85,7 +95,7 @@ describe('a slow onEmailsFetched', () => {
 
   it('leaves a row alone that changed since it was shown', async () => {
     fetchUnifiedMock.mockResolvedValue(page('a', 'b'));
-    await useEmailStore.getState().fetchUnifiedEmails([], 'inbox');
+    await loadWithinBudget(() => useEmailStore.getState().fetchUnifiedEmails([], 'inbox'));
     // The server says something new about b before the plugin is done.
     useEmailStore.setState((s) => ({ emails: s.emails.map((e) => (e.id === 'b' ? { ...e, subject: 'b (newer)' } : e)) }));
     release();

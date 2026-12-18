@@ -4,6 +4,7 @@ import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { DEFAULT_SEARCH_FILTERS, type SearchFilters } from '@/lib/jmap/search-utils';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
+import { LIST_HOOK_BUDGET_MS } from '@/stores/email/scheduled';
 import type { Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
@@ -37,7 +38,10 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => clearAllHooks());
+afterEach(() => {
+  clearAllHooks();
+  vi.useRealTimers();
+});
 
 describe('onSearch', () => {
   it('runs the quick search with the query a plugin returns, keeping what the user typed', async () => {
@@ -108,8 +112,13 @@ describe('onSearchResults', () => {
     vi.mocked(client.getSomeEmails).mockResolvedValue([{ id: 'm9' }] as never);
     let answer!: (ids: string[]) => void;
     emailHooks.onSearchResults.register('test', () => new Promise<string[]>((resolve) => { answer = resolve; }));
+    vi.useFakeTimers();
 
-    await useEmailStore.getState().searchEmails(client, 'invoice');
+    let shown = false;
+    const searching = useEmailStore.getState().searchEmails(client, 'invoice').then(() => { shown = true; });
+    await vi.advanceTimersByTimeAsync(LIST_HOOK_BUDGET_MS);
+    expect(shown).toBe(true);
+    await searching;
     expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['m1']);
 
     answer(['m9']);
