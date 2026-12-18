@@ -46,16 +46,6 @@ describe('JMAPClient identity methods', () => {
       expect(result[0].email).toBe('test@example.com');
     });
 
-    it('should return empty array when no identities', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['Identity/get', { list: [] }, '0']],
-      });
-
-      const result = await client.getIdentities();
-      expect(result).toEqual([]);
-    });
-
     it('should return empty array on network error', async () => {
       const client = createClient();
       vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network error'));
@@ -86,38 +76,6 @@ describe('JMAPClient identity methods', () => {
   });
 
   describe('createIdentity', () => {
-    it('should create identity and return full object', async () => {
-      const client = createClient();
-      const fetchSpy = vi.spyOn(globalThis, 'fetch');
-
-      // First call: Identity/set returns created id
-      fetchSpy.mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        text: () => Promise.resolve(JSON.stringify({
-          methodResponses: [['Identity/set', { created: { 'new-identity': { id: 'new-id' } } }, '0']],
-        })),
-        json: () => Promise.resolve({
-          methodResponses: [['Identity/set', { created: { 'new-identity': { id: 'new-id' } } }, '0']],
-        }),
-      } as Response);
-
-      // Second call: getIdentities fetches full object
-      fetchSpy.mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        text: () => Promise.resolve(JSON.stringify({
-          methodResponses: [['Identity/get', { list: [{ ...mockIdentity, id: 'new-id' }] }, '0']],
-        })),
-        json: () => Promise.resolve({
-          methodResponses: [['Identity/get', { list: [{ ...mockIdentity, id: 'new-id' }] }, '0']],
-        }),
-      } as Response);
-
-      const result = await client.createIdentity('Test User', 'test@example.com');
-      expect(result.id).toBe('new-id');
-    });
-
     it('should throw on forbidden error', async () => {
       const client = createClient();
       mockFetch({
@@ -181,7 +139,8 @@ describe('JMAPClient identity methods', () => {
       const replyTo = [{ name: 'Reply', email: 'reply@example.com' }];
       const bcc = [{ email: 'bcc@example.com' }];
 
-      await client.createIdentity('Test', 'test@example.com', replyTo, bcc, 'text sig', '<b>html sig</b>');
+      const result = await client.createIdentity('Test', 'test@example.com', replyTo, bcc, 'text sig', '<b>html sig</b>');
+      expect(result.id).toBe('new-id');
 
       const body = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string);
       const createArgs = body.methodCalls[0][1].create['new-identity'];

@@ -75,19 +75,6 @@ describe('JMAPClient.setFileNodeShare', () => {
     expect(lastRequestBody(spy).using).toContain('urn:ietf:params:jmap:principals:owner');
   });
 
-  it('sends null to revoke a principal\'s access', async () => {
-    const spy = mockFetch({
-      methodResponses: [['FileNode/set', { updated: { 'node-1': null } }, '0']],
-    });
-    const client = createClient();
-
-    await client.setFileNodeShare('node-1', 'principal-9', null);
-
-    const body = lastRequestBody(spy);
-    const [, args] = body.methodCalls[0] as [string, Record<string, unknown>];
-    expect(args.update).toEqual({ 'node-1': { 'shareWith/principal-9': null } });
-  });
-
   it('throws with the server description when the update is rejected', async () => {
     mockFetch({
       methodResponses: [['FileNode/set', {

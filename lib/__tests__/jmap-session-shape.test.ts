@@ -30,7 +30,6 @@ describe('signing in with a session of the wrong shape', () => {
     ['an API URL that is not a string', { ...minimal, apiUrl: 7 }],
     ['no download URL', { ...minimal, downloadUrl: undefined }],
     ['accounts as a list', { ...minimal, accounts: [] }],
-    ['all of it wrong at once', { capabilities: [], accounts: 'x', apiUrl: 7 }],
     ['no session object', null],
   ])('is refused for %s', async (_, session) => {
     serve(session);

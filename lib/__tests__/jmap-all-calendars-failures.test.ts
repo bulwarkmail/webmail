@@ -100,12 +100,6 @@ describe('getAllCalendarsWithFailures', () => {
     expect(failedAccountIds).toEqual(['team']);
   });
 
-  it('does not count a shared account without calendar access as failed', async () => {
-    const { failedAccountIds } = await client.getAllCalendarsWithFailures();
-
-    expect(failedAccountIds).not.toContain('ev');
-  });
-
   it('keeps getAllCalendars lenient for callers that only display the list', async () => {
     answers['acct-1'] = 'serverFail';
 

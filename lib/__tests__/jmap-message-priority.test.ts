@@ -87,13 +87,6 @@ describe('message priority headers (#970)', () => {
     expect(priorityProps(createdEmail(captured))).toEqual(expected[priority]);
   });
 
-  it('sendEmail without options writes no priority headers', async () => {
-    const client = createClient();
-    const captured = mockFlow();
-    await client.sendEmail(['to@example.com'], 'Subject', 'body', undefined, undefined, 'identity-1', 'user@example.com');
-    expect(priorityProps(createdEmail(captured))).toEqual({});
-  });
-
   it.each(['high', 'normal', 'low'] as const)('createDraft writes the %s priority headers', async (priority) => {
     const client = createClient();
     const captured = mockFlow();

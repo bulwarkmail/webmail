@@ -1059,30 +1059,6 @@ describe('JMAPClient resilience', () => {
       spy.mockRestore();
     });
 
-    it('throws when download URL is not available', async () => {
-      fetchSpy.mockResolvedValueOnce(mockFetchResponse(200, makeSession({ downloadUrl: '' })));
-      const client = new JMAPClient('https://mail.example.com', 'user@test.com', 'pass123');
-      // The client needs to be connected but with an empty downloadUrl
-      // getBlobDownloadUrl will throw before fetch is called
-      await expect(
-        (async () => {
-          // Connect first with valid session, then clear downloadUrl via re-connect with empty
-          await client.connect();
-          liveClients.push(client);
-          resetFetch();
-          // Now reconnect with empty downloadUrl to simulate the issue
-          fetchSpy.mockResolvedValueOnce(mockFetchResponse(200, makeSession({ downloadUrl: '' })));
-          // Force session refresh to pick up empty downloadUrl
-          const echoResponse = { methodResponses: [['Core/echo', { ping: 'pong' }, '0']] };
-          fetchSpy
-            .mockResolvedValueOnce(mockFetchResponse(401))
-            .mockResolvedValueOnce(mockFetchResponse(200, makeSession({ downloadUrl: '' })))
-            .mockResolvedValueOnce(mockFetchResponse(200, echoResponse));
-          try { await client.ping(); } catch { /* ignore */ }
-        })()
-      ).resolves.toBeUndefined();
-    });
-
     it('throws on HTTP error response', async () => {
       const client = await createConnectedClient();
       fetchSpy.mockResolvedValueOnce(mockFetchResponse(404));

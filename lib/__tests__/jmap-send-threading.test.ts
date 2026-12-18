@@ -421,25 +421,6 @@ describe('JMAPClient post-send mailbox filing', () => {
     return Object.values(onSuccess)[0];
   }
 
-  it('files the sent message via a full mailboxIds replacement, never mailboxIds/<id> pointers', async () => {
-    const client = createClient();
-    const captured = mockSendEmailFlow();
-
-    await client.sendEmail(
-      ['recipient@example.com'], 'subject', 'body',
-      undefined, undefined, 'identity-1', 'user@example.com',
-    );
-
-    const patch = sentFilingPatch(captured);
-    // A `mailboxIds/<id>` JSON-pointer whose token is purely numeric (e.g. a
-    // Drafts folder whose JMAP id is "0") is rejected by Stalwart, silently
-    // stranding already-delivered mail in Drafts. The move must use a full
-    // `mailboxIds` replacement, which has no per-id pointer token.
-    expect(Object.keys(patch).some(key => key.startsWith('mailboxIds/'))).toBe(false);
-    expect(patch.mailboxIds).toEqual({ 'mb-sent': true });
-    expect(patch['keywords/$draft']).toBeNull();
-  });
-
   it('files correctly when the Drafts mailbox id is a purely numeric string (Stalwart numeric-id bug)', async () => {
     const client = createClient();
     // Drafts id "0", Sent id "e": the old pointer form emitted `mailboxIds/0`,
@@ -454,6 +435,7 @@ describe('JMAPClient post-send mailbox filing', () => {
     const patch = sentFilingPatch(captured);
     expect(Object.keys(patch).some(key => key.startsWith('mailboxIds/'))).toBe(false);
     expect(patch.mailboxIds).toEqual({ e: true });
+    expect(patch['keywords/$draft']).toBeNull();
   });
 
   // bulwarkmail/legacy-proxy#65: its Gmail backend files a held send in Sent

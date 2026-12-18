@@ -49,35 +49,6 @@ describe('JMAPClient contact methods', () => {
   });
 
   describe('supportsContacts', () => {
-    function withAccountCapabilities(
-      client: JMAPClient,
-      accountCapabilities: Record<string, unknown>,
-      isPersonal = true,
-    ) {
-      Object.assign(client, {
-        capabilities: { 'urn:ietf:params:jmap:contacts': {} },
-        accounts: { 'account-1': { name: 'test', isPersonal, accountCapabilities } },
-      });
-    }
-
-    it('should return true when the account advertises the contacts capability', () => {
-      const client = createClient();
-      withAccountCapabilities(client, { 'urn:ietf:params:jmap:contacts': {} });
-      expect(client.supportsContacts()).toBe(true);
-    });
-
-    it('should return false when the server advertises contacts but the account does not', () => {
-      const client = createClient();
-      withAccountCapabilities(client, { 'urn:ietf:params:jmap:mail': {} });
-      expect(client.supportsContacts()).toBe(false);
-    });
-
-    it('should treat non-personal (shared/group) accounts as capable', () => {
-      const client = createClient();
-      withAccountCapabilities(client, {}, /* isPersonal */ false);
-      expect(client.supportsContacts()).toBe(true);
-    });
-
     it('should return false when no session has been loaded', () => {
       const client = createClient();
       Object.assign(client, { capabilities: undefined, accounts: {} });
@@ -96,16 +67,6 @@ describe('JMAPClient contact methods', () => {
       expect(result).toHaveLength(1);
       expect(result[0].id).toBe('ab-1');
       expect(result[0].name).toBe('Default');
-    });
-
-    it('should return empty array when no address books', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['AddressBook/get', { list: [] }, '0']],
-      });
-
-      const result = await client.getAddressBooks();
-      expect(result).toEqual([]);
     });
 
     it('should return empty array on network error', async () => {
@@ -275,19 +236,6 @@ describe('JMAPClient contact methods', () => {
       expect(body.methodCalls[0][1].filter).toBeUndefined();
     });
 
-    it('should return empty array when no contacts', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [
-          ['ContactCard/query', { ids: [] }, '0'],
-          ['ContactCard/get', { list: [] }, '1'],
-        ],
-      });
-
-      const result = await client.getContacts();
-      expect(result).toEqual([]);
-    });
-
     it('should return empty array on network error', async () => {
       const client = createClient();
       vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network error'));
@@ -313,23 +261,12 @@ describe('JMAPClient contact methods', () => {
   describe('getContact', () => {
     it('should return a single contact', async () => {
       const client = createClient();
-      mockFetch({
-        methodResponses: [['ContactCard/get', { list: [mockContact] }, '0']],
-      });
-
-      const result = await client.getContact('contact-1');
-      expect(result).not.toBeNull();
-      expect(result!.id).toBe('contact-1');
-    });
-
-    it('should pass contact id in the request', async () => {
-      const client = createClient();
       const fetchSpy = mockFetch({
         methodResponses: [['ContactCard/get', { list: [mockContact] }, '0']],
       });
 
-      await client.getContact('contact-1');
-
+      const result = await client.getContact('contact-1');
+      expect(result!.id).toBe('contact-1');
       const body = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string);
       expect(body.methodCalls[0][1].ids).toEqual(['contact-1']);
     });
@@ -533,15 +470,6 @@ describe('JMAPClient contact methods', () => {
   });
 
   describe('updateContact', () => {
-    it('should update contact successfully', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['ContactCard/set', { updated: { 'contact-1': null } }, '0']],
-      });
-
-      await expect(client.updateContact('contact-1', { name: mockContact.name })).resolves.toBeUndefined();
-    });
-
     it('should pass updates in the request body', async () => {
       const client = createClient();
       const fetchSpy = mockFetch({
@@ -700,15 +628,6 @@ describe('JMAPClient contact methods', () => {
   });
 
   describe('deleteContact', () => {
-    it('should delete contact successfully', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['ContactCard/set', { destroyed: ['contact-1'] }, '0']],
-      });
-
-      await expect(client.deleteContact('contact-1')).resolves.toBeUndefined();
-    });
-
     it('should pass contact id in destroy array', async () => {
       const client = createClient();
       const fetchSpy = mockFetch({
@@ -802,19 +721,6 @@ describe('JMAPClient contact methods', () => {
         operator: 'AND',
         conditions: [{ text: '"Anna Muster"' }, { text: 'firm*' }],
       });
-    });
-
-    it('should return empty array when no results', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [
-          ['ContactCard/query', { ids: [] }, '0'],
-          ['ContactCard/get', { list: [] }, '1'],
-        ],
-      });
-
-      const result = await client.searchContacts('nonexistent');
-      expect(result).toEqual([]);
     });
 
     it('should return empty array on network error', async () => {

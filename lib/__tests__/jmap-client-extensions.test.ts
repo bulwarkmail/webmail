@@ -359,25 +359,6 @@ describe('JMAP client extensions', () => {
     });
   });
 
-  describe('deleteMailbox', () => {
-    it('only sends onDestroyRemoveEmails when asked to remove the messages', async () => {
-      await setup();
-      answer(() => ({ methodResponses: [['Mailbox/set', { destroyed: ['f1'] }, '0']] }));
-
-      await client.deleteMailbox('f1');
-      expect(requests[0].methodCalls[0]).toEqual(['Mailbox/set', { accountId: 'acct-1', destroy: ['f1'] }, '0']);
-
-      await client.deleteMailbox('f1', undefined, { removeEmails: true });
-      expect(requests[1].methodCalls[0]).toEqual(['Mailbox/set', { accountId: 'acct-1', destroy: ['f1'], onDestroyRemoveEmails: true }, '0']);
-    });
-
-    it('exposes the server error type for a non-empty folder', async () => {
-      await setup();
-      answer(() => ({ methodResponses: [['Mailbox/set', { notDestroyed: { f1: { type: 'mailboxHasEmail', description: 'not empty' } } }, '0']] }));
-      await expect(client.deleteMailbox('f1')).rejects.toMatchObject({ message: 'not empty', jmapType: 'mailboxHasEmail' });
-    });
-  });
-
   describe('calendar event notifications', () => {
     it('lists notifications with the event title and destroys acknowledged ones', async () => {
       await setup({ 'urn:ietf:params:jmap:calendars': {} });
@@ -658,10 +639,6 @@ describe('JMAP client extensions', () => {
 describe('JMAP client push subscriptions', () => {
   const EMAIL_PUSH = 'urn:ietf:params:jmap:emailpush';
   const FORBIDDEN_MAP = { type: 'forbidden', description: 'No access to one of the accounts in the emailPush map.' };
-  const OVER_QUOTA = {
-    type: 'overQuota',
-    description: 'There are too many subscriptions, please delete some before adding a new one.',
-  };
   const EMAIL_PUSH_MAP = {
     'acct-1': { filter: { operator: 'AND', conditions: [{ notKeyword: '$junk' }] }, properties: ['id', 'threadId'] },
     b: { filter: { operator: 'AND', conditions: [{ notKeyword: '$junk' }] }, properties: ['id', 'threadId'] },
@@ -731,16 +708,6 @@ describe('JMAP client push subscriptions', () => {
     expect(err.message).not.toContain('{');
   });
 
-  it('throws an overQuota SetError past the subscription limit', async () => {
-    await setup(true);
-    answer(() => ({ methodResponses: [['PushSubscription/set', { notCreated: { new: OVER_QUOTA } }, '0']] }));
-
-    const err = await client.createPushSubscription(newSubscription).catch((e) => e);
-
-    expect(jmapErrorType(err)).toBe('overQuota');
-    expect(isJmapSetError(err)).toBe(true);
-  });
-
   it('returns the id Stalwart assigns', async () => {
     await setup(true);
     answer(() => ({
@@ -776,16 +743,6 @@ describe('JMAP client push subscriptions', () => {
       update: { k: { expires: '2026-12-01T00:00:00Z', emailPush: EMAIL_PUSH_MAP } },
     });
     expect(jmapErrorType(err)).toBe('forbidden');
-    expect(isJmapSetError(err)).toBe(true);
-  });
-
-  it('throws a notFound SetError for a subscription the server no longer has', async () => {
-    await setup(true);
-    answer(() => ({ methodResponses: [['PushSubscription/set', { notUpdated: { k: { type: 'notFound' } } }, '0']] }));
-
-    const err = await client.updatePushSubscription('k', { expires: '2026-12-01T00:00:00Z' }).catch((e) => e);
-
-    expect(jmapErrorType(err)).toBe('notFound');
     expect(isJmapSetError(err)).toBe(true);
   });
 

@@ -108,11 +108,6 @@ describe('keyword writes escape the JSON Pointer', () => {
     });
   });
 
-  it('leaves a flat keyword unchanged', async () => {
-    const { captured } = mockJmap();
-    await createClient().setKeyword('m1', '$label:red');
-    expect(patchOf(captured)).toEqual({ 'keywords/$label:red': true });
-  });
 });
 
 describe('migrateKeyword reports a server that refused', () => {

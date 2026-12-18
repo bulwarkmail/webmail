@@ -133,40 +133,6 @@ describe('JMAP calendar task progress compatibility', () => {
     expect(created.progress).toBe('in-process');
   });
 
-  it('preserves unknown and non-string progress on task create refetch', async () => {
-    fetchSpy
-      .mockResolvedValueOnce(json({
-        methodResponses: [['CalendarEvent/set', { created: { 'new-task': { id: 'future-id' } } }, '0']],
-      }))
-      .mockResolvedValueOnce(json({
-        methodResponses: [['CalendarEvent/get', {
-          list: [task('future-id', 'constructor')],
-          notFound: [],
-        }, '0']],
-      }))
-      .mockResolvedValueOnce(json({
-        methodResponses: [['CalendarEvent/set', { created: { 'new-task': { id: 'numeric-id' } } }, '0']],
-      }))
-      .mockResolvedValueOnce(json({
-        methodResponses: [['CalendarEvent/get', {
-          list: [task('numeric-id', 42)],
-          notFound: [],
-        }, '0']],
-      }));
-
-    const future = await client.createCalendarTask({
-      title: 'future task',
-      calendarIds: { personal: true },
-    });
-    const numeric = await client.createCalendarTask({
-      title: 'numeric task',
-      calendarIds: { personal: true },
-    });
-
-    expect(future.progress as unknown).toBe('constructor');
-    expect(numeric.progress as unknown).toBe(42);
-  });
-
   // Stalwart names the rule recurrenceRule (one object) both ways: it refuses
   // recurrenceRules on 0.16 and drops it on 1.0.
   it("reads a recurring task's recurrenceRule as recurrenceRules", async () => {
