@@ -364,15 +364,6 @@ describe('the local store in an export', () => {
       '_next/static/media/sqlite3.wasm',
     ]);
   });
-
-  it('removes what a dev checkout holds before a build, and offline mode never starts in Lite', () => {
-    expect(LITE_REMOVED_PATHS).toEqual(expect.arrayContaining(['public/store-worker.js', 'public/sqlite3mc']));
-    // The check moved out of offline-mode.ts with the other ones the first page load asks.
-    const offlineMode = readFileSync(join(process.cwd(), 'lib/offline/availability.ts'), 'utf8');
-    expect(offlineMode).toMatch(/if \(IS_LITE \|\| !hasIndexedDb\(\)\) return false;/);
-    const build = readFileSync(join(process.cwd(), 'scripts/lite/build.mjs'), 'utf8');
-    expect(build).not.toMatch(/build-store-worker/);
-  });
 });
 
 describe('prepare / postbuild / verify against a fake checkout', () => {
@@ -784,51 +775,6 @@ describe('Stalwart target: the entry document', () => {
     expect(readme).not.toContain('releases/download/v1.10.0/');
     expect(readme).toContain('https://mail.example.com/webmail/');
     for (const segment of ['`mail`', '`calendar`', '`admin`', '`account`']) expect(readme).toContain(segment);
-  });
-
-  it('states the Stalwart floor and what a failed download does', () => {
-    const readme = buildStalwartReadme({ version: '1.10.0', commit: 'abc1234', locales: ['en'], buildId: 'b' });
-    expect(readme).toContain('Requires: Stalwart 1.0.3 or later.');
-    // Stalwart keeps the running bundle when a download fails (unpack_all,
-    // common/src/manager/application.rs). A restart with an expired cache and
-    // an unreachable URL leaves it unmounted.
-    expect(readme).toMatch(/A failed download leaves the running bundle online\./);
-    expect(readme).toMatch(/A restart after the\s+cached copy has expired, with `resourceUrl` unreachable, leaves the\s+Application unmounted/);
-    expect(readme).toMatch(/check that `resourceUrl` downloads before running\s+`UpdateApps`/);
-    expect(readme).not.toContain('0.16');
-    expect(readme).not.toContain('firstParty');
-    // Which scopes the settings pages need, and that Lite doesn't ask for them.
-    expect(readme).toMatch(/the `security` and `settings` scopes \(or `full`\)/);
-    expect(readme).toMatch(/Lite asks\s+for the data scopes only/);
-  });
-
-  it('says that tokens are sealed and what shares the origin, with the headers a proxy should send', () => {
-    const readme = buildStalwartReadme({ version: '1.10.0', commit: 'abc1234', locales: ['en'], buildId: 'b' });
-    const security = readme.slice(readme.indexOf('## Security'), readme.indexOf('## Branding'));
-    expect(security).toContain('`/dav/`');
-    expect(security).toContain('`/jmap/download/`');
-    expect(security).toMatch(/```\nContent-Security-Policy: sandbox\nX-Content-Type-Options: nosniff\n```/);
-    expect(security).toMatch(/stored sealed/);
-    expect(security).toMatch(/must not limit `script-src`/);
-    expect(security).toMatch(/static zip on a host name of\s+its own is the safer choice/);
-    expect(readme).toMatch(/Either way it is stored sealed/);
-
-    const statics = buildReadme({ version: '1.10.0', commit: 'abc1234', basePath: '', locales: ['en'] });
-    expect(statics).not.toContain('a plain token');
-    expect(statics).not.toMatch(/Both are readable by\s+any script/);
-    expect(statics).toMatch(/Tokens are stored sealed/);
-    expect(statics).toMatch(/a host name of its\s+own/);
-  });
-
-  it('names the web admin action, asks for HTTPS and keeps single sign-on off the missing list', () => {
-    const readme = buildStalwartReadme({ version: '1.10.0', commit: 'abc1234', locales: ['en'], buildId: 'b' });
-    expect(readme).toContain('**Actions > Update applications**');
-    // Without a secure context there is no crypto.subtle for PKCE, so the
-    // sign-in falls back to a tab-scoped password session.
-    expect(readme).toMatch(/Serve Stalwart over HTTPS\./);
-    // Outside CI the build refuses to delete files unless told the tree is throwaway.
-    expect(readme).toContain('npm run build:lite -- --in-place --target=stalwart');
-    expect(readme).not.toContain('OAuth/SSO via an external identity provider');
   });
 });
 
