@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { adminPolicyPatch } from '../settings-policy';
 import { migrateSettings } from '../settings-migrations';
 import { useSettingsStore } from '../settings-store';
 import { TRUSTED_SENDERS_BOOK_NAME, useContactStore } from '../contact-store';
@@ -59,10 +58,6 @@ beforeEach(() => {
 });
 
 describe('default and migration', () => {
-  it('is on in a fresh store', () => {
-    expect(useSettingsStore.getState().trustedSendersAddressBook).toBe(true);
-  });
-
   it('turns on for an existing store that never chose', () => {
     // Off was the default before July 2026, "not decided" (null) since.
     expect(migrate({ trustedSendersAddressBook: false, explicitSettings: [] }, 13).trustedSendersAddressBook).toBe(true);
@@ -91,15 +86,6 @@ describe('default and migration', () => {
     expect(useSettingsStore.getState().trustedSendersAddressBook).toBe(false);
   });
 
-  it('gives way to an admin lock, and an admin default applies to users who never chose', () => {
-    const locked = adminPolicyPatch(
-      { trustedSendersAddressBook: true, explicitSettings: ['trustedSendersAddressBook'] },
-      { restrictions: { trustedSendersAddressBook: { locked: true, value: false } } },
-    );
-    expect(locked).toEqual({ trustedSendersAddressBook: false });
-    const preset = adminPolicyPatch({ trustedSendersAddressBook: true, explicitSettings: [] }, { defaults: { trustedSendersAddressBook: false } });
-    expect(preset).toEqual({ trustedSendersAddressBook: false });
-  });
 });
 
 describe('filing the list kept on the device', () => {

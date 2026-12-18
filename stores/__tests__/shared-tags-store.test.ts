@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient } from '@/lib/jmap/client';
+import { SessionConnection } from '@/lib/jmap/core/session';
 import { MAX_METADATA_ENTRY_BYTES, MetadataPatchError, MetadataTooLargeError, metadataValueBytes } from '@/lib/jmap/bulwark-metadata';
 import { emitPushStateChange } from '@/lib/push-events';
 import {
@@ -357,7 +358,14 @@ describe('with the JMAP client', () => {
       if (body.methodCalls[0][0] === 'Mailbox/query') throw new TypeError('Failed to fetch');
       return answers(body, {});
     });
-    await loadSharedTags(KEY, 'team', client);
+    // The client tries a dropped request once more after a pause.
+    const retryDelay = SessionConnection.NETWORK_RETRY_DELAY_MS;
+    SessionConnection.NETWORK_RETRY_DELAY_MS = 0;
+    try {
+      await loadSharedTags(KEY, 'team', client);
+    } finally {
+      SessionConnection.NETWORK_RETRY_DELAY_MS = retryDelay;
+    }
     expect(entry().status).toBe('unavailable');
   });
 });
