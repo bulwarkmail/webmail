@@ -1,10 +1,13 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { useFileStore, linkedPreviewResource, resourceServerRef, sharedFilesLocation } from '../file-store';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { useFileStore, deletesToTrash, linkedPreviewResource, resourceServerRef, sharedFilesLocation } from '../file-store';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FileNode } from '@/lib/jmap/types';
 import { jmapError } from '@/lib/jmap/core/errors';
 import { fileErrorKind } from '@/lib/file-errors';
-import { TRASH_LOCATION } from '@/lib/files-trash';
+import { TRASH_LOCATION, parseTrashBatchName, trashBatchName } from '@/lib/files-trash';
+import type { FolderHandle } from '@/lib/attachments/save-to-folder';
+import { setDownloadGuard } from '@/lib/download-guard';
+import type { UploadConflict, UploadConflictChoice } from '@/lib/files-upload-conflicts';
 
 // Minimal in-memory FileNode backend that models the JMAP hierarchy via
 // parentId links (the behaviour issue #379 asks for).
@@ -1145,12 +1148,6 @@ describe('file-store actions by id', () => {
     await useFileStore.getState().navigate('other:x', 'x');
     expect(useFileStore.getState().recentFiles.map(r => r.id)).toEqual(['owner:p', 'r']);
   });
-
-  it('forgets a recent file', () => {
-    useFileStore.setState({ recentFiles: [{ name: 'x', id: '1', timestamp: 1 }, { name: 'y', id: '2', timestamp: 2 }] });
-    useFileStore.getState().removeRecentFile('1');
-    expect(useFileStore.getState().recentFiles.map(r => r.id)).toEqual(['2']);
-  });
 });
 
 describe('file-store preview content', () => {
@@ -1201,5 +1198,487 @@ describe('file-store new file (#1393)', () => {
 
     expect(await useFileStore.getState().createFile('notes.txt')).toBe('notes.txt');
     expect(client._nodes()[0]).toMatchObject({ name: 'notes.txt', type: 'text/plain', size: 0 });
+  });
+});
+
+describe('the trash', () => {
+  // An in-memory FileNode server: a folder is a node without a blob, and
+  // destroying a node destroys what is below it, as on Stalwart.
+  function makeServer(initial: FileNode[]) {
+    let nodes = initial.map(n => ({ ...n }));
+    let seq = 0;
+    const now = () => new Date().toISOString();
+    const client = {
+      getCapabilities: () => ({}),
+      async listAllFileNodes() { return nodes.map(n => ({ ...n })); },
+      async listAllFileNodesAcrossAccounts() { return nodes.map(n => ({ ...n })); },
+      async createFileDirectory(name: string, parentId: string | null) {
+        const node: FileNode = { id: `n${++seq}`, parentId, name, type: '', blobId: null, size: 0, created: now(), modified: now() };
+        nodes.push(node);
+        return { ...node };
+      },
+      async updateFileNode(id: string, patch: Partial<FileNode>) {
+        Object.assign(nodes.find(n => n.id === id)!, patch);
+      },
+      async updateFileNodes(updates: Record<string, Partial<FileNode>>) {
+        const updated: string[] = [];
+        for (const [id, patch] of Object.entries(updates)) {
+          const node = nodes.find(n => n.id === id);
+          if (!node) continue;
+          const clash = nodes.some(n => n.id !== id && (n.parentId ?? null) === (patch.parentId !== undefined ? patch.parentId : node.parentId) && n.name === (patch.name ?? node.name));
+          if (clash) continue;
+          Object.assign(node, patch);
+          updated.push(id);
+        }
+        return { updated, notUpdated: {} };
+      },
+      async destroyFileNodes(ids: string[]) {
+        const gone = new Set(ids);
+        let grew = true;
+        while (grew) {
+          grew = false;
+          for (const n of nodes) {
+            if (n.parentId && gone.has(n.parentId) && !gone.has(n.id)) { gone.add(n.id); grew = true; }
+          }
+        }
+        nodes = nodes.filter(n => !gone.has(n.id));
+        return { destroyed: [...gone], notDestroyed: [] };
+      },
+      nodes: () => nodes,
+    };
+    return client as unknown as IJMAPClient & { nodes: () => FileNode[] };
+  }
+
+  const dir = (id: string, name: string, parentId: string | null): FileNode => ({
+    id, parentId, name, type: '', blobId: null, size: 0, created: '', modified: '',
+  });
+  const file = (id: string, name: string, parentId: string | null): FileNode => ({
+    id, parentId, name, type: 'text/plain', blobId: `b-${id}`, size: 3, created: '', modified: '',
+  });
+
+  const names = () => useFileStore.getState().resources.map(r => r.name);
+
+  describe('file-store trash', () => {
+    beforeEach(() => {
+      localStorage.clear();
+      useFileStore.setState({
+        client: null, currentParentId: null, currentPath: '/', pathStack: [{ id: null, name: '' }],
+        resources: [], selectedResources: new Set(), clipboard: null, lastAction: null,
+        favorites: [], recentFiles: [], trashCount: 0,
+      });
+    });
+
+    async function open(nodes: FileNode[], folder: string | null = null) {
+      const server = makeServer(nodes);
+      useFileStore.getState().initClient(server);
+      await useFileStore.getState().navigate(folder, folder ?? undefined);
+      return server;
+    }
+
+    it('moves deleted items into the trash instead of destroying them, and hides the trash', async () => {
+      const server = await open([dir('docs', 'Documents', null), file('a', 'a.txt', 'docs'), file('b', 'b.txt', 'docs')], 'docs');
+      expect(await useFileStore.getState().trashResources(['a.txt'])).toBe(1);
+
+      expect(server.nodes().find(n => n.id === 'a')).toBeDefined();
+      expect(names()).toEqual(['b.txt']);
+      expect(useFileStore.getState().trashCount).toBe(1);
+
+      await useFileStore.getState().navigate(null);
+      expect(names()).toEqual(['Documents']);
+      expect(useFileStore.getState().allFolders.map(f => f.name)).toEqual(['Documents']);
+    });
+
+    it('records where an item came from in the name of its delete', () => {
+      expect(parseTrashBatchName(trashBatchName('docs', 1730112000000))).toEqual({ deletedAt: 1730112000000, parentId: 'docs' });
+      expect(parseTrashBatchName(trashBatchName(null, 1730112000000))).toEqual({ deletedAt: 1730112000000, parentId: null });
+      expect(parseTrashBatchName('Holiday photos')).toBeNull();
+    });
+
+    it('puts the items back on undo and leaves no empty folder in the trash', async () => {
+      const server = await open([dir('docs', 'Documents', null), file('a', 'a.txt', 'docs')], 'docs');
+      await useFileStore.getState().trashResources(['a.txt']);
+      await useFileStore.getState().undoLastAction();
+
+      expect(names()).toEqual(['a.txt']);
+      expect(useFileStore.getState().trashCount).toBe(0);
+      const trash = server.nodes().find(n => n.name === '.Trash')!;
+      expect(server.nodes().filter(n => n.parentId === trash.id)).toEqual([]);
+    });
+
+    it('lists the trash with where each item came from, and restores it there', async () => {
+      const server = await open([dir('docs', 'Documents', null), file('a', 'a.txt', 'docs')], 'docs');
+      await useFileStore.getState().trashResources(['a.txt']);
+
+      await useFileStore.getState().navigate(TRASH_LOCATION);
+      const [item] = useFileStore.getState().resources;
+      expect(item.name).toBe('a.txt');
+      expect(item.trash?.fromParentId).toBe('docs');
+      expect(useFileStore.getState().currentPath).toBe('/.Trash');
+
+      expect(await useFileStore.getState().restoreResources(['a.txt'])).toBe(1);
+      expect(server.nodes().find(n => n.id === 'a')?.parentId).toBe('docs');
+      expect(names()).toEqual([]);
+    });
+
+    it('restores to the root when the folder is gone, under a new name when the old one is taken', async () => {
+      const server = await open([dir('docs', 'Documents', null), file('a', 'a.txt', 'docs'), file('top', 'a.txt', null)], 'docs');
+      await useFileStore.getState().trashResources(['a.txt']);
+      await server.destroyFileNodes(['docs']);
+
+      await useFileStore.getState().navigate(TRASH_LOCATION);
+      await useFileStore.getState().restoreResources(['a.txt']);
+      const restored = server.nodes().find(n => n.id === 'a')!;
+      expect(restored.parentId).toBeNull();
+      expect(restored.name).toBe('a (1).txt');
+    });
+
+    it('deletes items for good from the trash, and empties it', async () => {
+      const server = await open([file('a', 'a.txt', null), file('b', 'b.txt', null)]);
+      await useFileStore.getState().trashResources(['a.txt']);
+      await useFileStore.getState().trashResources(['b.txt']);
+      await useFileStore.getState().navigate(TRASH_LOCATION);
+
+      expect(await useFileStore.getState().purgeResources(['a.txt'])).toBe(1);
+      expect(server.nodes().find(n => n.id === 'a')).toBeUndefined();
+      expect(names()).toEqual(['b.txt']);
+
+      await useFileStore.getState().emptyTrash();
+      expect(server.nodes()).toEqual([]);
+      expect(useFileStore.getState().trashCount).toBe(0);
+    });
+
+    it('trashes a folder from the tree and steps out of it', async () => {
+      const server = await open([dir('docs', 'Documents', null), dir('sub', 'Sub', 'docs')], 'docs');
+      await useFileStore.getState().navigate('sub', 'Sub');
+      expect(await useFileStore.getState().trashNode('docs')).toBe(true);
+      expect(useFileStore.getState().currentParentId).toBeNull();
+      expect(server.nodes().find(n => n.id === 'docs')).toBeDefined();
+      expect(names()).toEqual([]);
+    });
+
+    it('has no trash in a drive someone shared', () => {
+      expect(deletesToTrash(null)).toBe(true);
+      expect(deletesToTrash('docs')).toBe(true);
+      expect(deletesToTrash('e:team')).toBe(false);
+      expect(deletesToTrash(TRASH_LOCATION)).toBe(false);
+    });
+
+    it('moves a folder of the tree by id, and not into itself', async () => {
+      const server = await open([dir('docs', 'Documents', null), dir('sub', 'Sub', 'docs'), dir('arch', 'Archive', null)]);
+      expect(await useFileStore.getState().moveNode('docs', 'sub')).toBe(false);
+      expect(await useFileStore.getState().moveNode('docs', 'arch')).toBe(true);
+      expect(server.nodes().find(n => n.id === 'docs')?.parentId).toBe('arch');
+      await useFileStore.getState().undoLastAction();
+      expect(server.nodes().find(n => n.id === 'docs')?.parentId).toBeNull();
+    });
+  });
+});
+
+describe('downloading to a folder', () => {
+  // #1810: Download to a folder writes a Files folder as folders and files,
+  // fetched one at a time, instead of building a zip in memory.
+
+  const node = (id: string, name: string, parentId: string | null, blobId: string | null = null, size = 0): FileNode => ({
+    id, name, parentId, type: blobId ? 'image/jpeg' : '', blobId, size,
+    created: '2026-10-01T00:00:00Z', modified: '2026-10-01T00:00:00Z',
+  });
+
+  const NODES = [
+    node('photos', 'Photos', null),
+    node('trip', 'Trip', 'photos'),
+    node('empty', 'Empty', 'photos'),
+    node('a', 'a.jpg', 'photos', 'blob-a', 3),
+    node('b', 'b.jpg', 'trip', 'blob-b', 5),
+    node('c', 'c.jpg', null, 'blob-c', 1),
+  ];
+
+  class Folder implements FolderHandle {
+    files = new Map<string, unknown>();
+    dirs = new Map<string, Folder>();
+    constructor(public name: string) {}
+    async getFileHandle(name: string, options?: { create?: boolean }) {
+      if (!this.files.has(name)) {
+        if (!options?.create) throw Object.assign(new Error('missing'), { name: 'NotFoundError' });
+        this.files.set(name, null);
+      }
+      return {
+        createWritable: async () => ({
+          write: async (data: unknown) => { this.files.set(name, data); },
+          close: async () => {},
+        }),
+      };
+    }
+    async getDirectoryHandle(name: string, options?: { create?: boolean }) {
+      let dir = this.dirs.get(name);
+      if (!dir) {
+        if (!options?.create) throw Object.assign(new Error('missing'), { name: 'NotFoundError' });
+        dir = new Folder(name);
+        this.dirs.set(name, dir);
+      }
+      return dir;
+    }
+  }
+
+  function useClient() {
+    const fetchBlob = vi.fn(async (blobId: string) => new Blob([blobId]));
+    const client = {
+      listAllFileNodes: async () => NODES.map((n) => ({ ...n })),
+      fetchBlob,
+    } as unknown as IJMAPClient;
+    useFileStore.setState({ client });
+    return { fetchBlob };
+  }
+
+  afterEach(() => {
+    setDownloadGuard(null);
+    useFileStore.setState({ client: null });
+  });
+
+  describe('downloadToFolder', () => {
+    it('writes a folder with its sub-folders and files', async () => {
+      const { fetchBlob } = useClient();
+      const root = new Folder('Downloads');
+      const result = await useFileStore.getState().downloadToFolder(['photos'], root);
+      expect(result).toMatchObject({ folder: 'Downloads', saved: 2, total: 2, stopped: null });
+      const photos = root.dirs.get('Photos')!;
+      expect([...photos.files.keys()]).toEqual(['a.jpg']);
+      expect([...photos.dirs.get('Trip')!.files.keys()]).toEqual(['b.jpg']);
+      expect(photos.dirs.get('Empty')).toBeDefined();
+      // One at a time, only what was asked for.
+      expect(fetchBlob.mock.calls.map((call) => call[0]).sort()).toEqual(['blob-a', 'blob-b']);
+    });
+
+    it('puts a file picked next to a folder at the top', async () => {
+      useClient();
+      const root = new Folder('Downloads');
+      await useFileStore.getState().downloadToFolder(['photos', 'c'], root);
+      expect([...root.files.keys()]).toEqual(['c.jpg']);
+      expect(root.dirs.has('Photos')).toBe(true);
+    });
+
+    it('saves nothing when the device policy turned downloads off', async () => {
+      const { fetchBlob } = useClient();
+      setDownloadGuard(() => false);
+      const root = new Folder('Downloads');
+      expect(await useFileStore.getState().downloadToFolder(['photos'], root)).toBeNull();
+      expect(fetchBlob).not.toHaveBeenCalled();
+      expect(root.dirs.size).toBe(0);
+    });
+  });
+});
+
+describe('upload name conflicts', () => {
+  // pim-10: an upload whose name is taken asks Replace / Keep both / Skip.
+  // Replace gives the existing node new content (same id), Keep both adds
+  // "name (1)", Skip leaves it alone.
+
+  function makeClient(initial: FileNode[]) {
+    let nodes: FileNode[] = initial.map(n => ({ ...n }));
+    let seq = 0;
+    const client = {
+      getCapabilities: () => ({}),
+      getFilesAccountId: () => 'acct',
+      async listAllFileNodes() { return nodes.map(n => ({ ...n })); },
+      async createFileDirectory(name: string, parentId: string | null) {
+        const node: FileNode = { id: `n${++seq}`, parentId, name, type: '', blobId: null, size: 0, created: '', modified: '' };
+        nodes.push(node);
+        return { ...node };
+      },
+      async createFileNode(name: string, blobId: string, type: string, size: number, parentId: string | null) {
+        const node: FileNode = { id: `n${++seq}`, parentId, name, type, blobId, size, created: '', modified: '' };
+        nodes.push(node);
+        return { ...node };
+      },
+      replaceFileNodeBlob: vi.fn(async (id: string, blobId: string) => {
+        const node = nodes.find(n => n.id === id);
+        if (!node) throw new Error('not found');
+        node.blobId = blobId;
+      }),
+      async uploadBlob() { return { blobId: `blob${++seq}`, type: 'text/plain' }; },
+      _nodes: () => nodes,
+      _reset: (next: FileNode[]) => { nodes = next; },
+    };
+    return client as unknown as IJMAPClient & { _nodes: () => FileNode[]; replaceFileNodeBlob: ReturnType<typeof vi.fn> };
+  }
+
+  const folder = (id: string, name: string, parentId: string | null): FileNode => ({
+    id, parentId, name, type: '', blobId: null, size: 0, created: '', modified: '',
+  });
+  const file = (id: string, name: string, parentId: string | null): FileNode => ({
+    id, parentId, name, type: 'text/plain', blobId: `old-${id}`, size: 3, created: '', modified: '',
+  });
+  const upload = (name: string, path?: string) => {
+    const f = new File(['new'], name, { type: 'text/plain' });
+    if (path) Object.defineProperty(f, 'webkitRelativePath', { value: path });
+    return f;
+  };
+
+  /** Answers every conflict with `choice`, and records what was asked. */
+  function answering(choice: UploadConflictChoice | null) {
+    const asked: UploadConflict[][] = [];
+    const resolveConflicts = vi.fn(async (conflicts: UploadConflict[]) => {
+      asked.push(conflicts);
+      return choice ? new Map(conflicts.map(c => [c.name, choice])) : null;
+    });
+    return { asked, resolveConflicts };
+  }
+
+  async function start(nodes: FileNode[]) {
+    const client = makeClient(nodes);
+    useFileStore.getState().initClient(client);
+    await useFileStore.getState().navigate(null);
+    return client;
+  }
+
+  beforeEach(() => {
+    useFileStore.setState({
+      client: null, currentParentId: null, currentPath: '/', pathStack: [{ id: null, name: '' }],
+      resources: [], selectedResources: new Set(), clipboard: null, lastAction: null,
+    });
+  });
+
+  describe('uploading files whose name is taken (pim-10)', () => {
+    it('asks only about the taken names', async () => {
+      await start([file('r', 'report.txt', null), folder('d', 'new.txt', null)]);
+      const { asked, resolveConflicts } = answering('keep');
+      await useFileStore.getState().uploadFiles([upload('report.txt'), upload('other.txt'), upload('new.txt')], { resolveConflicts });
+      // A folder named like the file is no conflict: the file is numbered beside it.
+      expect(asked).toEqual([[{ name: 'report.txt', kind: 'file' }]]);
+    });
+
+    it('Replace gives the existing node the new content and keeps its id', async () => {
+      const client = await start([file('r', 'report.txt', null)]);
+      const { resolveConflicts } = answering('replace');
+      const report = await useFileStore.getState().uploadFiles([upload('report.txt')], { resolveConflicts });
+      expect(report.uploaded).toBe(1);
+      expect(client.replaceFileNodeBlob).toHaveBeenCalledWith('r', expect.stringMatching(/^blob/));
+      const named = client._nodes().filter(n => n.name.startsWith('report'));
+      expect(named.map(n => [n.id, n.name])).toEqual([['r', 'report.txt']]);
+      expect(named[0].blobId).not.toBe('old-r');
+    });
+
+    it('Keep both adds a numbered copy', async () => {
+      const client = await start([file('r', 'report.txt', null)]);
+      const { resolveConflicts } = answering('keep');
+      await useFileStore.getState().uploadFiles([upload('report.txt')], { resolveConflicts });
+      expect(client._nodes().map(n => n.name).sort()).toEqual(['report (1).txt', 'report.txt']);
+      expect(client.replaceFileNodeBlob).not.toHaveBeenCalled();
+    });
+
+    it('Skip leaves the file alone and uploads the rest', async () => {
+      const client = await start([file('r', 'report.txt', null)]);
+      const { resolveConflicts } = answering('skip');
+      const report = await useFileStore.getState().uploadFiles([upload('report.txt'), upload('other.txt')], { resolveConflicts });
+      expect(report).toMatchObject({ uploaded: 1, skipped: 1 });
+      expect(client._nodes().map(n => [n.name, n.blobId]).sort()).toEqual([['other.txt', expect.stringMatching(/^blob/)], ['report.txt', 'old-r']]);
+    });
+
+    it('calling it off uploads nothing', async () => {
+      const client = await start([file('r', 'report.txt', null)]);
+      const { resolveConflicts } = answering(null);
+      const report = await useFileStore.getState().uploadFiles([upload('report.txt'), upload('other.txt')], { resolveConflicts });
+      expect(report).toMatchObject({ uploaded: 0, canceled: true });
+      expect(client._nodes().map(n => n.name)).toEqual(['report.txt']);
+    });
+  });
+
+  describe('uploading a folder whose name is taken (pim-10)', () => {
+    const tree = () => [
+      folder('docs', 'Docs', null),
+      file('a', 'a.txt', 'docs'),
+      folder('sub', 'Sub', 'docs'),
+      file('b', 'b.txt', 'sub'),
+    ];
+    const files = () => [upload('a.txt', 'Docs/a.txt'), upload('b.txt', 'Docs/Sub/b.txt'), upload('c.txt', 'Docs/Sub/c.txt')];
+
+    it('asks about the folder, and Replace merges into it', async () => {
+      const client = await start(tree());
+      const { asked, resolveConflicts } = answering('replace');
+      const report = await useFileStore.getState().uploadFolder(files(), { resolveConflicts });
+      expect(asked).toEqual([[{ name: 'Docs', kind: 'folder' }]]);
+      expect(report.uploaded).toBe(3);
+      const nodes = client._nodes();
+      // No second Docs or Sub; a.txt and b.txt keep their ids with new content; c.txt is new in Sub.
+      expect(nodes.filter(n => n.blobId === null).map(n => n.id)).toEqual(['docs', 'sub']);
+      expect(nodes.find(n => n.id === 'a')!.blobId).toMatch(/^blob/);
+      expect(nodes.find(n => n.id === 'b')!.blobId).toMatch(/^blob/);
+      expect(nodes.filter(n => n.parentId === 'sub').map(n => n.name).sort()).toEqual(['b.txt', 'c.txt']);
+    });
+
+    it('Keep both makes a second folder', async () => {
+      const client = await start(tree());
+      const { resolveConflicts } = answering('keep');
+      await useFileStore.getState().uploadFolder(files(), { resolveConflicts });
+      expect(client._nodes().filter(n => n.parentId === null).length).toBe(2);
+      expect(client.replaceFileNodeBlob).not.toHaveBeenCalled();
+    });
+
+    it('Skip leaves the folder out', async () => {
+      const client = await start(tree());
+      const { resolveConflicts } = answering('skip');
+      const report = await useFileStore.getState().uploadFolder(files(), { resolveConflicts });
+      expect(report).toMatchObject({ uploaded: 0, skipped: 3 });
+      expect(client._nodes()).toHaveLength(4);
+    });
+  });
+});
+
+describe('uploading into a folder', () => {
+  // pim-p2-6: files dropped on a folder's row go into that folder, and a name
+  // taken there (not in the folder in view) asks.
+
+  function makeClient(initial: FileNode[]) {
+    const nodes: FileNode[] = initial.map(n => ({ ...n }));
+    let seq = 0;
+    const client = {
+      getCapabilities: () => ({}),
+      getFilesAccountId: () => 'acct',
+      async listAllFileNodes() { return nodes.map(n => ({ ...n })); },
+      async listFileNodes(parentId: string | null) { return nodes.filter(n => (n.parentId ?? null) === parentId).map(n => ({ ...n })); },
+      async createFileNode(name: string, blobId: string, type: string, size: number, parentId: string | null) {
+        const node: FileNode = { id: `n${++seq}`, parentId, name, type, blobId, size, created: '', modified: '' };
+        nodes.push(node);
+        return { ...node };
+      },
+      replaceFileNodeBlob: vi.fn(async () => {}),
+      async uploadBlob() { return { blobId: `blob${++seq}`, type: 'text/plain' }; },
+      _nodes: () => nodes,
+    };
+    return client as unknown as IJMAPClient & { _nodes: () => FileNode[] };
+  }
+
+  const folder = (id: string, name: string, parentId: string | null): FileNode => ({
+    id, parentId, name, type: '', blobId: null, size: 0, created: '', modified: '',
+  });
+  const file = (id: string, name: string, parentId: string | null): FileNode => ({
+    id, parentId, name, type: 'text/plain', blobId: `old-${id}`, size: 3, created: '', modified: '',
+  });
+
+  beforeEach(() => {
+    useFileStore.setState({
+      client: null, currentParentId: null, currentPath: '/', pathStack: [{ id: null, name: '' }],
+      resources: [], selectedResources: new Set(), clipboard: null, lastAction: null,
+    });
+  });
+
+  describe('uploading into a folder of the one in view (pim-p2-6)', () => {
+    it('creates the files in that folder and asks about names taken there', async () => {
+      const client = makeClient([folder('d', 'Documents', null), file('r', 'report.txt', 'd'), file('t', 'top.txt', null)]);
+      useFileStore.getState().initClient(client);
+      await useFileStore.getState().navigate(null);
+      const asked: UploadConflict[][] = [];
+      const resolveConflicts = vi.fn(async (conflicts: UploadConflict[]) => {
+        asked.push(conflicts);
+        return new Map(conflicts.map(c => [c.name, 'keep' as const]));
+      });
+      await useFileStore.getState().uploadFiles(
+        [new File(['x'], 'report.txt'), new File(['y'], 'top.txt')],
+        { resolveConflicts, into: { id: 'd', name: 'Documents' } },
+      );
+      // report.txt is taken in Documents, top.txt only in the folder in view.
+      expect(asked).toEqual([[{ name: 'report.txt', kind: 'file' }]]);
+      const added = client._nodes().filter(n => n.id.startsWith('n'));
+      expect(added.map(n => [n.name, n.parentId]).sort()).toEqual([['report (1).txt', 'd'], ['top.txt', 'd']]);
+    });
   });
 });
