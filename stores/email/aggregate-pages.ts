@@ -7,6 +7,7 @@ import {
   type FanOutPosition, type UnifiedAccountClient, type UnifiedFetchResult,
 } from "@/lib/unified-mailbox";
 import { getMessageListOrderFor } from "@/stores/settings-store";
+import { unifiedTeamFilterFor } from "@/stores/email/folder-list";
 
 /** The unified or cross view on screen and the search running in it. */
 interface AggregateView {
@@ -29,12 +30,16 @@ export function loadAggregatePage(
 ): Promise<UnifiedFetchResult> {
   const { crossView, unifiedRole, searchQuery, searchFilters } = view;
   const hasFilters = !isFilterEmpty(searchFilters);
+  const teamFilter = unifiedTeamFilterFor();
   if (crossView) {
     if (hasFilters) {
       return advancedSearchCrossViewEmails(accounts, crossView, buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds()), emailsPerPage, position);
     }
-    return searchQuery
-      ? searchCrossViewEmails(accounts, crossView, searchQuery, emailsPerPage, position)
+    if (searchQuery) {
+      return searchCrossViewEmails(accounts, crossView, searchQuery, emailsPerPage, position);
+    }
+    return teamFilter
+      ? fetchCrossViewEmails(accounts, crossView, emailsPerPage, position, teamFilter)
       : fetchCrossViewEmails(accounts, crossView, emailsPerPage, position);
   }
   const role = unifiedRole!;
@@ -47,7 +52,11 @@ export function loadAggregatePage(
       position,
     );
   }
-  return searchQuery
-    ? searchUnifiedEmails(accounts, role, searchQuery, emailsPerPage, position)
-    : fetchUnifiedEmails(accounts, role, emailsPerPage, position, getMessageListOrderFor(role));
+  if (searchQuery) {
+    return searchUnifiedEmails(accounts, role, searchQuery, emailsPerPage, position);
+  }
+  const order = getMessageListOrderFor(role);
+  return teamFilter
+    ? fetchUnifiedEmails(accounts, role, emailsPerPage, position, order, teamFilter)
+    : fetchUnifiedEmails(accounts, role, emailsPerPage, position, order);
 }

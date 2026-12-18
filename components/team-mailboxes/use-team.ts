@@ -86,6 +86,35 @@ export function useTeamOf(email: Stamped): TeamContext | null {
   return context;
 }
 
+/** Whether any account in the current unified scope is an active team mailbox. */
+export function useUnifiedHasTeam(enabled: boolean): boolean {
+  const unifiedScope = useEmailStore((s) => s.unifiedScope);
+  const rawPolicy = usePolicyStore((s) => s.rawPolicy);
+  const groupsRevision = useConfirmedGroups((s) => s.revision);
+  const sharedClients = useMemo(() => {
+    if (!enabled) return [];
+    const seen = new Set<IJMAPClient>();
+    for (const account of unifiedScope) {
+      if (account.isShared && account.jmapAccountId && account.jmapAccountId !== account.client.getAccountId()) {
+        seen.add(account.client);
+      }
+    }
+    return [...seen];
+  }, [enabled, unifiedScope]);
+  useEffect(() => {
+    for (const client of sharedClients) {
+      if (!useConfirmedGroups.getState().groups.get(client)) void confirmGroups(client);
+    }
+  }, [sharedClients]);
+  return useMemo(() => {
+    void groupsRevision;
+    if (!enabled) return false;
+    return unifiedScope.some(
+      (account) => account.isShared && !!teamFor(account.client, account.clientAccountId, account.jmapAccountId, rawPolicy),
+    );
+  }, [enabled, unifiedScope, rawPolicy, groupsRevision]);
+}
+
 export function useTeamState(key: string | null | undefined): TeamState | undefined {
   return useTeamMailboxStore((s) => (key ? s.teams[key] : undefined));
 }

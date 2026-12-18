@@ -9,7 +9,7 @@
  * the message. Try again."
  */
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { create } from 'zustand';
 import type { Email } from '@/lib/jmap/types';
@@ -17,6 +17,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { Check, CheckCircle, RotateCcw, UserCheck, UserMinus, UserPlus, X } from '@/components/icons';
 import { Avatar } from '@/components/ui/avatar';
 import { useTeamPeople } from '@/hooks/use-team-people';
+import { useIsMobile } from '@/hooks/use-media-query';
 import { shortName } from '@/lib/team-mailboxes/names';
 import { cn } from '@/lib/cn';
 import { toast } from '@/stores/toast-store';
@@ -27,6 +28,7 @@ import { assignedTo, assigneesOf, isDone } from '@/lib/team-mailboxes/keywords';
 import type { TeamRef } from '@/lib/team-mailboxes/team';
 import type { Person } from '@/lib/team-mailboxes/names';
 import {
+  assign,
   assignToMe,
   markDone,
   reopen,
@@ -37,7 +39,8 @@ import {
   type AssignmentResult,
 } from '@/stores/team-mailbox-store';
 import type { MessageActionEntry } from '@/components/email/message-actions';
-import { AssignDialog } from './assign-dialog';
+import { AssignDialog, type AssignablePerson } from './assign-dialog';
+import { AssignPopover, type PopoverAnchorRect } from './assign-popover';
 import { useTeamOf, type TeamContext } from './use-team';
 
 type ActionEmail = Pick<Email, 'id' | 'threadId' | 'messageId' | 'subject' | 'keywords' | 'mailboxIds' | 'sourceClientAccountId' | 'sourceAccountId'>;
@@ -92,15 +95,15 @@ export async function run(
   email: ActionEmail,
   change: () => Promise<AssignmentResult>,
   texts: { done: (r: AssignmentResult) => string; failed: string; undo: string },
-): Promise<void> {
+): Promise<AssignmentResult | null> {
   let result: AssignmentResult;
   try {
     result = await change();
   } catch {
     toast.error(texts.failed);
-    return;
+    return null;
   }
-  if (!result.changed) return;
+  if (!result.changed) return result;
   applyRow(context, email, result.keywords as Record<string, boolean>);
   const before = { ...(email.keywords ?? {}) };
   toastWithUndo(texts.done(result), {
@@ -111,6 +114,7 @@ export async function run(
         .catch(() => toast.error(texts.failed));
     },
   });
+  return result;
 }
 
 /**
@@ -129,7 +133,7 @@ export function assignMentioned(
   const current = assigneesOf(email.keywords);
   const missing = [...new Set(ids.map((id) => id.toLowerCase()))].filter((id) => !current.includes(id));
   if (missing.length === 0) return Promise.resolve();
-  return run(context, email, () => setAssignees(context.ref.key, asAssignable(email), [...current, ...missing], people), texts);
+  return run(context, email, () => setAssignees(context.ref.key, asAssignable(email), [...current, ...missing], people), texts).then(() => undefined);
 }
 
 export function useTexts() {
@@ -216,6 +220,13 @@ export function TeamAssigneeLine({ email, className }: { email: ActionEmail | nu
   const context = useTeamOf(email ?? null);
   const texts = useTexts();
   const people = useTeamPeople(context?.ref ?? null, context?.client ?? null);
+  const isMobile = useIsMobile();
+  const assignBtnRef = useRef<HTMLButtonElement>(null);
+  const [popoverAnchor, setPopoverAnchor] = useState<PopoverAnchorRect | null>(null);
+  const emailIdRef = useRef<string | null>(email?.id ?? null);
+  const latestKeywordsRef = useRef<Record<string, boolean>>({ ...(email?.keywords ?? {}) });
+  const inFlightRef = useRef(0);
+  const queueRef = useRef<Promise<unknown>>(Promise.resolve());
   const ids = assigneesOf(email?.keywords ?? {});
   const unknownKey = ids.filter((id) => !people.byId(id)?.name && !people.byId(id)?.email).join(' ');
   const { lookUp } = people;
@@ -223,6 +234,21 @@ export function TeamAssigneeLine({ email, className }: { email: ActionEmail | nu
   useEffect(() => {
     if (unknownKey) lookUp(unknownKey.split(' '));
   }, [unknownKey, lookUp]);
+  // Close the popover when switching messages, and keep tracked keywords fresh when idle.
+  useEffect(() => {
+    const nextId = email?.id ?? null;
+    if (emailIdRef.current !== nextId) {
+      emailIdRef.current = nextId;
+      setPopoverAnchor(null);
+      inFlightRef.current = 0;
+      queueRef.current = Promise.resolve();
+      latestKeywordsRef.current = { ...(email?.keywords ?? {}) };
+      return;
+    }
+    if (inFlightRef.current === 0) {
+      latestKeywordsRef.current = { ...(email?.keywords ?? {}) };
+    }
+  }, [email?.id, email?.keywords]);
   if (!context || !email) return null;
   const { t } = texts;
   const writable = maySetKeywords(email, context.ref.accountId, context.client);
@@ -233,6 +259,62 @@ export function TeamAssigneeLine({ email, className }: { email: ActionEmail | nu
   const go = (change: () => Promise<AssignmentResult>) => {
     void run(context, email, change, { done: texts.doneText, failed: texts.failed, undo: texts.undo });
   };
+  // Serialize rapid instant toggles from the popover so each step builds on the previous result's keywords.
+  const enqueueChange = (build: (latest: AssignableEmail) => Promise<AssignmentResult>): Promise<AssignmentResult | null> => {
+    const messageId = email.id;
+    inFlightRef.current += 1;
+    const task = queueRef.current.then(async () => {
+      if (emailIdRef.current !== messageId) return null;
+      const latestEmail: ActionEmail = { ...email, keywords: latestKeywordsRef.current };
+      const result = await run(
+        context,
+        latestEmail,
+        () => build(asAssignable(latestEmail)),
+        { done: texts.doneText, failed: texts.failed, undo: texts.undo },
+      );
+      if (result && emailIdRef.current === messageId) {
+        latestKeywordsRef.current = { ...(result.keywords as Record<string, boolean>) };
+      }
+      return result;
+    }).finally(() => {
+      if (emailIdRef.current === messageId) {
+        inFlightRef.current = Math.max(0, inFlightRef.current - 1);
+      }
+    });
+    queueRef.current = task.catch(() => null);
+    return task;
+  };
+  const handleAssignClick = () => {
+    if (isMobile) {
+      useAssignRequest.setState({ request: { context, email } });
+      return;
+    }
+    if (popoverAnchor) {
+      setPopoverAnchor(null);
+      return;
+    }
+    const rect = assignBtnRef.current?.getBoundingClientRect();
+    if (rect) {
+      setPopoverAnchor({
+        top: rect.top,
+        bottom: rect.bottom,
+        left: rect.left,
+        right: rect.right,
+        width: rect.width,
+        height: rect.height,
+      });
+    } else {
+      useAssignRequest.setState({ request: { context, email } });
+    }
+  };
+  const handlePopoverToggle = (person: AssignablePerson, shouldAssign: boolean) =>
+    enqueueChange((latest) =>
+      shouldAssign
+        ? assign(context.ref.key, latest, person.id, person.name || person.email ? { name: person.name, email: person.email } : undefined)
+        : unassignPerson(context.ref.key, latest, person.id),
+    );
+  const handlePopoverClear = () =>
+    enqueueChange((latest) => unassign(context.ref.key, latest));
   // The user first, then in the order the keywords came.
   const ordered = [...ids].sort((a, b) => Number(b === selfId) - Number(a === selfId));
   return (
@@ -268,14 +350,34 @@ export function TeamAssigneeLine({ email, className }: { email: ActionEmail | nu
       })}
       {writable && (
         <button
+          ref={assignBtnRef}
           type="button"
-          className="inline-flex h-7 items-center gap-1 rounded-full border border-dashed border-border px-2.5 text-xs text-muted-foreground hover:border-solid hover:text-foreground"
-          onClick={() => useAssignRequest.setState({ request: { context, email } })}
+          aria-haspopup="dialog"
+          aria-expanded={popoverAnchor !== null}
+          className={cn(
+            'inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs transition-colors',
+            popoverAnchor
+              ? 'border-ring bg-muted text-foreground'
+              : 'border-dashed border-border text-muted-foreground hover:border-solid hover:text-foreground',
+          )}
+          onClick={handleAssignClick}
           data-testid="team-line-assign"
         >
           <UserPlus className="h-3.5 w-3.5" />
           {t('add_assignee')}
         </button>
+      )}
+      {writable && popoverAnchor && (
+        <AssignPopover
+          anchorRect={popoverAnchor}
+          anchorRef={assignBtnRef}
+          onClose={() => setPopoverAnchor(null)}
+          assigned={ids}
+          onToggle={handlePopoverToggle}
+          onClearAll={handlePopoverClear}
+          team={context.ref}
+          client={context.client as IJMAPClient}
+        />
       )}
       {(writable || done) && (
         <button

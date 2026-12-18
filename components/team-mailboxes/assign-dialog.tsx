@@ -45,42 +45,55 @@ function assignable(p: TeamPerson): p is AssignablePerson {
 }
 
 /**
- * "Assign to…": the people of the team, the user first, then the people
- * messages were assigned to lately, the names list and the note authors the
- * team knows, and, from 3 characters, matches from the server's directory
- * where the administrator allows lookups. A click (or Enter) ticks or
- * unticks a person; Save assigns the message to everyone ticked. A
- * combobox over a multi-select listbox: the arrow keys move.
+ * Shared state for "Assign to…" (both the modal dialog and the anchored
+ * popover): search text, debounced directory lookup from 3 characters,
+ * active-row keyboard navigation, and a list whose order stays stable while
+ * open so toggling a person never jumps rows out from under the pointer.
  */
-export function AssignDialog({ isOpen, onClose, onSave, assigned, team, client }: AssignDialogProps) {
-  const t = useTranslations("team_assign");
+export function useAssignPeopleList({
+  isOpen,
+  assigned,
+  chosen,
+  team,
+  client,
+}: {
+  isOpen: boolean;
+  assigned: readonly string[];
+  chosen: readonly string[];
+  team: TeamRef;
+  client: IJMAPClient;
+}) {
   const people = useTeamPeople(team, client);
   const [text, setText] = useState("");
   const [found, setFound] = useState<TeamPerson[]>([]);
   // A directory search under way: "No one found." waits for its answer.
   const [searching, setSearching] = useState(false);
   const [active, setActive] = useState(0);
-  const [chosen, setChosen] = useState<string[]>(() => assigned.map((id) => id.toLowerCase()));
   // People ticked from a directory search stay named after the search changes.
   const [picked, setPicked] = useState<Record<string, AssignablePerson>>({});
+  // Freeze the initially-assigned ids while open so toggling never reorders rows.
+  const [initialAssigned, setInitialAssigned] = useState<string[]>(() =>
+    assigned.map((id) => id.toLowerCase()),
+  );
   const listRef = useRef<HTMLUListElement>(null);
   const baseId = useId();
   const listId = `${baseId}-people`;
   const query = text.trim().toLowerCase();
-  const assignedKey = assigned.join(" ");
 
-  // A dialog opened again starts from the message as it is.
+  const wasOpenRef = useRef(isOpen);
   useEffect(() => {
+    const justOpened = isOpen && !wasOpenRef.current;
+    wasOpenRef.current = isOpen;
     if (!isOpen) {
       setText("");
       setFound([]);
       setActive(0);
       setPicked({});
-    } else {
-      setChosen(assigned.map((id) => id.toLowerCase()));
+    } else if (justOpened) {
+      setInitialAssigned(assigned.map((id) => id.toLowerCase()));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- by the ids
-  }, [isOpen, assignedKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- snapshot assigned only on open
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || query.length < MIN_DIRECTORY_SEARCH) {
@@ -110,20 +123,28 @@ export function AssignDialog({ isOpen, onClose, onSave, assigned, team, client }
     return { id, name: "", email: "" };
   };
 
+  const rememberPicked = (person: AssignablePerson) => {
+    if (person.name || person.email) {
+      setPicked((map) => ({ ...map, [person.id]: person }));
+    }
+  };
+
   const listed = useMemo(() => {
     const out: AssignablePerson[] = [];
     const seen = new Set<string>();
-    const add = (p: TeamPerson | AssignablePerson | null | undefined) => {
+    const add = (p: TeamPerson | AssignablePerson | null | undefined, allowUnnamed = false) => {
       if (!p || !p.id || seen.has(p.id)) return;
-      if (!assignable(p as TeamPerson) && !chosen.includes(p.id)) return;
+      if (!assignable(p as TeamPerson) && !allowUnnamed) return;
       seen.add(p.id);
       out.push({ id: p.id, name: p.name ?? "", email: p.email ?? "" });
     };
     const self = people.selfId ? people.byId(people.selfId) : null;
     add(self);
-    for (const id of chosen) add(personFor(id));
+    for (const id of initialAssigned) add(personFor(id), true);
     for (const id of people.recent) add(people.byId(id));
     for (const p of people.people) add(p);
+    // Keep anyone newly chosen from a directory search visible after clearing the query.
+    for (const id of chosen) add(personFor(id), true);
     const matches = (p: AssignablePerson) => !query || p.name.toLowerCase().includes(query) || p.email.includes(query) || p.id === query;
     const local = out.filter(matches);
     for (const p of found) {
@@ -134,7 +155,7 @@ export function AssignDialog({ isOpen, onClose, onSave, assigned, team, client }
     }
     return local;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- personFor reads picked and people
-  }, [people, found, query, chosen, picked]);
+  }, [people, found, query, initialAssigned, chosen, picked]);
 
   const current = Math.min(active, Math.max(0, listed.length - 1));
 
@@ -144,9 +165,66 @@ export function AssignDialog({ isOpen, onClose, onSave, assigned, team, client }
     option?.scrollIntoView?.({ block: "nearest" });
   }, [current, isOpen]);
 
+  const activeId = listed.length > 0 ? `${baseId}-option-${current}` : undefined;
+
+  return {
+    people,
+    text,
+    setText,
+    searching,
+    active,
+    setActive,
+    current,
+    listed,
+    listRef,
+    baseId,
+    listId,
+    activeId,
+    personFor,
+    rememberPicked,
+  };
+}
+
+/**
+ * "Assign to…": the people of the team, the user first, then the people
+ * messages were assigned to lately, the names list and the note authors the
+ * team knows, and, from 3 characters, matches from the server's directory
+ * where the administrator allows lookups. A click (or Enter) ticks or
+ * unticks a person; Save assigns the message to everyone ticked. A
+ * combobox over a multi-select listbox: the arrow keys move.
+ */
+export function AssignDialog({ isOpen, onClose, onSave, assigned, team, client }: AssignDialogProps) {
+  const t = useTranslations("team_assign");
+  const [chosen, setChosen] = useState<string[]>(() => assigned.map((id) => id.toLowerCase()));
+  const assignedKey = assigned.join(" ");
+
+  // A dialog opened again starts from the message as it is.
+  useEffect(() => {
+    if (isOpen) {
+      setChosen(assigned.map((id) => id.toLowerCase()));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- by the ids
+  }, [isOpen, assignedKey]);
+
+  const {
+    people,
+    text,
+    setText,
+    searching,
+    setActive,
+    current,
+    listed,
+    listRef,
+    baseId,
+    listId,
+    activeId,
+    personFor,
+    rememberPicked,
+  } = useAssignPeopleList({ isOpen, assigned, chosen, team, client });
+
   const toggle = (person: AssignablePerson) => {
     setChosen((list) => (list.includes(person.id) ? list.filter((id) => id !== person.id) : [...list, person.id]));
-    if (person.name || person.email) setPicked((map) => ({ ...map, [person.id]: person }));
+    rememberPicked(person);
   };
 
   const save = () => {
@@ -177,7 +255,6 @@ export function AssignDialog({ isOpen, onClose, onSave, assigned, team, client }
     }
   };
 
-  const activeId = listed.length > 0 ? `${baseId}-option-${current}` : undefined;
   const searchId = `${baseId}-search`;
 
   return (

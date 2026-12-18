@@ -6,8 +6,8 @@ import { isMailboxMuted } from "@/lib/notification-mutes";
 import { orderKeywords } from "@/lib/message-list-order";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { threadKeyFor } from "@/lib/thread-utils";
-import { jmapIdOf } from "@/lib/unified-mailbox";
-import { activeTeamFilterCondition, useTeamListFilter } from "@/lib/team-mailboxes/list-filter";
+import { jmapIdOf, type UnifiedExtraFilterFor } from "@/lib/unified-mailbox";
+import { UNIFIED_TEAM_FILTER_KEY, activeTeamFilterCondition, teamFilterCondition, useTeamListFilter } from "@/lib/team-mailboxes/list-filter";
 import { teamFor } from "@/lib/team-mailboxes/team";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useAuthStore } from "@/stores/auth-store";
@@ -65,6 +65,24 @@ function teamListFilter(mailbox: Mailbox | undefined): Record<string, unknown> |
   const client = loginId ? auth.getClientForAccount(loginId) ?? (loginId === auth.activeAccountId ? auth.client : null) : auth.client;
   const ref = teamFor(client, loginId, mailbox.accountId, usePolicyStore.getState().rawPolicy);
   return ref && client ? activeTeamFilterCondition(ref.key, client.getAccountId().toLowerCase()) : null;
+}
+
+/**
+ * Per-account JMAP filter for the active unified team filter, if any.
+ * Returns `undefined` when no unified team filter is active; otherwise yields
+ * the filter's condition for team mailboxes and `false` to skip non-team
+ * accounts so personal mail doesn't dilute team-only filters like Open.
+ */
+export function unifiedTeamFilterFor(): UnifiedExtraFilterFor | undefined {
+  const active = useTeamListFilter.getState().active;
+  if (!active || active.teamKey !== UNIFIED_TEAM_FILTER_KEY) return undefined;
+  const rawPolicy = usePolicyStore.getState().rawPolicy;
+  return (account) => {
+    if (!account.isShared || !account.jmapAccountId) return false;
+    const ref = teamFor(account.client, account.clientAccountId, account.jmapAccountId, rawPolicy);
+    if (!ref) return false;
+    return teamFilterCondition(active.key, account.client.getAccountId().toLowerCase());
+  };
 }
 
 /** A folder as the plugins' list filters see it: its role and its account's kind. */

@@ -78,7 +78,7 @@ import { normalizeAddress } from "@/lib/filters/quick-rules";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { PluginListFilters, useFolderListFiltered } from "./plugin-list-filters";
 import { TeamListFilters } from "@/components/team-mailboxes/team-list-filters";
-import { useTeamListFilter } from "@/lib/team-mailboxes/list-filter";
+import { UNIFIED_TEAM_FILTER_KEY, useTeamListFilter } from "@/lib/team-mailboxes/list-filter";
 import { PluginActions, PluginMenuSection, useFolderAccountKind } from "@/components/plugins/plugin-actions";
 import { useUnreadFirstSection } from "@/hooks/use-unread-first-section";
 import { useTimeoutWhileMounted } from "@/hooks/use-timeout-while-mounted";
@@ -808,7 +808,13 @@ export function EmailList({
   const folderAccountKind = useFolderAccountKind();
   // A filter chip or a category tab on: the folder itself may well have mail.
   const pluginFilterOn = useFolderListFiltered(effectiveMailboxRole ?? null, folderAccountKind);
-  const teamFilterOn = useTeamListFilter((s) => s.active !== null);
+  const activeTeamFilter = useTeamListFilter((s) => s.active);
+  const selectedIsShared = !!mailboxes.find((m) => m.id === selectedMailbox)?.isShared;
+  const teamFilterOn = activeTeamFilter !== null && (
+    isUnifiedView
+      ? activeTeamFilter.teamKey === UNIFIED_TEAM_FILTER_KEY
+      : selectedIsShared && activeTeamFilter.teamKey !== UNIFIED_TEAM_FILTER_KEY
+  );
   const listNarrowed = pluginFilterOn || teamFilterOn || useMessageListTabsStore.getState().getCategoryFilter(effectiveMailboxRole) !== null;
   // "Remove from this folder" (#615): offered for a selection only when every
   // selected message is also in another folder.
@@ -1521,9 +1527,10 @@ export function EmailList({
           onChange={() => { clearSelection(); if (client) void useEmailStore.getState().fetchEmails(client); }}
         />
       )}
-      {/* Team mailboxes: Open, Assigned to me, Mentions me, With notes. */}
-      {!isSearching && !selectedKeyword && !isUnifiedView && !isScheduledView && selectedMailbox && (
+      {/* Team mailboxes: Open, Assigned to me, Mentions me, With notes (team folder or unified view with a team). */}
+      {!isSearching && !selectedKeyword && !isScheduledView && (isUnifiedView || selectedMailbox) && (
         <TeamListFilters
+          unified={isUnifiedView}
           loginId={useEmailStore.getState().viewingAccountId ?? useAuthStore.getState().activeAccountId}
           accountId={mailboxes.find((m) => m.id === selectedMailbox)?.isShared ? mailboxes.find((m) => m.id === selectedMailbox)?.accountId : undefined}
           onChange={() => { clearSelection(); if (client) void useEmailStore.getState().fetchEmails(client); }}

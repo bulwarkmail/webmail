@@ -18,6 +18,9 @@ import { NOTES_KEYWORD, mentionKeyword } from './note-format';
 export type TeamListFilterKey = 'open' | 'mine' | 'mentions' | 'notes';
 export const TEAM_LIST_FILTERS: readonly TeamListFilterKey[] = ['open', 'mine', 'mentions', 'notes'];
 
+/** Scope key for a team list filter picked while viewing a unified/cross-account mailbox. */
+export const UNIFIED_TEAM_FILTER_KEY = '__unified__';
+
 interface TeamListFilterState {
   /** The team (TeamRef.key) the filter was picked in, and which filter. */
   active: { teamKey: string; key: TeamListFilterKey } | null;

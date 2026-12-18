@@ -406,6 +406,59 @@ describe('the cross-account views', () => {
       expect(result.emails.map((e) => e.id)).toEqual(['x']);
       expect(result.errors.get('bad')).toBe('boom');
     });
+
+    it('applies per-account extra filters and skips excluded accounts', async () => {
+      const personalSearch = vi.fn().mockResolvedValue({ emails: [], total: 0, hasMore: false });
+      const teamSearch = vi.fn().mockResolvedValue({
+        emails: [{ id: 't1', receivedAt: '2026-01-02T00:00:00Z' } as Email],
+        total: 1,
+        hasMore: false,
+      });
+      const personal = makeAccount({ accountId: 'p', isShared: false, mailboxes: [mb('inbox', 'inbox')] }, { advancedSearchEmails: personalSearch });
+      const team = makeAccount({ accountId: 'g', isShared: true, mailboxes: [mb('g:inbox', 'inbox', 0, 'inbox')] }, { advancedSearchEmails: teamSearch });
+
+      const result = await fetchCrossViewEmails(
+        [personal, team],
+        'all',
+        50,
+        0,
+        (acc) => (acc.isShared ? { hasKeyword: '$assigned:me' } : false),
+      );
+
+      expect(personalSearch).not.toHaveBeenCalled();
+      expect(teamSearch).toHaveBeenCalledTimes(1);
+      expect(teamSearch.mock.calls[0][0]).toEqual({
+        operator: 'AND',
+        conditions: [{ inMailbox: 'inbox' }, { hasKeyword: '$assigned:me' }],
+      });
+      expect(result.emails.map((e) => e.id)).toEqual(['t1']);
+    });
+  });
+
+  describe('fetchUnifiedEmails extraFilterFor', () => {
+    it('passes the extra filter to matching accounts and skips accounts returning false', async () => {
+      const personalGet = vi.fn().mockResolvedValue({ emails: [], total: 0, hasMore: false });
+      const teamGet = vi.fn().mockResolvedValue({
+        emails: [{ id: 't2', receivedAt: '2026-01-03T00:00:00Z' } as Email],
+        total: 1,
+        hasMore: false,
+      });
+      const personal = makeAccount({ accountId: 'p', isShared: false, mailboxes: [mb('inbox', 'inbox')] }, { getEmails: personalGet });
+      const team = makeAccount({ accountId: 'g', isShared: true, mailboxes: [mb('g:inbox', 'inbox', 0, 'orig-inbox')] }, { getEmails: teamGet });
+
+      const result = await fetchUnifiedEmails(
+        [personal, team],
+        'inbox',
+        50,
+        0,
+        [],
+        (acc) => (acc.isShared ? { notKeyword: '$done' } : false),
+      );
+
+      expect(personalGet).not.toHaveBeenCalled();
+      expect(teamGet).toHaveBeenCalledWith('orig-inbox', 'g', 50, 0, undefined, true, { notKeyword: '$done' }, []);
+      expect(result.emails.map((e) => e.id)).toEqual(['t2']);
+    });
   });
 
   describe('searchCrossViewEmails', () => {

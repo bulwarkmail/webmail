@@ -278,6 +278,14 @@ async function fanOutPages(
 }
 
 /**
+ * Per-account extra JMAP filter for unified/cross-account browse queries:
+ * return a JMAP filter object to AND into that account's query, `false` to
+ * skip the account altogether (e.g. non-team accounts while a team filter is
+ * active), or `null`/`undefined` to query normally.
+ */
+export type UnifiedExtraFilterFor = (account: UnifiedAccountClient) => Record<string, unknown> | null | false | undefined;
+
+/**
  * Fetches emails from all accounts for a given unified role, merges and sorts
  * them by receivedAt descending. Per-account failures are collected in the
  * errors map while successful results are still returned.
@@ -288,11 +296,17 @@ export async function fetchUnifiedEmails(
   limit: number,
   position: FanOutPosition,
   order: SortLevel[] = [],
+  extraFilterFor?: UnifiedExtraFilterFor,
 ): Promise<UnifiedFetchResult> {
   return fanOutPages(accounts, async (account) => {
     const mailbox = findMailboxByRole(account.mailboxes, role);
     if (!mailbox) return null;
+    const extraFilter = extraFilterFor?.(account);
+    if (extraFilter === false) return null;
     const { jmapMailboxId, jmapAccountId } = resolveJmapTarget(account, mailbox);
+    if (extraFilter) {
+      return await account.client.getEmails(jmapMailboxId, jmapAccountId, limit, positionFor(position, account), undefined, true, extraFilter, order);
+    }
     // The configured list order (#718) rides along only when set, so the
     // default call shape stays the four-argument one.
     return order.length > 0
@@ -463,7 +477,7 @@ async function fanOutCrossQuery(
     account: UnifiedAccountClient,
     jmapAccountId: string | undefined,
     includedJmapIds: string[],
-  ) => Promise<{ emails: Email[]; total: number; hasMore: boolean }>,
+  ) => Promise<{ emails: Email[]; total: number; hasMore: boolean } | null>,
 ): Promise<UnifiedFetchResult> {
   return fanOutPages(accounts, async (account) => {
     const included = getCrossIncludedMailboxes(account);
@@ -482,9 +496,17 @@ export async function fetchCrossViewEmails(
   view: CrossView,
   limit: number,
   position: FanOutPosition,
+  extraFilterFor?: UnifiedExtraFilterFor,
 ): Promise<UnifiedFetchResult> {
-  return fanOutCrossQuery(accounts, (account, jmapAccountId, ids) =>
-    account.client.advancedSearchEmails(buildCrossFilter(view, ids), jmapAccountId, limit, positionFor(position, account)));
+  return fanOutCrossQuery(accounts, (account, jmapAccountId, ids) => {
+    const extraFilter = extraFilterFor?.(account);
+    if (extraFilter === false) return Promise.resolve(null);
+    const membership = buildCrossFilter(view, ids);
+    const filter = extraFilter
+      ? { operator: 'AND', conditions: [membership, extraFilter] }
+      : membership;
+    return account.client.advancedSearchEmails(filter, jmapAccountId, limit, positionFor(position, account));
+  });
 }
 
 /**
