@@ -51,12 +51,13 @@ describe('Download all on two messages at once', () => {
     rerender({ shown: email('second') });
     act(() => { void result.current.downloadAll(); });
     await vi.waitFor(() => expect(releases.has('blob-second')).toBe(true));
-    await act(async () => { releases.get('blob-second')!(); await new Promise((r) => setTimeout(r, 20)); });
-    expect(result.current.downloadingAll).toBe(false);
+    // Zipping takes as long as the machine lets it: wait for the flag, not for 20 ms.
+    act(() => { releases.get('blob-second')!(); });
+    await vi.waitFor(() => expect(result.current.downloadingAll).toBe(false));
 
     rerender({ shown: email('first') });
     expect(result.current.downloadingAll).toBe(true);
-    await act(async () => { releases.get('blob-first')!(); await new Promise((r) => setTimeout(r, 20)); });
-    expect(result.current.downloadingAll).toBe(false);
+    act(() => { releases.get('blob-first')!(); });
+    await vi.waitFor(() => expect(result.current.downloadingAll).toBe(false));
   });
 });
