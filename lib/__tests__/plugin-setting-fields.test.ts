@@ -3,6 +3,7 @@ import { checkPluginManifest } from '../extension-package';
 import { effectiveSettings } from '../plugin-settings';
 import { fieldHelp, fieldProblem, groupFields, isFieldShown, listValue, selectOptions, type PluginField } from '../plugin-setting-fields';
 import { isOrdinarySetting } from '../plugin-secrets/sealed';
+import type { SettingFieldSchema } from '../plugin-types';
 
 const BASE = {
   id: 'demo-plugin', name: 'Demo', version: '1.0.0', author: 'me', description: 'd',
@@ -162,5 +163,64 @@ describe('field values', () => {
   it('reads help as text and link', () => {
     expect(fieldHelp(schema.on)).toEqual({ text: 'Plain help' });
     expect(fieldHelp(schema.mode)).toEqual({ text: 'settings.mode.help', url: 'https://example.org/modes' });
+  });
+});
+
+describe('effectiveSettings', () => {
+  const schema: Record<string, SettingFieldSchema> = {
+    size: { type: 'number', label: 'Size', default: 160, min: 16, max: 512 },
+    mode: { type: 'select', label: 'Mode', default: 'auto', options: ['auto', 'manual'] },
+    on: { type: 'boolean', label: 'On', default: true },
+  };
+
+  it('gives the plugin its defaults before the user saved anything', () => {
+    // Plugins used to get {} and had to repeat every default in code.
+    expect(effectiveSettings({ settings: {}, settingsSchema: schema })).toEqual({ size: 160, mode: 'auto', on: true });
+  });
+
+  it('keeps valid saved values', () => {
+    expect(effectiveSettings({ settings: { size: 64, mode: 'manual', on: false }, settingsSchema: schema }))
+      .toEqual({ size: 64, mode: 'manual', on: false });
+  });
+
+  it('replaces values the schema no longer accepts', () => {
+    const result = effectiveSettings({ settings: { size: 9999, mode: 'removed-option', on: 'yes', old: 1 }, settingsSchema: schema });
+    expect(result).toEqual({ size: 512, mode: 'auto', on: true });
+  });
+
+  it('passes settings through for a plugin without a schema', () => {
+    expect(effectiveSettings({ settings: { anything: 1 } })).toEqual({ anything: 1 });
+  });
+});
+
+// A plugin's settings pattern ran on the native backtracking engine: on the
+// server when the manifest check tested a field's defaults, and on every
+// keystroke in the settings form. `(a+)+` against thirty characters took
+// seconds, against forty hours, and the server stopped answering anyone.
+// Patterns now run in linear time (lib/plugin-pattern.ts).
+
+describe('a settings pattern from a plugin', () => {
+  const manifest = (pattern: string, entry: string) => ({
+    id: 'redos-probe', name: 'Probe', version: '1.0.0', author: 'x', type: 'hook', permissions: [],
+    settingsSchema: { hosts: { type: 'list', label: 'Hosts', pattern, default: [entry] } },
+  });
+
+  it('checks a default on the server without backtracking', () => {
+    const start = performance.now();
+    const check = checkPluginManifest(manifest('(a+)+', 'a'.repeat(30) + '!'));
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(check.errors.join(' ')).toContain('which the field itself would refuse');
+  });
+
+  it('refuses a pattern with a backreference at install', () => {
+    const check = checkPluginManifest(manifest('(a)\\1', 'aa'));
+    expect(check.errors.join(' ')).toMatch(/pattern is not a valid regular expression, or uses a backreference/);
+  });
+
+  it('checks what the user types without backtracking', () => {
+    const start = performance.now();
+    const problem = fieldProblem({ type: 'string', label: 'S', pattern: '(a+)+' }, 'a'.repeat(30) + '!');
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(problem).toEqual({ code: 'pattern' });
   });
 });
