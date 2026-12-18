@@ -2944,6 +2944,8 @@
         "label": "Svar automatisk",
         "description": "Send eit automatisk svar til folk som sender deg e-post",
         "active": "Aktiv",
+        "scheduled": "Planlagd",
+        "expired": "Utgått",
         "inactive": "Inaktiv"
       },
       "date_range": {

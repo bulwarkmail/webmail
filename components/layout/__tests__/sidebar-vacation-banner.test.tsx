@@ -1,6 +1,9 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { generateScript } from '@/lib/sieve/generator';
+import { parseScript } from '@/lib/sieve/parser';
+import { STALWART_VACATION_SCRIPT, mockStalwartAccount } from '@/lib/filters/__tests__/sieve-mock';
 
 // "Vacation responder is active" opens Settings > Out of Office, not
 // whichever settings page was open last.
@@ -25,15 +28,34 @@ const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn(
 vi.mock('@/stores/toast-store', () => ({ toast }));
 
 const { Sidebar } = await import('../sidebar');
-const { useVacationStore } = await import('@/stores/vacation-store');
+const { VacationFiltersError, useVacationStore } = await import('@/stores/vacation-store');
 const { buildSettingsPath } = await import('@/lib/deep-links');
 const { useAuthStore } = await import('@/stores/auth-store');
+// The sidebar loads the banner itself once the client can answer out of
+// office: loaded ahead here, it is on screen within a tick.
+await import('../sidebar/vacation-banner');
+
+const initial = { vacation: useVacationStore.getState(), auth: useAuthStore.getState() };
+afterEach(() => {
+  vi.useRealTimers();
+  useVacationStore.setState(initial.vacation, true);
+  useAuthStore.setState(initial.auth, true);
+  toast.error.mockClear();
+});
+
+// Away from 5 to 16 Oct.
+const FROM = '2026-10-05T06:00:00Z';
+const UNTIL = '2026-10-16T16:00:00Z';
+const EXTENSIONS = ['fileinto', 'mailbox', 'mailboxid', 'imap4flags', 'include', 'envelope', 'copy', 'date', 'relational', 'spamtestplus', 'comparator-i;ascii-numeric'];
+/** A client that can answer out of office, which the sidebar asks before it shows the banner. */
+const canAnswer = <T extends object>(client: T = {} as T) => Object.assign(client, { supportsVacationResponse: () => true });
 
 describe('vacation banner', () => {
-  it('opens the Out of Office settings', () => {
+  it('opens the Out of Office settings', async () => {
+    useAuthStore.setState({ client: canAnswer() as never });
     useVacationStore.setState({ isEnabled: true, isSupported: true } as never);
     render(<Sidebar mailboxes={[]} />);
-    fireEvent.click(screen.getByRole('button', { name: /vacation_active/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /vacation_active/ }));
     expect(nav.push).toHaveBeenCalledWith(buildSettingsPath('vacation'));
     expect(buildSettingsPath('vacation')).not.toBe('/settings');
   });
@@ -42,20 +64,68 @@ describe('vacation banner', () => {
   // called, and turns it off without a trip to Settings, like Gmail's "End now".
   it('turns out of office off on the server', async () => {
     const update = vi.fn(async () => true);
-    useAuthStore.setState({ client: {} as never });
+    useAuthStore.setState({ client: canAnswer() as never });
     useVacationStore.setState({ isEnabled: true, isSupported: true, updateVacationResponse: update } as never);
     render(<Sidebar mailboxes={[]} />);
-    fireEvent.click(screen.getByRole('button', { name: 'vacation_turn_off' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'vacation_turn_off' }));
     await waitFor(() => expect(update).toHaveBeenCalledWith(expect.anything(), { isEnabled: false }, undefined));
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it('says so when turning it off fails', async () => {
-    const update = vi.fn(async () => { throw new Error('down'); });
-    useAuthStore.setState({ client: {} as never });
+  it.each([
+    ['the reply', () => new Error('down'), 'vacation_save_failed'],
+    ['only its forwarding', () => new VacationFiltersError(new Error('down')), 'vacation_filters_save_failed'],
+  ])('says so when turning off %s fails', async (_part, failure, message) => {
+    const update = vi.fn(async () => { throw failure(); });
+    useAuthStore.setState({ client: canAnswer() as never });
     useVacationStore.setState({ isEnabled: true, isSupported: true, updateVacationResponse: update } as never);
     render(<Sidebar mailboxes={[]} />);
-    fireEvent.click(screen.getByRole('button', { name: 'vacation_turn_off' }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('vacation_save_failed'));
+    fireEvent.click(await screen.findByRole('button', { name: 'vacation_turn_off' }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+  });
+
+  it('shows while out of office runs: not before its period, nor after it', async () => {
+    vi.useFakeTimers({ now: new Date('2026-10-05T05:59:30Z') });
+    useAuthStore.setState({ client: canAnswer() as never });
+    useVacationStore.setState({ isEnabled: true, isSupported: true, fromDate: FROM, toDate: UNTIL } as never);
+    render(<Sidebar mailboxes={[]} />);
+    const banner = () => screen.queryByRole('button', { name: 'vacation_turn_off' });
+    expect(banner()).toBeNull();
+    // It comes as the period starts, with nothing else changing on screen...
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(banner()).not.toBeNull();
+    // ...and goes once it ends, also when the computer slept through the end.
+    vi.setSystemTime(new Date('2026-10-16T15:59:30Z'));
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(banner()).toBeNull();
+  });
+
+  // Forwarding ran on in its period after the auto-reply was turned off here,
+  // with the banner gone and nothing left to say so.
+  it('turns forwarding off with the auto-reply, keeping its address for next time', async () => {
+    vi.useFakeTimers({ now: new Date('2026-10-10T08:00:00Z'), shouldAdvanceTime: true });
+    const forward = { enabled: true, to: 'kollege@example.com', keepCopy: false, activeFrom: FROM, activeUntil: UNTIL };
+    const server = mockStalwartAccount('b', [
+      { name: 'filters', content: generateScript([], undefined, { extensions: EXTENSIONS, includeVacation: true, vacationForward: forward }), isActive: true },
+      { name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: false },
+    ], EXTENSIONS, { vacation: { fromDate: FROM, toDate: UNTIL, subject: 'Abwesend', textBody: 'Ich bin nicht da.' } });
+    useAuthStore.setState({ client: canAnswer(server.client) as never });
+    useVacationStore.setState({ isSupported: true });
+    await useVacationStore.getState().fetchVacationResponse(server.client as never);
+    expect(useVacationStore.getState()).toMatchObject({ isEnabled: true, forward: { enabled: true } });
+    expect(server.content('filters')).toContain('redirect "kollege@example.com";');
+
+    render(<Sidebar mailboxes={[]} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'vacation_turn_off' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'vacation_turn_off' })).toBeNull());
+
+    expect(server.client.setVacationResponse).toHaveBeenCalledWith(expect.objectContaining({ isEnabled: false }), undefined);
+    const written = server.content('filters');
+    expect(written).not.toContain('redirect');
+    expect(written).not.toContain('include');
+    expect(server.active()).toBe('filters');
+    expect(parseScript(written).vacationForward).toMatchObject({ enabled: false, to: 'kollege@example.com', keepCopy: false });
+    expect(useVacationStore.getState()).toMatchObject({ isEnabled: false, forward: { enabled: false, to: 'kollege@example.com' } });
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });

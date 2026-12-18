@@ -2929,6 +2929,8 @@
         "label": "Atbildēt automātiski",
         "description": "Sūtīt automātisku atbildi uz ienākošajām vēstulēm",
         "active": "Aktīva",
+        "scheduled": "Ieplānota",
+        "expired": "Beigusies",
         "inactive": "Neaktīva"
       },
       "date_range": {

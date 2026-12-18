@@ -2936,6 +2936,8 @@
         "label": "Răspunde automat",
         "description": "Trimiteți un răspuns automat persoanelor care vă trimit e-mailuri",
         "active": "Activ",
+        "scheduled": "Programat",
+        "expired": "Expirat",
         "inactive": "Inactiv"
       },
       "date_range": {

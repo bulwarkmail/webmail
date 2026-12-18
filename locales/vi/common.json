@@ -2948,6 +2948,8 @@
         "label": "Trả lời tự động",
         "description": "Gửi trả lời tự động cho những người gửi email cho bạn",
         "active": "Đang hoạt động",
+        "scheduled": "Theo lịch trình",
+        "expired": "Hết hạn",
         "inactive": "Không hoạt động"
       },
       "date_range": {

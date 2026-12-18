@@ -2936,6 +2936,8 @@
         "label": "Respon automàticament",
         "description": "Envia una resposta automàtica a les persones que us envien correu",
         "active": "Activa",
+        "scheduled": "Programada",
+        "expired": "Caducada",
         "inactive": "Inactiva"
       },
       "date_range": {

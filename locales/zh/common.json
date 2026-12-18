@@ -2929,6 +2929,8 @@
         "label": "发送自动回复",
         "description": "向给您发送邮件的人自动发送回复",
         "active": "已开启",
+        "scheduled": "未开始",
+        "expired": "已过期",
         "inactive": "已关闭"
       },
       "date_range": {

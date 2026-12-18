@@ -2929,6 +2929,8 @@
         "label": "自動で返信する",
         "description": "メールを送信してきた方に自動返信を送信します",
         "active": "有効",
+        "scheduled": "予定",
+        "expired": "期限切れ",
         "inactive": "無効"
       },
       "date_range": {

@@ -2929,6 +2929,8 @@
         "label": "자동으로 응답하기",
         "description": "나에게 메일을 보낸 사람에게 자동으로 답장을 보내요",
         "active": "사용 중",
+        "scheduled": "예정",
+        "expired": "만료",
         "inactive": "사용 안 함"
       },
       "date_range": {

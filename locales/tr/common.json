@@ -2929,6 +2929,8 @@
         "label": "Otomatik yanıt gönder",
         "description": "Size e-posta gönderenlere otomatik yanıt gönderin",
         "active": "Etkin",
+        "scheduled": "Planlandı",
+        "expired": "Süresi doldu",
         "inactive": "Devre dışı"
       },
       "date_range": {

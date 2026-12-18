@@ -541,6 +541,8 @@ describe('layout of the out-of-office card', () => {
   const follows = (a: Node, b: Node) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
   it('puts the switch first, then the optional dates, the message and forwarding, each with its own switch and state', async () => {
+    // Inside the account's period, where a switch that is on says so.
+    vi.setSystemTime(new Date('2026-10-10T08:00:00Z'));
     await openCard(stalwart([rule('a')]));
     const [page, message, forwarding] = ['title', 'message_title', 'forward.title'].map((key) => screen.getByText(key));
     const replySwitch = screen.getByRole('switch', { name: 'status.label' });
@@ -562,5 +564,23 @@ describe('layout of the out-of-office card', () => {
     fireEvent.click(forwardSwitch());
     expect(within(forwardRow).getByText('status.active')).toBeInTheDocument();
     expect(within(replyRow).getByText('status.inactive')).toBeInTheDocument();
+  });
+
+  it('says Scheduled before the period and Expired after it, for the auto-reply and forwarding alike', async () => {
+    vi.setSystemTime(new Date('2026-10-05T05:59:30Z'));
+    await openCard(stalwart([rule('a')]));
+    fireEvent.click(screen.getByRole('switch', { name: 'status.label' }));
+    fireEvent.change(addressInput(), { target: { value: 'kollege@example.com' } });
+    fireEvent.click(forwardSwitch());
+    const rows = [screen.getByRole('switch', { name: 'status.label' }).parentElement!, forwardSwitch().parentElement!];
+    const both = (key: string) => rows.every((row) => within(row).queryByText(key) !== null);
+    expect(both('status.scheduled')).toBe(true);
+    // The server starts with the period, and the card says so as it does.
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(both('status.active')).toBe(true);
+    // Past the end both switches stay on, but nothing is answered or forwarded.
+    vi.setSystemTime(new Date('2026-10-16T15:59:30Z'));
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(both('status.expired')).toBe(true);
   });
 });

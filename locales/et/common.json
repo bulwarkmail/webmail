@@ -2936,6 +2936,8 @@
         "label": "Äraolekuteade",
         "description": "Saada automaatvastus inimestele, kes sulle kirjutavad",
         "active": "Aktiivne",
+        "scheduled": "Ajastatud",
+        "expired": "Aegunud",
         "inactive": "Mitteaktiivne"
       },
       "date_range": {

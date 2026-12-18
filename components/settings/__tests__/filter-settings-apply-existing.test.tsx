@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useFilterStore } from '@/stores/filter-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { useVacationStore } from '@/stores/vacation-store';
 
 // settings-13 (usability pass 2026-11-04): a rule made in Settings only sees
 // new mail, so its dialog offers to apply it to the Inbox; the raw Sieve
@@ -46,6 +47,7 @@ const initial = {
   email: useEmailStore.getState(),
   filter: useFilterStore.getState(),
   settings: useSettingsStore.getState(),
+  vacation: useVacationStore.getState(),
 };
 
 beforeEach(() => {
@@ -74,6 +76,7 @@ afterEach(() => {
   useEmailStore.setState(initial.email, true);
   useFilterStore.setState(initial.filter, true);
   useSettingsStore.setState(initial.settings, true);
+  useVacationStore.setState(initial.vacation, true);
 });
 
 function showSettings(rules: FilterRule[] = [], extra: Record<string, unknown> = {}) {
@@ -186,6 +189,17 @@ describe('out of office on the filters page', () => {
   it('says nothing while it is off', () => {
     showSettings([], { vacationSettings: { isEnabled: false } });
     expect(screen.queryByText('vacation_active')).toBeNull();
+  });
+
+  it('says nothing once the period of the auto-reply is over and it no longer answers', () => {
+    vi.useFakeTimers({ now: new Date('2026-10-17T08:00:00Z') });
+    try {
+      useVacationStore.setState({ fromDate: '2026-10-05T06:00:00Z', toDate: '2026-10-16T16:00:00Z' });
+      showSettings([], { vacationSettings: { isEnabled: true } });
+      expect(screen.queryByText('vacation_active')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

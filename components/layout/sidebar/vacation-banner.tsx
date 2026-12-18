@@ -7,34 +7,45 @@ import { Palmtree, Loader2 } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { useShallow } from "zustand/react/shallow";
 import { useAuthStore } from "@/stores/auth-store";
-import { useVacationStore } from "@/stores/vacation-store";
+import { VacationFiltersError, useVacationStore } from "@/stores/vacation-store";
 import { useManagedAccountStore } from "@/stores/managed-account-store";
 import { toast } from "@/stores/toast-store";
 import { buildSettingsPath } from "@/lib/deep-links";
+import { usePeriodStatus } from "@/hooks/use-period-status";
 
 export function VacationBanner() {
   const t = useTranslations('sidebar');
   const tNotifications = useTranslations('notifications');
   const tFilters = useTranslations('settings.filters');
   const router = useRouter();
-  const { isEnabled, isSupported, isSaving } = useVacationStore(useShallow((state) => ({
+  const { isEnabled, isSupported, isSaving, fromDate, toDate } = useVacationStore(useShallow((state) => ({
     isEnabled: state.isEnabled, isSupported: state.isSupported, isSaving: state.isSaving,
+    fromDate: state.fromDate, toDate: state.toDate,
   })));
   // The store holds the reply of the account Settings last loaded it for.
   const managedAccountId = useManagedAccountStore((s) => s.managedAccountId);
   const client = useAuthStore((s) => s.client);
   const [turningOff, setTurningOff] = useState(false);
+  // The server answers only within the reply's period: before and after it,
+  // out of office is not on, whatever its switch says.
+  const period = usePeriodStatus(fromDate, toDate);
 
-  if (!isSupported || !isEnabled) return null;
+  if (!isSupported || !isEnabled || period === 'scheduled' || period === 'expired') return null;
 
   // Like Gmail's "End now": off on the server, without opening Settings.
+  // Forwarding set up with it ends too: with the banner gone, mail would
+  // still go elsewhere until the period ends. Its address stays for next time.
   const turnOff = async () => {
     if (!client || turningOff) return;
     setTurningOff(true);
+    const { forward } = useVacationStore.getState();
     try {
-      await useVacationStore.getState().updateVacationResponse(client, { isEnabled: false }, managedAccountId ?? undefined);
-    } catch {
-      toast.error(tNotifications('vacation_save_failed'));
+      await useVacationStore.getState().updateVacationResponse(client, {
+        isEnabled: false,
+        ...(forward?.enabled ? { forward: { enabled: false, to: forward.to, keepCopy: forward.keepCopy } } : {}),
+      }, managedAccountId ?? undefined);
+    } catch (error) {
+      toast.error(tNotifications(error instanceof VacationFiltersError ? 'vacation_filters_save_failed' : 'vacation_save_failed'));
     } finally {
       setTurningOff(false);
     }

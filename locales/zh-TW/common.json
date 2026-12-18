@@ -2936,6 +2936,8 @@
         "label": "傳送自動回覆",
         "description": "自動回覆寄信給您的人",
         "active": "已啟用",
+        "scheduled": "尚未開始",
+        "expired": "已過期",
         "inactive": "已停用"
       },
       "date_range": {

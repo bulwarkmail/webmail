@@ -27,6 +27,7 @@ import { companyName } from '@/lib/org/signature-state';
 import { fromWallClock, getWallClock, parseLocalDateTime, resolveTimeZone } from '@/lib/timezone';
 import { textToParagraphHtml } from '@/lib/text-to-paragraph-html';
 import { useGatedPageLinks } from '@/hooks/use-gated-page-links';
+import { usePeriodStatus } from '@/hooks/use-period-status';
 import { pageLinkAddress } from '@/lib/link-gate-holder';
 import { gateLinkClick, linkText, openExternalLink } from '@/lib/plugin-hook-result';
 
@@ -56,18 +57,33 @@ function isBlankReply(stored: { isEnabled: boolean; subject: string; textBody: s
   return !stored.isEnabled && !stored.subject.trim() && !stored.textBody.trim() && !hasReadableText(stored.htmlBody);
 }
 
-/** A switch with its state written out next to it ("Active" / "Inactive"). */
-function StatusSwitch({ checked, onChange, activeLabel, inactiveLabel }: {
+/**
+ * A switch with its state written out next to it: "Active" or "Inactive", and
+ * for one that is on outside the period, where the server does not act on it,
+ * "Scheduled" before the period and "Expired" after it.
+ */
+function StatusSwitch({ checked, onChange, from, until }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
-  activeLabel: string;
-  inactiveLabel: string;
+  /** The period as the date fields hold it. */
+  from: string | null;
+  until: string | null;
 }) {
+  const t = useTranslations('settings.vacation');
+  const period = usePeriodStatus(from, until);
+  const running = checked && period !== 'scheduled' && period !== 'expired';
+  const label = !checked
+    ? t('status.inactive')
+    : period === 'scheduled'
+      ? t('status.scheduled')
+      : period === 'expired'
+        ? t('status.expired')
+        : t('status.active');
   return (
     <div className="flex items-center gap-3">
       {/* Plain words next to the switch, not a pill. */}
-      <span className={`text-xs ${checked ? 'font-medium text-green-700 dark:text-green-400' : 'text-muted-foreground'}`}>
-        {checked ? activeLabel : inactiveLabel}
+      <span className={`text-xs ${running ? 'font-medium text-green-700 dark:text-green-400' : 'text-muted-foreground'}`}>
+        {label}
       </span>
       <ToggleSwitch checked={checked} onChange={onChange} />
     </div>
@@ -560,8 +576,8 @@ export function VacationSettings() {
           <StatusSwitch
             checked={localEnabled}
             onChange={switchReply}
-            activeLabel={t('status.active')}
-            inactiveLabel={t('status.inactive')}
+            from={localFromDate}
+            until={localToDate}
           />
         </SettingItem>
         {!localEnabled && <VacationFilterWarning accountId={managedAccountId ?? undefined} />}
@@ -726,8 +742,8 @@ export function VacationSettings() {
             <StatusSwitch
               checked={forwardEnabled}
               onChange={switchForward}
-              activeLabel={t('status.active')}
-              inactiveLabel={t('status.inactive')}
+              from={localFromDate}
+              until={localToDate}
             />
           </SettingItem>
           {/* The address shows while forwarding is off, so it can be filled in before switching on. */}
