@@ -30,10 +30,6 @@ function coarseBlockWithFontSize(): string {
 describe('iOS input zoom floor (#838)', () => {
   const block = coarseBlockWithFontSize();
 
-  it('floors touch-device fields at 16px', () => {
-    expect(block).toMatch(/font-size:\s*max\(\s*16px\s*,/);
-  });
-
   it('keeps scaling past the floor for the Large font-size setting', () => {
     // A bare `16px` would pin Large (18px root) back down to the threshold.
     expect(block).toMatch(/font-size:\s*max\(\s*16px\s*,\s*1rem\s*\)/);
