@@ -1,5 +1,6 @@
 "use client";
 
+import "./email-content.css";
 import { useState, useEffect, useMemo, useRef, useCallback, type CSSProperties } from "react";
 import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
 import { spamApplicableIn } from "@/lib/spam-applicable";

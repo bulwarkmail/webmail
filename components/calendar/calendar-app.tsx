@@ -1,5 +1,6 @@
 "use client";
 
+import "./calendar-animations.css";
 import { Plus } from "@/components/icons";
 import { startOfWeek } from "date-fns";
 import { Button } from "@/components/ui/button";

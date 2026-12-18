@@ -1,5 +1,6 @@
 "use client";
 
+import "./email-content.css";
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { Email, ThreadGroup } from "@/lib/jmap/types";
 import { emailIframeCsp, sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";

@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { getLocaleDirection } from "@/i18n/direction";
-import { Geist, Geist_Mono, Hanken_Grotesk } from "next/font/google";
+import { Hanken_Grotesk } from "next/font/google";
 import { headers } from "next/headers";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ServiceWorkerRegistration } from "@/components/service-worker-registration";
@@ -25,8 +25,6 @@ import { accessibilityBootScript } from "@/lib/accessibility-settings";
 import { bootSkeletonScript } from "@/lib/boot-skeleton/boot-script";
 import { WindowControlsHost } from "@/components/layout/window-controls-host";
 import "../globals.css";
-import "../print.css";
-import "../desktop.css";
 import { desktopBootScript } from "@/lib/desktop/boot";
 import { appLockBootScript } from "@/lib/app-lock/state";
 import { signedOutStartScript } from "@/lib/signed-out-start";
@@ -44,16 +42,6 @@ async function resolveRequestLocale(): Promise<string> {
   const seg = pathname.split("/").find((s) => (locales as readonly string[]).includes(s));
   return seg ?? (await getLocale());
 }
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 // The "Flat fields" theme's family. Not preloaded and no metric-adjusted
 // fallback: the file is only fetched once that theme renders text in it, and
@@ -384,7 +372,7 @@ export default async function RootLayout({
         />
       </head>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${hankenGrotesk.variable} antialiased`}
+        className={`${hankenGrotesk.variable} antialiased`}
       >
         <ServiceWorkerRegistration />
         <WindowControlsHost />

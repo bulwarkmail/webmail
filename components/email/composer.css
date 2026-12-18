@@ -1,0 +1,341 @@
+/* "Always show emails in light mode" (emailAlwaysLightMode) in a dark theme:
+   the composer's writing area (data-light-paper) is a light page, so the
+   message looks as it will on the white background most recipients read on.
+   The fields above it and the formatting toolbar keep the app's colours,
+   kept from the composer (the page's parent) before the page sets its own.
+   Not in a forced-colours mode, where the browser picks every colour. */
+@media (forced-colors: none) {
+  :has(> [data-composer-writing][data-light-paper]) {
+    --app-color-border: var(--color-border);
+    --app-color-input: var(--color-input);
+    --app-color-ring: var(--color-ring);
+    --app-color-background: var(--color-background);
+    --app-color-foreground: var(--color-foreground);
+    --app-color-primary: var(--color-primary);
+    --app-color-primary-foreground: var(--color-primary-foreground);
+    --app-color-secondary: var(--color-secondary);
+    --app-color-secondary-foreground: var(--color-secondary-foreground);
+    --app-color-muted: var(--color-muted);
+    --app-color-muted-foreground: var(--color-muted-foreground);
+    --app-color-accent: var(--color-accent);
+    --app-color-accent-foreground: var(--color-accent-foreground);
+    --app-color-destructive: var(--color-destructive);
+    --app-color-destructive-foreground: var(--color-destructive-foreground);
+    --app-color-popover: var(--color-popover);
+    --app-color-popover-foreground: var(--color-popover-foreground);
+    --app-color-card: var(--color-card);
+    --app-color-card-foreground: var(--color-card-foreground);
+    --app-color-selection: var(--color-selection);
+    --app-color-selection-foreground: var(--color-selection-foreground);
+    --app-text-issue-grammar: var(--text-issue-grammar);
+    --app-text-issue-style: var(--text-issue-style);
+    --app-text-issue-other: var(--text-issue-other);
+  }
+  [data-composer-writing][data-light-paper] {
+    color-scheme: light;
+    --color-border: #e2e8f0;
+    --color-input: #e2e8f0;
+    --color-ring: #2563eb;
+    --color-background: #ffffff;
+    --color-foreground: #0f172a;
+    --color-primary: var(--brand-primary, #185aea);
+    --color-primary-foreground: var(--brand-primary-foreground, #ffffff);
+    --color-secondary: #f8fafc;
+    --color-secondary-foreground: #0f172a;
+    --color-muted: #f1f5f9;
+    --color-muted-foreground: #59687c;
+    --color-accent: var(--brand-accent, #dbeafe);
+    --color-accent-foreground: var(--brand-accent-foreground, #1e40af);
+    --color-destructive: #dc2626;
+    --color-destructive-foreground: #ffffff;
+    --color-popover: #ffffff;
+    --color-popover-foreground: #0f172a;
+    --color-card: #ffffff;
+    --color-card-foreground: #0f172a;
+    --color-selection: var(--brand-accent, #dbeafe);
+    --color-selection-foreground: var(--brand-accent-foreground, #1e40af);
+    --text-issue-grammar: #2563eb;
+    --text-issue-style: #b45309;
+    --text-issue-other: #6b7280;
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+  }
+  [data-composer-writing][data-light-paper] [data-editor-toolbar] {
+    color-scheme: dark;
+    --color-border: var(--app-color-border);
+    --color-input: var(--app-color-input);
+    --color-ring: var(--app-color-ring);
+    --color-background: var(--app-color-background);
+    --color-foreground: var(--app-color-foreground);
+    --color-primary: var(--app-color-primary);
+    --color-primary-foreground: var(--app-color-primary-foreground);
+    --color-secondary: var(--app-color-secondary);
+    --color-secondary-foreground: var(--app-color-secondary-foreground);
+    --color-muted: var(--app-color-muted);
+    --color-muted-foreground: var(--app-color-muted-foreground);
+    --color-accent: var(--app-color-accent);
+    --color-accent-foreground: var(--app-color-accent-foreground);
+    --color-destructive: var(--app-color-destructive);
+    --color-destructive-foreground: var(--app-color-destructive-foreground);
+    --color-popover: var(--app-color-popover);
+    --color-popover-foreground: var(--app-color-popover-foreground);
+    --color-card: var(--app-color-card);
+    --color-card-foreground: var(--app-color-card-foreground);
+    --color-selection: var(--app-color-selection);
+    --color-selection-foreground: var(--app-color-selection-foreground);
+    --text-issue-grammar: var(--app-text-issue-grammar);
+    --text-issue-style: var(--app-text-issue-style);
+    --text-issue-other: var(--app-text-issue-other);
+    color: var(--color-foreground);
+  }
+}
+
+/* TipTap Rich Text Editor */
+.tiptap {
+  outline: none;
+}
+
+/* View-only quote decorations must survive a node view refreshing its inline styles. */
+.tiptap [data-reply-quote-collapsed] {
+  display: none !important;
+}
+
+.tiptap p {
+  margin: 0.25rem 0;
+}
+
+.tiptap h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 0.5rem 0;
+}
+
+.tiptap h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0.5rem 0;
+}
+
+.tiptap ul {
+  list-style-type: disc;
+  padding-inline-start: 1.5rem;
+  margin: 0.25rem 0;
+}
+
+.tiptap ol {
+  list-style-type: decimal;
+  padding-inline-start: 1.5rem;
+  margin: 0.25rem 0;
+}
+
+.tiptap li {
+  margin: 0.125rem 0;
+}
+
+.tiptap blockquote {
+  border-inline-start: 3px solid var(--color-border);
+  padding-inline-start: 1rem;
+  margin: 0.5rem 0;
+  color: var(--color-muted-foreground);
+}
+
+.tiptap pre {
+  background-color: var(--color-muted);
+  border: 1px solid var(--color-border);
+  border-radius: 0.375rem;
+  padding: 0.75rem;
+  font-family: monospace;
+  font-size: 0.875rem;
+  overflow-x: auto;
+  margin: 0.5rem 0;
+}
+
+.tiptap code {
+  background-color: var(--color-muted);
+  padding: 0.125rem 0.25rem;
+  border-radius: 0.25rem;
+  font-family: monospace;
+  font-size: 0.875rem;
+}
+
+.tiptap a {
+  color: var(--color-primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* @mention chip (mention-chip.tsx). In the sent mail it is a plain mailto link. */
+.tiptap a.mention {
+  display: inline-block;
+  padding: 0 0.3em;
+  border-radius: 0.375rem;
+  background-color: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  color: var(--color-primary);
+  font-weight: 500;
+  line-height: 1.35;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 120ms, box-shadow 120ms;
+}
+
+/* Hover says it opens something on click; the card itself waits for the click. */
+.tiptap a.mention:hover {
+  background-color: color-mix(in srgb, var(--color-primary) 24%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 45%, transparent);
+}
+
+.tiptap a.mention.mention-outside:hover {
+  background-color: color-mix(in srgb, currentColor 10%, transparent);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.tiptap a.mention.ProseMirror-selectednode,
+.tiptap .signature-block-island.ProseMirror-selectednode {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+/* Named in the text but not in To or Cc. */
+.tiptap a.mention.mention-outside {
+  background-color: transparent;
+  color: var(--color-muted-foreground);
+  box-shadow: inset 0 0 0 1px currentColor;
+  border: 0;
+}
+
+.tiptap img {
+  max-width: 100%;
+  height: auto;
+}
+
+/*
+ * Proofreading underlines (components/email/proofreading). The kind shows in
+ * the line's style as well as its colour, so it survives forced colours and
+ * colour blindness: spelling wavy, grammar double, style dotted, other dashed.
+ */
+:root {
+  --text-issue-spelling: var(--color-destructive);
+  --text-issue-grammar: #2563eb;
+  --text-issue-style: #b45309;
+  --text-issue-other: #6b7280;
+}
+.dark {
+  --text-issue-grammar: #60a5fa;
+  --text-issue-style: #fbbf24;
+  --text-issue-other: #9ca3af;
+}
+.tiptap .text-issue {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: none;
+}
+.tiptap .text-issue-spelling {
+  text-decoration-style: wavy;
+  text-decoration-color: var(--text-issue-spelling);
+}
+.tiptap .text-issue-grammar {
+  text-decoration-style: double;
+  text-decoration-color: var(--text-issue-grammar);
+}
+.tiptap .text-issue-style {
+  text-decoration-style: dotted;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--text-issue-style);
+}
+.tiptap .text-issue-other {
+  text-decoration-style: dashed;
+  text-decoration-color: var(--text-issue-other);
+}
+.tiptap .text-issue-active {
+  background-color: color-mix(in srgb, var(--color-primary) 18%, transparent);
+  outline: 1px solid var(--color-primary);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+
+.tiptap hr {
+  border: none;
+  border-top: 1px solid var(--color-border);
+  margin: 1rem 0;
+}
+
+.tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: inline-start;
+  color: var(--color-muted-foreground);
+  pointer-events: none;
+  height: 0;
+}
+
+.tiptap .ProseMirror-selectednode img {
+  outline: none;
+}
+
+.tiptap table {
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+  table-layout: fixed;
+  width: 100%;
+  overflow: hidden;
+}
+
+/* A pasted spreadsheet table keeps its source grid (fixed layout with
+   colgroup widths, see components/email/table-paste.ts), which can add up
+   to more than the composer's width. Scroll the wrapper instead of letting
+   the table stick out of the compose pane. */
+.tiptap .tableWrapper {
+  overflow-x: auto;
+}
+
+.tiptap table td,
+.tiptap table th {
+  border: 1px solid var(--color-border);
+  padding: 0.375rem 0.5rem;
+  vertical-align: top;
+  position: relative;
+  min-width: 1em;
+}
+
+/* The theme look for header cells. !important because every th carries the
+   sent mail's light grey header look inline, which would glare in the dark
+   composer. A header cell with its own background (set from the table menu
+   or pasted from a spreadsheet) is marked data-cell-background in the
+   editor (table-paste.ts) and keeps its colours. */
+.tiptap table th {
+  font-weight: 600;
+  text-align: left;
+}
+
+.tiptap table th:not([data-cell-background]) {
+  background-color: var(--color-muted) !important;
+  color: var(--color-foreground) !important;
+}
+
+.tiptap table p {
+  margin: 0;
+}
+
+.tiptap table .selectedCell::after {
+  background: rgba(99, 102, 241, 0.15);
+  content: "";
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: 2;
+}
+
+.tiptap table .column-resize-handle {
+  background-color: var(--color-primary);
+  bottom: -2px;
+  pointer-events: none;
+  position: absolute;
+  right: -2px;
+  top: 0;
+  width: 4px;
+}
+
+.tiptap.resize-cursor {
+  cursor: col-resize;
+}

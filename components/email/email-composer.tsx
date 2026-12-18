@@ -1,5 +1,6 @@
 "use client";
 
+import "./composer.css";
 import { hasSignature, withSignatureContent } from "@/lib/compose/signature-content";
 import React, { useState, useEffect, useRef, useCallback, useMemo, type Dispatch, type SetStateAction } from "react";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";

@@ -1,0 +1,36 @@
+/* Smooth halo applied to a setting row when the user clicks a sub-result in
+   the settings search. It is drawn by a pseudo-element behind the row's
+   content, so the row keeps its own shape and divider. It stays inside the
+   row's padding box vertically (never over the dividers above and below) and
+   reaches 10px past it sideways so the text isn't flush with its edge. Uses
+   the primary theme color so it adapts to light/dark. */
+@keyframes settings-search-pulse {
+  0% {
+    background-color: color-mix(in srgb, var(--color-primary) 0%, transparent);
+    border-color: color-mix(in srgb, var(--color-primary) 0%, transparent);
+  }
+  30% {
+    background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
+  }
+  100% {
+    background-color: color-mix(in srgb, var(--color-primary) 0%, transparent);
+    border-color: color-mix(in srgb, var(--color-primary) 0%, transparent);
+  }
+}
+
+.settings-search-highlight {
+  position: relative;
+  isolation: isolate;
+}
+
+.settings-search-highlight::before {
+  content: "";
+  position: absolute;
+  inset: 0 -10px;
+  z-index: -1;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  pointer-events: none;
+  animation: settings-search-pulse 1.6s ease-in-out forwards;
+}

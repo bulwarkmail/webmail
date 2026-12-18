@@ -1,5 +1,6 @@
 "use client";
 
+import "@/app/desktop.css";
 import { useEffect, useRef } from "react";
 import { useLocale, useMessages, useTranslations } from "next-intl";
 import { useStrictestDevices } from "@/hooks/use-device-policy";

@@ -1,0 +1,239 @@
+/* Enhanced Email Content Styling */
+
+.email-content-wrapper {
+  min-width: 100%;
+}
+
+/* Forces light-theme CSS variables inside the email content area, so when
+   "Always Show Emails in Light Mode" is enabled in dark theme the surrounding
+   sender info / attachments / plain-text body don't end up with light text
+   on a white background. */
+.email-content-light {
+  --color-background: #ffffff;
+  --color-foreground: #0f172a;
+  --color-muted: #f1f5f9;
+  --color-muted-foreground: #64748b;
+  --color-border: #e2e8f0;
+  --color-card: #ffffff;
+  --color-card-foreground: #0f172a;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #0f172a;
+  --color-secondary: #f8fafc;
+  --color-secondary-foreground: #0f172a;
+  --color-accent: var(--brand-accent, #dbeafe);
+  --color-accent-foreground: var(--brand-accent-foreground, #1e40af);
+  --color-input: #e2e8f0;
+}
+
+.email-content-light .email-content-text a {
+  color: #2563eb;
+}
+
+.email-content-text {
+  padding: 1rem 1.25rem;
+}
+
+@media (max-width: 640px) {
+  .email-content-text {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+}
+
+.email-content-text a {
+  color: #2563eb;
+  text-decoration: underline;
+}
+
+.dark .email-content-text a {
+  color: #60a5fa;
+}
+
+.email-content {
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--color-foreground);
+  max-width: none;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  padding: 1rem 1.25rem;
+}
+
+/* Remove padding for rich HTML emails with table-based layouts */
+.email-content:has(> table) {
+  padding: 0;
+}
+
+.email-content p {
+  margin: 0.75rem 0;
+}
+
+.email-content a {
+  color: var(--color-primary);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+.email-content a:hover {
+  text-decoration: underline;
+  color: var(--color-accent-foreground);
+}
+
+.email-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.375rem;
+  margin: 1rem 0;
+  display: block;
+}
+
+.email-content blockquote {
+  border-left: 3px solid var(--color-border);
+  padding-left: 1rem;
+  margin: 1rem 0;
+  color: var(--color-muted-foreground);
+  font-style: italic;
+}
+
+.email-content pre {
+  background-color: var(--color-muted);
+  border: 1px solid var(--color-border);
+  border-radius: 0.375rem;
+  padding: 1rem;
+  font-family: "SF Mono", Monaco, Menlo, Consolas, monospace;
+  font-size: 0.875rem;
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+
+.email-content code {
+  background-color: var(--color-muted);
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  font-family: "SF Mono", Monaco, Menlo, Consolas, monospace;
+  font-size: 0.875rem;
+  color: var(--color-destructive);
+}
+
+.email-content h1,
+.email-content h2,
+.email-content h3,
+.email-content h4 {
+  margin-top: 1.5rem;
+  margin-bottom: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--color-foreground);
+}
+
+.email-content h1 {
+  font-size: 1.5rem;
+}
+.email-content h2 {
+  font-size: 1.25rem;
+}
+.email-content h3 {
+  font-size: 1.125rem;
+}
+.email-content h4 {
+  font-size: 1rem;
+}
+
+.email-content ul,
+.email-content ol {
+  margin: 1rem 0;
+  padding-left: 1.75rem;
+}
+
+.email-content li {
+  margin: 0.375rem 0;
+  line-height: 1.6;
+}
+
+.email-content ul li {
+  list-style-type: disc;
+}
+
+.email-content ol li {
+  list-style-type: decimal;
+}
+
+/* Reply quoted HTML - preserves original inline styles/colors */
+.email-reply-quote {
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  max-width: none;
+}
+
+.email-reply-quote p {
+  margin: 0.5rem 0;
+}
+
+.email-reply-quote img {
+  max-width: 100%;
+  height: auto;
+}
+
+.email-reply-quote a {
+  text-decoration: underline;
+}
+
+/* Only style tables that are actual data tables, not layout tables */
+.email-content table.data-table,
+.email-content table[border="1"] {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 1rem 0;
+  font-size: 0.875rem;
+}
+
+.email-content table.data-table th,
+.email-content table.data-table td,
+.email-content table[border="1"] th,
+.email-content table[border="1"] td {
+  padding: 0.625rem;
+  border: 1px solid var(--color-border);
+  text-align: left;
+}
+
+.email-content table.data-table th,
+.email-content table[border="1"] th {
+  background-color: var(--color-muted);
+  font-weight: 600;
+  color: var(--color-foreground);
+}
+
+/* Reset styles for layout tables (commonly used in HTML emails) */
+.email-content table {
+  border-collapse: collapse;
+  border-spacing: 0;
+}
+
+/* Let HTML email's own styles take precedence */
+.email-content table:not(.data-table):not([border="1"]) {
+  border: initial;
+}
+
+.email-content table:not(.data-table):not([border="1"]) td,
+.email-content table:not(.data-table):not([border="1"]) th {
+  border: initial;
+  padding: initial;
+}
+
+.email-content hr {
+  border: none;
+  border-top: 1px solid var(--color-border);
+  margin: 1.5rem 0;
+}
+
+/* Email thread quoted text */
+.email-content .quoted-text {
+  border-left: 3px solid var(--color-border);
+  padding-left: 1rem;
+  margin: 1rem 0;
+  color: var(--color-muted-foreground);
+  opacity: 0.8;
+}

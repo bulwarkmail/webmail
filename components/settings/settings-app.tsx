@@ -1,5 +1,6 @@
 "use client";
 
+import "./settings-search.css";
 import { AppMain, SkipLink } from "@/components/layout/app-landmarks";
 import { usePaneWidth } from "@/hooks/use-pane-width";
 import { LEGACY_TAB_MAP, MOVED_SECTIONS } from "@/lib/settings-tabs";

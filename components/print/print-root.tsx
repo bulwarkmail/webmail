@@ -1,5 +1,6 @@
 "use client";
 
+import "@/app/print.css";
 import { useEffect, useLayoutEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { listenForPrinting, usePrintStore } from "@/stores/print-store";
