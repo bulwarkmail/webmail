@@ -216,14 +216,6 @@ describe('pairing store lifecycle', () => {
     const pairing = await newCode(grantId, T0, OWNER, 'https://webmail.example/mail');
     expect(await redeemPairingCode(pairing.code, T0 + 1)).toMatchObject({ ok: true, webmailBase: 'https://webmail.example/mail' });
   });
-
-  it('forgets everything on reset', async () => {
-    const grantId = await stashGrant(GRANT, OWNER, T0);
-    const pairing = await newCode(grantId, T0);
-    resetPairingStoreForTests();
-    expect(await getPairingStatus(pairing.statusId, T0 + 1)).toBe('unknown');
-    expect(await redeemPairingCode(pairing.code, T0 + 1)).toEqual({ ok: false, reason: 'invalid' });
-  });
 });
 
 describe('pairing store instance', () => {

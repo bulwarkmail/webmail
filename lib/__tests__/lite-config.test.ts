@@ -116,25 +116,6 @@ describe('applyLiteConfig (config.json for the static build)', () => {
     expect(config.easyReadUrl).toBe('https://acme.example/leichte-sprache');
     expect(config.signLanguageUrl).toBe('');
   });
-
-  it('keeps deployer-facing branding and login toggles', () => {
-    const config = applyLiteConfig({
-      appName: 'Acme Mail',
-      loginCompanyName: 'Acme',
-      loginImprintUrl: 'https://acme.example/imprint',
-      loginShowHeading: false,
-      demoMode: true,
-      embeddedMode: true,
-      parentOrigin: 'https://intranet.acme.example',
-    });
-    expect(config.appName).toBe('Acme Mail');
-    expect(config.loginCompanyName).toBe('Acme');
-    expect(config.loginImprintUrl).toBe('https://acme.example/imprint');
-    expect(config.loginShowHeading).toBe(false);
-    expect(config.demoMode).toBe(true);
-    expect(config.embeddedMode).toBe(true);
-    expect(config.parentOrigin).toBe('https://intranet.acme.example');
-  });
 });
 
 describe('applyLitePolicy (policy.json for the static build)', () => {

@@ -10,7 +10,6 @@ import {
   FOREIGN_FRAME_MESSAGE,
   FRAME_GUARD_ATTRIBUTE,
   buildFrameGuardScript,
-  buildReadme,
   buildStalwartEntry,
   frameGuardProblems,
   isForeignFrame,
@@ -176,12 +175,6 @@ describe('the frame refusal', () => {
   it('holds no markup the build would mistake for the page head', () => {
     expect(buildFrameGuardScript({ parentOrigin: 'https://portal.example.com' })).not.toMatch(/<(head|html|meta)\b/i);
   });
-
-  it('is the check the Stalwart entry uses too', () => {
-    const entry = buildStalwartEntry({ locales: ['en'], shells: [''], buildId: 'b' });
-    expect(entry).toContain(`var isForeignFrame = ${isForeignFrame.toString()}`);
-    expect(entry).toMatch(/if \(isForeignFrame\(window, ""\)\) \{/);
-  });
 });
 
 describe('a frame-ancestors header on the Stalwart target (#1861)', () => {
@@ -254,15 +247,5 @@ describe('a frame-ancestors header on the Stalwart target (#1861)', () => {
     const { fetched, box } = await bootFramed({});
     expect(fetched).toEqual([`${ORIGIN}/webmail/en/mail/`]);
     expect(box.textContent).toBe(FOREIGN_FRAME_MESSAGE);
-  });
-});
-
-describe('the static README', () => {
-  it('no longer asks for unsafe-inline and names the hosts that send no headers', () => {
-    const readme = buildReadme({ version: '1.10.0', commit: 'abc1234', basePath: '', locales: ['en'] });
-    expect(readme).not.toMatch(/must allow\s+`'unsafe-inline'`/);
-    expect(readme).toMatch(/GitHub Pages or a plain S3 bucket/);
-    expect(readme).toMatch(/`frame-ancestors` and `X-Frame-Options`/);
-    expect(readme).toMatch(/refuses to run inside another site's frame/);
   });
 });

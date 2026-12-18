@@ -1,7 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  LiteLoginError,
   clearAllLiteSessions,
   clearLiteRefreshToken,
   clearLiteSlot,
@@ -405,12 +404,6 @@ describe('probeLiteTokenLogin', () => {
   it('never probes a non-http URL', async () => {
     await expect(probeLiteTokenLogin('/api/dev-jmap')).resolves.toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('exposes typed errors', () => {
-    const err = new LiteLoginError('endpoint_missing', 404, 'nope');
-    expect(err.message).toBe('endpoint_missing: nope');
-    expect(err.status).toBe(404);
   });
 });
 

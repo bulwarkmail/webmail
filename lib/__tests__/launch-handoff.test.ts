@@ -31,9 +31,12 @@ import {
 
 const file = (name: string, type = '', body = 'x') => new File([body], name, { type });
 const handle = (f: File) => ({ kind: 'file', getFile: async () => f });
-// Sealing runs on Web Crypto's thread pool.
-const settle = () => new Promise((r) => setTimeout(r, 60));
-const whenStored = () => vi.waitFor(() => expect(sessionStorage.getItem('bulwark:launch-handoffs')).not.toBeNull(), { timeout: 5000 });
+// Sealing runs on Web Crypto's thread pool, so tests wait for what it leaves behind.
+const until = (check: () => unknown) => vi.waitFor(check, { timeout: 5000, interval: 5 });
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const storedIds = () => Object.keys(JSON.parse(sessionStorage.getItem('bulwark:launch-handoffs') ?? '{}'));
+const whenStored = () => until(() => expect(sessionStorage.getItem('bulwark:launch-handoffs')).not.toBeNull());
+const cacheKeys = async () => (await (await caches.open(HANDOFF_CACHE)).keys()).length;
 
 function memoryStorage() {
   const backing = new Map<string, string>();
@@ -189,15 +192,13 @@ describe('across a page load', () => {
     expect((await store.keys()).length).toBe(3);
 
     takeHandoff('calendar');
-    await settle();
-    await settle();
-    expect((await store.keys()).length).toBe(0);
+    await until(async () => expect((await store.keys()).length).toBe(0));
     expect(sessionStorage.getItem('bulwark:launch-handoffs')).toBeNull();
   });
 
   it('never stores a .eml: it opens at once and needs no sign-in', async () => {
     handOffFiles([file('a.eml')], 'eml');
-    await settle();
+    await tick();
     expect(await caches.has(HANDOFF_CACHE)).toBe(false);
   });
 
@@ -265,13 +266,9 @@ describe('across a page load', () => {
   });
 
   it('keeps no more than the limit, oldest out first', async () => {
-    const created: string[] = [];
     for (let n = 0; n < HANDOFF_MAX_ENTRIES + 2; n += 1) {
-      const name = `f${n}.ics`;
-      handOffFiles([file(name)], 'calendar');
-      created.push(name);
-      await settle();
-      await settle();
+      handOffFiles([file(`f${n}.ics`)], 'calendar');
+      await until(() => expect(storedIds()).toHaveLength(n + 1));
     }
     const store = await caches.open(HANDOFF_CACHE);
     const metas = (await store.keys()).filter((key) => key.url.endsWith('/meta'));
@@ -282,7 +279,7 @@ describe('across a page load', () => {
     const big = file('big.ics');
     Object.defineProperty(big, 'size', { value: HANDOFF_MAX_BYTES + 1 });
     handOffFiles([big], 'calendar');
-    await settle();
+    await tick();
     expect(await caches.has(HANDOFF_CACHE)).toBe(false);
     expect(takeHandoff('calendar')?.files).toEqual([big]);
   });
@@ -309,20 +306,18 @@ describe('across a page load', () => {
     vi.stubGlobal('caches', undefined);
     const ics = file('a.ics');
     handOffFiles([ics], 'calendar');
-    await settle();
     expect(takeHandoff('calendar')?.files).toEqual([ics]);
     expect(await adoptStoredHandoff('anything')).toBe(false);
   });
 
   it('keeps the file in memory when the cache is full', async () => {
     const original = caches.open.bind(caches);
-    vi.spyOn(caches, 'open').mockImplementation(async (name: string) => ({
-      ...(await original(name)),
-      put: async () => { throw new DOMException('full', 'QuotaExceededError'); },
-    }));
+    const put = vi.fn(async () => { throw new DOMException('full', 'QuotaExceededError'); });
+    vi.spyOn(caches, 'open').mockImplementation(async (name: string) => ({ ...(await original(name)), put }));
     const ics = file('a.ics');
     handOffFiles([ics], 'calendar');
-    await settle();
+    await until(() => expect(put).toHaveBeenCalled());
+    await tick();
     expect(sessionStorage.getItem('bulwark:launch-handoffs')).toBeNull();
     expect(takeHandoff('calendar')?.files).toEqual([ics]);
   });
@@ -370,9 +365,8 @@ describe('sign-out', () => {
     handOffFiles([file('a.ics')], 'calendar');
     await whenStored();
     clearHandoffs();
-    await settle();
     expect(pendingHandoffs()).toEqual([]);
-    expect(await caches.has(HANDOFF_CACHE)).toBe(false);
+    await until(async () => expect(await caches.has(HANDOFF_CACHE)).toBe(false));
     expect(sessionStorage.getItem('bulwark:launch-handoffs')).toBeNull();
   });
 });
@@ -403,9 +397,7 @@ describe('what the service worker stored', () => {
     expect(handoff?.files[0].name).toBe('photo.png');
     expect(handoff?.files[0].type).toBe('image/png');
     expect(await handoff?.files[0].text()).toBe('bytes');
-    await settle();
-    await settle();
-    expect((await (await caches.open(HANDOFF_CACHE)).keys()).length).toBe(0);
+    await until(async () => expect(await cacheKeys()).toBe(0));
   });
 
   it('is gone when the id names nothing', async () => {

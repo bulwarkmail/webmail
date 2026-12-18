@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { buildMoveMenu, filterMoveNodes, type MoveMenuNode } from '../move-menu';
+import { resolveMoveOwnerAccountId } from '../move-targets';
 
 const writable = { mayAddItems: true } as Mailbox['myRights'];
 const readOnly = { mayAddItems: false } as Mailbox['myRights'];
@@ -118,5 +119,33 @@ describe('filterMoveNodes', () => {
     expect(ids(filterMoveNodes(nodes, 'ACM', label))).toEqual(['work', 'clients', 'acme']);
     expect(ids(filterMoveNodes(nodes, 'kuche', label))).toEqual(['kueche']);
     expect(filterMoveNodes(nodes, '  ', label)).toBe(nodes);
+  });
+});
+
+describe('resolveMoveOwnerAccountId', () => {
+  // Same bare ids in both accounts, like a real Stalwart pair.
+  const pair = [
+    own('a', 'Inbox', { role: 'inbox' }),
+    own('b', 'Junk', { role: 'junk' }),
+    own('c', 'BELEDİYE'),
+    shared('S', 'a', 'Inbox', { role: 'inbox' }),
+    shared('S', 'b', 'Junk', { role: 'junk' }),
+    shared('S', 'd', 'Trash', { role: 'trash' }),
+  ];
+
+  it('reads the account from the namespaced folder the message is in', () => {
+    const email = { mailboxIds: { 'S:a': true } } as unknown as Email;
+    expect(resolveMoveOwnerAccountId(email, pair, 'a')).toBe('S');
+  });
+
+  it('prefers the source stamp of unified and search views', () => {
+    const email = { sourceAccountId: 'S', mailboxIds: { a: true } } as unknown as Email;
+    expect(resolveMoveOwnerAccountId(email, pair, 'a')).toBe('S');
+  });
+
+  it('falls back to the open folder', () => {
+    const email = { mailboxIds: { unknown: true } } as unknown as Email;
+    expect(resolveMoveOwnerAccountId(email, pair, 'S:d')).toBe('S');
+    expect(resolveMoveOwnerAccountId(null, pair, 'b')).toBe('A');
   });
 });
