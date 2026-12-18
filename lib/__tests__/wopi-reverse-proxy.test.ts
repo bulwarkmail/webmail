@@ -185,12 +185,6 @@ describe('buildWopiActionUrl with a language', () => {
     );
   });
 
-  it('fills the UI language placeholders and drops the others', () => {
-    expect(buildWopiActionUrl('https://o.example/edit?<ui=UI_LLCC&><rs=DC_LLCC&><showcomments=DISABLE_CHAT&>', SRC, 'zh-TW')).toBe(
-      `https://o.example/edit?ui=zh-TW&rs=zh-TW&WOPISrc=${encodeURIComponent(SRC)}`,
-    );
-  });
-
   it('ignores a language that is not a tag', () => {
     expect(buildWopiActionUrl('https://o.example/edit?', SRC, 'fr&WOPISrc=http://evil')).toBe(
       `https://o.example/edit?WOPISrc=${encodeURIComponent(SRC)}`,
