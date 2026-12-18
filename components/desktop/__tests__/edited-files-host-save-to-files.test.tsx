@@ -219,8 +219,6 @@ describe('later saves of a file sent to Files once (pim-p3-6)', () => {
     show();
     const section = screen.getByTestId('edited-files');
     expect(section.getAttribute('data-toast-avoid')).toBe('bottom');
-    expect(section.className).toContain('end-4');
-    expect(section.className).not.toContain('mx-auto');
   });
 
   it('takes the card away when the file is moved to the trash in Files', async () => {

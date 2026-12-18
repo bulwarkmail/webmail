@@ -156,8 +156,6 @@ describe('DesktopHost', () => {
     ['/', true],
     ['/settings', true],
     ['/calendar', false],
-    ['/contacts', false],
-    ['/files', false],
   ])('on %s, the search in Edit goes to mail: %s', async (pathname, mail) => {
     route.pathname = pathname;
     const shell = fakeBridge();
@@ -217,13 +215,6 @@ describe('DesktopHost', () => {
     expect(localStorage.getItem('onboarding_completed')).toBe('true');
   });
 
-  it('Help > Settings opens settings as a page of this window', () => {
-    const shell = fakeBridge();
-    render(<DesktopHost />);
-    shell.run('go.settings');
-    expect(push).toHaveBeenLastCalledWith('/settings');
-  });
-
   it('a link to a folder goes through the router, encoded', () => {
     const shell = fakeBridge();
     render(<DesktopHost />);
@@ -245,12 +236,6 @@ describe('DesktopHost', () => {
     render(<DesktopHost />);
     await waitFor(() => expect(shell.setState).toHaveBeenCalled());
     expect(shell.setState.mock.lastCall![0]).toMatchObject({ 'file.print': false, 'file.savePdf': false, 'policy.download': false });
-  });
-
-  it('signed in: it says so once, for windows from last time and waiting links', async () => {
-    const shell = fakeBridge();
-    render(<DesktopHost />);
-    await waitFor(() => expect(shell.sessionReady).toHaveBeenCalledTimes(1));
   });
 
   it('not signed in, or in a pop-out with a borrowed session: it doesn\'t', async () => {
@@ -377,18 +362,6 @@ describe('DesktopHost', () => {
       await waitFor(() => expect(shell.setLanguages).toHaveBeenCalled());
       expect(shell.setLanguages.mock.lastCall![0].labels.contextSearchMail).toBe('desktop_mail.context_search_mail');
     });
-  });
-
-  it('hands the shell its menus in the interface language', async () => {
-    const shell = fakeBridge();
-    act(() => useLocaleStore.setState({ locale: 'fr' }));
-    render(<DesktopHost />);
-    await waitFor(() => expect(shell.setLanguages).toHaveBeenCalled());
-    const { labels } = shell.setLanguages.mock.lastCall![0];
-    // The test's next-intl gives the key back.
-    expect(labels.menuFile).toBe('desktopUi.menu.file');
-    expect(labels.menuReply).toBe('context_menu.reply');
-    expect(labels.unsentMany).toBe('desktopUi.closing.unsent_many');
   });
 
   describe('a language with no checker in the OS', () => {

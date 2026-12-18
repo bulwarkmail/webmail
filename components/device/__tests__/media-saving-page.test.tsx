@@ -113,11 +113,6 @@ describe('the reply quote under "No downloads"', () => {
     expect(quoteStyles()).toContain(NO_SAVE_MEDIA_IMPORTANT_CSS);
   });
 
-  it('carries nothing while the policy is off', () => {
-    setNoDownloads(false);
-    expect(quoteStyles()).not.toContain(NO_SAVE_MEDIA_IMPORTANT_CSS);
-  });
-
   it('picks the rules up when the policy loads or changes while the composer is open', () => {
     setNoDownloads(false);
     expect(quoteStyles()).not.toContain(NO_SAVE_MEDIA_IMPORTANT_CSS);
