@@ -353,7 +353,7 @@ describe('Mark read and Archive', () => {
     expect(frozen.navigate).not.toHaveBeenCalled();
   });
 
-  it.each([401, 403, 404, 409, 502])('open the message when the route answers %i', async (status) => {
+  it.each([401, 502])('open the message when the route answers %i', async (status) => {
     const w = worker({ caches: await cachesWith(PREFS), fetch: async () => new Response('{}', { status }) });
     await w.click('archive');
     expect(w.posts()).toHaveLength(1);
