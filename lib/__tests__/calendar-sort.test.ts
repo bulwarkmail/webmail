@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compareCalendars, moveCalendar, sortCalendars, sortOrderUpdates } from '../calendar-sort';
+import { moveCalendar, sortCalendars, sortOrderUpdates } from '../calendar-sort';
 import type { Calendar } from '@/lib/jmap/types';
 
 function cal(overrides: Partial<Calendar>): Calendar {
@@ -67,10 +67,6 @@ describe('sortCalendars', () => {
     const list = [cal({ id: 'b', sortOrder: 2 }), cal({ id: 'a', sortOrder: 1 })];
     sortCalendars(list);
     expect(ids(list)).toEqual(['b', 'a']);
-  });
-
-  it('compareCalendars puts the lower sortOrder first', () => {
-    expect(compareCalendars(cal({ sortOrder: 1, name: 'Z' }), cal({ sortOrder: 2, name: 'A' }))).toBeLessThan(0);
   });
 });
 

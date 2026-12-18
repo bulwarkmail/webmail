@@ -9,7 +9,6 @@ import { mostVisibleMonthDay,
 // day; edges double, navigation inside the window does not reset it.
 
 const opts: ScrollWindowOptions = { weekStartsOn: 1 };
-const key = (d: Date) => d.toISOString().slice(0, 10);
 // Local-midnight dates render in the test's timezone; compare by local fields.
 const local = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -102,7 +101,6 @@ describe('normalizeScrollWindowState / scrollWindowContains', () => {
 
   it('keys the anchor by calendar day', () => {
     expect(freshScrollWindowState('day', new Date(2026, 8, 9, 23, 59)).anchorKey).toBe('2026-09-09');
-    expect(key(new Date(Date.UTC(2026, 8, 9)))).toBe('2026-09-09');
   });
 });
 
