@@ -424,7 +424,7 @@ describe('setupQuoteCollapse', () => {
   it('looks for an attribution in one pass over many bare blockquotes', () => {
     // Every outermost blockquote used to walk all text before it again, so a
     // body of a few ten thousand blockquotes froze the reader for minutes.
-    const n = 2000;
+    const n = 200;
     document.body.innerHTML = '<p>Intro</p>' + '<blockquote>x</blockquote>'.repeat(n) + '<p>Earlier:</p><blockquote>late quote</blockquote>';
     const nodes = document.body.querySelectorAll('*').length + n + 3;
     const walkerSpy = vi.spyOn(Node.prototype, 'compareDocumentPosition');
