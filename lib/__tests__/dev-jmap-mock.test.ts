@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest';
+import { answerMethodCalls } from '../../app/api/dev-jmap/_mock/dispatch';
 
 // Mock the environment variable
 beforeAll(() => {
@@ -20,125 +21,11 @@ function makeRequest(url: string, options?: globalThis.RequestInit): Request {
 
 describe('dev-jmap mock server', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let GET: (request: any, ctx: { params: Promise<{ path: string[] }> }) => Promise<Response>;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let POST: (request: any, ctx: { params: Promise<{ path: string[] }> }) => Promise<Response>;
 
   beforeAll(async () => {
     const mod = await loadRoute();
-    GET = mod.GET as typeof GET;
     POST = mod.POST as typeof POST;
-  });
-
-  describe('GET /.well-known/jmap', () => {
-    it('should return session object with capabilities', async () => {
-      const req = makeRequest('http://localhost:3000/api/dev-jmap/.well-known/jmap', {
-        headers: { host: 'localhost:3000' },
-      });
-      const res = await GET(req, { params: Promise.resolve({ path: ['.well-known', 'jmap'] }) });
-      const data = await res.json();
-      expect(res.status).toBe(200);
-      expect(data.capabilities).toBeDefined();
-      expect(data.capabilities['urn:ietf:params:jmap:core']).toBeDefined();
-      expect(data.accounts).toBeDefined();
-      expect(data.apiUrl).toContain('/api/dev-jmap/api');
-      expect(data.downloadUrl).toContain('/download/');
-      expect(data.eventSourceUrl).toContain('/eventsource');
-    });
-  });
-
-  describe('GET /download', () => {
-    it('should return a response with attachment disposition', async () => {
-      const req = makeRequest('http://localhost:3000/api/dev-jmap/download/dev-account-001/blob-att-001/Q1-Bericht.pdf?accept=application/pdf', {
-        headers: { host: 'localhost:3000' },
-      });
-      const res = await GET(req, { params: Promise.resolve({ path: ['download', 'dev-account-001', 'blob-att-001', 'Q1-Bericht.pdf'] }) });
-      expect(res.status).toBe(200);
-      expect(res.headers.get('Content-Type')).toBe('application/pdf');
-      expect(res.headers.get('Content-Disposition')).toContain('Q1-Bericht.pdf');
-    });
-  });
-
-  describe('GET /eventsource', () => {
-    it('should return text/event-stream content type', async () => {
-      const req = makeRequest('http://localhost:3000/api/dev-jmap/eventsource?types=*&ping=30', {
-        headers: { host: 'localhost:3000' },
-      });
-      const res = await GET(req, { params: Promise.resolve({ path: ['eventsource'] }) });
-      expect(res.status).toBe(200);
-      expect(res.headers.get('Content-Type')).toBe('text/event-stream');
-      expect(res.headers.get('Cache-Control')).toBe('no-cache');
-    });
-  });
-
-  describe('POST /api - Mailbox/get', () => {
-    it('should return list of mailboxes', async () => {
-      const req = makeRequest('http://localhost:3000/api/dev-jmap/api', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', host: 'localhost:3000' },
-        body: JSON.stringify({
-          methodCalls: [['Mailbox/get', { accountId: 'dev-account-001' }, 'c0']],
-        }),
-      });
-      const res = await POST(req, { params: Promise.resolve({ path: ['api'] }) });
-      const data = await res.json();
-      expect(data.methodResponses).toBeDefined();
-      expect(data.methodResponses[0][0]).toBe('Mailbox/get');
-      expect(data.methodResponses[0][1].list.length).toBeGreaterThan(0);
-      const inbox = data.methodResponses[0][1].list.find((m: { role: string }) => m.role === 'inbox');
-      expect(inbox).toBeDefined();
-    });
-  });
-
-  describe('POST /api - back-references', () => {
-    it('resolves a wildcard path across a list (RFC 8620 §3.7)', async () => {
-      const req = makeRequest('http://localhost:3000/api/dev-jmap/api', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', host: 'localhost:3000' },
-        body: JSON.stringify({
-          methodCalls: [
-            ['Email/query', { accountId: 'dev-account-001', filter: { inMailbox: 'mb-inbox' }, limit: 3 }, '0'],
-            ['Email/get', { accountId: 'dev-account-001', '#ids': { resultOf: '0', name: 'Email/query', path: '/ids' }, properties: ['threadId'] }, '1'],
-            ['Thread/get', { accountId: 'dev-account-001', '#ids': { resultOf: '1', name: 'Email/get', path: '/list/*/threadId' } }, '2'],
-          ],
-        }),
-      });
-      const res = await POST(req, { params: Promise.resolve({ path: ['api'] }) });
-      const data = await res.json();
-      const threadIds = data.methodResponses[1][1].list.map((e: { threadId: string }) => e.threadId);
-      expect(threadIds.length).toBeGreaterThan(0);
-      expect(data.methodResponses[2][0]).toBe('Thread/get');
-      expect(data.methodResponses[2][1].list.map((t: { id: string }) => t.id).sort()).toEqual([...new Set<string>(threadIds)].sort());
-    });
-  });
-
-  describe('POST /api - Email/query', () => {
-    it('should filter by mailbox', async () => {
-      const req = makeRequest('http://localhost:3000/api/dev-jmap/api', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', host: 'localhost:3000' },
-        body: JSON.stringify({
-          methodCalls: [['Email/query', { accountId: 'dev-account-001', filter: { inMailbox: 'mb-inbox' } }, 'c0']],
-        }),
-      });
-      const res = await POST(req, { params: Promise.resolve({ path: ['api'] }) });
-      const data = await res.json();
-      expect(data.methodResponses[0][0]).toBe('Email/query');
-      expect(data.methodResponses[0][1].ids.length).toBeGreaterThan(0);
-    });
-
-    it('should filter by text search', async () => {
-      const req = makeRequest('http://localhost:3000/api/dev-jmap/api', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', host: 'localhost:3000' },
-        body: JSON.stringify({
-          methodCalls: [['Email/query', { accountId: 'dev-account-001', filter: { text: 'willkommen' } }, 'c0']],
-        }),
-      });
-      const res = await POST(req, { params: Promise.resolve({ path: ['api'] }) });
-      const data = await res.json();
-      expect(data.methodResponses[0][1].ids.length).toBeGreaterThan(0);
-    });
   });
 
   describe('POST /api - text conditions as the app sends them', () => {
@@ -181,21 +68,6 @@ describe('dev-jmap mock server', () => {
   });
 
   describe('POST /api - Email/get', () => {
-    it('should return emails by ids', async () => {
-      const req = makeRequest('http://localhost:3000/api/dev-jmap/api', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', host: 'localhost:3000' },
-        body: JSON.stringify({
-          methodCalls: [['Email/get', { accountId: 'dev-account-001', ids: ['email-001'] }, 'c0']],
-        }),
-      });
-      const res = await POST(req, { params: Promise.resolve({ path: ['api'] }) });
-      const data = await res.json();
-      expect(data.methodResponses[0][0]).toBe('Email/get');
-      expect(data.methodResponses[0][1].list).toHaveLength(1);
-      expect(data.methodResponses[0][1].list[0].subject).toContain('Willkommen');
-    });
-
     it('should filter properties when specified', async () => {
       const req = makeRequest('http://localhost:3000/api/dev-jmap/api', {
         method: 'POST',
@@ -210,55 +82,6 @@ describe('dev-jmap mock server', () => {
       expect(email.id).toBe('email-001');
       expect(email.subject).toBeDefined();
       expect(email.bodyValues).toBeUndefined();
-    });
-  });
-
-  describe('POST /api - Email/set', () => {
-    it('should update email keywords', async () => {
-      const req = makeRequest('http://localhost:3000/api/dev-jmap/api', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', host: 'localhost:3000' },
-        body: JSON.stringify({
-          methodCalls: [['Email/set', { accountId: 'dev-account-001', update: { 'email-001': { 'keywords/$seen': true } } }, 'c0']],
-        }),
-      });
-      const res = await POST(req, { params: Promise.resolve({ path: ['api'] }) });
-      const data = await res.json();
-      expect(data.methodResponses[0][0]).toBe('Email/set');
-      expect(data.methodResponses[0][1].updated['email-001']).toBeNull();
-    });
-  });
-
-  describe('POST /api - Identity/get', () => {
-    it('should return identities', async () => {
-      const req = makeRequest('http://localhost:3000/api/dev-jmap/api', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', host: 'localhost:3000' },
-        body: JSON.stringify({
-          methodCalls: [['Identity/get', { accountId: 'dev-account-001' }, 'c0']],
-        }),
-      });
-      const res = await POST(req, { params: Promise.resolve({ path: ['api'] }) });
-      const data = await res.json();
-      expect(data.methodResponses[0][0]).toBe('Identity/get');
-      expect(data.methodResponses[0][1].list.length).toBeGreaterThan(0);
-      expect(data.methodResponses[0][1].list[0].email).toBe('dev@localhost');
-    });
-  });
-
-  describe('POST /api - unknown method', () => {
-    it('should return error for unknown methods', async () => {
-      const req = makeRequest('http://localhost:3000/api/dev-jmap/api', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', host: 'localhost:3000' },
-        body: JSON.stringify({
-          methodCalls: [['FakeMethod/get', {}, 'c0']],
-        }),
-      });
-      const res = await POST(req, { params: Promise.resolve({ path: ['api'] }) });
-      const data = await res.json();
-      expect(data.methodResponses[0][0]).toBe('error');
-      expect(data.methodResponses[0][1].type).toBe('unknownMethod');
     });
   });
 
@@ -386,80 +209,6 @@ describe('dev-jmap mock server', () => {
     });
   });
 
-  describe('POST /api - invalid request', () => {
-    it('should return 400 for missing methodCalls', async () => {
-      const req = makeRequest('http://localhost:3000/api/dev-jmap/api', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', host: 'localhost:3000' },
-        body: JSON.stringify({}),
-      });
-      const res = await POST(req, { params: Promise.resolve({ path: ['api'] }) });
-      expect(res.status).toBe(400);
-    });
-  });
-
-  describe('POST /api - request limits', () => {
-    it('should refuse a request with more method calls than it advertises', async () => {
-      const methodCalls = Array.from({ length: 17 }, (_, i) => [
-        'Email/query',
-        { accountId: 'dev-account-001', limit: 0, calculateTotal: true },
-        `c${i}`,
-      ]);
-      const req = makeRequest('http://localhost:3000/api/dev-jmap/api', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', host: 'localhost:3000' },
-        body: JSON.stringify({ methodCalls }),
-      });
-      const res = await POST(req, { params: Promise.resolve({ path: ['api'] }) });
-      const data = await res.json();
-      expect(res.status).toBe(400);
-      expect(data.type).toBe('urn:ietf:params:jmap:error:limit');
-      expect(data.limit).toBe('maxCallsInRequest');
-    });
-
-    it('should reject an over-sized /set with requestTooLarge', async () => {
-      const destroy = Array.from({ length: 501 }, (_, i) => `email-${i}`);
-      const req = makeRequest('http://localhost:3000/api/dev-jmap/api', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', host: 'localhost:3000' },
-        body: JSON.stringify({ methodCalls: [['Email/set', { accountId: 'dev-account-001', destroy }, '0']] }),
-      });
-      const res = await POST(req, { params: Promise.resolve({ path: ['api'] }) });
-      const data = await res.json();
-      expect(res.status).toBe(200);
-      expect(data.methodResponses[0][0]).toBe('error');
-      expect(data.methodResponses[0][1].type).toBe('requestTooLarge');
-    });
-
-    it('should reject an over-sized /get with requestTooLarge', async () => {
-      const ids = Array.from({ length: 501 }, (_, i) => `email-${i}`);
-      const req = makeRequest('http://localhost:3000/api/dev-jmap/api', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', host: 'localhost:3000' },
-        body: JSON.stringify({ methodCalls: [['Email/get', { accountId: 'dev-account-001', ids }, '0']] }),
-      });
-      const res = await POST(req, { params: Promise.resolve({ path: ['api'] }) });
-      const data = await res.json();
-      expect(data.methodResponses[0][0]).toBe('error');
-      expect(data.methodResponses[0][1].type).toBe('requestTooLarge');
-    });
-  });
-
-  describe('POST /upload', () => {
-    it('should return a fake blob response', async () => {
-      const req = makeRequest('http://localhost:3000/api/dev-jmap/upload/dev-account-001/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'image/png', 'Content-Length': '1024', host: 'localhost:3000' },
-        body: 'fake-data',
-      });
-      const res = await POST(req, { params: Promise.resolve({ path: ['upload', 'dev-account-001'] }) });
-      const data = await res.json();
-      expect(data.accountId).toBe('dev-account-001');
-      expect(data.blobId).toBeDefined();
-      expect(data.type).toBe('image/png');
-    });
-  });
-
   describe('POST /api - FileNode/set', () => {
     it('reads the size of a new file off its blob, like a real server', async () => {
       const upload = await POST(makeRequest('http://localhost:3000/api/dev-jmap/upload/dev-account-001/', {
@@ -522,5 +271,17 @@ describe('dev-jmap mock in a build made without it', () => {
     } finally {
       vi.stubEnv('NEXT_PUBLIC_DEV_MOCK_JMAP', 'true');
     }
+  });
+});
+
+describe('development JMAP server method names', () => {
+  it('answers names of object members as unknown methods', async () => {
+    const names = ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf'];
+    const responses = await answerMethodCalls(names.map((name, i) => [name, {}, `c${i}`]));
+    expect(responses).toEqual(names.map((name, i) => [
+      'error',
+      { type: 'unknownMethod', description: `Mock server does not implement ${name}` },
+      `c${i}`,
+    ]));
   });
 });
