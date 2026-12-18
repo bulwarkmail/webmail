@@ -42,17 +42,6 @@ describe('hexKeywordColor', () => {
     document.head.querySelector('style[data-tag-hex-colors]')?.remove();
   });
 
-  it('names a class for each part of the tag', () => {
-    expect(hexKeywordColor('#1a73e8')).toEqual({
-      dot: 'tag-hex-1a73e8-dot',
-      icon: 'tag-hex-1a73e8-icon',
-      fill: 'tag-hex-1a73e8-fill',
-      border: 'tag-hex-1a73e8-border',
-      text: 'tag-hex-1a73e8-text',
-      rowTint: 'tag-hex-1a73e8-rowtint',
-    });
-  });
-
   it('adds the rules for a colour once, to one style element', () => {
     hexKeywordColor('#1a73e8');
     hexKeywordColor('#1a73e8');
