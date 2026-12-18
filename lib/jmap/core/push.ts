@@ -14,7 +14,7 @@ export abstract class PushConnection extends SessionConnection {
   protected lastStates: AccountStates = {};
 
   /** Whether the SSE stream delivered an event or a ping within the last SSE_LIVE_WINDOW. */
-  protected isPushStreamLive(): boolean {
+  public isPushStreamLive(): boolean {
     return this.sseAbortController !== null
       && this.lastSSEActivity > 0
       && Date.now() - this.lastSSEActivity <= PushConnection.SSE_LIVE_WINDOW;
@@ -82,6 +82,12 @@ export abstract class PushConnection extends SessionConnection {
   /** Whether this client holds one of the tab's SSE slots (vs. slow-polling). */
   hasSSEStream(): boolean {
     return this.pushBudget.holds(this.pushHolder);
+  }
+
+  /** Last known collection state token (from SSE push, state poll, or passive response tracking). */
+  public getKnownState(type: string, accountId?: string): string | undefined {
+    const target = accountId || this.accountId;
+    return target ? this.pollingStates[`${target}:${type}`] : undefined;
   }
 
   protected static readonly STATE_TYPE_MAP: Record<string, string> = {

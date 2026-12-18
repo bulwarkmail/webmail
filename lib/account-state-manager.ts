@@ -8,6 +8,7 @@ import { emailStoreIfCreated } from '@/stores/email/store-handle';
 import { accountSwitchState } from '@/stores/email/initial-state';
 import { useIdentityStore } from '@/stores/identity-store';
 import { clearContactPhotoCache } from '@/lib/contact-photo-cache';
+import { forgetEmailPrefetches } from '@/lib/email-prefetch';
 import { bumpStoreEpoch } from '@/lib/store-epoch';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
@@ -156,4 +157,5 @@ export function evictAccount(accountId: string): void {
 /** Evict all cached states */
 export function evictAll(): void {
   cache.clear();
+  forgetEmailPrefetches();
 }

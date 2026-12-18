@@ -804,30 +804,57 @@ export class MailListSteps {
   async getThreadEmails(threadId: string, accountId?: string, options?: { newest?: number }): Promise<Email[]> {
     try {
       const targetAccountId = accountId || this.c.accountId;
-      const thread = await this.getThread(threadId, accountId);
-      if (!thread?.emailIds?.length) {
-        return [];
+      const emailArgs = {
+        accountId: targetAccountId,
+        properties: [
+          ...EMAIL_LIST_PROPERTIES,
+          "textBody", "htmlBody", "bodyValues",
+          "attachments", "blobId", "sentAt", "bcc", "replyTo",
+          "messageId", "inReplyTo", "references", "headers", "bodyStructure",
+        ],
+        fetchTextBodyValues: true,
+        fetchHTMLBodyValues: true,
+        fetchAllBodyValues: true,
+        maxBodyValueBytes: 256000,
+      };
+      let emails: Email[] | null = null;
+      let thread: Thread | null = null;
+
+      if (options?.newest === undefined) {
+        const response = await sendBatch(this.c.transport, [
+          call("Thread/get", { accountId: targetAccountId, ids: [threadId] }, "0"),
+          call("Email/get", {
+            ...emailArgs,
+            "#ids": { resultOf: "0", name: "Thread/get", path: "/list/*/emailIds" },
+          }, "1"),
+        ]);
+        const [tMethod, tResult] = answerAt(response, 0) ?? [];
+        if (tMethod === "Thread/get") {
+          thread = ((tResult as { list?: Thread[] })?.list?.[0]) ?? null;
+        }
+        if (!thread?.emailIds?.length) {
+          return [];
+        }
+        const [eMethod, eResult] = answerAt(response, 1) ?? [];
+        if (eMethod === "Email/get") {
+          emails = applyListAuthenticationResults(((eResult as { list?: Email[] })?.list) || []);
+        }
+      } else {
+        thread = await this.getThread(threadId, accountId);
+        if (!thread?.emailIds?.length) {
+          return [];
+        }
       }
-      // Thread/get lists a thread's messages oldest first (RFC 8621 3.1).
-      const ids = options?.newest !== undefined && options.newest > 0 ? thread.emailIds.slice(-options.newest) : thread.emailIds;
 
-      const emails: Email[] = [];
-
-      for (const batchIds of batched(ids, this.c.api.getMaxObjectsInGet())) {
-        const emailResult = await mail.getEmailObjects<Email, null>(this.c.transport, targetAccountId, batchIds, {
-          properties: [
-            ...EMAIL_LIST_PROPERTIES,
-            "textBody", "htmlBody", "bodyValues",
-            "attachments", "blobId", "sentAt", "bcc", "replyTo",
-            "messageId", "inReplyTo", "references", "headers", "bodyStructure",
-          ],
-          fetchTextBodyValues: true,
-          fetchHTMLBodyValues: true,
-          fetchAllBodyValues: true,
-          maxBodyValueBytes: 256000,
-        }, { onError: "empty", empty: null });
-        if (emailResult) {
-          emails.push(...applyListAuthenticationResults(emailResult.list || []));
+      if (emails === null) {
+        // Thread/get lists a thread's messages oldest first (RFC 8621 3.1).
+        const ids = options?.newest !== undefined && options.newest > 0 ? thread.emailIds.slice(-options.newest) : thread.emailIds;
+        emails = [];
+        for (const batchIds of batched(ids, this.c.api.getMaxObjectsInGet())) {
+          const emailResult = await mail.getEmailObjects<Email, null>(this.c.transport, targetAccountId, batchIds, emailArgs, { onError: "empty", empty: null });
+          if (emailResult) {
+            emails.push(...applyListAuthenticationResults(emailResult.list || []));
+          }
         }
       }
 

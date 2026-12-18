@@ -50,4 +50,50 @@ describe('email prefetch', () => {
     prefetchEmailContent(failing, 'e2'); // never claimed: no unhandled rejection
     await new Promise((r) => setTimeout(r, 0));
   });
+
+  it('serves resolved bodies from LRU cache while live Email state matches, and invalidates on state change', async () => {
+    let state = 's1';
+    const c = {
+      getServerUrl: () => 'https://mail.example',
+      getAccountId: () => 'login',
+      isPushStreamLive: () => true,
+      getKnownState: () => state,
+      getEmail: vi.fn(async (id: string) => ({ id, keywords: { $seen: true } }) as unknown as Email),
+    } as unknown as IJMAPClient & { getEmail: ReturnType<typeof vi.fn> };
+
+    const first = await requestEmailContent(c, 'e1');
+    expect(first?.id).toBe('e1');
+    first!.sourceAccountId = 'mutated';
+
+    // Second request reuses cached body (no JMAP call) and clones top-level stamps.
+    const second = await requestEmailContent(c, 'e1');
+    expect(second?.id).toBe('e1');
+    expect(second?.sourceAccountId).toBeUndefined();
+    expect(c.getEmail).toHaveBeenCalledTimes(1);
+
+    // State bump invalidates cached body.
+    state = 's2';
+    const third = await requestEmailContent(c, 'e1');
+    expect(third?.id).toBe('e1');
+    expect(c.getEmail).toHaveBeenCalledTimes(2);
+  });
+
+  it('evicts the least-recently-used body past 30 entries', async () => {
+    const c = {
+      getAccountId: () => 'login',
+      isPushStreamLive: () => true,
+      getKnownState: () => 's1',
+      getEmail: vi.fn(async (id: string) => ({ id }) as Email),
+    } as unknown as IJMAPClient & { getEmail: ReturnType<typeof vi.fn> };
+
+    for (let i = 1; i <= 31; i++) {
+      await requestEmailContent(c, `e${i}`);
+    }
+    expect(c.getEmail).toHaveBeenCalledTimes(31);
+    // e2 is still cached; e1 was evicted.
+    await requestEmailContent(c, 'e2');
+    expect(c.getEmail).toHaveBeenCalledTimes(31);
+    await requestEmailContent(c, 'e1');
+    expect(c.getEmail).toHaveBeenCalledTimes(32);
+  });
 });

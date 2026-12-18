@@ -66,6 +66,8 @@ const SYNC_DEFAULTS: { [K in SyncKey]: () => ReturnType<IJMAPClient[K]> } = {
   setupPushNotifications: () => false,
   closePushNotifications: () => undefined,
   hasSSEStream: () => false,
+  isPushStreamLive: () => false,
+  getKnownState: () => undefined,
   onConnectionChange: () => undefined,
   onRateLimit: () => undefined,
   onCredentialsRefused: () => undefined,

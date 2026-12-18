@@ -5,6 +5,58 @@ import { emails, mailboxes, recomputeMailboxCounts, type MockEmail } from './mai
 const scheduledSubmissions: Array<{ id: string; emailId: string; identityId: string; sendAt: string; undoStatus: 'pending' | 'final' | 'canceled' }> = [];
 const emailCreationIds = new Map<string, string>();
 
+let emailStateVersion = 1;
+let mailboxStateVersion = 1;
+let threadStateVersion = 1;
+let submissionStateVersion = 1;
+
+const emailState = () => `mock-email-${emailStateVersion}`;
+const mailboxState = () => `mock-mailbox-${mailboxStateVersion}`;
+const threadState = () => `mock-thread-${threadStateVersion}`;
+const submissionState = () => `mock-submission-${submissionStateVersion}`;
+
+export function getMailCollectionStates(): { Email: string; Mailbox: string; Thread: string } {
+  return {
+    Email: emailState(),
+    Mailbox: mailboxState(),
+    Thread: threadState(),
+  };
+}
+
+const MAX_EMAIL_CHANGE_JOURNAL = 200;
+interface EmailChangeEntry {
+  fromState: string;
+  toState: string;
+  created: string[];
+  updated: string[];
+  destroyed: string[];
+}
+const emailChangeJournal: EmailChangeEntry[] = [];
+
+function recordEmailMutation(created: string[], updated: string[], destroyed: string[]): { oldState: string; newState: string } {
+  const oldState = emailState();
+  if (created.length === 0 && updated.length === 0 && destroyed.length === 0) {
+    return { oldState, newState: oldState };
+  }
+  emailStateVersion += 1;
+  const newState = emailState();
+  if (created.length > 0 || destroyed.length > 0) {
+    threadStateVersion += 1;
+  }
+  mailboxStateVersion += 1;
+  emailChangeJournal.push({
+    fromState: oldState,
+    toState: newState,
+    created: [...created],
+    updated: [...updated],
+    destroyed: [...destroyed],
+  });
+  if (emailChangeJournal.length > MAX_EMAIL_CHANGE_JOURNAL) {
+    emailChangeJournal.shift();
+  }
+  return { oldState, newState };
+}
+
 // ---------------------------------------------------------------------------
 // Threads
 // ---------------------------------------------------------------------------
@@ -21,13 +73,15 @@ function buildThreads() {
 
 function handleMailboxGet(_args: MethodArgs, callId: string): MethodResult {
   recomputeMailboxCounts();
-  return ['Mailbox/get', { accountId: ACCOUNT_ID, state: nextState(), list: mailboxes, notFound: [] }, callId];
+  return ['Mailbox/get', { accountId: ACCOUNT_ID, state: mailboxState(), list: mailboxes, notFound: [] }, callId];
 }
 
 function handleMailboxSet(args: MethodArgs, callId: string): MethodResult {
+  const oldState = mailboxState();
   const created: Record<string, { id: string }> = {};
   const updated: Record<string, null> = {};
   const destroyed: string[] = [];
+  const movedEmailIds: string[] = [];
 
   const create = args.create as Record<string, Record<string, unknown>> | undefined;
   if (create) {
@@ -69,6 +123,7 @@ function handleMailboxSet(args: MethodArgs, callId: string): MethodResult {
           if (e.mailboxIds[id]) {
             delete e.mailboxIds[id];
             if (trash) e.mailboxIds[trash.id] = true;
+            movedEmailIds.push(e.id);
           }
         }
         destroyed.push(id);
@@ -77,7 +132,13 @@ function handleMailboxSet(args: MethodArgs, callId: string): MethodResult {
   }
 
   recomputeMailboxCounts();
-  return ['Mailbox/set', { accountId: ACCOUNT_ID, oldState: nextState(), newState: nextState(), created, updated, destroyed, notCreated: null, notUpdated: null, notDestroyed: null }, callId];
+  const changedMailboxes = Object.keys(created).length > 0 || Object.keys(updated).length > 0 || destroyed.length > 0;
+  if (movedEmailIds.length > 0) {
+    recordEmailMutation([], movedEmailIds, []);
+  } else if (changedMailboxes) {
+    mailboxStateVersion += 1;
+  }
+  return ['Mailbox/set', { accountId: ACCOUNT_ID, oldState, newState: mailboxState(), created, updated, destroyed, notCreated: null, notUpdated: null, notDestroyed: null }, callId];
 }
 
 function handleEmailQuery(args: MethodArgs, callId: string): MethodResult {
@@ -192,13 +253,15 @@ function handleEmailGet(args: MethodArgs, callId: string): MethodResult {
     });
   }
 
-  return ['Email/get', { accountId: ACCOUNT_ID, state: nextState(), list: result, notFound: [] }, callId];
+  return ['Email/get', { accountId: ACCOUNT_ID, state: emailState(), list: result, notFound: [] }, callId];
 }
 
 function handleEmailSet(args: MethodArgs, callId: string): MethodResult {
   const updated: Record<string, null> = {};
   const created: Record<string, { id: string }> = {};
   const destroyed: string[] = [];
+  const updatedIds: string[] = [];
+  const createdIds: string[] = [];
 
   // --- Handle updates (move, keywords, etc.) ---
   const update = args.update as Record<string, Record<string, unknown>> | undefined;
@@ -240,6 +303,7 @@ function handleEmailSet(args: MethodArgs, callId: string): MethodResult {
       if (changes.subject !== undefined) email.subject = changes.subject as string;
 
       updated[id] = null;
+      updatedIds.push(id);
     }
   }
 
@@ -278,6 +342,7 @@ function handleEmailSet(args: MethodArgs, callId: string): MethodResult {
       emails.unshift(newEmail);
       emailCreationIds.set(key, newId);
       created[key] = { id: newId };
+      createdIds.push(newId);
     }
   }
 
@@ -294,17 +359,19 @@ function handleEmailSet(args: MethodArgs, callId: string): MethodResult {
   }
 
   recomputeMailboxCounts();
-  return ['Email/set', { accountId: ACCOUNT_ID, oldState: nextState(), newState: nextState(), created, updated, destroyed, notCreated: null, notUpdated: null, notDestroyed: null }, callId];
+  const { oldState, newState } = recordEmailMutation(createdIds, updatedIds, destroyed);
+  return ['Email/set', { accountId: ACCOUNT_ID, oldState, newState, created, updated, destroyed, notCreated: null, notUpdated: null, notDestroyed: null }, callId];
 }
 
 function handleThreadGet(args: MethodArgs, callId: string): MethodResult {
   const ids = args.ids as string[] | undefined;
   const threads = buildThreads();
   const list = ids ? threads.filter((t) => ids.includes(t.id)) : threads;
-  return ['Thread/get', { accountId: ACCOUNT_ID, state: nextState(), list, notFound: [] }, callId];
+  return ['Thread/get', { accountId: ACCOUNT_ID, state: threadState(), list, notFound: [] }, callId];
 }
 
 function handleEmailSubmissionSet(args: MethodArgs, callId: string): MethodResult {
+  const oldState = submissionState();
   const created: Record<string, { id: string; sendAt?: string }> = {};
   const updated: Record<string, null> = {};
   const create = args.create as Record<string, { emailId?: string; identityId?: string; envelope?: { mailFrom?: { parameters?: { HOLDFOR?: string; HOLDUNTIL?: string } } } }> | undefined;
@@ -349,10 +416,13 @@ function handleEmailSubmissionSet(args: MethodArgs, callId: string): MethodResul
       destroyed.push(id);
     }
   }
+  if (Object.keys(created).length > 0 || Object.keys(updated).length > 0 || destroyed.length > 0) {
+    submissionStateVersion += 1;
+  }
   return ['EmailSubmission/set', {
     accountId: ACCOUNT_ID,
-    oldState: nextState(),
-    newState: nextState(),
+    oldState,
+    newState: submissionState(),
     created,
     updated,
     destroyed,
@@ -372,7 +442,54 @@ function handleEmailSubmissionQuery(args: MethodArgs, callId: string): MethodRes
 function handleEmailSubmissionGet(args: MethodArgs, callId: string): MethodResult {
   const ids = args.ids as string[] | undefined;
   const list = ids ? scheduledSubmissions.filter(s => ids.includes(s.id)) : scheduledSubmissions;
-  return ['EmailSubmission/get', { accountId: ACCOUNT_ID, state: nextState(), list, notFound: [] }, callId];
+  return ['EmailSubmission/get', { accountId: ACCOUNT_ID, state: submissionState(), list, notFound: [] }, callId];
+}
+
+function handleEmailChanges(args: MethodArgs, callId: string): MethodResult {
+  const sinceState = typeof args.sinceState === 'string' ? args.sinceState : undefined;
+  const maxChanges = typeof args.maxChanges === 'number' && args.maxChanges > 0 ? args.maxChanges : Infinity;
+  const current = emailState();
+  if (!sinceState || sinceState === current) {
+    return ['Email/changes', { accountId: ACCOUNT_ID, oldState: sinceState ?? current, newState: current, hasMoreChanges: false, created: [], updated: [], destroyed: [] }, callId];
+  }
+  const startIdx = emailChangeJournal.findIndex((entry) => entry.fromState === sinceState);
+  if (startIdx === -1) {
+    return ['Email/changes', { accountId: ACCOUNT_ID, oldState: sinceState, newState: current, hasMoreChanges: false, created: [], updated: [], destroyed: [] }, callId];
+  }
+  const createdSet = new Set<string>();
+  const updatedSet = new Set<string>();
+  const destroyedSet = new Set<string>();
+  let reachedState = sinceState;
+  let hasMoreChanges = false;
+  for (let i = startIdx; i < emailChangeJournal.length; i++) {
+    const entry = emailChangeJournal[i];
+    const nextCount = createdSet.size + updatedSet.size + destroyedSet.size + entry.created.length + entry.updated.length + entry.destroyed.length;
+    if (i > startIdx && nextCount > maxChanges) {
+      hasMoreChanges = true;
+      break;
+    }
+    for (const id of entry.created) {
+      destroyedSet.delete(id);
+      createdSet.add(id);
+    }
+    for (const id of entry.updated) {
+      if (!createdSet.has(id) && !destroyedSet.has(id)) updatedSet.add(id);
+    }
+    for (const id of entry.destroyed) {
+      updatedSet.delete(id);
+      if (!createdSet.delete(id)) destroyedSet.add(id);
+    }
+    reachedState = entry.toState;
+  }
+  return ['Email/changes', {
+    accountId: ACCOUNT_ID,
+    oldState: sinceState,
+    newState: reachedState,
+    hasMoreChanges,
+    created: [...createdSet],
+    updated: [...updatedSet],
+    destroyed: [...destroyedSet],
+  }, callId];
 }
 
 export const mailMethods: Record<string, MethodHandler> = {
@@ -381,7 +498,7 @@ export const mailMethods: Record<string, MethodHandler> = {
   'Email/query': handleEmailQuery,
   'Email/get': handleEmailGet,
   'Email/set': handleEmailSet,
-  'Email/changes': (_args, callId) => ['Email/changes', { accountId: ACCOUNT_ID, oldState: nextState(), newState: nextState(), hasMoreChanges: false, created: [], updated: [], destroyed: [] }, callId],
+  'Email/changes': handleEmailChanges,
   'Thread/get': handleThreadGet,
   'EmailSubmission/set': handleEmailSubmissionSet,
   'EmailSubmission/query': handleEmailSubmissionQuery,

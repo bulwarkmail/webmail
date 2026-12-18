@@ -57,5 +57,7 @@ export function stampOpenedEmail(
   // unstamped, since threadKeyFor scopes keys by these stamps.
   fullEmail.sourceAccountId = listEmail?.sourceAccountId;
   fullEmail.sourceClientAccountId = listEmail?.sourceClientAccountId;
+  if (listEmail?.keywords) fullEmail.keywords = { ...listEmail.keywords };
+  if (listEmail?.mailboxIds) fullEmail.mailboxIds = { ...listEmail.mailboxIds };
 
 }

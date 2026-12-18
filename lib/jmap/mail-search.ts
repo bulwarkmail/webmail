@@ -21,6 +21,7 @@ export class MailSearchSteps {
 
   private readonly searchMerge = new LocalSearchMerge();
   private readonly paletteSearchMerge = new LocalSearchMerge({ graceMs: 200 });
+  private searchSnippetUnsupported = false;
   async searchEmails(query: string, mailboxId?: string, accountId?: string, limit: number = 50, position: number = 0, options: SearchRequestOptions = {}): Promise<SearchEmailsResult> {
     // The JMAP "text" filter searches from, to, cc, bcc, subject and body.
     // Quoted phrases and `word*` prefixes go out as conditions of their
@@ -168,7 +169,7 @@ export class MailSearchSteps {
    * trip; a failure of this call alone leaves the results without snippets.
    */
   #searchSnippetCall(accountId: string, filter: Record<string, unknown> | undefined): Call {
-    if (!filter || !filterHasSnippetTerms(filter)) {
+    if (this.searchSnippetUnsupported || !filter || !filterHasSnippetTerms(filter)) {
       return call("Core/echo", {}, "snippets");
     }
     return call("SearchSnippet/get", {
@@ -192,7 +193,7 @@ export class MailSearchSteps {
     filter: Record<string, unknown> | undefined,
     emails: Email[],
   ): Pick<SearchEmailsResult, 'snippets'> {
-    if (!options.deferSnippets || emails.length === 0 || !filter || !filterHasSnippetTerms(filter)) return {};
+    if (this.searchSnippetUnsupported || !options.deferSnippets || emails.length === 0 || !filter || !filterHasSnippetTerms(filter)) return {};
     const snippets = sendBatch(this.c.transport, [
       call("SearchSnippet/get", {
         accountId,
@@ -208,8 +209,12 @@ export class MailSearchSteps {
   /** The SearchSnippet list of a search response, if the call succeeded. */
   #searchSnippetsFrom(response: JmapResponse): SearchSnippetResult[] | undefined {
     for (const [method, result, callId] of response.methodResponses ?? []) {
-      if (callId === "snippets" && method === "SearchSnippet/get") {
+      if (callId !== "snippets") continue;
+      if (method === "SearchSnippet/get") {
         return ((result as { list?: SearchSnippetResult[] })?.list) ?? undefined;
+      }
+      if (method === "error" && (result as { type?: string })?.type === "unknownMethod") {
+        this.searchSnippetUnsupported = true;
       }
     }
     return undefined;

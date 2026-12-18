@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isNoThirdPartyTrafficOn } from '@/lib/admin/third-party-mode';
-import { ACCOUNT_ID, MAX_CALLS_IN_REQUEST, MAX_OBJECTS_IN_GET, MAX_OBJECTS_IN_SET, nextState, type MethodArgs } from '../_mock/protocol';
+import { ACCOUNT_ID, MAX_CALLS_IN_REQUEST, MAX_OBJECTS_IN_GET, MAX_OBJECTS_IN_SET, type MethodArgs } from '../_mock/protocol';
 import { answerMethodCalls } from '../_mock/dispatch';
+import { getMailCollectionStates } from '../_mock/mail';
 import { emails } from '../_mock/mail-data';
 import { setSamplePhotos } from '../_mock/contacts';
 import { buildMinimalOdf, fileNodes, toArrayBuffer, uploadedBlobs } from '../_mock/files';
@@ -172,11 +173,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         const stateEvent = JSON.stringify({
           '@type': 'StateChange',
           changed: {
-            [ACCOUNT_ID]: {
-              'Email': nextState(),
-              'Mailbox': nextState(),
-              'Thread': nextState(),
-            },
+            [ACCOUNT_ID]: getMailCollectionStates(),
           },
         });
         controller.enqueue(encoder.encode(`event: state\ndata: ${stateEvent}\n\n`));

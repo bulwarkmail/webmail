@@ -212,6 +212,8 @@ export class DemoJMAPClient implements IJMAPClient {
   getClientKind(): ClientKind { return 'demo'; }
   // No deltas, no list-row attachment chips, no message files to open.
   hasClientFeature(_feature: ClientFeature): boolean { return false; }
+  isPushStreamLive(): boolean { return false; }
+  getKnownState(): string | undefined { return undefined; }
   async getEmailChanges(): Promise<CollectionChanges | null> { return null; }
   async getEmailAttachments(): Promise<Map<string, Attachment[]>> { return new Map(); }
   async parseEmailBlob(): Promise<Email | null> { return null; }

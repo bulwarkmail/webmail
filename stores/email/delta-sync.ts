@@ -94,8 +94,18 @@ export async function applyEmailDeltaNow(client: IJMAPClient, newState: string |
   const { sync, mailboxes, mailbox, effectiveClient } = target;
   // The push carries the state we already hold (our own Email/set raised it,
   // or a duplicate notification): nothing to do, and no request either. A
-  // null newState (a folder repainted from memory) only the server can judge.
+  // null newState (a folder repainted from memory) also skips the round trip
+  // when this account's live push stream already holds the same Email state.
   if (newState !== null && sync.state === newState) return true;
+  if (
+    newState === null
+    && !mailbox?.isShared
+    && (!sync.accountId || sync.accountId === effectiveClient.getAccountId())
+    && effectiveClient.isPushStreamLive()
+    && effectiveClient.getKnownState('Email', sync.accountId || effectiveClient.getAccountId()) === sync.state
+  ) {
+    return true;
+  }
 
   const accountArg = mailbox?.isShared ? mailbox.accountId : undefined;
   const delta = await effectiveClient.getEmailChanges(sync.state, accountArg, EMAIL_DELTA_MAX_CHANGES);
@@ -108,19 +118,24 @@ export async function applyEmailDeltaNow(client: IJMAPClient, newState: string |
   // Ids we don't show may have entered the folder (new mail, a move into it,
   // an undelete). Resolve them; if any lands here, the first page must be
   // re-queried so it is inserted at its sorted position and the new-mail
-  // notification fires as before.
+  // notification fires as before. Fetch changed list rows in the same call
+  // when present so neither path takes two serial round trips.
   const candidates = [...delta.created, ...delta.updated.filter((id) => !listIds.has(id))];
   if (candidates.length > EMAIL_DELTA_MAX_CANDIDATES) return false;
+  const fetchIds = [...candidates, ...updatedInList];
   let arrived: Email[] = [];
-  if (candidates.length > 0) {
-    arrived = await effectiveClient.getSomeEmails(candidates, accountArg);
+  let updatedEmails: Email[] = [];
+  if (fetchIds.length > 0) {
+    const fetched = await effectiveClient.getSomeEmails(fetchIds, accountArg);
     if (!isCurrentView()) return true;
+    const candidateSet = new Set(candidates);
+    const updatedSet = new Set(updatedInList);
+    arrived = fetched.filter((e) => candidateSet.has(e.id));
+    updatedEmails = fetched.filter((e) => updatedSet.has(e.id));
     if (arrived.some((e) => e.mailboxIds?.[sync.mailboxId])) return false;
   }
 
   const removed = new Set(destroyedInList);
-  const updatedEmails = updatedInList.length > 0 ? await effectiveClient.getSomeEmails(updatedInList, accountArg) : [];
-  if (!isCurrentView()) return true;
   // A reply saved, sent or thrown away elsewhere in the account: the rows'
   // "Draft" markers follow (#1798).
   const trashIds = new Set(mailboxes.filter((mb) => mb.role === 'trash').map((mb) => mb.id));
@@ -140,9 +155,11 @@ export async function applyEmailDeltaNow(client: IJMAPClient, newState: string |
   // Nothing on the page changed: advance the baseline and leave the list be,
   // rather than hand it a new array that renders the same rows again.
   if (removed.size === 0 && replacementById.size === 0) {
-    set((state) => ({
-      emailListSync: state.emailListSync?.mailboxId === sync.mailboxId ? { ...sync, state: delta.newState } : state.emailListSync,
-    }));
+    if (get().emailListSync?.state !== delta.newState) {
+      set((state) => ({
+        emailListSync: state.emailListSync?.mailboxId === sync.mailboxId ? { ...sync, state: delta.newState } : state.emailListSync,
+      }));
+    }
     return true;
   }
 
