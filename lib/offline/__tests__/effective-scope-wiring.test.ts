@@ -233,7 +233,14 @@ describe('the user picking what to keep', () => {
     useOfflineStore.setState({ choices: { acc: { on: true, days: null } } });
     await store.setScope('acc', scopeForAccount('acc').scope);
     await store.sync('acc');
-    chooseScope('acc', { days: 30 });
+    // The choice settles on a timer first; the store keeps its real setImmediate.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      chooseScope('acc', { days: 30 });
+      await vi.advanceTimersByTimeAsync(2_000);
+    } finally {
+      vi.useRealTimers();
+    }
     await vi.waitFor(() => expect(ids()).toEqual(['new']));
     expect(JSON.parse(localStorage.getItem('bulwark-offline-scope')!).acc.days).toBe(30);
   });
