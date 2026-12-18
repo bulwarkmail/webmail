@@ -584,3 +584,43 @@ describe('layout of the out-of-office card', () => {
     expect(both('status.expired')).toBe(true);
   });
 });
+
+describe('changes made while a save is under way', () => {
+  // One save goes at a time. One coming back without forwarding or the
+  // recipients took both back to what the server had, over what was set here
+  // meanwhile: forwarding set up while the reply was saving was gone and
+  // never saved.
+  it('keeps forwarding and recipients set meanwhile, and saves them next', async () => {
+    useIdentityStore.setState({
+      identities: ['max@example.com', 'shop@example.org'].map((email, i) => ({ id: `i${i}`, name: '', email })) as never,
+    });
+    const server = stalwart([rule('a')]);
+    await openCard(server);
+    const send = server.client.setVacationResponse.getMockImplementation()!;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    server.client.setVacationResponse.mockImplementationOnce(async (...args: Parameters<typeof send>) => {
+      await held;
+      return send(...args);
+    });
+
+    fireEvent.change(screen.getByPlaceholderText('message.subject_placeholder'), { target: { value: 'Bis bald' } });
+    await act(() => vi.advanceTimersByTimeAsync(800));
+    await waitFor(() => expect(server.client.setVacationResponse).toHaveBeenCalledTimes(1));
+    const audience = () => screen.getByRole('combobox', { name: 'audience.label' }) as HTMLSelectElement;
+    fireEvent.change(addressInput(), { target: { value: 'kollege@example.com' } });
+    fireEvent.click(forwardSwitch());
+    fireEvent.change(audience(), { target: { value: 'internal' } });
+
+    release();
+    await waitFor(() => expect(server.client.setVacationResponse).toHaveBeenCalledTimes(2), { timeout: 3000 });
+    await waitFor(() => expect(useVacationStore.getState().isSaving).toBe(false));
+
+    expect(forwardSwitch()).toHaveAttribute('aria-checked', 'true');
+    expect(addressInput().value).toBe('kollege@example.com');
+    expect(audience().value).toBe('internal');
+    const written = parseScript(server.content('filters'));
+    expect(written.vacationForward).toMatchObject({ enabled: true, to: 'kollege@example.com' });
+    expect(written.vacationAudience).toEqual({ only: 'internal', domains: ['example.com', 'example.org'] });
+  });
+});

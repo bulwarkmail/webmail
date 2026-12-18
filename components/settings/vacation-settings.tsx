@@ -244,7 +244,15 @@ export function VacationSettings() {
   // fields keep what was typed while it ran. Only what the user changed is
   // saved, never a render that hasn't caught up with a load yet.
   const touched = useRef(false);
-  const lastSent = useRef<{ reply: string; forward: boolean } | null>(null);
+  const lastSent = useRef<{
+    reply: string;
+    forward: boolean;
+    forwardFields: string;
+    audience: boolean;
+    audienceOnly: string;
+  } | null>(null);
+  // The forwarding fields as set here, to tell whether they changed while a save ran.
+  const forwardFields = JSON.stringify([forwardEnabled, forwardTo, forwardKeep]);
   const syncedAccount = useRef<string | null>(null);
   const storedReply = JSON.stringify([isEnabled, fromDate, toDate, subject, textBody, htmlBody]);
   useEffect(() => {
@@ -277,14 +285,17 @@ export function VacationSettings() {
     }
     // Forwarding a save didn't send takes what the server has now; one it
     // sent stays as set here, also when its filters part failed and it
-    // waits to be saved again.
-    if (!sent || sent.reply !== storedReply || !sent.forward) {
+    // waits to be saved again. So does forwarding changed here while the
+    // save ran, which the next save sends; the same goes for the recipients.
+    if (!sent || sent.reply !== storedReply || (!sent.forward && sent.forwardFields === forwardFields)) {
       setForwardEnabled(stored.forward?.enabled ?? false);
       setForwardTo(stored.forward?.to ?? '');
       setForwardKeep(stored.forward?.keepCopy ?? false);
       setNeedAddress(false);
     }
-    setAudienceOnly(stored.audience?.only ?? 'all');
+    if (!sent || sent.reply !== storedReply || (!sent.audience && sent.audienceOnly === audienceOnly)) {
+      setAudienceOnly(stored.audience?.only ?? 'all');
+    }
     // The time zone is read when the fields load, not followed while typing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accountKey, isLoading, storedReply, forward, audience]);
@@ -466,6 +477,9 @@ export function VacationSettings() {
         localEnabled, localFromDate || null, localToDate || null, localSubject, textBody, sanitizedHtml,
       ]),
       forward: forwardChanged,
+      forwardFields,
+      audience: audienceChanged,
+      audienceOnly,
     };
 
     try {
