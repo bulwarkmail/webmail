@@ -30,7 +30,9 @@ function post(data: unknown): void {
   window.dispatchEvent(markTestHostMessage(ev));
 }
 
-const sent = () => hostWindow.postMessage.mock.calls.map(([m]) => m as { type: string; [key: string]: unknown });
+/** A message the frame posted to the host. */
+interface Posted { type: string; id?: string; method?: string; args?: unknown[]; [key: string]: unknown }
+const sent = () => hostWindow.postMessage.mock.calls.map(([m]) => m as Posted);
 
 async function mountRuntime(): Promise<void> {
   const { SandboxRuntime } = await import('@/lib/plugin-sandbox/runtime');
