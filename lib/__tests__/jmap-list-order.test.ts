@@ -1,6 +1,13 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from 'vitest';
 import { JMAPClient } from '../jmap/client';
 import type { SortLevel } from '../message-list-order';
+import { SessionConnection } from '../jmap/core/session';
+
+// A dropped connection is retried after a pause; the pause is not what these
+// tests are about, so it doesn't hold them up.
+const networkRetryDelay = SessionConnection.NETWORK_RETRY_DELAY_MS;
+beforeAll(() => { SessionConnection.NETWORK_RETRY_DELAY_MS = 0; });
+afterAll(() => { SessionConnection.NETWORK_RETRY_DELAY_MS = networkRetryDelay; });
 
 // Configurable message-list ordering (#718) maps onto Email/query sort
 // comparators. Stalwart 0.16.8 reads `isAscending` on hasKeyword the other
@@ -191,8 +198,9 @@ describe('JMAPClient list ordering', () => {
 
   it('lets a failed first page probe again', async () => {
     const client = await connectedClient();
-    fetchSpy.mockRejectedValueOnce(new Error('offline'));
-    await expect(client.getEmails('inbox', undefined, 50, 0, undefined, true, undefined, UNREAD_FIRST)).rejects.toThrow();
+    // Every attempt fails, the retry included.
+    fetchSpy.mockRejectedValue(new Error('offline'));
+    await expect(client.getEmails('inbox', undefined, 50, 0, undefined, true, undefined, UNREAD_FIRST)).rejects.toThrow('offline');
     const sent = recordRequests(replyFor('rfc'));
 
     await client.getEmails('inbox', undefined, 50, 0, undefined, true, undefined, UNREAD_FIRST);
