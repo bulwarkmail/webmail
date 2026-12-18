@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient } from '@/lib/jmap/client';
+import { SessionConnection } from '@/lib/jmap/core/session';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 import { usePolicyStore } from '@/stores/policy-store';
@@ -28,8 +29,12 @@ let apiFails: 'no' | 'network' | 'gateway' = 'no';
 let server: FakeJmapMail;
 let store: InProcessStore;
 
+// A read the network failed is sent once more after a second: not waited for here.
+const networkRetryDelay = SessionConnection.NETWORK_RETRY_DELAY_MS;
+
 beforeEach(async () => {
   probeOk = true;
+  SessionConnection.NETWORK_RETRY_DELAY_MS = 0;
   apiFails = 'no';
   server = new FakeJmapMail({ mailboxes: [
     { id: 'inbox', name: 'Inbox', role: 'inbox', totalEmails: 2, unreadEmails: 2 },
@@ -60,6 +65,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.unstubAllGlobals();
+  SessionConnection.NETWORK_RETRY_DELAY_MS = networkRetryDelay;
   await wipeEverything();
   setStoreBackend(null);
 });

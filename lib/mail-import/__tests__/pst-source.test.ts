@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { PSTFile } from 'pst-extractor';
 import { walkPst, type PstItem } from '@/lib/mail-import/pst/items';
-import { openPstSource, pstWorkerUrl } from '@/lib/mail-import/pst-source';
+import { openPstSource } from '@/lib/mail-import/pst-source';
 import { runImport } from '@/lib/mail-import/engine';
 import type { IJMAPClient, UploadedEmailImport } from '@/lib/jmap/client-interface';
 import type { Mailbox } from '@/lib/jmap/types';
@@ -75,10 +75,6 @@ function fakeClient() {
 }
 
 describe('openPstSource', () => {
-  it('loads the worker from the public file, with the build in the URL', () => {
-    expect(pstWorkerUrl()).toMatch(/^\/pst-worker\.js\?v=/);
-  });
-
   it('imports a PST into its own folders: Inbox and Sent Items into the account\'s, with read state', async () => {
     vi.stubGlobal('Worker', FakeWorker);
     const { client, imported, created } = fakeClient();

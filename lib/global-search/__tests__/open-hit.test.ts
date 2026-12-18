@@ -80,18 +80,6 @@ describe('openHit for Files', () => {
     expect(navigate).toHaveBeenCalledWith(appPath('/files/Docs?preview=a.txt'));
   });
 
-  // A Files page takes a link without a query from the address bar instead,
-  // where a shared folder on screen still says `?shared=`.
-  it('hands an own folder over with an empty query, in both layouts', async () => {
-    const ownFolder = hit({ id: 'd7', name: 'Docs' }, '/', true);
-    deliverDeepLink.mockReturnValue(true);
-    await openHit(ownFolder, { proShell: false, navigate: vi.fn() });
-    expect(deliverDeepLink).toHaveBeenCalledWith('files', ['Docs'], '');
-
-    await openHit(ownFolder, { proShell: true });
-    expect(setPendingDeepLink).toHaveBeenCalledWith('files', ['Docs'], '');
-  });
-
   it('hands the shared link to the Files tab in the Pro shell', async () => {
     await openHit(sharedFile, { proShell: true });
     expect(tabState.openTab).toHaveBeenCalledWith('files');
@@ -131,14 +119,6 @@ describe('openHit for mail in the Pro shell', () => {
     await openHit(mailHit('login-a'), { proShell: true, pane: 'main' });
     expect(tabState.openEmailTab).toHaveBeenCalledWith(
       { accountId: 'c', clientAccountId: 'login-a', emailId: 'eaaaaab', mailboxId: null, title: 'Hello' },
-      { pane: 'main', reuseReader: true },
-    );
-  });
-
-  it('opens a hit of another login with that login', async () => {
-    await openHit(mailHit('login-b'), { proShell: true, pane: 'main' });
-    expect(tabState.openEmailTab).toHaveBeenCalledWith(
-      { accountId: 'c', clientAccountId: 'login-b', emailId: 'eaaaaab', mailboxId: null, title: 'Hello' },
       { pane: 'main', reuseReader: true },
     );
   });

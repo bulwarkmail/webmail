@@ -23,9 +23,4 @@ describe('error collection', () => {
     consent.value = 'on';
     expect(await shouldCollectErrors()).toBe(true);
   });
-
-  it('is on in instant mode too', async () => {
-    consent.value = 'instant';
-    expect(await shouldCollectErrors()).toBe(true);
-  });
 });

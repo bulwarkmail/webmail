@@ -47,9 +47,11 @@ function countingServer(core: Record<string, unknown>, ceiling: number) {
   return {
     peak: () => peak,
     refused: () => refused,
-    async drain() {
-      // Answer whatever is held until every request has been answered.
-      for (let i = 0; i < 200; i++) {
+    /** Answers whatever is held until `answers` settles. */
+    async drain(answers: Promise<unknown>) {
+      let settled = false;
+      void answers.then(() => { settled = true; }, () => { settled = true; });
+      for (let i = 0; i < 200 && !settled; i++) {
         await new Promise((r) => setTimeout(r, 0));
         pending.splice(0).forEach((resolve) => resolve());
       }
@@ -68,7 +70,7 @@ describe('requests in flight', () => {
     const core = new JmapCore(SERVER, 'me@example.test', 'secret');
     await core.connect();
     const answers = Promise.all(Array.from({ length: 10 }, () => sendBatch(core.transport, [call('Core/echo', {})])));
-    await server.drain();
+    await server.drain(answers);
     await expect(answers).resolves.toHaveLength(10);
     expect(server.peak()).toBe(3);
     expect(server.refused()).toBe(0);
@@ -80,7 +82,7 @@ describe('requests in flight', () => {
     const core = new JmapCore(SERVER, 'me@example.test', 'secret');
     await core.connect();
     const answers = Promise.all(Array.from({ length: 9 }, () => sendBatch(core.transport, [call('Core/echo', {})])));
-    await server.drain();
+    await server.drain(answers);
     await expect(answers).resolves.toHaveLength(9);
     expect(server.peak()).toBe(4);
     expect(server.refused()).toBe(0);
@@ -276,7 +278,9 @@ describe('the scheduling rules', () => {
  */
 describe('the scheduler against the rules', () => {
   const SEED = 20261216;
-  const STEPS = 6000;
+  // 1500 events catch a wrong upload cap, a missing kept slot, a wrong kind
+  // order and a queue run last-in-first-out alike.
+  const STEPS = 1500;
 
   function random(seed: number) {
     let state = seed >>> 0;

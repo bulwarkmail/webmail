@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient } from '@/lib/jmap/client';
+import { SessionConnection } from '@/lib/jmap/core/session';
 
 // The outbox (#523) may only try a send again when nothing reached the
 // server: the client says so with SendNotStartedError for failures before
@@ -24,8 +25,12 @@ function answer(body: unknown) {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 }
 
+// A read the network failed is sent once more after a second: not waited for here.
+const networkRetryDelay = SessionConnection.NETWORK_RETRY_DELAY_MS;
+
 beforeEach(() => {
   mode = {};
+  SessionConnection.NETWORK_RETRY_DELAY_MS = 0;
   submissions.length = 0;
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     if (String(url).endsWith('/.well-known/jmap')) return answer(SESSION);
@@ -58,6 +63,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  SessionConnection.NETWORK_RETRY_DELAY_MS = networkRetryDelay;
 });
 
 async function client(): Promise<JMAPClient> {

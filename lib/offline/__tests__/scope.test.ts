@@ -67,10 +67,10 @@ describe('the platform default', () => {
 
   it('is off in a browser and on with the desktop bridge', () => {
     expect(offlineDefaultOn()).toBe(false);
-    expect(platformDefault().on).toBe(false);
+    expect(platformDefault()).toMatchObject({ on: false, desktop: false });
     (window as { bulwarkDesktop?: unknown }).bulwarkDesktop = { version: 1 };
     expect(offlineDefaultOn()).toBe(true);
-    expect(platformDefault().on).toBe(true);
+    expect(platformDefault()).toMatchObject({ on: true, desktop: true });
   });
 });
 
@@ -134,16 +134,6 @@ describe('the total for attachments and files', () => {
     expect(effectiveScope('a', { maxTotalBytes: 10 * GB }, policy, DESKTOP)).toMatchObject({ scope: { maxTotalBytes: 3000 * MB }, locked: { maxTotal: true } });
     expect(effectiveScope('a', { maxTotalBytes: null }, policy, DESKTOP).scope.maxTotalBytes).toBe(3000 * MB);
     expect(effectiveScope('a', { maxTotalBytes: GB }, policy, DESKTOP).scope.maxTotalBytes).toBe(GB);
-  });
-
-  it('tells the platform default apart by the bridge', () => {
-    expect(platformDefault().desktop).toBe(false);
-    (window as { bulwarkDesktop?: unknown }).bulwarkDesktop = { version: 1 };
-    try {
-      expect(platformDefault().desktop).toBe(true);
-    } finally {
-      delete (window as { bulwarkDesktop?: unknown }).bulwarkDesktop;
-    }
   });
 });
 
