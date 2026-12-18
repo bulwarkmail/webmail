@@ -73,7 +73,7 @@ vi.mock('@/lib/plugin-sandbox/bundle-fetch', () => ({
 
 import { register as registerActive, deregister as deregisterActive, get as getActive } from '@/lib/plugin-sandbox/registry';
 // Import after mocks
-import { usePluginStore, PLUGIN_PERSIST_DELAY_MS, startsOnceForUninstall } from '@/stores/plugin-store';
+import { usePluginStore, ON_DEMAND_IDLE_TIMEOUT_MS, PLUGIN_PERSIST_DELAY_MS, startsOnceForUninstall } from '@/stores/plugin-store';
 import { pluginStorage } from '@/lib/plugin-storage';
 import { deactivatePlugin, forgetSlotOffers } from '@/lib/plugin-loader';
 import { purgeSignedOutData } from '@/lib/sign-out-cleanup';
@@ -1054,8 +1054,18 @@ describe('the order plugins start in', () => {
 
   it('starts it at the latest when the page is idle', async () => {
     const { loadPlugin } = await import('@/lib/plugin-loader');
-    await usePluginStore.getState().initializePlugins();
-    await vi.waitFor(() => expect(vi.mocked(loadPlugin).mock.calls.map(([p]) => p.id)).toEqual(['rows', 'reader']), { timeout: 5000 });
+    vi.stubGlobal('requestIdleCallback', undefined);
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      await usePluginStore.getState().initializePlugins();
+      const started = () => vi.mocked(loadPlugin).mock.calls.map(([p]) => p.id);
+      expect(started()).toEqual(['rows']);
+      await vi.advanceTimersByTimeAsync(ON_DEMAND_IDLE_TIMEOUT_MS);
+      expect(started()).toEqual(['rows', 'reader']);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
   });
 });
 
