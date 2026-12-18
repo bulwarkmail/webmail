@@ -203,6 +203,7 @@ export class CalendarSteps {
     accountId: string,
     rawCalendarsOrIds: Array<{ id: string; name?: string }> | string[],
     cachedDavComponents?: Record<string, CalendarComponentType[]>,
+    background = false,
   ): Promise<Set<string>> {
     const rawCalendarIds = rawCalendarsOrIds.map((c) => (typeof c === 'string' ? c : c.id));
     if (rawCalendarIds.length === 0) return new Set();
@@ -242,39 +243,94 @@ export class CalendarSteps {
     const position = new Map<string, number>();
     let pending = Array.from(new Set(calendarsToScan)); // calendars with no event seen so far
 
+    const scanTransport = background ? this.c.backgroundTransport : this.c.transport;
+    const reqOpts = background ? { background: true } : undefined;
     try {
       while (pending.length > 0) {
         const pageIds = new Map<string, string[]>();
-        for (let i = 0; i < pending.length; i += maxCalls) {
-          const chunk = pending.slice(i, i + maxCalls);
-          const queryCalls: Call[] = chunk.map((calId, idx) => call("CalendarEvent/query",
-            {
-              accountId,
-              filter: { inCalendar: calId },
-              position: position.get(calId) ?? 0,
-              limit: QUERY_PAGE,
-              ...(timeZone ? { timeZone } : {}),
-            }, `q_${idx}`));
-          const qResp = await sendBatch(this.c.transport, queryCalls, this.calendarUsing());
-          chunk.forEach((calId, idx) => {
-            const match = qResp.methodResponses?.find((r) => r[2] === `q_${idx}`);
-            // A failed query leaves this calendar out, so it stays visible.
-            if (match?.[0] === "CalendarEvent/query") pageIds.set(calId, match[1]?.ids || []);
-          });
-        }
-
-        const allIds = Array.from(new Set(Array.from(pageIds.values()).flat()));
         const objectMap = new Map<string, ScannedCalendarObject>();
-        for (let i = 0; i < allIds.length; i += maxGet) {
-          const scanned = await invoke(this.c.transport,
-            call("CalendarEvent/get", {
-              accountId, ids: allIds.slice(i, i + maxGet), properties: PROPERTIES, ...(timeZone ? { timeZone } : {})
-            }),
-            { onError: 'empty', empty: undefined }, this.calendarUsing(),
-          );
-          if (!scanned) return new Set(); // fail open
-          for (const obj of scanned.list || []) {
-            if (obj.id) objectMap.set(obj.id, obj);
+        const canChainGet = background && pending.length * 2 <= maxCalls;
+
+        if (canChainGet) {
+          const chainedCalls: Call[] = [];
+          pending.forEach((calId, idx) => {
+            chainedCalls.push(
+              call("CalendarEvent/query", {
+                accountId,
+                filter: { inCalendar: calId },
+                position: position.get(calId) ?? 0,
+                limit: QUERY_PAGE,
+                ...(timeZone ? { timeZone } : {}),
+              }, `q_${idx}`),
+              call("CalendarEvent/get", {
+                accountId,
+                "#ids": { resultOf: `q_${idx}`, name: "CalendarEvent/query", path: "/ids" },
+                properties: PROPERTIES,
+                ...(timeZone ? { timeZone } : {}),
+              }, `g_${idx}`),
+            );
+          });
+          const resp = await sendBatch(this.c.transport, chainedCalls, this.calendarUsing(), reqOpts);
+          let allGetsMatched = true;
+          pending.forEach((calId, idx) => {
+            const qMatch = resp.methodResponses?.find((r) => r[2] === `q_${idx}`);
+            const gMatch = resp.methodResponses?.find((r) => r[2] === `g_${idx}`);
+            const ids = qMatch?.[0] === "CalendarEvent/query" ? ((qMatch[1] as { ids?: string[] })?.ids || []) : undefined;
+            if (ids) pageIds.set(calId, ids);
+            if (gMatch?.[0] === "CalendarEvent/get") {
+              for (const obj of ((gMatch[1] as { list?: ScannedCalendarObject[] } | undefined)?.list || [])) {
+                if (typeof obj.id === 'string') objectMap.set(obj.id, obj);
+              }
+            } else if (ids && ids.length > 0) {
+              allGetsMatched = false;
+            }
+          });
+          if (!allGetsMatched) {
+            const missingIds = Array.from(new Set(Array.from(pageIds.values()).flat())).filter((id) => !objectMap.has(id));
+            for (let i = 0; i < missingIds.length; i += maxGet) {
+              const scanned = await invoke(scanTransport,
+                call("CalendarEvent/get", {
+                  accountId, ids: missingIds.slice(i, i + maxGet), properties: PROPERTIES, ...(timeZone ? { timeZone } : {}),
+                }),
+                { onError: 'empty', empty: undefined }, this.calendarUsing(),
+              );
+              if (!scanned) return new Set();
+              for (const obj of scanned.list || []) {
+                if (obj.id) objectMap.set(obj.id, obj);
+              }
+            }
+          }
+        } else {
+          for (let i = 0; i < pending.length; i += maxCalls) {
+            const chunk = pending.slice(i, i + maxCalls);
+            const queryCalls: Call[] = chunk.map((calId, idx) => call("CalendarEvent/query",
+              {
+                accountId,
+                filter: { inCalendar: calId },
+                position: position.get(calId) ?? 0,
+                limit: QUERY_PAGE,
+                ...(timeZone ? { timeZone } : {}),
+              }, `q_${idx}`));
+            const qResp = await sendBatch(this.c.transport, queryCalls, this.calendarUsing(), reqOpts);
+            chunk.forEach((calId, idx) => {
+              const match = qResp.methodResponses?.find((r) => r[2] === `q_${idx}`);
+              // A failed query leaves this calendar out, so it stays visible.
+              if (match?.[0] === "CalendarEvent/query") pageIds.set(calId, match[1]?.ids || []);
+            });
+          }
+
+          const allIds = Array.from(new Set(Array.from(pageIds.values()).flat()));
+          for (let i = 0; i < allIds.length; i += maxGet) {
+            const scanned = await invoke(scanTransport,
+              call("CalendarEvent/get", {
+                accountId, ids: allIds.slice(i, i + maxGet), properties: PROPERTIES, ...(timeZone ? { timeZone } : {}),
+              }),
+              { onError: 'empty', empty: undefined }, this.calendarUsing(),
+            );
+            if (!scanned) return new Set(); // fail open
+            for (const obj of scanned.list || []) {
+              if (obj.id) objectMap.set(obj.id, obj);
+            }
           }
         }
 
@@ -353,7 +409,7 @@ export class CalendarSteps {
 
         const rawCalendars = (result.list || []) as Calendar[];
         const cachedDavComponents = await davComponentsPromise;
-        const tasksOnly = await this.#getTasksOnlyCalendarIds(accountId, rawCalendars, cachedDavComponents);
+        const tasksOnly = await this.#getTasksOnlyCalendarIds(accountId, rawCalendars, cachedDavComponents, options?.background);
         const calendars = rawCalendars.map((cal) => ({
           ...cal,
           id: isPrimary ? cal.id : scopedId(accountId, cal.id),

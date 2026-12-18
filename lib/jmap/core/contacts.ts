@@ -306,6 +306,51 @@ export async function getContactCards(t: JmapTransport, accountId: string, ids: 
   return cards;
 }
 
+/**
+ * Fetches every card matching `filter`, combining the first `ContactCard/query`
+ * and `ContactCard/get` via a `#ids` back-reference into a single round trip
+ * when all cards fit in one `maxObjectsInGet` page.
+ */
+export async function queryAndGetContactCards(t: JmapTransport, accountId: string, filter?: Record<string, unknown>): Promise<JmapContactCard[]> {
+  const batchSize = t.limits().maxObjectsInGet;
+  const queryArgs: Record<string, unknown> = { accountId, position: 0, limit: batchSize };
+  if (filter) queryArgs.filter = filter;
+  const response = await t.request([
+    ["ContactCard/query", queryArgs, "q"],
+    ["ContactCard/get", {
+      accountId,
+      "#ids": { resultOf: "q", name: "ContactCard/query", path: "/ids" },
+    }, "g"],
+  ], contactsUsing(t));
+  const qAnswer = answerAt(response, 0);
+  if (qAnswer?.[0] === "error") throw jmapError(qAnswer[1]?.description || qAnswer[1]?.type || "ContactCard/query failed", qAnswer[1]);
+  const gAnswer = answerAt(response, 1);
+  if (gAnswer?.[0] === "error") throw jmapError(gAnswer[1]?.description || gAnswer[1]?.type || "ContactCard/get failed", gAnswer[1]);
+  const cards: JmapContactCard[] = gAnswer?.[0] === "ContactCard/get" ? ((gAnswer[1].list || []) as JmapContactCard[]) : [];
+  if (qAnswer?.[0] !== "ContactCard/query") return cards;
+  const firstIds: string[] = qAnswer[1].ids || [];
+  const total: number = qAnswer[1].total ?? -1;
+  if (firstIds.length < batchSize || (total > 0 && firstIds.length >= total)) return cards;
+
+  const restIds: string[] = [];
+  let position = firstIds.length;
+  for (;;) {
+    const nextArgs: Record<string, unknown> = { accountId, position, limit: batchSize };
+    if (filter) nextArgs.filter = filter;
+    const nextResp = await t.request([["ContactCard/query", nextArgs, "q"]], contactsUsing(t));
+    const answer = answerAt(nextResp);
+    if (answer?.[0] === "error") throw jmapError(answer[1]?.description || answer[1]?.type || "ContactCard/query failed", answer[1]);
+    if (answer?.[0] !== "ContactCard/query") break;
+    const ids: string[] = answer[1].ids || [];
+    restIds.push(...ids);
+    const nextTotal: number = answer[1].total ?? -1;
+    if (ids.length < batchSize || (nextTotal > 0 && position + ids.length >= nextTotal)) break;
+    position += ids.length;
+  }
+  if (restIds.length > 0) cards.push(...await getContactCards(t, accountId, restIds));
+  return cards;
+}
+
 /** One card; `policy` covers a refused call. */
 export function getContactCard<E = GetResult<JmapContactCard>>(
   t: JmapTransport,

@@ -198,6 +198,7 @@ const ASYNC_DEFAULTS: { [K in AsyncKey]: (() => Awaited<ReturnType<IJMAPClient[K
   getPrincipals: undefined,
   getPrincipalsAvailability: undefined,
   getQuota: () => null,
+  getSentRecipients: undefined,
   getScheduledEmails: () => ({ emails: [], total: 0, hasMore: false, nextPosition: 0 }),
   getShareNotifications: undefined,
   getShareTargets: undefined,

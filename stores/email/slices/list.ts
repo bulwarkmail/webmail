@@ -620,10 +620,14 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
 
     // Overlapping callers (login() and a slow page effect) share one load (runInitialDataLoad).
     prefetchInitialData: async (client) => runInitialDataLoad(client, async () => {
-      await Promise.all([
-        get().fetchMailboxes(client),
-        get().fetchQuota(client),
-      ]);
+      let quotaFetched = false;
+      await get().fetchMailboxes(client, {
+        includeQuota: true,
+        onQuotaResolved: () => { quotaFetched = true; },
+      });
+      if (!quotaFetched) {
+        void get().fetchQuota(client);
+      }
       const { selectedMailbox } = get();
       if (selectedMailbox) {
         await get().fetchEmails(client, selectedMailbox);

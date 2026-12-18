@@ -5,7 +5,9 @@ import { contactHooks } from "@/lib/plugin-hooks";
 import type { RecipientSuggestion } from "@/lib/plugin-types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { Recipient } from "@/lib/email-composer-utils";
+import { useSharedSentRecipients } from "@/hooks/use-shared-sent-recipients";
 import { useContactStore } from "@/stores/contact-store";
+import { useEmailStore } from "@/stores/email-store";
 
 export type RecipientField = 'to' | 'cc' | 'bcc';
 
@@ -34,6 +36,17 @@ export function useRecipientAutocomplete({ client, sendFromEmail, fields }: {
   const getAutocomplete = useContactStore((s) => s.getAutocomplete);
   const getGroupRecipients = useContactStore((s) => s.getGroupRecipients);
   const searchRecipients = useContactStore((s) => s.searchRecipients);
+  const loadRecentRecipients = useContactStore((s) => s.loadRecentRecipients);
+  const mailboxes = useEmailStore((s) => s.mailboxes);
+  const ownSentMailboxId = useMemo(() => {
+    const sent = mailboxes?.find((m) => m.role === 'sent');
+    return sent ? sent.originalId || sent.id : null;
+  }, [mailboxes]);
+  useEffect(() => {
+    if (!client || !ownSentMailboxId || !loadRecentRecipients) return;
+    void loadRecentRecipients(client, ownSentMailboxId);
+  }, [client, ownSentMailboxId, loadRecentRecipients]);
+  useSharedSentRecipients(client, mailboxes ?? [], ownSentMailboxId);
   // Whether a Sent mailbox is known so the on-demand server search is worth
   // offering (falls back to hiding the "search the server" row otherwise).
   const canSearchServer = useContactStore((s) => s.sentMailboxId != null);

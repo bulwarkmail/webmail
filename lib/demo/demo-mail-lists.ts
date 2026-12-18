@@ -127,6 +127,10 @@ export class DemoMailLists extends DemoDomain {
     return this.data.emails.filter(e => e.mailboxIds[mailboxId]);
   }
 
+  async getSentRecipients(mailboxId: string, accountId?: string, limit: number = 300): Promise<Email[]> {
+    return (await this.getEmails(mailboxId, accountId, limit, 0)).emails;
+  }
+
   async getEmail(emailId: string, _accountId?: string, _options?: { throwOnError?: boolean }): Promise<Email | null> {
     // A copy, as a server sends: the app stamps what it opens (a scheduled
     // send's fields), which must not stick to the stored message.

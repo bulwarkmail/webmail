@@ -93,6 +93,23 @@ export async function loadAccountMailboxes(
   }
 }
 
+/** Seeds the per-client unified mailbox cache from a full Mailbox/get fetch. */
+export function seedUnifiedMailboxes(client: IJMAPClient, mailboxes: Mailbox[]): void {
+  if (mailboxes.length === 0) return;
+  let perClient = unifiedMailboxCache.get(client);
+  if (!perClient) {
+    perClient = new Map();
+    unifiedMailboxCache.set(client, perClient);
+  }
+  const now = Date.now();
+  perClient.set(true, { at: now, generation: unifiedMailboxGeneration, promise: Promise.resolve(mailboxes) });
+  perClient.set(false, {
+    at: now,
+    generation: unifiedMailboxGeneration,
+    promise: Promise.resolve(mailboxes.filter((m) => !m.isShared)),
+  });
+}
+
 /**
  * Forgets the folder lists cached for the unified scope: one login's, when it
  * reports a change, or every login's when called without an argument.

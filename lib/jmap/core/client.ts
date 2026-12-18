@@ -386,6 +386,9 @@ export class JmapCore extends PushConnection {
       throw error;
     }
     this.lastAnswerFromDevice = false;
+    if (Array.isArray(answer?.methodResponses)) {
+      this.recordStatesFromResponses(answer.methodResponses);
+    }
     interceptor?.answered(this, methodCalls, answer, { keep: !opts?.skipOfflineRecord });
     return asAsked(answer);
   }

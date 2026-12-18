@@ -251,7 +251,7 @@ export class DemoJMAPClient implements IJMAPClient {
   async setDefaultParticipantIdentity(): Promise<void> {}
   async getAccountOwners(): Promise<Record<string, Principal>> { return {}; }
   async getDraftThreads(): Promise<Record<string, string> | undefined> { return undefined; }
-  async getAllMailboxesWithState(): Promise<{ mailboxes: Mailbox[]; states: Record<string, string> }> {
+  async getAllMailboxesWithState(_options?: { includeQuota?: boolean }): Promise<{ mailboxes: Mailbox[]; states: Record<string, string>; quota?: StorageQuota | null }> {
     return { mailboxes: await this.getAllMailboxes(), states: {} };
   }
   async getMailboxesByIds(ids: string[], accountId?: string): Promise<Mailbox[]> {

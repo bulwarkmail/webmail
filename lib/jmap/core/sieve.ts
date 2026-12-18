@@ -29,6 +29,12 @@ export interface SieveCapabilities {
 const SIEVE_SCRIPT_PROPERTIES = ["id", "name", "blobId", "isActive"] as const;
 
 const SIEVE_USING = usingCapabilities(SIEVE_CAPABILITY);
+const SIEVE_CACHE_TTL_MS = 3_000;
+const sieveScriptsCache = new WeakMap<JmapTransport, Map<string, { at: number; promise: Promise<SieveScript[]> }>>();
+
+function invalidateSieveScriptsCache(t: JmapTransport, accountId: string): void {
+  sieveScriptsCache.get(t)?.delete(accountId);
+}
 
 export function getSieveCapabilities(t: JmapTransport, accountId?: string): SieveCapabilities | null {
   const accountInfo = t.account(accountId || t.accountFor(SIEVE_CAPABILITY));
@@ -38,15 +44,34 @@ export function getSieveCapabilities(t: JmapTransport, accountId?: string): Siev
 }
 
 export async function getSieveScripts(t: JmapTransport, accountId?: string): Promise<SieveScript[]> {
-  const response = await t.request([
-    ["SieveScript/get", {
-      accountId: accountId || t.accountFor(SIEVE_CAPABILITY),
-      properties: SIEVE_SCRIPT_PROPERTIES,
-    }, "0"]
-  ], [...SIEVE_USING]);
-
-  const result = expectResult<GetResult<SieveScript>>(response, "SieveScript/get", { onError: 'throw', message: 'Failed to fetch Sieve scripts' });
-  return result.list || [];
+  const targetAccountId = accountId || t.accountFor(SIEVE_CAPABILITY);
+  let byAccount = sieveScriptsCache.get(t);
+  if (!byAccount) {
+    byAccount = new Map();
+    sieveScriptsCache.set(t, byAccount);
+  }
+  const hit = byAccount.get(targetAccountId);
+  if (hit && Date.now() - hit.at < SIEVE_CACHE_TTL_MS) {
+    return hit.promise;
+  }
+  const entry = {
+    at: Date.now(),
+    promise: t.request([
+      ["SieveScript/get", {
+        accountId: targetAccountId,
+        properties: SIEVE_SCRIPT_PROPERTIES,
+      }, "0"]
+    ], [...SIEVE_USING]).then((response) => {
+      const result = expectResult<GetResult<SieveScript>>(response, "SieveScript/get", { onError: 'throw', message: 'Failed to fetch Sieve scripts' });
+      return result.list || [];
+    }),
+  };
+  byAccount.set(targetAccountId, entry);
+  const slot = byAccount;
+  entry.promise.catch(() => {
+    if (slot.get(targetAccountId) === entry) slot.delete(targetAccountId);
+  });
+  return entry.promise;
 }
 
 export async function getSieveScriptContent(t: JmapTransport, blobId: string, accountId?: string): Promise<string> {
@@ -75,6 +100,7 @@ async function uploadSieveBlob(t: JmapTransport, content: string, accountId?: st
 
 export async function createSieveScript(t: JmapTransport, name: string, content: string, activate?: boolean, accountId?: string): Promise<SieveScript> {
   const targetAccountId = accountId || t.accountFor(SIEVE_CAPABILITY);
+  invalidateSieveScriptsCache(t, targetAccountId);
   const blobId = await uploadSieveBlob(t, content, targetAccountId);
 
   const setArgs: Record<string, unknown> = {
@@ -109,6 +135,7 @@ export async function createSieveScript(t: JmapTransport, name: string, content:
 
 export async function updateSieveScript(t: JmapTransport, scriptId: string, content: string, activate?: boolean, accountId?: string): Promise<void> {
   const targetAccountId = accountId || t.accountFor(SIEVE_CAPABILITY);
+  invalidateSieveScriptsCache(t, targetAccountId);
   const blobId = await uploadSieveBlob(t, content, targetAccountId);
 
   const setArgs: Record<string, unknown> = {
@@ -137,9 +164,11 @@ export async function updateSieveScript(t: JmapTransport, scriptId: string, cont
 }
 
 export async function deleteSieveScript(t: JmapTransport, scriptId: string, accountId?: string): Promise<void> {
+  const targetAccountId = accountId || t.accountFor(SIEVE_CAPABILITY);
+  invalidateSieveScriptsCache(t, targetAccountId);
   const response = await t.request([
     ["SieveScript/set", {
-      accountId: accountId || t.accountFor(SIEVE_CAPABILITY),
+      accountId: targetAccountId,
       destroy: [scriptId]
     }, "0"]
   ], [...SIEVE_USING]);
@@ -168,9 +197,11 @@ export async function deactivateSieveScript(t: JmapTransport, accountId?: string
 
 /** A SieveScript/set made only of the activation request argument `change`. */
 async function setActiveSieveScript(t: JmapTransport, change: Record<string, unknown>, accountId: string | undefined, failure: string): Promise<void> {
+  const targetAccountId = accountId || t.accountFor(SIEVE_CAPABILITY);
+  invalidateSieveScriptsCache(t, targetAccountId);
   const response = await t.request([
     ["SieveScript/set", {
-      accountId: accountId || t.accountFor(SIEVE_CAPABILITY),
+      accountId: targetAccountId,
       ...change,
     }, "0"]
   ], [...SIEVE_USING]);

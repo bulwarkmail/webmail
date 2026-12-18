@@ -12,7 +12,9 @@ import { jmapError } from "./core/errors";
 import type { ClientHost } from "./client-host";
 import * as mail from "./core/mail";
 import { scopedId } from "./scoped-ids";
-import { type JmapResponse } from "./core/protocol";
+import { type JmapResponse, MAIL_CAPABILITY, usingCapabilities } from "./core/protocol";
+import { QUOTA_CAPABILITY, type JmapQuota } from "./core/quota";
+import { toStorageQuota, type StorageQuota } from "@/lib/quota";
 import { answerAt, answerFor, resultOf } from "./core/calls";
 import { stalwartChangeId } from "./stalwart-state";
 import { getOfflineHooks } from "./offline-hooks";
@@ -100,7 +102,9 @@ export class MailboxSteps {
    * remembers those states so a later push can be resolved with
    * Mailbox/changes (delta) instead of re-fetching every folder tree.
    */
-  async getAllMailboxesWithState(): Promise<{ mailboxes: Mailbox[]; states: Record<string, string> }> {
+  async getAllMailboxesWithState(
+    options?: { includeQuota?: boolean },
+  ): Promise<{ mailboxes: Mailbox[]; states: Record<string, string>; quota?: StorageQuota | null }> {
     try {
       const allMailboxes: Mailbox[] = [];
       const states: Record<string, string> = {};
@@ -112,19 +116,42 @@ export class MailboxSteps {
 
       let fetchFailed = false;
       let paginationFailed = false;
+      let quotaResult: StorageQuota | null | undefined;
+      const carryQuota = Boolean(options?.includeQuota && this.c.api.supportsQuota() && !this.c.offlineOnly);
 
       // One Mailbox/get per account, packed maxCallsInRequest to a request and
       // a few requests in flight at once. One request per account, one after
       // the other, made the folder tree wait N round trips: ~14 s for 300
       // shared accounts behind a proxy (#1409). Half of maxConcurrentRequests
       // leaves room for the message list and push requests that run at login.
-      const batches = batched(accountIds, itemsPerRequest(this.c.api.getMaxCallsInRequest(), 1));
+      const maxCalls = this.c.api.getMaxCallsInRequest();
+      const batches = batched(accountIds, itemsPerRequest(maxCalls, 1));
       const perAccount: Mailbox[][] = accountIds.map(() => []);
 
       const fetchBatch = async (batch: string[], offset: number) => {
+        const calls: Call[] = batch.map((accountId, i): Call => call("Mailbox/get",
+          { accountId, properties: mail.MAILBOX_PROPERTIES }, String(i)));
+        const withQuotaHere = carryQuota && offset === 0 && calls.length < maxCalls;
+        if (withQuotaHere) {
+          calls.push(call("Quota/get", { accountId: this.c.accountId }, "q"));
+        }
         try {
-          const response = await sendBatch(this.c.transport, batch.map((accountId, i): Call => call("Mailbox/get",
-            { accountId, properties: mail.MAILBOX_PROPERTIES }, String(i))), undefined, { skipOfflineRecord: true });
+          const response = await sendBatch(
+            this.c.transport,
+            calls,
+            withQuotaHere ? usingCapabilities(QUOTA_CAPABILITY, MAIL_CAPABILITY) : undefined,
+            { skipOfflineRecord: true },
+          );
+          if (withQuotaHere) {
+            const qMatch = answerFor(response, "q");
+            if (qMatch?.[0] === "Quota/get") {
+              getOfflineHooks()?.record(this.c.api,
+                [call("Quota/get", { accountId: this.c.accountId })],
+                { methodResponses: [["Quota/get", qMatch[1], "0"]] },
+              );
+              quotaResult = toStorageQuota((qMatch[1]?.list || []) as JmapQuota[]);
+            }
+          }
 
           for (const [i, accountId] of batch.entries()) {
             let match = answerFor(response, String(i));
@@ -196,7 +223,11 @@ export class MailboxSteps {
         throw new Error('Failed to fetch mailboxes for all accounts');
       }
 
-      return { mailboxes: allMailboxes, states };
+      return {
+        mailboxes: allMailboxes,
+        states,
+        ...(quotaResult !== undefined ? { quota: quotaResult } : {}),
+      };
     } catch (error) {
       // No placeholder fallback (see getMailboxes): the caller keeps its
       // current list rather than showing a folder tree the server never sent.

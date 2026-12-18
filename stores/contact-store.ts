@@ -514,6 +514,10 @@ export function principalsToDirectory(principals: Principal[]): DirectoryEntry[]
 let recentRecipientsLoading: Promise<void> | null = null;
 /** Shared Sent folders (`accountId:mailboxId`) read or being read this session. */
 const sharedRecentRecipientsRead = new Set<string>();
+/** In-flight and resolved own address books per client, shared with loadTrustedSendersBook. */
+const ADDRESS_BOOKS_REUSE_TTL_MS = 10_000;
+const inFlightAddressBooks = new WeakMap<object, Promise<AddressBook[]>>();
+const resolvedOwnAddressBooks = new WeakMap<object, { at: number; books: AddressBook[] }>();
 
 export const useContactStore = create<ContactStore>()(
   persist(
@@ -668,7 +672,7 @@ export const useContactStore = create<ContactStore>()(
         const seq = ++contactsLoadSeq;
         set({ isLoading: true, error: null });
         try {
-          const contacts = await client.getAllContacts(options);
+          const contacts = await client.getAllContacts({ ...options, batch: true });
           if (currentStoreEpoch() !== epoch || seq !== contactsLoadSeq) return;
           set({ contacts, isLoading: false, contactsLoaded: true });
         } catch (error) {
@@ -723,7 +727,12 @@ export const useContactStore = create<ContactStore>()(
         const epoch = currentStoreEpoch();
         const seq = ++addressBooksLoadSeq;
         try {
-          const addressBooks = await client.getAllAddressBooks(options);
+          const pending = client.getAllAddressBooks(options);
+          inFlightAddressBooks.set(client, pending);
+          const addressBooks = await pending.finally(() => {
+            if (inFlightAddressBooks.get(client) === pending) inFlightAddressBooks.delete(client);
+          });
+          resolvedOwnAddressBooks.set(client, { at: Date.now(), books: addressBooks.filter((b) => !b.isShared) });
           if (currentStoreEpoch() !== epoch || seq !== addressBooksLoadSeq) return;
           set({ addressBooks });
         } catch (error) {
@@ -745,7 +754,7 @@ export const useContactStore = create<ContactStore>()(
           const results = await Promise.all(
             accounts.map(async ({ client, localAccountId }) => {
               try {
-                const list = await client.getAllContacts();
+                const list = await client.getAllContacts({ batch: true });
                 return prefixContactsWithLocalAccount(list, localAccountId);
               } catch (error) {
                 debug.error(`Failed to fetch contacts for account ${localAccountId}:`, error);
@@ -1579,7 +1588,9 @@ export const useContactStore = create<ContactStore>()(
             // compose autocomplete can suggest them (OWA-style). getEmails sorts
             // receivedAt desc, so keeping the first occurrence per address yields
             // the most recent one plus its display name.
-            const { emails } = await client.getEmails(sentMailboxId, undefined, 300, 0);
+            const emails = client.getSentRecipients
+              ? await client.getSentRecipients(sentMailboxId, undefined, 300)
+              : (await client.getEmails(sentMailboxId, undefined, 300, 0)).emails;
             const recipients = recipientsOf(emails);
             set({ recentRecipients: recipients, recentRecipientsLoaded: true });
             debug.log('contacts', 'Loaded', recipients.length, 'recent recipients from Sent');
@@ -1599,7 +1610,9 @@ export const useContactStore = create<ContactStore>()(
           if (!accountId || !mailboxId || sharedRecentRecipientsRead.has(key)) continue;
           sharedRecentRecipientsRead.add(key);
           try {
-            const { emails } = await client.getEmails(mailboxId, accountId, 300, 0);
+            const emails = client.getSentRecipients
+              ? await client.getSentRecipients(mailboxId, accountId, 300)
+              : (await client.getEmails(mailboxId, accountId, 300, 0)).emails;
             if (currentStoreEpoch() !== epoch) return;
             const recipients = recipientsOf(emails);
             set((state) => ({ sharedRecentRecipients: { ...state.sharedRecentRecipients, [accountId]: recipients } }));
@@ -1707,22 +1720,43 @@ export const useContactStore = create<ContactStore>()(
         trustedSendersLoadPromise = (async () => {
           try {
             debug.log('contacts', 'Loading trusted senders address book');
-            // Must throw rather than yield [] on failure: treating a failed
-            // fetch as "no book yet" minted a duplicate on every hiccup (#730).
-            const books = await client.getAddressBooks({ throwOnError: true });
+            // Reuse addressBooks fetched for this client (in-flight or already
+            // resolved in this session) to avoid a second AddressBook/get on boot.
+            // Only throws / falls back when fetchAddressBooks failed or didn't run (#730).
+            const cachedBooks = resolvedOwnAddressBooks.get(client);
+            let books = cachedBooks && Date.now() - cachedBooks.at < ADDRESS_BOOKS_REUSE_TTL_MS
+              ? cachedBooks.books
+              : undefined;
+            if (!books) {
+              const pendingBooks = inFlightAddressBooks.get(client);
+              if (pendingBooks) {
+                try {
+                  books = (await pendingBooks).filter((b) => !b.isShared);
+                } catch {
+                  // Fall back to explicit primary fetch so failures surface cleanly (#730).
+                }
+              }
+            }
+            if (!books) {
+              books = await client.getAddressBooks({ throwOnError: true });
+            }
             // Sort so every client picks the same book when duplicates exist.
             const matches = books
               .filter(b => b.name === TRUSTED_SENDERS_BOOK_NAME)
               .sort((a, b) => a.id.localeCompare(b.id));
 
             let book = matches[0];
+            let created = false;
             if (!book) {
               debug.log('contacts', 'Creating new trusted senders address book');
               book = await client.createAddressBook(TRUSTED_SENDERS_BOOK_NAME);
+              created = true;
             }
             const bookId = book.id;
             debug.log('contacts', 'Trusted senders book id:', bookId);
-            const contacts = await client.getContacts(bookId, { throwOnError: true });
+            const contacts = created
+              ? []
+              : await client.getContacts(bookId, { throwOnError: true, batch: true });
             debug.log('contacts', 'Loaded', contacts.length, 'trusted sender contacts');
             let emails = collectContactEmails(contacts);
 

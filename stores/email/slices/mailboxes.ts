@@ -19,6 +19,7 @@ import { patchViewedFolders } from "@/stores/email/counters";
 import { emptyFolderMovesToTrash, findTrashMailbox } from "@/stores/email/deletes";
 import { captureEmailListView } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
+import { seedUnifiedMailboxes } from "@/stores/email/account-clients";
 import { isClientOnScreen, loginClient, mailboxesInView, resolveActionClient, resolveActionMailboxes, resolveMailboxAccountTarget, resolveMailboxMutationContext, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
 import { setKeyword, withRowKeywords } from "@/stores/email/row-patches";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID } from "@/stores/email/scheduled";
@@ -285,7 +286,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     }),
 
     // JMAP operations
-    fetchMailboxes: (client) => coalesceRefresh(client, 'mailboxes', async () => {
+    fetchMailboxes: (client, options) => coalesceRefresh(client, 'mailboxes', async () => {
       // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
       if (!isClientOnScreen(client)) return;
       // An account switch while this is in flight empties the stores for the
@@ -301,9 +302,14 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       try {
         // With their states, so a later Mailbox push can be resolved as a
         // delta (applyMailboxDelta) instead of this full refetch.
-        const fetched = await client.getAllMailboxesWithState();
+        const fetched = options?.includeQuota
+          ? await client.getAllMailboxesWithState({ includeQuota: true })
+          : await client.getAllMailboxesWithState();
         if (stale()) return;
         const mailboxes = fetched.mailboxes;
+        if ('quota' in fetched && fetched.quota !== undefined) {
+          options?.onQuotaResolved?.();
+        }
 
         // Guard against a transient fetch returning an empty list (e.g. a server
         // concurrent-request limit hit during a burst of deletes). Replacing a
@@ -353,10 +359,14 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         const scopePatch = (scopeGone || scopeWasDefault) && scope !== nextDefault
           ? { searchMailboxId: nextDefault }
           : {};
+        const quotaPatch = options?.includeQuota && 'quota' in fetched && fetched.quota !== undefined
+          ? { quota: fetched.quota }
+          : {};
+        seedUnifiedMailboxes(client, mailboxes);
         if (!selectionValid) {
-          set({ mailboxes, selectedMailbox: nextSelected, ...scopePatch, ...loadingPatch });
+          set({ mailboxes, selectedMailbox: nextSelected, ...scopePatch, ...loadingPatch, ...quotaPatch });
         } else {
-          set({ mailboxes, ...scopePatch, ...loadingPatch });
+          set({ mailboxes, ...scopePatch, ...loadingPatch, ...quotaPatch });
         }
       } catch (error) {
         if (stale()) return;

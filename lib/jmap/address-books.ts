@@ -154,17 +154,22 @@ export class AddressBookSteps {
     accountId: string,
     filter?: Record<string, unknown>,
     transport = this.c.transport,
+    batch = false,
   ): Promise<ContactCard[]> {
+    if (batch) {
+      const cards = await contacts.queryAndGetContactCards(transport, accountId, filter);
+      return cards.map((card) => contactFromWire(card as unknown as ContactCard));
+    }
     const ids = await contacts.queryContactCardIds(transport, accountId, filter);
     if (ids.length === 0) return [];
     const cards = await contacts.getContactCards(transport, accountId, ids);
     return cards.map((card) => contactFromWire(card as unknown as ContactCard));
   }
-  async getContacts(addressBookId?: string, options?: { throwOnError?: boolean }): Promise<ContactCard[]> {
+  async getContacts(addressBookId?: string, options?: { throwOnError?: boolean; batch?: boolean }): Promise<ContactCard[]> {
     try {
       const accountId = this.c.api.getContactsAccountId();
       const filter = addressBookId ? { inAddressBook: addressBookId } : undefined;
-      return await this.#fetchPaginatedContacts(accountId, filter);
+      return await this.#fetchPaginatedContacts(accountId, filter, this.c.transport, options?.batch);
     } catch (error) {
       console.error('Failed to get contacts:', error);
       if (options?.throwOnError) throw error;
@@ -175,7 +180,7 @@ export class AddressBookSteps {
    * Throws PartialAccountsError when an account couldn't answer, with what the
    * others gave, so a failure doesn't read as that account having no cards.
    */
-  async getAllContacts(options?: { background?: boolean }): Promise<ContactCard[]> {
+  async getAllContacts(options?: { background?: boolean; batch?: boolean }): Promise<ContactCard[]> {
     const transport = options?.background ? this.c.backgroundTransport : this.c.transport;
     const failed: string[] = [];
     let failure: unknown;
@@ -190,7 +195,7 @@ export class AddressBookSteps {
         const account = this.c.accounts[accountId];
 
         try {
-          const rawContacts = await this.#fetchPaginatedContacts(accountId, undefined, transport);
+          const rawContacts = await this.#fetchPaginatedContacts(accountId, undefined, transport, options?.batch);
           const contacts = rawContacts.map((contact) => ({
             ...contact,
             id: isPrimary ? contact.id : scopedId(accountId, contact.id),

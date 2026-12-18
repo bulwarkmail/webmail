@@ -28,8 +28,8 @@ export function useSharedSentRecipients(client: IJMAPClient | null, mailboxes: M
     if (!client || !enabled || !foldersKey) return;
     const run = () => {
       void (async () => {
-        if (sentMailboxId) await loadRecentRecipients(client, sentMailboxId);
-        await loadSharedRecentRecipients(client, parseSharedSentFoldersKey(foldersKey));
+        if (sentMailboxId) await loadRecentRecipients?.(client, sentMailboxId);
+        await loadSharedRecentRecipients?.(client, parseSharedSentFoldersKey(foldersKey));
       })();
     };
     if (typeof window.requestIdleCallback === 'function') {

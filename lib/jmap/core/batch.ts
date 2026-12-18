@@ -7,6 +7,7 @@ import type { JmapAddressBook } from './contacts';
 import type { JmapFileNode } from './files';
 import type { SieveScript } from './sieve';
 import type { JmapShareNotification } from './notifications';
+import type { JmapQuota } from './quota';
 import type { JmapIdentity } from './identities';
 import type { JmapEmail, JmapMailbox, JmapThread, ParseResult } from './mail';
 import type { JmapEmailSubmission } from './submission';
@@ -28,6 +29,7 @@ interface Objects {
   Keyword: { id: string; name: string; color?: string | null; total?: number; unread?: number };
   Mailbox: JmapMailbox;
   ParticipantIdentity: JmapCalendarParticipantIdentity;
+  Quota: JmapQuota;
   SearchSnippet: { emailId: string; subject: string | null; preview: string | null };
   ShareNotification: JmapShareNotification;
   Thread: JmapThread;
@@ -42,7 +44,7 @@ interface SpecialResults {
   'Email/import': SetResult<JmapEmail>;
 }
 
-export type SetMethod = `${Exclude<keyof Objects, 'Blob' | 'Thread' | 'SearchSnippet' | 'Keyword'>}/set`;
+export type SetMethod = `${Exclude<keyof Objects, 'Blob' | 'Thread' | 'SearchSnippet' | 'Keyword' | 'Quota'>}/set`;
 export type Method = `${keyof Objects}/get` | `${'Email' | 'CalendarEvent' | 'CalendarEventNotification' | 'EmailSubmission' | 'ShareNotification' | 'Mailbox' | 'FileNode' | 'x:ArchivedItem'}/query` | SetMethod | keyof SpecialResults;
 
 export type ResultOf<M extends Method> =

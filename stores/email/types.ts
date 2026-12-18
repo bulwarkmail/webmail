@@ -353,7 +353,7 @@ export interface EmailStore {
   clearSelection: () => void;
 
   // JMAP operations
-  fetchMailboxes: (client: IJMAPClient) => Promise<void>;
+  fetchMailboxes: (client: IJMAPClient, options?: { includeQuota?: boolean; onQuotaResolved?: () => void }) => Promise<void>;
   fetchEmails: (client: IJMAPClient, mailboxId?: string, opts?: { background?: boolean }) => Promise<void>;
   // Eager post-login bootstrap: fires mailboxes/quota/emails so the round-trips
   // overlap with Next's soft-nav + home-page hydration. Safe to call multiple
@@ -644,7 +644,7 @@ export interface EmailStore {
   rescheduleScheduledEmail: (client: IJMAPClient, submissionId: string, emailId: string, identityId: string, delayedUntil: string, accountId?: string) => Promise<SendEmailResult>;
   cancelUndoSend: (client: IJMAPClient, pending: PendingUndoSend) => Promise<Email | null>;
   clearPendingUndoSend: () => void;
-  refreshScheduledMetadata: (client: IJMAPClient) => Promise<void>;
+  refreshScheduledMetadata: (client: IJMAPClient, options?: { skipPrune?: boolean }) => Promise<void>;
   setScheduledView: (isScheduledView: boolean, accountScope?: string | null) => void;
 
   // Mock data for demo

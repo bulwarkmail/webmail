@@ -712,6 +712,31 @@ export class MailListSteps {
     if (name !== "Email/get" || !result) throw new Error(methodErrorMessage(response, `Email/query for the responses to ${messageId} failed`));
     return (result.list ?? []) as Email[];
   }
+  /**
+   * Lightweight Sent-folder read for compose recipient autocomplete: fetches
+   * only `id`, `to`, `cc`, and `receivedAt`, without `Thread/get` or draft
+   * thread lookups so opening compose/search costs one small round trip.
+   */
+  async getSentRecipients(mailboxId: string, accountId?: string, limit: number = 300): Promise<Email[]> {
+    const targetAccountId = accountId || this.c.accountId;
+    const response = await sendBatch(this.c.transport, [
+      call("Email/query", {
+        accountId: targetAccountId,
+        filter: { inMailbox: mailboxId },
+        sort: [{ property: "receivedAt", isAscending: false }],
+        limit,
+        position: 0,
+      }),
+      call("Email/get", {
+        accountId: targetAccountId,
+        "#ids": { resultOf: "0", name: "Email/query", path: "/ids" },
+        properties: ["id", "to", "cc", "receivedAt"],
+      }, "1"),
+    ], undefined, { background: true });
+    const getResponse = resultOf(answerAt(response, 1), "Email/get");
+    if (!getResponse) throw new Error(methodErrorMessage(response, 'Failed to get sent recipients'));
+    return (getResponse.list || []) as Email[];
+  }
   async searchSentRecipients(query: string, sentMailboxId: string, accountId?: string, limit: number = 60): Promise<Array<{ name: string; email: string }>> {
     const q = query.trim();
     if (!q || !sentMailboxId) return [];

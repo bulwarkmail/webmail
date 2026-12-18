@@ -92,6 +92,55 @@ export abstract class PushConnection extends SessionConnection {
     'SieveScript/get': 'SieveScript',
   };
 
+  protected static readonly PASSIVE_STATE_TYPE_MAP: Record<string, string> = {
+    'Mailbox/get': 'Mailbox',
+    'Mailbox/set': 'Mailbox',
+    'Mailbox/changes': 'Mailbox',
+    'Email/get': 'Email',
+    'Email/set': 'Email',
+    'Email/changes': 'Email',
+    'Thread/get': 'Thread',
+    'Thread/changes': 'Thread',
+    'Calendar/get': 'Calendar',
+    'Calendar/set': 'Calendar',
+    'Calendar/changes': 'Calendar',
+    'CalendarEvent/get': 'CalendarEvent',
+    'CalendarEvent/set': 'CalendarEvent',
+    'CalendarEvent/changes': 'CalendarEvent',
+    'SieveScript/get': 'SieveScript',
+    'SieveScript/set': 'SieveScript',
+    'EmailSubmission/get': 'EmailSubmission',
+    'EmailSubmission/set': 'EmailSubmission',
+    'EmailSubmission/changes': 'EmailSubmission',
+  };
+
+  /** True once connectSSE has established at least one stream in this push session. */
+  protected sseHasConnected = false;
+
+  /**
+   * Passively captures collection state tokens returned by ordinary JMAP
+   * requests so initial SSE connect can skip a duplicate state-poll round trip
+   * and cached views can check whether Email state moved on SSE.
+   */
+  protected recordStatesFromResponses(methodResponses: JmapMethodResponse[]): void {
+    for (const [method, result] of methodResponses) {
+      const stateKey = PushConnection.PASSIVE_STATE_TYPE_MAP[method];
+      if (!stateKey || !result || typeof result !== 'object') continue;
+      const r = result as { accountId?: unknown; state?: unknown; newState?: unknown };
+      const state = typeof r.newState === 'string' && r.newState
+        ? r.newState
+        : typeof r.state === 'string' && r.state
+          ? r.state
+          : undefined;
+      if (!state) continue;
+      const accountId = typeof r.accountId === 'string' && r.accountId ? r.accountId : this.accountId;
+      if (accountId) this.pollingStates[`${accountId}:${stateKey}`] = state;
+      if (this.accountId && (stateKey === 'Calendar' || stateKey === 'CalendarEvent' || stateKey === 'SieveScript')) {
+        this.pollingStates[`${this.accountId}:${stateKey}`] = state;
+      }
+    }
+  }
+
   protected static readonly POLLING_INTERVAL = 3_000;
 
   // Shared/secondary accounts get no SSE push (Stalwart pushes the primary
@@ -228,11 +277,20 @@ export abstract class PushConnection extends SessionConnection {
         this.pollingInterval = null;
       }
       this.readSSEStream(response.body, controller);
-      // A reopened stream does not replay missed events. Reuse the guarded,
-      // bounded state poll once per successful connection, without awaiting it.
-      // The first connection of a push session has no baseline yet, so this
-      // only primes it; later reconnects report what changed in between.
-      void this.checkForStateChanges();
+      // A reopened stream does not replay missed events, so check what moved
+      // while disconnected. On the very first connect of a session, skip the
+      // catch-up poll when passive response tracking already recorded the
+      // primary Mailbox and Email baselines from the startup fetch.
+      const hadFirstConnect = this.sseHasConnected;
+      this.sseHasConnected = true;
+      const hasPrimaryBaseline = Boolean(
+        this.accountId
+        && (this.pollingStates[`${this.accountId}:Mailbox`] !== undefined
+          || this.pollingStates[`${this.accountId}:Email`] !== undefined),
+      );
+      if (hadFirstConnect || !hasPrimaryBaseline) {
+        void this.checkForStateChanges();
+      }
     }).catch((error) => {
       // Intentional close, not a failure - no polling fallback.
       if (controller.signal.aborted) return;
@@ -563,6 +621,7 @@ export abstract class PushConnection extends SessionConnection {
     this.stateChangeCallback = null;
     this.pollingStates = {};
     this.reportedStates = {};
+    this.sseHasConnected = false;
   }
 
   protected startSSEPingMonitor(): void {
@@ -662,10 +721,12 @@ export abstract class PushConnection extends SessionConnection {
     const stateChangeCallback = this.stateChangeCallback;
     const pollingStates = this.pollingStates;
     const reportedStates = this.reportedStates;
+    const sseHasConnected = this.sseHasConnected;
     this.closePushNotifications();
     this.stateChangeCallback = stateChangeCallback;
     this.pollingStates = { ...pollingStates };
     this.reportedStates = { ...reportedStates };
+    this.sseHasConnected = sseHasConnected;
 
     // Schedule clearing the rate-limit flag and notifying listeners.
     this.rateLimitTimeout = setTimeout(() => {

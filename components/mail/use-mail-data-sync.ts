@@ -99,7 +99,7 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
           if (inFlight !== 'done') await inFlight.catch(() => {});
           if (cancelled) return;
           if (useEmailStore.getState().mailboxes.length > 0) {
-            void refreshScheduledMetadata(client);
+            void refreshScheduledMetadata(client, { skipPrune: true });
             setInitialMailLoadDone(true);
             return;
           }
@@ -129,7 +129,7 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
         // Scheduled-send metadata only annotates rows and re-annotates the
         // live list when it lands, so it must not gate the first mail fetch
         // with its own serial round trips.
-        void refreshScheduledMetadata(client);
+        void refreshScheduledMetadata(client, { skipPrune: true });
 
         // Fetch emails for the selected mailbox. If the list is already
         // populated (an account switch

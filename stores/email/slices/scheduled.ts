@@ -1,3 +1,4 @@
+import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { isClientOnScreen } from "@/stores/email/routing";
 import { setForThisLogin } from "@/stores/email/list-requests";
 import { RescheduleDroppedError, RescheduleRestoredError } from "@/lib/jmap/reschedule-error";
@@ -179,17 +180,20 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       }
     },
 
-    refreshScheduledMetadata: async (client) => {
+    refreshScheduledMetadata: (client, options) => {
       // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
-      if (!isClientOnScreen(client)) return;
-      // The answer is about this login: after an account switch it touches nothing.
-      const setHere = setForThisLogin(set);
+      if (!isClientOnScreen(client)) return Promise.resolve();
       // This runs at startup, after scheduled sends and undo, and whenever
       // EmailSubmission state changes - the moments submission records pile up
-      // or turn prunable. The client throttles the prune per account; the list
-      // doesn't depend on it, so it isn't awaited.
-      void client.pruneEmailSubmissions();
-      try {
+      // or turn prunable. Skip on initial mail mount so cold start doesn't
+      // fire extra EmailSubmission/query+get round trips; subsequent sends and
+      // submission pushes still prune.
+      if (!options?.skipPrune) void client.pruneEmailSubmissions();
+      return coalesceRefresh(client, 'scheduledMetadata', async () => {
+        if (!isClientOnScreen(client)) return;
+        // The answer is about this login: after an account switch it touches nothing.
+        const setHere = setForThisLogin(set);
+        try {
         const emailsPerPage = useSettingsStore.getState().emailsPerPage;
         const allEmails: ScheduledEmail[] = [];
         let position = 0;
@@ -225,6 +229,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       } catch (error) {
         console.error('Failed to refresh scheduled metadata:', error);
       }
+      });
     },
 
     cancelScheduledEmail: async (client, submissionId, emailId) => {
