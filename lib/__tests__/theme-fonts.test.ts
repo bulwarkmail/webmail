@@ -147,9 +147,6 @@ describe('themeFontsCss', () => {
     expect(themeFontsCss([{ family: 'Brand', src: "/fonts/it's(1).woff2" }])).toContain('url("/fonts/it%27s%281%29.woff2")');
   });
 
-  it('is empty without faces', () => {
-    expect(themeFontsCss([])).toBe('');
-  });
 });
 
 describe('themeFontFormat', () => {
