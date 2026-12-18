@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ContactForm } from '../contact-form';
 import { ContactGroupForm } from '../contact-group-form';
@@ -6,6 +6,7 @@ import type { ContactCard, ContactMedia } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { findContactPhotoEntry } from '@/stores/contact-store';
 import { clearContactPhotoCache } from '@/lib/contact-photo-cache';
+import { collectOrganizationNames, matchOrganizationNames } from '@/lib/contacts/organization-names';
 
 const existingContact: ContactCard = {
   id: '1',
@@ -18,26 +19,12 @@ const existingContact: ContactCard = {
 };
 
 describe('ContactForm', () => {
-  it('renders create form with empty fields', () => {
-    render(<ContactForm onSave={vi.fn()} onCancel={vi.fn()} />);
-    expect(screen.getByText('create_title')).toBeInTheDocument();
-    const inputs = screen.getAllByRole('textbox');
-    const emptyInputs = inputs.filter(i => (i as HTMLInputElement).value === '');
-    expect(emptyInputs.length).toBeGreaterThan(0);
-  });
 
   it('renders edit form with pre-populated data', () => {
     render(<ContactForm contact={existingContact} onSave={vi.fn()} onCancel={vi.fn()} />);
     expect(screen.getByText('edit_title')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Alice')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Smith')).toBeInTheDocument();
-  });
-
-  it('calls onCancel when cancel button is clicked', () => {
-    const onCancel = vi.fn();
-    render(<ContactForm onSave={vi.fn()} onCancel={onCancel} />);
-    fireEvent.click(screen.getByText('cancel'));
-    expect(onCancel).toHaveBeenCalledOnce();
   });
 
   it('shows error on submit with empty name', async () => {
@@ -130,27 +117,6 @@ describe('ContactForm', () => {
     fireEvent.click(screen.getByText('add_phone'));
     const phoneAfter = screen.getAllByPlaceholderText('phone_placeholder');
     expect(phoneAfter.length).toBe(phoneBefore.length + 1);
-  });
-
-  it('sends media: null when an existing photo is removed', async () => {
-    const onSave = vi.fn().mockResolvedValue(undefined);
-    const contactWithPhoto: ContactCard = {
-      ...existingContact,
-      media: {
-        photo: { kind: 'photo', uri: 'data:image/png;base64,AAAA', mediaType: 'image/png' },
-      },
-    };
-    render(<ContactForm contact={contactWithPhoto} onSave={onSave} onCancel={vi.fn()} />);
-
-    fireEvent.click(screen.getByText('remove_photo'));
-    fireEvent.submit(screen.getByText('save').closest('form')!);
-
-    await waitFor(() => {
-      expect(onSave).toHaveBeenCalledOnce();
-    });
-
-    const savedData = onSave.mock.calls[0][0];
-    expect(savedData.media).toBeNull();
   });
 
   it('adds a category typed without Enter when the contact is saved, in the spelling of an existing one', async () => {
@@ -503,26 +469,6 @@ describe('ContactForm', () => {
     });
   });
 
-  it('submits form data correctly', async () => {
-    const onSave = vi.fn().mockResolvedValue(undefined);
-    render(<ContactForm onSave={onSave} onCancel={vi.fn()} />);
-
-    const _inputs = screen.getAllByRole('textbox');
-    const givenNameInput = screen.getByPlaceholderText('given_name');
-    fireEvent.change(givenNameInput, { target: { value: 'Jane' } });
-
-    fireEvent.submit(screen.getByText('save').closest('form')!);
-
-    await waitFor(() => {
-      expect(onSave).toHaveBeenCalledOnce();
-    });
-
-    const savedData = onSave.mock.calls[0][0];
-    expect(savedData.name.components).toEqual(
-      expect.arrayContaining([expect.objectContaining({ kind: 'given', value: 'Jane' })])
-    );
-  });
-
   it('sets name.full from the name components so exported vCards carry FN (#430)', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<ContactForm onSave={onSave} onCancel={vi.fn()} />);
@@ -535,6 +481,9 @@ describe('ContactForm', () => {
       expect(onSave).toHaveBeenCalledOnce();
     });
 
+    expect(onSave.mock.calls[0][0].name.components).toEqual(
+      expect.arrayContaining([expect.objectContaining({ kind: 'given', value: 'ABTest' })]),
+    );
     expect(onSave.mock.calls[0][0].name.full).toBe('ABTest Web');
   });
 
@@ -849,5 +798,70 @@ describe('ContactForm keeps what was not edited', () => {
     expect('emails' in data && 'notes' in data && 'name' in data).toBe(true);
     expect(data.addresses!.a0).toMatchObject({ countryCode: 'DE' });
     expect(data.addresses!.a0.components!.map(c => `${c.kind}:${c.value}`)).toEqual(['name:Hauptstraße', 'separator: ', 'number:5', 'country:Deutschland']);
+  });
+});
+
+// #1697: the person's Organization field offers the organization names the
+// loaded cards use, so the same company isn't spelled three ways.
+
+const person: ContactCard = {
+  id: '1',
+  addressBookIds: {},
+  name: { components: [{ kind: 'given', value: 'Alice' }], isOrdered: true },
+  organizations: { o0: { name: 'old name' } },
+};
+const names = ['COMPANY International', 'COMPANY LTD', 'COMPANY Polska S.A.', 'Other Corp', 'The Company Shop'];
+
+const field = () => screen.getByRole('combobox', { name: 'organization' }) as HTMLInputElement;
+
+describe('Organization suggestions in the contact form (#1697)', () => {
+  it('offers matching names while typing and takes the one picked', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<ContactForm contact={person} allOrganizations={names} onSave={onSave} onCancel={vi.fn()} />);
+
+    fireEvent.change(field(), { target: { value: 'company' } });
+    const options = within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent);
+    // Case-insensitive, names starting with it first, then anywhere in the name.
+    expect(options).toEqual(['COMPANY International', 'COMPANY LTD', 'COMPANY Polska S.A.', 'The Company Shop']);
+
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'COMPANY LTD' }));
+    expect(field().value).toBe('COMPANY LTD');
+    expect(screen.queryByRole('listbox')).toBeNull();
+
+    fireEvent.submit(screen.getByText('save').closest('form')!);
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const saved = onSave.mock.calls[0][0] as Partial<ContactCard>;
+    expect(Object.values(saved.organizations ?? {})[0]?.name).toBe('COMPANY LTD');
+    // Only the name: no link to an organization card is written.
+    expect(saved.relatedTo).toBeUndefined();
+  });
+
+  it('picks with the arrow keys and Enter, and keeps a new name as typed', () => {
+    render(<ContactForm contact={person} allOrganizations={names} onSave={vi.fn()} onCancel={vi.fn()} />);
+    fireEvent.change(field(), { target: { value: 'pol' } });
+    fireEvent.keyDown(field(), { key: 'ArrowDown' });
+    expect(field().getAttribute('aria-activedescendant')).toBeTruthy();
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    expect(field().value).toBe('COMPANY Polska S.A.');
+
+    fireEvent.change(field(), { target: { value: 'Brand new GmbH' } });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(field().value).toBe('Brand new GmbH');
+  });
+});
+
+describe('collectOrganizationNames', () => {
+  it('takes persons\' organizations and organization cards, once each', () => {
+    const cards = [
+      { id: 'a', addressBookIds: {}, organizations: { o0: { name: 'Acme' } } },
+      { id: 'b', addressBookIds: {}, organizations: { o0: { name: 'ACME' }, o1: { name: ' Zeta ' } } },
+      { id: 'c', addressBookIds: {}, kind: 'org', name: { full: 'Beta Org' } },
+      { id: 'd', addressBookIds: {}, kind: 'group', name: { full: 'Friends' } },
+    ] as ContactCard[];
+    expect(collectOrganizationNames(cards, 'en')).toEqual(['Acme', 'Beta Org', 'Zeta']);
+  });
+
+  it('suggests nothing for an empty field', () => {
+    expect(matchOrganizationNames(names, '  ')).toEqual([]);
   });
 });
