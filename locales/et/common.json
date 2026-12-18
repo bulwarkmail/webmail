@@ -51,6 +51,7 @@
   },
   "booking_pages": {
     "title": "Broneerimislehed",
+    "turn_on": "Lülita broneerimislehed sisse",
     "error_times": "Kontrolli aegu. Iga aeg peab olema ainulaadne, pärast etteteatamisaega ja aasta jooksul.",
     "error_changed": "See taotlus või leht on muutunud. Värskenda enne jätkamist.",
     "error_unavailable": "Broneerimislehed pole saadaval. Kontrolli oma kontot ja ühendust.",
@@ -97,6 +98,7 @@
   },
   "meeting_polls": {
     "title": "Koosolekuküsitlused",
+    "turn_on": "Lülita koosolekuküsitlused sisse",
     "error_search": "Enne otsimist sisesta külalised, kestus ja tulevane hääletustähtaeg.",
     "rate_limited": "Saadavuse päringute piirang on täis. Proovi hiljem uuesti.",
     "availability_unavailable": "Saadavust ei õnnestunud kontrollida.",
@@ -9065,6 +9067,7 @@
           "servers": "JMAP-serverid",
           "wopi": "Dokumentide muutmine",
           "bimi": "Brändilogod",
+          "scheduling": "Ajaplaneerimine",
           "sender-check": "Saatja kontroll",
           "logging": "Logimine",
           "sync": "Seadete sünkroonimine"

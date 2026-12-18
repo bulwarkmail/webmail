@@ -51,6 +51,7 @@
   },
   "booking_pages": {
     "title": "Pàgines de reserva",
+    "turn_on": "Activa les pàgines de reserva",
     "error_times": "Revisa els horaris. Cadascun ha de ser únic, posterior al termini d’avís i dins d’un any.",
     "error_changed": "Aquesta sol·licitud o pàgina ha canviat. Actualitza abans de continuar.",
     "error_unavailable": "Pàgines de reserva no disponibles. Revisa el compte i la connexió.",
@@ -97,6 +98,7 @@
   },
   "meeting_polls": {
     "title": "Enquestes de reunió",
+    "turn_on": "Activa les enquestes de reunió",
     "error_search": "Introdueix els convidats, la durada i una data límit de votació futura abans de cercar.",
     "rate_limited": "S’ha arribat al límit de consultes de disponibilitat. Torna-ho a provar més tard.",
     "availability_unavailable": "Disponibilitat no accessible.",
@@ -9065,6 +9067,7 @@
           "servers": "Servidors JMAP",
           "wopi": "Edició de documents",
           "bimi": "Logotips de marca",
+          "scheduling": "Planificació",
           "sender-check": "Comprovació del remitent",
           "logging": "Registre",
           "sync": "Sincronització de la configuració"

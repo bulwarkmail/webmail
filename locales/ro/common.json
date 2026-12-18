@@ -51,6 +51,7 @@
   },
   "booking_pages": {
     "title": "Pagini de rezervare",
+    "turn_on": "Activează paginile de rezervare",
     "error_times": "Verifică orele. Fiecare trebuie să fie unică, după termenul de anunțare și în decurs de un an.",
     "error_changed": "Această solicitare sau pagină s-a schimbat. Reîmprospătează înainte de a continua.",
     "error_unavailable": "Paginile de rezervare nu sunt disponibile. Verifică contul și conexiunea.",
@@ -97,6 +98,7 @@
   },
   "meeting_polls": {
     "title": "Sondaje pentru întâlniri",
+    "turn_on": "Activează sondajele pentru întâlniri",
     "error_search": "Introdu invitații, durata și un termen de vot viitor înainte de căutare.",
     "rate_limited": "Limita de verificări ale disponibilității a fost atinsă. Încearcă mai târziu.",
     "availability_unavailable": "Disponibilitatea nu poate fi verificată.",
@@ -9065,6 +9067,7 @@
           "servers": "Servere JMAP",
           "wopi": "Editarea documentelor",
           "bimi": "Logouri de marcă",
+          "scheduling": "Programare",
           "sender-check": "Verificarea expeditorului",
           "logging": "Jurnalizare",
           "sync": "Sincronizarea setărilor"

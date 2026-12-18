@@ -102,6 +102,14 @@ export function SettingsPage() {
           </ConfigNote>
         </SettingsSection>
 
+        <SettingsSection id="scheduling" title={nav.section('settings', 'scheduling')}>
+          <ConfigToggleItem label="Meeting polls" description="Calendar users ask guests which times work for them. Each guest votes through a private link, without an account." configKey="meetingPollsEnabled" value={currentValue('meetingPollsEnabled') as boolean} source={config.meetingPollsEnabled?.source} onChange={handleChange} onRevert={handleRevert} />
+          <ConfigToggleItem label="Booking pages" description="Calendar users publish times that guests can request. Anyone with a page's link can submit an email address, which is not verified, and every request waits for the organizer's approval." configKey="bookingPagesEnabled" value={currentValue('bookingPagesEnabled') as boolean} source={config.bookingPagesEnabled?.source} onChange={handleChange} onRevert={handleRevert} />
+          <ConfigNote>
+            Both appear in the calendar under More. Turning one off stops its guest links and keeps what was stored. They are not part of Lite or the desktop app.
+          </ConfigNote>
+        </SettingsSection>
+
         <SettingsSection id="bimi" title={nav.section('settings', 'bimi')}>
           <ConfigToggleItem label="Require a mark certificate" description="Senders that publish a BIMI record and enforce DMARC get their logo as the sender icon. Off shows a logo that only the sender's DNS record backs, as Yahoo does. On shows only logos backed by a Verified Mark or Common Mark Certificate, as Gmail and Apple Mail do, so a lookalike domain can't put up someone else's logo." configKey="bimiRequireCertificate" value={currentValue('bimiRequireCertificate') as boolean} source={config.bimiRequireCertificate?.source} onChange={handleChange} onRevert={handleRevert} />
         </SettingsSection>

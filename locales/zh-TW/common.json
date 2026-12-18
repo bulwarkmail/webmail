@@ -51,6 +51,7 @@
   },
   "booking_pages": {
     "title": "預約頁面",
+    "turn_on": "開啟預約頁面",
     "error_times": "請檢查時間。每個時間必須唯一、晚於最短提前通知時間，並在一年之內。",
     "error_changed": "此請求或頁面已變更。請先重新整理再繼續。",
     "error_unavailable": "無法使用預約頁面。請檢查帳號和網路連線。",
@@ -97,6 +98,7 @@
   },
   "meeting_polls": {
     "title": "會議投票",
+    "turn_on": "開啟會議投票",
     "error_search": "搜尋前請輸入訪客、時長和未來的投票截止時間。",
     "rate_limited": "已達空閒狀態查詢上限。請稍後再試。",
     "availability_unavailable": "無法取得空閒狀態。",
@@ -9065,6 +9067,7 @@
           "servers": "JMAP 伺服器",
           "wopi": "文件編輯",
           "bimi": "品牌標誌",
+          "scheduling": "排程",
           "sender-check": "寄件者檢查",
           "logging": "記錄",
           "sync": "設定同步"

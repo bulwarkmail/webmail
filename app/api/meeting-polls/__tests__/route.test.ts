@@ -8,11 +8,13 @@ import { POST as book } from '../../booking-pages/route';
 import { POST } from '../route';
 import { resetLocalStoreForTests } from '@/lib/shared-store/local';
 
-const mocks = vi.hoisted(() => ({ credentials: vi.fn(), subject: vi.fn(), policy: vi.fn() }));
+const mocks = vi.hoisted(() => ({ credentials: vi.fn(), subject: vi.fn(), policy: vi.fn(), admin: {} as Record<string, boolean> }));
+const envOf = { meetingPollsEnabled: 'MEETING_POLLS_ENABLED', bookingPagesEnabled: 'BOOKING_PAGES_ENABLED' } as Record<string, string>;
 vi.mock('@/lib/stalwart/credentials', () => ({ getStalwartCredentials: mocks.credentials }));
 vi.mock('@/lib/admin/server-device-policy', () => ({ strictDeviceSubject: mocks.subject }));
 vi.mock('@/lib/admin/session', () => ({ getClientIP: () => '192.0.2.1' }));
-vi.mock('@/lib/admin/config-manager', () => ({ configManager: { ensureLoaded: async () => {}, getPolicy: mocks.policy } }));
+vi.mock('@/lib/admin/config-manager', () => ({ configManager: { ensureLoaded: async () => {}, getPolicy: mocks.policy,
+  get: (key: string) => mocks.admin[key] ?? process.env[envOf[key]] === 'true' } }));
 const creds = { serverUrl:'https://mail.example.org', accountName:'jo@example.org', hasSessionCookie:true, trusted:true, slot:1 };
 const send = (body:object, slot='1') => POST(new NextRequest('https://web.example.org/api/meeting-polls',{
   method:'POST', headers:{ 'X-JMAP-Cookie-Slot':slot }, body:JSON.stringify(body),
@@ -29,6 +31,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllEnvs();
+  mocks.admin = {};
   resetLocalStoreForTests();
   rmSync(dir,{recursive:true,force:true});
 });
@@ -65,6 +68,13 @@ it('requires a verified account on the requested slot with calendar access',asyn
   expect((await send(list)).status).toBe(403);
   vi.stubEnv('MEETING_POLLS_ENABLED','false');
   expect((await send(list)).status).toBe(404);
+});
+
+it('follows the switch in the admin dashboard',async () => {
+  vi.stubEnv('MEETING_POLLS_ENABLED','');
+  expect((await send({action:'list'})).status).toBe(404);
+  mocks.admin.meetingPollsEnabled = true;
+  expect((await send({action:'list'})).status).toBe(200);
 });
 
 it('separates organizers by server and gives guests only their own ballot',async () => {

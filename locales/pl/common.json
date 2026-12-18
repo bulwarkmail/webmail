@@ -51,6 +51,7 @@
   },
   "booking_pages": {
     "title": "Strony rezerwacji",
+    "turn_on": "Włącz strony rezerwacji",
     "error_times": "Sprawdź terminy. Każdy musi być unikalny, po minimalnym czasie wyprzedzenia i w ciągu roku.",
     "error_changed": "Ta prośba lub strona się zmieniła. Odśwież przed kontynuowaniem.",
     "error_unavailable": "Strony rezerwacji są niedostępne. Sprawdź konto i połączenie.",
@@ -97,6 +98,7 @@
   },
   "meeting_polls": {
     "title": "Ankiety spotkań",
+    "turn_on": "Włącz ankiety spotkań",
     "error_search": "Przed wyszukiwaniem podaj gości, czas trwania i przyszły termin głosowania.",
     "rate_limited": "Osiągnięto limit sprawdzania dostępności. Spróbuj później.",
     "availability_unavailable": "Nie można sprawdzić dostępności.",
@@ -9065,6 +9067,7 @@
           "servers": "Serwery JMAP",
           "wopi": "Edycja dokumentów",
           "bimi": "Logo marek",
+          "scheduling": "Planowanie",
           "sender-check": "Weryfikacja nadawcy",
           "logging": "Logowanie zdarzeń",
           "sync": "Synchronizacja ustawień"

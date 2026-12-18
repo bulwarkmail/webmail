@@ -20,6 +20,8 @@ import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useDesktopWindowName } from "@/lib/desktop/window-name";
 import { useMountainViewShell } from "@/hooks/use-mountain-view-shell";
 import { useConfig } from "@/hooks/use-config";
+import { useStalwartAdmin } from "@/hooks/use-stalwart-admin";
+import { IS_DESKTOP_BUILD } from "@/lib/desktop/flag";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 
 export interface CalendarAppProps {
@@ -55,6 +57,8 @@ export function useCalendarShell({ linkSegments: routeSegments, surface = "calen
   const [bookingOpen, setBookingOpen] = useState(false);
   const { demoMode, meetingPollsEnabled, bookingPagesEnabled } = useConfig();
   const [pollsOpen, setPollsOpen] = useState(false);
+  // An admin gets an entry for each one that is off, leading to its switch.
+  const canTurnOnScheduling = useStalwartAdmin(!IS_DESKTOP_BUILD && !demoMode && !(meetingPollsEnabled && bookingPagesEnabled));
   const pollSlot = useAccountStore(s => s.accounts.find(a => a.id === s.activeAccountId)?.cookieSlot);
   // Subscriptions fetch the feed through /api/fetch-ical, which the demo has no
   // mail server for and the Lite static build does not have at all.
@@ -86,7 +90,7 @@ export function useCalendarShell({ linkSegments: routeSegments, surface = "calen
   return {
     tasksSurface, linkSegments, shownName, router, t, printOff, describeError, tSidebar, tOffline,
     appName, skeletonLabels, bookingOpen, setBookingOpen, demoMode, meetingPollsEnabled,
-    bookingPagesEnabled, pollsOpen, setPollsOpen, pollSlot, canSubscribe, tDeepLink, tP2Cal,
+    bookingPagesEnabled, canTurnOnScheduling, pollsOpen, setPollsOpen, pollSlot, canSubscribe, tDeepLink, tP2Cal,
     isMobile, isEmbedded, proInterfaceActive, mvShell, isNarrow, narrowSidebarOpen,
     setNarrowSidebarOpen, closeNarrowSidebar, showAppsModal, inlineApp, handleManageApps,
     handleInlineApp, closeInlineApp, closeAppsModal, client, isAuthenticated, logout,

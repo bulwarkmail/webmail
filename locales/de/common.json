@@ -51,6 +51,7 @@
   },
   "booking_pages": {
     "title": "Buchungsseiten",
+    "turn_on": "Buchungsseiten einschalten",
     "error_times": "Prüfen Sie Ihre Zeiten. Jede muss eindeutig sein, nach der Vorlaufzeit liegen und innerhalb eines Jahres.",
     "error_changed": "Diese Anfrage oder Seite wurde geändert. Aktualisieren Sie, bevor Sie fortfahren.",
     "error_unavailable": "Buchungsseiten nicht verfügbar. Prüfen Sie Ihr Konto und Ihre Verbindung.",
@@ -97,6 +98,7 @@
   },
   "meeting_polls": {
     "title": "Terminumfragen",
+    "turn_on": "Terminumfragen einschalten",
     "error_search": "Geben Sie Gäste, Dauer und eine künftige Abstimmungsfrist ein, bevor Sie suchen.",
     "rate_limited": "Limit für Verfügbarkeitsabfragen erreicht. Versuchen Sie es später erneut.",
     "availability_unavailable": "Verfügbarkeit nicht abrufbar.",
@@ -9065,6 +9067,7 @@
           "servers": "JMAP-Server",
           "wopi": "Dokumentbearbeitung",
           "bimi": "Markenlogos",
+          "scheduling": "Terminfindung",
           "sender-check": "Absenderprüfung",
           "logging": "Protokollierung",
           "sync": "Einstellungen synchronisieren"

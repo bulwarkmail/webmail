@@ -51,6 +51,7 @@
   },
   "booking_pages": {
     "title": "Bookingsider",
+    "turn_on": "Slå på bookingsider",
     "error_times": "Sjekk tidspunkta. Kvart tidspunkt må vere unikt, etter varslingsfristen og innan eitt år.",
     "error_changed": "Denne førespurnaden eller sida er endra. Oppdater før du held fram.",
     "error_unavailable": "Bookingsider er ikkje tilgjengelege. Sjekk kontoen og tilkoplinga.",
@@ -97,6 +98,7 @@
   },
   "meeting_polls": {
     "title": "Møterøystingar",
+    "turn_on": "Slå på møterøystingar",
     "error_search": "Fyll inn gjester, varigheit og ein framtidig røystefrist før du søkjer.",
     "rate_limited": "Grensa for oppslag av tilgjenge er nådd. Prøv igjen seinare.",
     "availability_unavailable": "Tilgjenge kunne ikkje hentast.",
@@ -9073,6 +9075,7 @@
           "servers": "JMAP-tenarar",
           "wopi": "Dokumentredigering",
           "bimi": "Merkelogoar",
+          "scheduling": "Planlegging",
           "sender-check": "Avsendarkontroll",
           "logging": "Logging",
           "sync": "Synkronisering av innstillingar"

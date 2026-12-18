@@ -17,8 +17,11 @@ import { useAuthStore } from "@/stores/auth-store";
  * open account, once at mount, hid the console whenever the admin login was
  * not the open one: after a restart the other logins are restored in the
  * background, after the shell has rendered (#1532).
+ *
+ * `ask` false leaves the logins unasked, for a caller that needs the answer
+ * only some of the time.
  */
-export function useStalwartAdmin(): boolean {
+export function useStalwartAdmin(ask = true): boolean {
   const [isStalwartAdmin, setIsStalwartAdmin] = useState(false);
   // The cookie slots of the connected logins, as a string the effect can key on.
   const connectedSlots = useAccountStore((s) => s.accounts
@@ -37,7 +40,7 @@ export function useStalwartAdmin(): boolean {
 
   useEffect(() => {
     // No admin console in the static Lite build.
-    if (IS_LITE) return;
+    if (IS_LITE || !ask) return;
     const slots = connectedSlots ? connectedSlots.split(',').map(Number) : [];
     // A login that signed out is asked again should it, or another login in
     // its slot, sign in.
@@ -77,7 +80,7 @@ export function useStalwartAdmin(): boolean {
         // Unanswered: ask this login again the next time the set changes.
         .catch(() => { asked.current.delete(slot); });
     }
-  }, [connectedSlots, revision]);
+  }, [connectedSlots, revision, ask]);
 
   return isStalwartAdmin;
 }

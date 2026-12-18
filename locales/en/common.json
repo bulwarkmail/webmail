@@ -51,6 +51,7 @@
   },
   "booking_pages": {
     "title": "Booking pages",
+    "turn_on": "Turn on booking pages",
     "error_times": "Check your times. Each must be unique, after the notice period and within one year.",
     "error_changed": "This request or page has changed. Refresh before continuing.",
     "error_unavailable": "Booking pages unavailable. Check your account and connection.",
@@ -97,6 +98,7 @@
   },
   "meeting_polls": {
     "title": "Meeting polls",
+    "turn_on": "Turn on meeting polls",
     "error_search": "Enter guests, duration and a future voting deadline before searching.",
     "rate_limited": "Availability limit reached. Try again later.",
     "availability_unavailable": "Availability unavailable.",
@@ -9065,6 +9067,7 @@
           "servers": "JMAP servers",
           "wopi": "Document editing",
           "bimi": "Brand logos",
+          "scheduling": "Scheduling",
           "sender-check": "Sender check",
           "logging": "Logging",
           "sync": "Settings sync"

@@ -5,12 +5,14 @@ import { PluginActions, PluginMenuSection } from "@/components/plugins/plugin-ac
 import { CalendarSearchField } from "@/components/calendar/calendar-search";
 import { IS_DESKTOP_BUILD } from "@/lib/desktop/flag";
 import { IS_LITE } from "@/lib/lite";
+import { adminPath } from "@/lib/admin/admin-nav";
+import { getPathPrefix } from "@/lib/browser-navigation";
 import { requestPrint } from "@/stores/print-store";
 import type { CalendarPage } from "@/components/calendar/use-calendar-page";
 
 export function CalendarPageToolbar({ page }: { page: CalendarPage }) {
   const { tasksSurface, printOff, appName, setBookingOpen, demoMode, meetingPollsEnabled,
-    bookingPagesEnabled, setPollsOpen, pollSlot, canSubscribe, isMobile, isNarrow,
+    bookingPagesEnabled, canTurnOnScheduling, setPollsOpen, pollSlot, canSubscribe, isMobile, isNarrow,
     narrowSidebarOpen, setNarrowSidebarOpen } = page.shell;
   const { selectedDate, enableCalendarTasks } = page.data;
   const { tasksAppOn, normalizedViewMode, setViewMode } = page.mode;
@@ -24,6 +26,9 @@ export function CalendarPageToolbar({ page }: { page: CalendarPage }) {
   const { leaveSearch } = page.commands;
   const { taskPluginContext } = page.visible;
   const { sidePanel } = page.answers;
+  const schedulingShown = !IS_DESKTOP_BUILD && !IS_LITE && !demoMode && !tasksSurface && pollSlot !== undefined;
+  const openSchedulingSettings = canTurnOnScheduling
+    ? () => { window.location.assign(`${getPathPrefix()}${adminPath('settings')}#scheduling`); } : undefined;
   return (
     <CalendarToolbar
       selectedDate={selectedDate}
@@ -36,8 +41,10 @@ export function CalendarPageToolbar({ page }: { page: CalendarPage }) {
       onViewModeChange={(mode) => { setMobileReturnToMonth(false); leaveSearch(); setViewMode(mode); }}
       onCreateEvent={openCreateForView}
       createLabel={createLabel}
-      onBookings={bookingPagesEnabled && !IS_DESKTOP_BUILD && !IS_LITE && !demoMode && !tasksSurface && pollSlot !== undefined ? () => setBookingOpen(true) : undefined}
-      onPolls={meetingPollsEnabled && !IS_DESKTOP_BUILD && !IS_LITE && !demoMode && !tasksSurface && pollSlot !== undefined ? () => setPollsOpen(true) : undefined}
+      onBookings={!schedulingShown ? undefined : bookingPagesEnabled ? () => setBookingOpen(true) : openSchedulingSettings}
+      onPolls={!schedulingShown ? undefined : meetingPollsEnabled ? () => setPollsOpen(true) : openSchedulingSettings}
+      bookingsOff={!bookingPagesEnabled}
+      pollsOff={!meetingPollsEnabled}
       onImport={demoMode || tasksSurface ? undefined : () => setShowImportModal(true)}
       onSubscribe={canSubscribe && !tasksSurface ? () => setShowSubscriptionModal(true) : undefined}
       onRefresh={() => { void refreshCalendar(); }}

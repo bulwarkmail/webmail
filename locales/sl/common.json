@@ -51,6 +51,7 @@
   },
   "booking_pages": {
     "title": "Strani za rezervacije",
+    "turn_on": "Vklopi strani za rezervacije",
     "error_times": "Preverite čase. Vsak mora biti edinstven, po minimalnem roku vnaprej in v enem letu.",
     "error_changed": "Ta zahteva ali stran se je spremenila. Pred nadaljevanjem osvežite.",
     "error_unavailable": "Strani za rezervacije niso na voljo. Preverite račun in povezavo.",
@@ -97,6 +98,7 @@
   },
   "meeting_polls": {
     "title": "Ankete za sestanke",
+    "turn_on": "Vklopi ankete za sestanke",
     "error_search": "Pred iskanjem vnesite goste, trajanje in prihodnji rok za glasovanje.",
     "rate_limited": "Dosežena je omejitev preverjanj razpoložljivosti. Poskusite pozneje.",
     "availability_unavailable": "Razpoložljivosti ni mogoče preveriti.",
@@ -9079,6 +9081,7 @@
           "servers": "Strežniki JMAP",
           "wopi": "Urejanje dokumentov",
           "bimi": "Logotipi blagovnih znamk",
+          "scheduling": "Načrtovanje",
           "sender-check": "Preverjanje pošiljatelja",
           "logging": "Beleženje",
           "sync": "Sinhronizacija nastavitev"

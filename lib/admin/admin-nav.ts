@@ -81,6 +81,7 @@ export const ADMIN_PAGES: readonly AdminPageDef[] = [
       { id: 'login', keywords: 'version 2fa totp code access token remember me heading subtitle' },
       { id: 'servers', keywords: 'multi server domain auto pick list' },
       { id: 'wopi', keywords: 'wopi collabora onlyoffice office files host url' },
+      { id: 'scheduling', keywords: 'meeting polls booking pages appointments guests vote calendar doodle' },
       { id: 'bimi', keywords: 'bimi vmc cmc mark certificate sender logo icon dmarc' },
       { id: 'sender-check', keywords: 'trusted mail servers authserv authentication results unverified sender gateway spf dkim dmarc legacy proxy gmail' },
       { id: 'logging', keywords: 'log level format json text debug' },

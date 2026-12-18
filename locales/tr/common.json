@@ -51,6 +51,7 @@
   },
   "booking_pages": {
     "title": "Rezervasyon sayfaları",
+    "turn_on": "Rezervasyon sayfalarını aç",
     "error_times": "Saatleri kontrol edin. Her biri benzersiz, en kısa bildirim süresinden sonra ve bir yıl içinde olmalı.",
     "error_changed": "Bu istek veya sayfa değişti. Devam etmeden önce yenileyin.",
     "error_unavailable": "Rezervasyon sayfaları kullanılamıyor. Hesabınızı ve bağlantınızı kontrol edin.",
@@ -97,6 +98,7 @@
   },
   "meeting_polls": {
     "title": "Toplantı anketleri",
+    "turn_on": "Toplantı anketlerini aç",
     "error_search": "Aramadan önce konukları, süreyi ve ileri bir oylama son tarihini girin.",
     "rate_limited": "Uygunluk sorgu sınırına ulaşıldı. Daha sonra tekrar deneyin.",
     "availability_unavailable": "Uygunluk alınamadı.",
@@ -9065,6 +9067,7 @@
           "servers": "JMAP sunucuları",
           "wopi": "Belge düzenleme",
           "bimi": "Marka logoları",
+          "scheduling": "Zamanlama",
           "sender-check": "Gönderen denetimi",
           "logging": "Günlük kaydı",
           "sync": "Ayar senkronizasyonu"

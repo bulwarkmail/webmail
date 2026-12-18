@@ -51,6 +51,7 @@
   },
   "booking_pages": {
     "title": "Boekingspagina’s",
+    "turn_on": "Boekingspagina’s inschakelen",
     "error_times": "Controleer je tijden. Elke tijd moet uniek zijn, na de minimale aankondigingstijd liggen en binnen een jaar vallen.",
     "error_changed": "Dit verzoek of deze pagina is gewijzigd. Vernieuw voordat je verdergaat.",
     "error_unavailable": "Boekingspagina’s niet beschikbaar. Controleer je account en verbinding.",
@@ -97,6 +98,7 @@
   },
   "meeting_polls": {
     "title": "Vergaderpeilingen",
+    "turn_on": "Vergaderpeilingen inschakelen",
     "error_search": "Vul gasten, duur en een toekomstige stemdeadline in voordat je zoekt.",
     "rate_limited": "Limiet voor beschikbaarheid bereikt. Probeer het later opnieuw.",
     "availability_unavailable": "Beschikbaarheid niet op te vragen.",
@@ -9065,6 +9067,7 @@
           "servers": "JMAP-servers",
           "wopi": "Documenten bewerken",
           "bimi": "Merklogo's",
+          "scheduling": "Planning",
           "sender-check": "Afzendercontrole",
           "logging": "Logboek",
           "sync": "Instellingen synchroniseren"

@@ -51,6 +51,7 @@
   },
   "booking_pages": {
     "title": "Rezervačné stránky",
+    "turn_on": "Zapnúť rezervačné stránky",
     "error_times": "Skontrolujte časy. Každý musí byť jedinečný, po minimálnej lehote vopred a do jedného roka.",
     "error_changed": "Táto žiadosť alebo stránka sa zmenila. Pred pokračovaním obnovte.",
     "error_unavailable": "Rezervačné stránky nie sú dostupné. Skontrolujte účet a pripojenie.",
@@ -97,6 +98,7 @@
   },
   "meeting_polls": {
     "title": "Hlasovania o stretnutiach",
+    "turn_on": "Zapnúť hlasovania o stretnutiach",
     "error_search": "Pred hľadaním zadajte hostí, trvanie a budúci termín hlasovania.",
     "rate_limited": "Dosiahol sa limit dopytov na dostupnosť. Skúste to neskôr.",
     "availability_unavailable": "Dostupnosť sa nedá zistiť.",
@@ -9065,6 +9067,7 @@
           "servers": "Servery JMAP",
           "wopi": "Úprava dokumentov",
           "bimi": "Logá značiek",
+          "scheduling": "Plánovanie",
           "sender-check": "Kontrola odosielateľa",
           "logging": "Protokolovanie",
           "sync": "Synchronizácia nastavení"

@@ -51,6 +51,7 @@
   },
   "booking_pages": {
     "title": "预约页面",
+    "turn_on": "开启预约页面",
     "error_times": "请检查时间。每个时间必须唯一，晚于最短提前通知时间，并在一年之内。",
     "error_changed": "此请求或页面已更改。请先刷新再继续。",
     "error_unavailable": "预约页面不可用。请检查账户和网络连接。",
@@ -97,6 +98,7 @@
   },
   "meeting_polls": {
     "title": "会议投票",
+    "turn_on": "开启会议投票",
     "error_search": "搜索前请输入访客、时长和未来的投票截止时间。",
     "rate_limited": "已达到空闲状态查询上限。请稍后再试。",
     "availability_unavailable": "无法获取空闲状态。",
@@ -9065,6 +9067,7 @@
           "servers": "JMAP 服务器",
           "wopi": "文档编辑",
           "bimi": "品牌徽标",
+          "scheduling": "日程安排",
           "sender-check": "发件人检查",
           "logging": "日志记录",
           "sync": "设置同步"

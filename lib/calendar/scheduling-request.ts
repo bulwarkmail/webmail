@@ -15,11 +15,13 @@ const fail = (status: number) => NextResponse.json({ error: 'Scheduling request 
 
 type Operation = (owner: string, input: Record<string, unknown>, guestKey: string | undefined, version: string) => Promise<object>;
 
-export async function schedulingRequest(request: NextRequest, enabled: boolean, namespace: string, operate: Operation) {
+/** `setting` is the admin setting that turns the feature on (Admin > Settings > Scheduling, or its environment variable). */
+export async function schedulingRequest(request: NextRequest, setting: 'meetingPollsEnabled' | 'bookingPagesEnabled', namespace: string, operate: Operation) {
   const denied = rejectCrossOriginRequest(request);
   if (denied) return denied;
-  if (!enabled) return fail(404);
   try {
+    await configManager.ensureLoaded();
+    if (!configManager.get<boolean>(setting, false)) return fail(404);
     const limit = await getStore().counters.reserve([
       { key: namespace + ':' + getClientIP(request), max: 180, windowMs: 60000 },
     ]);
@@ -28,7 +30,6 @@ export async function schedulingRequest(request: NextRequest, enabled: boolean, 
     if (!bytes) return fail(413);
     const body = JSON.parse(new TextDecoder().decode(bytes));
     if (!body || typeof body !== 'object' || Array.isArray(body)) return fail(400);
-    await configManager.ensureLoaded();
     const policy = configManager.getPolicy();
     // Suspend invitations when calendar rules change. Revalidate through
     // the organizer's signed-in session without retaining their group list.

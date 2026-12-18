@@ -51,6 +51,7 @@
   },
   "booking_pages": {
     "title": "Rezervēšanas lapas",
+    "turn_on": "Ieslēgt rezervēšanas lapas",
     "error_times": "Pārbaudiet laikus. Katram jābūt unikālam, pēc minimālā brīdinājuma laika un gada laikā.",
     "error_changed": "Šis pieprasījums vai lapa ir mainījusies. Pirms turpināt, atsvaidziniet.",
     "error_unavailable": "Rezervēšanas lapas nav pieejamas. Pārbaudiet kontu un savienojumu.",
@@ -97,6 +98,7 @@
   },
   "meeting_polls": {
     "title": "Sapulču aptaujas",
+    "turn_on": "Ieslēgt sapulču aptaujas",
     "error_search": "Pirms meklēšanas ievadiet viesus, ilgumu un nākotnes balsošanas termiņu.",
     "rate_limited": "Sasniegts pieejamības vaicājumu ierobežojums. Mēģiniet vēlāk.",
     "availability_unavailable": "Pieejamību nevar iegūt.",
@@ -9065,6 +9067,7 @@
           "servers": "JMAP serveri",
           "wopi": "Dokumentu rediģēšana",
           "bimi": "Zīmolu logotipi",
+          "scheduling": "Plānošana",
           "sender-check": "Sūtītāja pārbaude",
           "logging": "Žurnālēšana",
           "sync": "Iestatījumu sinhronizācija"

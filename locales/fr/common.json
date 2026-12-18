@@ -51,6 +51,7 @@
   },
   "booking_pages": {
     "title": "Pages de réservation",
+    "turn_on": "Activer les pages de réservation",
     "error_times": "Vérifiez vos horaires. Chacun doit être unique, après le délai de prévenance et dans l’année.",
     "error_changed": "Cette demande ou cette page a changé. Actualisez avant de continuer.",
     "error_unavailable": "Pages de réservation indisponibles. Vérifiez votre compte et votre connexion.",
@@ -97,6 +98,7 @@
   },
   "meeting_polls": {
     "title": "Sondages de réunion",
+    "turn_on": "Activer les sondages de réunion",
     "error_search": "Saisissez les invités, la durée et une date limite de vote future avant de chercher.",
     "rate_limited": "Limite de disponibilité atteinte. Réessayez plus tard.",
     "availability_unavailable": "Disponibilité inaccessible.",
@@ -9065,6 +9067,7 @@
           "servers": "Serveurs JMAP",
           "wopi": "Édition de documents",
           "bimi": "Logos de marque",
+          "scheduling": "Planification",
           "sender-check": "Vérification de l'expéditeur",
           "logging": "Journalisation",
           "sync": "Synchronisation des paramètres"

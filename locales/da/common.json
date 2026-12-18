@@ -51,6 +51,7 @@
   },
   "booking_pages": {
     "title": "Bookingsider",
+    "turn_on": "Slå bookingsider til",
     "error_times": "Tjek dine tidspunkter. Hvert tidspunkt skal være unikt, efter varslingsfristen og inden for et år.",
     "error_changed": "Denne anmodning eller side er ændret. Opdater, før du fortsætter.",
     "error_unavailable": "Bookingsider er ikke tilgængelige. Tjek din konto og forbindelse.",
@@ -97,6 +98,7 @@
   },
   "meeting_polls": {
     "title": "Mødeafstemninger",
+    "turn_on": "Slå mødeafstemninger til",
     "error_search": "Angiv gæster, varighed og en fremtidig afstemningsfrist, før du søger.",
     "rate_limited": "Grænsen for tilgængelighedsopslag er nået. Prøv igen senere.",
     "availability_unavailable": "Tilgængelighed kunne ikke hentes.",
@@ -9065,6 +9067,7 @@
           "servers": "JMAP-servere",
           "wopi": "Dokumentredigering",
           "bimi": "Brandlogoer",
+          "scheduling": "Planlægning",
           "sender-check": "Afsendertjek",
           "logging": "Logning",
           "sync": "Indstillingssynkronisering"

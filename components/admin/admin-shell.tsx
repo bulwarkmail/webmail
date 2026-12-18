@@ -68,7 +68,13 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
   const [saveBarHost, setSaveBarHost] = useState<HTMLElement | null>(null);
   // The states next to the entries and what needs the admin; null until read.
   const [status, setStatus] = useState<AdminStatusData | null>(null);
-  const [pendingSection, setPendingSection] = useState<{ page: AdminPageId; id: string } | null>(null);
+  // A link can name a section after the # (/admin/settings#scheduling).
+  const [pendingSection, setPendingSection] = useState<{ page: AdminPageId; id: string } | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const id = window.location.hash.slice(1);
+    const page = id && ADMIN_PAGES.find((p) => window.location.pathname.endsWith(adminPath(p.id)) && p.sections.some((s) => s.id === id));
+    return page ? { page: page.id, id } : null;
+  });
   const scrollRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
   // The two layouts are different trees, so a page drawn inside them would be

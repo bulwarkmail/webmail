@@ -51,6 +51,7 @@
   },
   "booking_pages": {
     "title": "Foglalási oldalak",
+    "turn_on": "Foglalási oldalak bekapcsolása",
     "error_times": "Ellenőrizze az időpontokat. Mindegyiknek egyedinek kell lennie, a minimális előzetes jelzés után és egy éven belül.",
     "error_changed": "Ez a kérés vagy oldal megváltozott. Folytatás előtt frissítsen.",
     "error_unavailable": "A foglalási oldalak nem érhetők el. Ellenőrizze a fiókját és a kapcsolatot.",
@@ -97,6 +98,7 @@
   },
   "meeting_polls": {
     "title": "Megbeszélés-szavazások",
+    "turn_on": "Megbeszélés-szavazások bekapcsolása",
     "error_search": "Keresés előtt adja meg a vendégeket, az időtartamot és egy jövőbeli szavazási határidőt.",
     "rate_limited": "Elérte az elérhetőség-lekérdezések korlátját. Próbálja később.",
     "availability_unavailable": "Az elérhetőség nem kérdezhető le.",
@@ -9065,6 +9067,7 @@
           "servers": "JMAP-szerverek",
           "wopi": "Dokumentumszerkesztés",
           "bimi": "Márkalogók",
+          "scheduling": "Időpont-egyeztetés",
           "sender-check": "Feladó-ellenőrzés",
           "logging": "Naplózás",
           "sync": "Beállítások szinkronizálása"

@@ -526,6 +526,10 @@ export const CONFIG_ENV_MAP: Record<string, { envVar?: string; fileEnvVar?: stri
   pluginFrameSubdomain: { envVar: 'PLUGIN_FRAME_SUBDOMAIN', type: 'string', defaultValue: '' },
   parentOrigin: { envVar: 'NEXT_PUBLIC_PARENT_ORIGIN', type: 'string', defaultValue: '' },
   settingsSyncEnabled: { envVar: 'SETTINGS_SYNC_ENABLED', type: 'boolean', defaultValue: false },
+  // Guest scheduling in the calendar. Both serve pages to people without an
+  // account, so they stay off until an admin turns them on.
+  meetingPollsEnabled: { envVar: 'MEETING_POLLS_ENABLED', type: 'boolean', defaultValue: false },
+  bookingPagesEnabled: { envVar: 'BOOKING_PAGES_ENABLED', type: 'boolean', defaultValue: false },
   logFormat: { envVar: 'LOG_FORMAT', type: 'enum', defaultValue: 'text', enumValues: ['text', 'json'] },
   logLevel: { envVar: 'LOG_LEVEL', type: 'enum', defaultValue: 'info', enumValues: ['error', 'warn', 'info', 'debug'] },
   // Error reporting to a Sentry-protocol tracker (Bugsink, GlitchTip,

@@ -51,6 +51,7 @@
   },
   "booking_pages": {
     "title": "Bokningssidor",
+    "turn_on": "Slå på bokningssidor",
     "error_times": "Kontrollera dina tider. Varje tid måste vara unik, ligga efter minsta framförhållning och inom ett år.",
     "error_changed": "Den här förfrågan eller sidan har ändrats. Uppdatera innan du fortsätter.",
     "error_unavailable": "Bokningssidor är inte tillgängliga. Kontrollera ditt konto och din anslutning.",
@@ -97,6 +98,7 @@
   },
   "meeting_polls": {
     "title": "Mötesomröstningar",
+    "turn_on": "Slå på mötesomröstningar",
     "error_search": "Ange gäster, längd och en framtida sista röstningsdag innan du söker.",
     "rate_limited": "Gränsen för tillgänglighetsuppslag är nådd. Försök igen senare.",
     "availability_unavailable": "Tillgängligheten kunde inte hämtas.",
@@ -9080,6 +9082,7 @@
           "servers": "JMAP-servrar",
           "wopi": "Dokumentredigering",
           "bimi": "Varumärkeslogotyper",
+          "scheduling": "Schemaläggning",
           "sender-check": "Avsändarkontroll",
           "logging": "Loggning",
           "sync": "Inställningssynk"
