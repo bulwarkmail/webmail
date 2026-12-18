@@ -30,7 +30,9 @@ export function buildServerIdentifiers(
   return [...ids];
 }
 
-export async function connectedAccountCandidates(client: JMAPClient, serverUrl: string): Promise<string[]> {
+const candidateCache = new WeakMap<JMAPClient, { serverUrl: string; promise: Promise<string[]> }>();
+
+export function connectedAccountCandidates(client: JMAPClient, serverUrl: string): Promise<string[]> {
   // accountId is generated differently per auth mode: OAuth/SSO registers from
   // the primary-identity EMAIL, basic auth from the typed login username. A
   // single derivation can't match both, so collect every server-confirmed
@@ -41,19 +43,32 @@ export async function connectedAccountCandidates(client: JMAPClient, serverUrl: 
   // username (always the target) and would defeat the desync check. An empty
   // result means nothing could be confirmed → the caller should NOT force a
   // re-auth.
-  let sessionUser: string | undefined;
-  try {
-    sessionUser = client.getSessionUsername();
-  } catch { /* session unavailable */ }
-  let primaryEmail: string | undefined;
-  try {
-    // Pure resolution (no setIdentities side effect): this guard runs while the
-    // previous account may still be on screen during a seamless switch, so it
-    // must not mutate the live identity store.
-    const sorted = sortIdentities(await client.getIdentities(), client.getUsername());
-    primaryEmail = sorted[0]?.email;
-  } catch { /* identities unavailable */ }
-  return buildServerIdentifiers(sessionUser, primaryEmail, serverUrl);
+  const cached = candidateCache.get(client);
+  if (cached && cached.serverUrl === serverUrl) return cached.promise;
+  let identFailed = false;
+  let promise!: Promise<string[]>;
+  promise = (async () => {
+    let sessionUser: string | undefined;
+    try {
+      sessionUser = client.getSessionUsername();
+    } catch { /* session unavailable */ }
+    let primaryEmail: string | undefined;
+    try {
+      // Pure resolution (no setIdentities side effect): this guard runs while the
+      // previous account may still be on screen during a seamless switch, so it
+      // must not mutate the live identity store.
+      const sorted = sortIdentities(await client.getIdentities(), client.getUsername());
+      primaryEmail = sorted[0]?.email;
+    } catch { identFailed = true; /* identities unavailable */ }
+    const ids = buildServerIdentifiers(sessionUser, primaryEmail, serverUrl);
+    if (identFailed || ids.length === 0) {
+      if (candidateCache.get(client)?.promise === promise) candidateCache.delete(client);
+    }
+    return ids;
+  })();
+  const entry = { serverUrl, promise };
+  candidateCache.set(client, entry);
+  return promise;
 }
 
 /**

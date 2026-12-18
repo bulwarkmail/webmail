@@ -590,7 +590,7 @@ export function useOutgoingMail({
       }
 
       if (result.scheduled) {
-        await refreshScheduledMetadata(client);
+        await refreshScheduledMetadata(client, { skipPrune: true, joinInFlight: true });
         if (isScheduledView) {
           await fetchScheduledEmails(client);
         } else {

@@ -63,7 +63,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       if (!Number.isFinite(releasesAt) || get().undoHolds.has(submissionId)) return;
       set((state) => ({ undoHolds: new Map(state.undoHolds).set(submissionId, releasesAt) }));
       // A refresh may have counted it already: count again without it.
-      void get().refreshScheduledMetadata(client);
+      void get().refreshScheduledMetadata(client, { skipPrune: true });
       const forget = () => set((state) => {
         if (!state.undoHolds.has(submissionId)) return {};
         const next = new Map(state.undoHolds);
@@ -114,7 +114,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       set({ isLoadingScheduled: true, error: null, listError: null });
       try {
         const emailsPerPage = useSettingsStore.getState().emailsPerPage;
-        const result = await client.getScheduledEmails(emailsPerPage, 0);
+        const result = await client.getScheduledEmails(emailsPerPage, 0, { batch: true });
         result.emails = await prepareScheduledRows(result.emails);
         const listed = withoutUndoHolds(get().undoHolds, result.emails, result.total, result.totalByAccount ?? {}, client.getAccountId());
         const scheduledEmailIds = new Set(listed.emails.map(email => email.id));
@@ -160,7 +160,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       set({ isLoadingScheduled: true, error: null });
       try {
         const emailsPerPage = useSettingsStore.getState().emailsPerPage;
-        const result = await client.getScheduledEmails(emailsPerPage, scheduledNextPosition);
+        const result = await client.getScheduledEmails(emailsPerPage, scheduledNextPosition, { batch: true });
         result.emails = await prepareScheduledRows(result.emails);
         const merged = [...scheduledEmails, ...result.emails.filter(email => !scheduledEmails.some(existing => isSameScheduledSend(existing, email)))];
         const pendingUndoSend = get().pendingUndoSend;
@@ -201,7 +201,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         let total = 0;
         let totalByAccount: Record<string, number> = {};
         while (hasMore) {
-          const page = await client.getScheduledEmails(emailsPerPage, position);
+          const page = await client.getScheduledEmails(emailsPerPage, position, { batch: true });
           allEmails.push(...page.emails.filter(email => !allEmails.some(existing => isSameScheduledSend(existing, email))));
           total = page.total;
           totalByAccount = page.totalByAccount ?? totalByAccount;
@@ -229,7 +229,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       } catch (error) {
         console.error('Failed to refresh scheduled metadata:', error);
       }
-      });
+      }, { joinInFlight: options?.joinInFlight });
     },
 
     cancelScheduledEmail: async (client, submissionId, emailId) => {

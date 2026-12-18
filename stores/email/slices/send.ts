@@ -19,13 +19,30 @@ export function createSendSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         // What Sent and Scheduled counted before: a send in its Undo window
         // doesn't count yet (mail-p2-8).
         // With another send still in its window, from before that one.
+        const authState = useAuthStore.getState();
+        const isActiveClient = authState.client === client;
+        const clientAccountId = isActiveClient ? client.getAccountId?.() : undefined;
+        const ownMailboxes = isActiveClient ? get().mailboxes.filter((mb) => !mb.isShared) : [];
+        const ownSent = ownMailboxes.find((mb) => mb.role === 'sent');
+        const ownDrafts = ownMailboxes.find((mb) => mb.role === 'drafts');
         const countsBefore: HeldSendCounts = countsWithEarlierHold({
-          sent: useAuthStore.getState().client === client ? get().mailboxes.find((mb) => mb.role === 'sent' && !mb.isShared)?.totalEmails : undefined,
+          sent: ownSent?.totalEmails,
           scheduled: get().scheduledTotal,
         }, get().pendingUndoSend);
         // Files attached while offline are uploaded now that the server answers.
         const sendAttachments = attachments && getOutboxHooks() ? await getOutboxHooks()!.resolveHeldAttachments(client, attachments) : attachments;
-        const result = await client.sendEmail(to, subject, body, cc, bcc, identityId, fromEmail, draftId, fromName, htmlBody, sendAttachments, inReplyTo, references, delayedUntil, envelopeMailFrom, options);
+        const sendOptions = clientAccountId && (ownSent && ownDrafts || authState.identities.length > 0)
+          ? {
+              ...options,
+              ...(ownSent && ownDrafts && !options?.resolvedMailboxes
+                ? { resolvedMailboxes: { accountId: clientAccountId, sentId: ownSent.id, draftsId: ownDrafts.id } }
+                : {}),
+              ...(authState.identities.length > 0 && !options?.resolvedIdentities
+                ? { resolvedIdentities: { accountId: clientAccountId, list: authState.identities } }
+                : {}),
+            }
+          : options;
+        const result = await client.sendEmail(to, subject, body, cc, bcc, identityId, fromEmail, draftId, fromName, htmlBody, sendAttachments, inReplyTo, references, delayedUntil, envelopeMailFrom, sendOptions);
         // Each send leaves a submission record; sweep the ones that can go
         // (throttled per account by the client).
         void client.pruneEmailSubmissions();

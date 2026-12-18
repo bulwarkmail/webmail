@@ -21,7 +21,12 @@ type InFlightRefresh = { promise: Promise<void>; rerun: boolean };
 
 const inFlightRefreshes = new WeakMap<object, Map<string, InFlightRefresh>>();
 
-export function coalesceRefresh(client: IJMAPClient, key: string, run: () => Promise<void>): Promise<void> {
+export function coalesceRefresh(
+  client: IJMAPClient,
+  key: string,
+  run: () => Promise<void>,
+  options?: { joinInFlight?: boolean },
+): Promise<void> {
   let byKey = inFlightRefreshes.get(client);
   if (!byKey) {
     byKey = new Map();
@@ -29,7 +34,7 @@ export function coalesceRefresh(client: IJMAPClient, key: string, run: () => Pro
   }
   const existing = byKey.get(key);
   if (existing) {
-    existing.rerun = true;
+    if (!options?.joinInFlight) existing.rerun = true;
     return existing.promise;
   }
   const entry: InFlightRefresh = { promise: Promise.resolve(), rerun: false };

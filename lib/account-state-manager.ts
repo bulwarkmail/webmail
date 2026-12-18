@@ -9,6 +9,7 @@ import { accountSwitchState } from '@/stores/email/initial-state';
 import { useIdentityStore } from '@/stores/identity-store';
 import { clearContactPhotoCache } from '@/lib/contact-photo-cache';
 import { forgetEmailPrefetches } from '@/lib/email-prefetch';
+import { forgetFolderLists } from '@/lib/folder-list-cache';
 import { bumpStoreEpoch } from '@/lib/store-epoch';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
@@ -67,7 +68,17 @@ export function snapshotAccount(accountId: string): void {
       quota: emailState.quota ? { ...emailState.quota } : emailState.quota,
       listOrder: emailState.listOrder,
       emailListSync: emailState.emailListSync,
+      mailboxSyncStates: { ...emailState.mailboxSyncStates },
+      tagCounts: { ...emailState.tagCounts },
+      totalEmails: emailState.totalEmails,
+      hasMoreEmails: emailState.hasMoreEmails,
       threadEmailCounts: new Map(emailState.threadEmailCounts),
+      draftThreads: new Map(emailState.draftThreads),
+      scheduledTotal: emailState.scheduledTotal,
+      scheduledTotalByAccount: { ...emailState.scheduledTotalByAccount },
+      scheduledEmailIds: new Set(emailState.scheduledEmailIds),
+      scheduledSubmissionByEmailId: new Map(emailState.scheduledSubmissionByEmailId),
+      lastScheduledSubmissionIds: new Set(emailState.lastScheduledSubmissionIds),
     } : {},
     identity: {
       identities: [...identityState.identities],
@@ -158,4 +169,5 @@ export function evictAccount(accountId: string): void {
 export function evictAll(): void {
   cache.clear();
   forgetEmailPrefetches();
+  forgetFolderLists();
 }

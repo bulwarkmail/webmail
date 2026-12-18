@@ -104,16 +104,26 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
             return;
           }
         }
-        const needsMailboxes = useEmailStore.getState().mailboxes.length === 0;
-        // Quota only feeds the sidebar meter - never gate the list on it.
-        void fetchQuota(client);
-        if (needsMailboxes) {
-          await fetchMailboxes(client);
-        } else {
-          // Mailboxes came from the boot snapshot (or a settings page
-          // prefill): refresh names/counts in the background instead of
-          // gating first paint on the round trip.
-          void fetchMailboxes(client);
+        const beforeState = useEmailStore.getState();
+        const accountId = client.getAccountId?.();
+        const streamLive = !!client.isPushStreamLive?.();
+        const mailboxUnchanged = streamLive
+          && beforeState.mailboxes.length > 0
+          && !!accountId
+          && !!beforeState.mailboxSyncStates[accountId]
+          && beforeState.mailboxSyncStates[accountId] === client.getKnownState?.('Mailbox');
+        const needsMailboxes = beforeState.mailboxes.length === 0;
+        if (!mailboxUnchanged) {
+          // Quota only feeds the sidebar meter - never gate the list on it.
+          void fetchQuota(client);
+          if (needsMailboxes) {
+            await fetchMailboxes(client);
+          } else {
+            // Mailboxes came from the boot snapshot (or a settings page
+            // prefill): refresh names/counts in the background instead of
+            // gating first paint on the round trip.
+            void fetchMailboxes(client);
+          }
         }
 
         const state = useEmailStore.getState();
@@ -131,19 +141,33 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
         // with its own serial round trips.
         void refreshScheduledMetadata(client, { skipPrune: true });
 
-        // Fetch emails for the selected mailbox. If the list is already
-        // populated (an account switch
-        // restored a cached snapshot, or login prefetched it), refresh in the
-        // background so the visible mail doesn't flash a loading overlay; only
-        // a genuine empty first load shows the skeleton.
-        const background = state.emails.length > 0;
-        if (selectedMailboxId) {
-          await fetchEmails(client, selectedMailboxId, { background });
-        } else {
-          await fetchEmails(client, undefined, { background });
-        }
+        const selectedMb = state.mailboxes.find((mb) => mb.id === selectedMailboxId);
+        const emailUnchanged = streamLive
+          && state.emails.length > 0
+          && !!accountId
+          && !selectedMb?.isShared
+          && !!state.emailListSync
+          && (!selectedMailboxId || state.emailListSync.mailboxId === selectedMailboxId)
+          && (!state.emailListSync.accountId || state.emailListSync.accountId === accountId)
+          && state.emailListSync.state === client.getKnownState?.('Email', accountId);
 
-        fetchTagCounts(client);
+        if (!(mailboxUnchanged && emailUnchanged)) {
+          // Fetch emails for the selected mailbox. If the list is already
+          // populated (an account switch
+          // restored a cached snapshot, or login prefetched it), refresh in the
+          // background so the visible mail doesn't flash a loading overlay; only
+          // a genuine empty first load shows the skeleton.
+          const background = state.emails.length > 0;
+          if (!emailUnchanged) {
+            if (selectedMailboxId) {
+              await fetchEmails(client, selectedMailboxId, { background });
+            } else {
+              await fetchEmails(client, undefined, { background });
+            }
+          }
+
+          fetchTagCounts(client);
+        }
         // The list for the default mailbox has landed. A deep link that needs
         // to switch folders waits for this: fetchEmails replaces the list
         // wholesale, so a link applied mid-bootstrap would be overwritten by

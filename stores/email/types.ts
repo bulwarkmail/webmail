@@ -1,4 +1,4 @@
-import type { Email, Mailbox, ScheduledEmail, SendEmailResult, UnifiedMailboxRole, CrossView } from "@/lib/jmap/types";
+import type { Email, Identity, Mailbox, ScheduledEmail, SendEmailResult, UnifiedMailboxRole, CrossView } from "@/lib/jmap/types";
 import type { StateChange } from "@/lib/jmap/core/protocol";
 import type { HeldSendCounts } from "@/lib/held-send";
 import type { IJMAPClient, RawSubmissionOptions } from "@/lib/jmap/client-interface";
@@ -371,7 +371,7 @@ export interface EmailStore {
    * `options.outbox`: a send from the composer or quick reply, which offline
    * mode may keep in its outbox while the server can't be reached (#523).
    */
-  sendEmail: (client: IJMAPClient, to: string[], subject: string, body: string, cc?: string[], bcc?: string[], identityId?: string, fromEmail?: string, draftId?: string, fromName?: string, htmlBody?: string, attachments?: Array<{ blobId: string; name: string; type: string; size: number; disposition?: 'attachment' | 'inline'; cid?: string }>, inReplyTo?: string[], references?: string[], delayedUntil?: string, envelopeMailFrom?: string, options?: { requestReadReceipt?: boolean; requestDsn?: boolean; requireTls?: boolean; priority?: MessagePriority; headers?: Record<string, string>; labelHeaders?: Record<string, string>; localAccountId?: string; draftAccountId?: string; outbox?: boolean; keywords?: string[]; answers?: ReplyAnswer }) => Promise<SendEmailResult>;
+  sendEmail: (client: IJMAPClient, to: string[], subject: string, body: string, cc?: string[], bcc?: string[], identityId?: string, fromEmail?: string, draftId?: string, fromName?: string, htmlBody?: string, attachments?: Array<{ blobId: string; name: string; type: string; size: number; disposition?: 'attachment' | 'inline'; cid?: string }>, inReplyTo?: string[], references?: string[], delayedUntil?: string, envelopeMailFrom?: string, options?: { requestReadReceipt?: boolean; requestDsn?: boolean; requireTls?: boolean; priority?: MessagePriority; headers?: Record<string, string>; labelHeaders?: Record<string, string>; localAccountId?: string; draftAccountId?: string; outbox?: boolean; keywords?: string[]; answers?: ReplyAnswer; resolvedMailboxes?: { accountId: string; sentId: string; draftsId: string }; resolvedIdentities?: { accountId: string; list: Identity[] } }) => Promise<SendEmailResult>;
   sendRawEmail: (client: IJMAPClient, rawMimeBlob: Blob, identityId: string, delayedUntil?: string, envelopeRecipients?: string[], options?: { outbox?: boolean; submission?: RawSubmissionOptions }) => Promise<SendEmailResult>;
   /**
    * `emailKey` (emailKeyFor of the row) picks the right row when the id
@@ -644,7 +644,7 @@ export interface EmailStore {
   rescheduleScheduledEmail: (client: IJMAPClient, submissionId: string, emailId: string, identityId: string, delayedUntil: string, accountId?: string) => Promise<SendEmailResult>;
   cancelUndoSend: (client: IJMAPClient, pending: PendingUndoSend) => Promise<Email | null>;
   clearPendingUndoSend: () => void;
-  refreshScheduledMetadata: (client: IJMAPClient, options?: { skipPrune?: boolean }) => Promise<void>;
+  refreshScheduledMetadata: (client: IJMAPClient, options?: { skipPrune?: boolean; joinInFlight?: boolean }) => Promise<void>;
   setScheduledView: (isScheduledView: boolean, accountScope?: string | null) => void;
 
   // Mock data for demo

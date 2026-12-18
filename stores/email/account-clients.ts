@@ -26,7 +26,7 @@ const UNIFIED_MAILBOX_TTL_MS = 60_000;
 
 let unifiedMailboxGeneration = 0;
 
-const unifiedMailboxCache = new WeakMap<object, Map<boolean, { at: number; generation: number; promise: Promise<Mailbox[]> }>>();
+const unifiedMailboxCache = new WeakMap<object, Map<boolean, { at: number; generation: number; state?: string; promise: Promise<Mailbox[]> }>>();
 
 /**
  * `fresh` is true only for the build that started the fetch. Only that build
@@ -47,10 +47,14 @@ async function unifiedMailboxesFor(
   if (hit && hit.generation === unifiedMailboxGeneration && Date.now() - hit.at < UNIFIED_MAILBOX_TTL_MS) {
     return { mailboxes: await hit.promise, fresh: false };
   }
-  const entry = {
+  const entry: { at: number; generation: number; state?: string; promise: Promise<Mailbox[]> } = {
     at: Date.now(),
     generation: unifiedMailboxGeneration,
-    promise: includeGroup ? client.getAllMailboxes() : client.getMailboxes(),
+    state: client.getKnownState?.('Mailbox'),
+    promise: (includeGroup ? client.getAllMailboxes() : client.getMailboxes()).then((list) => {
+      entry.state = client.getKnownState?.('Mailbox') ?? entry.state;
+      return list;
+    }),
   };
   perClient.set(includeGroup, entry);
   const slot = perClient;
@@ -102,12 +106,20 @@ export function seedUnifiedMailboxes(client: IJMAPClient, mailboxes: Mailbox[]):
     unifiedMailboxCache.set(client, perClient);
   }
   const now = Date.now();
-  perClient.set(true, { at: now, generation: unifiedMailboxGeneration, promise: Promise.resolve(mailboxes) });
+  const state = client.getKnownState?.('Mailbox');
+  perClient.set(true, { at: now, generation: unifiedMailboxGeneration, state, promise: Promise.resolve(mailboxes) });
   perClient.set(false, {
     at: now,
     generation: unifiedMailboxGeneration,
+    state,
     promise: Promise.resolve(mailboxes.filter((m) => !m.isShared)),
   });
+}
+
+/** Whether the unified mailbox cache for `client` still matches the given live `Mailbox` state token. */
+export function unifiedMailboxMatchesState(client: object, includeGroup: boolean, state: string): boolean {
+  const hit = unifiedMailboxCache.get(client)?.get(includeGroup);
+  return !!hit && hit.generation === unifiedMailboxGeneration && Date.now() - hit.at < UNIFIED_MAILBOX_TTL_MS && hit.state === state;
 }
 
 /**

@@ -214,7 +214,7 @@ export class DemoSubmission extends DemoDomain {
     return delayedUntil ? { scheduled: true, emailId, emailSubmissionId, sendAt: delayedUntil, isSmime: true } : { scheduled: false, emailId, isSmime: true };
   }
 
-  async getScheduledEmails(limit = 50, position = 0): Promise<{ emails: ScheduledEmail[]; hasMore: boolean; total: number; nextPosition: number }> {
+  async getScheduledEmails(limit = 50, position = 0, _options?: { batch?: boolean }): Promise<{ emails: ScheduledEmail[]; hasMore: boolean; total: number; nextPosition: number }> {
     const pending = Array.from(this.scheduledSubmissions.values())
       .filter(s => s.undoStatus === 'pending')
       .sort((a, b) => new Date(a.sendAt).getTime() - new Date(b.sendAt).getTime());

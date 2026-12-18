@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useAccountStore } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
-import { invalidateUnifiedMailboxes, loadAccountMailboxes } from "@/stores/email/account-clients";
+import { invalidateUnifiedMailboxes, loadAccountMailboxes, unifiedMailboxMatchesState } from "@/stores/email/account-clients";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -53,8 +53,13 @@ export function useProMultiAccountMailboxes(): void {
     const withShared = proInterface || isEmbedded;
 
     if (lastActive.current !== null && lastActive.current !== activeAccountId) {
-      invalidateUnifiedMailboxes();
-      loaded.current.clear();
+      for (const [id, client] of [...loaded.current]) {
+        const known = client.isPushStreamLive?.() ? client.getKnownState?.("Mailbox") : undefined;
+        if (!known || !unifiedMailboxMatchesState(client, withShared, known)) {
+          invalidateUnifiedMailboxes(client);
+          loaded.current.delete(id);
+        }
+      }
     }
     lastActive.current = activeAccountId;
 

@@ -136,11 +136,11 @@ export function useReaderConversation({
   // conversation at once, then the server's reading of the thread replaces
   // it (a moment later, and again after a few seconds for a server that
   // threads new mail late).
-  const confirmConversation = async (ref: Email) => {
-    if (!client || useEmailStore.getState().selectedEmail?.threadId !== ref.threadId) return;
+  const confirmConversation = async (ref: Email, sentEmailId?: string): Promise<boolean> => {
+    if (!client || useEmailStore.getState().selectedEmail?.threadId !== ref.threadId) return true;
     mvConversationLoadRef.current = null;
     const fresh = await loadMvConversation(ref, client);
-    if (!fresh || useEmailStore.getState().selectedEmail?.threadId !== ref.threadId) return;
+    if (!fresh || useEmailStore.getState().selectedEmail?.threadId !== ref.threadId) return true;
     // A reply read back in its Undo window carries its send time; once that
     // has passed it went out, whatever the scheduled list said then.
     const settled = settleSent(fresh);
@@ -156,6 +156,7 @@ export function useReaderConversation({
       const counts = raiseThreadCount(state.threadEmailCounts, threadKeyFor(ref), fresh.length);
       return counts ? { threadEmailCounts: counts } : {};
     });
+    return !sentEmailId || fresh.some((e) => e.id === sentEmailId);
   };
   const echoSentReply = (replied: Email | null | undefined, sent: {
     emailId?: string; to: string[]; cc?: string[]; subject: string; text: string; fromEmail?: string; fromName?: string;
@@ -170,7 +171,11 @@ export function useReaderConversation({
       // A message alone so far: it becomes a conversation of two.
       return { emails: [open, echo], source: resolveEmailBlobContext(open, client), threadId: replied.threadId };
     });
-    for (const delay of [2000, 9000]) setTimeout(() => { void confirmConversation(open); }, delay);
+    setTimeout(() => {
+      void confirmConversation(open, sent.emailId).then((confirmed) => {
+        if (!confirmed) setTimeout(() => { void confirmConversation(open, sent.emailId); }, 7000);
+      });
+    }, 2000);
   };
   const dropEcho = (emailId: string | undefined) => {
     if (!emailId) return;

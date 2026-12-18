@@ -92,17 +92,23 @@ export class SubmissionSteps {
     references?: string[],
     // `classification`: the composer's label choice (an id, null for none),
     // kept in X-Bulwark-Label so a re-opened draft restores it.
-    options?: { priority?: MessagePriority; accountId?: string; previousDraftAccountId?: string; classification?: string | null; keywords?: string[]; signatureAtEnd?: boolean },
+    options?: { priority?: MessagePriority; accountId?: string; previousDraftAccountId?: string; classification?: string | null; keywords?: string[]; signatureAtEnd?: boolean; draftsMailboxId?: string },
   ): Promise<string> {
     // A draft for a group identity belongs in the group's Drafts, like its
     // Sent copy (#1090).
     const draftAccountId = options?.accountId ?? await this.resolveSendAccountId(fromEmail);
-    const mailboxResponse = await invoke(this.c.transport,
-      call("Mailbox/get", { accountId: draftAccountId }),
-      { onError: 'empty', empty: undefined },
-    );
-    const mailboxes = (mailboxResponse?.list || []) as Mailbox[];
-    const draftsMailbox = mailboxes.find(mb => mb.role === 'drafts');
+    let draftsMailbox: { id: string } | undefined =
+      options?.draftsMailboxId && draftAccountId === this.c.accountId
+        ? { id: options.draftsMailboxId }
+        : undefined;
+    if (!draftsMailbox) {
+      const mailboxResponse = await invoke(this.c.transport,
+        call("Mailbox/get", { accountId: draftAccountId }),
+        { onError: 'empty', empty: undefined },
+      );
+      const mailboxes = (mailboxResponse?.list || []) as Mailbox[];
+      draftsMailbox = mailboxes.find(mb => mb.role === 'drafts');
+    }
     if (!draftsMailbox) {
       throw new Error('No drafts mailbox found');
     }
@@ -309,16 +315,23 @@ export class SubmissionSteps {
     }
     const emailId = `send-${Date.now()}`;
     const targetAccountId = await this.#beforeSubmission(() => this.resolveSendAccountId(fromEmail));
-    const mboxResp = await this.#beforeSubmission(() => invoke(this.c.transport,
-      call("Mailbox/get", { accountId: targetAccountId, properties: ["id", "role"] }),
-      { onError: 'empty', empty: undefined },
-    ));
-    const mailboxes = (mboxResp?.list || []) as Mailbox[];
-    const sentMailbox = mailboxes.find(mb => mb.role === 'sent');
+    let sentMailbox: { id: string } | undefined;
+    let draftsMailbox: { id: string } | undefined;
+    if (options?.resolvedMailboxes && options.resolvedMailboxes.accountId === targetAccountId) {
+      sentMailbox = { id: options.resolvedMailboxes.sentId };
+      draftsMailbox = { id: options.resolvedMailboxes.draftsId };
+    } else {
+      const mboxResp = await this.#beforeSubmission(() => invoke(this.c.transport,
+        call("Mailbox/get", { accountId: targetAccountId, properties: ["id", "role"] }),
+        { onError: 'empty', empty: undefined },
+      ));
+      const mailboxes = (mboxResp?.list || []) as Mailbox[];
+      sentMailbox = mailboxes.find(mb => mb.role === 'sent');
+      draftsMailbox = mailboxes.find(mb => mb.role === 'drafts');
+    }
     if (!sentMailbox) {
       throw new Error('No sent mailbox found');
     }
-    const draftsMailbox = mailboxes.find(mb => mb.role === 'drafts');
     if (!draftsMailbox) {
       throw new Error('No drafts mailbox found');
     }
@@ -329,22 +342,24 @@ export class SubmissionSteps {
     let identityEmail: string | undefined;
     let identityName: string | undefined;
     {
-      const identityResponse = await this.#beforeSubmission(() => invoke(this.c.transport,
-        call("Identity/get", { accountId: targetAccountId }),
-        { onError: 'empty', empty: undefined },
-      ));
+      const identityList = options?.resolvedIdentities && options.resolvedIdentities.accountId === targetAccountId
+        ? options.resolvedIdentities.list
+        : ((await this.#beforeSubmission(() => invoke(this.c.transport,
+            call("Identity/get", { accountId: targetAccountId }),
+            { onError: 'empty', empty: undefined },
+          )))?.list as Identity[] | undefined);
 
       if (!finalIdentityId) {
         finalIdentityId = targetAccountId;
       }
 
-      if (identityResponse) {
+      if (identityList) {
         // In the user's order, not the server's: Stalwart 1.0 lists a group's
         // identity before the member's own, and a send that names no sender
         // (a List-Unsubscribe mailto: from the unified view) would go out
         // from the group's address.
         const identities = sortIdentities(
-          (identityResponse.list || []) as Identity[],
+          identityList,
           this.c.username,
         );
         if (identities.length > 0) {
@@ -1483,7 +1498,7 @@ export class SubmissionSteps {
       debug.warn('email', 'Could not remove the submission record of a sent message:', error);
     }
   }
-  async getScheduledEmails(limit = 50, position = 0): Promise<{ emails: ScheduledEmail[]; hasMore: boolean; total: number; totalByAccount?: Record<string, number>; nextPosition: number }> {
+  async getScheduledEmails(limit = 50, position = 0, options?: { batch?: boolean }): Promise<{ emails: ScheduledEmail[]; hasMore: boolean; total: number; totalByAccount?: Record<string, number>; nextPosition: number }> {
     // Scheduled mail composed from a shared identity lives in the shared
     // account, so gate on *any* reachable submission account supporting
     // delayed send rather than only the primary one.
@@ -1512,29 +1527,69 @@ export class SubmissionSteps {
           // stopped after the first page, and since the query lists records
           // oldest sendAt first, mail scheduled furthest ahead dropped off the
           // list once the three-day window held more than a page of records.
-          const query = await invoke(this.c.transport,
-            call('EmailSubmission/query', {
-              accountId: submissionAccountId,
-              limit: pageSize,
-              position: rawPosition,
-              calculateTotal: true,
-            }),
-            { onError: 'empty', empty: undefined },
-          );
-          const ids = query?.ids ?? [];
-          rawTotal = query?.total ?? rawPosition + ids.length;
-          if (ids.length === 0) break;
+          let ids: string[];
+          let submissionList: EmailSubmission[] | undefined;
+          if (options?.batch) {
+            const resp = await sendBatch(this.c.transport, [
+              call('EmailSubmission/query', {
+                accountId: submissionAccountId,
+                limit: pageSize,
+                position: rawPosition,
+                calculateTotal: true,
+              }, '0'),
+              call('EmailSubmission/get', {
+                accountId: submissionAccountId,
+                '#ids': { resultOf: '0', name: 'EmailSubmission/query', path: '/ids' },
+                properties: ['id', 'emailId', 'identityId', 'threadId', 'sendAt', 'undoStatus', 'deliveryStatus'],
+              }, '1'),
+            ]);
+            const [qMethod, qResult] = answerAt(resp, 0) ?? [];
+            const query = qMethod === 'EmailSubmission/query'
+              ? (qResult as { ids?: string[]; total?: number })
+              : undefined;
+            ids = query?.ids ?? [];
+            rawTotal = query?.total ?? rawPosition + ids.length;
+            if (ids.length === 0) break;
+            const [gMethod, gResult] = answerAt(resp, 1) ?? [];
+            if (gMethod === 'EmailSubmission/get') {
+              submissionList = ((gResult as { list?: EmailSubmission[] })?.list) ?? [];
+            } else {
+              const subResp = await invoke(this.c.transport,
+                call('EmailSubmission/get', {
+                  accountId: submissionAccountId,
+                  ids,
+                  properties: ['id', 'emailId', 'identityId', 'threadId', 'sendAt', 'undoStatus', 'deliveryStatus'],
+                }),
+                { onError: 'empty', empty: undefined },
+              );
+              submissionList = (subResp?.list ?? []) as EmailSubmission[];
+            }
+          } else {
+            const query = await invoke(this.c.transport,
+              call('EmailSubmission/query', {
+                accountId: submissionAccountId,
+                limit: pageSize,
+                position: rawPosition,
+                calculateTotal: true,
+              }),
+              { onError: 'empty', empty: undefined },
+            );
+            ids = query?.ids ?? [];
+            rawTotal = query?.total ?? rawPosition + ids.length;
+            if (ids.length === 0) break;
 
-          const submissionResponse = await invoke(this.c.transport,
-            call('EmailSubmission/get', {
-              accountId: submissionAccountId,
-              ids,
-              properties: ['id', 'emailId', 'identityId', 'threadId', 'sendAt', 'undoStatus', 'deliveryStatus'],
-            }),
-            { onError: 'empty', empty: undefined },
-          );
+            const submissionResponse = await invoke(this.c.transport,
+              call('EmailSubmission/get', {
+                accountId: submissionAccountId,
+                ids,
+                properties: ['id', 'emailId', 'identityId', 'threadId', 'sendAt', 'undoStatus', 'deliveryStatus'],
+              }),
+              { onError: 'empty', empty: undefined },
+            );
+            submissionList = (submissionResponse?.list ?? []) as EmailSubmission[];
+          }
 
-          const pending = ((submissionResponse?.list ?? []) as EmailSubmission[])
+          const pending = submissionList
             .filter(submission => {
               if (submission.undoStatus !== 'pending' || !submission.sendAt) return false;
               const sendAtTime = new Date(submission.sendAt).getTime();

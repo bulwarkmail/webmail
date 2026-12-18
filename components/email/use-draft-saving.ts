@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import { useAuthStore } from '@/stores/auth-store';
+import { emailStoreIfCreated } from '@/stores/email/store-handle';
 import { isAppLockedNow } from '@/lib/app-lock/state';
 import { registerComposeFlush, registerComposeSnapshot } from '@/lib/compose-flush-registry';
 import { noteOpenDraft } from '@/lib/desktop/window-restore';
@@ -402,6 +403,10 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
       debug.warn('email', 'Failed to copy forwarded parts to the sending account:', error);
     }
     const savedAttachments = resolveDraftAttachments(savedDraft, hookAttachmentSources, copiedBlobIds, attachmentSources);
+    const ownAccountId = composerClient === useAuthStore.getState().client ? composerClient.getAccountId?.() : undefined;
+    const ownDraftsId = ownAccountId && (!draftAccountId || draftAccountId === ownAccountId)
+      ? emailStoreIfCreated()?.getState().mailboxes.find((mb) => mb.role === 'drafts' && !mb.isShared)?.id
+      : undefined;
     const savedDraftId = await composerClient.createDraft(
       savedDraft.to,
       savedDraft.subject,
@@ -420,6 +425,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
         ...draftOptions(),
         accountId: draftAccountId,
         previousDraftAccountId: replacedElsewhere ? undefined : previousDraftAccountId,
+        ...(ownDraftsId ? { draftsMailboxId: ownDraftsId } : {}),
       },
     );
     if (replacedElsewhere) {

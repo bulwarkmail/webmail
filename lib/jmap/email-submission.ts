@@ -7,7 +7,7 @@ import { call, type Call } from "./core/batch";
 import { answerFor } from './core/calls';
 import type { JmapErrorInfo } from './core/errors';
 import type { JmapResponse } from './core/protocol';
-import type { DeliveryStatus, Email, EmailAddress, EmailSubmission, RejectedRecipient } from './types';
+import type { DeliveryStatus, Email, EmailAddress, EmailSubmission, Identity, RejectedRecipient } from './types';
 import type { MessagePriority } from '@/lib/message-priority';
 import { splitMailbox } from '@/lib/rfc5322-mailbox';
 import { generateUUID } from '@/lib/uuid';
@@ -374,6 +374,10 @@ export interface SubmissionSendOptions {
    * checked again here).
    */
   keywords?: string[];
+  /** Pre-resolved Sent/Drafts mailbox ids for `accountId`, skipping Mailbox/get when matched. */
+  resolvedMailboxes?: { accountId: string; sentId: string; draftsId: string };
+  /** Pre-resolved sending identities for `accountId`, skipping Identity/get when matched. */
+  resolvedIdentities?: { accountId: string; list: Identity[] };
 }
 
 /** The MAIL FROM / RCPT TO parameters the options translate to. */
