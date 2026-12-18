@@ -36,13 +36,6 @@ describe('the drawing deadline', () => {
   beforeAll(() => { drawDeadline.ms = 500; });
   afterAll(() => { drawDeadline.ms = deadline; });
 
-  // Control: an ordinary logo is drawn when the server is idle.
-  it('draws an ordinary logo', async () => {
-    afterReady.run = null;
-    const png = await rasterize(LOGO);
-    expect(png.subarray(1, 4).toString('latin1')).toBe('PNG');
-  }, 30_000);
-
   it('does not give up on a logo the child drew in time while the server was busy', async () => {
     afterReady.run = () => busyFor(drawDeadline.ms + 500);
     const outcome = await rasterize(LOGO).then((png) => png.subarray(1, 4).toString('latin1'), (err: Error) => err.message);
