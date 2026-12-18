@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { create } from "zustand";
 import { Dialog } from "@/components/ui/dialog";
+import { AnchoredPopover, useIsPhoneViewport, type PopoverAnchorRect } from "@/components/ui/anchored-popover";
+import { X } from "@/components/icons";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import { resolveMoveOwnerAccountId } from "@/lib/move-targets";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
@@ -23,6 +25,9 @@ interface MoveDialogRequest {
   selectedMailbox?: string;
   /** With `mailboxes`: whose folders they are, when not the active login's. */
   heading?: string;
+  /** When set on desktop, renders as an anchored popover near the trigger. */
+  anchorRect?: PopoverAnchorRect | null;
+  anchorRef?: RefObject<HTMLElement | null>;
 }
 
 interface MoveDialogState {
@@ -59,6 +64,8 @@ interface MoveToDialogProps {
   heading?: string;
   onClose: () => void;
   onMove: (mailboxId: string) => void;
+  anchorRect?: PopoverAnchorRect | null;
+  anchorRef?: RefObject<HTMLElement | null>;
 }
 
 /**
@@ -66,14 +73,54 @@ interface MoveToDialogProps {
  * dialog with a filter field. From the command palette, the Message menu and
  * "Choose folder…" in a long Move menu.
  */
-export function MoveToDialog({ emails, mailboxes, selectedMailbox, heading, onClose, onMove }: MoveToDialogProps) {
+export function MoveToDialog({ emails, mailboxes, selectedMailbox, heading, onClose, onMove, anchorRect, anchorRef }: MoveToDialogProps) {
   const t = useTranslations("context_menu");
+  const tCommon = useTranslations("common");
+  const isMobile = useIsPhoneViewport();
   const model = useMoveMenu(mailboxes, {
     currentMailboxId: selectedMailbox,
     ownerAccountId: resolveMoveOwnerAccountId(emails[0], mailboxes, selectedMailbox),
     emails,
     heading,
   });
+
+  if (emails.length > 0 && anchorRect && !isMobile) {
+    return (
+      <AnchoredPopover
+        anchorRect={anchorRect}
+        anchorRef={anchorRef}
+        onClose={onClose}
+        label={t("move_to_dialog")}
+        width={284}
+        align="start"
+        testId="move-dialog-popover"
+      >
+        <div className="flex items-center justify-between gap-2 px-3 pt-2.5 pb-2 border-b border-border">
+          <span className="text-xs font-semibold text-foreground">{t("move_to_dialog")}</span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={tCommon("close")}
+            className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+        <div role="menu" aria-label={t("move_to_dialog")} className="max-h-72 overflow-y-auto p-1.5" data-testid="move-dialog">
+          <MoveFolderList
+            variant="dialog"
+            alwaysFilter
+            model={model}
+            onPick={(mailboxId) => {
+              onClose();
+              onMove(mailboxId);
+            }}
+          />
+        </div>
+      </AnchoredPopover>
+    );
+  }
+
   return (
     <Dialog isOpen={emails.length > 0} onClose={onClose} title={t("move_to_dialog")} bodyClassName="px-2" size="sm">
       <div role="menu" aria-label={t("move_to_dialog")} className="max-h-[60vh] overflow-y-auto" data-testid="move-dialog">
@@ -125,6 +172,8 @@ export function MoveToDialogHost({ selectedMailbox }: { selectedMailbox: string 
       heading={request.mailboxes ? request.heading : offered.owner}
       onClose={close}
       onMove={request.onMove}
+      anchorRect={request.anchorRect}
+      anchorRef={request.anchorRef}
     />
   );
 }

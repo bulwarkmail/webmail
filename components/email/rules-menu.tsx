@@ -29,6 +29,7 @@ import { sortFolderTree } from "@/lib/move-menu";
 import { useAuthStore } from "@/stores/auth-store";
 import { useFilterStore } from "@/stores/filter-store";
 import { useQuickRuleStore, type FiltersStatus } from "@/stores/quick-rule-store";
+import { captureVisibleAnchorRect } from "@/components/ui/anchored-popover";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useKeywordFormat } from "@/hooks/use-keyword-format";
 import {
@@ -191,11 +192,13 @@ function useRulesModel(anchor: Email, senderEmails: Email[], target: QuickRuleTa
     run({ kind, mailbox: toRuleMailbox(target.mailboxes, mailbox) });
   };
   const moveToNewFolder = (kind: MovePresetKind) => {
+    const anchorRect = captureVisibleAnchorRect(typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null);
     useQuickRuleStore.getState().requestNewFolder({
       target,
       subject,
       sourceMailboxId,
       preset: (mailbox: RuleMailbox) => ({ kind, mailbox }),
+      anchorRect,
     });
   };
   const createRule = () => {

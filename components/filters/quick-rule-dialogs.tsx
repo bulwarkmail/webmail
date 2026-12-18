@@ -7,6 +7,10 @@ import { NOT_RECEIVED, previewRule } from "@/lib/filters/rule-preview";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { PromptDialog } from "@/components/ui/prompt-dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { AnchoredPopover, useIsPhoneViewport } from "@/components/ui/anchored-popover";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { X } from "@/components/icons";
 import { useQuickRuleText } from "@/components/email/rules-menu";
 import { useQuickRuleStore } from "@/stores/quick-rule-store";
 import { readAccountFilters } from "@/lib/filters/account-filters";
@@ -35,6 +39,13 @@ export function QuickRuleDialogs() {
   const tFilters = useTranslations("settings.filters");
   const tDelete = useTranslations("settings.email_behavior.delete_action");
   const tSidebar = useTranslations("sidebar");
+  const tCommon = useTranslations("common");
+  const tConfirm = useTranslations("confirm_dialog");
+  const isMobile = useIsPhoneViewport();
+  const [newFolderName, setNewFolderName] = useState("");
+  useEffect(() => {
+    if (newFolder) setNewFolderName("");
+  }, [newFolder]);
   // "New mail and <folder>" is offered for the message's folder, unless that
   // is one whose mail a rule never sorts (Sent, Drafts, Trash, Spam).
   const sourceFolder = editor?.target.mailboxes.find((m) => m.id === editor.sourceMailboxId);
@@ -87,18 +98,68 @@ export function QuickRuleDialogs() {
           onClose={closeEditor}
         />
       )}
-      <PromptDialog
-        isOpen={!!newFolder}
-        onClose={closeNewFolder}
-        onSubmit={(name) => {
-          const request = newFolder;
-          closeNewFolder();
-          if (request && name.trim()) void createFolderAndRunPreset(request, name, text);
-        }}
-        title={tFolderTitle("new_folder_title")}
-        message={tFolderMenu("prompt_new_folder")}
-        placeholder={tFolderMenu("placeholder_folder_name")}
-      />
+      {newFolder && newFolder.anchorRect && !isMobile ? (
+        <AnchoredPopover
+          anchorRect={newFolder.anchorRect}
+          onClose={closeNewFolder}
+          label={tFolderTitle("new_folder_title")}
+          width={296}
+          align="start"
+          testId="quick-rule-new-folder-popover"
+        >
+          <div className="flex items-center justify-between gap-2 px-3 pt-2.5 pb-2 border-b border-border">
+            <span className="text-xs font-semibold text-foreground">{tFolderTitle("new_folder_title")}</span>
+            <button
+              type="button"
+              onClick={closeNewFolder}
+              aria-label={tCommon("close")}
+              className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const request = newFolder;
+              const name = newFolderName;
+              closeNewFolder();
+              if (request && name.trim()) void createFolderAndRunPreset(request, name, text);
+            }}
+            className="p-3 space-y-2.5"
+          >
+            <p className="text-xs text-muted-foreground">{tFolderMenu("prompt_new_folder")}</p>
+            <Input
+              value={newFolderName}
+              onChange={(e) => setNewFolderName(e.target.value)}
+              placeholder={tFolderMenu("placeholder_folder_name")}
+              className="h-8 text-xs"
+              autoFocus
+            />
+            <div className="flex items-center justify-end gap-2 pt-0.5">
+              <Button type="button" variant="outline" size="sm" onClick={closeNewFolder}>
+                {tConfirm("cancel")}
+              </Button>
+              <Button type="submit" size="sm" disabled={!newFolderName.trim()}>
+                {tConfirm("confirm")}
+              </Button>
+            </div>
+          </form>
+        </AnchoredPopover>
+      ) : (
+        <PromptDialog
+          isOpen={!!newFolder}
+          onClose={closeNewFolder}
+          onSubmit={(name) => {
+            const request = newFolder;
+            closeNewFolder();
+            if (request && name.trim()) void createFolderAndRunPreset(request, name, text);
+          }}
+          title={tFolderTitle("new_folder_title")}
+          message={tFolderMenu("prompt_new_folder")}
+          placeholder={tFolderMenu("placeholder_folder_name")}
+        />
+      )}
       <ConfirmDialog
         isOpen={!!trashQuestion}
         onClose={() => answerTrash(false)}

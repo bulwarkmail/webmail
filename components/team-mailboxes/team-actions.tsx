@@ -17,8 +17,8 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { Check, CheckCircle, RotateCcw, UserCheck, UserMinus, UserPlus, X } from '@/components/icons';
 import { Avatar } from '@/components/ui/avatar';
 import { useTeamPeople } from '@/hooks/use-team-people';
-import { useIsMobile } from '@/hooks/use-media-query';
 import { useQuietState } from '@/hooks/use-quiet-state';
+import { useIsPhoneViewport } from '@/components/ui/anchored-popover';
 import { shortName } from '@/lib/team-mailboxes/names';
 import { cn } from '@/lib/cn';
 import { toast } from '@/stores/toast-store';
@@ -212,30 +212,22 @@ export function resetAssignRequest(): void {
 export type { TeamRef };
 
 /**
- * Under the subject of a team mail: who has it, each with an x that takes
- * them off, "Assign" for Assign to… and the Done switch. Where the user may
- * only read, the names and the Done mark without the buttons. Nothing
- * outside a team mailbox.
+ * Anchored instant-toggle Assign popover state and serialized write queue,
+ * shared by the subject's Assign pill (TeamAssigneeLine) and the row hover
+ * strip's Assign to… button (EmailHoverActions). Falls back to the modal
+ * AssignDialog on mobile or when no trigger rect is available.
  */
-export function TeamAssigneeLine({ email, className }: { email: ActionEmail | null | undefined; className?: string }) {
+export function useTeamAssignPopover(email: ActionEmail | null | undefined) {
   const context = useTeamOf(email ?? null);
   const texts = useTexts();
-  const people = useTeamPeople(context?.ref ?? null, context?.client ?? null);
-  const isMobile = useIsMobile();
-  const assignBtnRef = useRef<HTMLButtonElement>(null);
+  const isMobile = useIsPhoneViewport();
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [popoverAnchor, setPopoverAnchor] = useQuietState<PopoverAnchorRect | null>(null);
   const emailIdRef = useRef<string | null>(email?.id ?? null);
   const latestKeywordsRef = useRef<Record<string, boolean>>({ ...(email?.keywords ?? {}) });
   const inFlightRef = useRef(0);
   const queueRef = useRef<Promise<unknown>>(Promise.resolve());
-  const ids = assigneesOf(email?.keywords ?? {});
-  const unknownKey = ids.filter((id) => !people.byId(id)?.name && !people.byId(id)?.email).join(' ');
-  const { lookUp } = people;
-  // Assignees nobody named yet: ask the server once (batched, rate limited).
-  useEffect(() => {
-    if (unknownKey) lookUp(unknownKey.split(' '));
-  }, [unknownKey, lookUp]);
-  // Close the popover when switching messages, and keep tracked keywords fresh when idle.
+
   useEffect(() => {
     const nextId = email?.id ?? null;
     if (emailIdRef.current !== nextId) {
@@ -250,18 +242,12 @@ export function TeamAssigneeLine({ email, className }: { email: ActionEmail | nu
       latestKeywordsRef.current = { ...(email?.keywords ?? {}) };
     }
   }, [email?.id, email?.keywords, setPopoverAnchor]);
-  if (!context || !email) return null;
-  const { t } = texts;
-  const writable = maySetKeywords(email, context.ref.accountId, context.client);
-  const done = isDone(email.keywords);
-  if (!writable && ids.length === 0 && !done) return null;
-  const selfId = context.client.getAccountId().toLowerCase();
-  const target = asAssignable(email);
-  const go = (change: () => Promise<AssignmentResult>) => {
-    void run(context, email, change, { done: texts.doneText, failed: texts.failed, undo: texts.undo });
-  };
-  // Serialize rapid instant toggles from the popover so each step builds on the previous result's keywords.
+
+  const writable = !!context && !!email && maySetKeywords(email, context.ref.accountId, context.client);
+  const ids = assigneesOf(email?.keywords ?? {});
+  const isOpen = writable && popoverAnchor !== null;
   const enqueueChange = (build: (latest: AssignableEmail) => Promise<AssignmentResult>): Promise<AssignmentResult | null> => {
+    if (!context || !email) return Promise.resolve(null);
     const messageId = email.id;
     inFlightRef.current += 1;
     const task = queueRef.current.then(async () => {
@@ -285,7 +271,9 @@ export function TeamAssigneeLine({ email, className }: { email: ActionEmail | nu
     queueRef.current = task.catch(() => null);
     return task;
   };
-  const handleAssignClick = () => {
+
+  const toggleFrom = (element?: HTMLElement | null) => {
+    if (!context || !email || !writable) return;
     if (isMobile) {
       useAssignRequest.setState({ request: { context, email } });
       return;
@@ -294,7 +282,8 @@ export function TeamAssigneeLine({ email, className }: { email: ActionEmail | nu
       setPopoverAnchor(null);
       return;
     }
-    const rect = assignBtnRef.current?.getBoundingClientRect();
+    const targetEl = element ?? triggerRef.current;
+    const rect = targetEl?.getBoundingClientRect();
     if (rect) {
       setPopoverAnchor({
         top: rect.top,
@@ -308,14 +297,63 @@ export function TeamAssigneeLine({ email, className }: { email: ActionEmail | nu
       useAssignRequest.setState({ request: { context, email } });
     }
   };
-  const handlePopoverToggle = (person: AssignablePerson, shouldAssign: boolean) =>
+
+  const close = () => setPopoverAnchor(null);
+
+  const handleToggle = (person: AssignablePerson, shouldAssign: boolean) =>
     enqueueChange((latest) =>
       shouldAssign
-        ? assign(context.ref.key, latest, person.id, person.name || person.email ? { name: person.name, email: person.email } : undefined)
-        : unassignPerson(context.ref.key, latest, person.id),
+        ? assign(context!.ref.key, latest, person.id, person.name || person.email ? { name: person.name, email: person.email } : undefined)
+        : unassignPerson(context!.ref.key, latest, person.id),
     );
-  const handlePopoverClear = () =>
-    enqueueChange((latest) => unassign(context.ref.key, latest));
+
+  const handleClear = () =>
+    enqueueChange((latest) => unassign(context!.ref.key, latest));
+
+  const popover = isOpen && context ? (
+    <AssignPopover
+      anchorRect={popoverAnchor}
+      anchorRef={triggerRef}
+      onClose={close}
+      assigned={ids}
+      onToggle={handleToggle}
+      onClearAll={handleClear}
+      team={context.ref}
+      client={context.client as IJMAPClient}
+    />
+  ) : null;
+
+  return { triggerRef, isOpen, toggleFrom, close, popover };
+}
+
+/**
+ * Under the subject of a team mail: who has it, each with an x that takes
+ * them off, "Assign" for Assign to… and the Done switch. Where the user may
+ * only read, the names and the Done mark without the buttons. Nothing
+ * outside a team mailbox.
+ */
+export function TeamAssigneeLine({ email, className }: { email: ActionEmail | null | undefined; className?: string }) {
+  const context = useTeamOf(email ?? null);
+  const texts = useTexts();
+  const people = useTeamPeople(context?.ref ?? null, context?.client ?? null);
+  const assignPopover = useTeamAssignPopover(email);
+  const ids = assigneesOf(email?.keywords ?? {});
+  const unknownKey = ids.filter((id) => !people.byId(id)?.name && !people.byId(id)?.email).join(' ');
+  const { lookUp } = people;
+  // Assignees nobody named yet: ask the server once (batched, rate limited).
+  useEffect(() => {
+    if (unknownKey) lookUp(unknownKey.split(' '));
+  }, [unknownKey, lookUp]);
+  if (!context || !email) return null;
+  const { t } = texts;
+  const writable = maySetKeywords(email, context.ref.accountId, context.client);
+  const done = isDone(email.keywords);
+  if (!writable && ids.length === 0 && !done) return null;
+  const selfId = context.client.getAccountId().toLowerCase();
+  const target = asAssignable(email);
+  const go = (change: () => Promise<AssignmentResult>) => {
+    void run(context, email, change, { done: texts.doneText, failed: texts.failed, undo: texts.undo });
+  };
   // The user first, then in the order the keywords came.
   const ordered = [...ids].sort((a, b) => Number(b === selfId) - Number(a === selfId));
   return (
@@ -351,35 +389,24 @@ export function TeamAssigneeLine({ email, className }: { email: ActionEmail | nu
       })}
       {writable && (
         <button
-          ref={assignBtnRef}
+          ref={assignPopover.triggerRef}
           type="button"
           aria-haspopup="dialog"
-          aria-expanded={popoverAnchor !== null}
+          aria-expanded={assignPopover.isOpen}
           className={cn(
             'inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs transition-colors',
-            popoverAnchor
+            assignPopover.isOpen
               ? 'border-ring bg-muted text-foreground'
               : 'border-dashed border-border text-muted-foreground hover:border-solid hover:text-foreground',
           )}
-          onClick={handleAssignClick}
+          onClick={(e) => assignPopover.toggleFrom(e.currentTarget)}
           data-testid="team-line-assign"
         >
           <UserPlus className="h-3.5 w-3.5" />
           {t('add_assignee')}
         </button>
       )}
-      {writable && popoverAnchor && (
-        <AssignPopover
-          anchorRect={popoverAnchor}
-          anchorRef={assignBtnRef}
-          onClose={() => setPopoverAnchor(null)}
-          assigned={ids}
-          onToggle={handlePopoverToggle}
-          onClearAll={handlePopoverClear}
-          team={context.ref}
-          client={context.client as IJMAPClient}
-        />
-      )}
+      {assignPopover.popover}
       {(writable || done) && (
         <button
           type="button"

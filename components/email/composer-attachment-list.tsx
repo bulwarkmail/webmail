@@ -33,7 +33,7 @@ export function ComposerAttachmentList({
   /** The desktop app's Edit (hooks/use-composer-edits.ts). */
   edits: Pick<ComposerEdits, 'hasUpdate' | 'update' | 'canEditChip' | 'startEdit'>;
   onPreview: (att: ComposerAttachment) => void;
-  onRename: (index: number) => void;
+  onRename: (index: number, trigger?: HTMLElement | null) => void;
   onRemove: (index: number) => void;
   onContextMenu: (event: React.MouseEvent, index: number) => void;
 }) {
@@ -149,7 +149,7 @@ export function ComposerAttachmentList({
                 {canRename(att) && (
                   <button
                     type="button"
-                    onClick={() => onRename(index)}
+                    onClick={(e) => onRename(index, e.currentTarget)}
                     className={cn("-my-0.5 hover:text-foreground text-muted-foreground min-w-6 min-h-6 flex items-center justify-center", TOUCH_HIT_AREA)}
                     title={tRename('rename')}
                     aria-label={tRename('rename_named', { name: att.name })}

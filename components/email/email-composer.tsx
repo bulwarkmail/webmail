@@ -65,6 +65,7 @@ import { formatFileSize } from "@/lib/file-size";
 import { generateUUID } from "@/lib/uuid";
 import { defaultQuoteHeader } from "@/lib/quote-header";
 import { ScheduleSendDialog } from "./schedule-send-dialog";
+import { captureVisibleAnchorRect, type PopoverAnchorRect } from "@/components/ui/anchored-popover";
 import { SendWarningsDialog, type SendWarning } from "./send-warnings-dialog";
 import { QuickSaveTemplateDialog } from "@/components/templates/quick-save-template-dialog";
 import { debug } from "@/lib/debug";
@@ -1046,6 +1047,8 @@ export function EmailComposer({
   replyToRef.current = replyTo;
   const openedFromDraft = Boolean(initialData);
   const [showTemplatePicker, setShowTemplatePicker] = useState(false);
+  const [templateAnchor, setTemplateAnchor] = useState<PopoverAnchorRect | null>(null);
+  const templateButtonRef = useRef<HTMLElement | null>(null);
   // The Files account being browsed for attachments, fixed when the picker
   // opens so the picked blobs are tagged with the login that owns them.
   const [filesPicker, setFilesPicker] = useState<{ client: IJMAPClient; accountId?: string } | null>(null);
@@ -1087,6 +1090,8 @@ export function EmailComposer({
   const checkThenScheduleRef = useRef<() => void>(() => {});
   const fromSelectRef = useRef<HTMLSelectElement>(null);
   const [showScheduleDialog, setShowScheduleDialog] = useState(false);
+  const [scheduleAnchor, setScheduleAnchor] = useState<PopoverAnchorRect | null>(null);
+  const sendArrowButtonRef = useRef<HTMLElement | null>(null);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>(() => {
     if (initialData?.tags !== undefined) return initialData.tags;
     if (replyTo) {
@@ -1423,10 +1428,20 @@ export function EmailComposer({
 
   // The send checks run first, so they don't open on top of the picked time
   // saying "Send anyway" when nothing is sent now (compose-p2-14).
-  const openScheduleDialog = useCallback(() => {
+  const openScheduleDialog = useCallback((anchorEl?: HTMLElement | null) => {
+    const el = anchorEl ?? sendArrowButtonRef.current;
+    if (el) sendArrowButtonRef.current = el;
+    setScheduleAnchor(captureVisibleAnchorRect(el));
     closeSendMenu();
     checkThenScheduleRef.current();
   }, [closeSendMenu]);
+
+  const openTemplatePicker = useCallback((anchorEl?: HTMLElement | null) => {
+    const el = anchorEl ?? footerToolsRef.current?.querySelector<HTMLElement>('[data-testid="composer-templates-menu"]') ?? null;
+    templateButtonRef.current = el;
+    setTemplateAnchor(captureVisibleAnchorRect(el));
+    setShowTemplatePicker(true);
+  }, []);
 
   // The From the composer picks by itself (pickAutoFrom), until one is picked.
   useEffect(() => {
@@ -2356,12 +2371,12 @@ export function EmailComposer({
       if (isSingleKeyShortcutOff(e)) return;
       if (e.key === 't' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
-        setShowTemplatePicker(true);
+        openTemplatePicker();
       }
     };
     window.addEventListener('keydown', handleTemplateKey);
     return () => window.removeEventListener('keydown', handleTemplateKey);
-  }, [templatesEnabled]);
+  }, [templatesEnabled, openTemplatePicker]);
 
   const addFiles = useCallback(async (files: File[], opts?: { handedIn?: boolean }) => {
     if (!client || files.length === 0) return;
@@ -2752,8 +2767,16 @@ export function EmailComposer({
   // schedule dialog itself: a menu with one item was one click too many.
   const sendArrowSchedules = !hasSendMenuActions && !!composerClient?.hasDelayedSend();
   const handleSendArrow = (e: React.MouseEvent<HTMLElement>) => {
-    if (sendArrowSchedules) openScheduleDialog();
-    else toggleSendMenu(e);
+    sendArrowButtonRef.current = e.currentTarget;
+    if (sendArrowSchedules) {
+      if (showScheduleDialog) {
+        setShowScheduleDialog(false);
+        return;
+      }
+      openScheduleDialog(e.currentTarget);
+    } else {
+      toggleSendMenu(e);
+    }
   };
   const hasAttachMenuActions = usePluginActions('composer-attach-menu').length > 0;
   // Ticked plugin options count in the Options button's badge like the app's own.
@@ -4223,7 +4246,7 @@ export function EmailComposer({
       onSend={sendOrSayOffline}
       arrow={composerClient?.hasDelayedSend() || hasSendMenuActions ? {
         label: composerClient?.hasDelayedSend() ? t('schedule_send') : tViewer('more_actions'),
-        schedules: sendArrowSchedules, open: showSendMenu, onClick: handleSendArrow,
+        schedules: sendArrowSchedules, open: sendArrowSchedules ? showScheduleDialog : showSendMenu, onClick: handleSendArrow,
       } : undefined}
     />
   );
@@ -4347,7 +4370,7 @@ export function EmailComposer({
             {templatesEnabled && (
               <ComposerToolbarMenu icon={LayoutTemplate} label={t('templates_menu')} testId="composer-templates-menu">
                 {(close) => <>
-                  <ComposerToolbarMenuItem icon={LayoutTemplate} onSelect={() => { close(); setShowTemplatePicker(true); }}>
+                  <ComposerToolbarMenuItem icon={LayoutTemplate} onSelect={() => { close(); openTemplatePicker(); }}>
                     {t('insert_template')}
                   </ComposerToolbarMenuItem>
                   {!personalTemplatesHidden && (
@@ -5112,9 +5135,11 @@ export function EmailComposer({
       {showTemplatePicker && (
         <TemplatePicker
           isOpen={showTemplatePicker}
-          onClose={() => setShowTemplatePicker(false)}
+          onClose={() => { setShowTemplatePicker(false); setTemplateAnchor(null); }}
           onSelect={handleTemplateSelect}
           accountId={composingAccountId}
+          anchorRect={templateAnchor}
+          anchorRef={templateButtonRef}
         />
       )}
 
@@ -5182,7 +5207,7 @@ export function EmailComposer({
 
       <ContextMenu ref={sendMenu.menuRef} isOpen={showSendMenu} position={sendMenu.contextMenu.position} onClose={closeSendMenu}>
         {composerClient?.hasDelayedSend() && (
-          <ContextMenuItem icon={CalendarClock} label={tMenu('schedule_send')} shortcut={formatShortcutCombo('Mod + Shift + Enter')} onClick={openScheduleDialog} testId="composer-schedule-send" />
+          <ContextMenuItem icon={CalendarClock} label={tMenu('schedule_send')} shortcut={formatShortcutCombo('Mod + Shift + Enter')} onClick={() => openScheduleDialog()} testId="composer-schedule-send" />
         )}
         <ComposerPluginMenuItems
           surface="composer-send-menu"
@@ -5194,13 +5219,15 @@ export function EmailComposer({
 
       <ScheduleSendDialog
         isOpen={showScheduleDialog}
-        onClose={() => setShowScheduleDialog(false)}
+        onClose={() => { setShowScheduleDialog(false); setScheduleAnchor(null); }}
         // Checked before the dialog opened (openScheduleDialog); a warning
         // answered then is asked about again only after an edit.
         onSchedule={(delayedUntil) => handleSend({ delayedUntil })}
         supported={!!composerClient?.hasDelayedSend()}
         maxDelayedSend={composerClient?.getMaxDelayedSend() ?? 0}
         disabled={!canSend || isSending || isSavingAndClosing}
+        anchorRect={scheduleAnchor}
+        anchorRef={sendArrowButtonRef}
       />
 
       <ConfirmDialog {...noDelayDialogProps} />

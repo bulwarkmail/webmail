@@ -15,6 +15,7 @@ import { Archive, FolderInput, MoreVertical, Trash2 } from "@/components/icons";
 import { EmailContextMenu } from "./email-context-menu";
 import { MoveFolderList, moveMenuIsEmpty, useMoveMenu } from "./move-target-list";
 import { useChooseMoveFolder } from "./move-to-dialog";
+import { pointAnchorRect } from "@/components/ui/anchored-popover";
 import { ViewSourceDialog } from "./view-source-dialog";
 import { canExport } from "@/lib/device-policy";
 import type { MessageActionKey } from "./message-actions";
@@ -118,7 +119,7 @@ export function ConversationHeaderActions({ email, actions }: { email: Email; ac
               model={moveModel}
               onPick={(mailboxId) => { moveMenu.closeContextMenu(); onMoveToMailbox!(mailboxId); }}
               onChooseFolder={chooseMoveFolder
-                ? () => { moveMenu.closeContextMenu(); chooseMoveFolder({ emails: moveEmails, onMove: onMoveToMailbox! }); }
+                ? () => { const anchorRect = pointAnchorRect(moveMenu.contextMenu.position.x, moveMenu.contextMenu.position.y); moveMenu.closeContextMenu(); chooseMoveFolder({ emails: moveEmails, onMove: onMoveToMailbox!, anchorRect }); }
                 : undefined}
             />
           </div>

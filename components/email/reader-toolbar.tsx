@@ -38,6 +38,7 @@ import {
 import type { MessageActionKey, MessageActionOptions } from "./message-actions";
 import { MoveFolderList, type useMoveMenu } from "./move-target-list";
 import type { useChooseMoveFolder } from "./move-to-dialog";
+import { pointAnchorRect } from "@/components/ui/anchored-popover";
 import { ReaderMoreMenu } from "./reader-more-menu";
 import { TagPicker } from "./tag-picker";
 import { MvPager } from "./mv-conversation";
@@ -702,7 +703,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
                 <MoveFolderList
                   model={moveModel}
                   onPick={(mailboxId) => { onMoveToMailbox(mailboxId); closeMoveMenu(); }}
-                  onChooseFolder={chooseMoveFolder ? () => { closeMoveMenu(); chooseMoveFolder({ emails: moveEmails, onMove: onMoveToMailbox, mailboxes, selectedMailbox, heading: moveHeading }); } : undefined}
+                  onChooseFolder={chooseMoveFolder ? () => { const anchorRect = pointAnchorRect(moveMenu.contextMenu.position.x, moveMenu.contextMenu.position.y); closeMoveMenu(); chooseMoveFolder({ emails: moveEmails, onMove: onMoveToMailbox, mailboxes, selectedMailbox, heading: moveHeading, anchorRect }); } : undefined}
                 />
               </div>
             </ContextMenu>

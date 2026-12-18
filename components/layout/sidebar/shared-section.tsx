@@ -8,6 +8,7 @@ import { MailboxTreeRows } from "@/components/layout/sidebar/mailbox-tree";
 import { SharedAccountTags } from "@/components/layout/sidebar/tags";
 import { SidebarRow, getIconClass } from "@/components/layout/sidebar/sidebar-row";
 import { User } from "@/components/icons";
+import { Avatar } from "@/components/ui/avatar";
 import { type useTranslations } from "next-intl";
 
 export interface SharedSectionProps {
@@ -178,7 +179,15 @@ export function renderSharedSection(
                   onDragHoverOpen={() => toggleSharedAccount(account.id)}
                   isCollapsed={isCollapsed}
                   sub
-                  icon={<User className="w-3.5 h-3.5 text-muted-foreground" />}
+                  icon={
+                    <Avatar
+                      name={account.name}
+                      email={account.name}
+                      size="sm"
+                      className="h-4 w-4 rounded text-[0.55rem]"
+                      disableFavicon
+                    />
+                  }
                   testId="section-shared-account"
                   railKey={account.id}
                   onContextMenu={active && menuAccountId

@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { AnchoredPopover, useIsPhoneViewport, type PopoverAnchorRect } from "@/components/ui/anchored-popover";
+import { Clock } from "@/components/icons";
 import { useSettingsStore } from "@/stores/settings-store";
 import { schedulePresets } from "@/lib/schedule-presets";
 import { cn } from "@/lib/cn";
@@ -40,6 +42,9 @@ export interface ScheduleSendDialogProps {
   initialDate?: Date;
   /** The presets and the button wait, e.g. while the composer sends. */
   disabled?: boolean;
+  /** When set (desktop), renders as a compact anchored popover instead of a centered modal. */
+  anchorRect?: PopoverAnchorRect | null;
+  anchorRef?: RefObject<HTMLElement | null>;
 }
 
 /**
@@ -57,9 +62,12 @@ export function ScheduleSendDialog({
   confirmLabel,
   initialDate,
   disabled = false,
+  anchorRect,
+  anchorRef,
 }: ScheduleSendDialogProps) {
   const t = useTranslations("email_composer");
   const tCommon = useTranslations("common");
+  const isMobile = useIsPhoneViewport();
   const timeFormat = useSettingsStore((state) => state.timeFormat);
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
@@ -94,6 +102,69 @@ export function ScheduleSendDialog({
   };
 
   const heading = title ?? t("schedule_send");
+
+  if (isOpen && anchorRect && !isMobile) {
+    return (
+      <AnchoredPopover
+        anchorRect={anchorRect}
+        anchorRef={anchorRef}
+        onClose={onClose}
+        label={heading}
+        testId="schedule-send-popover"
+        width={344}
+        align="end"
+      >
+        <div className="px-3 pt-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          {heading}
+        </div>
+        <div className="flex flex-col p-1">
+          {schedulePresets().map((preset) => (
+            <button
+              key={preset.key}
+              type="button"
+              onClick={() => scheduleAt(formatLocalDateTimeInput(preset.date))}
+              disabled={disabled}
+              className="flex items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-start text-sm hover:bg-muted focus-visible:outline-hidden disabled:opacity-50"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="truncate">{t(`schedule_preset.${preset.key}`)}</span>
+              </span>
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {formatDateTime(preset.date, timeFormat, { weekday: "short", month: "short", day: "numeric" })}
+              </span>
+            </button>
+          ))}
+        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            scheduleAt(value);
+          }}
+          className="border-t border-border p-2.5 space-y-2"
+        >
+          <div className="flex items-center gap-1.5">
+            <Input
+              ref={fieldRef}
+              type="datetime-local"
+              aria-label={heading}
+              aria-invalid={!!error}
+              value={value}
+              onChange={(e) => {
+                setValue(e.target.value);
+                setError("");
+              }}
+              className={cn("h-8 min-w-0 flex-1 text-xs", error && "border-destructive")}
+            />
+            <Button type="submit" size="sm" disabled={disabled} className="h-8 shrink-0 whitespace-nowrap px-3 text-xs">
+              {confirmLabel ?? heading}
+            </Button>
+          </div>
+          {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+        </form>
+      </AnchoredPopover>
+    );
+  }
 
   return (
     <Dialog

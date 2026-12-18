@@ -48,6 +48,7 @@ import { TagPicker } from "@/components/email/tag-picker";
 import { resolveMoveOwnerAccountId } from "@/lib/move-targets";
 import { MoveFolderList, moveMenuIsEmpty, useMoveMenu } from "@/components/email/move-target-list";
 import { useChooseMoveFolder } from "@/components/email/move-to-dialog";
+import { pointAnchorRect } from "@/components/ui/anchored-popover";
 import { getEmailTagIds } from "@/lib/thread-utils";
 import { cn } from "@/lib/cn";
 import { PluginActions, PluginMenuSection } from "@/components/plugins/plugin-actions";
@@ -568,7 +569,7 @@ export function MvListToolbar({
                     alwaysFilter
                     onPick={handleMove}
                     onChooseFolder={chooseMoveFolder
-                      ? () => { closeMove(); chooseMoveFolder({ emails: selectedEmails, onMove: handleMove }); }
+                      ? () => { const anchorRect = pointAnchorRect(moveMenu.contextMenu.position.x, moveMenu.contextMenu.position.y); closeMove(); chooseMoveFolder({ emails: selectedEmails, onMove: handleMove, anchorRect }); }
                       : undefined}
                   />
                   {onCreateFolder && (

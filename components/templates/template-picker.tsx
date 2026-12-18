@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type RefObject } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
-import { Star, Settings, LayoutTemplate } from '@/components/icons';
+import { Star, Settings, LayoutTemplate, Search } from '@/components/icons';
 import { SearchField } from '@/components/ui/search-field';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
+import { AnchoredPopover, useIsPhoneViewport, type PopoverAnchorRect } from '@/components/ui/anchored-popover';
 import { useTemplateStore } from '@/stores/template-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTemplateSources } from '@/hooks/use-template-sources';
@@ -32,12 +33,16 @@ interface TemplatePickerProps {
    * left out.
    */
   accountId?: string | null;
+  /** When set (desktop), renders as a compact searchable popover anchored to the Templates button. */
+  anchorRect?: PopoverAnchorRect | null;
+  anchorRef?: RefObject<HTMLElement | null>;
 }
 
-export function TemplatePicker({ isOpen, onClose, onSelect, accountId }: TemplatePickerProps) {
+export function TemplatePicker({ isOpen, onClose, onSelect, accountId, anchorRect, anchorRef }: TemplatePickerProps) {
   const t = useTranslations('templates');
   const tOrg = useTranslations('org_templates');
   const locale = useLocale();
+  const isMobile = useIsPhoneViewport();
 
   const recordUsage = useTemplateStore((s) => s.recordUsage);
   const recentTemplateIds = useTemplateStore((s) => s.recentTemplateIds);
@@ -220,65 +225,113 @@ export function TemplatePicker({ isOpen, onClose, onSelect, accountId }: Templat
   const exampleResults = searchQuery ? filterTemplates(examples, searchQuery) : examples;
   const resultCount = (results?.reduce((n, r) => n + r.items.length, 0) ?? 0) + exampleResults.length;
 
+  const listContent = (
+    <>
+      {total === 0 && (
+        <div className="flex flex-col items-center py-8 text-muted-foreground">
+          <LayoutTemplate className="w-8 h-8 mb-2 opacity-40" />
+          <p className="text-sm">{t('no_templates')}</p>
+        </div>
+      )}
+
+      {results ? (
+        resultCount > 0 ? (
+          onlyPersonal ? (
+            <div className="space-y-0.5">
+              {results.flatMap(({ source, items }) => items.map((item) => renderTemplateItem(item, source)))}
+            </div>
+          ) : (
+            results.map(({ source, items }) => renderShared(source, items))
+          )
+        ) : (
+          <div className="py-6 text-center text-sm text-muted-foreground">
+            {t('no_results')}
+          </div>
+        )
+      ) : (
+        sources.map((source) => source.kind === 'personal'
+          ? renderPersonal(source, !onlyPersonal)
+          : renderShared(source, source.templates))
+      )}
+      {(!results || resultCount > 0) && renderExamples(exampleResults)}
+    </>
+  );
+
+  const usePopover = isOpen && !showFillModal && !showManager && !!anchorRect && !isMobile;
+
   return (
     <>
-      <Dialog
-        isOpen={!showFillModal && !showManager}
-        onClose={onClose}
-        title={t('picker_title')}
-        className="max-h-[70vh]"
-        bodyClassName="px-0 pb-0 mt-3 border-t border-border"
-        footer={
-          <Button variant="outline" size="sm" className="me-auto mt-3 gap-2" onClick={() => setShowManager(true)}>
-            <Settings className="w-4 h-4" />
-            {t('manage')}
-          </Button>
-        }
-      >
-        {/* The mail shortcuts behind the dialog must not see its keys. */}
-        <div onKeyDown={(e) => e.stopPropagation()}>
-
-          <div className="px-4 py-2 border-b border-border">
-            <SearchField
-              label={t('search_placeholder')}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-9"
-              autoFocus
-            />
+      {usePopover ? (
+        <AnchoredPopover
+          anchorRect={anchorRect}
+          anchorRef={anchorRef}
+          onClose={onClose}
+          label={t('picker_title')}
+          testId="template-picker-popover"
+          width={324}
+          align="start"
+        >
+          <div onKeyDown={(e) => e.stopPropagation()} className="flex flex-col">
+            <div className="flex items-center gap-2 border-b border-border px-3 py-2">
+              <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <input
+                type="text"
+                aria-label={t('search_placeholder')}
+                placeholder={t('search_placeholder')}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                autoFocus
+                className="min-w-0 flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+              />
+            </div>
+            <div className="max-h-72 overflow-y-auto p-1.5">
+              {listContent}
+            </div>
+            <div className="flex items-center justify-between border-t border-border px-2.5 py-1.5">
+              <button
+                type="button"
+                onClick={() => setShowManager(true)}
+                className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <Settings className="h-3.5 w-3.5" />
+                {t('manage')}
+              </button>
+            </div>
           </div>
+        </AnchoredPopover>
+      ) : (
+        <Dialog
+          isOpen={isOpen && !showFillModal && !showManager}
+          onClose={onClose}
+          title={t('picker_title')}
+          className="max-h-[70vh]"
+          bodyClassName="px-0 pb-0 mt-3 border-t border-border"
+          footer={
+            <Button variant="outline" size="sm" className="me-auto mt-3 gap-2" onClick={() => setShowManager(true)}>
+              <Settings className="w-4 h-4" />
+              {t('manage')}
+            </Button>
+          }
+        >
+          {/* The mail shortcuts behind the dialog must not see its keys. */}
+          <div onKeyDown={(e) => e.stopPropagation()}>
 
-          <div className="overflow-y-auto max-h-[calc(70vh-120px)] p-2">
-            {total === 0 && (
-              <div className="flex flex-col items-center py-8 text-muted-foreground">
-                <LayoutTemplate className="w-8 h-8 mb-2 opacity-40" />
-                <p className="text-sm">{t('no_templates')}</p>
-              </div>
-            )}
+            <div className="px-4 py-2 border-b border-border">
+              <SearchField
+                label={t('search_placeholder')}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-9"
+                autoFocus
+              />
+            </div>
 
-            {results ? (
-              resultCount > 0 ? (
-                onlyPersonal ? (
-                  <div className="space-y-0.5">
-                    {results.flatMap(({ source, items }) => items.map((item) => renderTemplateItem(item, source)))}
-                  </div>
-                ) : (
-                  results.map(({ source, items }) => renderShared(source, items))
-                )
-              ) : (
-                <div className="py-6 text-center text-sm text-muted-foreground">
-                  {t('no_results')}
-                </div>
-              )
-            ) : (
-              sources.map((source) => source.kind === 'personal'
-                ? renderPersonal(source, !onlyPersonal)
-                : renderShared(source, source.templates))
-            )}
-            {(!results || resultCount > 0) && renderExamples(exampleResults)}
+            <div className="overflow-y-auto max-h-[calc(70vh-120px)] p-2">
+              {listContent}
+            </div>
           </div>
-        </div>
-      </Dialog>
+        </Dialog>
+      )}
 
       {showManager && <TemplateManagerModal isOpen accountId={accountId} onClose={() => setShowManager(false)} />}
 

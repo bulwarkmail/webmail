@@ -30,7 +30,8 @@ export const subtreeUnread = (node: MailboxNode): number =>
  * uses the accent colour. Large targets still get the 44px hit area from the
  * Button.
  */
-export const SECTION_HEADER_BUTTON_CLASS = "-my-0.5 h-6 w-6 rounded text-muted-foreground/70 hover:bg-muted hover:text-foreground";
+export const SECTION_HEADER_BUTTON_CLASS =
+  "-my-0.5 h-6 w-6 rounded-md text-muted-foreground/70 hover:bg-muted hover:text-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 transition-opacity";
 
 /** A folder the server gave a role (inbox, sent, trash...), as opposed to one the user made. */
 export const isSystemFolder = (node: MailboxNode) => !!node.role;
@@ -108,11 +109,14 @@ export function SidebarSectionHeader({
     return first || sub ? null : <div className="h-px bg-border mx-2.5 my-1.5" data-rail-separator="" aria-hidden />;
   }
 
-  const paddingY = sub ? "pt-2" : first ? "pt-3" : "pt-5";
-  const paddingX = sub ? "px-4" : "px-3";
+  const spacingClass = sub
+    ? "mx-2 px-2 pt-2 pb-1"
+    : first
+      ? "mx-2 px-2 pt-2.5 pb-1"
+      : "mx-2 mt-2 border-t border-border/60 px-2 pt-2.5 pb-1";
   const textClass = sub
-    ? "text-xs font-semibold text-muted-foreground truncate"
-    : "text-sm font-semibold text-foreground truncate";
+    ? "text-xs font-medium text-muted-foreground truncate"
+    : "text-[11px] font-semibold uppercase tracking-wider text-muted-foreground truncate";
 
   // The toggle is one button; Add and Settings are buttons beside it, not
   // inside it (a button in a button is one control to the keyboard), drawn
@@ -125,9 +129,8 @@ export function SidebarSectionHeader({
       onContextMenu={onContextMenu}
       data-rail-key={railKey}
       className={cn(
-        "group w-full flex items-center pb-1 select-none rounded-sm hover:bg-muted/40 transition-colors",
-        paddingX,
-        paddingY,
+        "group flex items-center select-none rounded-md hover:bg-muted/40 transition-colors",
+        spacingClass,
         className
       )}
     >

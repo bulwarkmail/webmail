@@ -24,6 +24,7 @@ import { resolveMoveOwnerAccountId } from "@/lib/move-targets";
 import { buildMoveMenu, type MoveMenuModel } from "@/lib/move-menu";
 import { MoveFolderList, moveMenuIsEmpty, useMoveMenu } from "./move-target-list";
 import { useChooseMoveFolder } from "./move-to-dialog";
+import { pointAnchorRect } from "@/components/ui/anchored-popover";
 import { useMessageActionShortcut } from "./message-action-shortcuts";
 import { useConnectionState } from "@/hooks/use-connection-state";
 import { getEmailTagIds } from "@/lib/thread-utils";
@@ -302,7 +303,7 @@ export function EmailContextMenu({
       model={moveModel}
       onPick={(mailboxId) => handleAction(() => onPick?.(mailboxId))}
       onChooseFolder={chooseMoveFolder && onPick
-        ? () => handleAction(() => chooseMoveFolder({ emails: movedEmails, onMove: onPick }))
+        ? () => handleAction(() => chooseMoveFolder({ emails: movedEmails, onMove: onPick, anchorRect: pointAnchorRect(position.x, position.y) }))
         : undefined}
     />
   );

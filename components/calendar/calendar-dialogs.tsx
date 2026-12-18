@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { EventDetailPopover } from "@/components/calendar/event-detail-popover";
+import { captureVisibleAnchorRect, pointAnchorRect, type PopoverAnchorRect } from "@/components/ui/anchored-popover";
 import { EventContextMenu } from "@/components/calendar/event-context-menu";
 import { CopyToCalendarDialog } from "@/components/calendar/copy-to-calendar-dialog";
 import { EmptySpaceContextMenu } from "@/components/calendar/empty-space-context-menu";
@@ -55,6 +57,7 @@ export function CalendarMenus({ page }: { page: CalendarPage }) {
     copyToCalendarEvent, setCopyToCalendarEvent, handleCopyToCalendar, handleRsvpFromDetail } = page.actions;
   const { allCalendars, canEditEvent, canCopyToCalendar } = page.visible;
   const { gridAnswerFor, handleRespondFromGrid } = page.answers;
+  const [copyAnchor, setCopyAnchor] = useState<PopoverAnchorRect | null>(null);
   return (
     <>
       {eventContextMenu.data && (
@@ -85,6 +88,7 @@ export function CalendarMenus({ page }: { page: CalendarPage }) {
           }))}
           onCopyToCalendar={!answersOnlyMenu && canCopyToCalendar(eventContextMenu.data) ? () => {
             const event = eventContextMenu.data!;
+            setCopyAnchor(pointAnchorRect(eventContextMenu.position.x, eventContextMenu.position.y));
             setCopyToCalendarEvent(event);
           } : undefined}
           onForward={!answersOnlyMenu && isForwardableMeeting(eventContextMenu.data) ? () => {
@@ -102,8 +106,9 @@ export function CalendarMenus({ page }: { page: CalendarPage }) {
         <CopyToCalendarDialog
           isOpen
           calendars={writableCalendars}
-          onClose={() => setCopyToCalendarEvent(null)}
+          onClose={() => { setCopyToCalendarEvent(null); setCopyAnchor(null); }}
           onCopy={(calendar) => { void handleCopyToCalendar(copyToCalendarEvent, calendar); }}
+          anchorRect={copyAnchor}
         />
       )}
 
@@ -184,9 +189,14 @@ export function CalendarDialogs({ page }: { page: CalendarPage }) {
   const { showImportModal, setShowImportModal, showSubscriptionModal, setShowSubscriptionModal,
     pendingSubscription, setPendingSubscription, editingSubscription,
     setEditingSubscription, sharingCalendarId, setSharingCalendarId, showCreateCalendar,
-    setShowCreateCalendar, confirmDialogProps, pendingScopeAction, setPendingScopeAction } = page.editors;
+    setShowCreateCalendar, confirmDialogProps, pendingScopeAction, setPendingScopeAction,
+    detailAnchorRect, showEventModal, showTaskModal } = page.editors;
+  const { eventContextMenu } = page.details;
   const { handleScopeSelect } = page.mutations;
   const { displayCalendars, allCalendars } = page.visible;
+  const scopeAnchor = !showEventModal && !showTaskModal && pendingScopeAction
+    ? (detailAnchorRect ?? pointAnchorRect(eventContextMenu.position.x, eventContextMenu.position.y) ?? captureVisibleAnchorRect(typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null))
+    : null;
   return (
     <>
       {showImportModal && client && (
@@ -262,6 +272,7 @@ export function CalendarDialogs({ page }: { page: CalendarPage }) {
         }
         onSelect={handleScopeSelect}
         onClose={() => setPendingScopeAction(null)}
+        anchorRect={scopeAnchor}
       />
 
       <ConfirmDialog {...confirmDialogProps} />

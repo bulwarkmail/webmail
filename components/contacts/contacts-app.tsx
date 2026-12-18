@@ -14,6 +14,7 @@ import { ContactMergeDialog } from "@/components/contacts/contact-merge-dialog";
 
 import { ownerKey } from "@/lib/contacts/merge";
 import { AddressBookPickerDialog } from "@/components/contacts/address-book-picker-dialog";
+import { captureVisibleAnchorRect } from "@/components/ui/anchored-popover";
 import { DirectoryBrowser, directoryKey, filterDirectory } from "@/components/contacts/directory-browser";
 
 import { PromptDialog } from "@/components/ui/prompt-dialog";
@@ -594,6 +595,9 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
         onPick={(book) => {
           if (movingContactIds) void handleDropContacts(movingContactIds, book);
         }}
+        anchorRect={movingContactIds !== null && typeof document !== "undefined" && document.activeElement instanceof HTMLElement
+          ? captureVisibleAnchorRect(document.activeElement)
+          : null}
       />
       {launchedFile.file && (
         <ContactImportDialog

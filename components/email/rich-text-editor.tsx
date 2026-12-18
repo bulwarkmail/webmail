@@ -44,6 +44,7 @@ import { getMarkRange } from "@tiptap/core";
 import { LinkDialog, withLinkScheme } from "@/components/email/link-dialog";
 import { ImageUrlDialog } from "@/components/email/image-url-dialog";
 import { ImageAltDialog } from "@/components/email/image-alt-dialog";
+import { captureVisibleAnchorRect, type PopoverAnchorRect } from "@/components/ui/anchored-popover";
 import { useFormatPainter } from "@/components/email/use-format-painter";
 import {
   FOLDABLE_GROUPS,
@@ -697,8 +698,11 @@ export function RichTextEditor({
   // (compose-p2-7); on a link it starts from the link's text and address and
   // offers "Remove link". The range is kept from when the dialog opened: the
   // dialog takes the focus, and with it the editor's selection.
-  const [linkDialog, setLinkDialog] = useState<{ href: string; text: string; from: number; to: number } | null>(null);
+  const [linkDialog, setLinkDialog] = useState<{ href: string; text: string; from: number; to: number; anchorRect: PopoverAnchorRect | null } | null>(null);
   const [pictureDialog, setPictureDialog] = useState(false);
+  const [pictureAnchor, setPictureAnchor] = useState<PopoverAnchorRect | null>(null);
+  const pictureButtonRef = useRef<HTMLElement | null>(null);
+  const linkButtonRef = useRef<HTMLElement | null>(null);
   const tPicture = useTranslations("ux_p3_settings.picture");
   const addLink = useCallback(() => {
     if (!editor) return;
@@ -711,7 +715,31 @@ export function RichTextEditor({
       if (range) ({ from, to } = range);
     }
     const text = editor.state.doc.textBetween(from, to, " ");
-    setLinkDialog({ href: previousUrl ?? "", text, from, to });
+    let anchorRect: PopoverAnchorRect | null = null;
+    try {
+      const start = editor.view.coordsAtPos(from);
+      const end = from === to ? start : editor.view.coordsAtPos(to);
+      const left = Math.min(start.left, end.left);
+      const right = Math.max(start.right, end.right);
+      const top = Math.min(start.top, end.top);
+      const bottom = Math.max(start.bottom, end.bottom);
+      if (bottom > top || right > left) {
+        anchorRect = {
+          top,
+          bottom,
+          left,
+          right,
+          width: Math.max(1, right - left),
+          height: Math.max(1, bottom - top),
+        };
+      }
+    } catch {
+      // Fall back to toolbar button below.
+    }
+    const linkBtn = toolbarRef.current?.querySelector<HTMLElement>('[data-toolbar-item="link"]') ?? null;
+    linkButtonRef.current = linkBtn;
+    if (!anchorRect) anchorRect = captureVisibleAnchorRect(linkBtn);
+    setLinkDialog({ href: previousUrl ?? "", text, from, to, anchorRect });
   }, [editor]);
   addLinkRef.current = addLink;
   const applyLink = useCallback(({ text, href }: { text: string; href: string }) => {
@@ -1293,7 +1321,12 @@ export function RichTextEditor({
             item="picture"
             popup="dialog"
             expanded={pictureDialog}
-            onClick={() => setPictureDialog(true)}
+            onClick={() => {
+              const btn = toolbarRef.current?.querySelector<HTMLElement>('[data-toolbar-item="picture"]') ?? null;
+              pictureButtonRef.current = btn;
+              setPictureAnchor(captureVisibleAnchorRect(btn));
+              setPictureDialog(true);
+            }}
             title={tPicture("button")}
           >
             <ImageIcon className="w-4 h-4" />
@@ -1530,10 +1563,12 @@ export function RichTextEditor({
       {pictureFromWeb && (
         <ImageUrlDialog
           isOpen={pictureDialog}
-          onClose={() => setPictureDialog(false)}
+          onClose={() => { setPictureDialog(false); setPictureAnchor(null); }}
           onSubmit={({ src, alt }) => {
             editor.chain().focus().insertContent({ type: "image", attrs: { src, alt: alt || null } }).run();
           }}
+          anchorRect={pictureAnchor}
+          anchorRef={pictureButtonRef}
         />
       )}
 
@@ -1544,12 +1579,22 @@ export function RichTextEditor({
         defaultHref={linkDialog?.href ?? ""}
         onSubmit={({ text, href }) => applyLink({ text, href: withLinkScheme(href) })}
         onRemove={linkDialog?.href ? removeLink : undefined}
+        anchorRect={linkDialog?.anchorRect ?? null}
+        anchorRef={linkButtonRef}
       />
 
       <ImageAltDialog
         isOpen={!!altTarget}
         currentAlt={altTarget?.alt ?? null}
         src={altTarget?.src}
+        anchorRect={altTarget ? (() => {
+          const dom = editor.view.nodeDOM(altTarget.pos);
+          if (dom instanceof HTMLElement) {
+            const r = captureVisibleAnchorRect(dom);
+            if (r) return r;
+          }
+          return captureVisibleAnchorRect(toolbarRef.current?.querySelector<HTMLElement>('[data-toolbar-item="image-alt"]') ?? null);
+        })() : null}
         onSave={(alt) => {
           const target = findAltTarget(editor, altRequest);
           if (!target) return;

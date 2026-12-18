@@ -85,6 +85,7 @@ function SidebarRowCounts({
   total,
   role,
   countMode,
+  isSelected,
 }: {
   unread?: number;
   total?: number;
@@ -129,7 +130,14 @@ function SidebarRowCounts({
 
   if (unreadCount === 0 && totalCount === 0) return null;
 
-  const unreadClass = "text-xs font-semibold tabular-nums text-foreground";
+  const unreadClass = totalCount > 0
+    ? "text-xs font-semibold tabular-nums text-foreground"
+    : cn(
+        "rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none",
+        isSelected
+          ? "bg-primary/15 text-primary"
+          : "bg-muted text-foreground/85",
+      );
   const totalClass = "text-xs tabular-nums text-muted-foreground";
 
   // Text, not a button: a click on the count opens the folder like the rest
@@ -137,7 +145,7 @@ function SidebarRowCounts({
   // scope that stayed and broke later searches (usability test 2026-11-04).
   const unreadNode = unreadCount > 0 ? (
     // Said with the folder's name already.
-    <span className={unreadClass} aria-hidden="true">{unreadCountStyle === 'dot' ? unreadDot : unreadCount}</span>
+    <span className={unreadCountStyle === 'dot' ? undefined : unreadClass} aria-hidden="true">{unreadCountStyle === 'dot' ? unreadDot : unreadCount}</span>
   ) : null;
 
   return (
@@ -262,7 +270,7 @@ export function SidebarRow({
   const t = useTranslations('sidebar');
   const tShell = useTranslations('shell');
   const tP3 = useTranslations('mail_p3_list');
-  const leftPad = isCollapsed ? 0 : ROW_PX_BASE + depth * INDENT_STEP;
+  const leftPad = isCollapsed ? 0 : Math.max(2, ROW_PX_BASE - 4) + depth * INDENT_STEP;
   const mutedId = useId();
   // The unread count is part of the folder's name ("Inbox, 3 unread"), also
   // with the sidebar collapsed, where no count is drawn. Hidden counts are
@@ -335,20 +343,24 @@ export function SidebarRow({
       data-rail-key={railKey ?? testMailboxId ?? undefined}
       style={railItem ? undefined : { paddingBlock: 'var(--density-sidebar-py)' }}
       className={cn(
-        "group w-full flex items-center tap:min-h-[44px] text-sm transition-colors duration-150",
+        "group flex items-center tap:min-h-[44px] text-[13px] transition-colors duration-150",
         // Folded, every item is the same square on one grid, as in Outlook's
         // folded pane: the button carries the hover and the selection, and a
         // bar at the column's edge marks the open one.
         // Mountain View's 72px rail keeps its own pill rows (globals.css).
-        railItem ? "relative justify-center py-px" : isCollapsed ? "justify-center px-1" : "pe-2",
+        railItem
+          ? "relative w-full justify-center py-px"
+          : isCollapsed
+            ? "w-full justify-center px-1"
+            : "mx-2 rounded-lg pe-2 my-px",
         openFromRow && "cursor-pointer select-none",
         railItem
           ? (isVirtual ? "text-muted-foreground" : isSelected ? "text-accent-foreground font-semibold" : "text-foreground")
           : isVirtual
             ? "text-muted-foreground"
             : isSelected
-              ? "bg-accent text-accent-foreground font-semibold border-s-2 border-primary"
-              : "hover:bg-muted/50 text-foreground border-s-2 border-transparent",
+              ? "bg-primary/12 text-foreground font-semibold"
+              : "hover:bg-muted/70 text-foreground/85 hover:text-foreground",
         // Only a folder that takes the drop lights up. Elsewhere the pointer
         // says no (dropEffect none), as in a native mail client.
         isValidDropTarget && "bg-primary/20 ring-2 ring-primary ring-inset"

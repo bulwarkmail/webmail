@@ -9,6 +9,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { useComposerEdits } from '@/hooks/use-composer-edits';
 import type { ComposerAttachment } from './composer-attachments';
 import { RenameAttachmentDialog } from "@/components/email/rename-attachment-dialog";
+import { captureVisibleAnchorRect, pointAnchorRect, type PopoverAnchorRect } from "@/components/ui/anchored-popover";
 import { FilePreviewModal } from "@/components/files/file-preview-modal";
 import { saveBlobAs } from "@/lib/download-guard";
 import { ComposerAttachmentList } from "@/components/email/composer-attachment-list";
@@ -37,7 +38,13 @@ export function useComposerAttachmentActions(
   const [previewAttachment, setPreviewAttachment] = useState<ComposerAttachment | null>(null);
   // The chip being renamed, and the right-click menu on a chip; both by index.
   const [renameIndex, setRenameIndex] = useState<number | null>(null);
+  const [renameAnchor, setRenameAnchor] = useState<PopoverAnchorRect | null>(null);
   const attachmentMenu = useContextMenu<number>();
+
+  const openRename = useCallback((index: number, trigger?: HTMLElement | null) => {
+    setRenameAnchor(captureVisibleAnchorRect(trigger));
+    setRenameIndex(index);
+  }, []);
 
   // Inline preview for composer attachments, reusing the message viewer's
   // FilePreviewModal (so previewability and the open-in-new-tab safety gate are
@@ -77,7 +84,7 @@ export function useComposerAttachmentActions(
       canRename={canRenameChip}
       edits={composerEdits}
       onPreview={setPreviewAttachment}
-      onRename={setRenameIndex}
+      onRename={openRename}
       onRemove={removeAttachment}
       onContextMenu={attachmentMenu.openContextMenu}
     />
@@ -91,7 +98,7 @@ export function useComposerAttachmentActions(
         return (
           <ContextMenu ref={attachmentMenu.menuRef} isOpen={attachmentMenu.contextMenu.isOpen} position={attachmentMenu.contextMenu.position} onClose={attachmentMenu.closeContextMenu}>
             {canPreviewChip(att) && <ContextMenuItem icon={Eye} label={tFiles('preview')} onClick={pick(() => setPreviewAttachment(att))} />}
-            {canRenameChip(att) && <ContextMenuItem icon={CursorText} label={tRename('rename_menu')} onClick={pick(() => setRenameIndex(index))} />}
+            {canRenameChip(att) && <ContextMenuItem icon={CursorText} label={tRename('rename_menu')} onClick={pick(() => { setRenameAnchor(pointAnchorRect(attachmentMenu.contextMenu.position.x, attachmentMenu.contextMenu.position.y)); setRenameIndex(index); })} />}
             {canRenameChip(att) && composerEdits.canEditChip(att) && (
               <ContextMenuItem icon={Pencil} label={tEdit('edit')} onClick={pick(() => void composerEdits.startEdit(att))} />
             )}
@@ -102,8 +109,9 @@ export function useComposerAttachmentActions(
       <RenameAttachmentDialog
         isOpen={renameIndex !== null && !!attachments[renameIndex]}
         name={(renameIndex !== null && (attachments[renameIndex]?.name || unnamedAttachmentName(attachments[renameIndex]?.type))) || ''}
-        onClose={() => setRenameIndex(null)}
+        onClose={() => { setRenameIndex(null); setRenameAnchor(null); }}
         onRename={(name) => { if (renameIndex !== null) renameAttachment(renameIndex, name); }}
+        anchorRect={renameAnchor}
       />
       {previewAttachment && (
         <FilePreviewModal

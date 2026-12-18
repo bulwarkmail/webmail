@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { AnchoredPopover, useIsPhoneViewport, type PopoverAnchorRect } from "@/components/ui/anchored-popover";
 
 interface ImageAltDialogProps {
   isOpen: boolean;
@@ -15,6 +16,8 @@ interface ImageAltDialogProps {
   /** The new alt text; "" marks the image as decorative. */
   onSave: (alt: string) => void;
   onClose: () => void;
+  anchorRect?: PopoverAnchorRect | null;
+  anchorRef?: RefObject<HTMLElement | null>;
 }
 
 /**
@@ -22,9 +25,10 @@ interface ImageAltDialogProps {
  * gives it an empty alt, so screen readers skip it. Never fills in the
  * file name: "IMG_2041.png" tells nobody anything.
  */
-export function ImageAltDialog({ isOpen, currentAlt, src, onSave, onClose }: ImageAltDialogProps) {
+export function ImageAltDialog({ isOpen, currentAlt, src, onSave, onClose, anchorRect, anchorRef }: ImageAltDialogProps) {
   const t = useTranslations("email_composer.image_alt");
   const tCommon = useTranslations("common");
+  const isMobile = useIsPhoneViewport();
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(currentAlt ?? "");
@@ -34,10 +38,72 @@ export function ImageAltDialog({ isOpen, currentAlt, src, onSave, onClose }: Ima
     if (!isOpen) return;
     setText(currentAlt ?? "");
     setDecorative(currentAlt === "");
-  }, [isOpen, currentAlt]);
+    if (anchorRect && !isMobile) {
+      requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+    }
+  }, [isOpen, currentAlt, anchorRect, isMobile]);
 
   const trimmed = text.trim();
   const canSave = decorative || trimmed.length > 0;
+
+  if (isOpen && anchorRect && !isMobile) {
+    return (
+      <AnchoredPopover
+        anchorRect={anchorRect}
+        anchorRef={anchorRef}
+        onClose={onClose}
+        label={t("title")}
+        testId="image-alt-dialog"
+        width={304}
+        align="center"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!canSave) return;
+            onSave(decorative ? "" : trimmed);
+            onClose();
+          }}
+          className="p-3 space-y-2.5"
+        >
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            {t("title")}
+          </div>
+          <div className="space-y-1">
+            <label htmlFor={`${id}-alt`} className="block text-xs font-medium text-muted-foreground">
+              {t("label")}
+            </label>
+            <Input
+              id={`${id}-alt`}
+              ref={inputRef}
+              type="text"
+              value={decorative ? "" : text}
+              disabled={decorative}
+              onChange={(e) => setText(e.target.value)}
+              className="h-8 text-sm"
+            />
+          </div>
+          <label className="flex items-center gap-2 text-xs text-foreground">
+            <input
+              type="checkbox"
+              checked={decorative}
+              onChange={(e) => setDecorative(e.target.checked)}
+              className="h-3.5 w-3.5"
+            />
+            {t("decorative")}
+          </label>
+          <div className="flex justify-end gap-1.5 pt-1">
+            <Button type="button" variant="outline" size="xs" onClick={onClose}>
+              {t("skip")}
+            </Button>
+            <Button type="submit" variant="default" size="xs" disabled={!canSave}>
+              {tCommon("save")}
+            </Button>
+          </div>
+        </form>
+      </AnchoredPopover>
+    );
+  }
 
   return (
     <Dialog

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
 import type { QuickRuleTarget } from '@/lib/filters/quick-rule-target';
 import type { QuickRulePreset, QuickRuleSubject, RuleMailbox, RuleSuggestion } from '@/lib/filters/quick-rules';
+import type { PopoverAnchorRect } from '@/components/ui/anchored-popover';
 
 /**
  * State for rules made from a message. The menus that start them close right
@@ -27,6 +28,8 @@ export interface NewFolderRequest {
   sourceMailboxId: string | null;
   /** The preset to save once the folder exists. */
   preset: (mailbox: RuleMailbox) => QuickRulePreset;
+  /** Optional trigger rect so the folder-name prompt opens as an anchored popover. */
+  anchorRect?: PopoverAnchorRect | null;
 }
 
 /** "Move N messages to Trash?" before a rule that discards runs on a folder. */

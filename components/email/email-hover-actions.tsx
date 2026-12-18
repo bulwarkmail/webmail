@@ -19,7 +19,7 @@ import { useEmailTagScope } from "@/hooks/use-account-tags";
 import { getEmailTagIds } from "@/lib/thread-utils";
 import { PluginActions, useMessageActionTarget, usePluginActions, useRowActionTarget } from "@/components/plugins/plugin-actions";
 import { usePluginRowBadges } from "@/components/email/plugin-row-badges";
-import { useTeamActions } from "@/components/team-mailboxes/team-actions";
+import { TEAM_ACTION_KEYS, useTeamActions, useTeamAssignPopover } from "@/components/team-mailboxes/team-actions";
 
 interface EmailHoverActionsProps {
   email: Email;
@@ -209,6 +209,7 @@ export function EmailHoverActions({
   // Team mailboxes: Assign to me, Assign to…, Unassign, Mark done / Reopen, always
   // there in a team mailbox's rows (no setting), after the configured buttons.
   const teamEntries = useTeamActions(email);
+  const assignPopover = useTeamAssignPopover(email);
 
   // The tag quick-action opens the same picker the context menu and the reading
   // pane use. It is portalled to the body because every row sits inside a
@@ -246,6 +247,7 @@ export function EmailHoverActions({
         // Previously this cleared every tag on the message, which is a no-op on
         // an untagged one - hence "clicking it does nothing". Open the picker.
         if (!onSetTag) break;
+        if (assignPopover.isOpen) assignPopover.close();
         if (tagPickerOpen) tagMenu.closeContextMenu();
         else tagMenu.openContextMenuFrom(e.currentTarget as HTMLElement, null, "start");
         break;
@@ -318,23 +320,40 @@ export function EmailHoverActions({
     actionButtons.push(
       // Like the plugin buttons: in a narrow row the row's menu has them.
       <div key="team-actions" className="hidden @[20rem]/mail-row:flex flex-nowrap gap-0.5" data-team-hover-actions="">
-        {teamEntries.map((entry) => entry.kind === "item" && (
-          <button
-            key={entry.key}
-            type="button"
-            data-testid={`hover-${entry.testId}`}
-            onClick={(e) => { e.stopPropagation(); e.preventDefault(); entry.run(); }}
-            onDoubleClick={(e) => { e.stopPropagation(); e.preventDefault(); }}
-            title={entry.label}
-            aria-label={entry.label}
-            className={cn(
-              "transition-colors duration-100 text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10",
-              mountainView ? "p-2 rounded-full hover:text-foreground" : "p-1.5 rounded-md hover:text-foreground",
-            )}
-          >
-            <entry.icon className={mountainView ? "w-5 h-5" : "w-4 h-4"} />
-          </button>
-        ))}
+        {teamEntries.map((entry) => {
+          if (entry.kind !== "item") return null;
+          const isAssignTo = entry.key === TEAM_ACTION_KEYS.assignTo;
+          return (
+            <button
+              key={entry.key}
+              ref={isAssignTo ? assignPopover.triggerRef : undefined}
+              type="button"
+              data-testid={`hover-${entry.testId}`}
+              aria-haspopup={isAssignTo ? "dialog" : undefined}
+              aria-expanded={isAssignTo ? assignPopover.isOpen : undefined}
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                if (isAssignTo) {
+                  if (tagPickerOpen) tagMenu.closeContextMenu();
+                  assignPopover.toggleFrom(e.currentTarget);
+                } else {
+                  entry.run();
+                }
+              }}
+              onDoubleClick={(e) => { e.stopPropagation(); e.preventDefault(); }}
+              title={entry.label}
+              aria-label={entry.label}
+              className={cn(
+                "transition-colors duration-100 text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10",
+                mountainView ? "p-2 rounded-full hover:text-foreground" : "p-1.5 rounded-md hover:text-foreground",
+                isAssignTo && assignPopover.isOpen && "bg-black/10 dark:bg-white/15 text-foreground",
+              )}
+            >
+              <entry.icon className={mountainView ? "w-5 h-5" : "w-4 h-4"} />
+            </button>
+          );
+        })}
       </div>,
     );
   }
@@ -384,7 +403,7 @@ export function EmailHoverActions({
   // Shown on keyboard focus too (R7), not only on hover. Only a control inside
   // the row counts, and only from the keyboard: a click focuses the row itself
   // (or the button clicked), and focus-within kept the toolbar on the open row.
-  const visibilityClass = tagPickerOpen ? "flex" : "hidden group-hover:flex group-has-[:focus-visible]:flex";
+  const visibilityClass = tagPickerOpen || assignPopover.isOpen ? "flex" : "hidden group-hover:flex group-has-[:focus-visible]:flex";
 
   if (hoverActionsMode === 'floating') {
     return (
@@ -402,6 +421,7 @@ export function EmailHoverActions({
           </div>
         </div>
         {tagPicker}
+        {assignPopover.popover}
       </div>
     );
   }
@@ -440,6 +460,7 @@ export function EmailHoverActions({
         </div>
       </div>
       {tagPicker}
+      {assignPopover.popover}
     </div>
   );
 }
