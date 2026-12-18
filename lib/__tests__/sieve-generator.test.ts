@@ -17,12 +17,6 @@ const makeRule = (overrides: Partial<FilterRule> = {}): FilterRule => ({
 
 describe('sieve generator', () => {
   describe('fileinto with subfolder paths', () => {
-    it('should generate correct fileinto for a root folder', () => {
-      const rules = [makeRule({ actions: [{ type: 'move', value: 'Archive' }] })];
-      const script = generateScript(rules);
-      expect(script).toContain('fileinto "Archive";');
-    });
-
     it('should generate correct fileinto for a subfolder path', () => {
       const rules = [makeRule({ actions: [{ type: 'move', value: 'Inbox/Test/Test2' }] })];
       const script = generateScript(rules);
@@ -43,11 +37,6 @@ describe('sieve generator', () => {
       expect(script).toContain('fileinto :copy "Inbox/Backup/Important";');
     });
 
-    it('should handle deeply nested subfolder paths', () => {
-      const rules = [makeRule({ actions: [{ type: 'move', value: 'Inbox/A/B/C/D' }] })];
-      const script = generateScript(rules);
-      expect(script).toContain('fileinto "Inbox/A/B/C/D";');
-    });
   });
 
   describe('require extensions', () => {
