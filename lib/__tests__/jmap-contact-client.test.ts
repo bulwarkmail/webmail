@@ -1,6 +1,13 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from 'vitest';
 import { JMAPClient } from '../jmap/client';
 import { jmapErrorProperties, jmapErrorType } from '../jmap/core/errors';
+import { SessionConnection } from '../jmap/core/session';
+
+// A dropped connection is retried after a pause; the pause is not what these
+// tests are about, so it doesn't hold them up.
+const networkRetryDelay = SessionConnection.NETWORK_RETRY_DELAY_MS;
+beforeAll(() => { SessionConnection.NETWORK_RETRY_DELAY_MS = 0; });
+afterAll(() => { SessionConnection.NETWORK_RETRY_DELAY_MS = networkRetryDelay; });
 
 const mockContact = {
   id: 'contact-1',

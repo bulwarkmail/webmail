@@ -1,7 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, beforeAll, afterAll } from 'vitest';
 import { JMAPClient } from '../jmap/client';
 import { MetadataRefusedError, MetadataTooLargeError, MetadataUnsupportedError, bulwarkEntries, isValidMetadataKey } from '../jmap/bulwark-metadata';
 import recorded from './fixtures/stalwart-1.0.0-template-metadata.json';
+import { SessionConnection } from '../jmap/core/session';
+
+// A dropped connection is retried after a pause; the pause is not what these
+// tests are about, so it doesn't hold them up.
+const networkRetryDelay = SessionConnection.NETWORK_RETRY_DELAY_MS;
+beforeAll(() => { SessionConnection.NETWORK_RETRY_DELAY_MS = 0; });
+afterAll(() => { SessionConnection.NETWORK_RETRY_DELAY_MS = networkRetryDelay; });
 
 // Bulwark keeps shared tags and templates in the Inbox metadata of an
 // account, one namespace per item (each namespace holds at most 8 KB on
