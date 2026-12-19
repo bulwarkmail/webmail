@@ -208,7 +208,7 @@ describe('settings store notifications', () => {
   it('loading the stored copy notifies once with what it restores', async () => {
     localStorage.setItem('settings-storage', JSON.stringify({
       state: { sendDelaySeconds: 30, showPreview: false, explicitSettings: ['sendDelaySeconds'] },
-      version: 17,
+      version: useSettingsStore.persist.getOptions().version,
     }));
     const result = await record(() => useSettingsStore.persist.rehydrate());
     expect(result).toMatchInlineSnapshot(`

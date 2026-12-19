@@ -78,6 +78,10 @@ vi.mock('@/stores/email-store', () => ({
     moveToMailbox: async () => {},
     setEmailKeywordsLocal: () => {},
     mailboxes: [],
+    accountMailboxes: {},
+    accountSharedMailboxes: {
+      'userb@v10': [{ id: 'c:d', accountId: 'c', accountName: 'team@example.org', isShared: true }],
+    },
     emails: [],
     selectedEmail: null,
   }),
@@ -277,6 +281,7 @@ describe('Pro email view - replying and forwarding', () => {
     (viewerProps.current![action] as () => void)();
 
     expect(openComposeTab.mock.calls[0][0]).toMatchObject({
+      replyTo: { sharedMailboxEmail: 'team@example.org' },
       sourceEmailId: 'eaaaaab',
       sourceEmailSource: { clientAccountId: 'userb@v10', accountId: 'c' },
     });
