@@ -10,6 +10,7 @@ import { emailPriority, type MessagePriority } from "@/lib/message-priority";
 import { formatScheduledSendAt } from "@/lib/scheduled-send-label";
 import { Email, ThreadGroup } from "@/lib/jmap/types";
 import { cn } from "@/lib/cn";
+import { conversationFlagColor, flagColorOf, flagStarClass, type FlagColor } from "@/lib/flag-colors";
 import { ListAttachmentChips, useListHasAttachment } from "./attachment-chips";
 import { VerificationCodeChip, useListVerificationCode } from "./verification-code-chip";
 import type { Attachment } from "@/lib/jmap/types";
@@ -279,6 +280,7 @@ function MvRowLead({
   checked,
   onToggleChecked,
   starred,
+  flagColor,
   onToggleStar,
   selectLabel,
   starLabel,
@@ -286,6 +288,7 @@ function MvRowLead({
   checked: boolean;
   onToggleChecked: (e: React.MouseEvent) => void;
   starred: boolean;
+  flagColor: FlagColor | undefined;
   onToggleStar?: () => void;
   selectLabel: string;
   starLabel: string;
@@ -332,7 +335,7 @@ function MvRowLead({
             <Star
               className={cn(
                 "w-[18px] h-[18px]",
-                starred ? "fill-amber-400 text-amber-400" : "text-muted-foreground/60"
+                starred ? flagStarClass(flagColor) : "text-muted-foreground/60"
               )}
             />
           </button>
@@ -344,10 +347,12 @@ function MvRowLead({
 
 function MvMobileStar({
   starred,
+  flagColor,
   onToggle,
   label,
 }: {
   starred: boolean;
+  flagColor: FlagColor | undefined;
   onToggle?: () => void;
   label: string;
 }) {
@@ -367,7 +372,7 @@ function MvMobileStar({
       <Star
         className={cn(
           "h-[18px] w-[18px]",
-          starred ? "fill-amber-400 text-amber-400" : "text-muted-foreground/70"
+          starred ? flagStarClass(flagColor) : "text-muted-foreground/70"
         )}
       />
     </button>
@@ -575,6 +580,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
     const showPreview = showPreviewProp ?? showPreviewSetting;
     const isUnread = !email.keywords?.$seen;
     const isStarred = email.keywords?.$flagged;
+    const flagColor = flagColorOf(email.keywords);
     const isPinned = email.keywords?.['$pinned'] === true;
     const isAnswered = email.keywords?.$answered;
     const isForwarded = email.keywords?.$forwarded;
@@ -802,7 +808,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
             <MvRowLead
               checked={isChecked}
               onToggleChecked={handleCheckboxClick}
-              starred={!!isStarred}
+              starred={!!isStarred} flagColor={flagColor}
               onToggleStar={onToggleStar}
               selectLabel={selectRowLabel}
               starLabel={tHover('star')}
@@ -905,7 +911,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                 <div className="flex items-center gap-2.5 shrink-0">
                   <PriorityMark priority={priority} label={priorityLabel(priority, tStatus) || ''} />
                   {isPinned && <StatusIcon icon={Pin} label={tStatus('pinned')} className="w-3.5 h-3.5 text-primary" />}
-                  {isStarred && !mvRow && <StatusIcon icon={Star} label={tStatus('starred')} className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />}
+                  {isStarred && !mvRow && <StatusIcon icon={Star} label={tStatus('starred')} className={cn("w-3.5 h-3.5", flagStarClass(flagColor))} />}
                   {isAnswered && !isForwarded && !mvRow && <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />}
                   {isForwarded && !isAnswered && !mvRow && <StatusIcon icon={Forward} label={tStatus('forwarded')} className="w-3.5 h-3.5 text-muted-foreground" />}
                   {isAnswered && isForwarded && !mvRow && (
@@ -974,7 +980,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                         <StatusIcon icon={Pin} label={tStatus('pinned')} className="w-3.5 h-3.5 text-primary" />
                       )}
                       {isStarred && !mvMobileRow && (
-                        <StatusIcon icon={Star} label={tStatus('starred')} className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                        <StatusIcon icon={Star} label={tStatus('starred')} className={cn("w-3.5 h-3.5", flagStarClass(flagColor))} />
                       )}
                       {isAnswered && !isForwarded && (
                         <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />
@@ -1015,7 +1021,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                     )}
                     {mvMobileRow && !(showPreview && density !== 'extra-compact' && density !== 'compact') && (
                       <MvMobileStar
-                        starred={!!isStarred}
+                        starred={!!isStarred} flagColor={flagColor}
                         onToggle={onToggleStar}
                         label={tHover('star')}
                       />
@@ -1057,7 +1063,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                     </p>
                     {mvMobileRow && (
                       <MvMobileStar
-                        starred={!!isStarred}
+                        starred={!!isStarred} flagColor={flagColor}
                         onToggle={onToggleStar}
                         label={tHover('star')}
                       />
@@ -1178,6 +1184,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
     const isMobile = useUIStore((state) => state.isMobile);
     const swipeRows = useSwipeRows();
     const { latestEmail, participantNames, hasUnread, hasStarred, hasPinned, hasAnswered, hasForwarded, emailCount } = thread;
+    const flagColor = conversationFlagColor(thread.emails);
     // Only the latest email's parts are loaded; an older one with the flag keeps the paperclip.
     const latestHasAttachment = useListHasAttachment(latestEmail, loadAttachments);
     const hasAttachment = latestHasAttachment || thread.emails.some((e) => e !== latestEmail && e.hasAttachment);
@@ -1471,7 +1478,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
               <MvRowLead
                 checked={isChecked}
                 onToggleChecked={handleThreadCheckboxClick}
-                starred={!!hasStarred}
+                starred={!!hasStarred} flagColor={flagColor}
                 onToggleStar={onToggleStar ? () => onToggleStar(latestEmail, thread.emails) : undefined}
                 selectLabel={selectRowLabel}
                 starLabel={tHover('star')}
@@ -1645,7 +1652,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                     )}
                     <PriorityMark priority={priority} label={priorityLabel(priority, tStatus) || ''} />
                     {hasPinned && <StatusIcon icon={Pin} label={tStatus('pinned')} className="w-3.5 h-3.5 text-primary" />}
-                    {hasStarred && !mvRow && <StatusIcon icon={Star} label={tStatus('starred')} className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />}
+                    {hasStarred && !mvRow && <StatusIcon icon={Star} label={tStatus('starred')} className={cn("w-3.5 h-3.5", flagStarClass(flagColor))} />}
                     {hasAnswered && !hasForwarded && !mvRow && <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />}
                     {hasForwarded && !hasAnswered && !mvRow && <StatusIcon icon={Forward} label={tStatus('forwarded')} className="w-3.5 h-3.5 text-muted-foreground" />}
                     {hasAnswered && hasForwarded && !mvRow && (
@@ -1727,7 +1734,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                           <StatusIcon icon={Pin} label={tStatus('pinned')} className="w-3.5 h-3.5 text-primary" />
                         )}
                         {hasStarred && !mvMobileRow && (
-                          <StatusIcon icon={Star} label={tStatus('starred')} className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                          <StatusIcon icon={Star} label={tStatus('starred')} className={cn("w-3.5 h-3.5", flagStarClass(flagColor))} />
                         )}
                         {hasAnswered && !hasForwarded && (
                           <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />
@@ -1766,7 +1773,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                       )}
                       {mvMobileRow && !(showPreview && density !== 'extra-compact' && density !== 'compact') && (
                         <MvMobileStar
-                          starred={!!hasStarred}
+                          starred={!!hasStarred} flagColor={flagColor}
                           onToggle={onToggleStar ? () => onToggleStar(latestEmail, thread.emails) : undefined}
                           label={tHover('star')}
                         />
@@ -1808,7 +1815,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                       </p>
                       {mvMobileRow && (
                         <MvMobileStar
-                          starred={!!hasStarred}
+                          starred={!!hasStarred} flagColor={flagColor}
                           onToggle={onToggleStar ? () => onToggleStar(latestEmail, thread.emails) : undefined}
                           label={tHover('star')}
                         />
@@ -1834,6 +1841,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
               email={latestEmail}
               unread={hasUnread}
               starred={hasStarred}
+              flagColor={flagColor}
               backgroundClassName={rowTint ? rowTint : mvRow ? mvHoverBackground(isChecked, hasUnread, isSelected) : ((isSelected || isChecked) ? "bg-accent" : "bg-muted")}
               onToggleStar={onToggleStar ? () => onToggleStar(latestEmail, thread.emails) : undefined}
               onMarkAsRead={onMarkAsRead ? (read) => onMarkAsRead(latestEmail, read, thread.emails) : undefined}

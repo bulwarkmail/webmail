@@ -6612,6 +6612,16 @@
     "images_dropped": "{count, plural, one {Ein Bild konnte nicht geladen werden und wurde weggelassen.} other {# Bilder konnten nicht geladen werden und wurden weggelassen.}}",
     "too_large_to_sync": "Diese Vorlage ist größer als die 8 KB, die der Server pro Vorlage speichert, und bleibt daher nur in diesem Browser."
   },
+  "flag_colors": {
+    "menu": "Sternfarbe",
+    "red": "Rot",
+    "orange": "Orange",
+    "yellow": "Gelb",
+    "green": "Grün",
+    "blue": "Blau",
+    "purple": "Lila",
+    "gray": "Grau"
+  },
   "free_busy_share": {
     "button": "Meine Frei/Gebucht-Zeiten für {group} freigeben",
     "already": "Ihre Frei/Gebucht-Zeiten sind für {group} freigegeben",

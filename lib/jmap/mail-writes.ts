@@ -8,8 +8,9 @@ import { IncompleteDeleteError } from "./delete-error";
 import { ArchiveEmailsError } from "./archive-error";
 import type { Mailbox } from "./types";
 import { batched } from "./core/request-limits";
-import { KEYWORD_FLAGGED, KEYWORD_SEEN, keywordPointer, pointerToken } from "./patch-pointer";
+import { KEYWORD_SEEN, keywordPointer, pointerToken } from "./patch-pointer";
 import { jmapError, type JmapErrorInfo } from "./core/errors";
+import { starPatch } from "@/lib/flag-colors";
 import type { ClientHost } from "./client-host";
 import * as mail from "./core/mail";
 import { type JmapResponse } from "./core/protocol";
@@ -58,9 +59,7 @@ export class MessageWriteSteps {
     const response = await mail.sendEmailSet(this.c.transport, {
       accountId: accountId || this.c.accountId,
       update: {
-        [emailId]: {
-          [keywordPointer(KEYWORD_FLAGGED)]: starred ? true : null,
-        },
+        [emailId]: starPatch(starred),
       },
     });
     mail.assertEmailSetSucceeded(response, starred ? "star the email" : "unstar the email");

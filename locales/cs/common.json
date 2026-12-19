@@ -6611,6 +6611,16 @@
     "images_dropped": "{count, plural, one {Jeden obrázek se nepodařilo načíst a byl vynechán.} few {# obrázky se nepodařilo načíst a byly vynechány.} other {# obrázků se nepodařilo načíst a byly vynechány.}}",
     "too_large_to_sync": "Tato šablona je větší než 8 KB, které server ukládá na jednu šablonu, takže zůstane jen v tomto prohlížeči."
   },
+  "flag_colors": {
+    "menu": "Barva hvězdičky",
+    "red": "Červená",
+    "orange": "Oranžová",
+    "yellow": "Žlutá",
+    "green": "Zelená",
+    "blue": "Modrá",
+    "purple": "Fialová",
+    "gray": "Šedá"
+  },
   "free_busy_share": {
     "button": "Sdílet můj volný čas se skupinou {group}",
     "already": "Váš volný čas je sdílen se skupinou {group}",

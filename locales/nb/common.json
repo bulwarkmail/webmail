@@ -5950,6 +5950,16 @@
     "images_dropped": "{count, plural, one {Ett bilde kunne ikke lastes inn og ble utelatt.} other {# bilder kunne ikke lastes inn og ble utelatt.}}",
     "too_large_to_sync": "Malen er større enn de 8 KB serveren lagrer per mal, så den blir bare liggende i denne nettleseren."
   },
+  "flag_colors": {
+    "menu": "Stjernefarge",
+    "red": "Rød",
+    "orange": "Oransje",
+    "yellow": "Gul",
+    "green": "Grønn",
+    "blue": "Blå",
+    "purple": "Lilla",
+    "gray": "Grå"
+  },
   "free_busy_share": {
     "button": "Del min ledig/opptatt med {group}",
     "already": "Din ledig/opptatt er delt med {group}",

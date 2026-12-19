@@ -5949,6 +5949,16 @@
     "images_dropped": "{count, plural, one {Egy képet nem sikerült betölteni, ezért kimaradt.} other {# képet nem sikerült betölteni, ezért kimaradtak.}}",
     "too_large_to_sync": "Ez a sablon nagyobb annál a 8 KB-nál, amennyit a szerver sablononként tárol, ezért csak ebben a böngészőben marad meg."
   },
+  "flag_colors": {
+    "menu": "Csillag színe",
+    "red": "Piros",
+    "orange": "Narancs",
+    "yellow": "Sárga",
+    "green": "Zöld",
+    "blue": "Kék",
+    "purple": "Lila",
+    "gray": "Szürke"
+  },
   "free_busy_share": {
     "button": "Szabad/foglalt időim megosztása ezzel: {group}",
     "already": "Szabad/foglalt idői meg vannak osztva ezzel: {group}",
