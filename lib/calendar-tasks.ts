@@ -215,6 +215,58 @@ export function asListedTask(task: CalendarTask): CalendarTask {
 const listedTasks = new WeakMap<CalendarTask, CalendarTask>();
 
 /**
+ * Refreshes an open task editor's task from the current store tasks:
+ * - Returns null when the task (or its specific grid occurrence) was deleted/excluded.
+ * - For a task opened from the list (id === master.id), follows `asListedTask(master)`
+ *   so completing a recurring task advances the open panel to the next open occurrence.
+ * - For a specific calendar-grid occurrence (id !== master.id), applies the latest
+ *   master + override fields to that occurrence.
+ * - Returns the existing `editTask` reference unchanged when nothing changed.
+ */
+export function syncOpenEditTask(
+  editTask: CalendarTask,
+  tasks: CalendarTask[],
+): CalendarTask | null {
+  const master = tasks.find((t) => t.id === taskSeriesId(editTask));
+  if (!master) return null;
+
+  if (editTask.id === master.id) {
+    return asListedTask(master);
+  }
+
+  if (editTask.recurrenceId) {
+    if (!master.recurrenceRules?.length) return master;
+    const override = findTaskOverride(master.recurrenceOverrides, editTask.recurrenceId);
+    if (override?.excluded) return null;
+    const next: CalendarTask = {
+      ...master,
+      ...(override || {}),
+      id: editTask.id,
+      seriesId: master.id,
+      recurrenceId: editTask.recurrenceId,
+      due: override?.due || editTask.due,
+    };
+    if (
+      next.progress === editTask.progress &&
+      next.due === editTask.due &&
+      next.title === editTask.title &&
+      next.description === editTask.description &&
+      next.priority === editTask.priority &&
+      next.updated === editTask.updated &&
+      next.calendarIds === editTask.calendarIds &&
+      next.recurrenceRules === editTask.recurrenceRules &&
+      next.alerts === editTask.alerts &&
+      next.recurrenceOverrides === editTask.recurrenceOverrides
+    ) {
+      return editTask;
+    }
+    return next;
+  }
+
+  return master;
+}
+
+/**
  * JMAP patch setting one override on the master: a patch path into an existing
  * recurrenceOverrides map, the whole map when there is none yet.
  */
