@@ -215,7 +215,7 @@ describe('CalendarApp task list recurring scope handling', () => {
     render(<CalendarApp surface="tasks" />);
     const titleBtn = (await screen.findByText('Long run')).closest('button')!;
     fireEvent.click(titleBtn);
-    expect(await screen.findByDisplayValue('2026-11-15')).toBeTruthy();
+    expect(await screen.findByDisplayValue('11/15/2026')).toBeTruthy();
 
     const row = screen.getByText('Long run').closest('[data-task-id="r2n"]')!;
     const checkbox = row.querySelector('button')!;
@@ -234,7 +234,7 @@ describe('CalendarApp task list recurring scope handling', () => {
       });
     });
 
-    expect(await screen.findByDisplayValue('2026-11-22')).toBeTruthy();
+    expect(await screen.findByDisplayValue('11/22/2026')).toBeTruthy();
     expect(document.activeElement).toBe(checkbox);
   });
 
@@ -253,7 +253,7 @@ describe('CalendarApp task list recurring scope handling', () => {
 
     render(<CalendarApp surface="tasks" />);
     fireEvent.click((await screen.findByText('Buy milk')).closest('button')!);
-    expect(await screen.findByDisplayValue('2026-11-15')).toBeTruthy();
+    expect(await screen.findByDisplayValue('11/15/2026')).toBeTruthy();
 
     act(() => {
       useTaskStore.setState({
@@ -286,20 +286,20 @@ describe('CalendarApp task list recurring scope handling', () => {
     });
 
     expect(screen.getByDisplayValue('Long run (draft)')).toBeTruthy();
-    expect(screen.getByDisplayValue('2026-11-15')).toBeTruthy();
+    expect(screen.getByDisplayValue('11/15/2026')).toBeTruthy();
   });
 
   it('closes the open detail panel when the task is deleted from the store', async () => {
     render(<CalendarApp surface="tasks" />);
     fireEvent.click((await screen.findByText('Long run')).closest('button')!);
-    expect(await screen.findByDisplayValue('2026-11-15')).toBeTruthy();
+    expect(await screen.findByDisplayValue('11/15/2026')).toBeTruthy();
 
     act(() => {
       useTaskStore.setState({ tasks: [] });
     });
 
     await waitFor(() => {
-      expect(screen.queryByDisplayValue('2026-11-15')).toBeNull();
+      expect(screen.queryByDisplayValue('11/15/2026')).toBeNull();
     });
   });
 });

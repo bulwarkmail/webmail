@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useEffect, useMemo, useRef, useState, type InputHTMLAttributes } from "react";
+import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState, type InputHTMLAttributes } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { format, isValid, parseISO } from "date-fns";
 import { Calendar } from "@/components/icons";
@@ -15,6 +15,17 @@ import { useSettingsStore } from "@/stores/settings-store";
 const DATE_PATTERN = "yyyy-MM-dd";
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const withoutDirectionMarks = (text: string) => text.replace(/[؜‎‏]/g, "");
+
+function opensAbove(field: HTMLElement, panel: HTMLElement): boolean {
+  const view = field.ownerDocument.defaultView ?? window;
+  const { top, bottom } = field.getBoundingClientRect();
+  const needed = panel.offsetHeight + 8;
+  let ceiling = 0;
+  for (let box = field.parentElement; box; box = box.parentElement) {
+    if (view.getComputedStyle(box).overflowY !== "visible") ceiling = Math.max(ceiling, box.getBoundingClientRect().top);
+  }
+  return bottom + needed > view.innerHeight && top - needed >= ceiling;
+}
 
 export function useDateText() {
   const locale = useLocale();
@@ -87,6 +98,7 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
   const value = controlled ?? own;
   const [draft, setDraft] = useState<string | null>(null);
   const [month, setMonth] = useState<Date | null>(null);
+  const [above, setAbove] = useState(false);
   const fieldRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -125,6 +137,9 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
     onInvalidChange?.(invalid);
   }, [invalid, onInvalidChange]);
 
+  useLayoutEffect(() => {
+    if (open && fieldRef.current && panelRef.current) setAbove(opensAbove(fieldRef.current, panelRef.current));
+  }, [open]);
   useEffect(() => {
     if (open) panelRef.current?.querySelector<HTMLButtonElement>('[data-mini-day][tabindex="0"]')?.focus();
   }, [open]);
@@ -211,7 +226,10 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
           id={pickerId}
           role="dialog"
           aria-label={pickerLabel ?? props["aria-label"] ?? t("due_pick")}
-          className="absolute start-0 top-full z-50 mt-1 w-[min(19rem,calc(100vw-3rem))] rounded-md border border-border bg-popover p-2 text-popover-foreground shadow-lg"
+          className={cn(
+            "absolute start-0 z-50 w-[min(19rem,calc(100vw-3rem))] rounded-md border border-border bg-popover p-2 text-popover-foreground shadow-lg",
+            above ? "bottom-full mb-1" : "top-full mt-1",
+          )}
         >
           <MiniCalendar
             selectedDate={hasDate ? selected : month}

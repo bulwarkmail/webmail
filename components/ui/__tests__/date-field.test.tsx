@@ -129,6 +129,23 @@ describe('DateField: dates in the app setting, whatever the browser or OS langua
     expect(screen.queryByRole('grid')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['below the field where the calendar fits', 100, 'top-full'],
+    ['above a field at the bottom of the window', 700, 'bottom-full'],
+  ])('opens %s', (_, top, side) => {
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return this.contains(document.getElementById('d')) && this.tagName === 'DIV' && this.className.includes('relative')
+        ? new DOMRect(0, top, 200, 36)
+        : new DOMRect(0, 0, 0, 0);
+    });
+    render(<Harness initial="2026-11-05" />);
+    fireEvent.click(screen.getByRole('button', { name: 'due_pick' }));
+    expect(screen.getByRole('dialog')).toHaveClass(side);
+    rect.mockRestore();
+    height.mockRestore();
+  });
+
   it('sends the date in a plain form as yyyy-MM-dd', () => {
     useSettingsStore.setState({ dateLocale: 'en-GB' });
     render(

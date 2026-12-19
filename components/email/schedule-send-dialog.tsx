@@ -143,23 +143,22 @@ export function ScheduleSendDialog({
           }}
           className="border-t border-border p-2.5 space-y-2"
         >
-          <div className="flex items-center gap-1.5">
-            <Input
-              ref={fieldRef}
-              type="datetime-local"
-              aria-label={heading}
-              aria-invalid={!!error}
-              value={value}
-              onChange={(e) => {
-                setValue(e.target.value);
-                setError("");
-              }}
-              className={cn("h-8 min-w-0 flex-1 text-xs", error && "border-destructive")}
-            />
-            <Button type="submit" size="sm" disabled={disabled} className="h-8 shrink-0 whitespace-nowrap px-3 text-xs">
-              {confirmLabel ?? heading}
-            </Button>
-          </div>
+          <DateTimeField
+            ref={fieldRef}
+            aria-label={heading}
+            aria-invalid={!!error}
+            value={value}
+            defaultTime="08:00"
+            onChange={(next) => {
+              setValue(next);
+              setError("");
+            }}
+            dateClassName={cn(error && "border-destructive")}
+            timeClassName={cn(error && "border-destructive")}
+          />
+          <Button type="submit" size="sm" disabled={disabled} className="h-8 w-full px-3 text-xs">
+            {confirmLabel ?? heading}
+          </Button>
           {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         </form>
       </AnchoredPopover>
