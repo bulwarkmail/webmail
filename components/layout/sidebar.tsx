@@ -53,6 +53,7 @@ import { useFolderArrowKeys } from "@/components/layout/sidebar/use-folder-arrow
 import { SidebarTagsSection } from "@/components/layout/sidebar/tags-section";
 import { SidebarUnifiedSection } from "@/components/layout/sidebar/unified-section";
 import { useExpandedSet } from "@/components/layout/sidebar/use-expanded-set";
+import { useSidebarShapeHint } from "@/components/layout/sidebar/use-sidebar-shape-hint";
 import dynamic from "next/dynamic";
 import { DemoBanner } from "@/components/layout/sidebar/banners";
 
@@ -353,6 +354,16 @@ function SidebarImpl({
     if (menuOpenRef.current) return;
     closeRailPeek();
   }, { event: 'pointerdown', capture: true });
+
+  // The next page load's skeleton draws the column as it stands now
+  // (lib/boot-skeleton/hints.ts): only the unfolded column of the standard
+  // layout, which is the one a reload starts with.
+  const density = useSettingsStore(s => s.density);
+  useSidebarShapeHint(
+    rootRef,
+    navRef,
+    !isCollapsed && !isDrawer && !isEmbedded && !mvShell && mailboxes.length > 0 ? `default|${density || 'regular'}` : null,
+  );
 
   // Large imports first show their top-level folders; saved expansion
   // choices take precedence.

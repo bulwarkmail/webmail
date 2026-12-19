@@ -35,6 +35,7 @@ import { ServerMarkup } from "./server-markup";
 import { densityShowsAvatar, type Density } from "@/lib/density";
 import { Bar, Block, Circle, SkeletonRegion, repeat, textWidth } from "./kit";
 import { AppShellSkeleton, type RailLabels } from "./shell";
+import { SIDEBAR_SHAPE_ROWS } from "@/lib/boot-skeleton/hints";
 
 export interface MailSkeletonProps {
   /** common.loading */
@@ -148,11 +149,25 @@ function SidebarSkeleton({ embedded }: { embedded: boolean }) {
           </span>
         </div>
       )}
-      <div className="flex-1 overflow-hidden">
+      <div className={cn("flex-1 overflow-hidden", !embedded && "boot-side-shape:hidden")}>
         {/* Mountain View lists the folders without a heading. */}
         <FolderSectionHeaderSkeleton className={cn("desk:max-lg:hidden", !embedded && "desk:mv:hidden")} />
         <FolderRowsSkeleton />
       </div>
+      {/* The headings and rows where the last session drew them, from the
+          column's top: the boot script places as many slots as it knows lines
+          (lib/boot-skeleton/boot-script.ts). */}
+      {!embedded && (
+        <div aria-hidden="true" className="hidden boot-side-shape:block absolute inset-0 pointer-events-none">
+          {repeat(SIDEBAR_SHAPE_ROWS, () => (
+            <span data-sk-fr="">
+              <ChevronDown className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+              <span className="sk-shape rounded w-4 h-4 flex-shrink-0" />
+              <span className="sk-shape rounded" />
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -460,7 +475,10 @@ export function MailMessageSkeleton({ className, toolbar = true }: { className?:
   return (
     <div aria-hidden="true" className={cn("flex-1 min-w-0 flex flex-col h-full bg-background overflow-hidden", className)}>
       {toolbar ? <MailMessageToolbarSkeleton /> : null}
-      <div className="bg-background border-b border-border">
+      {/* The blocks are as tall as the open message's were when this address
+          was last open (--boot-reader-*, lib/boot-skeleton/hints.ts); their
+          own height otherwise. */}
+      <div className="bg-background border-b border-border" style={{ minHeight: "var(--boot-reader-subject, 0px)" }}>
         <div className="px-4 lg:px-6" style={{ paddingBlock: "var(--density-header-py)" }}>
           <div className="flex items-start justify-between gap-2 lg:gap-4">
             <TextLine className="flex-1 min-w-0 text-lg lg:text-xl font-bold" w="70%" bar="h-4 lg:h-5" />
@@ -472,7 +490,10 @@ export function MailMessageSkeleton({ className, toolbar = true }: { className?:
           </div>
         </div>
       </div>
-      <div className="bg-background px-4 lg:px-6 border-b border-border" style={{ paddingBlock: "var(--density-header-py)" }}>
+      <div
+        className="bg-background px-4 lg:px-6 border-b border-border"
+        style={{ paddingBlock: "var(--density-header-py)", minHeight: "var(--boot-reader-sender, 0px)" }}
+      >
         <div className="flex items-start" style={{ gap: "var(--density-item-gap)" }}>
           <Circle className="w-10 h-10" />
           <div className="flex-1 min-w-0">
@@ -480,6 +501,12 @@ export function MailMessageSkeleton({ className, toolbar = true }: { className?:
             <TextLine className="text-sm leading-6" w="13rem" />
             <TextLine className="text-sm leading-6" w="16rem" />
           </div>
+        </div>
+      </div>
+      {/* Attachments and notices before the body. */}
+      <div className="flex-shrink-0 overflow-hidden" style={{ height: "var(--boot-reader-extra, 0px)" }}>
+        <div className="h-full px-4 lg:px-6 py-3 border-b border-border">
+          <Block className="h-full max-h-14 w-56 rounded-md" />
         </div>
       </div>
       <div className="flex-1 overflow-hidden bg-muted/30">
@@ -491,6 +518,12 @@ export function MailMessageSkeleton({ className, toolbar = true }: { className?:
             <Bar className="h-4 w-full" />
             <Bar className="h-4 w-3/4" />
           </div>
+        </div>
+      </div>
+      {/* The reply and note fields under the body. */}
+      <div className="flex-shrink-0 overflow-hidden max-sm:hidden" style={{ height: "var(--boot-reader-tail, 0px)" }}>
+        <div className="h-full px-4 lg:px-6 py-3">
+          <Block className="h-full w-full rounded-md" />
         </div>
       </div>
       {/* Phones: the reply bar along the bottom (previous, reply, reply all, forward, next). */}
@@ -554,7 +587,7 @@ export function MailConversationSkeleton({ className }: { className?: string }) 
 }
 
 /** The empty reading pane: nothing open (EmailViewer without an email). */
-function EmptyReaderSkeleton({ className }: { className?: string }) {
+export function EmptyReaderSkeleton({ className }: { className?: string }) {
   return (
     <div
       aria-hidden="true"
@@ -649,6 +682,14 @@ export function MailSkeletonBody({ embedded = false }: { embedded?: boolean }) {
             {!embedded && <MobileHeaderSkeleton />}
             <ListToolbarSkeleton embedded={embedded} />
             <div className="flex-1 min-h-0 flex flex-col">
+              {/* What stood between the toolbar and the rows when this address
+                  was last open (a team mailbox's filters, column headings): as
+                  tall as it was, nothing without a note of it (--boot-list-head). */}
+              <div aria-hidden="true" className="flex-shrink-0 overflow-hidden" style={{ height: "var(--boot-list-head, 0px)" }}>
+                <div className="h-full flex items-center gap-2 px-4 border-b border-border">
+                  {repeat(3, () => <Block className="h-7 w-20 rounded-full flex-shrink-0" />)}
+                </div>
+              </div>
               <div className={cn("flex-1 overflow-hidden bg-background relative", embedded && "pb-20")}>
                 <MailListRowsSkeleton />
               </div>

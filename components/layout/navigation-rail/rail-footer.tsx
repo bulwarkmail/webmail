@@ -40,6 +40,8 @@ export interface RailFooterProps {
   onShowShortcuts: (() => void) | undefined;
   prefetchLinks: false | undefined;
   quota: StorageQuota | null | undefined;
+  /** The storage ring's place is kept while its numbers load (the last session had one). */
+  quotaHeld?: boolean;
   quotaUsagePercent: number;
   router: ReturnType<typeof useRouter>;
   setShowShortcutsModal: React.Dispatch<React.SetStateAction<boolean>>;
@@ -56,7 +58,7 @@ export interface RailFooterProps {
 /** The rail's footer: admin, settings, help, accessibility, storage, the accounts and sign out. */
 export function renderRailFooter({
   accounts, activeAccountId, activeAppId, adminActive, handleNavClick, hasUpdate, isSettingsActive, isStalwartAdmin, logout,
-  logoutAll, logoutMenu, logoutMenuOpen, onCloseInlineApp, onLogout, onShowShortcuts, prefetchLinks, quota, quotaUsagePercent,
+  logoutAll, logoutMenu, logoutMenuOpen, onCloseInlineApp, onLogout, onShowShortcuts, prefetchLinks, quota, quotaHeld, quotaUsagePercent,
   router, setShowShortcutsModal, showAccessibilityButton, showRailAccountList, showShortcutsModal, simpleMode,
   switchAccount, t, updateImportant, updateLabel,
 }: RailFooterProps) {
@@ -158,11 +160,16 @@ export function renderRailFooter({
         </>
       )}
 
-      {quota && quota.total > 0 && (
+      {quota && quota.total > 0 ? (
         <div data-tour="storage-quota">
           <StorageQuotaCircle quota={quota} usagePercent={quotaUsagePercent} />
         </div>
-      )}
+      ) : quotaHeld ? (
+        // The ring without its numbers, where they are about to be drawn.
+        <svg aria-hidden="true" data-testid="storage-quota-held" className="w-8 h-8" viewBox="0 0 32 32">
+          <circle cx="16" cy="16" r="12" fill="none" className="stroke-muted" strokeWidth="3" />
+        </svg>
+      ) : null}
 
       {onLogout && showRailAccountList && !simpleMode && accounts.length > 0 && (
         <>

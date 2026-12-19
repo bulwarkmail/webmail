@@ -25,6 +25,7 @@ import { IS_LITE, LITE_MOUNT_GLOBAL, LITE_PENDING_PATH_KEY } from '@/lib/lite';
 import { LEGACY_TAB_MAP, MOVED_SECTIONS, SETTINGS_TAB_IDS } from '@/lib/settings-tabs';
 import { CALENDAR_VIEWS, CONNECTOR_SURFACES, PROTOCOL_SURFACES, PRO_SURFACES, SIGNED_IN_SURFACES } from './surfaces';
 import { BOOT_HINTS_KEY, THEME_CACHE_KEY } from './keys';
+import { SIDEBAR_SHAPE_ROWS } from './hints';
 import { storedWidth } from './stored-width';
 
 export { BOOT_HINTS_KEY, THEME_CACHE_KEY };
@@ -47,6 +48,8 @@ export interface BootLayoutConfig {
   pro: string[];
   signedIn: string[];
   hintsKey: string;
+  /** How many lines of the folder column the skeleton has slots for. */
+  sidebarRows: number;
 }
 
 export function bootConfig(): BootLayoutConfig {
@@ -67,6 +70,7 @@ export function bootConfig(): BootLayoutConfig {
     pro: [...PRO_SURFACES],
     signedIn: [...SIGNED_IN_SURFACES],
     hintsKey: BOOT_HINTS_KEY,
+    sidebarRows: SIDEBAR_SHAPE_ROWS,
   };
 }
 
@@ -385,6 +389,81 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
   mark('rail-plugins', typeof pluginPages === 'number' && pluginPages >= 1 && Math.floor(pluginPages) === pluginPages
     ? String(Math.min(pluginPages, 12))
     : null);
+  // The logo above the rail's entries: its place, and the picture itself,
+  // which the browser has cached. Only an address of this site or an https
+  // one, in characters that cannot leave the url("…") it is put in.
+  var logo = hints && typeof hints.logo === 'string' && /^(\/(?!\/)|https:\/\/)[A-Za-z0-9/_.~%?=&:+@,;-]*$/.test(hints.logo)
+    ? hints.logo
+    : '';
+  mark('rail-logo', logo ? 'on' : null);
+  if (logo) root.style.setProperty('--boot-rail-logo', 'url("' + logo + '")');
+  else root.style.removeProperty('--boot-rail-logo');
+
+  // The folder column's headings and rows, where the last session drew them
+  // (lib/boot-skeleton/hints.ts, SidebarShape): one rule per line places a
+  // slot of the skeleton's (components/boot-skeleton/mail-skeleton.tsx,
+  // app/boot-skeleton.css). Only under the layout and density they were
+  // measured under; the Pro shell and Mountain View draw their own columns.
+  var side = hints && hints.sidebar && typeof hints.sidebar === 'object' ? (hints.sidebar as Record<string, unknown>) : null;
+  var sideRows = side && side.k === layout + '|' + density && Array.isArray(side.rows) ? (side.rows as unknown[]) : [];
+  var sideCss = '';
+  var sideCount = 0;
+  var px = function (v: unknown, min: number, max: number): number {
+    return typeof v === 'number' && v >= min && v <= max ? Math.round(v) : -1;
+  };
+  if (surface === 'mail' && !proOn && layout === 'default') {
+    for (var r = 0; r < sideRows.length && sideCount < c.sidebarRows; r++) {
+      var row = sideRows[r] as unknown[];
+      if (!Array.isArray(row)) continue;
+      var kind = row[0];
+      var top = px(row[1], 0, 4000);
+      var height = px(row[2], 8, 120);
+      var depth = px(row[3], 0, 12);
+      if (typeof kind !== 'string' || kind.length !== 1 || 'fhsrR'.indexOf(kind) === -1 || top < 0 || height < 0 || depth < 0) continue;
+      sideCount++;
+      var decl = 'display:flex;top:' + top + 'px;height:' + height + 'px;';
+      if (kind === 'r' || kind === 'R') {
+        // The row's own indent and the chevron's slot (sidebar-row.tsx).
+        decl += 'padding-inline-start:' + (24 + depth * 12) + 'px;--sk-fr-chevron:none;--sk-fr-bar:' + (30 + (sideCount * 29) % 35) + '%;';
+        if (kind === 'R') decl += 'background-color:color-mix(in oklab,var(--color-primary) 12%,transparent);';
+      } else if (kind === 's') {
+        decl += 'padding:8px 8px 4px;gap:6px;--sk-fr-bar:9rem;--sk-fr-bar-h:0.5625rem;';
+      } else {
+        decl += 'padding:10px 8px 4px;gap:6px;--sk-fr-icon:none;--sk-fr-bar:4rem;--sk-fr-bar-h:0.5rem;';
+        if (kind === 'h') decl += 'border-top:1px solid color-mix(in oklab,var(--color-border) 60%,transparent);border-radius:0;';
+      }
+      sideCss += '[data-sk-fr]:nth-child(' + sideCount + '){' + decl + '}';
+    }
+  }
+  mark('sidebar', sideCount ? 'on' : null);
+  var doc = root.ownerDocument;
+  var sideStyle = doc.getElementById('boot-sidebar-shape');
+  if (sideCount) {
+    if (!sideStyle) {
+      sideStyle = doc.createElement('style');
+      sideStyle.id = 'boot-sidebar-shape';
+      doc.head.appendChild(sideStyle);
+    }
+    sideStyle.textContent = sideCss;
+  } else if (sideStyle && sideStyle.parentNode) sideStyle.parentNode.removeChild(sideStyle);
+
+  // The heights the mail page drew at this very address (a reload): what
+  // stands above the list's rows, and the open message's blocks
+  // (lib/boot-skeleton/hints.ts, MailViewShape). Another address gets the
+  // skeleton's own.
+  var mailView = hints && hints.mail && typeof hints.mail === 'object' ? (hints.mail as Record<string, unknown>) : null;
+  var sameView = false;
+  try {
+    sameView = !!mailView && surface === 'mail' && mailView.u === w.location.pathname + w.location.search;
+  } catch { /* another address */ }
+  var readerSizes = sameView && mailView && Array.isArray(mailView.reader) ? (mailView.reader as unknown[]) : [];
+  var viewSizes = [sameView && mailView ? mailView.list : null, readerSizes[0], readerSizes[1], readerSizes[2], readerSizes[3]];
+  var viewNames = ['list-head', 'reader-subject', 'reader-sender', 'reader-extra', 'reader-tail'];
+  for (var vs = 0; vs < viewNames.length; vs++) {
+    var viewSize = px(viewSizes[vs], 1, 1200);
+    if (viewSize > 0) root.style.setProperty('--boot-' + viewNames[vs], viewSize + 'px');
+    else root.style.removeProperty('--boot-' + viewNames[vs]);
+  }
 
   // --- Probably signed out? --------------------------------------------
   // No redirect here: a cookie-only session (impersonation, a server hand-off)

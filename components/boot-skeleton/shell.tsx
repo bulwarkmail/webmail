@@ -17,7 +17,7 @@ import {
   PenSquare,
   Plus,
   Search,
-  Settings, Calendar, ListCheck, Users, UserShield, Folder,
+  Settings, Calendar, ListCheck, Users, Shield, Folder,
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { Bar, Block, Circle, repeat, SkeletonRegion, type SkeletonSurface } from "./kit";
@@ -88,6 +88,11 @@ export function RailSkeleton({
   return (
     <div aria-hidden="true" className={cn("w-14 bg-secondary flex-col flex-shrink-0", className)} style={RAIL_BORDER}>
       <div className="flex flex-col h-full items-center">
+        {/* The logo above the entries, where the last rail had one: its own
+            picture, from the address it was loaded from (bulwark-boot-hints). */}
+        <div className="hidden boot-rail-logo:flex items-center justify-center py-3 px-1">
+          <span className="sk-rail-logo block w-8 h-8" />
+        </div>
         <div className="flex flex-col flex-1 min-h-0 items-center gap-1 py-3 px-1">
           {/* Compose heads the rail; not on the Pro shell's rail, and only with rail hints on the admin panel's. */}
           {search ? null : (
@@ -124,7 +129,7 @@ export function RailSkeleton({
         </div>
         <div className="mt-auto flex flex-col items-center gap-2 pb-3 px-1 text-muted-foreground">
           <span className={cn(footerItem, active === "admin" ? "bg-primary/10 text-primary" : "hidden boot-rail-admin:flex")}>
-            <UserShield className="w-[18px] h-[18px]" />
+            <Shield className="w-[18px] h-[18px]" />
           </span>
           <span className={footerItem}>
             <Bell className="w-[18px] h-[18px]" />
@@ -169,7 +174,7 @@ export function BottomBarSkeleton({
   // The admin panel's own bar has its entry before Settings.
   const items: { id: RailActive; icon: typeof Mail }[] = [
     ...APPS,
-    ...(active === "admin" ? [{ id: "admin" as const, icon: UserShield }] : []),
+    ...(active === "admin" ? [{ id: "admin" as const, icon: Shield }] : []),
   ];
   // The real bar's entries (navigation-rail/tab-bar.tsx): 52px or wider, sharing the width.
   const entry = "flex-col items-center justify-center gap-1 py-2 px-0.5 min-h-[44px] grow shrink-0 basis-[52px]";
@@ -266,7 +271,7 @@ export function MvTopBarSkeleton({
           <Keyboard className="w-5 h-5" />
         </span>
         <span className={cn(round, active === "admin" ? "bg-primary/10 text-primary" : "hidden boot-rail-admin:grid")}>
-          <UserShield className="w-5 h-5" />
+          <Shield className="w-5 h-5" />
         </span>
         <span className={round}>
           <Settings className="w-5 h-5" />
