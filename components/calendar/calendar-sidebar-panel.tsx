@@ -1,5 +1,6 @@
 "use client";
 
+import { useCollectionDefaults, writableCollection } from '@/stores/collection-defaults';
 import { useMemo, useRef, useState } from "react";
 import { useLongPress } from "@/hooks/use-long-press";
 import { splitOwnedAndShared, type OwnedAndShared } from "@/lib/owned-and-shared";
@@ -144,6 +145,7 @@ export function CalendarSidebarPanel({
   // view but hidden from the event calendar list here.
   const eventCalendars = useMemo(() => calendars.filter(c => !c.isTasksOnly), [calendars]);
 
+  const calendarDefaults = useCollectionDefaults('calendar', eventCalendars);
   const personalCalendars = useMemo(() => eventCalendars.filter(c => !c.isShared && !c.isCompany), [eventCalendars]);
   // Company calendars the admin set: under "Organisation", read-only.
   const companyCalendars = useMemo(() => eventCalendars.filter(c => c.isCompany), [eventCalendars]);
@@ -456,7 +458,7 @@ export function CalendarSidebarPanel({
     const canRename = !!client && !isBirthday && !cal.isShared;
     // A calendar shared with the user can be shared on when they hold the share right, like mail folders (#1939).
     const canShare = onShareCalendar && cal.myRights?.mayShare === true;
-    const canSetDefault = !!client && !isBirthday && !cal.isShared && !cal.isDefault;
+    const canSetDefault = !!client && !isBirthday && writableCollection(cal) && !calendarDefaults.isDefault(cal);
     const canChangeColor = !!onColorChange;
     const hasColorOverride = !!cal.isShared && !!sharedCalendarColors[sharedCalendarColorKey(cal)];
     const canResetColor = !!onResetColor && hasColorOverride;

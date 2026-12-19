@@ -28,6 +28,7 @@ import { CalendarView } from "@/components/calendar/calendar-view";
 import { CalendarPageSidebar } from "@/components/calendar/calendar-page-sidebar";
 import { CalendarPageToolbar } from "@/components/calendar/calendar-page-toolbar";
 import { CalendarMenus, CalendarDialogs, WebcalAccountPicker } from "@/components/calendar/calendar-dialogs";
+import { isTeamView } from "@/lib/team-availability";
 
 // Keep the build flag at the import boundary. Hiding the menu alone still
 // ships server-only request handlers in the static calendar chunk.
@@ -109,7 +110,8 @@ export function CalendarApp(props: CalendarAppProps = {}) {
         {isMobile && <MobileEditors page={page} />}
         <CalendarDialogs page={page} />
       </div>
-      {printing && <PagePrint page={page} />}
+      {/* The Team view has no print layout: the browser prints the page as it is. */}
+      {printing && !isTeamView(page.mode.normalizedViewMode) && <PagePrint page={page} />}
     </div>
   );
 }
@@ -347,12 +349,16 @@ function EventEditor({ page }: { page: CalendarPage }) {
 function taskEditor(page: CalendarPage) {
   const { isMobile } = page.shell;
   const { isSubscriptionCalendar } = page.data;
-  const { setShowTaskModal, editTask, setEditTask, newTaskParent, setTaskEditorDirty } = page.editors;
+  const {
+    setShowTaskModal, editTask, setEditTask, defaultTaskDueDate, editTaskRevision, editTaskAutoFocus,
+    newTaskParent, setTaskEditorDirty,
+  } = page.editors;
   const { openCreateSubtaskModal } = page.openEditors;
   const { handleSaveTask, handleDeleteTask } = page.tasks;
   const { displayCalendars } = page.visible;
   const taskEditorProps = {
     task: editTask,
+    defaultDueDate: defaultTaskDueDate,
     parentTask: newTaskParent,
     onAddSubtask: openCreateSubtaskModal,
     calendars: displayCalendars,
@@ -362,8 +368,11 @@ function taskEditor(page: CalendarPage) {
     onDirtyChange: setTaskEditorDirty,
     onClose: () => { setShowTaskModal(false); setEditTask(null); },
     isMobile,
+    autoFocus: editTaskAutoFocus,
   };
-  const taskEditorKey = editTask?.id ?? (newTaskParent ? `new-subtask:${newTaskParent.id}` : 'new-task');
+  const taskEditorKey = editTask
+    ? `${editTask.id}:${editTaskRevision}`
+    : (newTaskParent ? `new-subtask:${newTaskParent.id}` : `new-task:${defaultTaskDueDate?.getTime() ?? ''}`);
   return { taskEditorKey, taskEditorProps };
 }
 

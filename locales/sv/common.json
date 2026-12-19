@@ -2427,6 +2427,7 @@
         "label": "Signaturavgränsare",
         "description": "Inled signaturen med den standardmässiga avgränsningsraden ”-- ” (RFC 3676). Stäng av om du hellre vill att texten flyter direkt in i signaturen."
       },
+      "allow_sub_addressing": "Låt användare lägga till en etikett som +tag i avsändaradressen när de skriver e-post.",
       "sub_address_delimiter": {
         "label": "Avgränsare för underadress",
         "description": "Tecken som skiljer ditt användarnamn från en underadresstagg. Matcha avgränsaren som din e-postserver använder (t.ex. user{delimiter}tag@domain.com).",
@@ -5180,6 +5181,8 @@
       "week_hint": "Vecka (v)",
       "day_hint": "Dag (d)",
       "agenda_hint": "Agenda (a)",
+      "team_week": "Teamvecka",
+      "team_month": "Teammånad",
       "tasks": "Uppgifter",
       "tasks_hint": "Uppgifter (k)"
     },
@@ -5293,6 +5296,7 @@
       "remove": "Ta bort",
       "edit": "Redigera",
       "email_placeholder": "Namn eller e-postadress",
+      "past_event": "Den här händelsen är över. Deltagarna får ingen avisering.",
       "send_invitations": "Skicka inbjudningar till deltagare",
       "status_summary": "{accepted} har accepterat, {pending} väntar",
       "invited_by": "Inbjudan från {name}",
@@ -6034,6 +6038,21 @@
     "unknown_note": "Bulwark ser bara upptagna tider i kalendrar som delats med dig. För de här personerna kan det inte avgöra om de är lediga eller inte delar.",
     "directory_off": "Bulwark kan inte slå upp personer på den här servern. Din administratör kan aktivera katalogsökningar i Stalwart.",
     "not_looked_up": "Det gick inte att slå upp den här adressen"
+  },
+  "team_availability": {
+    "people": "{count, plural, one {# person} other {# personer}}",
+    "add_people": "Lägg till personer eller en kontaktgrupp",
+    "empty_title": "Lägg till ditt team",
+    "empty": "Se direkt vem som är borta vilken dag och när flera är borta samtidigt.",
+    "person": "Person",
+    "free": "Tillgänglig",
+    "partly": "Delvis upptagen",
+    "partly_tentative": "Delvis preliminär",
+    "away": "Borta",
+    "away_tentative": "Kanske borta",
+    "tentative": "Preliminär",
+    "away_count": "Borta",
+    "away_rule": "Borta betyder upptagen från {start} till {end}, dagtimmarna i din kalender."
   },
   "scheduling_assistant": {
     "title": "Tillgänglighet",

@@ -118,7 +118,17 @@ describe('ContactsSidebar - set default address book', () => {
     expect(screen.queryByText('address_books.set_default')).not.toBeInTheDocument();
   });
 
-  it('hides it for a book shared from another account', () => {
+  it('offers a writable shared book', () => {
+    const writable = { ...books[2], myRights: { mayWrite: true } } as AddressBook;
+    const choose = vi.fn();
+    render(<ContactsSidebar groups={[]} individuals={[]} addressBooks={[writable]} activeCategory="all"
+      onSelectCategory={vi.fn()} onCreateGroup={vi.fn()} onCreateContact={vi.fn()} onSetDefaultAddressBook={choose} />);
+    fireEvent.contextMenu(screen.getByText('Team'));
+    fireEvent.click(screen.getByText('address_books.set_default'));
+    expect(choose).toHaveBeenCalledWith(writable);
+  });
+
+  it('hides it without write permission on a shared book', () => {
     renderBooksSidebar();
     fireEvent.contextMenu(screen.getByText('Team'));
 

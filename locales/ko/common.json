@@ -2409,6 +2409,7 @@
         "label": "서명 구분선",
         "description": "서명 앞에 표준 구분선 \"-- \" (RFC 3676)을 추가합니다. 본문에서 바로 서명으로 이어지길 원하면 해제하세요."
       },
+      "allow_sub_addressing": "메일 작성 시 보낸 사람 주소에 +tag 같은 태그를 추가할 수 있도록 허용합니다.",
       "sub_address_delimiter": {
         "label": "서브 주소 구분자",
         "description": "사용자 이름과 서브 주소 태그를 나누는 문자예요. 메일 서버가 사용하는 구분자에 맞춰 주세요 (예: user{delimiter}tag@domain.com).",
@@ -5165,6 +5166,8 @@
       "week_hint": "주간 (w)",
       "day_hint": "일간 (d)",
       "agenda_hint": "일정 목록 (a)",
+      "team_week": "팀 주간",
+      "team_month": "팀 월간",
       "tasks": "할 일",
       "tasks_hint": "할 일 (k)"
     },
@@ -5278,6 +5281,7 @@
       "remove": "삭제",
       "edit": "편집",
       "email_placeholder": "이름 또는 이메일 주소",
+      "past_event": "이미 종료된 일정입니다. 참석자에게 알림이 전송되지 않습니다.",
       "send_invitations": "참석자에게 초대장 보내기",
       "status_summary": "{accepted}명 수락, {pending}명 대기 중",
       "invited_by": "{name}님의 초대",
@@ -6677,6 +6681,21 @@
     "unknown_note": "Bulwark는 나와 공유된 캘린더의 바쁜 시간만 볼 수 있습니다. 이 사람들은 비어 있는지 공유하지 않은 것인지 구분할 수 없습니다.",
     "directory_off": "Bulwark가 이 서버에서 사람을 찾을 수 없습니다. 관리자가 Stalwart에서 디렉터리 조회를 켤 수 있습니다.",
     "not_looked_up": "이 주소를 찾을 수 없음"
+  },
+  "team_availability": {
+    "people": "{count, plural, other {#명}}",
+    "add_people": "사람 또는 연락처 그룹 추가",
+    "empty_title": "팀 추가",
+    "empty": "누가 어느 날 부재인지, 여러 사람이 동시에 부재인 날이 언제인지 한눈에 확인합니다.",
+    "person": "사람",
+    "free": "가능",
+    "partly": "일부 바쁨",
+    "partly_tentative": "일부 미정",
+    "away": "부재",
+    "away_tentative": "부재 가능",
+    "tentative": "미정",
+    "away_count": "부재 인원",
+    "away_rule": "부재는 캘린더의 하루 시간인 {start}부터 {end}까지 모두 바쁜 상태입니다."
   },
   "scheduling_assistant": {
     "title": "참석 가능 여부",

@@ -23,6 +23,7 @@ import { gridReplyState } from "@/lib/calendar-reply-state";
 import { readableTextOn } from "@/lib/color-transform";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { PhoneWeekStrip } from "./phone-week-strip";
+import { EventPrivacyIcon, eventPrivacyLabel } from "./event-privacy-icon";
 
 /**
  * Where an agenda row's card opens. The row spans the whole list, so beside
@@ -388,7 +389,7 @@ function PhoneAgendaDay({ agenda, group, index }: AgendaDayProps) {
               type="button"
               data-reply-state={replyState ?? undefined}
               onClick={(e) => onSelectEvent(ev, agendaAnchor(e, e.detail === 0))}
-              aria-label={`${ev.title || t("events.no_title")}, ${timeText}`}
+              aria-label={[ev.title || t("events.no_title"), timeText, eventPrivacyLabel(ev.privacy, t)].filter(Boolean).join(", ")}
               className="absolute inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             />
             <span className="w-14 shrink-0 pt-px text-sm leading-5 text-muted-foreground tabular-nums break-words" aria-hidden="true">
@@ -406,13 +407,15 @@ function PhoneAgendaDay({ agenda, group, index }: AgendaDayProps) {
               aria-hidden="true"
             />
             <span className="min-w-0 flex-1">
-              <span
-                dir="auto"
-                className={cn("block truncate text-base font-medium leading-5", isInactive && "line-through text-muted-foreground")}
-                title={ev.title || t("events.no_title")}
-                aria-hidden="true"
-              >
-                {ev.title || t("events.no_title")}
+              <span className="flex min-w-0 items-center gap-1.5" aria-hidden="true">
+                <span
+                  dir="auto"
+                  className={cn("truncate text-base font-medium leading-5", isInactive && "line-through text-muted-foreground")}
+                  title={ev.title || t("events.no_title")}
+                >
+                  {ev.title || t("events.no_title")}
+                </span>
+                <EventPrivacyIcon privacy={ev.privacy} className="text-muted-foreground" />
               </span>
               {(locationName || replyState) && (
                 <span className="mt-0.5 flex min-w-0 items-center gap-3 text-sm text-muted-foreground">
@@ -540,6 +543,7 @@ function ListAgendaDay({ agenda, group, index }: AgendaDayProps) {
                   <span dir="auto" className={cn("text-sm font-medium truncate", isInactive && "line-through text-muted-foreground")} title={ev.title || t("events.no_title")}>
                     {ev.title || t("events.no_title")}
                   </span>
+                  <EventPrivacyIcon privacy={ev.privacy} className="ms-1.5 self-center text-muted-foreground" />
                   {/* "Reply" says an invitation is open; only "Maybe" needs words. */}
                   {replyState && !(replyState === "needs-action" && onReplyEvent) && (
                     <span className="ms-2 flex-shrink-0 text-xs text-muted-foreground">

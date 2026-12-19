@@ -2426,6 +2426,7 @@
         "label": "Ločilo podpisa",
         "description": "Pred podpis dodaj standardno ločilno vrstico »-- « (RFC 3676). Izklopite, če želite, da se sporočilo neposredno nadaljuje v podpis."
       },
+      "allow_sub_addressing": "Dovoli dodajanje oznake, kot je +tag, naslovu pošiljatelja med pisanjem sporočila.",
       "sub_address_delimiter": {
         "label": "Ločilo podnaslova",
         "description": "Znak, ki ločuje uporabniško ime od oznake podnaslova. Uporabite ločilo, ki ga uporablja vaš poštni strežnik (npr. uporabnik{delimiter}oznaka@domain.com).",
@@ -5179,6 +5180,8 @@
       "week_hint": "Teden (w)",
       "day_hint": "Dan (d)",
       "agenda_hint": "Dnevni red (a)",
+      "team_week": "Teden ekipe",
+      "team_month": "Mesec ekipe",
       "tasks": "Opravila",
       "tasks_hint": "Opravila (k)"
     },
@@ -5292,6 +5295,7 @@
       "remove": "Odstrani",
       "edit": "Uredi",
       "email_placeholder": "Ime ali e-poštni naslov",
+      "past_event": "Ta dogodek je že minil. Udeleženci ne bodo obveščeni.",
       "send_invitations": "Pošlji vabila udeležencem",
       "status_summary": "Sprejeto: {accepted}, čaka: {pending}",
       "invited_by": "Vabilo od {name}",
@@ -6033,6 +6037,21 @@
     "unknown_note": "Bulwark vidi zasedene termine samo v koledarjih, ki so deljeni z vami. Pri teh osebah ne more ločiti prostega od nedeljenega.",
     "directory_off": "Bulwark na tem strežniku ne more iskati oseb. Skrbnik lahko v Stalwartu vklopi poizvedbe po imeniku.",
     "not_looked_up": "Tega naslova ni bilo mogoče poiskati"
+  },
+  "team_availability": {
+    "people": "{count, plural, one {# oseba} two {# osebi} few {# osebe} other {# oseb}}",
+    "add_people": "Dodajte osebe ali skupino stikov",
+    "empty_title": "Dodajte svojo ekipo",
+    "empty": "Na prvi pogled vidite, kdo je kateri dan odsoten in kdaj manjka več ljudi hkrati.",
+    "person": "Oseba",
+    "free": "Na voljo",
+    "partly": "Delno zaseden",
+    "partly_tentative": "Delno pogojno",
+    "away": "Odsoten",
+    "away_tentative": "Morda odsoten",
+    "tentative": "Pogojno",
+    "away_count": "Odsotni",
+    "away_rule": "Odsoten pomeni zaseden od {start} do {end}, v dnevnih urah vašega koledarja."
   },
   "scheduling_assistant": {
     "title": "Razpoložljivost",

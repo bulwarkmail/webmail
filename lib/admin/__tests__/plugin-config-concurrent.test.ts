@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -42,4 +42,15 @@ describe('plugin config saved at the same time', () => {
     await Promise.all([config.deletePluginConfigKey('cloud-sync', 'a'), config.setPluginConfig('cloud-sync', 'c', 3)]);
     expect(await config.getPluginConfig('cloud-sync')).toEqual({ b: 2, c: 3 });
   });
+});
+
+it('logs only the plugin id when its config JSON is invalid', async () => {
+  const { logger } = await import('@/lib/logger');
+  const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+  const config = await import('../plugin-config');
+  await config.setPluginConfig('test', 'key', 'value');
+  await writeFile(path.join(dir, 'plugin-config', 'test.json'), 'private-value');
+  expect(await config.getPluginConfig('test')).toEqual({});
+  expect(warn).toHaveBeenCalledWith('Failed to read plugin config for test');
+  warn.mockRestore();
 });

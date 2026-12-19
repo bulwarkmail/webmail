@@ -2392,6 +2392,7 @@
         "label": "Handtekening-scheider",
         "description": "De handtekening voorafgaan met de standaard scheidingsregel \"-- \" (RFC 3676). Zet uit als je liever direct van het bericht in de handtekening overgaat."
       },
+      "allow_sub_addressing": "Laat gebruikers bij het schrijven een label zoals +tag aan het afzenderadres toevoegen.",
       "sub_address_delimiter": {
         "label": "Sub-adres scheidingsteken",
         "description": "Teken dat je gebruikersnaam scheidt van het sub-adres-label. Gebruik het scheidingsteken dat je mailserver gebruikt (bv. gebruiker{delimiter}tag@domein.nl).",
@@ -5165,6 +5166,8 @@
       "week_hint": "Week (w)",
       "day_hint": "Dag (d)",
       "agenda_hint": "Agenda (a)",
+      "team_week": "Teamweek",
+      "team_month": "Teammaand",
       "tasks": "Taken",
       "tasks_hint": "Taken (k)"
     },
@@ -5278,6 +5281,7 @@
       "remove": "Verwijderen",
       "edit": "Bewerken",
       "email_placeholder": "Naam of e-mailadres",
+      "past_event": "Deze afspraak is voorbij. Deelnemers krijgen geen melding.",
       "send_invitations": "Uitnodigingen sturen naar deelnemers",
       "status_summary": "{accepted} geaccepteerd, {pending} in afwachting",
       "invited_by": "Uitnodiging van {name}",
@@ -6677,6 +6681,21 @@
     "unknown_note": "Bulwark ziet bezette tijden alleen in agenda’s die met je zijn gedeeld. Bij deze mensen kan het vrij niet onderscheiden van niet gedeeld.",
     "directory_off": "Bulwark kan op deze server geen mensen opzoeken. Je beheerder kan directoryquery’s aanzetten in Stalwart.",
     "not_looked_up": "Dit adres kon niet worden opgezocht"
+  },
+  "team_availability": {
+    "people": "{count, plural, one {# persoon} other {# personen}}",
+    "add_people": "Voeg personen of een contactgroep toe",
+    "empty_title": "Voeg je team toe",
+    "empty": "Zie in één oogopslag wie op welke dag afwezig is en wanneer meerdere mensen tegelijk weg zijn.",
+    "person": "Persoon",
+    "free": "Beschikbaar",
+    "partly": "Deels bezet",
+    "partly_tentative": "Deels voorlopig",
+    "away": "Afwezig",
+    "away_tentative": "Misschien afwezig",
+    "tentative": "Voorlopig",
+    "away_count": "Afwezig",
+    "away_rule": "Afwezig betekent bezet van {start} tot {end}, de daguren van je agenda."
   },
   "scheduling_assistant": {
     "title": "Beschikbaarheid",

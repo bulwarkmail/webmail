@@ -342,3 +342,28 @@ describe('EventModal editor state on save', () => {
     expect(editor.when.end.getTime() - editor.when.start.getTime()).toBe(3_600_000);
   });
 });
+
+describe('past meeting notice', () => {
+  const past = { ...meeting('me@example.com', {
+    org: participant('1.0', 'me@example.com', true, 'accepted'),
+    guest: participant('1.0', 'guest@example.org', false, 'accepted'),
+  }), start: '2001-01-01T10:00:00' };
+
+  it.each([
+    ['past meeting', {}, true],
+    ['finished series', { recurrenceRules: [{ frequency: 'weekly', count: 3 }] }, true],
+    ['long finished series', { recurrenceRules: [{ frequency: 'daily', until: '2010-01-01T10:00:00' }] }, true],
+    ['series with a moved final meeting', {
+      recurrenceRules: [{ frequency: 'weekly', count: 2 }],
+      recurrenceOverrides: { '2001-01-08T10:00:00': { start: '2099-01-01T10:00:00' } },
+    }, false],
+    ['ongoing series', { recurrenceRules: [{ frequency: 'weekly' }] }, false],
+    ['edited past occurrence', { recurrenceId: past.start, recurrenceRules: [{ frequency: 'weekly' }] }, true],
+    ['future meeting', { start: '2099-01-01T10:00:00' }, false],
+    ['no guests', { participants: null }, false],
+  ] as const)('checks the end of the %s', (_, changes, show) => {
+    render(<EventModal event={{ ...past, ...changes } as CalendarEvent} calendars={calendars}
+      onSave={vi.fn()} onClose={vi.fn()} currentUserEmails={['me@example.com']} startInEditMode />);
+    expect(!!screen.queryByText('participants.past_event')).toBe(show);
+  });
+});

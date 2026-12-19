@@ -185,6 +185,7 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       showBirthdayCalendar: state.showBirthdayCalendar,
       hideUnsubscribedCalendars: state.hideUnsubscribedCalendars,
       birthdayCalendarColor: state.birthdayCalendarColor,
+      sharedCollectionDefaults: state.sharedCollectionDefaults,
       sharedCalendarColors: state.sharedCalendarColors,
       calendarVisibility: state.calendarVisibility,
       groupContactsByLetter: state.groupContactsByLetter,

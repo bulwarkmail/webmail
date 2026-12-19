@@ -2392,6 +2392,7 @@
         "label": "Paraksta atdalītājs",
         "description": "Pirms paraksta pievienot standarta atdalītāju \"-- \" (RFC 3676). Izslēdziet, ja vēlaties pāriet no ziņojuma tieši uz parakstu."
       },
+      "allow_sub_addressing": "Ļaut lietotājiem, rakstot vēstuli, pievienot sūtītāja adresei atzīmi, piemēram, +tag.",
       "sub_address_delimiter": {
         "label": "Apakšadreses atdalītājs",
         "description": "Zīme, kas atdala lietotājvārdu no apakšadreses tagu. Izvēlieties atdalītāju, ko lieto jūsu pasta serveris (piem. lietotajs{delimiter}tags@domens.lv).",
@@ -5164,6 +5165,8 @@
       "week_hint": "Nedēļa (w)",
       "day_hint": "Diena (d)",
       "agenda_hint": "Darba kārtība (a)",
+      "team_week": "Komandas nedēļa",
+      "team_month": "Komandas mēnesis",
       "tasks": "Uzdevumi",
       "tasks_hint": "Uzdevumi (k)"
     },
@@ -5277,6 +5280,7 @@
       "remove": "Noņemt",
       "edit": "Rediģēt",
       "email_placeholder": "Vārds vai e-pasta adrese",
+      "past_event": "Šis notikums jau ir beidzies. Dalībnieki netiks informēti.",
       "send_invitations": "Sūtīt uzaicinājumus dalībniekiem",
       "status_summary": "{accepted} pieņēmuši, {pending} gaida",
       "invited_by": "Uzaicināja {name}",
@@ -6677,6 +6681,21 @@
     "unknown_note": "Bulwark redz aizņemtos laikus tikai kalendāros, kas kopīgoti ar jums. Šiem cilvēkiem tas nevar atšķirt brīvu laiku no nekopīgota kalendāra.",
     "directory_off": "Bulwark šajā serverī nevar meklēt cilvēkus. Administrators var ieslēgt direktorija vaicājumus Stalwart.",
     "not_looked_up": "Šo adresi neizdevās atrast"
+  },
+  "team_availability": {
+    "people": "{count, plural, zero {# personas} one {# persona} other {# personas}}",
+    "add_people": "Pievienojiet personas vai kontaktu grupu",
+    "empty_title": "Pievienojiet savu komandu",
+    "empty": "Vienā skatienā redziet, kurš kurā dienā nav uz vietas un kad prombūtnē ir vairāki vienlaikus.",
+    "person": "Persona",
+    "free": "Pieejams",
+    "partly": "Daļēji aizņemts",
+    "partly_tentative": "Daļēji provizoriski",
+    "away": "Prombūtnē",
+    "away_tentative": "Varbūt prombūtnē",
+    "tentative": "Provizoriski",
+    "away_count": "Prombūtnē",
+    "away_rule": "Prombūtnē nozīmē aizņemts no {start} līdz {end}, jūsu kalendāra dienas stundās."
   },
   "scheduling_assistant": {
     "title": "Pieejamība",

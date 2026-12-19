@@ -2424,6 +2424,7 @@
         "label": "Dấu phân cách chữ ký",
         "description": "Thêm dòng phân cách chuẩn \"-- \" trước chữ ký (RFC 3676). Tắt nếu bạn muốn nối thẳng nội dung thư với chữ ký."
       },
+      "allow_sub_addressing": "Cho phép người dùng thêm thẻ như +tag vào địa chỉ người gửi khi soạn thư.",
       "sub_address_delimiter": {
         "label": "Dấu phân cách địa chỉ phụ",
         "description": "Ký tự phân cách tên người dùng và nhãn địa chỉ phụ. Dùng dấu phân cách mà máy chủ thư của bạn hỗ trợ (ví dụ: user{delimiter}tag@domain.com).",
@@ -5177,6 +5178,8 @@
       "week_hint": "Tuần (w)",
       "day_hint": "Ngày (d)",
       "agenda_hint": "Lịch trình (a)",
+      "team_week": "Tuần của nhóm",
+      "team_month": "Tháng của nhóm",
       "tasks": "Công việc",
       "tasks_hint": "Công việc (k)"
     },
@@ -5290,6 +5293,7 @@
       "remove": "Xóa",
       "edit": "Chỉnh sửa",
       "email_placeholder": "Tên hoặc địa chỉ email",
+      "past_event": "Sự kiện này đã kết thúc. Người tham dự sẽ không nhận được thông báo.",
       "send_invitations": "Gửi lời mời tới người tham gia",
       "status_summary": "{accepted} đã được chấp nhận, {pending} đang chờ xử lý",
       "invited_by": "Lời mời từ {name}",
@@ -6031,6 +6035,21 @@
     "unknown_note": "Bulwark chỉ thấy giờ bận trong các lịch được chia sẻ với bạn. Với những người này, nó không phân biệt được rảnh hay chưa chia sẻ.",
     "directory_off": "Bulwark không thể tra cứu người trên máy chủ này. Quản trị viên có thể bật truy vấn thư mục trong Stalwart.",
     "not_looked_up": "Không tra cứu được địa chỉ này"
+  },
+  "team_availability": {
+    "people": "{count, plural, other {# người}}",
+    "add_people": "Thêm người hoặc nhóm liên hệ",
+    "empty_title": "Thêm nhóm của bạn",
+    "empty": "Xem nhanh ai vắng mặt vào ngày nào và khi nào nhiều người vắng cùng lúc.",
+    "person": "Người",
+    "free": "Có sẵn",
+    "partly": "Bận một phần",
+    "partly_tentative": "Tạm thời một phần",
+    "away": "Vắng mặt",
+    "away_tentative": "Có thể vắng mặt",
+    "tentative": "Tạm thời",
+    "away_count": "Số người vắng",
+    "away_rule": "Vắng mặt nghĩa là bận từ {start} đến {end}, khung giờ trong ngày của lịch bạn."
   },
   "scheduling_assistant": {
     "title": "Lịch rảnh",

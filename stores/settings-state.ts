@@ -346,6 +346,8 @@ export interface SettingsState extends AccessibilitySettings {
   hideUnsubscribedCalendars: boolean;
   birthdayCalendarColor: string;
 
+  // Shared address book or calendar chosen for new items, per login.
+  sharedCollectionDefaults: Record<string, string>;
   // Per-viewer color overrides for shared calendars, keyed by
   // sharedCalendarColorKey(). Lets each recipient recolor calendars shared
   // with them without changing the owner's color (see #345).
@@ -763,6 +765,7 @@ export const DEFAULT_SETTINGS = {
   hideUnsubscribedCalendars: false,
   birthdayCalendarColor: '#eab308',
 
+  sharedCollectionDefaults: {} as Record<string, string>,
   sharedCalendarColors: {} as Record<string, string>,
   calendarVisibility: {} as CalendarVisibilityChoices,
 

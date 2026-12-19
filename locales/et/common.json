@@ -2412,6 +2412,7 @@
         "label": "Allkirja eraldaja",
         "description": "Lisa allkirja ette standardne „-- “ eraldusrida (RFC 3676). Lülita välja, kui eelistad, et kiri sulandub otse allkirjaga."
       },
+      "allow_sub_addressing": "Luba kasutajatel kirja koostamisel lisada saatja aadressile silt, näiteks +tag.",
       "sub_address_delimiter": {
         "label": "Alamaadressi eraldaja",
         "description": "Märk, mis eraldab kasutajanime alamaadressi sildist. Kasuta sama eraldajat, mida kasutab sinu meiliserver (nt user{delimiter}tag@domain.com).",
@@ -5165,6 +5166,8 @@
       "week_hint": "Nädal (w)",
       "day_hint": "Päev (d)",
       "agenda_hint": "Päevakava (a)",
+      "team_week": "Meeskonna nädal",
+      "team_month": "Meeskonna kuu",
       "tasks": "Ülesanded",
       "tasks_hint": "Ülesanded (k)"
     },
@@ -5278,6 +5281,7 @@
       "remove": "Eemalda",
       "edit": "Muuda",
       "email_placeholder": "Nimi või e-posti aadress",
+      "past_event": "See sündmus on juba toimunud. Osalejaid ei teavitata.",
       "send_invitations": "Saada osalejatele kutsed",
       "status_summary": "{accepted} nõustunud, {pending} ootel",
       "invited_by": "Kutse saatjalt {name}",
@@ -6019,6 +6023,21 @@
     "unknown_note": "Bulwark näeb hõivatud aegu ainult sinuga jagatud kalendrites. Nende inimeste puhul ei saa ta eristada vaba ajast jagamata kalendrit.",
     "directory_off": "Bulwark ei saa selles serveris inimesi otsida. Administraator saab Stalwartis kataloogipäringud sisse lülitada.",
     "not_looked_up": "Seda aadressi ei leitud"
+  },
+  "team_availability": {
+    "people": "{count, plural, one {# inimene} other {# inimest}}",
+    "add_people": "Lisage inimesi või kontaktirühm",
+    "empty_title": "Lisage oma meeskond",
+    "empty": "Näete ühe pilguga, kes on millisel päeval eemal ja millal on mitu inimest korraga ära.",
+    "person": "Inimene",
+    "free": "Saadaval",
+    "partly": "Osaliselt hõivatud",
+    "partly_tentative": "Osaliselt esialgne",
+    "away": "Eemal",
+    "away_tentative": "Võib-olla eemal",
+    "tentative": "Esialgne",
+    "away_count": "Eemal",
+    "away_rule": "Eemal tähendab hõivatud {start} kuni {end}, teie kalendri päevatundidel."
   },
   "scheduling_assistant": {
     "title": "Saadavus",

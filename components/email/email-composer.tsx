@@ -732,6 +732,7 @@ export function EmailComposer({
   const { isFeatureEnabled } = usePolicyStore();
   const templatesEnabled = isFeatureEnabled('templatesEnabled');
   const filesEnabled = isFeatureEnabled('filesEnabled');
+  const subAddressingEnabled = isFeatureEnabled('subAddressingEnabled');
   const customFromEnabled = isFeatureEnabled('customFromEnabled');
 
   // The signature identity used when embedding the signature into the initial
@@ -1029,7 +1030,8 @@ export function EmailComposer({
   // Set once the user picks From by hand. Their pick then brings its own
   // signature, also when it has none (see ownSignatureIdentity).
   const [identityPickedByUser, setIdentityPickedByUser] = useState(false);
-  const [subAddressTag, setSubAddressTag] = useState<string>(initialData?.subAddressTag ?? '');
+  const [draftTag, setSubAddressTag] = useState(initialData?.subAddressTag ?? '');
+  const subAddressTag = subAddressingEnabled ? draftTag : '';
   const [fromOverrideChosen, setFromOverrideEnabled] = useState<boolean>(initialData?.fromOverrideEnabled ?? false);
   // With the admin's customFromEnabled gate off, a draft saved with a custom
   // From opens, sends and saves again from its identity instead.
@@ -4733,7 +4735,7 @@ export function EmailComposer({
                     subAddressTag={subAddressTag}
                     subAddressDelimiter={subAddressDelimiter}
                   />
-                  <option value={FROM_SUB_ADDRESS}>{tUx('from_sub_address')}</option>
+                  {subAddressingEnabled && <option value={FROM_SUB_ADDRESS}>{tUx('from_sub_address')}</option>}
                   {customFromEnabled && <option value={FROM_EDIT_SENDER}>{tUx('from_edit_sender')}</option>}
                 </select>
               ) : (
@@ -4751,7 +4753,7 @@ export function EmailComposer({
                   )}
                 </span>
               )}
-              {!fromOverrideEnabled && (
+              {subAddressingEnabled && !fromOverrideEnabled && (
                 <SubAddressHelper
                   hideTrigger={identities.length > 0}
                   open={identities.length > 0 ? subAddressOpen : undefined}

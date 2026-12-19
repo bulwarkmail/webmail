@@ -1,5 +1,6 @@
 "use client";
 
+import { useConversationDrag } from "@/hooks/use-email-file-drag";
 import "./email-content.css";
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { Email, ThreadGroup } from "@/lib/jmap/types";
@@ -58,7 +59,7 @@ import { useTranslations } from "next-intl";
 import { useInvitationPrint } from "@/lib/print/invitation-print";
 import { buildMessagePrintFields } from "./message-print-fields";
 import { CONVERSATION_MESSAGE_ATTR, conversationPrintSource, focusedConversationMessageId, printConversationMessage, printLabels, useConversationPrintSource } from "./conversation-print";
-import { ConversationMessageMenu } from "./conversation-message-menu";
+import { ConversationMessageMenu, useConversationMessageSource } from "./conversation-message-menu";
 import { MessagePrint } from "./message-print";
 import { usePrintListener, usePrinting } from "@/components/print/print-root";
 
@@ -474,6 +475,8 @@ function EmailCard({
 
   // Mark as read when email is expanded
   useMarkReadWhenShown(email, isExpanded, onMarkAsRead);
+  const { source, canViewSource } = useConversationMessageSource(email, blobSource);
+  const drag = useConversationDrag(email, source, canViewSource);
   // Print in its own ⋮: this message alone.
   const devices = useDevicePolicy(email);
   const onPrint = devices.noPrint
@@ -491,6 +494,7 @@ function EmailCard({
       {isExpanded && <PluginSlot name="reader-header" className="w-full" extraProps={plugin.emailProps} />}
       {/* Card Header - Always visible */}
       <button
+        {...drag}
         onClick={onToggleExpanded}
         aria-expanded={isExpanded}
         data-plugin-list-avoid=""

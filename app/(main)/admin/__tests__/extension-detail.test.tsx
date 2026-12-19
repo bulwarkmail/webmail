@@ -236,3 +236,26 @@ describe("a link to a section of a plugin's admin page", () => {
     expect(scrolled).toEqual([]);
   });
 });
+
+it('keeps saved required secrets blank through edits and replacement', async () => {
+  routes['/api/admin/plugins'] = [{
+    id: 'test', name: 'Test', version: '1', enabled: true, permissions: [],
+    configSchema: {
+      token: { type: 'secret', label: 'Token', required: true },
+      site: { type: 'string', label: 'Site' },
+    },
+  }];
+  routes['/api/admin/plugins/test/config'] = { token: '********' };
+  render(<ExtensionDetailPage kind="plugin" id="test" />);
+  const token = await screen.findByPlaceholderText('secret_stored');
+  await waitFor(() => expect(token).toHaveValue(''));
+  fireEvent.change(screen.getByLabelText('Site'), { target: { value: 'example.org' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(saves()).toHaveLength(1));
+  expect(saves().map(c => c.body)).toEqual([{ key: 'site', value: 'example.org' }]);
+  fireEvent.change(token, { target: { value: 'replacement' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(token).toHaveValue(''));
+  expect(saves().at(-1)?.body).toEqual({ key: 'token', value: 'replacement' });
+  expect(token).toHaveAttribute('placeholder', 'secret_stored');
+});

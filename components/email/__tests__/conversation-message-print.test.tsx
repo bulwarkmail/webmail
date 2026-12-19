@@ -237,7 +237,8 @@ describe('viewing the source of one conversation message (#1833)', () => {
   const raw = 'Subject: Offsite agenda 1\r\n\r\nFirst body';
   const fetchBlob = vi.fn(async () => new Blob([raw]));
   const downloadBlob = vi.fn(async () => {});
-  const blobSource = { client: { fetchBlob, downloadBlob } as unknown as IJMAPClient, accountId: 'shared-owner' };
+  const fetchBlobAsObjectUrl = vi.fn(async () => 'blob:one');
+  const blobSource = { client: { fetchBlob, downloadBlob, fetchBlobAsObjectUrl } as unknown as IJMAPClient, accountId: 'shared-owner' };
 
   function renderThread(phone: boolean, first = older()) {
     const open = newest();
@@ -289,11 +290,41 @@ describe('viewing the source of one conversation message (#1833)', () => {
     }
   }, 30_000);
 
+  it.each([false, true])('exports only the older message directly from its menu (phone %s)', async (phone) => {
+    const card = renderThread(phone);
+    fireEvent.click(within(card).getByRole('button', { name: 'more_actions' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'export_email' }));
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledExactlyOnceWith(
+      'b1', expect.stringMatching(/\.eml$/), 'message/rfc822', 'shared-owner', { kind: 'export' },
+    ));
+  });
+
+  it('drags each header as its own eml from the captured account', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Chrome/130');
+    const card = renderThread(false);
+    const olderHeader = card.querySelector<HTMLElement>('[data-mv-conversation-header]')!;
+    const openHeader = document.querySelector<HTMLElement>('[data-mv-open-header]')!;
+    for (const [header, id] of [[olderHeader, 'b1'], [openHeader, 'b2']] as const) {
+      expect(header.draggable).toBe(true);
+      fireEvent.pointerEnter(header);
+      await waitFor(() => expect(fetchBlobAsObjectUrl).toHaveBeenCalledWith(
+        id, expect.stringMatching(/\.eml$/), 'message/rfc822', 'shared-owner',
+      ));
+      const setData = vi.fn();
+      fireEvent.dragStart(header, { dataTransfer: { setData } });
+      expect(setData).toHaveBeenCalledExactlyOnceWith('DownloadURL', expect.stringMatching(/^message\/rfc822:.*\.eml:blob:one$/));
+      fireEvent.dragEnd(header);
+    }
+  });
+
   it.each(['forbidden export', 'missing message blob'] as const)('does not offer source for %s', (condition) => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Chrome/130');
     noExport.value = condition === 'forbidden export';
     const card = renderThread(false, condition === 'missing message blob' ? { ...older(), blobId: undefined } : older());
     fireEvent.click(within(card).getByRole('button', { name: 'more_actions' }));
     expect(screen.getByTestId('conversation-message-print')).toBeInTheDocument();
+    expect(card.querySelector('[data-mv-conversation-header]')?.getAttribute('draggable')).not.toBe('true');
+    expect(screen.queryByText('export_email')).toBeNull();
     expect(screen.queryByText('view_source')).not.toBeInTheDocument();
     expect(fetchBlob).not.toHaveBeenCalled();
   });

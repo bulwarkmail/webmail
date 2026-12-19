@@ -99,6 +99,21 @@ describe('the phone agenda', () => {
     expect(props.onSelectEvent).toHaveBeenCalledWith(events[1], expect.anything());
   });
 
+  it('marks a private or hidden event after its title and in its row name (#2000)', () => {
+    renderPhone({
+      events: [
+        makeEvent('p', '2026-09-09T09:00:00', { privacy: 'private' }),
+        makeEvent('s', '2026-09-09T10:00:00', { privacy: 'secret' }),
+        makeEvent('o', '2026-09-09T14:00:00', { privacy: 'public' }),
+      ],
+    });
+    const rows = [...document.querySelectorAll('[data-agenda-day="2026-09-09"] button[aria-label]')].map((b) => b.getAttribute('aria-label'));
+    expect(rows).toEqual(['Event p, 09:00, form.visibility_private', 'Event s, 10:00, form.visibility_secret', 'Event o, 14:00']);
+    expect(screen.getByText('Event p').nextElementSibling).toHaveAttribute('data-event-privacy', 'private');
+    expect(screen.getByText('Event s').nextElementSibling).toHaveAttribute('data-event-privacy', 'secret');
+    expect(screen.getByText('Event o').nextElementSibling).toBeNull();
+  });
+
   it('offers Reply on an open invitation beside the place, not inside the row button', () => {
     const invite = makeEvent('i', '2026-09-10T09:00:00', {
       organizerCalendarAddress: 'mailto:boss@example.com',

@@ -468,13 +468,21 @@ export abstract class PushConnection extends SessionConnection {
       );
     }
 
-    if (this.supportsCalendars()) {
+    // Shared calendars live in other accounts, which SSE never reports either,
+    // so every account with calendars is polled, tagged like mail (#2209).
+    const calendarAccountIds = new Set<string>();
+    if (this.supportsCalendars()) calendarAccountIds.add(this.getCalendarsAccountId());
+    for (const acctId of this.pollAccountIds()) {
+      if (this.supportsCalendars(acctId)) calendarAccountIds.add(acctId);
+    }
+    if (calendarAccountIds.size > 0) {
       using.push('urn:ietf:params:jmap:calendars');
-      const calAccountId = this.getCalendarsAccountId();
-      methodCalls.push(
-        call('Calendar/get', { accountId: calAccountId, ids: null, properties: ['id'] }, 'c'),
-        call('CalendarEvent/get', { accountId: calAccountId, ids: [], properties: ['id'] }, 'd'),
-      );
+      for (const acctId of calendarAccountIds) {
+        methodCalls.push(
+          call('Calendar/get', { accountId: acctId, ids: null, properties: ['id'] }, `cal:${acctId}`),
+          call('CalendarEvent/get', { accountId: acctId, ids: [], properties: ['id'] }, `cev:${acctId}`),
+        );
+      }
     }
 
     if (this.supportsSieve()) {
@@ -492,6 +500,8 @@ export abstract class PushConnection extends SessionConnection {
     if (typeof callId === 'string') {
       if (callId.startsWith('mbx:')) return { accountId: callId.slice(4), stateKey: 'Mailbox' };
       if (callId.startsWith('eml:')) return { accountId: callId.slice(4), stateKey: 'Email' };
+      if (callId.startsWith('cal:')) return { accountId: callId.slice(4), stateKey: 'Calendar' };
+      if (callId.startsWith('cev:')) return { accountId: callId.slice(4), stateKey: 'CalendarEvent' };
     }
     const stateKey = PushConnection.STATE_TYPE_MAP[method];
     return stateKey ? { accountId: this.accountId, stateKey } : null;

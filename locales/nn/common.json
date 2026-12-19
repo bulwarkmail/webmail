@@ -2420,6 +2420,7 @@
         "label": "Skiljelinje for signatur",
         "description": "Set standard skiljelinja «-- » (RFC 3676) framfor signaturen. Slå av viss du heller vil gå rett frå meldinga di over i signaturen."
       },
+      "allow_sub_addressing": "La brukarar leggje til ein merkelapp som +tag i avsendaradressa når dei skriv e-post.",
       "sub_address_delimiter": {
         "label": "Skilleteikn for underadresse",
         "description": "Teiknet som skil brukarnamnet frå ein underadresse-etikett. Bruk det same skilleteiknet som e-posttenaren din brukar (t.d. brukar{delimiter}etikett@domene.com).",
@@ -5173,6 +5174,8 @@
       "week_hint": "Veke (w)",
       "day_hint": "Dag (d)",
       "agenda_hint": "Agenda (a)",
+      "team_week": "Teamveke",
+      "team_month": "Teammånad",
       "tasks": "Oppgåver",
       "tasks_hint": "Oppgåver (k)"
     },
@@ -5286,6 +5289,7 @@
       "remove": "Fjern",
       "edit": "Rediger",
       "email_placeholder": "Namn eller e-postadresse",
+      "past_event": "Denne hendinga er over. Deltakarane får ikkje varsel.",
       "send_invitations": "Send invitasjonar til deltakarane",
       "status_summary": "{accepted} har godteke, {pending} ventar",
       "invited_by": "Invitasjon frå {name}",
@@ -6027,6 +6031,21 @@
     "unknown_note": "Bulwark ser berre opptekne tider i kalendrar som er delte med deg. For desse personane kan han ikkje skilje ledig frå ikkje delt.",
     "directory_off": "Bulwark kan ikkje slå opp folk på denne tenaren. Administratoren din kan slå på katalogspørringar i Stalwart.",
     "not_looked_up": "Klarte ikkje slå opp denne adressa"
+  },
+  "team_availability": {
+    "people": "{count, plural, one {# person} other {# personar}}",
+    "add_people": "Legg til personar eller ei kontaktgruppe",
+    "empty_title": "Legg til teamet ditt",
+    "empty": "Sjå med eitt blikk kven som er borte kva dag, og når fleire er borte samtidig.",
+    "person": "Person",
+    "free": "Ledig",
+    "partly": "Delvis oppteken",
+    "partly_tentative": "Delvis førebels",
+    "away": "Borte",
+    "away_tentative": "Kanskje borte",
+    "tentative": "Førebels",
+    "away_count": "Borte",
+    "away_rule": "Borte tyder oppteken frå {start} til {end}, dagtimane i kalenderen din."
   },
   "scheduling_assistant": {
     "title": "Tilgjenge",

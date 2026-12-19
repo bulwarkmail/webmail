@@ -2392,6 +2392,7 @@
         "label": "Delimitador de firma",
         "description": "Anteponer a la firma la línea delimitadora estándar \"-- \" (RFC 3676). Desactiva si prefieres pasar directamente del mensaje a la firma."
       },
+      "allow_sub_addressing": "Permite añadir una etiqueta como +tag a la dirección del remitente al redactar un mensaje.",
       "sub_address_delimiter": {
         "label": "Delimitador de sub-dirección",
         "description": "Carácter que separa tu nombre de usuario de la etiqueta de sub-dirección. Usa el delimitador que utilice tu servidor de correo (por ejemplo, usuario{delimiter}etiqueta@dominio.com).",
@@ -5165,6 +5166,8 @@
       "week_hint": "Semana (w)",
       "day_hint": "Día (d)",
       "agenda_hint": "Agenda (a)",
+      "team_week": "Semana del equipo",
+      "team_month": "Mes del equipo",
       "tasks": "Tareas",
       "tasks_hint": "Tareas (k)"
     },
@@ -5278,6 +5281,7 @@
       "remove": "Eliminar",
       "edit": "Editar",
       "email_placeholder": "Nombre o dirección de correo",
+      "past_event": "Este evento ya ha pasado. No se avisará a los asistentes.",
       "send_invitations": "Enviar invitaciones a los participantes",
       "status_summary": "{accepted} aceptado(s), {pending} pendiente(s)",
       "invited_by": "Invitación de {name}",
@@ -6677,6 +6681,21 @@
     "unknown_note": "Bulwark solo ve las horas ocupadas de los calendarios compartidos contigo. Para estas personas no puede distinguir libre de no compartido.",
     "directory_off": "Bulwark no puede buscar personas en este servidor. Tu administrador puede activar las consultas de directorio en Stalwart.",
     "not_looked_up": "No se pudo buscar esta dirección"
+  },
+  "team_availability": {
+    "people": "{count, plural, one {# persona} other {# personas}}",
+    "add_people": "Añade personas o un grupo de contactos",
+    "empty_title": "Añade tu equipo",
+    "empty": "Ve de un vistazo quién está ausente cada día y cuándo faltan varias personas a la vez.",
+    "person": "Persona",
+    "free": "Disponible",
+    "partly": "Ocupado en parte",
+    "partly_tentative": "Provisional en parte",
+    "away": "Ausente",
+    "away_tentative": "Quizá ausente",
+    "tentative": "Provisional",
+    "away_count": "Ausentes",
+    "away_rule": "Ausente significa ocupado de {start} a {end}, las horas del día de tu calendario."
   },
   "scheduling_assistant": {
     "title": "Disponibilidad",

@@ -36,6 +36,8 @@ import { useRecurrenceField, RecurrenceSelect, selectedRecurrenceRule } from "@/
 
 interface TaskModalProps {
   task?: CalendarTask | null;
+  /** Default all-day due date when creating a task from a clicked calendar day. */
+  defaultDueDate?: Date;
   calendars: Calendar[];
   /** Resolving false keeps the form open (a plugin stopped the save). */
   onSave: (data: Partial<CalendarTask>) => void | boolean | Promise<void | boolean>;
@@ -50,6 +52,8 @@ interface TaskModalProps {
   parentTask?: CalendarTask | null;
   /** "Add subtask…" on a task being edited: opens a new task under it. */
   onAddSubtask?: (parent: CalendarTask) => void;
+  /** Focus the title input on mount (disabled when syncing an already-open panel from the store). */
+  autoFocus?: boolean;
 }
 
 type PriorityLevel = "none" | "high" | "medium" | "low";
@@ -111,6 +115,7 @@ function taskAlertPatch(task: CalendarTask | null | undefined, alertOption: Aler
 
 function useTaskFields({
   task,
+  defaultDueDate,
   calendars,
   onSave,
   onDelete,
@@ -120,6 +125,7 @@ function useTaskFields({
   isSubscriptionCalendar,
   parentTask,
   onAddSubtask,
+  autoFocus = true,
 }: TaskModalProps) {
   const t = useTranslations("calendar");
   const tUx = useTranslations("ux_pim_calendar");
@@ -153,10 +159,10 @@ function useTaskFields({
   const [description, setDescription] = useState(task?.description ?? "");
   const links = useMemo(() => taskLinkEntries(task, typeof window === "undefined" ? "" : window.location.origin), [task]);
   const [initialDue] = useState(() => {
-    const display = task ? taskDueDisplayDate(task) : null;
+    const display = task ? taskDueDisplayDate(task) : (defaultDueDate ?? null);
     return {
       date: display ? formatDateInput(display) : "",
-      time: display && !task?.showWithoutTime ? formatTimeInput(display) : "",
+      time: task && display && !task.showWithoutTime ? formatTimeInput(display) : "",
       showTime: task?.due ? !task.showWithoutTime : false,
       timeZone: getEffectiveTimeZone(),
     };
@@ -201,8 +207,9 @@ function useTaskFields({
   const isDirty = formState !== initialForm;
   const { requestClose, discardDialogProps } = useEditorDiscard(isDirty, onClose, onDirtyChange);
 
+  const autoFocusRef = useRef(autoFocus);
   useEffect(() => {
-    titleRef.current?.focus();
+    if (autoFocusRef.current) titleRef.current?.focus();
   }, []);
 
   return {

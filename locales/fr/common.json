@@ -2392,6 +2392,7 @@
         "label": "Délimiteur de signature",
         "description": "Préfixer la signature par la ligne de délimitation standard \"-- \" (RFC 3676). Désactivez si vous préférez enchaîner directement du message à la signature."
       },
+      "allow_sub_addressing": "Autoriser l’ajout d’une étiquette comme +tag à l’adresse d’expédition lors de la rédaction.",
       "sub_address_delimiter": {
         "label": "Délimiteur de sous-adresse",
         "description": "Caractère séparant votre nom d'utilisateur de l'étiquette de sous-adresse. Utilisez le délimiteur configuré sur votre serveur de messagerie (par ex. utilisateur{delimiter}tag@domaine.com).",
@@ -5165,6 +5166,8 @@
       "week_hint": "Semaine (w)",
       "day_hint": "Jour (d)",
       "agenda_hint": "Agenda (a)",
+      "team_week": "Semaine de l’équipe",
+      "team_month": "Mois de l’équipe",
       "tasks": "Tâches",
       "tasks_hint": "Tâches (k)"
     },
@@ -5278,6 +5281,7 @@
       "remove": "Retirer",
       "edit": "Modifier",
       "email_placeholder": "Nom ou adresse e-mail",
+      "past_event": "Cet événement est passé. Les participants ne seront pas avertis.",
       "send_invitations": "Envoyer les invitations aux participants",
       "status_summary": "{accepted} accepté(s), {pending} en attente",
       "invited_by": "Invitation de {name}",
@@ -6677,6 +6681,21 @@
     "unknown_note": "Bulwark ne voit les disponibilités que dans les calendriers partagés avec vous. Pour ces personnes, il ne peut pas distinguer « libre » de « non partagé ».",
     "directory_off": "Bulwark ne peut pas rechercher de personnes sur ce serveur. Votre administrateur peut activer les requêtes d’annuaire dans Stalwart.",
     "not_looked_up": "Adresse introuvable"
+  },
+  "team_availability": {
+    "people": "{count, plural, one {# personne} other {# personnes}}",
+    "add_people": "Ajouter des personnes ou un groupe de contacts",
+    "empty_title": "Ajoutez votre équipe",
+    "empty": "Voyez d’un coup d’œil qui est absent chaque jour et quand plusieurs personnes le sont en même temps.",
+    "person": "Personne",
+    "free": "Disponible",
+    "partly": "Occupé en partie",
+    "partly_tentative": "Provisoire en partie",
+    "away": "Absent",
+    "away_tentative": "Peut-être absent",
+    "tentative": "Provisoire",
+    "away_count": "Absents",
+    "away_rule": "Absent signifie occupé de {start} à {end}, les heures de journée de votre calendrier."
   },
   "scheduling_assistant": {
     "title": "Disponibilité",

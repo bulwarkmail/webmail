@@ -161,8 +161,8 @@ describe('a value stored as a secret, when the installed version declares its ke
   it('control: under the version it was entered for, the proxy sends it and nobody reads it', async () => {
     expect(await pluginReads()).toEqual({});
     expect(await resolveCredential(user, ID, 'svc')).toMatchObject({ secret: FAKE, origin: 'https://api.dates.example' });
-    // The admin's own page still gets it while the field is a secret.
-    expect(await adminReads()).toEqual({ apiKey: FAKE });
+    // The admin's own page gets only a mask while the field is a secret.
+    expect(await adminReads()).toEqual({ apiKey: '********' });
   });
 
   it.each([
@@ -473,8 +473,8 @@ describe('a file from before the list of secrets: plain is only what is known to
     storedBeforeMarks({ apiKey: FAKE, greeting: 'hello', retries: 3, leftover: 'from-a-setting-an-update-dropped' });
     expect(await pluginReads()).toEqual({ greeting: 'hello', retries: 3 });
     expect(onDisk()).toEqual({ apiKey: FAKE, greeting: 'hello', retries: 3, leftover: 'from-a-setting-an-update-dropped', $secret: ['apiKey', 'leftover'] });
-    // The admin's page gets the secret of a field that is one, and nothing for the key no field declares.
-    expect(await adminReads()).toEqual({ apiKey: FAKE, greeting: 'hello', retries: 3 });
+    // The admin's page gets a mask of a field that is one, and nothing for the key no field declares.
+    expect(await adminReads()).toEqual({ apiKey: '********', greeting: 'hello', retries: 3 });
     expect(await resolveCredential(user, ID, 'svc')).toMatchObject({ secret: FAKE });
   });
 
@@ -525,7 +525,7 @@ describe('a file from before the list of secrets: plain is only what is known to
     expect(existsSync(storedFile())).toBe(false);
     // The old key is not sent to the new package's server.
     expect(await resolveCredential(user, ID, 'svc')).toBeNull();
-    expect(await adminReads()).toEqual({});
+    expect(await adminReads()).toEqual({ apiKey: '' });
   });
 
   it('a value entered under a key no field declares is a secret from the start', async () => {

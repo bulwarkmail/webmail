@@ -14,7 +14,7 @@ const base = {
   isDefault: false, includeInAvailability: 'all', timeZone: null, shareWith: null,
 };
 const team = { ...base, id: 'x:team', name: 'Team', isShared: true, accountId: 'x', accountName: 'team@example.org', myRights: full } as unknown as Calendar;
-const boss = { ...base, id: 'y:boss', name: 'Boss', isShared: true, accountId: 'y', accountName: 'boss@example.org', myRights: { ...full, mayShare: false } } as unknown as Calendar;
+const boss = { ...base, id: 'y:boss', name: 'Boss', isShared: true, accountId: 'y', accountName: 'boss@example.org', myRights: { ...full, mayShare: false, mayWriteOwn: false, mayWriteAll: false } } as unknown as Calendar;
 const client = { getAccountId: () => 'a' } as unknown as IJMAPClient;
 
 beforeEach(() => {
@@ -43,4 +43,14 @@ describe('sharing a calendar shared with the user (#1939)', () => {
     expect(items.length).toBeGreaterThan(0);
     expect(items).not.toContain('share');
   });
+});
+
+it('offers a writable shared calendar as default', () => {
+  openMenu('Team', vi.fn());
+  expect(screen.getByRole('menuitem', { name: 'set_default' })).toBeInTheDocument();
+});
+
+it('keeps a read-only shared calendar out of the default choices', () => {
+  openMenu('Boss', vi.fn());
+  expect(screen.queryByRole('menuitem', { name: 'set_default' })).toBeNull();
 });

@@ -1194,12 +1194,22 @@ html[data-window-controls-left] [data-window-rail] {
   outline-offset: -2px;
 }
 
-/* Right to left, a row's hover actions sit at its left end, where an English
-   subject starts: its text keeps clear of them while they show, by the strip's
-   width (set by components/email/email-hover-actions.tsx) and the room the
-   strip keeps off the edge, instead of lying under them (mail-p3-10). */
-html[dir="rtl"] [data-menu-row][data-hover-actions-shown] > [data-row-text] {
+/* A single-line row needs horizontal room for the actions. Stacked rows
+   keep the sender, date, tags and count at full width. In RTL the English
+   subject starts on the strip's side, so only the lines below the header
+   make room for it. The strip reports its width while visible. */
+[data-menu-row][data-hover-actions-shown] > [data-row-text="line"],
+html[dir="rtl"] [data-menu-row][data-hover-actions-shown] > [data-row-text="mv"],
+html[dir="rtl"] [data-menu-row][data-hover-actions-shown] [data-row-header] ~ * {
   padding-inline-end: calc(var(--row-actions-w, 0px) + var(--focus-ring-width, 2px));
+}
+[data-menu-row][data-hover-actions-shown]:has([data-floating-side="left"]) > [data-row-text="line"] {
+  padding-left: calc(var(--row-actions-w) + 0.5rem);
+  padding-right: 0.75rem;
+}
+[data-menu-row][data-hover-actions-shown]:has([data-floating-side="right"]) > [data-row-text="line"] {
+  padding-right: calc(var(--row-actions-w) + 0.5rem);
+  padding-left: 0.75rem;
 }
 
 /* A menu opened under the pointer: the item there isn't hovered until the pointer moves. */

@@ -2437,6 +2437,7 @@
         "label": "מפריד חתימה",
         "description": "הוסף קידומת לחתימה בעדכון סטנדרטי ״-- ״ (RFC 3676). כבה אם אתה מעדיף לזרום ישירות מההודעה שלך לחתימה."
       },
+      "allow_sub_addressing": "מתן אפשרות להוסיף תג כמו ‎+tag לכתובת השולח בעת כתיבת הודעה.",
       "sub_address_delimiter": {
         "label": "מפריד כתובת משנה",
         "description": "תו המפריד בין שם המשתמש שלך לתג כתובת משנה. תאם את המפריד שדואר השרת שלך משתמש בו (למשל user{delimiter}tag@domain.com).",
@@ -5022,6 +5023,8 @@
       "week_hint": "שבוע (w)",
       "day_hint": "יום (ד)",
       "agenda_hint": "סדר יום (א)",
+      "team_week": "שבוע הצוות",
+      "team_month": "חודש הצוות",
       "tasks": "משימות",
       "tasks_hint": "משימות (ק)"
     },
@@ -5134,6 +5137,7 @@
       "needs_action": "צריך פעולה",
       "remove": "הסר",
       "email_placeholder": "שם או כתובת דוא\"ל",
+      "past_event": "האירוע כבר הסתיים. המשתתפים לא יקבלו הודעה.",
       "send_invitations": "שלח הזמנות למשתתפים",
       "status_summary": "{accepted}התקבל,{pending}בהמתנה",
       "invited_by": "הזמנה מאת{name}",
@@ -6489,6 +6493,21 @@
     "unknown_note": "Bulwark רואה זמנים תפוסים רק ביומנים ששותפו איתך. אצל האנשים האלה הוא לא יכול להבדיל בין פנוי ללא משותף.",
     "directory_off": "Bulwark לא יכול לחפש אנשים בשרת הזה. מנהל המערכת יכול להפעיל שאילתות ספרייה ב-Stalwart.",
     "not_looked_up": "לא ניתן היה לחפש את הכתובת"
+  },
+  "team_availability": {
+    "people": "{count, plural, one {אדם אחד} other {# אנשים}}",
+    "add_people": "הוספת אנשים או קבוצת אנשי קשר",
+    "empty_title": "הוספת הצוות",
+    "empty": "רואים במבט אחד מי נעדר בכל יום ומתי כמה אנשים נעדרים בבת אחת.",
+    "person": "אדם",
+    "free": "פנוי",
+    "partly": "עסוק בחלק מהיום",
+    "partly_tentative": "טנטטיבי בחלק מהיום",
+    "away": "נעדר",
+    "away_tentative": "אולי נעדר",
+    "tentative": "טנטטיבי",
+    "away_count": "נעדרים",
+    "away_rule": "נעדר פירושו עסוק מ־{start} עד {end}, שעות היום של לוח השנה שלך."
   },
   "scheduling_assistant": {
     "title": "זמינות",

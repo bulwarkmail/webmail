@@ -17,7 +17,7 @@ export function useEventPlugins(
   { event, onPreviewChange }: ReturnType<typeof editorProps>,
   { t, isEdit, mode }: ReturnType<typeof useEventDisplay>,
   { title, description, location, virtualLocation, startDate, startTime, endDate, endTime,
-    allDay, fieldZone, keywordsStr }: ReturnType<typeof useEventFields>,
+    allDay, fieldZone, keywordsStr, privacy }: ReturnType<typeof useEventFields>,
   { calendarId }: ReturnType<typeof useEventCalendar>,
   { recurrence }: ReturnType<typeof useRecurrenceField>,
   { attendees }: ReturnType<typeof useEventGuests>,
@@ -89,6 +89,7 @@ export function useEventPlugins(
       location,
       virtualLocation: formMeetingLink({ virtualLocation, location, description }) ?? "",
       status: base?.status ?? "confirmed",
+      privacy,
       participants: attendees.map((a) => {
         const known = base?.participants.find((p) => p.email.toLowerCase() === a.email.toLowerCase());
         return known ?? { name: a.name, email: a.email, role: "attendee", status: "needs-action" };
@@ -96,7 +97,7 @@ export function useEventPlugins(
       isRecurring: recurrence !== "none",
       keywords: keywordsStr.split(",").map((k) => k.trim()).filter(Boolean),
     };
-  }, [event, calendarId, title, description, startDate, startTime, endDate, endTime, allDay, fieldZone, location, virtualLocation, attendees, recurrence, keywordsStr]);
+  }, [event, calendarId, title, description, startDate, startTime, endDate, endTime, allDay, fieldZone, location, virtualLocation, attendees, recurrence, keywordsStr, privacy]);
   const [settledFormEvent, setSettledFormEvent] = useState(formEventView);
   useEffect(() => {
     const timer = setTimeout(() => setSettledFormEvent(formEventView), 500);

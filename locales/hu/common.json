@@ -2412,6 +2412,7 @@
         "label": "Aláírás elválasztó",
         "description": "Aláírás előtagjaként a szabványos \"-- \" elválasztó sor (RFC 3676). Kapcsold ki, ha közvetlenül az üzenetből szeretnél az aláírásba folyni."
       },
+      "allow_sub_addressing": "A felhasználók íráskor címkét (például +tag) adhatnak a feladó címéhez.",
       "sub_address_delimiter": {
         "label": "Alcím elválasztó",
         "description": "Karakter, amely elválasztja a felhasználónevet az alcím címkétől. Illeszkedjen a levelezőszerver által használt elválasztóhoz (pl. felhasználó{delimiter}cimke@domain.com).",
@@ -5165,6 +5166,8 @@
       "week_hint": "Hét (w)",
       "day_hint": "Nap (d)",
       "agenda_hint": "Napirend (a)",
+      "team_week": "Csapat hete",
+      "team_month": "Csapat hónapja",
       "tasks": "Feladatok",
       "tasks_hint": "Feladatok (k)"
     },
@@ -5278,6 +5281,7 @@
       "remove": "Eltávolítás",
       "edit": "Szerkesztés",
       "email_placeholder": "Név vagy e-mail-cím",
+      "past_event": "Ez az esemény már elmúlt. A résztvevők nem kapnak értesítést.",
       "send_invitations": "Meghívók küldése a résztvevőknek",
       "status_summary": "{accepted} elfogadta, {pending} függőben",
       "invited_by": "Meghívó tőle: {name}",
@@ -6019,6 +6023,21 @@
     "unknown_note": "A Bulwark csak az Önnel megosztott naptárakban látja a foglalt időket. Ezeknél a személyeknél nem tudja megkülönböztetni a szabadot a nem megosztottól.",
     "directory_off": "A Bulwark ezen a szerveren nem tud személyeket keresni. A rendszergazda a Stalwartban bekapcsolhatja a címtár-lekérdezéseket.",
     "not_looked_up": "A cím nem kereshető"
+  },
+  "team_availability": {
+    "people": "{count, plural, one {# személy} other {# személy}}",
+    "add_people": "Személyek vagy névjegycsoport hozzáadása",
+    "empty_title": "Adja hozzá a csapatát",
+    "empty": "Egy pillantással látja, ki melyik nap van távol, és mikor hiányoznak egyszerre többen.",
+    "person": "Személy",
+    "free": "Szabad",
+    "partly": "Részben foglalt",
+    "partly_tentative": "Részben feltételes",
+    "away": "Távol",
+    "away_tentative": "Talán távol",
+    "tentative": "Feltételes",
+    "away_count": "Távol",
+    "away_rule": "Távol azt jelenti: foglalt {start} és {end} között, a naptára napi óráiban."
   },
   "scheduling_assistant": {
     "title": "Elérhetőség",

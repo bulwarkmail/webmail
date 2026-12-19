@@ -2409,6 +2409,7 @@
         "label": "签名分隔符",
         "description": "在签名前加入标准的 “-- ” 分隔行（RFC 3676）。如果希望正文直接连到签名，请关闭。"
       },
+      "allow_sub_addressing": "允许用户在撰写邮件时为发件人地址添加 +tag 等标签。",
       "sub_address_delimiter": {
         "label": "子地址分隔符",
         "description": "用于分隔用户名和子地址标签的字符。请选择与您的邮件服务器一致的分隔符（例如 user{delimiter}tag@domain.com）。",
@@ -5165,6 +5166,8 @@
       "week_hint": "周 (w)",
       "day_hint": "天 (d)",
       "agenda_hint": "议程 (a)",
+      "team_week": "团队周视图",
+      "team_month": "团队月视图",
       "tasks": "任务",
       "tasks_hint": "任务 (k)"
     },
@@ -5278,6 +5281,7 @@
       "remove": "移除",
       "edit": "编辑",
       "email_placeholder": "姓名或邮箱地址",
+      "past_event": "此日程已结束，不会通知参与者。",
       "send_invitations": "向参与者发送邀请",
       "status_summary": "{accepted} 已接受，{pending} 待处理",
       "invited_by": "来自 {name} 的邀请",
@@ -6677,6 +6681,21 @@
     "unknown_note": "Bulwark 只能看到与你共享的日历中的忙碌时间。对这些人，它无法区分有空和未共享。",
     "directory_off": "Bulwark 无法在此服务器上查找用户。管理员可以在 Stalwart 中开启目录查询。",
     "not_looked_up": "无法查找此地址"
+  },
+  "team_availability": {
+    "people": "{count, plural, other {# 人}}",
+    "add_people": "添加人员或联系人群组",
+    "empty_title": "添加你的团队",
+    "empty": "一眼看出谁在哪天不在，以及哪些天有多人同时不在。",
+    "person": "人员",
+    "free": "空闲",
+    "partly": "部分忙碌",
+    "partly_tentative": "部分暂定",
+    "away": "不在",
+    "away_tentative": "可能不在",
+    "tentative": "暂定",
+    "away_count": "不在人数",
+    "away_rule": "不在指你日历的每日时段 {start} 至 {end} 全部忙碌。"
   },
   "scheduling_assistant": {
     "title": "空闲情况",

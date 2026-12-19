@@ -9,13 +9,14 @@ import { adminPath } from "@/lib/admin/admin-nav";
 import { getPathPrefix } from "@/lib/browser-navigation";
 import { requestPrint } from "@/stores/print-store";
 import type { CalendarPage } from "@/components/calendar/use-calendar-page";
+import { isTeamView } from "@/lib/team-availability";
 
 export function CalendarPageToolbar({ page }: { page: CalendarPage }) {
   const { tasksSurface, printOff, appName, setBookingOpen, demoMode, meetingPollsEnabled,
     bookingPagesEnabled, canTurnOnScheduling, setPollsOpen, pollSlot, canSubscribe, isMobile, isNarrow,
     narrowSidebarOpen, setNarrowSidebarOpen } = page.shell;
   const { selectedDate, enableCalendarTasks } = page.data;
-  const { tasksAppOn, normalizedViewMode, setViewMode } = page.mode;
+  const { tasksAppOn, teamViewAvailable, normalizedViewMode, setViewMode } = page.mode;
   const { setShowImportModal, searchQuery, setSearchQuery, mobileSearchOpen, setMobileSearchOpen,
     searchInputRef, setShowSubscriptionModal, mobileReturnToMonth, setMobileReturnToMonth } = page.editors;
   const { sidebarCollapsed, toggleSidebarCollapsed } = page.pane;
@@ -32,8 +33,8 @@ export function CalendarPageToolbar({ page }: { page: CalendarPage }) {
   return (
     <CalendarToolbar
       selectedDate={selectedDate}
-      visibleDate={visibleDate}
-      visibleSpan={visibleSpan}
+      visibleDate={isTeamView(normalizedViewMode) ? null : visibleDate}
+      visibleSpan={isTeamView(normalizedViewMode) ? null : visibleSpan}
       viewMode={normalizedViewMode}
       onPrev={() => { leaveSearch(); navigatePrev(); }}
       onNext={() => { leaveSearch(); navigateNext(); }}
@@ -48,11 +49,13 @@ export function CalendarPageToolbar({ page }: { page: CalendarPage }) {
       onImport={demoMode || tasksSurface ? undefined : () => setShowImportModal(true)}
       onSubscribe={canSubscribe && !tasksSurface ? () => setShowSubscriptionModal(true) : undefined}
       onRefresh={() => { void refreshCalendar(); }}
-      onPrint={printOff ? undefined : () => { void requestPrint({ kind: "calendar-view" }); }}
+      // The Team view has no print layout.
+      onPrint={printOff || isTeamView(normalizedViewMode) ? undefined : () => { void requestPrint({ kind: "calendar-view" }); }}
       isMobile={isMobile}
       onNavigateBack={isMobile && mobileReturnToMonth && normalizedViewMode === "day" ? navigateBackToMonth : undefined}
       // With Tasks as its own app the calendar offers its four views.
       enableCalendarTasks={enableCalendarTasks && !tasksAppOn}
+      showTeamViews={teamViewAvailable && !tasksSurface}
       title={tasksSurface ? appName : undefined}
       showViewSwitcher={!tasksSurface}
       actions={tasksSurface && !isMobile ? <PluginActions surface="task-list-actions" context={taskPluginContext} fold className="justify-end" /> : undefined}
