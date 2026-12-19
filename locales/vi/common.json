@@ -2224,6 +2224,15 @@
         "sound_desc": "Phát âm báo cho lời nhắc lịch"
       }
     },
+    "start_app": {
+      "title": "Khởi động",
+      "label": "Mở khi khởi động",
+      "description": "Hiển thị khi bạn mở ứng dụng hoặc đăng nhập. Liên kết đến một thư vẫn mở thư đó.",
+      "mail": "Thư",
+      "calendar": "Lịch",
+      "contacts": "Danh bạ",
+      "tasks": "Công việc"
+    },
     "language_region": {
       "title": "Ngôn ngữ, khu vực và thời gian",
       "description": "Ngôn ngữ, định dạng ngày giờ và các tùy chọn khu vực khác",

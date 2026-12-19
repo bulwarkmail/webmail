@@ -2222,6 +2222,15 @@
         "sound_desc": "Reprodueix un avís sonor per als recordatoris del calendari"
       }
     },
+    "start_app": {
+      "title": "Inici",
+      "label": "Obre en iniciar",
+      "description": "Es mostra quan obres l'aplicació o inicies la sessió. Un enllaç a un missatge encara obre aquest missatge.",
+      "mail": "Correu",
+      "calendar": "Calendari",
+      "contacts": "Contactes",
+      "tasks": "Tasques"
+    },
     "language_region": {
       "title": "Idioma, regió i hora",
       "description": "Idioma, format de data, format d'hora i altres preferències regionals",

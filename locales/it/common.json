@@ -2221,6 +2221,15 @@
         "error_teardown": "Le notifiche push sono disattivate in questo browser, ma il server di posta o il relay non erano raggiungibili. Potrebbero arrivare notifiche ancora per qualche giorno. Per fermarle prima, quando torni online attiva le impostazioni avanzate e revoca questo dispositivo in Dispositivi registrati."
       }
     },
+    "start_app": {
+      "title": "Avvio",
+      "label": "Apri all'avvio",
+      "description": "Mostrata all'apertura dell'app o dopo l'accesso. Un link a un messaggio apre comunque quel messaggio.",
+      "mail": "Posta",
+      "calendar": "Calendario",
+      "contacts": "Contatti",
+      "tasks": "Attività"
+    },
     "language_region": {
       "title": "Lingua, regione e ora",
       "description": "Lingua, formato data, formato ora e altre preferenze regionali",

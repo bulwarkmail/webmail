@@ -2,7 +2,9 @@
 
 import { useTranslations } from 'next-intl';
 import { useSettingsStore } from '@/stores/settings-store';
-import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
+import { START_APPS, type StartApp } from '@/stores/settings-state';
+import { useBuiltInAppsShown } from '@/hooks/use-built-in-apps-shown';
+import { SettingsSection, SettingItem, Select, ToggleSwitch } from './settings-section';
 import { LanguageSettings } from './language-settings';
 import { ProtocolHandlerSettings } from './protocol-handler-settings';
 import { useTour } from '@/components/tour/tour-provider';
@@ -11,7 +13,8 @@ import { Play } from '@/components/icons';
 import { IS_LITE } from '@/lib/lite';
 
 /**
- * The General page: language and time, which links the browser hands to
+ * The General page: language and time, the app that opens at start (#2164),
+ * which links the browser hands to
  * Bulwark (the former Default apps tab; its handler routes do not exist in
  * the static Lite build, and the desktop app has its own "Default mail app"
  * row on the Desktop app page instead), and the getting-started tour.
@@ -21,12 +24,26 @@ import { IS_LITE } from '@/lib/lite';
  */
 export function GeneralSettings({ supportsCalendar }: { supportsCalendar: boolean }) {
   const tTour = useTranslations('tour');
-  const { showOnboardingOnNewDevices, updateSetting } = useSettingsStore();
+  const tStart = useTranslations('settings.start_app');
+  const { showOnboardingOnNewDevices, startApp, updateSetting } = useSettingsStore();
+  const appsShown = useBuiltInAppsShown();
   const { startTour, resetTourCompletion } = useTour();
 
   return (
     <div className="space-y-8">
       <LanguageSettings />
+
+      <SettingsSection id="start-app" title={tStart('title')}>
+        <SettingItem label={tStart('label')} description={tStart('description')}>
+          <Select
+            value={startApp}
+            onChange={(value) => updateSetting('startApp', value as StartApp)}
+            // Apps that are not shown are left out, unless already chosen (Mail opens then).
+            options={START_APPS.filter((app) => app === 'mail' || app === startApp || appsShown[app])
+              .map((app) => ({ value: app, label: tStart(app) }))}
+          />
+        </SettingItem>
+      </SettingsSection>
 
       {!IS_LITE && <ProtocolHandlerSettings supportsCalendar={supportsCalendar} />}
 

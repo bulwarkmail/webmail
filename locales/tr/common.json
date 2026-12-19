@@ -2220,6 +2220,15 @@
         "error_teardown": "Anlık bildirim bu tarayıcıda kapatıldı, ancak posta sunucusuna veya aktarıcıya ulaşılamadı. Bildirimler birkaç gün daha gelebilir. Daha erken durdurmak için yeniden çevrimiçi olduğunuzda gelişmiş ayarları açın ve bu cihazı Kayıtlı cihazlar bölümünden iptal edin."
       }
     },
+    "start_app": {
+      "title": "Başlangıç",
+      "label": "Başlangıçta aç",
+      "description": "Uygulamayı açtığınızda veya oturum açtığınızda gösterilir. Bir iletiye giden bağlantı yine o iletiyi açar.",
+      "mail": "Posta",
+      "calendar": "Takvim",
+      "contacts": "Kişiler",
+      "tasks": "Görevler"
+    },
     "language_region": {
       "title": "Dil, Bölge ve Saat",
       "description": "Dil, tarih biçimi, saat biçimi ve diğer bölgesel tercihler",

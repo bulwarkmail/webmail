@@ -2219,6 +2219,15 @@
         "error_teardown": "Push je v tomto prohlížeči vypnutý, ale poštovní server nebo relay nebyly dostupné. Oznámení mohou ještě několik dní přicházet. Chcete-li je zastavit dříve, až budete online, zapněte pokročilá nastavení a odvolejte toto zařízení v části Registrovaná zařízení."
       }
     },
+    "start_app": {
+      "title": "Spuštění",
+      "label": "Otevřít při spuštění",
+      "description": "Zobrazí se po otevření aplikace nebo po přihlášení. Odkaz na zprávu stále otevře danou zprávu.",
+      "mail": "Pošta",
+      "calendar": "Kalendář",
+      "contacts": "Kontakty",
+      "tasks": "Úkoly"
+    },
     "language_region": {
       "title": "Jazyk, region a čas",
       "description": "Jazyk, formát data, formát času a další regionální předvolby",
