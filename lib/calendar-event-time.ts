@@ -30,9 +30,15 @@ export function eventStartInstant(event: Partial<CalendarEvent>): Date | null {
     const utc = parseISO(event.utcStart);
     if (!isNaN(utc.getTime())) return utc;
   }
-  if (event.start && event.timeZone && isValidTimeZone(event.timeZone)) {
-    const wall = parseLocalDateTime(event.start);
-    if (wall) return fromWallClock(wall, event.timeZone);
+  if (event.start) {
+    if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(event.start)) {
+      const instant = parseISO(event.start);
+      if (!isNaN(instant.getTime())) return instant;
+    }
+    if (event.timeZone && isValidTimeZone(event.timeZone)) {
+      const wall = parseLocalDateTime(event.start);
+      if (wall) return fromWallClock(wall, event.timeZone);
+    }
   }
   return null;
 }

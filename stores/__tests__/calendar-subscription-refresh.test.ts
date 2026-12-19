@@ -7,6 +7,7 @@ vi.mock('@/lib/browser-navigation', async (orig) => ({
   apiFetch: vi.fn(async () => new Response('BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n', { status: 200 })),
 }));
 
+import { apiFetch } from '@/lib/browser-navigation';
 import { useCalendarStore } from '../calendar-store';
 
 // A subscribed feed that moved an event, renamed it or changed its series
@@ -116,5 +117,57 @@ describe('refreshing an iCal subscription', () => {
     setUp('1.0', [...PARSED_016, { uid: 'mine', title: 'Feed copy', start: '2026-11-01T10:00:00', duration: 'PT1H' }], [own]);
     await refresh();
     expect(client.updateCalendarEvent).not.toHaveBeenCalled();
+  });
+
+  it('preserves UTC Z-suffix VEVENTs as Etc/UTC in an America/Toronto feed (bulwarkmail/desktop#14)', async () => {
+    const feedIcs = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'X-WR-TIMEZONE:America/Toronto',
+      'BEGIN:VTIMEZONE',
+      'TZID:America/Toronto',
+      'END:VTIMEZONE',
+      'BEGIN:VEVENT',
+      'DTSTART:20261226T000000Z',
+      'DTEND:20261226T010000Z',
+      'UID:dinner-utc',
+      'SUMMARY:Christmas Dinner',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'DTSTART;TZID=America/Toronto:20261221T090000',
+      'DTEND;TZID=America/Toronto:20261221T100000',
+      'UID:standup-tzid',
+      'SUMMARY:Weekly Standup',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'DTSTART;VALUE=DATE:20261225',
+      'DTEND;VALUE=DATE:20261226',
+      'UID:holiday-date',
+      'SUMMARY:Christmas Day',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    vi.mocked(apiFetch).mockResolvedValueOnce(new Response(feedIcs, { status: 200 }));
+    setUp('1.0', [
+      { uid: 'dinner-utc', title: 'Christmas Dinner', start: '2026-12-26T00:00:00', duration: 'PT1H', timeZone: null },
+      { uid: 'standup-tzid', title: 'Weekly Standup', start: '2026-12-21T09:00:00', duration: 'PT1H', timeZone: 'America/Toronto' },
+      { uid: 'holiday-date', title: 'Christmas Day', start: '2026-12-25T00:00:00', duration: 'P1D', showWithoutTime: true },
+    ]);
+    client.batchCreateCalendarEvents = vi.fn(async (batch: Partial<CalendarEvent>[]) => ({
+      created: batch.map((e, i) => ({ ...e, id: `new-${i}` })),
+      failed: [],
+      notCreated: {},
+    }));
+    client.getCalendarEvents.mockResolvedValue([]);
+
+    await refresh();
+
+    expect(client.batchCreateCalendarEvents).toHaveBeenCalledTimes(1);
+    const createdBatch = client.batchCreateCalendarEvents.mock.calls[0][0] as Partial<CalendarEvent>[];
+    expect(createdBatch).toEqual([
+      expect.objectContaining({ uid: 'dinner-utc', start: '2026-12-26T00:00:00', duration: 'PT1H', timeZone: 'Etc/UTC' }),
+      expect.objectContaining({ uid: 'standup-tzid', start: '2026-12-21T09:00:00', duration: 'PT1H', timeZone: 'America/Toronto' }),
+      expect.objectContaining({ uid: 'holiday-date', start: '2026-12-25T00:00:00', duration: 'P1D', showWithoutTime: true }),
+    ]);
   });
 });
