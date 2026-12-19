@@ -67,6 +67,8 @@ vi.mock('@/stores/email-store', () => ({
     moveToMailbox: async () => {},
     setEmailKeywordsLocal: () => {},
     mailboxes: [],
+    accountMailboxes: {},
+    accountSharedMailboxes: {},
     emails: [],
     selectedEmail: null,
   }),
