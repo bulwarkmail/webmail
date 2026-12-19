@@ -17,13 +17,17 @@ vi.mock('@/lib/plugin-storage', () => ({
   },
   fileStorage: { clearFiles: vi.fn().mockResolvedValue(undefined) },
 }));
-vi.mock('@/lib/plugin-loader', () => ({
+vi.mock('@/lib/plugin-runtime', () => ({
   loadPlugin: vi.fn().mockResolvedValue(undefined),
   deactivatePlugin: vi.fn(),
+  runUninstallHook: vi.fn().mockResolvedValue(undefined),
   setPluginStoreAccessor: vi.fn(),
   setupAutoDisable: vi.fn(),
   setSandboxLocale: vi.fn(),
   forgetSlotOffers: vi.fn(),
+  unwatchPluginConfig: vi.fn(),
+  watchServerRemovals: vi.fn(),
+  forEachInstance: vi.fn(),
 }));
 const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), downloadManagedBundle: vi.fn() }));
 vi.mock('@/lib/browser-navigation', () => ({

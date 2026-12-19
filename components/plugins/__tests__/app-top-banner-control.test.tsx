@@ -39,6 +39,7 @@ vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({
 vi.mock('@/lib/plugin-sandbox/host-theme', () => ({ snapshotHostTheme: () => ({}) }));
 
 import { PluginIframeSlot } from '@/components/plugins/plugin-iframe-slot';
+import { resetLocalesMemory } from '@/lib/plugin-sandbox/plugin-locales';
 import { usePluginStore } from '@/stores/plugin-store';
 import { useUIStore } from '@/stores/ui-store';
 
@@ -64,6 +65,8 @@ async function mount(slot: 'app-top-banner' | 'email-banner', height: number) {
 }
 
 beforeEach(() => {
+  localStorage.clear();
+  resetLocalesMemory();
   plugins.clear();
   createSlotInstance.mockClear();
   disablePlugin.mockClear();
