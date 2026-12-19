@@ -1611,7 +1611,9 @@
     "release_to_refresh": "Thả để làm mới",
     "refreshing": "Đang làm mới…",
     "move_item_up": "Di chuyển {name} lên",
-    "move_item_down": "Di chuyển {name} xuống"
+    "move_item_down": "Di chuyển {name} xuống",
+    "move_item_top": "Di chuyển {name} lên đầu",
+    "move_item_bottom": "Di chuyển {name} xuống cuối"
   },
   "notifications": {
     "email_sent": "Đã gửi email",

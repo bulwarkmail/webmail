@@ -1612,7 +1612,9 @@
     "release_to_refresh": "Отпустите, чтобы обновить",
     "refreshing": "Обновление…",
     "move_item_up": "Переместить «{name}» вверх",
-    "move_item_down": "Переместить «{name}» вниз"
+    "move_item_down": "Переместить «{name}» вниз",
+    "move_item_top": "Переместить «{name}» в начало",
+    "move_item_bottom": "Переместить «{name}» в конец"
   },
   "notifications": {
     "email_sent": "Письмо отправлено",

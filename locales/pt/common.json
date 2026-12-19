@@ -1612,7 +1612,9 @@
     "release_to_refresh": "Solte para atualizar",
     "refreshing": "Atualizando…",
     "move_item_up": "Mover {name} para cima",
-    "move_item_down": "Mover {name} para baixo"
+    "move_item_down": "Mover {name} para baixo",
+    "move_item_top": "Mover {name} para o topo",
+    "move_item_bottom": "Mover {name} para o fim"
   },
   "notifications": {
     "email_sent": "E-mail enviado",

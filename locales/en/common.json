@@ -1611,7 +1611,9 @@
     "release_to_refresh": "Release to refresh",
     "refreshing": "Refreshing…",
     "move_item_up": "Move {name} up",
-    "move_item_down": "Move {name} down"
+    "move_item_down": "Move {name} down",
+    "move_item_top": "Move {name} to the top",
+    "move_item_bottom": "Move {name} to the bottom"
   },
   "notifications": {
     "email_sent": "Email sent",

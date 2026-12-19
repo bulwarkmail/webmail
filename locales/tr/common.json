@@ -1610,7 +1610,9 @@
     "release_to_refresh": "Yenilemek için bırakın",
     "refreshing": "Yenileniyor…",
     "move_item_up": "{name} öğesini yukarı taşı",
-    "move_item_down": "{name} öğesini aşağı taşı"
+    "move_item_down": "{name} öğesini aşağı taşı",
+    "move_item_top": "{name} öğesini en üste taşı",
+    "move_item_bottom": "{name} öğesini en alta taşı"
   },
   "notifications": {
     "email_sent": "E-posta gönderildi",

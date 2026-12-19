@@ -1611,7 +1611,9 @@
     "release_to_refresh": "Rilascia per aggiornare",
     "refreshing": "Aggiornamento…",
     "move_item_up": "Sposta {name} in alto",
-    "move_item_down": "Sposta {name} in basso"
+    "move_item_down": "Sposta {name} in basso",
+    "move_item_top": "Sposta {name} all'inizio",
+    "move_item_bottom": "Sposta {name} alla fine"
   },
   "notifications": {
     "email_sent": "Messaggio inviato",

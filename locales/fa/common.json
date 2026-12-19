@@ -1603,7 +1603,9 @@
     "release_to_refresh": "برای تازه‌سازی رها کنید",
     "refreshing": "در حال تازه‌سازی…",
     "move_item_up": "انتقال {name} به بالا",
-    "move_item_down": "انتقال {name} به پایین"
+    "move_item_down": "انتقال {name} به پایین",
+    "move_item_top": "انتقال {name} به ابتدا",
+    "move_item_bottom": "انتقال {name} به انتها"
   },
   "notifications": {
     "email_sent": "ایمیل ارسال شد",

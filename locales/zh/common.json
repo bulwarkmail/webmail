@@ -1608,7 +1608,9 @@
     "release_to_refresh": "松开刷新",
     "refreshing": "正在刷新…",
     "move_item_up": "上移 {name}",
-    "move_item_down": "下移 {name}"
+    "move_item_down": "下移 {name}",
+    "move_item_top": "将 {name} 移到顶部",
+    "move_item_bottom": "将 {name} 移到底部"
   },
   "notifications": {
     "email_sent": "邮件已发送",

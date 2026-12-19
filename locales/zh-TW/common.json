@@ -1608,7 +1608,9 @@
     "release_to_refresh": "鬆開重新整理",
     "refreshing": "正在重新整理…",
     "move_item_up": "上移 {name}",
-    "move_item_down": "下移 {name}"
+    "move_item_down": "下移 {name}",
+    "move_item_top": "將 {name} 移至頂端",
+    "move_item_bottom": "將 {name} 移至底端"
   },
   "notifications": {
     "email_sent": "郵件已傳送",

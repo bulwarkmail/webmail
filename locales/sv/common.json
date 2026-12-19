@@ -1614,7 +1614,9 @@
     "release_to_refresh": "Släpp för att uppdatera",
     "refreshing": "Uppdaterar…",
     "move_item_up": "Flytta {name} uppåt",
-    "move_item_down": "Flytta {name} nedåt"
+    "move_item_down": "Flytta {name} nedåt",
+    "move_item_top": "Flytta {name} överst",
+    "move_item_bottom": "Flytta {name} underst"
   },
   "notifications": {
     "email_sent": "E-postmeddelandet skickades",

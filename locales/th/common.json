@@ -166,7 +166,9 @@
     "release_to_refresh": "ปล่อยเพื่อรีเฟรช",
     "refreshing": "กำลังรีเฟรช…",
     "move_item_up": "ย้าย {name} ขึ้น",
-    "move_item_down": "ย้าย {name} ลง"
+    "move_item_down": "ย้าย {name} ลง",
+    "move_item_top": "ย้าย {name} ไปบนสุด",
+    "move_item_bottom": "ย้าย {name} ไปล่างสุด"
   },
   "confirm_dialog": {
     "confirm": "ยืนยัน",

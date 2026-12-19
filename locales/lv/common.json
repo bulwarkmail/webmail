@@ -1608,7 +1608,9 @@
     "release_to_refresh": "Atlaidiet, lai atsvaidzinātu",
     "refreshing": "Atsvaidzina…",
     "move_item_up": "Pārvietot {name} uz augšu",
-    "move_item_down": "Pārvietot {name} uz leju"
+    "move_item_down": "Pārvietot {name} uz leju",
+    "move_item_top": "Pārvietot {name} uz sākumu",
+    "move_item_bottom": "Pārvietot {name} uz beigām"
   },
   "notifications": {
     "email_sent": "Vēstule nosūtīta",

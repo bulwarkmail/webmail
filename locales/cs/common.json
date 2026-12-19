@@ -1609,7 +1609,9 @@
     "release_to_refresh": "Uvolněním obnovíte",
     "refreshing": "Obnovování…",
     "move_item_up": "Posunout {name} nahoru",
-    "move_item_down": "Posunout {name} dolů"
+    "move_item_down": "Posunout {name} dolů",
+    "move_item_top": "Posunout {name} úplně nahoru",
+    "move_item_bottom": "Posunout {name} úplně dolů"
   },
   "notifications": {
     "email_sent": "Zpráva byla odeslána",

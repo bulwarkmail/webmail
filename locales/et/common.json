@@ -1606,7 +1606,9 @@
     "release_to_refresh": "Värskendamiseks vabasta",
     "refreshing": "Värskendamine…",
     "move_item_up": "Liiguta {name} üles",
-    "move_item_down": "Liiguta {name} alla"
+    "move_item_down": "Liiguta {name} alla",
+    "move_item_top": "Liiguta {name} kõige üles",
+    "move_item_bottom": "Liiguta {name} kõige alla"
   },
   "notifications": {
     "email_sent": "E-kiri saadeti",

@@ -1609,7 +1609,9 @@
     "release_to_refresh": "Puść, aby odświeżyć",
     "refreshing": "Odświeżanie…",
     "move_item_up": "Przenieś {name} w górę",
-    "move_item_down": "Przenieś {name} w dół"
+    "move_item_down": "Przenieś {name} w dół",
+    "move_item_top": "Przenieś {name} na początek",
+    "move_item_bottom": "Przenieś {name} na koniec"
   },
   "notifications": {
     "email_sent": "Wiadomość wysłana",

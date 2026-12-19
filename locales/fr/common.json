@@ -1613,7 +1613,9 @@
     "release_to_refresh": "Relâchez pour actualiser",
     "refreshing": "Actualisation…",
     "move_item_up": "Monter {name}",
-    "move_item_down": "Descendre {name}"
+    "move_item_down": "Descendre {name}",
+    "move_item_top": "Placer {name} en premier",
+    "move_item_bottom": "Placer {name} en dernier"
   },
   "notifications": {
     "email_sent": "E-mail envoyé",

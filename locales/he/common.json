@@ -1551,7 +1551,9 @@
     "release_to_refresh": "שחרר לרענון",
     "refreshing": "מרענן…",
     "move_item_up": "הזזת {name} למעלה",
-    "move_item_down": "הזזת {name} למטה"
+    "move_item_down": "הזזת {name} למטה",
+    "move_item_top": "הזזת {name} לראש הרשימה",
+    "move_item_bottom": "הזזת {name} לסוף הרשימה"
   },
   "notifications": {
     "email_sent": "האימייל נשלח",

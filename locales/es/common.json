@@ -1615,7 +1615,9 @@
     "release_to_refresh": "Suelta para actualizar",
     "refreshing": "Actualizando…",
     "move_item_up": "Subir {name}",
-    "move_item_down": "Bajar {name}"
+    "move_item_down": "Bajar {name}",
+    "move_item_top": "Subir {name} al principio",
+    "move_item_bottom": "Bajar {name} al final"
   },
   "notifications": {
     "email_sent": "Correo enviado",

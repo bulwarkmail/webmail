@@ -1604,7 +1604,9 @@
     "release_to_refresh": "Шинэчлэхийн тулд суллана уу",
     "refreshing": "Шинэчилж байна…",
     "move_item_up": "{name}-г дээш зөөх",
-    "move_item_down": "{name}-г доош зөөх"
+    "move_item_down": "{name}-г доош зөөх",
+    "move_item_top": "{name}-г хамгийн дээр зөөх",
+    "move_item_bottom": "{name}-г хамгийн доор зөөх"
   },
   "notifications": {
     "email_sent": "Имэйл илгээгдсэн",

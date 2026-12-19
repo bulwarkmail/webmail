@@ -607,6 +607,27 @@ export function FilterSettings() {
           <p className="text-sm text-amber-600 dark:text-amber-400">{t("forward_limit", { count: redirectLimit })}</p>
         )}
 
+        {/* For people who write the script by hand, above the list so a long one
+            needn't be scrolled past. The script mode above has its own button. */}
+        {!isOpaque && showRawEditor && (
+          <div
+            {...rawEditor.marker}
+            data-search-label={t("raw_editor")}
+            className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
+          >
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+                {t("raw_editor")}
+                <TermInfo id="sieve" />
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">{t("raw_editor_warning")}</p>
+            </div>
+            <Button variant="outline" size="sm" className="flex-shrink-0 self-start" onClick={() => setShowSieveEditor(true)} data-testid="filter-raw-editor">
+              {t("open_sieve_editor")}
+            </Button>
+          </div>
+        )}
+
         {!isOpaque && rules.length === 0 && !serverRules && orphanSections.length === 0 && (
           <p className="text-sm text-muted-foreground py-2">{t("no_rules")}</p>
         )}
@@ -675,6 +696,7 @@ export function FilterSettings() {
                         count={rules.length}
                         name={rule.name}
                         onMove={reorder.move}
+                        toEnds
                         className="sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
                       />
                       <ToggleSwitch checked={rule.enabled} onChange={() => void handleToggle(rule.id)} ariaLabel={rule.name} />
@@ -733,26 +755,6 @@ export function FilterSettings() {
             <Loader2 className="w-4 h-4 animate-spin" />
             {t("saving")}
           </p>
-        )}
-
-        {/* For people who write the script by hand. The script mode above has its own button. */}
-        {!isOpaque && showRawEditor && (
-          <div
-            {...rawEditor.marker}
-            data-search-label={t("raw_editor")}
-            className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
-          >
-            <div className="min-w-0">
-              <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-                {t("raw_editor")}
-                <TermInfo id="sieve" />
-              </p>
-              <p className="text-xs text-muted-foreground mt-1">{t("raw_editor_warning")}</p>
-            </div>
-            <Button variant="outline" size="sm" className="flex-shrink-0 self-start" onClick={() => setShowSieveEditor(true)} data-testid="filter-raw-editor">
-              {t("open_sieve_editor")}
-            </Button>
-          </div>
         )}
       </SettingsSection>
 

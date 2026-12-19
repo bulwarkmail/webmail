@@ -1611,7 +1611,9 @@
     "release_to_refresh": "Αφήστε για ανανέωση",
     "refreshing": "Ανανέωση…",
     "move_item_up": "Μετακίνηση του {name} επάνω",
-    "move_item_down": "Μετακίνηση του {name} κάτω"
+    "move_item_down": "Μετακίνηση του {name} κάτω",
+    "move_item_top": "Μετακίνηση του {name} στην αρχή",
+    "move_item_bottom": "Μετακίνηση του {name} στο τέλος"
   },
   "notifications": {
     "email_sent": "Το μήνυμα στάλθηκε",

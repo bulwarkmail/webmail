@@ -1607,7 +1607,9 @@
     "release_to_refresh": "Slepp for å oppdatere",
     "refreshing": "Oppdaterer …",
     "move_item_up": "Flytt {name} opp",
-    "move_item_down": "Flytt {name} ned"
+    "move_item_down": "Flytt {name} ned",
+    "move_item_top": "Flytt {name} øvst",
+    "move_item_bottom": "Flytt {name} nedst"
   },
   "notifications": {
     "email_sent": "E-post sendt",

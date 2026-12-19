@@ -1611,7 +1611,9 @@
     "release_to_refresh": "Відпустіть, щоб оновити",
     "refreshing": "Оновлення…",
     "move_item_up": "Перемістити «{name}» вгору",
-    "move_item_down": "Перемістити «{name}» вниз"
+    "move_item_down": "Перемістити «{name}» вниз",
+    "move_item_top": "Перемістити «{name}» на початок",
+    "move_item_bottom": "Перемістити «{name}» у кінець"
   },
   "notifications": {
     "email_sent": "Лист надіслано",
