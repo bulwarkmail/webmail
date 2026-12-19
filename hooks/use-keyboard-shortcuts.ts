@@ -13,6 +13,8 @@ export interface KeyboardShortcutHandlers {
   onCloseEmail?: () => void;
   /** `n`: open the next unread message below the current one (#514). */
   onNextUnread?: () => void;
+  /** `Space` / `Shift + Space`: page down / page up in the reading pane (#2154). */
+  onPageMessage?: (direction: 1 | -1) => void;
 
   // Email actions
   onReply?: () => void;
@@ -262,6 +264,7 @@ export function useKeyboardShortcuts({
           break;
 
         case "#":
+        case "d":
         case "delete":
         case "backspace":
           if (hasBatchTarget) {
@@ -342,6 +345,17 @@ export function useKeyboardShortcuts({
           if (!event.shiftKey && h.onNextUnread) {
             event.preventDefault();
             run("next-unread", h.onNextUnread);
+          }
+          break;
+
+        // Reading pane paging: Space / Shift+Space (#2154)
+        case " ":
+          if (isActivatableEventTarget(event)) break;
+          if (selectedEmailId && h.onPageMessage) {
+            event.preventDefault();
+            const page = h.onPageMessage;
+            const direction: 1 | -1 = event.shiftKey ? -1 : 1;
+            run(direction === 1 ? "page-down-message" : "page-up-message", () => page(direction));
           }
           break;
       }
