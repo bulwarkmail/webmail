@@ -112,6 +112,7 @@ export function EmailBodyFrame({
   // once per srcDoc even though both the readiness poll below and the iframe
   // 'load' event can trigger it.
   const initializedDocRef = useRef<Document | null>(null);
+  const loadFiredRef = useRef(false);
   const latestSrcDocRef = useRef(srcDoc);
   // The document present at the instant srcDoc changed - i.e. the one about to
   // be torn down. contentDocument keeps pointing at it until the browser swaps
@@ -129,6 +130,7 @@ export function EmailBodyFrame({
   useLayoutEffect(() => {
     latestSrcDocRef.current = srcDoc;
     initializedDocRef.current = null;
+    loadFiredRef.current = false;
     // Runs during commit, before the browser processes the new srcDoc, so
     // contentDocument here is still the outgoing document.
     staleDocRef.current = frameRef.current?.contentDocument ?? null;
@@ -144,6 +146,11 @@ export function EmailBodyFrame({
       // fresh srcDoc document reports URL 'about:srcdoc'), and anything that
       // hasn't finished parsing yet. What fires load has loaded.
       if (!loaded && (doc === staleDocRef.current || doc.URL !== 'about:srcdoc' || doc.readyState === 'loading')) return;
+      // Firefox returns null from getComputedStyle while the iframe (or an
+      // ancestor, e.g. mvAwaitingConversation, mvOpenFolded, or an inactive
+      // Pro tab) is display:none. Wait until the frame has a presentation so
+      // dark mode, text scaling and height measurement read computed styles.
+      if (doc.defaultView && !doc.defaultView.getComputedStyle(doc.documentElement)) return;
       if (initializedDocRef.current === doc) return;
       initializedDocRef.current = doc;
 
@@ -433,16 +440,32 @@ export function EmailBodyFrame({
   // frame: the body stays hidden until it is wired (dark mode), so a coarser
   // poll showed an empty pane for a few frames on every open.
   useEffect(() => {
-    if (!frameRef.current) return;
+    const iframe = frameRef.current;
+    if (!iframe) return;
     let readyPoll = 0;
     const check = () => {
-      wire(false);
+      wire(loadFiredRef.current);
       if (!initializedDocRef.current) readyPoll = window.requestAnimationFrame(check);
     };
     readyPoll = window.requestAnimationFrame(check);
-    // Safety stop: the 'load' backstop covers anything the poll somehow misses.
+    // Safety stop: the 'load' backstop and the visibility observer below cover
+    // anything the poll misses (including a frame hidden under display:none in
+    // Firefox until its container becomes visible again).
     const stop = window.setTimeout(() => window.cancelAnimationFrame(readyPoll), 15000);
-    return () => { window.cancelAnimationFrame(readyPoll); window.clearTimeout(stop); };
+    let revealObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      revealObserver = new ResizeObserver(() => {
+        if (iframe.contentDocument !== initializedDocRef.current) {
+          wire(loadFiredRef.current);
+        }
+      });
+      revealObserver.observe(iframe);
+    }
+    return () => {
+      window.cancelAnimationFrame(readyPoll);
+      window.clearTimeout(stop);
+      revealObserver?.disconnect();
+    };
   }, [srcDoc, wire, frameRef]);
 
   return (
@@ -455,7 +478,10 @@ export function EmailBodyFrame({
       className={printable ? "w-full border-0 block" : "w-full border-0 block print:hidden"}
       scrolling="no"
       style={style}
-      onLoad={() => wire(true)}
+      onLoad={() => {
+        loadFiredRef.current = true;
+        wire(true);
+      }}
     />
     {wired?.srcDoc === srcDoc && <ReaderLinkStatus frame={wired} />}
     </>
