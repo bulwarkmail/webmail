@@ -1542,7 +1542,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     handleRenameFolderFromContextMenu, handleShareFolderFromContextMenu, handleDeleteFolderFromContextMenu,
     handleImportEmailFromContextMenu, handleRefreshMailboxes,
     sharingMailbox, setSharingMailboxId, supportsMailboxSharing,
-  } = useFolderActions({ client, mailboxes, selectedMailbox, confirmDialog, promptDialog, buildPopulatedUnifiedAccounts });
+  } = useFolderActions({ client, mailboxes: viewMailboxes, selectedMailbox, confirmDialog, promptDialog, buildPopulatedUnifiedAccounts });
 
   const handleLogout = logout;
 
@@ -2115,7 +2115,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
               handleClearSearch, handleCreateFolderFromContextMenu, handleEmptyFolderFromContextMenu,
               handleManualRefresh, handleMarkAllFoldersRead, handleMarkFolderRead, handleSearch,
               handleSelectContactSuggestion, isAdvancedSearchOpen, isManualRefreshing, isMobile,
-              isScheduledView, isUnifiedView, mailboxes, mobileSearchOpen, mvShell, renderSearchFolderSelect,
+              isScheduledView, isUnifiedView, mailboxes: viewMailboxes, mobileSearchOpen, mvShell, renderSearchFolderSelect,
               runAdvancedSearchNow, saveSearchButtons, savedSearchHelp, savedSearchHelpId, searchFilters,
               searchQuery, selectAllEmails, selectedEmailKeys, selectedFolderHasUnread, selectedMailbox,
               setMobileSearchOpen, setSearchFilters, setSearchQuery: handleSearchQueryChange, t,

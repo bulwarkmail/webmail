@@ -141,10 +141,15 @@ export function MvListToolbar({
   const undo = undoLabels(tNotifications);
   const tRemove = useTranslations("remove_questions");
 
-  const client = useAuthStore((s) => s.client);
+  const { client, activeAccountId } = useAuthStore(useShallow((s) => ({
+    client: s.client,
+    activeAccountId: s.activeAccountId,
+  })));
   const {
     emails,
     mailboxes,
+    accountMailboxes,
+    viewingAccountId,
     selectedMailbox,
     selectedEmailKeys,
     selectAllEmails,
@@ -159,6 +164,8 @@ export function MvListToolbar({
   } = useEmailStore(useShallow((state) => ({
     emails: state.emails,
     mailboxes: state.mailboxes,
+    accountMailboxes: state.accountMailboxes,
+    viewingAccountId: state.viewingAccountId,
     selectedMailbox: state.selectedMailbox,
     selectedEmailKeys: state.selectedEmailKeys,
     // Read at render by resolveSelectedEmails (Move menu owner account).
@@ -173,6 +180,12 @@ export function MvListToolbar({
     unifiedRole: state.unifiedRole,
     queryTotal: state.totalEmails,
   })));
+  const viewMailboxes = useMemo(
+    () => (viewingAccountId
+      ? (accountMailboxes[viewingAccountId] ?? (viewingAccountId === activeAccountId ? mailboxes : []))
+      : mailboxes),
+    [viewingAccountId, accountMailboxes, mailboxes, activeAccountId],
+  );
 
   const [isProcessing, setIsProcessing] = useState(false);
   const later = useTimeoutWhileMounted();
@@ -212,7 +225,7 @@ export function MvListToolbar({
   // The "Unread first" inbox gives each section its own readout instead.
   const sectioned = !!useUnreadFirstSection();
 
-  const currentRole = mailboxes.find((mb) => mb.id === selectedMailbox)?.role
+  const currentRole = viewMailboxes.find((mb) => mb.id === selectedMailbox)?.role
     ?? (isUnifiedView ? (unifiedRole ?? undefined) : undefined);
   const isInJunk = currentRole === "junk";
   const isInTrash = currentRole === "trash";

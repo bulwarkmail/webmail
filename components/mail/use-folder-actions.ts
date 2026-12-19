@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import type { Mailbox, UnifiedMailboxRole } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { unifiedEmptySummary, type UnifiedAccountClient } from "@/lib/unified-mailbox";
+import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { emptyFolderPrompt } from "@/lib/empty-folder-text";
 import { currentStoreEpoch } from "@/lib/store-epoch";
@@ -142,7 +143,17 @@ export function useFolderActions({
     // by its name too (#1785).
     const epoch = currentStoreEpoch();
     const folderName = localizeMailboxName(mailbox.role, mailbox.name, (k) => t(`sidebar.mailboxes.${k}`));
-    const prompt = emptyFolderPrompt(mailbox, emptyFolderMovesToTrash(mailbox), folderName);
+    const storeState = useEmailStore.getState();
+    const inSamePlainFolder = mailboxId === selectedMailbox
+      && !storeState.searchQuery.trim()
+      && isFilterEmpty(storeState.searchFilters)
+      && !storeState.isUnifiedView;
+    const emptyCount = Math.max(
+      mailbox.totalEmails ?? 0,
+      inSamePlainFolder ? storeState.totalEmails : 0,
+      inSamePlainFolder ? storeState.emails.length : 0,
+    );
+    const prompt = emptyFolderPrompt({ ...mailbox, totalEmails: emptyCount }, emptyFolderMovesToTrash(mailbox), folderName);
     const confirmed = await confirmDialog({
       title: tCtxMenu(prompt.title),
       message: tCtxMenu(prompt.message, prompt.values),
