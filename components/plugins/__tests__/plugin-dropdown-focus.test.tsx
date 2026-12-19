@@ -204,15 +204,21 @@ describe('an open list closes when the focus leaves the frame', () => {
   });
 
   it('closes when the focus leaves with no event the app hears', async () => {
-    const { open, list, enter } = await mount();
+    const { open, list, enter, dismissed } = await mount();
     fakeClock();
     enter();
     open('l1');
+    // Flush the 0 ms focusout check from entering the frame so closing below
+    // can only come from the focus poll / frame check.
+    await tick(50);
     expect(list()).not.toBeNull();
     // A browser that says nothing when the focus leaves the window from inside a frame.
     vi.spyOn(document, 'hasFocus').mockReturnValue(false);
-    await tick(1000);
+    await tick(50);
+    expect(list()).not.toBeNull();
+    await tick(250);
     expect(list()).toBeNull();
+    dismissed('l1');
   });
 
   it('closes when the frame is taken out of the page', async () => {

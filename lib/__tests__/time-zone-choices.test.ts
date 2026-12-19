@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parseTypedOffset, timeZoneChoices, timeZoneCity, timeZoneSearchRank } from '../time-zone-choices';
 
 const JAN = new Date(Date.UTC(2026, 0, 15, 12));
@@ -36,6 +36,28 @@ describe('time zone choices', () => {
   it('keeps a stored zone the runtime does not list', () => {
     const { all } = timeZoneChoices(['Europe/Berlin'], { now: JAN, extra: ['America/Ciudad_Juarez'] });
     expect(all.map((c) => c.value)).toContain('America/Ciudad_Juarez');
+  });
+
+  it('memoizes repeated calls and still reflects DST changes across dates', () => {
+    const zones = ['America/New_York', 'Europe/Berlin', 'UTC'];
+    const winter = new Date(Date.UTC(2026, 0, 15, 12));
+    const summer = new Date(Date.UTC(2026, 6, 15, 12));
+
+    const first = timeZoneChoices(zones, { now: winter, locale: 'en' });
+    const ctor = vi.spyOn(Intl, 'DateTimeFormat');
+    try {
+      const second = timeZoneChoices(zones, { now: winter, locale: 'en' });
+      expect(second).toEqual(first);
+      expect(ctor).not.toHaveBeenCalled();
+
+      const jul = timeZoneChoices(zones, { now: summer, locale: 'en' });
+      expect(jul.all.find((c) => c.value === 'America/New_York')?.offset).toBe('GMT-04:00');
+      expect(first.all.find((c) => c.value === 'America/New_York')?.offset).toBe('GMT-05:00');
+      // Cached formatters are reused even when the date bucket changes.
+      expect(ctor).not.toHaveBeenCalled();
+    } finally {
+      ctor.mockRestore();
+    }
   });
 });
 

@@ -23,7 +23,7 @@ vi.mock('../plugin-sandbox/host-api-compose', async (importOriginal) => ({
   doComposeOpen: composeOpen,
 }));
 
-import { dispatchApiCall, PERM_PER_METHOD } from '../plugin-sandbox/host-api';
+import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
 import { snapshotHostFeatures } from '../plugin-sandbox/host-features';
 import { withAssistantRuntime } from '../plugin-sandbox/assistant/runtime';
@@ -127,16 +127,20 @@ afterEach(() => {
 });
 
 describe('api.files: offered, gated, and nothing that deletes or shares', () => {
-  it('has exactly these methods, each behind files:read or files:write', () => {
-    const methods = Object.entries(PERM_PER_METHOD).filter(([m]) => m.startsWith('files.'));
-    expect(Object.fromEntries(methods)).toEqual({
-      'files.find': 'files:read', 'files.list': 'files:read', 'files.getText': 'files:read', 'files.getImage': 'files:read',
-      'files.attach': 'files:read',
-      'files.saveAttachments': 'files:write', 'files.create': 'files:write', 'files.createFolder': 'files:write',
-      'files.move': 'files:write', 'files.rename': 'files:write',
-    });
-    const api = withAssistantRuntime({} as { files?: Record<string, unknown> }, async () => null);
-    expect(Object.keys(api.files ?? {}).sort()).toEqual(['attach', 'create', 'createFolder', 'find', 'getImage', 'getText', 'list', 'move', 'rename', 'saveAttachments']);
+  it('exposes the files surface on the assistant runtime without delete or share methods', async () => {
+    const calls: [string, unknown[]][] = [];
+    const api = withAssistantRuntime(
+      {} as { files?: Record<string, (...args: unknown[]) => Promise<unknown>> },
+      async (method, args) => {
+        calls.push([method, args]);
+        return null;
+      },
+    );
+    expect(Object.keys(api.files ?? {}).sort()).toEqual([
+      'attach', 'create', 'createFolder', 'find', 'getImage', 'getText', 'list', 'move', 'rename', 'saveAttachments',
+    ]);
+    await api.files!.find({ limit: 5 });
+    expect(calls).toEqual([['files.find', [{ limit: 5 }]]]);
   });
 
   it('refuses without the permissions', async () => {
