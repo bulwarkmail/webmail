@@ -12,6 +12,7 @@ import { TermInfo } from "@/components/ui/term";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { useKeywordFormat } from "@/hooks/use-keyword-format";
+import { usePeriodStatus } from "@/hooks/use-period-status";
 import { RuleEditor, isAutomaticRuleName } from "@/components/filters/rule-editor";
 import { previewRule } from "@/lib/filters/rule-preview";
 import { SieveEditorModal } from "@/components/filters/sieve-editor-modal";
@@ -69,6 +70,26 @@ function usePeriodLabel(rule: FilterRule): { range: string; status: string | nul
     // would say otherwise.
     status: rule.enabled ? t(`period_status_${status}`) : null,
   };
+}
+
+/**
+ * "Out of office is on", with the way to its settings, while the auto-reply
+ * answers: not before its period, nor after it.
+ */
+function VacationActiveRow() {
+  const t = useTranslations("settings.filters");
+  const fromDate = useVacationStore((s) => s.fromDate);
+  const toDate = useVacationStore((s) => s.toDate);
+  const period = usePeriodStatus(fromDate, toDate);
+  if (period === "scheduled" || period === "expired") return null;
+  return (
+    <SettingsLinkRow
+      label={t("vacation_active")}
+      description={t("vacation_active_description")}
+      button={t("vacation_configure")}
+      onClick={() => goToSettings("vacation")}
+    />
+  );
 }
 
 /**
@@ -577,14 +598,7 @@ export function FilterSettings() {
         )}
 
         {/* Out of office answers before the rules run, from its own page. */}
-        {!isOpaque && vacationEnabled && (
-          <SettingsLinkRow
-            label={t("vacation_active")}
-            description={t("vacation_active_description")}
-            button={t("vacation_configure")}
-            onClick={() => goToSettings("vacation")}
-          />
-        )}
+        {!isOpaque && vacationEnabled && <VacationActiveRow />}
 
         {!isOpaque && forwardsIgnored && (
           <p className="text-sm text-amber-600 dark:text-amber-400">{t("forward_unavailable")}</p>

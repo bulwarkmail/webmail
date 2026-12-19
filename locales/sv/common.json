@@ -2951,6 +2951,8 @@
         "label": "Svara automatiskt",
         "description": "Skicka ett automatiskt svar till personer som e-postar dig",
         "active": "Aktiv",
+        "scheduled": "Schemalagd",
+        "expired": "Utgången",
         "inactive": "Inaktiv"
       },
       "date_range": {

@@ -2929,6 +2929,8 @@
         "label": "Responder automáticamente",
         "description": "Enviar una respuesta automática a quienes le envíen un correo",
         "active": "Activo",
+        "scheduled": "Programado",
+        "expired": "Caducado",
         "inactive": "Inactivo"
       },
       "date_range": {

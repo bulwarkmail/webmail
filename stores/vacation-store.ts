@@ -390,11 +390,14 @@ export const useVacationStore = create<VacationStore>()((set, get) => ({
 }));
 
 registerAccountStore('vacation', {
+  // What the sidebar banner shows, which goes by the reply's period.
   snapshot: () => {
     const s = useVacationStore.getState();
     return {
       isEnabled: s.isEnabled,
       isSupported: s.isSupported,
+      fromDate: s.fromDate,
+      toDate: s.toDate,
     };
   },
   restore: (snapshot) => useVacationStore.setState(snapshot),

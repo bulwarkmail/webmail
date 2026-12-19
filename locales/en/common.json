@@ -2936,6 +2936,8 @@
         "label": "Reply automatically",
         "description": "Send an automatic reply to people who email you",
         "active": "Active",
+        "scheduled": "Scheduled",
+        "expired": "Expired",
         "inactive": "Inactive"
       },
       "date_range": {

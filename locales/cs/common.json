@@ -2929,6 +2929,8 @@
         "label": "Odpovídat automaticky",
         "description": "Odesílat automatickou odpověď lidem, kteří vám napíší",
         "active": "Aktivní",
+        "scheduled": "Naplánováno",
+        "expired": "Vypršelo",
         "inactive": "Neaktivní"
       },
       "date_range": {

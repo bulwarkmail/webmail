@@ -2929,6 +2929,8 @@
         "label": "Automatisch antwoorden",
         "description": "Stuur een automatisch antwoord naar mensen die je mailen",
         "active": "Actief",
+        "scheduled": "Gepland",
+        "expired": "Verlopen",
         "inactive": "Inactief"
       },
       "date_range": {

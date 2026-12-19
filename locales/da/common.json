@@ -2932,6 +2932,8 @@
         "label": "Svar automatisk",
         "description": "Send et automatisk svar til personer, der skriver til dig",
         "active": "Aktiv",
+        "scheduled": "Planlagt",
+        "expired": "Udløbet",
         "inactive": "Inaktiv"
       },
       "date_range": {

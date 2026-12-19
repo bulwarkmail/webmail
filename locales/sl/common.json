@@ -2950,6 +2950,8 @@
         "label": "Samodejno odgovarjaj",
         "description": "Pošlji samodejni odgovor osebam, ki vam pišejo",
         "active": "Aktivno",
+        "scheduled": "Načrtovano",
+        "expired": "Poteklo",
         "inactive": "Neaktivno"
       },
       "date_range": {

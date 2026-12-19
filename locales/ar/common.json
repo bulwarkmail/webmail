@@ -2936,6 +2936,8 @@
         "label": "إرسال رد تلقائي",
         "description": "إرسال رد تلقائي إلى من يرسل إليك بريدًا",
         "active": "مفعّل",
+        "scheduled": "مجدول",
+        "expired": "منتهي",
         "inactive": "معطّل"
       },
       "date_range": {

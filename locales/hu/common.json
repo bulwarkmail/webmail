@@ -2932,6 +2932,8 @@
         "label": "Automatikus válasz küldése",
         "description": "Automatikus válasz küldése azoknak, akik e-mailt írnak neked",
         "active": "Aktív",
+        "scheduled": "Ütemezett",
+        "expired": "Lejárt",
         "inactive": "Inaktív"
       },
       "date_range": {
