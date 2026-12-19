@@ -186,14 +186,13 @@ describe('contact-store', () => {
       expect(useContactStore.getState().addressBooks.map((b) => b.isDefault)).toEqual([true, true]);
     });
 
-    it('should target the owning account for a shared book', async () => {
+    it('refuses a shared default without write rights', async () => {
       const book = { id: 'ab-3', name: 'Team', isShared: true, accountId: 'account-2' };
       useContactStore.setState({ addressBooks: [book] });
       const client = makeClient();
 
-      await useContactStore.getState().setDefaultAddressBook(client as unknown as IJMAPClient, book);
-
-      expect(client.setDefaultAddressBook).toHaveBeenCalledWith('ab-3', 'account-2');
+      await expect(useContactStore.getState().setDefaultAddressBook(client as unknown as IJMAPClient, book)).rejects.toThrow();
+      expect(client.setDefaultAddressBook).not.toHaveBeenCalled();
     });
 
     it('should surface the error and keep the previous default on failure', async () => {

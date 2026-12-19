@@ -1,3 +1,4 @@
+import { rememberSharedDefault, writableCollection } from '@/stores/collection-defaults';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 import { debug } from '@/lib/debug';
@@ -100,7 +101,18 @@ export function createCalendarsSlice(set: CalendarStoreSet, get: () => CalendarS
       try {
         const { cal, realId, targetAccountId, client: owner } = resolveCalendar(client, get().calendars, calendarId);
         client = owner;
+        if (cal && (!writableCollection(cal) || cal.isCompany || cal.isTasksOnly || get().isSubscriptionCalendar(cal.id))) {
+          throw new Error('Failed to set default calendar');
+        }
+        if (cal?.isShared) {
+          rememberSharedDefault('calendar', cal);
+          return;
+        }
         await client.setDefaultCalendar(realId, targetAccountId);
+        if (cal) {
+          rememberSharedDefault('calendar', cal);
+          get().rememberEventCalendar(cal);
+        }
         set((state) => ({
           calendars: state.calendars.map(c => {
             if (c.id === calendarId) return { ...c, isDefault: true };

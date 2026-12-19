@@ -1,5 +1,6 @@
 "use client";
 
+import { useCollectionDefaults } from '@/stores/collection-defaults';
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { descriptionAsText } from "@/lib/calendar-description";
 import { format, isSameDay } from "date-fns";
@@ -195,10 +196,12 @@ export function useEventCalendar(
   // picked there, else its default one. Never a task list (pim-p2-2).
   const activeLocalAccountId = useAccountStore((s) => s.activeAccountId);
   const lastEventCalendarIds = useCalendarStore((s) => s.lastEventCalendarIds);
+  const preferred = useCollectionDefaults('calendar', calendars).current;
   const [calendarId, setCalendarId] = useState<string>(() => {
     if (event?.calendarIds) return getPrimaryCalendarId(event) || calendars[0]?.id || "";
     const targets = eventTargets(calendars, isSubscriptionCalendar);
     if (defaultCalendarId && targets.some(c => c.id === defaultCalendarId)) return defaultCalendarId;
+    if (preferred?.isShared && targets.some(c => c.id === preferred.id)) return preferred.id;
     // Never default new events into a subscription / read-only calendar (#762).
     return preferredTarget(targets, activeLocalAccountId, lastEventCalendarIds)?.id
       || calendars[0]?.id || "";

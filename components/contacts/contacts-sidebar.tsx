@@ -1,5 +1,6 @@
 "use client";
 
+import { useCollectionDefaults, writableCollection } from '@/stores/collection-defaults';
 import { useMemo, useState, useCallback, useRef, type DragEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Users, UsersGroup, Building2, User, Plus, Book, ChevronRight, ChevronDown, UserPlus, Upload, Tag, Pencil, Trash2, Settings, Mail, Star, MoreVertical, UsersPlus, Share, CursorText } from "@/components/icons";
@@ -164,6 +165,7 @@ export function ContactsSidebar({
 
   // Pro / multi-account grouping: each local account is its own collapsible
   // section with owned / shared sub-buckets.
+  const bookDefaults = useCollectionDefaults('book', addressBooks);
   const localAccounts = useAccountStore((s) => s.accounts);
   const activeLocalAccountId = useAccountStore((s) => s.activeAccountId);
   const localAccountGroups = useMemo(() => {
@@ -571,9 +573,7 @@ export function ContactsSidebar({
         const canCreate = onCreateContactInBook && book.myRights?.mayWrite !== false;
         const canRename = onRenameAddressBook && book.myRights?.mayWrite !== false;
         const canShare = onShareAddressBook && book.myRights?.mayShare && !book.isShared;
-        // The default only applies to books the account owns, and re-setting the
-        // current default is a no-op, so hide it in both cases.
-        const canSetDefault = onSetDefaultAddressBook && !book.isShared && !book.isDefault;
+        const canSetDefault = onSetDefaultAddressBook && writableCollection(book) && !bookDefaults.isDefault(book);
         const canDelete = onDeleteAddressBook && !book.isDefault && !book.isShared && book.myRights?.mayDelete !== false;
         const showSeparator = (canCreate || canRename || canShare || canSetDefault) && canDelete;
         return (

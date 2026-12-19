@@ -1,3 +1,4 @@
+import { rememberSharedDefault, writableCollection } from '@/stores/collection-defaults';
 import { create } from 'zustand';
 import { registerAccountStore } from '@/lib/account-state-manager';
 import { persist } from 'zustand/middleware';
@@ -1448,9 +1449,11 @@ export const useContactStore = create<ContactStore>()(
       setDefaultAddressBook: async (client, addressBook) => {
         set({ error: null });
         try {
+          if (!writableCollection(addressBook)) throw new Error('Failed to set default address book');
+          if (addressBook.isShared) return rememberSharedDefault('book', addressBook);
           const { client: owner, id: originalId, accountId } = serverRef(client, addressBook, addressBook.id);
-          client = owner;
-          await client.setDefaultAddressBook(originalId, accountId);
+          await owner.setDefaultAddressBook(originalId, accountId);
+          rememberSharedDefault('book', addressBook);
           set((state) => ({
             addressBooks: state.addressBooks.map(b => {
               if (b.id === addressBook.id) return { ...b, isDefault: true };

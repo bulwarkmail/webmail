@@ -1,5 +1,6 @@
 "use client";
 
+import { useCollectionDefaults, writableCollection } from '@/stores/collection-defaults';
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Book, MoreVertical, Pencil, Star, Tag, Trash2, CursorText, Share } from "@/components/icons";
@@ -86,6 +87,7 @@ export function AddressBookManagementSettings() {
   const { client } = useAuthStore();
   const managedAccountId = useManagedAccountStore((s) => s.managedAccountId);
   const { addressBooks, contacts, supportsSync, fetchAddressBooks, createAddressBook, renameAddressBook, shareAddressBook, setDefaultAddressBook, removeAddressBook, renameKeyword } = useContactStore();
+  const bookDefaults = useCollectionDefaults('book', addressBooks);
   const deleteCategory = useDeleteCategory();
   const { dialogProps: confirmProps, confirm } = useConfirmDialog();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -190,9 +192,7 @@ export function AddressBookManagementSettings() {
   // on wider screens, the ⋮ and right-click menu everywhere.
   const bookActions = (book: AddressBook) => {
     const canRename = !book.isShared || book.myRights?.mayWrite !== false;
-    // The default only applies to books the account owns, and re-setting the
-    // current default is a no-op, so hide it in both cases.
-    const canSetDefault = !!client && !book.isShared && !book.isDefault;
+    const canSetDefault = !!client && writableCollection(book) && !bookDefaults.isDefault(book);
     // The default book is where new contacts go, so it stays; a shared one
     // only when its owner lets this account delete it.
     const canDelete = !!client && !book.isDefault && book.myRights?.mayDelete !== false;
@@ -252,7 +252,7 @@ export function AddressBookManagementSettings() {
         <div className="flex-1 min-w-0">
           <span className="text-sm font-medium truncate block" title={bookName(book)} dir="auto">{bookName(book)}</span>
         </div>
-        {book.isDefault && (
+        {bookDefaults.isDefault(book) && (
           <span className="flex-shrink-0 text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
             {t("default")}
           </span>

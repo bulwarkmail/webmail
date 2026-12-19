@@ -1,5 +1,6 @@
 "use client";
 
+import { useCollectionDefaults } from '@/stores/collection-defaults';
 import { formatTimedDuration } from "@/lib/calendar-duration";
 import { useEffect, useCallback, useMemo } from "react";
 import { format } from "date-fns";
@@ -43,6 +44,8 @@ export function useCalendarCreate(
     [calendars, isSubscriptionCalendar],
   );
 
+  const chosen = useCollectionDefaults('calendar', writableCalendars).current;
+
   // A click or drag on empty grid space. On wide screens it opens the quick
   // editor at that spot; on phones the full editor, as before.
   const handleGridCreate = useCallback((start: Date, end?: Date, allDay = false) => whenEditorsDiscarded(() => {
@@ -52,7 +55,7 @@ export function useCalendarCreate(
     }
     const finalEnd = end ?? (allDay ? start : endAfterEventLength(start, defaultEventLength));
     // The account on screen's calendar, not the first account's (pim-p2-4).
-    const preferred = preferredTarget(writableCalendars, activeLocalAccountId, lastEventCalendarIds);
+    const preferred = chosen?.isShared ? chosen : preferredTarget(writableCalendars, activeLocalAccountId, lastEventCalendarIds);
     setShowEventModal(false);
     setEditEvent(null);
     setShowTaskModal(false);
@@ -68,7 +71,7 @@ export function useCalendarCreate(
         : preferred?.id ?? "",
     }));
   }), [
-    isMobile, openCreateModal, writableCalendars, closeDetail, whenEditorsDiscarded,
+    isMobile, openCreateModal, writableCalendars, chosen, closeDetail, whenEditorsDiscarded,
     activeLocalAccountId, lastEventCalendarIds, defaultEventLength, setShowEventModal,
     setEditEvent, setShowTaskModal, setEditTask, setQuickDraft,
   ]);

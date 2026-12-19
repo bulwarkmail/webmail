@@ -1,5 +1,6 @@
 "use client";
 
+import { useCollectionDefaults } from '@/stores/collection-defaults';
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { useCalendarStore } from '@/stores/calendar-store';
@@ -297,6 +298,7 @@ export function CalendarManagementSettings() {
   const { calendars, updateCalendar, reorderCalendars, shareCalendar, createCalendar, removeCalendar, clearCalendarEvents, fetchCalendars, icalSubscriptions: allSubs, removeICalSubscription, refreshICalSubscription, isSubscriptionCalendar } = useCalendarStore();
   // Subscriptions are persisted globally but scoped per JMAP account via
   // accountId. Legacy entries with no accountId show in the active account.
+  const calendarDefaults = useCollectionDefaults('calendar', calendars);
   const currentAccountId = client?.getAccountId();
   const icalSubscriptions = useMemo(
     () => allSubs.filter(s => !s.accountId || s.accountId === currentAccountId),
@@ -864,7 +866,7 @@ export function CalendarManagementSettings() {
                 </span>
               </div>
 
-              {cal.isDefault && (
+              {calendarDefaults.isDefault(cal) && (
                 <span className="flex-shrink-0 text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
                   {t('default')}
                 </span>

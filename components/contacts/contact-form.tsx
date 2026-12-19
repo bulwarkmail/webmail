@@ -1,5 +1,6 @@
 "use client";
 
+import { useCollectionDefaults } from '@/stores/collection-defaults';
 import { useState, useMemo, useRef, useEffect, useId } from "react";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 import { useLocale, useTranslations } from "next-intl";
@@ -254,6 +255,7 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
   const [freeBusyUri, setFreeBusyUri] = useState(contact?.freeBusyUri || "");
 
   // Address book selection
+  const defaultBook = useCollectionDefaults('book', addressBooks).current;
   const currentBookId = useMemo(() => {
     if (contact?.addressBookIds) {
       const ids = Object.keys(contact.addressBookIds).filter(k => contact.addressBookIds[k]);
@@ -268,12 +270,9 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
     }
     // New contacts land in the account's default book unless told otherwise -
     // preselect it so the form shows where the contact will actually go.
-    if (!contact) {
-      const ownDefault = addressBooks?.find(b => b.isDefault && !b.isShared);
-      if (ownDefault) return ownDefault.id;
-    }
+    if (!contact && defaultBook) return defaultBook.id;
     return "";
-  }, [contact, defaultAddressBookId, addressBooks]);
+  }, [contact, defaultAddressBookId, addressBooks, defaultBook]);
   const [selectedBookId, setSelectedBookId] = useState(currentBookId);
 
   // The stored photo may be a data: URI (Stalwart 0.16) or a blob (1.0); the
