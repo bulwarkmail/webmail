@@ -2,8 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UNIFIED_MAILBOX_IDS, type Mailbox } from '@/lib/jmap/types';
 
-// The merged folders' section of the folder list: its heading, its counters
-// and the menu of All Trash.
+// Pro keeps the merged folders in a separate section. The default layout's
+// account menu switches the whole list (see sidebar-all-accounts.test.tsx).
 
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/components/tour/tour-provider', () => ({
@@ -56,20 +56,20 @@ describe('the unified section heading', () => {
     });
 
     it('hides the header with two accounts when cross-account is not active', () => {
-      render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" crossAccountActive={false} />);
+      render(<Sidebar multiAccountMode mailboxes={mailboxes} selectedMailbox="inbox" crossAccountActive={false} />);
 
       expect(screen.queryByText('unified_mailbox')).toBeNull();
       expect(screen.queryByText('all_accounts')).toBeNull();
     });
 
     it('shows the header once cross-account is active', () => {
-      render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" crossAccountActive />);
+      render(<Sidebar multiAccountMode mailboxes={mailboxes} selectedMailbox="inbox" crossAccountActive />);
 
       expect(screen.getByText('all_accounts')).toBeInTheDocument();
     });
 
     it('shows the header for a cross view even without cross-account', () => {
-      render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" crossAccountActive={false} showCrossUnread />);
+      render(<Sidebar multiAccountMode mailboxes={mailboxes} selectedMailbox="inbox" crossAccountActive={false} showCrossUnread />);
 
       expect(screen.getByText('unified_mailbox')).toBeInTheDocument();
     });
@@ -134,7 +134,7 @@ describe('unified counters', () => {
       useSettingsStore.setState({
         folderCountModes: { 'a-trash': 'none', 'b-trash': 'none', 'a-junk': 'none', 'b-junk': 'none' },
       } as never);
-      render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" crossAccountActive />);
+      render(<Sidebar multiAccountMode mailboxes={mailboxes} selectedMailbox="inbox" crossAccountActive />);
 
       expect(counts(UNIFIED_MAILBOX_IDS.trash)).toBeNull();
       expect(counts(UNIFIED_MAILBOX_IDS.junk)).toBeNull();
@@ -145,7 +145,7 @@ describe('unified counters', () => {
 
     it('keeps the count while one account still shows it', () => {
       useSettingsStore.setState({ folderCountModes: { 'a-trash': 'none' } } as never);
-      render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" crossAccountActive />);
+      render(<Sidebar multiAccountMode mailboxes={mailboxes} selectedMailbox="inbox" crossAccountActive />);
 
       expect(counts(UNIFIED_MAILBOX_IDS.trash)).toBe('2');
       expect(counts(UNIFIED_MAILBOX_IDS.junk)).toBe('4');
@@ -191,6 +191,7 @@ describe('the All Trash menu', () => {
       const onEmptyUnifiedMailbox = vi.fn();
       render(
         <Sidebar
+          multiAccountMode
           mailboxes={mailboxes}
           selectedMailbox="inbox"
           crossAccountActive
@@ -212,6 +213,7 @@ describe('the All Trash menu', () => {
       } as never);
       render(
         <Sidebar
+          multiAccountMode
           mailboxes={mailboxes}
           selectedMailbox="inbox"
           crossAccountActive
@@ -232,6 +234,7 @@ describe('the All Trash menu', () => {
       } as never);
       render(
         <Sidebar
+          multiAccountMode
           mailboxes={mailboxes}
           selectedMailbox="inbox"
           crossAccountActive
