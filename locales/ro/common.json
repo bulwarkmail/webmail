@@ -5280,6 +5280,7 @@
       "remove": "Eliminați",
       "edit": "Editare",
       "email_placeholder": "Nume sau adresă de e-mail",
+      "past_event": "Acest eveniment a trecut. Participanții nu vor fi notificați.",
       "send_invitations": "Trimiteți invitații participanților",
       "status_summary": "{accepted} acceptat, {pending} în așteptare",
       "invited_by": "Invitație de la {name}",

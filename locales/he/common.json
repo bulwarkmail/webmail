@@ -5136,6 +5136,7 @@
       "needs_action": "צריך פעולה",
       "remove": "הסר",
       "email_placeholder": "שם או כתובת דוא\"ל",
+      "past_event": "האירוע כבר הסתיים. המשתתפים לא יקבלו הודעה.",
       "send_invitations": "שלח הזמנות למשתתפים",
       "status_summary": "{accepted}התקבל,{pending}בהמתנה",
       "invited_by": "הזמנה מאת{name}",

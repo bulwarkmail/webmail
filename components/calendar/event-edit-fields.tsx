@@ -26,7 +26,10 @@ import { sanitizeColor } from "@/lib/calendar-event-color";
 import { CalendarColorPicker } from "@/components/settings/calendar-management-settings";
 import { displayNow } from "@/lib/timezone";
 import { TimeZonePicker } from "@/components/settings/time-zone-picker";
-import { timeZoneCity } from "@/lib/event-time-zone";
+import { formStart, formEnd } from "@/lib/calendar-event-form-values";
+import { parseDurationSeconds } from "@/lib/calendar-duration";
+import { generateDates } from "@/lib/recurrence-expansion";
+import { displayToZoneWall, timeZoneCity } from "@/lib/event-time-zone";
 import { ResourceFinder } from "./resource-finder";
 import { ParticipantInput } from "./participant-input";
 import { SchedulingTimeline } from "./scheduling-assistant";
@@ -36,7 +39,7 @@ import { linkCallback } from "@/lib/plugin-sandbox/slot-callbacks";
 import { PluginEventActions, formMeetingLink } from "./plugin-event-actions";
 import { cn } from "@/lib/cn";
 import { EventAttachmentList } from "./event-attachments";
-import { RecurrenceSelect } from "@/components/calendar/recurrence-field";
+import { RecurrenceSelect, selectedRecurrenceRule } from "@/components/calendar/recurrence-field";
 import type { EventForm } from "@/components/calendar/event-modal";
 import { CategoryComboBox } from "@/components/contacts/category-combo-box";
 import { useTranslations } from "next-intl";
@@ -197,6 +200,39 @@ function EventTimeFields({ form }: { form: EventForm }) {
   );
 }
 
+function meetingHasEnded({ when, repeat, props }: EventForm): boolean {
+  const { startDate, startTime, endDate, endTime, allDay, fieldZone } = when;
+  const now = displayToZoneWall(displayNow(), fieldZone);
+  const end = new Date(formEnd(endDate, endTime, allDay));
+  if (!(end < now)) return false;
+
+  // Expanded occurrences can carry their master's rule. Only a series
+  // needs the last meeting's end, on the same clock as the edited fields.
+  const rule = selectedRecurrenceRule(repeat.recurrence, repeat.customRule);
+  if (!rule || props.event?.recurrenceId) return true;
+  if (!rule.count && !rule.until) return false;
+  const start = new Date(formStart(startDate, startTime, allDay));
+  if (!(start <= end)) return false;
+  const duration = end.getTime() - start.getTime();
+  const threshold = new Date(now.getTime() - duration);
+  // A moved or additional meeting can outlive the rule that created it.
+  for (const [id, override] of Object.entries(props.event?.recurrenceOverrides ?? {})) {
+    if ("excluded" in override && override.excluded) continue;
+    const seconds = parseDurationSeconds(override.duration);
+    const length = seconds == null ? duration : seconds * 1000;
+    if (new Date(override.start ?? id).getTime() + length >= now.getTime()) return false;
+  }
+  if (rule.count) {
+    // Only claim the series ended if all occurrences have been accounted for.
+    return generateDates(start, rule, start, threshold, true, rule.count).length >= rule.count;
+  }
+  // UNTIL is inclusive. Skip old periods even for years of daily meetings.
+  const until = new Date(rule.until!);
+  if (isNaN(until.getTime())) return false;
+  return until < threshold ||
+    generateDates(start, rule, threshold, new Date(until.getTime() + 1), true, 1).length === 0;
+}
+
 function EventGuestFields({ form }: { form: EventForm }) {
   const { maxParticipants } = form.props;
   const { t, labelFor, tFind, isEdit } = form.display;
@@ -221,6 +257,9 @@ function EventGuestFields({ form }: { form: EventForm }) {
           disabled={!userIsOrganizer}
           statusOf={participantStatus}
         />
+        {attendees.length > 0 && meetingHasEnded(form) && (
+          <p role="status" className="mt-1.5 text-xs text-muted-foreground">{t("participants.past_event")}</p>
+        )}
         {userIsOrganizer && <ResourceFinder attendees={attendees} onAdd={handleAddAttendee}
           start={availabilityWindow.start} end={availabilityWindow.end} />}
         {availability.kind === "unavailable" && (

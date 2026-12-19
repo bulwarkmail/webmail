@@ -5292,6 +5292,7 @@
       "remove": "Xóa",
       "edit": "Chỉnh sửa",
       "email_placeholder": "Tên hoặc địa chỉ email",
+      "past_event": "Sự kiện này đã kết thúc. Người tham dự sẽ không nhận được thông báo.",
       "send_invitations": "Gửi lời mời tới người tham gia",
       "status_summary": "{accepted} đã được chấp nhận, {pending} đang chờ xử lý",
       "invited_by": "Lời mời từ {name}",

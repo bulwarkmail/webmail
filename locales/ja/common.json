@@ -5280,6 +5280,7 @@
       "remove": "削除",
       "edit": "編集",
       "email_placeholder": "名前またはメールアドレス",
+      "past_event": "この予定は終了しています。参加者には通知されません。",
       "send_invitations": "参加者に招待を送信",
       "status_summary": "{accepted}人承諾、{pending}人保留",
       "invited_by": "{name}からの招待",

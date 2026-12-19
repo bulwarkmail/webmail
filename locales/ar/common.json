@@ -5280,6 +5280,7 @@
       "remove": "إزالة",
       "edit": "تعديل",
       "email_placeholder": "الاسم أو عنوان البريد الإلكتروني",
+      "past_event": "انتهى هذا الحدث، ولن يتم إشعار المشاركين.",
       "send_invitations": "إرسال الدعوات إلى المشاركين",
       "status_summary": "{accepted} قبلوا، {pending} في الانتظار",
       "invited_by": "دعوة من {name}",

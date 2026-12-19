@@ -5280,6 +5280,7 @@
       "remove": "Eemalda",
       "edit": "Muuda",
       "email_placeholder": "Nimi või e-posti aadress",
+      "past_event": "See sündmus on juba toimunud. Osalejaid ei teavitata.",
       "send_invitations": "Saada osalejatele kutsed",
       "status_summary": "{accepted} nõustunud, {pending} ootel",
       "invited_by": "Kutse saatjalt {name}",

@@ -5294,6 +5294,7 @@
       "remove": "Odstrani",
       "edit": "Uredi",
       "email_placeholder": "Ime ali e-poštni naslov",
+      "past_event": "Ta dogodek je že minil. Udeleženci ne bodo obveščeni.",
       "send_invitations": "Pošlji vabila udeležencem",
       "status_summary": "Sprejeto: {accepted}, čaka: {pending}",
       "invited_by": "Vabilo od {name}",

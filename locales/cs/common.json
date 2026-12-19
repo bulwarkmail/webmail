@@ -5280,6 +5280,7 @@
       "remove": "Odstranit",
       "edit": "Upravit",
       "email_placeholder": "Jméno nebo e-mailová adresa",
+      "past_event": "Tato událost již proběhla. Účastníci nebudou upozorněni.",
       "send_invitations": "Odeslat pozvánky účastníkům",
       "status_summary": "{accepted} přijato, {pending} čeká",
       "invited_by": "Pozvánka od {name}",

@@ -5280,6 +5280,7 @@
       "remove": "Fjern",
       "edit": "Rediger",
       "email_placeholder": "Navn eller e-postadresse",
+      "past_event": "Denne hendelsen er over. Deltakerne får ikke varsel.",
       "send_invitations": "Send invitasjoner til deltakerne",
       "status_summary": "{accepted} har godtatt, {pending} har ikke svart",
       "invited_by": "Invitasjon fra {name}",

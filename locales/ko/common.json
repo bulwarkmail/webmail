@@ -5280,6 +5280,7 @@
       "remove": "삭제",
       "edit": "편집",
       "email_placeholder": "이름 또는 이메일 주소",
+      "past_event": "이미 종료된 일정입니다. 참석자에게 알림이 전송되지 않습니다.",
       "send_invitations": "참석자에게 초대장 보내기",
       "status_summary": "{accepted}명 수락, {pending}명 대기 중",
       "invited_by": "{name}님의 초대",

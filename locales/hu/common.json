@@ -5280,6 +5280,7 @@
       "remove": "Eltávolítás",
       "edit": "Szerkesztés",
       "email_placeholder": "Név vagy e-mail-cím",
+      "past_event": "Ez az esemény már elmúlt. A résztvevők nem kapnak értesítést.",
       "send_invitations": "Meghívók küldése a résztvevőknek",
       "status_summary": "{accepted} elfogadta, {pending} függőben",
       "invited_by": "Meghívó tőle: {name}",

@@ -5280,6 +5280,7 @@
       "remove": "移除",
       "edit": "编辑",
       "email_placeholder": "姓名或邮箱地址",
+      "past_event": "此日程已结束，不会通知参与者。",
       "send_invitations": "向参与者发送邀请",
       "status_summary": "{accepted} 已接受，{pending} 待处理",
       "invited_by": "来自 {name} 的邀请",

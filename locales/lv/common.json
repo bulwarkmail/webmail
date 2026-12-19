@@ -5279,6 +5279,7 @@
       "remove": "Noņemt",
       "edit": "Rediģēt",
       "email_placeholder": "Vārds vai e-pasta adrese",
+      "past_event": "Šis notikums jau ir beidzies. Dalībnieki netiks informēti.",
       "send_invitations": "Sūtīt uzaicinājumus dalībniekiem",
       "status_summary": "{accepted} pieņēmuši, {pending} gaida",
       "invited_by": "Uzaicināja {name}",

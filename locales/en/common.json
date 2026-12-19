@@ -5280,6 +5280,7 @@
       "remove": "Remove",
       "edit": "Edit",
       "email_placeholder": "Name or email address",
+      "past_event": "This event is in the past: attendees will not be notified.",
       "send_invitations": "Send invitations to participants",
       "status_summary": "{accepted} accepted, {pending} pending",
       "invited_by": "Invitation from {name}",

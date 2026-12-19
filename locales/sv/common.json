@@ -5295,6 +5295,7 @@
       "remove": "Ta bort",
       "edit": "Redigera",
       "email_placeholder": "Namn eller e-postadress",
+      "past_event": "Den här händelsen är över. Deltagarna får ingen avisering.",
       "send_invitations": "Skicka inbjudningar till deltagare",
       "status_summary": "{accepted} har accepterat, {pending} väntar",
       "invited_by": "Inbjudan från {name}",

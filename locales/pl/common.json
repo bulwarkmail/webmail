@@ -5280,6 +5280,7 @@
       "remove": "Usuń",
       "edit": "Edytuj",
       "email_placeholder": "Imię lub adres e-mail",
+      "past_event": "To wydarzenie już się zakończyło. Uczestnicy nie otrzymają powiadomienia.",
       "send_invitations": "Wyślij zaproszenia do uczestników",
       "status_summary": "{accepted} zaakceptowano, {pending} oczekuje",
       "invited_by": "Zaproszenie od {name}",

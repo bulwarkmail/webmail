@@ -5280,6 +5280,7 @@
       "remove": "Fjern",
       "edit": "Redigér",
       "email_placeholder": "Navn eller e-mailadresse",
+      "past_event": "Denne begivenhed er slut. Deltagerne får ikke besked.",
       "send_invitations": "Send invitationer til deltagere",
       "status_summary": "{accepted} accepteret, {pending} afventer",
       "invited_by": "Invitation fra {name}",

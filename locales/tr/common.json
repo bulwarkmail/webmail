@@ -5280,6 +5280,7 @@
       "remove": "Kaldır",
       "edit": "Düzenle",
       "email_placeholder": "Ad veya e-posta adresi",
+      "past_event": "Bu etkinlik sona erdi. Katılımcılara bildirim gönderilmeyecek.",
       "send_invitations": "Katılımcılara davet gönder",
       "status_summary": "{accepted} kabul etti, {pending} bekliyor",
       "invited_by": "{name} tarafından davet",
