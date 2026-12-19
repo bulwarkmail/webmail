@@ -12,6 +12,7 @@ import { generateAvatarColor } from "@/lib/account-utils";
 import { useConfig } from "@/hooks/use-config";
 import { useContactPhotoSrc } from "@/hooks/use-contact-photo";
 import { usePluginAvatar } from "@/hooks/use-plugin-avatar";
+import { useAccountPicture } from "@/hooks/use-account-picture";
 import { withBasePath } from "@/lib/browser-navigation";
 import { IS_LITE } from "@/lib/lite";
 import { avatarUrlAllowed, sampleAvatarsAllowed, senderFaviconsAllowed } from "@/lib/outgoing-hosts";
@@ -242,12 +243,16 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   const senderFavicons = useSettingsStore((s) => s.senderFavicons);
   const faviconRefreshedAt = useFaviconRefreshStore((s) => s.refreshedAt);
   const contacts = useContactStore((s) => s.contacts);
-  // A signed-in account's own address keeps the colour it has in the account switcher.
-  const accountColor = useAccountStore((s) => {
+  // A signed-in account's own address keeps the colour it has in the account
+  // switcher, and shows the photo its identity provider gave (#2118).
+  const account = useAccountStore((s) => {
     const key = email?.trim().toLowerCase();
     if (!key) return undefined;
-    return s.accounts.find((a) => (a.email || a.username || "").trim().toLowerCase() === key)?.avatarColor;
+    return s.accounts.find((a) => (a.email || a.username || "").trim().toLowerCase() === key);
   });
+  const accountColor = account?.avatarColor;
+  const accountPicture = useAccountPicture(account, disableImages);
+  const [failedAccountPicture, setFailedAccountPicture] = useQuietState<string | null>(null);
   const { devMode } = useConfig();
   // Re-render when the config arrives: until then nothing outside is asked (#903).
   useNoThirdPartyTraffic();
@@ -291,7 +296,9 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   const showFavicon =
     !IS_LITE && senderFaviconsAllowed() && !disableFavicon && senderFavicons && faviconDomain && !PERSONAL_DOMAINS.has(faviconDomain) && !imgError && !domainFailed;
 
-  // Priority: contact photo > BIMI logo > plugin avatar (e.g. Gravatar) > custom avatar > profile picture > company favicon > initials
+  // Priority: contact photo > identity provider photo > BIMI logo > plugin avatar (e.g. Gravatar) > custom avatar > profile picture > company favicon > initials
+  // The user's own contact card photo stays first: it is the one they chose here.
+  const resolvedAccountPicture = accountPicture && accountPicture !== failedAccountPicture && avatarUrlAllowed(accountPicture) ? accountPicture : null;
   const customAvatar = devMode && email && sampleAvatarsAllowed() ? CUSTOM_AVATARS[email.toLowerCase()] : null;
   // Gravatar and the like are outside hosts: initials instead in the no-third-party mode.
   const pluginAvatar = !pluginAvatarUrl || pluginAvatarUrl === failedPluginAvatar || !avatarUrlAllowed(pluginAvatarUrl) ? null : pluginAvatarUrl;
@@ -301,7 +308,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   const showBrand =
     !IS_LITE && senderFaviconsAllowed() && senderFavicons && !!brandDomain && domain === brandDomain && brandDomain !== failedBrand && !failedBrandDomains.has(brandDomain);
   const brandSrc = showBrand ? withBasePath(`/api/bimi?domain=${encodeURIComponent(brandDomain!)}${faviconRefreshedAt ? `&v=${faviconRefreshedAt}` : ""}`) : null;
-  const photoSrc = resolvedContactPhoto || brandSrc || pluginAvatar || customAvatar || profilePic || null;
+  const photoSrc = resolvedContactPhoto || resolvedAccountPicture || brandSrc || pluginAvatar || customAvatar || profilePic || null;
   const faviconSrc = !imgError && !domainFailed && showFavicon ? withBasePath(`/api/favicon?domain=${encodeURIComponent(faviconDomain!)}${faviconRefreshedAt ? `&v=${faviconRefreshedAt}` : ""}`) : null;
   const imgSrc = disableImages ? null : (photoSrc || faviconSrc);
   const isFavicon = imgSrc !== null && imgSrc === faviconSrc;
@@ -310,6 +317,10 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   const handleImgError = useCallback(() => {
     if (resolvedContactPhoto && imgSrc === resolvedContactPhoto) {
       setFailedContactPhoto(resolvedContactPhoto);
+      return;
+    }
+    if (resolvedAccountPicture && imgSrc === resolvedAccountPicture) {
+      setFailedAccountPicture(resolvedAccountPicture);
       return;
     }
     if (brandSrc && brandDomain && imgSrc === brandSrc) {
@@ -327,7 +338,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
     if (faviconDomain && !resolvedContactPhoto && !pluginAvatar && !customAvatar && !profilePic) {
       failedFaviconDomains.add(faviconDomain);
     }
-  }, [imgSrc, pluginAvatar, faviconDomain, resolvedContactPhoto, brandSrc, brandDomain, customAvatar, profilePic, setFailedBrand, setImgError, setFailedPluginAvatar]);
+  }, [imgSrc, pluginAvatar, faviconDomain, resolvedContactPhoto, resolvedAccountPicture, brandSrc, brandDomain, customAvatar, profilePic, setFailedBrand, setImgError, setFailedPluginAvatar, setFailedAccountPicture]);
 
   const initialsBackground = fallbackColor ?? accountColor ?? avatarColor(name, email);
 
