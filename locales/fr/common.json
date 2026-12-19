@@ -1832,6 +1832,8 @@
   },
   "settings": {
     "title": "Paramètres",
+    "move_item_top": "Placer {name} en premier",
+    "move_item_bottom": "Placer {name} en dernier",
     "org_locked": "Défini par votre organisation",
     "back_to_mail": "Retour aux emails",
     "back_to_settings": "Retour aux paramètres",

@@ -1770,6 +1770,8 @@
   },
   "settings": {
     "title": "הגדרות",
+    "move_item_top": "הזזת {name} לראש הרשימה",
+    "move_item_bottom": "הזזת {name} לסוף הרשימה",
     "org_locked": "נקבע על ידי הארגון שלך",
     "back_to_mail": "חזרה לדואר",
     "back_to_settings": "חזרה להגדרות",

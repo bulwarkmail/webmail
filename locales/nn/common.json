@@ -1826,6 +1826,8 @@
   },
   "settings": {
     "title": "Innstillingar",
+    "move_item_top": "Flytt {name} øvst",
+    "move_item_bottom": "Flytt {name} nedst",
     "org_locked": "Sett av organisasjonen din",
     "back_to_mail": "Tilbake til e-post",
     "back_to_settings": "Tilbake til innstillingar",

@@ -1828,6 +1828,8 @@
   },
   "settings": {
     "title": "Instellingen",
+    "move_item_top": "{name} bovenaan zetten",
+    "move_item_bottom": "{name} onderaan zetten",
     "org_locked": "Ingesteld door je organisatie",
     "back_to_mail": "Terug naar mail",
     "back_to_settings": "Terug naar instellingen",

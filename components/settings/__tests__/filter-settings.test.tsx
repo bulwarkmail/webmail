@@ -283,6 +283,26 @@ describe('the redirect limit on the filters page', () => {
       expect(dialog.getByText('forward_limit')).toBeInTheDocument();
     });
   });
+
+  describe('a long list of rules (#2132)', () => {
+    const settings = useSettingsStore.getState();
+    // The raw editor is an advanced tool (settings-13).
+    beforeEach(() => useSettingsStore.setState({ showAdvancedSettings: true }));
+    afterEach(() => useSettingsStore.setState(settings, true));
+
+    it('has the Sieve editor above the rules, not below them', () => {
+      openSettings([vendor(), everyoneElse]);
+      const list = screen.getByRole('list', { name: 'rule_list' });
+      expect(screen.getByTestId('filter-raw-editor').compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('moves a rule to the bottom in one step and saves the new order', async () => {
+      openSettings([vendor(), rule('news', 'Newsletters', [{ type: 'discard' }], false), everyoneElse]);
+      const [vendorRow] = within(screen.getByRole('list', { name: 'rule_list' })).getAllByRole('listitem');
+      fireEvent.click(within(vendorRow).getByTestId('move-bottom'));
+      await waitFor(() => expect(useFilterStore.getState().rawScript).toMatch(/# Rule: Newsletters[\s\S]*# Rule: Everyone else[\s\S]*# Rule: Vendor reports/));
+    });
+  });
 });
 
 describe('plugin sections in the filters script', () => {

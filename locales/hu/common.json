@@ -1824,6 +1824,8 @@
   },
   "settings": {
     "title": "Beállítások",
+    "move_item_top": "{name} áthelyezése a lista elejére",
+    "move_item_bottom": "{name} áthelyezése a lista végére",
     "org_locked": "A szervezeted állította be",
     "back_to_mail": "Vissza a levelekhez",
     "back_to_settings": "Vissza a beállításokhoz",

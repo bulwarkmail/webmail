@@ -1825,6 +1825,8 @@
   },
   "settings": {
     "title": "Seaded",
+    "move_item_top": "Liiguta {name} kõige üles",
+    "move_item_bottom": "Liiguta {name} kõige alla",
     "org_locked": "Määratud sinu organisatsiooni poolt",
     "back_to_mail": "Tagasi postkasti",
     "back_to_settings": "Tagasi seadete juurde",

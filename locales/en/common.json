@@ -1830,6 +1830,8 @@
   },
   "settings": {
     "title": "Settings",
+    "move_item_top": "Move {name} to the top",
+    "move_item_bottom": "Move {name} to the bottom",
     "org_locked": "Set by your organisation",
     "back_to_mail": "Back to mail",
     "back_to_settings": "Back to settings",

@@ -1828,6 +1828,8 @@
   },
   "settings": {
     "title": "Configuració",
+    "move_item_top": "Mou {name} a dalt de tot",
+    "move_item_bottom": "Mou {name} a baix de tot",
     "org_locked": "Establert per la vostra organització",
     "back_to_mail": "Torna al correu",
     "back_to_settings": "Torna als paràmetres",

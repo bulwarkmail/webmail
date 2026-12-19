@@ -1830,6 +1830,8 @@
   },
   "settings": {
     "title": "Impostazioni",
+    "move_item_top": "Sposta {name} all'inizio",
+    "move_item_bottom": "Sposta {name} alla fine",
     "org_locked": "Impostato dalla tua organizzazione",
     "back_to_mail": "Torna alla posta",
     "back_to_settings": "Torna alle impostazioni",
