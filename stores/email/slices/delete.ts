@@ -24,7 +24,7 @@ import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 interface DeleteTarget {
   isTarget: (email: Email) => boolean;
   row: Email | undefined;
-  email: Pick<Email, 'id' | 'keywords' | 'mailboxIds'>;
+  email: Pick<Email, 'id' | 'threadId' | 'keywords' | 'mailboxIds' | 'sourceAccountId' | 'sourceClientAccountId'>;
   client: IJMAPClient;
   mailboxes: Mailbox[];
   accountId: string | undefined;
@@ -39,7 +39,14 @@ async function sourceDeleteTarget(source: EmailActionSource, emailId: string): P
   const context = resolveSourceActionContext(source, emailId);
   const mailboxes = await sourceActionFolders(context);
   const message = source.email ?? context.row;
-  const email = { id: emailId, keywords: message?.keywords ?? {}, mailboxIds: message?.mailboxIds ?? {} };
+  const email = {
+    id: emailId,
+    threadId: message?.threadId ?? `#${emailId}`,
+    keywords: message?.keywords ?? {},
+    mailboxIds: message?.mailboxIds ?? {},
+    sourceClientAccountId: source.clientAccountId,
+    sourceAccountId: source.accountId ?? message?.sourceAccountId,
+  };
   return {
     isTarget: context.isTarget, row: context.row, email, client: context.client, mailboxes, accountId: context.accountId,
     currentMailbox: mailboxes.find(mb => inAccountFolder(email, mb)), matcherFor: context.matcherFor,
@@ -380,16 +387,25 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
           : folderToLeave(email, mailboxes, currentLeaveView(), () => false);
         if (leave) {
           await effectiveClient.removeEmailsFromMailbox([emailId], jmapIdOf(leave), accountId);
-          setHere((state) => ({
-            ...withoutRows(state, target.isTarget),
-            // Out of that folder's counters only; its other folder keeps it.
-            // An unstamped row's counters are in the browsed login's list.
-            ...(target.row ? (() => {
-              const row = target.row!;
-              const adjust = (mb: Mailbox) => (mb.id === leave.id ? countOut(mb, [row], knownMessages(state).filter(e => !target.isTarget(e))) : mb);
-              return row.sourceClientAccountId ? applyMailboxCounterUpdate(state, row, adjust) : patchViewedFolders(state, state.viewingAccountId, adjust);
-            })() : {}),
-          }));
+          setHere((state) => {
+            const matches = target.matcherFor ? target.matcherFor(state) : target.isTarget;
+            // With a source (Pro tab, conversation message menu), `target.email` carries
+            // the message's fresh mailboxIds and login even when the list does not hold it (#2174).
+            const counted = source ? target.email : target.row;
+            const counterPatch = counted
+              ? (() => {
+                  const adjust = (mb: Mailbox) => (
+                    mb.id === leave.id || (!!leave.originalId && mb.originalId === leave.originalId && mb.accountId === leave.accountId)
+                      ? countOut(mb, [counted], knownMessages(state).filter(e => !matches(e)))
+                      : mb
+                  );
+                  return counted.sourceClientAccountId
+                    ? applyMailboxCounterUpdate(state, counted, adjust)
+                    : patchViewedFolders(state, state.viewingAccountId, adjust);
+                })()
+              : {};
+            return { ...withoutRows(state, matches), ...counterPatch };
+          });
           void emailHooks.onAfterEmailDelete.emit({ emailIds: [emailId], permanent: false });
           return true;
         }

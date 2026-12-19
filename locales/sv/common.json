@@ -1185,7 +1185,16 @@
     "delete_conversation_forever_title": "Ta bort den här konversationen permanent?",
     "delete_conversation_forever_message": "{count, plural, one {Det går inte att få tillbaka dess meddelande.} other {Det går inte att få tillbaka dess # meddelanden.}}",
     "delete_mixed_message": "{forever, plural, one {# meddelande tas bort permanent} other {# meddelanden tas bort permanent}}, {trash, plural, other {# flyttas till papperskorgen}}.",
-    "leave_line": "{count, plural, one {Det lämnar {folder} och stannar i sin andra mapp.} other {# meddelanden lämnar {folder} och stannar i sina andra mappar.}}"
+    "leave_line": "{count, plural, one {Det lämnar {folder} och stannar i sin andra mapp.} other {# meddelanden lämnar {folder} och stannar i sina andra mappar.}}",
+    "leave_title": "Ta bort från {folder}?",
+    "remove": "Ta bort",
+    "delete_conversations_title": "{count, plural, one {Ta bort den här konversationen?} other {Ta bort # konversationer?}}",
+    "delete_conversations_message": "{count, plural, one {Dess meddelanden flyttas till papperskorgen.} other {Deras meddelanden flyttas till papperskorgen.}}",
+    "delete_conversations_confirm_message": "Är du säker på att du vill ta bort {count, plural, one {1 konversation} other {# konversationer}}?",
+    "delete_conversations_forever_title": "{count, plural, one {Ta bort den här konversationen permanent?} other {Ta bort de här # konversationerna permanent?}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {# meddelande tas bort permanent} other {# meddelanden tas bort permanent}}, {leave, plural, one {# lämnar {folder} och stannar i sin andra mapp} other {# lämnar {folder} och stannar i sina andra mappar}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {# meddelande flyttas till papperskorgen} other {# meddelanden flyttas till papperskorgen}}, {leave, plural, one {# lämnar {folder} och stannar i sin andra mapp} other {# lämnar {folder} och stannar i sina andra mappar}}.",
+    "delete_mixed_all": "{forever, plural, one {# meddelande tas bort permanent} other {# meddelanden tas bort permanent}}, {trash, plural, other {# till papperskorgen}}, {leave, plural, one {# lämnar {folder} och stannar i sin andra mapp} other {# lämnar {folder} och stannar i sina andra mappar}}."
   },
   "external_mail": {
     "sender_label": "Extern",
@@ -1684,7 +1693,10 @@
     "emails_marked_unread": "{count, plural, one {# e-postmeddelande markerat som oläst} other {# e-postmeddelanden markerade som olästa}}",
     "tag_removed": "Etiketten togs bort",
     "tag_removed_count": "{count, plural, one {Etiketten togs bort från # e-postmeddelande} other {Etiketten togs bort från # e-postmeddelanden}}",
-    "new_mail_count": "{count, plural, one {# nytt meddelande} other {# nya meddelanden}}"
+    "new_mail_count": "{count, plural, one {# nytt meddelande} other {# nya meddelanden}}",
+    "deleted_mixed_forever_leave": "{forever, plural, one {# meddelande borttaget permanent} other {# meddelanden borttagna permanent}}, {leave, plural, other {# borttagna från {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# meddelande flyttat till papperskorgen} other {# meddelanden flyttade till papperskorgen}}, {leave, plural, other {# borttagna från {folder}}}",
+    "deleted_mixed_all": "{forever, plural, one {# meddelande borttaget permanent} other {# meddelanden borttagna permanent}}, {trash, plural, other {# till papperskorgen}}, {leave, plural, other {# borttagna från {folder}}}"
   },
   "org_notice": {
     "label": "Meddelande",
@@ -1979,7 +1991,7 @@
       },
       "sidebar_account_switcher": {
         "label": "Kontoväxlare högst upp i sidofältet"
-      },
+      },
       "show_rail_account_list": {
         "label": "Visa kontots avatarer i navigeringsraden",
         "description": "Visa enskilda kontocirklar längst ner i navigeringsraden för snabbt byte, med en utloggningsknapp nedanför."

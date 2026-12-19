@@ -398,7 +398,7 @@ describe('delete by message folder', () => {
   // notifications.removed_from_folder further down won) draws as its path.
   describe.each(['en', 'de'])('what the question and the toast say about a message leaving the Trash (%s)', (locale) => {
     const both = (id: string) => ({ ...message(id, 'trash'), mailboxIds: { trash: true, inbox: true } } as Email);
-    const run = async (emails: Email[], oneConversation = false) => {
+    const run = async (emails: Email[], oneConversation = false, disableThreading = true) => {
       useToastStore.setState({ toasts: [] });
       useSettingsStore.setState({ confirmBulkDelete: true, confirmDelete: true } as never);
       view('trash', emails);
@@ -408,21 +408,24 @@ describe('delete by message folder', () => {
         locale, messages, namespace: namespace as never, onError: () => {},
         getMessageFallback: ({ namespace: ns, key }) => (ns ? `${ns}.${key}` : key),
       }) as unknown as (key: string, values?: Record<string, unknown>) => string;
-      const asked: { title: string; message: string }[] = [];
+      const asked: { title: string; message: string; confirmText?: string }[] = [];
       await deleteMessages({
-        client, disableThreading: true, oneConversation, undo: { undo: 'undo', undone: 'undone' } as never, t: make() as never, tRemove: make('remove_questions') as never,
+        client, disableThreading, oneConversation, undo: { undo: 'undo', done: 'done', undone: 'undone', failed: 'failed' } as never, t: make() as never, tRemove: make('remove_questions') as never,
         confirm: async (question) => { asked.push(question as never); return true; },
       });
       return { asked, toasts: useToastStore.getState().toasts, expect: make() };
     };
-    const isWords = (text: string | undefined) => !!text && !/\b(notifications|remove_questions)\./.test(text);
+    const isWords = (text: string | undefined) => !!text && !/\b(notifications|remove_questions|mail_p2_list)\./.test(text);
 
-    it('says it leaves the Trash and stays in its other folder, naming the Trash as the sidebar does', async () => {
+    it('says it leaves the Trash without calling the dialog "Delete", naming the Trash as the sidebar does (#2174)', async () => {
       const { asked, toasts, expect: t } = await run([both('a'), both('b')]);
       // The server names it "trash"; the sidebar shows the role's own name.
       const trash = t('sidebar.mailboxes.trash');
       expect(trash).not.toBe('trash');
-      expect(asked[0].message).toContain(t('remove_questions.leave_line', { count: 2, folder: trash }));
+      expect(asked[0].title).toBe(t('remove_questions.leave_title', { count: 2, folder: trash }));
+      expect(asked[0].title).not.toBe(t('remove_questions.delete_confirm_title'));
+      expect(asked[0].confirmText).toBe(t('remove_questions.remove', { count: 2 }));
+      expect(asked[0].message).toBe(t('remove_questions.leave_line', { count: 2, folder: trash }));
       const title = t('notifications.left_folder', { count: 2, folder: trash });
       expect(isWords(title)).toBe(true);
       expect(title).toContain(trash);
@@ -430,22 +433,96 @@ describe('delete by message folder', () => {
       expect(toasts.every((toast) => isWords(toast.title))).toBe(true);
     });
 
-    it('says both when some move to the Trash and some leave it', async () => {
+    it('says both cleanly when some move to the Trash and some leave it (#2174)', async () => {
       const { asked, toasts, expect: t } = await run([both('a'), message('c', 'inbox')]);
-      expect(asked[0].message).toContain(t('remove_questions.leave_line', { count: 1, folder: t('sidebar.mailboxes.trash') }));
-      const line = t('notifications.left_folder', { count: 1, folder: t('sidebar.mailboxes.trash') });
-      expect(isWords(line)).toBe(true);
-      expect(toasts.some((toast) => toast.message?.includes(line))).toBe(true);
+      const trash = t('sidebar.mailboxes.trash');
+      expect(asked[0].message).toBe(t('remove_questions.delete_mixed_trash_leave', { trash: 1, leave: 1, folder: trash }));
+      const toastTitle = t('notifications.deleted_mixed_trash_leave', { trash: 1, leave: 1, folder: trash });
+      expect(isWords(toastTitle)).toBe(true);
+      expect(toasts.map((toast) => toast.title)).toContain(toastTitle);
       expect(toasts.every((toast) => isWords(toast.title) && (toast.message === undefined || isWords(toast.message)))).toBe(true);
     });
 
-    // A conversation row whose messages all leave the Trash was asked "Its
-    // messages move to the trash." and then that they leave it.
-    it('asks about a conversation whose messages all leave the Trash as that only', async () => {
+    it('says all three parts cleanly for a mixed batch of destroyed, moved, and leaving messages (#2174)', async () => {
+      const { asked, toasts, expect: t } = await run([message('gone', 'trash'), both('a'), message('c', 'inbox')]);
+      const trash = t('sidebar.mailboxes.trash');
+      expect(asked[0].message).toBe(t('remove_questions.delete_mixed_all', { forever: 1, trash: 1, leave: 1, folder: trash }));
+      const toastTitle = t('notifications.deleted_mixed_all', { forever: 1, trash: 1, leave: 1, folder: trash });
+      expect(isWords(toastTitle)).toBe(true);
+      expect(toasts.map((toast) => toast.title)).toContain(toastTitle);
+    });
+
+    it('says both parts cleanly when some are destroyed and some leave Trash (#2174)', async () => {
+      const { asked, toasts, expect: t } = await run([message('gone', 'trash'), both('a')]);
+      const trash = t('sidebar.mailboxes.trash');
+      expect(asked[0].message).toBe(t('remove_questions.delete_mixed_forever_leave', { forever: 1, leave: 1, folder: trash }));
+      const toastTitle = t('notifications.deleted_mixed_forever_leave', { forever: 1, leave: 1, folder: trash });
+      expect(isWords(toastTitle)).toBe(true);
+      expect(toasts.map((toast) => toast.title)).toContain(toastTitle);
+    });
+
+    // A conversation row whose messages all leave the Trash uses a non-"Delete" title too (#2174).
+    it('asks about a conversation whose messages all leave the Trash as that only, without "Delete" title (#2174)', async () => {
       const { asked, expect: t } = await run([{ ...both('a'), threadId: 'tc' } as Email, { ...both('b'), threadId: 'tc' } as Email], true);
-      expect(asked[0].message).toBe(t('remove_questions.leave_line', { count: 2, folder: t('sidebar.mailboxes.trash') }));
+      const trash = t('sidebar.mailboxes.trash');
+      expect(asked[0].title).toBe(t('remove_questions.leave_title', { count: 1, folder: trash }));
+      expect(asked[0].confirmText).toBe(t('remove_questions.remove', { count: 1 }));
+      expect(asked[0].message).toBe(t('remove_questions.leave_line', { count: 2, folder: trash }));
       expect(asked[0].message).not.toContain(t('remove_questions.delete_conversation_message', { count: 1 }));
     });
+
+    // Ticked rows in conversation mode: question and toast both count conversations (#2174).
+    it('counts conversations in both the question and the toast for ticked conversation rows (#2174)', async () => {
+      const { asked, toasts, expect: t } = await run([
+        { ...message('a1', 'inbox'), threadId: 't1' } as Email,
+        { ...message('a2', 'inbox'), threadId: 't1' } as Email,
+        { ...message('b1', 'inbox'), threadId: 't2' } as Email,
+      ], false, false);
+      expect(asked[0].title).toBe(t('remove_questions.delete_conversations_title', { count: 2 }));
+      expect(asked[0].message).toBe(t('remove_questions.delete_conversations_confirm_message', { count: 2 }));
+      expect(toasts.map((toast) => toast.title)).toContain(t('mail_p2_list.conversations_to_trash', { count: 2 }));
+    });
+  });
+
+  // #2174: leaving Trash from a Pro tab (message not listed in state.emails) updates folder counters immediately.
+  it('updates folder counters immediately when a message leaves Trash via source (Pro tab) (#2174)', async () => {
+    const trash: Mailbox = { ...FOLDERS.find((f) => f.id === 'trash')!, totalEmails: 5, unreadEmails: 2, totalThreads: 5, unreadThreads: 2 };
+    const inbox: Mailbox = { ...FOLDERS.find((f) => f.id === 'inbox')!, totalEmails: 10, unreadEmails: 1, totalThreads: 10, unreadThreads: 1 };
+    const proMessage = {
+      ...message('pro-1', 'trash'),
+      mailboxIds: { trash: true, inbox: true },
+      keywords: {},
+    } as Email;
+    useAuthStore.setState({
+      client,
+      activeAccountId: 'login-1',
+      getClientForAccount: (id: string) => (id === 'login-1' ? client : undefined),
+    } as never);
+    useEmailStore.setState({
+      emails: [],
+      mailboxes: [inbox, trash],
+      accountMailboxes: {},
+      viewingAccountId: null,
+      selectedMailbox: 'trash',
+      selectedEmailKeys: new Set(),
+      isUnifiedView: false,
+      unifiedRole: null,
+      searchQuery: '',
+      searchFilters: { ...DEFAULT_SEARCH_FILTERS },
+      searchMailboxId: '',
+    } as never);
+
+    expect(await useEmailStore.getState().deleteEmail(client, 'pro-1', false, 'pro-1', {
+      clientAccountId: 'login-1',
+      email: proMessage,
+    })).toBe(true);
+    expect(sets.some((s) => (s.update?.['pro-1'] as Record<string, unknown> | undefined)?.['mailboxIds/trash'] === null)).toBe(true);
+    const updatedTrash = useEmailStore.getState().mailboxes.find((m) => m.id === 'trash')!;
+    const updatedInbox = useEmailStore.getState().mailboxes.find((m) => m.id === 'inbox')!;
+    expect(updatedTrash.totalEmails).toBe(4);
+    expect(updatedTrash.unreadEmails).toBe(1);
+    expect(updatedInbox.totalEmails).toBe(10);
+    expect(updatedInbox.unreadEmails).toBe(1);
   });
 
   describe('a delete that destroys some and moves others', () => {

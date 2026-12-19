@@ -1185,7 +1185,16 @@
     "delete_conversation_forever_title": "Neatgriezeniski dzēst šo saraksti?",
     "delete_conversation_forever_message": "{count, plural, zero {Tās # vēstules vairs nevarēs atgūt.} one {Tās # vēstuli vairs nevarēs atgūt.} other {Tās # vēstules vairs nevarēs atgūt.}}",
     "delete_mixed_message": "{forever, plural, zero {# vēstules tiks neatgriezeniski dzēstas} one {# vēstule tiks neatgriezeniski dzēsta} other {# vēstules tiks neatgriezeniski dzēstas}}, {trash, plural, zero {# tiks pārvietotas uz atkritni} one {# tiks pārvietota uz atkritni} other {# tiks pārvietotas uz atkritni}}.",
-    "leave_line": "{count, plural, zero {# vēstules atstāj {folder} un paliek savās citās mapēs.} one {Tā atstāj {folder} un paliek savā otrā mapē.} other {# vēstules atstāj {folder} un paliek savās citās mapēs.}}"
+    "leave_line": "{count, plural, zero {# vēstules atstāj {folder} un paliek savās citās mapēs.} one {Tā atstāj {folder} un paliek savā otrā mapē.} other {# vēstules atstāj {folder} un paliek savās citās mapēs.}}",
+    "leave_title": "Noņemt no {folder}?",
+    "remove": "Noņemt",
+    "delete_conversations_title": "{count, plural, one {Dzēst šo sarunu?} other {Dzēst # sarunas?}}",
+    "delete_conversations_message": "{count, plural, one {Tās ziņojumi tiks pārvietoti uz miskasti.} other {To ziņojumi tiks pārvietoti uz miskasti.}}",
+    "delete_conversations_confirm_message": "Vai tiešām vēlaties dzēst {count, plural, one {1 sarunu} other {# sarunas}}?",
+    "delete_conversations_forever_title": "{count, plural, one {Dzēst šo sarunu neatgriezeniski?} other {Dzēst šīs # sarunas neatgriezeniski?}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {# ziņojums tiks dzēsts neatgriezeniski} other {# ziņojumi tiks dzēsti neatgriezeniski}}, {leave, plural, one {# tiks noņemts no {folder} un paliks citā mapē} other {# tiks noņemti no {folder} un paliks citās mapēs}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {# ziņojums tiks pārvietots uz miskasti} other {# ziņojumi tiks pārvietoti uz miskasti}}, {leave, plural, one {# tiks noņemts no {folder} un paliks citā mapē} other {# tiks noņemti no {folder} un paliks citās mapēs}}.",
+    "delete_mixed_all": "{forever, plural, one {# ziņojums tiks dzēsts neatgriezeniski} other {# ziņojumi tiks dzēsti neatgriezeniski}}, {trash, plural, other {# uz miskasti}}, {leave, plural, one {# tiks noņemts no {folder} un paliks citā mapē} other {# tiks noņemti no {folder} un paliks citās mapēs}}."
   },
   "external_mail": {
     "sender_label": "Ārējs",
@@ -1391,7 +1400,16 @@
       "back": "Atpakaļ pie rediģēšanas"
     },
     "placeholder_words": {
-      "before": ["jūsu", "tavs", "tava", "ievadiet", "ierakstiet", "ievietojiet", "pievienojiet", "norādiet"],
+      "before": [
+        "jūsu",
+        "tavs",
+        "tava",
+        "ievadiet",
+        "ierakstiet",
+        "ievietojiet",
+        "pievienojiet",
+        "norādiet"
+      ],
       "after": [],
       "unfinished": []
     },
@@ -1669,7 +1687,10 @@
     "emails_marked_unread": "{count, plural, zero {# vēstules atzīmētas kā neizlasītas} one {# vēstule atzīmēta kā neizlasīta} other {# vēstules atzīmētas kā neizlasītas}}",
     "tag_removed": "Tags noņemts",
     "tag_removed_count": "{count, plural, zero {Tags noņemts # vēstulēm} one {Tags noņemts # vēstulei} other {Tags noņemts # vēstulēm}}",
-    "new_mail_count": "{count, plural, zero {# jaunas vēstules} one {# jauna vēstule} other {# jaunas vēstules}}"
+    "new_mail_count": "{count, plural, zero {# jaunas vēstules} one {# jauna vēstule} other {# jaunas vēstules}}",
+    "deleted_mixed_forever_leave": "{forever, plural, one {# ziņojums dzēsts neatgriezeniski} other {# ziņojumi dzēsti neatgriezeniski}}, {leave, plural, other {# noņemti no {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# ziņojums pārvietots uz miskasti} other {# ziņojumi pārvietoti uz miskasti}}, {leave, plural, other {# noņemti no {folder}}}",
+    "deleted_mixed_all": "{forever, plural, one {# ziņojums dzēsts neatgriezeniski} other {# ziņojumi dzēsti neatgriezeniski}}, {trash, plural, other {# uz miskasti}}, {leave, plural, other {# noņemti no {folder}}}"
   },
   "org_notice": {
     "label": "Paziņojums",
@@ -1961,7 +1982,7 @@
       },
       "sidebar_account_switcher": {
         "label": "Kontu pārslēdzējs sānu joslas augšpusē"
-      },
+      },
       "show_rail_account_list": {
         "label": "Rādīt kontu avatarus navigācijas joslā",
         "description": "Rādīt kontu apļus navigācijas joslas apakšā ātrai pārslēgšanai."
@@ -2115,17 +2136,17 @@
         "relax": "Relaksējošs"
       },
       "push_all": {
-          "title": "All accounts",
-          "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-          "select_all": "Select every connected account",
-          "state_on": "notifications on",
-          "state_off": "notifications off",
-          "enable_selected": "Enable for selected",
-          "disable_selected": "Disable for selected",
-          "result_enabled": "Notifications enabled for {count} accounts.",
-          "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
-          "result_disabled": "Notifications disabled for {count} accounts."
-        },
+        "title": "All accounts",
+        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
+        "select_all": "Select every connected account",
+        "state_on": "notifications on",
+        "state_off": "notifications off",
+        "enable_selected": "Enable for selected",
+        "disable_selected": "Disable for selected",
+        "result_enabled": "Notifications enabled for {count} accounts.",
+        "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
+        "result_disabled": "Notifications disabled for {count} accounts."
+      },
       "sound_selection": {
         "title": "Skaņa",
         "description": "Izvēlieties skaņu paziņojumiem",
@@ -2251,14 +2272,14 @@
         "unread_first": "Vispirms nelasītie"
       },
       "unread_section_size": {
-        "label": "Rādītās nelasītās vēstules",
-        "description": "Cik jaunāko nelasīto vēstuļu rāda sadaļa “Vispirms nelasītie”",
         "5": "5 vēstules",
         "10": "10 vēstules",
         "15": "15 vēstules",
         "20": "20 vēstules",
         "25": "25 vēstules",
-        "50": "50 vēstules"
+        "50": "50 vēstules",
+        "label": "Rādītās nelasītās vēstules",
+        "description": "Cik jaunāko nelasīto vēstuļu rāda sadaļa “Vispirms nelasītie”"
       },
       "clear_search_on_folder_change": {
         "label": "Notīrīt meklēšanu, mainot mapi",
@@ -4306,7 +4327,7 @@
       "manage": "Pārvaldīt noteikumus",
       "senders_count": "{count, plural, zero {# sūtītājiem} one {# sūtītāja} other {# sūtītājiem}}",
       "cross_account": "Izvēlieties vēstules no viena konta",
-      "opaque_hint": "Jūsu filtri ir rediģēti manuāli. Atveriet filtru iestatījumus",
+      "opaque_hint": "Jūsu filtri ir rediģēti manuāli. Atveriet filtru iestatījumus",
       "loading": "Ielādē kārtulas…",
       "load_failed": "Neizdevās ielādēt kārtulas",
       "none": "Vēl nav kārtulu",

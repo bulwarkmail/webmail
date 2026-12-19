@@ -1185,7 +1185,16 @@
     "delete_conversation_forever_title": "Οριστική διαγραφή αυτής της συνομιλίας;",
     "delete_conversation_forever_message": "{count, plural, one {Δεν μπορείτε να ανακτήσετε το μήνυμά της.} other {Δεν μπορείτε να ανακτήσετε τα # μηνύματά της.}}",
     "delete_mixed_message": "{forever, plural, one {# μήνυμα θα διαγραφεί οριστικά} other {# μηνύματα θα διαγραφούν οριστικά}}, {trash, plural, one {# θα μετακινηθεί στον Κάδο} other {# θα μετακινηθούν στον Κάδο}}.",
-    "leave_line": "{count, plural, one {Φεύγει από {folder} και μένει στον άλλο φάκελό του.} other {# μηνύματα φεύγουν από {folder} και μένουν στους άλλους φακέλους τους.}}"
+    "leave_line": "{count, plural, one {Φεύγει από {folder} και μένει στον άλλο φάκελό του.} other {# μηνύματα φεύγουν από {folder} και μένουν στους άλλους φακέλους τους.}}",
+    "leave_title": "Αφαίρεση από {folder};",
+    "remove": "Αφαίρεση",
+    "delete_conversations_title": "{count, plural, one {Διαγραφή αυτής της συνομιλίας;} other {Διαγραφή # συνομιλιών;}}",
+    "delete_conversations_message": "{count, plural, one {Τα μηνύματά της θα μετακινηθούν στον κάδο.} other {Τα μηνύματά τους θα μετακινηθούν στον κάδο.}}",
+    "delete_conversations_confirm_message": "Είστε βέβαιοι ότι θέλετε να διαγράψετε {count, plural, one {1 συνομιλία} other {# συνομιλίες}};",
+    "delete_conversations_forever_title": "{count, plural, one {Οριστική διαγραφή αυτής της συνομιλίας;} other {Οριστική διαγραφή # συνομιλιών;}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {# μήνυμα θα διαγραφεί οριστικά} other {# μηνύματα θα διαγραφούν οριστικά}}, {leave, plural, one {# αφαιρείται από {folder} και παραμένει στον άλλο φάκελο} other {# αφαιρούνται από {folder} και παραμένουν στους άλλους φακέλους}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {# μήνυμα θα μετακινηθεί στον κάδο} other {# μηνύματα θα μετακινηθούν στον κάδο}}, {leave, plural, one {# αφαιρείται από {folder} και παραμένει στον άλλο φάκελο} other {# αφαιρούνται από {folder} και παραμένουν στους άλλους φακέλους}}.",
+    "delete_mixed_all": "{forever, plural, one {# μήνυμα θα διαγραφεί οριστικά} other {# μηνύματα θα διαγραφούν οριστικά}}, {trash, plural, other {# στον κάδο}}, {leave, plural, one {# αφαιρείται από {folder} και παραμένει στον άλλο φάκελο} other {# αφαιρούνται από {folder} και παραμένουν στους άλλους φακέλους}}."
   },
   "external_mail": {
     "sender_label": "Εξωτερικός",
@@ -1681,7 +1690,10 @@
     "emails_marked_unread": "{count, plural, one {# μήνυμα σημάνθηκε ως μη αναγνωσμένο} other {# μηνύματα σημάνθηκαν ως μη αναγνωσμένα}}",
     "tag_removed": "Η ετικέτα αφαιρέθηκε",
     "tag_removed_count": "{count, plural, one {Η ετικέτα αφαιρέθηκε από # μήνυμα} other {Η ετικέτα αφαιρέθηκε από # μηνύματα}}",
-    "new_mail_count": "{count, plural, one {# νέο μήνυμα} other {# νέα μηνύματα}}"
+    "new_mail_count": "{count, plural, one {# νέο μήνυμα} other {# νέα μηνύματα}}",
+    "deleted_mixed_forever_leave": "{forever, plural, one {# μήνυμα διαγράφηκε οριστικά} other {# μηνύματα διαγράφηκαν οριστικά}}, {leave, plural, other {# αφαιρέθηκαν από {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# μήνυμα μετακινήθηκε στον κάδο} other {# μηνύματα μετακινήθηκαν στον κάδο}}, {leave, plural, other {# αφαιρέθηκαν από {folder}}}",
+    "deleted_mixed_all": "{forever, plural, one {# μήνυμα διαγράφηκε οριστικά} other {# μηνύματα διαγράφηκαν οριστικά}}, {trash, plural, other {# στον κάδο}}, {leave, plural, other {# αφαιρέθηκαν από {folder}}}"
   },
   "org_notice": {
     "label": "Ανακοίνωση",
@@ -2266,14 +2278,14 @@
         "unread_first": "Μη αναγνωσμένα πρώτα"
       },
       "unread_section_size": {
-        "label": "Εμφανιζόμενα μη αναγνωσμένα",
-        "description": "Πόσα από τα νεότερα μη αναγνωσμένα μηνύματά σας εμφανίζει η ενότητα Μη αναγνωσμένα πρώτα",
         "5": "5 μηνύματα",
         "10": "10 μηνύματα",
         "15": "15 μηνύματα",
         "20": "20 μηνύματα",
         "25": "25 μηνύματα",
-        "50": "50 μηνύματα"
+        "50": "50 μηνύματα",
+        "label": "Εμφανιζόμενα μη αναγνωσμένα",
+        "description": "Πόσα από τα νεότερα μη αναγνωσμένα μηνύματά σας εμφανίζει η ενότητα Μη αναγνωσμένα πρώτα"
       },
       "clear_search_on_folder_change": {
         "label": "Εκκαθάριση αναζήτησης κατά την εναλλαγή φακέλων",

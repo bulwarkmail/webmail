@@ -1185,7 +1185,16 @@
     "delete_conversation_forever_title": "Xóa vĩnh viễn cuộc trò chuyện này?",
     "delete_conversation_forever_message": "{count, plural, other {Bạn sẽ không lấy lại được # thư trong đó.}}",
     "delete_mixed_message": "{forever, plural, other {# thư sẽ bị xóa vĩnh viễn}}, {trash, plural, other {# thư sẽ được chuyển vào Thùng rác}}.",
-    "leave_line": "{count, plural, other {# thư rời khỏi {folder} và vẫn ở trong thư mục còn lại.}}"
+    "leave_line": "{count, plural, other {# thư rời khỏi {folder} và vẫn ở trong thư mục còn lại.}}",
+    "leave_title": "Gỡ khỏi {folder}?",
+    "remove": "Gỡ",
+    "delete_conversations_title": "{count, plural, one {Xóa cuộc trò chuyện này?} other {Xóa # cuộc trò chuyện?}}",
+    "delete_conversations_message": "{count, plural, one {Các thư trong đó sẽ chuyển vào thùng rác.} other {Các thư trong đó sẽ chuyển vào thùng rác.}}",
+    "delete_conversations_confirm_message": "Bạn có chắc chắn muốn xóa {count, plural, one {1 cuộc trò chuyện} other {# cuộc trò chuyện}} không?",
+    "delete_conversations_forever_title": "{count, plural, one {Xóa vĩnh viễn cuộc trò chuyện này?} other {Xóa vĩnh viễn # cuộc trò chuyện này?}}",
+    "delete_mixed_forever_leave": "{forever, plural, other {# thư sẽ bị xóa vĩnh viễn}}, {leave, plural, other {# thư sẽ rời khỏi {folder} và ở lại thư mục khác}}.",
+    "delete_mixed_trash_leave": "{trash, plural, other {# thư sẽ chuyển vào thùng rác}}, {leave, plural, other {# thư sẽ rời khỏi {folder} và ở lại thư mục khác}}.",
+    "delete_mixed_all": "{forever, plural, other {# thư sẽ bị xóa vĩnh viễn}}, {trash, plural, other {# chuyển vào thùng rác}}, {leave, plural, other {# thư sẽ rời khỏi {folder} và ở lại thư mục khác}}."
   },
   "external_mail": {
     "sender_label": "Bên ngoài",
@@ -1681,7 +1690,10 @@
     "emails_marked_unread": "{count, plural, one {# email được đánh dấu là chưa đọc} other {# email được đánh dấu là chưa đọc}}",
     "tag_removed": "Đã xóa thẻ",
     "tag_removed_count": "{count, plural, one {Đã xóa thẻ khỏi # email} other {Đã xóa thẻ khỏi # email}}",
-    "new_mail_count": "{count, plural, one {# thư mới} other {# thư mới}}"
+    "new_mail_count": "{count, plural, one {# thư mới} other {# thư mới}}",
+    "deleted_mixed_forever_leave": "{forever, plural, other {Đã xóa vĩnh viễn # thư}}, {leave, plural, other {đã gỡ # thư khỏi {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, other {Đã chuyển # thư vào thùng rác}}, {leave, plural, other {đã gỡ # thư khỏi {folder}}}",
+    "deleted_mixed_all": "{forever, plural, other {Đã xóa vĩnh viễn # thư}}, {trash, plural, other {chuyển # vào thùng rác}}, {leave, plural, other {đã gỡ # thư khỏi {folder}}}"
   },
   "org_notice": {
     "label": "Thông báo",
@@ -2266,14 +2278,14 @@
         "unread_first": "Chưa đọc trước"
       },
       "unread_section_size": {
-        "label": "Số thư chưa đọc hiển thị",
-        "description": "Số thư chưa đọc mới nhất hiển thị trong mục Chưa đọc trước",
         "5": "5 thư",
         "10": "10 thư",
         "15": "15 thư",
         "20": "20 thư",
         "25": "25 thư",
-        "50": "50 thư"
+        "50": "50 thư",
+        "label": "Số thư chưa đọc hiển thị",
+        "description": "Số thư chưa đọc mới nhất hiển thị trong mục Chưa đọc trước"
       },
       "clear_search_on_folder_change": {
         "label": "Xóa tìm kiếm khi chuyển thư mục",

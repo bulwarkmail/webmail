@@ -708,7 +708,7 @@ export interface EmailActionSource {
   /** The JMAP account; undefined: the login's own. */
   accountId?: string;
   /** The message as the caller holds it: its flags and folders when no list row is the same message. */
-  email?: Pick<Email, 'keywords' | 'mailboxIds'>;
+  email?: Pick<Email, 'keywords' | 'mailboxIds'> & Partial<Pick<Email, 'threadId' | 'sourceAccountId'>>;
   /**
    * Act only when a list row is this message: a host that writes the message
    * itself (a Pro folder tab) keeps that row in step this way.

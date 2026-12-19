@@ -136,15 +136,16 @@ export interface LeaveView {
 }
 
 /** The view on screen now (LeaveView). */
-export function currentLeaveView(): LeaveView {
-  const state = emailState();
+export function currentLeaveView(
+  state: Partial<Pick<EmailStore, 'selectedMailbox' | 'isUnifiedView' | 'unifiedRole' | 'searchQuery' | 'searchFilters' | 'searchMailboxId' | 'selectedKeyword' | 'crossView'>> = emailState(),
+): LeaveView {
   // In a search across all folders (or a tag / cross-account view) no single
   // folder is on screen: whatever folder was browsed before the search must
   // not change how Delete behaves (#2175).
   const searching = !!state.searchQuery?.trim()
     || (!!state.searchFilters && !isFilterEmpty({ ...DEFAULT_SEARCH_FILTERS, ...state.searchFilters }));
   if (searching) {
-    if (isAllFoldersSearchScope(state.searchMailboxId)) {
+    if (isAllFoldersSearchScope(state.searchMailboxId ?? '')) {
       return { selectedMailbox: null, unifiedRole: null };
     }
     return { selectedMailbox: state.searchMailboxId, unifiedRole: null };

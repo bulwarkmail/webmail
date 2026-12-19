@@ -1185,7 +1185,16 @@
     "delete_conversation_forever_title": "이 대화를 영구 삭제할까요?",
     "delete_conversation_forever_message": "{count, plural, other {대화의 메시지 #개를 되돌릴 수 없습니다.}}",
     "delete_mixed_message": "{forever, plural, other {메시지 #개는 영구 삭제되고}} {trash, plural, other {#개는 휴지통으로 이동해요}}.",
-    "leave_line": "{count, plural, other {메시지 #개가 {folder}에서 빠지고 다른 폴더에 남아요.}}"
+    "leave_line": "{count, plural, other {메시지 #개가 {folder}에서 빠지고 다른 폴더에 남아요.}}",
+    "leave_title": "{folder}에서 제거할까요?",
+    "remove": "제거",
+    "delete_conversations_title": "{count, plural, one {이 대화를 삭제할까요?} other {대화 #개를 삭제할까요?}}",
+    "delete_conversations_message": "{count, plural, one {포함된 메시지가 휴지통으로 이동합니다.} other {포함된 메시지가 휴지통으로 이동합니다.}}",
+    "delete_conversations_confirm_message": "{count, plural, one {대화 1개} other {대화 #개}}를 삭제할까요?",
+    "delete_conversations_forever_title": "{count, plural, one {이 대화를 영구 삭제할까요?} other {대화 #개를 영구 삭제할까요?}}",
+    "delete_mixed_forever_leave": "{forever, plural, other {#개는 영구 삭제되고}}, {leave, plural, other {#개는 {folder}에서 제거되어 다른 폴더에 남습니다}}.",
+    "delete_mixed_trash_leave": "{trash, plural, other {#개는 휴지통으로 이동하고}}, {leave, plural, other {#개는 {folder}에서 제거되어 다른 폴더에 남습니다}}.",
+    "delete_mixed_all": "{forever, plural, other {#개 영구 삭제}}, {trash, plural, other {#개 휴지통으로 이동}}, {leave, plural, other {#개는 {folder}에서 제거되어 다른 폴더에 남습니다}}."
   },
   "external_mail": {
     "sender_label": "외부",
@@ -1391,8 +1400,16 @@
       "back": "편집으로 돌아가기"
     },
     "placeholder_words": {
-      "before": ["귀하의", "당신의", "고객님의"],
-      "after": ["입력", "삽입", "추가"],
+      "before": [
+        "귀하의",
+        "당신의",
+        "고객님의"
+      ],
+      "after": [
+        "입력",
+        "삽입",
+        "추가"
+      ],
       "unfinished": []
     },
     "add_link": "링크 추가",
@@ -1669,7 +1686,10 @@
     "emails_marked_unread": "{count, plural, other {메일 #개를 읽지 않음으로 표시했어요}}",
     "tag_removed": "태그를 뺐어요",
     "tag_removed_count": "{count, plural, other {메일 #개에서 태그를 뺐어요}}",
-    "new_mail_count": "{count, plural, other {새 메시지 #개}}"
+    "new_mail_count": "{count, plural, other {새 메시지 #개}}",
+    "deleted_mixed_forever_leave": "{forever, plural, other {#개 영구 삭제}}, {leave, plural, other {#개 {folder}에서 제거}}",
+    "deleted_mixed_trash_leave": "{trash, plural, other {#개 휴지통으로 이동}}, {leave, plural, other {#개 {folder}에서 제거}}",
+    "deleted_mixed_all": "{forever, plural, other {#개 영구 삭제}}, {trash, plural, other {#개 휴지통으로 이동}}, {leave, plural, other {#개 {folder}에서 제거}}"
   },
   "org_notice": {
     "label": "공지",
@@ -1961,7 +1981,7 @@
       },
       "sidebar_account_switcher": {
         "label": "사이드바 상단의 계정 전환기"
-      },
+      },
       "show_rail_account_list": {
         "label": "내비게이션 바에 계정 아바타 표시",
         "description": "내비게이션 바 아래에 계정 프로필을 표시해서 빠르게 전환할 수 있어요."
@@ -2115,17 +2135,17 @@
         "relax": "차분하게"
       },
       "push_all": {
-          "title": "All accounts",
-          "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-          "select_all": "Select every connected account",
-          "state_on": "notifications on",
-          "state_off": "notifications off",
-          "enable_selected": "Enable for selected",
-          "disable_selected": "Disable for selected",
-          "result_enabled": "Notifications enabled for {count} accounts.",
-          "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
-          "result_disabled": "Notifications disabled for {count} accounts."
-        },
+        "title": "All accounts",
+        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
+        "select_all": "Select every connected account",
+        "state_on": "notifications on",
+        "state_off": "notifications off",
+        "enable_selected": "Enable for selected",
+        "disable_selected": "Disable for selected",
+        "result_enabled": "Notifications enabled for {count} accounts.",
+        "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
+        "result_disabled": "Notifications disabled for {count} accounts."
+      },
       "sound_selection": {
         "title": "소리",
         "description": "알림이 올 때 재생할 소리를 선택해 주세요",
@@ -2251,14 +2271,14 @@
         "unread_first": "읽지 않은 메일 먼저"
       },
       "unread_section_size": {
-        "label": "표시할 읽지 않은 메일 수",
-        "description": "'읽지 않은 메일 먼저' 섹션에 표시할 최신 읽지 않은 메일 수",
         "5": "5개",
         "10": "10개",
         "15": "15개",
         "20": "20개",
         "25": "25개",
-        "50": "50개"
+        "50": "50개",
+        "label": "표시할 읽지 않은 메일 수",
+        "description": "'읽지 않은 메일 먼저' 섹션에 표시할 최신 읽지 않은 메일 수"
       },
       "clear_search_on_folder_change": {
         "label": "폴더 전환 시 검색 지우기",
@@ -4306,7 +4326,7 @@
       "manage": "규칙 관리",
       "senders_count": "{count, plural, other {보낸 사람 #명}}",
       "cross_account": "한 계정의 메일만 선택하세요",
-      "opaque_hint": "필터가 직접 편집되었어요. 필터 설정을 여세요",
+      "opaque_hint": "필터가 직접 편집되었어요. 필터 설정을 여세요",
       "loading": "규칙을 불러오는 중…",
       "load_failed": "규칙을 불러올 수 없습니다",
       "none": "아직 규칙이 없습니다",

@@ -1129,7 +1129,16 @@
     "delete_conversation_forever_title": "למחוק את השיחה הזו לצמיתות?",
     "delete_conversation_forever_message": "{count, plural, one {לא תהיה דרך לשחזר את ההודעה שלה.} other {לא תהיה דרך לשחזר את # ההודעות שלה.}}",
     "delete_mixed_message": "{forever, plural, one {הודעה אחת תימחק לצמיתות} other {# הודעות יימחקו לצמיתות}}, {trash, plural, one {ואחת תועבר לאשפה} other {ו־# יועברו לאשפה}}.",
-    "leave_line": "{count, plural, one {היא יוצאת מ{folder} ונשארת בתיקייה האחרת שלה.} other {# הודעות יוצאות מ{folder} ונשארות בתיקיות האחרות שלהן.}}"
+    "leave_line": "{count, plural, one {היא יוצאת מ{folder} ונשארת בתיקייה האחרת שלה.} other {# הודעות יוצאות מ{folder} ונשארות בתיקיות האחרות שלהן.}}",
+    "leave_title": "להסיר מ-{folder}?",
+    "remove": "הסרה",
+    "delete_conversations_title": "{count, plural, one {למחוק את השיחה הזו?} other {למחוק # שיחות?}}",
+    "delete_conversations_message": "{count, plural, one {ההודעות שלה יועברו לאשפה.} other {ההודעות שלהן יועברו לאשפה.}}",
+    "delete_conversations_confirm_message": "האם למחוק {count, plural, one {שיחה אחת} other {# שיחות}}?",
+    "delete_conversations_forever_title": "{count, plural, one {למחוק את השיחה הזו לצמיתות?} other {למחוק # שיחות לצמיתות?}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {הודעה אחת תימחק לצמיתות} other {# הודעות יימחקו לצמיתות}}, {leave, plural, one {אחת תוסר מ-{folder} ותישאר בתיקייה האחרת} other {# יוסרו מ-{folder} ויישארו בתיקיות האחרות}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {הודעה אחת תועבר לאשפה} other {# הודעות יועברו לאשפה}}, {leave, plural, one {אחת תוסר מ-{folder} ותישאר בתיקייה האחרת} other {# יוסרו מ-{folder} ויישארו בתיקיות האחרות}}.",
+    "delete_mixed_all": "{forever, plural, one {הודעה אחת תימחק לצמיתות} other {# הודעות יימחקו לצמיתות}}, {trash, plural, other {# לאשפה}}, {leave, plural, one {אחת תוסר מ-{folder} ותישאר בתיקייה האחרת} other {# יוסרו מ-{folder} ויישארו בתיקיות האחרות}}."
   },
   "external_mail": {
     "sender_label": "חיצוני",
@@ -1338,8 +1347,16 @@
       "back": "חזור לעריכה"
     },
     "placeholder_words": {
-      "before": ["הכנס", "הכניסו", "הזן", "הוסף"],
-      "after": ["שלך", "שלכם"],
+      "before": [
+        "הכנס",
+        "הכניסו",
+        "הזן",
+        "הוסף"
+      ],
+      "after": [
+        "שלך",
+        "שלכם"
+      ],
       "unfinished": []
     },
     "schedule_send": "תזמן שליחה",
@@ -1613,7 +1630,10 @@
     "emails_marked_unread": "{count, plural, one {הודעה אחת סומנה כלא נקראה} other {# הודעות סומנו כלא נקראו}}",
     "tag_removed": "התגית הוסרה",
     "tag_removed_count": "{count, plural, one {התגית הוסרה מהודעה אחת} other {התגית הוסרה מ-# הודעות}}",
-    "new_mail_count": "{count, plural, one {הודעה חדשה אחת} other {# הודעות חדשות}}"
+    "new_mail_count": "{count, plural, one {הודעה חדשה אחת} other {# הודעות חדשות}}",
+    "deleted_mixed_forever_leave": "{forever, plural, one {הודעה אחת נמחקה לצמיתות} other {# הודעות נמחקו לצמיתות}}, {leave, plural, other {# הוסרו מ-{folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {הודעה אחת הועברה לאשפה} other {# הודעות הועברו לאשפה}}, {leave, plural, other {# הוסרו מ-{folder}}}",
+    "deleted_mixed_all": "{forever, plural, one {הודעה אחת נמחקה לצמיתות} other {# הודעות נמחקו לצמיתות}}, {trash, plural, other {# לאשפה}}, {leave, plural, other {# הוסרו מ-{folder}}}"
   },
   "org_notice": {
     "label": "הודעה",
@@ -1905,7 +1925,7 @@
       },
       "sidebar_account_switcher": {
         "label": "מחליף החשבונות בראש סרגל הצד"
-      },
+      },
       "show_rail_account_list": {
         "label": "הצג אווטרים של חשבון על רכבת ניווט",
         "description": "הצג עיגולי חשבון בודדים בתחתית מסילת הניווט למעבר מהיר, עם לחצן יציאה למטה."
@@ -2059,17 +2079,17 @@
         "relax": "תירגע"
       },
       "push_all": {
-          "title": "All accounts",
-          "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-          "select_all": "Select every connected account",
-          "state_on": "notifications on",
-          "state_off": "notifications off",
-          "enable_selected": "Enable for selected",
-          "disable_selected": "Disable for selected",
-          "result_enabled": "Notifications enabled for {count} accounts.",
-          "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
-          "result_disabled": "Notifications disabled for {count} accounts."
-        },
+        "title": "All accounts",
+        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
+        "select_all": "Select every connected account",
+        "state_on": "notifications on",
+        "state_off": "notifications off",
+        "enable_selected": "Enable for selected",
+        "disable_selected": "Disable for selected",
+        "result_enabled": "Notifications enabled for {count} accounts.",
+        "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
+        "result_disabled": "Notifications disabled for {count} accounts."
+      },
       "sound_selection": {
         "title": "צליל",
         "description": "בחר איזה צליל להפעיל עבור התראות",
@@ -2195,14 +2215,14 @@
         "unread_first": "לא נקראו תחילה"
       },
       "unread_section_size": {
-        "label": "הודעות שלא נקראו שמוצגות",
-        "description": "כמה מההודעות החדשות ביותר שלא נקראו מוצגות במקטע \"לא נקראו תחילה\"",
         "5": "5 הודעות",
         "10": "10 הודעות",
         "15": "15 הודעות",
         "20": "20 הודעות",
         "25": "25 הודעות",
-        "50": "50 הודעות"
+        "50": "50 הודעות",
+        "label": "הודעות שלא נקראו שמוצגות",
+        "description": "כמה מההודעות החדשות ביותר שלא נקראו מוצגות במקטע \"לא נקראו תחילה\""
       },
       "clear_search_on_folder_change": {
         "label": "נקה את החיפוש בעת מעבר בין תיקיות",
@@ -4251,7 +4271,7 @@
       "manage": "ניהול כללים",
       "senders_count": "{count, plural, one {שולח אחד} other {# שולחים}}",
       "cross_account": "בחר הודעות מחשבון אחד",
-      "opaque_hint": "המסננים שלך נערכו ידנית. פתח את הגדרות המסננים",
+      "opaque_hint": "המסננים שלך נערכו ידנית. פתח את הגדרות המסננים",
       "loading": "טוען כללים…",
       "load_failed": "לא ניתן לטעון את הכללים",
       "none": "אין עדיין כללים",

@@ -1185,7 +1185,16 @@
     "delete_conversation_forever_title": "この会話を完全に削除しますか？",
     "delete_conversation_forever_message": "{count, plural, other {会話内の # 件のメッセージは元に戻すことはできません。}}",
     "delete_mixed_message": "{forever, plural, other {# 件のメッセージは完全に削除され}}、{trash, plural, other {# 件はゴミ箱に移動します}}。",
-    "leave_line": "{count, plural, other {# 件は{folder}から外れ、もう一方のフォルダーに残ります。}}"
+    "leave_line": "{count, plural, other {# 件は{folder}から外れ、もう一方のフォルダーに残ります。}}",
+    "leave_title": "{folder}から除外しますか？",
+    "remove": "除外",
+    "delete_conversations_title": "{count, plural, one {このスレッドを削除しますか？} other {#件のスレッドを削除しますか？}}",
+    "delete_conversations_message": "{count, plural, one {スレッド内のメッセージはゴミ箱に移動します。} other {これらのメッセージはゴミ箱に移動します。}}",
+    "delete_conversations_confirm_message": "{count, plural, one {1件のスレッド} other {#件のスレッド}}を削除してもよろしいですか？",
+    "delete_conversations_forever_title": "{count, plural, one {このスレッドを完全に削除しますか？} other {#件のスレッドを完全に削除しますか？}}",
+    "delete_mixed_forever_leave": "{forever, plural, other {#件は完全に削除され}}、{leave, plural, other {#件は{folder}から除外され他のフォルダに残ります}}。",
+    "delete_mixed_trash_leave": "{trash, plural, other {#件はゴミ箱に移動し}}、{leave, plural, other {#件は{folder}から除外され他のフォルダに残ります}}。",
+    "delete_mixed_all": "{forever, plural, other {#件は完全に削除}}、{trash, plural, other {#件はゴミ箱に移動}}、{leave, plural, other {#件は{folder}から除外され他のフォルダに残ります}}。"
   },
   "external_mail": {
     "sender_label": "外部",
@@ -1391,8 +1400,18 @@
       "back": "編集に戻る"
     },
     "placeholder_words": {
-      "before": ["あなたの-", "貴社の-", "御社の-"],
-      "after": ["-を入力", "-を記入", "-を挿入", "-を追加", "-を入れる"],
+      "before": [
+        "あなたの-",
+        "貴社の-",
+        "御社の-"
+      ],
+      "after": [
+        "-を入力",
+        "-を記入",
+        "-を挿入",
+        "-を追加",
+        "-を入れる"
+      ],
       "unfinished": []
     },
     "add_link": "リンクを追加",
@@ -1669,7 +1688,10 @@
     "emails_marked_unread": "{count, plural, other {#件のメールを未読にしました}}",
     "tag_removed": "タグを外しました",
     "tag_removed_count": "{count, plural, other {#件のメールからタグを外しました}}",
-    "new_mail_count": "{count, plural, other {新着メッセージ #件}}"
+    "new_mail_count": "{count, plural, other {新着メッセージ #件}}",
+    "deleted_mixed_forever_leave": "{forever, plural, other {#件を完全に削除}}、{leave, plural, other {#件を{folder}から除外}}",
+    "deleted_mixed_trash_leave": "{trash, plural, other {#件をゴミ箱に移動}}、{leave, plural, other {#件を{folder}から除外}}",
+    "deleted_mixed_all": "{forever, plural, other {#件を完全に削除}}、{trash, plural, other {#件をゴミ箱に移動}}、{leave, plural, other {#件を{folder}から除外}}"
   },
   "org_notice": {
     "label": "お知らせ",
@@ -1961,7 +1983,7 @@
       },
       "sidebar_account_switcher": {
         "label": "サイドバー上部のアカウント切替"
-      },
+      },
       "show_rail_account_list": {
         "label": "ナビゲーションレールにアカウントアバターを表示",
         "description": "ナビゲーションレールの下部に個々のアカウントの丸を表示して素早く切り替えできるようにし、その下にサインアウトボタンを配置します。"
@@ -2115,17 +2137,17 @@
         "relax": "リラックス"
       },
       "push_all": {
-          "title": "All accounts",
-          "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-          "select_all": "Select every connected account",
-          "state_on": "notifications on",
-          "state_off": "notifications off",
-          "enable_selected": "Enable for selected",
-          "disable_selected": "Disable for selected",
-          "result_enabled": "Notifications enabled for {count} accounts.",
-          "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
-          "result_disabled": "Notifications disabled for {count} accounts."
-        },
+        "title": "All accounts",
+        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
+        "select_all": "Select every connected account",
+        "state_on": "notifications on",
+        "state_off": "notifications off",
+        "enable_selected": "Enable for selected",
+        "disable_selected": "Disable for selected",
+        "result_enabled": "Notifications enabled for {count} accounts.",
+        "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
+        "result_disabled": "Notifications disabled for {count} accounts."
+      },
       "sound_selection": {
         "title": "音",
         "description": "通知に使用する音を選択",
@@ -2251,14 +2273,14 @@
         "unread_first": "未読を先頭"
       },
       "unread_section_size": {
-        "label": "表示する未読メッセージ数",
-        "description": "「未読を先頭」セクションに表示する最新の未読メッセージの件数",
         "5": "5件",
         "10": "10件",
         "15": "15件",
         "20": "20件",
         "25": "25件",
-        "50": "50件"
+        "50": "50件",
+        "label": "表示する未読メッセージ数",
+        "description": "「未読を先頭」セクションに表示する最新の未読メッセージの件数"
       },
       "clear_search_on_folder_change": {
         "label": "フォルダー切り替え時に検索をクリア",
@@ -4306,7 +4328,7 @@
       "manage": "ルールを管理",
       "senders_count": "{count, plural, other {送信者 # 人}}",
       "cross_account": "1 つのアカウントのメールを選択してください",
-      "opaque_hint": "フィルターは手動で編集されています。フィルター設定を開いてください",
+      "opaque_hint": "フィルターは手動で編集されています。フィルター設定を開いてください",
       "loading": "ルールを読み込み中…",
       "load_failed": "ルールを読み込めませんでした",
       "none": "ルールはまだありません",

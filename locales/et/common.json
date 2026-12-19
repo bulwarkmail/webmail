@@ -1185,7 +1185,16 @@
     "delete_conversation_forever_title": "Kas kustutada see vestlus jäädavalt?",
     "delete_conversation_forever_message": "{count, plural, one {Selle sõnumit ei saa tagasi.} other {Selle # sõnumit ei saa tagasi.}}",
     "delete_mixed_message": "{forever, plural, one {# sõnum kustutatakse jäädavalt} other {# sõnumit kustutatakse jäädavalt}}, {trash, plural, other {# viiakse prügikasti}}.",
-    "leave_line": "{count, plural, one {See lahkub kaustast {folder} ja jääb oma teise kausta.} other {# sõnumit lahkuvad kaustast {folder} ja jäävad oma teistesse kaustadesse.}}"
+    "leave_line": "{count, plural, one {See lahkub kaustast {folder} ja jääb oma teise kausta.} other {# sõnumit lahkuvad kaustast {folder} ja jäävad oma teistesse kaustadesse.}}",
+    "leave_title": "Eemaldada kaustast {folder}?",
+    "remove": "Eemalda",
+    "delete_conversations_title": "{count, plural, one {Kustutada see vestlus?} other {Kustutada # vestlust?}}",
+    "delete_conversations_message": "{count, plural, one {Selle kirjad liiguvad prügikasti.} other {Nende kirjad liiguvad prügikasti.}}",
+    "delete_conversations_confirm_message": "Kas olete kindel, et soovite kustutada {count, plural, one {1 vestluse} other {# vestlust}}?",
+    "delete_conversations_forever_title": "{count, plural, one {Kustutada see vestlus jäädavalt?} other {Kustutada need # vestlust jäädavalt?}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {# kiri kustutatakse jäädavalt} other {# kirja kustutatakse jäädavalt}}, {leave, plural, one {# eemaldatakse kaustast {folder} ja jääb teise kausta} other {# eemaldatakse kaustast {folder} ja jäävad teistesse kaustadesse}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {# kiri liigub prügikasti} other {# kirja liigub prügikasti}}, {leave, plural, one {# eemaldatakse kaustast {folder} ja jääb teise kausta} other {# eemaldatakse kaustast {folder} ja jäävad teistesse kaustadesse}}.",
+    "delete_mixed_all": "{forever, plural, one {# kiri kustutatakse jäädavalt} other {# kirja kustutatakse jäädavalt}}, {trash, plural, other {# prügikasti}}, {leave, plural, one {# eemaldatakse kaustast {folder} ja jääb teise kausta} other {# eemaldatakse kaustast {folder} ja jäävad teistesse kaustadesse}}."
   },
   "external_mail": {
     "sender_label": "Väline",
@@ -1394,7 +1403,14 @@
       "back": "Tagasi muutmise juurde"
     },
     "placeholder_words": {
-      "before": ["teie", "sinu", "sisesta", "sisestage", "lisa", "lisage"],
+      "before": [
+        "teie",
+        "sinu",
+        "sisesta",
+        "sisestage",
+        "lisa",
+        "lisage"
+      ],
       "after": [],
       "unfinished": []
     },
@@ -1669,7 +1685,10 @@
     "emails_marked_unread": "{count, plural, one {# kiri märgiti lugemata} other {# kirja märgiti lugemata}}",
     "tag_removed": "Silt eemaldati",
     "tag_removed_count": "{count, plural, one {Silt eemaldati # kirjalt} other {Silt eemaldati # kirjalt}}",
-    "new_mail_count": "{count, plural, one {# uus kiri} other {# uut kirja}}"
+    "new_mail_count": "{count, plural, one {# uus kiri} other {# uut kirja}}",
+    "deleted_mixed_forever_leave": "{forever, plural, one {# kiri kustutati jäädavalt} other {# kirja kustutati jäädavalt}}, {leave, plural, other {# eemaldati kaustast {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# kiri liigutati prügikasti} other {# kirja liigutati prügikasti}}, {leave, plural, other {# eemaldati kaustast {folder}}}",
+    "deleted_mixed_all": "{forever, plural, one {# kiri kustutati jäädavalt} other {# kirja kustutati jäädavalt}}, {trash, plural, other {# prügikasti}}, {leave, plural, other {# eemaldati kaustast {folder}}}"
   },
   "org_notice": {
     "label": "Teadaanne",
@@ -2254,14 +2273,14 @@
         "unread_first": "Lugemata ees"
       },
       "unread_section_size": {
-        "label": "Näidatavad lugemata kirjad",
-        "description": "Mitu uusimat lugemata kirja jaotis „Lugemata ees“ näitab",
         "5": "5 kirja",
         "10": "10 kirja",
         "15": "15 kirja",
         "20": "20 kirja",
         "25": "25 kirja",
-        "50": "50 kirja"
+        "50": "50 kirja",
+        "label": "Näidatavad lugemata kirjad",
+        "description": "Mitu uusimat lugemata kirja jaotis „Lugemata ees“ näitab"
       },
       "clear_search_on_folder_change": {
         "label": "Tühjenda otsing kausta vahetamisel",
@@ -5299,7 +5318,7 @@
       "you_attendee": "Sina oled osaleja",
       "no_participants": "Osalejaid pole",
       "limit_warning": "Rohkem kui {max, plural, one {# osaleja} other {# osalejat}}, korraldaja kaasa arvatud: server võib keelduda seda sündmust salvestamast. Administraator saab piirangut tõsta.",
-      "count":"{count, plural, one {# osaleja} other {# osalejat}}",
+      "count": "{count, plural, one {# osaleja} other {# osalejat}}",
       "optional": "Valikuline",
       "optional_role": "valikuline"
     },

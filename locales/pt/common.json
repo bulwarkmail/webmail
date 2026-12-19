@@ -1185,7 +1185,16 @@
     "delete_conversation_forever_title": "Excluir esta conversa permanentemente?",
     "delete_conversation_forever_message": "{count, plural, one {Não será possível recuperar a mensagem dela.} other {Não será possível recuperar as # mensagens dela.}}",
     "delete_mixed_message": "{forever, plural, one {# mensagem será excluída permanentemente} other {# mensagens serão excluídas permanentemente}}, {trash, plural, one {# vai para a lixeira} other {# vão para a lixeira}}.",
-    "leave_line": "{count, plural, one {Sai de {folder} e fica na outra pasta.} other {# mensagens saem de {folder} e ficam nas outras pastas.}}"
+    "leave_line": "{count, plural, one {Sai de {folder} e fica na outra pasta.} other {# mensagens saem de {folder} e ficam nas outras pastas.}}",
+    "leave_title": "Remover de {folder}?",
+    "remove": "Remover",
+    "delete_conversations_title": "{count, plural, one {Excluir esta conversa?} other {Excluir # conversas?}}",
+    "delete_conversations_message": "{count, plural, one {As mensagens dela vão para a lixeira.} other {As mensagens delas vão para a lixeira.}}",
+    "delete_conversations_confirm_message": "Tem certeza de que deseja excluir {count, plural, one {1 conversa} other {# conversas}}?",
+    "delete_conversations_forever_title": "{count, plural, one {Excluir esta conversa permanentemente?} other {Excluir estas # conversas permanentemente?}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {# mensagem será excluída permanentemente} other {# mensagens serão excluídas permanentemente}}, {leave, plural, one {# sai de {folder} e permanece na outra pasta} other {# saem de {folder} e permanecem em suas outras pastas}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {# mensagem irá para a lixeira} other {# mensagens irão para a lixeira}}, {leave, plural, one {# sai de {folder} e permanece na outra pasta} other {# saem de {folder} e permanecem em suas outras pastas}}.",
+    "delete_mixed_all": "{forever, plural, one {# mensagem será excluída permanentemente} other {# mensagens serão excluídas permanentemente}}, {trash, plural, one {# movida para a lixeira} other {# movidas para a lixeira}}, {leave, plural, one {# sai de {folder} e permanece na outra pasta} other {# saem de {folder} e permanecem em suas outras pastas}}."
   },
   "external_mail": {
     "sender_label": "Externo",
@@ -1391,7 +1400,20 @@
       "back": "Voltar à edição"
     },
     "placeholder_words": {
-      "before": ["seu", "sua", "seus", "suas", "teu", "tua", "inserir", "insira", "adicionar", "adicione", "digite", "informe"],
+      "before": [
+        "seu",
+        "sua",
+        "seus",
+        "suas",
+        "teu",
+        "tua",
+        "inserir",
+        "insira",
+        "adicionar",
+        "adicione",
+        "digite",
+        "informe"
+      ],
       "after": [],
       "unfinished": []
     },
@@ -1669,7 +1691,10 @@
     "emails_marked_unread": "{count, plural, one {# e-mail marcado como não lido} other {# e-mails marcados como não lidos}}",
     "tag_removed": "Etiqueta removida",
     "tag_removed_count": "{count, plural, one {Etiqueta removida de # e-mail} other {Etiqueta removida de # e-mails}}",
-    "new_mail_count": "{count, plural, one {# mensagem nova} other {# mensagens novas}}"
+    "new_mail_count": "{count, plural, one {# mensagem nova} other {# mensagens novas}}",
+    "deleted_mixed_forever_leave": "{forever, plural, one {# mensagem excluída permanentemente} other {# mensagens excluídas permanentemente}}, {leave, plural, one {# removida de {folder}} other {# removidas de {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# mensagem movida para a lixeira} other {# mensagens movidas para a lixeira}}, {leave, plural, one {# removida de {folder}} other {# removidas de {folder}}}",
+    "deleted_mixed_all": "{forever, plural, one {# mensagem excluída permanentemente} other {# mensagens excluídas permanentemente}}, {trash, plural, one {# movida para a lixeira} other {# movidas para a lixeira}}, {leave, plural, one {# removida de {folder}} other {# removidas de {folder}}}"
   },
   "org_notice": {
     "label": "Aviso",
@@ -1961,7 +1986,7 @@
       },
       "sidebar_account_switcher": {
         "label": "Seletor de conta no topo da barra lateral"
-      },
+      },
       "show_rail_account_list": {
         "label": "Mostrar avatares de conta na barra de navegação",
         "description": "Exibir círculos de contas individuais na parte inferior da barra de navegação para troca rápida, com um botão de sair abaixo."
@@ -2115,17 +2140,17 @@
         "relax": "Relaxante"
       },
       "push_all": {
-          "title": "Todas as contas",
-          "description": "Ative ou desative o push para várias contas de uma vez. Uma única inscrição do navegador atende a todas.",
-          "select_all": "Selecionar todas as contas conectadas",
-          "state_on": "notificações ativadas",
-          "state_off": "notificações desativadas",
-          "enable_selected": "Ativar nas selecionadas",
-          "disable_selected": "Desativar nas selecionadas",
-          "result_enabled": "Notificações ativadas para {count} contas.",
-          "result_partial": "Ativadas para {enabled} contas; não foi possível ativar {failed}.",
-          "result_disabled": "Notificações desativadas para {count} contas."
-        },
+        "title": "Todas as contas",
+        "description": "Ative ou desative o push para várias contas de uma vez. Uma única inscrição do navegador atende a todas.",
+        "select_all": "Selecionar todas as contas conectadas",
+        "state_on": "notificações ativadas",
+        "state_off": "notificações desativadas",
+        "enable_selected": "Ativar nas selecionadas",
+        "disable_selected": "Desativar nas selecionadas",
+        "result_enabled": "Notificações ativadas para {count} contas.",
+        "result_partial": "Ativadas para {enabled} contas; não foi possível ativar {failed}.",
+        "result_disabled": "Notificações desativadas para {count} contas."
+      },
       "sound_selection": {
         "title": "Som",
         "description": "Escolha qual som reproduzir para notificações",
@@ -2251,14 +2276,14 @@
         "unread_first": "Não lidos primeiro"
       },
       "unread_section_size": {
-        "label": "Mensagens não lidas mostradas",
-        "description": "Quantas das suas mensagens não lidas mais recentes a seção “Não lidos primeiro” mostra",
         "5": "5 mensagens",
         "10": "10 mensagens",
         "15": "15 mensagens",
         "20": "20 mensagens",
         "25": "25 mensagens",
-        "50": "50 mensagens"
+        "50": "50 mensagens",
+        "label": "Mensagens não lidas mostradas",
+        "description": "Quantas das suas mensagens não lidas mais recentes a seção “Não lidos primeiro” mostra"
       },
       "clear_search_on_folder_change": {
         "label": "Limpar a pesquisa ao mudar de pasta",
@@ -4306,7 +4331,7 @@
       "manage": "Gerenciar regras",
       "senders_count": "{count, plural, one {# remetente} other {# remetentes}}",
       "cross_account": "Selecione mensagens de uma única conta",
-      "opaque_hint": "Seus filtros foram editados manualmente. Abra as configurações de filtros",
+      "opaque_hint": "Seus filtros foram editados manualmente. Abra as configurações de filtros",
       "loading": "Carregando regras…",
       "load_failed": "Não foi possível carregar as regras",
       "none": "Ainda não há regras",

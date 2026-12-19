@@ -1185,7 +1185,16 @@
     "delete_conversation_forever_title": "Odstrániť túto konverzáciu natrvalo?",
     "delete_conversation_forever_message": "{count, plural, one {Jej správu nebude možné obnoviť.} few {Jej # správy nebude možné obnoviť.} other {Jej # správ nebude možné obnoviť.}}",
     "delete_mixed_message": "{forever, plural, one {# správa sa odstráni natrvalo} few {# správy sa odstránia natrvalo} other {# správ sa odstráni natrvalo}}, {trash, plural, one {# sa presunie do koša} few {# sa presunú do koša} other {# sa presunie do koša}}.",
-    "leave_line": "{count, plural, one {Opustí {folder} a zostane vo svojom druhom priečinku.} few {# správy opustia {folder} a zostanú vo svojich ďalších priečinkoch.} other {# správ opustí {folder} a zostane vo svojich ďalších priečinkoch.}}"
+    "leave_line": "{count, plural, one {Opustí {folder} a zostane vo svojom druhom priečinku.} few {# správy opustia {folder} a zostanú vo svojich ďalších priečinkoch.} other {# správ opustí {folder} a zostane vo svojich ďalších priečinkoch.}}",
+    "leave_title": "Odobrať z priečinka {folder}?",
+    "remove": "Odobrať",
+    "delete_conversations_title": "{count, plural, one {Vymazať túto konverzáciu?} other {Vymazať # konverzácií?}}",
+    "delete_conversations_message": "{count, plural, one {Jej správy sa presunú do koša.} other {Ich správy sa presunú do koša.}}",
+    "delete_conversations_confirm_message": "Naozaj chcete vymazať {count, plural, one {1 konverzáciu} other {# konverzácií}}?",
+    "delete_conversations_forever_title": "{count, plural, one {Vymazať túto konverzáciu natrvalo?} other {Vymazať týchto # konverzácií natrvalo?}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {# správa bude vymazaná natrvalo} other {# správ bude vymazaných natrvalo}}, {leave, plural, one {# opustí {folder} a zostane v inom priečinku} other {# opustia {folder} a zostanú v iných priečinkoch}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {# správa sa presunie do koša} other {# správ sa presunie do koša}}, {leave, plural, one {# opustí {folder} a zostane v inom priečinku} other {# opustia {folder} a zostanú v iných priečinkoch}}.",
+    "delete_mixed_all": "{forever, plural, one {# správa bude vymazaná natrvalo} other {# správ bude vymazaných natrvalo}}, {trash, plural, other {# do koša}}, {leave, plural, one {# opustí {folder} a zostane v inom priečinku} other {# opustia {folder} a zostanú v iných priečinkoch}}."
   },
   "external_mail": {
     "sender_label": "Externé",
@@ -1394,7 +1403,16 @@
       "back": "Späť na úpravu"
     },
     "placeholder_words": {
-      "before": ["vaše", "váš", "vaša", "tvoje", "vložte", "doplňte", "zadajte", "uveďte"],
+      "before": [
+        "vaše",
+        "váš",
+        "vaša",
+        "tvoje",
+        "vložte",
+        "doplňte",
+        "zadajte",
+        "uveďte"
+      ],
       "after": [],
       "unfinished": []
     },
@@ -1669,7 +1687,10 @@
     "emails_marked_unread": "{count, plural, one {# e-mail označený ako neprečítaný} few {# e-maily označené ako neprečítané} other {# e-mailov označených ako neprečítané}}",
     "tag_removed": "Štítok odstránený",
     "tag_removed_count": "{count, plural, one {Štítok odstránený z # e-mailu} few {Štítok odstránený z # e-mailov} other {Štítok odstránený z # e-mailov}}",
-    "new_mail_count": "{count, plural, one {# nová správa} few {# nové správy} other {# nových správ}}"
+    "new_mail_count": "{count, plural, one {# nová správa} few {# nové správy} other {# nových správ}}",
+    "deleted_mixed_forever_leave": "{forever, plural, one {# správa vymazaná natrvalo} other {# správ vymazaných natrvalo}}, {leave, plural, other {# odobraté z priečinka {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# správa presunutá do koša} other {# správ presunutých do koša}}, {leave, plural, other {# odobraté z priečinka {folder}}}",
+    "deleted_mixed_all": "{forever, plural, one {# správa vymazaná natrvalo} other {# správ vymazaných natrvalo}}, {trash, plural, other {# do koša}}, {leave, plural, other {# odobraté z priečinka {folder}}}"
   },
   "org_notice": {
     "label": "Oznámenie",
@@ -1964,7 +1985,7 @@
       },
       "sidebar_account_switcher": {
         "label": "Prepínač účtov hore v postrannom paneli"
-      },
+      },
       "show_rail_account_list": {
         "label": "Zobraziť avatáry účtov na navigačnej lište",
         "description": "Zobrazovať jednotlivé ikony účtov v dolnej časti navigačnej lišty pre rýchle prepínanie."
@@ -2118,17 +2139,17 @@
         "relax": "Relaxačný"
       },
       "push_all": {
-          "title": "All accounts",
-          "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-          "select_all": "Select every connected account",
-          "state_on": "notifications on",
-          "state_off": "notifications off",
-          "enable_selected": "Enable for selected",
-          "disable_selected": "Disable for selected",
-          "result_enabled": "Notifications enabled for {count} accounts.",
-          "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
-          "result_disabled": "Notifications disabled for {count} accounts."
-        },
+        "title": "All accounts",
+        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
+        "select_all": "Select every connected account",
+        "state_on": "notifications on",
+        "state_off": "notifications off",
+        "enable_selected": "Enable for selected",
+        "disable_selected": "Disable for selected",
+        "result_enabled": "Notifications enabled for {count} accounts.",
+        "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
+        "result_disabled": "Notifications disabled for {count} accounts."
+      },
       "sound_selection": {
         "title": "Zvuk",
         "description": "Vyberte zvuk, ktorý sa prehrá pri oznámení",
@@ -2254,14 +2275,14 @@
         "unread_first": "Najprv neprečítané"
       },
       "unread_section_size": {
-        "label": "Zobrazené neprečítané správy",
-        "description": "Koľko najnovších neprečítaných správ zobrazí sekcia „Najprv neprečítané“",
         "5": "5 správ",
         "10": "10 správ",
         "15": "15 správ",
         "20": "20 správ",
         "25": "25 správ",
-        "50": "50 správ"
+        "50": "50 správ",
+        "label": "Zobrazené neprečítané správy",
+        "description": "Koľko najnovších neprečítaných správ zobrazí sekcia „Najprv neprečítané“"
       },
       "clear_search_on_folder_change": {
         "label": "Vymazať hľadanie pri prepnutí priečinka",
@@ -4306,7 +4327,7 @@
       "manage": "Spravovať pravidlá",
       "senders_count": "{count, plural, one {# odosielateľa} few {# odosielateľov} many {# odosielateľa} other {# odosielateľov}}",
       "cross_account": "Vyberte správy z jedného účtu",
-      "opaque_hint": "Vaše filtre boli upravené ručne. Otvorte nastavenia filtrov",
+      "opaque_hint": "Vaše filtre boli upravené ručne. Otvorte nastavenia filtrov",
       "loading": "Načítavajú sa pravidlá…",
       "load_failed": "Pravidlá sa nepodarilo načítať",
       "none": "Zatiaľ žiadne pravidlá",

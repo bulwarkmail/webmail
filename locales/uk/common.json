@@ -1185,7 +1185,16 @@
     "delete_conversation_forever_title": "Видалити цю розмову назавжди?",
     "delete_conversation_forever_message": "{count, plural, one {Повернути її # повідомлення не вийде.} few {Повернути її # повідомлення не вийде.} many {Повернути її # повідомлень не вийде.} other {Повернути її # повідомлення не вийде.}}",
     "delete_mixed_message": "{forever, plural, one {# повідомлення буде видалено назавжди} few {# повідомлення буде видалено назавжди} many {# повідомлень буде видалено назавжди} other {# повідомлення буде видалено назавжди}}, {trash, plural, one {# буде переміщено в кошик} few {# буде переміщено в кошик} many {# буде переміщено в кошик} other {# буде переміщено в кошик}}.",
-    "leave_line": "{count, plural, one {Воно вийде з теки «{folder}» і залишиться в іншій теці.} few {# листи вийдуть з теки «{folder}» і залишаться в інших теках.} many {# листів вийдуть з теки «{folder}» і залишаться в інших теках.} other {# листа вийдуть з теки «{folder}» і залишаться в інших теках.}}"
+    "leave_line": "{count, plural, one {Воно вийде з теки «{folder}» і залишиться в іншій теці.} few {# листи вийдуть з теки «{folder}» і залишаться в інших теках.} many {# листів вийдуть з теки «{folder}» і залишаться в інших теках.} other {# листа вийдуть з теки «{folder}» і залишаться в інших теках.}}",
+    "leave_title": "Прибрати з «{folder}»?",
+    "remove": "Прибрати",
+    "delete_conversations_title": "{count, plural, one {Видалити цю розмову?} other {Видалити # розмов?}}",
+    "delete_conversations_message": "{count, plural, one {Її листи перемістяться до кошика.} other {Їхні листи перемістяться до кошика.}}",
+    "delete_conversations_confirm_message": "Ви впевнені, що хочете видалити {count, plural, one {1 розмову} other {# розмов}}?",
+    "delete_conversations_forever_title": "{count, plural, one {Видалити цю розмову назавжди?} other {Видалити ці # розмов назавжди?}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {# лист буде видалено назавжди} other {# листів буде видалено назавжди}}, {leave, plural, one {# буде прибрано з «{folder}» і залишиться в іншій теці} other {# буде прибрано з «{folder}» і залишаться в інших теках}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {# лист переміститься до кошика} other {# листів перемістяться до кошика}}, {leave, plural, one {# буде прибрано з «{folder}» і залишиться в іншій теці} other {# буде прибрано з «{folder}» і залишаться в інших теках}}.",
+    "delete_mixed_all": "{forever, plural, one {# лист буде видалено назавжди} other {# листів буде видалено назавжди}}, {trash, plural, other {# до кошика}}, {leave, plural, one {# буде прибрано з «{folder}» і залишиться в іншій теці} other {# буде прибрано з «{folder}» і залишаться в інших теках}}."
   },
   "external_mail": {
     "sender_label": "Зовнішнє",
@@ -1391,7 +1400,19 @@
       "back": "Назад до редагування"
     },
     "placeholder_words": {
-      "before": ["ваше", "ваш", "ваша", "ваші", "твоє", "твій", "твоя", "вставте", "вкажіть", "введіть", "додайте"],
+      "before": [
+        "ваше",
+        "ваш",
+        "ваша",
+        "ваші",
+        "твоє",
+        "твій",
+        "твоя",
+        "вставте",
+        "вкажіть",
+        "введіть",
+        "додайте"
+      ],
       "after": [],
       "unfinished": []
     },
@@ -1669,7 +1690,10 @@
     "emails_marked_unread": "{count, plural, one {# лист позначено непрочитаним} few {# листи позначено непрочитаними} many {# листів позначено непрочитаними} other {# листа позначено непрочитаними}}",
     "tag_removed": "Тег знято",
     "tag_removed_count": "{count, plural, one {Тег знято з # листа} few {Тег знято з # листів} many {Тег знято з # листів} other {Тег знято з # листа}}",
-    "new_mail_count": "{count, plural, one {# нове повідомлення} few {# нові повідомлення} many {# нових повідомлень} other {# нового повідомлення}}"
+    "new_mail_count": "{count, plural, one {# нове повідомлення} few {# нові повідомлення} many {# нових повідомлень} other {# нового повідомлення}}",
+    "deleted_mixed_forever_leave": "{forever, plural, one {# лист видалено назавжди} other {# листів видалено назавжди}}, {leave, plural, other {# прибрано з «{folder}»}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# лист переміщено до кошика} other {# листів переміщено до кошика}}, {leave, plural, other {# прибрано з «{folder}»}}",
+    "deleted_mixed_all": "{forever, plural, one {# лист видалено назавжди} other {# листів видалено назавжди}}, {trash, plural, other {# до кошика}}, {leave, plural, other {# прибрано з «{folder}»}}"
   },
   "org_notice": {
     "label": "Оголошення",
@@ -1961,7 +1985,7 @@
       },
       "sidebar_account_switcher": {
         "label": "Перемикач облікових записів угорі бічної панелі"
-      },
+      },
       "show_rail_account_list": {
         "label": "Показувати аватари облікових записів на панелі навігації",
         "description": "Відображати кола окремих облікових записів у нижній частині панелі навігації для швидкого перемикання з кнопкою виходу внизу."
@@ -2115,17 +2139,17 @@
         "relax": "Розслабтеся"
       },
       "push_all": {
-          "title": "All accounts",
-          "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-          "select_all": "Select every connected account",
-          "state_on": "notifications on",
-          "state_off": "notifications off",
-          "enable_selected": "Enable for selected",
-          "disable_selected": "Disable for selected",
-          "result_enabled": "Notifications enabled for {count} accounts.",
-          "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
-          "result_disabled": "Notifications disabled for {count} accounts."
-        },
+        "title": "All accounts",
+        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
+        "select_all": "Select every connected account",
+        "state_on": "notifications on",
+        "state_off": "notifications off",
+        "enable_selected": "Enable for selected",
+        "disable_selected": "Disable for selected",
+        "result_enabled": "Notifications enabled for {count} accounts.",
+        "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
+        "result_disabled": "Notifications disabled for {count} accounts."
+      },
       "sound_selection": {
         "title": "Звук",
         "description": "Виберіть звук для сповіщень",
@@ -2251,14 +2275,14 @@
         "unread_first": "Спершу непрочитані"
       },
       "unread_section_size": {
-        "label": "Кількість непрочитаних у розділі",
-        "description": "Скільки найновіших непрочитаних листів показує розділ «Спершу непрочитані»",
         "5": "5 листів",
         "10": "10 листів",
         "15": "15 листів",
         "20": "20 листів",
         "25": "25 листів",
-        "50": "50 листів"
+        "50": "50 листів",
+        "label": "Кількість непрочитаних у розділі",
+        "description": "Скільки найновіших непрочитаних листів показує розділ «Спершу непрочитані»"
       },
       "clear_search_on_folder_change": {
         "label": "Очищати пошук під час перемикання тек",
@@ -4306,7 +4330,7 @@
       "manage": "Керувати правилами",
       "senders_count": "{count, plural, one {# відправника} few {# відправників} many {# відправників} other {# відправника}}",
       "cross_account": "Виберіть листи з одного облікового запису",
-      "opaque_hint": "Ваші фільтри відредаговано вручну. Відкрийте налаштування фільтрів",
+      "opaque_hint": "Ваші фільтри відредаговано вручну. Відкрийте налаштування фільтрів",
       "loading": "Завантаження правил…",
       "load_failed": "Не вдалося завантажити правила",
       "none": "Правил поки немає",

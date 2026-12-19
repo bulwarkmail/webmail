@@ -488,8 +488,8 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const destroying = bulkDeleteIsPermanent(current);
     const permanent = destroying && deleteDestroysIn(email, sourceFolders);
     // The folder it leaves instead, as the store decides it (folderToLeave).
-    const view = useEmailStore.getState();
-    const leaving = permanent ? undefined : folderToLeave(email, sourceFolders, currentLeaveView(), () => false);
+    const leaving = permanent ? undefined : folderToLeave(email, sourceFolders, currentLeaveView(useEmailStore.getState()), () => false);
+    const leftFolder = leaving ? shownMailboxName(leaving, t) : undefined;
     if (permanent) {
       const confirmed = await confirmDialog({
         title: tRemove('delete_forever_title'),
@@ -498,7 +498,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
         variant: 'destructive',
       });
       if (!confirmed) return;
-    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove, leaving ? tRemove('leave_line', { count: 1, folder: shownMailboxName(leaving, t) }) : undefined))) {
+    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove, leftFolder ? tRemove('leave_line', { count: 1, folder: leftFolder }) : undefined, leftFolder))) {
       return;
     }
     // Where it was, for Undo; a delete for good has none.
@@ -506,7 +506,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     try {
       // false: not deleted (a plugin stopped it), so the tab stays open.
       if (await deleteEmail(client, email.id, destroying, emailKeyFor(email), { ...actionSource, email })) {
-        await offerMoveUndo('delete', client, restore, t, isPopoutWindow());
+        await offerMoveUndo('delete', client, restore, t, isPopoutWindow(), leftFolder ? { leftFolder } : undefined);
         onClose();
       }
     } catch (err) {
