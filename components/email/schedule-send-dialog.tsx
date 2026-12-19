@@ -114,7 +114,7 @@ export function ScheduleSendDialog({
         width={344}
         align="end"
       >
-        <div className="px-3 pt-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <div className="px-3 pt-2.5 pb-1 text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
           {heading}
         </div>
         <div className="flex flex-col p-1">

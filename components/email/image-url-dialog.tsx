@@ -78,7 +78,7 @@ export function ImageUrlDialog({ isOpen, onClose, onSubmit, anchorRect, anchorRe
         align="center"
       >
         <form onSubmit={submit} className="p-3 space-y-2.5">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <div className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
             {t("title")}
           </div>
           <div className="space-y-1">
@@ -95,7 +95,7 @@ export function ImageUrlDialog({ isOpen, onClose, onSubmit, anchorRect, anchorRe
               aria-describedby={[error ? errorId : null, hintId].filter(Boolean).join(" ")}
               className={error ? "h-8 text-sm border-destructive focus-visible:border-destructive" : "h-8 text-sm"}
             />
-            <p id={hintId} className="text-[11px] text-muted-foreground">{t("address_hint")}</p>
+            <p id={hintId} className="text-[0.6875rem] text-muted-foreground">{t("address_hint")}</p>
             {error && (
               <p id={errorId} role="alert" className="text-xs text-destructive">
                 {error}

@@ -133,9 +133,11 @@ function SidebarRowCounts({
   const unreadClass = totalCount > 0
     ? "text-xs font-semibold tabular-nums text-foreground"
     : cn(
-        "rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none",
+        "rounded-full px-1.5 py-0.5 text-[0.6875rem] font-semibold tabular-nums leading-none",
         isSelected
-          ? "bg-primary/15 text-primary"
+          // Foreground, not primary: primary text on the selected row's
+          // primary tint falls under WCAG AA's 4.5:1 at this size.
+          ? "bg-primary/15 text-foreground"
           : "bg-muted text-foreground/85",
       );
   const totalClass = "text-xs tabular-nums text-muted-foreground";
@@ -343,7 +345,7 @@ export function SidebarRow({
       data-rail-key={railKey ?? testMailboxId ?? undefined}
       style={railItem ? undefined : { paddingBlock: 'var(--density-sidebar-py)' }}
       className={cn(
-        "group flex items-center tap:min-h-[44px] text-[13px] transition-colors duration-150",
+        "group flex items-center tap:min-h-[44px] text-[0.8125rem] transition-colors duration-150",
         // Folded, every item is the same square on one grid, as in Outlook's
         // folded pane: the button carries the hover and the selection, and a
         // bar at the column's edge marks the open one.

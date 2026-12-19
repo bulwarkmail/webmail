@@ -25,6 +25,8 @@ import { accessibilityBootScript } from "@/lib/accessibility-settings";
 import { bootSkeletonScript } from "@/lib/boot-skeleton/boot-script";
 import { WindowControlsHost } from "@/components/layout/window-controls-host";
 import "../globals.css";
+// Small, and has to hold from the first frame in the desktop app (lib/desktop/boot.ts).
+import "../desktop.css";
 import { desktopBootScript } from "@/lib/desktop/boot";
 import { appLockBootScript } from "@/lib/app-lock/state";
 import { signedOutStartScript } from "@/lib/signed-out-start";

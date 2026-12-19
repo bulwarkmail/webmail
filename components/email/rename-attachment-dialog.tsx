@@ -84,7 +84,7 @@ export function RenameAttachmentDialog({
           }}
           className="p-2.5 space-y-2"
         >
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <div className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
             {t("rename_title")}
           </div>
           <div className="flex items-center gap-1.5">

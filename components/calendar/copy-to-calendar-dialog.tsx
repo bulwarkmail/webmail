@@ -63,7 +63,7 @@ export function CopyToCalendarDialog({
         <div className="flex items-center justify-between gap-2 px-3 pt-2.5 pb-2 border-b border-border">
           <div className="min-w-0">
             <div className="text-xs font-semibold text-foreground">{t("copy_to_calendar_title")}</div>
-            <div className="text-[11px] text-muted-foreground truncate">{t("copy_to_calendar_hint")}</div>
+            <div className="text-[0.6875rem] text-muted-foreground truncate">{t("copy_to_calendar_hint")}</div>
           </div>
           <button
             type="button"
