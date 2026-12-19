@@ -1614,9 +1614,7 @@
     "release_to_refresh": "Släpp för att uppdatera",
     "refreshing": "Uppdaterar…",
     "move_item_up": "Flytta {name} uppåt",
-    "move_item_down": "Flytta {name} nedåt",
-    "move_item_top": "Flytta {name} överst",
-    "move_item_bottom": "Flytta {name} underst"
+    "move_item_down": "Flytta {name} nedåt"
   },
   "notifications": {
     "email_sent": "E-postmeddelandet skickades",
@@ -1835,6 +1833,8 @@
   },
   "settings": {
     "title": "Inställningar",
+    "move_item_top": "Flytta {name} överst",
+    "move_item_bottom": "Flytta {name} underst",
     "org_locked": "Ange av din organisation",
     "back_to_mail": "Tillbaka till e-posten",
     "back_to_settings": "Tillbaka till inställningarna",

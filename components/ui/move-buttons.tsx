@@ -27,6 +27,8 @@ interface MoveButtonsProps {
  */
 export function MoveButtons({ index, count, name, onMove, disabled = false, toEnds = false, className }: MoveButtonsProps) {
   const t = useTranslations("common");
+  // Only settings pages move to the ends; "common" is in every first screen's catalog.
+  const tSettings = useTranslations("settings");
   const topRef = useRef<HTMLButtonElement>(null);
   const upRef = useRef<HTMLButtonElement>(null);
   const downRef = useRef<HTMLButtonElement>(null);
@@ -46,7 +48,7 @@ export function MoveButtons({ index, count, name, onMove, disabled = false, toEn
       {toEnds && (
         <IconButton
           ref={topRef}
-          label={t("move_item_top", { name })}
+          label={tSettings("move_item_top", { name })}
           disabled={disabled || atTop}
           onClick={(e) => { e.stopPropagation(); onMove(index, 0); }}
           data-testid="move-top"
@@ -75,7 +77,7 @@ export function MoveButtons({ index, count, name, onMove, disabled = false, toEn
       {toEnds && (
         <IconButton
           ref={bottomRef}
-          label={t("move_item_bottom", { name })}
+          label={tSettings("move_item_bottom", { name })}
           disabled={disabled || atBottom}
           onClick={(e) => { e.stopPropagation(); onMove(index, count - 1); }}
           data-testid="move-bottom"

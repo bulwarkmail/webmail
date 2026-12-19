@@ -166,9 +166,7 @@
     "release_to_refresh": "ปล่อยเพื่อรีเฟรช",
     "refreshing": "กำลังรีเฟรช…",
     "move_item_up": "ย้าย {name} ขึ้น",
-    "move_item_down": "ย้าย {name} ลง",
-    "move_item_top": "ย้าย {name} ไปบนสุด",
-    "move_item_bottom": "ย้าย {name} ไปล่างสุด"
+    "move_item_down": "ย้าย {name} ลง"
   },
   "confirm_dialog": {
     "confirm": "ยืนยัน",
@@ -5363,6 +5361,8 @@
   },
   "settings": {
     "title": "การตั้งค่า",
+    "move_item_top": "ย้าย {name} ไปบนสุด",
+    "move_item_bottom": "ย้าย {name} ไปล่างสุด",
     "org_locked": "กำหนดโดยองค์กรของคุณ",
     "back_to_mail": "กลับไปยังอีเมล",
     "back_to_settings": "กลับไปที่การตั้งค่า",

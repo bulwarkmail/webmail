@@ -1608,9 +1608,7 @@
     "release_to_refresh": "松开刷新",
     "refreshing": "正在刷新…",
     "move_item_up": "上移 {name}",
-    "move_item_down": "下移 {name}",
-    "move_item_top": "将 {name} 移到顶部",
-    "move_item_bottom": "将 {name} 移到底部"
+    "move_item_down": "下移 {name}"
   },
   "notifications": {
     "email_sent": "邮件已发送",
@@ -1829,6 +1827,8 @@
   },
   "settings": {
     "title": "设置",
+    "move_item_top": "将 {name} 移到顶部",
+    "move_item_bottom": "将 {name} 移到底部",
     "org_locked": "由您的组织设置",
     "back_to_mail": "返回邮件",
     "back_to_settings": "返回设置",

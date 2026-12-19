@@ -1606,9 +1606,7 @@
     "release_to_refresh": "Slipp for å oppdatere",
     "refreshing": "Oppdaterer...",
     "move_item_up": "Flytt {name} opp",
-    "move_item_down": "Flytt {name} ned",
-    "move_item_top": "Flytt {name} øverst",
-    "move_item_bottom": "Flytt {name} nederst"
+    "move_item_down": "Flytt {name} ned"
   },
   "notifications": {
     "email_sent": "E-posten er sendt",
@@ -1827,6 +1825,8 @@
   },
   "settings": {
     "title": "Innstillinger",
+    "move_item_top": "Flytt {name} øverst",
+    "move_item_bottom": "Flytt {name} nederst",
     "org_locked": "Bestemt av organisasjonen din",
     "back_to_mail": "Tilbake til e-post",
     "back_to_settings": "Tilbake til innstillinger",

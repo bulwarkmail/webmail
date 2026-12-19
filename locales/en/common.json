@@ -1611,9 +1611,7 @@
     "release_to_refresh": "Release to refresh",
     "refreshing": "Refreshing…",
     "move_item_up": "Move {name} up",
-    "move_item_down": "Move {name} down",
-    "move_item_top": "Move {name} to the top",
-    "move_item_bottom": "Move {name} to the bottom"
+    "move_item_down": "Move {name} down"
   },
   "notifications": {
     "email_sent": "Email sent",
@@ -1832,6 +1830,8 @@
   },
   "settings": {
     "title": "Settings",
+    "move_item_top": "Move {name} to the top",
+    "move_item_bottom": "Move {name} to the bottom",
     "org_locked": "Set by your organisation",
     "back_to_mail": "Back to mail",
     "back_to_settings": "Back to settings",

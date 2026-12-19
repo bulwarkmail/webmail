@@ -1608,9 +1608,7 @@
     "release_to_refresh": "Atlaidiet, lai atsvaidzinātu",
     "refreshing": "Atsvaidzina…",
     "move_item_up": "Pārvietot {name} uz augšu",
-    "move_item_down": "Pārvietot {name} uz leju",
-    "move_item_top": "Pārvietot {name} uz sākumu",
-    "move_item_bottom": "Pārvietot {name} uz beigām"
+    "move_item_down": "Pārvietot {name} uz leju"
   },
   "notifications": {
     "email_sent": "Vēstule nosūtīta",
@@ -1829,6 +1827,8 @@
   },
   "settings": {
     "title": "Iestatījumi",
+    "move_item_top": "Pārvietot {name} uz sākumu",
+    "move_item_bottom": "Pārvietot {name} uz beigām",
     "org_locked": "Iestatījusi jūsu organizācija",
     "back_to_mail": "Atgriezties pie pasta",
     "back_to_settings": "Atpakaļ uz iestatījumiem",

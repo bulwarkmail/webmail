@@ -1609,9 +1609,7 @@
     "release_to_refresh": "Eliberați pentru a reîmprospăta",
     "refreshing": "Se reîmprospătează…",
     "move_item_up": "Mută {name} în sus",
-    "move_item_down": "Mută {name} în jos",
-    "move_item_top": "Mută {name} la început",
-    "move_item_bottom": "Mută {name} la sfârșit"
+    "move_item_down": "Mută {name} în jos"
   },
   "notifications": {
     "email_sent": "E-mailul a fost trimis",
@@ -1830,6 +1828,8 @@
   },
   "settings": {
     "title": "Setări",
+    "move_item_top": "Mută {name} la început",
+    "move_item_bottom": "Mută {name} la sfârșit",
     "org_locked": "Setat de organizația dvs.",
     "back_to_mail": "Înapoi la e-mail",
     "back_to_settings": "Înapoi la setări",

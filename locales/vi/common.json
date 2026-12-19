@@ -1611,9 +1611,7 @@
     "release_to_refresh": "Thả để làm mới",
     "refreshing": "Đang làm mới…",
     "move_item_up": "Di chuyển {name} lên",
-    "move_item_down": "Di chuyển {name} xuống",
-    "move_item_top": "Di chuyển {name} lên đầu",
-    "move_item_bottom": "Di chuyển {name} xuống cuối"
+    "move_item_down": "Di chuyển {name} xuống"
   },
   "notifications": {
     "email_sent": "Đã gửi email",
@@ -1832,6 +1830,8 @@
   },
   "settings": {
     "title": "Cài đặt",
+    "move_item_top": "Di chuyển {name} lên đầu",
+    "move_item_bottom": "Di chuyển {name} xuống cuối",
     "org_locked": "Do tổ chức của bạn đặt",
     "back_to_mail": "Quay lại thư",
     "back_to_settings": "Quay lại cài đặt",

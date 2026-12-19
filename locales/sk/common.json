@@ -1608,9 +1608,7 @@
     "release_to_refresh": "Uvoľnením obnovíte",
     "refreshing": "Obnovuje sa…",
     "move_item_up": "Posunúť {name} nahor",
-    "move_item_down": "Posunúť {name} nadol",
-    "move_item_top": "Posunúť {name} úplne nahor",
-    "move_item_bottom": "Posunúť {name} úplne nadol"
+    "move_item_down": "Posunúť {name} nadol"
   },
   "notifications": {
     "email_sent": "E-mail bol odoslaný",
@@ -1829,6 +1827,8 @@
   },
   "settings": {
     "title": "Nastavenia",
+    "move_item_top": "Posunúť {name} úplne nahor",
+    "move_item_bottom": "Posunúť {name} úplne nadol",
     "org_locked": "Nastavené vašou organizáciou",
     "back_to_mail": "Späť na poštu",
     "back_to_settings": "Späť do nastavení",

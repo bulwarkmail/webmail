@@ -1609,9 +1609,7 @@
     "release_to_refresh": "Deixa anar per actualitzar",
     "refreshing": "S'està actualitzant…",
     "move_item_up": "Mou {name} amunt",
-    "move_item_down": "Mou {name} avall",
-    "move_item_top": "Mou {name} a dalt de tot",
-    "move_item_bottom": "Mou {name} a baix de tot"
+    "move_item_down": "Mou {name} avall"
   },
   "notifications": {
     "email_sent": "Correu enviat",
@@ -1830,6 +1828,8 @@
   },
   "settings": {
     "title": "Configuració",
+    "move_item_top": "Mou {name} a dalt de tot",
+    "move_item_bottom": "Mou {name} a baix de tot",
     "org_locked": "Establert per la vostra organització",
     "back_to_mail": "Torna al correu",
     "back_to_settings": "Torna als paràmetres",

@@ -1613,9 +1613,7 @@
     "release_to_refresh": "Relâchez pour actualiser",
     "refreshing": "Actualisation…",
     "move_item_up": "Monter {name}",
-    "move_item_down": "Descendre {name}",
-    "move_item_top": "Placer {name} en premier",
-    "move_item_bottom": "Placer {name} en dernier"
+    "move_item_down": "Descendre {name}"
   },
   "notifications": {
     "email_sent": "E-mail envoyé",
@@ -1834,6 +1832,8 @@
   },
   "settings": {
     "title": "Paramètres",
+    "move_item_top": "Placer {name} en premier",
+    "move_item_bottom": "Placer {name} en dernier",
     "org_locked": "Défini par votre organisation",
     "back_to_mail": "Retour aux emails",
     "back_to_settings": "Retour aux paramètres",

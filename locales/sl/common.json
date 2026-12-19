@@ -1613,9 +1613,7 @@
     "release_to_refresh": "Spustite za osvežitev",
     "refreshing": "Osveževanje…",
     "move_item_up": "Premakni {name} navzgor",
-    "move_item_down": "Premakni {name} navzdol",
-    "move_item_top": "Premakni {name} na vrh",
-    "move_item_bottom": "Premakni {name} na dno"
+    "move_item_down": "Premakni {name} navzdol"
   },
   "notifications": {
     "email_sent": "Sporočilo je poslano",
@@ -1834,6 +1832,8 @@
   },
   "settings": {
     "title": "Nastavitve",
+    "move_item_top": "Premakni {name} na vrh",
+    "move_item_bottom": "Premakni {name} na dno",
     "org_locked": "Nastavila vaša organizacija",
     "back_to_mail": "Nazaj na pošto",
     "back_to_settings": "Nazaj na nastavitve",

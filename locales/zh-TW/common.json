@@ -1608,9 +1608,7 @@
     "release_to_refresh": "鬆開重新整理",
     "refreshing": "正在重新整理…",
     "move_item_up": "上移 {name}",
-    "move_item_down": "下移 {name}",
-    "move_item_top": "將 {name} 移至頂端",
-    "move_item_bottom": "將 {name} 移至底端"
+    "move_item_down": "下移 {name}"
   },
   "notifications": {
     "email_sent": "郵件已傳送",
@@ -1829,6 +1827,8 @@
   },
   "settings": {
     "title": "設定",
+    "move_item_top": "將 {name} 移至頂端",
+    "move_item_bottom": "將 {name} 移至底端",
     "org_locked": "由您的組織設定",
     "back_to_mail": "回到郵件",
     "back_to_settings": "返回設定",

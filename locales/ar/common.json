@@ -1604,9 +1604,7 @@
     "release_to_refresh": "أفلت للتحديث",
     "refreshing": "جارٍ التحديث…",
     "move_item_up": "نقل {name} للأعلى",
-    "move_item_down": "نقل {name} للأسفل",
-    "move_item_top": "نقل {name} إلى البداية",
-    "move_item_bottom": "نقل {name} إلى النهاية"
+    "move_item_down": "نقل {name} للأسفل"
   },
   "notifications": {
     "email_sent": "تم إرسال الرسالة",
@@ -1825,6 +1823,8 @@
   },
   "settings": {
     "title": "الإعدادات",
+    "move_item_top": "نقل {name} إلى البداية",
+    "move_item_bottom": "نقل {name} إلى النهاية",
     "org_locked": "حدّدته مؤسستك",
     "back_to_mail": "العودة إلى البريد",
     "back_to_settings": "العودة إلى الإعدادات",

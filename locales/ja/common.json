@@ -1609,9 +1609,7 @@
     "release_to_refresh": "離して更新",
     "refreshing": "更新中…",
     "move_item_up": "{name}を上へ移動",
-    "move_item_down": "{name}を下へ移動",
-    "move_item_top": "{name}を先頭へ移動",
-    "move_item_bottom": "{name}を末尾へ移動"
+    "move_item_down": "{name}を下へ移動"
   },
   "notifications": {
     "email_sent": "メールを送信しました",
@@ -1830,6 +1828,8 @@
   },
   "settings": {
     "title": "設定",
+    "move_item_top": "{name}を先頭へ移動",
+    "move_item_bottom": "{name}を末尾へ移動",
     "org_locked": "組織によって設定されています",
     "back_to_mail": "メールに戻る",
     "back_to_settings": "設定に戻る",

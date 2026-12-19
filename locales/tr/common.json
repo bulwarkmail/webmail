@@ -1610,9 +1610,7 @@
     "release_to_refresh": "Yenilemek için bırakın",
     "refreshing": "Yenileniyor…",
     "move_item_up": "{name} öğesini yukarı taşı",
-    "move_item_down": "{name} öğesini aşağı taşı",
-    "move_item_top": "{name} öğesini en üste taşı",
-    "move_item_bottom": "{name} öğesini en alta taşı"
+    "move_item_down": "{name} öğesini aşağı taşı"
   },
   "notifications": {
     "email_sent": "E-posta gönderildi",
@@ -1831,6 +1829,8 @@
   },
   "settings": {
     "title": "Ayarlar",
+    "move_item_top": "{name} öğesini en üste taşı",
+    "move_item_bottom": "{name} öğesini en alta taşı",
     "org_locked": "Kuruluşunuz tarafından ayarlandı",
     "back_to_mail": "Postaya Dön",
     "back_to_settings": "Ayarlara dön",

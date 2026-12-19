@@ -1607,9 +1607,7 @@
     "release_to_refresh": "놓으면 새로고침",
     "refreshing": "새로고침 중…",
     "move_item_up": "{name} 위로 이동",
-    "move_item_down": "{name} 아래로 이동",
-    "move_item_top": "{name} 맨 위로 이동",
-    "move_item_bottom": "{name} 맨 아래로 이동"
+    "move_item_down": "{name} 아래로 이동"
   },
   "notifications": {
     "email_sent": "메일이 전송되었어요",
@@ -1828,6 +1826,8 @@
   },
   "settings": {
     "title": "설정",
+    "move_item_top": "{name} 맨 위로 이동",
+    "move_item_bottom": "{name} 맨 아래로 이동",
     "org_locked": "조직에서 설정함",
     "back_to_mail": "메일로 돌아가기",
     "back_to_settings": "설정으로 돌아가기",

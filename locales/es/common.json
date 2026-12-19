@@ -1615,9 +1615,7 @@
     "release_to_refresh": "Suelta para actualizar",
     "refreshing": "Actualizando…",
     "move_item_up": "Subir {name}",
-    "move_item_down": "Bajar {name}",
-    "move_item_top": "Subir {name} al principio",
-    "move_item_bottom": "Bajar {name} al final"
+    "move_item_down": "Bajar {name}"
   },
   "notifications": {
     "email_sent": "Correo enviado",
@@ -1836,6 +1834,8 @@
   },
   "settings": {
     "title": "Configuración",
+    "move_item_top": "Subir {name} al principio",
+    "move_item_bottom": "Bajar {name} al final",
     "org_locked": "Establecido por tu organización",
     "back_to_mail": "Volver al correo",
     "back_to_settings": "Volver a los ajustes",
