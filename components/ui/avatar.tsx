@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useMemo, useEffect, useSyncExternalStore } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
 import { useQuietState } from "@/hooks/use-quiet-state";
 import { cn } from "@/lib/cn";
 import { AlertTriangle } from "@/components/icons";
@@ -23,38 +23,6 @@ import { useAuthStore } from "@/stores/auth-store";
 import { forgetSharedPicture, rememberSharedPicture, rememberedSharedPicture } from "@/lib/shared-account-picture";
 
 const IS_DEV = process.env.NODE_ENV !== "production";
-
-// The sender icons that have loaded on this page, by address. An avatar draws
-// its icon only once it is in here, so a row made again (a list scrolled
-// back, a search) shows the icon in its first render. Icons that finish
-// loading in the same frame are told to their avatars together: one render
-// pass for a screen of rows instead of one per icon.
-const loadedIcons = new Set<string>();
-const loadedIconListeners = new Set<() => void>();
-let loadedIconsTold: ReturnType<typeof setTimeout> | number | null = null;
-const MAX_LOADED_ICONS = 4000;
-
-function subscribeLoadedIcons(listener: () => void): () => void {
-  loadedIconListeners.add(listener);
-  return () => { loadedIconListeners.delete(listener); };
-}
-
-/** `atOnce`: told now, for an icon found complete while its avatar is being drawn. */
-function markIconLoaded(src: string, atOnce = false): void {
-  if (loadedIcons.has(src)) return;
-  if (loadedIcons.size >= MAX_LOADED_ICONS) loadedIcons.clear();
-  loadedIcons.add(src);
-  const tell = () => {
-    loadedIconsTold = null;
-    for (const listener of loadedIconListeners) listener();
-  };
-  if (atOnce) {
-    for (const listener of loadedIconListeners) listener();
-    return;
-  }
-  if (loadedIconsTold !== null) return;
-  loadedIconsTold = typeof requestAnimationFrame === "function" ? requestAnimationFrame(tell) : setTimeout(tell, 16);
-}
 
 // Personal email domains where the favicon is the mail provider logo, not the sender
 const PERSONAL_DOMAINS = new Set([
@@ -399,25 +367,22 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   // then the initials show, never an empty white circle. Other pictures
   // show at once, as before.
   const waitsForLoad = isFavicon || isBrand;
-  const iconLoaded = useSyncExternalStore(
-    subscribeLoadedIcons,
-    () => !waitsForLoad || !imgSrc || loadedIcons.has(imgSrc),
-    () => !waitsForLoad,
-  );
-  const iconShown = !waitsForLoad || iconLoaded;
-  const settleIcon = useCallback((img: HTMLImageElement, src: string, atOnce = false) => {
+  // The icon lies over the initials and is made visible on the element
+  // itself (data-loaded), not through state: a screen of rows whose icons
+  // arrive one by one costs no render pass.
+  const settleIcon = useCallback((img: HTMLImageElement) => {
     // /api/favicon and /api/bimi return a 1x1 transparent PNG (HTTP 200)
     // when there is no icon, to avoid spamming the DevTools console with
     // 404s. Detect that sentinel by naturalWidth and fall through.
     if (img.naturalWidth <= 1) handleImgError(true);
-    else markIconLoaded(src, atOnce);
+    else img.setAttribute("data-loaded", "");
   }, [handleImgError]);
   // An icon already in the browser's memory is complete as soon as it is
   // made: shown in the same frame, without the initials first.
   const checkCached = useCallback((img: HTMLImageElement | null) => {
-    if (!img || !waitsForLoad || !imgSrc || !img.complete || img.naturalWidth === 0) return;
-    settleIcon(img, imgSrc, true);
-  }, [waitsForLoad, imgSrc, settleIcon]);
+    if (!img || !waitsForLoad || !img.complete || img.naturalWidth === 0) return;
+    settleIcon(img);
+  }, [waitsForLoad, settleIcon]);
 
   const initialsBackground = fallbackColor ?? accountColor ?? avatarColor(name, email);
 
@@ -437,17 +402,19 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
     );
   }
 
-  const imgShown = !!imgSrc && iconShown;
+  // A photo replaces the initials; a sender icon covers them once it has loaded.
+  const imgShown = !!imgSrc && !waitsForLoad;
   return (
     <div
       ref={observe}
       className={cn(
         "rounded-full flex items-center justify-center font-semibold text-white overflow-hidden",
+        waitsForLoad && "relative",
         sizeClasses[size],
         className
       )}
       style={{
-        backgroundColor: imgShown ? (isFavicon || isBrand ? "#ffffff" : "transparent") : initialsBackground,
+        backgroundColor: imgShown ? "transparent" : initialsBackground,
         color: imgShown ? undefined : initialsColor(initialsBackground),
       }}
       title={title === null ? undefined : (title ?? (name || email))}
@@ -459,14 +426,14 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
           ref={checkCached}
           src={imgSrc}
           alt=""
-          // Loading out of sight, behind the initials.
-          className={imgShown ? "w-full h-full object-cover" : "absolute h-0 w-0 opacity-0"}
+          // Over the initials, on white, and not drawn until it has loaded.
+          className={waitsForLoad ? "absolute inset-0 w-full h-full object-cover bg-white opacity-0 data-[loaded]:opacity-100" : "w-full h-full object-cover"}
           // A row dragged by its avatar drags the row, never the image file
           // (Firefox takes the deepest draggable element).
           draggable={false}
           onError={() => handleImgError(false)}
           onLoad={(e) => {
-            if (waitsForLoad) settleIcon(e.currentTarget, imgSrc);
+            if (waitsForLoad) settleIcon(e.currentTarget);
           }}
         />
       )}

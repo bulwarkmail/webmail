@@ -328,20 +328,21 @@ describe('Avatar', () => {
       useFaviconRefreshStore.setState({ refreshedAt: 0 });
     });
 
-    it('shows the initials on their colour until the icon has loaded, never a white circle', async () => {
+    it('shows the initials on their colour until the icon has loaded, never a white circle', () => {
       const { container } = render(<Avatar name="Jan Novak" email="jan@icons.cz" />);
       const circle = container.firstElementChild as HTMLElement;
       const img = container.querySelector('img')!;
       expect(img.getAttribute('src')).toBe('/api/favicon?domain=icons.cz');
       expect(circle.textContent).toBe('JN');
       expect(circle.style.backgroundColor).not.toBe('rgb(255, 255, 255)');
+      expect(img.hasAttribute('data-loaded')).toBe(false);
 
       Object.defineProperty(img, 'naturalWidth', { value: 32 });
       fireEvent.load(img);
 
-      // Icons loaded in one frame are drawn together.
-      await waitFor(() => expect(circle.textContent).toBe(''));
-      expect(circle.style.backgroundColor).toBe('rgb(255, 255, 255)');
+      // The icon covers the initials from then on, on its own white ground.
+      expect(img.hasAttribute('data-loaded')).toBe(true);
+      expect(img.className).toContain('bg-white');
     });
 
     it('asks nothing for a domain an earlier visit found without an icon', () => {

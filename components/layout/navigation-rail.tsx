@@ -174,15 +174,20 @@ export function NavigationRail({
   const [lastLogo] = useState(() => (adminActive ? "" : readLogoHint()));
   const adminSettled = useStalwartAdminSettled();
   // An answer that never comes (a server without quotas, a request that
-  // failed) stops holding a place after a while.
+  // failed) stops holding a place after a while. The wait runs only while a
+  // place is held, so a rail with nothing to wait for is not drawn again.
   const [answersLate, setAnswersLate] = useState(false);
+  const adminAnswered = isStalwartAdmin || adminSettled;
+  const quotaAnswered = quota != null;
+  const waiting = !!client && !answersLate
+    && ((!adminAnswered && (lastRail?.includes('admin') ?? false)) || (!quotaAnswered && (lastRail?.includes('quota') ?? false)));
   useEffect(() => {
-    if (!client) return;
+    if (!waiting) return;
     const timer = setTimeout(() => setAnswersLate(true), RAIL_ANSWER_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [client]);
-  const adminKnown = isStalwartAdmin || adminSettled || answersLate;
-  const quotaKnown = quota != null || answersLate;
+  }, [waiting]);
+  const adminKnown = adminAnswered || answersLate;
+  const quotaKnown = quotaAnswered || answersLate;
   const adminHeld = !adminKnown && (lastRail?.includes('admin') ?? false);
   const quotaHeld = !quotaKnown && (lastRail?.includes('quota') ?? false);
   const hasUpdate = useUpdateStore(selectHasUpdate);
