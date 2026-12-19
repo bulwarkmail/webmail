@@ -18,6 +18,7 @@ import { PluginPageNavigator } from "@/components/plugins/plugin-page-navigator"
 import { PaneCycleHost } from "@/components/layout/pane-cycle";
 import { SidebarAppFramesHost } from "@/components/layout/sidebar-app-frames-host";
 import { FocusRescueHost } from "@/components/layout/focus-rescue";
+import { NavigationProgress } from "@/components/layout/navigation-progress";
 import { CommandPaletteHost } from "@/components/command-palette/command-palette";
 import { AccountShortcutsHost } from "@/components/layout/account-shortcuts";
 import { PluginConnectDialog } from "@/components/plugins/plugin-connect-dialog";
@@ -127,6 +128,7 @@ export default async function LocaleLayout({
                   {!IS_LITE && <DeferredWindowMenuBar />}
                   {!IS_LITE && <DeferredDesktopHost />}
                   <SessionTimeoutGuard />
+                  <NavigationProgress />
                   <DeferredAccountTemplateSync />
                   <DeferredCalendarAlertsRunner />
                   {children}
