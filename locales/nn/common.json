@@ -2420,6 +2420,7 @@
         "label": "Skiljelinje for signatur",
         "description": "Set standard skiljelinja «-- » (RFC 3676) framfor signaturen. Slå av viss du heller vil gå rett frå meldinga di over i signaturen."
       },
+      "allow_sub_addressing": "La brukarar leggje til ein merkelapp som +tag i avsendaradressa når dei skriv e-post.",
       "sub_address_delimiter": {
         "label": "Skilleteikn for underadresse",
         "description": "Teiknet som skil brukarnamnet frå ein underadresse-etikett. Bruk det same skilleteiknet som e-posttenaren din brukar (t.d. brukar{delimiter}etikett@domene.com).",

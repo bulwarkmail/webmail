@@ -2426,6 +2426,7 @@
         "label": "Ločilo podpisa",
         "description": "Pred podpis dodaj standardno ločilno vrstico »-- « (RFC 3676). Izklopite, če želite, da se sporočilo neposredno nadaljuje v podpis."
       },
+      "allow_sub_addressing": "Dovoli dodajanje oznake, kot je +tag, naslovu pošiljatelja med pisanjem sporočila.",
       "sub_address_delimiter": {
         "label": "Ločilo podnaslova",
         "description": "Znak, ki ločuje uporabniško ime od oznake podnaslova. Uporabite ločilo, ki ga uporablja vaš poštni strežnik (npr. uporabnik{delimiter}oznaka@domain.com).",

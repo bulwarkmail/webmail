@@ -116,7 +116,7 @@ async function fileStamp(filename: string): Promise<string | null> {
 
 class ConfigManager {
   private adminConfig: Record<string, unknown> = {};
-  private policyCache: SettingsPolicy = { ...DEFAULT_POLICY };
+  private policyCache: SettingsPolicy = ConfigManager.completePolicy({});
   /** Version of the stored policy the cache came from; null while none is stored. */
   private policyVersion: string | null = null;
   private loaded = false;
@@ -161,7 +161,7 @@ class ConfigManager {
   private applyPolicyDoc(policy: ParsedDoc | null): void {
     this.policyCache = policy?.data
       ? ConfigManager.completePolicy(policy.data as Partial<SettingsPolicy>)
-      : { ...DEFAULT_POLICY };
+      : ConfigManager.completePolicy({});
     this.policyVersion = policy?.version ?? null;
   }
 
@@ -635,7 +635,11 @@ class ConfigManager {
       ...policy,
       restrictions: { ...(policy.restrictions || {}) },
       defaults: { ...(policy.defaults || {}) },
-      features: { ...DEFAULT_FEATURE_GATES, ...(policy.features || {}) },
+      features: {
+        ...DEFAULT_FEATURE_GATES,
+        subAddressingEnabled: process.env.SUB_ADDRESSING_ENABLED !== 'false',
+        ...policy.features,
+      },
       themePolicy: { ...DEFAULT_THEME_POLICY, ...(policy.themePolicy || {}) },
     });
   }

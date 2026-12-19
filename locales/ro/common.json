@@ -2412,6 +2412,7 @@
         "label": "Delimitator de semnătură",
         "description": "Prefațați semnătura cu linia standard de delimitare „-- ” (RFC 3676). Dezactivați această opțiune dacă preferați ca mesajul să treacă direct în semnătură."
       },
+      "allow_sub_addressing": "Permite adăugarea unei etichete precum +tag la adresa expeditorului în timpul redactării.",
       "sub_address_delimiter": {
         "label": "Delimitator de subadresă",
         "description": "Caracterul care separă numele dvs. de utilizator de eticheta subadresei. Folosiți delimitatorul utilizat de serverul dvs. de e-mail (de exemplu, user {delimiter} tag@domain.com).",

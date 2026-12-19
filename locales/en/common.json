@@ -2412,6 +2412,7 @@
         "label": "Signature delimiter",
         "description": "Prefix the signature with the standard \"-- \" delimiter line (RFC 3676). Turn off if you'd rather flow straight from your message into the signature."
       },
+      "allow_sub_addressing": "Let users add a tag such as +tag to the From address when composing mail.",
       "sub_address_delimiter": {
         "label": "Sub-address delimiter",
         "description": "Character separating your username from a sub-address tag. Match the delimiter your mail server uses (e.g. user{delimiter}tag@domain.com).",

@@ -317,3 +317,18 @@ describe('the From list', () => {
     expect(screen.queryByLabelText('from_override.email_label')).not.toBeInTheDocument();
   });
 });
+
+it('hides sub-addressing and ignores a restored tag independently of custom From', async () => {
+  const { policy } = usePolicyStore.getState();
+  usePolicyStore.setState({ policy: { ...policy, features: { ...policy.features, subAddressingEnabled: false } } });
+  try {
+    const onSend = vi.fn();
+    render(<EmailComposer initialData={{ ...DRAFT, fromOverrideEnabled: false, subAddressTag: 'shop' }} onSend={onSend} />);
+    expect(screen.queryByRole('option', { name: 'from_sub_address' })).toBeNull();
+    expect(screen.getByRole('option', { name: 'from_edit_sender' })).toBeInTheDocument();
+    expect(screen.queryByTitle('remove_sub_address')).toBeNull();
+    expect((await send(onSend)).fromEmail).toBe('me@example.com');
+  } finally {
+    usePolicyStore.setState({ policy });
+  }
+});

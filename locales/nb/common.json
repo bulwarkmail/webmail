@@ -2412,6 +2412,7 @@
         "label": "Signaturavgrensning",
         "description": "Sett standardavgrensningen «-- » på en egen linje foran signaturen (RFC 3676). Slå av hvis meldingen skal gå rett over i signaturen."
       },
+      "allow_sub_addressing": "La brukere legge til en merkelapp som +tag i avsenderadressen når de skriver e-post.",
       "sub_address_delimiter": {
         "label": "Skilletegn for underadresser",
         "description": "Tegnet som skiller brukernavnet fra en underadressekode. Bruk samme skilletegn som e-postserveren (f.eks. user{delimiter}tag@domain.com).",

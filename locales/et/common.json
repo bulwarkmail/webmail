@@ -2412,6 +2412,7 @@
         "label": "Allkirja eraldaja",
         "description": "Lisa allkirja ette standardne „-- “ eraldusrida (RFC 3676). Lülita välja, kui eelistad, et kiri sulandub otse allkirjaga."
       },
+      "allow_sub_addressing": "Luba kasutajatel kirja koostamisel lisada saatja aadressile silt, näiteks +tag.",
       "sub_address_delimiter": {
         "label": "Alamaadressi eraldaja",
         "description": "Märk, mis eraldab kasutajanime alamaadressi sildist. Kasuta sama eraldajat, mida kasutab sinu meiliserver (nt user{delimiter}tag@domain.com).",

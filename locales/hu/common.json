@@ -2412,6 +2412,7 @@
         "label": "Aláírás elválasztó",
         "description": "Aláírás előtagjaként a szabványos \"-- \" elválasztó sor (RFC 3676). Kapcsold ki, ha közvetlenül az üzenetből szeretnél az aláírásba folyni."
       },
+      "allow_sub_addressing": "A felhasználók íráskor címkét (például +tag) adhatnak a feladó címéhez.",
       "sub_address_delimiter": {
         "label": "Alcím elválasztó",
         "description": "Karakter, amely elválasztja a felhasználónevet az alcím címkétől. Illeszkedjen a levelezőszerver által használt elválasztóhoz (pl. felhasználó{delimiter}cimke@domain.com).",

@@ -2412,6 +2412,7 @@
         "label": "簽名檔分隔線",
         "description": "在簽名檔前加入標準的「-- 」分隔線（RFC 3676）。若希望內文直接接續簽名檔，請停用此選項。"
       },
+      "allow_sub_addressing": "允許使用者在撰寫郵件時為寄件者地址加上 +tag 等標籤。",
       "sub_address_delimiter": {
         "label": "子地址分隔符",
         "description": "用於分隔使用者名稱和子地址標籤的字元。請選擇與您的郵件伺服器一致的分隔符（例如 user{delimiter}tag@domain.com）。",

@@ -2412,6 +2412,7 @@
         "label": "Signatur-afgrænser",
         "description": "Præfiksér signaturen med standard \"-- \"-afgrænserlinjen (RFC 3676). Slå fra, hvis du hellere vil gå direkte fra din besked til signaturen."
       },
+      "allow_sub_addressing": "Lad brugere føje et mærke som +tag til afsenderadressen, når de skriver en besked.",
       "sub_address_delimiter": {
         "label": "Underadresse-afgrænser",
         "description": "Tegn der adskiller dit brugernavn fra et underadresse-tag. Match afgrænseren som din mailserver bruger (f.eks. bruger{delimiter}tag@domæne.dk).",

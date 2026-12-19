@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { Plus, ArrowUp, ArrowDown, X } from '@/components/icons';
 import { usePolicyDraft } from './use-policy-draft';
@@ -88,22 +89,21 @@ function isValidDefaultAppUrl(raw: string): boolean {
 
 export function PolicyPage() {
   const nav = useAdminNavText();
+  const t = useTranslations('settings');
+  const subAddressing = {
+    label: t('identities.sub_addressing.label'),
+    description: t('email_behavior.allow_sub_addressing'),
+    term: 'sub_addressing' as const,
+  };
   const { policy, setPolicy, savedPolicy, loadPolicy, savePolicy } = usePolicyDraft();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const setMessage = useAdminFeedback();
   const [dirty, setDirty] = useState(false);
 
-  useEffect(() => { fetchPolicy(); }, []);
-
-  async function fetchPolicy() {
-    setLoading(true);
-    try {
-      await loadPolicy();
-    } finally {
-      setLoading(false);
-    }
-  }
+  useEffect(() => {
+    void loadPolicy().finally(() => setLoading(false));
+  }, [loadPolicy]);
 
   const [scopeId, setScopeId] = useScopeId(policy);
   const scoped = scopeId !== EVERYONE_SCOPE;
@@ -262,7 +262,7 @@ export function PolicyPage() {
             {(Object.keys(DEFAULT_FEATURE_GATES) as (keyof FeatureGates)[])
               .filter(key => !EXCLUDED_FEATURE_GATES.includes(key))
               .map(key => {
-                const meta = FEATURE_GATE_LABELS[key];
+                const meta = key === 'subAddressingEnabled' ? subAddressing : FEATURE_GATE_LABELS[key];
                 if (!meta) return null;
                 const { label, description, term } = meta;
                 // The server checks these itself and can't tell users apart there.
@@ -617,7 +617,7 @@ export function PolicyPage() {
             description="What a user, the users of a domain or the members of groups get, which entry sets each value, and what your unsaved changes would change for them. Nothing is saved here."
           >
             <PolicyHistory current={savedPolicy} dirty={dirty} onRestore={snapshot => changePolicy(() => snapshot)} />
-            <PolicySimulator current={savedPolicy} proposed={policy} featureLabels={FEATURE_NAMES} />
+            <PolicySimulator current={savedPolicy} proposed={policy} featureLabels={{ ...FEATURE_NAMES, subAddressingEnabled: subAddressing.label }} />
           </SettingsSection>
         </div>
       )}

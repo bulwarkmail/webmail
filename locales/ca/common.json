@@ -2412,6 +2412,7 @@
         "label": "Delimitador de la signatura",
         "description": "Prefixa la signatura amb la línia delimitadora estàndard «-- » (RFC 3676). Desactiveu-ho si preferiu passar directament del missatge a la signatura."
       },
+      "allow_sub_addressing": "Permet afegir una etiqueta com +tag a l’adreça del remitent en redactar un missatge.",
       "sub_address_delimiter": {
         "label": "Delimitador de subadreça",
         "description": "Caràcter que separa el nom d'usuari d'una etiqueta de subadreça. Feu-lo coincidir amb el delimitador que utilitza el servidor de correu (p. ex. user{delimiter}tag@domain.com).",

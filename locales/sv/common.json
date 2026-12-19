@@ -2427,6 +2427,7 @@
         "label": "Signaturavgränsare",
         "description": "Inled signaturen med den standardmässiga avgränsningsraden ”-- ” (RFC 3676). Stäng av om du hellre vill att texten flyter direkt in i signaturen."
       },
+      "allow_sub_addressing": "Låt användare lägga till en etikett som +tag i avsändaradressen när de skriver e-post.",
       "sub_address_delimiter": {
         "label": "Avgränsare för underadress",
         "description": "Tecken som skiljer ditt användarnamn från en underadresstagg. Matcha avgränsaren som din e-postserver använder (t.ex. user{delimiter}tag@domain.com).",

@@ -2392,6 +2392,7 @@
         "label": "Delimitador de assinatura",
         "description": "Anteceder a assinatura com a linha delimitadora padrão \"-- \" (RFC 3676). Desative se preferir passar direto da mensagem para a assinatura."
       },
+      "allow_sub_addressing": "Permitir adicionar uma etiqueta como +tag ao endereço do remetente ao escrever uma mensagem.",
       "sub_address_delimiter": {
         "label": "Delimitador de subendereço",
         "description": "Caractere que separa seu nome de usuário da etiqueta do subendereço. Use o delimitador configurado no seu servidor de e-mail (ex.: usuario{delimiter}tag@dominio.com).",

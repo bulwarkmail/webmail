@@ -2412,6 +2412,7 @@
         "label": "Oddeľovač podpisu",
         "description": "Pred podpis pridať štandardný oddeľovací riadok \"-- \" (RFC 3676)."
       },
+      "allow_sub_addressing": "Povoliť používateľom pri písaní správy pridať k adrese odosielateľa značku ako +tag.",
       "sub_address_delimiter": {
         "label": "Oddeľovač podadresy",
         "description": "Znak oddeľujúci používateľské meno od podadresy. Použite rovnaký oddeľovač, aký používa váš poštový server (napr. user{delimiter}tag@domain.com).",

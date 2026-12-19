@@ -2424,6 +2424,7 @@
         "label": "Dấu phân cách chữ ký",
         "description": "Thêm dòng phân cách chuẩn \"-- \" trước chữ ký (RFC 3676). Tắt nếu bạn muốn nối thẳng nội dung thư với chữ ký."
       },
+      "allow_sub_addressing": "Cho phép người dùng thêm thẻ như +tag vào địa chỉ người gửi khi soạn thư.",
       "sub_address_delimiter": {
         "label": "Dấu phân cách địa chỉ phụ",
         "description": "Ký tự phân cách tên người dùng và nhãn địa chỉ phụ. Dùng dấu phân cách mà máy chủ thư của bạn hỗ trợ (ví dụ: user{delimiter}tag@domain.com).",
