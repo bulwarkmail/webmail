@@ -5,7 +5,7 @@ import { act, render, screen } from '@testing-library/react';
 // its frame takes the dialog's height, which follows what the window shows,
 // so a chat's input stays in view on a phone with the keyboard up.
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key, useLocale: () => 'en' }));
 vi.mock('../plugin-iframe-slot', () => ({
   PluginIframeSlot: ({ fill }: { fill?: boolean }) => <div data-testid="custom-frame" data-fill={fill ? 'true' : 'false'} />,
 }));
