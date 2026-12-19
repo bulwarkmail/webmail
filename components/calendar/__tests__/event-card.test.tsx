@@ -52,6 +52,29 @@ describe('EventCard', () => {
     expect(screen.getByText('Standup a')).toHaveClass('line-through');
   });
 
+  // #2000: a padlock or crossed-out eye after the title of a block or chip, none
+  // in the month view's chips; every variant names it.
+  it.each([
+    ['block', 'private', 'with an icon after its title'],
+    ['chip', 'secret', 'with an icon after its title'],
+    ['span', 'private', 'with no icon'],
+  ] as const)('names a %s event that is %s, %s', (variant, privacy, shape) => {
+    const event = { ...makeOccurrence('a', 'accepted'), privacy } as CalendarEvent;
+    render(<EventCard event={event} variant={variant} currentUserEmails={me} />);
+    const label = `form.visibility_${privacy}`;
+    expect(screen.getByRole('button').getAttribute('aria-label')).toContain(`, ${label}`);
+    const icon = document.querySelector(`[data-event-privacy="${privacy}"]`);
+    expect(icon !== null).toBe(shape !== 'with no icon');
+    if (icon) expect(icon.previousElementSibling).toHaveTextContent('Standup a');
+  });
+
+  it('names nothing for a public event', () => {
+    const event = { ...makeOccurrence('a', 'accepted'), privacy: 'public' } as CalendarEvent;
+    render(<EventCard event={event} variant="block" currentUserEmails={me} />);
+    expect(screen.getByRole('button').getAttribute('aria-label')).not.toContain('visibility');
+    expect(document.querySelector('[data-event-privacy]')).toBeNull();
+  });
+
   it('leaves accepted and unanswered occurrences alone', () => {
     render(
       <>

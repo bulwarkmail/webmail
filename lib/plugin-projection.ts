@@ -186,6 +186,7 @@ export function eventToView(event: CalendarEvent): CalendarEventView {
     location,
     virtualLocation: findMeetingLink(event)?.uri ?? '',
     status: event.status,
+    privacy: event.privacy ?? 'public',
     participants: Object.values(event.participants || {}).map((p) => ({
       name: p.name || '',
       email: p.email || '',
