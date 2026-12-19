@@ -4,7 +4,7 @@
  * lower case (internationalised ones in their `xn--` form), and the names
  * reserved for tests, documentation and private networks.
  *
- * Derived on 2026-11-12 from the public suffix data in tldts 7.4.19. Each
+ * Derived on 2026-12-19 from the public suffix data in tldts 7.6.9. Each
  * single-label ICANN suffix is in, and the last label of every multi-label one
  * (`uk` for `co.uk`). To regenerate, run this from the repository root in bash
  * and put its output between the backticks of DELEGATED:
@@ -52,64 +52,64 @@ ftr fujitsu fun fund furniture futbol fyi ga gal gallery gallo gallup game games
 gbiz gd gdn ge gea gent genting george gf gg ggee gh gi gift gifts gives giving gl glass gle
 global globo gm gmail gmbh gmo gmx gn godaddy gold goldpoint golf goodyear goog google gop got gov
 gp gq gr grainger graphics gratis green gripe grocery group gs gt gu gucci guge guide guitars guru
-gw gy hair hamburg hangout haus hbo hdfc hdfcbank health healthcare help helsinki here hermes
-hiphop hisamitsu hitachi hiv hk hkt hm hn hockey holdings holiday homedepot homegoods homes
-homesense honda horse hospital host hosting hot hotel hotels hotmail house how hr hsbc ht hu
-hughes hyatt hyundai ibm icbc ice icu id ie ieee ifm ikano il im imamat imdb immo immobilien in
-inc industries infiniti info ing ink institute insurance insure int international intuit
-investments io ipiranga iq ir irish is ismaili ist istanbul it itau itv jaguar java jcb je jeep
-jetzt jewelry jio jll jm jmp jnj jo jobs joburg jot joy jp jpmorgan jprs juegos kaufen kddi ke
-kerryhotels kerryproperties kfh kg kh ki kia kids kim kindle kitchen kiwi km kn koeln komatsu
-kosher kp kpmg kpn kr krd kred kuokgroup kw ky kyoto kz la lacaixa lamborghini lamer land
-landrover lanxess lasalle lat latino latrobe law lawyer lb lc lds lease leclerc lefrak legal lego
-lexus lgbt li lidl life lifeinsurance lifestyle lighting like lilly limited limo lincoln link live
-living lk llc llp loan loans locker locus lol london lotte lotto love lpl lplfinancial lr ls lt
-ltd ltda lu lundbeck luxe luxury lv ly ma madrid maif maison makeup man management mango map
-market marketing markets marriott marshalls mattel mba mc mckinsey md me med media meet melbourne
-meme memorial men menu merck merckmsd mg mh miami microsoft mil mini mint mit mitsubishi mk ml mlb
-mls mm mma mn mo mobi mobile moda moe moi mom monash money monster mormon mortgage moscow moto
-motorcycles mov movie mp mq mr ms msd mt mtn mtr mu museum music mv mw mx my mz na nab nagoya name
-navy nba nc ne nec net netbank netflix network neustar new news next nextdirect nexus nf nfl ng
-ngo nhk ni nico nike nikon ninja nissan nissay nl no nokia norton now nowruz nowtv np nr nra nrw
-ntt nu nyc nz obi observer office okinawa olayan olayangroup ollo om omega one ong onion onl
-online ooo open oracle orange org organic origins osaka otsuka ott ovh pa page panasonic paris
-pars partners parts party pay pccw pe pet pf pfizer pg ph pharmacy phd philips phone photo
-photography photos physio pics pictet pictures pid pin ping pink pioneer pizza pk pl place play
-playstation plumbing plus pm pn pnc pohl poker politie porn post pr praxi press prime pro prod
-productions prof progressive promo properties property protection pru prudential ps pt pub pw pwc
-py qa qpon quebec quest racing radio re read realestate realtor realty recipes red redumbrella
-rehab reise reisen reit reliance ren rent rentals repair report republican rest restaurant review
-reviews rexroth rich richardli ricoh ril rio rip ro rocks rodeo rogers room rs rsvp ru rugby ruhr
-run rw rwe ryukyu sa saarland safe safety sakura sale salon samsclub samsung sandvik
-sandvikcoromant sanofi sap sarl sas save saxo sb sbi sbs sc scb schaeffler schmidt scholarships
-school schule schwarz science scot sd se search seat secure security seek select sener services
-seven sew sex sexy sfr sg sh shangrila sharp shell shia shiksha shoes shop shopping shouji show si
-silk sina singles site sj sk ski skin sky skype sl sling sm smart smile sn sncf so soccer social
-softbank software sohu solar solutions song sony soy spa space sport spot sr srl ss st stada
-staples star statebank statefarm stc stcgroup stockholm storage store stream studio study style su
-sucks supplies supply support surf surgery suzuki sv swatch swiss sx sy sydney systems sz tab
-taipei talk taobao target tatamotors tatar tattoo tax taxi tc tci td tdk team tech technology tel
-temasek tennis teva tf tg th thd theater theatre tiaa tickets tienda tips tires tirol tj tjmaxx
-tjx tk tkmaxx tl tm tmall tn to today tokyo tools top toray toshiba total tours town toyota toys
-tr trade trading training travel travelers travelersinsurance trust trv tt tube tui tunes tushu tv
-tvs tw tz ua ubank ubs ug uk unicom university uno uol ups us uy uz va vacations vana vanguard vc
-ve vegas ventures verisign versicherung vet vg vi viajes video vig viking villas vin vip virgin
-visa vision viva vivo vlaanderen vn vodka volvo vote voting voto voyage vu wales walmart walter
-wang wanggou watch watches weather weatherchannel web webcam weber website wed wedding weibo weir
-wf whoswho wien wiki williamhill win windows wine winners wme woodside work works world wow ws wtc
-wtf xbox xerox xihuan xin xn--11b4c3d xn--1ck2e1b xn--1qqw23a xn--2scrj9c xn--30rr7y xn--3bst00m
-xn--3ds443g xn--3e0b707e xn--3hcrj9c xn--3pxu8k xn--42c2d9a xn--45br5cyl xn--45brj9c xn--45q11c
-xn--4dbrk0ce xn--4gbrim xn--54b7fta0cc xn--55qw42g xn--55qx5d xn--5su34j936bgsg xn--5tzm5g
-xn--6frz82g xn--6qq986b3xl xn--80adxhks xn--80ao21a xn--80aqecdr1a xn--80asehdb xn--80aswg
-xn--8y0a063a xn--90a3ac xn--90ae xn--90ais xn--9dbq2a xn--9et52u xn--9krt00a xn--b4w605ferd
-xn--bck1b9a5dre4c xn--c1avg xn--c2br7g xn--cck2b3b xn--cckwcxetd xn--cg4bki xn--clchc0ea0b2g2a9gcd
-xn--czr694b xn--czrs0t xn--czru2d xn--d1acj3b xn--d1alf xn--e1a4c xn--eckvdtc9d xn--efvy88h
-xn--fct429k xn--fhbei xn--fiq228c5hs xn--fiq64b xn--fiqs8s xn--fiqz9s xn--fjq720a xn--flw351e
-xn--fpcrj9c3d xn--fzc2c9e2c xn--fzys8d69uvgm xn--g2xx48c xn--gckr3f0f xn--gecrj9c xn--gk3at1e
-xn--h2breg3eve xn--h2brj9c xn--h2brj9c8c xn--hxt814e xn--i1b6b1a6a2e xn--imr513n xn--io0a7i
-xn--j1aef xn--j1amh xn--j6w193g xn--jlq480n2rg xn--jvr189m xn--kcrx77d1x4a xn--kprw13d xn--kpry57d
-xn--kput3i xn--l1acc xn--lgbbat1ad8j xn--mgb2ddes xn--mgb9awbf xn--mgba3a3ejt xn--mgba3a4f16a
-xn--mgba3a4fra xn--mgba7c0bbn0a xn--mgbaam7a8h xn--mgbab2bd xn--mgbah1a3hjkrd xn--mgbai9a5eva00b
+gw gy hair hamburg hangout haus hbo hdfc hdfcbank health healthcare help here hermes hiphop
+hisamitsu hitachi hiv hk hkt hm hn hockey holdings holiday homedepot homegoods homes homesense
+honda horse hospital host hosting hot hotel hotels hotmail house how hr hsbc ht hu hughes hyatt
+hyundai ibm icbc ice icu id ie ieee ifm ikano il im imamat imdb immo immobilien in inc industries
+infiniti info ing ink institute insurance insure int international intuit investments io ipiranga
+iq ir irish is ismaili ist istanbul it itau itv jaguar java jcb je jeep jetzt jewelry jio jll jm
+jmp jnj jo jobs joburg jot joy jp jpmorgan jprs juegos kaufen kddi ke kerryhotels kerryproperties
+kfh kg kh ki kia kids kim kindle kitchen kiwi km kn koeln komatsu kosher kp kpmg kpn kr krd kred
+kuokgroup kw ky kyoto kz la lacaixa lamborghini lamer land landrover lanxess lasalle lat latino
+latrobe law lawyer lb lc lds lease leclerc lefrak legal lego lexus lgbt li lidl life lifeinsurance
+lifestyle lighting like lilly limited limo lincoln link live living lk llc llp loan loans locker
+locus lol london lotte lotto love lpl lplfinancial lr ls lt ltd ltda lu lundbeck luxe luxury lv ly
+ma madrid maif maison makeup man management mango map market marketing markets marriott marshalls
+mattel mba mc mckinsey md me med media meet melbourne meme memorial men menu merck merckmsd mg mh
+miami microsoft mil mini mint mit mitsubishi mk ml mlb mls mm mma mn mo mobi mobile moda moe moi
+mom monash money monster mormon mortgage moscow moto motorcycles mov movie mp mq mr ms msd mt mtn
+mtr mu museum music mv mw mx my mz na nab nagoya name navy nba nc ne nec net netbank netflix
+network neustar new news next nextdirect nexus nf nfl ng ngo nhk ni nico nike nikon ninja nissan
+nissay nl no nokia norton now nowruz nowtv np nr nra nrw ntt nu nyc nz obi observer office okinawa
+olayan olayangroup ollo om omega one ong onion onl online ooo open oracle orange org organic
+origins osaka otsuka ott ovh pa page panasonic paris pars partners parts party pay pccw pe pet pf
+pfizer pg ph pharmacy phd philips phone photo photography photos physio pics pictet pictures pid
+pin ping pink pioneer pizza pk pl place play playstation plumbing plus pm pn pnc pohl poker
+politie porn post pr praxi press prime pro prod productions prof progressive promo properties
+property protection pru prudential ps pt pub pw pwc py qa qpon quebec quest racing radio re read
+realestate realtor realty recipes red redumbrella rehab reise reisen reit reliance ren rent
+rentals repair report republican rest restaurant review reviews rexroth rich richardli ricoh ril
+rio rip ro rocks rodeo rogers room rs rsvp ru rugby ruhr run rw rwe ryukyu sa saarland safe safety
+sakura sale salon samsclub samsung sandvik sandvikcoromant sanofi sap sarl sas save saxo sb sbi
+sbs sc scb schaeffler schmidt scholarships school schule schwarz science scot sd se search seat
+secure security seek select sener services seven sew sex sexy sfr sg sh shangrila sharp shell shia
+shiksha shoes shop shopping shouji show si silk sina singles site sj sk ski skin sky skype sl
+sling sm smart smile sn sncf so soccer social softbank software sohu solar solutions song sony soy
+spa space sport spot sr srl ss st stada staples star statebank statefarm stc stcgroup stockholm
+storage store stream studio study style su sucks supplies supply support surf surgery suzuki sv
+swatch swiss sx sy sydney systems sz tab taipei talk taobao target tatamotors tatar tattoo tax
+taxi tc tci td tdk team tech technology tel temasek tennis teva tf tg th thd theater theatre tiaa
+tickets tienda tips tires tirol tj tjmaxx tjx tk tkmaxx tl tm tmall tn to today tokyo tools top
+toray toshiba total tours town toyota toys tr trade trading training travel travelers
+travelersinsurance trust trv tt tube tui tunes tushu tv tvs tw tz ua ubank ubs ug uk unicom
+university uno uol ups us uy uz va vacations vana vanguard vc ve vegas ventures verisign
+versicherung vet vg vi viajes video vig viking villas vin vip virgin visa vision viva vivo
+vlaanderen vn vodka volvo vote voting voto voyage vu wales walmart walter wang wanggou watch
+watches weather weatherchannel web webcam weber website wed wedding weibo weir wf whoswho wien
+wiki williamhill win windows wine winners wme woodside work works world wow ws wtc wtf xbox xerox
+xin xn--11b4c3d xn--1ck2e1b xn--1qqw23a xn--2scrj9c xn--30rr7y xn--3bst00m xn--3ds443g
+xn--3e0b707e xn--3hcrj9c xn--3pxu8k xn--42c2d9a xn--45br5cyl xn--45brj9c xn--45q11c xn--4dbrk0ce
+xn--4gbrim xn--54b7fta0cc xn--55qw42g xn--55qx5d xn--5su34j936bgsg xn--5tzm5g xn--6frz82g
+xn--6qq986b3xl xn--80adxhks xn--80ao21a xn--80aqecdr1a xn--80asehdb xn--80aswg xn--8y0a063a
+xn--90a3ac xn--90ae xn--90ais xn--9dbq2a xn--9et52u xn--9krt00a xn--b4w605ferd xn--bck1b9a5dre4c
+xn--c1avg xn--c2br7g xn--cck2b3b xn--cckwcxetd xn--cg4bki xn--clchc0ea0b2g2a9gcd xn--czr694b
+xn--czrs0t xn--czru2d xn--d1acj3b xn--d1alf xn--e1a4c xn--eckvdtc9d xn--efvy88h xn--fct429k
+xn--fhbei xn--fiq228c5hs xn--fiq64b xn--fiqs8s xn--fiqz9s xn--fjq720a xn--flw351e xn--fpcrj9c3d
+xn--fzc2c9e2c xn--fzys8d69uvgm xn--g2xx48c xn--gckr3f0f xn--gecrj9c xn--gk3at1e xn--h2breg3eve
+xn--h2brj9c xn--h2brj9c8c xn--hxt814e xn--i1b6b1a6a2e xn--imr513n xn--io0a7i xn--j1aef xn--j1amh
+xn--j6w193g xn--jlq480n2rg xn--jvr189m xn--kcrx77d1x4a xn--kprw13d xn--kpry57d xn--kput3i
+xn--l1acc xn--lgbbat1ad8j xn--mgb2ddes xn--mgb9awbf xn--mgba3a3ejt xn--mgba3a4f16a xn--mgba3a4fra
+xn--mgba7c0bbn0a xn--mgbaam7a8h xn--mgbab2bd xn--mgbah1a3hjkrd xn--mgbai9a5eva00b
 xn--mgbai9azgqp6j xn--mgbayh7gpa xn--mgbbh1a xn--mgbbh1a71e xn--mgbc0a9azcg xn--mgbca7dzdo
 xn--mgbcpq6gpa1a xn--mgberp4a5d4a87g xn--mgberp4a5d4ar xn--mgbgu82a xn--mgbi4ecexp xn--mgbpl2fh
 xn--mgbqly7c0a67fbc xn--mgbqly7cvafr xn--mgbt3dhd xn--mgbtf8fl xn--mgbtx2b xn--mgbx4cd0ab

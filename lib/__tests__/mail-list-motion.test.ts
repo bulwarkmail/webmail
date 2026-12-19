@@ -296,7 +296,7 @@ describe('a message leaving the list', () => {
     installMailMotion();
     void useEmailStore.getState().batchArchive(client);
     expect(copies().map((c) => c.textContent)).toEqual(['Lunch on Friday']);
-    expect(copies()[0].style.clipPath).toBe('inset(40px 0px 0px 0px)');
+    expect(copies()[0].style.clipPath).toBe('inset(40px 0px 0px)');
     expect(hidden(row('e3'))).toBe(false);
   });
 

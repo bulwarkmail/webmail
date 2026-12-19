@@ -57,6 +57,6 @@ describe('collapsing cells of blocked pictures', () => {
     const { html, blockedExternalContent } = sanitizeEmailBodyForIframe(newsletter(), true);
     expect(blockedExternalContent).toBe(true);
     // The output of the code before the cells were judged once each.
-    expect(sha(html)).toBe('108fa2e894d94bafb040fbe397f7bccbe080979409004fec7f86eb600bf4cc8d');
+    expect(sha(html)).toBe('d9806176040649db8dd95cce89a05fdbf4a9091511410debe56fc2b8178da194');
   });
 });

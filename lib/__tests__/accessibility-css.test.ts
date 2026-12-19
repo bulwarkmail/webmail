@@ -273,7 +273,9 @@ describe('focus outline off', () => {
       media === null || media === `@media (forced-colors: ${forcedColors ? 'active' : 'none'})`;
     const removed = outlineOffRules()
       .filter((r) => applies(r.media))
-      .some((r) => r.selectors.some((s) => button.matches(s.replace(/(:focus-visible|:focus)+/g, '*'))));
+      .some((r) => r.selectors.some((s) => button.matches(
+        s.replace(/(^|[\s>+~,(])(:focus-visible|:focus)+/g, '$1*').replace(/(:focus-visible|:focus)+/g, ''),
+      )));
     document.body.innerHTML = '';
     return removed;
   }

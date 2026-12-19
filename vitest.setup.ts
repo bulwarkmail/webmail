@@ -12,10 +12,11 @@ configure({
   defaultIgnore: `script, style, #${LIVE_REGION_IDS.polite}, #${LIVE_REGION_IDS.assertive}`,
 });
 
-// jsdom does not implement matchMedia; components that read media queries
-// (e.g. responsive layout hooks) call it during render. Provide a minimal
-// no-match stub so those components can render under test.
-if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
+// Provide a deterministic no-match matchMedia baseline for unit tests.
+// jsdom 31 implements window.matchMedia against a 1024x768 virtual viewport,
+// while tests assume no media query matches unless they explicitly stub it
+// (and some tests spread the baseline result when overriding `matches`).
+if (typeof window !== 'undefined') {
   window.matchMedia = (query: string): MediaQueryList => ({
     matches: false,
     media: query,

@@ -47,7 +47,8 @@ describe('EventCard', () => {
   it.each(['chip', 'span', 'block'] as const)('strikes through an occurrence the user declined (%s)', (variant) => {
     render(<EventCard event={makeOccurrence('a', 'declined')} variant={variant} currentUserEmails={me} />);
     const card = screen.getByRole('button');
-    expect(card.style.boxShadow).toContain('inset 0 0 0 1px');
+    expect(card.style.boxShadow).toContain('inset');
+    expect(card.style.boxShadow).toMatch(/\b0(?:px)? 0(?:px)? 0(?:px)? 1px\b/);
     expect(card.getAttribute('aria-label')).toMatch(/, participants\.declined$/);
     expect(screen.getByText('Standup a')).toHaveClass('line-through');
   });
@@ -118,7 +119,8 @@ describe('EventCard fill', () => {
       render(<EventCard event={makeOccurrence('a', 'declined')} calendar={calendar} variant="block" currentUserEmails={me} />);
       const card = screen.getByRole('button');
       expect(card).not.toHaveClass('start-bar');
-      expect(card.style.boxShadow).toContain('inset 0 0 0 1px');
+      expect(card.style.boxShadow).toContain('inset');
+    expect(card.style.boxShadow).toMatch(/\b0(?:px)? 0(?:px)? 0(?:px)? 1px\b/);
     });
   });
 });

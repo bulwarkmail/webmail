@@ -105,7 +105,7 @@ describe('a plugin dialog gives its frame the focus', () => {
     const wrapper = dialogFrame()!.parentElement!;
     expect(wrapper).toHaveAttribute('data-plugin-iframe-slot', 'crm:plugin-dialog');
     expect(wrapper.hasAttribute('inert')).toBe(false);
-    expect(dialogFrame()!.style.outline).toBe('none');
+    expect(dialogFrame()!.style.outlineStyle).toBe('none');
   });
 
   it('still does when letters were typed while it started', async () => {

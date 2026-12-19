@@ -61,10 +61,18 @@ describe('Onyx colours', () => {
   });
 });
 
+const lightTokens = block(':root');
+const asRgb = (hex: string) => {
+  const c = parseColor(hex)!;
+  return `rgb(${c.r}, ${c.g}, ${c.b})`;
+};
+const ONYX_RAISED = asRgb(lightTokens['--color-onyx-raised']);
+const ONYX_READ = asRgb(lightTokens['--color-onyx-read']);
+
 function mount(html: string, skin = 'builtin-onyx') {
   document.body.setAttribute('data-theme-skin', skin);
   const style = document.createElement('style');
-  style.textContent = onyx.skin!;
+  style.textContent = `${onyx.css}\n${onyx.skin!}`;
   document.head.appendChild(style);
   document.body.innerHTML = html;
 }
@@ -76,32 +84,52 @@ function rowColor({ unread, className, skin, attrs = '' }: { unread: boolean; cl
 
 describe('Onyx message-list rows', () => {
   it('raises an unread row', () => {
-    expect(rowColor({ unread: true, className: `${ROW} bg-background bg-accent/30` })).toContain('--color-onyx-raised');
+    expect(rowColor({ unread: true, className: `${ROW} bg-background bg-accent/30` })).toBe(ONYX_RAISED);
   });
 
   it('lets a read row recede', () => {
-    expect(rowColor({ unread: false, className: `${ROW} bg-background` })).toContain('--color-onyx-read');
+    expect(rowColor({ unread: false, className: `${ROW} bg-background` })).toBe(ONYX_READ);
   });
 
   it('leaves the open row and a ticked row their own colour', () => {
-    expect(rowColor({ unread: true, className: `${ROW} bg-accent bg-accent/30`, attrs: 'aria-current="true"' })).not.toContain('onyx');
-    expect(rowColor({ unread: true, className: `${ROW} bg-background bg-accent/30 bg-accent/40`, attrs: 'data-checked=""' })).not.toContain('onyx');
-    expect(rowColor({ unread: false, className: `${ROW} bg-background bg-accent/40`, attrs: 'data-checked=""' })).not.toContain('onyx');
+    for (const color of [
+      rowColor({ unread: true, className: `${ROW} bg-accent bg-accent/30`, attrs: 'aria-current="true"' }),
+      rowColor({ unread: true, className: `${ROW} bg-background bg-accent/30 bg-accent/40`, attrs: 'data-checked=""' }),
+      rowColor({ unread: false, className: `${ROW} bg-background bg-accent/40`, attrs: 'data-checked=""' }),
+    ]) {
+      expect(color).not.toBe(ONYX_RAISED);
+      expect(color).not.toBe(ONYX_READ);
+    }
   });
 
   it('leaves tinted rows alone', () => {
-    expect(rowColor({ unread: true, className: `${ROW} bg-red-50` })).not.toContain('onyx');
-    expect(rowColor({ unread: false, className: `${ROW} bg-red-50` })).not.toContain('onyx');
+    for (const color of [
+      rowColor({ unread: true, className: `${ROW} bg-red-50` }),
+      rowColor({ unread: false, className: `${ROW} bg-red-50` }),
+    ]) {
+      expect(color).not.toBe(ONYX_RAISED);
+      expect(color).not.toBe(ONYX_READ);
+    }
   });
 
   it('leaves Mountain View rows to the layout', () => {
-    expect(rowColor({ unread: false, className: `${ROW} bg-background`, attrs: 'data-mv-row=""' })).not.toContain('onyx');
-    expect(rowColor({ unread: false, className: `${ROW} bg-background`, attrs: 'data-mv-mobile-row=""' })).not.toContain('onyx');
+    for (const color of [
+      rowColor({ unread: false, className: `${ROW} bg-background`, attrs: 'data-mv-row=""' }),
+      rowColor({ unread: false, className: `${ROW} bg-background`, attrs: 'data-mv-mobile-row=""' }),
+    ]) {
+      expect(color).not.toBe(ONYX_RAISED);
+      expect(color).not.toBe(ONYX_READ);
+    }
   });
 
   it('does nothing under another theme', () => {
-    expect(rowColor({ unread: true, className: `${ROW} bg-background bg-accent/30`, skin: 'builtin-nord' })).not.toContain('onyx');
-    expect(rowColor({ unread: false, className: `${ROW} bg-background`, skin: 'builtin-nord' })).not.toContain('onyx');
+    for (const color of [
+      rowColor({ unread: true, className: `${ROW} bg-background bg-accent/30`, skin: 'builtin-nord' }),
+      rowColor({ unread: false, className: `${ROW} bg-background`, skin: 'builtin-nord' }),
+    ]) {
+      expect(color).not.toBe(ONYX_RAISED);
+      expect(color).not.toBe(ONYX_READ);
+    }
   });
 });
 
@@ -110,11 +138,11 @@ describe('Onyx in Mountain View', () => {
 
   it('names the surfaces the layout would tint from the primary colour', () => {
     mount('');
-    expect(surface('--mv-canvas')).toBe('var(--color-sidebar)');
-    expect(surface('--mv-search-bg')).toBe('var(--color-onyx-field)');
-    expect(surface('--mv-nav-selected')).toBe('var(--color-sidebar-accent)');
-    expect(surface('--mv-row-read')).toBe('var(--color-onyx-read)');
-    expect(surface('--mv-row-unread')).toBe('var(--color-onyx-raised)');
+    expect(surface('--mv-canvas')).toBe(lightTokens['--color-sidebar']);
+    expect(surface('--mv-search-bg')).toBe(lightTokens['--color-onyx-field']);
+    expect(surface('--mv-nav-selected')).toBe(lightTokens['--color-sidebar-accent']);
+    expect(surface('--mv-row-read')).toBe(lightTokens['--color-onyx-read']);
+    expect(surface('--mv-row-unread')).toBe(lightTokens['--color-onyx-raised']);
   });
 
   it('sets none of them under another theme', () => {
@@ -125,8 +153,8 @@ describe('Onyx in Mountain View', () => {
 
   it('raises the bars over the list', () => {
     mount('<div id="toolbar" data-mv-list-toolbar=""></div><div id="section" data-mv-list-section=""></div>');
-    expect(getComputedStyle(document.getElementById('toolbar')!).backgroundColor).toContain('--color-onyx-raised');
-    expect(getComputedStyle(document.getElementById('section')!).backgroundColor).toContain('--color-onyx-raised');
+    expect(getComputedStyle(document.getElementById('toolbar')!).backgroundColor).toBe(ONYX_RAISED);
+    expect(getComputedStyle(document.getElementById('section')!).backgroundColor).toBe(ONYX_RAISED);
   });
 });
 
@@ -146,7 +174,7 @@ function auroraRow({ unread, className, skin = 'builtin-aurora-glass', attrs = '
 }) {
   document.body.setAttribute('data-theme-skin', skin);
   const style = document.createElement('style');
-  style.textContent = aurora.skin!;
+  style.textContent = `${aurora.css}\n${aurora.skin!}`;
   document.head.appendChild(style);
   document.body.innerHTML = `<div id="row" data-menu-row="" data-unread="${unread}" class="${className}" ${attrs}></div>`;
   const computed = getComputedStyle(document.getElementById('row')!);
@@ -161,7 +189,7 @@ describe('Aurora Glass message-list rows', () => {
   it('gives a read row the accent tint instead of the mesh', () => {
     const read = auroraRow({ unread: false, className: `${ROW} bg-background` });
     expect(read.image).not.toContain('radial-gradient');
-    expect(read.color).toContain('color-mix');
+    expect(read.color).toMatch(/^color\(srgb .+\/ 0\.3\)$/);
   });
 
   it('leaves a selected unread row its selection colour', () => {
@@ -171,12 +199,12 @@ describe('Aurora Glass message-list rows', () => {
 
   it('leaves tinted rows alone', () => {
     expect(auroraRow({ unread: true, className: `${ROW} bg-red-50` }).image).not.toContain('radial-gradient');
-    expect(auroraRow({ unread: false, className: `${ROW} bg-red-50` }).color).not.toContain('color-mix');
+    expect(auroraRow({ unread: false, className: `${ROW} bg-red-50` }).color).toBe('rgba(0, 0, 0, 0)');
   });
 
   it('does nothing under another theme', () => {
     expect(auroraRow({ unread: true, className: `${ROW} bg-accent/30`, skin: 'builtin-elastic' }).image).not.toContain('radial-gradient');
-    expect(auroraRow({ unread: false, className: `${ROW} bg-background`, skin: 'builtin-elastic' }).color).not.toContain('color-mix');
+    expect(auroraRow({ unread: false, className: `${ROW} bg-background`, skin: 'builtin-elastic' }).color).toBe('rgba(0, 0, 0, 0)');
   });
 });
 
@@ -200,12 +228,12 @@ describe('Flat fields squares the Compose pill', () => {
 
   it('flattens the sidebar button with rounded-full (2px, not 9999px)', () => {
     // The Button default plus the pill class, as sidebar.tsx renders it.
-    // jsdom keeps var() unresolved, so assert the token the skin sets.
+    // --radius-md resolves to 2px in flatFieldsCSS.
     const { borderRadius } = flatFields(ROUND, `
       <div data-tour="sidebar">
         <button id="compose" data-tour="compose-button" class="inline-flex items-center justify-center rounded-full h-9 px-3 font-medium bg-primary">写邮件</button>
       </div>`, 'compose');
-    expect(borderRadius).toBe('var(--radius-md)');
+    expect(borderRadius).toBe('2px');
   });
 
   it('leaves spinners round', () => {

@@ -107,7 +107,7 @@ describe('the Pro CSS picks the stored tabs and pages', () => {
   beforeEach(() => {
     const style = document.createElement('style');
     style.id = 'pro-css';
-    style.textContent = css;
+    style.textContent = `:root { --color-background: #ffffff; --color-primary: #2563eb; }\n${css}`;
     document.head.appendChild(style);
     container = proSkeleton();
     document.body.appendChild(container);

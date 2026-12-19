@@ -229,7 +229,7 @@ export const SchedulingTimeline = forwardRef<HTMLDivElement, SchedulingTimelineP
     e.preventDefault();
     e.stopPropagation();
     e.currentTarget.focus();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* pointer not active */ }
     const resize = !!(e.target as Element).closest("[data-slot-resize]");
     drag.current = { mode: resize ? "resize" : "move", offset: resize ? 0 : minuteAt(e.clientX) - slotSpan.from, slot: { start, end } };
   };

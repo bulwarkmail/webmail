@@ -10,7 +10,7 @@
 // and a list the user closed with a click outside isn't drawn again until the focus has left the
 // frame and come back.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 
@@ -75,6 +75,11 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  cleanup();
+  // Flush jsdom 31's RenderingScheduler 16.67ms frame timer while fake timers
+  // are still active so its internal #timer resets to null before real timers
+  // resume; otherwise subsequent requestAnimationFrame calls never fire.
+  if (vi.isFakeTimers()) vi.advanceTimersByTime(50);
   vi.useRealTimers();
   vi.restoreAllMocks();
   document.querySelectorAll('[data-test-layer]').forEach((el) => el.remove());

@@ -199,7 +199,7 @@ describe.each([false, true])('Send attachment wait, StrictMode=%s', strict => {
   it('completes a normal Send with confirmed attachments and no polling left', async () => {
     const c = await openComposer(strict); await c.add(file('A.txt')); await c.sendNow();
     expect(c.send).not.toHaveBeenCalled();
-    await complete(0); await advance(150); await advance(10_000);
+    await complete(0); await advance(150); await advance(10_000); await advance(50);
     expect(waits[0].result).toBe('completed'); expect(vi.getTimerCount()).toBe(0);
     expect(c.send).toHaveBeenCalledOnce();
     expect(c.send.mock.calls[0][0].attachments).toEqual([expect.objectContaining({ name: 'A.txt', blobId: 'blob-A.txt' })]);

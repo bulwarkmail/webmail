@@ -106,7 +106,8 @@ describe('month view timed event style (#1449)', () => {
     }
     for (const title of ['Event cancelled', 'Event declined']) {
       expect(card(title).hasAttribute('data-timed-style'), title).toBe(false);
-      expect(card(title).style.boxShadow, title).toContain('inset 0 0 0 1px');
+      expect(card(title).style.boxShadow, title).toContain('inset');
+      expect(card(title).style.boxShadow, title).toMatch(/\b0(?:px)? 0(?:px)? 0(?:px)? 1px\b/);
       expect(screen.getByText(title)).toHaveClass('line-through');
     }
   });

@@ -64,7 +64,8 @@ describe('EventCard of an invitation', () => {
     render(<EventCard event={event} calendar={calendar} variant={variant} currentUserEmails={me} onReply={onReply} />);
     const card = screen.getByRole('button', { name: /UXFIX-grid weekly sync/ });
     expect(card.dataset.replyState).toBe('needs-action');
-    expect(card.style.boxShadow).toContain('inset 0 0 0 1.5px');
+    expect(card.style.boxShadow).toContain('inset');
+    expect(card.style.boxShadow).toMatch(/\b0(?:px)? 0(?:px)? 0(?:px)? 1\.5px\b/);
     expect(card.style.backgroundImage).toContain('repeating-linear-gradient');
     // Said in words too, not only by the look.
     expect(card.getAttribute('aria-label')).toContain('status_needs_action');

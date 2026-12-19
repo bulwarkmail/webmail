@@ -92,6 +92,12 @@ const downToRules = () => {
 
 describe('a folder menu from the folded column', () => {
   beforeEach(() => {
+    // jsdom 31 matches :focus-visible on programmatic .focus(), whereas real
+    // browsers do not for pointer clicks (right-clicking a folder item).
+    const origMatches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector: string) {
+      return selector === ':focus-visible' ? false : origMatches.call(this, selector);
+    });
     localStorage.clear();
     scrollTop = 0;
     useAuthStore.setState({ activeAccountId: 'login-a', client: { getAccountId: () => 'me', getCapabilities: () => ({}) } } as never);

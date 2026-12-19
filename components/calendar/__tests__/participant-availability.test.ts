@@ -170,8 +170,11 @@ function renderFor(client: JMAPClient) {
   return render(createElement(ParticipantAvailability, { attendees, start, end }));
 }
 
-/** Lets the answers come in (a real macrotask), then runs the hook's 400 ms debounce out on the fake clock. */
-const answers = () => new Promise((resolve) => setImmediate(resolve));
+/** Lets the answers come in (including any lazy client module import), then runs the hook's 400 ms debounce out on the fake clock. */
+const answers = async () => {
+  await vi.dynamicImportSettled();
+  await new Promise((resolve) => setImmediate(resolve));
+};
 // Each step in its own act(), so React renders and runs the effects that start the next.
 const settle = async () => {
   await act(answers);

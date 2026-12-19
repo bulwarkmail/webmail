@@ -103,7 +103,7 @@ describe('plugin badges in message-list rows', () => {
 
     await screen.findByText('Done');
     const done = container.querySelector('[data-plugin-row-badge="done"]')!;
-    expect(done.querySelector('svg[data-badge-icon="check"]')).not.toBeNull();
+    await waitFor(() => expect(done.querySelector('svg[data-badge-icon="check"]')).not.toBeNull());
     expect(done).toHaveTextContent('Done');
     expect(container.querySelector('[data-plugin-row-badge="bad"] svg')).toBeNull();
     expect(normalizeBadges([{ key: 'bad', label: 'Bad', icon: 'x"><script>' }])[0]).not.toHaveProperty('icon');

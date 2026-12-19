@@ -592,7 +592,7 @@ exports[`sanitizer corpus > input 17 1`] = `
     "blockedExternalContent": false,
     "html": "<a>x</a>",
   },
-  "collapseBlockedImageContainers": "<a href="data:image/svg+xml,<svg onload=alert(1)>">x</a>",
+  "collapseBlockedImageContainers": "<a href="data:image/svg+xml,&lt;svg onload=alert(1)&gt;">x</a>",
   "parkRemoteResources": {
     "html": "<a href="data:image/svg+xml,<svg onload=alert(1)>">x</a>",
     "parked": false,
@@ -608,7 +608,7 @@ exports[`sanitizer corpus > input 17 1`] = `
   "sanitizeSignatureHtmlForDisplay": "<a target="_blank" rel="noopener noreferrer">x</a>",
   "stripExternalCssUrls": "<a href="data:image/svg+xml,<svg onload=alert(1)>">x</a>",
   "stripExternalStyleSheetCss": "<a href="data:image/svg+xml,<svg onload=alert(1)>">x</a>",
-  "withoutAppOriginResources": "<a href="data:image/svg+xml,<svg onload=alert(1)>">x</a>",
+  "withoutAppOriginResources": "<a href="data:image/svg+xml,&lt;svg onload=alert(1)&gt;">x</a>",
 }
 `;
 
@@ -864,7 +864,7 @@ exports[`sanitizer corpus > input 25 1`] = `
     "blockedExternalContent": false,
     "html": "<img>",
   },
-  "collapseBlockedImageContainers": "<img src="data:text/html,<script>alert(1)</script>">",
+  "collapseBlockedImageContainers": "<img src="data:text/html,&lt;script&gt;alert(1)&lt;/script&gt;">",
   "parkRemoteResources": {
     "html": "<img src="data:text/html,<script>alert(1)</script>">",
     "parked": false,
@@ -880,7 +880,7 @@ exports[`sanitizer corpus > input 25 1`] = `
   "sanitizeSignatureHtmlForDisplay": "",
   "stripExternalCssUrls": "<img src="data:text/html,<script>alert(1)</script>">",
   "stripExternalStyleSheetCss": "<img src="data:text/html,<script>alert(1)</script>">",
-  "withoutAppOriginResources": "<img src="data:text/html,<script>alert(1)</script>">",
+  "withoutAppOriginResources": "<img src="data:text/html,&lt;script&gt;alert(1)&lt;/script&gt;">",
 }
 `;
 
@@ -898,7 +898,7 @@ exports[`sanitizer corpus > input 26 1`] = `
     "blockedExternalContent": false,
     "html": "<img>",
   },
-  "collapseBlockedImageContainers": "<img src=" d a t a : image/svg+xml,<svg></svg>">",
+  "collapseBlockedImageContainers": "<img src=" d a t a : image/svg+xml,&lt;svg&gt;&lt;/svg&gt;">",
   "parkRemoteResources": {
     "html": "<img src=" d a t a : image/svg+xml,<svg></svg>">",
     "parked": false,
@@ -966,12 +966,12 @@ exports[`sanitizer corpus > input 28 1`] = `
     "blockedExternalContent": false,
     "html": "<img src="https://mail.example/api/remote-content/aHR0cHM6Ly9hLmV4YW1wbGUvMS5wbmc">",
   },
-  "collapseBlockedImageContainers": "<img src="https://a.example/1.png" srcset="https://a.example/1.png 1x, data:image/svg+xml,<svg/> 2x">",
+  "collapseBlockedImageContainers": "<img src="https://a.example/1.png" srcset="https://a.example/1.png 1x, data:image/svg+xml,&lt;svg/&gt; 2x">",
   "parkRemoteResources": {
-    "html": "<img data-bulwark-remote-src="https://a.example/1.png" data-bulwark-remote-srcset="https://a.example/1.png 1x, data:image/svg+xml,<svg/> 2x" src="https://mail.example/api/remote-content/aHR0cHM6Ly9hLmV4YW1wbGUvMS5wbmc">",
+    "html": "<img data-bulwark-remote-src="https://a.example/1.png" data-bulwark-remote-srcset="https://a.example/1.png 1x, data:image/svg+xml,&lt;svg/&gt; 2x" src="https://mail.example/api/remote-content/aHR0cHM6Ly9hLmV4YW1wbGUvMS5wbmc">",
     "parked": true,
   },
-  "restoreRemoteResources": "<img src="https://a.example/1.png" srcset="https://a.example/1.png 1x, data:image/svg+xml,<svg/> 2x">",
+  "restoreRemoteResources": "<img src="https://a.example/1.png" srcset="https://a.example/1.png 1x, data:image/svg+xml,&lt;svg/&gt; 2x">",
   "sanitizeComposerIslandHtml": "<img src="https://a.example/1.png">",
   "sanitizeEmailHtml": "<img src="https://a.example/1.png">",
   "sanitizeEmailHtmlForIframe": "<img src="https://a.example/1.png">",
@@ -982,7 +982,7 @@ exports[`sanitizer corpus > input 28 1`] = `
   "sanitizeSignatureHtmlForDisplay": "<img src="https://a.example/1.png">",
   "stripExternalCssUrls": "<img src="https://a.example/1.png" srcset="https://a.example/1.png 1x, data:image/svg+xml,<svg/> 2x">",
   "stripExternalStyleSheetCss": "<img src="https://a.example/1.png" srcset="https://a.example/1.png 1x, data:image/svg+xml,<svg/> 2x">",
-  "withoutAppOriginResources": "<img src="https://a.example/1.png" srcset="https://a.example/1.png 1x, data:image/svg+xml,<svg/> 2x">",
+  "withoutAppOriginResources": "<img src="https://a.example/1.png" srcset="https://a.example/1.png 1x, data:image/svg+xml,&lt;svg/&gt; 2x">",
 }
 `;
 
@@ -1000,7 +1000,7 @@ exports[`sanitizer corpus > input 29 1`] = `
     "blockedExternalContent": false,
     "html": "<img>",
   },
-  "collapseBlockedImageContainers": "<img srcset="data:image/gif,AAAA 1x, data:text/html,<b>x</b> 2x">",
+  "collapseBlockedImageContainers": "<img srcset="data:image/gif,AAAA 1x, data:text/html,&lt;b&gt;x&lt;/b&gt; 2x">",
   "parkRemoteResources": {
     "html": "<img srcset="data:image/gif,AAAA 1x, data:text/html,<b>x</b> 2x">",
     "parked": false,
@@ -1016,7 +1016,7 @@ exports[`sanitizer corpus > input 29 1`] = `
   "sanitizeSignatureHtmlForDisplay": "",
   "stripExternalCssUrls": "<img srcset="data:image/gif,AAAA 1x, data:text/html,<b>x</b> 2x">",
   "stripExternalStyleSheetCss": "<img srcset="data:image/gif,AAAA 1x, data:text/html,<b>x</b> 2x">",
-  "withoutAppOriginResources": "<img srcset="data:image/gif,AAAA 1x, data:text/html,<b>x</b> 2x">",
+  "withoutAppOriginResources": "<img srcset="data:image/gif,AAAA 1x, data:text/html,&lt;b&gt;x&lt;/b&gt; 2x">",
 }
 `;
 
@@ -1170,12 +1170,12 @@ exports[`sanitizer corpus > input 34 1`] = `
     "blockedExternalContent": false,
     "html": "",
   },
-  "collapseBlockedImageContainers": "<iframe src="https://evil.example"></iframe><iframe srcdoc="<script>alert(1)</script>"></iframe>",
+  "collapseBlockedImageContainers": "<iframe src="https://evil.example"></iframe><iframe srcdoc="&lt;script&gt;alert(1)&lt;/script&gt;"></iframe>",
   "parkRemoteResources": {
-    "html": "<iframe data-bulwark-remote-src="https://evil.example" src="https://evil.example"></iframe><iframe srcdoc="<script>alert(1)</script>"></iframe>",
+    "html": "<iframe data-bulwark-remote-src="https://evil.example" src="https://evil.example"></iframe><iframe srcdoc="&lt;script&gt;alert(1)&lt;/script&gt;"></iframe>",
     "parked": true,
   },
-  "restoreRemoteResources": "<iframe src="https://evil.example"></iframe><iframe srcdoc="<script>alert(1)</script>"></iframe>",
+  "restoreRemoteResources": "<iframe src="https://evil.example"></iframe><iframe srcdoc="&lt;script&gt;alert(1)&lt;/script&gt;"></iframe>",
   "sanitizeComposerIslandHtml": "",
   "sanitizeEmailHtml": "",
   "sanitizeEmailHtmlForIframe": "",
@@ -1186,7 +1186,7 @@ exports[`sanitizer corpus > input 34 1`] = `
   "sanitizeSignatureHtmlForDisplay": "",
   "stripExternalCssUrls": "<iframe src="https://evil.example"></iframe><iframe srcdoc="<script>alert(1)</script>"></iframe>",
   "stripExternalStyleSheetCss": "<iframe src="https://evil.example"></iframe><iframe srcdoc="<script>alert(1)</script>"></iframe>",
-  "withoutAppOriginResources": "<iframe src="https://evil.example"></iframe><iframe srcdoc="<script>alert(1)</script>"></iframe>",
+  "withoutAppOriginResources": "<iframe src="https://evil.example"></iframe><iframe srcdoc="&lt;script&gt;alert(1)&lt;/script&gt;"></iframe>",
 }
 `;
 
@@ -2258,7 +2258,7 @@ exports[`sanitizer corpus > input 66 1`] = `
     "blockedExternalContent": false,
     "html": "",
   },
-  "collapseBlockedImageContainers": "<noscript><p title="</noscript><img src=x onerror=alert(1)>"></p></noscript>",
+  "collapseBlockedImageContainers": "<noscript><p title="&lt;/noscript&gt;&lt;img src=x onerror=alert(1)&gt;"></p></noscript>",
   "parkRemoteResources": {
     "html": "<noscript><p title="</noscript><img src=x onerror=alert(1)>"></noscript>",
     "parked": false,
@@ -2274,7 +2274,7 @@ exports[`sanitizer corpus > input 66 1`] = `
   "sanitizeSignatureHtmlForDisplay": "<p></p>",
   "stripExternalCssUrls": "<noscript><p title="</noscript><img src=x onerror=alert(1)>"></noscript>",
   "stripExternalStyleSheetCss": "<noscript><p title="</noscript><img src=x onerror=alert(1)>"></noscript>",
-  "withoutAppOriginResources": "<noscript><p title="</noscript><img src=x onerror=alert(1)>"></p></noscript>",
+  "withoutAppOriginResources": "<noscript><p title="&lt;/noscript&gt;&lt;img src=x onerror=alert(1)&gt;"></p></noscript>",
 }
 `;
 
@@ -11625,7 +11625,7 @@ exports[`sanitizer corpus > input 336 1`] = `
     "blockedExternalContent": false,
     "html": "<img>",
   },
-  "collapseBlockedImageContainers": "<img srcset="data:image/gif;base64,R0lGODlh 1x, data:image/svg+xml,<svg onload=alert(1)></svg> 2x">",
+  "collapseBlockedImageContainers": "<img srcset="data:image/gif;base64,R0lGODlh 1x, data:image/svg+xml,&lt;svg onload=alert(1)&gt;&lt;/svg&gt; 2x">",
   "parkRemoteResources": {
     "html": "<img srcset="data:image/gif;base64,R0lGODlh 1x, data:image/svg+xml,<svg onload=alert(1)></svg> 2x">",
     "parked": false,
@@ -11641,7 +11641,7 @@ exports[`sanitizer corpus > input 336 1`] = `
   "sanitizeSignatureHtmlForDisplay": "",
   "stripExternalCssUrls": "<img srcset="data:image/gif;base64,R0lGODlh 1x, data:image/svg+xml,<svg onload=alert(1)></svg> 2x">",
   "stripExternalStyleSheetCss": "<img srcset="data:image/gif;base64,R0lGODlh 1x, data:image/svg+xml,<svg onload=alert(1)></svg> 2x">",
-  "withoutAppOriginResources": "<img srcset="data:image/gif;base64,R0lGODlh 1x, data:image/svg+xml,<svg onload=alert(1)></svg> 2x">",
+  "withoutAppOriginResources": "<img srcset="data:image/gif;base64,R0lGODlh 1x, data:image/svg+xml,&lt;svg onload=alert(1)&gt;&lt;/svg&gt; 2x">",
 }
 `;
 
@@ -11693,7 +11693,7 @@ exports[`sanitizer corpus > input 338 1`] = `
     "blockedExternalContent": false,
     "html": "<picture><source><img src="data:image/png;base64,AAAA"></picture>",
   },
-  "collapseBlockedImageContainers": "<picture><source srcset="data:image/png;base64,AAAA 1x, data:image/svg+xml,<svg/> 2x"><img src="data:image/png;base64,AAAA"></picture>",
+  "collapseBlockedImageContainers": "<picture><source srcset="data:image/png;base64,AAAA 1x, data:image/svg+xml,&lt;svg/&gt; 2x"><img src="data:image/png;base64,AAAA"></picture>",
   "parkRemoteResources": {
     "html": "<picture><source srcset="data:image/png;base64,AAAA 1x, data:image/svg+xml,<svg/> 2x"><img src="data:image/png;base64,AAAA"></picture>",
     "parked": false,
@@ -11709,7 +11709,7 @@ exports[`sanitizer corpus > input 338 1`] = `
   "sanitizeSignatureHtmlForDisplay": "<img src="data:image/png;base64,AAAA">",
   "stripExternalCssUrls": "<picture><source srcset="data:image/png;base64,AAAA 1x, data:image/svg+xml,<svg/> 2x"><img src="data:image/png;base64,AAAA"></picture>",
   "stripExternalStyleSheetCss": "<picture><source srcset="data:image/png;base64,AAAA 1x, data:image/svg+xml,<svg/> 2x"><img src="data:image/png;base64,AAAA"></picture>",
-  "withoutAppOriginResources": "<picture><source srcset="data:image/png;base64,AAAA 1x, data:image/svg+xml,<svg/> 2x"><img src="data:image/png;base64,AAAA"></picture>",
+  "withoutAppOriginResources": "<picture><source srcset="data:image/png;base64,AAAA 1x, data:image/svg+xml,&lt;svg/&gt; 2x"><img src="data:image/png;base64,AAAA"></picture>",
 }
 `;
 
@@ -11829,12 +11829,12 @@ exports[`sanitizer corpus > input 342 1`] = `
     "blockedExternalContent": false,
     "html": "<img>",
   },
-  "collapseBlockedImageContainers": "<img srcset="https://tracker.example/a.png 1x, data:image/svg+xml,<svg/> 2x">",
+  "collapseBlockedImageContainers": "<img srcset="https://tracker.example/a.png 1x, data:image/svg+xml,&lt;svg/&gt; 2x">",
   "parkRemoteResources": {
-    "html": "<img data-bulwark-remote-srcset="https://tracker.example/a.png 1x, data:image/svg+xml,<svg/> 2x">",
+    "html": "<img data-bulwark-remote-srcset="https://tracker.example/a.png 1x, data:image/svg+xml,&lt;svg/&gt; 2x">",
     "parked": true,
   },
-  "restoreRemoteResources": "<img srcset="https://tracker.example/a.png 1x, data:image/svg+xml,<svg/> 2x">",
+  "restoreRemoteResources": "<img srcset="https://tracker.example/a.png 1x, data:image/svg+xml,&lt;svg/&gt; 2x">",
   "sanitizeComposerIslandHtml": "<img>",
   "sanitizeEmailHtml": "<img>",
   "sanitizeEmailHtmlForIframe": "<img>",
@@ -11845,7 +11845,7 @@ exports[`sanitizer corpus > input 342 1`] = `
   "sanitizeSignatureHtmlForDisplay": "",
   "stripExternalCssUrls": "<img srcset="https://tracker.example/a.png 1x, data:image/svg+xml,<svg/> 2x">",
   "stripExternalStyleSheetCss": "<img srcset="https://tracker.example/a.png 1x, data:image/svg+xml,<svg/> 2x">",
-  "withoutAppOriginResources": "<img srcset="https://tracker.example/a.png 1x, data:image/svg+xml,<svg/> 2x">",
+  "withoutAppOriginResources": "<img srcset="https://tracker.example/a.png 1x, data:image/svg+xml,&lt;svg/&gt; 2x">",
 }
 `;
 
