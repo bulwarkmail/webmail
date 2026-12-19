@@ -5096,6 +5096,7 @@
       "delete": "Slett",
       "call": "Ring",
       "duplicate": "Dupliser",
+      "copy_to_new": "Kopier til ny kontakt",
       "print": "Skriv ut"
     },
     "filters": {

@@ -340,6 +340,29 @@ describe('ContactsApp', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Zed' })).toBeInTheDocument());
   });
 
+  it('copies a contact into the new-contact form and saves the copy in the same groups (#2066)', async () => {
+    const office: ContactCard = { ...alice, uid: 'urn:uuid:alice', organizations: { o0: { name: 'Example Ltd' } } };
+    const team: ContactCard = { id: 'g-team', kind: 'group', addressBookIds: {}, name: { full: 'Team' }, members: { 'urn:uuid:alice': true } };
+    renderContacts([office, bob, team]);
+    fireEvent.contextMenu(screen.getByText('Alice Smith'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'context_menu.copy_to_new' }));
+    // Nothing is saved until the form is.
+    expect(screen.getByRole('heading', { name: 'create_title' })).toBeInTheDocument();
+    expect(useContactStore.getState().contacts).toHaveLength(3);
+
+    fireEvent.change(screen.getByPlaceholderText('given_name'), { target: { value: 'Carol' } });
+    fireEvent.click(screen.getByRole('button', { name: 'save' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Carol Smith' })).toBeInTheDocument());
+
+    const contacts = useContactStore.getState().contacts;
+    const copy = contacts.at(-1)!;
+    expect(copy.id).not.toBe('c-alice');
+    expect(Object.values(copy.organizations ?? {}).map((o) => o.name)).toEqual(['Example Ltd']);
+    expect(Object.values(copy.emails ?? {}).map((e) => e.address)).toEqual(['alice@example.com']);
+    expect(contacts.find((c) => c.id === 'g-team')?.members).toEqual({ 'urn:uuid:alice': true, [copy.id]: true });
+    expect(contacts.find((c) => c.id === 'c-alice')).toEqual(office);
+  });
+
   it('adds New contact, Import and New group to the command palette while open', () => {
     renderContacts();
     const groups = getRegisteredGroups();

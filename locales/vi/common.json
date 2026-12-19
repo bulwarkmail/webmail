@@ -5101,6 +5101,7 @@
       "delete": "Xóa",
       "call": "Gọi",
       "duplicate": "Nhân bản",
+      "copy_to_new": "Sao chép sang liên hệ mới",
       "print": "In"
     },
     "filters": {

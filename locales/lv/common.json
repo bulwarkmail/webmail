@@ -5096,6 +5096,7 @@
       "delete": "Dzēst",
       "call": "Zvanīt",
       "duplicate": "Dublēt",
+      "copy_to_new": "Kopēt jaunā kontaktā",
       "print": "Drukāt"
     },
     "filters": {

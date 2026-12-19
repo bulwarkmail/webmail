@@ -4954,6 +4954,7 @@
       "delete": "מחק",
       "call": "קרא",
       "duplicate": "שכפל",
+      "copy_to_new": "העתק לאיש קשר חדש",
       "print": "הדפס"
     },
     "filters": {

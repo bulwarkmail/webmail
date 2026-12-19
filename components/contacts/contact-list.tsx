@@ -134,6 +134,8 @@ interface ContactListProps {
   onComposeContact?: (contact: ContactCard) => void;
   /** "Merge with…" for one contact. */
   onMergeContact?: (contact: ContactCard) => void;
+  /** "Copy to new contact" for one contact. */
+  onCopyContactToNew?: (contact: ContactCard) => void;
   /** Two or more ticked: merge them. */
   onBulkMerge?: () => void;
   /** One new message to everyone ticked. */
@@ -179,6 +181,7 @@ export function ContactList({
   onAddContactToGroup,
   onComposeContact,
   onMergeContact,
+  onCopyContactToNew,
   onBulkMerge,
   onBulkCompose,
   banner,
@@ -728,6 +731,7 @@ export function ContactList({
           onAddToGroup={() => onAddContactToGroup(contextMenu.data!.id)}
           onCompose={onComposeContact ? () => onComposeContact(contextMenu.data!) : undefined}
           onMergeWith={onMergeContact ? () => onMergeContact(contextMenu.data!) : undefined}
+          onCopyToNew={onCopyContactToNew ? () => onCopyContactToNew(contextMenu.data!) : undefined}
           onMoveTo={onMoveContacts ? () => onMoveContacts([contextMenu.data!.id]) : undefined}
           onBatchMoveTo={onMoveContacts ? () => onMoveContacts([...selectedContactIds]) : undefined}
           onBatchExport={onBulkExport}

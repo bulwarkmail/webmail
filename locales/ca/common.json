@@ -5099,6 +5099,7 @@
       "delete": "Suprimeix",
       "call": "Truca",
       "duplicate": "Duplica",
+      "copy_to_new": "Copia a un contacte nou",
       "print": "Imprimeix"
     },
     "filters": {

@@ -5095,6 +5095,7 @@
       "delete": "삭제",
       "call": "통화",
       "duplicate": "복제",
+      "copy_to_new": "새 연락처로 복사",
       "print": "인쇄"
     },
     "filters": {

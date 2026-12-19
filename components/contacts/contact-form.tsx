@@ -37,6 +37,13 @@ function storedOption(value: string | undefined, offered: string[], text?: strin
   return <option value={value}>{text ?? value}</option>;
 }
 
+export interface ContactCreatePrefill {
+  email?: string;
+  name?: string;
+  /** "Copy to new contact": the new card starts with this card's fields, its photo left out. */
+  copyOf?: ContactCard;
+}
+
 interface ContactFormProps {
   contact?: ContactCard | null;
   addressBooks?: AddressBook[];
@@ -45,7 +52,7 @@ interface ContactFormProps {
   allOrganizations?: string[];
   defaultAddressBookId?: string;
   /** Prefills the create form (ignored when `contact` is set). */
-  prefill?: { email?: string; name?: string };
+  prefill?: ContactCreatePrefill;
   /** `options.photoKey` names the `media` entry holding a newly picked photo. */
   onSave: (data: Partial<ContactCard>, options?: ContactSaveOptions) => Promise<void>;
   onCancel: () => void;
@@ -87,12 +94,15 @@ function Select({ value, onChange, children, className, id, disabled, "aria-labe
   );
 }
 
-export function ContactForm({ contact, addressBooks, allKeywords, allOrganizations, defaultAddressBookId, prefill, onSave, onCancel, loadCurrentMedia, onDirtyChange }: ContactFormProps) {
+export function ContactForm({ contact: editedContact, addressBooks, allKeywords, allOrganizations, defaultAddressBookId, prefill, onSave, onCancel, loadCurrentMedia, onDirtyChange }: ContactFormProps) {
   const shownName = useCollectionNames();
   const t = useTranslations("contacts.form");
   const tx = useTranslations("ux_pim_contact");
   const locale = useLocale();
-  const isEditing = !!contact;
+  const isEditing = !!editedContact;
+  // The card the fields start from: the one being edited, or the one a new
+  // card copies. Only an edited card's photo and unchanged properties are kept.
+  const contact = editedContact ?? prefill?.copyOf;
   // The header's close goes to its start when the window's own close is at its end.
   const [header, setHeader] = useState<HTMLDivElement | null>(null);
   const closeFirst = useCloseBesideControls(header);
@@ -270,18 +280,18 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
     }
     // New contacts land in the account's default book unless told otherwise -
     // preselect it so the form shows where the contact will actually go.
-    if (!contact && defaultBook) return defaultBook.id;
+    if (!editedContact && defaultBook) return defaultBook.id;
     return "";
-  }, [contact, defaultAddressBookId, addressBooks, defaultBook]);
+  }, [contact, editedContact, defaultAddressBookId, addressBooks, defaultBook]);
   const [selectedBookId, setSelectedBookId] = useState(currentBookId);
 
   // The stored photo may be a data: URI (Stalwart 0.16) or a blob (1.0); the
   // form only ever writes the photo the user picks, never the one it shows.
-  const initialPhotoKey = useMemo(() => (contact ? findContactPhotoEntry(contact)?.[0] : undefined), [contact]);
+  const initialPhotoKey = useMemo(() => (editedContact ? findContactPhotoEntry(editedContact)?.[0] : undefined), [editedContact]);
   const [photoEdit, setPhotoEdit] = useState<PhotoEdit>({ kind: "unchanged" });
   const previewPhoto: ContactPhotoRef | null =
     photoEdit.kind === "new" ? { uri: photoEdit.uri }
-      : photoEdit.kind === "unchanged" && contact ? getContactPhotoRef(contact) ?? null
+      : photoEdit.kind === "unchanged" && editedContact ? getContactPhotoRef(editedContact) ?? null
         : null;
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [photoUploading, setPhotoUploading] = useState(false);
@@ -577,7 +587,7 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
 
     // An existing card gets only what changed: every property left out stays
     // on the server exactly as it is.
-    if (contact) {
+    if (editedContact) {
       const before = JSON.parse(initialPropertyFields) as Record<string, unknown>;
       for (const [property, value] of Object.entries(propertyFields)) {
         if (JSON.stringify(value) === JSON.stringify(before[property])) delete data[property as keyof ContactCard];
@@ -595,8 +605,8 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
       // blobIds do not exist or are not accessible").
       let photoKey: string | undefined;
       if (photoEdit.kind === "new" || (photoEdit.kind === "removed" && initialPhotoKey)) {
-        const current = contact && loadCurrentMedia ? await loadCurrentMedia().catch(() => null) : null;
-        const known = contact?.media ?? {};
+        const current = editedContact && loadCurrentMedia ? await loadCurrentMedia().catch(() => null) : null;
+        const known = editedContact?.media ?? {};
         const edited = mediaForPhotoEdit(current ? current.media ?? {} : known, known, initialPhotoKey, photoEdit);
         // Absent, not undefined: contactToWire sends an undefined key as null.
         data.media = edited.media as Record<string, ContactMedia>;

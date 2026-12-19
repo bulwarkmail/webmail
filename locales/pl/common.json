@@ -5097,6 +5097,7 @@
       "delete": "Usuń",
       "call": "Zadzwoń",
       "duplicate": "Duplikuj",
+      "copy_to_new": "Kopiuj do nowego kontaktu",
       "print": "Drukuj"
     },
     "filters": {

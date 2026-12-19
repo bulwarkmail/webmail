@@ -5098,6 +5098,7 @@
       "delete": "Löschen",
       "call": "Anrufen",
       "duplicate": "Duplizieren",
+      "copy_to_new": "In neuen Kontakt kopieren",
       "print": "Drucken"
     },
     "filters": {
