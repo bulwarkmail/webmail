@@ -10,6 +10,7 @@ import { FirstTouchGate } from "./first-touch-gate";
 import { debug } from "@/lib/debug";
 import { JmapCore } from "./core/client";
 import type { JmapCoreHooks, PageLifecycle } from "./core/session";
+import type { BlobFetchOptions } from "./core/blobs";
 import {
   createDomains,
   installDomains,
@@ -449,11 +450,11 @@ export class JMAPClient extends JmapCore {
     }
   }
 
-  async downloadBlob(blobId: string, name?: string, type?: string, accountId?: string, options?: { kind?: DownloadKind }): Promise<void> {
+  async downloadBlob(blobId: string, name?: string, type?: string, accountId?: string, options?: { kind?: DownloadKind } & BlobFetchOptions): Promise<void> {
     // The device policy of this client's account (lib/device-policy.ts) may forbid it.
     const kind = options?.kind ?? 'attachment';
     if (!downloadAllowed(kind, { client: this })) return;
-    const blob = await this.fetchBlob(blobId, name, type, accountId);
+    const blob = await this.fetchBlob(blobId, name, type, accountId, { onProgress: options?.onProgress, signal: options?.signal });
     saveBlobAs(blob, name || 'download', { kind, subject: { client: this }, revokeAfterMs: 0 });
   }
 }

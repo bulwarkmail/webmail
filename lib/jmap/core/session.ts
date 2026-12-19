@@ -428,6 +428,8 @@ export abstract class SessionConnection {
       // written (a reset, a proxy dropping the response): only a request that
       // changes nothing may be replayed.
       if (!isReplaySafeRequest(init)) throw error;
+      // The caller cancelled it: there is nothing to replay.
+      if (init?.signal?.aborted) throw error;
       await new Promise(r => setTimeout(r, SessionConnection.NETWORK_RETRY_DELAY_MS));
       response = await this.timedFetch(url, init, headers, timeoutMs);
     }
