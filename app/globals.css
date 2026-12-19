@@ -649,9 +649,40 @@ html:has([data-window-menu-bar]) [data-window-drag-band] {
   display: none;
 }
 
-/* macOS: the traffic lights sit at the top of the rail, with room there only. */
+/*
+ * macOS: reserve a dedicated top strip above the app's columns for the traffic
+ * lights so they never overlap the narrow rail or folder column. Collapses to
+ * 0 in fullscreen when Chromium hides the overlay and removes the attribute.
+ */
+html[data-window-controls-left] {
+  --app-top-inset: calc(env(safe-area-inset-top, 0px) + var(--titlebar-row-height));
+  --titlebar-inset: var(--titlebar-row-height);
+}
+
+html[data-window-controls-left][data-window-controls]:not([data-menu-bar]) {
+  --drawer-band: 0px;
+}
+
+html[data-window-controls-left][data-window-controls]:not([data-menu-bar]):not([dir="rtl"])[data-left-drawer="inset"],
+html[data-window-controls-left][data-window-controls]:not([data-menu-bar])[dir="rtl"][data-right-drawer="inset"] {
+  --drawer-inset: 0px;
+}
+
 html[data-window-controls-left] [data-window-rail] {
-  padding-top: var(--titlebar-row-height);
+  padding-top: 0;
+}
+
+html[data-window-controls-left][data-window-controls]:not([data-interface-layout="mountain-view"]) [data-window-end-column] {
+  padding-top: 0;
+}
+
+html[data-window-controls-left][data-window-controls]:not([data-interface-layout="mountain-view"]) [data-window-only] {
+  display: none !important;
+}
+
+html[data-window-controls-left][data-window-controls]:not([dir="rtl"]) [data-window-beside-controls] {
+  top: calc(var(--app-top-inset) + 1.25rem);
+  right: 1.25rem;
 }
 
 /* Safe area insets for notched devices (iPhone X+, etc.) */

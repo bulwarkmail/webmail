@@ -607,6 +607,17 @@ describe('which rows hold the controls', () => {
     stop();
   });
 
+  it('macOS: a row starting at the bottom edge of the top strip (within 1px subpixel tolerance) is not marked under the controls', () => {
+    const sidebar = row('h-14', { left: 56, right: 300, top: 37.5 });
+    const list = row('h-14', { left: 300, right: W, top: 38 });
+    markWindowRows({ x: 78, y: 0, width: W - 78, height: 38 });
+    expect(sidebar.hasAttribute(ROW_ATTRIBUTE)).toBe(false);
+    expect(sidebar.hasAttribute(ROW_LEFT_ATTRIBUTE)).toBe(false);
+    expect(sidebar.style.getPropertyValue(ROW_LEFT_VAR)).toBe('');
+    expect(list.hasAttribute(ROW_ATTRIBUTE)).toBe(false);
+    expect(list.hasAttribute(ROW_LEFT_ATTRIBUTE)).toBe(false);
+  });
+
   it('a mark goes when the row no longer lies there', () => {
     const reader = row('h-14', { left: 700, right: W });
     markWindowRows(AREA);
@@ -685,5 +696,22 @@ describe('the page roots and the stylesheet', () => {
     for (const file of ['components/boot-skeleton/shell.tsx', 'components/boot-skeleton/pro-frame-skeleton.tsx', 'components/boot-skeleton/admin-skeleton.tsx', 'components/mail/mail-app.tsx']) {
       expect(readFileSync(join(root, file), 'utf8'), file).toContain('pt-[var(--app-top-inset)]');
     }
+  });
+
+  it('reserves the macOS top strip under html[data-window-controls-left] without double drawer/column padding', () => {
+    const rule = (selector: string) => {
+      const at = css.indexOf(`${selector} {`);
+      expect(at, selector).toBeGreaterThan(-1);
+      return css.slice(at, css.indexOf('}', at));
+    };
+    const leftRoot = rule('html[data-window-controls-left]');
+    expect(leftRoot).toMatch(/--app-top-inset:\s*calc\(env\(safe-area-inset-top, 0px\) \+ var\(--titlebar-row-height\)\);/);
+    expect(leftRoot).toMatch(/--titlebar-inset:\s*var\(--titlebar-row-height\);/);
+    expect(rule('html[data-window-controls-left][data-window-controls]:not([data-menu-bar])')).toMatch(/--drawer-band:\s*0px;/);
+    expect(rule('html[data-window-controls-left][data-window-controls]:not([data-menu-bar])[dir="rtl"][data-right-drawer="inset"]')).toMatch(/--drawer-inset:\s*0px;/);
+    expect(rule('html[data-window-controls-left] [data-window-rail]')).toMatch(/padding-top:\s*0;/);
+    expect(rule('html[data-window-controls-left][data-window-controls]:not([data-interface-layout="mountain-view"]) [data-window-end-column]')).toMatch(/padding-top:\s*0;/);
+    expect(rule('html[data-window-controls-left][data-window-controls]:not([data-interface-layout="mountain-view"]) [data-window-only]')).toMatch(/display:\s*none !important;/);
+    expect(rule('html[data-window-controls-left][data-window-controls]:not([dir="rtl"]) [data-window-beside-controls]')).toMatch(/top:\s*calc\(var\(--app-top-inset\) \+ 1\.25rem\);/);
   });
 });

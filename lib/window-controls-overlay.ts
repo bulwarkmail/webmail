@@ -180,7 +180,7 @@ export function markWindowRows(area: TitlebarArea, doc: Document = document): HT
     // offline, an update) still starts beside the controls and needs the same room.
     // It isn't what the window is dragged by, though: that's the top. A list's row
     // scrolled up under its header isn't one of these.
-    const underControls = shaped && !atTop && rect.top < area.height && !inScrolledList(el);
+    const underControls = shaped && !atTop && rect.top < area.height - 1 && !inScrolledList(el);
     // The outermost box of a row: an inner one sits inside its padding already.
     const nested = (atTop || underControls) && [...seen].some((outer) => outer.contains(el));
     if ((!atTop && !underControls) || nested) {
