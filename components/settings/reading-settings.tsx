@@ -5,12 +5,14 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { SettingsSection, SettingItem, Select, ToggleSwitch } from './settings-section';
 import { DownloadsSettings } from './downloads-settings';
 import { PrivacyLinkRow } from './privacy-settings';
-import { ChevronRight } from '@/components/icons';
+import { Check, ChevronRight } from '@/components/icons';
+import { cn } from '@/lib/cn';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useReturnToListAfterAction } from '@/hooks/use-return-to-list';
 import { usePopoutsAvailable } from '@/hooks/use-popouts-available';
 import { hasDesktopWindows } from '@/lib/popout/support';
-import type { MessageDoubleClick } from '@/stores/settings-state';
+import { useIsDesktopApp } from '@/hooks/use-is-desktop-app';
+import { ALL_ATTACHMENT_ACTIONS, type AttachmentAction, type MessageDoubleClick } from '@/stores/settings-state';
 
 /**
  * The Reading page: the open message. Opening it, how its body is drawn,
@@ -24,7 +26,11 @@ export function ReadingSettings() {
   const tPane = useTranslations('conversation_pane');
   // As it applies in this layout: left alone, it follows the layout.
   const returnToList = useReturnToListAfterAction();
-  const { isSettingLocked, isSettingHidden } = usePolicyStore();
+  const { isSettingLocked, isSettingHidden, isFeatureEnabled } = usePolicyStore();
+  // Save to Files only with the Files app, Copy as file only in the desktop app.
+  const desktopApp = useIsDesktopApp();
+  const offeredAttachmentActions = ALL_ATTACHMENT_ACTIONS.filter((action) =>
+    (action.id !== 'saveToFiles' || isFeatureEnabled('filesEnabled')) && (action.id !== 'copyAsFile' || desktopApp));
   // Only where a message can open in a window of its own; the desktop app
   // has its own switch under its window settings (#1814).
   const messagePopouts = usePopoutsAvailable('message');
@@ -37,6 +43,7 @@ export function ReadingSettings() {
     mailAttachmentAction,
     hideInlineImageAttachments,
     attachmentImagePreviewsEnabled,
+    attachmentActions,
     messageSpacing,
     emailAlwaysLightMode,
     alwaysCollapseQuotes,
@@ -178,6 +185,35 @@ export function ReadingSettings() {
             onChange={(checked) => updateSetting('hideInlineImageAttachments', checked)}
           />
         </SettingItem>
+
+        <div data-search-label={t('attachment_actions.label')} className="py-3 border-b border-border last:border-0 space-y-3">
+          <div>
+            <label className="text-sm font-medium text-foreground">{t('attachment_actions.label')}</label>
+            <p className="text-xs text-muted-foreground mt-1">{t('attachment_actions.description')}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {offeredAttachmentActions.map((action) => {
+              const isEnabled = attachmentActions.includes(action.id);
+              return (
+                <button
+                  key={action.id}
+                  type="button"
+                  onClick={() => updateSetting('attachmentActions', isEnabled
+                    ? attachmentActions.filter((a: AttachmentAction) => a !== action.id)
+                    : [...attachmentActions, action.id])}
+                  aria-pressed={isEnabled}
+                  className={cn(
+                    'inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded-md transition-colors duration-150',
+                    isEnabled ? 'bg-accent text-accent-foreground font-medium' : 'bg-muted hover:bg-accent text-muted-foreground',
+                  )}
+                >
+                  {isEnabled && <Check className="w-3.5 h-3.5" />}
+                  {t(`attachment_actions.${action.labelKey}`)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </SettingsSection>
 
       <DownloadsSettings />

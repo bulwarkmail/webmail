@@ -11,6 +11,7 @@ import {
   extractListId,
   findJunkMailbox,
   insertRuleAtTop,
+  isSpamBypassedStatus,
   mailboxSievePath,
   replaceOrInsertRule,
   ruleTargetMailboxIds,
@@ -264,9 +265,27 @@ describe('preset rules', () => {
     expect(buildPrefillRule(subjectFor([]), t, 'id').conditions).toEqual([]);
   });
 
-  it('also moves mail marked as spam when it is made from a message in Spam', () => {
+  it('also moves mail marked as spam when it is made from a message in Spam or a spam-bypassed message (#2076)', () => {
     expect(buildPrefillRule(several, t, 'id', { fromSpam: true }).includeSpam).toBe(true);
+    expect(buildPrefillRule({ ...several, includeSpam: true }, t, 'id').includeSpam).toBe(true);
     expect(buildPrefillRule(several, t, 'id').includeSpam).toBeUndefined();
+  });
+
+  it('sets includeSpam on move presets when the source message bypassed spam filtering (#2076)', () => {
+    const bypassed: QuickRuleSubject = { ...one, includeSpam: true };
+    expect(buildPresetRule({ kind: 'move_sender', mailbox: news }, bypassed, t, 'id').includeSpam).toBe(true);
+    expect(buildPresetRule({ kind: 'move_domain', mailbox: news }, bypassed, t, 'id').includeSpam).toBe(true);
+    expect(buildPresetRule({ kind: 'move_list', mailbox: news }, bypassed, t, 'id').includeSpam).toBe(true);
+    expect(buildPresetRule({ kind: 'move_sender', mailbox: news }, one, t, 'id').includeSpam).toBeUndefined();
+    expect(buildPresetRule({ kind: 'mark_read' }, bypassed, t, 'id').includeSpam).toBeUndefined();
+  });
+
+  it('detects X-Spam-Status reason=card-exists and reason=trusted-reply (#2076)', () => {
+    expect(isSpamBypassedStatus('No, reason=card-exists')).toBe(true);
+    expect(isSpamBypassedStatus('No, score=8.2, reason=trusted-reply')).toBe(true);
+    expect(isSpamBypassedStatus('No, score=-0.5')).toBe(false);
+    expect(isSpamBypassedStatus('Yes, score=9.0')).toBe(false);
+    expect(isSpamBypassedStatus(null)).toBe(false);
   });
 });
 
@@ -309,6 +328,20 @@ describe('applyQuickRule', () => {
     const existing = [rule({ id: 'target', name: 'Newsletters', conditions: [{ field: 'from', comparator: 'address_is', value: ['anna@acme.com', 'bob@acme.com'] }] })];
     const outcome = applyQuickRule(existing, candidate('Anna@Acme.com'));
     expect(outcome).toEqual({ kind: 'covered', rule: existing[0] });
+  });
+
+  it('updates an existing rule for the same sender with includeSpam when candidate enables it (#2076)', () => {
+    const existing = [rule({ id: 'target', name: 'Newsletters', conditions: [{ field: 'from', comparator: 'address_is', value: 'anna@acme.com' }] })];
+    const outcome = applyQuickRule(existing, { ...candidate('Anna@Acme.com'), includeSpam: true });
+    expect(outcome.kind).toBe('merged');
+    if (outcome.kind !== 'merged') return;
+    expect(outcome.rule.includeSpam).toBe(true);
+    expect(outcome.rule.conditions[0].value).toBe('anna@acme.com');
+    expect(outcome.rules[0].includeSpam).toBe(true);
+
+    // Once the existing rule already has includeSpam, repeating it is covered.
+    const again = applyQuickRule(outcome.rules, { ...candidate('Anna@Acme.com'), includeSpam: true });
+    expect(again.kind).toBe('covered');
   });
 
   it('does not merge across condition kinds, multi-condition rules, disabled or external rules', () => {

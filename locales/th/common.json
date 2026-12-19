@@ -871,6 +871,7 @@
     "row_only_drafts": "{count, plural, other {ไม่ได้เปลี่ยนแปลง: นี่คือฉบับร่าง เปิดโฟลเดอร์ฉบับร่างเพื่อแก้ไข}}",
     "archive_own_copies": "{count, plural, other {ไม่ได้เก็บถาวร: คุณเป็นผู้ส่งอีเมลเหล่านี้เอง จึงยังอยู่ในโฟลเดอร์ส่งแล้ว}}",
     "left_folder": "{count, plural, other {นำ # ฉบับออกจาก {folder} แล้ว ยังอยู่ในโฟลเดอร์อื่นของตัวเอง}}",
+    "plugin_stopped_action": "ปลั๊กอินได้หยุดการดำเนินการนี้",
     "error_loading": "โหลดอีเมลไม่สำเร็จ",
     "new_email": "มีอีเมลใหม่",
     "new_email_from": "จาก {sender}",
@@ -922,7 +923,10 @@
     "emails_marked_unread": "{count, plural, other {ทำเครื่องหมายอีเมล # ฉบับว่ายังไม่ได้อ่าน}}",
     "tag_removed": "นำป้ายกำกับออกแล้ว",
     "tag_removed_count": "{count, plural, other {นำป้ายกำกับออกจากอีเมล # ฉบับแล้ว}}",
-    "new_mail_count": "{count, plural, other {ข้อความใหม่ # ฉบับ}}"
+    "new_mail_count": "{count, plural, other {ข้อความใหม่ # ฉบับ}}",
+    "deleted_mixed_forever_leave": "{forever, plural, other {ลบถาวร # ข้อความ}}, {leave, plural, other {นำออก # ข้อความจาก {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, other {ย้ายไปถังขยะ # ข้อความ}}, {leave, plural, other {นำออก # ข้อความจาก {folder}}}",
+    "deleted_mixed_all": "{forever, plural, other {ลบถาวร # ข้อความ}}, {trash, plural, other {ย้ายไปถังขยะ # ข้อความ}}, {leave, plural, other {นำออก # ข้อความจาก {folder}}}"
   },
   "org_notice": {
     "label": "ประกาศ",
@@ -2052,6 +2056,7 @@
     "download": "ดาวน์โหลด",
     "download_all": "ดาวน์โหลดทั้งหมด",
     "download_all_partial": "ไฟล์แนบ {count} รายการไม่ถูกรวมในไฟล์ ZIP",
+    "downloading": "กำลังดาวน์โหลด...",
     "from": "จาก",
     "to": "ถึง",
     "cc": "สำเนา (CC)",
@@ -2521,7 +2526,16 @@
     "delete_conversation_forever_title": "ลบการสนทนานี้ถาวรไหม",
     "delete_conversation_forever_message": "{count, plural, other {คุณจะกู้คืนอีเมล # ฉบับในการสนทนานี้ไม่ได้}}",
     "delete_mixed_message": "{forever, plural, other {อีเมล # ฉบับจะถูกลบถาวร}} {trash, plural, other {และ # ฉบับจะถูกย้ายไปที่ถังขยะ}}",
-    "leave_line": "{count, plural, other {อีเมล # ฉบับจะออกจาก {folder} และยังอยู่ในโฟลเดอร์อื่นของตัวเอง}}"
+    "leave_line": "{count, plural, other {อีเมล # ฉบับจะออกจาก {folder} และยังอยู่ในโฟลเดอร์อื่นของตัวเอง}}",
+    "leave_title": "นำออกจาก {folder} หรือไม่?",
+    "remove": "นำออก",
+    "delete_conversations_title": "{count, plural, one {ลบการสนทนานี้หรือไม่?} other {ลบ # การสนทนาหรือไม่?}}",
+    "delete_conversations_message": "{count, plural, one {ข้อความในนั้นจะย้ายไปถังขยะ} other {ข้อความในนั้นจะย้ายไปถังขยะ}}",
+    "delete_conversations_confirm_message": "คุณแน่ใจหรือไม่ว่าต้องการลบ {count, plural, one {1 การสนทนา} other {# การสนทนา}}?",
+    "delete_conversations_forever_title": "{count, plural, one {ลบการสนทนานี้ถาวรหรือไม่?} other {ลบ # การสนทนานี้ถาวรหรือไม่?}}",
+    "delete_mixed_forever_leave": "{forever, plural, other {ลบถาวร # ข้อความ}}, {leave, plural, other {นำออก # ข้อความจาก {folder} และคงไว้ในโฟลเดอร์อื่น}}",
+    "delete_mixed_trash_leave": "{trash, plural, other {ย้ายไปถังขยะ # ข้อความ}}, {leave, plural, other {นำออก # ข้อความจาก {folder} และคงไว้ในโฟลเดอร์อื่น}}",
+    "delete_mixed_all": "{forever, plural, other {ลบถาวร # ข้อความ}}, {trash, plural, other {ย้ายไปถังขยะ # ข้อความ}}, {leave, plural, other {นำออก # ข้อความจาก {folder} และคงไว้ในโฟลเดอร์อื่น}}"
   },
   "external_mail": {
     "sender_label": "ภายนอก",
@@ -5795,14 +5809,14 @@
         "unread_first": "ยังไม่ได้อ่านก่อน"
       },
       "unread_section_size": {
-        "label": "จำนวนข้อความที่ยังไม่ได้อ่านที่แสดง",
-        "description": "จำนวนข้อความที่ยังไม่ได้อ่านใหม่ล่าสุดที่ส่วน ยังไม่ได้อ่านก่อน แสดง",
         "5": "5 ฉบับ",
         "10": "10 ฉบับ",
         "15": "15 ฉบับ",
         "20": "20 ฉบับ",
         "25": "25 ฉบับ",
-        "50": "50 ฉบับ"
+        "50": "50 ฉบับ",
+        "label": "จำนวนข้อความที่ยังไม่ได้อ่านที่แสดง",
+        "description": "จำนวนข้อความที่ยังไม่ได้อ่านใหม่ล่าสุดที่ส่วน ยังไม่ได้อ่านก่อน แสดง"
       },
       "clear_search_on_folder_change": {
         "label": "ล้างการค้นหาเมื่อเปลี่ยนโฟลเดอร์",
@@ -6091,6 +6105,14 @@
         "label": "ซ่อนรูปภาพในเนื้อหาจากรายการไฟล์แนบ",
         "description": "รูปภาพที่ฝังอยู่ในเนื้อหาข้อความจะไม่แสดงเป็นไฟล์แนบแยกต่างหาก"
       },
+      "attachment_actions": {
+        "label": "ปุ่มของไฟล์แนบ",
+        "description": "เลือกปุ่มที่ไฟล์แนบเหนือข้อความจะแสดง การคลิกไฟล์แนบยังคงเปิดไฟล์นั้น",
+        "download": "ดาวน์โหลด",
+        "save_to_files": "บันทึกลงในไฟล์",
+        "rename": "เปลี่ยนชื่อ",
+        "copy_as_file": "คัดลอกเป็นไฟล์"
+      },
       "attachment_image_previews": {
         "label": "แสดงตัวอย่างรูปภาพในไฟล์แนบ",
         "description": "แสดงรูปภาพที่แนบมาเป็นการ์ดรูปขนาดย่อแทนไอคอนไฟล์ทั่วไป"
@@ -6256,6 +6278,8 @@
         "label": "ตอบกลับอัตโนมัติ",
         "description": "ส่งการตอบกลับอัตโนมัติไปยังบุคคลที่ส่งอีเมลถึงคุณ",
         "active": "เปิดใช้งาน",
+        "scheduled": "กำหนดเวลาแล้ว",
+        "expired": "หมดอายุแล้ว",
         "inactive": "ปิดใช้งาน"
       },
       "date_range": {

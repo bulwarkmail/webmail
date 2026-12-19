@@ -95,7 +95,7 @@ export const emailHooks = {
   // Transform hook - fires before the draft is auto-saved to the server.
   // Receive fields passed to client.createDraft and may mutate fields in place.
   // Return false to cancel the auto-save or a the fields.
-  onBeforeDraftAutoSave: new HookBus(),
+  onBeforeDraftAutoSave: new HookBus(undefined, { silentVeto: true }),
   onDraftAutoSave: new HookBus(),
   // Transform hook - fires before a draft is created from an email in draft mailbox.
   // Receive a Email object and may mutate fields in place.
@@ -136,7 +136,7 @@ export const emailHooks = {
   onQuotaChange: new HookBus(),
   // Intercept hook - fired when a mailto: link is clicked.
   // Return false to prevent the browser from opening the system mail client.
-  onMailtoIntercept: new HookBus(),
+  onMailtoIntercept: new HookBus(undefined, { silentVeto: true }),
   // Observer, one plugin at a time (emitTo): the composer opened from a link
   // with x-<plugin id>-<name> parameters for that plugin (lib/plugin-link-params.ts).
   onComposeFromLink: new HookBus(),
@@ -245,7 +245,7 @@ export const calendarHooks = {
   // yourself: no toast, no sound and no title alert for that reminder.
   // Fails open within the default budget, so a hung plugin delays a
   // reminder by seconds, never drops it.
-  onBeforeCalendarAlert: new HookBus(DEFAULT_TIMEOUT_MS, { interceptTimeoutMs: DEFAULT_TIMEOUT_MS }),
+  onBeforeCalendarAlert: new HookBus(DEFAULT_TIMEOUT_MS, { interceptTimeoutMs: DEFAULT_TIMEOUT_MS, silentVeto: true }),
   onCalendarAlert: new HookBus(),
   onCalendarAlertAcknowledge: new HookBus(),
   // Transform hook - fires when the event form is open and start/end change.
@@ -493,7 +493,7 @@ export const dragDropHooks = {
 
 // §7.17 Keyboard Hooks
 export const keyboardHooks = {
-  onBeforeShortcut: new HookBus(),
+  onBeforeShortcut: new HookBus(undefined, { silentVeto: true }),
   onAfterShortcut: new HookBus(),
 };
 

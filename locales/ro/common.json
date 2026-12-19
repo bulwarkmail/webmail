@@ -715,6 +715,7 @@
     "download": "Descărcați",
     "download_all": "Descărcați tot",
     "download_all_partial": "{count, plural, one {# atașament a fost omis din ZIP.} few {# atașamente au fost omise din ZIP.} other {# de atașamente au fost omise din ZIP.}}",
+    "downloading": "Se descarcă...",
     "from": "De la",
     "to": "Către",
     "cc": "CC",
@@ -1184,7 +1185,16 @@
     "delete_conversation_forever_title": "Ștergi definitiv această conversație?",
     "delete_conversation_forever_message": "{count, plural, one {Nu îi mai poți recupera mesajul.} few {Nu îi mai poți recupera cele # mesaje.} other {Nu îi mai poți recupera cele # de mesaje.}}",
     "delete_mixed_message": "{forever, plural, one {# mesaj va fi șters definitiv} few {# mesaje vor fi șterse definitiv} other {# de mesaje vor fi șterse definitiv}}, {trash, plural, one {# va fi mutat în coșul de gunoi} other {# vor fi mutate în coșul de gunoi}}.",
-    "leave_line": "{count, plural, one {Iese din {folder} și rămâne în celălalt dosar.} few {# mesaje ies din {folder} și rămân în celelalte dosare.} other {# de mesaje ies din {folder} și rămân în celelalte dosare.}}"
+    "leave_line": "{count, plural, one {Iese din {folder} și rămâne în celălalt dosar.} few {# mesaje ies din {folder} și rămân în celelalte dosare.} other {# de mesaje ies din {folder} și rămân în celelalte dosare.}}",
+    "leave_title": "Eliminați din {folder}?",
+    "remove": "Elimină",
+    "delete_conversations_title": "{count, plural, one {Ștergeți această conversație?} other {Ștergeți # conversații?}}",
+    "delete_conversations_message": "{count, plural, one {Mesajele ei se mută la coș.} other {Mesajele lor se mută la coș.}}",
+    "delete_conversations_confirm_message": "Sigur doriți să ștergeți {count, plural, one {1 conversație} other {# conversații}}?",
+    "delete_conversations_forever_title": "{count, plural, one {Ștergeți definitiv această conversație?} other {Ștergeți definitiv aceste # conversații?}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {# mesaj va fi șters definitiv} other {# mesaje vor fi șterse definitiv}}, {leave, plural, one {# părăsește {folder} și rămâne în celălalt dosar} other {# părăsesc {folder} și rămân în celelalte dosare}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {# mesaj se mută la coș} other {# mesaje se mută la coș}}, {leave, plural, one {# părăsește {folder} și rămâne în celălalt dosar} other {# părăsesc {folder} și rămân în celelalte dosare}}.",
+    "delete_mixed_all": "{forever, plural, one {# mesaj va fi șters definitiv} other {# mesaje vor fi șterse definitiv}}, {trash, plural, other {# mutate la coș}}, {leave, plural, one {# părăsește {folder} și rămâne în celălalt dosar} other {# părăsesc {folder} și rămân în celelalte dosare}}."
   },
   "external_mail": {
     "sender_label": "Extern",
@@ -1393,8 +1403,18 @@
       "back": "Înapoi la editare"
     },
     "placeholder_words": {
-      "before": ["introduceți", "inserați", "adăugați", "completați"],
-      "after": ["tău", "ta", "dvs.", "dumneavoastră"],
+      "before": [
+        "introduceți",
+        "inserați",
+        "adăugați",
+        "completați"
+      ],
+      "after": [
+        "tău",
+        "ta",
+        "dvs.",
+        "dumneavoastră"
+      ],
       "unfinished": []
     },
     "schedule_send": "Programează trimiterea",
@@ -1616,6 +1636,7 @@
     "row_only_drafts": "{count, plural, one {Nemodificat: este o ciornă. Deschide Ciorne ca s-o modifici.} few {Nemodificate: sunt ciorne. Deschide Ciorne ca să le modifici.} other {Nemodificate: sunt ciorne. Deschide Ciorne ca să le modifici.}}",
     "archive_own_copies": "{count, plural, one {Nu a fost arhivat: tu ai trimis acest mesaj, rămâne în Trimise.} few {Nu au fost arhivate: tu ai trimis aceste mesaje, rămân în Trimise.} other {Nu au fost arhivate: tu ai trimis aceste mesaje, rămân în Trimise.}}",
     "left_folder": "{count, plural, one {Scos din {folder}. Rămâne în celălalt dosar.} few {# scoase din {folder}. Rămân în celelalte dosare.} other {# scoase din {folder}. Rămân în celelalte dosare.}}",
+    "plugin_stopped_action": "Un plugin a oprit această acțiune.",
     "error_loading": "Nu s-au putut încărca e-mailurile",
     "new_email": "E-mail nou",
     "new_email_from": "De pe {sender}",
@@ -1667,7 +1688,10 @@
     "emails_marked_unread": "{count, plural, one {# e-mail marcat ca necitit} few {# e-mailuri marcate ca necitite} other {# de e-mailuri marcate ca necitite}}",
     "tag_removed": "Etichetă eliminată",
     "tag_removed_count": "{count, plural, one {Eticheta a fost eliminată de pe # e-mail} few {Eticheta a fost eliminată de pe # e-mailuri} other {Eticheta a fost eliminată de pe # de e-mailuri}}",
-    "new_mail_count": "{count, plural, one {# mesaj nou} few {# mesaje noi} other {# de mesaje noi}}"
+    "new_mail_count": "{count, plural, one {# mesaj nou} few {# mesaje noi} other {# de mesaje noi}}",
+    "deleted_mixed_forever_leave": "{forever, plural, one {# mesaj șters definitiv} other {# mesaje șterse definitiv}}, {leave, plural, other {# eliminate din {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# mesaj mutat la coș} other {# mesaje mutate la coș}}, {leave, plural, other {# eliminate din {folder}}}",
+    "deleted_mixed_all": "{forever, plural, one {# mesaj șters definitiv} other {# mesaje șterse definitiv}}, {trash, plural, other {# la coș}}, {leave, plural, other {# eliminate din {folder}}}"
   },
   "org_notice": {
     "label": "Anunț",
@@ -1962,7 +1986,7 @@
       },
       "sidebar_account_switcher": {
         "label": "Comutator de conturi în partea de sus a barei laterale"
-      },
+      },
       "show_rail_account_list": {
         "label": "Afișați avatarurile conturilor în bara de navigare",
         "description": "Afișați cercurile conturilor individuale în partea de jos a barei de navigare pentru comutarea rapidă, cu un buton de deconectare sub acestea."
@@ -2162,17 +2186,17 @@
         "error_teardown": "Push este dezactivat în acest browser, dar serverul de e-mail sau releul nu au putut fi accesate. Notificările pot continua să sosească câteva zile. Pentru a le opri mai devreme, când ești din nou online activează setările avansate și revocă acest dispozitiv la Dispozitive înregistrate."
       },
       "push_all": {
-          "title": "All accounts",
-          "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-          "select_all": "Select every connected account",
-          "state_on": "notifications on",
-          "state_off": "notifications off",
-          "enable_selected": "Enable for selected",
-          "disable_selected": "Disable for selected",
-          "result_enabled": "Notifications enabled for {count} accounts.",
-          "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
-          "result_disabled": "Notifications disabled for {count} accounts."
-        },
+        "title": "All accounts",
+        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
+        "select_all": "Select every connected account",
+        "state_on": "notifications on",
+        "state_off": "notifications off",
+        "enable_selected": "Enable for selected",
+        "disable_selected": "Disable for selected",
+        "result_enabled": "Notifications enabled for {count} accounts.",
+        "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
+        "result_disabled": "Notifications disabled for {count} accounts."
+      },
       "sound_selection": {
         "title": "Sunet",
         "description": "Alegeți ce sunet să se redea pentru notificări",
@@ -2252,14 +2276,14 @@
         "unread_first": "Întâi necitite"
       },
       "unread_section_size": {
-        "label": "Mesaje necitite afișate",
-        "description": "Câte dintre cele mai noi mesaje necitite afișează secțiunea „Întâi necitite”",
         "5": "5 mesaje",
         "10": "10 mesaje",
         "15": "15 mesaje",
         "20": "20 de mesaje",
         "25": "25 de mesaje",
-        "50": "50 de mesaje"
+        "50": "50 de mesaje",
+        "label": "Mesaje necitite afișate",
+        "description": "Câte dintre cele mai noi mesaje necitite afișează secțiunea „Întâi necitite”"
       },
       "clear_search_on_folder_change": {
         "label": "Șterge căutarea la schimbarea folderului",
@@ -2547,6 +2571,14 @@
       "hide_inline_image_attachments": {
         "label": "Ascundeți imaginile încorporate din atașamente",
         "description": "Imaginile încorporate în corpul mesajului nu sunt listate ca atașamente separate"
+      },
+      "attachment_actions": {
+        "label": "Butoanele atașamentelor",
+        "description": "Alegeți ce butoane afișează un atașament deasupra mesajului. Un clic pe atașament îl deschide în continuare",
+        "download": "Descarcă",
+        "save_to_files": "Salvează în Fișiere",
+        "rename": "Redenumește",
+        "copy_as_file": "Copiază ca fișier"
       },
       "attachment_image_previews": {
         "label": "Afișați previzualizări ale imaginilor din atașamente",
@@ -2937,6 +2969,8 @@
         "label": "Răspunde automat",
         "description": "Trimiteți un răspuns automat persoanelor care vă trimit e-mailuri",
         "active": "Activ",
+        "scheduled": "Programat",
+        "expired": "Expirat",
         "inactive": "Inactiv"
       },
       "date_range": {
@@ -4295,7 +4329,7 @@
       "manage": "Gestionați regulile",
       "senders_count": "{count, plural, one {# expeditor} few {# expeditori} other {# de expeditori}}",
       "cross_account": "Selectați mesaje dintr-un singur cont",
-      "opaque_hint": "Filtrele dvs. au fost editate manual. Deschideți setările filtrelor",
+      "opaque_hint": "Filtrele dvs. au fost editate manual. Deschideți setările filtrelor",
       "loading": "Se încarcă regulile…",
       "load_failed": "Regulile nu au putut fi încărcate",
       "none": "Nicio regulă încă",

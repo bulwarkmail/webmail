@@ -715,6 +715,7 @@
     "download": "İndir",
     "download_all": "Tümünü indir",
     "download_all_partial": "ZIP dosyasına {count} ek dahil edilemedi.",
+    "downloading": "İndiriliyor...",
     "from": "Kimden",
     "to": "Kime",
     "cc": "CC",
@@ -1184,7 +1185,16 @@
     "delete_conversation_forever_title": "Bu sohbet kalıcı olarak silinsin mi?",
     "delete_conversation_forever_message": "{count, plural, other {# iletisini geri alamazsınız.}}",
     "delete_mixed_message": "{forever, plural, other {# ileti kalıcı olarak silinecek}}, {trash, plural, other {# ileti çöp kutusuna taşınacak}}.",
-    "leave_line": "{count, plural, other {# ileti {folder} klasöründen çıkar ve diğer klasöründe kalır.}}"
+    "leave_line": "{count, plural, other {# ileti {folder} klasöründen çıkar ve diğer klasöründe kalır.}}",
+    "leave_title": "{folder} klasöründen kaldırılsın mı?",
+    "remove": "Kaldır",
+    "delete_conversations_title": "{count, plural, one {Bu konuşma silinsin mi?} other {# konuşma silinsin mi?}}",
+    "delete_conversations_message": "{count, plural, one {İletileri çöp kutusuna taşınır.} other {İletileri çöp kutusuna taşınır.}}",
+    "delete_conversations_confirm_message": "{count, plural, one {1 konuşmayı} other {# konuşmayı}} silmek istediğinizden emin misiniz?",
+    "delete_conversations_forever_title": "{count, plural, one {Bu konuşma kalıcı olarak silinsin mi?} other {Bu # konuşma kalıcı olarak silinsin mi?}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {# ileti kalıcı olarak silinecek} other {# ileti kalıcı olarak silinecek}}, {leave, plural, one {# ileti {folder} klasöründen kaldırılıp diğer klasöründe kalacak} other {# ileti {folder} klasöründen kaldırılıp diğer klasörlerinde kalacak}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {# ileti çöp kutusuna taşınacak} other {# ileti çöp kutusuna taşınacak}}, {leave, plural, one {# ileti {folder} klasöründen kaldırılıp diğer klasöründe kalacak} other {# ileti {folder} klasöründen kaldırılıp diğer klasörlerinde kalacak}}.",
+    "delete_mixed_all": "{forever, plural, one {# ileti kalıcı olarak silinecek} other {# ileti kalıcı olarak silinecek}}, {trash, plural, other {# çöp kutusuna taşınacak}}, {leave, plural, one {# ileti {folder} klasöründen kaldırılıp diğer klasöründe kalacak} other {# ileti {folder} klasöründen kaldırılıp diğer klasörlerinde kalacak}}."
   },
   "external_mail": {
     "sender_label": "Harici",
@@ -1393,8 +1403,19 @@
       "back": "Düzenlemeye dön"
     },
     "placeholder_words": {
-      "before": ["şirketinizin", "buraya"],
-      "after": ["ekleyin", "girin", "yazın", "-ınız", "-iniz", "-unuz", "-ünüz"],
+      "before": [
+        "şirketinizin",
+        "buraya"
+      ],
+      "after": [
+        "ekleyin",
+        "girin",
+        "yazın",
+        "-ınız",
+        "-iniz",
+        "-unuz",
+        "-ünüz"
+      ],
       "unfinished": []
     },
     "schedule_send": "Göndermeyi zamanla",
@@ -1616,6 +1637,7 @@
     "row_only_drafts": "{count, plural, other {Değiştirilmedi: bunlar taslak. Değiştirmek için Taslaklar'ı açın.}}",
     "archive_own_copies": "{count, plural, other {Arşivlenmedi: bu iletileri siz gönderdiniz, Gönderilenler'de kalıyorlar.}}",
     "left_folder": "{count, plural, other {# ileti {folder} klasöründen çıkarıldı. Diğer klasöründe kalıyor.}}",
+    "plugin_stopped_action": "Bir eklenti bunu durdurdu.",
     "error_loading": "E-postalar yüklenemedi",
     "new_email": "Yeni e-posta",
     "new_email_from": "{sender} tarafından",
@@ -1667,7 +1689,10 @@
     "emails_marked_unread": "{count, plural, other {# e-posta okunmadı olarak işaretlendi}}",
     "tag_removed": "Etiket kaldırıldı",
     "tag_removed_count": "{count, plural, other {# e-postadan etiket kaldırıldı}}",
-    "new_mail_count": "{count, plural, other {# yeni ileti}}"
+    "new_mail_count": "{count, plural, other {# yeni ileti}}",
+    "deleted_mixed_forever_leave": "{forever, plural, one {# ileti kalıcı olarak silindi} other {# ileti kalıcı olarak silindi}}, {leave, plural, other {# {folder} klasöründen kaldırıldı}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# ileti çöp kutusuna taşındı} other {# ileti çöp kutusuna taşındı}}, {leave, plural, other {# {folder} klasöründen kaldırıldı}}",
+    "deleted_mixed_all": "{forever, plural, one {# ileti kalıcı olarak silindi} other {# ileti kalıcı olarak silindi}}, {trash, plural, other {# çöp kutusuna taşındı}}, {leave, plural, other {# {folder} klasöründen kaldırıldı}}"
   },
   "org_notice": {
     "label": "Duyuru",
@@ -1959,7 +1984,7 @@
       },
       "sidebar_account_switcher": {
         "label": "Kenar çubuğunun üstünde hesap değiştirici"
-      },
+      },
       "show_rail_account_list": {
         "label": "Gezinme Çubuğunda Hesap Avatarlarını Göster",
         "description": "Hızlı geçiş için gezinme çubuğunun altında ayrı hesap dairelerini ve altında oturumu kapat düğmesini görüntüleyin."
@@ -2113,17 +2138,17 @@
         "relax": "Rahatla"
       },
       "push_all": {
-          "title": "All accounts",
-          "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-          "select_all": "Select every connected account",
-          "state_on": "notifications on",
-          "state_off": "notifications off",
-          "enable_selected": "Enable for selected",
-          "disable_selected": "Disable for selected",
-          "result_enabled": "Notifications enabled for {count} accounts.",
-          "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
-          "result_disabled": "Notifications disabled for {count} accounts."
-        },
+        "title": "All accounts",
+        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
+        "select_all": "Select every connected account",
+        "state_on": "notifications on",
+        "state_off": "notifications off",
+        "enable_selected": "Enable for selected",
+        "disable_selected": "Disable for selected",
+        "result_enabled": "Notifications enabled for {count} accounts.",
+        "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
+        "result_disabled": "Notifications disabled for {count} accounts."
+      },
       "sound_selection": {
         "title": "Ses",
         "description": "Bildirimler için hangi sesin çalınacağını seçin",
@@ -2249,14 +2274,14 @@
         "unread_first": "Önce okunmamışlar"
       },
       "unread_section_size": {
-        "label": "Gösterilen okunmamış iletiler",
-        "description": "\"Önce okunmamışlar\" bölümünün kaç yeni okunmamış ileti göstereceği",
         "5": "5 ileti",
         "10": "10 ileti",
         "15": "15 ileti",
         "20": "20 ileti",
         "25": "25 ileti",
-        "50": "50 ileti"
+        "50": "50 ileti",
+        "label": "Gösterilen okunmamış iletiler",
+        "description": "\"Önce okunmamışlar\" bölümünün kaç yeni okunmamış ileti göstereceği"
       },
       "clear_search_on_folder_change": {
         "label": "Klasör değiştirirken aramayı temizle",
@@ -2544,6 +2569,14 @@
       "hide_inline_image_attachments": {
         "label": "Satır içi görüntüleri eklerden gizle",
         "description": "İleti gövdesine gömülü görseller ayrı ek olarak listelenmez"
+      },
+      "attachment_actions": {
+        "label": "Ek düğmeleri",
+        "description": "İletinin üstündeki bir ekin hangi düğmeleri göstereceğini seçin. Eke tıklamak onu yine açar",
+        "download": "İndir",
+        "save_to_files": "Dosyalara kaydet",
+        "rename": "Yeniden adlandır",
+        "copy_as_file": "Dosya olarak kopyala"
       },
       "attachment_image_previews": {
         "label": "Eklerde resim önizlemelerini göster",
@@ -2930,6 +2963,8 @@
         "label": "Otomatik yanıt gönder",
         "description": "Size e-posta gönderenlere otomatik yanıt gönderin",
         "active": "Etkin",
+        "scheduled": "Planlandı",
+        "expired": "Süresi doldu",
         "inactive": "Devre dışı"
       },
       "date_range": {
@@ -4295,7 +4330,7 @@
       "manage": "Kuralları yönet",
       "senders_count": "{count, plural, one {# gönderen} other {# gönderen}}",
       "cross_account": "Tek bir hesaptan iletiler seçin",
-      "opaque_hint": "Filtreleriniz elle düzenlenmiş. Filtre ayarlarını açın",
+      "opaque_hint": "Filtreleriniz elle düzenlenmiş. Filtre ayarlarını açın",
       "loading": "Kurallar yükleniyor…",
       "load_failed": "Kurallar yüklenemedi",
       "none": "Henüz kural yok",

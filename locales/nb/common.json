@@ -715,6 +715,7 @@
     "download": "Last ned",
     "download_all": "Last ned alle",
     "download_all_partial": "{count, plural, one {# vedlegg ble utelatt fra ZIP-filen.} other {# vedlegg ble utelatt fra ZIP-filen.}}",
+    "downloading": "Laster ned...",
     "from": "Fra",
     "to": "Til",
     "cc": "CC",
@@ -1184,7 +1185,16 @@
     "delete_conversation_forever_title": "Slette denne samtalen for godt?",
     "delete_conversation_forever_message": "{count, plural, one {Du får ikke meldingen i den tilbake.} other {Du får ikke de # meldingene i den tilbake.}}",
     "delete_mixed_message": "{forever, plural, one {# melding slettes for godt} other {# meldinger slettes for godt}}, {trash, plural, other {# flyttes til papirkurven}}.",
-    "leave_line": "{count, plural, one {Den forlater {folder} og blir i den andre mappen sin.} other {# meldinger forlater {folder} og blir i de andre mappene sine.}}"
+    "leave_line": "{count, plural, one {Den forlater {folder} og blir i den andre mappen sin.} other {# meldinger forlater {folder} og blir i de andre mappene sine.}}",
+    "leave_title": "Fjerne fra {folder}?",
+    "remove": "Fjern",
+    "delete_conversations_title": "{count, plural, one {Slette denne samtalen?} other {Slette # samtaler?}}",
+    "delete_conversations_message": "{count, plural, one {Meldingene i den flyttes til papirkurven.} other {Meldingene i dem flyttes til papirkurven.}}",
+    "delete_conversations_confirm_message": "Er du sikker på at du vil slette {count, plural, one {1 samtale} other {# samtaler}}?",
+    "delete_conversations_forever_title": "{count, plural, one {Slette denne samtalen permanent?} other {Slette disse # samtalene permanent?}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {# melding slettes permanent} other {# meldinger slettes permanent}}, {leave, plural, one {# fjernes fra {folder} og blir værende i sin andre mappe} other {# fjernes fra {folder} og blir værende i sine andre mapper}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {# melding flyttes til papirkurven} other {# meldinger flyttes til papirkurven}}, {leave, plural, one {# fjernes fra {folder} og blir værende i sin andre mappe} other {# fjernes fra {folder} og blir værende i sine andre mapper}}.",
+    "delete_mixed_all": "{forever, plural, one {# melding slettes permanent} other {# meldinger slettes permanent}}, {trash, plural, other {# til papirkurven}}, {leave, plural, one {# fjernes fra {folder} og blir værende i sin andre mappe} other {# fjernes fra {folder} og blir værende i sine andre mapper}}."
   },
   "external_mail": {
     "sender_label": "Ekstern",
@@ -1393,7 +1403,14 @@
       "back": "Tilbake til redigering"
     },
     "placeholder_words": {
-      "before": ["din", "ditt", "dine", "sett inn", "legg til", "skriv"],
+      "before": [
+        "din",
+        "ditt",
+        "dine",
+        "sett inn",
+        "legg til",
+        "skriv"
+      ],
       "after": [],
       "unfinished": []
     },
@@ -1616,6 +1633,7 @@
     "row_only_drafts": "{count, plural, one {Ikke endret: dette er et utkast. Åpne Utkast for å endre det.} other {Ikke endret: dette er utkast. Åpne Utkast for å endre dem.}}",
     "archive_own_copies": "{count, plural, one {Ikke arkivert: du sendte denne meldingen selv, så den blir i Sendt.} other {Ikke arkivert: du sendte disse meldingene selv, så de blir i Sendt.}}",
     "left_folder": "{count, plural, one {Fjernet fra {folder}. Den blir i den andre mappen sin.} other {# fjernet fra {folder}. De blir i de andre mappene sine.}}",
+    "plugin_stopped_action": "Et tillegg stoppet dette.",
     "error_loading": "Kunne ikke laste inn e-poster",
     "new_email": "Ny e-post",
     "new_email_from": "Fra {sender}",
@@ -1667,7 +1685,10 @@
     "emails_marked_unread": "{count, plural, one {# e-post merket som ulest} other {# e-poster merket som ulest}}",
     "tag_removed": "Etikett fjernet",
     "tag_removed_count": "{count, plural, one {Etikett fjernet fra # e-post} other {Etikett fjernet fra # e-poster}}",
-    "new_mail_count": "{count, plural, one {# ny melding} other {# nye meldinger}}"
+    "new_mail_count": "{count, plural, one {# ny melding} other {# nye meldinger}}",
+    "deleted_mixed_forever_leave": "{forever, plural, one {# melding slettet permanent} other {# meldinger slettet permanent}}, {leave, plural, other {# fjernet fra {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# melding flyttet til papirkurven} other {# meldinger flyttet til papirkurven}}, {leave, plural, other {# fjernet fra {folder}}}",
+    "deleted_mixed_all": "{forever, plural, one {# melding slettet permanent} other {# meldinger slettet permanent}}, {trash, plural, other {# til papirkurven}}, {leave, plural, other {# fjernet fra {folder}}}"
   },
   "org_notice": {
     "label": "Kunngjøring",
@@ -1962,7 +1983,7 @@
       },
       "sidebar_account_switcher": {
         "label": "Kontobytter øverst i sidefeltet"
-      },
+      },
       "show_rail_account_list": {
         "label": "Vis kontobilder i navigasjonsfeltet",
         "description": "Vis et kontobilde for hver konto nederst i navigasjonsfeltet, slik at du raskt kan bytte konto. En utloggingsknapp vises nedenfor."
@@ -2162,17 +2183,17 @@
         "error_teardown": "Push er av i denne nettleseren, men e-postserveren eller reléet kunne ikke nås. Varsler kan fortsette å komme i noen dager. For å stoppe dem tidligere, slå på avanserte innstillinger når du er på nett igjen, og tilbakekall denne enheten under Registrerte enheter."
       },
       "push_all": {
-          "title": "All accounts",
-          "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-          "select_all": "Select every connected account",
-          "state_on": "notifications on",
-          "state_off": "notifications off",
-          "enable_selected": "Enable for selected",
-          "disable_selected": "Disable for selected",
-          "result_enabled": "Notifications enabled for {count} accounts.",
-          "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
-          "result_disabled": "Notifications disabled for {count} accounts."
-        },
+        "title": "All accounts",
+        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
+        "select_all": "Select every connected account",
+        "state_on": "notifications on",
+        "state_off": "notifications off",
+        "enable_selected": "Enable for selected",
+        "disable_selected": "Disable for selected",
+        "result_enabled": "Notifications enabled for {count} accounts.",
+        "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
+        "result_disabled": "Notifications disabled for {count} accounts."
+      },
       "sound_selection": {
         "title": "Lyd",
         "description": "Velg hvilken lyd som skal spilles av for varsler",
@@ -2252,14 +2273,14 @@
         "unread_first": "Uleste først"
       },
       "unread_section_size": {
-        "label": "Uleste meldinger som vises",
-        "description": "Hvor mange av de nyeste uleste meldingene delen «Uleste først» viser",
         "5": "5 meldinger",
         "10": "10 meldinger",
         "15": "15 meldinger",
         "20": "20 meldinger",
         "25": "25 meldinger",
-        "50": "50 meldinger"
+        "50": "50 meldinger",
+        "label": "Uleste meldinger som vises",
+        "description": "Hvor mange av de nyeste uleste meldingene delen «Uleste først» viser"
       },
       "clear_search_on_folder_change": {
         "label": "Tøm søket ved bytte av mappe",
@@ -2547,6 +2568,14 @@
       "hide_inline_image_attachments": {
         "label": "Skjul innebygde bilder i vedleggslisten",
         "description": "Bilder som er innebygd i meldingsteksten, er ikke oppført som separate vedlegg"
+      },
+      "attachment_actions": {
+        "label": "Knapper på vedlegg",
+        "description": "Velg hvilke knapper et vedlegg over meldingen viser. Et klikk på vedlegget åpner det fortsatt",
+        "download": "Last ned",
+        "save_to_files": "Lagre i Filer",
+        "rename": "Gi nytt navn",
+        "copy_as_file": "Kopier som fil"
       },
       "attachment_image_previews": {
         "label": "Vis forhåndsvisninger av bilder i vedlegg",
@@ -2937,6 +2966,8 @@
         "label": "Svar automatisk",
         "description": "Send et automatisk svar til folk som sender deg e-post",
         "active": "Aktiv",
+        "scheduled": "Planlagt",
+        "expired": "Utløpt",
         "inactive": "Inaktiv"
       },
       "date_range": {
@@ -4295,7 +4326,7 @@
       "manage": "Administrer regler",
       "senders_count": "{count, plural, one {# avsender} other {# avsendere}}",
       "cross_account": "Velg meldinger fra én konto",
-      "opaque_hint": "Filtrene dine er redigert for hånd. Åpne filterinnstillingene",
+      "opaque_hint": "Filtrene dine er redigert for hånd. Åpne filterinnstillingene",
       "loading": "Laster inn regler…",
       "load_failed": "Kunne ikke laste inn reglene",
       "none": "Ingen regler ennå",

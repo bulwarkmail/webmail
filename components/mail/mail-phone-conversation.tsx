@@ -45,6 +45,8 @@ export interface PhoneConversationProps {
   handleForward: (email?: Email | null) => Promise<void>;
   handleForwardAsAttachment: (email?: Email | null) => Promise<void>;
   handleMarkAsSpam: (emailToMark?: Email | null) => Promise<void>;
+  handleSpamRow: (email: Email, conversation?: Email[]) => Promise<void>;
+  handleUndoSpamRow: (email: Email, conversation?: Email[]) => Promise<void>;
   handleMobileBack: () => void;
   handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined) => Promise<void>;
   handleReply: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
@@ -72,7 +74,7 @@ export function renderPhoneConversation({
   conversationInJunk, conversationRole, conversationSpamApplicable, conversationThread, disableThreading,
   handleArchive, handleDelete, handleDeleteConversation, handleDeleteConversationMessage, handleMoveConversation, handleDiscardDraft,
   handleDownloadConversationAttachment, handleEditDraft, handleForward, handleForwardAsAttachment,
-  handleMarkAsSpam, handleMobileBack, handleMoveToMailbox, handleReply, handleReplyAll, handleSetTag,
+  handleMarkAsSpam, handleSpamRow, handleUndoSpamRow, handleMobileBack, handleMoveToMailbox, handleReply, handleReplyAll, handleSetTag,
   handleTogglePinned, handleUndoSpam, isLoadingConversation, isUnifiedView, mailboxes, markAsRead,
   markReadWithUndo, reportDraftOpenFailure, selectedMailbox, setConversationEmails, tComposeUx,
   toastUpdateFailure, toggleStarWithUndo, unifiedRole,
@@ -166,8 +168,12 @@ export function renderPhoneConversation({
           onToggleStar: client ? () => void toggleStarWithUndo(target).catch(toastUpdateFailure) : undefined,
           onTogglePinned: () => void handleTogglePinned(target),
           onSetTag: (tagId: string | null) => void handleSetTag(target.id, tagId, emailKeyFor(target)),
-          onMarkAsSpam: conversationSpamApplicable && !conversationInJunk ? leaving(() => handleMarkAsSpam(target)) : undefined,
-          onUndoSpam: conversationInJunk ? leaving(() => handleUndoSpam(target)) : undefined,
+          onMarkAsSpam: conversationSpamApplicable && !conversationInJunk
+            ? leaving(() => (members.length > 1 ? handleSpamRow(target, members) : handleMarkAsSpam(target)))
+            : undefined,
+          onUndoSpam: conversationInJunk
+            ? leaving(() => (members.length > 1 ? handleUndoSpamRow(target, members) : handleUndoSpam(target)))
+            : undefined,
         };
       })()}
     />

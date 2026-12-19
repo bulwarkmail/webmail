@@ -355,6 +355,14 @@
         "label": "Don't list pictures in the text as attachments",
         "description": "Pictures that are part of the message text are not shown again in the list of attachments"
       },
+      "attachment_actions": {
+        "label": "Buttons on attachments",
+        "description": "Pick the buttons you see on a file above the message. You can still click the file to open it",
+        "download": "Download",
+        "save_to_files": "Save to Files",
+        "rename": "Rename",
+        "copy_as_file": "Copy as file"
+      },
       "attachment_image_previews": {
         "description": "Show small pictures of attached images instead of a file icon"
       },

@@ -715,6 +715,7 @@
     "download": "Last ned",
     "download_all": "Last ned alle",
     "download_all_partial": "{count, plural, one {# vedlegg vart utelate frå ZIP-fila.} other {# vedlegg vart utelatne frå ZIP-fila.}}",
+    "downloading": "Lastar ned...",
     "from": "Frå",
     "to": "Til",
     "cc": "CC",
@@ -1184,7 +1185,16 @@
     "delete_conversation_forever_title": "Slette denne samtalen for alltid?",
     "delete_conversation_forever_message": "{count, plural, one {Du kan ikkje få meldinga i samtalen tilbake.} other {Du kan ikkje få dei # meldingane i samtalen tilbake.}}",
     "delete_mixed_message": "{forever, plural, one {# melding vert sletta for alltid} other {# meldingar vert sletta for alltid}}, {trash, plural, other {# vert flytta til papirkorga}}.",
-    "leave_line": "{count, plural, one {Ho forlèt {folder} og blir i den andre mappa si.} other {# meldingar forlèt {folder} og blir i dei andre mappene sine.}}"
+    "leave_line": "{count, plural, one {Ho forlèt {folder} og blir i den andre mappa si.} other {# meldingar forlèt {folder} og blir i dei andre mappene sine.}}",
+    "leave_title": "Fjerne frå {folder}?",
+    "remove": "Fjern",
+    "delete_conversations_title": "{count, plural, one {Slette denne samtalen?} other {Slette # samtalar?}}",
+    "delete_conversations_message": "{count, plural, one {Meldingane i han blir flytta til papirkorga.} other {Meldingane i dei blir flytta til papirkorga.}}",
+    "delete_conversations_confirm_message": "Er du sikker på at du vil slette {count, plural, one {1 samtale} other {# samtalar}}?",
+    "delete_conversations_forever_title": "{count, plural, one {Slette denne samtalen permanent?} other {Slette desse # samtalane permanent?}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {# melding blir sletta permanent} other {# meldingar blir sletta permanent}}, {leave, plural, one {# blir fjerna frå {folder} og blir verande i den andre mappa si} other {# blir fjerna frå {folder} og blir verande i dei andre mappene sine}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {# melding blir flytta til papirkorga} other {# meldingar blir flytta til papirkorga}}, {leave, plural, one {# blir fjerna frå {folder} og blir verande i den andre mappa si} other {# blir fjerna frå {folder} og blir verande i dei andre mappene sine}}.",
+    "delete_mixed_all": "{forever, plural, one {# melding blir sletta permanent} other {# meldingar blir sletta permanent}}, {trash, plural, other {# til papirkorga}}, {leave, plural, one {# blir fjerna frå {folder} og blir verande i den andre mappa si} other {# blir fjerna frå {folder} og blir verande i dei andre mappene sine}}."
   },
   "external_mail": {
     "sender_label": "Ekstern",
@@ -1624,6 +1634,7 @@
     "row_only_drafts": "{count, plural, one {Ikkje endra: dette er eit utkast. Opna Utkast for å endra det.} other {Ikkje endra: dette er utkast. Opna Utkast for å endra dei.}}",
     "archive_own_copies": "{count, plural, one {Ikkje arkivert: denne meldinga sende du sjølv, så ho blir i Sendt.} other {Ikkje arkivert: desse meldingane sende du sjølv, så dei blir i Sendt.}}",
     "left_folder": "{count, plural, one {Fjerna frå {folder}. Ho blir i den andre mappa si.} other {# fjerna frå {folder}. Dei blir i dei andre mappene sine.}}",
+    "plugin_stopped_action": "Eit tillegg stoppa dette.",
     "error_loading": "Klarte ikkje laste inn e-postar",
     "new_email": "Ny e-post",
     "new_email_from": "Frå {sender}",
@@ -1675,7 +1686,10 @@
     "emails_marked_unread": "{count, plural, one {# e-post merkt som ulesen} other {# e-postar merkte som ulesne}}",
     "tag_removed": "Etikett fjerna",
     "tag_removed_count": "{count, plural, one {Etikett fjerna frå # e-post} other {Etikett fjerna frå # e-postar}}",
-    "new_mail_count": "{count, plural, one {# ny melding} other {# nye meldingar}}"
+    "new_mail_count": "{count, plural, one {# ny melding} other {# nye meldingar}}",
+    "deleted_mixed_forever_leave": "{forever, plural, one {# melding sletta permanent} other {# meldingar sletta permanent}}, {leave, plural, other {# fjerna frå {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# melding flytta til papirkorga} other {# meldingar flytta til papirkorga}}, {leave, plural, other {# fjerna frå {folder}}}",
+    "deleted_mixed_all": "{forever, plural, one {# melding sletta permanent} other {# meldingar sletta permanent}}, {trash, plural, other {# til papirkorga}}, {leave, plural, other {# fjerna frå {folder}}}"
   },
   "org_notice": {
     "label": "Kunngjering",
@@ -1970,7 +1984,7 @@
       },
       "sidebar_account_switcher": {
         "label": "Kontobytar øvst i sidefeltet"
-      },
+      },
       "show_rail_account_list": {
         "label": "Vis kontoavatarar i navigasjonsfeltet",
         "description": "Vis enkeltkontoar som sirklar nedst i navigasjonsfeltet for rask byting, med ein utloggingsknapp under."
@@ -2260,14 +2274,14 @@
         "unread_first": "Ulesne først"
       },
       "unread_section_size": {
-        "label": "Ulesne meldingar som blir viste",
-        "description": "Kor mange av dei nyaste ulesne meldingane seksjonen Ulesne først viser",
         "5": "5 meldingar",
         "10": "10 meldingar",
         "15": "15 meldingar",
         "20": "20 meldingar",
         "25": "25 meldingar",
-        "50": "50 meldingar"
+        "50": "50 meldingar",
+        "label": "Ulesne meldingar som blir viste",
+        "description": "Kor mange av dei nyaste ulesne meldingane seksjonen Ulesne først viser"
       },
       "clear_search_on_folder_change": {
         "label": "Tøm søket når du byter mappe",
@@ -2555,6 +2569,14 @@
       "hide_inline_image_attachments": {
         "label": "Gøym innebygde bilete frå vedlegga",
         "description": "Bilete som er innebygde i meldingsteksten, vert ikkje lista som eigne vedlegg"
+      },
+      "attachment_actions": {
+        "label": "Knappar på vedlegg",
+        "description": "Vel kva knappar eit vedlegg over meldinga viser. Eit klikk på vedlegget opnar det framleis",
+        "download": "Last ned",
+        "save_to_files": "Lagre i Filer",
+        "rename": "Gi nytt namn",
+        "copy_as_file": "Kopier som fil"
       },
       "attachment_image_previews": {
         "label": "Vis bilettilsyn i vedlegg",
@@ -2945,6 +2967,8 @@
         "label": "Svar automatisk",
         "description": "Send eit automatisk svar til folk som sender deg e-post",
         "active": "Aktiv",
+        "scheduled": "Planlagd",
+        "expired": "Utgått",
         "inactive": "Inaktiv"
       },
       "date_range": {

@@ -41,4 +41,26 @@ describe.each(locales)('%s', (locale) => {
     expect(text).toContain(n(7));
     expect(text).toContain(n(5));
   });
+
+  it('formats mixed leave-folder questions and conversation counts cleanly (#2174)', () => {
+    const tNotif = createTranslator({ locale, messages, namespace: 'notifications' });
+    expect(t('leave_title', { count: 1, folder: 'Trash' })).toContain('Trash');
+    expect(t('remove', { count: 1 })).toBeTruthy();
+    expect(t('delete_conversations_title', { count: 4 })).toContain(n(4));
+    expect(t('delete_conversations_confirm_message', { count: 4 })).toContain(n(4));
+    expect(t('delete_conversations_forever_title', { count: 4 })).toContain(n(4));
+    const fl = t('delete_mixed_forever_leave', { forever: 7, leave: 3, folder: 'Trash' });
+    expect(fl).toContain(n(7));
+    expect(fl).toContain(n(3));
+    const tl = t('delete_mixed_trash_leave', { trash: 5, leave: 3, folder: 'Trash' });
+    expect(tl).toContain(n(5));
+    expect(tl).toContain(n(3));
+    const all = t('delete_mixed_all', { forever: 7, trash: 5, leave: 3, folder: 'Trash' });
+    expect(all).toContain(n(7));
+    expect(all).toContain(n(5));
+    expect(all).toContain(n(3));
+    expect(tNotif('deleted_mixed_forever_leave', { forever: 7, leave: 3, folder: 'Trash' })).toContain(n(7));
+    expect(tNotif('deleted_mixed_trash_leave', { trash: 5, leave: 3, folder: 'Trash' })).toContain(n(5));
+    expect(tNotif('deleted_mixed_all', { forever: 7, trash: 5, leave: 3, folder: 'Trash' })).toContain(n(3));
+  });
 });

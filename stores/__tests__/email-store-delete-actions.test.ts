@@ -68,11 +68,10 @@ describe('delete by message folder', () => {
   // The server refuses every destroy.
   let refuseDestroy = false;
 
-  function view(folderId: string, emails: Email[]) {
+  function view(folderId: string, emails: Email[], search?: { query: string; mailboxId: string }) {
     useEmailStore.setState({
       selectedMailbox: folderId, emails, selectedEmailKeys: new Set(emails.map(emailKeyFor)),
-      // The search's Folder field: "All folders", while the list stays the folder.
-      searchQuery: 'plans', searchMailboxId: '',
+      searchQuery: search?.query ?? '', searchMailboxId: search?.mailboxId ?? '', searchFilters: { ...DEFAULT_SEARCH_FILTERS },
     } as never);
   }
   const destroyed = () => sets.flatMap((s) => s.destroy ?? []).sort();
@@ -114,7 +113,7 @@ describe('delete by message folder', () => {
 
   describe('a delete decides by where each message is', () => {
     it('in Trash, searching all folders: destroys the Trash copy and moves the others to Trash', async () => {
-      view('trash', [message('in-inbox', 'inbox'), message('in-sent', 'sent'), message('in-trash', 'trash')]);
+      view('trash', [message('in-inbox', 'inbox'), message('in-sent', 'sent'), message('in-trash', 'trash')], { query: 'plans', mailboxId: '' });
       await useEmailStore.getState().batchDelete(client);
       expect(destroyed()).toEqual(['in-trash']);
       expect(trashed()).toEqual(['in-inbox', 'in-sent']);
@@ -162,7 +161,7 @@ describe('delete by message folder', () => {
 
     it('the reader moves a message opened from a search in Trash to Trash, not destroys it', async () => {
       const opened = message('opened', 'inbox');
-      view('trash', [opened]);
+      view('trash', [opened], { query: 'plans', mailboxId: '' });
       useEmailStore.setState({ selectedEmail: opened, selectedEmailKeys: new Set() });
       // The caller's flag is the view's: the store decides by the message.
       await useEmailStore.getState().deleteEmail(client, 'opened', true, emailKeyFor(opened));
@@ -399,7 +398,7 @@ describe('delete by message folder', () => {
   // notifications.removed_from_folder further down won) draws as its path.
   describe.each(['en', 'de'])('what the question and the toast say about a message leaving the Trash (%s)', (locale) => {
     const both = (id: string) => ({ ...message(id, 'trash'), mailboxIds: { trash: true, inbox: true } } as Email);
-    const run = async (emails: Email[], oneConversation = false) => {
+    const run = async (emails: Email[], oneConversation = false, disableThreading = true) => {
       useToastStore.setState({ toasts: [] });
       useSettingsStore.setState({ confirmBulkDelete: true, confirmDelete: true } as never);
       view('trash', emails);
@@ -409,21 +408,24 @@ describe('delete by message folder', () => {
         locale, messages, namespace: namespace as never, onError: () => {},
         getMessageFallback: ({ namespace: ns, key }) => (ns ? `${ns}.${key}` : key),
       }) as unknown as (key: string, values?: Record<string, unknown>) => string;
-      const asked: { title: string; message: string }[] = [];
+      const asked: { title: string; message: string; confirmText?: string }[] = [];
       await deleteMessages({
-        client, disableThreading: true, oneConversation, undo: { undo: 'undo', undone: 'undone' } as never, t: make() as never, tRemove: make('remove_questions') as never,
+        client, disableThreading, oneConversation, undo: { undo: 'undo', done: 'done', undone: 'undone', failed: 'failed' } as never, t: make() as never, tRemove: make('remove_questions') as never,
         confirm: async (question) => { asked.push(question as never); return true; },
       });
       return { asked, toasts: useToastStore.getState().toasts, expect: make() };
     };
-    const isWords = (text: string | undefined) => !!text && !/\b(notifications|remove_questions)\./.test(text);
+    const isWords = (text: string | undefined) => !!text && !/\b(notifications|remove_questions|mail_p2_list)\./.test(text);
 
-    it('says it leaves the Trash and stays in its other folder, naming the Trash as the sidebar does', async () => {
+    it('says it leaves the Trash without calling the dialog "Delete", naming the Trash as the sidebar does (#2174)', async () => {
       const { asked, toasts, expect: t } = await run([both('a'), both('b')]);
       // The server names it "trash"; the sidebar shows the role's own name.
       const trash = t('sidebar.mailboxes.trash');
       expect(trash).not.toBe('trash');
-      expect(asked[0].message).toContain(t('remove_questions.leave_line', { count: 2, folder: trash }));
+      expect(asked[0].title).toBe(t('remove_questions.leave_title', { count: 2, folder: trash }));
+      expect(asked[0].title).not.toBe(t('remove_questions.delete_confirm_title'));
+      expect(asked[0].confirmText).toBe(t('remove_questions.remove', { count: 2 }));
+      expect(asked[0].message).toBe(t('remove_questions.leave_line', { count: 2, folder: trash }));
       const title = t('notifications.left_folder', { count: 2, folder: trash });
       expect(isWords(title)).toBe(true);
       expect(title).toContain(trash);
@@ -431,36 +433,139 @@ describe('delete by message folder', () => {
       expect(toasts.every((toast) => isWords(toast.title))).toBe(true);
     });
 
-    it('says both when some move to the Trash and some leave it', async () => {
+    it('says both cleanly when some move to the Trash and some leave it (#2174)', async () => {
       const { asked, toasts, expect: t } = await run([both('a'), message('c', 'inbox')]);
-      expect(asked[0].message).toContain(t('remove_questions.leave_line', { count: 1, folder: t('sidebar.mailboxes.trash') }));
-      const line = t('notifications.left_folder', { count: 1, folder: t('sidebar.mailboxes.trash') });
-      expect(isWords(line)).toBe(true);
-      expect(toasts.some((toast) => toast.message?.includes(line))).toBe(true);
+      const trash = t('sidebar.mailboxes.trash');
+      expect(asked[0].message).toBe(t('remove_questions.delete_mixed_trash_leave', { trash: 1, leave: 1, folder: trash }));
+      const toastTitle = t('notifications.deleted_mixed_trash_leave', { trash: 1, leave: 1, folder: trash });
+      expect(isWords(toastTitle)).toBe(true);
+      expect(toasts.map((toast) => toast.title)).toContain(toastTitle);
       expect(toasts.every((toast) => isWords(toast.title) && (toast.message === undefined || isWords(toast.message)))).toBe(true);
     });
 
-    // A conversation row whose messages all leave the Trash was asked "Its
-    // messages move to the trash." and then that they leave it.
-    it('asks about a conversation whose messages all leave the Trash as that only', async () => {
+    it('says all three parts cleanly for a mixed batch of destroyed, moved, and leaving messages (#2174)', async () => {
+      const { asked, toasts, expect: t } = await run([message('gone', 'trash'), both('a'), message('c', 'inbox')]);
+      const trash = t('sidebar.mailboxes.trash');
+      expect(asked[0].message).toBe(t('remove_questions.delete_mixed_all', { forever: 1, trash: 1, leave: 1, folder: trash }));
+      const toastTitle = t('notifications.deleted_mixed_all', { forever: 1, trash: 1, leave: 1, folder: trash });
+      expect(isWords(toastTitle)).toBe(true);
+      expect(toasts.map((toast) => toast.title)).toContain(toastTitle);
+    });
+
+    it('says both parts cleanly when some are destroyed and some leave Trash (#2174)', async () => {
+      const { asked, toasts, expect: t } = await run([message('gone', 'trash'), both('a')]);
+      const trash = t('sidebar.mailboxes.trash');
+      expect(asked[0].message).toBe(t('remove_questions.delete_mixed_forever_leave', { forever: 1, leave: 1, folder: trash }));
+      const toastTitle = t('notifications.deleted_mixed_forever_leave', { forever: 1, leave: 1, folder: trash });
+      expect(isWords(toastTitle)).toBe(true);
+      expect(toasts.map((toast) => toast.title)).toContain(toastTitle);
+    });
+
+    // A conversation row whose messages all leave the Trash uses a non-"Delete" title too (#2174).
+    it('asks about a conversation whose messages all leave the Trash as that only, without "Delete" title (#2174)', async () => {
       const { asked, expect: t } = await run([{ ...both('a'), threadId: 'tc' } as Email, { ...both('b'), threadId: 'tc' } as Email], true);
-      expect(asked[0].message).toBe(t('remove_questions.leave_line', { count: 2, folder: t('sidebar.mailboxes.trash') }));
+      const trash = t('sidebar.mailboxes.trash');
+      expect(asked[0].title).toBe(t('remove_questions.leave_title', { count: 1, folder: trash }));
+      expect(asked[0].confirmText).toBe(t('remove_questions.remove', { count: 1 }));
+      expect(asked[0].message).toBe(t('remove_questions.leave_line', { count: 2, folder: trash }));
       expect(asked[0].message).not.toContain(t('remove_questions.delete_conversation_message', { count: 1 }));
     });
+
+    // Ticked rows in conversation mode: question and toast both count conversations (#2174).
+    it('counts conversations in both the question and the toast for ticked conversation rows (#2174)', async () => {
+      const { asked, toasts, expect: t } = await run([
+        { ...message('a1', 'inbox'), threadId: 't1' } as Email,
+        { ...message('a2', 'inbox'), threadId: 't1' } as Email,
+        { ...message('b1', 'inbox'), threadId: 't2' } as Email,
+      ], false, false);
+      expect(asked[0].title).toBe(t('remove_questions.delete_conversations_title', { count: 2 }));
+      expect(asked[0].message).toBe(t('remove_questions.delete_conversations_confirm_message', { count: 2 }));
+      expect(toasts.map((toast) => toast.title)).toContain(t('mail_p2_list.conversations_to_trash', { count: 2 }));
+    });
+  });
+
+  // #2174: leaving Trash from a Pro tab (message not listed in state.emails) updates folder counters immediately.
+  it('updates folder counters immediately when a message leaves Trash via source (Pro tab) (#2174)', async () => {
+    const trash: Mailbox = { ...FOLDERS.find((f) => f.id === 'trash')!, totalEmails: 5, unreadEmails: 2, totalThreads: 5, unreadThreads: 2 };
+    const inbox: Mailbox = { ...FOLDERS.find((f) => f.id === 'inbox')!, totalEmails: 10, unreadEmails: 1, totalThreads: 10, unreadThreads: 1 };
+    const proMessage = {
+      ...message('pro-1', 'trash'),
+      mailboxIds: { trash: true, inbox: true },
+      keywords: {},
+    } as Email;
+    useAuthStore.setState({
+      client,
+      activeAccountId: 'login-1',
+      getClientForAccount: (id: string) => (id === 'login-1' ? client : undefined),
+    } as never);
+    useEmailStore.setState({
+      emails: [],
+      mailboxes: [inbox, trash],
+      accountMailboxes: {},
+      viewingAccountId: null,
+      selectedMailbox: 'trash',
+      selectedEmailKeys: new Set(),
+      isUnifiedView: false,
+      unifiedRole: null,
+      searchQuery: '',
+      searchFilters: { ...DEFAULT_SEARCH_FILTERS },
+      searchMailboxId: '',
+    } as never);
+
+    expect(await useEmailStore.getState().deleteEmail(client, 'pro-1', false, 'pro-1', {
+      clientAccountId: 'login-1',
+      email: proMessage,
+    })).toBe(true);
+    expect(sets.some((s) => (s.update?.['pro-1'] as Record<string, unknown> | undefined)?.['mailboxIds/trash'] === null)).toBe(true);
+    const updatedTrash = useEmailStore.getState().mailboxes.find((m) => m.id === 'trash')!;
+    const updatedInbox = useEmailStore.getState().mailboxes.find((m) => m.id === 'inbox')!;
+    expect(updatedTrash.totalEmails).toBe(4);
+    expect(updatedTrash.unreadEmails).toBe(1);
+    expect(updatedInbox.totalEmails).toBe(10);
+    expect(updatedInbox.unreadEmails).toBe(1);
   });
 
   describe('a delete that destroys some and moves others', () => {
     const mixed = () => [message('in-trash', 'trash'), message('in-inbox', 'inbox')];
 
-    // The destroy goes first; a plugin that stops the take-out after it
-    // leaves the destroy done and the copy in Trash and the Inbox.
-    it('destroys first, then stops when a plugin vetoes the take-out', async () => {
-      emailHooks.onBeforeEmailDelete.register('veto', ({ permanent }) => permanent);
-      view('trash', [message('only', 'trash'), { ...message('both', 'trash'), mailboxIds: { trash: true, inbox: true } } as Email]);
+    // #2177: a mixed batch asks onBeforeEmailDelete once with every id and
+    // permanent=true when any will be destroyed, before mutating anything.
+    it('asks onBeforeEmailDelete once with all ids and aborts before destroying on veto (#2177)', async () => {
+      const seen: Array<{ emailIds: string[]; permanent: boolean }> = [];
+      emailHooks.onBeforeEmailDelete.register('veto', (ev) => {
+        seen.push(ev);
+        return false;
+      });
+      view('trash', [
+        message('only', 'trash'),
+        { ...message('both', 'trash'), mailboxIds: { trash: true, inbox: true } } as Email,
+        message('in-inbox', 'inbox'),
+      ]);
       expect(await useEmailStore.getState().batchDelete(client)).toBe(false);
+      expect(seen).toHaveLength(1);
+      expect(seen[0].permanent).toBe(true);
+      expect([...seen[0].emailIds].sort()).toEqual(['both', 'in-inbox', 'only']);
+      expect(sets).toEqual([]);
+      expect(useEmailStore.getState().emails.map((e) => e.id).sort()).toEqual(['both', 'in-inbox', 'only']);
+    });
+
+    it('calls onBeforeEmailDelete only once when allowed on a 3-way mixed batch (#2177)', async () => {
+      const seen: Array<{ emailIds: string[]; permanent: boolean }> = [];
+      emailHooks.onBeforeEmailDelete.register('allow', (ev) => {
+        seen.push(ev);
+        return true;
+      });
+      view('trash', [
+        message('only', 'trash'),
+        { ...message('both', 'trash'), mailboxIds: { trash: true, inbox: true } } as Email,
+        message('in-inbox', 'inbox'),
+      ]);
+      expect(await useEmailStore.getState().batchDelete(client)).toBe(true);
+      expect(seen).toHaveLength(1);
+      expect(seen[0].permanent).toBe(true);
+      expect([...seen[0].emailIds].sort()).toEqual(['both', 'in-inbox', 'only']);
       expect(destroyed()).toEqual(['only']);
-      expect(sets.filter((s) => s.update)).toEqual([]);
-      expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['both']);
+      expect(trashed()).toEqual(['in-inbox']);
     });
 
     it('moves nothing when a plugin stops the destroy', async () => {
@@ -2307,6 +2412,145 @@ describe('undo spam reload', () => {
       const state = useEmailStore.getState();
       expect({ selected: state.selectedMailbox, rows: state.emails.map((e) => e.id) })
         .toEqual({ selected: 'inbox', rows: ['inbox-mail'] });
+    });
+  });
+
+  describe('Delete during all-folders search (#2175)', () => {
+    it('moves a message in both Trash and Inbox to Trash identically whether search started from Trash or Inbox', async () => {
+      const dual: Email = {
+        ...row('dual-1', 'inbox'),
+        mailboxIds: { inbox: true, trash: true },
+      };
+      const mailboxes = [folder('inbox', 'inbox'), folder('trash', 'trash')];
+      useSettingsStore.setState({ deleteAction: 'trash', permanentlyDeleteJunk: false } as never);
+
+      for (const priorFolder of ['trash', 'inbox']) {
+        client.moveToTrash.mockClear();
+        client.removeEmailsFromMailbox.mockClear();
+        useEmailStore.setState({
+          isUnifiedView: false, unifiedRole: null, crossView: null, viewingAccountId: null, selectedKeyword: null,
+          isScheduledView: false, selectedMailbox: priorFolder,
+          searchQuery: 'invoice', searchFilters: { ...DEFAULT_SEARCH_FILTERS }, searchMailboxId: '*',
+          emails: [dual], mailboxes, selectedEmailKeys: new Set(),
+        });
+
+        const ok = await useEmailStore.getState().deleteEmail(client, 'dual-1');
+        expect(ok).toBe(true);
+        expect(client.moveToTrash).toHaveBeenCalledTimes(1);
+        expect(client.removeEmailsFromMailbox).not.toHaveBeenCalled();
+      }
+    });
+
+    it('still leaves Trash when the search is explicitly scoped to Trash', async () => {
+      const dual: Email = {
+        ...row('dual-2', 'inbox'),
+        mailboxIds: { inbox: true, trash: true },
+      };
+      const mailboxes = [folder('inbox', 'inbox'), folder('trash', 'trash')];
+      useSettingsStore.setState({ deleteAction: 'trash', permanentlyDeleteJunk: false } as never);
+      client.moveToTrash.mockClear();
+      client.removeEmailsFromMailbox.mockClear();
+      useEmailStore.setState({
+        isUnifiedView: false, unifiedRole: null, crossView: null, viewingAccountId: null, selectedKeyword: null,
+        isScheduledView: false, selectedMailbox: 'inbox',
+        searchQuery: 'invoice', searchFilters: { ...DEFAULT_SEARCH_FILTERS }, searchMailboxId: 'trash',
+        emails: [dual], mailboxes, selectedEmailKeys: new Set(),
+      });
+
+      const ok = await useEmailStore.getState().deleteEmail(client, 'dual-2');
+      expect(ok).toBe(true);
+      expect(client.removeEmailsFromMailbox).toHaveBeenCalledWith(['dual-2'], 'trash', undefined);
+      expect(client.moveToTrash).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Delete leaving Trash across two accounts when second fails (#2173)', () => {
+    it('removes first account rows, shows error for second, and offers Undo for the first', async () => {
+      const acc1Trash = { ...folder('trash-1', 'trash'), accountId: 'a1', totalEmails: 3, unreadEmails: 1 } as Mailbox;
+      const acc1Inbox = { ...folder('inbox-1', 'inbox'), accountId: 'a1', totalEmails: 2, unreadEmails: 1 } as Mailbox;
+      const acc2Trash = { ...folder('trash-2', 'trash'), accountId: 'a2', totalEmails: 4, unreadEmails: 1 } as Mailbox;
+      const acc2Inbox = { ...folder('inbox-2', 'inbox'), accountId: 'a2', totalEmails: 2, unreadEmails: 1 } as Mailbox;
+
+      const client1 = makeClientDouble({
+        getAccountId: () => 'a1',
+        removeEmailsFromMailbox: vi.fn().mockResolvedValue(undefined),
+        restoreEmails: vi.fn().mockResolvedValue(undefined),
+      });
+      const client2 = makeClientDouble({
+        getAccountId: () => 'a2',
+        removeEmailsFromMailbox: vi.fn().mockRejectedValue(new Error('Account 2 offline')),
+        restoreEmails: vi.fn().mockResolvedValue(undefined),
+      });
+
+      const msg1: Email = {
+        ...row('m1', 'trash-1'),
+        mailboxIds: { 'trash-1': true, 'inbox-1': true },
+        sourceClientAccountId: 'login-1',
+        sourceAccountId: 'a1',
+      };
+      const msg2: Email = {
+        ...row('m2', 'trash-2'),
+        mailboxIds: { 'trash-2': true, 'inbox-2': true },
+        sourceClientAccountId: 'login-2',
+        sourceAccountId: 'a2',
+      };
+
+      useToastStore.setState({ toasts: [] });
+      useSettingsStore.setState({ deleteAction: 'trash', permanentlyDeleteJunk: false, confirmBulkDelete: false, confirmDelete: false } as never);
+      useAuthStore.setState({
+        activeAccountId: 'login-1',
+        client: client1,
+        getClientForAccount: (id: string) => (id === 'login-1' ? client1 : id === 'login-2' ? client2 : undefined),
+      } as never);
+      useEmailStore.setState({
+        isUnifiedView: true,
+        unifiedRole: 'trash',
+        selectedMailbox: '__unified_trash__',
+        viewingAccountId: null,
+        selectedKeyword: null,
+        crossView: null,
+        searchQuery: '',
+        searchFilters: { ...DEFAULT_SEARCH_FILTERS },
+        searchMailboxId: '',
+        mailboxes: [acc1Inbox, acc1Trash],
+        accountMailboxes: {
+          'login-1': [acc1Inbox, acc1Trash],
+          'login-1|a1': [acc1Inbox, acc1Trash],
+          'login-2': [acc2Inbox, acc2Trash],
+          'login-2|a2': [acc2Inbox, acc2Trash],
+        },
+        emails: [msg1, msg2],
+        selectedEmailKeys: new Set([emailKeyFor(msg1), emailKeyFor(msg2)]),
+      } as never);
+
+      await deleteMessages({
+        client: client1,
+        disableThreading: true,
+        confirm: async () => true,
+        t: (k, v) => (v ? `${k} ${JSON.stringify(v)}` : k),
+        tRemove: (k) => k,
+        undo: { undo: 'Undo', undone: 'Undone', failed: 'Undo failed' } as never,
+      });
+
+      // Account 1 row removed, Account 2 row remains in list to match server state
+      expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['m2']);
+      // Account 1 Trash counter decremented (active account lives in state.mailboxes); Account 2 Trash counter untouched
+      expect(useEmailStore.getState().mailboxes.find((m) => m.id === 'trash-1')?.totalEmails).toBe(2);
+      expect(useEmailStore.getState().accountMailboxes['login-2'].find((m) => m.id === 'trash-2')?.totalEmails).toBe(4);
+      // Error toast shown for Account 2 WITH Undo action for Account 1
+      const toasts = useToastStore.getState().toasts;
+      expect(toasts).toHaveLength(1);
+      expect(toasts[0].type).toBe('error');
+      expect(toasts[0].title).toContain('notifications.some_not_deleted {"count":1}');
+      expect(toasts[0].action?.label).toBe('Undo');
+      // Undo restores only Account 1's row
+      await toasts[0].action?.onClick();
+      expect(client1.restoreEmails).toHaveBeenCalledTimes(1);
+      expect(client1.restoreEmails).toHaveBeenCalledWith(
+        [expect.objectContaining({ id: 'm1', mailboxIds: { 'trash-1': true, 'inbox-1': true } })],
+        'a1',
+      );
+      expect(client2.restoreEmails).not.toHaveBeenCalled();
     });
   });
 });

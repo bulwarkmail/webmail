@@ -715,6 +715,7 @@
     "download": "تنزيل",
     "download_all": "تنزيل الكل",
     "download_all_partial": "{count, plural, zero {لم تُحذف أي مرفقات من ملف ZIP.} one {حُذف مرفق واحد من ملف ZIP.} two {حُذف مرفقان من ملف ZIP.} few {حُذفت # مرفقات من ملف ZIP.} many {حُذف # مرفقًا من ملف ZIP.} other {حُذف # مرفق من ملف ZIP.}}",
+    "downloading": "جارٍ التنزيل...",
     "from": "من",
     "to": "إلى",
     "cc": "نسخة",
@@ -1184,7 +1185,16 @@
     "delete_conversation_forever_title": "حذف هذه المحادثة نهائيًا؟",
     "delete_conversation_forever_message": "{count, plural, one {لا يمكنك استعادة رسالتها.} two {لا يمكنك استعادة رسالتيها.} few {لا يمكنك استعادة رسائلها الـ#.} other {لا يمكنك استعادة رسائلها الـ#.}}",
     "delete_mixed_message": "{forever, plural, one {ستُحذف رسالة واحدة نهائيًا} two {ستُحذف رسالتان نهائيًا} few {ستُحذف # رسائل نهائيًا} other {ستُحذف # رسالة نهائيًا}}، {trash, plural, one {وتُنقل رسالة واحدة إلى سلة المهملات} two {وتُنقل رسالتان إلى سلة المهملات} few {وتُنقل # رسائل إلى سلة المهملات} other {وتُنقل # رسالة إلى سلة المهملات}}.",
-    "leave_line": "{count, plural, one {تغادر {folder} وتبقى في مجلدها الآخر.} other {# رسائل تغادر {folder} وتبقى في مجلداتها الأخرى.}}"
+    "leave_line": "{count, plural, one {تغادر {folder} وتبقى في مجلدها الآخر.} other {# رسائل تغادر {folder} وتبقى في مجلداتها الأخرى.}}",
+    "leave_title": "إزالة من {folder}؟",
+    "remove": "إزالة",
+    "delete_conversations_title": "{count, plural, one {حذف هذه المحادثة؟} other {حذف # محادثات؟}}",
+    "delete_conversations_message": "{count, plural, one {ستنتقل رسائلها إلى سلة المهملات.} other {ستنتقل رسائلها إلى سلة المهملات.}}",
+    "delete_conversations_confirm_message": "هل أنت متأكد من رغبتك في حذف {count, plural, one {محادثة واحدة} other {# محادثات}}؟",
+    "delete_conversations_forever_title": "{count, plural, one {حذف هذه المحادثة نهائيًا؟} other {حذف # محادثات نهائيًا؟}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {ستُحذف رسالة واحدة نهائيًا} other {ستُحذف # رسائل نهائيًا}}، {leave, plural, one {وتُزال واحدة من {folder} وتبقى في مجلدها الآخر} other {وتُزال # من {folder} وتبقى في مجلداتها الأخرى}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {ستنتقل رسالة واحدة إلى المهملات} other {ستنتقل # رسائل إلى المهملات}}، {leave, plural, one {وتُزال واحدة من {folder} وتبقى في مجلدها الآخر} other {وتُزال # من {folder} وتبقى في مجلداتها الأخرى}}.",
+    "delete_mixed_all": "{forever, plural, one {ستُحذف رسالة واحدة نهائيًا} other {ستُحذف # رسائل نهائيًا}}، {trash, plural, other {و# إلى المهملات}}، {leave, plural, one {وتُزال واحدة من {folder} وتبقى في مجلدها الآخر} other {وتُزال # من {folder} وتبقى في مجلداتها الأخرى}}."
   },
   "external_mail": {
     "sender_label": "خارجي",
@@ -1393,7 +1403,12 @@
       "back": "العودة إلى التعديل"
     },
     "placeholder_words": {
-      "before": ["أدخل", "ادخل", "أضف", "اكتب"],
+      "before": [
+        "أدخل",
+        "ادخل",
+        "أضف",
+        "اكتب"
+      ],
       "after": [],
       "unfinished": []
     },
@@ -1616,6 +1631,7 @@
     "row_only_drafts": "{count, plural, one {لم يتغيّر شيء: هذه مسودة. افتح المسودات لتغييرها.} other {لم يتغيّر شيء: هذه مسودات. افتح المسودات لتغييرها.}}",
     "archive_own_copies": "{count, plural, one {لم تُؤرشف: أنت من أرسل هذه الرسالة، فتبقى في المرسلة.} other {لم تُؤرشف: أنت من أرسل هذه الرسائل، فتبقى في المرسلة.}}",
     "left_folder": "{count, plural, one {أُزيلت من {folder}. تبقى في مجلدها الآخر.} other {أُزيلت # من {folder}. تبقى في مجلداتها الأخرى.}}",
+    "plugin_stopped_action": "أوقفت إضافة هذا الإجراء.",
     "error_loading": "فشل تحميل الرسائل",
     "new_email": "رسالة جديدة",
     "new_email_from": "من {sender}",
@@ -1667,7 +1683,10 @@
     "emails_marked_unread": "{count, plural, one {تم تمييز رسالة واحدة كغير مقروءة} other {تم تمييز # رسائل كغير مقروءة}}",
     "tag_removed": "تمت إزالة الوسم",
     "tag_removed_count": "{count, plural, one {تمت إزالة الوسم من رسالة واحدة} other {تمت إزالة الوسم من # رسائل}}",
-    "new_mail_count": "{count, plural, one {رسالة جديدة واحدة} other {# رسائل جديدة}}"
+    "new_mail_count": "{count, plural, one {رسالة جديدة واحدة} other {# رسائل جديدة}}",
+    "deleted_mixed_forever_leave": "{forever, plural, one {حُذفت رسالة واحدة نهائيًا} other {حُذفت # رسائل نهائيًا}}، {leave, plural, other {و# أُزيلت من {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {نُقلت رسالة واحدة إلى المهملات} other {نُقلت # رسائل إلى المهملات}}، {leave, plural, other {و# أُزيلت من {folder}}}",
+    "deleted_mixed_all": "{forever, plural, one {حُذفت رسالة واحدة نهائيًا} other {حُذفت # رسائل نهائيًا}}، {trash, plural, other {و# إلى المهملات}}، {leave, plural, other {و# أُزيلت من {folder}}}"
   },
   "org_notice": {
     "label": "إعلان",
@@ -1962,7 +1981,7 @@
       },
       "sidebar_account_switcher": {
         "label": "مبدّل الحسابات أعلى الشريط الجانبي"
-      },
+      },
       "show_rail_account_list": {
         "label": "إظهار صور الحسابات على شريط التنقل",
         "description": "عرض دوائر الحسابات الفردية أسفل شريط التنقل للتبديل السريع، مع زر تسجيل خروج أسفلها."
@@ -2162,17 +2181,17 @@
         "error_teardown": "تم إيقاف الإشعارات الفورية في هذا المتصفح، لكن تعذر الوصول إلى خادم البريد أو المرحّل. قد تستمر الإشعارات في الوصول لبضعة أيام. لإيقافها أسرع، فعّل الإعدادات المتقدمة عندما تعود إلى الاتصال وألغِ هذا الجهاز ضمن الأجهزة المسجلة."
       },
       "push_all": {
-          "title": "All accounts",
-          "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-          "select_all": "Select every connected account",
-          "state_on": "notifications on",
-          "state_off": "notifications off",
-          "enable_selected": "Enable for selected",
-          "disable_selected": "Disable for selected",
-          "result_enabled": "Notifications enabled for {count} accounts.",
-          "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
-          "result_disabled": "Notifications disabled for {count} accounts."
-        },
+        "title": "All accounts",
+        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
+        "select_all": "Select every connected account",
+        "state_on": "notifications on",
+        "state_off": "notifications off",
+        "enable_selected": "Enable for selected",
+        "disable_selected": "Disable for selected",
+        "result_enabled": "Notifications enabled for {count} accounts.",
+        "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
+        "result_disabled": "Notifications disabled for {count} accounts."
+      },
       "sound_selection": {
         "title": "الصوت",
         "description": "اختر الصوت الذي يُشغَّل للإشعارات",
@@ -2252,14 +2271,14 @@
         "unread_first": "غير المقروءة أولاً"
       },
       "unread_section_size": {
-        "label": "الرسائل غير المقروءة المعروضة",
-        "description": "عدد أحدث الرسائل غير المقروءة التي يعرضها قسم \"غير المقروءة أولاً\"",
         "5": "5 رسائل",
         "10": "10 رسائل",
         "15": "15 رسالة",
         "20": "20 رسالة",
         "25": "25 رسالة",
-        "50": "50 رسالة"
+        "50": "50 رسالة",
+        "label": "الرسائل غير المقروءة المعروضة",
+        "description": "عدد أحدث الرسائل غير المقروءة التي يعرضها قسم \"غير المقروءة أولاً\""
       },
       "clear_search_on_folder_change": {
         "label": "مسح البحث عند تبديل المجلدات",
@@ -2547,6 +2566,14 @@
       "hide_inline_image_attachments": {
         "label": "إخفاء الصور المضمّنة من المرفقات",
         "description": "الصور المضمّنة في نص الرسالة لا تُدرج كمرفقات منفصلة"
+      },
+      "attachment_actions": {
+        "label": "أزرار المرفقات",
+        "description": "اختر الأزرار التي تظهر على المرفق أعلى الرسالة. النقر على المرفق يفتحه كما هو",
+        "download": "تنزيل",
+        "save_to_files": "حفظ في الملفات",
+        "rename": "إعادة تسمية",
+        "copy_as_file": "نسخ كملف"
       },
       "attachment_image_previews": {
         "label": "إظهار معاينات الصور في المرفقات",
@@ -2937,6 +2964,8 @@
         "label": "إرسال رد تلقائي",
         "description": "إرسال رد تلقائي إلى من يرسل إليك بريدًا",
         "active": "مفعّل",
+        "scheduled": "مجدول",
+        "expired": "منتهي",
         "inactive": "معطّل"
       },
       "date_range": {
@@ -4295,7 +4324,7 @@
       "manage": "إدارة القواعد",
       "senders_count": "{count, plural, one {مرسل واحد} two {مرسلَين} few {# مرسلين} many {# مرسلًا} other {# مرسل}}",
       "cross_account": "حدد رسائل من حساب واحد",
-      "opaque_hint": "تم تعديل مرشحاتك يدويًا. افتح إعدادات المرشحات",
+      "opaque_hint": "تم تعديل مرشحاتك يدويًا. افتح إعدادات المرشحات",
       "loading": "جارٍ تحميل القواعد…",
       "load_failed": "تعذّر تحميل القواعد",
       "none": "لا توجد قواعد بعد",

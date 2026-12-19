@@ -26,6 +26,8 @@ interface QuickReplyInput {
   /** The active login's identities. */
   identities: Identity[];
   activeAccountId: string | null;
+  /** Owner email of the shared/group mailbox holding `email`, when applicable (#2194). */
+  sharedMailboxEmail?: string;
   /** Sends the reply; false when the user stepped back from a pre-send question. */
   onQuickReply?: (body: string, extra?: { composerId?: string; identityId?: string; quickReplyKey?: string }) => Promise<boolean | void>;
   /**
@@ -45,7 +47,7 @@ interface QuickReplyInput {
  * plugins know it by, sending it, and its draft when the user is signed out
  * while typing.
  */
-export function useQuickReply({ email, source, identities, activeAccountId, onQuickReply, onSaveQuickReplyDraft, onOpenQuickReplyDraft }: QuickReplyInput) {
+export function useQuickReply({ email, source, identities, activeAccountId, sharedMailboxEmail, onQuickReply, onSaveQuickReplyDraft, onOpenQuickReplyDraft }: QuickReplyInput) {
   const t = useTranslations('email_viewer');
   const tComposer = useTranslations('email_composer');
   const tNotes = useTranslations('offlineConflicts');
@@ -61,9 +63,13 @@ export function useQuickReply({ email, source, identities, activeAccountId, onQu
   useEffect(() => {
     if (isQuickReplyFocused) quickReplyBoxRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [isQuickReplyFocused]);
+  const selfSentEmails = useMemo(
+    () => (sharedMailboxEmail ? [sharedMailboxEmail] : undefined),
+    [sharedMailboxEmail],
+  );
   // "Reply to Ben Carter…": who the quick reply goes to, by name.
   const quickReplyNames = email
-    ? quickReplyRecipients(email, identities).map((r) => r.name || r.email).join(', ')
+    ? quickReplyRecipients(email, identities, selfSentEmails).map((r) => r.name || r.email).join(', ')
     : '';
   const quickReplyPlaceholder = quickReplyNames
     ? tWords('quick_reply_to', { names: quickReplyNames })
@@ -107,13 +113,13 @@ export function useQuickReply({ email, source, identities, activeAccountId, onQu
       mode: 'quick-reply',
       source: { ...email, deliveredTo },
       identities,
-      identityId: quickReplyEnvelope(email, identities).sendingIdentity?.id ?? null,
+      identityId: quickReplyEnvelope(email, identities, undefined, selfSentEmails).sendingIdentity?.id ?? null,
     }).then((id) => setQuickReplyPluginIdentity({ key, id })).catch(() => {});
-  }, [quickReplyStarted, quickReplyKey, email, identities]);
+  }, [quickReplyStarted, quickReplyKey, email, identities, selfSentEmails]);
   /** The recipients and identity the quick reply would be sent with. */
   const quickMetadata = (): ComposerMetadata => {
     if (!email) return { subject: '', to: [], attachments: [] };
-    const envelope = quickReplyEnvelope(email, identities, quickReplyPluginIdentityId);
+    const envelope = quickReplyEnvelope(email, identities, quickReplyPluginIdentityId, selfSentEmails);
     return {
       subject: email.subject ?? '', to: envelope.recipients, attachments: [],
       identityId: envelope.sendingIdentity?.id,
@@ -131,7 +137,7 @@ export function useQuickReply({ email, source, identities, activeAccountId, onQu
   // The address the quick reply goes out from, shown under the box when
   // there is more than one to choose from.
   const quickReplyFrom = email && identities.length > 1
-    ? quickReplyEnvelope(email, identities, quickReplyPluginIdentityId).sendingIdentity
+    ? quickReplyEnvelope(email, identities, quickReplyPluginIdentityId, selfSentEmails).sendingIdentity
     : undefined;
   // An automatic sign-out keeps typed quick-reply text as a draft; text on
   // its way out as a reply needs none. A reply still waiting on the

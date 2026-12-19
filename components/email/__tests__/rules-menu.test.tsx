@@ -5,11 +5,14 @@ import type { QuickRuleTarget } from '@/lib/filters/quick-rule-target';
 
 const targets = new Map<string, QuickRuleTarget | null>();
 
+const spamBypassIds = new Set<string>();
+
 vi.mock('@/lib/filters/quick-rule-target', () => ({
   resolveQuickRuleTarget: (email: Email) => targets.get(email.id) ?? null,
   getOwnAddresses: () => new Set(['me@example.org']),
   getRuleAccountAddresses: () => ({ own: new Set(['me@example.org']), main: new Set(['me@example.org']) }),
   knownListId: () => null,
+  knownSpamBypass: (_target: unknown, email: Email) => spamBypassIds.has(email.id),
   loadListIds: async () => {},
   sourceMailboxOf: () => ({ id: 'inbox' }),
 }));
@@ -74,6 +77,7 @@ function openRules() {
 describe('Rules entry of the message menu', () => {
   beforeEach(() => {
     targets.clear();
+    spamBypassIds.clear();
     runPresetRule.mockClear();
     openRuleWithSenders.mockClear();
     readAccountFilters.mockReset();
@@ -245,5 +249,24 @@ describe('Rules entry of the message menu', () => {
     // Mail to the account's own address is all its mail: no To chip.
     expect(editor.suggestions.map((s) => s.id)).toEqual(['sender', 'domain', 'subject']);
     useQuickRuleStore.getState().closeEditor();
+  });
+
+  // #2076: Rules menu pre-enables includeSpam when the message bypassed spam filtering.
+  it('enables includeSpam for Create rule… and Always move… on a spam-bypassed message (#2076)', () => {
+    targets.set('e-bypass', target());
+    spamBypassIds.add('e-bypass');
+    renderMenu(email('e-bypass'));
+    openRules();
+
+    fireEvent.click(screen.getByTestId('rules:create'));
+    expect(useQuickRuleStore.getState().editor?.rule.includeSpam).toBe(true);
+    useQuickRuleStore.getState().closeEditor();
+
+    fireEvent.mouseEnter(screen.getByTestId('rules:move_sender').parentElement!);
+    fireEvent.click(screen.getByTestId('rules:move_sender:news'));
+    expect(runPresetRule).toHaveBeenCalledWith(expect.objectContaining({
+      preset: expect.objectContaining({ kind: 'move_sender' }),
+      subject: expect.objectContaining({ includeSpam: true }),
+    }));
   });
 });

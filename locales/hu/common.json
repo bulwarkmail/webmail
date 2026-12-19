@@ -715,6 +715,7 @@
     "download": "Letöltés",
     "download_all": "Összes letöltése",
     "download_all_partial": "{count, plural, one {# melléklet kimaradt a ZIP-fájlból.} other {# melléklet kimaradt a ZIP-fájlból.}}",
+    "downloading": "Letöltés...",
     "from": "Feladó",
     "to": "Címzett",
     "cc": "Másolat",
@@ -1184,7 +1185,16 @@
     "delete_conversation_forever_title": "Véglegesen törlöd ezt a beszélgetést?",
     "delete_conversation_forever_message": "{count, plural, other {A # üzenetét nem tudod visszahozni.}}",
     "delete_mixed_message": "{forever, plural, other {# üzenet véglegesen törlődik}}, {trash, plural, other {# a kukába kerül}}.",
-    "leave_line": "{count, plural, other {# üzenet kikerül innen: {folder}, és a másik mappájában marad.}}"
+    "leave_line": "{count, plural, other {# üzenet kikerül innen: {folder}, és a másik mappájában marad.}}",
+    "leave_title": "Eltávolítás innen: {folder}?",
+    "remove": "Eltávolítás",
+    "delete_conversations_title": "{count, plural, one {Törli ezt a beszélgetést?} other {Töröl # beszélgetést?}}",
+    "delete_conversations_message": "{count, plural, one {Az üzenetei a kukába kerülnek.} other {Az üzeneteik a kukába kerülnek.}}",
+    "delete_conversations_confirm_message": "Biztosan törli a következőket: {count, plural, one {1 beszélgetés} other {# beszélgetés}}?",
+    "delete_conversations_forever_title": "{count, plural, one {Véglegesen törli ezt a beszélgetést?} other {Véglegesen törli ezt a # beszélgetést?}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {# üzenet véglegesen törlődik} other {# üzenet véglegesen törlődik}}, {leave, plural, one {# kikerül innen: {folder}, és megmarad a másik mappájában} other {# kikerül innen: {folder}, és megmaradnak a többi mappájukban}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {# üzenet a kukába kerül} other {# üzenet a kukába kerül}}, {leave, plural, one {# kikerül innen: {folder}, és megmarad a másik mappájában} other {# kikerül innen: {folder}, és megmaradnak a többi mappájukban}}.",
+    "delete_mixed_all": "{forever, plural, one {# üzenet véglegesen törlődik} other {# üzenet véglegesen törlődik}}, {trash, plural, other {# a kukába kerül}}, {leave, plural, one {# kikerül innen: {folder}, és megmarad a másik mappájában} other {# kikerül innen: {folder}, és megmaradnak a többi mappájukban}}."
   },
   "external_mail": {
     "sender_label": "Külső",
@@ -1393,7 +1403,13 @@
       "back": "Vissza a szerkesztéshez"
     },
     "placeholder_words": {
-      "before": ["az ön", "a te", "írja be", "illessze be", "adja meg"],
+      "before": [
+        "az ön",
+        "a te",
+        "írja be",
+        "illessze be",
+        "adja meg"
+      ],
       "after": [],
       "unfinished": []
     },
@@ -1616,6 +1632,7 @@
     "row_only_drafts": "{count, plural, other {Nem változott: ezek piszkozatok. A módosításhoz nyisd meg a Piszkozatokat.}}",
     "archive_own_copies": "{count, plural, other {Nem archiváltad: ezeket te küldted, ezért az Elküldöttekben maradnak.}}",
     "left_folder": "{count, plural, other {# eltávolítva innen: {folder}. A másik mappájában marad.}}",
+    "plugin_stopped_action": "Egy bővítmény leállította ezt a műveletet.",
     "error_loading": "Nem sikerült betölteni az e-maileket",
     "new_email": "Új e-mail",
     "new_email_from": "{sender} feladótól",
@@ -1667,7 +1684,10 @@
     "emails_marked_unread": "{count, plural, other {# e-mail olvasatlannak jelölve}}",
     "tag_removed": "Címke eltávolítva",
     "tag_removed_count": "{count, plural, other {Címke eltávolítva # e-mailről}}",
-    "new_mail_count": "{count, plural, other {# új üzenet}}"
+    "new_mail_count": "{count, plural, other {# új üzenet}}",
+    "deleted_mixed_forever_leave": "{forever, plural, one {# üzenet véglegesen törölve} other {# üzenet véglegesen törölve}}, {leave, plural, other {# eltávolítva innen: {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# üzenet a kukába helyezve} other {# üzenet a kukába helyezve}}, {leave, plural, other {# eltávolítva innen: {folder}}}",
+    "deleted_mixed_all": "{forever, plural, one {# üzenet véglegesen törölve} other {# üzenet véglegesen törölve}}, {trash, plural, other {# a kukába helyezve}}, {leave, plural, other {# eltávolítva innen: {folder}}}"
   },
   "org_notice": {
     "label": "Közlemény",
@@ -1962,7 +1982,7 @@
       },
       "sidebar_account_switcher": {
         "label": "Fiókváltó az oldalsáv tetején"
-      },
+      },
       "show_rail_account_list": {
         "label": "Fiók avatárok mutatása a navigációs sávon",
         "description": "Egyedi fiókkörök megjelenítése a navigációs sáv alján a gyors váltáshoz, kijelentkezés gombbal alatta."
@@ -2162,17 +2182,17 @@
         "error_teardown": "A push ki van kapcsolva ebben a böngészőben, de a levelezőszerver vagy a relay nem volt elérhető. Néhány napig még érkezhetnek értesítések. Ha hamarabb le szeretnéd állítani őket, amint újra online vagy, kapcsold be a speciális beállításokat, és vond vissza ezt az eszközt a Regisztrált eszközök résznél."
       },
       "push_all": {
-          "title": "All accounts",
-          "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-          "select_all": "Select every connected account",
-          "state_on": "notifications on",
-          "state_off": "notifications off",
-          "enable_selected": "Enable for selected",
-          "disable_selected": "Disable for selected",
-          "result_enabled": "Notifications enabled for {count} accounts.",
-          "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
-          "result_disabled": "Notifications disabled for {count} accounts."
-        },
+        "title": "All accounts",
+        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
+        "select_all": "Select every connected account",
+        "state_on": "notifications on",
+        "state_off": "notifications off",
+        "enable_selected": "Enable for selected",
+        "disable_selected": "Disable for selected",
+        "result_enabled": "Notifications enabled for {count} accounts.",
+        "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
+        "result_disabled": "Notifications disabled for {count} accounts."
+      },
       "sound_selection": {
         "title": "Hang",
         "description": "Válaszd ki az értesítésekhez használt hangot",
@@ -2252,14 +2272,14 @@
         "unread_first": "Olvasatlanok elöl"
       },
       "unread_section_size": {
-        "label": "Megjelenített olvasatlan üzenetek",
-        "description": "Hány legújabb olvasatlan üzenetet mutasson az „Olvasatlanok elöl” szakasz",
         "5": "5 üzenet",
         "10": "10 üzenet",
         "15": "15 üzenet",
         "20": "20 üzenet",
         "25": "25 üzenet",
-        "50": "50 üzenet"
+        "50": "50 üzenet",
+        "label": "Megjelenített olvasatlan üzenetek",
+        "description": "Hány legújabb olvasatlan üzenetet mutasson az „Olvasatlanok elöl” szakasz"
       },
       "clear_search_on_folder_change": {
         "label": "Keresés törlése mappaváltáskor",
@@ -2547,6 +2567,14 @@
       "hide_inline_image_attachments": {
         "label": "Beágyazott képek elrejtése a csatolmányok közül",
         "description": "Az üzenet törzsébe ágyazott képek nem jelennek meg külön csatolmányként"
+      },
+      "attachment_actions": {
+        "label": "Mellékletgombok",
+        "description": "Válassza ki, mely gombokat mutasson az üzenet feletti melléklet. A mellékletre kattintva továbbra is megnyílik",
+        "download": "Letöltés",
+        "save_to_files": "Mentés a Fájlokba",
+        "rename": "Átnevezés",
+        "copy_as_file": "Másolás fájlként"
       },
       "attachment_image_previews": {
         "label": "Kép előnézetek mutatása a csatolmányokban",
@@ -2933,6 +2961,8 @@
         "label": "Automatikus válasz küldése",
         "description": "Automatikus válasz küldése azoknak, akik e-mailt írnak neked",
         "active": "Aktív",
+        "scheduled": "Ütemezett",
+        "expired": "Lejárt",
         "inactive": "Inaktív"
       },
       "date_range": {
@@ -4295,7 +4325,7 @@
       "manage": "Szabályok kezelése",
       "senders_count": "{count, plural, one {# feladó} other {# feladó}}",
       "cross_account": "Egyetlen fiók üzeneteit válaszd ki",
-      "opaque_hint": "A szűrőidet kézzel szerkesztették. Nyisd meg a szűrőbeállításokat",
+      "opaque_hint": "A szűrőidet kézzel szerkesztették. Nyisd meg a szűrőbeállításokat",
       "loading": "Szabályok betöltése…",
       "load_failed": "Nem sikerült betölteni a szabályokat",
       "none": "Még nincsenek szabályok",

@@ -1,4 +1,5 @@
 import { useSettingsStore } from '@/stores/settings-store';
+import { isFullCatalogReady, waitForFullCatalog } from '@/i18n/catalog-ready';
 
 /** What a confirm dialog hook (useConfirmDialog) takes. */
 export type ConfirmFn = (options: {
@@ -34,9 +35,20 @@ export async function confirmConversationRemoval(
   more?: string,
   /** What the question says happens, in place of the move to the Trash (its messages leaving the Trash). */
   message?: string,
+  /** When the conversation only leaves Trash/Junk and stays in another folder (#2174). */
+  leaveFolder?: string,
 ): Promise<boolean> {
   const settings = useSettingsStore.getState();
   if (!(kind === 'delete' ? settings.confirmDelete : settings.confirmArchive)) return true;
+  if (!isFullCatalogReady()) await waitForFullCatalog();
+  if (kind === 'delete' && leaveFolder) {
+    return confirm({
+      title: t('leave_title', { count: 1, folder: leaveFolder }),
+      message: [message ?? t('leave_line', { count: 1, folder: leaveFolder }), more].filter(Boolean).join(' '),
+      confirmText: t('remove', { count: 1 }),
+      variant: 'default',
+    });
+  }
   return confirm({
     title: t(`${kind}_conversation_title`, { count: 1 }),
     message: [message ?? t(`${kind}_conversation_message`, { count: 1 }), more].filter(Boolean).join(' '),
@@ -52,10 +64,21 @@ export async function confirmMailRemoval(
   t: RemovalConfirmT,
   /** What the question says happens, in place of the move to the Trash (a message leaving the Trash). */
   message?: string,
+  /** When the message(s) only leave Trash/Junk and stay in another folder (#2174). */
+  leaveFolder?: string,
 ): Promise<boolean> {
   const settings = useSettingsStore.getState();
   if (!(kind === 'delete' ? settings.confirmDelete : settings.confirmArchive)) return true;
   if (count <= 0) return true;
+  if (!isFullCatalogReady()) await waitForFullCatalog();
+  if (kind === 'delete' && leaveFolder) {
+    return confirm({
+      title: t('leave_title', { count, folder: leaveFolder }),
+      message: message ?? t('leave_line', { count, folder: leaveFolder }),
+      confirmText: t('remove', { count }),
+      variant: 'default',
+    });
+  }
   return confirm({
     title: t(`${kind}_title`, { count }),
     message: message ?? t(`${kind}_message`, { count }),

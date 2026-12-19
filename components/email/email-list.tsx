@@ -64,6 +64,7 @@ import { listRowWhere } from "@/stores/email/row-where";
 import { rowMessages } from "@/lib/conversation-row";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
+import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
 import { useTranslations } from "next-intl";
 import { RowTranslatorsProvider } from "./row-translators";
 import { localizeMailboxName } from "@/lib/mailbox-label";
@@ -271,7 +272,10 @@ export const EmailList = memo(function EmailList({
   const mountainViewList = useSettingsStore((state) => state.interfaceLayout === 'mountain-view');
   const isEmbeddedList = useIsEmbedded();
 
-  const { client } = useAuthStore(useShallow((state) => ({ client: state.client })));
+  const { client, activeAccountId } = useAuthStore(useShallow((state) => ({
+    client: state.client,
+    activeAccountId: state.activeAccountId,
+  })));
   const {
     selectedEmailKeys,
     selectAllEmails: _selectAllEmails,
@@ -280,6 +284,8 @@ export const EmailList = memo(function EmailList({
     hasMoreEmails,
     isLoadingMore,
     mailboxes,
+    accountMailboxes,
+    viewingAccountId,
     selectedMailbox,
     emptyMailbox,
     expandedThreadIds,
@@ -307,6 +313,8 @@ export const EmailList = memo(function EmailList({
     hasMoreEmails: state.hasMoreEmails,
     isLoadingMore: state.isLoadingMore,
     mailboxes: state.mailboxes,
+    accountMailboxes: state.accountMailboxes,
+    viewingAccountId: state.viewingAccountId,
     selectedMailbox: state.selectedMailbox,
     emptyMailbox: state.emptyMailbox,
     expandedThreadIds: state.expandedThreadIds,
@@ -328,6 +336,17 @@ export const EmailList = memo(function EmailList({
     listError: state.listError,
   })));
 
+  // Folders of the account currently being browsed: folder ids repeat across
+  // logins (e.g. every Stalwart account has Trash id "d"), so looking up
+  // `selectedMailbox` in `state.mailboxes` would read the primary account's
+  // folder count when viewing a secondary account (#2214).
+  const viewMailboxes = useMemo(
+    () => (viewingAccountId
+      ? (accountMailboxes[viewingAccountId] ?? (viewingAccountId === activeAccountId ? mailboxes : []))
+      : mailboxes),
+    [viewingAccountId, accountMailboxes, mailboxes, activeAccountId],
+  );
+
   const handleRetry = useCallback(() => {
     if (onRetry) {
       onRetry();
@@ -341,7 +360,7 @@ export const EmailList = memo(function EmailList({
   // role so contextual actions (e.g. mark-as-spam ↔ not-spam) behave as if inside
   // that role's folder.
   const effectiveMailboxRole =
-    mailboxes.find(m => m.id === selectedMailbox)?.role
+    viewMailboxes.find(m => m.id === selectedMailbox)?.role
     ?? (isUnifiedView ? (unifiedRole ?? undefined) : undefined);
   // Spam is pointless on your own outgoing mail, as in the context menu.
   const spamApplicable = spamApplicableIn(effectiveMailboxRole);
@@ -359,7 +378,7 @@ export const EmailList = memo(function EmailList({
   // senders as the new folder's recipients (or the other way round).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- taken with the rows, on purpose
   const rowsView = useMemo(() => ({ mailboxId: selectedMailbox, isUnifiedView, unifiedRole }), [emails]);
-  const rowsRole = mailboxes.find((m) => m.id === rowsView.mailboxId)?.role
+  const rowsRole = viewMailboxes.find((m) => m.id === rowsView.mailboxId)?.role
     ?? (rowsView.isUnifiedView ? (rowsView.unifiedRole ?? undefined) : undefined);
   // By value: rowsView is a new object with every page of rows, and a new
   // folder object drew every row on screen again for each page loaded while
@@ -376,11 +395,9 @@ export const EmailList = memo(function EmailList({
   // The row opened last stays where it was clicked while that order would
   // move it (e.g. read in "unread first").
   const listHold = useEmailStore((state) => state.listHold);
-  const viewingAccountId = useEmailStore((state) => state.viewingAccountId);
   const selectedKeyword = useEmailStore((state) => state.selectedKeyword);
   const selectedKeywordAccountId = useEmailStore((state) => state.selectedKeywordAccountId);
   const searchMailboxId = useEmailStore((state) => state.searchMailboxId);
-  const activeAccountId = useAuthStore((state) => state.activeAccountId);
   const activeTabId = useMessageListTabsStore((state) => state.activeTabId);
 
   const allThreadGroups = useMemo(() => {
@@ -810,7 +827,7 @@ export const EmailList = memo(function EmailList({
   // A filter chip or a category tab on: the folder itself may well have mail.
   const pluginFilterOn = useFolderListFiltered(effectiveMailboxRole ?? null, folderAccountKind);
   const activeTeamFilter = useTeamListFilter((s) => s.active);
-  const selectedIsShared = !!mailboxes.find((m) => m.id === selectedMailbox)?.isShared;
+  const selectedIsShared = !!viewMailboxes.find((m) => m.id === selectedMailbox)?.isShared;
   const teamFilterOn = activeTeamFilter !== null && (
     isUnifiedView
       ? activeTeamFilter.teamKey === UNIFIED_TEAM_FILTER_KEY
@@ -967,7 +984,7 @@ export const EmailList = memo(function EmailList({
     ? t('batch_actions.selected_messages', { count: selectedEmailKeys.size })
     : tListExtra('selected_conversations', { count: selectionRows });
 
-  const currentMailbox = mailboxes.find(m => m.id === selectedMailbox);
+  const currentMailbox = viewMailboxes.find(m => m.id === selectedMailbox);
   const isEmptyableFolder = currentMailbox?.role === 'trash' || currentMailbox?.role === 'junk';
 
   // Every loaded row ticked and more on the server: offer the rest, as Gmail
@@ -1026,7 +1043,13 @@ export const EmailList = memo(function EmailList({
 
     // "Empty Trash" / "Empty Spam" with the count, as the folder menu asks (mail-p3-5).
     const epoch = currentStoreEpoch();
-    const prompt = emptyFolderPrompt(currentMailbox, false);
+    const emptyCount = Math.max(
+      currentMailbox.totalEmails ?? 0,
+      inPlainFolder ? totalEmails : 0,
+      inPlainFolder ? emails.length : 0,
+    );
+    const prompt = emptyFolderPrompt({ ...currentMailbox, totalEmails: emptyCount }, false);
+    if (!isFullCatalogReady()) await waitForFullCatalog();
     const confirmed = await confirmDialog({
       title: tRoot(prompt.title),
       message: tRoot(prompt.message, prompt.values),
@@ -1532,8 +1555,8 @@ export const EmailList = memo(function EmailList({
       {!isSearching && !selectedKeyword && !isScheduledView && (isUnifiedView || selectedMailbox) && (
         <TeamListFilters
           unified={isUnifiedView}
-          loginId={useEmailStore.getState().viewingAccountId ?? useAuthStore.getState().activeAccountId}
-          accountId={mailboxes.find((m) => m.id === selectedMailbox)?.isShared ? mailboxes.find((m) => m.id === selectedMailbox)?.accountId : undefined}
+          loginId={viewingAccountId ?? activeAccountId}
+          accountId={currentMailbox?.isShared ? currentMailbox.accountId : undefined}
           onChange={() => { clearSelection(); if (client) void useEmailStore.getState().fetchEmails(client); }}
         />
       )}

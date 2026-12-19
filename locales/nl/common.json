@@ -715,6 +715,7 @@
     "download": "Downloaden",
     "download_all": "Alles downloaden",
     "download_all_partial": "{count, plural, one {# bijlage is weggelaten uit het ZIP-bestand.} other {# bijlagen zijn weggelaten uit het ZIP-bestand.}}",
+    "downloading": "Downloaden...",
     "from": "Van",
     "to": "Aan",
     "cc": "CC",
@@ -1184,7 +1185,16 @@
     "delete_conversation_forever_title": "Dit gesprek definitief verwijderen?",
     "delete_conversation_forever_message": "{count, plural, one {Je kunt het bericht ervan niet terughalen.} other {Je kunt de # berichten ervan niet terughalen.}}",
     "delete_mixed_message": "{forever, plural, one {# bericht wordt definitief verwijderd} other {# berichten worden definitief verwijderd}}, {trash, plural, other {# gaan naar de prullenbak}}.",
-    "leave_line": "{count, plural, one {Het verlaat {folder} en blijft in de andere map.} other {# berichten verlaten {folder} en blijven in hun andere mappen.}}"
+    "leave_line": "{count, plural, one {Het verlaat {folder} en blijft in de andere map.} other {# berichten verlaten {folder} en blijven in hun andere mappen.}}",
+    "leave_title": "Uit {folder} verwijderen?",
+    "remove": "Verwijderen",
+    "delete_conversations_title": "{count, plural, one {Dit gesprek verwijderen?} other {# gesprekken verwijderen?}}",
+    "delete_conversations_message": "{count, plural, one {De berichten ervan gaan naar de prullenbak.} other {De berichten ervan gaan naar de prullenbak.}}",
+    "delete_conversations_confirm_message": "Weet je zeker dat je {count, plural, one {1 gesprek} other {# gesprekken}} wilt verwijderen?",
+    "delete_conversations_forever_title": "{count, plural, one {Dit gesprek definitief verwijderen?} other {Deze # gesprekken definitief verwijderen?}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {# bericht wordt definitief verwijderd} other {# berichten worden definitief verwijderd}}, {leave, plural, one {# verlaat {folder} en blijft in de andere map} other {# verlaten {folder} en blijven in hun andere mappen}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {# bericht gaat naar de prullenbak} other {# berichten gaan naar de prullenbak}}, {leave, plural, one {# verlaat {folder} en blijft in de andere map} other {# verlaten {folder} en blijven in hun andere mappen}}.",
+    "delete_mixed_all": "{forever, plural, one {# bericht wordt definitief verwijderd} other {# berichten worden definitief verwijderd}}, {trash, plural, other {# naar de prullenbak}}, {leave, plural, one {# verlaat {folder} en blijft in de andere map} other {# verlaten {folder} en blijven in hun andere mappen}}."
   },
   "external_mail": {
     "sender_label": "Extern",
@@ -1390,8 +1400,18 @@
       "back": "Terug naar bewerken"
     },
     "placeholder_words": {
-      "before": ["je", "jouw", "uw", "voeg", "vul"],
-      "after": ["invoegen", "invullen", "toevoegen"],
+      "before": [
+        "je",
+        "jouw",
+        "uw",
+        "voeg",
+        "vul"
+      ],
+      "after": [
+        "invoegen",
+        "invullen",
+        "toevoegen"
+      ],
       "unfinished": []
     },
     "add_link": "Link toevoegen",
@@ -1616,6 +1636,7 @@
     "row_only_drafts": "{count, plural, one {Niet gewijzigd: dit is een concept. Open Concepten om het te wijzigen.} other {Niet gewijzigd: dit zijn concepten. Open Concepten om ze te wijzigen.}}",
     "archive_own_copies": "{count, plural, one {Niet gearchiveerd: dit bericht heb je zelf verstuurd, het blijft in Verzonden.} other {Niet gearchiveerd: deze berichten heb je zelf verstuurd, ze blijven in Verzonden.}}",
     "left_folder": "{count, plural, one {Uit {folder} gehaald. Het blijft in de andere map.} other {# uit {folder} gehaald. Ze blijven in hun andere mappen.}}",
+    "plugin_stopped_action": "Een plug-in heeft dit gestopt.",
     "error_loading": "Kan e-mails niet laden",
     "new_email": "Nieuwe e-mail",
     "new_email_from": "Van {sender}",
@@ -1667,7 +1688,10 @@
     "emails_marked_unread": "{count, plural, one {# e-mail gemarkeerd als ongelezen} other {# e-mails gemarkeerd als ongelezen}}",
     "tag_removed": "Label verwijderd",
     "tag_removed_count": "{count, plural, one {Label verwijderd van # e-mail} other {Label verwijderd van # e-mails}}",
-    "new_mail_count": "{count, plural, one {# nieuw bericht} other {# nieuwe berichten}}"
+    "new_mail_count": "{count, plural, one {# nieuw bericht} other {# nieuwe berichten}}",
+    "deleted_mixed_forever_leave": "{forever, plural, one {# bericht definitief verwijderd} other {# berichten definitief verwijderd}}, {leave, plural, other {# uit {folder} gehaald}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# bericht naar de prullenbak} other {# berichten naar de prullenbak}}, {leave, plural, other {# uit {folder} gehaald}}",
+    "deleted_mixed_all": "{forever, plural, one {# bericht definitief verwijderd} other {# berichten definitief verwijderd}}, {trash, plural, other {# naar de prullenbak}}, {leave, plural, other {# uit {folder} gehaald}}"
   },
   "org_notice": {
     "label": "Mededeling",
@@ -1959,7 +1983,7 @@
       },
       "sidebar_account_switcher": {
         "label": "Accountwisselaar boven in de zijbalk"
-      },
+      },
       "show_rail_account_list": {
         "label": "Accountavatars tonen op navigatiebalk",
         "description": "Toon individuele accountcirkels onderaan de navigatiebalk voor snel wisselen, met een afmeldknop eronder."
@@ -2113,17 +2137,17 @@
         "relax": "Ontspannen"
       },
       "push_all": {
-          "title": "All accounts",
-          "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-          "select_all": "Select every connected account",
-          "state_on": "notifications on",
-          "state_off": "notifications off",
-          "enable_selected": "Enable for selected",
-          "disable_selected": "Disable for selected",
-          "result_enabled": "Notifications enabled for {count} accounts.",
-          "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
-          "result_disabled": "Notifications disabled for {count} accounts."
-        },
+        "title": "All accounts",
+        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
+        "select_all": "Select every connected account",
+        "state_on": "notifications on",
+        "state_off": "notifications off",
+        "enable_selected": "Enable for selected",
+        "disable_selected": "Disable for selected",
+        "result_enabled": "Notifications enabled for {count} accounts.",
+        "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
+        "result_disabled": "Notifications disabled for {count} accounts."
+      },
       "sound_selection": {
         "title": "Geluid",
         "description": "Kies welk geluid wordt afgespeeld voor meldingen",
@@ -2249,14 +2273,14 @@
         "unread_first": "Ongelezen eerst"
       },
       "unread_section_size": {
-        "label": "Getoonde ongelezen berichten",
-        "description": "Hoeveel van je nieuwste ongelezen berichten de sectie 'Ongelezen eerst' toont",
         "5": "5 berichten",
         "10": "10 berichten",
         "15": "15 berichten",
         "20": "20 berichten",
         "25": "25 berichten",
-        "50": "50 berichten"
+        "50": "50 berichten",
+        "label": "Getoonde ongelezen berichten",
+        "description": "Hoeveel van je nieuwste ongelezen berichten de sectie 'Ongelezen eerst' toont"
       },
       "clear_search_on_folder_change": {
         "label": "Zoekopdracht wissen bij wisselen van map",
@@ -2544,6 +2568,14 @@
       "hide_inline_image_attachments": {
         "label": "Inline-afbeeldingen verbergen uit bijlagenlijst",
         "description": "Afbeeldingen die in de berichttekst zijn ingesloten worden niet als aparte bijlagen weergegeven"
+      },
+      "attachment_actions": {
+        "label": "Knoppen bij bijlagen",
+        "description": "Kies welke knoppen een bijlage boven het bericht toont. Een klik op de bijlage opent deze nog steeds",
+        "download": "Downloaden",
+        "save_to_files": "Opslaan in Bestanden",
+        "rename": "Naam wijzigen",
+        "copy_as_file": "Kopiëren als bestand"
       },
       "attachment_image_previews": {
         "label": "Voorbeelden van afbeeldingen tonen in bijlagen",
@@ -2930,6 +2962,8 @@
         "label": "Automatisch antwoorden",
         "description": "Stuur een automatisch antwoord naar mensen die je mailen",
         "active": "Actief",
+        "scheduled": "Gepland",
+        "expired": "Verlopen",
         "inactive": "Inactief"
       },
       "date_range": {
@@ -4295,7 +4329,7 @@
       "manage": "Regels beheren",
       "senders_count": "{count, plural, one {# afzender} other {# afzenders}}",
       "cross_account": "Selecteer berichten uit één account",
-      "opaque_hint": "Je filters zijn met de hand bewerkt. Open de filterinstellingen",
+      "opaque_hint": "Je filters zijn met de hand bewerkt. Open de filterinstellingen",
       "loading": "Regels laden…",
       "load_failed": "De regels konden niet worden geladen",
       "none": "Nog geen regels",

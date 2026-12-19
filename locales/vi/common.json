@@ -715,6 +715,7 @@
     "download": "Tải xuống",
     "download_all": "Tải xuống tất cả",
     "download_all_partial": "{count, plural, one {# tệp đính kèm đã bị bỏ qua khỏi ZIP.} other {# tệp đính kèm đã bị bỏ qua khỏi ZIP.}}",
+    "downloading": "Đang tải xuống...",
     "from": "Từ",
     "to": "Đến",
     "cc": "CC",
@@ -1184,7 +1185,16 @@
     "delete_conversation_forever_title": "Xóa vĩnh viễn cuộc trò chuyện này?",
     "delete_conversation_forever_message": "{count, plural, other {Bạn sẽ không lấy lại được # thư trong đó.}}",
     "delete_mixed_message": "{forever, plural, other {# thư sẽ bị xóa vĩnh viễn}}, {trash, plural, other {# thư sẽ được chuyển vào Thùng rác}}.",
-    "leave_line": "{count, plural, other {# thư rời khỏi {folder} và vẫn ở trong thư mục còn lại.}}"
+    "leave_line": "{count, plural, other {# thư rời khỏi {folder} và vẫn ở trong thư mục còn lại.}}",
+    "leave_title": "Gỡ khỏi {folder}?",
+    "remove": "Gỡ",
+    "delete_conversations_title": "{count, plural, one {Xóa cuộc trò chuyện này?} other {Xóa # cuộc trò chuyện?}}",
+    "delete_conversations_message": "{count, plural, one {Các thư trong đó sẽ chuyển vào thùng rác.} other {Các thư trong đó sẽ chuyển vào thùng rác.}}",
+    "delete_conversations_confirm_message": "Bạn có chắc chắn muốn xóa {count, plural, one {1 cuộc trò chuyện} other {# cuộc trò chuyện}} không?",
+    "delete_conversations_forever_title": "{count, plural, one {Xóa vĩnh viễn cuộc trò chuyện này?} other {Xóa vĩnh viễn # cuộc trò chuyện này?}}",
+    "delete_mixed_forever_leave": "{forever, plural, other {# thư sẽ bị xóa vĩnh viễn}}, {leave, plural, other {# thư sẽ rời khỏi {folder} và ở lại thư mục khác}}.",
+    "delete_mixed_trash_leave": "{trash, plural, other {# thư sẽ chuyển vào thùng rác}}, {leave, plural, other {# thư sẽ rời khỏi {folder} và ở lại thư mục khác}}.",
+    "delete_mixed_all": "{forever, plural, other {# thư sẽ bị xóa vĩnh viễn}}, {trash, plural, other {# chuyển vào thùng rác}}, {leave, plural, other {# thư sẽ rời khỏi {folder} và ở lại thư mục khác}}."
   },
   "external_mail": {
     "sender_label": "Bên ngoài",
@@ -1628,6 +1638,7 @@
     "row_only_drafts": "{count, plural, other {Không thay đổi: đây là thư nháp. Mở Thư nháp để sửa.}}",
     "archive_own_copies": "{count, plural, other {Không lưu trữ: đây là thư bạn đã gửi, thư vẫn ở trong Đã gửi.}}",
     "left_folder": "{count, plural, other {Đã gỡ # thư khỏi {folder}. Thư vẫn ở trong thư mục còn lại.}}",
+    "plugin_stopped_action": "Một tiện ích mở rộng đã dừng thao tác này.",
     "error_loading": "Không tải được email",
     "new_email": "Email mới",
     "new_email_from": "Từ {sender}",
@@ -1679,7 +1690,10 @@
     "emails_marked_unread": "{count, plural, one {# email được đánh dấu là chưa đọc} other {# email được đánh dấu là chưa đọc}}",
     "tag_removed": "Đã xóa thẻ",
     "tag_removed_count": "{count, plural, one {Đã xóa thẻ khỏi # email} other {Đã xóa thẻ khỏi # email}}",
-    "new_mail_count": "{count, plural, one {# thư mới} other {# thư mới}}"
+    "new_mail_count": "{count, plural, one {# thư mới} other {# thư mới}}",
+    "deleted_mixed_forever_leave": "{forever, plural, other {Đã xóa vĩnh viễn # thư}}, {leave, plural, other {đã gỡ # thư khỏi {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, other {Đã chuyển # thư vào thùng rác}}, {leave, plural, other {đã gỡ # thư khỏi {folder}}}",
+    "deleted_mixed_all": "{forever, plural, other {Đã xóa vĩnh viễn # thư}}, {trash, plural, other {chuyển # vào thùng rác}}, {leave, plural, other {đã gỡ # thư khỏi {folder}}}"
   },
   "org_notice": {
     "label": "Thông báo",
@@ -2264,14 +2278,14 @@
         "unread_first": "Chưa đọc trước"
       },
       "unread_section_size": {
-        "label": "Số thư chưa đọc hiển thị",
-        "description": "Số thư chưa đọc mới nhất hiển thị trong mục Chưa đọc trước",
         "5": "5 thư",
         "10": "10 thư",
         "15": "15 thư",
         "20": "20 thư",
         "25": "25 thư",
-        "50": "50 thư"
+        "50": "50 thư",
+        "label": "Số thư chưa đọc hiển thị",
+        "description": "Số thư chưa đọc mới nhất hiển thị trong mục Chưa đọc trước"
       },
       "clear_search_on_folder_change": {
         "label": "Xóa tìm kiếm khi chuyển thư mục",
@@ -2559,6 +2573,14 @@
       "hide_inline_image_attachments": {
         "label": "Ẩn ảnh trong dòng khỏi danh sách tệp đính kèm",
         "description": "Ảnh được nhúng trong nội dung thư sẽ không được liệt kê thành tệp đính kèm riêng"
+      },
+      "attachment_actions": {
+        "label": "Nút của tệp đính kèm",
+        "description": "Chọn các nút mà tệp đính kèm phía trên thư hiển thị. Nhấp vào tệp đính kèm vẫn mở tệp đó",
+        "download": "Tải xuống",
+        "save_to_files": "Lưu vào Tệp",
+        "rename": "Đổi tên",
+        "copy_as_file": "Sao chép dưới dạng tệp"
       },
       "attachment_image_previews": {
         "label": "Hiển thị ảnh xem trước của tệp đính kèm",
@@ -2949,6 +2971,8 @@
         "label": "Trả lời tự động",
         "description": "Gửi trả lời tự động cho những người gửi email cho bạn",
         "active": "Đang hoạt động",
+        "scheduled": "Theo lịch trình",
+        "expired": "Hết hạn",
         "inactive": "Không hoạt động"
       },
       "date_range": {

@@ -715,6 +715,7 @@
     "download": "Download",
     "download_all": "Download all",
     "download_all_partial": "{count, plural, one {# attachment was omitted from the ZIP.} other {# attachments were omitted from the ZIP.}}",
+    "downloading": "Downloading...",
     "from": "From",
     "to": "To",
     "cc": "CC",
@@ -1184,7 +1185,16 @@
     "delete_conversation_forever_title": "Delete this conversation forever?",
     "delete_conversation_forever_message": "{count, plural, one {You can't get its message back.} other {You can't get its # messages back.}}",
     "delete_mixed_message": "{forever, plural, one {# message will be deleted forever} other {# messages will be deleted forever}}, {trash, plural, other {# moved to Trash}}.",
-    "leave_line": "{count, plural, one {It leaves {folder} and stays in its other folder.} other {# messages leave {folder} and stay in their other folders.}}"
+    "leave_line": "{count, plural, one {It leaves {folder} and stays in its other folder.} other {# messages leave {folder} and stay in their other folders.}}",
+    "leave_title": "Remove from {folder}?",
+    "remove": "Remove",
+    "delete_conversations_title": "{count, plural, one {Delete this conversation?} other {Delete # conversations?}}",
+    "delete_conversations_message": "{count, plural, one {Its messages move to the trash.} other {Their messages move to the trash.}}",
+    "delete_conversations_confirm_message": "Are you sure you want to delete {count, plural, one {1 conversation} other {# conversations}}?",
+    "delete_conversations_forever_title": "{count, plural, one {Delete this conversation forever?} other {Delete these # conversations forever?}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {# message will be deleted forever} other {# messages will be deleted forever}}, {leave, plural, one {# leaves {folder} and stays in its other folder} other {# leave {folder} and stay in their other folders}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {# message will move to Trash} other {# messages will move to Trash}}, {leave, plural, one {# leaves {folder} and stays in its other folder} other {# leave {folder} and stay in their other folders}}.",
+    "delete_mixed_all": "{forever, plural, one {# message will be deleted forever} other {# messages will be deleted forever}}, {trash, plural, other {# moved to Trash}}, {leave, plural, one {# leaves {folder} and stays in its other folder} other {# leave {folder} and stay in their other folders}}."
   },
   "external_mail": {
     "sender_label": "External",
@@ -1395,9 +1405,21 @@
       "back": "Back to editing"
     },
     "placeholder_words": {
-      "before": ["your", "insert", "enter", "add"],
+      "before": [
+        "your",
+        "insert",
+        "enter",
+        "add"
+      ],
       "after": [],
-      "unfinished": ["TODO", "TBD", "TBA", "TBC", "FIXME", "XXX"]
+      "unfinished": [
+        "TODO",
+        "TBD",
+        "TBA",
+        "TBC",
+        "FIXME",
+        "XXX"
+      ]
     },
     "schedule_send": "Schedule send",
     "schedule_send_description": "Pick when to send it.",
@@ -1616,6 +1638,7 @@
     "row_only_drafts": "{count, plural, one {Not changed: this is a draft. Open Drafts to change it.} other {Not changed: these are drafts. Open Drafts to change them.}}",
     "archive_own_copies": "{count, plural, one {Not archived: you sent this message, so it stays in Sent.} other {Not archived: you sent these messages, so they stay in Sent.}}",
     "left_folder": "{count, plural, one {Removed from {folder}. It stays in its other folder.} other {# removed from {folder}. They stay in their other folders.}}",
+    "plugin_stopped_action": "A plugin stopped this.",
     "error_loading": "Failed to load emails",
     "new_email": "New email",
     "new_email_from": "From {sender}",
@@ -1667,7 +1690,10 @@
     "emails_marked_unread": "{count, plural, one {# email marked as unread} other {# emails marked as unread}}",
     "tag_removed": "Tag removed",
     "tag_removed_count": "{count, plural, one {Tag removed from # email} other {Tag removed from # emails}}",
-    "new_mail_count": "{count, plural, one {# new message} other {# new messages}}"
+    "new_mail_count": "{count, plural, one {# new message} other {# new messages}}",
+    "deleted_mixed_forever_leave": "{forever, plural, one {# message deleted forever} other {# messages deleted forever}}, {leave, plural, other {# removed from {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# message moved to Trash} other {# messages moved to Trash}}, {leave, plural, other {# removed from {folder}}}",
+    "deleted_mixed_all": "{forever, plural, one {# message deleted forever} other {# messages deleted forever}}, {trash, plural, other {# moved to Trash}}, {leave, plural, other {# removed from {folder}}}"
   },
   "org_notice": {
     "label": "Announcement",
@@ -1962,7 +1988,7 @@
       },
       "sidebar_account_switcher": {
         "label": "Account switcher at the top of the sidebar"
-      },
+      },
       "show_rail_account_list": {
         "label": "Show account avatars on the navigation rail",
         "description": "Display individual account circles at the bottom of the navigation rail for quick switching, with a sign-out button below."
@@ -2252,14 +2278,14 @@
         "unread_first": "Unread first"
       },
       "unread_section_size": {
-        "label": "Unread messages shown",
-        "description": "How many of your newest unread messages the Unread first section shows",
         "5": "5 messages",
         "10": "10 messages",
         "15": "15 messages",
         "20": "20 messages",
         "25": "25 messages",
-        "50": "50 messages"
+        "50": "50 messages",
+        "label": "Unread messages shown",
+        "description": "How many of your newest unread messages the Unread first section shows"
       },
       "clear_search_on_folder_change": {
         "label": "Clear search when switching folders",
@@ -2547,6 +2573,14 @@
       "hide_inline_image_attachments": {
         "label": "Hide inline images from attachments",
         "description": "Images embedded in the message body are not listed as separate attachments"
+      },
+      "attachment_actions": {
+        "label": "Attachment buttons",
+        "description": "Choose which buttons an attachment above the message shows. A click on the attachment still opens it",
+        "download": "Download",
+        "save_to_files": "Save to Files",
+        "rename": "Rename",
+        "copy_as_file": "Copy as file"
       },
       "attachment_image_previews": {
         "label": "Show image previews in attachments",
@@ -2937,6 +2971,8 @@
         "label": "Reply automatically",
         "description": "Send an automatic reply to people who email you",
         "active": "Active",
+        "scheduled": "Scheduled",
+        "expired": "Expired",
         "inactive": "Inactive"
       },
       "date_range": {

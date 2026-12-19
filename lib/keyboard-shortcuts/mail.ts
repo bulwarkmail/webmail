@@ -11,8 +11,8 @@ export const MAIL_SHORTCUTS = {
     { key: "g → i / s / t / d / a", description: "shortcuts.navigation.go_to_folder", layout: "mountain-view" },
   ],
   // The same keys the toolbar tooltips and message menus show
-  // (components/email/message-action-shortcuts.ts). `a` and `#` still work,
-  // unadvertised (mail-p2-13).
+  // (components/email/message-action-shortcuts.ts). `a`, `#` and `d` still work,
+  // unadvertised (mail-p2-13, #2154).
   actions: [
     { key: "r", description: "shortcuts.actions.reply", desktopKey: "Mod + R" },
     { key: "Shift + R", description: "shortcuts.actions.reply_all", desktopKey: "Mod + Shift + R" },

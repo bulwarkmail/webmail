@@ -143,3 +143,50 @@ it('reports a partially refused Empty Trash and lets the user retry the remainin
     useToastStore.getState().clearToasts();
   }
 });
+
+describe('Empty Trash count in multi-account and large Trash folders (#2214)', () => {
+  it('uses the viewed account Trash count instead of the primary account Trash count', () => {
+    const primaryTrash = { ...mailbox('d', 'Trash', 'trash'), totalEmails: 2, unreadEmails: 0, totalThreads: 2 };
+    const secondaryTrash = { ...mailbox('d', 'Trash', 'trash'), totalEmails: 5000, unreadEmails: 5000, totalThreads: 5000 };
+    const secondaryEmail = {
+      id: 'm-sec-1', threadId: 't-sec-1', blobId: 'b1', mailboxIds: { d: true }, keywords: {}, subject: 'Alert',
+      receivedAt: '2026-10-01T00:00:00Z', from: [{ email: 'alerts@example.org' }], size: 1, hasAttachment: false,
+    } as Email;
+    useEmailStore.setState({
+      emails: [secondaryEmail],
+      mailboxes: [primaryTrash],
+      accountMailboxes: { 'acc-2': [secondaryTrash] },
+      viewingAccountId: 'acc-2',
+      selectedMailbox: 'd',
+      totalEmails: 5432,
+    });
+    render(<LiveEmailList />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'mail_p2_folders.empty_trash' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog.textContent).toContain('mail_p2_folders.empty_trash_confirm {"count":5432}');
+    expect(dialog.textContent).not.toContain('"count":2');
+  });
+
+  it('uses viewed account Mailbox.totalEmails when Email/query total is smaller (collapsed threads)', () => {
+    const primaryTrash = { ...mailbox('d', 'Trash', 'trash'), totalEmails: 2, unreadEmails: 0, totalThreads: 2 };
+    const secondaryTrash = { ...mailbox('d', 'Trash', 'trash'), totalEmails: 5000, unreadEmails: 0, totalThreads: 1200 };
+    const secondaryEmail = {
+      id: 'm-sec-1', threadId: 't-sec-1', blobId: 'b1', mailboxIds: { d: true }, keywords: {}, subject: 'Alert',
+      receivedAt: '2026-10-01T00:00:00Z', from: [{ email: 'alerts@example.org' }], size: 1, hasAttachment: false,
+    } as Email;
+    useEmailStore.setState({
+      emails: [secondaryEmail],
+      mailboxes: [primaryTrash],
+      accountMailboxes: { 'acc-2': [secondaryTrash] },
+      viewingAccountId: 'acc-2',
+      selectedMailbox: 'd',
+      totalEmails: 1200,
+    });
+    render(<LiveEmailList />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'mail_p2_folders.empty_trash' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog.textContent).toContain('mail_p2_folders.empty_trash_confirm {"count":5000}');
+  });
+});

@@ -102,6 +102,13 @@ export function setHookDialogGate(gate: HookDialogGate | null): void {
   dialogGate = gate;
 }
 
+/** Notified when a plugin vetoes a user action (#2177). */
+export type HookVetoNotifier = (pluginId: string) => void;
+let vetoNotifier: HookVetoNotifier | null = null;
+export function setHookVetoNotifier(notifier: HookVetoNotifier | null): void {
+  vetoNotifier = notifier;
+}
+
 function withTimeout<T>(pluginId: string, promise: T | Promise<T>, ms: number = DEFAULT_TIMEOUT_MS): Promise<T> {
   if (!(promise instanceof Promise)) return Promise.resolve(promise);
   return new Promise<T>((resolve, reject) => {
@@ -192,7 +199,7 @@ export class HookBus<T extends (...args: any[]) => any> {
    */
   constructor(
     private readonly timeoutMs: number = DEFAULT_TIMEOUT_MS,
-    private readonly opts: { failClosed?: boolean; onChange?: () => void; interceptTimeoutMs?: number } = {},
+    private readonly opts: { failClosed?: boolean; onChange?: () => void; interceptTimeoutMs?: number; silentVeto?: boolean } = {},
   ) {}
 
   private setHandlers(next: HookEntry<T>[]): void {
@@ -287,7 +294,10 @@ export class HookBus<T extends (...args: any[]) => any> {
       try {
         const budget = this.opts.interceptTimeoutMs ?? Math.max(this.timeoutMs, INTERCEPT_TIMEOUT_MS);
         const result = await withTimeout(pluginId, handler(...args), budget);
-        if (result === false) return 'vetoed';
+        if (result === false) {
+          if (!this.opts.silentVeto) vetoNotifier?.(pluginId);
+          return 'vetoed';
+        }
       } catch (err) {
         pluginErrorTracker.record(pluginId, err);
         if (this.opts.failClosed) return 'failed';
@@ -307,12 +317,12 @@ export class HookBus<T extends (...args: any[]) => any> {
   async interceptOutcomeTogether(...args: Parameters<T>): Promise<'allowed' | 'vetoed' | 'failed'> {
     const active = this.handlers.filter(({ pluginId }) => !pluginErrorTracker.isDisabled(pluginId));
     if (!confirmGatherer || active.length < 2) return this.interceptOutcome(...args);
-    let outcome: 'allowed' | 'vetoed' | 'failed' = 'allowed';
+    const state: { outcome: 'allowed' | 'vetoed' | 'failed'; vetoedBy: string | null } = { outcome: 'allowed', vetoedBy: null };
     let running = active.length;
     const budget = this.opts.interceptTimeoutMs ?? Math.max(this.timeoutMs, INTERCEPT_TIMEOUT_MS);
     // Called once a confirm is held and when a handler ends: both after `gathering` is set.
     const check = () => {
-      if (outcome !== 'allowed') gathering.cancel();
+      if (state.outcome !== 'allowed') gathering.cancel();
       else if (gathering.waiting() > 0 && gathering.waiting() >= running) gathering.flush();
     };
     const gathering = confirmGatherer(active.map(({ pluginId }) => pluginId), () => queueMicrotask(check));
@@ -320,10 +330,13 @@ export class HookBus<T extends (...args: any[]) => any> {
       await Promise.all(active.map(async ({ pluginId, handler }) => {
         try {
           const result = await withTimeout(pluginId, handler(...args), budget);
-          if (result === false && outcome === 'allowed') outcome = 'vetoed';
+          if (result === false && state.outcome === 'allowed') {
+            state.outcome = 'vetoed';
+            state.vetoedBy = pluginId;
+          }
         } catch (err) {
           pluginErrorTracker.record(pluginId, err);
-          if (this.opts.failClosed && outcome === 'allowed') outcome = 'failed';
+          if (this.opts.failClosed && state.outcome === 'allowed') state.outcome = 'failed';
         } finally {
           running -= 1;
           check();
@@ -332,7 +345,8 @@ export class HookBus<T extends (...args: any[]) => any> {
     } finally {
       gathering.end();
     }
-    return outcome;
+    if (state.outcome === 'vetoed' && state.vetoedBy && !this.opts.silentVeto) vetoNotifier?.(state.vetoedBy);
+    return state.outcome;
   }
 
   /**
@@ -388,7 +402,10 @@ export class HookBus<T extends (...args: any[]) => any> {
         pluginErrorTracker.record(pluginId, err);
         continue;
       }
-      if (result === false) return { allowed: false };
+      if (result === false) {
+        if (!this.opts.silentVeto) vetoNotifier?.(pluginId);
+        return { allowed: false };
+      }
       if (result === undefined || result === null || result === true) continue;
       const next = accept(result, value);
       if (next !== undefined) value = next;

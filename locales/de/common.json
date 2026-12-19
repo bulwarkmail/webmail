@@ -715,6 +715,7 @@
     "download": "Herunterladen",
     "download_all": "Alle herunterladen",
     "download_all_partial": "{count, plural, one {# Anhang wurde im ZIP-Archiv ausgelassen.} other {# Anhänge wurden im ZIP-Archiv ausgelassen.}}",
+    "downloading": "Wird heruntergeladen...",
     "from": "Von",
     "to": "An",
     "cc": "CC",
@@ -1184,7 +1185,16 @@
     "delete_conversation_forever_title": "Diese Unterhaltung endgültig löschen?",
     "delete_conversation_forever_message": "{count, plural, one {Die Nachricht darin lässt sich nicht zurückholen.} other {Die # Nachrichten darin lassen sich nicht zurückholen.}}",
     "delete_mixed_message": "{forever, plural, one {# Nachricht wird endgültig gelöscht} other {# Nachrichten werden endgültig gelöscht}}, {trash, plural, one {# wird in den Papierkorb verschoben} other {# werden in den Papierkorb verschoben}}.",
-    "leave_line": "{count, plural, one {Sie verlässt {folder} und bleibt in ihrem anderen Ordner.} other {# Nachrichten verlassen {folder} und bleiben in ihren anderen Ordnern.}}"
+    "leave_line": "{count, plural, one {Sie verlässt {folder} und bleibt in ihrem anderen Ordner.} other {# Nachrichten verlassen {folder} und bleiben in ihren anderen Ordnern.}}",
+    "leave_title": "Aus {folder} entfernen?",
+    "remove": "Entfernen",
+    "delete_conversations_title": "{count, plural, one {Diese Unterhaltung löschen?} other {# Unterhaltungen löschen?}}",
+    "delete_conversations_message": "{count, plural, one {Die Nachrichten darin werden in den Papierkorb verschoben.} other {Die Nachrichten darin werden in den Papierkorb verschoben.}}",
+    "delete_conversations_confirm_message": "Möchten Sie {count, plural, one {1 Unterhaltung} other {# Unterhaltungen}} wirklich löschen?",
+    "delete_conversations_forever_title": "{count, plural, one {Diese Unterhaltung endgültig löschen?} other {Diese # Unterhaltungen endgültig löschen?}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {# Nachricht wird endgültig gelöscht} other {# Nachrichten werden endgültig gelöscht}}, {leave, plural, one {# verlässt {folder} und bleibt in ihrem anderen Ordner} other {# verlassen {folder} und bleiben in ihren anderen Ordnern}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {# Nachricht wird in den Papierkorb verschoben} other {# Nachrichten werden in den Papierkorb verschoben}}, {leave, plural, one {# verlässt {folder} und bleibt in ihrem anderen Ordner} other {# verlassen {folder} und bleiben in ihren anderen Ordnern}}.",
+    "delete_mixed_all": "{forever, plural, one {# Nachricht wird endgültig gelöscht} other {# Nachrichten werden endgültig gelöscht}}, {trash, plural, one {# wird in den Papierkorb verschoben} other {# werden in den Papierkorb verschoben}}, {leave, plural, one {# verlässt {folder} und bleibt in ihrem anderen Ordner} other {# verlassen {folder} und bleiben in ihren anderen Ordnern}}."
   },
   "external_mail": {
     "sender_label": "Extern",
@@ -1390,8 +1400,19 @@
       "back": "Zurück zur Bearbeitung"
     },
     "placeholder_words": {
-      "before": ["ihr", "ihre", "ihren", "dein", "deine", "deinen"],
-      "after": ["einfügen", "eintragen", "ergänzen"],
+      "before": [
+        "ihr",
+        "ihre",
+        "ihren",
+        "dein",
+        "deine",
+        "deinen"
+      ],
+      "after": [
+        "einfügen",
+        "eintragen",
+        "ergänzen"
+      ],
       "unfinished": []
     },
     "add_link": "Link hinzufügen",
@@ -1616,6 +1637,7 @@
     "row_only_drafts": "{count, plural, one {Nicht geändert: Das ist ein Entwurf. Öffnen Sie dafür die Entwürfe.} other {Nicht geändert: Das sind Entwürfe. Öffnen Sie dafür die Entwürfe.}}",
     "archive_own_copies": "{count, plural, one {Nicht archiviert: Diese Nachricht haben Sie selbst gesendet, sie bleibt in Gesendet.} other {Nicht archiviert: Diese Nachrichten haben Sie selbst gesendet, sie bleiben in Gesendet.}}",
     "left_folder": "{count, plural, one {Aus {folder} entfernt. Sie bleibt in ihrem anderen Ordner.} other {# aus {folder} entfernt. Sie bleiben in ihren anderen Ordnern.}}",
+    "plugin_stopped_action": "Ein Plugin hat diese Aktion gestoppt.",
     "error_loading": "E-Mails laden fehlgeschlagen",
     "new_email": "Neue E-Mail",
     "new_email_from": "Von {sender}",
@@ -1667,7 +1689,10 @@
     "emails_marked_unread": "{count, plural, one {# E-Mail als ungelesen markiert} other {# E-Mails als ungelesen markiert}}",
     "tag_removed": "Markierung entfernt",
     "tag_removed_count": "{count, plural, one {Markierung von # E-Mail entfernt} other {Markierung von # E-Mails entfernt}}",
-    "new_mail_count": "{count, plural, one {# neue Nachricht} other {# neue Nachrichten}}"
+    "new_mail_count": "{count, plural, one {# neue Nachricht} other {# neue Nachrichten}}",
+    "deleted_mixed_forever_leave": "{forever, plural, one {# Nachricht endgültig gelöscht} other {# Nachrichten endgültig gelöscht}}, {leave, plural, other {# aus {folder} entfernt}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# Nachricht in den Papierkorb verschoben} other {# Nachrichten in den Papierkorb verschoben}}, {leave, plural, other {# aus {folder} entfernt}}",
+    "deleted_mixed_all": "{forever, plural, one {# Nachricht endgültig gelöscht} other {# Nachrichten endgültig gelöscht}}, {trash, plural, other {# in den Papierkorb verschoben}}, {leave, plural, other {# aus {folder} entfernt}}"
   },
   "org_notice": {
     "label": "Mitteilung",
@@ -1959,7 +1984,7 @@
       },
       "sidebar_account_switcher": {
         "label": "Kontoumschalter oben in der Seitenleiste"
-      },
+      },
       "show_rail_account_list": {
         "label": "Konto-Avatare in der Navigationsleiste anzeigen",
         "description": "Individuelle Kontokreise am unteren Rand der Navigationsleiste für schnelles Umschalten anzeigen, mit einer Abmelde-Schaltfläche darunter."
@@ -2113,17 +2138,17 @@
         "relax": "Entspannt"
       },
       "push_all": {
-          "title": "Alle Konten",
-          "description": "Push-Benachrichtigungen für mehrere Konten auf einmal ein- oder ausschalten. Ein einziges Browser-Abonnement gilt für alle.",
-          "select_all": "Alle verbundenen Konten auswählen",
-          "state_on": "Benachrichtigungen an",
-          "state_off": "Benachrichtigungen aus",
-          "enable_selected": "Für ausgewählte aktivieren",
-          "disable_selected": "Für ausgewählte deaktivieren",
-          "result_enabled": "Benachrichtigungen für {count} Konten aktiviert.",
-          "result_partial": "Für {enabled} Konten aktiviert; {failed} konnten nicht aktiviert werden.",
-          "result_disabled": "Benachrichtigungen für {count} Konten deaktiviert."
-        },
+        "title": "Alle Konten",
+        "description": "Push-Benachrichtigungen für mehrere Konten auf einmal ein- oder ausschalten. Ein einziges Browser-Abonnement gilt für alle.",
+        "select_all": "Alle verbundenen Konten auswählen",
+        "state_on": "Benachrichtigungen an",
+        "state_off": "Benachrichtigungen aus",
+        "enable_selected": "Für ausgewählte aktivieren",
+        "disable_selected": "Für ausgewählte deaktivieren",
+        "result_enabled": "Benachrichtigungen für {count} Konten aktiviert.",
+        "result_partial": "Für {enabled} Konten aktiviert; {failed} konnten nicht aktiviert werden.",
+        "result_disabled": "Benachrichtigungen für {count} Konten deaktiviert."
+      },
       "sound_selection": {
         "title": "Ton",
         "description": "Wählen Sie den Ton für Benachrichtigungen",
@@ -2249,14 +2274,14 @@
         "unread_first": "Ungelesene zuerst"
       },
       "unread_section_size": {
-        "label": "Angezeigte ungelesene Nachrichten",
-        "description": "Wie viele Ihrer neuesten ungelesenen Nachrichten der Abschnitt „Ungelesene zuerst“ zeigt",
         "5": "5 Nachrichten",
         "10": "10 Nachrichten",
         "15": "15 Nachrichten",
         "20": "20 Nachrichten",
         "25": "25 Nachrichten",
-        "50": "50 Nachrichten"
+        "50": "50 Nachrichten",
+        "label": "Angezeigte ungelesene Nachrichten",
+        "description": "Wie viele Ihrer neuesten ungelesenen Nachrichten der Abschnitt „Ungelesene zuerst“ zeigt"
       },
       "clear_search_on_folder_change": {
         "label": "Suche beim Ordnerwechsel löschen",
@@ -2544,6 +2569,14 @@
       "hide_inline_image_attachments": {
         "label": "Eingebettete Bilder in Anhangsliste ausblenden",
         "description": "Im Nachrichtentext eingebettete Bilder werden nicht als separate Anhänge aufgeführt"
+      },
+      "attachment_actions": {
+        "label": "Schaltflächen an Anhängen",
+        "description": "Wählen Sie, welche Schaltflächen ein Anhang über der Nachricht zeigt. Ein Klick auf den Anhang öffnet ihn weiterhin",
+        "download": "Herunterladen",
+        "save_to_files": "In Dateien speichern",
+        "rename": "Umbenennen",
+        "copy_as_file": "Als Datei kopieren"
       },
       "attachment_image_previews": {
         "label": "Bildvorschau in Anhängen anzeigen",
@@ -2930,6 +2963,8 @@
         "label": "Automatisch antworten",
         "description": "Senden Sie eine automatische Antwort an Personen, die Ihnen eine E-Mail senden",
         "active": "Aktiv",
+        "scheduled": "Geplant",
+        "expired": "Abgelaufen",
         "inactive": "Inaktiv"
       },
       "date_range": {

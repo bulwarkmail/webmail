@@ -11,6 +11,7 @@ import { takeoverSubmission, withTakeoverHeaders } from '@/lib/outgoing/takeover
 import { getOutboxHooks } from '@/lib/offline/outbox-hooks';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
+import { stripCrossAccountIdentityPrefix } from '@/hooks/use-pro-multi-account-identities';
 import { isServerSetKeyword } from '../jmap/server-keywords';
 import { fileStorage } from '../plugin-storage';
 import { generateUUID } from '../uuid';
@@ -99,6 +100,23 @@ function takeoverMessage(rawBytes: ArrayBuffer | ArrayBufferView, identityId: st
   };
 }
 
+function resolveRawSendTarget(method: string, identityId: string): {
+  client: IJMAPClient;
+  rawIdentityId: string;
+  localAccountId: string | null;
+} {
+  const { localAccountId, rawId } = stripCrossAccountIdentityPrefix(identityId);
+  if (!rawId) throw new Error(`${method}: identityId required`);
+  if (localAccountId) {
+    const auth = useAuthStore.getState();
+    const client = auth.getClientForAccount(localAccountId)
+      ?? (localAccountId === auth.activeAccountId ? auth.client : undefined);
+    if (!client) throw new Error(`${method}: no active session for account`);
+    return { client, rawIdentityId: rawId, localAccountId };
+  }
+  return { client: sessionClient(method), rawIdentityId: rawId, localAccountId: null };
+}
+
 /**
  * Submit a fully-formed raw RFC822 message (e.g. one a plugin has signed and/or
  * encrypted) via the host's raw-send path, which also files it into Sent. The
@@ -111,18 +129,22 @@ async function doJmapSendRaw(
   pluginId = '',
 ): Promise<unknown> {
   if (typeof identityId !== 'string' || !identityId) throw new Error('jmap.sendRaw: identityId required');
-  const client = sessionClient('jmap.sendRaw');
+  const { client, rawIdentityId, localAccountId } = resolveRawSendTarget('jmap.sendRaw', identityId);
   const { complete, submission, blob, submitted } = takeoverMessage(rawBytes, identityId, opts, pluginId);
-  const result = await trackRawSend(pluginId, identityId, true, () => sendOnce(client, complete, true, () =>
+  const result = await trackRawSend(pluginId, identityId, true, () => sendOnce(client, localAccountId, complete, true, () =>
     useEmailStore.getState().sendRawEmail(
       client,
       blob,
-      identityId,
+      rawIdentityId,
       opts?.delayedUntil,
       opts?.envelopeRecipients,
       // Completing the composer's send: offline mode may keep it (#523). Its
       // delivery notifications and required TLS go to the server with it.
-      { outbox: completesComposeTakeover(pluginId, identityId), ...(submission ? { submission } : {}) },
+      {
+        outbox: completesComposeTakeover(pluginId, identityId),
+        ...(submission ? { submission } : {}),
+        ...(localAccountId ? { localAccountId } : {}),
+      },
     )));
   submitted();
   return result;
@@ -138,21 +160,21 @@ async function doJmapSubmitRaw(
   pluginId = '',
 ): Promise<unknown> {
   if (typeof identityId !== 'string' || !identityId) throw new Error('jmap.submitRaw: identityId required');
-  const client = sessionClient('jmap.submitRaw');
+  const { client, rawIdentityId, localAccountId } = resolveRawSendTarget('jmap.submitRaw', identityId);
   const { complete, submission, blob, submitted } = takeoverMessage(rawBytes, identityId, opts, pluginId);
 
   // Completing the composer's send while offline: kept in the outbox (#523).
   const outbox = completesComposeTakeover(pluginId, identityId) ? getOutboxHooks() : null;
   if (outbox?.shouldQueue(client)) {
-    const queued = await outbox.queueRaw(client, blob, { identityId, delayedUntil: opts?.delayedUntil, envelopeRecipients: opts?.envelopeRecipients, submitOnly: true, ...(submission ? { submission } : {}) });
+    const queued = await outbox.queueRaw(client, blob, { identityId: rawIdentityId, delayedUntil: opts?.delayedUntil, envelopeRecipients: opts?.envelopeRecipients, submitOnly: true, ...(submission ? { submission } : {}) });
     submitted();
     return queued;
   }
 
-  const result = await trackRawSend(pluginId, identityId, false, () => sendOnce(client, complete, false, () =>
+  const result = await trackRawSend(pluginId, identityId, false, () => sendOnce(client, localAccountId, complete, false, () =>
     client.submitRawEmail(
       blob,
-      identityId,
+      rawIdentityId,
       opts?.delayedUntil,
       opts?.envelopeRecipients,
       undefined,
@@ -166,8 +188,14 @@ async function doJmapSubmitRaw(
  * A raw send of `bytes`, unless an earlier send of the same message may have
  * gone out and the server doesn't show that it didn't (unconfirmed-raw-sends.ts).
  */
-async function sendOnce<T>(client: IJMAPClient, bytes: Uint8Array, copyKept: boolean, send: () => Promise<T>): Promise<T> {
-  const login = useAuthStore.getState().activeAccountId;
+async function sendOnce<T>(
+  client: IJMAPClient,
+  localAccountId: string | null,
+  bytes: Uint8Array,
+  copyKept: boolean,
+  send: () => Promise<T>,
+): Promise<T> {
+  const login = localAccountId ?? useAuthStore.getState().activeAccountId;
   const messageId = rawMessageId(bytes);
   await reconcileRawSend(client, login, messageId, copyKept);
   try {

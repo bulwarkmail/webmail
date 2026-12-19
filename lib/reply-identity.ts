@@ -211,6 +211,43 @@ export function resolveComposeAccountEmail(
 }
 
 /**
+ * The owner email address of the shared/group mailbox holding a message, if
+ * any (#2194). A message received in a shared mailbox (e.g. group@example.com)
+ * from the signed-in user's personal address (user@example.com) is an incoming
+ * message from the shared mailbox's perspective, not a self-sent message.
+ */
+export function resolveSharedMailboxEmail(
+  mailboxes: ReadonlyArray<{ id: string; isShared?: boolean; accountId?: string; accountName?: string }>,
+  opts: {
+    selectedMailbox?: string | null;
+    ownerAccountId?: string | null;
+    email?: { sourceAccountId?: string; mailboxIds?: Record<string, boolean> } | null;
+  } = {},
+): string | undefined {
+  const owner = opts.ownerAccountId ?? opts.email?.sourceAccountId;
+  if (owner) {
+    const byOwner = mailboxes.find(
+      (mailbox) => mailbox.isShared && mailbox.accountId === owner && mailbox.accountName?.includes('@'),
+    );
+    if (byOwner?.accountName) return byOwner.accountName;
+  }
+  const mailboxIds = opts.email?.mailboxIds;
+  if (mailboxIds) {
+    const byMembership = mailboxes.find(
+      (mailbox) => mailbox.isShared && mailbox.accountName?.includes('@') && Boolean(mailboxIds[mailbox.id]),
+    );
+    if (byMembership?.accountName) return byMembership.accountName;
+  }
+  if (opts.selectedMailbox) {
+    const current = mailboxes.find((mailbox) => mailbox.id === opts.selectedMailbox);
+    if (current?.isShared && current.accountName?.includes('@')) {
+      return current.accountName;
+    }
+  }
+  return undefined;
+}
+
+/**
  * Restore the identity a draft was composed with from its saved From. A draft
  * stores only the From address+name, not an identityId, so when two identities
  * share an address (a default + an alias with a different display name) the name
@@ -400,6 +437,8 @@ export function pickAutoFrom({
   original,
   autoSelectReplyIdentity,
   matchMode,
+  selfSentEmails,
+  sharedMailboxEmail,
 }: {
   mode: 'compose' | 'reply' | 'replyAll' | 'forward';
   /** The identities a new message may go out from (replies-only ones left out, #1673). */
@@ -418,6 +457,15 @@ export function pickAutoFrom({
   autoSelectReplyIdentity: boolean;
   /** How far the catch-all rewrite reaches; 'exact' without custom From. */
   matchMode: ReplyIdentityMatchMode;
+  /**
+   * Addresses considered self-sent for this message's mailbox context (#2194).
+   * Defaults to `sourceIdentities` emails; for a shared mailbox, pass only the
+   * shared mailbox's address so messages from the user's personal address are
+   * treated as incoming to the shared mailbox.
+   */
+  selfSentEmails?: string[];
+  /** Owner email of the shared mailbox holding the original, when applicable. */
+  sharedMailboxEmail?: string;
 }): AutoFrom {
   // New message started from a specific mailbox/account: default the From to
   // that mailbox's identity instead of the primary one, so composing while
@@ -450,7 +498,8 @@ export function pickAutoFrom({
   // From override to their address. An identity on the message's own account
   // wins when two accounts share the address. Only the message's own account
   // counts: mail another connected account sent here is a received message.
-  if (isSelfSent({ from: original.from }, sourceIdentities.map(i => i.email).filter(Boolean))) {
+  const selfSentAddresses = selfSentEmails ?? sourceIdentities.map(i => i.email).filter(Boolean);
+  if (isSelfSent({ from: original.from }, selfSentAddresses)) {
     const senderIdentityId = findDraftIdentityId(sourceIdentities, original.from?.[0]);
     if (senderIdentityId) return { kind: 'identity', identityId: senderIdentityId };
   }
@@ -487,6 +536,13 @@ export function pickAutoFrom({
   // like the own-identity match above.
   const deliveredIdentityId = findReplyIdentityId(sourceIdentities, { deliveredTo });
   if (deliveredIdentityId) return { kind: 'identity', identityId: deliveredIdentityId };
+
+  // In a shared mailbox (e.g. a Bcc'd message whose headers omit the group's
+  // address), default to the shared mailbox's identity when configured (#2194).
+  if (sharedMailboxEmail) {
+    const sharedIdentityId = findComposeIdentityId(sourceIdentities, sharedMailboxEmail);
+    if (sharedIdentityId) return { kind: 'identity', identityId: sharedIdentityId };
+  }
 
   // Nothing on the message's account matched, but it is not the active one:
   // still send from it - the identity on its login address, else its first -

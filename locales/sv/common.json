@@ -715,6 +715,7 @@
     "download": "Ladda ner",
     "download_all": "Ladda ner alla",
     "download_all_partial": "{count, plural, one {# bilaga utelämnades från ZIP-filen.} other {# bilagor utelämnades från ZIP-filen.}}",
+    "downloading": "Laddar ner...",
     "from": "Från",
     "to": "Till",
     "cc": "Kopia",
@@ -1184,7 +1185,16 @@
     "delete_conversation_forever_title": "Ta bort den här konversationen permanent?",
     "delete_conversation_forever_message": "{count, plural, one {Det går inte att få tillbaka dess meddelande.} other {Det går inte att få tillbaka dess # meddelanden.}}",
     "delete_mixed_message": "{forever, plural, one {# meddelande tas bort permanent} other {# meddelanden tas bort permanent}}, {trash, plural, other {# flyttas till papperskorgen}}.",
-    "leave_line": "{count, plural, one {Det lämnar {folder} och stannar i sin andra mapp.} other {# meddelanden lämnar {folder} och stannar i sina andra mappar.}}"
+    "leave_line": "{count, plural, one {Det lämnar {folder} och stannar i sin andra mapp.} other {# meddelanden lämnar {folder} och stannar i sina andra mappar.}}",
+    "leave_title": "Ta bort från {folder}?",
+    "remove": "Ta bort",
+    "delete_conversations_title": "{count, plural, one {Ta bort den här konversationen?} other {Ta bort # konversationer?}}",
+    "delete_conversations_message": "{count, plural, one {Dess meddelanden flyttas till papperskorgen.} other {Deras meddelanden flyttas till papperskorgen.}}",
+    "delete_conversations_confirm_message": "Är du säker på att du vill ta bort {count, plural, one {1 konversation} other {# konversationer}}?",
+    "delete_conversations_forever_title": "{count, plural, one {Ta bort den här konversationen permanent?} other {Ta bort de här # konversationerna permanent?}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {# meddelande tas bort permanent} other {# meddelanden tas bort permanent}}, {leave, plural, one {# lämnar {folder} och stannar i sin andra mapp} other {# lämnar {folder} och stannar i sina andra mappar}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {# meddelande flyttas till papperskorgen} other {# meddelanden flyttas till papperskorgen}}, {leave, plural, one {# lämnar {folder} och stannar i sin andra mapp} other {# lämnar {folder} och stannar i sina andra mappar}}.",
+    "delete_mixed_all": "{forever, plural, one {# meddelande tas bort permanent} other {# meddelanden tas bort permanent}}, {trash, plural, other {# till papperskorgen}}, {leave, plural, one {# lämnar {folder} och stannar i sin andra mapp} other {# lämnar {folder} och stannar i sina andra mappar}}."
   },
   "external_mail": {
     "sender_label": "Extern",
@@ -1631,6 +1641,7 @@
     "row_only_drafts": "{count, plural, one {Inte ändrat: det här är ett utkast. Öppna Utkast för att ändra det.} other {Inte ändrade: det här är utkast. Öppna Utkast för att ändra dem.}}",
     "archive_own_copies": "{count, plural, one {Inte arkiverat: du skickade meddelandet själv, så det stannar i Skickat.} other {Inte arkiverade: du skickade meddelandena själv, så de stannar i Skickat.}}",
     "left_folder": "{count, plural, one {Borttaget från {folder}. Det stannar i sin andra mapp.} other {# borttagna från {folder}. De stannar i sina andra mappar.}}",
+    "plugin_stopped_action": "Ett tillägg stoppade detta.",
     "error_loading": "Det gick inte att läsa in e-postmeddelandena",
     "new_email": "Nytt e-postmeddelande",
     "new_email_from": "Från {sender}",
@@ -1682,7 +1693,10 @@
     "emails_marked_unread": "{count, plural, one {# e-postmeddelande markerat som oläst} other {# e-postmeddelanden markerade som olästa}}",
     "tag_removed": "Etiketten togs bort",
     "tag_removed_count": "{count, plural, one {Etiketten togs bort från # e-postmeddelande} other {Etiketten togs bort från # e-postmeddelanden}}",
-    "new_mail_count": "{count, plural, one {# nytt meddelande} other {# nya meddelanden}}"
+    "new_mail_count": "{count, plural, one {# nytt meddelande} other {# nya meddelanden}}",
+    "deleted_mixed_forever_leave": "{forever, plural, one {# meddelande borttaget permanent} other {# meddelanden borttagna permanent}}, {leave, plural, other {# borttagna från {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# meddelande flyttat till papperskorgen} other {# meddelanden flyttade till papperskorgen}}, {leave, plural, other {# borttagna från {folder}}}",
+    "deleted_mixed_all": "{forever, plural, one {# meddelande borttaget permanent} other {# meddelanden borttagna permanent}}, {trash, plural, other {# till papperskorgen}}, {leave, plural, other {# borttagna från {folder}}}"
   },
   "org_notice": {
     "label": "Meddelande",
@@ -1977,7 +1991,7 @@
       },
       "sidebar_account_switcher": {
         "label": "Kontoväxlare högst upp i sidofältet"
-      },
+      },
       "show_rail_account_list": {
         "label": "Visa kontots avatarer i navigeringsraden",
         "description": "Visa enskilda kontocirklar längst ner i navigeringsraden för snabbt byte, med en utloggningsknapp nedanför."
@@ -2563,6 +2577,14 @@
         "label": "Dölj infogade bilder från bilagor",
         "description": "Bilder som är inbäddade i meddelandetexten listas inte som separata bilagor"
       },
+      "attachment_actions": {
+        "label": "Knappar på bilagor",
+        "description": "Välj vilka knappar en bilaga ovanför meddelandet visar. Ett klick på bilagan öppnar den fortfarande",
+        "download": "Ladda ned",
+        "save_to_files": "Spara i Filer",
+        "rename": "Byt namn",
+        "copy_as_file": "Kopiera som fil"
+      },
       "attachment_image_previews": {
         "label": "Visa bildförhandsgranskningar bland bilagor",
         "description": "Visa bildbilagor som miniatyrkort i stället för allmänna filikoner"
@@ -2952,6 +2974,8 @@
         "label": "Svara automatiskt",
         "description": "Skicka ett automatiskt svar till personer som e-postar dig",
         "active": "Aktiv",
+        "scheduled": "Schemalagd",
+        "expired": "Utgången",
         "inactive": "Inaktiv"
       },
       "date_range": {

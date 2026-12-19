@@ -349,8 +349,17 @@ describe('MvListToolbar delete prompt', () => {
     expect(screen.queryByText('remove_questions.delete_confirm_title')).toBeNull();
   });
 
-  it('asks first with the prompt on', async () => {
-    useSettingsStore.setState({ confirmBulkDelete: true, permanentlyDeleteJunk: false } as never);
+  it('asks first with the prompt on (conversations mode counts conversations, #2174)', async () => {
+    useSettingsStore.setState({ confirmBulkDelete: true, permanentlyDeleteJunk: false, disableThreading: false } as never);
+    select(mailbox('inbox', 'Inbox', 'inbox'));
+    deleteSelection();
+
+    expect(await screen.findByText('remove_questions.delete_conversations_title')).toBeInTheDocument();
+    expect(batchDelete).not.toHaveBeenCalled();
+  });
+
+  it('asks about emails when threading is disabled', async () => {
+    useSettingsStore.setState({ confirmBulkDelete: true, permanentlyDeleteJunk: false, disableThreading: true } as never);
     select(mailbox('inbox', 'Inbox', 'inbox'));
     deleteSelection();
 
@@ -362,12 +371,12 @@ describe('MvListToolbar delete prompt', () => {
     ['in the bin', mailbox('trash', 'Trash', 'trash'), false],
     ['in spam when spam is deleted for good', mailbox('junk', 'Junk', 'junk'), true],
   ])('still asks before deleting for good %s', async (_where, folder, permanentlyDeleteJunk) => {
-    useSettingsStore.setState({ confirmBulkDelete: false, permanentlyDeleteJunk } as never);
+    useSettingsStore.setState({ confirmBulkDelete: false, permanentlyDeleteJunk, disableThreading: false } as never);
     select(folder);
     deleteSelection();
 
-    // A selection: "Delete these emails permanently?", not the one-message title.
-    expect(await screen.findByText('remove_questions.delete_forever_batch_title')).toBeInTheDocument();
+    // A multi-conversation selection in conversation mode asks about conversations (#2174).
+    expect(await screen.findByText('remove_questions.delete_conversations_forever_title')).toBeInTheDocument();
     expect(batchDelete).not.toHaveBeenCalled();
   });
 });

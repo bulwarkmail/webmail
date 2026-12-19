@@ -9,9 +9,10 @@ import type { Email, Identity, Mailbox, SendEmailResult } from "@/lib/jmap/types
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { MailDeepLink } from "@/lib/deep-links";
 import type { useConfirmDialog } from "@/hooks/use-confirm-dialog";
+import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
 import { readerLoginOf } from "@/components/mail/reader-login";
 import type { PlaceholderWords } from "@/lib/placeholder-check";
-import { heldSendKey, markOriginal, replyAnswer, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
+import { heldSendKey, markAnsweredByInReplyTo, markOriginal, replyAnswer, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
 import { planArchiveAfterReply } from "@/lib/archive-after-reply";
 import { keepUnsentQuickReply } from "@/lib/outgoing/unsent-quick-reply";
 import { cachedIdentitiesForAccount } from "@/hooks/use-pro-multi-account-identities";
@@ -29,6 +30,8 @@ import { checkProtection } from "@/lib/outgoing/data-protection";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
 import { automaticLabel, classifyOutgoing } from "@/lib/outgoing/classification";
 import { quickReplyEnvelope, saveQuickReplyDraft } from "@/lib/outgoing/quick-reply-envelope";
+import { resolveSharedMailboxEmail } from "@/lib/reply-identity";
+import { mailboxesInView } from "@/stores/email/routing";
 import { sendComposerMessage, type ComposerMessage } from "@/lib/outgoing/send-composer-message";
 import { discardSavedDraft } from "@/lib/compose/discard-saved-draft";
 import { computeReplyThreadingHeaders } from "@/lib/email-threading";
@@ -579,6 +582,7 @@ export function useOutgoingMail({
       });
       await settleReply(sendClient, result, async () => {
         if (originalEmailId && keyword) await markOriginal(client, originalEmailId, keyword, answeredSource, result);
+        else if (!originalEmailId && data.inReplyTo?.length) await markAnsweredByInReplyTo(sendClient, result, data.inReplyTo, data.localAccountId);
         await fileWithOriginal();
       }, archivePlan, composerState ? { kind: 'composer', state: composerState, sourceEmailId: originalEmailId } : undefined, answers);
       if (effectiveMode === 'reply' || effectiveMode === 'replyAll') {
@@ -631,9 +635,15 @@ export function useOutgoingMail({
     const saveClient = login ? loginClientOf(login) : client;
     if (!saveClient || !answered) return;
     const saveIdentities = !login || login === activeAccountId ? identities : (cachedIdentitiesForAccount(login) ?? []);
+    const emailStateNow = useEmailStore.getState();
+    const sharedEmail = resolveSharedMailboxEmail(mailboxesInView(emailStateNow), {
+      selectedMailbox: emailStateNow.selectedMailbox,
+      email: answered,
+    });
     return saveQuickReplyDraft({
       client: saveClient, email: answered, identities: saveIdentities, body, replyPrefix: t('email_composer.prefix.reply'),
       pluginIdentityId: extra?.identityId,
+      selfSentEmails: sharedEmail ? [sharedEmail] : undefined,
     });
   };
 
@@ -660,7 +670,17 @@ export function useOutgoingMail({
     // Quick reply follows the composer's addressing rules and sends from the
     // address the message was delivered to (lib/outgoing/quick-reply-envelope.ts),
     // or the one a plugin picked, which the box shows.
-    const { recipients, sendingIdentity, primaryIdentity } = quickReplyEnvelope(selectedEmail, identities, extra?.identityId);
+    const emailStateNow = useEmailStore.getState();
+    const sharedEmail = resolveSharedMailboxEmail(mailboxesInView(emailStateNow), {
+      selectedMailbox: emailStateNow.selectedMailbox,
+      email: selectedEmail,
+    });
+    const { recipients, sendingIdentity, primaryIdentity } = quickReplyEnvelope(
+      selectedEmail,
+      identities,
+      extra?.identityId,
+      sharedEmail ? [sharedEmail] : undefined,
+    );
     if (recipients.length === 0) {
       throw new Error("No sender email found");
     }
@@ -696,7 +716,8 @@ export function useOutgoingMail({
     // The same warnings, checks and finalisers as the composer's send
     // (lib/outgoing/send-pipeline.ts): a quick reply is no way around them.
     const settings = useSettingsStore.getState();
-    const askBeforeQuickReply = (question: QuickReplyQuestion) => {
+    const askBeforeQuickReply = async (question: QuickReplyQuestion) => {
+      if (!isFullCatalogReady()) await waitForFullCatalog();
       switch (question.kind) {
         case 'placeholders':
           return confirmDialog({
@@ -774,11 +795,14 @@ export function useOutgoingMail({
     if (sendDelaySeconds > 0) {
       if (!client.hasDelayedSend()) {
         // As in the composer: only a delay the user picked asks.
-        const confirmed = !useSettingsStore.getState().explicitSettings.includes('sendDelaySeconds') || await confirmDialog({
-          title: t('email_composer.send_delay_unsupported_title'),
-          message: t('email_composer.send_delay_unsupported_confirm'),
-          confirmText: t('email_composer.send'),
-        });
+        const confirmed = !useSettingsStore.getState().explicitSettings.includes('sendDelaySeconds') || await (async () => {
+          if (!isFullCatalogReady()) await waitForFullCatalog();
+          return confirmDialog({
+            title: t('email_composer.send_delay_unsupported_title'),
+            message: t('email_composer.send_delay_unsupported_confirm'),
+            confirmText: t('email_composer.send'),
+          });
+        })();
         if (!confirmed) return false;
       } else {
         delayedUntil = undoDelayUntil(sendDelaySeconds);
@@ -793,9 +817,12 @@ export function useOutgoingMail({
     }, {
       block: message => toast.error(message),
       inform: message => toast.info(message),
-      confirm: message => confirmDialog({
-        title: t('email_composer.send_confirm.title'), message, confirmText: t('email_composer.send'),
-      }),
+      confirm: async message => {
+        if (!isFullCatalogReady()) await waitForFullCatalog();
+        return confirmDialog({
+          title: t('email_composer.send_confirm.title'), message, confirmText: t('email_composer.send'),
+        });
+      },
     })) return false;
 
     // Send reply with just the body text

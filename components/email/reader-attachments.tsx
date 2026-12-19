@@ -14,6 +14,7 @@ import { formatFileSize } from "@/lib/file-size";
 import { noMediaSavingProps } from "@/lib/device-frame";
 import { ROW_ITEM_ATTR, ROW_MORE_ATTR, useFirstRowLimit } from "@/hooks/use-first-row-limit";
 import { toast } from "@/stores/toast-store";
+import type { AttachmentAction } from "@/stores/settings-state";
 import { attachmentIcon } from "./attachment-chips";
 
 export interface ReaderAttachmentItem {
@@ -90,6 +91,11 @@ interface ReaderAttachmentsProps<T extends ReaderAttachmentItem> {
    * without this component knowing about blobs or plugins.
    */
   renderItem?: (attachment: T, tile: (drag: AttachmentDragProps) => ReactNode) => ReactNode;
+  /**
+   * The buttons a tile shows (Settings > Reading > Attachments); all of them when left out.
+   * The right-click menu keeps every action.
+   */
+  actions?: readonly AttachmentAction[];
   className?: string;
 }
 
@@ -125,6 +131,7 @@ export function ReaderAttachments<T extends ReaderAttachmentItem>({
   onRename,
   pluginMenu,
   renderItem,
+  actions,
   className,
 }: ReaderAttachmentsProps<T>) {
   const t = useTranslations("email_viewer");
@@ -138,6 +145,7 @@ export function ReaderAttachments<T extends ReaderAttachmentItem>({
   const [desktopMenu, setDesktopMenu] = useState(false);
   useEffect(() => setDesktopMenu(isDesktopApp()), []);
   const menuTarget = menu.contextMenu.data;
+  const shows = (action: AttachmentAction) => !actions || actions.includes(action);
   // Opens nothing: no preview, and downloads are off.
   const locked = (attachment: T) => downloadsOff && !opensPreview(attachment);
   const openLabel = (attachment: T, name: string) =>
@@ -194,20 +202,20 @@ export function ReaderAttachments<T extends ReaderAttachmentItem>({
           {/* The less common actions wait for hover or focus, so a tile reads as one file with one download button.
               Until then they take no width, so the name gets the whole tile; they stay in the tab order and for screen readers. */}
           <div data-testid="attachment-more-actions" className={HOVER_ACTIONS}>
-            {onSaveToFiles && attachment.blobId && (
+            {onSaveToFiles && shows("saveToFiles") && attachment.blobId && (
               <IconButton label={t("save_to_files.title")} className="text-muted-foreground hover:text-foreground" onClick={() => onSaveToFiles(attachment)}>
                 <CloudUpload className="h-4 w-4" />
               </IconButton>
             )}
-            {!downloadsOff && onRename && (
+            {!downloadsOff && onRename && shows("rename") && (
               <IconButton label={tRename("rename_named", { name })} title={tRename("rename")} className="text-muted-foreground hover:text-foreground" onClick={() => onRename(attachment)}>
                 <CursorText className="h-4 w-4" />
               </IconButton>
             )}
             {pluginMenu?.(attachment)}
-            {!downloadsOff && drag.onCopyAsFile && <CopyAsFileButton copy={drag.onCopyAsFile} />}
+            {!downloadsOff && drag.onCopyAsFile && shows("copyAsFile") && <CopyAsFileButton copy={drag.onCopyAsFile} />}
           </div>
-          {!downloadsOff && (
+          {!downloadsOff && shows("download") && (
             <IconButton
               label={t("download_named", { name })}
               title={t("download")}

@@ -17,6 +17,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { resolveEmailBlobContext, resolveUnstampedEmailAccountId } from "@/stores/email/routing";
 import type { EmailBlobContext } from "@/stores/email/types";
 import { toast } from "@/stores/toast-store";
+import { isDownloadCancelled, withDownloadProgress } from "@/lib/attachments/download-progress";
 
 interface MailAttachmentsOptions {
   client: IJMAPClient | null;
@@ -70,6 +71,13 @@ export function useMailAttachments({
     return true;
   }, [wopiStatus]);
 
+  // A download with a progress toast and Cancel (lib/attachments/download-progress).
+  const downloadWithProgress = useCallback((blobClient: IJMAPClient, blobId: string, name: string, type?: string, accountId?: string) =>
+    withDownloadProgress(
+      { title: t("email_viewer.downloading"), name, cancel: t("common.cancel") },
+      (transfer) => blobClient.downloadBlob(blobId, name, type, accountId, transfer),
+    ), [t]);
+
   // Opening an attachment straight from a list row. Deliberately resolves
   // the blob source from that row's own email rather than the selected one:
   // in the unified inbox each row can belong to a different account, and
@@ -90,11 +98,15 @@ export function useMailAttachments({
       if ((mailAttachmentAction === 'preview' || downloadsOff) && openOfficeAttachment(
         blobClient, { blobId: attachment.blobId, name, type: attachment.type, size: attachment.size }, accountId, clientAccountId,
       )) return;
-      await blobClient.downloadBlob(attachment.blobId, name, attachment.type, accountId);
+      await downloadWithProgress(blobClient, attachment.blobId, name, attachment.type, accountId);
     } catch (error) {
+      if (isDownloadCancelled(error)) {
+        toast.info(t("files.download_canceled"));
+        return;
+      }
       console.error("Failed to open attachment from the list:", error);
     }
-  }, [resolveBlobSource, openOfficeAttachment]);
+  }, [resolveBlobSource, openOfficeAttachment, downloadWithProgress, t]);
 
   // Where a list row's attachment parts are fetched from: the same routing
   // the viewer uses to open that row (source stamps first, then the account
@@ -155,8 +167,12 @@ export function useMailAttachments({
         blobClient, { blobId, name, type }, accountId, clientAccountId,
       )) return;
 
-      await blobClient.downloadBlob(blobId, name, type, accountId);
+      await downloadWithProgress(blobClient, blobId, name, type, accountId);
     } catch (error) {
+      if (isDownloadCancelled(error)) {
+        toast.info(t("files.download_canceled"));
+        return;
+      }
       console.error("Failed to download attachment:", error);
       toast.error(t("files.download_error"));
     }
@@ -169,8 +185,17 @@ export function useMailAttachments({
     const c = previewAttachment?.client;
     if (!c || !previewAttachment) return;
 
-    await c.downloadBlob(previewAttachment.blobId, previewAttachment.name, previewAttachment.type, previewAttachment.accountId);
-  }, [previewAttachment]);
+    try {
+      await downloadWithProgress(c, previewAttachment.blobId, previewAttachment.name, previewAttachment.type, previewAttachment.accountId);
+    } catch (error) {
+      if (isDownloadCancelled(error)) {
+        toast.info(t("files.download_canceled"));
+        return;
+      }
+      console.error("Failed to download attachment:", error);
+      toast.error(t("files.download_error"));
+    }
+  }, [previewAttachment, downloadWithProgress, t]);
 
   const getPreviewAttachmentContent = useCallback(async () => {
     const c = previewAttachment?.client;

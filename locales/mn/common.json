@@ -715,6 +715,7 @@
     "download": "Татаж авах",
     "download_all": "Бүгдийг нь татаж авах",
     "download_all_partial": "ZIP файлд {count} хавсралт ороогүй.",
+    "downloading": "Татаж байна...",
     "from": "",
     "to": "Хэнд",
     "cc": "Хуулбар",
@@ -1184,7 +1185,16 @@
     "delete_conversation_forever_title": "Энэ харилцан яриаг бүрмөсөн устгах уу?",
     "delete_conversation_forever_message": "{count, plural, other {Түүний # мессежийг буцааж авах боломжгүй.}}",
     "delete_mixed_message": "{forever, plural, other {# мессеж бүрмөсөн устгагдана}}, {trash, plural, other {# нь хогийн сав руу шилжинэ}}.",
-    "leave_line": "{count, plural, other {# захидал {folder}-аас гарч, өөр хавтсандаа үлдэнэ.}}"
+    "leave_line": "{count, plural, other {# захидал {folder}-аас гарч, өөр хавтсандаа үлдэнэ.}}",
+    "leave_title": "{folder}-с хасах уу?",
+    "remove": "Хасах",
+    "delete_conversations_title": "{count, plural, one {Энэ харилцан яриаг устгах уу?} other {# харилцан яриаг устгах уу?}}",
+    "delete_conversations_message": "{count, plural, one {Үүний зурвасууд хогийн сав руу зөөгдөнө.} other {Тэдгээрийн зурвасууд хогийн сав руу зөөгдөнө.}}",
+    "delete_conversations_confirm_message": "Та {count, plural, one {1 харилцан яриа} other {# харилцан яриа}} устгахдаа итгэлтэй байна уу?",
+    "delete_conversations_forever_title": "{count, plural, one {Энэ харилцан яриаг бүрмөсөн устгах уу?} other {Эдгээр # харилцан яриаг бүрмөсөн устгах уу?}}",
+    "delete_mixed_forever_leave": "{forever, plural, other {# зурвас бүрмөсөн устгагдана}}, {leave, plural, other {# нь {folder}-с хасагдаж бусад хавтсандаа үлдэнэ}}.",
+    "delete_mixed_trash_leave": "{trash, plural, other {# зурвас хогийн сав руу зөөгдөнө}}, {leave, plural, other {# нь {folder}-с хасагдаж бусад хавтсандаа үлдэнэ}}.",
+    "delete_mixed_all": "{forever, plural, other {# зурвас бүрмөсөн устгагдана}}, {trash, plural, other {# хогийн сав руу зөөгдөнө}}, {leave, plural, other {# нь {folder}-с хасагдаж бусад хавтсандаа үлдэнэ}}."
   },
   "external_mail": {
     "sender_label": "Гадаад",
@@ -1393,8 +1403,13 @@
       "back": "Засварлах руу буцах"
     },
     "placeholder_words": {
-      "before": ["таны", "чиний"],
-      "after": ["оруулна уу"],
+      "before": [
+        "таны",
+        "чиний"
+      ],
+      "after": [
+        "оруулна уу"
+      ],
       "unfinished": []
     },
     "schedule_send": "Хуваарь илгээх",
@@ -1616,6 +1631,7 @@
     "row_only_drafts": "{count, plural, other {Өөрчлөгдсөнгүй: эдгээр нь ноорог. Өөрчлөхийн тулд Ноорог хавтсыг нээнэ үү.}}",
     "archive_own_copies": "{count, plural, other {Архивлагдсангүй: эдгээрийг та өөрөө илгээсэн тул Илгээсэн хавтсанд үлдэнэ.}}",
     "left_folder": "{count, plural, other {{folder}-аас #-ийг хаслаа. Өөр хавтсандаа үлдэнэ.}}",
+    "plugin_stopped_action": "Нэмэлт өргөтгөл энэ үйлдлийг зогсоолоо.",
     "error_loading": "Имэйл ачаалж чадсангүй",
     "new_email": "Шинэ имэйл",
     "new_email_from": "{sender}",
@@ -1667,7 +1683,10 @@
     "emails_marked_unread": "{count, plural, other {# имэйлийг уншаагүй гэж тэмдэглэлээ}}",
     "tag_removed": "Хаяг хасагдлаа",
     "tag_removed_count": "{count, plural, other {# имэйлээс хаяг хасагдлаа}}",
-    "new_mail_count": "{count, plural, other {# шинэ зурвас}}"
+    "new_mail_count": "{count, plural, other {# шинэ зурвас}}",
+    "deleted_mixed_forever_leave": "{forever, plural, other {# зурвас бүрмөсөн устгагдлаа}}, {leave, plural, other {# {folder}-с хасагдлаа}}",
+    "deleted_mixed_trash_leave": "{trash, plural, other {# зурвас хогийн сав руу зөөгдлөө}}, {leave, plural, other {# {folder}-с хасагдлаа}}",
+    "deleted_mixed_all": "{forever, plural, other {# зурвас бүрмөсөн устгагдлаа}}, {trash, plural, other {# хогийн сав руу зөөгдлөө}}, {leave, plural, other {# {folder}-с хасагдлаа}}"
   },
   "org_notice": {
     "label": "Мэдэгдэл",
@@ -1962,7 +1981,7 @@
       },
       "sidebar_account_switcher": {
         "label": "Хажуугийн самбарын дээд талд бүртгэл солигч"
-      },
+      },
       "show_rail_account_list": {
         "label": "Навигацийн төмөр зам дээр дансны аватаруудыг харуулах",
         "description": "Хурдан сэлгэхийн тулд навигацийн төмөр замын доод хэсэгт бүртгэлээс гарах товчийг ашиглан хувийн дансны хүрээг харуул."
@@ -2162,17 +2181,17 @@
         "error_teardown": "Энэ хөтөч дээр push унтарсан ч шуудангийн сервер эсвэл релейд холбогдож чадсангүй. Мэдэгдэл хэдэн өдрийн турш ирсээр байж магадгүй. Эртхэн зогсоохын тулд онлайн болсныхоо дараа нарийвчилсан тохиргоог асааж, Бүртгэлтэй төхөөрөмжүүд хэсгээс энэ төхөөрөмжийг цуцална уу."
       },
       "push_all": {
-          "title": "All accounts",
-          "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-          "select_all": "Select every connected account",
-          "state_on": "notifications on",
-          "state_off": "notifications off",
-          "enable_selected": "Enable for selected",
-          "disable_selected": "Disable for selected",
-          "result_enabled": "Notifications enabled for {count} accounts.",
-          "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
-          "result_disabled": "Notifications disabled for {count} accounts."
-        },
+        "title": "All accounts",
+        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
+        "select_all": "Select every connected account",
+        "state_on": "notifications on",
+        "state_off": "notifications off",
+        "enable_selected": "Enable for selected",
+        "disable_selected": "Disable for selected",
+        "result_enabled": "Notifications enabled for {count} accounts.",
+        "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
+        "result_disabled": "Notifications disabled for {count} accounts."
+      },
       "sound_selection": {
         "title": "Дуу",
         "description": "Мэдэгдэл авахын тулд ямар дууг тоглуулахаа сонгоно уу",
@@ -2252,14 +2271,14 @@
         "unread_first": "Уншаагүйг эхэнд"
       },
       "unread_section_size": {
-        "label": "Харуулах уншаагүй захидал",
-        "description": "\"Уншаагүйг эхэнд\" хэсэгт хамгийн сүүлийн хэдэн уншаагүй захидлыг харуулах",
         "5": "5 захидал",
         "10": "10 захидал",
         "15": "15 захидал",
         "20": "20 захидал",
         "25": "25 захидал",
-        "50": "50 захидал"
+        "50": "50 захидал",
+        "label": "Харуулах уншаагүй захидал",
+        "description": "\"Уншаагүйг эхэнд\" хэсэгт хамгийн сүүлийн хэдэн уншаагүй захидлыг харуулах"
       },
       "clear_search_on_folder_change": {
         "label": "Хавтас солих үед хайлтыг арилгах",
@@ -2547,6 +2566,14 @@
       "hide_inline_image_attachments": {
         "label": "Хавсралтаас дотортой зургийг нуух",
         "description": "Зурвасны үндсэн хэсэгт оруулсан зургуудыг тусад нь хавсралт хэлбэрээр оруулаагүй болно"
+      },
+      "attachment_actions": {
+        "label": "Хавсралтын товчлуурууд",
+        "description": "Захидлын дээрх хавсралт ямар товчлуур харуулахыг сонгоно уу. Хавсралт дээр дарахад нээгдсээр байна",
+        "download": "Татах",
+        "save_to_files": "Файлд хадгалах",
+        "rename": "Нэр өөрчлөх",
+        "copy_as_file": "Файлаар хуулах"
       },
       "attachment_image_previews": {
         "label": "Хавсралтаас зургийн урьдчилан харахыг харуулах",
@@ -2937,6 +2964,8 @@
         "label": "Автоматаар хариулах",
         "description": "Тан руу имэйл илгээсэн хүмүүст автоматаар хариу илгээх",
         "active": "Идэвхтэй",
+        "scheduled": "Төлөвлөсөн",
+        "expired": "Хугацаа дууссан",
         "inactive": "Идэвхгүй"
       },
       "date_range": {
@@ -4295,7 +4324,7 @@
       "manage": "Дүрмүүдийг удирдах",
       "senders_count": "{count, plural, one {# илгээгч} other {# илгээгч}}",
       "cross_account": "Нэг бүртгэлийн захиануудыг сонгоно уу",
-      "opaque_hint": "Таны шүүлтүүрийг гараар засварласан байна. Шүүлтүүрийн тохиргоог нээнэ үү",
+      "opaque_hint": "Таны шүүлтүүрийг гараар засварласан байна. Шүүлтүүрийн тохиргоог нээнэ үү",
       "loading": "Дүрмүүдийг ачаалж байна…",
       "load_failed": "Дүрмүүдийг ачаалж чадсангүй",
       "none": "Одоогоор дүрэм алга",

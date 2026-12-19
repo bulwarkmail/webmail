@@ -12,7 +12,7 @@ import { canDragNativeFiles, forgetDragBlob, keepDragBlob, keptDragBlob, startNa
 import { canExport } from "@/lib/device-policy";
 import { DEFAULT_EMAIL_TEMPLATE, emailExportFilename, type EmailFilenameOptions } from "@/lib/download-filename";
 import { useUIStore } from "@/stores/ui-store";
-import { isDragOutSupported } from "./use-attachment-drag";
+import { HOVER_PREFETCH_MAX_BYTES, isDragOutSupported } from "./use-attachment-drag";
 
 export type FileEntry = {
   key: string;
@@ -141,7 +141,9 @@ export function useConversationDrag(email: Email | null, source: EmailBlobContex
   if (!enabled || !email) return undefined;
   return {
     draggable: true,
-    onPointerEnter: () => prefetchSingle(email),
+    onPointerEnter: () => {
+      if ((email.size ?? 0) <= HOVER_PREFETCH_MAX_BYTES) prefetchSingle(email);
+    },
     onDragStart: (e: DragEvent<HTMLElement>) => {
       e.dataTransfer.effectAllowed = "copy";
       if (!dragSingle(e, email)) e.preventDefault();

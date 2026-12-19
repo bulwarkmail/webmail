@@ -1,5 +1,5 @@
 import { AuthenticationResults } from './jmap/types';
-import { parseUnsubscribeUrls } from './validation';
+import { parseUnsubscribeMailto, parseUnsubscribeUrls } from './validation';
 import { toAsciiDomain } from './idn';
 import { trustedAuthservIds } from './trusted-authserv';
 
@@ -350,6 +350,42 @@ export function authenticationResultsOnReceipt(
     .map((header) => header.value);
   const receipt = headers.slice(index + 1).find((header) => header.name.toLowerCase() === 'received')?.value;
   return resultsOnReceipt(above, headers[index].value, trusted, receipt);
+}
+
+/**
+ * Whether a Received line records the receiving server itself taking the
+ * message in from outside: Stalwart's own SMTP/LMTP receipt line, or a server
+ * in the trusted list (TRUSTED_AUTHSERV_IDS), never an authenticated
+ * submission.
+ */
+function receivingServerReceipt(received: string, trusted: ReadonlySet<string>): boolean {
+  if (SUBMISSION_PROTOCOL_RE.test(received)) return false;
+  return stalwartReceivedHost(received) !== undefined || trustedReceipt(received, trusted);
+}
+
+/**
+ * The value of the topmost `headerName` header when the receiving server wrote
+ * it on delivery, or undefined (#2144). Unlike Authentication-Results, spam
+ * headers carry no server hostname, so only their position separates them from
+ * headers the sender added: the topmost occurrence must sit above the
+ * message's topmost Received line, and that Received line must be the
+ * receiving server's own receipt from outside (Stalwart or a server in
+ * TRUSTED_AUTHSERV_IDS, not an authenticated submission). Takes the headers in
+ * message order.
+ */
+export function spamHeaderOnReceipt(
+  headers: readonly { name: string; value: string }[],
+  headerName: string,
+  trusted: readonly string[] = trustedAuthservIds(),
+): string | undefined {
+  const target = headerName.toLowerCase();
+  const index = headers.findIndex((header) => header?.name?.toLowerCase() === target);
+  if (index < 0) return undefined;
+  const receivedIndex = headers.findIndex((header) => header?.name?.toLowerCase() === 'received');
+  if (receivedIndex < 0 || index > receivedIndex) return undefined;
+  const receipt = headers[receivedIndex]?.value;
+  if (!receipt || !receivingServerReceipt(receipt, new Set(trusted))) return undefined;
+  return headers[index]?.value || undefined;
 }
 
 /**
@@ -817,12 +853,26 @@ export function extractListHeaders(headers: Record<string, string | string[]>): 
       : headers['List-Id'];
   }
 
-  if (headers['List-Unsubscribe']) {
-    const unsub = Array.isArray(headers['List-Unsubscribe'])
-      ? headers['List-Unsubscribe'][0]
-      : headers['List-Unsubscribe'];
+  const firstHeader = (name: string) => {
+    const key = Object.keys(headers).find(k => k.toLowerCase() === name);
+    if (!key) return;
+    const value = headers[key];
+    return Array.isArray(value) ? value[0] : value;
+  };
 
+  const unsub = firstHeader('list-unsubscribe');
+  if (unsub) {
     const parsed = parseUnsubscribeUrls(unsub);
+    // Opening an RFC 8058 endpoint issues a GET, which some senders reject.
+    // Prefer the existing confirmed email flow when the sender offers both.
+    if (
+      parsed.http?.startsWith('https://') &&
+      parsed.mailto &&
+      firstHeader('list-unsubscribe-post')?.trim() === 'List-Unsubscribe=One-Click' &&
+      parseUnsubscribeMailto(parsed.mailto)
+    ) {
+      parsed.preferred = 'mailto';
+    }
     if (parsed.preferred) {
       result.listUnsubscribe = parsed;
     }

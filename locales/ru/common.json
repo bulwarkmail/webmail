@@ -715,6 +715,7 @@
     "download": "Скачать",
     "download_all": "Скачать все",
     "download_all_partial": "{count, plural, one {# вложение не включено в ZIP-архив.} few {# вложения не включены в ZIP-архив.} many {# вложений не включены в ZIP-архив.} other {# вложения не включены в ZIP-архив.}}",
+    "downloading": "Скачивание...",
     "from": "От",
     "to": "Кому",
     "cc": "Копия",
@@ -1184,7 +1185,16 @@
     "delete_conversation_forever_title": "Удалить эту переписку навсегда?",
     "delete_conversation_forever_message": "{count, plural, one {Вернуть её # письмо будет нельзя.} few {Вернуть её # письма будет нельзя.} many {Вернуть её # писем будет нельзя.} other {Вернуть её # письма будет нельзя.}}",
     "delete_mixed_message": "{forever, plural, one {# письмо будет удалено навсегда} few {# письма будут удалены навсегда} many {# писем будут удалены навсегда} other {# письма будут удалены навсегда}}, {trash, plural, one {# будет перемещено в корзину} few {# будут перемещены в корзину} many {# будут перемещены в корзину} other {# будут перемещены в корзину}}.",
-    "leave_line": "{count, plural, one {Оно уйдёт из папки «{folder}» и останется в другой папке.} few {# письма уйдут из папки «{folder}» и останутся в других папках.} many {# писем уйдут из папки «{folder}» и останутся в других папках.} other {# письма уйдут из папки «{folder}» и останутся в других папках.}}"
+    "leave_line": "{count, plural, one {Оно уйдёт из папки «{folder}» и останется в другой папке.} few {# письма уйдут из папки «{folder}» и останутся в других папках.} many {# писем уйдут из папки «{folder}» и останутся в других папках.} other {# письма уйдут из папки «{folder}» и останутся в других папках.}}",
+    "leave_title": "Убрать из «{folder}»?",
+    "remove": "Убрать",
+    "delete_conversations_title": "{count, plural, one {Удалить эту цепочку?} other {Удалить # цепочек?}}",
+    "delete_conversations_message": "{count, plural, one {Её письма переместятся в корзину.} other {Их письма переместятся в корзину.}}",
+    "delete_conversations_confirm_message": "Вы уверены, что хотите удалить {count, plural, one {1 цепочку} other {# цепочек}}?",
+    "delete_conversations_forever_title": "{count, plural, one {Удалить эту цепочку навсегда?} other {Удалить эти # цепочек навсегда?}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {# письмо будет удалено навсегда} other {# писем будет удалено навсегда}}, {leave, plural, one {# будет убрано из «{folder}» и останется в другой папке} other {# будут убраны из «{folder}» и останутся в других папках}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {# письмо переместится в корзину} other {# писем переместятся в корзину}}, {leave, plural, one {# будет убрано из «{folder}» и останется в другой папке} other {# будут убраны из «{folder}» и останутся в других папках}}.",
+    "delete_mixed_all": "{forever, plural, one {# письмо будет удалено навсегда} other {# писем будет удалено навсегда}}, {trash, plural, other {# в корзину}}, {leave, plural, one {# будет убрано из «{folder}» и останется в другой папке} other {# будут убраны из «{folder}» и останутся в других папках}}."
   },
   "external_mail": {
     "sender_label": "Внешнее",
@@ -1390,7 +1400,20 @@
       "back": "Вернуться к редактированию"
     },
     "placeholder_words": {
-      "before": ["ваше", "ваш", "ваша", "ваши", "твоё", "твое", "твой", "твоя", "вставьте", "укажите", "введите", "добавьте"],
+      "before": [
+        "ваше",
+        "ваш",
+        "ваша",
+        "ваши",
+        "твоё",
+        "твое",
+        "твой",
+        "твоя",
+        "вставьте",
+        "укажите",
+        "введите",
+        "добавьте"
+      ],
       "after": [],
       "unfinished": []
     },
@@ -1616,6 +1639,7 @@
     "row_only_drafts": "{count, plural, one {Без изменений: это черновик. Откройте Черновики, чтобы изменить его.} few {Без изменений: это черновики. Откройте Черновики, чтобы изменить их.} many {Без изменений: это черновики. Откройте Черновики, чтобы изменить их.} other {Без изменений: это черновики. Откройте Черновики, чтобы изменить их.}}",
     "archive_own_copies": "{count, plural, one {Не заархивировано: это письмо отправили вы, оно остаётся в Отправленных.} few {Не заархивированы: эти письма отправили вы, они остаются в Отправленных.} many {Не заархивированы: эти письма отправили вы, они остаются в Отправленных.} other {Не заархивированы: эти письма отправили вы, они остаются в Отправленных.}}",
     "left_folder": "{count, plural, one {Убрано из папки «{folder}». Оно осталось в другой папке.} few {# убраны из папки «{folder}». Они остались в других папках.} many {# убраны из папки «{folder}». Они остались в других папках.} other {# убраны из папки «{folder}». Они остались в других папках.}}",
+    "plugin_stopped_action": "Плагин остановил это действие.",
     "error_loading": "Не удалось загрузить письма",
     "new_email": "Новое письмо",
     "new_email_from": "От {sender}",
@@ -1667,7 +1691,10 @@
     "emails_marked_unread": "{count, plural, one {# письмо отмечено непрочитанным} few {# письма отмечены непрочитанными} many {# писем отмечено непрочитанными} other {# письма отмечено непрочитанными}}",
     "tag_removed": "Тег снят",
     "tag_removed_count": "{count, plural, one {Тег снят с # письма} few {Тег снят с # писем} many {Тег снят с # писем} other {Тег снят с # письма}}",
-    "new_mail_count": "{count, plural, one {# новое сообщение} few {# новых сообщения} many {# новых сообщений} other {# новых сообщения}}"
+    "new_mail_count": "{count, plural, one {# новое сообщение} few {# новых сообщения} many {# новых сообщений} other {# новых сообщения}}",
+    "deleted_mixed_forever_leave": "{forever, plural, one {# письмо удалено навсегда} other {# писем удалено навсегда}}, {leave, plural, other {# убрано из «{folder}»}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# письмо перемещено в корзину} other {# писем перемещено в корзину}}, {leave, plural, other {# убрано из «{folder}»}}",
+    "deleted_mixed_all": "{forever, plural, one {# письмо удалено навсегда} other {# писем удалено навсегда}}, {trash, plural, other {# в корзину}}, {leave, plural, other {# убрано из «{folder}»}}"
   },
   "org_notice": {
     "label": "Объявление",
@@ -1959,7 +1986,7 @@
       },
       "sidebar_account_switcher": {
         "label": "Переключатель аккаунтов вверху боковой панели"
-      },
+      },
       "show_rail_account_list": {
         "label": "Показать аватары аккаунтов на панели навигации",
         "description": "Отображать отдельные круги аккаунтов в нижней части панели навигации для быстрого переключения, с кнопкой выхода ниже."
@@ -2113,17 +2140,17 @@
         "relax": "Релакс"
       },
       "push_all": {
-          "title": "All accounts",
-          "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-          "select_all": "Select every connected account",
-          "state_on": "notifications on",
-          "state_off": "notifications off",
-          "enable_selected": "Enable for selected",
-          "disable_selected": "Disable for selected",
-          "result_enabled": "Notifications enabled for {count} accounts.",
-          "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
-          "result_disabled": "Notifications disabled for {count} accounts."
-        },
+        "title": "All accounts",
+        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
+        "select_all": "Select every connected account",
+        "state_on": "notifications on",
+        "state_off": "notifications off",
+        "enable_selected": "Enable for selected",
+        "disable_selected": "Disable for selected",
+        "result_enabled": "Notifications enabled for {count} accounts.",
+        "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
+        "result_disabled": "Notifications disabled for {count} accounts."
+      },
       "sound_selection": {
         "title": "Звук",
         "description": "Выберите звук для уведомлений",
@@ -2249,14 +2276,14 @@
         "unread_first": "Сначала непрочитанные"
       },
       "unread_section_size": {
-        "label": "Число непрочитанных в разделе",
-        "description": "Сколько последних непрочитанных писем показывает раздел «Сначала непрочитанные»",
         "5": "5 писем",
         "10": "10 писем",
         "15": "15 писем",
         "20": "20 писем",
         "25": "25 писем",
-        "50": "50 писем"
+        "50": "50 писем",
+        "label": "Число непрочитанных в разделе",
+        "description": "Сколько последних непрочитанных писем показывает раздел «Сначала непрочитанные»"
       },
       "clear_search_on_folder_change": {
         "label": "Очищать поиск при переходе между папками",
@@ -2544,6 +2571,14 @@
       "hide_inline_image_attachments": {
         "label": "Скрывать встроенные изображения из вложений",
         "description": "Изображения, встроенные в тело сообщения, не отображаются как отдельные вложения"
+      },
+      "attachment_actions": {
+        "label": "Кнопки вложений",
+        "description": "Выберите, какие кнопки показывает вложение над письмом. Щелчок по вложению по-прежнему открывает его",
+        "download": "Скачать",
+        "save_to_files": "Сохранить в Файлы",
+        "rename": "Переименовать",
+        "copy_as_file": "Копировать как файл"
       },
       "attachment_image_previews": {
         "label": "Показывать миниатюры изображений во вложениях",
@@ -2930,6 +2965,8 @@
         "label": "Отвечать автоматически",
         "description": "Отправлять автоматический ответ на входящие письма",
         "active": "Активен",
+        "scheduled": "Запланирован",
+        "expired": "Истёк",
         "inactive": "Неактивен"
       },
       "date_range": {
@@ -4295,7 +4332,7 @@
       "manage": "Управление правилами",
       "senders_count": "{count, plural, one {# отправителя} few {# отправителей} many {# отправителей} other {# отправителя}}",
       "cross_account": "Выберите письма из одной учётной записи",
-      "opaque_hint": "Ваши фильтры отредактированы вручную. Откройте настройки фильтров",
+      "opaque_hint": "Ваши фильтры отредактированы вручную. Откройте настройки фильтров",
       "loading": "Загрузка правил…",
       "load_failed": "Не удалось загрузить правила",
       "none": "Правил пока нет",

@@ -715,6 +715,7 @@
     "download": "Prenesi",
     "download_all": "Prenesi vse",
     "download_all_partial": "{count, plural, one {# priponka ni bila vključena v ZIP.} two {# priponki nista bili vključeni v ZIP.} few {# priponke niso bile vključene v ZIP.} other {# priponk ni bilo vključenih v ZIP.}}",
+    "downloading": "Prenašanje...",
     "from": "Od",
     "to": "Za",
     "cc": "Kp",
@@ -1184,7 +1185,16 @@
     "delete_conversation_forever_title": "Izbrišem ta pogovor za vedno?",
     "delete_conversation_forever_message": "{count, plural, one {Njegovega sporočila ne boste mogli dobiti nazaj.} two {Njegovih # sporočil ne boste mogli dobiti nazaj.} few {Njegovih # sporočil ne boste mogli dobiti nazaj.} other {Njegovih # sporočil ne boste mogli dobiti nazaj.}}",
     "delete_mixed_message": "{forever, plural, one {# sporočilo bo za vedno izbrisano} two {# sporočili bosta za vedno izbrisani} few {# sporočila bodo za vedno izbrisana} other {# sporočil bo za vedno izbrisanih}}, {trash, plural, one {# bo premaknjeno v koš} two {# bosta premaknjeni v koš} few {# bodo premaknjena v koš} other {# bo premaknjenih v koš}}.",
-    "leave_line": "{count, plural, one {Zapusti {folder} in ostane v drugi mapi.} two {# sporočili zapustita {folder} in ostaneta v drugih mapah.} few {# sporočila zapustijo {folder} in ostanejo v drugih mapah.} other {# sporočil zapusti {folder} in ostane v drugih mapah.}}"
+    "leave_line": "{count, plural, one {Zapusti {folder} in ostane v drugi mapi.} two {# sporočili zapustita {folder} in ostaneta v drugih mapah.} few {# sporočila zapustijo {folder} in ostanejo v drugih mapah.} other {# sporočil zapusti {folder} in ostane v drugih mapah.}}",
+    "leave_title": "Odstrani iz {folder}?",
+    "remove": "Odstrani",
+    "delete_conversations_title": "{count, plural, one {Izbrišem ta pogovor?} other {Izbrišem # pogovorov?}}",
+    "delete_conversations_message": "{count, plural, one {Njegova sporočila se premaknejo v smeti.} other {Njihova sporočila se premaknejo v smeti.}}",
+    "delete_conversations_confirm_message": "Ali ste prepričani, da želite izbrisati {count, plural, one {1 pogovor} other {# pogovorov}}?",
+    "delete_conversations_forever_title": "{count, plural, one {Trajno izbrišem ta pogovor?} other {Trajno izbrišem teh # pogovorov?}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {# sporočilo bo trajno izbrisano} other {# sporočil bo trajno izbrisanih}}, {leave, plural, one {# zapusti {folder} in ostane v drugi mapi} other {# zapustijo {folder} in ostanejo v drugih mapah}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {# sporočilo se premakne v smeti} other {# sporočil se premakne v smeti}}, {leave, plural, one {# zapusti {folder} in ostane v drugi mapi} other {# zapustijo {folder} in ostanejo v drugih mapah}}.",
+    "delete_mixed_all": "{forever, plural, one {# sporočilo bo trajno izbrisano} other {# sporočil bo trajno izbrisanih}}, {trash, plural, other {# v smeti}}, {leave, plural, one {# zapusti {folder} in ostane v drugi mapi} other {# zapustijo {folder} in ostanejo v drugih mapah}}."
   },
   "external_mail": {
     "sender_label": "Zunanje",
@@ -1630,6 +1640,7 @@
     "row_only_drafts": "{count, plural, one {Ni spremenjeno: to je osnutek. Odprite Osnutke, da ga spremenite.} two {Ni spremenjeno: to sta osnutka. Odprite Osnutke, da ju spremenite.} few {Ni spremenjeno: to so osnutki. Odprite Osnutke, da jih spremenite.} other {Ni spremenjeno: to so osnutki. Odprite Osnutke, da jih spremenite.}}",
     "archive_own_copies": "{count, plural, one {Ni arhivirano: to sporočilo ste poslali vi, ostane v Poslanih.} two {Ni arhivirano: ti sporočili ste poslali vi, ostaneta v Poslanih.} few {Ni arhivirano: ta sporočila ste poslali vi, ostanejo v Poslanih.} other {Ni arhivirano: ta sporočila ste poslali vi, ostanejo v Poslanih.}}",
     "left_folder": "{count, plural, one {Odstranjeno iz {folder}. Ostane v drugi mapi.} two {# odstranjeni iz {folder}. Ostaneta v drugih mapah.} few {# odstranjena iz {folder}. Ostanejo v drugih mapah.} other {# odstranjenih iz {folder}. Ostanejo v drugih mapah.}}",
+    "plugin_stopped_action": "Vtičnik je ustavil to dejanje.",
     "error_loading": "Nalaganje sporočil ni uspelo",
     "new_email": "Novo sporočilo",
     "new_email_from": "Od {sender}",
@@ -1681,7 +1692,10 @@
     "emails_marked_unread": "{count, plural, one {# sporočilo je označeno kot neprebrano} two {# sporočili sta označeni kot neprebrani} few {# sporočila so označena kot neprebrana} other {# sporočil je označenih kot neprebranih}}",
     "tag_removed": "Oznaka je odstranjena",
     "tag_removed_count": "{count, plural, one {Oznaka je odstranjena z # sporočila} two {Oznaka je odstranjena z dveh sporočil} few {Število sporočil, s katerih je odstranjena oznaka: #} other {Število sporočil, s katerih je odstranjena oznaka: #}}",
-    "new_mail_count": "{count, plural, one {# novo sporočilo} two {# novi sporočili} few {# nova sporočila} other {# novih sporočil}}"
+    "new_mail_count": "{count, plural, one {# novo sporočilo} two {# novi sporočili} few {# nova sporočila} other {# novih sporočil}}",
+    "deleted_mixed_forever_leave": "{forever, plural, one {# sporočilo trajno izbrisano} other {# sporočil trajno izbrisanih}}, {leave, plural, other {# odstranjeno iz {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# sporočilo premaknjeno v smeti} other {# sporočil premaknjenih v smeti}}, {leave, plural, other {# odstranjeno iz {folder}}}",
+    "deleted_mixed_all": "{forever, plural, one {# sporočilo trajno izbrisano} other {# sporočil trajno izbrisanih}}, {trash, plural, other {# v smeti}}, {leave, plural, other {# odstranjeno iz {folder}}}"
   },
   "org_notice": {
     "label": "Obvestilo",
@@ -2266,14 +2280,14 @@
         "unread_first": "Neprebrana najprej"
       },
       "unread_section_size": {
-        "label": "Prikazana neprebrana sporočila",
-        "description": "Koliko najnovejših neprebranih sporočil prikaže razdelek Neprebrana najprej",
         "5": "5 sporočil",
         "10": "10 sporočil",
         "15": "15 sporočil",
         "20": "20 sporočil",
         "25": "25 sporočil",
-        "50": "50 sporočil"
+        "50": "50 sporočil",
+        "label": "Prikazana neprebrana sporočila",
+        "description": "Koliko najnovejših neprebranih sporočil prikaže razdelek Neprebrana najprej"
       },
       "clear_search_on_folder_change": {
         "label": "Počisti iskanje ob menjavi mape",
@@ -2561,6 +2575,14 @@
       "hide_inline_image_attachments": {
         "label": "Skrij vstavljene slike med priponkami",
         "description": "Slike, vdelane v besedilo sporočila, niso navedene kot ločene priponke"
+      },
+      "attachment_actions": {
+        "label": "Gumbi prilog",
+        "description": "Izberite, katere gumbe prikaže priloga nad sporočilom. Klik na prilogo jo še vedno odpre",
+        "download": "Prenesi",
+        "save_to_files": "Shrani v Datoteke",
+        "rename": "Preimenuj",
+        "copy_as_file": "Kopiraj kot datoteko"
       },
       "attachment_image_previews": {
         "label": "Pokaži predoglede slik v priponkah",
@@ -2951,6 +2973,8 @@
         "label": "Samodejno odgovarjaj",
         "description": "Pošlji samodejni odgovor osebam, ki vam pišejo",
         "active": "Aktivno",
+        "scheduled": "Načrtovano",
+        "expired": "Poteklo",
         "inactive": "Neaktivno"
       },
       "date_range": {

@@ -45,6 +45,25 @@ import { toast } from "@/stores/toast-store";
 
 const NO_EMAILS: Email[] = [];
 
+/**
+ * Scrolls the visible reading pane by one page (85% of viewport height) for
+ * Space / Shift+Space (#2154). Skips hidden or inert panes kept mounted behind
+ * another Pro tab or collapsed mobile view.
+ */
+export function scrollVisibleReaderPane(direction: 1 | -1, root: ParentNode = document): boolean {
+  const panes = Array.from(root.querySelectorAll<HTMLElement>("[data-reader-scroll]"));
+  const pane = panes.find((el) => !el.closest('[hidden], [inert], [aria-hidden="true"]'));
+  if (!pane) return false;
+  const page = Math.max(100, Math.round((pane.clientHeight || 400) * 0.85));
+  const delta = page * direction;
+  if (typeof pane.scrollBy === "function") {
+    pane.scrollBy({ top: delta, behavior: "smooth" });
+  } else {
+    pane.scrollTop += delta;
+  }
+  return true;
+}
+
 /** The page's handlers defined after these keys; each is that render's. */
 interface LaterHandlers {
   handleEmailSelect: (email: Email, opts?: { cursor?: boolean }) => Promise<OpenEmailOutcome>;
@@ -191,6 +210,10 @@ export function useMailShortcuts({
       }
       void handleEmailSelect(activeEmails[nextIndex]);
     },
+    onPageMessage: (direction: 1 | -1) => {
+      if (!selectedEmail || cursorOnly) return;
+      scrollVisibleReaderPane(direction);
+    },
     onOpenEmail: () => {
       // Outside Mountain View the email is already open by virtue of being
       // selected; under it this is the step that promotes cursor to open.
@@ -327,7 +350,10 @@ export function useMailShortcuts({
         if (isInJunk) await handleUndoSpamRow(selectedEmail, cursorRow);
         else await handleSpamRow(selectedEmail, cursorRow);
       } else if (selectedEmail) {
-        if (isInJunk) {
+        if (selectedRowEmails.length > 1) {
+          if (isInJunk) await handleUndoSpamRow(selectedEmail, selectedRowEmails);
+          else await handleSpamRow(selectedEmail, selectedRowEmails);
+        } else if (isInJunk) {
           handleUndoSpam();
         } else {
           handleMarkAsSpam();

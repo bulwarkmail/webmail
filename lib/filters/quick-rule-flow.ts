@@ -1,3 +1,4 @@
+import type { Email } from '@/lib/jmap/types';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
 import { generateUUID } from '@/lib/uuid';
 import { buildSettingsPath } from '@/lib/deep-links';
@@ -45,7 +46,7 @@ import {
   toRetroMessage,
   type RetroPlan,
 } from './retroactive';
-import type { QuickRuleTarget } from './quick-rule-target';
+import { knownSpamBypass, loadListIds, type QuickRuleTarget } from './quick-rule-target';
 import { applyRuleToScope, planRuleForScope, trashedBy, type ApplyScope } from './rule-scope';
 
 /** Translators for the namespaces the flow speaks in. */
@@ -272,6 +273,7 @@ export async function openRuleWithSenders(
   senders: RuleSender[],
   sourceMailboxId: string | null,
   text: QuickRuleText,
+  options?: { includeSpam?: boolean },
 ): Promise<void> {
   let filters: Awaited<ReturnType<typeof readAccountFilters>>;
   try {
@@ -299,10 +301,13 @@ export async function openRuleWithSenders(
     toast.info(text.menu('rules.sender_already_present'));
     return;
   }
+  const rule = options?.includeSpam && !result.rule.includeSpam
+    ? { ...result.rule, includeSpam: true }
+    : result.rule;
   useQuickRuleStore.getState().openEditor({
     mode: 'edit',
     target,
-    rule: result.rule,
+    rule,
     suggestions: [],
     sourceMailboxId,
   });
@@ -367,8 +372,20 @@ export async function runPresetRule(params: {
   subject: QuickRuleSubject;
   sourceMailboxId: string | null;
   text: QuickRuleText;
+  /** Source messages, used to check X-Spam-Status if menu header fetch is still in flight (#2076). */
+  sourceEmails?: Email[];
 }): Promise<void> {
-  const { target, preset, subject, sourceMailboxId, text } = params;
+  const { target, preset, sourceMailboxId, text, sourceEmails } = params;
+  let subject = params.subject;
+  const isMovePreset = preset.kind === 'move_sender' || preset.kind === 'move_domain' || preset.kind === 'move_list';
+  if (isMovePreset && !subject.includeSpam && sourceEmails && sourceEmails.length > 0) {
+    if (sourceEmails.some(e => knownSpamBypass(target, e) === undefined)) {
+      await loadListIds(target, sourceEmails).catch(() => {});
+    }
+    if (sourceEmails.some(e => knownSpamBypass(target, e) === true)) {
+      subject = { ...subject, includeSpam: true };
+    }
+  }
   const candidate = buildPresetRule(preset, subject, text.filters, generateUUID());
   const result: { outcome?: QuickRuleOutcome } = {};
   let change: FiltersChange | null;

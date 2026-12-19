@@ -67,6 +67,8 @@ export interface PopoutMovedNotice {
   kind: 'archive' | 'delete' | 'move';
   /** Where the messages were (stores/email/types.ts EmailRestoreBatch), by login instead of client. */
   batches: Array<{ login: string | null; accountId?: string; points: EmailRestorePoint[] }>;
+  /** For `delete` when the message only left Trash/Junk and stayed in another folder (#2174). */
+  leftFolder?: string;
 }
 
 /**

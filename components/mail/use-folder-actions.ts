@@ -6,8 +6,10 @@ import { useLocale, useTranslations } from "next-intl";
 import type { Mailbox, UnifiedMailboxRole } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { unifiedEmptySummary, type UnifiedAccountClient } from "@/lib/unified-mailbox";
+import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { emptyFolderPrompt } from "@/lib/empty-folder-text";
+import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { jmapErrorType } from "@/lib/jmap/core/errors";
 import type { ConfirmFn } from "@/lib/mail-removal-confirm";
@@ -109,6 +111,7 @@ export function useFolderActions({
 
   const handleMarkAllFoldersRead = async () => {
     if (!client) return;
+    if (!isFullCatalogReady()) await waitForFullCatalog();
 
     const confirmed = await confirmDialog({
       title: tCtxMenu('mailbox_context_menu.mark_all_confirm_title'),
@@ -142,7 +145,18 @@ export function useFolderActions({
     // by its name too (#1785).
     const epoch = currentStoreEpoch();
     const folderName = localizeMailboxName(mailbox.role, mailbox.name, (k) => t(`sidebar.mailboxes.${k}`));
-    const prompt = emptyFolderPrompt(mailbox, emptyFolderMovesToTrash(mailbox), folderName);
+    const storeState = useEmailStore.getState();
+    const inSamePlainFolder = mailboxId === selectedMailbox
+      && !storeState.searchQuery.trim()
+      && isFilterEmpty(storeState.searchFilters)
+      && !storeState.isUnifiedView;
+    const emptyCount = Math.max(
+      mailbox.totalEmails ?? 0,
+      inSamePlainFolder ? storeState.totalEmails : 0,
+      inSamePlainFolder ? storeState.emails.length : 0,
+    );
+    const prompt = emptyFolderPrompt({ ...mailbox, totalEmails: emptyCount }, emptyFolderMovesToTrash(mailbox), folderName);
+    if (!isFullCatalogReady()) await waitForFullCatalog();
     const confirmed = await confirmDialog({
       title: tCtxMenu(prompt.title),
       message: tCtxMenu(prompt.message, prompt.values),
@@ -170,6 +184,7 @@ export function useFolderActions({
     // The user's own logins, and the group and delegated accounts whose Trash
     // they may delete from: the dialog names those, and the ones it keeps (#1738).
     const { count, shared, kept } = unifiedEmptySummary(accounts, role);
+    if (!isFullCatalogReady()) await waitForFullCatalog();
     const names = (list: string[]) => new Intl.ListFormat(locale, { type: 'conjunction' }).format(list);
     const message = [
       tCtxMenu('mailbox_context_menu.empty_all_confirm_message', { count }),
@@ -271,6 +286,7 @@ export function useFolderActions({
     if (!client) return;
     const mailbox = mailboxes.find(mb => mb.id === mailboxId);
     if (!mailbox) return;
+    if (!isFullCatalogReady()) await waitForFullCatalog();
 
     const confirmed = await confirmDialog({
       title: tCtxMenu('mailbox_context_menu.delete_confirm_title'),

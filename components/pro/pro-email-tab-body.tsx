@@ -8,7 +8,7 @@ import { ErrorBoundary, EmailViewerErrorFallback } from "@/components/error";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
-import { bulkDeleteIsPermanent, deleteDestroysIn, folderToLeave } from "@/stores/email/deletes";
+import { bulkDeleteIsPermanent, currentLeaveView, deleteDestroysIn, folderToLeave } from "@/stores/email/deletes";
 import { shownMailboxName } from "@/lib/mailbox-label";
 import { restoreBatchesFor } from "@/stores/email/restore-points";
 import { type EmailActionSource, type EmailBlobContext, type EmailWriteSource } from "@/stores/email/types";
@@ -17,7 +17,7 @@ import { useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-iden
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { useIsFocusedProTab } from "@/hooks/use-pane-context";
 import { findDraftIdentityIdForLogin } from "@/lib/draft-source";
-import { deliveryAddresses } from "@/lib/reply-identity";
+import { deliveryAddresses, resolveSharedMailboxEmail } from "@/lib/reply-identity";
 import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
 import { useProTabStore, type ProComposeTabData, type ProEmailTabData, type ProReplyContext } from "@/stores/pro-tab-store";
@@ -39,6 +39,7 @@ import { labelSourceHeaders, reopenedLabelChoice } from '@/lib/outgoing/classifi
 import { draftSignatureAtEnd } from '@/lib/compose/draft-signature';
 import { useArchiveActionEnabled } from '@/lib/archive-gate';
 import { confirmMailRemoval } from '@/lib/mail-removal-confirm';
+import { isFullCatalogReady, waitForFullCatalog } from '@/i18n/catalog-ready';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { takeTabReply, useNotificationTabReply } from '@/lib/pwa-notify/tab-reply';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -148,6 +149,12 @@ function replyLogin(email: Email, source: EmailWriteSource): string | undefined 
 }
 
 export function buildReplyContext(email: Email, source: EmailWriteSource): ProReplyContext {
+  const emailStore = useEmailStore.getState();
+  const knownMailboxes = [
+    ...emailStore.mailboxes,
+    ...Object.values(emailStore.accountMailboxes).flat(),
+    ...Object.values(emailStore.accountSharedMailboxes).flat(),
+  ];
   return {
     phishingMarked: phishingMarkedNow(email),
     from: email.from,
@@ -156,6 +163,10 @@ export function buildReplyContext(email: Email, source: EmailWriteSource): ProRe
     cc: email.cc,
     bcc: email.bcc,
     deliveredTo: deliveryAddresses(email.headers),
+    sharedMailboxEmail: resolveSharedMailboxEmail(knownMailboxes, {
+      ownerAccountId: source.accountId ?? email.sourceAccountId,
+      email,
+    }),
     subject: email.subject,
     ...getQuoteBodies(email),
     receivedAt: email.receivedAt,
@@ -478,8 +489,9 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const destroying = bulkDeleteIsPermanent(current);
     const permanent = destroying && deleteDestroysIn(email, sourceFolders);
     // The folder it leaves instead, as the store decides it (folderToLeave).
-    const view = useEmailStore.getState();
-    const leaving = permanent ? undefined : folderToLeave(email, sourceFolders, { selectedMailbox, unifiedRole: view.isUnifiedView ? view.unifiedRole : null }, () => false);
+    const leaving = permanent ? undefined : folderToLeave(email, sourceFolders, currentLeaveView(useEmailStore.getState()), () => false);
+    if ((permanent || leaving) && !isFullCatalogReady()) await waitForFullCatalog();
+    const leftFolder = leaving ? shownMailboxName(leaving, t) : undefined;
     if (permanent) {
       const confirmed = await confirmDialog({
         title: tRemove('delete_forever_title'),
@@ -488,7 +500,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
         variant: 'destructive',
       });
       if (!confirmed) return;
-    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove, leaving ? tRemove('leave_line', { count: 1, folder: shownMailboxName(leaving, t) }) : undefined))) {
+    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove, leftFolder ? tRemove('leave_line', { count: 1, folder: leftFolder }) : undefined, leftFolder))) {
       return;
     }
     // Where it was, for Undo; a delete for good has none.
@@ -496,7 +508,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     try {
       // false: not deleted (a plugin stopped it), so the tab stays open.
       if (await deleteEmail(client, email.id, destroying, emailKeyFor(email), { ...actionSource, email })) {
-        await offerMoveUndo('delete', client, restore, t, isPopoutWindow());
+        await offerMoveUndo('delete', client, restore, t, isPopoutWindow(), leftFolder ? { leftFolder } : undefined);
         onClose();
       }
     } catch (err) {
@@ -847,7 +859,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
         />
       </ErrorBoundary>
       <ConfirmDialog {...confirmDialogProps} />
-      {inOwnWindow && <KeyboardShortcutsModal isOpen={showShortcuts} onClose={() => setShowShortcuts(false)} />}
+      {inOwnWindow && showShortcuts && <KeyboardShortcutsModal isOpen={showShortcuts} onClose={() => setShowShortcuts(false)} />}
       {inOwnWindow && (
         <MoveToDialog
           emails={moveDialogOpen && email ? [email] : []}

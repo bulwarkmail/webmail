@@ -5,6 +5,7 @@ import { confirmConversationRemoval, confirmMailRemoval, type ConfirmFn, type Re
 import { runBatchEmailAction, undoMoveAction, type UndoLabels } from "@/lib/email-action-toast";
 import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
 import { emailKeyFor } from "@/lib/thread-utils";
+import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { REFUSED_WITHOUT_REASON, TRASH_MISSING, deleteDestroys, folderToLeaveOnDelete } from "@/stores/email/deletes";
@@ -51,30 +52,93 @@ export function deletePlan(messages: Email[], client: IJMAPClient): { forever: E
  * asked about as that conversation, never with the batch question.
  */
 async function confirmDelete(o: {
-  forever: number; trash: number; leave: number; leaveLine?: string; oneConversation: boolean; more?: string;
+  forever: number; trash: number; leave: number; rows: number; disableThreading: boolean;
+  leftFolder?: string; leaveLine?: string; oneConversation: boolean; more?: string;
   confirm: ConfirmFn; t: Translate; tRemove: RemovalConfirmT;
 }): Promise<boolean> {
-  const { forever, trash, leave, leaveLine, oneConversation, confirm, t, tRemove } = o;
-  // `leaveLine`: the messages leaving the Trash or Junk on screen, said as such.
-  const more = [leaveLine, o.more].filter(Boolean).join(' ') || undefined;
+  const { forever, trash, leave, rows, disableThreading, leftFolder, leaveLine, oneConversation, confirm, t, tRemove } = o;
+  const join = (...parts: Array<string | undefined>) => parts.filter(Boolean).join(' ');
+  const folder = leftFolder ?? '';
+
   if (forever > 0) {
-    const title = trash > 0 || leave > 0
-      ? (oneConversation ? t('remove_questions.delete_conversation_title') : t('remove_questions.delete_confirm_title'))
-      : (oneConversation ? t('remove_questions.delete_conversation_forever_title') : t('remove_questions.delete_forever_batch_title', { count: forever }));
-    const message = trash > 0
-      ? t('remove_questions.delete_mixed_message', { forever, trash })
-      : (oneConversation ? t('remove_questions.delete_conversation_forever_message', { count: forever }) : t('remove_questions.delete_forever_batch_message', { count: forever }));
-    return confirm({ title, message: [message, more].filter(Boolean).join(' '), confirmText: t('reader_actions.delete_forever'), variant: 'destructive' });
+    if (trash > 0 || leave > 0) {
+      const title = oneConversation ? t('remove_questions.delete_conversation_title') : t('remove_questions.delete_confirm_title');
+      const body = trash > 0 && leave > 0
+        ? t('remove_questions.delete_mixed_all', { forever, trash, leave, folder })
+        : trash > 0
+          ? t('remove_questions.delete_mixed_message', { forever, trash })
+          : t('remove_questions.delete_mixed_forever_leave', { forever, leave, folder });
+      return confirm({ title, message: join(body, o.more), confirmText: t('reader_actions.delete_forever'), variant: 'destructive' });
+    }
+    const singleConversation = oneConversation || (!disableThreading && rows === 1);
+    const title = singleConversation
+      ? t('remove_questions.delete_conversation_forever_title')
+      : !disableThreading
+        ? t('remove_questions.delete_conversations_forever_title', { count: rows })
+        : t('remove_questions.delete_forever_batch_title', { count: forever });
+    const body = singleConversation
+      ? t('remove_questions.delete_conversation_forever_message', { count: forever })
+      : t('remove_questions.delete_forever_batch_message', { count: forever });
+    return confirm({ title, message: join(body, o.more), confirmText: t('reader_actions.delete_forever'), variant: 'destructive' });
   }
-  // A row whose messages all leave the Trash: said as that, not as a move to the Trash.
-  if (oneConversation) return trash === 0 && leaveLine ? confirmConversationRemoval('delete', confirm, tRemove, o.more, leaveLine) : confirmConversationRemoval('delete', confirm, tRemove, more);
+
+  // Only leaving Trash/Junk while staying in another folder: never say "Delete" (#2174).
+  if (trash === 0 && leave > 0) {
+    if (oneConversation) return confirmConversationRemoval('delete', confirm, tRemove, o.more, leaveLine, folder);
+    if (!useSettingsStore.getState().confirmBulkDelete) {
+      return confirmMailRemoval('delete', leave, confirm, tRemove, join(leaveLine, o.more) || undefined, folder);
+    }
+    return confirm({
+      title: t('remove_questions.leave_title', { count: leave, folder }),
+      message: join(leaveLine, o.more),
+      confirmText: t('remove_questions.remove', { count: leave }),
+      variant: 'default',
+    });
+  }
+
+  // Some move to Trash and some leave Trash/Junk: name both counts cleanly (#2174).
+  if (leave > 0) {
+    const mixedMessage = join(t('remove_questions.delete_mixed_trash_leave', { trash, leave, folder }), o.more);
+    if (oneConversation) return confirmConversationRemoval('delete', confirm, tRemove, undefined, mixedMessage);
+    if (!useSettingsStore.getState().confirmBulkDelete) {
+      return confirmMailRemoval('delete', trash + leave, confirm, tRemove, mixedMessage);
+    }
+    return confirm({
+      title: t('remove_questions.delete_confirm_title'),
+      message: mixedMessage,
+      confirmText: t('email_list.batch_actions.delete'),
+      variant: 'destructive',
+    });
+  }
+
+  if (oneConversation) return confirmConversationRemoval('delete', confirm, tRemove, o.more);
+
+  // Ticked rows moving to Trash: count conversations when threading is on so
+  // the question matches the selection bar and toast (#2174).
+  if (!disableThreading) {
+    if (!useSettingsStore.getState().confirmBulkDelete) {
+      if (!useSettingsStore.getState().confirmDelete) return true;
+      return confirm({
+        title: tRemove('delete_conversations_title', { count: rows }),
+        message: join(tRemove('delete_conversations_message', { count: rows }), o.more),
+        confirmText: tRemove('delete', { count: rows }),
+        variant: 'destructive',
+      });
+    }
+    return confirm({
+      title: t('remove_questions.delete_conversations_title', { count: rows }),
+      message: join(t('remove_questions.delete_conversations_confirm_message', { count: rows }), o.more),
+      confirmText: t('email_list.batch_actions.delete'),
+      variant: 'destructive',
+    });
+  }
+
   if (!useSettingsStore.getState().confirmBulkDelete) {
-    const message = trash > 0 ? [tRemove('delete_message', { count: trash }), more].filter(Boolean).join(' ') : more;
-    return confirmMailRemoval('delete', trash + leave, confirm, tRemove, message);
+    return confirmMailRemoval('delete', trash, confirm, tRemove, o.more ? join(tRemove('delete_message', { count: trash }), o.more) : undefined);
   }
   return confirm({
     title: t('remove_questions.delete_confirm_title'),
-    message: [t('remove_questions.delete_confirm_message', { count: trash + leave }), leaveLine].filter(Boolean).join(' '),
+    message: join(t('remove_questions.delete_confirm_message', { count: trash }), o.more),
     confirmText: t('email_list.batch_actions.delete'),
     variant: 'destructive',
   });
@@ -118,45 +182,71 @@ export async function deleteMessages(o: {
   const messages = resolveSelectedEmails({ ...state, selectedEmailKeys: keys });
   const plan = deletePlan(messages, client);
   const { forever, trash, leave } = plan;
+  if (!isFullCatalogReady()) await waitForFullCatalog();
   // The folder as the sidebar names it ("Papierkorb", not the server's "Deleted Items").
   const leftFolder = plan.leftFolder ? shownMailboxName(plan.leftFolder, t) : undefined;
+  const rows = selectionRowCount(messages, keys.size, disableThreading);
   const more = o.sentCopies ? tRemove('includes_sent', { count: o.sentCopies }) : undefined;
   const leaveLine = leave.length > 0 ? tRemove('leave_line', { count: leave.length, folder: leftFolder ?? '' }) : undefined;
-  if (!(await confirmDelete({ forever: forever.length, trash: trash.length + (keys.size - messages.length), leave: leave.length, leaveLine, oneConversation, more, confirm, t, tRemove }))) return false;
-  const rows = selectionRowCount(messages, keys.size, disableThreading);
+  if (!(await confirmDelete({
+    forever: forever.length,
+    trash: trash.length + (keys.size - messages.length),
+    leave: leave.length,
+    rows,
+    disableThreading,
+    leftFolder,
+    leaveLine,
+    oneConversation,
+    more,
+    confirm,
+    t,
+    tRemove,
+  }))) return false;
   // Undo puts back what moved to the Trash and what left the Trash or Junk.
   const restore = trash.length + leave.length > 0 ? restoreBatchesFor([...trash, ...leave], client) : null;
   const removed = leave.length > 0 ? t('notifications.left_folder', { count: leave.length, folder: leftFolder ?? '' }) : undefined;
   const undoAction = undoMoveAction(client, restore, undo, undefined, o.reopen);
   o.beforeDelete?.();
   const listedBefore = new Set(useEmailStore.getState().emails.map(emailKeyFor));
-  const trashKeys = trash.map(emailKeyFor).filter((key) => listedBefore.has(key));
+  const recoverable = [...trash, ...leave];
+  const recoverableKeys = recoverable.map(emailKeyFor).filter((key) => listedBefore.has(key));
   let notDeleted: { count: number; reason: string } | null = null;
+  let succeededUndo: ReturnType<typeof undoMoveAction> | undefined;
+  const successTitle = forever.length > 0 && trash.length > 0 && leave.length > 0
+    ? t('notifications.deleted_mixed_all', { forever: forever.length, trash: trash.length, leave: leave.length, folder: leftFolder ?? '' })
+    : forever.length > 0 && trash.length > 0
+      ? t('notifications.deleted_mixed', { forever: forever.length, trash: trash.length })
+      : forever.length > 0 && leave.length > 0
+        ? t('notifications.deleted_mixed_forever_leave', { forever: forever.length, leave: leave.length, folder: leftFolder ?? '' })
+        : trash.length > 0 && leave.length > 0
+          ? t('notifications.deleted_mixed_trash_leave', { trash: trash.length, leave: leave.length, folder: leftFolder ?? '' })
+          : forever.length === 0 && trash.length === 0 && removed
+            ? removed
+            : batchToastTitle(t, forever.length > 0 ? 'delete' : 'trash', rows, disableThreading);
   await runBatchEmailAction(async () => {
     // Decided again by where each message is now; destroyed only when the
     // question said so (`forever`).
     const done = await useEmailStore.getState().batchDelete(client, named, new Set(forever.map(emailKeyFor)));
     const { emails: listed, error } = useEmailStore.getState();
-    if (done || !error || trashKeys.length === 0) return done;
+    if (done || !error || recoverableKeys.length === 0) return done;
     const listedNow = new Set(listed.map(emailKeyFor));
-    const left = trashKeys.filter((key) => listedNow.has(key)).length;
-    if (left === 0 || left === trashKeys.length) return done;
+    const left = recoverableKeys.filter((key) => listedNow.has(key)).length;
+    if (left === 0 || left === recoverableKeys.length) return done;
     notDeleted = { count: left, reason: error };
+    const goneRecoverable = recoverable.filter((m) => !listedNow.has(emailKeyFor(m)));
+    succeededUndo = goneRecoverable.length > 0
+      ? undoMoveAction(client, restoreBatchesFor(goneRecoverable, client), undo, undefined, o.reopen)
+      : undefined;
     useEmailStore.setState({ error: null });
     return false;
   }, {
-    success: forever.length > 0 && trash.length > 0
-      ? t('notifications.deleted_mixed', { forever: forever.length, trash: trash.length })
-      : forever.length === 0 && trash.length === 0 && removed
-        ? removed
-        : batchToastTitle(t, forever.length > 0 ? 'delete' : 'trash', rows, disableThreading),
-    // Those that left the Trash or Junk, when others were destroyed or moved.
-    successMessage: [more, forever.length + trash.length > 0 ? removed : undefined].filter(Boolean).join(' ') || undefined,
+    success: successTitle,
+    successMessage: more,
     error: t('notifications.error_deleting'),
     undo: undoAction,
   });
   const partial = notDeleted as { count: number; reason: string } | null;
-  if (partial) reportRefusal(partial, undoAction, t);
+  if (partial) reportRefusal(partial, succeededUndo ?? undoAction, t);
   return true;
 }
 

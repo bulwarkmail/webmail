@@ -56,6 +56,8 @@ export interface MailReaderProps {
   handleForwardAsAttachment: (email?: Email | null) => Promise<void>;
   handleLoadConversationEmail: (target: Email) => Promise<Email | null>;
   handleMarkAsSpam: (emailToMark?: Email | null) => Promise<void>;
+  handleSpamRow: (email: Email, conversation?: Email[]) => Promise<void>;
+  handleUndoSpamRow: (email: Email, conversation?: Email[]) => Promise<void>;
   handleMarkConversationEmailRead: (target: Email) => Promise<void>;
   handleMobileBack: () => void;
   handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined) => Promise<void>;
@@ -123,6 +125,7 @@ export function renderMailReader({
   dockedReply, emptyPaneBesideList, fullscreenReading, handleArchive, handleCancelScheduledSend, handleDelete,
   handleDeleteConversation, deleteReaderConversationEmail, handleMoveConversation, handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect,
   handleForward, handleForwardAsAttachment, handleLoadConversationEmail, handleMarkAsSpam,
+  handleSpamRow, handleUndoSpamRow,
   handleMarkConversationEmailRead, handleMobileBack, handleMoveToMailbox, handleMvPopOut, handleNavigateNext,
   handleNavigatePrev, handleQuickReply, handleReply, handleReplyAll, handleSaveQuickReplyDraft, handleSetTag,
   handleTogglePinned, handleToggleStar, handleUndoSpam, isEmbedded, isLoadingEmail, isMobile, isScheduledView,
@@ -159,8 +162,14 @@ export function renderMailReader({
         onToggleStar={handleToggleStar}
         onTogglePinned={() => { if (selectedEmail) void handleTogglePinned(selectedEmail); }}
         onSetTag={handleSetTag}
-        onMarkAsSpam={() => handleMarkAsSpam()}
-        onUndoSpam={() => handleUndoSpam()}
+        onMarkAsSpam={() => {
+          if (selectedEmail && selectedRowEmails.length > 1) void handleSpamRow(selectedEmail, selectedRowEmails);
+          else void handleMarkAsSpam();
+        }}
+        onUndoSpam={() => {
+          if (selectedEmail && selectedRowEmails.length > 1) void handleUndoSpamRow(selectedEmail, selectedRowEmails);
+          else void handleUndoSpam();
+        }}
         onMarkAsRead={async (emailId, read, opts) => {
           // The viewer stays mounted behind Mountain View's list and
           // counts the row under the cursor as opened. It isn't yet.

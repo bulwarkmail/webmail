@@ -8,6 +8,7 @@ import { isValidSubAddressDelimiter } from '@/lib/sub-addressing';
 import { isValidKeywordDefinitionId, MAX_KEYWORD_LABEL_LENGTH } from '@/lib/keyword-nesting';
 import { usePolicyStore } from './policy-store';
 import {
+  ALL_ATTACHMENT_ACTIONS,
   ALL_HOVER_ACTIONS,
   DEFAULT_SETTINGS,
   DEVICE_LOCAL_SETTING_KEYS,
@@ -29,6 +30,7 @@ import { KEYWORD_PALETTE, type KeywordDefinition } from './settings-keywords';
 // into the settings.
 
 const HOVER_ACTION_IDS: readonly unknown[] = ALL_HOVER_ACTIONS.map((action) => action.id);
+const ATTACHMENT_ACTION_IDS: readonly unknown[] = ALL_ATTACHMENT_ACTIONS.map((action) => action.id);
 
 /**
  * The list settings a policy may set too (#1564, #1672), each with the check
@@ -40,6 +42,7 @@ const HOVER_ACTION_IDS: readonly unknown[] = ALL_HOVER_ACTIONS.map((action) => a
 const POLICY_LIST_SETTINGS: Record<string, (value: unknown[]) => boolean> = {
   // Known actions only; an empty list is a choice too.
   hoverActions: (value) => value.every((entry) => HOVER_ACTION_IDS.includes(entry)),
+  attachmentActions: (value) => value.every((entry) => ATTACHMENT_ACTION_IDS.includes(entry)),
   // Up to 50 lowercase words, each at most 40 characters on one line.
   attachmentReminderKeywords: (value) => value.length <= 50 && value.every((word) =>
     typeof word === 'string' && word.length >= 1 && word.length <= 40

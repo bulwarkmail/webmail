@@ -212,12 +212,12 @@ describe('demo fixtures: features the screenshots show', () => {
     expect(phish.spamLLM?.verdict).toBe('SPAM');
   });
 
-  it('newsletters carry a one-click unsubscribe the viewer can act on', async () => {
+  it('newsletters offer confirmed email alongside a one-click endpoint', async () => {
     const nl = (await client.getEmail('demo-email-techdigest'))!;
     const list = extractListHeaders(nl.headers!);
     expect(list.listUnsubscribe?.http).toMatch(/^https:\/\//);
     expect(list.listUnsubscribe?.mailto).toContain('@');
-    expect(list.listUnsubscribe?.preferred).toBe('http');
+    expect(list.listUnsubscribe?.preferred).toBe('mailto');
   });
 
   it('the launch plan asks for a read receipt', async () => {

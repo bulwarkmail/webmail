@@ -100,7 +100,15 @@ export function createSendSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         void client.pruneEmailSubmissions();
         set({
           pendingUndoSend: result.scheduled && result.emailSubmissionId && result.sendAt
-            ? { submissionId: result.emailSubmissionId, emailId: result.emailId, identityId, sendAt: result.sendAt, isSmime: true, submissionAccountId: result.submissionAccountId }
+            ? {
+                submissionId: result.emailSubmissionId,
+                emailId: result.emailId,
+                identityId,
+                sendAt: result.sendAt,
+                isSmime: true,
+                submissionAccountId: result.submissionAccountId,
+                localAccountId: options?.localAccountId,
+              }
             : get().pendingUndoSend,
         });
         return result;

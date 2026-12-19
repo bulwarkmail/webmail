@@ -92,7 +92,7 @@ import { useProMultiAccountMailboxes } from "@/hooks/use-pro-multi-account-mailb
 import { phishingMarkedNow } from "@/hooks/use-phishing-report";
 import { labelSourceHeaders } from "@/lib/outgoing/classification";
 import { openMailImport } from "@/stores/mail-transfer-store";
-import { deliveryAddresses, resolveComposeAccountEmail } from "@/lib/reply-identity";
+import { deliveryAddresses, resolveComposeAccountEmail, resolveSharedMailboxEmail } from "@/lib/reply-identity";
 import { useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
 import { Mail, MailOpen, CheckSquare, RefreshCw, Reply, ReplyAll, Forward, Archive, Trash2, FolderInput, ShieldAlert, ShieldCheck, Upload, Star } from "@/components/icons";
 import { useRegisterCommands } from "@/lib/command-registry";
@@ -1290,6 +1290,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     cc: composerSourceEmail.cc,
     bcc: composerSourceEmail.bcc,
     deliveredTo: deliveryAddresses(composerSourceEmail.headers),
+    sharedMailboxEmail: resolveSharedMailboxEmail(viewMailboxes, { selectedMailbox, email: composerSourceEmail }),
     subject: composerSourceEmail.subject,
     phishingMarked: phishingMarkedNow(composerSourceEmail),
     ...getQuoteBodies(composerSourceEmail),
@@ -1542,7 +1543,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     handleRenameFolderFromContextMenu, handleShareFolderFromContextMenu, handleDeleteFolderFromContextMenu,
     handleImportEmailFromContextMenu, handleRefreshMailboxes,
     sharingMailbox, setSharingMailboxId, supportsMailboxSharing,
-  } = useFolderActions({ client, mailboxes, selectedMailbox, confirmDialog, promptDialog, buildPopulatedUnifiedAccounts });
+  } = useFolderActions({ client, mailboxes: viewMailboxes, selectedMailbox, confirmDialog, promptDialog, buildPopulatedUnifiedAccounts });
 
   const handleLogout = logout;
 
@@ -1659,7 +1660,13 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       id: 'spam', label: conversationInJunk ? t('context_menu.not_spam') : t('context_menu.mark_as_spam'),
       icon: conversationInJunk ? ShieldCheck : ShieldAlert, shortcut: '!',
       when: () => !!paletteEmail && conversationSpamApplicable,
-      run: () => void (conversationInJunk ? handleUndoSpam(paletteEmail) : handleMarkAsSpam(paletteEmail)),
+      run: () => void (conversationInJunk
+        ? (paletteEmail && selectedEmail && paletteEmail.id === selectedEmail.id && selectedRowEmails.length > 1
+          ? handleUndoSpamRow(paletteEmail, selectedRowEmails)
+          : handleUndoSpam(paletteEmail))
+        : (paletteEmail && selectedEmail && paletteEmail.id === selectedEmail.id && selectedRowEmails.length > 1
+          ? handleSpamRow(paletteEmail, selectedRowEmails)
+          : handleMarkAsSpam(paletteEmail))),
     },
     // Into the open folder, as the folder's own menu does it.
     {
@@ -2115,7 +2122,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
               handleClearSearch, handleCreateFolderFromContextMenu, handleEmptyFolderFromContextMenu,
               handleManualRefresh, handleMarkAllFoldersRead, handleMarkFolderRead, handleSearch,
               handleSelectContactSuggestion, isAdvancedSearchOpen, isManualRefreshing, isMobile,
-              isScheduledView, isUnifiedView, mailboxes, mobileSearchOpen, mvShell, renderSearchFolderSelect,
+              isScheduledView, isUnifiedView, mailboxes: viewMailboxes, mobileSearchOpen, mvShell, renderSearchFolderSelect,
               runAdvancedSearchNow, saveSearchButtons, savedSearchHelp, savedSearchHelpId, searchFilters,
               searchQuery, selectAllEmails, selectedEmailKeys, selectedFolderHasUnread, selectedMailbox,
               setMobileSearchOpen, setSearchFilters, setSearchQuery: handleSearchQueryChange, t,
@@ -2245,7 +2252,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                 conversationThread, disableThreading, handleArchive, handleDelete, handleDeleteConversation,
                 handleDeleteConversationMessage, handleMoveConversation,
                 handleDiscardDraft, handleDownloadConversationAttachment, handleEditDraft, handleForward,
-                handleForwardAsAttachment, handleMarkAsSpam, handleMobileBack, handleMoveToMailbox,
+                handleForwardAsAttachment, handleMarkAsSpam, handleSpamRow, handleUndoSpamRow, handleMobileBack, handleMoveToMailbox,
                 handleReply, handleReplyAll, handleSetTag, handleTogglePinned, handleUndoSpam,
                 isLoadingConversation, isUnifiedView, mailboxes, markAsRead, markReadWithUndo,
                 reportDraftOpenFailure, selectedMailbox, setConversationEmails, tComposeUx, toastUpdateFailure,
@@ -2259,7 +2266,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                   discardReplyDraft, discardingDraftIds, dockedReply, emptyPaneBesideList, fullscreenReading,
                   handleArchive, handleCancelScheduledSend, handleDelete, handleDeleteConversation, handleMoveConversation,
                   deleteReaderConversationEmail, handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect, handleForward,
-                  handleForwardAsAttachment, handleLoadConversationEmail, handleMarkAsSpam,
+                  handleForwardAsAttachment, handleLoadConversationEmail, handleMarkAsSpam, handleSpamRow, handleUndoSpamRow,
                   handleMarkConversationEmailRead, handleMobileBack, handleMoveToMailbox, handleMvPopOut,
                   handleNavigateNext, handleNavigatePrev, handleQuickReply, handleReply, handleReplyAll,
                   handleSaveQuickReplyDraft, handleSetTag, handleTogglePinned, handleToggleStar,

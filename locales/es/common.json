@@ -715,6 +715,7 @@
     "download": "Descargar",
     "download_all": "Descargar todo",
     "download_all_partial": "{count, plural, one {Se ha omitido # archivo adjunto del ZIP.} other {Se han omitido # archivos adjuntos del ZIP.}}",
+    "downloading": "Descargando...",
     "from": "De",
     "to": "Para",
     "cc": "CC",
@@ -1184,7 +1185,16 @@
     "delete_conversation_forever_title": "¿Eliminar esta conversación para siempre?",
     "delete_conversation_forever_message": "{count, plural, one {No podrás recuperar su mensaje.} other {No podrás recuperar sus # mensajes.}}",
     "delete_mixed_message": "{forever, plural, one {# mensaje se eliminará para siempre} other {# mensajes se eliminarán para siempre}}, {trash, plural, one {# se moverá a la papelera} other {# se moverán a la papelera}}.",
-    "leave_line": "{count, plural, one {Sale de {folder} y se queda en su otra carpeta.} other {# mensajes salen de {folder} y se quedan en sus otras carpetas.}}"
+    "leave_line": "{count, plural, one {Sale de {folder} y se queda en su otra carpeta.} other {# mensajes salen de {folder} y se quedan en sus otras carpetas.}}",
+    "leave_title": "¿Quitar de {folder}?",
+    "remove": "Quitar",
+    "delete_conversations_title": "{count, plural, one {¿Eliminar esta conversación?} other {¿Eliminar # conversaciones?}}",
+    "delete_conversations_message": "{count, plural, one {Sus mensajes se moverán a la papelera.} other {Sus mensajes se moverán a la papelera.}}",
+    "delete_conversations_confirm_message": "¿Estás seguro de que quieres eliminar {count, plural, one {1 conversación} other {# conversaciones}}?",
+    "delete_conversations_forever_title": "{count, plural, one {¿Eliminar esta conversación para siempre?} other {¿Eliminar estas # conversaciones para siempre?}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {# mensaje se eliminará para siempre} other {# mensajes se eliminarán para siempre}}, {leave, plural, one {# sale de {folder} y se queda en su otra carpeta} other {# salen de {folder} y se quedan en sus otras carpetas}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {# mensaje se moverá a la papelera} other {# mensajes se moverán a la papelera}}, {leave, plural, one {# sale de {folder} y se queda en su otra carpeta} other {# salen de {folder} y se quedan en sus otras carpetas}}.",
+    "delete_mixed_all": "{forever, plural, one {# mensaje se eliminará para siempre} other {# mensajes se eliminarán para siempre}}, {trash, plural, one {# se moverá a la papelera} other {# se moverán a la papelera}}, {leave, plural, one {# sale de {folder} y se queda en su otra carpeta} other {# salen de {folder} y se quedan en sus otras carpetas}}."
   },
   "external_mail": {
     "sender_label": "Externo",
@@ -1390,7 +1400,23 @@
       "back": "Volver a editar"
     },
     "placeholder_words": {
-      "before": ["tu", "tus", "su", "sus", "insertar", "inserte", "inserta", "añadir", "añade", "agregar", "agrega", "escribe", "escriba", "indica", "indique"],
+      "before": [
+        "tu",
+        "tus",
+        "su",
+        "sus",
+        "insertar",
+        "inserte",
+        "inserta",
+        "añadir",
+        "añade",
+        "agregar",
+        "agrega",
+        "escribe",
+        "escriba",
+        "indica",
+        "indique"
+      ],
       "after": [],
       "unfinished": []
     },
@@ -1616,6 +1642,7 @@
     "row_only_drafts": "{count, plural, one {Sin cambios: es un borrador. Abre Borradores para cambiarlo.} other {Sin cambios: son borradores. Abre Borradores para cambiarlos.}}",
     "archive_own_copies": "{count, plural, one {No se archivó: este mensaje lo enviaste tú y se queda en Enviados.} other {No se archivaron: estos mensajes los enviaste tú y se quedan en Enviados.}}",
     "left_folder": "{count, plural, one {Quitado de {folder}. Se queda en su otra carpeta.} other {# quitados de {folder}. Se quedan en sus otras carpetas.}}",
+    "plugin_stopped_action": "Un complemento detuvo esta acción.",
     "error_loading": "Error al cargar los correos",
     "new_email": "Nuevo correo",
     "new_email_from": "De {sender}",
@@ -1667,7 +1694,10 @@
     "emails_marked_unread": "{count, plural, one {# correo marcado como no leído} other {# correos marcados como no leídos}}",
     "tag_removed": "Etiqueta quitada",
     "tag_removed_count": "{count, plural, one {Etiqueta quitada de # correo} other {Etiqueta quitada de # correos}}",
-    "new_mail_count": "{count, plural, one {# mensaje nuevo} other {# mensajes nuevos}}"
+    "new_mail_count": "{count, plural, one {# mensaje nuevo} other {# mensajes nuevos}}",
+    "deleted_mixed_forever_leave": "{forever, plural, one {# mensaje eliminado para siempre} other {# mensajes eliminados para siempre}}, {leave, plural, one {# quitado de {folder}} other {# quitados de {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# mensaje movido a la papelera} other {# mensajes movidos a la papelera}}, {leave, plural, one {# quitado de {folder}} other {# quitados de {folder}}}",
+    "deleted_mixed_all": "{forever, plural, one {# mensaje eliminado para siempre} other {# mensajes eliminados para siempre}}, {trash, plural, one {# movido a la papelera} other {# movidos a la papelera}}, {leave, plural, one {# quitado de {folder}} other {# quitados de {folder}}}"
   },
   "org_notice": {
     "label": "Aviso",
@@ -1959,7 +1989,7 @@
       },
       "sidebar_account_switcher": {
         "label": "Selector de cuentas en la parte superior de la barra lateral"
-      },
+      },
       "show_rail_account_list": {
         "label": "Mostrar avatares de cuentas en la barra de navegación",
         "description": "Mostrar círculos de cuentas individuales en la parte inferior de la barra de navegación para un cambio rápido, con un botón de cerrar sesión debajo."
@@ -2113,17 +2143,17 @@
         "relax": "Relajado"
       },
       "push_all": {
-          "title": "All accounts",
-          "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-          "select_all": "Select every connected account",
-          "state_on": "notifications on",
-          "state_off": "notifications off",
-          "enable_selected": "Enable for selected",
-          "disable_selected": "Disable for selected",
-          "result_enabled": "Notifications enabled for {count} accounts.",
-          "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
-          "result_disabled": "Notifications disabled for {count} accounts."
-        },
+        "title": "All accounts",
+        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
+        "select_all": "Select every connected account",
+        "state_on": "notifications on",
+        "state_off": "notifications off",
+        "enable_selected": "Enable for selected",
+        "disable_selected": "Disable for selected",
+        "result_enabled": "Notifications enabled for {count} accounts.",
+        "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
+        "result_disabled": "Notifications disabled for {count} accounts."
+      },
       "sound_selection": {
         "title": "Sonido",
         "description": "Elige qué sonido reproducir para las notificaciones",
@@ -2249,14 +2279,14 @@
         "unread_first": "No leídos primero"
       },
       "unread_section_size": {
-        "label": "Mensajes no leídos mostrados",
-        "description": "Cuántos de tus mensajes no leídos más recientes muestra la sección «No leídos primero»",
         "5": "5 mensajes",
         "10": "10 mensajes",
         "15": "15 mensajes",
         "20": "20 mensajes",
         "25": "25 mensajes",
-        "50": "50 mensajes"
+        "50": "50 mensajes",
+        "label": "Mensajes no leídos mostrados",
+        "description": "Cuántos de tus mensajes no leídos más recientes muestra la sección «No leídos primero»"
       },
       "clear_search_on_folder_change": {
         "label": "Borrar la búsqueda al cambiar de carpeta",
@@ -2544,6 +2574,14 @@
       "hide_inline_image_attachments": {
         "label": "Ocultar imágenes incrustadas de los adjuntos",
         "description": "Las imágenes incrustadas en el cuerpo del mensaje no se listan como adjuntos separados"
+      },
+      "attachment_actions": {
+        "label": "Botones de los adjuntos",
+        "description": "Elige qué botones muestra un adjunto sobre el mensaje. Un clic en el adjunto sigue abriéndolo",
+        "download": "Descargar",
+        "save_to_files": "Guardar en Archivos",
+        "rename": "Cambiar nombre",
+        "copy_as_file": "Copiar como archivo"
       },
       "attachment_image_previews": {
         "label": "Mostrar vistas previas de imágenes en adjuntos",
@@ -2930,6 +2968,8 @@
         "label": "Responder automáticamente",
         "description": "Enviar una respuesta automática a quienes le envíen un correo",
         "active": "Activo",
+        "scheduled": "Programado",
+        "expired": "Caducado",
         "inactive": "Inactivo"
       },
       "date_range": {
@@ -4295,7 +4335,7 @@
       "manage": "Administrar reglas",
       "senders_count": "{count, plural, one {# remitente} other {# remitentes}}",
       "cross_account": "Selecciona mensajes de una sola cuenta",
-      "opaque_hint": "Tus filtros se editaron a mano. Abre la configuración de filtros",
+      "opaque_hint": "Tus filtros se editaron a mano. Abre la configuración de filtros",
       "loading": "Cargando reglas…",
       "load_failed": "No se pudieron cargar las reglas",
       "none": "Aún no hay reglas",

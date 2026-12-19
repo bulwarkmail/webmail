@@ -4,7 +4,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useAccountStore } from '@/stores/account-store';
 import { useIdentityStore } from '@/stores/identity-store';
-import { getOwnAddresses, getRuleAccountAddresses, knownListId, loadListIds, resolveQuickRuleTarget, sourceMailboxOf, type QuickRuleTarget } from '../quick-rule-target';
+import { getOwnAddresses, getRuleAccountAddresses, knownListId, knownSpamBypass, loadListIds, resolveQuickRuleTarget, sourceMailboxOf, type QuickRuleTarget } from '../quick-rule-target';
 
 const client = {
   getAccountId: () => 'd',
@@ -80,6 +80,30 @@ describe('List-Id of list rows', () => {
     expect(knownListId(target, opened)).toBe('news.example.org');
     const withoutList = email({ a: true }, { headers: { Subject: 'x' } } as Partial<Email>);
     expect(knownListId(target, withoutList)).toBeNull();
+  });
+
+  it('reads X-Spam-Status bypass reasons from opened messages and list-row fetches (#2076)', async () => {
+    const getEmailFields = async (ids: string[]) => ids.map((id) => ({
+      id,
+      'header:List-Id:asText': null,
+      'header:List-Id': null,
+      'header:X-Spam-Status:asText': id === 'bypassed' ? 'No, reason=card-exists' : 'No, score=-0.5',
+      'header:X-Spam-Status': null,
+    }));
+    const target = { key: 'k-spam-bypass', accountId: 'd', client: { getEmailFields } } as unknown as QuickRuleTarget;
+    const rows = [
+      email({ a: true }, { id: 'bypassed' } as Partial<Email>),
+      email({ a: true }, { id: 'clean' } as Partial<Email>),
+    ];
+    expect(rows.map((e) => knownSpamBypass(target, e))).toEqual([undefined, undefined]);
+    await loadListIds(target, rows);
+    expect(rows.map((e) => knownSpamBypass(target, e))).toEqual([true, false]);
+
+    const openedTrusted = email({ a: true }, {
+      id: 'open-trusted',
+      headers: { 'x-spam-status': 'No, reason=trusted-reply', Subject: 'Re: hi' },
+    } as Partial<Email>);
+    expect(knownSpamBypass(target, openedTrusted)).toBe(true);
   });
 });
 

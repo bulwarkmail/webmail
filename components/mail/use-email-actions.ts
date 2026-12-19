@@ -7,6 +7,7 @@ import type { Email, Mailbox, ThreadGroup } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { ConfirmFn } from "@/lib/mail-removal-confirm";
 import { confirmConversationRemoval, confirmMailRemoval } from "@/lib/mail-removal-confirm";
+import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
 import { deleteMessages } from "@/lib/delete-messages";
 import { isArchiveActionEnabled } from "@/lib/archive-gate";
 import { archiveInboxTarget } from "@/lib/archive-inbox";
@@ -239,6 +240,8 @@ export function useEmailActions({
     // In the Trash or Junk on screen and another folder too: it leaves that
     // folder (folderToLeaveOnDelete), said so in the question and the toast.
     const leaving = permanent ? undefined : folderToLeaveOnDelete(emailToDelete, client);
+    if ((permanent || leaving) && !isFullCatalogReady()) await waitForFullCatalog();
+    const leftFolder = leaving ? shownMailboxName(leaving, t) : undefined;
 
     if (permanent) {
       const confirmed = await confirmDialog({
@@ -248,7 +251,7 @@ export function useEmailActions({
         variant: "destructive",
       });
       if (!confirmed) return;
-    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove, leaving ? tRemove('leave_line', { count: 1, folder: shownMailboxName(leaving, t) }) : undefined))) {
+    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove, leftFolder ? tRemove('leave_line', { count: 1, folder: leftFolder }) : undefined, leftFolder))) {
       return;
     }
 
@@ -322,6 +325,8 @@ export function useEmailActions({
     const permanent = destroying && deleteDestroysIn(target, folders);
     // The folder it leaves instead, as the store decides it (folderToLeave).
     const leaving = permanent ? undefined : leftFolder(target, folders, currentLeaveView(), () => false);
+    if ((permanent || leaving) && !isFullCatalogReady()) await waitForFullCatalog();
+    const leftFolderName = leaving ? shownMailboxName(leaving, t) : undefined;
     if (permanent) {
       const confirmed = await confirmDialog({
         title: t('remove_questions.delete_forever_title'),
@@ -330,7 +335,7 @@ export function useEmailActions({
         variant: "destructive",
       });
       if (!confirmed) return;
-    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove, leaving ? tRemove('leave_line', { count: 1, folder: shownMailboxName(leaving, t) }) : undefined))) {
+    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove, leftFolderName ? tRemove('leave_line', { count: 1, folder: leftFolderName }) : undefined, leftFolderName))) {
       return;
     }
     const restorePoints = permanent ? null : restoreBatchesFor([target], client, { client: context.client, accountId: context.accountId });

@@ -715,6 +715,7 @@
     "download": "Pobierz",
     "download_all": "Pobierz wszystkie",
     "download_all_partial": "{count, plural, one {Pominięto # załącznik w archiwum ZIP.} few {Pominięto # załączniki w archiwum ZIP.} many {Pominięto # załączników w archiwum ZIP.} other {Pominięto # załącznika w archiwum ZIP.}}",
+    "downloading": "Pobieranie...",
     "from": "Od",
     "to": "Do",
     "cc": "DW",
@@ -1184,7 +1185,16 @@
     "delete_conversation_forever_title": "Usunąć tę rozmowę na zawsze?",
     "delete_conversation_forever_message": "{count, plural, one {Nie da się odzyskać jej wiadomości.} few {Nie da się odzyskać jej # wiadomości.} many {Nie da się odzyskać jej # wiadomości.} other {Nie da się odzyskać jej # wiadomości.}}",
     "delete_mixed_message": "{forever, plural, one {# wiadomość zostanie usunięta na zawsze} few {# wiadomości zostaną usunięte na zawsze} many {# wiadomości zostanie usuniętych na zawsze} other {# wiadomości zostanie usuniętych na zawsze}}, {trash, plural, one {# trafi do kosza} few {# trafią do kosza} many {# trafi do kosza} other {# trafi do kosza}}.",
-    "leave_line": "{count, plural, one {Opuści {folder} i zostanie w swoim drugim folderze.} few {# wiadomości opuści {folder} i zostanie w swoich innych folderach.} many {# wiadomości opuści {folder} i zostanie w swoich innych folderach.} other {# wiadomości opuści {folder} i zostanie w swoich innych folderach.}}"
+    "leave_line": "{count, plural, one {Opuści {folder} i zostanie w swoim drugim folderze.} few {# wiadomości opuści {folder} i zostanie w swoich innych folderach.} many {# wiadomości opuści {folder} i zostanie w swoich innych folderach.} other {# wiadomości opuści {folder} i zostanie w swoich innych folderach.}}",
+    "leave_title": "Usunąć z {folder}?",
+    "remove": "Usuń",
+    "delete_conversations_title": "{count, plural, one {Usunąć tę rozmowę?} other {Usunąć # rozmów?}}",
+    "delete_conversations_message": "{count, plural, one {Jej wiadomości trafią do kosza.} other {Ich wiadomości trafią do kosza.}}",
+    "delete_conversations_confirm_message": "Czy na pewno chcesz usunąć {count, plural, one {1 rozmowę} other {# rozmów}}?",
+    "delete_conversations_forever_title": "{count, plural, one {Usunąć tę rozmowę na stałe?} other {Usunąć te # rozmów na stałe?}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {# wiadomość zostanie usunięta na stałe} other {# wiadomości zostanie usuniętych na stałe}}, {leave, plural, one {# opuści {folder} i zostanie w innym folderze} other {# opuszczą {folder} i zostaną w innych folderach}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {# wiadomość trafi do kosza} other {# wiadomości trafi do kosza}}, {leave, plural, one {# opuści {folder} i zostanie w innym folderze} other {# opuszczą {folder} i zostaną w innych folderach}}.",
+    "delete_mixed_all": "{forever, plural, one {# wiadomość zostanie usunięta na stałe} other {# wiadomości zostanie usuniętych na stałe}}, {trash, plural, other {# trafi do kosza}}, {leave, plural, one {# opuści {folder} i zostanie w innym folderze} other {# opuszczą {folder} i zostaną w innych folderach}}."
   },
   "external_mail": {
     "sender_label": "Zewnętrzny",
@@ -1390,7 +1400,17 @@
       "back": "Wróć do edycji"
     },
     "placeholder_words": {
-      "before": ["twoje", "twój", "twoja", "pana", "pani", "wstaw", "wpisz", "dodaj", "podaj"],
+      "before": [
+        "twoje",
+        "twój",
+        "twoja",
+        "pana",
+        "pani",
+        "wstaw",
+        "wpisz",
+        "dodaj",
+        "podaj"
+      ],
       "after": [],
       "unfinished": []
     },
@@ -1616,6 +1636,7 @@
     "row_only_drafts": "{count, plural, one {Bez zmian: to wersja robocza. Otwórz Wersje robocze, aby ją zmienić.} few {Bez zmian: to wersje robocze. Otwórz Wersje robocze, aby je zmienić.} many {Bez zmian: to wersje robocze. Otwórz Wersje robocze, aby je zmienić.} other {Bez zmian: to wersje robocze. Otwórz Wersje robocze, aby je zmienić.}}",
     "archive_own_copies": "{count, plural, one {Nie zarchiwizowano: to Ty wysłałeś tę wiadomość, zostaje w Wysłanych.} few {Nie zarchiwizowano: to Ty wysłałeś te wiadomości, zostają w Wysłanych.} many {Nie zarchiwizowano: to Ty wysłałeś te wiadomości, zostają w Wysłanych.} other {Nie zarchiwizowano: to Ty wysłałeś te wiadomości, zostają w Wysłanych.}}",
     "left_folder": "{count, plural, one {Usunięto z {folder}. Zostaje w swoim drugim folderze.} few {Usunięto # z {folder}. Zostają w swoich innych folderach.} many {Usunięto # z {folder}. Zostają w swoich innych folderach.} other {Usunięto # z {folder}. Zostają w swoich innych folderach.}}",
+    "plugin_stopped_action": "Wtyczka zatrzymała tę czynność.",
     "error_loading": "Nie udało się załadować wiadomości",
     "new_email": "Nowa wiadomość",
     "new_email_from": "Od {sender}",
@@ -1667,7 +1688,10 @@
     "emails_marked_unread": "{count, plural, one {# wiadomość oznaczona jako nieprzeczytana} few {# wiadomości oznaczone jako nieprzeczytane} many {# wiadomości oznaczonych jako nieprzeczytane} other {# wiadomości oznaczonych jako nieprzeczytane}}",
     "tag_removed": "Etykieta usunięta",
     "tag_removed_count": "{count, plural, one {Usunięto etykietę z # wiadomości} few {Usunięto etykietę z # wiadomości} many {Usunięto etykietę z # wiadomości} other {Usunięto etykietę z # wiadomości}}",
-    "new_mail_count": "{count, plural, one {# nowa wiadomość} few {# nowe wiadomości} many {# nowych wiadomości} other {# nowych wiadomości}}"
+    "new_mail_count": "{count, plural, one {# nowa wiadomość} few {# nowe wiadomości} many {# nowych wiadomości} other {# nowych wiadomości}}",
+    "deleted_mixed_forever_leave": "{forever, plural, one {# wiadomość usunięta na stałe} other {# wiadomości usuniętych na stałe}}, {leave, plural, other {# usunięto z {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# wiadomość przeniesiona do kosza} other {# wiadomości przeniesionych do kosza}}, {leave, plural, other {# usunięto z {folder}}}",
+    "deleted_mixed_all": "{forever, plural, one {# wiadomość usunięta na stałe} other {# wiadomości usuniętych na stałe}}, {trash, plural, other {# do kosza}}, {leave, plural, other {# usunięto z {folder}}}"
   },
   "org_notice": {
     "label": "Ogłoszenie",
@@ -1959,7 +1983,7 @@
       },
       "sidebar_account_switcher": {
         "label": "Przełącznik kont u góry paska bocznego"
-      },
+      },
       "show_rail_account_list": {
         "label": "Pokazuj awatary kont na pasku nawigacyjnym",
         "description": "Wyświetlaj osobne ikony kont na dole paska nawigacyjnego, aby szybko się przełączać, z przyciskiem wylogowania poniżej."
@@ -2113,17 +2137,17 @@
         "relax": "Relaks"
       },
       "push_all": {
-          "title": "All accounts",
-          "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-          "select_all": "Select every connected account",
-          "state_on": "notifications on",
-          "state_off": "notifications off",
-          "enable_selected": "Enable for selected",
-          "disable_selected": "Disable for selected",
-          "result_enabled": "Notifications enabled for {count} accounts.",
-          "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
-          "result_disabled": "Notifications disabled for {count} accounts."
-        },
+        "title": "All accounts",
+        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
+        "select_all": "Select every connected account",
+        "state_on": "notifications on",
+        "state_off": "notifications off",
+        "enable_selected": "Enable for selected",
+        "disable_selected": "Disable for selected",
+        "result_enabled": "Notifications enabled for {count} accounts.",
+        "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
+        "result_disabled": "Notifications disabled for {count} accounts."
+      },
       "sound_selection": {
         "title": "Dźwięk",
         "description": "Wybierz dźwięk odtwarzany dla powiadomień",
@@ -2249,14 +2273,14 @@
         "unread_first": "Najpierw nieprzeczytane"
       },
       "unread_section_size": {
-        "label": "Pokazywane nieprzeczytane wiadomości",
-        "description": "Ile najnowszych nieprzeczytanych wiadomości pokazuje sekcja „Najpierw nieprzeczytane”",
         "5": "5 wiadomości",
         "10": "10 wiadomości",
         "15": "15 wiadomości",
         "20": "20 wiadomości",
         "25": "25 wiadomości",
-        "50": "50 wiadomości"
+        "50": "50 wiadomości",
+        "label": "Pokazywane nieprzeczytane wiadomości",
+        "description": "Ile najnowszych nieprzeczytanych wiadomości pokazuje sekcja „Najpierw nieprzeczytane”"
       },
       "clear_search_on_folder_change": {
         "label": "Czyść wyszukiwanie przy zmianie folderu",
@@ -2544,6 +2568,14 @@
       "hide_inline_image_attachments": {
         "label": "Ukryj obrazy osadzone z listy załączników",
         "description": "Obrazy osadzone w treści wiadomości nie są wyświetlane jako osobne załączniki"
+      },
+      "attachment_actions": {
+        "label": "Przyciski załączników",
+        "description": "Wybierz, które przyciski pokazuje załącznik nad wiadomością. Kliknięcie załącznika nadal go otwiera",
+        "download": "Pobierz",
+        "save_to_files": "Zapisz w Plikach",
+        "rename": "Zmień nazwę",
+        "copy_as_file": "Kopiuj jako plik"
       },
       "attachment_image_previews": {
         "label": "Pokaż podgląd obrazów w załącznikach",
@@ -2930,6 +2962,8 @@
         "label": "Odpowiadaj automatycznie",
         "description": "Wysyłaj automatyczną odpowiedź do osób, które do Ciebie piszą",
         "active": "Aktywny",
+        "scheduled": "Zaplanowany",
+        "expired": "Wygasły",
         "inactive": "Nieaktywny"
       },
       "date_range": {
@@ -4295,7 +4329,7 @@
       "manage": "Zarządzaj regułami",
       "senders_count": "{count, plural, one {# nadawcy} few {# nadawców} many {# nadawców} other {# nadawcy}}",
       "cross_account": "Wybierz wiadomości z jednego konta",
-      "opaque_hint": "Twoje filtry zostały edytowane ręcznie. Otwórz ustawienia filtrów",
+      "opaque_hint": "Twoje filtry zostały edytowane ręcznie. Otwórz ustawienia filtrów",
       "loading": "Wczytywanie reguł…",
       "load_failed": "Nie udało się wczytać reguł",
       "none": "Brak reguł",

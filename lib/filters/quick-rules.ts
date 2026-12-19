@@ -37,6 +37,8 @@ export interface QuickRuleSubject {
   domain: string | null;
   /** The one List-Id every message carries. */
   listId: string | null;
+  /** True when a source message was kept out of Junk only via address-book / trusted-reply override (#2076). */
+  includeSpam?: boolean;
 }
 
 export type Translate = (key: string, values?: Record<string, string | number>) => string;
@@ -125,6 +127,22 @@ export function headerValue(headers: Email['headers'], name: string): string | s
     if (key.toLowerCase() === wanted) return value;
   }
   return undefined;
+}
+
+const SPAM_BYPASS_REASON = /\breason\s*=\s*(?:card-exists|trusted-reply)\b/i;
+
+/**
+ * True when an `X-Spam-Status` header indicates Stalwart kept a spam-scoring
+ * message out of Junk because the sender is in the address book (`card-exists`)
+ * or answers the user's own mail (`trusted-reply`). Sieve runs before that
+ * override, so move/copy rules must set `includeSpam` to file such mail (#2076).
+ */
+export function isSpamBypassedStatus(raw: unknown): boolean {
+  const values = Array.isArray(raw) ? raw : [raw];
+  return values.some((value) => {
+    const line = unfoldHeader(value);
+    return !!line && SPAM_BYPASS_REASON.test(line);
+  });
 }
 
 const SUBJECT_PREFIX = /^\s*(?:re|fwd?|aw|wg)\s*(?:\[\d+\])?\s*:\s*/i;
@@ -217,10 +235,12 @@ export function buildPresetRule(
 ): FilterRule {
   const sender = senderNameFor(subject.senders, t);
   const base = { id, enabled: true, matchType: 'all' as const, stopProcessing: true };
+  const spamOpt = subject.includeSpam ? { includeSpam: true as const } : {};
   switch (preset.kind) {
     case 'move_sender':
       return {
         ...base,
+        ...spamOpt,
         name: t('quick_rule_names.move_sender', { sender, folder: preset.mailbox.name }),
         conditions: [senderCondition(subject.senders)],
         actions: [moveAction(preset.mailbox)],
@@ -228,6 +248,7 @@ export function buildPresetRule(
     case 'move_domain':
       return {
         ...base,
+        ...spamOpt,
         name: t('quick_rule_names.move_domain', { domain: subject.domain ?? '', folder: preset.mailbox.name }),
         conditions: [domainCondition(subject.domain ?? '')],
         actions: [moveAction(preset.mailbox)],
@@ -235,6 +256,7 @@ export function buildPresetRule(
     case 'move_list':
       return {
         ...base,
+        ...spamOpt,
         name: t('quick_rule_names.move_list', { list: subject.listId ?? '', folder: preset.mailbox.name }),
         conditions: [listIdCondition(subject.listId ?? '')],
         actions: [moveAction(preset.mailbox)],
@@ -286,7 +308,7 @@ export function buildPrefillRule(
     conditions: hasSenders ? [senderCondition(subject.senders)] : [],
     actions: [{ type: 'move', value: '' }],
     stopProcessing: true,
-    ...(options.fromSpam ? { includeSpam: true } : {}),
+    ...(options.fromSpam || subject.includeSpam ? { includeSpam: true } : {}),
   };
 }
 
@@ -436,11 +458,15 @@ export function applyQuickRule(rules: FilterRule[], candidate: FilterRule): Quic
     known.add(key);
     added.push(value);
   }
-  if (added.length === 0) return { kind: 'covered', rule: target };
+  const enableSpam = !!candidate.includeSpam && !target.includeSpam;
+  if (added.length === 0 && !enableSpam) return { kind: 'covered', rule: target };
 
   const merged: FilterRule = {
     ...target,
-    conditions: [{ ...target.conditions[0], value: [...existing, ...added] }],
+    conditions: added.length > 0
+      ? [{ ...target.conditions[0], value: [...existing, ...added] }]
+      : target.conditions,
+    ...(enableSpam ? { includeSpam: true } : {}),
   };
   return {
     kind: 'merged',
@@ -448,7 +474,9 @@ export function applyQuickRule(rules: FilterRule[], candidate: FilterRule): Quic
     rule: merged,
     added: {
       ...merged,
-      conditions: [{ ...merged.conditions[0], value: added.length === 1 ? added[0] : added }],
+      conditions: added.length > 0
+        ? [{ ...merged.conditions[0], value: added.length === 1 ? added[0] : added }]
+        : [{ ...merged.conditions[0], value: condition.value }],
     },
   };
 }
