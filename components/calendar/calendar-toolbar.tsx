@@ -11,6 +11,7 @@ import { useContextMenu } from "@/hooks/use-context-menu";
 import { startOfWeek } from "date-fns";
 import { PhoneHeaderActions } from "@/components/layout/phone-header-actions";
 import type { CalendarViewMode } from "@/stores/calendar/types";
+import { TEAM_VIEWS } from "@/lib/team-availability";
 import { useCalendarLocale } from "@/hooks/use-calendar-locale";
 import { displayNow } from "@/lib/timezone";
 
@@ -42,6 +43,8 @@ interface CalendarToolbarProps {
   isMobile?: boolean;
   onNavigateBack?: () => void;
   enableCalendarTasks?: boolean;
+  /** List the Team views (week and month) in the view menu: the server shares free/busy. */
+  showTeamViews?: boolean;
   /** Show a burger button at the start that shows or hides the sidebar. */
   onMenuClick?: () => void;
   /** Whether the sidebar is currently shown (for the burger's aria-expanded). */
@@ -74,7 +77,7 @@ interface CalendarToolbarProps {
 }
 
 // Shortcut keys handled by the calendar app (see its keydown handler).
-const VIEW_SHORTCUTS: Record<CalendarViewMode, string> = {
+const VIEW_SHORTCUTS: Partial<Record<CalendarViewMode, string>> = {
   day: "D",
   week: "W",
   month: "M",
@@ -104,6 +107,7 @@ export function CalendarToolbar({
   isMobile,
   onNavigateBack,
   enableCalendarTasks,
+  showTeamViews,
   onMenuClick,
   sidebarOpen,
   menuTogglesSidebar,
@@ -165,7 +169,12 @@ export function CalendarToolbar({
           ? formatDayShort(titleDate)
           : formatFullDate(titleDate);
       case "agenda":
+      case "team-month":
         return formatMonthYear(titleDate);
+      case "team-week": {
+        const ws = startOfWeek(selectedDate, { weekStartsOn });
+        return isMobile ? formatWeekRangeShort(ws) : formatWeekRange(ws);
+      }
       case "tasks":
         return t("views.tasks");
     }
@@ -221,7 +230,7 @@ export function CalendarToolbar({
 
 
 
-  const currentViewLabel = t(`views.${viewMode}`);
+  const currentViewLabel = t(`views.${viewLabelKey(viewMode)}`);
   // One menu of views for both layouts: on the desktop under the view
   // button, on a phone under the title.
   const viewMenuElement = (
@@ -233,6 +242,17 @@ export function CalendarToolbar({
           checked={v === viewMode}
           label={t(`views.${v}`)}
           shortcut={isMobile ? undefined : VIEW_SHORTCUTS[v]}
+          onClick={() => { closeViewMenu(); onViewModeChange(v); }}
+        />
+      ))}
+      {/* Who is away, over a week or a month (#1878). */}
+      {showTeamViews && <ContextMenuSeparator />}
+      {showTeamViews && TEAM_VIEWS.map((v) => (
+        <ContextMenuCheckItem
+          key={v}
+          kind="radio"
+          checked={v === viewMode}
+          label={t(`views.${viewLabelKey(v)}`)}
           onClick={() => { closeViewMenu(); onViewModeChange(v); }}
         />
       ))}
@@ -268,7 +288,7 @@ export function CalendarToolbar({
               <FittingTitle
                 full={getDateLabel()}
                 // A month the row has no room for reads "Dec 2026".
-                short={!title && (viewMode === "month" || viewMode === "agenda") ? formatMonthYearShort(titleDate) : null}
+                short={!title && (viewMode === "month" || viewMode === "agenda" || viewMode === "team-month") ? formatMonthYearShort(titleDate) : null}
                 tooltip={viewMode === "day" ? formatFullDate(titleDate) : getDateLabel()}
                 menu={showViewSwitcher ? {
                   open: viewMenu.isOpen,
@@ -372,6 +392,11 @@ export function CalendarToolbar({
       {panelToggle && <div className="flex items-center ms-1 me-1 lg:me-3" data-panel-toggle-slot="">{panelToggle}</div>}
     </div>
   );
+}
+
+/** A view's key under calendar.views (team-week is views.team_week). */
+function viewLabelKey(view: CalendarViewMode): string {
+  return view.replace("-", "_");
 }
 
 /**
