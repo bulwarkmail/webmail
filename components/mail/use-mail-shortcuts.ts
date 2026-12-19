@@ -350,7 +350,10 @@ export function useMailShortcuts({
         if (isInJunk) await handleUndoSpamRow(selectedEmail, cursorRow);
         else await handleSpamRow(selectedEmail, cursorRow);
       } else if (selectedEmail) {
-        if (isInJunk) {
+        if (selectedRowEmails.length > 1) {
+          if (isInJunk) await handleUndoSpamRow(selectedEmail, selectedRowEmails);
+          else await handleSpamRow(selectedEmail, selectedRowEmails);
+        } else if (isInJunk) {
           handleUndoSpam();
         } else {
           handleMarkAsSpam();

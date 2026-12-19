@@ -1660,7 +1660,13 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       id: 'spam', label: conversationInJunk ? t('context_menu.not_spam') : t('context_menu.mark_as_spam'),
       icon: conversationInJunk ? ShieldCheck : ShieldAlert, shortcut: '!',
       when: () => !!paletteEmail && conversationSpamApplicable,
-      run: () => void (conversationInJunk ? handleUndoSpam(paletteEmail) : handleMarkAsSpam(paletteEmail)),
+      run: () => void (conversationInJunk
+        ? (paletteEmail && selectedEmail && paletteEmail.id === selectedEmail.id && selectedRowEmails.length > 1
+          ? handleUndoSpamRow(paletteEmail, selectedRowEmails)
+          : handleUndoSpam(paletteEmail))
+        : (paletteEmail && selectedEmail && paletteEmail.id === selectedEmail.id && selectedRowEmails.length > 1
+          ? handleSpamRow(paletteEmail, selectedRowEmails)
+          : handleMarkAsSpam(paletteEmail))),
     },
     // Into the open folder, as the folder's own menu does it.
     {
@@ -2246,7 +2252,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                 conversationThread, disableThreading, handleArchive, handleDelete, handleDeleteConversation,
                 handleDeleteConversationMessage, handleMoveConversation,
                 handleDiscardDraft, handleDownloadConversationAttachment, handleEditDraft, handleForward,
-                handleForwardAsAttachment, handleMarkAsSpam, handleMobileBack, handleMoveToMailbox,
+                handleForwardAsAttachment, handleMarkAsSpam, handleSpamRow, handleUndoSpamRow, handleMobileBack, handleMoveToMailbox,
                 handleReply, handleReplyAll, handleSetTag, handleTogglePinned, handleUndoSpam,
                 isLoadingConversation, isUnifiedView, mailboxes, markAsRead, markReadWithUndo,
                 reportDraftOpenFailure, selectedMailbox, setConversationEmails, tComposeUx, toastUpdateFailure,
@@ -2260,7 +2266,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                   discardReplyDraft, discardingDraftIds, dockedReply, emptyPaneBesideList, fullscreenReading,
                   handleArchive, handleCancelScheduledSend, handleDelete, handleDeleteConversation, handleMoveConversation,
                   deleteReaderConversationEmail, handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect, handleForward,
-                  handleForwardAsAttachment, handleLoadConversationEmail, handleMarkAsSpam,
+                  handleForwardAsAttachment, handleLoadConversationEmail, handleMarkAsSpam, handleSpamRow, handleUndoSpamRow,
                   handleMarkConversationEmailRead, handleMobileBack, handleMoveToMailbox, handleMvPopOut,
                   handleNavigateNext, handleNavigatePrev, handleQuickReply, handleReply, handleReplyAll,
                   handleSaveQuickReplyDraft, handleSetTag, handleTogglePinned, handleToggleStar,

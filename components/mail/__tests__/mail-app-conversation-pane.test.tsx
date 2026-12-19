@@ -21,16 +21,25 @@ vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentTy
     return <Suspense fallback={null}><Component {...props} /></Suspense>;
   };
 } }));
-type ViewerProps = { email?: { id: string } | null; mvConversation?: { id: string }[]; mvConversationPending?: boolean; conversationPane?: boolean };
+type ViewerProps = {
+  email?: { id: string } | null;
+  mvConversation?: { id: string }[];
+  mvConversationPending?: boolean;
+  conversationPane?: boolean;
+  onMarkAsSpam?: () => void;
+  onUndoSpam?: () => void;
+};
 // What the reader was drawn with, render by render: message, conversation, waiting.
 const readerDraws = vi.hoisted(() => [] as string[]);
 vi.mock('@/components/email/email-viewer', () => ({
-  EmailViewer: ({ email, mvConversation, mvConversationPending, conversationPane }: ViewerProps) => {
+  EmailViewer: ({ email, mvConversation, mvConversationPending, conversationPane, onMarkAsSpam, onUndoSpam }: ViewerProps) => {
     const conversation = mvConversation ? mvConversation.map((e) => e.id).join(',') : 'no conversation';
     readerDraws.push(`${email?.id ?? '-'} ${conversation}${mvConversationPending ? ' waiting' : ''}`);
     return (
       <div data-testid="reader" data-pane={conversationPane ? 'conversation' : 'message'}>
         {conversation}
+        <button type="button" data-testid="reader-spam" onClick={() => onMarkAsSpam?.()}>Report spam</button>
+        <button type="button" data-testid="reader-not-spam" onClick={() => onUndoSpam?.()}>Not spam</button>
       </div>
     );
   },
@@ -304,5 +313,28 @@ describe('j and k after Escape', () => {
     expect(selectedId()).toBe('m2');
     await press('k');
     await waitFor(() => expect(selectedId()).toBe('m1'));
+  });
+});
+
+describe('Report spam in reader toolbar of an open conversation (#2178)', () => {
+  it('moves all conversation messages in the folder to Spam, not just the newest', async () => {
+    useSettingsStore.setState({ interfaceLayout: 'default', mailLayout: 'split', disableThreading: false, showConversationInReader: true } as never);
+    const batchMarkAsSpam = vi.fn().mockResolvedValue(true);
+    const markAsSpam = vi.fn().mockResolvedValue(true);
+    const msg1 = { ...row('m1', 30), threadId: 't-shared' };
+    const msg2 = { ...row('m2', 20), threadId: 't-shared' };
+    useEmailStore.setState({
+      emails: [msg1, msg2],
+      selectedEmail: msg1,
+      selectedMailbox: 'inbox',
+      batchMarkAsSpam,
+      markAsSpam,
+    } as never);
+    render(<MailApp />);
+    const spamBtn = await screen.findByTestId('reader-spam', {}, { timeout: 5000 });
+    fireEvent.click(spamBtn);
+    await waitFor(() => expect(batchMarkAsSpam).toHaveBeenCalledTimes(1));
+    expect(batchMarkAsSpam).toHaveBeenCalledWith(client, ['m1', 'm2']);
+    expect(markAsSpam).not.toHaveBeenCalled();
   });
 });
