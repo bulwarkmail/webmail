@@ -1,7 +1,8 @@
 import { useCallback } from "react";
 import { usePromiseDialog } from "@/hooks/use-promise-dialog";
+import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
 
-interface ConfirmOptions {
+export interface ConfirmOptions {
   title: string;
   message: string;
   confirmText?: string;
@@ -9,9 +10,34 @@ interface ConfirmOptions {
   variant?: "default" | "destructive";
 }
 
+export type ConfirmInput = ConfirmOptions | (() => ConfirmOptions);
+
+function hasMissingText(options: ConfirmOptions): boolean {
+  return !options.title.trim()
+    || !options.message.trim()
+    || (options.confirmText !== undefined && !options.confirmText.trim())
+    || (options.cancelText !== undefined && !options.cancelText.trim());
+}
+
 export function useConfirmDialog() {
   const { request, open, answer, close } = usePromiseDialog<ConfirmOptions, boolean>(false);
   const onConfirm = useCallback(() => answer(true), [answer]);
+
+  const confirm = useCallback(async (input: ConfirmInput): Promise<boolean> => {
+    if (typeof input === "function") {
+      if (!isFullCatalogReady()) {
+        const first = input();
+        if (!hasMissingText(first)) return open(first);
+        await waitForFullCatalog();
+        return open(input());
+      }
+      return open(input());
+    }
+    if (!isFullCatalogReady() && hasMissingText(input)) {
+      await waitForFullCatalog();
+    }
+    return open(input);
+  }, [open]);
 
   return {
     dialogProps: {
@@ -24,6 +50,6 @@ export function useConfirmDialog() {
       cancelText: request?.cancelText,
       variant: request?.variant || "default",
     },
-    confirm: open,
+    confirm,
   };
 }

@@ -1,4 +1,5 @@
 import { useSettingsStore } from '@/stores/settings-store';
+import { isFullCatalogReady, waitForFullCatalog } from '@/i18n/catalog-ready';
 
 /** What a confirm dialog hook (useConfirmDialog) takes. */
 export type ConfirmFn = (options: {
@@ -39,6 +40,7 @@ export async function confirmConversationRemoval(
 ): Promise<boolean> {
   const settings = useSettingsStore.getState();
   if (!(kind === 'delete' ? settings.confirmDelete : settings.confirmArchive)) return true;
+  if (!isFullCatalogReady()) await waitForFullCatalog();
   if (kind === 'delete' && leaveFolder) {
     return confirm({
       title: t('leave_title', { count: 1, folder: leaveFolder }),
@@ -68,6 +70,7 @@ export async function confirmMailRemoval(
   const settings = useSettingsStore.getState();
   if (!(kind === 'delete' ? settings.confirmDelete : settings.confirmArchive)) return true;
   if (count <= 0) return true;
+  if (!isFullCatalogReady()) await waitForFullCatalog();
   if (kind === 'delete' && leaveFolder) {
     return confirm({
       title: t('leave_title', { count, folder: leaveFolder }),

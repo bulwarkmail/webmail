@@ -7,6 +7,7 @@ import type { Email, Mailbox, ThreadGroup } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { ConfirmFn } from "@/lib/mail-removal-confirm";
 import { confirmConversationRemoval, confirmMailRemoval } from "@/lib/mail-removal-confirm";
+import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
 import { deleteMessages } from "@/lib/delete-messages";
 import { isArchiveActionEnabled } from "@/lib/archive-gate";
 import { archiveInboxTarget } from "@/lib/archive-inbox";
@@ -239,6 +240,7 @@ export function useEmailActions({
     // In the Trash or Junk on screen and another folder too: it leaves that
     // folder (folderToLeaveOnDelete), said so in the question and the toast.
     const leaving = permanent ? undefined : folderToLeaveOnDelete(emailToDelete, client);
+    if ((permanent || leaving) && !isFullCatalogReady()) await waitForFullCatalog();
     const leftFolder = leaving ? shownMailboxName(leaving, t) : undefined;
 
     if (permanent) {
@@ -323,6 +325,7 @@ export function useEmailActions({
     const permanent = destroying && deleteDestroysIn(target, folders);
     // The folder it leaves instead, as the store decides it (folderToLeave).
     const leaving = permanent ? undefined : leftFolder(target, folders, currentLeaveView(), () => false);
+    if ((permanent || leaving) && !isFullCatalogReady()) await waitForFullCatalog();
     const leftFolderName = leaving ? shownMailboxName(leaving, t) : undefined;
     if (permanent) {
       const confirmed = await confirmDialog({

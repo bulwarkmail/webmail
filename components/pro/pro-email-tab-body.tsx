@@ -39,6 +39,7 @@ import { labelSourceHeaders, reopenedLabelChoice } from '@/lib/outgoing/classifi
 import { draftSignatureAtEnd } from '@/lib/compose/draft-signature';
 import { useArchiveActionEnabled } from '@/lib/archive-gate';
 import { confirmMailRemoval } from '@/lib/mail-removal-confirm';
+import { isFullCatalogReady, waitForFullCatalog } from '@/i18n/catalog-ready';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { takeTabReply, useNotificationTabReply } from '@/lib/pwa-notify/tab-reply';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -489,6 +490,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const permanent = destroying && deleteDestroysIn(email, sourceFolders);
     // The folder it leaves instead, as the store decides it (folderToLeave).
     const leaving = permanent ? undefined : folderToLeave(email, sourceFolders, currentLeaveView(useEmailStore.getState()), () => false);
+    if ((permanent || leaving) && !isFullCatalogReady()) await waitForFullCatalog();
     const leftFolder = leaving ? shownMailboxName(leaving, t) : undefined;
     if (permanent) {
       const confirmed = await confirmDialog({

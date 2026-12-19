@@ -9,6 +9,7 @@ import type { Email, Identity, Mailbox, SendEmailResult } from "@/lib/jmap/types
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { MailDeepLink } from "@/lib/deep-links";
 import type { useConfirmDialog } from "@/hooks/use-confirm-dialog";
+import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
 import { readerLoginOf } from "@/components/mail/reader-login";
 import type { PlaceholderWords } from "@/lib/placeholder-check";
 import { heldSendKey, markAnsweredByInReplyTo, markOriginal, replyAnswer, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
@@ -715,7 +716,8 @@ export function useOutgoingMail({
     // The same warnings, checks and finalisers as the composer's send
     // (lib/outgoing/send-pipeline.ts): a quick reply is no way around them.
     const settings = useSettingsStore.getState();
-    const askBeforeQuickReply = (question: QuickReplyQuestion) => {
+    const askBeforeQuickReply = async (question: QuickReplyQuestion) => {
+      if (!isFullCatalogReady()) await waitForFullCatalog();
       switch (question.kind) {
         case 'placeholders':
           return confirmDialog({
@@ -793,11 +795,14 @@ export function useOutgoingMail({
     if (sendDelaySeconds > 0) {
       if (!client.hasDelayedSend()) {
         // As in the composer: only a delay the user picked asks.
-        const confirmed = !useSettingsStore.getState().explicitSettings.includes('sendDelaySeconds') || await confirmDialog({
-          title: t('email_composer.send_delay_unsupported_title'),
-          message: t('email_composer.send_delay_unsupported_confirm'),
-          confirmText: t('email_composer.send'),
-        });
+        const confirmed = !useSettingsStore.getState().explicitSettings.includes('sendDelaySeconds') || await (async () => {
+          if (!isFullCatalogReady()) await waitForFullCatalog();
+          return confirmDialog({
+            title: t('email_composer.send_delay_unsupported_title'),
+            message: t('email_composer.send_delay_unsupported_confirm'),
+            confirmText: t('email_composer.send'),
+          });
+        })();
         if (!confirmed) return false;
       } else {
         delayedUntil = undoDelayUntil(sendDelaySeconds);
@@ -812,9 +817,12 @@ export function useOutgoingMail({
     }, {
       block: message => toast.error(message),
       inform: message => toast.info(message),
-      confirm: message => confirmDialog({
-        title: t('email_composer.send_confirm.title'), message, confirmText: t('email_composer.send'),
-      }),
+      confirm: async message => {
+        if (!isFullCatalogReady()) await waitForFullCatalog();
+        return confirmDialog({
+          title: t('email_composer.send_confirm.title'), message, confirmText: t('email_composer.send'),
+        });
+      },
     })) return false;
 
     // Send reply with just the body text

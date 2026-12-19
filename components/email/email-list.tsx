@@ -64,6 +64,7 @@ import { listRowWhere } from "@/stores/email/row-where";
 import { rowMessages } from "@/lib/conversation-row";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
+import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
 import { useTranslations } from "next-intl";
 import { RowTranslatorsProvider } from "./row-translators";
 import { localizeMailboxName } from "@/lib/mailbox-label";
@@ -1048,6 +1049,7 @@ export const EmailList = memo(function EmailList({
       inPlainFolder ? emails.length : 0,
     );
     const prompt = emptyFolderPrompt({ ...currentMailbox, totalEmails: emptyCount }, false);
+    if (!isFullCatalogReady()) await waitForFullCatalog();
     const confirmed = await confirmDialog({
       title: tRoot(prompt.title),
       message: tRoot(prompt.message, prompt.values),

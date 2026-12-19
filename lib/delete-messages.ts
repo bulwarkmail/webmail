@@ -5,6 +5,7 @@ import { confirmConversationRemoval, confirmMailRemoval, type ConfirmFn, type Re
 import { runBatchEmailAction, undoMoveAction, type UndoLabels } from "@/lib/email-action-toast";
 import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
 import { emailKeyFor } from "@/lib/thread-utils";
+import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { REFUSED_WITHOUT_REASON, TRASH_MISSING, deleteDestroys, folderToLeaveOnDelete } from "@/stores/email/deletes";
@@ -181,6 +182,7 @@ export async function deleteMessages(o: {
   const messages = resolveSelectedEmails({ ...state, selectedEmailKeys: keys });
   const plan = deletePlan(messages, client);
   const { forever, trash, leave } = plan;
+  if (!isFullCatalogReady()) await waitForFullCatalog();
   // The folder as the sidebar names it ("Papierkorb", not the server's "Deleted Items").
   const leftFolder = plan.leftFolder ? shownMailboxName(plan.leftFolder, t) : undefined;
   const rows = selectionRowCount(messages, keys.size, disableThreading);
