@@ -301,14 +301,48 @@ export function mailDeepLinkPath(link: MailDeepLink): string {
 }
 
 /**
- * The folder reference of a real browser path (any mount or locale prefix)
- * that opens a folder link, `/mail/folder/<ref>`, or null for any other path.
- * Read before the shell renders, when only the address bar can tell a reload
- * of a folder from a plain visit to the app. Still encoded: pass it to
- * `resolveFolderRef`.
+ * The mail link of a real browser address (any mount or locale prefix): a
+ * folder, message or conversation link, or the legacy `/mail?email=<id>`.
+ * Null for any other address. Read before the shell renders, when only the
+ * address bar can tell a reload of a link from a plain visit to the app.
  */
-export function mailFolderRefFromPath(pathname: string): string | null {
-  return /(?:^|\/)mail\/folder\/([^/]+)/.exec(pathname)?.[1] ?? null;
+export function mailLinkFromLocation(pathname: string, search: string): MailDeepLink | null {
+  const params = new URLSearchParams(search);
+  const match = /(?:^|\/)mail\/(folder|message|thread)\/([^/]+)/.exec(pathname);
+  if (match) return parseMailPath([match[1], match[2]], params);
+  return /(?:^|\/)mail\/?$/.test(pathname) ? parseMailPath([], params) : null;
+}
+
+/**
+ * The folder a page opened on `link` shows while the link is still being
+ * applied, so the list never shows another folder first: the folder a folder
+ * link names, the inbox of the account a message or conversation link is in
+ * (`?owner=`, else the login's own). Null when the link names another login
+ * (it switches to that login first), a virtual view, or nothing in
+ * `mailboxes`: the caller's own default stands then.
+ */
+export function linkStartFolder(
+  link: MailDeepLink | null,
+  mailboxes: Mailbox[],
+  activeLogin: string | null | undefined,
+): string | null {
+  if (!link || !isLinkInLogin(link, activeLogin)) return null;
+  const id = resolveFolderRef(link.kind === 'folder' ? link.ref : 'inbox', mailboxes, link.ownerAccountId);
+  return id && mailboxes.some((m) => m.id === id) ? id : null;
+}
+
+/**
+ * Whether a link is read through the login on screen: it names that login or
+ * none. A login named by its cookie slot (a push notification) is left to the
+ * link's own handling.
+ */
+export function isLinkInLogin(link: MailDeepLink, activeLogin: string | null | undefined): boolean {
+  return link.slot === undefined && (!link.accountId || link.accountId === activeLogin);
+}
+
+/** Whether a folder is in the JMAP account a link names; without one, the login's own. */
+export function isInLinkAccount(mailbox: Mailbox, ownerAccountId: string | undefined): boolean {
+  return ownerAccountId ? mailbox.accountId === ownerAccountId : !mailbox.isShared;
 }
 
 /**

@@ -38,6 +38,8 @@ export interface MailHistoryInput {
   setSidebarOpen: (open: boolean) => void;
   showComposer: boolean;
   sidebarOpen: boolean;
+  /** The page is still applying the link it was loaded on: the address stays as loaded. */
+  startLinkPending: boolean;
   viewingAccountId: string | null;
 }
 
@@ -49,7 +51,7 @@ export function useMailHistory({
   activeAccountId, activeEmails, client, closePhoneConversation, conversationThread, cursorOnly, emails,
   fetchEmails, fetchScheduledEmails, isAuthenticated, isEmbedded, mailboxes, mvShell, selectEmail,
   selectMailbox, selectedEmail, selectedMailbox, setActiveView, setScheduledView, setShowComposer,
-  setSidebarOpen, showComposer, sidebarOpen, viewingAccountId,
+  setSidebarOpen, showComposer, sidebarOpen, startLinkPending, viewingAccountId,
 }: MailHistoryInput) {
   // Browser back / forward integration. The restore handler reads the
   // latest values from a ref so we don't have to recreate the callback on
@@ -243,7 +245,11 @@ export function useMailHistory({
     login: viewingAccountId ?? activeAccountId ?? null,
     emailKey: selectedEmail && !(mvShell && cursorOnly) ? emailKeyFor(selectedEmail) : null,
     onRestore: handleNavRestore,
-    enabled: isAuthenticated && mailboxes.length > 0,
+    // Not before the link the page was loaded on is applied: the folder and
+    // message on screen until then are not the link's yet, and the address
+    // would show them in between. Turned on with the linked message open, the
+    // first entry is its folder's list and the message is pushed on top.
+    enabled: isAuthenticated && mailboxes.length > 0 && !startLinkPending,
     buildUrl: buildMailUrl,
   });
   return { proInterfaceActive, fullscreenReading, setFullscreenReading };

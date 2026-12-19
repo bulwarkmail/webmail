@@ -72,7 +72,11 @@ export function useMailDeepLinks({
   // Only a folder of the message's own JMAP account (`accountId`): folder ids
   // repeat across accounts, and the open folder decides the account of what
   // is done to the open message.
-  const showInOwningFolder = async (activeClient: Parameters<typeof fetchEmails>[0], email: Email, accountId: string) => {
+  // The folder is selected first and its list loads after, under the list's
+  // loading state: the list never shows another folder's mail under the
+  // message. The message stays open throughout. A folder already on screen
+  // is left as it is.
+  const showInOwningFolder = (activeClient: Parameters<typeof fetchEmails>[0], email: Email, accountId: string) => {
     const state = useEmailStore.getState();
     const own = activeClient.getAccountId();
     const holds = (id: string) => (mb: Mailbox) =>
@@ -80,14 +84,12 @@ export function useMailDeepLinks({
       && (mb.id === id || mb.originalId === id);
     const owning = Object.keys(email.mailboxIds ?? {}).find((id) => state.mailboxes.some(holds(id)));
     const mailbox = owning ? state.mailboxes.find(holds(owning)) : undefined;
-    if (mailbox && mailbox.id !== state.selectedMailbox) {
-      await fetchEmails(activeClient, mailbox.id, { background: true });
-      // A background load that failed keeps the list it found: selecting the
-      // folder now would show the other folder's mail under its name.
-      if (useEmailStore.getState().error) return;
-      selectMailbox(mailbox.id);
-      selectEmail(email);
-    }
+    if (!mailbox || mailbox.id === state.selectedMailbox) return;
+    // selectMailbox closes the open message; selected again in the same
+    // tick, so the reader draws it throughout.
+    selectMailbox(mailbox.id);
+    selectEmail(email);
+    void fetchEmails(activeClient, mailbox.id);
   };
   const applyMailDeepLink = async (link: MailDeepLink, opts?: { onLoad?: boolean; replyText?: string; fromAddress?: boolean }) => {
     // The folder list before an account switch, if one happened: until the
@@ -223,7 +225,7 @@ export function useMailDeepLinks({
           }
           useEmailStore.setState({ selectedEmail: email });
         }
-        await showInOwningFolder(activeClient, email, owner);
+        showInOwningFolder(activeClient, email, owner);
         // A mention's notification: the conversation shows that note.
         if (link.note) requestNoteFocus(email.id, link.note);
         if (link.fullscreen && !isMobile) {
@@ -270,7 +272,7 @@ export function useMailDeepLinks({
         const email = await fetchEmailContent(activeClient, group.latestEmail.id, owner);
         // The conversation needs a folder of its account open: the open
         // message is acted on in the account of the folder on screen.
-        if (email) await showInOwningFolder(activeClient, email, owner);
+        if (email) showInOwningFolder(activeClient, email, owner);
       }
     } finally {
       setLoadingEmail(false);

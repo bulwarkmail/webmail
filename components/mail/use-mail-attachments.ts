@@ -6,6 +6,8 @@ import type { Attachment, Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { isFilterEmpty, type SearchFilters } from "@/lib/jmap/search-utils";
 import { peekListAttachments, requestListAttachments, type ListAttachmentSource, type LoadListAttachments } from "@/lib/list-attachments";
+import { listAttachmentScope, rememberedListAttachment, rememberListAttachment } from "@/lib/list-attachment-memory";
+import { realAttachments } from "@/components/email/attachment-chips";
 import { isFilePreviewable } from "@/lib/file-preview";
 import { isPhishingMarked } from "@/lib/phishing-links";
 import { canDownload } from "@/lib/device-policy";
@@ -114,13 +116,19 @@ export function useMailAttachments({
   // loader stays stable and rows do not re-request on every folder count
   // change. A layout effect, because the rows ask from their own (passive)
   // effects in the same commit.
-  const listRowSourceRef = useRef<(email: Email) => { source: ListAttachmentSource; accountId?: string } | null>(() => null);
+  // `memory` names the login and account for what is remembered between
+  // visits (lib/list-attachment-memory.ts); null while the login is unknown.
+  const listRowSourceRef = useRef<(email: Email) => { source: ListAttachmentSource; accountId?: string; memory: string | null } | null>(() => null);
   useLayoutEffect(() => {
+    const memoryScope = (loginId: string | null | undefined, source: IJMAPClient, accountId: string | undefined) =>
+      loginId ? listAttachmentScope(loginId, accountId ?? source.getAccountId()) : null;
     listRowSourceRef.current = (email) => {
       const auth = useAuthStore.getState();
       if (email.sourceClientAccountId) {
         const source = auth.getClientForAccount(email.sourceClientAccountId);
-        return source ? { source, accountId: email.sourceAccountId } : null;
+        return source
+          ? { source, accountId: email.sourceAccountId, memory: memoryScope(email.sourceClientAccountId, source, email.sourceAccountId) }
+          : null;
       }
       // The login browsed, else the active one; none while it has no client.
       const source = clientForLogin(viewingAccountId, client);
@@ -132,7 +140,7 @@ export function useMailAttachments({
             searchActive: !!searchQuery || !isFilterEmpty(searchFilters),
             searchMailboxId,
           });
-      return { source, accountId };
+      return { source, accountId, memory: memoryScope(viewingAccountId ?? auth.activeAccountId, source, accountId) };
     };
   }, [client, viewingAccountId, viewMailboxes, selectedMailbox, searchQuery, searchFilters, searchMailboxId]);
 
@@ -140,11 +148,20 @@ export function useMailAttachments({
     const load: LoadListAttachments = (email, onLoad) => {
       const target = listRowSourceRef.current(email);
       if (!target) return () => {};
-      return requestListAttachments(target.source, target.accountId, email.id, onLoad);
+      const { memory } = target;
+      return requestListAttachments(target.source, target.accountId, email.id, (attachments) => {
+        // The next visit starts this row with the answer (see `remembered`).
+        if (memory) rememberListAttachment(memory, email.id, realAttachments(attachments).length > 0);
+        onLoad(attachments);
+      });
     };
     load.peek = (email) => {
       const target = listRowSourceRef.current(email);
       return target ? peekListAttachments(target.source, target.accountId, email.id) : undefined;
+    };
+    load.remembered = (email) => {
+      const memory = listRowSourceRef.current(email)?.memory;
+      return memory ? rememberedListAttachment(memory, email.id) : undefined;
     };
     return load;
   }, []);

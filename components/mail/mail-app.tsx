@@ -134,7 +134,8 @@ import { useMailLinkOnLoad } from "@/components/mail/use-mail-link-on-load";
 import { useFullscreenAddress } from "@/components/mail/use-fullscreen-address";
 import { useMailDeepLinks } from "@/components/mail/use-mail-deep-links";
 import { renderMailDialogs } from "@/components/mail/mail-dialogs";
-import { renderMailReader } from "@/components/mail/mail-reader";
+import { preloadEmailViewer, renderMailReader } from "@/components/mail/mail-reader";
+import { settleStartMailLink } from "@/stores/email/snapshot";
 import { renderPhoneConversation } from "@/components/mail/mail-phone-conversation";
 import { renderContinueDraftBanner } from "@/components/mail/mail-continue-draft-banner";
 import { renderMailList } from "@/components/mail/mail-list";
@@ -320,6 +321,24 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const link = parseMailPath(linkSegments ?? [], new URLSearchParams(initialLinkSearch('mail')));
     return link?.kind === 'message' || link?.kind === 'thread' ? link.kind : null;
   });
+  // Whether the page is still applying the link it was loaded on. The
+  // address is left as it was loaded until then (useMailHistory), so a
+  // reload never shows another folder's address in between.
+  const [startLinkPending, setStartLinkPending] = useState(() => {
+    if (isEmbedded || typeof window === 'undefined') return false;
+    return parseMailPath(linkSegments ?? [], new URLSearchParams(initialLinkSearch('mail'))) !== null;
+  });
+  const settleStartLink = useCallback(() => {
+    settleStartMailLink();
+    setDeepLinkPane(null);
+    setStartLinkPending(false);
+  }, []);
+  // A linked message needs the reader's code: fetched while the session is
+  // still being restored, not after.
+  useEffect(() => {
+    if (deepLinkPane !== null) preloadEmailViewer().catch(() => { /* tried again when the reader mounts */ });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   /**
    * Mountain View's list cursor. `j` / `k` there move a highlight without
    * opening the conversation, marking it read or changing the URL - only
@@ -642,7 +661,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     activeAccountId, activeEmails, client, closePhoneConversation, conversationThread, cursorOnly, emails,
     fetchEmails, fetchScheduledEmails, isAuthenticated, isEmbedded, mailboxes, mvShell, selectEmail,
     selectMailbox, selectedEmail, selectedMailbox, setActiveView, setScheduledView, setShowComposer,
-    setSidebarOpen, showComposer, sidebarOpen, viewingAccountId,
+    setSidebarOpen, showComposer, sidebarOpen, startLinkPending, viewingAccountId,
   });
 
   // What the list row of the open message stands for: with one row per
@@ -1012,13 +1031,13 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   });
 
   useFullscreenAddress({
-    conversationThread, fullscreenReading, isEmbedded, proInterfaceActive, selectedEmail, setFullscreenReading,
-    showComposer,
+    addressHeld: startLinkPending, conversationThread, fullscreenReading, isEmbedded, proInterfaceActive, selectedEmail,
+    setFullscreenReading, showComposer,
   });
 
   useMailLinkOnLoad({
     applyMailDeepLinkRef, client, deepLinkHandledRef, emails, initialMailLoadDone, isAuthenticated,
-    linkSegments, mailboxes, proTakingOver, selectEmail, setDeepLinkPane,
+    linkSegments, mailboxes, proTakingOver, selectEmail, settleStartLink,
   });
 
   // The cursor only exists in Mountain View's desktop list. Narrower, the row it
