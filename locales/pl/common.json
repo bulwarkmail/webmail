@@ -6611,6 +6611,16 @@
     "images_dropped": "{count, plural, one {Nie udało się wczytać jednego obrazu i został pominięty.} few {Nie udało się wczytać # obrazów i zostały pominięte.} other {Nie udało się wczytać # obrazów i zostały pominięte.}}",
     "too_large_to_sync": "Ten szablon przekracza 8 KB, które serwer przechowuje na szablon, więc zostanie tylko w tej przeglądarce."
   },
+  "flag_colors": {
+    "menu": "Kolor gwiazdki",
+    "red": "Czerwony",
+    "orange": "Pomarańczowy",
+    "yellow": "Żółty",
+    "green": "Zielony",
+    "blue": "Niebieski",
+    "purple": "Fioletowy",
+    "gray": "Szary"
+  },
   "free_busy_share": {
     "button": "Udostępnij moją dostępność grupie {group}",
     "already": "Twoja dostępność jest udostępniona grupie {group}",

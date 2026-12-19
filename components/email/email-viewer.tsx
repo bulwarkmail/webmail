@@ -59,6 +59,7 @@ import { DraftBanner, ReaderNotice, RemoteContentNotice, ScheduledBanner } from 
 import { useQuickReply } from "@/hooks/use-quick-reply";
 import { resolveSharedMailboxEmail } from "@/lib/reply-identity";
 import { cn } from "@/lib/cn";
+import { flagColorOf, flagStarClass } from "@/lib/flag-colors";
 import { formatDateTime } from "@/lib/date-format";
 
 import { emailInMailbox, resolveMoveOwnerAccountId } from "@/lib/move-targets";
@@ -1700,7 +1701,7 @@ export function EmailViewer({
                   >
                     <Star className={cn(
                       "w-4 h-4 lg:w-5 lg:h-5 transition-colors",
-                      isStarred ? "fill-amber-400 text-amber-400" : "text-muted-foreground/40"
+                      isStarred ? flagStarClass(flagColorOf(email.keywords)) : "text-muted-foreground/40"
                     )} />
                   </IconButton>
                 )}

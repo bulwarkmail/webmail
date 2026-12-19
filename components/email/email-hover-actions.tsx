@@ -5,6 +5,7 @@ import { Email } from "@/lib/jmap/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import type { HoverAction } from "@/stores/settings-state";
 import { cn } from "@/lib/cn";
+import { flagColorOf, flagStarClass, type FlagColor } from "@/lib/flag-colors";
 import { Trash2, Star, Mail, MailOpen, Archive, Inbox, Tag, ShieldAlert, ShieldCheck } from "@/components/icons";
 import { useEmailStore } from "@/stores/email-store";
 import { mailboxesInView } from "@/stores/email/routing";
@@ -33,6 +34,8 @@ interface EmailHoverActionsProps {
    * a conversation row is starred while any of its messages is.
    */
   starred?: boolean;
+  /** A conversation row's flag color: its newest starred message's (conversationFlagColor). */
+  flagColor?: FlagColor;
   /** A conversation row's tags: every tag any of its messages has. */
   tagIds?: string[];
   backgroundClassName?: string;
@@ -172,6 +175,7 @@ export function EmailHoverActions({
   email,
   unread,
   starred,
+  flagColor,
   tagIds,
   backgroundClassName = "bg-muted",
   onToggleStar,
@@ -315,7 +319,7 @@ export function EmailHoverActions({
         <DisplayIcon
           className={cn(
             mountainView ? "w-5 h-5" : "w-4 h-4",
-            actionId === "star" && isStarred && "fill-amber-400 text-amber-400",
+            actionId === "star" && isStarred && flagStarClass(flagColor ?? flagColorOf(email.keywords)),
           )}
         />
       </button>

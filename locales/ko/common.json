@@ -6609,6 +6609,16 @@
     "images_dropped": "{count, plural, other {이미지 #개를 불러오지 못해 제외했어요.}}",
     "too_large_to_sync": "이 템플릿은 서버가 템플릿마다 저장하는 8 KB보다 커서 이 브라우저에만 남아요."
   },
+  "flag_colors": {
+    "menu": "별표 색상",
+    "red": "빨강",
+    "orange": "주황",
+    "yellow": "노랑",
+    "green": "초록",
+    "blue": "파랑",
+    "purple": "보라",
+    "gray": "회색"
+  },
   "free_busy_share": {
     "button": "내 일정 가능 여부를 {group}과(와) 공유",
     "already": "일정 가능 여부가 {group}과(와) 공유되어 있습니다",

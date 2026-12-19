@@ -1,5 +1,6 @@
 import type { KeywordMigration } from '@/lib/jmap/client-interface';
 import type { Mailbox } from '@/lib/jmap/types';
+import { STAR_KEYWORDS } from '@/lib/flag-colors';
 import { DemoDomain } from './demo-domain';
 
 export class DemoMailWrites extends DemoDomain {
@@ -31,7 +32,7 @@ export class DemoMailWrites extends DemoDomain {
     const email = this.data.emails.find(e => e.id === emailId);
     if (!email) return;
     if (starred) email.keywords.$flagged = true;
-    else delete email.keywords.$flagged;
+    else for (const keyword of STAR_KEYWORDS) delete email.keywords[keyword];
   }
 
   async updateEmailKeywords(emailId: string, keywords: Record<string, boolean>): Promise<void> {

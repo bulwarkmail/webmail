@@ -5953,6 +5953,16 @@
     "images_dropped": "{count, plural, one {No s'ha pogut carregar una imatge i s'ha deixat fora.} other {No s'han pogut carregar # imatges i s'han deixat fora.}}",
     "too_large_to_sync": "Aquesta plantilla supera els 8 kB que el servidor desa per plantilla, així que només es quedarà en aquest navegador."
   },
+  "flag_colors": {
+    "menu": "Color de l'estrella",
+    "red": "Vermell",
+    "orange": "Taronja",
+    "yellow": "Groc",
+    "green": "Verd",
+    "blue": "Blau",
+    "purple": "Morat",
+    "gray": "Gris"
+  },
   "free_busy_share": {
     "button": "Comparteix la meva disponibilitat amb {group}",
     "already": "La vostra disponibilitat està compartida amb {group}",

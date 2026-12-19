@@ -6611,6 +6611,16 @@
     "images_dropped": "{count, plural, other {# 件の画像を読み込めなかったため、含めませんでした。}}",
     "too_large_to_sync": "このテンプレートはサーバーがテンプレートごとに保存できる 8 KB を超えているため、このブラウザーにのみ保存されます。"
   },
+  "flag_colors": {
+    "menu": "スターの色",
+    "red": "赤",
+    "orange": "オレンジ",
+    "yellow": "黄",
+    "green": "緑",
+    "blue": "青",
+    "purple": "紫",
+    "gray": "灰色"
+  },
   "free_busy_share": {
     "button": "自分の空き時間を {group} と共有",
     "already": "空き時間は {group} と共有されています",
