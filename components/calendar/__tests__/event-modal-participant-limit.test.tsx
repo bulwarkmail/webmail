@@ -52,7 +52,7 @@ function editMeeting(attendees: number, maxParticipants: number | null) {
 describe('EventModal participant limit', () => {
   it('warns when the attendees and the organizer are more than the server allows on Stalwart 1.0', () => {
     editMeeting(20, 20);
-    expect(screen.getByRole('status')).toHaveTextContent('participants.limit_warning');
+    expect(screen.getByText('participants.limit_warning')).toHaveRole('status');
   });
 
   it('stays quiet within the limit, the organizer counted', () => {
