@@ -34,7 +34,7 @@ class FakeResizeObserver {
 const { NavigationRail } = await import('../navigation-rail');
 const pages = await import('@/lib/plugin-sandbox/pages');
 const { useUpdateStore } = await import('@/stores/update-store');
-const { useCalendarStore } = await import('@/stores/calendar-store');
+const { useAuthStore } = await import('@/stores/auth-store');
 
 const scrollIntoView = vi.fn();
 let original: typeof Element.prototype.scrollIntoView;
@@ -42,7 +42,7 @@ let originalRO: typeof globalThis.ResizeObserver;
 
 beforeEach(() => {
   useUpdateStore.setState({ startPolling: vi.fn() } as never);
-  useCalendarStore.setState({ supportsCalendar: false } as never);
+  useAuthStore.setState({ client: null } as never);
   original = Element.prototype.scrollIntoView;
   Element.prototype.scrollIntoView = scrollIntoView;
   originalRO = globalThis.ResizeObserver;
@@ -54,6 +54,7 @@ afterEach(() => {
   Element.prototype.scrollIntoView = original;
   globalThis.ResizeObserver = originalRO;
   pages.resetPages();
+  useAuthStore.setState({ client: null } as never);
 });
 
 const others = () => act(() => {
@@ -81,7 +82,10 @@ describe('the phone tab bar brings the current plugin page into view', () => {
     tasks();
     const { container } = render(<NavigationRail orientation="horizontal" />);
     const before = scrollIntoView.mock.calls.length;
-    act(() => useCalendarStore.setState({ supportsCalendar: true } as never));
+    // The session arrives and offers calendars.
+    act(() => useAuthStore.setState({
+      client: { supportsCalendars: () => true, supportsFiles: () => false, supportsContacts: () => false },
+    } as never));
     expect(container.querySelector('a[href="/calendar"]')).not.toBeNull();
     expect(scrollIntoView.mock.calls.length).toBeGreaterThan(before);
     expect(scrolledTo().at(-1)).toBe(current(container));

@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 import { useCalendarStore } from '@/stores/calendar-store';
@@ -93,10 +93,12 @@ describe('CalendarApp copy to calendar (#1513)', () => {
     fireEvent.click(await screen.findByTestId('event-copy-to-calendar'));
 
     const dialog = await screen.findByTestId('copy-to-calendar-dialog');
-    // Only the user's own calendars are offered.
-    const options = Array.from(dialog.querySelectorAll('option')).map((o) => o.value);
-    expect(options).toEqual(['cal']);
-    fireEvent.click(screen.getByRole('button', { name: 'copy_button' }));
+    // Only the user's own calendars are offered. Opened from the context menu
+    // on a desktop it is an anchored popover (17fdcf8f8): one button per
+    // calendar, a click copies into it.
+    const offered = Array.from(dialog.querySelectorAll('button')).map((b) => b.textContent).filter(Boolean);
+    expect(offered).toEqual(['Personal']);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Personal' }));
 
     await waitFor(() => expect(createEvent).toHaveBeenCalledTimes(1));
     const data = createEvent.mock.calls[0][1] as Partial<CalendarEvent>;

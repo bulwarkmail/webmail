@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { resetActions, setActionDispatcher, setPluginActions } from '@/lib/plugin-sandbox/actions';
 
@@ -42,8 +42,9 @@ describe('Mountain View top bar', () => {
     expect(searchField.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     const button = screen.getByRole('button', { name: 'Translate' });
-    // Compact: icon only, the label as tooltip.
-    expect(button).toHaveAttribute('title', 'Translate (Translator)');
+    // Compact: icon only, the label as tooltip (once the lazily loaded named
+    // icon has arrived; until then the button shows its words).
+    await waitFor(() => expect(button).toHaveAttribute('title', 'Translate (Translator)'));
     await act(async () => { fireEvent.click(button); });
     expect(dispatch).toHaveBeenCalledWith('tr', 'top-bar-actions', 'go', {});
   });

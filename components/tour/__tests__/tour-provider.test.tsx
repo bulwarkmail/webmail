@@ -25,13 +25,15 @@ vi.mock('@/lib/app-commands', () => ({ requestAppCommand: env.command }));
 vi.mock('@/components/pro/pro-interface-redirect', () => ({ useProInterfaceActive: () => env.proActive }));
 vi.mock('../tour-overlay', () => ({ TourOverlay: () => null }));
 vi.mock('@/stores/auth-store', () => ({
-  useAuthStore: (sel: (s: unknown) => unknown) => sel({ isDemoMode: true, client: { supportsContacts: () => true, supportsFiles: () => env.files } }),
+  useAuthStore: (sel: (s: unknown) => unknown) => sel({
+    isDemoMode: true,
+    client: { supportsContacts: () => true, supportsCalendars: () => true, supportsFiles: () => env.files },
+  }),
 }));
-vi.mock('@/stores/calendar-store', () => ({
-  useCalendarStore: (sel: (s: unknown) => unknown) => sel({ supportsCalendar: true }),
-}));
-vi.mock('@/stores/file-store', () => ({
-  useFileStore: (sel: (s: unknown) => unknown) => sel({ supportsFiles: env.filesProbe }),
+// The Files probe result lives outside the file store, so the tour does not
+// pull the store into boot.
+vi.mock('@/lib/file-support-probe', () => ({
+  useFileSupportProbe: () => env.filesProbe,
 }));
 vi.mock('@/stores/policy-store', () => ({
   usePolicyStore: (sel: (s: unknown) => unknown) => sel({ isFeatureEnabled: () => true }),

@@ -203,8 +203,9 @@ describe('folder row depth', () => {
 
       if (!document.querySelector('[data-folder-name="Drawings"]')) open('Alpha');
       expect(row('Drawings')).toHaveAttribute('data-depth', '2');
-      // The attribute follows the indent Bulwark draws.
-      expect(row('Drawings').firstElementChild).toHaveStyle({ paddingInlineStart: '32px' });
+      // The attribute follows the indent Bulwark draws: 4px inside the
+      // redesigned row's own inset, then 12px per level.
+      expect(row('Drawings').firstElementChild).toHaveStyle({ paddingInlineStart: '28px' });
     });
   });
 });

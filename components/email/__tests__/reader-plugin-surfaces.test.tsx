@@ -310,11 +310,13 @@ describe('email-footer', () => {
 });
 
 describe('reader-above-quote', () => {
-  it('sits between the new text of a plain-text reply and its folded quote', () => {
+  it('sits between the new text of a plain-text reply and its folded quote', async () => {
     offerSlots('p1', ['reader-above-quote']);
     const { container } = viewer(textMail(REPLY));
 
-    const frame = screen.getByTestId('slot-reader-above-quote');
+    // The plain body hands its element to the slot after it commits (a
+    // microtask, e7805fb11), so the frame comes in a tick after the body.
+    const frame = await screen.findByTestId('slot-reader-above-quote');
     const quote = container.querySelector('.email-content-text details')!;
     expect(quote).not.toBeNull();
     expect(follows(frame, quote)).toBe(true);
@@ -327,13 +329,16 @@ describe('reader-above-quote', () => {
     expect(anchor.style.height).toBe('');
   });
 
-  it('is not mounted for a message without a quote, or without a plugin', () => {
+  it('is not mounted for a message without a quote, or without a plugin', async () => {
     offerSlots('p1', ['reader-above-quote']);
     const { unmount } = viewer(textMail('Just some text.'));
+    // Let the body hand its element to the slot first (see above).
+    await act(async () => {});
     expect(screen.queryByTestId('slot-reader-above-quote')).toBeNull();
     unmount();
     clearOffers();
     const { container } = viewer(textMail(REPLY));
+    await act(async () => {});
     expect(container.querySelector(`[${QUOTE_ANCHOR_ATTR}]`)).toBeNull();
   });
 

@@ -295,14 +295,16 @@ describe('brandPaletteCss', () => {
 
 describe('app/globals.css', () => {
   const css = readFileSync(path.join(process.cwd(), 'app', 'globals.css'), 'utf8');
-  function tokens(selector: string): Record<string, string> {
-    const m = new RegExp(`(?:^|\\n)${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(css);
+  // The e-mail area's styles load with the reader, out of the boot stylesheet.
+  const emailCss = readFileSync(path.join(process.cwd(), 'components', 'email', 'email-content.css'), 'utf8');
+  function tokens(selector: string, source = css): Record<string, string> {
+    const m = new RegExp(`(?:^|\\n)${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(source);
     return Object.fromEntries([...(m?.[1] ?? '').matchAll(/(--color-[\w-]+):\s*([^;]+);/g)].map(([, k, v]) => [k, v.trim()]));
   }
 
   it('gives the light e-mail area in the dark theme the light palette', () => {
     const root = tokens(':root');
-    const light = tokens('.email-content-light');
+    const light = tokens('.email-content-light', emailCss);
     const branded = Object.keys(light).filter((k) => root[k]?.startsWith('var(--brand-'));
     expect(branded).toEqual(['--color-accent', '--color-accent-foreground']);
     for (const k of branded) expect(light[k]).toBe(root[k]);

@@ -70,6 +70,9 @@ describe('JMAPClient first-touch ordering (#907)', () => {
     fetchSpy.mockResolvedValueOnce(jsonResponse(makeSession()));
     const client = new JMAPClient('https://mail.example.com', 'user@test.com', 'pass123');
     await client.connect();
+    // The calendar and contacts calls load on first use (lib/jmap/client.ts);
+    // load them now, so what reaches the wire below is the requests' order alone.
+    await Promise.all([import('../jmap/calendars'), import('../jmap/address-books')]);
     // Every API call from here on is parked until the test releases it, in the
     // order it reached the (mock) network.
     fetchSpy.mockImplementation((_url: string, init?: RequestInit) => {

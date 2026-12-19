@@ -682,7 +682,7 @@ describe('the page roots and the stylesheet', () => {
   });
 
   it('gives each skeleton the same top inset as the page it stands in for', () => {
-    for (const file of ['components/boot-skeleton/shell.tsx', 'components/boot-skeleton/pro-skeleton.tsx', 'components/boot-skeleton/admin-skeleton.tsx', 'components/mail/mail-app.tsx']) {
+    for (const file of ['components/boot-skeleton/shell.tsx', 'components/boot-skeleton/pro-frame-skeleton.tsx', 'components/boot-skeleton/admin-skeleton.tsx', 'components/mail/mail-app.tsx']) {
       expect(readFileSync(join(root, file), 'utf8'), file).toContain('pt-[var(--app-top-inset)]');
     }
   });

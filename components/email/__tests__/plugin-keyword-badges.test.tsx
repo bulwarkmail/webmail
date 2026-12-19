@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Email } from '@/lib/jmap/types';
 import type { InstalledPlugin } from '@/lib/plugin-types';
@@ -49,6 +49,8 @@ describe('keyword badges', () => {
     expect(shown.map((el) => el.getAttribute('data-plugin-keyword-badge'))).toEqual(['$einvoice']);
     expect(shown[0].textContent).toBe('E-invoice');
     // Drawn as the kit's Badge: its icon (else a dot) in its tone, no box (no pills in the app).
+    // Named icons load lazily (components/icons/use-named-icon), so the glyph comes a tick later.
+    await waitFor(() => expect(shown[0].querySelector('[data-badge-icon]')).not.toBeNull());
     expect(shown[0].querySelector('[data-badge-icon]')?.getAttribute('class')).toContain('text-info');
     expect(shown[0].className).not.toMatch(/\bborder\b|rounded-full/);
     // No hook was registered to draw it.

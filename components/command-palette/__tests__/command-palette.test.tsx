@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetActions, setActionDispatcher, setPluginActions } from '@/lib/plugin-sandbox/actions';
 
 const nav = vi.hoisted(() => ({ pathname: '/', push: vi.fn() }));
@@ -29,6 +29,16 @@ const appCommands = await import('@/lib/app-commands');
 const dispatch = vi.fn().mockResolvedValue(undefined);
 const pressCtrlK = (target: Element = document.body) =>
   act(() => { fireEvent.keyDown(target, { key: 'k', code: 'KeyK', ctrlKey: true }); });
+
+// The palette's code loads the first time it opens (lazyComponent). Open it
+// once up front, so every test below finds it drawn as soon as it opens.
+beforeAll(async () => {
+  useAuthStore.setState({ isAuthenticated: true, client: null } as never);
+  const view = render(<CommandPaletteHost />);
+  pressCtrlK();
+  await screen.findByRole('dialog', undefined, { timeout: 10_000 });
+  view.unmount();
+}, 15_000);
 
 beforeEach(() => {
   nav.pathname = '/';

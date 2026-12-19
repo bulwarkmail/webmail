@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const nav = vi.hoisted(() => ({ pathname: '/', push: vi.fn() }));
 
@@ -41,6 +41,16 @@ function CalendarApp({ newEvent = () => {}, todayVisible = true }: { newEvent?: 
   ]);
   return null;
 }
+
+// The palette's code loads the first time it opens (lazyComponent). Open it
+// once up front, so every test below finds it drawn as soon as it opens.
+beforeAll(async () => {
+  useAuthStore.setState({ isAuthenticated: true, client: null } as never);
+  const view = render(<CommandPaletteHost />);
+  pressCtrlK();
+  await screen.findByRole('dialog', undefined, { timeout: 10_000 });
+  view.unmount();
+}, 15_000);
 
 beforeEach(() => {
   nav.pathname = '/calendar';

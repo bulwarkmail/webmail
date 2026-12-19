@@ -1,9 +1,10 @@
-import { render, fireEvent } from '@testing-library/react';
+import { render, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import { SidebarAppIcon } from '../sidebar-app-icon';
 
 // An operator's app may carry its own image (iconUrl); the named icon stands
-// in when it fails to load, and a user's own app never shows one.
+// in when it fails to load, and a user's own app never shows one. Named icons
+// load lazily (use-named-icon), so the svg arrives after the first render.
 
 const chat = {
   id: 'admin-app-chat',
@@ -27,11 +28,11 @@ describe('SidebarAppIcon', () => {
     expect(container.querySelector('svg')).toBeNull();
   });
 
-  it('falls back to the named icon when the image fails to load', () => {
+  it('falls back to the named icon when the image fails to load', async () => {
     const { container } = render(<SidebarAppIcon app={{ ...chat, managed: true }} className="w-5 h-5" />);
     fireEvent.error(container.querySelector('img')!);
     expect(container.querySelector('img')).toBeNull();
-    expect(container.querySelector('svg')).toHaveClass('w-5', 'h-5');
+    await waitFor(() => expect(container.querySelector('svg')).toHaveClass('w-5', 'h-5'));
   });
 
   it("tries again when the image's URL changes", () => {
@@ -41,9 +42,10 @@ describe('SidebarAppIcon', () => {
     expect(container.querySelector('img')).toHaveAttribute('src', 'https://chat.example.com/logo.svg');
   });
 
-  it("ignores an image on a user's own app", () => {
+  it("ignores an image on a user's own app", async () => {
     const { container } = render(<SidebarAppIcon app={chat} />);
     expect(container.querySelector('img')).toBeNull();
-    expect(container.querySelector('svg')).not.toBeNull();
+    await waitFor(() => expect(container.querySelector('svg')).not.toBeNull());
+    expect(container.querySelector('img')).toBeNull();
   });
 });

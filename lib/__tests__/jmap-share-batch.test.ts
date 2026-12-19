@@ -171,9 +171,10 @@ describe('JMAPClient.getShareTargets', () => {
     request.mockImplementation(async (calls: Call[]) => { await collectionsHeld; return { methodResponses: lists(calls) }; });
     const files = vi.spyOn(c, 'listAllFileNodes').mockResolvedValue([]);
     const pending = c.getShareTargets();
-    // The collections haven't answered yet, and the file read has already started.
-    await Promise.resolve();
-    expect(files).toHaveBeenCalled();
+    // The collections haven't answered yet, and the file read has already
+    // started (after the share calls' code has loaded on first use).
+    await vi.waitFor(() => expect(files).toHaveBeenCalled());
+    expect(request).toHaveBeenCalledTimes(1);
     releaseCollections();
     expect((await pending).failed).toEqual([]);
   });
