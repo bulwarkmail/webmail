@@ -3,6 +3,7 @@
 import { useConversationDrag } from "@/hooks/use-email-file-drag";
 import "./email-content.css";
 import { useState, useEffect, useMemo, useRef, useCallback, type ComponentProps, type CSSProperties } from "react";
+import { useReaderShapeHint } from "./use-reader-shape-hint";
 import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
 import { spamApplicableIn } from "@/lib/spam-applicable";
 import { useOutsidePress } from "@/hooks/use-dismiss";
@@ -59,6 +60,7 @@ import { DraftBanner, ReaderNotice, RemoteContentNotice, ScheduledBanner } from 
 import { useQuickReply } from "@/hooks/use-quick-reply";
 import { resolveSharedMailboxEmail } from "@/lib/reply-identity";
 import { cn } from "@/lib/cn";
+import { rememberBodyHeight, rememberedBodyHeight } from "@/lib/reader-body-height";
 import { formatDateTime } from "@/lib/date-format";
 
 import { emailInMailbox, resolveMoveOwnerAccountId } from "@/lib/move-targets";
@@ -1121,7 +1123,19 @@ export function EmailViewer({
 
   // Tracks the last rendered body height so the loading skeleton can hold
   // the same size - avoids the body shrink/expand flash when switching emails.
+  // A message this tab showed before starts from its own height, kept across
+  // reloads (lib/reader-body-height.ts).
   const lastBodyHeightRef = useRef<number>(300);
+  // The login the open message is read through: what the reader remembers
+  // about a message is kept per login.
+  const loginScope =blobSource?.clientAccountId ?? email?.sourceClientAccountId ?? activeAccountId ?? '';
+  const bodyHeightKey = email ? `${blobSource?.accountId ?? email.sourceAccountId ?? ''}/${email.id}` : '';
+  const bodyHeightForRef = useRef({ scope: '', key: '' });
+  if (bodyHeightKey && (bodyHeightForRef.current.key !== bodyHeightKey || bodyHeightForRef.current.scope !== loginScope)) {
+    bodyHeightForRef.current = { scope: loginScope, key: bodyHeightKey };
+    const kept = rememberedBodyHeight(loginScope, bodyHeightKey);
+    if (kept) lastBodyHeightRef.current = kept;
+  }
 
   // True while the new email's body is still being fetched. Catches the
   // window between selectedEmail changing and isLoading flipping true, so the
@@ -1146,6 +1160,8 @@ export function EmailViewer({
     return () => window.clearTimeout(timer);
   }, [isLoading, loadCount]);
   const isBodyLoading = (isLoading && (!hasBody || slowLoad === loadCount)) || (hasBodyParts && !hasBody);
+  // The blocks' heights, for the skeleton of the next load of this address.
+  useReaderShapeHint(viewerRootEl, !!email && !isBodyLoading && !mvAwaitingConversation, email?.id ?? null);
 
   // Gates the quick reply and body overlays on the iframe having loaded the
   // current srcDoc, stored outside React state so only the tiny bottom/mask
@@ -1166,7 +1182,11 @@ export function EmailViewer({
       },
     };
   });
-  const onFrameHeight = useCallback((height: number) => { lastBodyHeightRef.current = height; }, []);
+  const onFrameHeight = useCallback((height: number) => {
+    lastBodyHeightRef.current = height;
+    const { scope, key } = bodyHeightForRef.current;
+    if (key) rememberBodyHeight(scope, key, height);
+  }, []);
   // Not on spam: a reply confirms the address to the sender.
   // A reply docks under the message it answers: keep that message in view
   // above it, its end just over the dock, or its start when it is taller
@@ -1210,7 +1230,10 @@ export function EmailViewer({
       </span>
     </div>
   );
-  const showQuickReplyBase = !!email && quickReplyEnabled && !mvReplyRow && !replyComposerOpen && !showReplyDraft && !isDraft && !isScheduled && !isBodyLoading && !isInJunkFolder;
+  // Where the quick reply box will be once the body is in. The box is drawn
+  // from the start, its reply row hidden until the body is ready, so neither
+  // it nor the team note line docked in it moves when the body arrives.
+  const quickReplyPlace = !!email && quickReplyEnabled && !mvReplyRow && !replyComposerOpen && !showReplyDraft && !isDraft && !isScheduled && !isInJunkFolder;
   // The plain-text body, kept in a ref so attaching the element never
   // forces a second full-tree commit of EmailViewer on plain-text open.
   const plainBodyElRef = useRef<HTMLDivElement | null>(null);
@@ -1619,6 +1642,16 @@ export function EmailViewer({
     setReaderMenuPluginKeys, panelToggle,
   };
   const topToolbar = renderReaderTopToolbar(toolbarProps);
+  const senderHeaders = renderReaderSenderHeaders({
+    t, email, sender, shownSenderTitle, senderVerification, senderVerificationLabel, brandDomain, identities, timeFormat,
+    currentUserEmail, viewContact, barActions, onReplyAll, onForward, onToggleStar, isStarred, isDraft, isScheduled,
+    savedFile, mvViewer, mvMobileViewer, inConversation, conversationPane, mvOpenIndex, mvBefore, mvAfter, setMvOpenFolded,
+    showFullHeaders, setShowFullHeaders, listHeaders, shouldShowUnsubBanner, handleSendMailtoUnsubscribe,
+    dismissUnsubBanner, blobSource, devices, handlePrint, headerDrag,
+    onDelete: onDeleteConversationEmail && !isDraft && !isScheduled
+      ? () => onDeleteConversationEmail(email, conversationSource(email))
+      : undefined,
+  });
   const licenseAttachment = !IS_LITE && !IS_DESKTOP_BUILD && !isDemoMode && !savedFile && !phishingMarked && !isDraft && !isScheduled
     ? findBulwarkLicenseAttachment(email, effectiveAttachments)
     : null;
@@ -1839,25 +1872,27 @@ export function EmailViewer({
           <MvConversationCard email={email} blobSource={messageSource ?? undefined} onOpen={() => setMvOpenFolded(false)} timeFormat={timeFormat} compact={mvMobileViewer} shortDates={!mvViewer} />
         </div>
       ) : mvAwaitingConversation ? (
-        <div className={cn("flex items-start py-3 animate-pulse", mvMobileViewer ? "gap-3 px-4" : "gap-4 px-6")} data-mv-conversation-pending="">
-          <div className="w-10 h-10 rounded-full bg-muted flex-shrink-0" />
-          <div className="flex-1 space-y-2 pt-1">
-            <div className="h-2.5 bg-muted rounded w-1/3" />
-            <div className="h-2 bg-muted rounded w-2/3" />
-            <div className="h-2 bg-muted rounded w-1/2" />
+        // The open message's own header, invisible and out of reach, gives
+        // the placeholder the box the header will have; the pulse is drawn
+        // over it with the header's paddings. The message itself waits:
+        // the earlier messages come in above it.
+        <div className="relative" data-mv-conversation-pending="">
+          <div className="invisible" aria-hidden="true" inert>
+            {senderHeaders}
+          </div>
+          <div
+            className={cn("absolute inset-0 flex items-start animate-pulse bg-background", mvMobileViewer ? "px-4" : "px-4 desk:px-6")}
+            style={{ paddingBlock: mvViewer ? '0.75rem 0.5rem' : 'var(--density-header-py)', gap: mvViewer ? '16px' : 'var(--density-item-gap)' }}
+          >
+            <div className="w-10 h-10 rounded-full bg-muted flex-shrink-0" />
+            <div className="flex-1 space-y-2 pt-1">
+              <div className="h-2.5 bg-muted rounded w-1/3" />
+              <div className="h-2 bg-muted rounded w-2/3" />
+            </div>
           </div>
         </div>
       ) : (<>
-      {renderReaderSenderHeaders({
-        t, email, sender, shownSenderTitle, senderVerification, senderVerificationLabel, brandDomain, identities, timeFormat,
-        currentUserEmail, viewContact, barActions, onReplyAll, onForward, onToggleStar, isStarred, isDraft, isScheduled,
-        savedFile, mvViewer, mvMobileViewer, inConversation, conversationPane, mvOpenIndex, mvBefore, mvAfter, setMvOpenFolded,
-        showFullHeaders, setShowFullHeaders, listHeaders, shouldShowUnsubBanner, handleSendMailtoUnsubscribe,
-        dismissUnsubBanner, blobSource, devices, handlePrint, headerDrag,
-        onDelete: onDeleteConversationEmail && !isDraft && !isScheduled
-          ? () => onDeleteConversationEmail(email, conversationSource(email))
-          : undefined,
-      })}
+      {senderHeaders}
 
         <PluginSlot name="reader-below-subject" className="w-full bg-background" extraProps={pluginEmailProps} />
 
@@ -1933,6 +1968,7 @@ export function EmailViewer({
             attachment={licenseAttachment}
             blobClient={blobClient}
             blobAccountId={blobAccountId}
+            rememberAs={{ scope: loginScope, emailKey: emailKeyFor(email) }}
             className={mvViewer ? "lg:ps-[80px]" : undefined}
           />
         )}
@@ -2133,20 +2169,11 @@ export function EmailViewer({
           )}
 
           {/* Team mailboxes: the note line at the conversation's newest end,
-              where there is no reply box to sit above. Outside a team
-              mailbox it draws nothing (no TeamNotesContext), so it isn't
-              mounted there. */}
-          {!isDraft && !isScheduled && !!teamOfEmail && (
-            showQuickReplyBase ? (
-              <ViewerTeamNoteArea
-                store={frameReadyStore}
-                isHtml={effectiveEmailContent.isHtml}
-                srcDoc={emailIframeSrcDoc}
-                messages={teamMessages}
-              />
-            ) : (
-              <TeamNoteArea messages={teamMessages} />
-            )
+              where there is no reply box to sit above (with one, it is docked
+              in the box). Outside a team mailbox it draws nothing (no
+              TeamNotesContext), so it isn't mounted there. */}
+          {!isDraft && !isScheduled && !!teamOfEmail && !quickReplyPlace && (
+            <TeamNoteArea messages={teamMessages} />
           )}
 
           {/* Mountain View: a reply being written in place. */}
@@ -2182,11 +2209,12 @@ export function EmailViewer({
           )}
 
           {/* Quick Reply Section - hidden for drafts and while loading a new email */}
-          {showQuickReplyBase && (
+          {quickReplyPlace && (
             <ViewerQuickReplyBox
               store={frameReadyStore}
               isHtml={effectiveEmailContent.isHtml}
               srcDoc={emailIframeSrcDoc}
+              bodyReady={!isBodyLoading}
               quickReply={quickReply}
               account={{
                 name: activeAccount?.displayName || currentUserName || "You",
@@ -2335,17 +2363,6 @@ function ViewerReaderAboveQuote({ store, srcDoc, iframeRef, extraProps, version 
   );
 }
 
-function ViewerTeamNoteArea({ store, isHtml, srcDoc, messages }: {
-  store: FrameReadyStore;
-  isHtml: boolean;
-  srcDoc: string;
-  messages: ComponentProps<typeof TeamNoteArea>['messages'];
-}) {
-  const ready = useIframeReady(store, isHtml, srcDoc);
-  if (ready) return null;
-  return <TeamNoteArea messages={messages} />;
-}
-
 function ViewerMvReplyRow({ store, isHtml, srcDoc, isMobile, replies }: {
   store: FrameReadyStore;
   isHtml: boolean;
@@ -2370,25 +2387,31 @@ function ViewerMvReplyRow({ store, isHtml, srcDoc, isMobile, replies }: {
   );
 }
 
-function ViewerQuickReplyBox({ store, isHtml, srcDoc, quickReply, account, onOpenFullEditor, showTeamNote, teamMessages }: {
+// The box is there from the first render; until the body is ready its reply
+// row keeps its space but is held back (QuickReplyBox `held`). The team note
+// line above it stays usable.
+function ViewerQuickReplyBox({ store, isHtml, srcDoc, bodyReady, quickReply, account, onOpenFullEditor, showTeamNote, teamMessages }: {
   store: FrameReadyStore;
   isHtml: boolean;
   srcDoc: string;
+  bodyReady: boolean;
   quickReply: ComponentProps<typeof QuickReplyBox>['quickReply'];
   account: ComponentProps<typeof QuickReplyBox>['account'];
   onOpenFullEditor: (text: string) => void;
   showTeamNote: boolean;
   teamMessages: ComponentProps<typeof TeamNoteArea>['messages'];
 }) {
-  const ready = useIframeReady(store, isHtml, srcDoc);
-  if (!ready) return null;
+  const ready = useIframeReady(store, isHtml, srcDoc) && bodyReady;
   return (
-    <QuickReplyBox
-      quickReply={quickReply}
-      account={account}
-      onOpenFullEditor={onOpenFullEditor}
-      above={showTeamNote ? <TeamNoteArea messages={teamMessages} docked /> : null}
-    />
+    <div className="contents" data-quick-reply-waiting={ready ? undefined : ""}>
+      <QuickReplyBox
+        held={!ready}
+        quickReply={quickReply}
+        account={account}
+        onOpenFullEditor={onOpenFullEditor}
+        above={showTeamNote ? <TeamNoteArea messages={teamMessages} docked /> : null}
+      />
+    </div>
   );
 }
 

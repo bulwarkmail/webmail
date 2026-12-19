@@ -85,6 +85,18 @@ describe('the reader in a team mailbox', () => {
     expect(box.firstElementChild).toBe(areas[0]);
   });
 
+  it('docks the note line in the reply box while the body still loads, the reply row held invisible', () => {
+    seed();
+    const loading = { ...email, htmlBody: [{ partId: '1', type: 'text/html' }], bodyValues: {} } as unknown as Email;
+    render(<EmailViewer email={loading} isLoading={false} mailboxes={mailboxes} selectedMailbox="g:inbox" currentMailboxRole="inbox" onDelete={() => {}} onQuickReply={async () => true} />);
+    const box = document.querySelector('[data-quick-reply-box]') as HTMLElement;
+    expect(box).toBeTruthy();
+    const areas = document.querySelectorAll('[data-team-note-area]');
+    expect(areas).toHaveLength(1);
+    expect(box.firstElementChild).toBe(areas[0]);
+    expect(box.closest('[data-quick-reply-waiting]')).toBeTruthy();
+  });
+
   it('shows none of it outside a team mailbox', () => {
     inTeam = false;
     seed();

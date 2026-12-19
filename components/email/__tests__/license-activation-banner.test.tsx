@@ -434,6 +434,31 @@ describe('LicenseActivationBanner', () => {
     expect((await screen.findByTestId('license-activation-banner')).textContent).toContain('sign_in_prompt');
     expect(screen.getByRole('link', { name: 'sign_in_admin' }).getAttribute('href')).toBe('/admin/license');
   });
+
+  it('draws what the message showed last while the checks run again', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: unknown) => {
+      if (String(input).includes('/api/admin/auth')) return jsonResponse({ enabled: true, authenticated: true });
+      return jsonResponse({ license: null });
+    }));
+    const { client } = makeBlobClient();
+    const props = {
+      attachment: { name: 'bulwark.lic', size: LICENSE_TEXT.length, blobId: 'blob-lic' },
+      blobClient: client,
+      blobAccountId: 'acc-1',
+      rememberAs: { scope: 'login-remember', emailKey: 'e-remember' },
+    };
+    const first = render(<LicenseActivationBanner {...props} />);
+    expect(first.container.firstChild).toBeNull();
+    expect(await screen.findByTestId('license-activate-button')).toBeTruthy();
+    first.unmount();
+
+    // The next open: the checks don't answer yet, the banner is there at once.
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
+    render(<LicenseActivationBanner {...props} />);
+    expect(screen.getByTestId('license-activation-banner').textContent).toContain('prompt');
+    expect(screen.getByTestId('license-activation-banner').textContent).toContain('details');
+    expect(screen.getByTestId('license-activate-button')).toBeDisabled();
+  });
 });
 
 describe('EmailViewer and ConversationEmailBody integration', () => {

@@ -17,6 +17,7 @@ import {
   type LicensePreview,
 } from '@/lib/license-mail';
 import type { InstalledLicenseView, LicenseAdminStatus } from '@/lib/license/types';
+import { rememberLicenseOutcome, rememberedLicenseOutcome, type LicenseBannerOutcome } from '@/lib/license-banner-memory';
 import { NOTICE_ACTION_CLASS, ReaderNotice, ReaderNoticeAction } from './reader-banners';
 
 interface LicenseActivationBannerProps {
@@ -25,6 +26,11 @@ interface LicenseActivationBannerProps {
   blobAccountId: string | undefined;
   wrapperClassName?: string;
   className?: string;
+  /**
+   * The login and message the banner belongs to: what it showed there last
+   * is drawn while the checks run again (lib/license-banner-memory.ts).
+   */
+  rememberAs?: { scope: string; emailKey: string };
 }
 
 type BannerPhase = 'checking' | 'hidden' | 'needs-login' | 'ready' | 'installed';
@@ -50,6 +56,7 @@ export function LicenseActivationBanner({
   blobAccountId,
   wrapperClassName,
   className,
+  rememberAs,
 }: LicenseActivationBannerProps) {
   const t = useTranslations('email_viewer.license_activation');
   const tErrors = useTranslations('errors');
@@ -61,6 +68,9 @@ export function LicenseActivationBanner({
   const [preview, setPreview] = useState<LicensePreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // What this message's banner showed last time, until the checks answer.
+  const [kept] = useState<LicenseBannerOutcome | undefined>(() =>
+    rememberAs ? rememberedLicenseOutcome(rememberAs.scope, rememberAs.emailKey) : undefined);
 
   const mountedRef = useRef(true);
   const statusRef = useRef<HTMLDivElement>(null);
@@ -174,6 +184,18 @@ export function LicenseActivationBanner({
     };
   }, [attachmentKey, blobClient, blobAccountId]);
 
+  const liveRelation = phase === 'ready' ? compareWithInstalledLicense(installed, preview) : null;
+  const rememberScope = rememberAs?.scope;
+  const rememberKey = rememberAs?.emailKey;
+  useEffect(() => {
+    if (rememberScope === undefined || rememberKey === undefined || phase === 'checking') return;
+    const outcome: LicenseBannerOutcome = phase === 'hidden' || phase === 'needs-login'
+      ? { phase }
+      // Once installed, the next check finds this licence active.
+      : { phase: 'ready', relation: phase === 'installed' ? 'same' : liveRelation ?? 'none', customer: preview?.customer ?? null, plan: preview?.plan ?? null };
+    rememberLicenseOutcome(rememberScope, rememberKey, outcome);
+  }, [phase, liveRelation, preview, rememberScope, rememberKey]);
+
   useEffect(() => {
     if (phase !== 'installed' || !focusWhenInstalled.current) return;
     focusWhenInstalled.current = false;
@@ -248,7 +270,12 @@ export function LicenseActivationBanner({
     }
   }
 
-  if (phase === 'checking' || phase === 'hidden') return null;
+  // While checking, the banner as it was last time; its buttons wait for the checks.
+  const checking = phase === 'checking';
+  const shownPhase = checking ? kept?.phase ?? 'checking' : phase;
+  if (shownPhase === 'checking' || shownPhase === 'hidden') return null;
+  const keptReady = checking && kept?.phase === 'ready' ? kept : null;
+  const shownPreview = keptReady ? { customer: keptReady.customer, plan: keptReady.plan } : preview;
 
   const adminHref = `${getPathPrefix()}${adminPath('license')}`;
   const adminLink = (label: string) => (
@@ -256,11 +283,11 @@ export function LicenseActivationBanner({
       {label}
     </a>
   );
-  const detailsLine = preview?.customer && preview?.plan ? (
+  const detailsLine = shownPreview?.customer && shownPreview?.plan ? (
     <span className="block text-xs text-muted-foreground">
       {t('details', {
-        customer: preview.customer,
-        plan: preview.plan.charAt(0).toUpperCase() + preview.plan.slice(1),
+        customer: shownPreview.customer,
+        plan: shownPreview.plan.charAt(0).toUpperCase() + shownPreview.plan.slice(1),
       })}
     </span>
   ) : null;
@@ -277,7 +304,7 @@ export function LicenseActivationBanner({
     </div>
   );
 
-  if (phase === 'needs-login') {
+  if (shownPhase === 'needs-login') {
     return wrap(
       <ReaderNotice
         icon={License}
@@ -320,7 +347,7 @@ export function LicenseActivationBanner({
             <ReaderNoticeAction
               data-testid="license-activate-button"
               onClick={() => void handleActivate()}
-              disabled={busy}
+              disabled={busy || checking}
             >
               {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               {tErrors('retry')}
@@ -334,7 +361,7 @@ export function LicenseActivationBanner({
     );
   }
 
-  const relation = compareWithInstalledLicense(installed, preview);
+  const relation = keptReady ? keptReady.relation : compareWithInstalledLicense(installed, preview);
 
   if (relation === 'same') {
     return wrap(
@@ -377,7 +404,7 @@ export function LicenseActivationBanner({
           <ReaderNoticeAction
             data-testid="license-activate-button"
             onClick={() => void handleActivate()}
-            disabled={busy}
+            disabled={busy || checking}
           >
             {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             {relation === 'different' ? t('replace') : t('activate')}

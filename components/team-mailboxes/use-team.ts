@@ -77,12 +77,13 @@ export function useTeamOf(email: Stamped): TeamContext | null {
     void registerSelf(context.ref, context.client);
   }, [context]);
   // Ask the server which accounts are groups, outside render (the answer
-  // re-renders through groupsRevision). Only for an account that isn't the
-  // login's own: personal mail asks nothing.
+  // re-renders through groupsRevision, and is kept for the next visit). Only
+  // for an account that isn't the login's own: personal mail asks nothing.
   const stampedClient = resolved?.accountId && resolved.client && resolved.accountId !== resolved.client.getAccountId() ? resolved.client : null;
+  const stampedLogin = stampedClient ? resolved?.clientAccountId ?? null : null;
   useEffect(() => {
-    if (stampedClient && !useConfirmedGroups.getState().groups.get(stampedClient)) void confirmGroups(stampedClient);
-  }, [stampedClient]);
+    if (stampedClient) void confirmGroups(stampedClient, stampedLogin);
+  }, [stampedClient, stampedLogin]);
   return context;
 }
 
@@ -93,18 +94,16 @@ export function useUnifiedHasTeam(enabled: boolean): boolean {
   const groupsRevision = useConfirmedGroups((s) => s.revision);
   const sharedClients = useMemo(() => {
     if (!enabled) return [];
-    const seen = new Set<IJMAPClient>();
+    const seen = new Map<IJMAPClient, string | undefined>();
     for (const account of unifiedScope) {
       if (account.isShared && account.jmapAccountId && account.jmapAccountId !== account.client.getAccountId()) {
-        seen.add(account.client);
+        seen.set(account.client, account.clientAccountId);
       }
     }
     return [...seen];
   }, [enabled, unifiedScope]);
   useEffect(() => {
-    for (const client of sharedClients) {
-      if (!useConfirmedGroups.getState().groups.get(client)) void confirmGroups(client);
-    }
+    for (const [client, loginId] of sharedClients) void confirmGroups(client, loginId);
   }, [sharedClients]);
   return useMemo(() => {
     void groupsRevision;

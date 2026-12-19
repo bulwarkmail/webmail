@@ -18,10 +18,15 @@ interface QuickReplyBoxProps {
   onOpenFullEditor: (text: string) => void;
   /** What sits right above the box (a team mailbox's note line). */
   above: ReactNode;
+  /**
+   * The message's body is still on its way: the reply row keeps its place
+   * but is not drawn and cannot be reached, and offers plugins no composer.
+   */
+  held?: boolean;
 }
 
 /** The quick reply box docked under the open message. */
-export function QuickReplyBox({ quickReply, account, onOpenFullEditor, above }: QuickReplyBoxProps) {
+export function QuickReplyBox({ quickReply, account, onOpenFullEditor, above, held = false }: QuickReplyBoxProps) {
   const t = useTranslations('email_viewer');
   const tComposer = useTranslations('email_composer');
   const tWords = useTranslations('compose_words');
@@ -30,7 +35,7 @@ export function QuickReplyBox({ quickReply, account, onOpenFullEditor, above }: 
     <div ref={quickReply.boxRef} data-quick-reply-box="" data-reply-started={quickReply.started ? "" : undefined} data-toast-avoid="bottom" className="bg-background border-t border-border px-6 mt-auto max-sm:scroll-mb-16" style={{ paddingBlock: 'var(--density-header-py)' }}>
       {/* Team mailboxes: the note line right above the reply box. */}
       {above}
-      <div className="flex items-start" style={{ gap: 'var(--density-item-gap)' }}>
+      <div className={cn("flex items-start", held && "invisible")} inert={held} aria-hidden={held || undefined} style={{ gap: 'var(--density-item-gap)' }}>
         <div className="flex-shrink-0">
           <Avatar
             name={account.name}
@@ -64,7 +69,7 @@ export function QuickReplyBox({ quickReply, account, onOpenFullEditor, above }: 
             />
 
             {/* Action buttons - show when focused or has text */}
-            {(quickReply.focused || quickReply.text) && (
+            {!held && (quickReply.focused || quickReply.text) && (
               <div className="flex flex-wrap items-center justify-end gap-2 animate-in fade-in slide-in-from-top-1 duration-200">
                 {quickReply.from?.email && (
                   <span data-testid="quick-reply-from" dir="auto" className="me-auto min-w-0 truncate text-xs text-muted-foreground">
