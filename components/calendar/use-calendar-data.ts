@@ -28,7 +28,7 @@ export function useCalendarData() {
     refreshAllSubscriptions, icalSubscriptions, isSubscriptionCalendar,
   } = useCalendarStore();
   const calendarEnabled = usePolicyStore((s) => s.isFeatureEnabled('calendarEnabled'));
-  const { firstDayOfWeek, timeFormat, showWeekNumbers, enableCalendarTasks, showTasksOnCalendar, calendarHoverPreview, showBirthdayCalendar, birthdayCalendarColor, updateSetting } = useSettingsStore();
+  const { firstDayOfWeek, timeFormat, showWeekNumbers, enableCalendarTasks, showTasksOnCalendar, calendarHoverPreview, showBirthdayCalendar, birthdayAddressBooks, birthdayCalendarColor, updateSetting } = useSettingsStore();
   const sharedCalendarColors = useSettingsStore((s) => s.sharedCalendarColors);
   // Shared calendars the user hasn't subscribed to stay out of the sidebar
   // and the grid while they asked for that (#1731).
@@ -45,6 +45,7 @@ export function useCalendarData() {
   const toggleTaskCompleteFn = useTaskStore(state => state.toggleTaskComplete);
   const { identities } = useIdentityStore();
   const contacts = useContactStore((s) => s.contacts);
+  const addressBooks = useContactStore((s) => s.addressBooks);
   // Settings > Calendar > Tasks as their own app (#1698): the calendar keeps
   // its four views and the Tasks app shows the list.
   const showTasksApp = useSettingsStore((s) => s.showTasksApp);
@@ -57,9 +58,9 @@ export function useCalendarData() {
     shareCalendar, removeCalendar, clearCalendarEvents, refreshAllSubscriptions, icalSubscriptions,
     isSubscriptionCalendar, calendarEnabled, firstDayOfWeek, timeFormat, showWeekNumbers,
     enableCalendarTasks, showTasksOnCalendar, calendarHoverPreview, showBirthdayCalendar,
-    birthdayCalendarColor, updateSetting, sharedCalendarColors, calendars, selectedCalendarIds,
+    birthdayAddressBooks, birthdayCalendarColor, updateSetting, sharedCalendarColors, calendars, selectedCalendarIds,
     defaultEventLength, setSharedCalendarColor, removeSharedCalendarColor, taskStore, fetchTasksFn,
-    toggleTaskCompleteFn, identities, contacts, showTasksApp, tasksPolicyEnabled,
+    toggleTaskCompleteFn, identities, contacts, addressBooks, showTasksApp, tasksPolicyEnabled,
   };
 }
 

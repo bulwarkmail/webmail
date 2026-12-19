@@ -5527,7 +5527,9 @@
       "organizer_identity_desc": "Naslov koledarja, ki se uporabi kot organizator, ko osebe povabite na dogodke.",
       "organizer_identity_failed": "Spreminjanje naslova organizatorja ni uspelo",
       "show_birthday_calendar": "Koledar rojstnih dni stikov",
-      "show_birthday_calendar_desc": "Pokaži navidezni koledar z rojstnimi dnevi iz vaših stikov"
+      "show_birthday_calendar_desc": "Pokaži navidezni koledar z rojstnimi dnevi iz vaših stikov",
+      "birthday_address_books": "Imeniki za rojstne dneve",
+      "birthday_address_books_desc": "Izberite, kateri imeniki prikazujejo rojstne dneve v koledarju rojstnih dni"
     },
     "days": {
       "monday": "Ponedeljek",

@@ -464,7 +464,7 @@ export const DENIED_SETTINGS: readonly string[] = [
   // A browser voice id the model can't know.
   'readAloudVoice',
   // Maps and lists keyed by server ids.
-  'allMailFolderIds', 'hiddenSharedMailAccounts', 'sharedMailAccountOrder', 'unifiedExcludedSharedAccounts', 'notificationMutes', 'hiddenCompanyCalendars', 'sharedCalendarColors', 'sharedCollectionDefaults', 'calendarVisibility',
+  'allMailFolderIds', 'hiddenSharedMailAccounts', 'sharedMailAccountOrder', 'unifiedExcludedSharedAccounts', 'notificationMutes', 'hiddenCompanyCalendars', 'sharedCalendarColors', 'sharedCollectionDefaults', 'calendarVisibility', 'birthdayAddressBooks',
   'folderIcons', 'folderCountModes', 'favoriteFolders', 'favoriteFolderNames', 'preferredIdentityIds', 'signatureSources', 'replyOnlyIdentities',
   // Saved search criteria can contain private text and belong to their account.
   'savedSearches',

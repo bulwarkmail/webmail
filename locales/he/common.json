@@ -5377,7 +5377,9 @@
       "organizer_identity_desc": "כתובת היומן שתשמש כמארגן כשמזמינים אנשים לאירועים.",
       "organizer_identity_failed": "שינוי כתובת המארגן נכשל",
       "show_birthday_calendar": "צור קשר עם יומן יום הולדת",
-      "show_birthday_calendar_desc": "הצג לוח שנה וירטואלי עם ימי הולדת מאנשי הקשר שלך"
+      "show_birthday_calendar_desc": "הצג לוח שנה וירטואלי עם ימי הולדת מאנשי הקשר שלך",
+      "birthday_address_books": "פנקסי כתובות לימי הולדת",
+      "birthday_address_books_desc": "בחר אילו פנקסי כתובות יציגו ימי הולדת בלוח השנה של ימי ההולדת"
     },
     "days": {
       "monday": "שני",

@@ -5523,7 +5523,9 @@
       "organizer_identity_desc": "L'adreça de calendari usada com a organitzador quan convides gent als esdeveniments.",
       "organizer_identity_failed": "No s'ha pogut canviar l'adreça de l'organitzador",
       "show_birthday_calendar": "Calendari d'aniversaris dels contactes",
-      "show_birthday_calendar_desc": "Mostra un calendari virtual amb els aniversaris dels vostres contactes"
+      "show_birthday_calendar_desc": "Mostra un calendari virtual amb els aniversaris dels vostres contactes",
+      "birthday_address_books": "Llibretes d'adreces d'aniversaris",
+      "birthday_address_books_desc": "Trieu quines llibretes d'adreces mostren aniversaris al calendari d'aniversaris"
     },
     "days": {
       "monday": "Dilluns",

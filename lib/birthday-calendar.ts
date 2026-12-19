@@ -1,8 +1,112 @@
-import type { ContactCard, CalendarEvent, Calendar, PartialDate, Timestamp } from '@/lib/jmap/types';
+import type { AddressBook, ContactCard, CalendarEvent, Calendar, PartialDate, Timestamp } from '@/lib/jmap/types';
 import { getContactDisplayName } from '@/stores/contact-store';
+import { stripLocalAccountPrefix } from '@/lib/cross-account-ids';
+import { generateAccountId } from '@/lib/account-utils';
 import { eachYearOfInterval, parseISO } from 'date-fns';
 import { BIRTHDAY_CALENDAR_ID, BIRTHDAY_CALENDAR_COLOR } from './birthday-calendar-id';
 export { BIRTHDAY_CALENDAR_ID, BIRTHDAY_CALENDAR_COLOR };
+
+/**
+ * Per-login address book overrides for the birthday calendar:
+ * login (AccountEntry.id) -> address book id within that login -> included.
+ * Omitted books are included. (`isSubscribed` is no guide: Stalwart creates every
+ * address book but the default one with `isSubscribed: false`.)
+ */
+export type BirthdayAddressBookChoices = Record<string, Record<string, boolean>>;
+
+/** Resolve the login id used to key `birthdayAddressBooks` for unprefixed books. */
+export function resolveBirthdayLogin(
+  activeAccountId: string | null | undefined,
+  client?: { getUsername?: () => string; getServerUrl?: () => string } | null,
+): string | null {
+  if (activeAccountId) return activeAccountId;
+  try {
+    const username = client?.getUsername?.();
+    const serverUrl = client?.getServerUrl?.();
+    return username && serverUrl ? generateAccountId(username, serverUrl) : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface BirthdayEventOptions {
+  addressBooks?: AddressBook[];
+  choices?: BirthdayAddressBookChoices;
+  activeLogin?: string | null;
+}
+
+type AddressBookRef = Pick<AddressBook, 'id'> & Partial<Pick<AddressBook, 'localAccountId'>>;
+
+function birthdayBookKeyOf(book: Pick<AddressBook, 'id'> & Partial<Pick<AddressBook, 'localAccountId'>>, activeLogin?: string | null): { login: string; key: string } | null {
+  const owner = book.localAccountId ?? activeLogin ?? null;
+  if (!owner) return null;
+  return { login: owner, key: stripLocalAccountPrefix(book.id, book.localAccountId) };
+}
+
+/** Whether `book` feeds the birthday calendar: the user's choice, else included. */
+export function isAddressBookIncludedInBirthdays(
+  book: AddressBookRef,
+  choices?: BirthdayAddressBookChoices,
+  activeLogin?: string | null,
+): boolean {
+  const at = choices ? birthdayBookKeyOf(book, activeLogin) : null;
+  const explicit = at ? choices?.[at.login]?.[at.key] : undefined;
+  return explicit !== false;
+}
+
+/** `choices` with `book` explicitly included or excluded from the birthday calendar. */
+export function withBirthdayAddressBookChoice(
+  choices: BirthdayAddressBookChoices,
+  book: Pick<AddressBook, 'id'> & Partial<Pick<AddressBook, 'localAccountId'>>,
+  activeLogin: string | null,
+  included: boolean,
+): BirthdayAddressBookChoices {
+  const at = birthdayBookKeyOf(book, activeLogin);
+  if (!at || choices[at.login]?.[at.key] === included) return choices;
+  return { ...choices, [at.login]: { ...choices[at.login], [at.key]: included } };
+}
+
+/** Drop malformed entries from a stored or synced `birthdayAddressBooks` map. */
+export function sanitizeBirthdayAddressBookChoices(value: unknown): BirthdayAddressBookChoices {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const result: BirthdayAddressBookChoices = {};
+  for (const [login, books] of Object.entries(value as Record<string, unknown>)) {
+    if (!books || typeof books !== 'object' || Array.isArray(books)) continue;
+    const clean: Record<string, boolean> = {};
+    for (const [bookId, included] of Object.entries(books as Record<string, unknown>)) {
+      if (typeof included === 'boolean') clean[bookId] = included;
+    }
+    if (Object.keys(clean).length > 0) result[login] = clean;
+  }
+  return result;
+}
+
+/**
+ * Keep contacts that belong to at least one included address book.
+ * Contacts with no `addressBookIds` or when `addressBooks` is empty are kept.
+ */
+export function filterBirthdayContacts(
+  contacts: ContactCard[],
+  addressBooks?: AddressBook[],
+  choices?: BirthdayAddressBookChoices,
+  activeLogin?: string | null,
+): ContactCard[] {
+  if (!addressBooks || addressBooks.length === 0) return contacts;
+  const excludedIds = new Set<string>();
+  for (const book of addressBooks) {
+    if (!isAddressBookIncludedInBirthdays(book, choices, activeLogin)) {
+      excludedIds.add(book.id);
+    }
+  }
+  if (excludedIds.size === 0) return contacts;
+  return contacts.filter((contact) => {
+    const activeBookIds = Object.entries(contact.addressBookIds ?? {})
+      .filter(([, member]) => member)
+      .map(([id]) => id);
+    if (activeBookIds.length === 0) return true;
+    return activeBookIds.some((id) => !excludedIds.has(id));
+  });
+}
 
 /**
  * Virtual calendar object for the contact birthday calendar.
@@ -104,6 +208,7 @@ export function generateBirthdayEvents(
   contacts: ContactCard[],
   rangeStart: string,
   rangeEnd: string,
+  options?: BirthdayEventOptions,
 ): CalendarEvent[] {
   const events: CalendarEvent[] = [];
   const start = parseISO(rangeStart);
@@ -113,6 +218,10 @@ export function generateBirthdayEvents(
     return events;
   }
 
+  const eligibleContacts = options?.addressBooks
+    ? filterBirthdayContacts(contacts, options.addressBooks, options.choices, options.activeLogin)
+    : contacts;
+
   const years = eachYearOfInterval({ start, end });
   // Also include the end date's year if not already covered
   const endYear = end.getFullYear();
@@ -120,7 +229,7 @@ export function generateBirthdayEvents(
     years.push(new Date(endYear, 0, 1));
   }
 
-  for (const contact of contacts) {
+  for (const contact of eligibleContacts) {
     if (!contact.anniversaries) continue;
 
     for (const [key, anniversary] of Object.entries(contact.anniversaries)) {

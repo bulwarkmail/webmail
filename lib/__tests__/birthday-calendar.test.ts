@@ -1,6 +1,26 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import type { ContactCard } from '@/lib/jmap/types';
-import { generateBirthdayEvents, BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar';
+import type { AddressBook, ContactCard } from '@/lib/jmap/types';
+import {
+  generateBirthdayEvents,
+  filterBirthdayContacts,
+  isAddressBookIncludedInBirthdays,
+  withBirthdayAddressBookChoice,
+  sanitizeBirthdayAddressBookChoices,
+  BIRTHDAY_CALENDAR_ID,
+} from '@/lib/birthday-calendar';
+
+const addressBook = (id: string, over: Partial<AddressBook> = {}): AddressBook =>
+  ({
+    id,
+    name: id,
+    description: null,
+    sortOrder: 0,
+    isDefault: false,
+    isSubscribed: true,
+    shareWith: null,
+    myRights: { mayRead: true, mayWrite: true, mayAdmin: false, mayDelete: false },
+    ...over,
+  } as AddressBook);
 
 const contact = (over: Record<string, unknown> = {}): ContactCard =>
   ({
@@ -84,5 +104,81 @@ describe('generateBirthdayEvents', () => {
   it('skips non-birth anniversaries', () => {
     const c = contact({ anniversaries: { w1: { '@type': 'Anniversary', kind: 'wedding', date: '2010-06-01' } } });
     expect(generateBirthdayEvents([c], '2021-01-01', '2021-12-31')).toEqual([]);
+  });
+
+  it('includes every address book the user has not excluded, whatever isSubscribed says', () => {
+    const books = [
+      addressBook('contacts', { isDefault: true, isSubscribed: true }),
+      addressBook('archive', { isSubscribed: false }),
+    ];
+    const inMain = contact({ id: 'c-main', addressBookIds: { contacts: true } });
+    const inArchive = contact({ id: 'c-arch', addressBookIds: { archive: true } });
+    const inBoth = contact({ id: 'c-both', addressBookIds: { contacts: true, archive: true } });
+
+    const events = generateBirthdayEvents(
+      [inMain, inArchive, inBoth],
+      '2021-01-01',
+      '2021-12-31',
+      { addressBooks: books },
+    );
+    expect(events.map((e) => e.id)).toEqual([
+      'birthday-c-main-b1-2021',
+      'birthday-c-arch-b1-2021',
+      'birthday-c-both-b1-2021',
+    ]);
+  });
+
+  it('respects explicit per-address-book choices', () => {
+    const books = [
+      addressBook('contacts', { isSubscribed: true }),
+      addressBook('archive', { isSubscribed: false }),
+    ];
+    let choices = withBirthdayAddressBookChoice({}, books[0], 'acc-1', false);
+    choices = withBirthdayAddressBookChoice(choices, books[1], 'acc-1', true);
+
+    const inMain = contact({ id: 'c-main', addressBookIds: { contacts: true } });
+    const inArchive = contact({ id: 'c-arch', addressBookIds: { archive: true } });
+
+    const events = generateBirthdayEvents(
+      [inMain, inArchive],
+      '2021-01-01',
+      '2021-12-31',
+      { addressBooks: books, choices, activeLogin: 'acc-1' },
+    );
+    expect(events.map((e) => e.id)).toEqual(['birthday-c-arch-b1-2021']);
+  });
+});
+
+describe('filterBirthdayContacts & address book choices', () => {
+  it('includes a book without a choice, subscribed or not, and keeps contacts when addressBooks is empty', () => {
+    expect(isAddressBookIncludedInBirthdays(addressBook('b1', { isSubscribed: false }))).toBe(true);
+    expect(isAddressBookIncludedInBirthdays(addressBook('b2', { isSubscribed: undefined as unknown as boolean }))).toBe(true);
+
+    const c = contact({ id: 'c1', addressBookIds: { archive: true } });
+    expect(filterBirthdayContacts([c], [])).toEqual([c]);
+  });
+
+  it('matches multi-account prefixed address books using localAccountId and stripped key', () => {
+    const book = addressBook('login-b::ab-1', {
+      localAccountId: 'login-b',
+      originalId: 'ab-1',
+      isSubscribed: true,
+    });
+    const choices = withBirthdayAddressBookChoice({}, book, 'login-a', false);
+    expect(choices).toEqual({ 'login-b': { 'ab-1': false } });
+    expect(isAddressBookIncludedInBirthdays(book, choices, 'login-a')).toBe(false);
+
+    const c = contact({ id: 'login-b::c1', localAccountId: 'login-b', addressBookIds: { 'login-b::ab-1': true } });
+    expect(filterBirthdayContacts([c], [book], choices, 'login-a')).toEqual([]);
+  });
+
+  it('sanitizes malformed birthdayAddressBooks values', () => {
+    expect(sanitizeBirthdayAddressBookChoices(null)).toEqual({});
+    expect(sanitizeBirthdayAddressBookChoices({
+      'acc-1': { ok: true, off: false, bad: 'yes', empty: null },
+      broken: 'nope',
+    })).toEqual({
+      'acc-1': { ok: true, off: false },
+    });
   });
 });

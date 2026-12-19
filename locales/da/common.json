@@ -5520,7 +5520,9 @@
       "organizer_identity_desc": "Kalenderadressen, der bruges som arrangør, når du inviterer folk til begivenheder.",
       "organizer_identity_failed": "Kunne ikke ændre arrangøradressen",
       "show_birthday_calendar": "Kontaktfødselsdagskalender",
-      "show_birthday_calendar_desc": "Vis en virtuel kalender med fødselsdage fra dine kontakter"
+      "show_birthday_calendar_desc": "Vis en virtuel kalender med fødselsdage fra dine kontakter",
+      "birthday_address_books": "Adressebøger til fødselsdage",
+      "birthday_address_books_desc": "Vælg, hvilke adressebøger der skal vise fødselsdage i fødselsdagskalenderen"
     },
     "days": {
       "monday": "Mandag",

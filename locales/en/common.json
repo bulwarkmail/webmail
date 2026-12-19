@@ -5525,7 +5525,9 @@
       "organizer_identity_desc": "The calendar address used as organizer when you invite people to events.",
       "organizer_identity_failed": "Failed to change the organizer address",
       "show_birthday_calendar": "Contact birthday calendar",
-      "show_birthday_calendar_desc": "Show a virtual calendar with birthdays from your contacts"
+      "show_birthday_calendar_desc": "Show a virtual calendar with birthdays from your contacts",
+      "birthday_address_books": "Birthday address books",
+      "birthday_address_books_desc": "Choose which address books show birthdays in the birthday calendar"
     },
     "days": {
       "monday": "Monday",

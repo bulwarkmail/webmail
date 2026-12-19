@@ -9,7 +9,7 @@ import { filterTasksByCalendars } from "@/lib/calendar-tasks";
 import { distinctAccountDefaultColors } from "@/lib/calendar-targets";
 import { getEventEditability, type EditabilityContext } from "@/lib/calendar-editability";
 import type { CalendarEvent } from "@/lib/jmap/types";
-import { generateBirthdayEvents, createBirthdayCalendar, BIRTHDAY_CALENDAR_ID } from "@/lib/birthday-calendar";
+import { generateBirthdayEvents, createBirthdayCalendar, resolveBirthdayLogin, BIRTHDAY_CALENDAR_ID } from "@/lib/birthday-calendar";
 import { feedIdOf, isCompanyCalendarId } from "@/lib/company-calendars";
 import { expandRecurringEvents } from "@/lib/recurrence-expansion";
 import { useCompanyCalendars } from "./use-company-calendars";
@@ -25,18 +25,22 @@ import type { useCalendarCreate } from "@/components/calendar/use-calendar-creat
 export function useCalendarVisibility(
   { t, client }: ReturnType<typeof useCalendarShell>,
   { events, toggleCalendarVisibility, isSubscriptionCalendar, enableCalendarTasks,
-    showTasksOnCalendar, showBirthdayCalendar, birthdayCalendarColor, updateSetting,
+    showTasksOnCalendar, showBirthdayCalendar, birthdayAddressBooks, birthdayCalendarColor, updateSetting,
     sharedCalendarColors, calendars, selectedCalendarIds, setSharedCalendarColor, taskStore,
-    contacts }: ReturnType<typeof useCalendarData>,
-  { currentUserEmails }: ReturnType<typeof useCalendarIdentity>,
+    contacts, addressBooks }: ReturnType<typeof useCalendarData>,
+  { activeLocalAccountId, currentUserEmails }: ReturnType<typeof useCalendarIdentity>,
   { searchQuery }: ReturnType<typeof useCalendarEditors>,
   { dateRange }: ReturnType<typeof useCalendarWindow>,
   { writableCalendars }: ReturnType<typeof useCalendarCreate>,
 ) {
   const birthdayEvents = useMemo(() => {
     if (!showBirthdayCalendar || !dateRange) return [];
-    return generateBirthdayEvents(contacts, dateRange.start, dateRange.end);
-  }, [showBirthdayCalendar, contacts, dateRange]);
+    return generateBirthdayEvents(contacts, dateRange.start, dateRange.end, {
+      addressBooks,
+      choices: birthdayAddressBooks,
+      activeLogin: resolveBirthdayLogin(activeLocalAccountId, client),
+    });
+  }, [showBirthdayCalendar, contacts, addressBooks, birthdayAddressBooks, activeLocalAccountId, client, dateRange]);
 
   // Loaded events answer a search at once; the server adds the rest.
   const searchableEvents = useMemo(() => [...events, ...birthdayEvents], [events, birthdayEvents]);

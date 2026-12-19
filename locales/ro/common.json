@@ -5523,7 +5523,9 @@
       "organizer_identity_desc": "Adresa de calendar folosită ca organizator când inviți persoane la evenimente.",
       "organizer_identity_failed": "Nu s-a putut schimba adresa organizatorului",
       "show_birthday_calendar": "Calendarul zilelor de naștere ale contactelor",
-      "show_birthday_calendar_desc": "Afișați un calendar virtual cu zilele de naștere ale contactelor dvs."
+      "show_birthday_calendar_desc": "Afișați un calendar virtual cu zilele de naștere ale contactelor dvs.",
+      "birthday_address_books": "Agende de adrese pentru zile de naștere",
+      "birthday_address_books_desc": "Alegeți ce agende de adrese afișează zilele de naștere în calendarul zilelor de naștere"
     },
     "days": {
       "monday": "Luni",

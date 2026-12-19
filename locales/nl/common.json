@@ -5523,7 +5523,9 @@
       "organizer_identity_desc": "Het agenda-adres dat als organisator wordt gebruikt wanneer je mensen uitnodigt voor afspraken.",
       "organizer_identity_failed": "Kon het organisatoradres niet wijzigen",
       "show_birthday_calendar": "Verjaardagskalender",
-      "show_birthday_calendar_desc": "Toon een virtuele kalender met verjaardagen van je contacten"
+      "show_birthday_calendar_desc": "Toon een virtuele kalender met verjaardagen van je contacten",
+      "birthday_address_books": "Adresboeken voor verjaardagen",
+      "birthday_address_books_desc": "Kies welke adresboeken verjaardagen tonen in de verjaardagskalender"
     },
     "days": {
       "monday": "Maandag",

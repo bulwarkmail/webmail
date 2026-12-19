@@ -5528,7 +5528,9 @@
       "organizer_identity_desc": "Kalenderadressen som används som organisatör när du bjuder in personer till händelser.",
       "organizer_identity_failed": "Det gick inte att ändra organisatörens adress",
       "show_birthday_calendar": "Födelsedagskalender för kontakter",
-      "show_birthday_calendar_desc": "Visa en virtuell kalender med födelsedagar från dina kontakter"
+      "show_birthday_calendar_desc": "Visa en virtuell kalender med födelsedagar från dina kontakter",
+      "birthday_address_books": "Adressböcker för födelsedagar",
+      "birthday_address_books_desc": "Välj vilka adressböcker som visar födelsedagar i födelsedagskalendern"
     },
     "days": {
       "monday": "Måndag",

@@ -3,6 +3,7 @@ import type { SettingsPolicy } from '@/lib/admin/types';
 import type { NotificationSoundChoice } from '@/lib/notification-sound';
 import { EMPTY_NOTIFICATION_MUTES, type NotificationMutes } from '@/lib/notification-mutes';
 import type { CalendarVisibilityChoices } from '@/lib/calendar-visibility';
+import type { BirthdayAddressBookChoices } from '@/lib/birthday-calendar';
 import { DEFAULT_EVENT_LENGTH, type EventLength } from '@/lib/calendar-event-length';
 import type { MapsProvider } from '@/lib/event-links';
 import type { FolderCountMode } from '@/lib/folder-counts';
@@ -130,7 +131,7 @@ export const DEVICE_LOCAL_SETTING_KEYS = new Set<string>(['proInterface']);
  * Maps keyed by account id. Every account's server copy carries one, and a
  * server load takes only the loading account's entry.
  */
-export const PER_ACCOUNT_MAP_KEYS = new Set<string>(['preferredIdentityIds', 'signatureSources', 'replyOnlyIdentities', 'allMailFolderIds', 'hiddenSharedMailAccounts', 'sharedMailAccountOrder', 'unifiedExcludedSharedAccounts', 'calendarVisibility', 'savedSearches', 'favoriteFolders', 'favoriteFolderNames']);
+export const PER_ACCOUNT_MAP_KEYS = new Set<string>(['preferredIdentityIds', 'signatureSources', 'replyOnlyIdentities', 'allMailFolderIds', 'hiddenSharedMailAccounts', 'sharedMailAccountOrder', 'unifiedExcludedSharedAccounts', 'calendarVisibility', 'birthdayAddressBooks', 'savedSearches', 'favoriteFolders', 'favoriteFolderNames']);
 
 /** A map of plugin id → boolean, whatever came in (sync, import, storage). */
 export function booleanRecord(value: unknown): Record<string, boolean> {
@@ -350,6 +351,9 @@ export interface SettingsState extends AccessibilitySettings {
 
   // Contact Birthday Calendar
   showBirthdayCalendar: boolean;
+  // Per-login overrides for which address books feed the birthday calendar
+  // (omitted books are included).
+  birthdayAddressBooks: BirthdayAddressBookChoices;
   // Calendars shared with the user that they haven't subscribed to (JMAP
   // isSubscribed) leave the calendar. Off by default: Stalwart makes a new
   // share unsubscribed, so every shared calendar would disappear. (#1731)
@@ -777,6 +781,7 @@ export const DEFAULT_SETTINGS = {
 
   // Contact Birthday Calendar
   showBirthdayCalendar: false,
+  birthdayAddressBooks: {} as BirthdayAddressBookChoices,
   hideUnsubscribedCalendars: false,
   birthdayCalendarColor: '#eab308',
 

@@ -5522,7 +5522,9 @@
       "organizer_identity_desc": "邀請他人參加活動時用作主辦者的行事曆地址。",
       "organizer_identity_failed": "無法變更主辦者地址",
       "show_birthday_calendar": "聯絡人生日行事曆",
-      "show_birthday_calendar_desc": "顯示包含聯絡人生日的虛擬行事曆"
+      "show_birthday_calendar_desc": "顯示包含聯絡人生日的虛擬行事曆",
+      "birthday_address_books": "生日通訊錄",
+      "birthday_address_books_desc": "選擇要在生日行事曆中顯示生日的通訊錄"
     },
     "days": {
       "monday": "週一",

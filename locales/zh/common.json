@@ -5522,7 +5522,9 @@
       "organizer_identity_desc": "邀请他人参加活动时用作组织者的日历地址。",
       "organizer_identity_failed": "无法更改组织者地址",
       "show_birthday_calendar": "联系人生日日历",
-      "show_birthday_calendar_desc": "显示包含联系人生日的虚拟日历"
+      "show_birthday_calendar_desc": "显示包含联系人生日的虚拟日历",
+      "birthday_address_books": "生日通讯录",
+      "birthday_address_books_desc": "选择要在生日日历中显示生日的通讯录"
     },
     "days": {
       "monday": "周一",

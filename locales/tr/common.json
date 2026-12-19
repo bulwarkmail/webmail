@@ -5524,7 +5524,9 @@
       "organizer_identity_desc": "Kişileri etkinliklere davet ederken düzenleyici olarak kullanılan takvim adresi.",
       "organizer_identity_failed": "Düzenleyici adresi değiştirilemedi",
       "show_birthday_calendar": "Kişi doğum günü takvimi",
-      "show_birthday_calendar_desc": "Kişilerinizdeki doğum günlerini gösteren sanal takvim göster"
+      "show_birthday_calendar_desc": "Kişilerinizdeki doğum günlerini gösteren sanal takvim göster",
+      "birthday_address_books": "Doğum günü adres defterleri",
+      "birthday_address_books_desc": "Doğum günü takviminde hangi adres defterlerinin doğum günlerini göstereceğini seçin"
     },
     "days": {
       "monday": "Pazartesi",

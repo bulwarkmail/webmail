@@ -5525,7 +5525,9 @@
       "organizer_identity_desc": "Địa chỉ lịch được sử dụng làm người tổ chức khi bạn mời mọi người tham gia sự kiện.",
       "organizer_identity_failed": "Không thể thay đổi địa chỉ của người tổ chức",
       "show_birthday_calendar": "Lịch sinh nhật từ danh bạ",
-      "show_birthday_calendar_desc": "Hiển thị lịch ảo với ngày sinh nhật từ danh bạ của bạn"
+      "show_birthday_calendar_desc": "Hiển thị lịch ảo với ngày sinh nhật từ danh bạ của bạn",
+      "birthday_address_books": "Sổ địa chỉ sinh nhật",
+      "birthday_address_books_desc": "Chọn sổ địa chỉ hiển thị sinh nhật trong lịch sinh nhật"
     },
     "days": {
       "monday": "Thứ Hai",

@@ -8,6 +8,9 @@ import { useSettingsStore } from '@/stores/settings-store';
 import type { MonthTimedEventStyle } from '@/stores/settings-state';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAuthStore } from '@/stores/auth-store';
+import { useAccountStore } from '@/stores/account-store';
+import { useContactStore } from '@/stores/contact-store';
+import { isAddressBookIncludedInBirthdays, resolveBirthdayLogin, withBirthdayAddressBookChoice } from '@/lib/birthday-calendar';
 import { toast } from '@/stores/toast-store';
 import { SettingsSection, SettingItem, Select, ToggleSwitch } from './settings-section';
 import { cn } from '@/lib/cn';
@@ -29,6 +32,9 @@ export function CalendarSettings() {
 
   const { viewMode, setViewMode, participantIdentities, fetchParticipantIdentities, setDefaultParticipantIdentity } = useCalendarStore();
   const client = useAuthStore((s) => s.client);
+  const activeAccountId = useAccountStore((s) => s.activeAccountId);
+  const addressBooks = useContactStore((s) => s.addressBooks);
+  const fetchAddressBooks = useContactStore((s) => s.fetchAddressBooks);
 
   // ParticipantIdentity list (draft-ietf-jmap-calendars §6): which of the
   // user's addresses organises new invitations. Loaded here because the
@@ -38,6 +44,14 @@ export function CalendarSettings() {
       void fetchParticipantIdentities(client);
     }
   }, [client, participantIdentities.length, fetchParticipantIdentities]);
+
+  useEffect(() => {
+    if (client?.supportsContacts?.() && addressBooks.length === 0) {
+      void fetchAddressBooks(client);
+    }
+  }, [client, addressBooks.length, fetchAddressBooks]);
+
+  const birthdayLogin = resolveBirthdayLogin(activeAccountId, client);
   const defaultIdentityId = participantIdentities.find((i) => i.isDefault)?.id ?? participantIdentities[0]?.id ?? '';
   const {
     showTimeInMonthView,
@@ -49,6 +63,7 @@ export function CalendarSettings() {
     showTasksOnCalendar,
     showTasksApp,
     showBirthdayCalendar,
+    birthdayAddressBooks,
     calendarHoverPreview,
     mapsProvider,
     defaultEventLength,
@@ -316,6 +331,39 @@ export function CalendarSettings() {
           onChange={(checked) => updateSetting('showBirthdayCalendar', checked)}
         />
       </SettingItem>
+
+      {showBirthdayCalendar && addressBooks.length > 0 && (
+        <SettingItem
+          label={t('birthday_address_books')}
+          description={t('birthday_address_books_desc')}
+        >
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('birthday_address_books')}>
+            {addressBooks.map((book) => {
+              const included = isAddressBookIncludedInBirthdays(book, birthdayAddressBooks, birthdayLogin);
+              const label = book.isShared && book.accountName ? `${book.name} (${book.accountName})` : book.name;
+              return (
+                <button
+                  key={book.id}
+                  type="button"
+                  aria-pressed={included}
+                  onClick={() => updateSetting(
+                    'birthdayAddressBooks',
+                    withBirthdayAddressBookChoice(birthdayAddressBooks, book, birthdayLogin, !included),
+                  )}
+                  className={cn(
+                    'px-2.5 py-1.5 text-xs rounded-md transition-colors duration-150',
+                    included
+                      ? 'bg-primary text-primary-foreground font-medium'
+                      : 'bg-muted hover:bg-accent text-foreground'
+                  )}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </SettingItem>
+      )}
 
       <FreeBusyShareSetting />
 

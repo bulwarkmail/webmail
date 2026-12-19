@@ -5517,7 +5517,9 @@
       "organizer_identity_desc": "آدرس تقویمی که هنگام دعوت افراد به رویدادها به‌عنوان برگزارکننده استفاده می‌شود.",
       "organizer_identity_failed": "تغییر آدرس برگزارکننده ناموفق بود",
       "show_birthday_calendar": "تقویم تولد مخاطبین",
-      "show_birthday_calendar_desc": "نمایش تقویم مجازی با تولدهای مخاطبین"
+      "show_birthday_calendar_desc": "نمایش تقویم مجازی با تولدهای مخاطبین",
+      "birthday_address_books": "دفترچه‌های نشانی تولدها",
+      "birthday_address_books_desc": "انتخاب کنید کدام دفترچه‌های نشانی تولدها را در تقویم تولدها نمایش دهند"
     },
     "days": {
       "monday": "دوشنبه",
