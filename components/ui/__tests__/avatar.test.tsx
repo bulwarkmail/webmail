@@ -328,7 +328,7 @@ describe('Avatar', () => {
       useFaviconRefreshStore.setState({ refreshedAt: 0 });
     });
 
-    it('shows the initials on their colour until the icon has loaded, never a white circle', () => {
+    it('shows the initials on their colour until the icon has loaded, never a white circle', async () => {
       const { container } = render(<Avatar name="Jan Novak" email="jan@icons.cz" />);
       const circle = container.firstElementChild as HTMLElement;
       const img = container.querySelector('img')!;
@@ -339,7 +339,8 @@ describe('Avatar', () => {
       Object.defineProperty(img, 'naturalWidth', { value: 32 });
       fireEvent.load(img);
 
-      expect(circle.textContent).toBe('');
+      // Icons loaded in one frame are drawn together.
+      await waitFor(() => expect(circle.textContent).toBe(''));
       expect(circle.style.backgroundColor).toBe('rgb(255, 255, 255)');
     });
 
