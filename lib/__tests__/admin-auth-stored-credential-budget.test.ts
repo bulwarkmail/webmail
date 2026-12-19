@@ -57,7 +57,6 @@ vi.mock('@/lib/stalwart/credentials', () => ({
     authHeader: current.authHeader,
     username: 'user@example.org',
     accountName: 'user@example.org',
-    hasSessionCookie: true,
     slot: 0,
     trusted: true,
   }),

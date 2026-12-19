@@ -194,7 +194,6 @@ beforeEach(() => {
     username: 'user@example.com',
     trusted: true,
     slot: 0,
-    hasSessionCookie: true,
   });
   (getWopiActions as Mock).mockResolvedValue({ edit: { docx: OFFICE }, view: {} });
   (fetchJmapSession as Mock).mockImplementation(async () => ({
@@ -389,7 +388,6 @@ describe('WOPI on a file shared with the user (#1094)', () => {
       username: 'user@example.com',
       trusted: true,
       slot: 0,
-      hasSessionCookie: true,
     });
     (getWopiActions as Mock).mockResolvedValue({ edit: { docx: OFFICE }, view: {} });
     (fetchJmapSession as Mock).mockResolvedValue({

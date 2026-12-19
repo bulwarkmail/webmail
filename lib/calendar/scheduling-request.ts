@@ -49,7 +49,7 @@ export async function schedulingRequest(request: NextRequest, setting: 'meetingP
       return NextResponse.json(await operate(body.owner, body, body.key, version), { headers });
     }
     const creds = await getStalwartCredentials(request);
-    if (!creds?.hasSessionCookie || !creds.trusted || !creds.accountName ||
+    if (!creds?.trusted || !creds.accountName ||
         request.headers.get('X-JMAP-Cookie-Slot') !== String(creds.slot)) return fail(403);
     const subject = await strictDeviceSubject(creds);
     if (!subject) return fail(503);

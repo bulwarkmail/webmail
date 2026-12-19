@@ -15,7 +15,7 @@ vi.mock('@/lib/admin/server-device-policy', () => ({ strictDeviceSubject: mocks.
 vi.mock('@/lib/admin/session', () => ({ getClientIP: () => '192.0.2.1' }));
 vi.mock('@/lib/admin/config-manager', () => ({ configManager: { ensureLoaded: async () => {}, getPolicy: mocks.policy,
   get: (key: string) => mocks.admin[key] ?? process.env[envOf[key]] === 'true' } }));
-const creds = { serverUrl:'https://mail.example.org', accountName:'jo@example.org', hasSessionCookie:true, trusted:true, slot:1 };
+const creds = { serverUrl:'https://mail.example.org', accountName:'jo@example.org', trusted:true, slot:1 };
 const send = (body:object, slot='1') => POST(new NextRequest('https://web.example.org/api/meeting-polls',{
   method:'POST', headers:{ 'X-JMAP-Cookie-Slot':slot }, body:JSON.stringify(body),
 }));
