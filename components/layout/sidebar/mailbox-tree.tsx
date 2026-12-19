@@ -7,6 +7,8 @@ import {
   User,
 } from "@/components/icons";
 import { MailboxNode } from "@/lib/mailbox-tree";
+import { useMailboxLabels } from "@/hooks/use-mailbox-labels";
+import { siblingLabels } from "@/lib/plugin-mailbox-labels";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import {
 } from "@/lib/keyword-nesting";
@@ -61,6 +63,7 @@ export function sameTreeItemProps(a: MailboxTreeItemProps, b: MailboxTreeItemPro
 }
 
 interface MailboxTreeItemProps {
+  displayAlias?: string;
   node: MailboxNode;
   selectedMailbox: string;
   expandedFolders: Set<string>;
@@ -108,12 +111,15 @@ export function MailboxTreeRows({
   renderAfterNode?: (node: MailboxNode) => React.ReactNode;
 }) {
   const t = useTranslations('sidebar');
+  const labels = useMailboxLabels();
   const [limit, setLimit] = useState(MAILBOX_ROW_BATCH);
   const rows = useMemo(() => {
-    const result: { node: MailboxNode; root: boolean; after: React.ReactNode[] }[] = [];
+    const result: { node: MailboxNode; alias?: string; root: boolean; after: React.ReactNode[] }[] = [];
     const walk = (items: MailboxNode[], depth: number) => {
+      const aliases = siblingLabels(items, labels, n =>
+        localizeMailboxName(n.role, n.name, k => t(`mailboxes.${k}`)));
       for (const node of items) {
-        result.push({ node, root: depth === 0, after: [] });
+        result.push({ node, alias: aliases?.get(node), root: depth === 0, after: [] });
         if (!props.isCollapsed && props.expandedFolders.has(node.id)) walk(node.children, depth + 1);
         // Scheduled belongs after Drafts and its descendants, even when a
         // batch ends inside that subtree. Compact shared accounts attach it
@@ -124,17 +130,18 @@ export function MailboxTreeRows({
     };
     walk(nodes, 0);
     return result;
-  }, [nodes, props.isCollapsed, props.expandedFolders, renderAfterNode, renderAfterChild]);
+  }, [nodes, labels, t, props.isCollapsed, props.expandedFolders, renderAfterNode, renderAfterChild]);
   // Keep a folder opened from search or a keyboard shortcut visible, along
   // with its preceding parents, without resetting paging on unread updates.
   const selectedIndex = rows.findIndex(({ node }) => node.id === props.selectedMailbox);
   const visibleCount = Math.max(limit, selectedIndex + 1);
   return <>
-    {rows.slice(0, visibleCount).map(({ node, root, after }) => (
+    {rows.slice(0, visibleCount).map(({ node, alias, root, after }) => (
       <Fragment key={node.id}>
         <MailboxTreeItem
           {...props}
           node={node}
+          displayAlias={alias}
           sharedAccountName={root ? props.sharedAccountName : undefined}
           initials={root ? props.initials : false}
           onRowDragStart={root ? props.onRowDragStart : undefined}
@@ -180,6 +187,7 @@ export function useFolderMoveToasts() {
 }
 
 function MailboxTreeItemRow({
+  displayAlias,
   node,
   selectedMailbox,
   expandedFolders,
@@ -203,7 +211,7 @@ function MailboxTreeItemRow({
   const Icon = sharedAccountName ? User : getIconForMailbox(node.role, hasChildren, isExpanded && !isCollapsed, node.id);
   const isVirtualNode = node.id.startsWith('shared-');
   const isSelected = selectedMailbox === node.id;
-  const label = sharedAccountName ?? localizeMailboxName(node.role, node.name, (k) => tSidebar(`mailboxes.${k}`));
+  const label = sharedAccountName ?? displayAlias ?? localizeMailboxName(node.role, node.name, (k) => tSidebar(`mailboxes.${k}`));
   // Folded to icons, eight folders of one's own were eight identical folder
   // icons (p2-9): each carries its first letter inside the folder glyph.
   const letterIcon = isCollapsed && initials && !node.role && !sharedAccountName && !isVirtualNode;
@@ -254,6 +262,7 @@ function MailboxTreeItemRow({
           ? <FolderInitial name={label} className={getIconClass(isSelected, false, false)} />
           : <Icon className={getIconClass(isSelected, isVirtualNode, colorful, sharedAccountName ? undefined : node.role)} />}
         label={label}
+        originalName={displayAlias && !sharedAccountName ? node.name : undefined}
         testRole={node.role}
         testName={node.name}
         testMailboxId={node.id}

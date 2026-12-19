@@ -32,6 +32,22 @@ vi.mock('@/lib/desktop/server-policy', () => ({ pluginRefusedByDevicePolicy: () 
 import { GET } from '../route';
 
 describe('GET /api/plugins', () => {
+  it('only advertises the public label field of providers with config permission', async () => {
+    const { getPluginRegistry } = await import('@/lib/admin/plugin-registry');
+    const configSchema = { mailboxDisplayNamesV1: { type: 'string', label: 'Labels', default: '{}' } };
+    const provider = { ...base, id: 'public', permissions: ['admin:config'], configSchema };
+    vi.mocked(getPluginRegistry).mockResolvedValueOnce({
+      plugins: [provider, { ...provider, id: 'secret', configSchema: {
+        mailboxDisplayNamesV1: { type: 'secret', label: 'Secret', default: 'hidden' },
+      } }, { ...base, id: 'no-grant', configSchema }],
+    } as never);
+    const res = await GET(new NextRequest('https://webmail.example/api/plugins'));
+    const { plugins } = await res.json();
+    expect(plugins[0].mailboxLabelDefault).toBe('{}');
+    expect(plugins[1]).not.toHaveProperty('mailboxLabelDefault');
+    expect(plugins[2]).not.toHaveProperty('mailboxLabelDefault');
+  });
+
   it('tells clients what users get while they haven\'t chosen', async () => {
     const res = await GET(new NextRequest('https://webmail.example/api/plugins'));
     const { plugins } = await res.json() as { plugins: Array<{ id: string; defaultOn: boolean; forceEnabled: boolean }> };
