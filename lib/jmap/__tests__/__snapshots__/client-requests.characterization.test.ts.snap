@@ -2156,6 +2156,38 @@ exports[`JMAPClient requests, server mode errnodesc > getAllCalendarsWithFailure
         "urn:ietf:params:jmap:principals:owner",
       ],
     },
+    {
+      "calls": [
+        [
+          "Calendar/get",
+          {
+            "accountId": "B",
+            "properties": [
+              "id",
+              "name",
+              "description",
+              "color",
+              "sortOrder",
+              "isSubscribed",
+              "isVisible",
+              "isDefault",
+              "includeInAvailability",
+              "defaultAlertsWithTime",
+              "defaultAlertsWithoutTime",
+              "timeZone",
+              "shareWith",
+              "myRights",
+            ],
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
   ],
   "result": {
     "error": {
@@ -5799,6 +5831,29 @@ exports[`JMAPClient requests, server mode errnodesc > queryAllCalendarEvents 1`]
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "filter": {
+              "after": "2026-01-01T00:00:00",
+              "before": "2026-02-01T00:00:00",
+            },
+            "limit": 1000,
+            "position": 0,
+            "timeZone": "Europe/Berlin",
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "CalendarEvent/query",
+          {
+            "accountId": "B",
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -10118,6 +10173,38 @@ exports[`JMAPClient requests, server mode error > getAllCalendarsWithFailures 1`
         "urn:ietf:params:jmap:principals:owner",
       ],
     },
+    {
+      "calls": [
+        [
+          "Calendar/get",
+          {
+            "accountId": "B",
+            "properties": [
+              "id",
+              "name",
+              "description",
+              "color",
+              "sortOrder",
+              "isSubscribed",
+              "isVisible",
+              "isDefault",
+              "includeInAvailability",
+              "defaultAlertsWithTime",
+              "defaultAlertsWithoutTime",
+              "timeZone",
+              "shareWith",
+              "myRights",
+            ],
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
   ],
   "result": {
     "error": {
@@ -13761,6 +13848,29 @@ exports[`JMAPClient requests, server mode error > queryAllCalendarEvents 1`] = `
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "filter": {
+              "after": "2026-01-01T00:00:00",
+              "before": "2026-02-01T00:00:00",
+            },
+            "limit": 1000,
+            "position": 0,
+            "timeZone": "Europe/Berlin",
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "CalendarEvent/query",
+          {
+            "accountId": "B",
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -18510,6 +18620,38 @@ exports[`JMAPClient requests, server mode firstok > getAllCalendarsWithFailures 
     {
       "calls": [
         [
+          "Calendar/get",
+          {
+            "accountId": "B",
+            "properties": [
+              "id",
+              "name",
+              "description",
+              "color",
+              "sortOrder",
+              "isSubscribed",
+              "isVisible",
+              "isDefault",
+              "includeInAvailability",
+              "defaultAlertsWithTime",
+              "defaultAlertsWithoutTime",
+              "timeZone",
+              "shareWith",
+              "myRights",
+            ],
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
           "CalendarEvent/query",
           {
             "accountId": "A",
@@ -18526,6 +18668,41 @@ exports[`JMAPClient requests, server mode firstok > getAllCalendarsWithFailures 
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "filter": {
+              "inCalendar": "q2",
+            },
+            "limit": 200,
+            "position": 0,
+            "timeZone": "Europe/Berlin",
+          },
+          "q_1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "CalendarEvent/query",
+          {
+            "accountId": "B",
+            "filter": {
+              "inCalendar": "q1",
+            },
+            "limit": 200,
+            "position": 0,
+            "timeZone": "Europe/Berlin",
+          },
+          "q_0",
+        ],
+        [
+          "CalendarEvent/query",
+          {
+            "accountId": "B",
             "filter": {
               "inCalendar": "q2",
             },
@@ -18563,73 +18740,6 @@ exports[`JMAPClient requests, server mode firstok > getAllCalendarsWithFailures 
             "timeZone": "Europe/Berlin",
           },
           "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:calendars",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Calendar/get",
-          {
-            "accountId": "B",
-            "properties": [
-              "id",
-              "name",
-              "description",
-              "color",
-              "sortOrder",
-              "isSubscribed",
-              "isVisible",
-              "isDefault",
-              "includeInAvailability",
-              "defaultAlertsWithTime",
-              "defaultAlertsWithoutTime",
-              "timeZone",
-              "shareWith",
-              "myRights",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:calendars",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "CalendarEvent/query",
-          {
-            "accountId": "B",
-            "filter": {
-              "inCalendar": "q1",
-            },
-            "limit": 200,
-            "position": 0,
-            "timeZone": "Europe/Berlin",
-          },
-          "q_0",
-        ],
-        [
-          "CalendarEvent/query",
-          {
-            "accountId": "B",
-            "filter": {
-              "inCalendar": "q2",
-            },
-            "limit": 200,
-            "position": 0,
-            "timeZone": "Europe/Berlin",
-          },
-          "q_1",
         ],
       ],
       "using": [
@@ -23898,6 +24008,29 @@ exports[`JMAPClient requests, server mode firstok > queryAllCalendarEvents 1`] =
     {
       "calls": [
         [
+          "CalendarEvent/query",
+          {
+            "accountId": "B",
+            "filter": {
+              "after": "2026-01-01T00:00:00",
+              "before": "2026-02-01T00:00:00",
+            },
+            "limit": 1000,
+            "position": 0,
+            "timeZone": "Europe/Berlin",
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
           "CalendarEvent/get",
           {
             "accountId": "A",
@@ -28816,6 +28949,38 @@ exports[`JMAPClient requests, server mode http500 > getAllCalendarsWithFailures 
         "urn:ietf:params:jmap:principals:owner",
       ],
     },
+    {
+      "calls": [
+        [
+          "Calendar/get",
+          {
+            "accountId": "B",
+            "properties": [
+              "id",
+              "name",
+              "description",
+              "color",
+              "sortOrder",
+              "isSubscribed",
+              "isVisible",
+              "isDefault",
+              "includeInAvailability",
+              "defaultAlertsWithTime",
+              "defaultAlertsWithoutTime",
+              "timeZone",
+              "shareWith",
+              "myRights",
+            ],
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
   ],
   "result": {
     "error": {
@@ -32313,6 +32478,29 @@ exports[`JMAPClient requests, server mode http500 > queryAllCalendarEvents 1`] =
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "filter": {
+              "after": "2026-01-01T00:00:00",
+              "before": "2026-02-01T00:00:00",
+            },
+            "limit": 1000,
+            "position": 0,
+            "timeZone": "Europe/Berlin",
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "CalendarEvent/query",
+          {
+            "accountId": "B",
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -36543,6 +36731,38 @@ exports[`JMAPClient requests, server mode missing > getAllCalendarsWithFailures 
         "urn:ietf:params:jmap:principals:owner",
       ],
     },
+    {
+      "calls": [
+        [
+          "Calendar/get",
+          {
+            "accountId": "B",
+            "properties": [
+              "id",
+              "name",
+              "description",
+              "color",
+              "sortOrder",
+              "isSubscribed",
+              "isVisible",
+              "isDefault",
+              "includeInAvailability",
+              "defaultAlertsWithTime",
+              "defaultAlertsWithoutTime",
+              "timeZone",
+              "shareWith",
+              "myRights",
+            ],
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
   ],
   "result": {
     "error": {
@@ -40152,6 +40372,29 @@ exports[`JMAPClient requests, server mode missing > queryAllCalendarEvents 1`] =
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "filter": {
+              "after": "2026-01-01T00:00:00",
+              "before": "2026-02-01T00:00:00",
+            },
+            "limit": 1000,
+            "position": 0,
+            "timeZone": "Europe/Berlin",
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "CalendarEvent/query",
+          {
+            "accountId": "B",
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -44598,6 +44841,38 @@ exports[`JMAPClient requests, server mode notset > getAllCalendarsWithFailures 1
     {
       "calls": [
         [
+          "Calendar/get",
+          {
+            "accountId": "B",
+            "properties": [
+              "id",
+              "name",
+              "description",
+              "color",
+              "sortOrder",
+              "isSubscribed",
+              "isVisible",
+              "isDefault",
+              "includeInAvailability",
+              "defaultAlertsWithTime",
+              "defaultAlertsWithoutTime",
+              "timeZone",
+              "shareWith",
+              "myRights",
+            ],
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
           "CalendarEvent/query",
           {
             "accountId": "A",
@@ -44614,6 +44889,41 @@ exports[`JMAPClient requests, server mode notset > getAllCalendarsWithFailures 1
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "filter": {
+              "inCalendar": "q2",
+            },
+            "limit": 200,
+            "position": 0,
+            "timeZone": "Europe/Berlin",
+          },
+          "q_1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "CalendarEvent/query",
+          {
+            "accountId": "B",
+            "filter": {
+              "inCalendar": "q1",
+            },
+            "limit": 200,
+            "position": 0,
+            "timeZone": "Europe/Berlin",
+          },
+          "q_0",
+        ],
+        [
+          "CalendarEvent/query",
+          {
+            "accountId": "B",
             "filter": {
               "inCalendar": "q2",
             },
@@ -44651,73 +44961,6 @@ exports[`JMAPClient requests, server mode notset > getAllCalendarsWithFailures 1
             "timeZone": "Europe/Berlin",
           },
           "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:calendars",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Calendar/get",
-          {
-            "accountId": "B",
-            "properties": [
-              "id",
-              "name",
-              "description",
-              "color",
-              "sortOrder",
-              "isSubscribed",
-              "isVisible",
-              "isDefault",
-              "includeInAvailability",
-              "defaultAlertsWithTime",
-              "defaultAlertsWithoutTime",
-              "timeZone",
-              "shareWith",
-              "myRights",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:calendars",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "CalendarEvent/query",
-          {
-            "accountId": "B",
-            "filter": {
-              "inCalendar": "q1",
-            },
-            "limit": 200,
-            "position": 0,
-            "timeZone": "Europe/Berlin",
-          },
-          "q_0",
-        ],
-        [
-          "CalendarEvent/query",
-          {
-            "accountId": "B",
-            "filter": {
-              "inCalendar": "q2",
-            },
-            "limit": 200,
-            "position": 0,
-            "timeZone": "Europe/Berlin",
-          },
-          "q_1",
         ],
       ],
       "using": [
@@ -50554,6 +50797,29 @@ exports[`JMAPClient requests, server mode notset > queryAllCalendarEvents 1`] = 
     {
       "calls": [
         [
+          "CalendarEvent/query",
+          {
+            "accountId": "B",
+            "filter": {
+              "after": "2026-01-01T00:00:00",
+              "before": "2026-02-01T00:00:00",
+            },
+            "limit": 1000,
+            "position": 0,
+            "timeZone": "Europe/Berlin",
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
           "CalendarEvent/get",
           {
             "accountId": "A",
@@ -50624,29 +50890,6 @@ exports[`JMAPClient requests, server mode notset > queryAllCalendarEvents 1`] = 
             "timeZone": "Europe/Berlin",
           },
           "1",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:calendars",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "CalendarEvent/query",
-          {
-            "accountId": "B",
-            "filter": {
-              "after": "2026-01-01T00:00:00",
-              "before": "2026-02-01T00:00:00",
-            },
-            "limit": 1000,
-            "position": 0,
-            "timeZone": "Europe/Berlin",
-          },
-          "0",
         ],
       ],
       "using": [
@@ -55980,6 +56223,38 @@ exports[`JMAPClient requests, server mode notsetnodesc > getAllCalendarsWithFail
     {
       "calls": [
         [
+          "Calendar/get",
+          {
+            "accountId": "B",
+            "properties": [
+              "id",
+              "name",
+              "description",
+              "color",
+              "sortOrder",
+              "isSubscribed",
+              "isVisible",
+              "isDefault",
+              "includeInAvailability",
+              "defaultAlertsWithTime",
+              "defaultAlertsWithoutTime",
+              "timeZone",
+              "shareWith",
+              "myRights",
+            ],
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
           "CalendarEvent/query",
           {
             "accountId": "A",
@@ -55996,6 +56271,41 @@ exports[`JMAPClient requests, server mode notsetnodesc > getAllCalendarsWithFail
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "filter": {
+              "inCalendar": "q2",
+            },
+            "limit": 200,
+            "position": 0,
+            "timeZone": "Europe/Berlin",
+          },
+          "q_1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "CalendarEvent/query",
+          {
+            "accountId": "B",
+            "filter": {
+              "inCalendar": "q1",
+            },
+            "limit": 200,
+            "position": 0,
+            "timeZone": "Europe/Berlin",
+          },
+          "q_0",
+        ],
+        [
+          "CalendarEvent/query",
+          {
+            "accountId": "B",
             "filter": {
               "inCalendar": "q2",
             },
@@ -56033,73 +56343,6 @@ exports[`JMAPClient requests, server mode notsetnodesc > getAllCalendarsWithFail
             "timeZone": "Europe/Berlin",
           },
           "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:calendars",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Calendar/get",
-          {
-            "accountId": "B",
-            "properties": [
-              "id",
-              "name",
-              "description",
-              "color",
-              "sortOrder",
-              "isSubscribed",
-              "isVisible",
-              "isDefault",
-              "includeInAvailability",
-              "defaultAlertsWithTime",
-              "defaultAlertsWithoutTime",
-              "timeZone",
-              "shareWith",
-              "myRights",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:calendars",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "CalendarEvent/query",
-          {
-            "accountId": "B",
-            "filter": {
-              "inCalendar": "q1",
-            },
-            "limit": 200,
-            "position": 0,
-            "timeZone": "Europe/Berlin",
-          },
-          "q_0",
-        ],
-        [
-          "CalendarEvent/query",
-          {
-            "accountId": "B",
-            "filter": {
-              "inCalendar": "q2",
-            },
-            "limit": 200,
-            "position": 0,
-            "timeZone": "Europe/Berlin",
-          },
-          "q_1",
         ],
       ],
       "using": [
@@ -61936,6 +62179,29 @@ exports[`JMAPClient requests, server mode notsetnodesc > queryAllCalendarEvents 
     {
       "calls": [
         [
+          "CalendarEvent/query",
+          {
+            "accountId": "B",
+            "filter": {
+              "after": "2026-01-01T00:00:00",
+              "before": "2026-02-01T00:00:00",
+            },
+            "limit": 1000,
+            "position": 0,
+            "timeZone": "Europe/Berlin",
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
           "CalendarEvent/get",
           {
             "accountId": "A",
@@ -62006,29 +62272,6 @@ exports[`JMAPClient requests, server mode notsetnodesc > queryAllCalendarEvents 
             "timeZone": "Europe/Berlin",
           },
           "1",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:calendars",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "CalendarEvent/query",
-          {
-            "accountId": "B",
-            "filter": {
-              "after": "2026-01-01T00:00:00",
-              "before": "2026-02-01T00:00:00",
-            },
-            "limit": 1000,
-            "position": 0,
-            "timeZone": "Europe/Berlin",
-          },
-          "0",
         ],
       ],
       "using": [
@@ -67661,6 +67904,38 @@ exports[`JMAPClient requests, server mode ok > getAllCalendarsWithFailures 1`] =
     {
       "calls": [
         [
+          "Calendar/get",
+          {
+            "accountId": "B",
+            "properties": [
+              "id",
+              "name",
+              "description",
+              "color",
+              "sortOrder",
+              "isSubscribed",
+              "isVisible",
+              "isDefault",
+              "includeInAvailability",
+              "defaultAlertsWithTime",
+              "defaultAlertsWithoutTime",
+              "timeZone",
+              "shareWith",
+              "myRights",
+            ],
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
           "CalendarEvent/query",
           {
             "accountId": "A",
@@ -67677,6 +67952,41 @@ exports[`JMAPClient requests, server mode ok > getAllCalendarsWithFailures 1`] =
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "filter": {
+              "inCalendar": "q2",
+            },
+            "limit": 200,
+            "position": 0,
+            "timeZone": "Europe/Berlin",
+          },
+          "q_1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "CalendarEvent/query",
+          {
+            "accountId": "B",
+            "filter": {
+              "inCalendar": "q1",
+            },
+            "limit": 200,
+            "position": 0,
+            "timeZone": "Europe/Berlin",
+          },
+          "q_0",
+        ],
+        [
+          "CalendarEvent/query",
+          {
+            "accountId": "B",
             "filter": {
               "inCalendar": "q2",
             },
@@ -67714,73 +68024,6 @@ exports[`JMAPClient requests, server mode ok > getAllCalendarsWithFailures 1`] =
             "timeZone": "Europe/Berlin",
           },
           "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:calendars",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Calendar/get",
-          {
-            "accountId": "B",
-            "properties": [
-              "id",
-              "name",
-              "description",
-              "color",
-              "sortOrder",
-              "isSubscribed",
-              "isVisible",
-              "isDefault",
-              "includeInAvailability",
-              "defaultAlertsWithTime",
-              "defaultAlertsWithoutTime",
-              "timeZone",
-              "shareWith",
-              "myRights",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:calendars",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "CalendarEvent/query",
-          {
-            "accountId": "B",
-            "filter": {
-              "inCalendar": "q1",
-            },
-            "limit": 200,
-            "position": 0,
-            "timeZone": "Europe/Berlin",
-          },
-          "q_0",
-        ],
-        [
-          "CalendarEvent/query",
-          {
-            "accountId": "B",
-            "filter": {
-              "inCalendar": "q2",
-            },
-            "limit": 200,
-            "position": 0,
-            "timeZone": "Europe/Berlin",
-          },
-          "q_1",
         ],
       ],
       "using": [
@@ -73575,6 +73818,29 @@ exports[`JMAPClient requests, server mode ok > queryAllCalendarEvents 1`] = `
     {
       "calls": [
         [
+          "CalendarEvent/query",
+          {
+            "accountId": "B",
+            "filter": {
+              "after": "2026-01-01T00:00:00",
+              "before": "2026-02-01T00:00:00",
+            },
+            "limit": 1000,
+            "position": 0,
+            "timeZone": "Europe/Berlin",
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
           "CalendarEvent/get",
           {
             "accountId": "A",
@@ -73645,29 +73911,6 @@ exports[`JMAPClient requests, server mode ok > queryAllCalendarEvents 1`] = `
             "timeZone": "Europe/Berlin",
           },
           "1",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:calendars",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "CalendarEvent/query",
-          {
-            "accountId": "B",
-            "filter": {
-              "after": "2026-01-01T00:00:00",
-              "before": "2026-02-01T00:00:00",
-            },
-            "limit": 1000,
-            "position": 0,
-            "timeZone": "Europe/Berlin",
-          },
-          "0",
         ],
       ],
       "using": [
@@ -79153,6 +79396,38 @@ exports[`JMAPClient requests, server mode seterror > getAllCalendarsWithFailures
     {
       "calls": [
         [
+          "Calendar/get",
+          {
+            "accountId": "B",
+            "properties": [
+              "id",
+              "name",
+              "description",
+              "color",
+              "sortOrder",
+              "isSubscribed",
+              "isVisible",
+              "isDefault",
+              "includeInAvailability",
+              "defaultAlertsWithTime",
+              "defaultAlertsWithoutTime",
+              "timeZone",
+              "shareWith",
+              "myRights",
+            ],
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
           "CalendarEvent/query",
           {
             "accountId": "A",
@@ -79169,6 +79444,41 @@ exports[`JMAPClient requests, server mode seterror > getAllCalendarsWithFailures
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "filter": {
+              "inCalendar": "q2",
+            },
+            "limit": 200,
+            "position": 0,
+            "timeZone": "Europe/Berlin",
+          },
+          "q_1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "CalendarEvent/query",
+          {
+            "accountId": "B",
+            "filter": {
+              "inCalendar": "q1",
+            },
+            "limit": 200,
+            "position": 0,
+            "timeZone": "Europe/Berlin",
+          },
+          "q_0",
+        ],
+        [
+          "CalendarEvent/query",
+          {
+            "accountId": "B",
             "filter": {
               "inCalendar": "q2",
             },
@@ -79206,73 +79516,6 @@ exports[`JMAPClient requests, server mode seterror > getAllCalendarsWithFailures
             "timeZone": "Europe/Berlin",
           },
           "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:calendars",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Calendar/get",
-          {
-            "accountId": "B",
-            "properties": [
-              "id",
-              "name",
-              "description",
-              "color",
-              "sortOrder",
-              "isSubscribed",
-              "isVisible",
-              "isDefault",
-              "includeInAvailability",
-              "defaultAlertsWithTime",
-              "defaultAlertsWithoutTime",
-              "timeZone",
-              "shareWith",
-              "myRights",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:calendars",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "CalendarEvent/query",
-          {
-            "accountId": "B",
-            "filter": {
-              "inCalendar": "q1",
-            },
-            "limit": 200,
-            "position": 0,
-            "timeZone": "Europe/Berlin",
-          },
-          "q_0",
-        ],
-        [
-          "CalendarEvent/query",
-          {
-            "accountId": "B",
-            "filter": {
-              "inCalendar": "q2",
-            },
-            "limit": 200,
-            "position": 0,
-            "timeZone": "Europe/Berlin",
-          },
-          "q_1",
         ],
       ],
       "using": [
@@ -85086,6 +85329,29 @@ exports[`JMAPClient requests, server mode seterror > queryAllCalendarEvents 1`] 
     {
       "calls": [
         [
+          "CalendarEvent/query",
+          {
+            "accountId": "B",
+            "filter": {
+              "after": "2026-01-01T00:00:00",
+              "before": "2026-02-01T00:00:00",
+            },
+            "limit": 1000,
+            "position": 0,
+            "timeZone": "Europe/Berlin",
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
           "CalendarEvent/get",
           {
             "accountId": "A",
@@ -85156,29 +85422,6 @@ exports[`JMAPClient requests, server mode seterror > queryAllCalendarEvents 1`] 
             "timeZone": "Europe/Berlin",
           },
           "1",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:calendars",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "CalendarEvent/query",
-          {
-            "accountId": "B",
-            "filter": {
-              "after": "2026-01-01T00:00:00",
-              "before": "2026-02-01T00:00:00",
-            },
-            "limit": 1000,
-            "position": 0,
-            "timeZone": "Europe/Berlin",
-          },
-          "0",
         ],
       ],
       "using": [
@@ -90690,6 +90933,70 @@ exports[`JMAPClient requests, server mode throw > getAllCalendarsWithFailures 1`
             "timeZone": "Europe/Berlin",
           },
           "time-zone-probe",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "Calendar/get",
+          {
+            "accountId": "B",
+            "properties": [
+              "id",
+              "name",
+              "description",
+              "color",
+              "sortOrder",
+              "isSubscribed",
+              "isVisible",
+              "isDefault",
+              "includeInAvailability",
+              "defaultAlertsWithTime",
+              "defaultAlertsWithoutTime",
+              "timeZone",
+              "shareWith",
+              "myRights",
+            ],
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "Calendar/get",
+          {
+            "accountId": "B",
+            "properties": [
+              "id",
+              "name",
+              "description",
+              "color",
+              "sortOrder",
+              "isSubscribed",
+              "isVisible",
+              "isDefault",
+              "includeInAvailability",
+              "defaultAlertsWithTime",
+              "defaultAlertsWithoutTime",
+              "timeZone",
+              "shareWith",
+              "myRights",
+            ],
+          },
+          "0",
         ],
       ],
       "using": [
@@ -96544,7 +96851,53 @@ exports[`JMAPClient requests, server mode throw > queryAllCalendarEvents 1`] = `
         [
           "CalendarEvent/query",
           {
+            "accountId": "B",
+            "filter": {
+              "after": "2026-01-01T00:00:00",
+              "before": "2026-02-01T00:00:00",
+            },
+            "limit": 1000,
+            "position": 0,
+            "timeZone": "Europe/Berlin",
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "CalendarEvent/query",
+          {
             "accountId": "A",
+            "filter": {
+              "after": "2026-01-01T00:00:00",
+              "before": "2026-02-01T00:00:00",
+            },
+            "limit": 1000,
+            "position": 0,
+            "timeZone": "Europe/Berlin",
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:calendars",
+        "urn:ietf:params:jmap:principals:owner",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "CalendarEvent/query",
+          {
+            "accountId": "B",
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
