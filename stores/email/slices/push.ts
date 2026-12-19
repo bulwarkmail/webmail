@@ -101,7 +101,7 @@ async function followSieveChange(client: IJMAPClient): Promise<void> {
   const { useFilterStore } = await import('@/stores/filter-store');
   const filterStore = useFilterStore.getState();
   if (filterStore.isSupported) {
-    filterStore.fetchFilters(client).catch((err) => {
+    filterStore.fetchFilters(client, undefined, { background: true }).catch((err) => {
       console.error('Failed to refresh filters:', err);
     });
   }

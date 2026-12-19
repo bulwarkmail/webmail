@@ -28,4 +28,15 @@ describe('cachedPrincipals', () => {
     expect(await cachedPrincipals(client)).toEqual([alice]);
     expect(getPrincipals).toHaveBeenCalledTimes(3);
   });
+
+  it('threads the background option through to getPrincipals (#2180)', async () => {
+    const bgGet = vi.fn().mockResolvedValue([alice]);
+    const fgGet = vi.fn().mockResolvedValue([alice]);
+
+    await cachedPrincipals({ getPrincipals: bgGet } as unknown as IJMAPClient, { background: true });
+    await cachedPrincipals({ getPrincipals: fgGet } as unknown as IJMAPClient);
+
+    expect(bgGet).toHaveBeenCalledWith(undefined, { background: true });
+    expect(fgGet).toHaveBeenCalledWith();
+  });
 });

@@ -84,7 +84,7 @@ interface FilterStore {
   selectedAccountId: string | null;
 
   setSupported: (supported: boolean) => void;
-  fetchFilters: (client: IJMAPClient, accountId?: string) => Promise<void>;
+  fetchFilters: (client: IJMAPClient, accountId?: string, options?: { background?: boolean }) => Promise<void>;
   selectAccount: (client: IJMAPClient, accountId: string) => Promise<void>;
   saveFilters: (client: IJMAPClient) => Promise<void>;
   renameKeywordInFilters: (client: IJMAPClient, oldId: string, newId: string) => Promise<KeywordRenameOutcome>;
@@ -163,7 +163,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
 
   setSupported: (supported) => set({ isSupported: supported }),
 
-  fetchFilters: async (client, accountId) => {
+  fetchFilters: async (client, accountId, options) => {
     const generation = ++fetchGeneration;
     const stale = () => generation !== fetchGeneration;
     set({ isLoading: true, error: null });
@@ -176,7 +176,9 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       const capabilities = client.getSieveCapabilities(resolvedId);
       set({ sieveCapabilities: capabilities });
 
-      const allScripts = await client.getSieveScripts(resolvedId);
+      const allScripts = options?.background
+        ? await client.getSieveScripts(resolvedId, { background: true })
+        : await client.getSieveScripts(resolvedId);
       if (stale()) return;
       debug.log('filters', 'Sieve scripts fetched:', allScripts.length);
 
@@ -211,12 +213,14 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
 
       set({ activeScriptId: activeScript.id });
 
-      const content = await client.getSieveScriptContent(activeScript.blobId, resolvedId);
+      const content = options?.background
+        ? await client.getSieveScriptContent(activeScript.blobId, resolvedId, { background: true })
+        : await client.getSieveScriptContent(activeScript.blobId, resolvedId);
       if (stale()) return;
       set({ rawScript: content });
 
       const result = parseScript(content);
-      const audienceIdle = await isVacationAudienceIdle(client, resolvedId, allScripts, activeScript, result);
+      const audienceIdle = await isVacationAudienceIdle(client, resolvedId, allScripts, activeScript, result, options);
       if (stale()) return;
       if (result.isOpaque) debug.log('filters', 'Sieve script is opaque (hand-edited)');
       else debug.log('filters', 'Parsed', result.rules.length, 'filter rules');
@@ -785,11 +789,12 @@ registerAccountStore('filter', {
   },
   restore: (snapshot) => useFilterStore.setState(snapshot),
   clear: () => useFilterStore.getState().clearState(),
-  initFeature: (client) => {
+  initFeature: (client, background) => {
     if (client.supportsSieve()) {
       const filterStore = useFilterStore.getState();
       filterStore.setSupported(true);
-      filterStore.fetchFilters(client).catch((err) => debug.error('Failed to fetch filters:', err));
+      filterStore.fetchFilters(client, undefined, background ? { background: true } : undefined)
+        .catch((err) => debug.error('Failed to fetch filters:', err));
     }
   },
 });

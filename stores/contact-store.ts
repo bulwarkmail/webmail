@@ -364,7 +364,7 @@ interface ContactStore {
 
   /** `background`: a load nobody on screen waits for (start-up off its page); it goes after what someone waits for. */
   fetchContacts: (client: IJMAPClient, options?: { background?: boolean }) => Promise<void>;
-  fetchDirectory: (client: IJMAPClient) => Promise<void>;
+  fetchDirectory: (client: IJMAPClient, options?: { background?: boolean }) => Promise<void>;
   fetchAddressBooks: (client: IJMAPClient, options?: { background?: boolean }) => Promise<void>;
   fetchAllAccountsContacts: (accounts: ContactAccountClient[]) => Promise<void>;
   fetchAllAccountsAddressBooks: (accounts: ContactAccountClient[]) => Promise<void>;
@@ -689,7 +689,7 @@ export const useContactStore = create<ContactStore>()(
         }
       },
 
-      fetchDirectory: async (client) => {
+      fetchDirectory: async (client, options) => {
         if (!client.supportsPrincipals()) {
           set({ directoryStatus: 'unavailable' });
           return;
@@ -701,7 +701,9 @@ export const useContactStore = create<ContactStore>()(
           await usePolicyStore.getState().refreshIfPartial();
           // Shared with the share dialog and free/busy, narrowed by the admin
           // policy's directory rules (lib/directory-scope.ts).
-          const { principals, status } = await loadScopedPrincipalDirectory(client);
+          const { principals, status } = await (options?.background
+            ? loadScopedPrincipalDirectory(client, { background: true })
+            : loadScopedPrincipalDirectory(client));
           if (currentStoreEpoch() !== epoch) return;
           if (status === 'error') throw new PrincipalsRequestError(null);
           if (status !== 'ok') debug.log('contacts', `Directory listing is ${status}; autocomplete offers ${principals.length} principals`);
@@ -2073,7 +2075,7 @@ registerAccountStore('contact', {
       contactStore.setSupportsSync(false);
     }
     if (client.supportsPrincipals()) {
-      contactStore.fetchDirectory(client).catch((err) => debug.error('Failed to fetch directory:', err));
+      contactStore.fetchDirectory(client, { background }).catch((err) => debug.error('Failed to fetch directory:', err));
     }
   },
 });

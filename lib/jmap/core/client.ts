@@ -88,9 +88,13 @@ export class JmapCore extends PushConnection {
           body,
         }, { timeoutMs }), JmapCore.REQUEST_TIMEOUT_MS, { kind: 'upload' });
       },
-      download: (accountId, blobId, name, type) => {
+      download: (accountId, blobId, name, type, options) => {
         const url = this.getBlobDownloadUrl(blobId, name, type, accountId);
-        return this.inSlot((timeoutMs) => this.authenticatedFetch(url, {}, { timeoutMs }), JmapCore.REQUEST_TIMEOUT_MS, { kind: 'download' });
+        return this.inSlot(
+          (timeoutMs) => this.authenticatedFetch(url, {}, { timeoutMs }),
+          JmapCore.REQUEST_TIMEOUT_MS,
+          { kind: options?.background ? 'background' : 'download' },
+        );
       },
       accountFor: (capability) => this.primaryAccountFor(capability),
       account: (accountId) => this.accounts[accountId],
@@ -106,6 +110,7 @@ export class JmapCore extends PushConnection {
     this.backgroundTransport = {
       ...this.transport,
       request: (methodCalls, using, options) => this.request(methodCalls, using, { ...options, background: true }),
+      download: (accountId, blobId, name, type, options) => this.transport.download(accountId, blobId, name, type, { ...options, background: true }),
     };
     this.blobs = this.blobTransfers();
   }
