@@ -4438,7 +4438,8 @@
     "placeholder_folder_name": "Nazwa folderu",
     "create": "Utwórz",
     "rename_confirm": "Zmień nazwę",
-    "hide_folder": "Ukryj na pasku bocznym"
+    "hide_folder": "Ukryj na pasku bocznym",
+    "change_shared_account_icon": "Zmień ikonę lub obraz…"
   },
   "mail_p2_folders": {
     "all_folders": "Wszystkie foldery",
@@ -9291,5 +9292,32 @@
       "save": "Zapisz",
       "save_note": "Użytkownicy otrzymają zmianę w ciągu 15 minut"
     }
+  },
+  "shared_account_icon": {
+    "title": "Zmień ikonę lub obraz",
+    "preview_sidebar": "Podgląd na pasku bocznym",
+    "tab_icon": "Ikona",
+    "tab_image": "Obraz",
+    "background_color": "Kolor tła",
+    "custom_color": "Kolor niestandardowy",
+    "choose_image": "Wybierz obraz",
+    "replace_image": "Zastąp obraz",
+    "image_hint": "PNG, JPEG, WebP, GIF lub SVG (do 10 MB)",
+    "image_invalid": "Nie udało się odczytać tego obrazu. Wybierz plik PNG, JPEG, WebP, GIF lub SVG.",
+    "image_too_large": "Obraz jest za duży. Wybierz plik mniejszy niż 10 MB.",
+    "loading_books": "Ładowanie książek adresowych…",
+    "no_email_address": "Nie znaleziono adresu e-mail dla tego konta współdzielonego, więc nie można zapisać go jako kontaktu.",
+    "no_writable_book": "Brak zapisywalnej książki adresowej do zapisania tego kontaktu.",
+    "personal_fallback_notice": "Nie znaleziono zapisywalnej współdzielonej książki adresowej. Ta ikona zostanie zapisana w Twojej osobistej książce adresowej, więc tylko Ty ją zobaczysz.",
+    "saved_in_book": "Zapisano jako kontakt w {book}",
+    "save_in_label": "Zapisz w książce adresowej",
+    "reset_to_initials": "Przywróć inicjały",
+    "cancel": "Anuluj",
+    "save": "Zapisz",
+    "saving": "Zapisywanie…",
+    "save_failed": "Nie udało się zapisać ikony",
+    "remove_failed": "Nie udało się przywrócić ikony",
+    "toast_saved": "Ikona konta współdzielonego została zapisana",
+    "toast_removed": "Ikona konta współdzielonego została przywrócona do inicjałów"
   }
 }

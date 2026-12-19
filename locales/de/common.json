@@ -4439,7 +4439,8 @@
     "delete_with_contents_title": "Ordner ist nicht leer",
     "delete_with_contents_message": "Der Ordner „{name}“ enthält noch {count, plural, one {1 Nachricht} other {# Nachrichten}}. Ordner samt allen Nachrichten löschen? Das kann nicht rückgängig gemacht werden.",
     "delete_with_contents_confirm": "Ordner und Nachrichten löschen",
-    "hide_folder": "In Seitenleiste ausblenden"
+    "hide_folder": "In Seitenleiste ausblenden",
+    "change_shared_account_icon": "Symbol oder Bild ändern…"
   },
   "mail_p2_folders": {
     "all_folders": "Alle Ordner",
@@ -9292,5 +9293,32 @@
       "save": "Speichern",
       "save_note": "Benutzer erhalten die Änderung innerhalb von 15 Minuten"
     }
+  },
+  "shared_account_icon": {
+    "title": "Symbol oder Bild ändern",
+    "preview_sidebar": "Vorschau in der Seitenleiste",
+    "tab_icon": "Symbol",
+    "tab_image": "Bild",
+    "background_color": "Hintergrundfarbe",
+    "custom_color": "Eigene Farbe",
+    "choose_image": "Bild auswählen",
+    "replace_image": "Bild ersetzen",
+    "image_hint": "PNG, JPEG, WebP, GIF oder SVG (bis zu 10 MB)",
+    "image_invalid": "Dieses Bild konnte nicht gelesen werden. Wählen Sie eine PNG-, JPEG-, WebP-, GIF- oder SVG-Datei.",
+    "image_too_large": "Das Bild ist zu groß. Wählen Sie eine Datei unter 10 MB.",
+    "loading_books": "Adressbücher werden geladen…",
+    "no_email_address": "Für dieses freigegebene Konto wurde keine E-Mail-Adresse gefunden, daher kann es nicht als Kontakt gespeichert werden.",
+    "no_writable_book": "Es ist kein beschreibbares Adressbuch verfügbar, um diesen Kontakt zu speichern.",
+    "personal_fallback_notice": "Es wurde kein beschreibbares freigegebenes Adressbuch gefunden. Dieses Symbol wird stattdessen in Ihrem persönlichen Adressbuch gespeichert und ist nur für Sie sichtbar.",
+    "saved_in_book": "Als Kontakt in {book} gespeichert",
+    "save_in_label": "In Adressbuch speichern",
+    "reset_to_initials": "Auf Initialen zurücksetzen",
+    "cancel": "Abbrechen",
+    "save": "Speichern",
+    "saving": "Wird gespeichert…",
+    "save_failed": "Symbol konnte nicht gespeichert werden",
+    "remove_failed": "Symbol konnte nicht zurückgesetzt werden",
+    "toast_saved": "Symbol für freigegebenes Konto gespeichert",
+    "toast_removed": "Symbol für freigegebenes Konto auf Initialen zurückgesetzt"
   }
 }

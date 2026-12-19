@@ -4437,7 +4437,8 @@
     "delete_with_contents_title": "Priečinok nie je prázdny",
     "delete_with_contents_message": "Priečinok „{name}“ stále obsahuje {count, plural, one {1 správu} few {# správy} other {# správ}}. Odstrániť priečinok aj všetky jeho správy? Túto akciu nie je možné vrátiť späť.",
     "delete_with_contents_confirm": "Odstrániť priečinok a správy",
-    "hide_folder": "Skryť z bočného panela"
+    "hide_folder": "Skryť z bočného panela",
+    "change_shared_account_icon": "Zmeniť ikonu alebo obrázok…"
   },
   "mail_p2_folders": {
     "all_folders": "Všetky priečinky",
@@ -9290,5 +9291,32 @@
       "save": "Uložiť",
       "save_note": "Používatelia dostanú zmenu do 15 minút"
     }
+  },
+  "shared_account_icon": {
+    "title": "Zmeniť ikonu alebo obrázok",
+    "preview_sidebar": "Náhľad v bočnom paneli",
+    "tab_icon": "Ikona",
+    "tab_image": "Obrázok",
+    "background_color": "Farba pozadia",
+    "custom_color": "Vlastná farba",
+    "choose_image": "Vybrať obrázok",
+    "replace_image": "Nahradiť obrázok",
+    "image_hint": "PNG, JPEG, WebP, GIF alebo SVG (do 10 MB)",
+    "image_invalid": "Tento obrázok sa nepodarilo načítať. Vyberte súbor PNG, JPEG, WebP, GIF alebo SVG.",
+    "image_too_large": "Obrázok je príliš veľký. Vyberte súbor menší ako 10 MB.",
+    "loading_books": "Načítavajú sa adresáre…",
+    "no_email_address": "Pre tento zdieľaný účet sa nenašla žiadna e-mailová adresa, preto ho nemožno uložiť ako kontakt.",
+    "no_writable_book": "Na uloženie tohto kontaktu nie je k dispozícii žiadny zapisovateľný adresár.",
+    "personal_fallback_notice": "Nenašiel sa žiadny zapisovateľný zdieľaný adresár. Táto ikona sa uloží do vášho osobného adresára, takže ju uvidíte iba vy.",
+    "saved_in_book": "Uložené ako kontakt v {book}",
+    "save_in_label": "Uložiť do adresára",
+    "reset_to_initials": "Obnoviť iniciály",
+    "cancel": "Zrušiť",
+    "save": "Uložiť",
+    "saving": "Ukladá sa…",
+    "save_failed": "Ikonu sa nepodarilo uložiť",
+    "remove_failed": "Ikonu sa nepodarilo obnoviť",
+    "toast_saved": "Ikona zdieľaného účtu bola uložená",
+    "toast_removed": "Ikona zdieľaného účtu bola obnovená na iniciály"
   }
 }

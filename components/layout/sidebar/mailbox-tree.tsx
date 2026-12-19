@@ -4,8 +4,8 @@ import { memo, useState, useMemo, Fragment } from "react";
 import { useTranslations } from "next-intl";
 import {
   ChevronDown,
-  User,
 } from "@/components/icons";
+import { Avatar } from "@/components/ui/avatar";
 import { MailboxNode } from "@/lib/mailbox-tree";
 import { useMailboxLabels } from "@/hooks/use-mailbox-labels";
 import { siblingLabels } from "@/lib/plugin-mailbox-labels";
@@ -208,7 +208,7 @@ function MailboxTreeItemRow({
   const hasChildren = node.children.length > 0;
   const isExpanded = expandedFolders.has(node.id);
   // Folded, no subfolders show, so no folder is drawn open.
-  const Icon = sharedAccountName ? User : getIconForMailbox(node.role, hasChildren, isExpanded && !isCollapsed, node.id);
+  const Icon = getIconForMailbox(node.role, hasChildren, isExpanded && !isCollapsed, node.id);
   const isVirtualNode = node.id.startsWith('shared-');
   const isSelected = selectedMailbox === node.id;
   const label = sharedAccountName ?? displayAlias ?? localizeMailboxName(node.role, node.name, (k) => tSidebar(`mailboxes.${k}`));
@@ -258,9 +258,21 @@ function MailboxTreeItemRow({
   return (
     <>
       <SidebarRow
-        icon={letterIcon
-          ? <FolderInitial name={label} className={getIconClass(isSelected, false, false)} />
-          : <Icon className={getIconClass(isSelected, isVirtualNode, colorful, sharedAccountName ? undefined : node.role)} />}
+        icon={sharedAccountName
+          ? (
+            <Avatar
+              name={sharedAccountName}
+              email={sharedAccountName}
+              size="sm"
+              className="h-4 w-4 rounded text-[0.55rem]"
+              disableFavicon
+              preferSharedContact
+              title={null}
+            />
+          )
+          : letterIcon
+            ? <FolderInitial name={label} className={getIconClass(isSelected, false, false)} />
+            : <Icon className={getIconClass(isSelected, isVirtualNode, colorful, node.role)} />}
         label={label}
         originalName={displayAlias && !sharedAccountName ? node.name : undefined}
         testRole={node.role}

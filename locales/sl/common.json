@@ -4395,6 +4395,7 @@
     "delete_folder": "Izbriši mapo",
     "refresh": "Osveži",
     "hide_shared_account": "Skrij iz stranske vrstice",
+    "change_shared_account_icon": "Spremeni ikono ali sliko…",
     "move_shared_account_up": "Premakni navzgor",
     "move_shared_account_down": "Premakni navzdol",
     "add_to_favorites": "Dodaj med priljubljene",
@@ -9295,5 +9296,32 @@
       "save": "Shrani",
       "save_note": "Uporabniki dobijo spremembo v 15 minutah"
     }
+  },
+  "shared_account_icon": {
+    "title": "Spremeni ikono ali sliko",
+    "preview_sidebar": "Predogled stranske vrstice",
+    "tab_icon": "Ikona",
+    "tab_image": "Slika",
+    "background_color": "Barva ozadja",
+    "custom_color": "Barva po meri",
+    "choose_image": "Izberi sliko",
+    "replace_image": "Zamenjaj sliko",
+    "image_hint": "PNG, JPEG, WebP, GIF ali SVG (do 10 MB)",
+    "image_invalid": "Te slike ni bilo mogoče prebrati. Izberite datoteko PNG, JPEG, WebP, GIF ali SVG.",
+    "image_too_large": "Slika je prevelika. Izberite datoteko, manjšo od 10 MB.",
+    "loading_books": "Nalaganje imenikov…",
+    "no_email_address": "Za ta račun v skupni rabi ni bil najden e-poštni naslov, zato ga ni mogoče shraniti kot stik.",
+    "no_writable_book": "Za shranjevanje tega stika ni na voljo nobenega zapisljivega imenika.",
+    "personal_fallback_notice": "Noben zapisljiv imenik v skupni rabi ni bil najden. Ta ikona bo shranjena v vašem osebnem imeniku, zato jo boste videli samo vi.",
+    "saved_in_book": "Shranjeno kot stik v {book}",
+    "save_in_label": "Shrani v imenik",
+    "reset_to_initials": "Ponastavi na začetnice",
+    "cancel": "Prekliči",
+    "save": "Shrani",
+    "saving": "Shranjevanje…",
+    "save_failed": "Ikone ni bilo mogoče shraniti",
+    "remove_failed": "Ikone ni bilo mogoče ponastaviti",
+    "toast_saved": "Ikona računa v skupni rabi je shranjena",
+    "toast_removed": "Ikona računa v skupni rabi je ponastavljena na začetnice"
   }
 }

@@ -4444,7 +4444,8 @@
     "placeholder_folder_name": "Nombre de carpeta",
     "create": "Crear",
     "rename_confirm": "Renombrar",
-    "hide_folder": "Ocultar de la barra lateral"
+    "hide_folder": "Ocultar de la barra lateral",
+    "change_shared_account_icon": "Cambiar icono o imagen…"
   },
   "mail_p2_folders": {
     "all_folders": "Todas las carpetas",
@@ -9297,5 +9298,32 @@
       "save": "Guardar",
       "save_note": "Los usuarios reciben el cambio en un plazo de 15 minutos"
     }
+  },
+  "shared_account_icon": {
+    "title": "Cambiar icono o imagen",
+    "preview_sidebar": "Vista previa en la barra lateral",
+    "tab_icon": "Icono",
+    "tab_image": "Imagen",
+    "background_color": "Color de fondo",
+    "custom_color": "Color personalizado",
+    "choose_image": "Elegir una imagen",
+    "replace_image": "Reemplazar imagen",
+    "image_hint": "PNG, JPEG, WebP, GIF o SVG (hasta 10 MB)",
+    "image_invalid": "No se pudo leer esa imagen. Elige un archivo PNG, JPEG, WebP, GIF o SVG.",
+    "image_too_large": "La imagen es demasiado grande. Elige un archivo de menos de 10 MB.",
+    "loading_books": "Cargando libretas de direcciones…",
+    "no_email_address": "No se encontró ninguna dirección de correo para esta cuenta compartida, por lo que no se puede guardar como contacto.",
+    "no_writable_book": "No hay ninguna libreta de direcciones con permiso de escritura disponible para guardar este contacto.",
+    "personal_fallback_notice": "No se encontró ninguna libreta de direcciones compartida con permiso de escritura. Este icono se guardará en tu libreta personal, por lo que solo tú lo verás.",
+    "saved_in_book": "Guardado como contacto en {book}",
+    "save_in_label": "Guardar en la libreta de direcciones",
+    "reset_to_initials": "Restablecer a iniciales",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "save_failed": "No se pudo guardar el icono",
+    "remove_failed": "No se pudo restablecer el icono",
+    "toast_saved": "Icono de la cuenta compartida guardado",
+    "toast_removed": "Icono de la cuenta compartida restablecido a iniciales"
   }
 }

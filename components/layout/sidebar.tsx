@@ -67,6 +67,7 @@ import { OWN_FOLDERS_KEY, SidebarSectionHeader, isSystemFolder } from "@/compone
 import { renderScheduledRow, type ScheduledRowProps } from "./sidebar/scheduled-row";
 import { renderCustomFolders, type CustomFoldersProps } from "./sidebar/custom-folders";
 import { renderSharedSection, type SharedSectionProps } from "./sidebar/shared-section";
+import { SharedAccountIconDialog, type SharedAccountIconTarget } from "./sidebar/shared-account-icon-dialog";
 import { useMailboxNotificationActions } from "@/components/layout/sidebar/use-mailbox-notification-actions";
 import { useSharedAccountOrder } from "@/components/layout/sidebar/use-shared-account-order";
 import { useSidebarRail } from "@/components/layout/sidebar/use-sidebar-rail";
@@ -248,6 +249,7 @@ function SidebarImpl({
   })));
   const [showAllTags, setShowAllTags] = useState(false);
   const [moreExpanded, setMoreExpanded] = useState(false);
+  const [iconPickerTarget, setIconPickerTarget] = useState<SharedAccountIconTarget | null>(null);
   const [foldersExpanded, setFoldersExpanded] = usePersistedState('sidebarFoldersExpanded', true);
   const [tagsExpanded, setTagsExpanded] = usePersistedState('sidebarTagsExpanded', true);
   const [unifiedExpanded, setUnifiedExpanded] = usePersistedState('sidebarUnifiedExpanded', true);
@@ -630,6 +632,14 @@ function SidebarImpl({
         const { hiddenSharedMailAccounts: hidden, updateSetting } = useSettingsStore.getState();
         updateSetting('hiddenSharedMailAccounts', setSharedMailAccountHidden(hidden, activeAccountId, accountId, true));
         toast.info(t("shared_account_hidden"));
+      }
+    : undefined;
+
+  const changeSharedAccountIcon = activeAccountId && client?.supportsContacts?.()
+    ? (accountId: string) => {
+        const node = allSharedAccounts.find((n) => sharedAccountMenuId(n.accountId) === accountId);
+        if (!node) return;
+        setIconPickerTarget({ accountId, accountName: node.name });
       }
     : undefined;
 
@@ -1196,6 +1206,7 @@ function SidebarImpl({
         onImportEmail={onImportEmail}
         onRefresh={onRefreshMailboxes}
         onHideSharedAccount={hideSharedAccount}
+        onChangeSharedAccountIcon={changeSharedAccountIcon}
         onHideFolder={hideFolder}
         sharedAccountOrder={activeAccountId ? sharedAccountOrder : undefined}
         notifications={notificationActions}
@@ -1203,6 +1214,12 @@ function SidebarImpl({
       />
       {/* Mounted only while open: closed, it would add a render to every login's sidebar. */}
       {favoritePromptProps.isOpen && <PromptDialog {...favoritePromptProps} />}
+      {iconPickerTarget && (
+        <SharedAccountIconDialog
+          target={iconPickerTarget}
+          onClose={() => setIconPickerTarget(null)}
+        />
+      )}
     </div>
   );
 }

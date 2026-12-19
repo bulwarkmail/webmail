@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 import { AlertTriangle } from "@/components/icons";
 import { getLuminance, parseColor } from "@/lib/color-transform";
 import { useSettingsStore } from "@/stores/settings-store";
-import { useContactStore, getContactPhotoIndex, type ContactPhotoRef } from "@/stores/contact-store";
+import { useContactStore, getContactPhotoIndex, getSharedContactPhotoIndex, type ContactPhotoRef } from "@/stores/contact-store";
 import { useAccountStore } from "@/stores/account-store";
 import { generateAvatarColor } from "@/lib/account-utils";
 import { useConfig } from "@/hooks/use-config";
@@ -213,6 +213,10 @@ interface AvatarProps {
    * every source but a contact photo.
    */
   brandDomain?: string;
+  /** Tooltip title. Defaults to `name || email`; pass `null` to omit the attribute. */
+  title?: string | null;
+  /** Prefer shared contact cards over personal ones when resolving an email's photo. */
+  preferSharedContact?: boolean;
 }
 
 /**
@@ -227,7 +231,7 @@ function initialsColor(background: string): string {
   return 1.05 / (l + 0.05) >= (l + 0.05) / 0.05 ? '#ffffff' : '#000000';
 }
 
-export function Avatar({ name, email, contactPhoto, size = "md", className, disableImages = false, disableFavicon = false, fallbackColor, senderWarning, brandDomain }: AvatarProps) {
+export function Avatar({ name, email, contactPhoto, size = "md", className, disableImages = false, disableFavicon = false, fallbackColor, senderWarning, brandDomain, title, preferSharedContact = false }: AvatarProps) {
   const [imgError, setImgError] = useQuietState(false);
   // The BIMI logo of this domain answered with no logo (or didn't load).
   const [failedBrand, setFailedBrand] = useQuietState<string | null>(null);
@@ -257,8 +261,9 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
     if (disableImages) return null;
     if (contactPhoto !== undefined) return contactPhoto;
     if (!email) return null;
-    return getContactPhotoIndex(contacts).get(email.toLowerCase()) ?? null;
-  }, [disableImages, contactPhoto, email, contacts]);
+    const index = preferSharedContact ? getSharedContactPhotoIndex(contacts) : getContactPhotoIndex(contacts);
+    return index.get(email.toLowerCase()) ?? null;
+  }, [disableImages, contactPhoto, email, contacts, preferSharedContact]);
   const { src: contactPhotoSrc, observe } = useContactPhotoSrc(photoRef);
   const resolvedContactPhoto = contactPhotoSrc && contactPhotoSrc !== failedContactPhoto && avatarUrlAllowed(contactPhotoSrc) ? contactPhotoSrc : undefined;
 
@@ -359,7 +364,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
         backgroundColor: imgSrc ? (isFavicon || isBrand ? "#ffffff" : "transparent") : initialsBackground,
         color: imgSrc ? undefined : initialsColor(initialsBackground),
       }}
-      title={name || email}
+      title={title === null ? undefined : (title ?? (name || email))}
     >
       {imgSrc ? (
         <img

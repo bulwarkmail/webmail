@@ -4440,7 +4440,8 @@
     "delete_with_contents_title": "Folder is not empty",
     "delete_with_contents_message": "The folder \"{name}\" still contains {count, plural, one {1 message} other {# messages}}. Delete the folder and all of its messages? This cannot be undone.",
     "delete_with_contents_confirm": "Delete folder and messages",
-    "hide_folder": "Hide from sidebar"
+    "hide_folder": "Hide from sidebar",
+    "change_shared_account_icon": "Change icon or image…"
   },
   "mail_p2_folders": {
     "all_folders": "All folders",
@@ -9293,5 +9294,32 @@
       "save": "Save",
       "save_note": "Users get the change within 15 minutes"
     }
+  },
+  "shared_account_icon": {
+    "title": "Change icon or image",
+    "preview_sidebar": "Sidebar preview",
+    "tab_icon": "Icon",
+    "tab_image": "Image",
+    "background_color": "Background color",
+    "custom_color": "Custom color",
+    "choose_image": "Choose an image",
+    "replace_image": "Replace image",
+    "image_hint": "PNG, JPEG, WebP, GIF, or SVG (up to 10 MB)",
+    "image_invalid": "Could not read that image. Choose a PNG, JPEG, WebP, GIF, or SVG file.",
+    "image_too_large": "Image is too large. Choose a file under 10 MB.",
+    "loading_books": "Loading address books…",
+    "no_email_address": "No email address was found for this shared account, so it cannot be saved as a contact.",
+    "no_writable_book": "No writable address book is available to save this contact.",
+    "personal_fallback_notice": "No writable shared address book was found. This icon will be saved in your personal address book instead, so only you will see it.",
+    "saved_in_book": "Saved as a contact in {book}",
+    "save_in_label": "Save in address book",
+    "reset_to_initials": "Reset to initials",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving…",
+    "save_failed": "Failed to save icon",
+    "remove_failed": "Failed to reset icon",
+    "toast_saved": "Shared account icon saved",
+    "toast_removed": "Shared account icon reset to initials"
   }
 }

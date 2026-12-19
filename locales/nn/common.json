@@ -4436,7 +4436,8 @@
     "delete_with_contents_title": "Mappa er ikkje tom",
     "delete_with_contents_message": "Mappa «{name}» inneheld framleis {count, plural, one {1 melding} other {# meldingar}}. Slette mappa og alle meldingane i ho? Dette kan ikkje angrast.",
     "delete_with_contents_confirm": "Slett mappa og meldingane",
-    "hide_folder": "Gøym frå sidefeltet"
+    "hide_folder": "Gøym frå sidefeltet",
+    "change_shared_account_icon": "Endre ikon eller bilete…"
   },
   "mail_p2_folders": {
     "all_folders": "Alle mapper",
@@ -9289,5 +9290,32 @@
       "save": "Lagre",
       "save_note": "Brukarane får endringa innan 15 minutt"
     }
+  },
+  "shared_account_icon": {
+    "title": "Endre ikon eller bilete",
+    "preview_sidebar": "Førehandsvising i sidepanel",
+    "tab_icon": "Ikon",
+    "tab_image": "Bilete",
+    "background_color": "Bakgrunnsfarge",
+    "custom_color": "Eigen farge",
+    "choose_image": "Vel eit bilete",
+    "replace_image": "Byt ut bilete",
+    "image_hint": "PNG, JPEG, WebP, GIF eller SVG (opptil 10 MB)",
+    "image_invalid": "Kunne ikkje lese biletet. Vel ei PNG-, JPEG-, WebP-, GIF- eller SVG-fil.",
+    "image_too_large": "Biletet er for stort. Vel ei fil under 10 MB.",
+    "loading_books": "Lastar adressebøker…",
+    "no_email_address": "Ingen e-postadresse vart funnen for denne delte kontoen, så ho kan ikkje lagrast som kontakt.",
+    "no_writable_book": "Ingen skrivbar adressebok er tilgjengeleg for å lagre denne kontakten.",
+    "personal_fallback_notice": "Ingen skrivbar delt adressebok vart funnen. Dette ikonet vert lagra i den personlege adresseboka di, så berre du ser det.",
+    "saved_in_book": "Lagra som kontakt i {book}",
+    "save_in_label": "Lagre i adressebok",
+    "reset_to_initials": "Tilbakestill til initialar",
+    "cancel": "Avbryt",
+    "save": "Lagre",
+    "saving": "Lagrar…",
+    "save_failed": "Kunne ikkje lagre ikon",
+    "remove_failed": "Kunne ikkje tilbakestille ikon",
+    "toast_saved": "Ikon for delt konto lagra",
+    "toast_removed": "Ikon for delt konto tilbakestilt til initialar"
   }
 }

@@ -419,4 +419,42 @@ describe('Avatar', () => {
       }
     });
   });
+
+  describe('preferSharedContact and title', () => {
+    afterEach(() => {
+      useContactStore.setState({ contacts: [] });
+    });
+
+    it('uses the shared contact photo when preferSharedContact is true', () => {
+      useContactStore.setState({
+        contacts: [
+          {
+            id: 'personal',
+            isShared: false,
+            addressBookIds: { p: true },
+            emails: { e0: { address: 'info@example.org' } },
+            media: { photo: { kind: 'photo', uri: 'data:image/png;base64,PERSONAL' } },
+          },
+          {
+            id: 'shared',
+            isShared: true,
+            addressBookIds: { s: true },
+            emails: { e0: { address: 'info@example.org' } },
+            media: { photo: { kind: 'photo', uri: 'data:image/png;base64,SHARED' } },
+          },
+        ] as never,
+      });
+
+      const sharedView = render(<Avatar name="Info" email="info@example.org" preferSharedContact />);
+      expect(sharedView.container.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,SHARED');
+
+      const defaultView = render(<Avatar name="Info" email="info@example.org" />);
+      expect(defaultView.container.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,PERSONAL');
+    });
+
+    it('omits the title attribute when title is null', () => {
+      const { container } = render(<Avatar name="Support" email="support@example.org" disableImages title={null} />);
+      expect(container.firstElementChild?.hasAttribute('title')).toBe(false);
+    });
+  });
 });

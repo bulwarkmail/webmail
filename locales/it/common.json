@@ -4440,7 +4440,8 @@
     "placeholder_folder_name": "Nome cartella",
     "create": "Crea",
     "rename_confirm": "Rinomina",
-    "hide_folder": "Nascondi dalla barra laterale"
+    "hide_folder": "Nascondi dalla barra laterale",
+    "change_shared_account_icon": "Cambia icona o immagine…"
   },
   "mail_p2_folders": {
     "all_folders": "Tutte le cartelle",
@@ -9293,5 +9294,32 @@
       "save": "Salva",
       "save_note": "Gli utenti ricevono la modifica entro 15 minuti"
     }
+  },
+  "shared_account_icon": {
+    "title": "Cambia icona o immagine",
+    "preview_sidebar": "Anteprima barra laterale",
+    "tab_icon": "Icona",
+    "tab_image": "Immagine",
+    "background_color": "Colore di sfondo",
+    "custom_color": "Colore personalizzato",
+    "choose_image": "Scegli un’immagine",
+    "replace_image": "Sostituisci immagine",
+    "image_hint": "PNG, JPEG, WebP, GIF o SVG (fino a 10 MB)",
+    "image_invalid": "Impossibile leggere questa immagine. Scegli un file PNG, JPEG, WebP, GIF o SVG.",
+    "image_too_large": "L’immagine è troppo grande. Scegli un file inferiore a 10 MB.",
+    "loading_books": "Caricamento rubriche…",
+    "no_email_address": "Nessun indirizzo email trovato per questo account condiviso, quindi non può essere salvato come contatto.",
+    "no_writable_book": "Nessuna rubrica scrivibile disponibile per salvare questo contatto.",
+    "personal_fallback_notice": "Nessuna rubrica condivisa scrivibile trovata. Questa icona verrà salvata nella tua rubrica personale e sarà visibile solo a te.",
+    "saved_in_book": "Salvato come contatto in {book}",
+    "save_in_label": "Salva nella rubrica",
+    "reset_to_initials": "Ripristina iniziali",
+    "cancel": "Annulla",
+    "save": "Salva",
+    "saving": "Salvataggio…",
+    "save_failed": "Impossibile salvare l’icona",
+    "remove_failed": "Impossibile ripristinare l’icona",
+    "toast_saved": "Icona dell’account condiviso salvata",
+    "toast_removed": "Icona dell’account condiviso ripristinata alle iniziali"
   }
 }

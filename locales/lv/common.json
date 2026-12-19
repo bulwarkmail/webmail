@@ -4437,7 +4437,8 @@
     "placeholder_folder_name": "Mapes nosaukums",
     "create": "Izveidot",
     "rename_confirm": "Pārsaukt",
-    "hide_folder": "Paslēpt no sānjoslas"
+    "hide_folder": "Paslēpt no sānjoslas",
+    "change_shared_account_icon": "Mainīt ikonu vai attēlu…"
   },
   "mail_p2_folders": {
     "all_folders": "Visas mapes",
@@ -9290,5 +9291,32 @@
       "save": "Saglabāt",
       "save_note": "Lietotāji saņems izmaiņas 15 minūšu laikā"
     }
+  },
+  "shared_account_icon": {
+    "title": "Mainīt ikonu vai attēlu",
+    "preview_sidebar": "Sānjoslas priekšskatījums",
+    "tab_icon": "Ikona",
+    "tab_image": "Attēls",
+    "background_color": "Fona krāsa",
+    "custom_color": "Pielāgota krāsa",
+    "choose_image": "Izvēlieties attēlu",
+    "replace_image": "Aizstāt attēlu",
+    "image_hint": "PNG, JPEG, WebP, GIF vai SVG (līdz 10 MB)",
+    "image_invalid": "Neizdevās nolasīt attēlu. Izvēlieties PNG, JPEG, WebP, GIF vai SVG failu.",
+    "image_too_large": "Attēls ir pārāk liels. Izvēlieties failu, kas mazāks par 10 MB.",
+    "loading_books": "Ielādē adrešu grāmatas…",
+    "no_email_address": "Šim koplietotajam kontam netika atrasta e-pasta adrese, tāpēc to nevar saglabāt kā kontaktu.",
+    "no_writable_book": "Nav pieejama neviena rakstāma adrešu grāmata šī kontakta saglabāšanai.",
+    "personal_fallback_notice": "Netika atrasta rakstāma koplietotā adrešu grāmata. Šī ikona tiks saglabāta jūsu personīgajā adrešu grāmatā, un to redzēsiet tikai jūs.",
+    "saved_in_book": "Saglabāts kā kontakts grāmatā {book}",
+    "save_in_label": "Saglabāt adrešu grāmatā",
+    "reset_to_initials": "Atiestatīt uz iniciāļiem",
+    "cancel": "Atcelt",
+    "save": "Saglabāt",
+    "saving": "Saglabā…",
+    "save_failed": "Neizdevās saglabāt ikonu",
+    "remove_failed": "Neizdevās atiestatīt ikonu",
+    "toast_saved": "Koplietotā konta ikona saglabāta",
+    "toast_removed": "Koplietotā konta ikona atiestatīta uz iniciāļiem"
   }
 }
