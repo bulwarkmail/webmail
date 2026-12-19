@@ -192,6 +192,8 @@ export interface ProTabCoreState {
   /** The reusable double-click/drop "reader" email tab, if it still exists. */
   readerTabId: string | null;
   loadedTabIds: string[];
+  /** Most-recently-activated tab ids, newest first (position 0). */
+  tabHistory?: string[];
 }
 
 interface ProTabState extends ProTabCoreState {
@@ -326,6 +328,31 @@ function neighborInPane(tabs: ProTab[], removedId: string, paneId: ProPaneId): s
   return (inPane[idx + 1] ?? inPane[idx - 1])?.id ?? null;
 }
 
+function pushTabHistory(history: string[] | undefined, id: string): string[] {
+  return [id, ...(history ?? []).filter((entry) => entry !== id)];
+}
+
+/**
+ * Pick the next active tab in `paneId` when `removedId` leaves it: prefer the
+ * most recently activated remaining tab in that pane, falling back to a visual
+ * neighbour when no activation history exists for the remaining tabs.
+ */
+function nextActiveInPane(
+  tabs: ProTab[],
+  history: string[] | undefined,
+  removedId: string,
+  paneId: ProPaneId,
+): string | null {
+  const inPaneIds = new Set(
+    tabs.filter((t) => t.paneId === paneId && t.id !== removedId).map((t) => t.id),
+  );
+  if (inPaneIds.size === 0) return null;
+  for (const id of history ?? []) {
+    if (inPaneIds.has(id)) return id;
+  }
+  return neighborInPane(tabs, removedId, paneId);
+}
+
 /**
  * The single invariant enforcer. Every mutation builds its intended next
  * state and runs it through here; rehydration runs through here too. The
@@ -356,6 +383,7 @@ export function normalizeProTabState(input: ProTabCoreState): ProTabCoreState {
       splitSide: input.splitSide === 'left' ? 'left' : 'right',
       readerTabId: null,
       loadedTabIds: [HOME_TAB.id],
+      tabHistory: [HOME_TAB.id],
     };
   }
 
@@ -402,6 +430,27 @@ export function normalizeProTabState(input: ProTabCoreState): ProTabCoreState {
     loadedTabIds = [...loadedTabIds, activeSplitTabId];
   }
 
+  // Prune ghosts and duplicates from MRU history; ensure active tabs are tracked.
+  const seenHistory = new Set<string>();
+  const tabHistory: string[] = [];
+  for (const id of input.tabHistory ?? []) {
+    if (ids.has(id) && !seenHistory.has(id)) {
+      seenHistory.add(id);
+      tabHistory.push(id);
+    }
+  }
+  if (!seenHistory.has(activeTabId)) {
+    tabHistory.unshift(activeTabId);
+    seenHistory.add(activeTabId);
+  }
+  if (activeSplitTabId && !seenHistory.has(activeSplitTabId)) {
+    if (focusedPaneId === 'split') {
+      tabHistory.unshift(activeSplitTabId);
+    } else {
+      tabHistory.push(activeSplitTabId);
+    }
+  }
+
   return {
     tabs,
     activeTabId,
@@ -411,6 +460,7 @@ export function normalizeProTabState(input: ProTabCoreState): ProTabCoreState {
     splitSide: input.splitSide === 'left' ? 'left' : 'right',
     readerTabId,
     loadedTabIds,
+    tabHistory,
   };
 }
 
@@ -429,6 +479,7 @@ function core(state: ProTabState): ProTabCoreState {
     splitSide: state.splitSide,
     readerTabId: state.readerTabId,
     loadedTabIds: state.loadedTabIds,
+    tabHistory: state.tabHistory,
   };
 }
 
@@ -442,6 +493,7 @@ function withTabActivated(state: ProTabCoreState, tab: ProTab): ProTabCoreState 
     loadedTabIds: state.loadedTabIds.includes(tab.id)
       ? state.loadedTabIds
       : [...state.loadedTabIds, tab.id],
+    tabHistory: pushTabHistory(state.tabHistory, tab.id),
   };
 }
 
@@ -476,6 +528,7 @@ export const useProTabStore = create<ProTabState>()(
         splitSide: 'right',
         readerTabId: null,
         loadedTabIds: [HOME_TAB.id],
+        tabHistory: [HOME_TAB.id],
 
         openTab: (kind) => {
           const state = core(get());
@@ -655,16 +708,16 @@ export const useProTabStore = create<ProTabState>()(
           commit((s) => ({
             ...s,
             tabs: s.tabs.filter((t) => t.id !== id),
-            // If the closed tab was active, hand its pane to a neighbour
-            // (looked up in the pre-close list, so it's the tab next door,
-            // not just the pane's first tab). normalize() covers the
-            // emptied-pane cases.
+            // If the closed tab was active, activate the most recently used
+            // remaining tab in its pane (falling back to a neighbour when no
+            // history exists). normalize() covers the emptied-pane cases.
             activeTabId: tab.paneId === 'main' && s.activeTabId === id
-              ? (neighborInPane(s.tabs, id, 'main') ?? s.activeTabId)
+              ? (nextActiveInPane(s.tabs, s.tabHistory, id, 'main') ?? s.activeTabId)
               : s.activeTabId,
             activeSplitTabId: tab.paneId === 'split' && s.activeSplitTabId === id
-              ? neighborInPane(s.tabs, id, 'split')
+              ? nextActiveInPane(s.tabs, s.tabHistory, id, 'split')
               : s.activeSplitTabId,
+            tabHistory: (s.tabHistory ?? []).filter((entry) => entry !== id),
           }));
         },
 
@@ -682,7 +735,14 @@ export const useProTabStore = create<ProTabState>()(
         setFocusedPane: (paneId) => {
           const state = core(get());
           if (state.focusedPaneId === paneId) return;
-          commit((s) => ({ ...s, focusedPaneId: paneId }));
+          commit((s) => {
+            const focusedTabId = paneId === 'split' ? s.activeSplitTabId : s.activeTabId;
+            return {
+              ...s,
+              focusedPaneId: paneId,
+              tabHistory: focusedTabId ? pushTabHistory(s.tabHistory, focusedTabId) : s.tabHistory,
+            };
+          });
         },
 
         setSplitSide: (side) => {
@@ -712,10 +772,10 @@ export const useProTabStore = create<ProTabState>()(
               // active there (its neighbour in the pre-move list); the new
               // pane activates the dragged tab.
               if (dragged.paneId === 'main' && s.activeTabId === draggedId) {
-                next = { ...next, activeTabId: neighborInPane(s.tabs, draggedId, 'main') ?? s.activeTabId };
+                next = { ...next, activeTabId: nextActiveInPane(s.tabs, s.tabHistory, draggedId, 'main') ?? s.activeTabId };
               }
               if (dragged.paneId === 'split' && s.activeSplitTabId === draggedId) {
-                next = { ...next, activeSplitTabId: neighborInPane(s.tabs, draggedId, 'split') };
+                next = { ...next, activeSplitTabId: nextActiveInPane(s.tabs, s.tabHistory, draggedId, 'split') };
               }
               next = withTabActivated(next, moved);
             }
@@ -743,10 +803,10 @@ export const useProTabStore = create<ProTabState>()(
             // before activating the moved tab in its new pane. If the
             // vacated pane emptied, normalize() collapses/merges as needed.
             if (tab.paneId === 'main' && s.activeTabId === tabId) {
-              next = { ...next, activeTabId: neighborInPane(s.tabs, tabId, 'main') ?? s.activeTabId };
+              next = { ...next, activeTabId: nextActiveInPane(s.tabs, s.tabHistory, tabId, 'main') ?? s.activeTabId };
             }
             if (tab.paneId === 'split' && s.activeSplitTabId === tabId) {
-              next = { ...next, activeSplitTabId: neighborInPane(s.tabs, tabId, 'split') };
+              next = { ...next, activeSplitTabId: nextActiveInPane(s.tabs, s.tabHistory, tabId, 'split') };
             }
             return withTabActivated(next, moved);
           });
@@ -813,6 +873,7 @@ export const useProTabStore = create<ProTabState>()(
         splitSide: state.splitSide,
         readerTabId: state.readerTabId,
         loadedTabIds: state.loadedTabIds,
+        tabHistory: state.tabHistory,
       }),
       // Any stored copy is taken as it is: normalize() on rehydrate repairs
       // what an older version left out (zustand drops a copy of another
@@ -829,6 +890,7 @@ export const useProTabStore = create<ProTabState>()(
           splitSide: state.splitSide ?? 'right',
           readerTabId: state.readerTabId ?? null,
           loadedTabIds: Array.isArray(state.loadedTabIds) ? state.loadedTabIds : [],
+          tabHistory: Array.isArray(state.tabHistory) ? state.tabHistory : [],
         });
         state.tabs = normalized.tabs;
         state.activeTabId = normalized.activeTabId;
@@ -838,6 +900,7 @@ export const useProTabStore = create<ProTabState>()(
         state.splitSide = normalized.splitSide;
         state.readerTabId = normalized.readerTabId;
         state.loadedTabIds = normalized.loadedTabIds;
+        state.tabHistory = normalized.tabHistory;
       },
     },
   ),
