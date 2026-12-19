@@ -72,7 +72,7 @@ const KINDS: ConditionKind[] = [
 const TEXT_COMPARATORS: FilterComparator[] = [
   "contains", "not_contains", "is", "not_is", "starts_with", "ends_with", "matches",
 ];
-const ADDRESS_COMPARATORS: FilterComparator[] = [...TEXT_COMPARATORS, "address_is", "domain_is"];
+const ADDRESS_COMPARATORS: FilterComparator[] = [...TEXT_COMPARATORS, "address_is", "address_contains", "domain_is"];
 const SIZE_COMPARATORS: FilterComparator[] = ["greater_than", "less_than"];
 const UNIT_KEYS: Record<SizeUnit, "bytes" | "kb" | "mb"> = { "": "bytes", K: "kb", M: "mb" };
 const BODY_COMPARATORS: FilterComparator[] = ["contains", "not_contains"];

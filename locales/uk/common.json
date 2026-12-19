@@ -3391,6 +3391,7 @@
         "greater_than": "більше ніж",
         "less_than": "менше ніж",
         "address_is": "— це адреса",
+        "address_contains": "адреса містить",
         "domain_is": "має домен"
       },
       "action_types": {

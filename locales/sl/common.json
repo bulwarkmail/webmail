@@ -3400,6 +3400,7 @@
         "greater_than": "je večje od",
         "less_than": "je manjše od",
         "address_is": "je naslov",
+        "address_contains": "naslov vsebuje",
         "domain_is": "ima domeno"
       },
       "action_types": {

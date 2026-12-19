@@ -3285,6 +3285,7 @@
         "has_any": "קיים",
         "has_type": "מסוג",
         "address_is": "הוא הכתובת",
+        "address_contains": "הכתובת מכילה",
         "domain_is": "שייך לדומיין"
       },
       "action_types": {

@@ -3388,6 +3388,7 @@
         "greater_than": "lielāks nekā",
         "less_than": "mazāks nekā",
         "address_is": "ir adrese",
+        "address_contains": "adrese satur",
         "domain_is": "ir domēns"
       },
       "action_types": {

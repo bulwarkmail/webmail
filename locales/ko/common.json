@@ -3387,6 +3387,7 @@
         "greater_than": "다음보다 큼",
         "less_than": "다음보다 작음",
         "address_is": "주소가 다음과 같음",
+        "address_contains": "주소에 다음이 포함됨",
         "domain_is": "도메인이 다음과 같음"
       },
       "action_types": {

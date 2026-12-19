@@ -3390,6 +3390,7 @@
         "greater_than": "بزرگتر از",
         "less_than": "کوچکتر از",
         "address_is": "نشانی‌اش این است",
+        "address_contains": "نشانی‌اش شامل این است",
         "domain_is": "دامنه‌اش این است"
       },
       "action_types": {

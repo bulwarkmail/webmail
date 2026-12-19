@@ -3398,6 +3398,7 @@
         "greater_than": "είναι μεγαλύτερο από",
         "less_than": "είναι μικρότερο από",
         "address_is": "είναι η διεύθυνση",
+        "address_contains": "η διεύθυνση περιέχει",
         "domain_is": "έχει τον τομέα"
       },
       "action_types": {

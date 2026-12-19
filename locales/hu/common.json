@@ -3388,6 +3388,7 @@
         "greater_than": "nagyobb, mint",
         "less_than": "kisebb, mint",
         "address_is": "címe pontosan",
+        "address_contains": "címe tartalmazza",
         "domain_is": "tartománya"
       },
       "action_types": {

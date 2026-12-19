@@ -62,8 +62,9 @@ export const PREVIEW_SHOWN = 50;
 export const NOT_RECEIVED = new Set(['trash', 'junk', 'sent', 'drafts']);
 const HEADER_COMPARATORS = new Set<FilterCondition['comparator']>([
   'contains', 'not_contains', 'is', 'not_is', 'starts_with', 'ends_with', 'matches', 'address_is', 'domain_is',
+  'address_contains',
 ]);
-const WORD_SEARCH = new Set<FilterCondition['comparator']>(['contains', 'is', 'starts_with', 'ends_with']);
+const WORD_SEARCH = new Set<FilterCondition['comparator']>(['contains', 'is', 'starts_with', 'ends_with', 'address_contains']);
 const EXACT_SEARCH = new Set<FilterCondition['comparator']>(['address_is', 'domain_is']);
 const SEARCH_FIELD: Partial<Record<FilterCondition['field'], string>> = {
   from: 'from', to: 'to', cc: 'cc', subject: 'subject',

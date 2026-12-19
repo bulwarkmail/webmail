@@ -3393,6 +3393,7 @@
         "greater_than": "on suurem kui",
         "less_than": "on väiksem kui",
         "address_is": "on aadress",
+        "address_contains": "aadress sisaldab",
         "domain_is": "on domeen"
       },
       "action_types": {

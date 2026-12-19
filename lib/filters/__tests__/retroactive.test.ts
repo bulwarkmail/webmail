@@ -110,6 +110,22 @@ describe('ruleMatches: header comparators, as Sieve reads them', () => {
   });
 });
 
+describe('ruleMatches: a part of the address (address_contains)', () => {
+  const part = (value: string | string[], field: 'from' | 'to' | 'cc' = 'from') =>
+    rule([{ field, comparator: 'address_contains', value }]);
+
+  it('looks at the address, not the display name', () => {
+    const r = part('example');
+    expect(ruleMatches(r, message({ fromName: 'Sender', fromAddress: 'news@EXAMPLE.org' }))).toBe(true);
+    expect(ruleMatches(r, message({ fromName: 'Example Support', fromAddress: 'help@test.invalid' }))).toBe(false);
+  });
+
+  it('matches any value of the list, on To and Cc as well', () => {
+    expect(ruleMatches(part(['nobody', 'me@'], 'to'), message())).toBe(true);
+    expect(ruleMatches(part('me@', 'cc'), message())).toBe(false);
+  });
+});
+
 describe('sieveMatches', () => {
   it('handles wildcards and escapes', () => {
     expect(sieveMatches('a*c', 'abbbc')).toBe(true);
@@ -232,6 +248,13 @@ describe('retroQueryFilter', () => {
       { field: 'header', headerName: 'List-Id', comparator: 'contains', value: 'news.acme.com' },
     ]);
     expect(retroQueryFilter(both, 'inbox')).toEqual({ operator: 'AND', conditions: [{ inMailbox: 'inbox' }, { from: 'anna@acme.com' }] });
+  });
+
+  it('does not narrow a part of an address, which the from filter could miss', () => {
+    const r = rule([{ field: 'from', comparator: 'address_contains', value: 'example' }]);
+    expect(retroQueryFilter(r, 'inbox')).toEqual({ inMailbox: 'inbox' });
+    expect(retroProperties(r)).toEqual(['mailboxIds', 'keywords', 'from']);
+    expect(retroactiveSupport({ ...r, actions: [{ type: 'mark_read' }] }).ok).toBe(true);
   });
 
   it('does not narrow by full-text search where it could miss a Sieve substring', () => {

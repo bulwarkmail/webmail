@@ -3388,6 +3388,7 @@
         "greater_than": "大于",
         "less_than": "小于",
         "address_is": "地址为",
+        "address_contains": "地址包含",
         "domain_is": "域名为"
       },
       "action_types": {

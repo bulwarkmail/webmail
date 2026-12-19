@@ -462,20 +462,22 @@ function parseAttachmentTypeTest(rawHeaders: string, rawValue: string): FilterCo
 }
 
 /**
- * `address [:all|:domain] :is` on From/To/Cc, as the generator writes the
- * address_is / domain_is comparators. Sieve takes tagged arguments in any
- * order, so the address part may also follow `:is`. Anything else about an
- * address test (another part, another match type, a negation) has no
- * builder equivalent and is left for the opaque fallback.
+ * `address [:all|:domain] :is` and `address [:all] :contains` on From/To/Cc,
+ * as the generator writes the address_is / domain_is / address_contains
+ * comparators. Sieve takes tagged arguments in any order, so the address
+ * part may also follow the match type. Anything else about an address test
+ * (another part, another match type, a negation) has no builder equivalent
+ * and is left for the opaque fallback.
  */
 function parseAddressTest(m: RegExpExecArray, negated: boolean): FilterCondition | null {
-  const [, partBefore, partAfter, headerName, rawTail] = m;
+  const [, partBefore, tag, partAfter, headerName, rawTail] = m;
   if (negated || (partBefore && partAfter)) return null;
   const field = fieldForHeader(unescapeSieveString(headerName));
   const value = parseValueTail(rawTail);
   if (!field || field === 'subject' || value === null) return null;
-  const part = partBefore ?? partAfter;
-  return { field, comparator: part === ':domain' ? 'domain_is' : 'address_is', value };
+  const domain = (partBefore ?? partAfter) === ':domain';
+  if (tag === 'contains') return domain ? null : { field, comparator: 'address_contains', value };
+  return { field, comparator: domain ? 'domain_is' : 'address_is', value };
 }
 
 /**
@@ -545,7 +547,7 @@ function parseAtom(raw: string): FilterCondition | null {
     return null;
   }
 
-  m = /^address\s+(?:(:all|:domain)\s+)?:is\s+(?:(:all|:domain)\s+)?"((?:[^"\\]|\\.)*)"\s+([\s\S]+)$/.exec(s);
+  m = /^address\s+(?:(:all|:domain)\s+)?:(is|contains)\s+(?:(:all|:domain)\s+)?"((?:[^"\\]|\\.)*)"\s+([\s\S]+)$/.exec(s);
   if (m) return parseAddressTest(m, negated);
 
   m = /^envelope\s+(?:(:all|:domain)\s+)?:(is|contains)\s+(?:(:all|:domain)\s+)?"((?:[^"\\]|\\.)*)"\s+([\s\S]+)$/.exec(s);

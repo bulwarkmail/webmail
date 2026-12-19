@@ -3396,6 +3396,7 @@
         "greater_than": "és més gran que",
         "less_than": "és menys que",
         "address_is": "és l'adreça",
+        "address_contains": "l'adreça conté",
         "domain_is": "té el domini"
       },
       "action_types": {
