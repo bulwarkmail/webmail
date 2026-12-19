@@ -2357,4 +2357,94 @@ describe('undo spam reload', () => {
       expect(client.moveToTrash).not.toHaveBeenCalled();
     });
   });
+
+  describe('Delete leaving Trash across two accounts when second fails (#2173)', () => {
+    it('removes first account rows, shows error for second, and offers Undo for the first', async () => {
+      const acc1Trash = { ...folder('trash-1', 'trash'), accountId: 'a1', totalEmails: 3, unreadEmails: 1 } as Mailbox;
+      const acc1Inbox = { ...folder('inbox-1', 'inbox'), accountId: 'a1', totalEmails: 2, unreadEmails: 1 } as Mailbox;
+      const acc2Trash = { ...folder('trash-2', 'trash'), accountId: 'a2', totalEmails: 4, unreadEmails: 1 } as Mailbox;
+      const acc2Inbox = { ...folder('inbox-2', 'inbox'), accountId: 'a2', totalEmails: 2, unreadEmails: 1 } as Mailbox;
+
+      const client1 = makeClientDouble({
+        getAccountId: () => 'a1',
+        removeEmailsFromMailbox: vi.fn().mockResolvedValue(undefined),
+        restoreEmails: vi.fn().mockResolvedValue(undefined),
+      });
+      const client2 = makeClientDouble({
+        getAccountId: () => 'a2',
+        removeEmailsFromMailbox: vi.fn().mockRejectedValue(new Error('Account 2 offline')),
+        restoreEmails: vi.fn().mockResolvedValue(undefined),
+      });
+
+      const msg1: Email = {
+        ...row('m1', 'trash-1'),
+        mailboxIds: { 'trash-1': true, 'inbox-1': true },
+        sourceClientAccountId: 'login-1',
+        sourceAccountId: 'a1',
+      };
+      const msg2: Email = {
+        ...row('m2', 'trash-2'),
+        mailboxIds: { 'trash-2': true, 'inbox-2': true },
+        sourceClientAccountId: 'login-2',
+        sourceAccountId: 'a2',
+      };
+
+      useToastStore.setState({ toasts: [] });
+      useSettingsStore.setState({ deleteAction: 'trash', permanentlyDeleteJunk: false, confirmBulkDelete: false, confirmDelete: false } as never);
+      useAuthStore.setState({
+        activeAccountId: 'login-1',
+        client: client1,
+        getClientForAccount: (id: string) => (id === 'login-1' ? client1 : id === 'login-2' ? client2 : undefined),
+      } as never);
+      useEmailStore.setState({
+        isUnifiedView: true,
+        unifiedRole: 'trash',
+        selectedMailbox: '__unified_trash__',
+        viewingAccountId: null,
+        selectedKeyword: null,
+        crossView: null,
+        searchQuery: '',
+        searchFilters: { ...DEFAULT_SEARCH_FILTERS },
+        searchMailboxId: '',
+        mailboxes: [acc1Inbox, acc1Trash],
+        accountMailboxes: {
+          'login-1': [acc1Inbox, acc1Trash],
+          'login-1|a1': [acc1Inbox, acc1Trash],
+          'login-2': [acc2Inbox, acc2Trash],
+          'login-2|a2': [acc2Inbox, acc2Trash],
+        },
+        emails: [msg1, msg2],
+        selectedEmailKeys: new Set([emailKeyFor(msg1), emailKeyFor(msg2)]),
+      } as never);
+
+      await deleteMessages({
+        client: client1,
+        disableThreading: true,
+        confirm: async () => true,
+        t: (k, v) => (v ? `${k} ${JSON.stringify(v)}` : k),
+        tRemove: (k) => k,
+        undo: { undo: 'Undo', undone: 'Undone', failed: 'Undo failed' } as never,
+      });
+
+      // Account 1 row removed, Account 2 row remains in list to match server state
+      expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['m2']);
+      // Account 1 Trash counter decremented (active account lives in state.mailboxes); Account 2 Trash counter untouched
+      expect(useEmailStore.getState().mailboxes.find((m) => m.id === 'trash-1')?.totalEmails).toBe(2);
+      expect(useEmailStore.getState().accountMailboxes['login-2'].find((m) => m.id === 'trash-2')?.totalEmails).toBe(4);
+      // Error toast shown for Account 2 WITH Undo action for Account 1
+      const toasts = useToastStore.getState().toasts;
+      expect(toasts).toHaveLength(1);
+      expect(toasts[0].type).toBe('error');
+      expect(toasts[0].title).toContain('notifications.some_not_deleted {"count":1}');
+      expect(toasts[0].action?.label).toBe('Undo');
+      // Undo restores only Account 1's row
+      await toasts[0].action?.onClick();
+      expect(client1.restoreEmails).toHaveBeenCalledTimes(1);
+      expect(client1.restoreEmails).toHaveBeenCalledWith(
+        [expect.objectContaining({ id: 'm1', mailboxIds: { 'trash-1': true, 'inbox-1': true } })],
+        'a1',
+      );
+      expect(client2.restoreEmails).not.toHaveBeenCalled();
+    });
+  });
 });

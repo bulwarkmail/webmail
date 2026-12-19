@@ -130,18 +130,24 @@ export async function deleteMessages(o: {
   const undoAction = undoMoveAction(client, restore, undo, undefined, o.reopen);
   o.beforeDelete?.();
   const listedBefore = new Set(useEmailStore.getState().emails.map(emailKeyFor));
-  const trashKeys = trash.map(emailKeyFor).filter((key) => listedBefore.has(key));
+  const recoverable = [...trash, ...leave];
+  const recoverableKeys = recoverable.map(emailKeyFor).filter((key) => listedBefore.has(key));
   let notDeleted: { count: number; reason: string } | null = null;
+  let succeededUndo: ReturnType<typeof undoMoveAction> | undefined;
   await runBatchEmailAction(async () => {
     // Decided again by where each message is now; destroyed only when the
     // question said so (`forever`).
     const done = await useEmailStore.getState().batchDelete(client, named, new Set(forever.map(emailKeyFor)));
     const { emails: listed, error } = useEmailStore.getState();
-    if (done || !error || trashKeys.length === 0) return done;
+    if (done || !error || recoverableKeys.length === 0) return done;
     const listedNow = new Set(listed.map(emailKeyFor));
-    const left = trashKeys.filter((key) => listedNow.has(key)).length;
-    if (left === 0 || left === trashKeys.length) return done;
+    const left = recoverableKeys.filter((key) => listedNow.has(key)).length;
+    if (left === 0 || left === recoverableKeys.length) return done;
     notDeleted = { count: left, reason: error };
+    const goneRecoverable = recoverable.filter((m) => !listedNow.has(emailKeyFor(m)));
+    succeededUndo = goneRecoverable.length > 0
+      ? undoMoveAction(client, restoreBatchesFor(goneRecoverable, client), undo, undefined, o.reopen)
+      : undefined;
     useEmailStore.setState({ error: null });
     return false;
   }, {
@@ -156,7 +162,7 @@ export async function deleteMessages(o: {
     undo: undoAction,
   });
   const partial = notDeleted as { count: number; reason: string } | null;
-  if (partial) reportRefusal(partial, undoAction, t);
+  if (partial) reportRefusal(partial, succeededUndo ?? undoAction, t);
   return true;
 }
 
