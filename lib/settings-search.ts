@@ -115,6 +115,8 @@ export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
     { label: 'protocol_handlers.mailto_label', when: 'browser' },
     { label: 'protocol_handlers.webcal_label', when: 'browser' },
     { label: 'protocol_handlers.protocol_open_mode_label', advanced: true, when: 'browser' },
+    { label: 'settings.start_app.title' },
+    { label: 'settings.start_app.label' },
     { label: 'tour.settings_section' },
     { label: 'tour.restart_title' },
     { label: 'tour.show_on_new_devices_title', advanced: true },

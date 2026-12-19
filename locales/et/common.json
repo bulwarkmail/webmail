@@ -2219,6 +2219,15 @@
         "sound_desc": "Mängi helimärguanne kalendri meeldetuletuste puhul"
       }
     },
+    "start_app": {
+      "title": "Käivitamine",
+      "label": "Ava käivitamisel",
+      "description": "Kuvatakse rakenduse avamisel või sisselogimisel. Link sõnumile avab endiselt selle sõnumi.",
+      "mail": "Kirjad",
+      "calendar": "Kalender",
+      "contacts": "Kontaktid",
+      "tasks": "Ülesanded"
+    },
     "language_region": {
       "title": "Keel, piirkond ja kellaaeg",
       "description": "Keel, kuupäevavorming, kellaajavorming ja muud piirkondlikud eelistused",

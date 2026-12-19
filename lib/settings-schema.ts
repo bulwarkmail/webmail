@@ -207,6 +207,12 @@ const ENTRIES: SettingSchemaEntry[] = [
     opts('calendar.days.', [1, 6, 0], { 1: 'monday', 6: 'saturday', 0: 'sunday' })),
   choice('protocolOpenMode', 'general', 'protocol_handlers.protocol_open_mode_label',
     opts('protocol_handlers.protocol_open_mode_', ['new-tab', 'active-session'], { 'new-tab': 'new_tab', 'active-session': 'active_session' })),
+  choice('startApp', 'general', 'settings.start_app.label', [
+    { value: 'mail', label: 'settings.start_app.mail' },
+    { value: 'calendar', label: 'settings.start_app.calendar', gate: 'calendarEnabled' },
+    { value: 'contacts', label: 'settings.start_app.contacts', gate: 'contactsEnabled' },
+    { value: 'tasks', label: 'settings.start_app.tasks', gate: 'calendarTasksEnabled' },
+  ]),
   bool('showOnboardingOnNewDevices', 'general', 'tour.show_on_new_devices_title'),
 
   // --- Message list ---

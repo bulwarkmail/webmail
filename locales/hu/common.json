@@ -2218,6 +2218,15 @@
         "sound_desc": "Hangjelzés lejátszása naptári emlékeztetőkhöz"
       }
     },
+    "start_app": {
+      "title": "Indítás",
+      "label": "Megnyitás indításkor",
+      "description": "Az alkalmazás megnyitásakor vagy bejelentkezéskor jelenik meg. Az üzenetre mutató hivatkozás továbbra is azt az üzenetet nyitja meg.",
+      "mail": "Levelek",
+      "calendar": "Naptár",
+      "contacts": "Névjegyek",
+      "tasks": "Feladatok"
+    },
     "language_region": {
       "title": "Nyelv, régió és idő",
       "description": "Nyelv, dátumformátum, időformátum és egyéb regionális beállítások",

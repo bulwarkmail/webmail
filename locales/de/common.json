@@ -2220,6 +2220,15 @@
         "error_teardown": "Push ist in diesem Browser aus, aber der Mailserver oder das Relay waren nicht erreichbar. Benachrichtigungen können noch einige Tage ankommen. Um sie früher zu beenden, schalten Sie die erweiterten Einstellungen ein, sobald Sie wieder online sind, und widerrufen Sie dieses Gerät unter „Registrierte Geräte“."
       }
     },
+    "start_app": {
+      "title": "Start",
+      "label": "Beim Start öffnen",
+      "description": "Wird beim Öffnen der App und nach der Anmeldung angezeigt. Ein Link zu einer Nachricht öffnet weiterhin diese Nachricht.",
+      "mail": "E-Mail",
+      "calendar": "Kalender",
+      "contacts": "Kontakte",
+      "tasks": "Aufgaben"
+    },
     "language_region": {
       "title": "Sprache, Region & Zeit",
       "description": "Sprache, Datums- und Zeitformat sowie weitere regionale Einstellungen",

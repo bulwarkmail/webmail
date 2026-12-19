@@ -219,6 +219,10 @@ export function consumePendingMailto(): ParsedMailto | null {
   return consumePending(MAILTO_KEY, isParsedMailto);
 }
 
+export function hasPendingMailto(): boolean {
+  return hasPending(MAILTO_KEY, isParsedMailto);
+}
+
 export function notifyPendingMailto() {
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event(PENDING_MAILTO_EVENT));
