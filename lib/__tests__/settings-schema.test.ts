@@ -3,6 +3,7 @@ import enMessages from '@/locales/en/common.json';
 import {
   COMPOSE_FONT_SIZE_IDS,
   DENIED_SETTINGS,
+  ATTACHMENT_ACTION_IDS,
   HOVER_ACTION_IDS,
   MONTH_TIMED_EVENT_STYLE_IDS,
   NOTIFICATION_SOUND_IDS,
@@ -14,7 +15,7 @@ import {
   settingValueLabelKey,
   type SettingSchemaEntry,
 } from '@/lib/settings-schema';
-import { ALL_HOVER_ACTIONS, MONTH_TIMED_EVENT_STYLES } from '@/stores/settings-state';
+import { ALL_ATTACHMENT_ACTIONS, ALL_HOVER_ACTIONS, MONTH_TIMED_EVENT_STYLES } from '@/stores/settings-state';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { useLocaleStore } from '@/stores/locale-store';
@@ -105,6 +106,7 @@ describe('SETTINGS_SCHEMA', () => {
 
   it('keeps its copies of app lists in step with the app', () => {
     expect(HOVER_ACTION_IDS.map(([id, labelKey]) => ({ id, labelKey }))).toEqual(ALL_HOVER_ACTIONS);
+    expect(ATTACHMENT_ACTION_IDS.map(([id, labelKey]) => ({ id, labelKey }))).toEqual(ALL_ATTACHMENT_ACTIONS);
     expect([...MONTH_TIMED_EVENT_STYLE_IDS]).toEqual([...MONTH_TIMED_EVENT_STYLES]);
     expect([...NOTIFICATION_SOUND_IDS]).toEqual(NOTIFICATION_SOUNDS.map((s) => s.id));
     expect([...COMPOSE_FONT_SIZE_IDS]).toEqual([...COMPOSER_FONT_SIZES]);

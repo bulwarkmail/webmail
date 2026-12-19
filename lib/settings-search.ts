@@ -281,6 +281,7 @@ export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
     { label: 'settings.email_behavior.attachment_click_action.label' },
     { label: 'settings.email_behavior.attachment_image_previews.label' },
     { label: 'settings.email_behavior.hide_inline_image_attachments.label' },
+    { label: 'settings.email_behavior.attachment_actions.label' },
     { label: 'settings.downloads.title', advanced: true },
     { label: 'settings.downloads.email_template.label', advanced: true },
     { label: 'settings.downloads.attachment_template.label', advanced: true },

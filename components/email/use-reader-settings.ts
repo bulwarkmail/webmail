@@ -21,6 +21,7 @@ export function useReaderSettings() {
   const interfaceLayout = useSettingsStore((state) => state.interfaceLayout);
   const calendarInvitationParsingEnabled = useSettingsStore((state) => state.calendarInvitationParsingEnabled);
   const hideInlineImageAttachments = useSettingsStore((state) => state.hideInlineImageAttachments);
+  const attachmentActions = useSettingsStore((state) => state.attachmentActions);
   const showVerificationCodes = useSettingsStore((state) => state.showVerificationCodes);
   const timeFormat = useSettingsStore((state) => state.timeFormat);
   const simpleMode = useSettingsStore((state) => state.simpleMode);
@@ -42,6 +43,7 @@ export function useReaderSettings() {
     interfaceLayout,
     calendarInvitationParsingEnabled,
     hideInlineImageAttachments,
+    attachmentActions,
     showVerificationCodes,
     timeFormat,
     simpleMode,
