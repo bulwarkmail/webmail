@@ -3,6 +3,8 @@ import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { UnifiedMailboxRole } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import { DEFAULT_SEARCH_FILTERS, isFilterEmpty } from "@/lib/jmap/search-utils";
+import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
 import { useSettingsStore } from "@/stores/settings-store";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
@@ -136,6 +138,20 @@ export interface LeaveView {
 /** The view on screen now (LeaveView). */
 export function currentLeaveView(): LeaveView {
   const state = emailState();
+  // In a search across all folders (or a tag / cross-account view) no single
+  // folder is on screen: whatever folder was browsed before the search must
+  // not change how Delete behaves (#2175).
+  const searching = !!state.searchQuery?.trim()
+    || (!!state.searchFilters && !isFilterEmpty({ ...DEFAULT_SEARCH_FILTERS, ...state.searchFilters }));
+  if (searching) {
+    if (isAllFoldersSearchScope(state.searchMailboxId)) {
+      return { selectedMailbox: null, unifiedRole: null };
+    }
+    return { selectedMailbox: state.searchMailboxId, unifiedRole: null };
+  }
+  if (state.selectedKeyword || state.crossView) {
+    return { selectedMailbox: null, unifiedRole: null };
+  }
   return { selectedMailbox: state.selectedMailbox, unifiedRole: state.isUnifiedView ? state.unifiedRole : null };
 }
 

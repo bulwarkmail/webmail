@@ -8,7 +8,7 @@ import { ErrorBoundary, EmailViewerErrorFallback } from "@/components/error";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
-import { bulkDeleteIsPermanent, deleteDestroysIn, folderToLeave } from "@/stores/email/deletes";
+import { bulkDeleteIsPermanent, currentLeaveView, deleteDestroysIn, folderToLeave } from "@/stores/email/deletes";
 import { shownMailboxName } from "@/lib/mailbox-label";
 import { restoreBatchesFor } from "@/stores/email/restore-points";
 import { type EmailActionSource, type EmailBlobContext, type EmailWriteSource } from "@/stores/email/types";
@@ -489,7 +489,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const permanent = destroying && deleteDestroysIn(email, sourceFolders);
     // The folder it leaves instead, as the store decides it (folderToLeave).
     const view = useEmailStore.getState();
-    const leaving = permanent ? undefined : folderToLeave(email, sourceFolders, { selectedMailbox, unifiedRole: view.isUnifiedView ? view.unifiedRole : null }, () => false);
+    const leaving = permanent ? undefined : folderToLeave(email, sourceFolders, currentLeaveView(), () => false);
     if (permanent) {
       const confirmed = await confirmDialog({
         title: tRemove('delete_forever_title'),

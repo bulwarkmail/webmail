@@ -68,11 +68,10 @@ describe('delete by message folder', () => {
   // The server refuses every destroy.
   let refuseDestroy = false;
 
-  function view(folderId: string, emails: Email[]) {
+  function view(folderId: string, emails: Email[], search?: { query: string; mailboxId: string }) {
     useEmailStore.setState({
       selectedMailbox: folderId, emails, selectedEmailKeys: new Set(emails.map(emailKeyFor)),
-      // The search's Folder field: "All folders", while the list stays the folder.
-      searchQuery: 'plans', searchMailboxId: '',
+      searchQuery: search?.query ?? '', searchMailboxId: search?.mailboxId ?? '', searchFilters: { ...DEFAULT_SEARCH_FILTERS },
     } as never);
   }
   const destroyed = () => sets.flatMap((s) => s.destroy ?? []).sort();
@@ -114,7 +113,7 @@ describe('delete by message folder', () => {
 
   describe('a delete decides by where each message is', () => {
     it('in Trash, searching all folders: destroys the Trash copy and moves the others to Trash', async () => {
-      view('trash', [message('in-inbox', 'inbox'), message('in-sent', 'sent'), message('in-trash', 'trash')]);
+      view('trash', [message('in-inbox', 'inbox'), message('in-sent', 'sent'), message('in-trash', 'trash')], { query: 'plans', mailboxId: '' });
       await useEmailStore.getState().batchDelete(client);
       expect(destroyed()).toEqual(['in-trash']);
       expect(trashed()).toEqual(['in-inbox', 'in-sent']);
@@ -162,7 +161,7 @@ describe('delete by message folder', () => {
 
     it('the reader moves a message opened from a search in Trash to Trash, not destroys it', async () => {
       const opened = message('opened', 'inbox');
-      view('trash', [opened]);
+      view('trash', [opened], { query: 'plans', mailboxId: '' });
       useEmailStore.setState({ selectedEmail: opened, selectedEmailKeys: new Set() });
       // The caller's flag is the view's: the store decides by the message.
       await useEmailStore.getState().deleteEmail(client, 'opened', true, emailKeyFor(opened));
@@ -2307,6 +2306,55 @@ describe('undo spam reload', () => {
       const state = useEmailStore.getState();
       expect({ selected: state.selectedMailbox, rows: state.emails.map((e) => e.id) })
         .toEqual({ selected: 'inbox', rows: ['inbox-mail'] });
+    });
+  });
+
+  describe('Delete during all-folders search (#2175)', () => {
+    it('moves a message in both Trash and Inbox to Trash identically whether search started from Trash or Inbox', async () => {
+      const dual: Email = {
+        ...row('dual-1', 'inbox'),
+        mailboxIds: { inbox: true, trash: true },
+      };
+      const mailboxes = [folder('inbox', 'inbox'), folder('trash', 'trash')];
+      useSettingsStore.setState({ deleteAction: 'trash', permanentlyDeleteJunk: false } as never);
+
+      for (const priorFolder of ['trash', 'inbox']) {
+        client.moveToTrash.mockClear();
+        client.removeEmailsFromMailbox.mockClear();
+        useEmailStore.setState({
+          isUnifiedView: false, unifiedRole: null, crossView: null, viewingAccountId: null, selectedKeyword: null,
+          isScheduledView: false, selectedMailbox: priorFolder,
+          searchQuery: 'invoice', searchFilters: { ...DEFAULT_SEARCH_FILTERS }, searchMailboxId: '*',
+          emails: [dual], mailboxes, selectedEmailKeys: new Set(),
+        });
+
+        const ok = await useEmailStore.getState().deleteEmail(client, 'dual-1');
+        expect(ok).toBe(true);
+        expect(client.moveToTrash).toHaveBeenCalledTimes(1);
+        expect(client.removeEmailsFromMailbox).not.toHaveBeenCalled();
+      }
+    });
+
+    it('still leaves Trash when the search is explicitly scoped to Trash', async () => {
+      const dual: Email = {
+        ...row('dual-2', 'inbox'),
+        mailboxIds: { inbox: true, trash: true },
+      };
+      const mailboxes = [folder('inbox', 'inbox'), folder('trash', 'trash')];
+      useSettingsStore.setState({ deleteAction: 'trash', permanentlyDeleteJunk: false } as never);
+      client.moveToTrash.mockClear();
+      client.removeEmailsFromMailbox.mockClear();
+      useEmailStore.setState({
+        isUnifiedView: false, unifiedRole: null, crossView: null, viewingAccountId: null, selectedKeyword: null,
+        isScheduledView: false, selectedMailbox: 'inbox',
+        searchQuery: 'invoice', searchFilters: { ...DEFAULT_SEARCH_FILTERS }, searchMailboxId: 'trash',
+        emails: [dual], mailboxes, selectedEmailKeys: new Set(),
+      });
+
+      const ok = await useEmailStore.getState().deleteEmail(client, 'dual-2');
+      expect(ok).toBe(true);
+      expect(client.removeEmailsFromMailbox).toHaveBeenCalledWith(['dual-2'], 'trash', undefined);
+      expect(client.moveToTrash).not.toHaveBeenCalled();
     });
   });
 });
