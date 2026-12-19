@@ -11,7 +11,7 @@ import { resolveComposeAccountEmail } from "@/lib/reply-identity";
 import { toast } from "@/stores/toast-store";
 import { useProTabStore, registerProTabCloseInterceptor, type ProComposeTabData } from "@/stores/pro-tab-store";
 import { planArchiveAfterReply } from "@/lib/archive-after-reply";
-import { markOriginal, replyAnswer, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
+import { markAnsweredByInReplyTo, markOriginal, replyAnswer, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
 import { refreshRepliedThread } from "@/lib/replied-thread";
 import { formatRejectedRecipients } from "@/lib/jmap/email-submission";
 import { announceSent } from "@/lib/plugin-after-send";
@@ -123,6 +123,13 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
             if (!row || (row.keywords as Record<string, boolean> | undefined)?.$draft) return null;
             return { ...archive, threadId: typeof row.threadId === 'string' ? row.threadId : undefined };
           }), undefined, answers);
+      } else if (!original && sendData.inReplyTo?.length) {
+        await settleReply(
+          sendClient,
+          result,
+          () => markAnsweredByInReplyTo(sendClient, result, sendData.inReplyTo, sendData.localAccountId),
+          null,
+        );
       }
 
       if (result.scheduled) {

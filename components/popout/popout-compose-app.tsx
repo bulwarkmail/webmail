@@ -15,7 +15,7 @@ import { usePolicyStore } from "@/stores/policy-store";
 import { toast } from "@/stores/toast-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { isUndoWindow } from "@/lib/held-send";
-import { markOriginal, replyKeyword } from "@/lib/outgoing/held-sends";
+import { markAnsweredByInReplyTo, markOriginal, replyKeyword } from "@/lib/outgoing/held-sends";
 import { announceUndoneHold, type HeldReplyNotice } from "@/lib/outgoing/popout-reply";
 import { secondsUntilSend, undoEndsAt } from "@/lib/outgoing/send-progress-toast";
 import { formatRejectedRecipients } from "@/lib/jmap/email-submission";
@@ -408,7 +408,11 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
     const keyword = replyKeyword(mode);
     const original = payload.sourceEmailId;
     const source = payload.sourceEmailSource ?? undefined;
-    const flag = original && keyword ? () => markOriginal(client, original, keyword, source) : null;
+    const flag = original && keyword
+      ? () => markOriginal(client, original, keyword, source)
+      : (!original && data.inReplyTo?.length
+        ? () => markAnsweredByInReplyTo(sendClient, result, data.inReplyTo, data.localAccountId)
+        : null);
 
     const accountId = data.localAccountId ?? useAuthStore.getState().activeAccountId;
     const pending = useEmailStore.getState().pendingUndoSend;

@@ -11,7 +11,7 @@ import type { MailDeepLink } from "@/lib/deep-links";
 import type { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { readerLoginOf } from "@/components/mail/reader-login";
 import type { PlaceholderWords } from "@/lib/placeholder-check";
-import { heldSendKey, markOriginal, replyAnswer, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
+import { heldSendKey, markAnsweredByInReplyTo, markOriginal, replyAnswer, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
 import { planArchiveAfterReply } from "@/lib/archive-after-reply";
 import { keepUnsentQuickReply } from "@/lib/outgoing/unsent-quick-reply";
 import { cachedIdentitiesForAccount } from "@/hooks/use-pro-multi-account-identities";
@@ -581,6 +581,7 @@ export function useOutgoingMail({
       });
       await settleReply(sendClient, result, async () => {
         if (originalEmailId && keyword) await markOriginal(client, originalEmailId, keyword, answeredSource, result);
+        else if (!originalEmailId && data.inReplyTo?.length) await markAnsweredByInReplyTo(sendClient, result, data.inReplyTo, data.localAccountId);
         await fileWithOriginal();
       }, archivePlan, composerState ? { kind: 'composer', state: composerState, sourceEmailId: originalEmailId } : undefined, answers);
       if (effectiveMode === 'reply' || effectiveMode === 'replyAll') {

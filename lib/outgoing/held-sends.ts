@@ -50,6 +50,62 @@ export async function markOriginal(client: IJMAPClient, emailId: string, keyword
   }
 }
 
+function normalizeMessageId(id: string): string {
+  return id.trim().replace(/^<+|>+$/g, '').trim();
+}
+
+/**
+ * Flags the parent message with `$answered` when sending a reply draft that
+ * carries `inReplyTo` without a local `originalEmailId` (e.g. a draft created
+ * by another JMAP/IMAP client, #985). Looks up the sent message's thread in
+ * its own account and requires a unique exact `messageId` match; skips
+ * ambiguous or missing matches.
+ */
+export async function markAnsweredByInReplyTo(
+  sendClient: IJMAPClient,
+  result: SendEmailResult,
+  inReplyTo: readonly string[] | undefined,
+  localAccountId?: string,
+): Promise<void> {
+  if (result.queued || !result.emailId || !inReplyTo?.length) return;
+  const targets = new Set(inReplyTo.map(normalizeMessageId).filter(Boolean));
+  if (targets.size === 0) return;
+
+  const ownerAccountId = result.emailAccountId;
+  try {
+    const [sent] = await sendClient.getEmailFields([result.emailId], ['threadId', 'keywords'], ownerAccountId);
+    const sentKeywords = sent?.keywords as Record<string, boolean> | undefined;
+    const threadId = typeof sent?.threadId === 'string' && sent.threadId ? sent.threadId : undefined;
+    if (!sent || sentKeywords?.$draft || !threadId) return;
+
+    const thread = await sendClient.getThread(threadId, ownerAccountId);
+    const candidateIds = (thread?.emailIds ?? []).filter((id) => id !== result.emailId);
+    if (candidateIds.length === 0) return;
+
+    const candidates = await sendClient.getEmailFields(candidateIds, ['id', 'messageId', 'keywords'], ownerAccountId);
+    const matches = candidates.filter((candidate) => {
+      const keywords = candidate.keywords as Record<string, boolean> | undefined;
+      if (keywords?.$draft) return false;
+      const messageIds = candidate.messageId as string[] | null | undefined;
+      return Array.isArray(messageIds) && messageIds.some((mid) => typeof mid === 'string' && targets.has(normalizeMessageId(mid)));
+    });
+    if (matches.length !== 1 || typeof matches[0].id !== 'string') return;
+
+    const login = localAccountId ?? sendingLogin(sendClient);
+    const auth = useAuthStore.getState();
+    const resolvedLogin = login && (auth.getClientForAccount(login) || (login === auth.activeAccountId && auth.client))
+      ? login
+      : undefined;
+    const accountId = ownerAccountId && ownerAccountId !== sendClient.getAccountId?.() ? ownerAccountId : undefined;
+    const source: EmailWriteSource | undefined = resolvedLogin || accountId
+      ? { ...(resolvedLogin ? { clientAccountId: resolvedLogin } : {}), ...(accountId ? { accountId } : {}) }
+      : undefined;
+    await markOriginal(sendClient, matches[0].id, '$answered', source, result);
+  } catch (e) {
+    debug.error('Failed to mark original answered by In-Reply-To:', e);
+  }
+}
+
 export function useReplySettlement() {
   const t = useTranslations();
   const undo = undoLabels(useTranslations('notifications'));
