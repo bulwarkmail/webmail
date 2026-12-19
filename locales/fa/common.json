@@ -700,6 +700,22 @@
       "forwarded_on": "شما این پیام را در {date} هدایت کردید.",
       "forwarded": "شما این پیام را هدایت کردید."
     },
+    "license_activation": {
+      "label": "مجوز Bulwark",
+      "prompt": "فایل مجوز Bulwark پیوست شده است.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "جایگزین مجوز نصب‌شده فعلی روی این سرور می‌شود.",
+      "activate": "فعال‌سازی مجوز",
+      "replace": "جایگزینی مجوز",
+      "activated": "مجوز Bulwark روی این سرور فعال شد.",
+      "already_active": "این مجوز Bulwark روی این سرور فعال است.",
+      "newer_active": "نسخه جدیدتری از این مجوز Bulwark هم‌اکنون روی این سرور فعال است.",
+      "sign_in_prompt": "فایل مجوز Bulwark پیوست شده است. برای فعال‌سازی آن روی این سرور وارد پنل مدیریت شوید.",
+      "open_admin": "باز کردن تنظیمات مجوز",
+      "sign_in_admin": "ورود به بخش مدیریت",
+      "read_failed": "خواندن فایل مجوز ممکن نشد.",
+      "activate_failed": "فعال‌سازی مجوز ممکن نشد."
+    },
     "edit_draft": "ویرایش",
     "copy_source": "کپی در کلیپ‌بورد",
     "source_loading": "در حال بارگذاری منبع",

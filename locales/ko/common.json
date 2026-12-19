@@ -700,6 +700,22 @@
       "forwarded_on": "{date}에 이 메일을 전달했어요.",
       "forwarded": "이 메일을 전달했어요."
     },
+    "license_activation": {
+      "label": "Bulwark 라이선스",
+      "prompt": "Bulwark 라이선스 파일이 첨부되어 있습니다.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "이 서버에 현재 설치된 라이선스를 교체합니다.",
+      "activate": "라이선스 활성화",
+      "replace": "라이선스 교체",
+      "activated": "이 서버에서 Bulwark 라이선스가 활성화되었습니다.",
+      "already_active": "이 Bulwark 라이선스는 이 서버에서 활성화되어 있습니다.",
+      "newer_active": "이 Bulwark 라이선스의 최신 버전이 이 서버에서 이미 활성화되어 있습니다.",
+      "sign_in_prompt": "Bulwark 라이선스 파일이 첨부되어 있습니다. 이 서버에서 활성화하려면 관리 패널에 로그인하세요.",
+      "open_admin": "라이선스 설정 열기",
+      "sign_in_admin": "관리자 로그인",
+      "read_failed": "라이선스 파일을 읽을 수 없습니다.",
+      "activate_failed": "라이선스를 활성화할 수 없습니다."
+    },
     "edit_draft": "수정",
     "copy_source": "클립보드에 복사",
     "source_loading": "원본을 불러오는 중",

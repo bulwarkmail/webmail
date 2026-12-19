@@ -700,6 +700,22 @@
       "forwarded_on": "Tuto zprávu jste přeposlali {date}.",
       "forwarded": "Tuto zprávu jste přeposlali."
     },
+    "license_activation": {
+      "label": "Licence Bulwark",
+      "prompt": "Přiložen soubor licence Bulwark.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Nahradí licenci aktuálně nainstalovanou na tomto serveru.",
+      "activate": "Aktivovat licenci",
+      "replace": "Nahradit licenci",
+      "activated": "Licence Bulwark byla na tomto serveru aktivována.",
+      "already_active": "Tato licence Bulwark je na tomto serveru aktivní.",
+      "newer_active": "Na tomto serveru je již aktivní novější verze této licence Bulwark.",
+      "sign_in_prompt": "Přiložen soubor licence Bulwark. Přihlaste se do administračního panelu a aktivujte ji na tomto serveru.",
+      "open_admin": "Otevřít nastavení licence",
+      "sign_in_admin": "Přihlásit se do administrace",
+      "read_failed": "Soubor licence se nepodařilo přečíst.",
+      "activate_failed": "Licenci se nepodařilo aktivovat."
+    },
     "edit_draft": "Upravit",
     "copy_source": "Kopírovat do schránky",
     "source_loading": "Načítání zdroje",

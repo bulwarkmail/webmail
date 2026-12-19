@@ -134,7 +134,11 @@ import { requestNoteField, useTeamOf, useTeamState } from "@/components/team-mai
 import { TeamAssigneeLine, useTeamActions } from "@/components/team-mailboxes/team-actions";
 
 import { CalendarInvitationBanner } from "./calendar-invitation-banner";
+import { LicenseActivationBanner } from "./license-activation-banner";
 import { ReadReceiptBanner } from "./read-receipt-banner";
+import { IS_DESKTOP_BUILD } from "@/lib/desktop/flag";
+import { findBulwarkLicenseAttachment } from "@/lib/license-mail";
+import { IS_LITE } from "@/lib/lite";
 import { PluginReaderNotices, useReaderNoticesWanted } from "./plugin-reader-notices";
 import { useTour } from "@/components/tour/tour-provider";
 
@@ -1615,6 +1619,9 @@ export function EmailViewer({
     setReaderMenuPluginKeys, panelToggle,
   };
   const topToolbar = renderReaderTopToolbar(toolbarProps);
+  const licenseAttachment = !IS_LITE && !IS_DESKTOP_BUILD && !isDemoMode && !savedFile && !phishingMarked && !isDraft && !isScheduled
+    ? findBulwarkLicenseAttachment(email, effectiveAttachments)
+    : null;
 
   return (
     <TeamNotesProvider email={email} messages={teamMessages}>
@@ -1920,6 +1927,15 @@ export function EmailViewer({
 
         {/* Mounted only for a message answered or forwarded: every other open costs nothing. */}
         {hasOwnResponse(email) && <OwnResponseBanner email={email} blobSource={blobSource} />}
+        {licenseAttachment && (
+          <LicenseActivationBanner
+            key={emailKeyFor(email)}
+            attachment={licenseAttachment}
+            blobClient={blobClient}
+            blobAccountId={blobAccountId}
+            className={mvViewer ? "lg:ps-[80px]" : undefined}
+          />
+        )}
 
         {/* Unified Notification Banner - External Content + Calendar Invitation + Read Receipt */}
         {((!plainView && !pluginBlocksExternal && hasBlockedContent && (remoteBlockedByOrg || (!allowExternalContent && externalContentPolicy !== 'allow'))) ||

@@ -700,6 +700,22 @@
       "forwarded_on": "Du vidaresende denne meldinga {date}.",
       "forwarded": "Du har vidaresendt denne meldinga."
     },
+    "license_activation": {
+      "label": "Bulwark-lisens",
+      "prompt": "Bulwark-lisensfil lagd ved.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Erstatter lisensen som er installert på denne tenaren no.",
+      "activate": "Aktiver lisens",
+      "replace": "Erstatt lisens",
+      "activated": "Bulwark-lisens aktivert på denne tenaren.",
+      "already_active": "Denne Bulwark-lisensen er aktiv på denne tenaren.",
+      "newer_active": "Ein nyare versjon av denne Bulwark-lisensen er allereie aktiv på denne tenaren.",
+      "sign_in_prompt": "Bulwark-lisensfil lagd ved. Logg inn i administrasjonspanelet for å aktivere ho på denne tenaren.",
+      "open_admin": "Opne lisensinnstillingar",
+      "sign_in_admin": "Logg inn i administrasjon",
+      "read_failed": "Lisensfila kunne ikkje lesast.",
+      "activate_failed": "Lisensen kunne ikkje aktiverast."
+    },
     "edit_draft": "Rediger",
     "copy_source": "Kopier til utklippstavla",
     "source_loading": "Lastar kjelda",

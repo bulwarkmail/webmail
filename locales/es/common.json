@@ -700,6 +700,22 @@
       "forwarded_on": "Reenviaste este mensaje el {date}.",
       "forwarded": "Reenviaste este mensaje."
     },
+    "license_activation": {
+      "label": "Licencia de Bulwark",
+      "prompt": "Archivo de licencia de Bulwark adjunto.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Reemplaza la licencia instalada actualmente en este servidor.",
+      "activate": "Activar licencia",
+      "replace": "Reemplazar licencia",
+      "activated": "Licencia de Bulwark activada en este servidor.",
+      "already_active": "Esta licencia de Bulwark está activa en este servidor.",
+      "newer_active": "Ya hay una versión más reciente de esta licencia de Bulwark activa en este servidor.",
+      "sign_in_prompt": "Archivo de licencia de Bulwark adjunto. Inicie sesión en el panel de administración para activarla en este servidor.",
+      "open_admin": "Abrir configuración de licencia",
+      "sign_in_admin": "Iniciar sesión en Administración",
+      "read_failed": "No se pudo leer el archivo de licencia.",
+      "activate_failed": "No se pudo activar la licencia."
+    },
     "edit_draft": "Editar",
     "copy_source": "Copiar al portapapeles",
     "source_loading": "Cargando el código fuente",

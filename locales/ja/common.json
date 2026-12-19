@@ -700,6 +700,22 @@
       "forwarded_on": "{date} にこのメッセージを転送しました。",
       "forwarded": "このメッセージを転送しました。"
     },
+    "license_activation": {
+      "label": "Bulwark ライセンス",
+      "prompt": "Bulwark のライセンスファイルが添付されています。",
+      "details": "{customer} · {plan}",
+      "replaces_current": "このサーバーに現在インストールされているライセンスを置き換えます。",
+      "activate": "ライセンスを有効化",
+      "replace": "ライセンスを置き換え",
+      "activated": "このサーバーで Bulwark ライセンスを有効化しました。",
+      "already_active": "この Bulwark ライセンスはこのサーバーで有効です。",
+      "newer_active": "この Bulwark ライセンスの新しいバージョンがこのサーバーですでに有効です。",
+      "sign_in_prompt": "Bulwark のライセンスファイルが添付されています。このサーバーで有効化するには管理パネルにサインインしてください。",
+      "open_admin": "ライセンス設定を開く",
+      "sign_in_admin": "管理画面にサインイン",
+      "read_failed": "ライセンスファイルを読み込めませんでした。",
+      "activate_failed": "ライセンスを有効化できませんでした。"
+    },
     "edit_draft": "編集",
     "copy_source": "クリップボードにコピー",
     "source_loading": "ソースを読み込んでいます",

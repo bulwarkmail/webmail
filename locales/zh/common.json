@@ -700,6 +700,22 @@
       "forwarded_on": "您已于 {date} 转发此邮件。",
       "forwarded": "您已转发此邮件。"
     },
+    "license_activation": {
+      "label": "Bulwark 许可证",
+      "prompt": "已附加 Bulwark 许可证文件。",
+      "details": "{customer} · {plan}",
+      "replaces_current": "将替换当前安装在此服务器上的许可证。",
+      "activate": "激活许可证",
+      "replace": "替换许可证",
+      "activated": "已在此服务器上激活 Bulwark 许可证。",
+      "already_active": "此 Bulwark 许可证已在此服务器上激活。",
+      "newer_active": "此 Bulwark 许可证的更新版本已在此服务器上激活。",
+      "sign_in_prompt": "已附加 Bulwark 许可证文件。请登录管理面板以在此服务器上激活。",
+      "open_admin": "打开许可证设置",
+      "sign_in_admin": "登录管理面板",
+      "read_failed": "无法读取许可证文件。",
+      "activate_failed": "无法激活许可证。"
+    },
     "edit_draft": "编辑",
     "copy_source": "复制到剪贴板",
     "source_loading": "正在加载源代码",

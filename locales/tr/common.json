@@ -700,6 +700,22 @@
       "forwarded_on": "Bu iletiyi {date} tarihinde ilettiniz.",
       "forwarded": "Bu iletiyi ilettiniz."
     },
+    "license_activation": {
+      "label": "Bulwark lisansı",
+      "prompt": "Bulwark lisans dosyası ekli.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Bu sunucuda şu anda yüklü olan lisansın yerini alır.",
+      "activate": "Lisansı etkinleştir",
+      "replace": "Lisansı değiştir",
+      "activated": "Bulwark lisansı bu sunucuda etkinleştirildi.",
+      "already_active": "Bu Bulwark lisansı bu sunucuda etkin.",
+      "newer_active": "Bu Bulwark lisansının daha yeni bir sürümü bu sunucuda zaten etkin.",
+      "sign_in_prompt": "Bulwark lisans dosyası ekli. Bu sunucuda etkinleştirmek için yönetici panelinde oturum açın.",
+      "open_admin": "Lisans ayarlarını aç",
+      "sign_in_admin": "Yönetici panelinde oturum aç",
+      "read_failed": "Lisans dosyası okunamadı.",
+      "activate_failed": "Lisans etkinleştirilemedi."
+    },
     "edit_draft": "Düzenle",
     "copy_source": "Panoya kopyala",
     "source_loading": "Kaynak yükleniyor",

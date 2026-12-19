@@ -700,6 +700,22 @@
       "forwarded_on": "您已於 {date} 轉寄此郵件。",
       "forwarded": "您已轉寄此郵件。"
     },
+    "license_activation": {
+      "label": "Bulwark 授權",
+      "prompt": "已附加 Bulwark 授權檔案。",
+      "details": "{customer} · {plan}",
+      "replaces_current": "將會取代目前安裝在此伺服器上的授權。",
+      "activate": "啟用授權",
+      "replace": "取代授權",
+      "activated": "已在此伺服器上啟用 Bulwark 授權。",
+      "already_active": "此 Bulwark 授權已在此伺服器上啟用。",
+      "newer_active": "此 Bulwark 授權的較新版本已在此伺服器上啟用。",
+      "sign_in_prompt": "已附加 Bulwark 授權檔案。請登入管理面板以在此伺服器上啟用。",
+      "open_admin": "開啟授權設定",
+      "sign_in_admin": "登入管理面板",
+      "read_failed": "無法讀取授權檔案。",
+      "activate_failed": "無法啟用授權。"
+    },
     "edit_draft": "編輯",
     "copy_source": "複製到剪貼簿",
     "source_loading": "正在載入原始碼",

@@ -700,6 +700,22 @@
       "forwarded_on": "You forwarded this message on {date}.",
       "forwarded": "You forwarded this message."
     },
+    "license_activation": {
+      "label": "Bulwark licence",
+      "prompt": "Bulwark licence file attached.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Replaces the licence currently installed on this server.",
+      "activate": "Activate licence",
+      "replace": "Replace licence",
+      "activated": "Bulwark licence activated on this server.",
+      "already_active": "This Bulwark licence is active on this server.",
+      "newer_active": "A newer version of this Bulwark licence is already active on this server.",
+      "sign_in_prompt": "Bulwark licence file attached. Sign in to the admin panel to activate it on this server.",
+      "open_admin": "Open Licence settings",
+      "sign_in_admin": "Sign in to Admin",
+      "read_failed": "The licence file could not be read.",
+      "activate_failed": "The licence could not be activated."
+    },
     "edit_draft": "Edit",
     "copy_source": "Copy to clipboard",
     "source_loading": "Loading the source",

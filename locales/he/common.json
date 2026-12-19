@@ -626,6 +626,22 @@
       "forwarded_on": "העברת הודעה זו ב-{date}.",
       "forwarded": "העברת הודעה זו."
     },
+    "license_activation": {
+      "label": "רישיון Bulwark",
+      "prompt": "קובץ רישיון Bulwark מצורף.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "מחליף את הרישיון המותקן כעת בשרת זה.",
+      "activate": "הפעלת רישיון",
+      "replace": "החלפת רישיון",
+      "activated": "רישיון Bulwark הופעל בשרת זה.",
+      "already_active": "רישיון Bulwark זה פעיל בשרת זה.",
+      "newer_active": "גרסה חדשה יותר של רישיון Bulwark זה כבר פעילה בשרת זה.",
+      "sign_in_prompt": "קובץ רישיון Bulwark מצורף. היכנסו ללוח הניהול כדי להפעיל אותו בשרת זה.",
+      "open_admin": "פתיחת הגדרות הרישיון",
+      "sign_in_admin": "כניסה לניהול",
+      "read_failed": "לא ניתן לקרוא את קובץ הרישיון.",
+      "activate_failed": "לא ניתן להפעיל את הרישיון."
+    },
     "edit_draft": "ערוך",
     "copy_source": "העתק ללוח",
     "source_loading": "טוען את המקור",

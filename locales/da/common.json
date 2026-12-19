@@ -700,6 +700,22 @@
       "forwarded_on": "Du videresendte denne besked {date}.",
       "forwarded": "Du har videresendt denne besked."
     },
+    "license_activation": {
+      "label": "Bulwark-licens",
+      "prompt": "Bulwark-licensfil vedhæftet.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Erstatter den licens, der i øjeblikket er installeret på denne server.",
+      "activate": "Aktivér licens",
+      "replace": "Erstat licens",
+      "activated": "Bulwark-licens aktiveret på denne server.",
+      "already_active": "Denne Bulwark-licens er aktiv på denne server.",
+      "newer_active": "En nyere version af denne Bulwark-licens er allerede aktiv på denne server.",
+      "sign_in_prompt": "Bulwark-licensfil vedhæftet. Log ind i administrationspanelet for at aktivere den på denne server.",
+      "open_admin": "Åbn licensindstillinger",
+      "sign_in_admin": "Log ind i administrationen",
+      "read_failed": "Licensfilen kunne ikke læses.",
+      "activate_failed": "Licensen kunne ikke aktiveres."
+    },
     "edit_draft": "Redigér",
     "copy_source": "Kopier til udklipsholder",
     "source_loading": "Indlæser kilden",

@@ -700,6 +700,22 @@
       "forwarded_on": "لقد أعدت توجيه هذه الرسالة في {date}.",
       "forwarded": "لقد أعدت توجيه هذه الرسالة."
     },
+    "license_activation": {
+      "label": "ترخيص Bulwark",
+      "prompt": "ملف ترخيص Bulwark مرفق.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "يستبدل الترخيص المثبت حاليًا على هذا الخادم.",
+      "activate": "تفعيل الترخيص",
+      "replace": "استبدال الترخيص",
+      "activated": "تم تفعيل ترخيص Bulwark على هذا الخادم.",
+      "already_active": "ترخيص Bulwark هذا مفعّل على هذا الخادم.",
+      "newer_active": "يتوفر إصدار أحدث من ترخيص Bulwark هذا مفعّل بالفعل على هذا الخادم.",
+      "sign_in_prompt": "ملف ترخيص Bulwark مرفق. سجّل الدخول إلى لوحة الإدارة لتفعيله على هذا الخادم.",
+      "open_admin": "فتح إعدادات الترخيص",
+      "sign_in_admin": "تسجيل الدخول إلى الإدارة",
+      "read_failed": "تعذرت قراءة ملف الترخيص.",
+      "activate_failed": "تعذر تفعيل الترخيص."
+    },
     "edit_draft": "تعديل",
     "copy_source": "نسخ إلى الحافظة",
     "source_loading": "جارٍ تحميل المصدر",

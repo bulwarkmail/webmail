@@ -700,6 +700,22 @@
       "forwarded_on": "To sporočilo ste posredovali {date}.",
       "forwarded": "To sporočilo ste posredovali."
     },
+    "license_activation": {
+      "label": "Licenca Bulwark",
+      "prompt": "Priložena je datoteka licence Bulwark.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Nadomesti licenco, ki je trenutno nameščena na tem strežniku.",
+      "activate": "Aktiviraj licenco",
+      "replace": "Nadomesti licenco",
+      "activated": "Licenca Bulwark je aktivirana na tem strežniku.",
+      "already_active": "Ta licenca Bulwark je aktivna na tem strežniku.",
+      "newer_active": "Novejša različica te licence Bulwark je na tem strežniku že aktivna.",
+      "sign_in_prompt": "Priložena je datoteka licence Bulwark. Prijavite se v skrbniško ploščo, da jo aktivirate na tem strežniku.",
+      "open_admin": "Odpri nastavitve licence",
+      "sign_in_admin": "Prijava v skrbništvo",
+      "read_failed": "Datoteke licence ni bilo mogoče prebrati.",
+      "activate_failed": "Licence ni bilo mogoče aktivirati."
+    },
     "edit_draft": "Uredi",
     "copy_source": "Kopiraj v odložišče",
     "source_loading": "Nalaganje izvorne kode",

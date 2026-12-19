@@ -700,6 +700,22 @@
       "forwarded_on": "Ați redirecționat acest mesaj pe {date}.",
       "forwarded": "Ați redirecționat acest mesaj."
     },
+    "license_activation": {
+      "label": "Licență Bulwark",
+      "prompt": "Fișier de licență Bulwark atașat.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Înlocuiește licența instalată în prezent pe acest server.",
+      "activate": "Activează licența",
+      "replace": "Înlocuiește licența",
+      "activated": "Licența Bulwark a fost activată pe acest server.",
+      "already_active": "Această licență Bulwark este activă pe acest server.",
+      "newer_active": "O versiune mai nouă a acestei licențe Bulwark este deja activă pe acest server.",
+      "sign_in_prompt": "Fișier de licență Bulwark atașat. Conectați-vă în panoul de administrare pentru a o activa pe acest server.",
+      "open_admin": "Deschide setările licenței",
+      "sign_in_admin": "Conectare la administrare",
+      "read_failed": "Fișierul de licență nu a putut fi citit.",
+      "activate_failed": "Licența nu a putut fi activată."
+    },
     "edit_draft": "Editare",
     "copy_source": "Copiați în clipboard",
     "source_loading": "Se încarcă sursa",

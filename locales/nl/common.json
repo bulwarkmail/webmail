@@ -700,6 +700,22 @@
       "forwarded_on": "Je hebt dit bericht doorgestuurd op {date}.",
       "forwarded": "Je hebt dit bericht doorgestuurd."
     },
+    "license_activation": {
+      "label": "Bulwark-licentie",
+      "prompt": "Bulwark-licentiebestand bijgevoegd.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Vervangt de licentie die momenteel op deze server is geïnstalleerd.",
+      "activate": "Licentie activeren",
+      "replace": "Licentie vervangen",
+      "activated": "Bulwark-licentie geactiveerd op deze server.",
+      "already_active": "Deze Bulwark-licentie is actief op deze server.",
+      "newer_active": "Een nieuwere versie van deze Bulwark-licentie is al actief op deze server.",
+      "sign_in_prompt": "Bulwark-licentiebestand bijgevoegd. Meld u aan bij het beheerderspaneel om deze op deze server te activeren.",
+      "open_admin": "Licentie-instellingen openen",
+      "sign_in_admin": "Aanmelden bij Beheer",
+      "read_failed": "Het licentiebestand kon niet worden gelezen.",
+      "activate_failed": "De licentie kon niet worden geactiveerd."
+    },
     "edit_draft": "Bewerken",
     "copy_source": "Kopiëren naar klembord",
     "source_loading": "Bron laden",

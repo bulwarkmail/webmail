@@ -700,6 +700,22 @@
       "forwarded_on": "Jūs pārsūtījāt šo vēstuli {date}.",
       "forwarded": "Jūs pārsūtījāt šo vēstuli."
     },
+    "license_activation": {
+      "label": "Bulwark licence",
+      "prompt": "Pievienots Bulwark licences fails.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Aizstāj šajā serverī pašlaik instalēto licenci.",
+      "activate": "Aktivizēt licenci",
+      "replace": "Aizstāt licenci",
+      "activated": "Bulwark licence šajā serverī ir aktivizēta.",
+      "already_active": "Šī Bulwark licence šajā serverī ir aktīva.",
+      "newer_active": "Šajā serverī jau ir aktīva jaunāka šīs Bulwark licences versija.",
+      "sign_in_prompt": "Pievienots Bulwark licences fails. Pierakstieties administratora panelī, lai to aktivizētu šajā serverī.",
+      "open_admin": "Atvērt licences iestatījumus",
+      "sign_in_admin": "Pierakstīties administrēšanā",
+      "read_failed": "Licences failu neizdevās nolasīt.",
+      "activate_failed": "Licenci neizdevās aktivizēt."
+    },
     "edit_draft": "Rediģēt",
     "copy_source": "Kopēt starpliktuvē",
     "source_loading": "Ielādē avotu",

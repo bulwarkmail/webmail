@@ -700,6 +700,22 @@
       "forwarded_on": "Edastasid selle kirja {date}.",
       "forwarded": "Edastasid selle kirja."
     },
+    "license_activation": {
+      "label": "Bulwarki litsents",
+      "prompt": "Bulwarki litsentsifail on lisatud.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Asendab praegu sellesse serverisse installitud litsentsi.",
+      "activate": "Aktiveeri litsents",
+      "replace": "Asenda litsents",
+      "activated": "Bulwarki litsents aktiveeriti selles serveris.",
+      "already_active": "See Bulwarki litsents on selles serveris aktiivne.",
+      "newer_active": "Selle Bulwarki litsentsi uuem versioon on selles serveris juba aktiivne.",
+      "sign_in_prompt": "Bulwarki litsentsifail on lisatud. Logige halduspaneeli sisse, et see selles serveris aktiveerida.",
+      "open_admin": "Ava litsentsi seaded",
+      "sign_in_admin": "Logi haldusesse sisse",
+      "read_failed": "Litsentsifaili ei saanud lugeda.",
+      "activate_failed": "Litsentsi ei saanud aktiveerida."
+    },
     "edit_draft": "Muuda",
     "copy_source": "Kopeeri lõikelauale",
     "source_loading": "Lähteteksti laadimine",

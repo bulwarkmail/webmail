@@ -700,6 +700,22 @@
       "forwarded_on": "Bạn đã chuyển tiếp thư này vào {date}.",
       "forwarded": "Bạn đã chuyển tiếp thư này."
     },
+    "license_activation": {
+      "label": "Giấy phép Bulwark",
+      "prompt": "Đã đính kèm tệp giấy phép Bulwark.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Thay thế giấy phép hiện đang được cài đặt trên máy chủ này.",
+      "activate": "Kích hoạt giấy phép",
+      "replace": "Thay thế giấy phép",
+      "activated": "Đã kích hoạt giấy phép Bulwark trên máy chủ này.",
+      "already_active": "Giấy phép Bulwark này đang hoạt động trên máy chủ này.",
+      "newer_active": "Một phiên bản mới hơn của giấy phép Bulwark này đã hoạt động trên máy chủ này.",
+      "sign_in_prompt": "Đã đính kèm tệp giấy phép Bulwark. Hãy đăng nhập vào trang quản trị để kích hoạt trên máy chủ này.",
+      "open_admin": "Mở cài đặt giấy phép",
+      "sign_in_admin": "Đăng nhập trang quản trị",
+      "read_failed": "Không thể đọc tệp giấy phép.",
+      "activate_failed": "Không thể kích hoạt giấy phép."
+    },
     "edit_draft": "Chỉnh sửa",
     "copy_source": "Sao chép vào bảng nhớ tạm",
     "source_loading": "Đang tải nguồn",

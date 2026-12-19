@@ -700,6 +700,22 @@
       "forwarded_on": "Du vidarebefordrade det här meddelandet {date}.",
       "forwarded": "Du har vidarebefordrat det här meddelandet."
     },
+    "license_activation": {
+      "label": "Bulwark-licens",
+      "prompt": "Bulwark-licensfil bifogad.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Ersätter licensen som för närvarande är installerad på den här servern.",
+      "activate": "Aktivera licens",
+      "replace": "Ersätt licens",
+      "activated": "Bulwark-licens aktiverad på den här servern.",
+      "already_active": "Den här Bulwark-licensen är aktiv på den här servern.",
+      "newer_active": "En nyare version av den här Bulwark-licensen är redan aktiv på den här servern.",
+      "sign_in_prompt": "Bulwark-licensfil bifogad. Logga in i adminpanelen för att aktivera den på den här servern.",
+      "open_admin": "Öppna licensinställningar",
+      "sign_in_admin": "Logga in som administratör",
+      "read_failed": "Licensfilen kunde inte läsas.",
+      "activate_failed": "Licensen kunde inte aktiveras."
+    },
     "edit_draft": "Redigera",
     "copy_source": "Kopiera till urklipp",
     "source_loading": "Läser in källan",

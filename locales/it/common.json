@@ -700,6 +700,22 @@
       "forwarded_on": "Hai inoltrato questo messaggio il {date}.",
       "forwarded": "Hai inoltrato questo messaggio."
     },
+    "license_activation": {
+      "label": "Licenza Bulwark",
+      "prompt": "File di licenza Bulwark allegato.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Sostituisce la licenza attualmente installata su questo server.",
+      "activate": "Attiva licenza",
+      "replace": "Sostituisci licenza",
+      "activated": "Licenza Bulwark attivata su questo server.",
+      "already_active": "Questa licenza Bulwark è attiva su questo server.",
+      "newer_active": "Su questo server è già attiva una versione più recente di questa licenza Bulwark.",
+      "sign_in_prompt": "File di licenza Bulwark allegato. Accedi al pannello di amministrazione per attivarla su questo server.",
+      "open_admin": "Apri impostazioni licenza",
+      "sign_in_admin": "Accedi ad Amministrazione",
+      "read_failed": "Impossibile leggere il file di licenza.",
+      "activate_failed": "Impossibile attivare la licenza."
+    },
     "edit_draft": "Modifica",
     "copy_source": "Copia negli appunti",
     "source_loading": "Caricamento del sorgente",

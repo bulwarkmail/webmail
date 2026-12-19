@@ -700,6 +700,22 @@
       "forwarded_on": "Túto správu ste preposlali {date}.",
       "forwarded": "Túto správu ste preposlali."
     },
+    "license_activation": {
+      "label": "Licencia Bulwark",
+      "prompt": "Priložený súbor licencie Bulwark.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Nahradí licenciu aktuálne nainštalovanú na tomto serveri.",
+      "activate": "Aktivovať licenciu",
+      "replace": "Nahradiť licenciu",
+      "activated": "Licencia Bulwark bola na tomto serveri aktivovaná.",
+      "already_active": "Táto licencia Bulwark je na tomto serveri aktívna.",
+      "newer_active": "Na tomto serveri je už aktívna novšia verzia tejto licencie Bulwark.",
+      "sign_in_prompt": "Priložený súbor licencie Bulwark. Prihláste sa do administračného panela, aby ste ju na tomto serveri aktivovali.",
+      "open_admin": "Otvoriť nastavenia licencie",
+      "sign_in_admin": "Prihlásiť sa do administrácie",
+      "read_failed": "Súbor licencie sa nepodarilo prečítať.",
+      "activate_failed": "Licenciu sa nepodarilo aktivovať."
+    },
     "edit_draft": "Upraviť",
     "copy_source": "Kopírovať do schránky",
     "source_loading": "Načítava sa zdroj",
