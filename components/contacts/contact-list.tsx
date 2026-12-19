@@ -19,6 +19,7 @@ import { cn } from "@/lib/cn";
 import type { AnniversaryDate, ContactAddress, ContactCard } from "@/lib/jmap/types";
 import { getContactDisplayName, getContactSortName, hasContactPhoto } from "@/stores/contact-store";
 import { useSettingsStore } from "@/stores/settings-store";
+import { usePolicyStore } from "@/stores/policy-store";
 import { isAppShortcutBlocked, shortcutKey } from "@/lib/keyboard";
 import { isSingleKeyShortcutOff } from "@/lib/single-key-shortcuts";
 import { useDesktopCommands } from "@/lib/desktop/commands";
@@ -91,13 +92,14 @@ function getAnniversaryMonth(date: AnniversaryDate): number | null {
   return null;
 }
 
-function ToggleChip({ icon, label, value, onClick }: { icon: React.ReactNode; label: string; value: TriState; onClick: () => void }) {
+function ToggleChip({ icon, label, value, onClick, disabled }: { icon: React.ReactNode; label: string; value: TriState; onClick: () => void; disabled?: boolean }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       className={cn(
-        "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs transition-colors border",
+        "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs transition-colors border disabled:pointer-events-none disabled:opacity-50",
         value === true && "bg-primary/10 border-primary/30 text-primary",
         value === false && "bg-muted border-border text-muted-foreground line-through",
         value === null && "bg-background border-border text-muted-foreground hover:text-foreground hover:border-muted-foreground",
@@ -199,6 +201,9 @@ export function ContactList({
   const density = useSettingsStore((state) => state.density);
   const groupByLetter = useSettingsStore((state) => state.groupContactsByLetter);
   const sortByLastName = useSettingsStore((state) => state.sortContactsByLastName);
+  // The same setting as on /settings/contacts, so the admin's lock or hide holds here too.
+  const sortLocked = usePolicyStore((state) => state.isSettingLocked("sortContactsByLastName"));
+  const sortHidden = usePolicyStore((state) => state.isSettingHidden("sortContactsByLastName"));
   const updateSetting = useSettingsStore((state) => state.updateSetting);
   const { contextMenu, openContextMenu, openContextMenuFrom, closeContextMenu, menuRef } = useContextMenu<ContactCard>();
   // Opened by a long-press: the menu also offers Select, as touch has no Ctrl+click.
@@ -560,6 +565,7 @@ export function ContactList({
             </div>
 
             {/* Sort order (persisted setting, also on /settings/contacts) */}
+            {!sortHidden && (
             <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-border/50">
               <span className="text-xs text-muted-foreground inline-flex items-center gap-1">
                 <ArrowUpDown className="w-3.5 h-3.5" />
@@ -570,14 +576,17 @@ export function ContactList({
                 label={t("filters.sort_first_name")}
                 value={sortByLastName ? null : true}
                 onClick={() => updateSetting("sortContactsByLastName", false)}
+                disabled={sortLocked}
               />
               <ToggleChip
                 icon={null}
                 label={t("filters.sort_last_name")}
                 value={sortByLastName ? true : null}
                 onClick={() => updateSetting("sortContactsByLastName", true)}
+                disabled={sortLocked}
               />
             </div>
+            )}
           </div>
         </div>
       )}

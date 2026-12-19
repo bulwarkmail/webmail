@@ -73,6 +73,8 @@ export function MessageListOrderSettings() {
   const reorder = useListReorder(messageListOrder.length, (from, to) => apply(moveItem(messageListOrder, from, to)));
   if (isSettingHidden('messageListOrder')) return null;
   const locked = isSettingLocked('messageListOrder');
+  // The scope can be fixed on its own, and goes with the order when that is.
+  const scopeLocked = locked || isSettingLocked('messageListOrderScope');
 
   const apply = (next: SortLevel[]) => {
     updateSetting('messageListOrder', sanitizeSortLevels(next));
@@ -262,17 +264,19 @@ export function MessageListOrderSettings() {
         </p>
       )}
 
-      <SettingItem label={t('scope.label')} description={t('scope.description')} locked={locked}>
+      {!isSettingHidden('messageListOrderScope') && (
+      <SettingItem label={t('scope.label')} description={t('scope.description')} locked={scopeLocked}>
         <ToggleSwitch
           checked={messageListOrderScope === 'all'}
           onChange={(checked) => {
             updateSetting('messageListOrderScope', checked ? 'all' : 'inbox');
             refetchCurrentList();
           }}
-          disabled={locked}
+          disabled={scopeLocked}
           testId="message-list-order-scope"
         />
       </SettingItem>
+      )}
     </>
   );
 }

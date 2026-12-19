@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useSettingsStore } from '@/stores/settings-store';
+import { usePolicyStore } from '@/stores/policy-store';
 import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
 import { LanguageSettings } from './language-settings';
 import { ProtocolHandlerSettings } from './protocol-handler-settings';
@@ -22,6 +23,7 @@ import { IS_LITE } from '@/lib/lite';
 export function GeneralSettings({ supportsCalendar }: { supportsCalendar: boolean }) {
   const tTour = useTranslations('tour');
   const { showOnboardingOnNewDevices, updateSetting } = useSettingsStore();
+  const { isSettingLocked, isSettingHidden } = usePolicyStore();
   const { startTour, resetTourCompletion } = useTour();
 
   return (
@@ -43,12 +45,14 @@ export function GeneralSettings({ supportsCalendar }: { supportsCalendar: boolea
           </Button>
         </SettingItem>
 
-        <SettingItem label={tTour('show_on_new_devices_title')} description={tTour('show_on_new_devices_desc')} advanced>
+        {!isSettingHidden('showOnboardingOnNewDevices') && (
+        <SettingItem label={tTour('show_on_new_devices_title')} description={tTour('show_on_new_devices_desc')} locked={isSettingLocked('showOnboardingOnNewDevices')} advanced>
           <ToggleSwitch
             checked={showOnboardingOnNewDevices}
             onChange={(checked) => updateSetting('showOnboardingOnNewDevices', checked)}
           />
         </SettingItem>
+        )}
       </SettingsSection>
     </div>
   );

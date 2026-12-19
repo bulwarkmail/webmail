@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { usePolicyStore } from "@/stores/policy-store";
 
 /** Something the composer asks about before a message goes out. */
 export type SendWarning =
@@ -26,8 +27,11 @@ interface SendWarningsDialogProps {
   scheduling?: boolean;
 }
 
-/** The warnings that can be switched off in Settings (subject and placeholders). */
-const HAS_SETTING = new Set<SendWarning["kind"]>(["subject", "placeholders"]);
+/** The warnings that can be switched off in Settings, and the setting that does it. */
+const SETTING_FOR: Partial<Record<SendWarning["kind"], string>> = {
+  subject: "emptySubjectWarningEnabled",
+  placeholders: "placeholderWarningEnabled",
+};
 
 /**
  * One question before sending, whatever it found: a single warning keeps its
@@ -48,6 +52,9 @@ export function SendWarningsDialog({ warnings, onBack, onSendAnyway, scheduling 
 
   const items = warnings ?? [];
   const single = items.length === 1 ? items[0] : null;
+  // No box when the admin locked or hid the setting it would switch off.
+  const setting = single ? SETTING_FOR[single.kind] : undefined;
+  const offerDontAsk = usePolicyStore((s) => !!setting && !s.isSettingLocked(setting) && !s.isSettingHidden(setting));
 
   const placeholderChips = (matches: string[]) => (
     <ul className="mt-3 flex flex-wrap items-center gap-1.5" aria-label={t("placeholder_warning.found")}>
@@ -137,12 +144,12 @@ export function SendWarningsDialog({ warnings, onBack, onSendAnyway, scheduling 
       footer={
         <>
           <Button variant="outline" onClick={onBack}>{backLabel}</Button>
-          <Button data-testid={single?.kind === "proofreading" ? "proofreading-send-anyway" : "send-warnings-send"} onClick={() => onSendAnyway(dontAskAgain)}>{sendLabel}</Button>
+          <Button data-testid={single?.kind === "proofreading" ? "proofreading-send-anyway" : "send-warnings-send"} onClick={() => onSendAnyway(dontAskAgain && offerDontAsk)}>{sendLabel}</Button>
         </>
       }
     >
       {body}
-      {single && HAS_SETTING.has(single.kind) && (
+      {single && offerDontAsk && (
         <label className="mt-4 flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
           <input
             type="checkbox"

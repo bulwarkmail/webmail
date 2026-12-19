@@ -77,6 +77,9 @@ export function CalendarSettings() {
     updateSetting('calendarDayStartHour', hour);
     if (calendarDayEndHour <= hour) updateSetting('calendarDayEndHour', hour + 1);
   };
+  // One row sets both hours: a lock or hide on either holds the whole row.
+  const visibleHoursLocked = isSettingLocked('calendarDayStartHour') || isSettingLocked('calendarDayEndHour');
+  const visibleHoursHidden = isSettingHidden('calendarDayStartHour') || isSettingHidden('calendarDayEndHour');
 
   // Working days in the order the user's week runs.
   const weekOrder = Array.from({ length: 7 }, (_, i) => (firstDayOfWeek + i) % 7);
@@ -108,9 +111,11 @@ export function CalendarSettings() {
         />
       </SettingItem>
 
+      {!isSettingHidden('defaultEventLength') && (
       <SettingItem
         label={t('default_event_length')}
         description={t('default_event_length_desc')}
+        locked={isSettingLocked('defaultEventLength')}
       >
         <Select
           value={String(defaultEventLength)}
@@ -121,6 +126,7 @@ export function CalendarSettings() {
           }))}
         />
       </SettingItem>
+      )}
 
       {client && participantIdentities.length > 1 && (
         <SettingItem
@@ -143,39 +149,50 @@ export function CalendarSettings() {
       )}
 
       {/* Not a notification: whether .ics attachments get calendar actions. Was under Notifications. */}
+      {!isSettingHidden('calendarInvitationParsingEnabled') && (
       <SettingItem
         label={t('invitation_parsing')}
         description={t('invitation_parsing_desc')}
+        locked={isSettingLocked('calendarInvitationParsingEnabled')}
       >
         <ToggleSwitch
           checked={calendarInvitationParsingEnabled}
           onChange={(checked) => updateSetting('calendarInvitationParsingEnabled', checked)}
         />
       </SettingItem>
+      )}
 
+      {!isSettingHidden('showTimeInMonthView') && (
       <SettingItem
         label={t('show_time_in_month_view')}
         description={t('show_time_in_month_view_desc')}
+        locked={isSettingLocked('showTimeInMonthView')}
       >
         <ToggleSwitch
           checked={showTimeInMonthView}
           onChange={(checked) => updateSetting('showTimeInMonthView', checked)}
         />
       </SettingItem>
+      )}
 
+      {!isSettingHidden('calendarTintedEvents') && (
       <SettingItem
         label={t('tinted_events')}
         description={t('tinted_events_desc')}
+        locked={isSettingLocked('calendarTintedEvents')}
       >
         <ToggleSwitch
           checked={calendarTintedEvents}
           onChange={(checked) => updateSetting('calendarTintedEvents', checked)}
         />
       </SettingItem>
+      )}
 
+      {!isSettingHidden('calendarMonthTimedEvents') && (
       <SettingItem
         label={t('month_timed_events')}
         description={t('month_timed_events_desc')}
+        locked={isSettingLocked('calendarMonthTimedEvents')}
       >
         <Select
           value={calendarMonthTimedEvents}
@@ -187,29 +204,36 @@ export function CalendarSettings() {
           ]}
         />
       </SettingItem>
+      )}
 
+      {!isSettingHidden('showWeekNumbers') && (
       <SettingItem
         label={t('show_week_numbers')}
         description={t('show_week_numbers_desc')}
+        locked={isSettingLocked('showWeekNumbers')}
       >
         <ToggleSwitch
           checked={showWeekNumbers}
           onChange={(checked) => updateSetting('showWeekNumbers', checked)}
         />
       </SettingItem>
+      )}
 
+      {!isSettingHidden('calendarLimitHours') && (
       <SettingItem
         label={t('limit_hours')}
         description={t('limit_hours_desc')}
+        locked={isSettingLocked('calendarLimitHours')}
       >
         <ToggleSwitch
           checked={calendarLimitHours}
           onChange={(checked) => updateSetting('calendarLimitHours', checked)}
         />
       </SettingItem>
+      )}
 
-      {calendarLimitHours && (
-        <SettingItem label={t('visible_hours')}>
+      {calendarLimitHours && !visibleHoursHidden && (
+        <SettingItem label={t('visible_hours')} locked={visibleHoursLocked}>
           <div className="flex items-center gap-2">
             <Select
               value={String(calendarDayStartHour)}
@@ -228,18 +252,21 @@ export function CalendarSettings() {
         </SettingItem>
       )}
 
+      {!isSettingHidden('calendarHideNonWorkingDays') && (
       <SettingItem
         label={t('hide_non_working_days')}
         description={t('hide_non_working_days_desc')}
+        locked={isSettingLocked('calendarHideNonWorkingDays')}
       >
         <ToggleSwitch
           checked={calendarHideNonWorkingDays}
           onChange={(checked) => updateSetting('calendarHideNonWorkingDays', checked)}
         />
       </SettingItem>
+      )}
 
-      {calendarHideNonWorkingDays && (
-        <SettingItem label={t('working_days')}>
+      {calendarHideNonWorkingDays && !isSettingHidden('calendarWorkingDays') && (
+        <SettingItem label={t('working_days')} locked={isSettingLocked('calendarWorkingDays')}>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('working_days')}>
             {weekOrder.map((day) => {
               const selected = workingDays.includes(day);
@@ -266,19 +293,24 @@ export function CalendarSettings() {
         </SettingItem>
       )}
 
+      {!isSettingHidden('calendarFreeScroll') && (
       <SettingItem
         label={t('calendar_free_scroll')}
         description={t('calendar_free_scroll_desc')}
+        locked={isSettingLocked('calendarFreeScroll')}
       >
         <ToggleSwitch
           checked={calendarFreeScroll}
           onChange={(checked) => updateSetting('calendarFreeScroll', checked)}
         />
       </SettingItem>
+      )}
 
+      {!isSettingHidden('calendarHoverPreview') && (
       <SettingItem
         label={t('hover_preview')}
         description={t('hover_preview_desc')}
+        locked={isSettingLocked('calendarHoverPreview')}
       >
         <Select
           value={calendarHoverPreview}
@@ -292,6 +324,7 @@ export function CalendarSettings() {
           ]}
         />
       </SettingItem>
+      )}
 
       {offerMapsProvider && (
       <SettingItem
@@ -307,34 +340,41 @@ export function CalendarSettings() {
       </SettingItem>
       )}
 
+      {!isSettingHidden('showBirthdayCalendar') && (
       <SettingItem
         label={t('show_birthday_calendar')}
         description={t('show_birthday_calendar_desc')}
+        locked={isSettingLocked('showBirthdayCalendar')}
       >
         <ToggleSwitch
           checked={showBirthdayCalendar}
           onChange={(checked) => updateSetting('showBirthdayCalendar', checked)}
         />
       </SettingItem>
+      )}
 
       <FreeBusyShareSetting />
 
       {isFeatureEnabled('calendarTasksEnabled') && (
       <>
+      {!isSettingHidden('enableCalendarTasks') && (
       <SettingItem
         label={t('enable_tasks')}
         description={t('enable_tasks_desc')}
+        locked={isSettingLocked('enableCalendarTasks')}
       >
         <ToggleSwitch
           checked={enableCalendarTasks}
           onChange={(checked) => updateSetting('enableCalendarTasks', checked)}
         />
       </SettingItem>
+      )}
 
-      {enableCalendarTasks && (
+      {enableCalendarTasks && !isSettingHidden('showTasksOnCalendar') && (
         <SettingItem
           label={t('show_tasks_on_calendar')}
           description={t('show_tasks_on_calendar_desc')}
+          locked={isSettingLocked('showTasksOnCalendar')}
         >
           <ToggleSwitch
             checked={showTasksOnCalendar}
@@ -343,10 +383,11 @@ export function CalendarSettings() {
         </SettingItem>
       )}
 
-      {enableCalendarTasks && (
+      {enableCalendarTasks && !isSettingHidden('showTasksApp') && (
         <SettingItem
           label={t('show_tasks_app')}
           description={t('show_tasks_app_desc')}
+          locked={isSettingLocked('showTasksApp')}
         >
           <ToggleSwitch
             checked={showTasksApp}

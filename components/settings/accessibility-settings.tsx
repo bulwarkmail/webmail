@@ -423,7 +423,8 @@ export function AccessibilitySettings() {
             options={readAloudVoiceOptions}
           />
         </SettingItem>
-        <SettingItem label={t('compose_font.label')} description={t('compose_font.description')}>
+        {!isSettingHidden('composeFontFamily') && (
+        <SettingItem label={t('compose_font.label')} description={t('compose_font.description')} locked={isSettingLocked('composeFontFamily')}>
           <Select
             value={settings.composeFontFamily}
             onChange={(value) => set('composeFontFamily', value)}
@@ -435,7 +436,9 @@ export function AccessibilitySettings() {
             ]}
           />
         </SettingItem>
-        <SettingItem label={t('compose_size.label')} description={t('compose_size.description')}>
+        )}
+        {!isSettingHidden('composeFontSize') && (
+        <SettingItem label={t('compose_size.label')} description={t('compose_size.description')} locked={isSettingLocked('composeFontSize')}>
           <Select
             value={settings.composeFontSize}
             onChange={(value) => set('composeFontSize', value)}
@@ -446,6 +449,7 @@ export function AccessibilitySettings() {
             ]}
           />
         </SettingItem>
+        )}
         <LinkRow label={tLinks('list.label')} description={tLinks('list.description')} button={tRoot('settings.tabs.message_list')} onClick={() => goToSettings('message_list', 'display')} />
         <LinkRow label={tLinks('reading.label')} description={tLinks('reading.description')} button={tRoot('settings.tabs.reading')} onClick={() => goToSettings('reading', 'opening')} />
       </SettingsSection>
@@ -461,8 +465,12 @@ export function AccessibilitySettings() {
         {!isSettingHidden('sendConfirmation') && (
           <ToggleRow label={t('confirm_send.label')} description={t('confirm_send.description')} setting="sendConfirmation" locked={isSettingLocked('sendConfirmation')} />
         )}
-        <ToggleRow label={t('confirm_delete.label')} description={t('confirm_delete.description')} setting="confirmDelete" />
-        <ToggleRow label={t('confirm_archive.label')} description={t('confirm_archive.description')} setting="confirmArchive" />
+        {!isSettingHidden('confirmDelete') && (
+          <ToggleRow label={t('confirm_delete.label')} description={t('confirm_delete.description')} setting="confirmDelete" locked={isSettingLocked('confirmDelete')} />
+        )}
+        {!isSettingHidden('confirmArchive') && (
+          <ToggleRow label={t('confirm_archive.label')} description={t('confirm_archive.description')} setting="confirmArchive" locked={isSettingLocked('confirmArchive')} />
+        )}
         <LinkRow label={t('send_warnings_link.label')} description={tLinks('send_warnings_description')} button={t('send_warnings_link.button')} onClick={() => goToSettings('composing', 'sending')} />
         <LinkRow label={tLinks('bulk_delete.label')} description={tLinks('bulk_delete.description')} button={tRoot('settings.tabs.message_list')} onClick={() => goToSettings('message_list', 'delete')} />
       </SettingsSection>
