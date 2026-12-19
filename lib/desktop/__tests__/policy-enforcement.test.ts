@@ -112,7 +112,10 @@ beforeEach(() => {
   vi.stubEnv('PLUGIN_SIGNING_PQ_KEY_FILE', '');
   vi.stubEnv('NEXT_PUBLIC_BULWARK_DESKTOP', '1');
   vi.resetModules();
-  registry.plugins = [{ id: 'kept', name: 'Kept', version: '1.0.0', enabled: true, frameOrigins: ['https://kept.example'] }, { id: 'other', name: 'Other', version: '1.0.0', enabled: true, frameOrigins: ['https://other.example'] }];
+  registry.plugins = [
+    { id: 'kept', name: 'Kept', version: '1.0.0', enabled: true, permissions: [], frameOrigins: ['https://kept.example'] },
+    { id: 'other', name: 'Other', version: '1.0.0', enabled: true, permissions: [], frameOrigins: ['https://other.example'] },
+  ];
   registry.saved = [];
   registry.decided = [];
   registry.updated = [];
