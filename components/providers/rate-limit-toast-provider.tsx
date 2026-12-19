@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { useConfig } from '@/hooks/use-config';
+import { setHookVetoNotifier } from '@/lib/plugin-hook-bus';
 import { productName } from '@/lib/product-name';
 import { toast } from '@/stores/toast-store';
 
@@ -12,6 +13,7 @@ type RateLimitBlockedDetail = {
 
 export function RateLimitToastProvider({ children }: { children: React.ReactNode }) {
   const tCommon = useTranslations('common');
+  const tNotifications = useTranslations('notifications');
   const appName = productName(useConfig().appName);
 
   useEffect(() => {
@@ -28,6 +30,13 @@ export function RateLimitToastProvider({ children }: { children: React.ReactNode
     window.addEventListener('bulwark:rate-limit-blocked', onRateLimitBlocked);
     return () => window.removeEventListener('bulwark:rate-limit-blocked', onRateLimitBlocked);
   }, [tCommon, appName]);
+
+  useEffect(() => {
+    setHookVetoNotifier(() => {
+      toast.info(tNotifications('plugin_stopped_action'));
+    });
+    return () => setHookVetoNotifier(null);
+  }, [tNotifications]);
 
   return <>{children}</>;
 }

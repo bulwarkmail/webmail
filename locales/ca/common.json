@@ -1617,6 +1617,7 @@
     "row_only_drafts": "{count, plural, one {Sense canvis: és un esborrany. Obre Esborranys per canviar-lo.} other {Sense canvis: són esborranys. Obre Esborranys per canviar-los.}}",
     "archive_own_copies": "{count, plural, one {No s'ha arxivat: l'has enviat tu i es queda a Enviats.} other {No s'han arxivat: els has enviat tu i es queden a Enviats.}}",
     "left_folder": "{count, plural, one {S'ha tret de {folder}. Es queda a l'altra carpeta.} other {S'han tret # de {folder}. Es queden a les altres carpetes.}}",
+    "plugin_stopped_action": "Un connector ha aturat aquesta acció.",
     "error_loading": "No s'han pogut carregar els correus",
     "new_email": "Correu nou",
     "new_email_from": "De {sender}",

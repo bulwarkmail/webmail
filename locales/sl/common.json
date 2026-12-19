@@ -1631,6 +1631,7 @@
     "row_only_drafts": "{count, plural, one {Ni spremenjeno: to je osnutek. Odprite Osnutke, da ga spremenite.} two {Ni spremenjeno: to sta osnutka. Odprite Osnutke, da ju spremenite.} few {Ni spremenjeno: to so osnutki. Odprite Osnutke, da jih spremenite.} other {Ni spremenjeno: to so osnutki. Odprite Osnutke, da jih spremenite.}}",
     "archive_own_copies": "{count, plural, one {Ni arhivirano: to sporočilo ste poslali vi, ostane v Poslanih.} two {Ni arhivirano: ti sporočili ste poslali vi, ostaneta v Poslanih.} few {Ni arhivirano: ta sporočila ste poslali vi, ostanejo v Poslanih.} other {Ni arhivirano: ta sporočila ste poslali vi, ostanejo v Poslanih.}}",
     "left_folder": "{count, plural, one {Odstranjeno iz {folder}. Ostane v drugi mapi.} two {# odstranjeni iz {folder}. Ostaneta v drugih mapah.} few {# odstranjena iz {folder}. Ostanejo v drugih mapah.} other {# odstranjenih iz {folder}. Ostanejo v drugih mapah.}}",
+    "plugin_stopped_action": "Vtičnik je ustavil to dejanje.",
     "error_loading": "Nalaganje sporočil ni uspelo",
     "new_email": "Novo sporočilo",
     "new_email_from": "Od {sender}",

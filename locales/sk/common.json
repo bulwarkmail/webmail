@@ -1617,6 +1617,7 @@
     "row_only_drafts": "{count, plural, one {Bez zmeny: je to koncept. Upravte ho v Konceptoch.} few {Bez zmeny: sú to koncepty. Upravte ich v Konceptoch.} other {Bez zmeny: sú to koncepty. Upravte ich v Konceptoch.}}",
     "archive_own_copies": "{count, plural, one {Nearchivované: túto správu ste odoslali vy, zostáva v Odoslaných.} few {Nearchivované: tieto správy ste odoslali vy, zostávajú v Odoslaných.} other {Nearchivované: tieto správy ste odoslali vy, zostávajú v Odoslaných.}}",
     "left_folder": "{count, plural, one {Odstránené z {folder}. Zostáva vo svojom druhom priečinku.} few {# odstránené z {folder}. Zostávajú vo svojich ďalších priečinkoch.} other {# odstránených z {folder}. Zostávajú vo svojich ďalších priečinkoch.}}",
+    "plugin_stopped_action": "Doplnok túto akciu zastavil.",
     "error_loading": "Načítanie e-mailov zlyhalo",
     "new_email": "Nový e-mail",
     "new_email_from": "Od {sender}",

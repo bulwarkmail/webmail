@@ -1617,6 +1617,7 @@
     "row_only_drafts": "{count, plural, one {لم يتغيّر شيء: هذه مسودة. افتح المسودات لتغييرها.} other {لم يتغيّر شيء: هذه مسودات. افتح المسودات لتغييرها.}}",
     "archive_own_copies": "{count, plural, one {لم تُؤرشف: أنت من أرسل هذه الرسالة، فتبقى في المرسلة.} other {لم تُؤرشف: أنت من أرسل هذه الرسائل، فتبقى في المرسلة.}}",
     "left_folder": "{count, plural, one {أُزيلت من {folder}. تبقى في مجلدها الآخر.} other {أُزيلت # من {folder}. تبقى في مجلداتها الأخرى.}}",
+    "plugin_stopped_action": "أوقفت إضافة هذا الإجراء.",
     "error_loading": "فشل تحميل الرسائل",
     "new_email": "رسالة جديدة",
     "new_email_from": "من {sender}",

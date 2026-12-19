@@ -1632,6 +1632,7 @@
     "row_only_drafts": "{count, plural, one {Inte ändrat: det här är ett utkast. Öppna Utkast för att ändra det.} other {Inte ändrade: det här är utkast. Öppna Utkast för att ändra dem.}}",
     "archive_own_copies": "{count, plural, one {Inte arkiverat: du skickade meddelandet själv, så det stannar i Skickat.} other {Inte arkiverade: du skickade meddelandena själv, så de stannar i Skickat.}}",
     "left_folder": "{count, plural, one {Borttaget från {folder}. Det stannar i sin andra mapp.} other {# borttagna från {folder}. De stannar i sina andra mappar.}}",
+    "plugin_stopped_action": "Ett tillägg stoppade detta.",
     "error_loading": "Det gick inte att läsa in e-postmeddelandena",
     "new_email": "Nytt e-postmeddelande",
     "new_email_from": "Från {sender}",

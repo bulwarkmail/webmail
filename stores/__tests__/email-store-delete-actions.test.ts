@@ -451,15 +451,44 @@ describe('delete by message folder', () => {
   describe('a delete that destroys some and moves others', () => {
     const mixed = () => [message('in-trash', 'trash'), message('in-inbox', 'inbox')];
 
-    // The destroy goes first; a plugin that stops the take-out after it
-    // leaves the destroy done and the copy in Trash and the Inbox.
-    it('destroys first, then stops when a plugin vetoes the take-out', async () => {
-      emailHooks.onBeforeEmailDelete.register('veto', ({ permanent }) => permanent);
-      view('trash', [message('only', 'trash'), { ...message('both', 'trash'), mailboxIds: { trash: true, inbox: true } } as Email]);
+    // #2177: a mixed batch asks onBeforeEmailDelete once with every id and
+    // permanent=true when any will be destroyed, before mutating anything.
+    it('asks onBeforeEmailDelete once with all ids and aborts before destroying on veto (#2177)', async () => {
+      const seen: Array<{ emailIds: string[]; permanent: boolean }> = [];
+      emailHooks.onBeforeEmailDelete.register('veto', (ev) => {
+        seen.push(ev);
+        return false;
+      });
+      view('trash', [
+        message('only', 'trash'),
+        { ...message('both', 'trash'), mailboxIds: { trash: true, inbox: true } } as Email,
+        message('in-inbox', 'inbox'),
+      ]);
       expect(await useEmailStore.getState().batchDelete(client)).toBe(false);
+      expect(seen).toHaveLength(1);
+      expect(seen[0].permanent).toBe(true);
+      expect([...seen[0].emailIds].sort()).toEqual(['both', 'in-inbox', 'only']);
+      expect(sets).toEqual([]);
+      expect(useEmailStore.getState().emails.map((e) => e.id).sort()).toEqual(['both', 'in-inbox', 'only']);
+    });
+
+    it('calls onBeforeEmailDelete only once when allowed on a 3-way mixed batch (#2177)', async () => {
+      const seen: Array<{ emailIds: string[]; permanent: boolean }> = [];
+      emailHooks.onBeforeEmailDelete.register('allow', (ev) => {
+        seen.push(ev);
+        return true;
+      });
+      view('trash', [
+        message('only', 'trash'),
+        { ...message('both', 'trash'), mailboxIds: { trash: true, inbox: true } } as Email,
+        message('in-inbox', 'inbox'),
+      ]);
+      expect(await useEmailStore.getState().batchDelete(client)).toBe(true);
+      expect(seen).toHaveLength(1);
+      expect(seen[0].permanent).toBe(true);
+      expect([...seen[0].emailIds].sort()).toEqual(['both', 'in-inbox', 'only']);
       expect(destroyed()).toEqual(['only']);
-      expect(sets.filter((s) => s.update)).toEqual([]);
-      expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['both']);
+      expect(trashed()).toEqual(['in-inbox']);
     });
 
     it('moves nothing when a plugin stops the destroy', async () => {

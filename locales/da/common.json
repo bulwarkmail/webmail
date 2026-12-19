@@ -1617,6 +1617,7 @@
     "row_only_drafts": "{count, plural, one {Ikke ændret: det er en kladde. Åbn Kladder for at ændre den.} other {Ikke ændret: det er kladder. Åbn Kladder for at ændre dem.}}",
     "archive_own_copies": "{count, plural, one {Ikke arkiveret: du har selv sendt beskeden, så den bliver i Sendt.} other {Ikke arkiveret: du har selv sendt beskederne, så de bliver i Sendt.}}",
     "left_folder": "{count, plural, one {Fjernet fra {folder}. Den bliver i sin anden mappe.} other {# fjernet fra {folder}. De bliver i deres andre mapper.}}",
+    "plugin_stopped_action": "Et plugin stoppede dette.",
     "error_loading": "Kunne ikke indlæse e-mails",
     "new_email": "Ny e-mail",
     "new_email_from": "Fra {sender}",

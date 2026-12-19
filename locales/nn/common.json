@@ -1625,6 +1625,7 @@
     "row_only_drafts": "{count, plural, one {Ikkje endra: dette er eit utkast. Opna Utkast for å endra det.} other {Ikkje endra: dette er utkast. Opna Utkast for å endra dei.}}",
     "archive_own_copies": "{count, plural, one {Ikkje arkivert: denne meldinga sende du sjølv, så ho blir i Sendt.} other {Ikkje arkivert: desse meldingane sende du sjølv, så dei blir i Sendt.}}",
     "left_folder": "{count, plural, one {Fjerna frå {folder}. Ho blir i den andre mappa si.} other {# fjerna frå {folder}. Dei blir i dei andre mappene sine.}}",
+    "plugin_stopped_action": "Eit tillegg stoppa dette.",
     "error_loading": "Klarte ikkje laste inn e-postar",
     "new_email": "Ny e-post",
     "new_email_from": "Frå {sender}",

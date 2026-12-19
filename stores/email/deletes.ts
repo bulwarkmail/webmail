@@ -354,10 +354,22 @@ async function refreshDeletedOwners(groups: DeleteGroup[], epoch: number, failur
   }));
 }
 
-/** Permanent deletion has its own confirmation contract; Trash keeps its move path. */
-export async function permanentlyDeleteSelection(passedClient: IJMAPClient, keys?: Set<string>): Promise<boolean> {
+export interface PermanentDeletePlan {
+  passedClient: IJMAPClient;
+  initial: EmailStore;
+  epoch: number;
+  isCurrentView: () => boolean;
+  rows: Email[];
+  failures: BatchFailure[];
+  viewClient: IJMAPClient | undefined;
+  viewOwner: string | undefined;
+  clientFor: (login: string) => IJMAPClient | undefined;
+  groups: DeleteGroup[];
+}
+
+/** Captures the routing/view snapshot for permanent deletion before plugin approval can yield to navigation. */
+export function capturePermanentDeletePlan(passedClient: IJMAPClient, keys?: Set<string>): PermanentDeletePlan {
   const get = emailState;
-  const set = setEmailState;
   const initial = get();
   const epoch = currentStoreEpoch();
   const isSameList = captureEmailListView();
@@ -383,7 +395,16 @@ export async function permanentlyDeleteSelection(passedClient: IJMAPClient, keys
   });
   const viewerLogin = initial.selectedEmail?.sourceClientAccountId;
   if (viewerLogin) clientFor(viewerLogin);
-  if (rows.length > 0 && emailHooks.onBeforeEmailDelete.size > 0
+  return { passedClient, initial, epoch, isCurrentView, rows, failures, viewClient, viewOwner, clientFor, groups };
+}
+
+/** Permanent deletion has its own confirmation contract; Trash keeps its move path. */
+export async function permanentlyDeleteSelection(passedClient: IJMAPClient, keys?: Set<string>, plan?: PermanentDeletePlan): Promise<boolean> {
+  const get = emailState;
+  const set = setEmailState;
+  const resolved = plan ?? capturePermanentDeletePlan(passedClient, keys);
+  const { initial, epoch, isCurrentView, rows, failures, viewClient, viewOwner, clientFor, groups } = resolved;
+  if (!plan && rows.length > 0 && emailHooks.onBeforeEmailDelete.size > 0
     && !(await emailHooks.onBeforeEmailDelete.intercept({ emailIds: [...new Set(rows.map(e => e.id))], permanent: true }))) return false;
   if (isCurrentView()) set({ isLoading: true, error: null });
   await Promise.all(groups.map(group => destroyGroup(group, !!initial.viewingAccountId, failures)));

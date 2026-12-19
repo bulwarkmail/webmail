@@ -1617,6 +1617,7 @@
     "row_only_drafts": "{count, plural, other {未更改：这些是草稿。请打开草稿箱进行更改。}}",
     "archive_own_copies": "{count, plural, other {未归档：这些是你发送的邮件，仍保留在已发送中。}}",
     "left_folder": "{count, plural, other {已从{folder}移出 # 封。仍保留在其他文件夹中。}}",
+    "plugin_stopped_action": "插件已阻止此操作。",
     "error_loading": "无法加载邮件",
     "new_email": "新邮件",
     "new_email_from": "来自 {sender}",

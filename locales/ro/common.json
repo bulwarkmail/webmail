@@ -1617,6 +1617,7 @@
     "row_only_drafts": "{count, plural, one {Nemodificat: este o ciornă. Deschide Ciorne ca s-o modifici.} few {Nemodificate: sunt ciorne. Deschide Ciorne ca să le modifici.} other {Nemodificate: sunt ciorne. Deschide Ciorne ca să le modifici.}}",
     "archive_own_copies": "{count, plural, one {Nu a fost arhivat: tu ai trimis acest mesaj, rămâne în Trimise.} few {Nu au fost arhivate: tu ai trimis aceste mesaje, rămân în Trimise.} other {Nu au fost arhivate: tu ai trimis aceste mesaje, rămân în Trimise.}}",
     "left_folder": "{count, plural, one {Scos din {folder}. Rămâne în celălalt dosar.} few {# scoase din {folder}. Rămân în celelalte dosare.} other {# scoase din {folder}. Rămân în celelalte dosare.}}",
+    "plugin_stopped_action": "Un plugin a oprit această acțiune.",
     "error_loading": "Nu s-au putut încărca e-mailurile",
     "new_email": "E-mail nou",
     "new_email_from": "De pe {sender}",

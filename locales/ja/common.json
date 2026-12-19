@@ -1617,6 +1617,7 @@
     "row_only_drafts": "{count, plural, other {変更していません: 下書きです。変更するには下書きフォルダーを開いてください。}}",
     "archive_own_copies": "{count, plural, other {アーカイブしていません: あなたが送信したメッセージなので、送信済みに残ります。}}",
     "left_folder": "{count, plural, other {# 件を{folder}から外しました。もう一方のフォルダーに残っています。}}",
+    "plugin_stopped_action": "プラグインによってこの操作が停止されました。",
     "error_loading": "メールの読み込みに失敗しました",
     "new_email": "新しいメール",
     "new_email_from": "{sender}から",

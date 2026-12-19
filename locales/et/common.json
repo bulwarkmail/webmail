@@ -1617,6 +1617,7 @@
     "row_only_drafts": "{count, plural, one {Ei muudetud: see on mustand. Ava selle muutmiseks Mustandid.} other {Ei muudetud: need on mustandid. Ava nende muutmiseks Mustandid.}}",
     "archive_own_copies": "{count, plural, one {Ei arhiveeritud: selle sõnumi saatsid sina, see jääb Saadetud kausta.} other {Ei arhiveeritud: need sõnumid saatsid sina, need jäävad Saadetud kausta.}}",
     "left_folder": "{count, plural, one {Eemaldatud kaustast {folder}. See jääb oma teise kausta.} other {# eemaldatud kaustast {folder}. Need jäävad oma teistesse kaustadesse.}}",
+    "plugin_stopped_action": "Plugin peatas selle toimingu.",
     "error_loading": "E-kirjade laadimine ebaõnnestus",
     "new_email": "Uus e-kiri",
     "new_email_from": "Saatja: {sender}",

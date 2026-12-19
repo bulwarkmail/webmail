@@ -12,7 +12,7 @@ import { emailKeyFor } from "@/lib/thread-utils";
 import { ruleKeys } from "@/stores/email/row-where";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, countOut, knownMessages, movedCounts, patchViewedFolders } from "@/stores/email/counters";
-import { REFUSED_WITHOUT_REASON, TRASH_MISSING, TrashMailboxNotFoundError, currentLeaveView, deleteDestroys, deleteDestroysIn, findTrashMailbox, folderToLeave, folderToLeaveOnDelete, permanentlyDeleteSelection } from "@/stores/email/deletes";
+import { REFUSED_WITHOUT_REASON, TRASH_MISSING, TrashMailboxNotFoundError, capturePermanentDeletePlan, currentLeaveView, deleteDestroys, deleteDestroysIn, findTrashMailbox, folderToLeave, folderToLeaveOnDelete, permanentlyDeleteSelection } from "@/stores/email/deletes";
 import type { SourceActionContext} from "@/stores/email/routing";
 import { inAccountFolder, isAggregateListView, resolveActionMailboxes, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders } from "@/stores/email/routing";
 import { singleEmailMatcher, withoutRows } from "@/stores/email/row-patches";
@@ -151,12 +151,12 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
    * and stay in that other folder. Sent per account and folder. `named`: the
    * caller named them, so other ticks stay.
    */
-  async function takeOutOfFolder(client: IJMAPClient, leaving: Array<{ row: Email; folder: Mailbox }>, named: boolean): Promise<boolean> {
+  async function takeOutOfFolder(client: IJMAPClient, leaving: Array<{ row: Email; folder: Mailbox }>, named: boolean, skipBeforeHook = false): Promise<boolean> {
     // The answer is about this login: after an account switch it touches nothing.
     const setHere = setForThisLogin(set);
     const rows = leaving.map(l => l.row);
     const ids = [...new Set(rows.map(e => e.id))];
-    if (emailHooks.onBeforeEmailDelete.size > 0
+    if (!skipBeforeHook && emailHooks.onBeforeEmailDelete.size > 0
       && !(await emailHooks.onBeforeEmailDelete.intercept({ emailIds: ids, permanent: false }))) return false;
     // The login on screen now, whose folder list holds the unstamped rows' counters.
     const browsed = get().viewingAccountId;
@@ -234,14 +234,14 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
    * named but found nowhere (`unknown`) is reported in a list that mixes
    * accounts. `named`: the caller named them, so other ticks stay.
    */
-  async function moveRowsToTrash(client: IJMAPClient, keys: Set<string>, unknown: string[], named: boolean): Promise<boolean> {
+  async function moveRowsToTrash(client: IJMAPClient, keys: Set<string>, unknown: string[], named: boolean, skipBeforeHook = false): Promise<boolean> {
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       const { selectedMailbox } = get();
       const mailboxes = resolveActionMailboxes();
       const selectedEmailKeys = keys;
 
-      if (emailHooks.onBeforeEmailDelete.size > 0) {
+      if (!skipBeforeHook && emailHooks.onBeforeEmailDelete.size > 0) {
         const toDelete = resolveSelectedEmails({ ...get(), selectedEmailKeys: keys });
         if (toDelete.length > 0) {
           if (!(await emailHooks.onBeforeEmailDelete.intercept({ emailIds: [...new Set(toDelete.map(e => e.id))], permanent: false }))) return false;
@@ -450,11 +450,20 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         return folder ? [{ row, folder }] : [];
       });
       const leaveKeys = new Set(leaving.map(l => emailKeyFor(l.row)));
-      if (destroyKeys.size > 0 && !(await permanentlyDeleteSelection(client, destroyKeys))) return false;
-      if (leaving.length > 0 && !(await takeOutOfFolder(client, leaving, !!keys))) return false;
+      // Capture permanent-delete routing snapshot before plugin approval can
+      // yield to navigation, then ask plugins once for the entire batch (#2177).
+      const destroyPlan = destroyKeys.size > 0 ? capturePermanentDeletePlan(client, destroyKeys) : undefined;
+      if (rows.length > 0 && emailHooks.onBeforeEmailDelete.size > 0) {
+        const allIds = [...new Set(rows.map(e => e.id))];
+        if (!(await emailHooks.onBeforeEmailDelete.intercept({ emailIds: allIds, permanent: destroyKeys.size > 0 }))) {
+          return false;
+        }
+      }
+      if (destroyPlan && !(await permanentlyDeleteSelection(client, destroyKeys, destroyPlan))) return false;
+      if (leaving.length > 0 && !(await takeOutOfFolder(client, leaving, !!keys, true))) return false;
       const trashKeys = new Set([...selection].filter(key => !destroyKeys.has(key) && !leaveKeys.has(key)));
       if (trashKeys.size === 0) return true;
-      return moveRowsToTrash(client, trashKeys, unknown, !!keys);
+      return moveRowsToTrash(client, trashKeys, unknown, !!keys, true);
     },
   };
 }

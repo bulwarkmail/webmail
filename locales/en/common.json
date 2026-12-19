@@ -1617,6 +1617,7 @@
     "row_only_drafts": "{count, plural, one {Not changed: this is a draft. Open Drafts to change it.} other {Not changed: these are drafts. Open Drafts to change them.}}",
     "archive_own_copies": "{count, plural, one {Not archived: you sent this message, so it stays in Sent.} other {Not archived: you sent these messages, so they stay in Sent.}}",
     "left_folder": "{count, plural, one {Removed from {folder}. It stays in its other folder.} other {# removed from {folder}. They stay in their other folders.}}",
+    "plugin_stopped_action": "A plugin stopped this.",
     "error_loading": "Failed to load emails",
     "new_email": "New email",
     "new_email_from": "From {sender}",

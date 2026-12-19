@@ -1617,6 +1617,7 @@
     "row_only_drafts": "{count, plural, one {Niet gewijzigd: dit is een concept. Open Concepten om het te wijzigen.} other {Niet gewijzigd: dit zijn concepten. Open Concepten om ze te wijzigen.}}",
     "archive_own_copies": "{count, plural, one {Niet gearchiveerd: dit bericht heb je zelf verstuurd, het blijft in Verzonden.} other {Niet gearchiveerd: deze berichten heb je zelf verstuurd, ze blijven in Verzonden.}}",
     "left_folder": "{count, plural, one {Uit {folder} gehaald. Het blijft in de andere map.} other {# uit {folder} gehaald. Ze blijven in hun andere mappen.}}",
+    "plugin_stopped_action": "Een plug-in heeft dit gestopt.",
     "error_loading": "Kan e-mails niet laden",
     "new_email": "Nieuwe e-mail",
     "new_email_from": "Van {sender}",
