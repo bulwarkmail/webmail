@@ -154,24 +154,27 @@ export function useEventGuests(
     };
   }, [targetShared, calendarOwner, currentUserEmails]);
   // Only an event without an organizer gets one: an existing meeting keeps its own.
+  // Stalwart only sends scheduling invitations when the organizer is an address
+  // of the account that holds the calendar (#2158), so new events in someone
+  // else's shared calendar are always organized by the calendar's owner
+  // (with the delegate in sentBy), never by "Me".
   const eventHasOrganizer = !!event && !!eventOrganizer(event);
-  const [organizeAsOwner, setOrganizeAsOwner] = useState(true);
-  const offerOrganizerChoice = !!ownerOrganizer && !eventHasOrganizer && userIsOrganizer && attendees.length > 0;
-  // The organizer the save writes for someone else: the owner picked above,
-  // or the owner who already organizes the event (its sentBy follows the
-  // user who changes it).
+  const showOwnerOrganizer = !!ownerOrganizer && !eventHasOrganizer && userIsOrganizer && attendees.length > 0;
+  // The organizer the save writes for someone else: the calendar's owner for a
+  // new meeting, or the owner who already organizes the event (its sentBy
+  // follows the user who changes it).
   const organizerOnBehalf = useMemo<OrganizerOnBehalf | undefined>(() => {
     if (!ownerOrganizer) return undefined;
-    if (!eventHasOrganizer) return organizeAsOwner ? ownerOrganizer : undefined;
+    if (!eventHasOrganizer) return ownerOrganizer;
     const current = eventOrganizer(event!)?.email.trim().toLowerCase();
     return current && calendarOwner?.emails.includes(current) ? { ...ownerOrganizer, email: eventOrganizer(event!)!.email } : undefined;
-  }, [ownerOrganizer, eventHasOrganizer, organizeAsOwner, event, calendarOwner]);
+  }, [ownerOrganizer, eventHasOrganizer, event, calendarOwner]);
   const participantInputRef = useRef<ParticipantInputHandle>(null);
 
   return {
     isSaving, setIsSaving, savingRef, initialAttendees, attendees, setAttendees, sendInvitations,
-    setSendInvitations, authClient, targetCalendar, ownerOrganizer, organizeAsOwner,
-    setOrganizeAsOwner, offerOrganizerChoice, organizerOnBehalf, participantInputRef,
+    setSendInvitations, authClient, targetCalendar, ownerOrganizer,
+    showOwnerOrganizer, organizerOnBehalf, participantInputRef,
   };
 }
 
