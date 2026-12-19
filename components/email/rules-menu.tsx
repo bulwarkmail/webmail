@@ -53,6 +53,7 @@ import {
 import {
   getRuleAccountAddresses,
   knownListId,
+  knownSpamBypass,
   loadListIds,
   resolveMailboxRuleTarget,
   resolveQuickRuleTarget,
@@ -153,13 +154,19 @@ function useRulesModel(anchor: Email, senderEmails: Email[], target: QuickRuleTa
   const own = addresses.own;
   const senders = useMemo(() => collectSenders(senderEmails, own), [senderEmails, own]);
 
-  // Rows carry no headers, so the List-Id is asked for when the menu opens.
+  // Rows carry no headers, so List-Id and X-Spam-Status are asked for when the menu opens (#2076).
   const [listIds, setListIds] = useState(() => senderEmails.map((e) => knownListId(target, e)));
+  const [spamBypassed, setSpamBypassed] = useState(() => senderEmails.some((e) => knownSpamBypass(target, e) === true));
   useEffect(() => {
     let cancelled = false;
     setListIds(senderEmails.map((e) => knownListId(target, e)));
+    setSpamBypassed(senderEmails.some((e) => knownSpamBypass(target, e) === true));
     loadListIds(target, senderEmails)
-      .then(() => { if (!cancelled) setListIds(senderEmails.map((e) => knownListId(target, e))); })
+      .then(() => {
+        if (cancelled) return;
+        setListIds(senderEmails.map((e) => knownListId(target, e)));
+        setSpamBypassed(senderEmails.some((e) => knownSpamBypass(target, e) === true));
+      })
       .catch(() => { /* no list preset then */ });
     return () => { cancelled = true; };
   }, [target, senderEmails]);
@@ -168,7 +175,8 @@ function useRulesModel(anchor: Email, senderEmails: Email[], target: QuickRuleTa
     senders,
     domain: sharedDomain(senders),
     listId: sharedListId(listIds),
-  }), [senders, listIds]);
+    ...(spamBypassed ? { includeSpam: true } : {}),
+  }), [senders, listIds, spamBypassed]);
 
   const targetIds = useMemo(() => ruleTargetMailboxIds(target.mailboxes), [target]);
   // In the order every Move list has (lib/move-menu.ts).
@@ -186,7 +194,7 @@ function useRulesModel(anchor: Email, senderEmails: Email[], target: QuickRuleTa
   const senderTitle = senders.map((s) => s.email).join(", ");
 
   const run = (preset: QuickRulePreset) => {
-    void runPresetRule({ target, preset, subject, sourceMailboxId, text });
+    void runPresetRule({ target, preset, subject, sourceMailboxId, text, sourceEmails: senderEmails });
   };
   const moveTo = (kind: MovePresetKind, mailbox: Mailbox) => {
     run({ kind, mailbox: toRuleMailbox(target.mailboxes, mailbox) });
@@ -208,7 +216,7 @@ function useRulesModel(anchor: Email, senderEmails: Email[], target: QuickRuleTa
       mode: "prefill",
       target,
       rule: buildPrefillRule(subject, text.filters, generateUUID(), {
-        fromSpam: target.mailboxes.find((m) => m.id === sourceMailboxId)?.role === "junk",
+        fromSpam: target.mailboxes.find((m) => m.id === sourceMailboxId)?.role === "junk" || spamBypassed,
       }),
       suggestions: buildSuggestions(source, subject, own, addresses.main, text.filters),
       sourceMailboxId,
@@ -270,11 +278,13 @@ function SenderRuleMenuItems({
   target,
   senders,
   sourceMailboxId,
+  includeSpam,
   onDone,
 }: {
   target: QuickRuleTarget;
   senders: ReturnType<typeof collectSenders>;
   sourceMailboxId: string | null;
+  includeSpam?: boolean;
   onDone: () => void;
 }) {
   const t = useTranslations("context_menu");
@@ -302,7 +312,8 @@ function SenderRuleMenuItems({
             hint={canAdd ? undefined : t("rules.sender_already_present")}
             testId={`rules:add-sender:${rule.id}`}
             onClick={() => {
-              void openRuleWithSenders(target, rule.id, senders, sourceMailboxId, text);
+              if (includeSpam) void openRuleWithSenders(target, rule.id, senders, sourceMailboxId, text, { includeSpam: true });
+              else void openRuleWithSenders(target, rule.id, senders, sourceMailboxId, text);
               onDone();
             }}
           />
@@ -458,6 +469,7 @@ function ContextRulesContent({
             target={target}
             senders={senders}
             sourceMailboxId={model.sourceMailboxId}
+            includeSpam={subject.includeSpam}
             onDone={onDone}
           />
         </ContextMenuSubMenu>
@@ -605,12 +617,14 @@ function SenderRulePanelItems({
   target,
   senders,
   sourceMailboxId,
+  includeSpam,
   variant,
   onDone,
 }: {
   target: QuickRuleTarget;
   senders: ReturnType<typeof collectSenders>;
   sourceMailboxId: string | null;
+  includeSpam?: boolean;
   variant: "desktop" | "mobile";
   onDone: () => void;
 }) {
@@ -642,7 +656,8 @@ function SenderRulePanelItems({
             disabled={!canAdd}
             testId={`rules:add-sender:${rule.id}`}
             onClick={() => {
-              void openRuleWithSenders(target, rule.id, senders, sourceMailboxId, text);
+              if (includeSpam) void openRuleWithSenders(target, rule.id, senders, sourceMailboxId, text, { includeSpam: true });
+              else void openRuleWithSenders(target, rule.id, senders, sourceMailboxId, text);
               onDone();
             }}
           />
@@ -701,6 +716,7 @@ function PanelContent({
             target={target}
             senders={senders}
             sourceMailboxId={model.sourceMailboxId}
+            includeSpam={subject.includeSpam}
             variant={variant}
             onDone={onDone}
           />

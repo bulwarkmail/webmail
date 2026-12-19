@@ -139,6 +139,49 @@ describe('quick rules from a message', () => {
     expect(lastToast().action?.label).toBe('rule_edit');
   });
 
+  // #2076: a rule made from a message with X-Spam-Status: No, reason=card-exists / trusted-reply
+  // sets includeSpam so Sieve does not skip it, and updates an existing rule for the same sender.
+  it('enables includeSpam on a new or existing move rule for a spam-bypassed message (#2076)', async () => {
+    const bypassedEmail = {
+      id: 'm-bypass',
+      from: [{ email: 'anna@acme.com', name: 'Anna' }],
+      headers: { 'X-Spam-Status': 'No, reason=card-exists' },
+      mailboxIds: { inbox: true },
+      keywords: {},
+    } as never;
+
+    // 1) New rule created without spam guard
+    await runPresetRule({
+      target: targetFor(accountB, 'b'),
+      preset: { kind: 'move_sender', mailbox: news },
+      subject: subject('anna@acme.com'),
+      sourceMailboxId: null,
+      text,
+      sourceEmails: [bypassedEmail],
+    });
+    expect(parseScript(accountB.content('filters')).rules[0].includeSpam).toBe(true);
+    expect(accountB.content('filters')).not.toContain('not spamtest');
+
+    // 2) Existing rule for the same sender without includeSpam gets updated to includeSpam: true
+    const existingWithoutSpam = generateScript([rule('first', { name: 'Newsletters' })], undefined, {
+      extensions: ['fileinto', 'mailbox', 'mailboxid', 'spamtestplus', 'relational', 'comparator-i;ascii-numeric'],
+    });
+    expect(existingWithoutSpam).toContain('not spamtest');
+    accountB = mockSieveAccount('b', [{ name: 'filters', content: existingWithoutSpam, isActive: true }]);
+    await runPresetRule({
+      target: targetFor(accountB, 'b'),
+      preset: { kind: 'move_sender', mailbox: news },
+      subject: { ...subject('anna@acme.com'), includeSpam: true },
+      sourceMailboxId: null,
+      text,
+    });
+    expect(accountB.writes()).toBe(1);
+    const updated = parseScript(accountB.content('filters')).rules;
+    expect(updated).toHaveLength(1);
+    expect(updated[0].includeSpam).toBe(true);
+    expect(accountB.content('filters')).not.toContain('not spamtest');
+  });
+
   it('creates a new rule on top for a different folder', async () => {
     accountB = mockSieveAccount('b', [{ name: 'filters', content: generateScript([rule('first')]), isActive: true }]);
     await runPresetRule({ target: targetFor(accountB, 'b'), preset: { kind: 'move_sender', mailbox: { id: 'junk', path: 'Junk', name: 'Junk' } }, subject: subject('anna@acme.com'), sourceMailboxId: null, text });

@@ -6,7 +6,7 @@ import { useEmailStore } from '@/stores/email-store';
 import { resolveEmailActionContext } from '@/stores/email/routing';
 import { useIdentityStore } from '@/stores/identity-store';
 import { cachedIdentitiesForAccount, cachedRemoteIdentities } from '@/hooks/use-pro-multi-account-identities';
-import { extractListId, headerValue, normalizeAddress, unfoldHeader } from './quick-rules';
+import { extractListId, headerValue, isSpamBypassedStatus, normalizeAddress, unfoldHeader } from './quick-rules';
 
 /** The account a rule made from a message goes into. */
 export interface QuickRuleTarget {
@@ -183,6 +183,7 @@ export function getOwnAddresses(): Set<string> {
 }
 
 const listIdCache = new Map<string, string | null>();
+const spamBypassCache = new Map<string, boolean>();
 
 /** The List-Id of `email` if it is known without a request. */
 export function knownListId(target: QuickRuleTarget, email: Email): string | null | undefined {
@@ -194,21 +195,42 @@ export function knownListId(target: QuickRuleTarget, email: Email): string | nul
 }
 
 /**
- * Fetch the List-Id of the messages that do not carry their headers (list
- * rows). Only the one header is asked for, and only when the Rules menu
- * opens, so the list itself is not slowed down.
+ * Whether `email` carries an `X-Spam-Status` override (`reason=card-exists`
+ * or `reason=trusted-reply`), if known without a request (#2076).
+ */
+export function knownSpamBypass(target: QuickRuleTarget, email: Email): boolean | undefined {
+  const header = headerValue(email.headers, 'X-Spam-Status');
+  if (header !== undefined) return isSpamBypassedStatus(header);
+  if (email.headers && Object.keys(email.headers).length > 0) return false;
+  return spamBypassCache.get(`${target.key}|${email.id}`);
+}
+
+/**
+ * Fetch the List-Id and X-Spam-Status of messages that do not carry their
+ * headers (list rows). Only those headers are asked for, and only when the
+ * Rules menu opens (or a quick move preset runs), so the list itself is not
+ * slowed down (#2076).
  */
 export async function loadListIds(target: QuickRuleTarget, emails: Email[]): Promise<void> {
-  const missing = emails.filter(e => knownListId(target, e) === undefined).map(e => e.id);
+  const missing = emails
+    .filter(e => knownListId(target, e) === undefined || knownSpamBypass(target, e) === undefined)
+    .map(e => e.id);
   if (missing.length === 0) return;
   // Stalwart parses List-Id as a structured header and answers the text form
   // with null, so the raw form is asked for too; the id itself is plain ASCII.
   const records = await target.client.getEmailFields(
-    missing, ['header:List-Id:asText', 'header:List-Id'], target.accountId,
+    missing,
+    ['header:List-Id:asText', 'header:List-Id', 'header:X-Spam-Status:asText', 'header:X-Spam-Status'],
+    target.accountId,
   );
-  const found = new Map(records.map(r => [
-    String(r.id),
-    extractListId(r['header:List-Id:asText'] ?? unfoldHeader(r['header:List-Id'])),
-  ]));
-  for (const id of missing) listIdCache.set(`${target.key}|${id}`, found.get(id) ?? null);
+  const byId = new Map(records.map(r => [String(r.id), r]));
+  for (const id of missing) {
+    const r = byId.get(id);
+    const listId = r ? extractListId(r['header:List-Id:asText'] ?? unfoldHeader(r['header:List-Id'])) : null;
+    const spamBypass = r
+      ? isSpamBypassedStatus(r['header:X-Spam-Status:asText'] ?? r['header:X-Spam-Status'])
+      : false;
+    listIdCache.set(`${target.key}|${id}`, listId);
+    spamBypassCache.set(`${target.key}|${id}`, spamBypass);
+  }
 }
