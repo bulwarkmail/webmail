@@ -1,5 +1,5 @@
 import { AuthenticationResults } from './jmap/types';
-import { parseUnsubscribeUrls } from './validation';
+import { parseUnsubscribeMailto, parseUnsubscribeUrls } from './validation';
 import { toAsciiDomain } from './idn';
 import { trustedAuthservIds } from './trusted-authserv';
 
@@ -817,12 +817,26 @@ export function extractListHeaders(headers: Record<string, string | string[]>): 
       : headers['List-Id'];
   }
 
-  if (headers['List-Unsubscribe']) {
-    const unsub = Array.isArray(headers['List-Unsubscribe'])
-      ? headers['List-Unsubscribe'][0]
-      : headers['List-Unsubscribe'];
+  const firstHeader = (name: string) => {
+    const key = Object.keys(headers).find(k => k.toLowerCase() === name);
+    if (!key) return;
+    const value = headers[key];
+    return Array.isArray(value) ? value[0] : value;
+  };
 
+  const unsub = firstHeader('list-unsubscribe');
+  if (unsub) {
     const parsed = parseUnsubscribeUrls(unsub);
+    // Opening an RFC 8058 endpoint issues a GET, which some senders reject.
+    // Prefer the existing confirmed email flow when the sender offers both.
+    if (
+      parsed.http?.startsWith('https://') &&
+      parsed.mailto &&
+      firstHeader('list-unsubscribe-post')?.trim() === 'List-Unsubscribe=One-Click' &&
+      parseUnsubscribeMailto(parsed.mailto)
+    ) {
+      parsed.preferred = 'mailto';
+    }
     if (parsed.preferred) {
       result.listUnsubscribe = parsed;
     }
