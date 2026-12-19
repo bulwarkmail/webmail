@@ -48,6 +48,13 @@ function deltaTarget(s: EmailStore, client: IJMAPClient): { sync: NonNullable<Em
   if (folderListFilter(mailbox, s)) return null;
   const effectiveClient = resolveActionClient(client);
   if (!effectiveClient.hasClientFeature('emailChanges')) return null;
+  // A baseline holds only for the account it was taken in. Folder ids repeat
+  // across accounts (every Stalwart Inbox is "a"), so rows restored for the
+  // wrong login passed the folder check above and were caught up against
+  // this account's state, which kept them on screen (#2129).
+  // The account as the list's loads record it (fetchFolderFirstPage).
+  const accountId = (mailbox?.isShared ? mailbox.accountId : undefined) ?? effectiveClient.getAccountId();
+  if (sync.accountId !== accountId) return null;
   return { sync, mailboxes, mailbox, effectiveClient };
 }
 
