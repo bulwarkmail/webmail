@@ -21,6 +21,7 @@ import {
   getByPath, settingsSubResults, settingsTabLabelKey, tabKeywords, tabSearchEntries, type SettingsSearchTab,
 } from '@/lib/settings-search';
 import { currentSessionLimits } from '@/lib/session-policy/limits';
+import { settingForPlugins } from '@/lib/hover-actions';
 import type { AppInfoView, AppSettingsView, SettingsSearchResult } from '../plugin-types';
 import type { ApiMethods } from './api-method';
 
@@ -175,7 +176,7 @@ export function doAppGetSettings(): AppSettingsView {
   const state = useSettingsStore.getState() as unknown as Record<string, unknown>;
   const out: AppSettingsView = {};
   for (const key of SHARED_SETTINGS) {
-    const value = state[key];
+    const value = settingForPlugins(key, state[key]);
     if (typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))) out[key] = value;
     else if (Array.isArray(value) && value.every((v) => typeof v === 'number' || typeof v === 'string')) out[key] = value.slice(0, MAX_LIST_ITEMS) as number[] | string[];
   }

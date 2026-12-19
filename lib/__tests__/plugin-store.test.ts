@@ -138,10 +138,16 @@ describe('usePluginStore', () => {
 
     it('drops the preferences that name the plugin', async () => {
       const { useSettingsStore } = await import('@/stores/settings-store');
-      useSettingsStore.setState({ proofreadingPlugins: { 'test-plugin': false, other: true }, proofreadingNoticeSeen: { 'test-plugin': true }, printTheme: 'test-plugin/letter' });
+      useSettingsStore.setState({
+        proofreadingPlugins: { 'test-plugin': false, other: true }, proofreadingNoticeSeen: { 'test-plugin': true }, printTheme: 'test-plugin/letter',
+        hoverActions: ['plugin:test-plugin:later', 'delete', 'plugin:other:x', 'team'],
+      });
       usePluginStore.setState({ plugins: [mockPlugin()] });
       await usePluginStore.getState().uninstallPlugin('test-plugin');
-      expect(useSettingsStore.getState()).toMatchObject({ proofreadingPlugins: { other: true }, proofreadingNoticeSeen: {}, printTheme: 'standard' });
+      expect(useSettingsStore.getState()).toMatchObject({
+        proofreadingPlugins: { other: true }, proofreadingNoticeSeen: {}, printTheme: 'standard',
+        hoverActions: ['delete', 'plugin:other:x', 'team'],
+      });
     });
 
     it('starts a plugin the user turned off once, so its onUninstall can clean up', async () => {

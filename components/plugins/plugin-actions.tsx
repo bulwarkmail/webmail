@@ -56,6 +56,17 @@ export function usePluginActions(surface: string, filter: ActionFilter & { compo
   return all.filter((a) => actionApplies(a, filter) && !teamInboxHandedOver(a.pluginId));
 }
 
+/**
+ * Every action plugins declared for a surface, whatever message or folder it
+ * would show for: for the settings that order a surface's buttons (#2136).
+ */
+export function useSurfaceActions(surface: string): RegisteredAction[] {
+  const all = useSyncExternalStore(subscribeActions, () => actionsFor(surface), () => EMPTY);
+  useConfirmedGroups((s) => s.revision);
+  usePolicyStore((s) => s.rawPolicy);
+  return all.filter((a) => !teamInboxHandedOver(a.pluginId));
+}
+
 /** The message an action surface is about: its account and keywords. */
 export interface MessageActionTarget {
   /** The JMAP account the message is in, when it isn't the signed-in account's own. */
