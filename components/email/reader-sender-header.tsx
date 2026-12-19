@@ -1,5 +1,6 @@
 "use client";
 
+import type { useConversationDrag } from "@/hooks/use-email-file-drag";
 import type { MouseEvent, ReactNode } from "react";
 import type { useTranslations } from "next-intl";
 import type { ContactCard, Email, EmailAddress, Identity } from "@/lib/jmap/types";
@@ -68,6 +69,7 @@ export interface ReaderSenderHeaderProps {
   handleSendMailtoUnsubscribe: (fields: { to: string[]; subject?: string; body?: string }) => Promise<void>;
   dismissUnsubBanner: () => void;
   blobSource?: EmailBlobContext;
+  headerDrag?: ReturnType<typeof useConversationDrag>;
   devices: { noPrint: boolean };
   handlePrint: () => void;
   /** Delete in the open message's ⋮ in a conversation: this message alone (#2124). */
@@ -166,6 +168,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
       <div
         className={cn("hidden desk:block bg-background px-6", !mvViewer && "border-b border-border", (mvViewer || conversationPane) && mvBefore.length > 0 && "border-t border-border", mvOpenIndex >= 0 && "cursor-pointer")}
         style={mvViewer ? { paddingBlock: '0.75rem 0.5rem' } : { paddingBlock: 'var(--density-header-py)' }}
+        {...p.headerDrag}
         data-mv-open-header={mvOpenIndex >= 0 ? "" : undefined}
         data-plugin-list-avoid=""
         onClick={foldOnClick}

@@ -58,7 +58,9 @@ export function useSaveEmails(): (emails: Email[], followUp?: ExportFollowUp, so
     if (items.length === 0) return;
     // The device policy of each message's account (Organisation > Devices); refused,
     // nothing is saved, and the message is not archived or deleted either.
-    if (items.some(({ email }) => !downloadAllowed("export", email))) return;
+    // A conversation can hold an unstamped message from a different login.
+    const capturedLogin = emails.length === 1 ? source?.clientAccountId : undefined;
+    if (items.some(({ email }) => !downloadAllowed("export", capturedLogin ?? email))) return;
     // Decided before anything is awaited: in a browser the download starts in the click's
     // own task, as it did before the desktop app's Save dialog existed.
     const native = nativeSaveAvailable() ? await saveMessagesNatively(items.map(({ email, context }) => ({

@@ -1,10 +1,10 @@
 ﻿"use client";
 
-import { useCallback, useEffect, useMemo, useRef, DragEvent } from "react";
+import { useCallback, useMemo, DragEvent } from "react";
 import { Email } from "@/lib/jmap/types";
-import { IJMAPClient } from "@/lib/jmap/client-interface";
+import { revokeLater, routeEmail, useEmailFilenameOptions, useSingleEmailFile, type FileEntry } from "./use-email-file-drag";
 import { useEmailStore } from "@/stores/email-store";
-import { emailLinkSource, listRowSource, resolveEmailBlobContext } from "@/stores/email/routing";
+import { emailLinkSource, listRowSource } from "@/stores/email/routing";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { EMAIL_IDS_DRAG_MIME, EMAIL_SOURCES_DRAG_MIME, type EmailDragSource } from "@/lib/email-drag-payload";
@@ -12,14 +12,12 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useDragDropContext } from "@/contexts/drag-drop-context";
 import { useUIStore } from "@/stores/ui-store";
 import { isDragOutSupported } from "@/hooks/use-attachment-drag";
-import { canDragNativeFiles, forgetDragBlob, keepDragBlob, keptDragBlob, startNativeFileDrag } from "@/lib/desktop/file-drag";
+import { keepDragBlob, keptDragBlob, startNativeFileDrag } from "@/lib/desktop/file-drag";
 import { canExport } from "@/lib/device-policy";
 import { appUrl, buildMailPath } from "@/lib/deep-links";
 import {
   bundleExportFilename,
   DEFAULT_BUNDLE_TEMPLATE,
-  DEFAULT_EMAIL_TEMPLATE,
-  emailExportFilename,
   uniqueFilename,
   type EmailFilenameOptions,
 } from "@/lib/download-filename";
@@ -79,45 +77,14 @@ function bundleFilename(count: number, options: EmailFilenameOptions): string {
 
 // Rows in the same selection share a bundle. Scope cached bytes to the actual
 // authenticated client, owner and message, since raw email/blob IDs can collide.
-type BundleEntry = {
-  key: string;
-  name: string;
-  url: string | null;
-  promise: Promise<string | null> | null;
-};
-
-type EmailBundleEntry = BundleEntry & { onError?: () => void };
+type EmailBundleEntry = FileEntry & { onError?: () => void };
 
 let currentBundle: EmailBundleEntry | null = null;
-
-// Object identity also distinguishes a reconnected/replaced client for the same login.
-const clientKeys = new WeakMap<IJMAPClient, number>();
-let nextClientKey = 0;
-
-function routeEmail(email: Email, options: EmailFilenameOptions) {
-  const { client, accountId: owner, clientAccountId } = resolveEmailBlobContext(email, useAuthStore.getState().client);
-  const accountId = owner ?? client?.getAccountId();
-  if (client && !clientKeys.has(client)) clientKeys.set(client, ++nextClientKey);
-  const name = emailExportFilename(email, options);
-  const key = JSON.stringify([
-    client ? clientKeys.get(client) : null, clientAccountId,
-    accountId, emailKeyFor(email), email.blobId, name,
-  ]);
-  return { email, client, accountId, name, key };
-}
 
 type RoutedEmail = ReturnType<typeof routeEmail>;
 
 function selectionKey(emails: RoutedEmail[], bundleOptions: EmailFilenameOptions): string {
   return JSON.stringify([emails.map((entry) => entry.key).sort(), bundleOptions]);
-}
-
-function revokeLater(url: string): void {
-  // Chromium may read the URL asynchronously after the drop completes.
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-    forgetDragBlob(url);
-  }, 60_000);
 }
 
 async function buildEmailZip(emails: RoutedEmail[]): Promise<string> {
@@ -202,57 +169,15 @@ export function useEmailDrag({ email, sourceMailboxId, threadEmails, rowFor }: U
   const { startDrag, endDrag, isDragging, draggedEmails } = useDragDropContext();
   const isMobile = useUIStore((state) => state.isMobile);
   const client = useAuthStore((state) => state.client);
-  const template = useSettingsStore((s) => s.emailDownloadTemplate) || DEFAULT_EMAIL_TEMPLATE;
   const bundleTemplate = useSettingsStore((s) => s.bundleDownloadTemplate) || DEFAULT_BUNDLE_TEMPLATE;
-  const spaceReplacement = useSettingsStore((s) => s.filenameSpaceReplacement);
-  const lowercase = useSettingsStore((s) => s.filenameLowercase);
-  const stripDiacritics = useSettingsStore((s) => s.filenameStripDiacritics);
-  const collapseSeparators = useSettingsStore((s) => s.filenameCollapseSeparators);
-  const filenameOptions: EmailFilenameOptions = useMemo(
-    () => ({ template, spaceReplacement, lowercase, stripDiacritics, collapseSeparators }),
-    [template, spaceReplacement, lowercase, stripDiacritics, collapseSeparators],
-  );
+  const filenameOptions = useEmailFilenameOptions();
   const bundleOptions: EmailFilenameOptions = useMemo(
-    () => ({ template: bundleTemplate, spaceReplacement, lowercase, stripDiacritics, collapseSeparators }),
-    [bundleTemplate, spaceReplacement, lowercase, stripDiacritics, collapseSeparators],
+    () => ({ ...filenameOptions, template: bundleTemplate }),
+    [bundleTemplate, filenameOptions],
   );
 
   const dragOutEnabled = !isMobile && isDragOutSupported() && !!client;
-  const singleRef = useRef<BundleEntry | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (singleRef.current?.url) revokeLater(singleRef.current.url);
-      // A late completion must not repopulate a retired row's cache.
-      singleRef.current = null;
-    };
-  }, [email.id, email.blobId, email.sourceClientAccountId, email.sourceAccountId, client, filenameOptions]);
-
-  const prefetchSingle = useCallback((target: Email) => {
-    // Dragging a message out is an export: not under the account's "No export".
-    if (!dragOutEnabled || !target.blobId || !canExport(target)) return;
-    const route = routeEmail(target, filenameOptions);
-    if (!route.client) return;
-    const previous = singleRef.current;
-    if (previous?.key === route.key && (previous.url || previous.promise)) return;
-    if (previous?.url) revokeLater(previous.url);
-    const entry: BundleEntry = { key: route.key, name: route.name, url: null, promise: null };
-    singleRef.current = entry;
-    // The desktop app's native drag needs the bytes as well as the address.
-    const fetched = canDragNativeFiles()
-      ? route.client.fetchBlob(target.blobId, route.name, "message/rfc822", route.accountId).then((blob) => keepDragBlob(URL.createObjectURL(blob), blob))
-      : route.client.fetchBlobAsObjectUrl(target.blobId, route.name, "message/rfc822", route.accountId);
-    entry.promise = fetched
-      .then((url) => {
-        if (url) {
-          if (singleRef.current === entry && routeEmail(target, filenameOptions).key === entry.key) entry.url = url;
-          else revokeLater(url);
-        }
-        return url;
-      })
-      .catch(() => null)
-      .finally(() => { entry.promise = null; });
-  }, [dragOutEnabled, filenameOptions]);
+  const { prefetchSingle, dragSingle, releaseSingle } = useSingleEmailFile(email, client, filenameOptions, dragOutEnabled);
 
   const handlePointerEnter = useCallback(() => {
     const state = useEmailStore.getState();
@@ -324,32 +249,7 @@ export function useEmailDrag({ email, sourceMailboxId, threadEmails, rowFor }: U
     // for one of the messages' accounts. Moving to a folder still works.
     if (dragOutEnabled && client && emailsToDrag.every((em) => canExport(em))) {
       if (emailsToDrag.length === 1 && emailsToDrag[0].blobId) {
-        const route = routeEmail(emailsToDrag[0], filenameOptions);
-        const url = singleRef.current?.key === route.key ? singleRef.current.url : null;
-        if (url) {
-          const name = emailExportFilename(emailsToDrag[0], filenameOptions);
-          // Desktop app, Alt held: the OS's own drag with the real file. A plain drag has
-          // to stay the page's, because it also moves the message to a folder.
-          const blob = e.altKey ? keptDragBlob(url) : undefined;
-          if (blob) {
-            e.preventDefault();
-            void startNativeFileDrag([{ name, blob }]);
-            return;
-          }
-          // `DownloadURL` format: <mime>:<filename>:<url>. Chromium expects
-          // the filename raw - URL-encoding it ends up literally on disk
-          // (e.g. `%20` instead of a space). The sanitiser already removed
-          // `:` and other reserved chars, so embedding the name as-is is
-          // safe. Firefox/Safari ignore this entry entirely.
-          e.dataTransfer.setData(
-            "DownloadURL",
-            `message/rfc822:${name}:${url}`,
-          );
-        } else {
-          // Not warmed up yet â€” kick off so the next attempt works. Don't
-          // preventDefault: in-app drop still has to function.
-          prefetchSingle(emailsToDrag[0]);
-        }
+        if (dragSingle(e, emailsToDrag[0]) === "native") return;
       } else if (emailsToDrag.length > 1) {
         const routed = emailsToDrag.map((em) => routeEmail(em, filenameOptions));
         const ready = getReadyBundle(routed, bundleOptions);
@@ -382,20 +282,12 @@ export function useEmailDrag({ email, sourceMailboxId, threadEmails, rowFor }: U
 
     if (dragRow) startDrag(emailsToDrag, sourceMailboxId, dragRow);
     else startDrag(emailsToDrag, sourceMailboxId);
-  }, [email, sourceMailboxId, startDrag, threadEmails, rowFor, dragOutEnabled, client, prefetchSingle, filenameOptions, bundleOptions, tNotifications]);
+  }, [email, sourceMailboxId, startDrag, threadEmails, rowFor, dragOutEnabled, client, dragSingle, filenameOptions, bundleOptions, tNotifications]);
 
   const handleDragEnd = useCallback(() => {
     endDrag();
-    // Defer-revoke the per-row single .eml URL. The shared bundle URL stays
-    // cached until the selection changes - revoking it here would break a
-    // subsequent drag of the same selection.
-    if (singleRef.current?.url) {
-      revokeLater(singleRef.current.url);
-      singleRef.current = null;
-    }
-    // A cold drag has no DownloadURL. Keep its pending fetch so a retry can
-    // use the completed bytes, provided the originating context is still valid.
-  }, [endDrag]);
+    releaseSingle();
+  }, [endDrag, releaseSingle]);
 
   // Check if this specific email is being dragged
   const isThisEmailDragging = isDragging && draggedEmails.some(em => em.id === email.id);

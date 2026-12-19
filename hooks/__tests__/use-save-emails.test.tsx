@@ -82,6 +82,15 @@ describe('saving messages', () => {
     expect(client.downloadBlob.mock.calls[0]).toEqual(expect.arrayContaining(['blob-m1', 'message/rfc822']));
   });
 
+  it('rechecks the captured conversation login before exporting an unstamped message', async () => {
+    setDownloadGuard((kind, subject) => !(kind === 'export' && subject === 'restricted'));
+    const { result } = renderHook(() => useEmailExport());
+    await act(() => result.current(mail('m1', 'Only'), undefined, {
+      client: client as never, clientAccountId: 'restricted', accountId: 'shared-owner',
+    }));
+    expect(client.downloadBlob).not.toHaveBeenCalled();
+  });
+
   it('saves nothing when the device policy forbids exporting one of them', async () => {
     const { saveAs } = fakeShell();
     setDownloadGuard((kind, subject) => !(kind === 'export' && (subject as Email)?.id === 'm2'));

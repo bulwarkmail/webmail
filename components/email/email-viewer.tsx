@@ -1,5 +1,6 @@
 "use client";
 
+import { useConversationDrag } from "@/hooks/use-email-file-drag";
 import "./email-content.css";
 import { useState, useEffect, useMemo, useRef, useCallback, type ComponentProps, type CSSProperties } from "react";
 import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
@@ -431,7 +432,7 @@ export function EmailViewer({
   // Devices): no downloads keeps previews and drops every way to save a
   // copy; no export and no print drop those actions; the watermark lies over
   // the body and the printout.
-  const devices = useDevicePolicy(email ?? undefined);
+  const devices = useDevicePolicy(blobSource?.clientAccountId ?? email ?? undefined);
   const downloadsOff = devices.noDownloads;
   const downloadsOffRef = useRef(downloadsOff);
   downloadsOffRef.current = downloadsOff;
@@ -602,6 +603,7 @@ export function EmailViewer({
   // flag, the unsubscribe mail) goes through that login. No client there
   // means the login is not connected, and nothing goes out.
   const messageSource = email ? blobSource ?? resolveEmailBlobContext(email, client) : null;
+  const headerDrag = useConversationDrag(email, messageSource, mvOpenIndex >= 0 && !devices.noExport);
   const messageSourceRef = useRef(messageSource);
   messageSourceRef.current = messageSource;
   const legacyBlobAccountId = isUnifiedView ? email?.sourceAccountId : undefined;
@@ -1814,14 +1816,14 @@ export function EmailViewer({
       {/* Mountain View: the conversation's earlier messages, folded. */}
       {mvBefore.length > 0 && (
         <div className="bg-background" data-mv-conversation-before="">
-          <MvConversationRun emails={mvBefore} onOpen={toggleMvExpanded} expandedIds={mvExpandedIds} renderExpanded={renderMvExpanded} timeFormat={timeFormat} compact={mvMobileViewer} shortDates={!mvViewer} collapseLongRun />
+          <MvConversationRun sourceFor={conversationSource} emails={mvBefore} onOpen={toggleMvExpanded} expandedIds={mvExpandedIds} renderExpanded={renderMvExpanded} timeFormat={timeFormat} compact={mvMobileViewer} shortDates={!mvViewer} collapseLongRun />
         </div>
       )}
 
       {/* Mountain View: the open message folded like the rest of the conversation. */}
       {mvOpenFolded && email ? (
         <div className="bg-background" data-mv-open-folded="">
-          <MvConversationCard email={email} onOpen={() => setMvOpenFolded(false)} timeFormat={timeFormat} compact={mvMobileViewer} shortDates={!mvViewer} />
+          <MvConversationCard email={email} blobSource={messageSource ?? undefined} onOpen={() => setMvOpenFolded(false)} timeFormat={timeFormat} compact={mvMobileViewer} shortDates={!mvViewer} />
         </div>
       ) : mvAwaitingConversation ? (
         <div className={cn("flex items-start py-3 animate-pulse", mvMobileViewer ? "gap-3 px-4" : "gap-4 px-6")} data-mv-conversation-pending="">
@@ -1838,7 +1840,7 @@ export function EmailViewer({
         currentUserEmail, viewContact, barActions, onReplyAll, onForward, onToggleStar, isStarred, isDraft, isScheduled,
         savedFile, mvViewer, mvMobileViewer, inConversation, conversationPane, mvOpenIndex, mvBefore, mvAfter, setMvOpenFolded,
         showFullHeaders, setShowFullHeaders, listHeaders, shouldShowUnsubBanner, handleSendMailtoUnsubscribe,
-        dismissUnsubBanner, blobSource, devices, handlePrint,
+        dismissUnsubBanner, blobSource, devices, handlePrint, headerDrag,
         onDelete: onDeleteConversationEmail && !isDraft && !isScheduled
           ? () => onDeleteConversationEmail(email, conversationSource(email))
           : undefined,
@@ -2104,7 +2106,7 @@ export function EmailViewer({
           {/* Mountain View: the conversation's later messages, folded. */}
           {mvAfter.length > 0 && (
             <div className="mt-4 border-b border-border bg-background" data-mv-conversation-after="">
-              <MvConversationRun emails={mvAfter} onOpen={toggleMvExpanded} expandedIds={mvExpandedIds} renderExpanded={renderMvExpanded} timeFormat={timeFormat} compact={mvMobileViewer} shortDates={!mvViewer} />
+              <MvConversationRun sourceFor={conversationSource} emails={mvAfter} onOpen={toggleMvExpanded} expandedIds={mvExpandedIds} renderExpanded={renderMvExpanded} timeFormat={timeFormat} compact={mvMobileViewer} shortDates={!mvViewer} />
             </div>
           )}
 

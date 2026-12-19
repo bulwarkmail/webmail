@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useTranslations } from "next-intl";
-import { Code, Info, MoreVertical, Printer, Trash2 } from "@/components/icons";
+import { Code, Download, Info, MoreVertical, Printer, Trash2 } from "@/components/icons";
 import { ContextMenu, ContextMenuItem } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useDevicePolicy } from "@/hooks/use-device-policy";
@@ -93,6 +93,14 @@ export function ConversationMessageMenu({ email, blobSource, onPrint, onDelete, 
             label={t("print")}
             testId="conversation-message-print"
             onClick={() => { menu.closeContextMenu(); onPrint(); }}
+          />
+        )}
+        {canViewSource && (
+          <ContextMenuItem
+            icon={Download}
+            label={t("export_email")}
+            testId="conversation-message-export"
+            onClick={() => { menu.closeContextMenu(); void exportEmail(email, undefined, source); }}
           />
         )}
         {canViewSource && (

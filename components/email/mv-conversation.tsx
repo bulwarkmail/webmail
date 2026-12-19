@@ -1,5 +1,6 @@
 "use client";
 
+import { useConversationDrag } from "@/hooks/use-email-file-drag";
 import { Fragment, useState, useEffect, useMemo, useRef } from "react";
 import { Email, ContactCard } from "@/lib/jmap/types";
 import { ConversationMessageMenu, useConversationMessageSource } from "./conversation-message-menu";
@@ -138,7 +139,7 @@ export function ConversationDate({ date, timeFormat, variant, className }: { dat
  * One message of a Mountain View conversation, folded to its sender, date and
  * snippet. Clicking it unfolds the message in place.
  */
-export function MvConversationCard({ email, onOpen, timeFormat, compact, shortDates }: { email: Email; onOpen?: (email: Email) => void; timeFormat: '12h' | '24h'; compact?: boolean; shortDates?: boolean }) {
+export function MvConversationCard({ email, onOpen, timeFormat, compact, shortDates, blobSource }: { email: Email; blobSource?: EmailBlobContext; onOpen?: (email: Email) => void; timeFormat: '12h' | '24h'; compact?: boolean; shortDates?: boolean }) {
   const tSidebar = useTranslations('sidebar');
   // A plugin may show another sender than From (onSenderResolve, #633).
   const pluginSender = usePluginSender(email);
@@ -147,10 +148,13 @@ export function MvConversationCard({ email, onOpen, timeFormat, compact, shortDa
   // A brand logo vouches for From's domain, not for a sender a plugin shows.
   const brandDomain = useBrandDomain(pluginSender ? undefined : email);
   const unread = !email.keywords?.$seen;
+  const { source, canViewSource } = useConversationMessageSource(email, blobSource);
+  const drag = useConversationDrag(email, source, canViewSource);
   return (
     <button
       type="button"
       onClick={() => onOpen?.(email)}
+      {...drag}
       data-mv-conversation-card=""
       data-plugin-list-avoid=""
       data-email-id={email.id}
@@ -257,7 +261,8 @@ export function MvExpandedConversationCard({
   useMarkReadWhenShown(email, true, onMarkRead ? () => onMarkRead(email) : undefined);
   // Print in its own ⋮: this message alone, once its body is here.
   const devices = useDevicePolicy(email);
-  const { canViewSource } = useConversationMessageSource(email, blobSource);
+  const { source, canViewSource } = useConversationMessageSource(email, blobSource);
+  const drag = useConversationDrag(email, source, canViewSource);
   const onPrint = devices.noPrint || !hasBody
     ? undefined
     : () => { printConversationMessage(email.id, printLabels(t)); };
@@ -284,6 +289,7 @@ export function MvExpandedConversationCard({
             onCollapse(email);
           }
         }}
+        {...drag}
         data-mv-conversation-header=""
         data-plugin-list-avoid=""
         className={cn("flex items-start pt-3 pb-2 cursor-pointer", compact ? "gap-3 px-4" : "gap-4 px-6")}
@@ -409,7 +415,8 @@ export function MvExpandedConversationCard({
  * run of folded messages before it shows only its first and last message
  * around a count, as Gmail does, and the count unfolds the rest.
  */
-export function MvConversationRun({ emails, onOpen, timeFormat, collapseLongRun, expandedIds, renderExpanded, compact, shortDates }: {
+export function MvConversationRun({ emails, onOpen, timeFormat, collapseLongRun, expandedIds, renderExpanded, compact, shortDates, sourceFor }: {
+  sourceFor?: (email: Email) => EmailBlobContext;
   emails: Email[];
   compact?: boolean;
   shortDates?: boolean;
@@ -430,7 +437,7 @@ export function MvConversationRun({ emails, onOpen, timeFormat, collapseLongRun,
     <Fragment key={e.id}>
       {isExpanded(e)
         ? renderExpanded!(e)
-        : <MvConversationCard email={e} onOpen={onOpen} timeFormat={timeFormat} compact={compact} shortDates={shortDates} />}
+        : <MvConversationCard email={e} blobSource={sourceFor?.(e)} onOpen={onOpen} timeFormat={timeFormat} compact={compact} shortDates={shortDates} />}
       <NotesAfter emailId={e.id} />
     </Fragment>
   );
