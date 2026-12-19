@@ -13,7 +13,7 @@ vi.mock('@/lib/stalwart/credentials', () => ({ getStalwartCredentials: async () 
 vi.mock('@/lib/admin/plugin-registry', () => ({
   getPlugin: async () => ({
     id: 'paperless',
-    configSchema: { serverUrl: { type: 'string' }, apiToken: { type: 'secret' }, helpUrl: { type: 'string' } },
+    configSchema: { serverUrl: { type: 'string' }, apiToken: { type: 'secret' }, unset: { type: 'secret' }, helpUrl: { type: 'string' } },
     credentials: { paperless: { scope: 'admin', inject: { type: 'header', name: 'Authorization', prefix: 'Token ' }, secretKey: 'apiToken', originKey: 'serverUrl' } },
   }),
 }));
@@ -33,8 +33,8 @@ function get(query = '') {
 beforeEach(() => { admin = true; vi.mocked(setPluginConfig).mockClear(); delete process.env.PLUGIN_PROXY_PRIVATE_ORIGINS; });
 
 describe('GET plugin config', () => {
-  it('gives an admin every field', async () => {
-    expect(await (await get()).json()).toEqual({ serverUrl: 'https://paperless.example.org', apiToken: 'secret-token' });
+  it('masks saved secrets and marks unset ones empty', async () => {
+    expect(await (await get()).json()).toEqual({ serverUrl: 'https://paperless.example.org', apiToken: '********', unset: '' });
   });
 
   it('never gives secrets with ?public=1, even to an admin (what plugins use)', async () => {
@@ -88,4 +88,17 @@ describe('PUT plugin config: the server of a credential', () => {
     expect(res.status).toBe(200);
     expect(setPluginConfig).toHaveBeenCalled();
   });
+});
+
+it('preserves a masked secret, but writes replacements, clears and ordinary masks', async () => {
+  expect((await put('apiToken', '********')).status).toBe(200);
+  expect(setPluginConfig).not.toHaveBeenCalled();
+  await put('apiToken', 'new');
+  await put('apiToken', '');
+  await put('helpUrl', '********');
+  expect(vi.mocked(setPluginConfig).mock.calls).toEqual([
+    ['paperless', 'apiToken', 'new', 'secret'],
+    ['paperless', 'apiToken', '', 'secret'],
+    ['paperless', 'helpUrl', '********', 'plain'],
+  ]);
 });

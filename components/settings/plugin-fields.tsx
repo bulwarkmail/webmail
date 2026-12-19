@@ -182,9 +182,10 @@ export function PluginFieldRow({ id, field, value, onChange, translate, commit, 
   useEffect(() => {
     // A change from elsewhere (reset, another browser, Discard) shows,
     // unless the user is typing in this field.
-    if (inputRef.current && inputRef.current === document.activeElement) return;
+    if (field.type === 'secret' && !value && stored) setRevealed(false);
+    else if (inputRef.current && inputRef.current === document.activeElement) return;
     setDraft(textOf(field, value));
-  }, [field, value]);
+  }, [field, value, stored]);
 
   const typedValue = (text: string): unknown => {
     if (field.type !== 'number') return text;

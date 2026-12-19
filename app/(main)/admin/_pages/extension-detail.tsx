@@ -1,5 +1,6 @@
 'use client';
 
+import { SECRET_MASK } from '@/lib/plugin-secrets/sealed';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Puzzle, SwatchBook, Loader2, Lock, RotateCcw, Trash2, Shield, Store, Upload, AlertTriangle } from '@/components/icons';
 import { apiFetch } from '@/lib/browser-navigation';
@@ -190,7 +191,8 @@ export function ExtensionDetailPage({ kind, id }: Props) {
     if (!schema) return initial;
     for (const [key, field] of Object.entries(schema)) {
       const stored = config[key];
-      if (stored !== undefined && stored !== null) initial[key] = stored;
+      if (field.type === 'secret') initial[key] = '';
+      else if (stored !== undefined && stored !== null) initial[key] = stored;
       else if (field.default !== undefined) initial[key] = field.default;
       else initial[key] = field.type === 'list' ? [] : field.type === 'boolean' ? false : '';
     }
@@ -280,7 +282,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ key, value }),
         });
-        if (res.ok) setConfig((prev) => ({ ...prev, [key]: value }));
+        if (res.ok) setConfig((prev) => ({ ...prev, [key]: field.type === 'secret' ? SECRET_MASK : value }));
         else await noteError(res);
       }
       setMessage(failed

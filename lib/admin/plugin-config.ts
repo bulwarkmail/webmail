@@ -49,10 +49,9 @@ function parseConfig(pluginId: string, data: Buffer | null): StoredConfig {
   try {
     const parsed: unknown = JSON.parse(data.toString('utf-8'));
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as StoredConfig) : {};
-  } catch (error) {
-    logger.warn(`Failed to read plugin config for ${pluginId}`, {
-      error: error instanceof Error ? error.message : 'Unknown error',
-    });
+  } catch {
+    // JSON parser errors can quote part of the secret.
+    logger.warn(`Failed to read plugin config for ${pluginId}`);
     return {};
   }
 }

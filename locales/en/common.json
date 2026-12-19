@@ -8977,7 +8977,7 @@
     "saved": "Saved",
     "choose": "Choose",
     "remove_entry": "Remove {entry}",
-    "secret_stored": "Saved. Type to replace it.",
+    "secret_stored": "Saved. Type to replace",
     "show_secret": "Show",
     "hide_secret": "Hide"
   },

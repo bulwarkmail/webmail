@@ -10,9 +10,9 @@
 // conversion and logging give nothing), so a reader that passes settings on
 // cannot hand it out by accident. Only `settingForServer` opens it, and only
 // while the installed version still declares the field `secret`: for the
-// proxy, which sends it to the credential's server, and for the admin's own
-// settings page. Under any other declaration the setting reads as unset until
-// an admin enters a new value.
+// proxy, which sends it to the credential's server, and to check whether a
+// secret has been set for the admin's settings page. Under any other
+// declaration the setting reads as unset until an admin enters a new value.
 
 const SEALED: unique symbol = Symbol.for('bulwark.pluginConfig.sealed');
 
@@ -95,19 +95,20 @@ export function ordinarySettings(
   return out;
 }
 
-/**
- * The settings for the admin's own page: every stored value, a secret
- * included while its field is still a secret. A value stored as a secret
- * whose field is declared otherwise now (or not at all) is left out.
- */
+export const SECRET_MASK = '********';
+
+/** Keep sealed values hidden even if a later version changes their type. */
 export function adminSettings(
   config: Record<string, unknown>,
   schema: Record<string, SettingDeclaration> | null | undefined,
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(config)) {
-    const opened = settingForServer(value, declarationOf(schema, key));
-    if (opened !== undefined) out[key] = opened;
+    if (!isSealed(value) && declarationOf(schema, key)?.type !== 'secret') out[key] = value;
+  }
+  for (const key of secretFields(schema)) {
+    const value = Object.hasOwn(config, key) ? settingForServer(config[key], schema?.[key]) : undefined;
+    out[key] = value == null || value === '' ? '' : SECRET_MASK;
   }
   return out;
 }

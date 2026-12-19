@@ -6,7 +6,7 @@ import { requireAdminAuth } from '@/lib/admin/session';
 import { getStalwartCredentials } from '@/lib/stalwart/credentials';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
-import { adminSettings, declarationOf, isOrdinarySetting, ordinarySettings } from '@/lib/plugin-secrets/sealed';
+import { SECRET_MASK, adminSettings, declarationOf, isOrdinarySetting, ordinarySettings } from '@/lib/plugin-secrets/sealed';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 import { notAuthenticated } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
@@ -23,8 +23,7 @@ async function resolvePlugin(id: string) {
 /**
  * GET /api/admin/plugins/[id]/config - Read plugin config
  *
- * - Admin sessions receive every field, including those declared
- *   `type: 'secret'` in the plugin's configSchema.
+ * - Admin sessions receive only a presence mask for secret fields.
  * - Authenticated mailbox users (the plugin running in their browser)
  *   receive only non-secret fields.
  * - A value that was stored as a secret is never among the non-secret
@@ -64,7 +63,7 @@ export async function GET(
     const config = await getPluginConfig(id);
 
     // A value stored as a secret stays one whatever the installed version
-    // declares for its key: users never get it, and the admin's page only
+    // declares for its key: users never get it, and the admin's page gets a mask only
     // while the field is still a secret (lib/plugin-secrets/sealed.ts).
     const response = isAdmin
       ? adminSettings(config, plugin.configSchema)
@@ -124,6 +123,11 @@ export async function PUT(
       );
     }
 
+    const declaration = declarationOf(plugin.configSchema, body.key);
+    if (declaration?.type === 'secret' && body.value === SECRET_MASK) {
+      return NextResponse.json({ ok: true });
+    }
+
     // A server the proxy could never reach would leave the plugin's users
     // with "not set up": refuse it and say how to fix it.
     const originProblem = credentialOriginProblem(plugin.credentials, body.key, body.value);
@@ -132,7 +136,7 @@ export async function PUT(
     // Stored with how the field is declared now: plain only into a field of
     // an ordinary kind, a secret otherwise, and it stays what it was stored as
     // when a later version declares the key differently.
-    const kind = isOrdinarySetting(declarationOf(plugin.configSchema, body.key)) ? 'plain' : 'secret';
+    const kind = isOrdinarySetting(declaration) ? 'plain' : 'secret';
     await setPluginConfig(id, body.key, body.value, kind);
     return NextResponse.json({ ok: true });
   } catch (error) {
