@@ -50,7 +50,7 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
   const { accountClients, launchedFile, listPane, multiAccountEnabled, refreshIndicator, sidebarPane } = page.links;
   const { allKeywords, allOrganizations, displayedContacts, groups, individuals, selectedContact, selectedGroup, selectedGroupMembers, sidePanel, sidePanelTitle } = page.data;
   const { canMoveContacts, handleCreateAddressBook, handleDeleteKeyword, handleDropContacts, handleDropContactsToCategory, handleImportContacts, handleImported, handleMoveContacts, handleSelectCategory, handleUpdateFromImport, isContactReadOnly, movingFromBookId, writableBooks } = page.categories;
-  const { duplicateGroups, handleAddContactToGroup, handleBulkMerge, handleCancel, handleCreateNew, handleDelete, handleDeleteContact, handleEdit, handleEditContact, handleMergeCards, handleRemoveRelated, handleSaveEdit, handleSaveNew, handleSelectContact, mergeable, openBookId, runMerge } = page.contactActions;
+  const { duplicateGroups, handleAddContactToGroup, handleBulkMerge, handleCancel, handleCopyToNew, handleCreateNew, handleDelete, handleDeleteContact, handleEdit, handleEditContact, handleMergeCards, handleRemoveRelated, handleSaveEdit, handleSaveNew, handleSelectContact, mergeable, openBookId, runMerge } = page.contactActions;
   const { handleAddDirectoryEntryToContacts, handleBulkAddToGroup, handleBulkAddToGroupConfirm, handleBulkCompose, handleBulkDelete, handleBulkExport, handleComposeContact, handleComposeDirectory, handleComposeGroupFromSidebar, handleCreateGroup, handleCreateGroupFromSelection, handleDeleteGroup, handleDeleteGroupFromSidebar, handleEditGroup, handleEditGroupFromSidebar, handleRemoveGroupMember, handleSaveGroup } = page.groupActions;
   if (!isAuthenticated) {
     return isEmbedded
@@ -343,6 +343,7 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
                   onAddContactToGroup={guard(handleAddContactToGroup)}
                   onComposeContact={handleComposeContact}
                   onMergeContact={(contact) => setMergePickFor(contact)}
+                  onCopyContactToNew={guard(handleCopyToNew)}
                   onBulkMerge={handleBulkMerge}
                   onBulkCompose={handleBulkCompose}
                   banner={duplicateGroups.length > 0 && view !== "duplicates" ? (
@@ -473,6 +474,7 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
                     handleEdit={handleEdit}
                     handleEditGroup={handleEditGroup}
                     handleMergeCards={handleMergeCards}
+                    handleCopyToNew={handleCopyToNew}
                     handleMoveContacts={handleMoveContacts}
                     handleRemoveGroupMember={handleRemoveGroupMember}
                     handleRemoveRelated={handleRemoveRelated}

@@ -5103,6 +5103,7 @@
       "delete": "Izbriši",
       "call": "Pokliči",
       "duplicate": "Podvoji",
+      "copy_to_new": "Kopiraj v nov stik",
       "print": "Natisni"
     },
     "filters": {

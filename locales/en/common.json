@@ -5101,6 +5101,7 @@
       "delete": "Delete",
       "call": "Call",
       "duplicate": "Duplicate",
+      "copy_to_new": "Copy to new contact",
       "print": "Print"
     },
     "filters": {

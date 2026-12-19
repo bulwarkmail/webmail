@@ -5103,6 +5103,7 @@
       "delete": "Eliminar",
       "call": "Llamar",
       "duplicate": "Duplicar",
+      "copy_to_new": "Copiar a un contacto nuevo",
       "print": "Imprimir"
     },
     "filters": {

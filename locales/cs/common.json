@@ -5097,6 +5097,7 @@
       "delete": "Smazat",
       "call": "Zavolat",
       "duplicate": "Duplikovat",
+      "copy_to_new": "Kopírovat do nového kontaktu",
       "print": "Vytisknout"
     },
     "filters": {

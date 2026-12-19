@@ -5095,6 +5095,7 @@
       "delete": "Törlés",
       "call": "Hívás",
       "duplicate": "Duplikálás",
+      "copy_to_new": "Másolás új névjegybe",
       "print": "Nyomtatás"
     },
     "filters": {

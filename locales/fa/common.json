@@ -5093,6 +5093,7 @@
       "delete": "حذف",
       "call": "تماس",
       "duplicate": "کپی",
+      "copy_to_new": "کپی در مخاطب جدید",
       "print": "چاپ"
     },
     "filters": {

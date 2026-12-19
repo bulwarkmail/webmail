@@ -5099,6 +5099,7 @@
       "delete": "Elimina",
       "call": "Chiama",
       "duplicate": "Duplica",
+      "copy_to_new": "Copia in un nuovo contatto",
       "print": "Stampa"
     },
     "filters": {

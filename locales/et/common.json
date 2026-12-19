@@ -5096,6 +5096,7 @@
       "delete": "Kustuta",
       "call": "Helista",
       "duplicate": "Dubleeri",
+      "copy_to_new": "Kopeeri uueks kontaktiks",
       "print": "Prindi"
     },
     "filters": {

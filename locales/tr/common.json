@@ -5098,6 +5098,7 @@
       "delete": "Sil",
       "call": "Ara",
       "duplicate": "Çoğalt",
+      "copy_to_new": "Yeni kişiye kopyala",
       "print": "Yazdır"
     },
     "filters": {
