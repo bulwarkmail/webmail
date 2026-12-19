@@ -28,6 +28,7 @@ import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
 import { coerceSetting, effectiveSettings } from '@/lib/plugin-settings';
 import { settingsWithoutSecrets } from '@/lib/plugin-setting-fields';
 import { usePolicyStore } from '@/stores/policy-store';
+import { parseMailboxLabels } from '@/lib/plugin-mailbox-labels';
 import { apiFetch } from '@/lib/browser-navigation';
 import { fetchServerPluginList } from '@/lib/server-plugin-list';
 import { IMPLICIT_PERMISSIONS } from '@/lib/plugin-types';
@@ -670,7 +671,7 @@ export const usePluginStore = create<PluginStoreState>()(
       partialize: (state) => ({
         plugins: state.plugins.map((plugin) => {
           keepLocales(plugin);
-          const { locales: _locales, ...p } = plugin;
+          const { locales: _locales, mailboxLabels: _mailboxLabels, ...p } = plugin;
           return {
             ...p,
             // Reset runtime state on persist
@@ -805,6 +806,7 @@ async function askManagedKeystore(
 // ─── Server Plugin Sync ──────────────────────────────────────
 
 interface ServerPluginInfo {
+  mailboxLabelDefault?: string;
   id: string;
   name: string;
   version: string;
@@ -912,6 +914,7 @@ function serverMeta(sp: ServerPluginInfo, shape: ShapeCheck) {
     bundleHash: sp.bundleHash,
     settingsSchema: sp.settingsSchema,
     locales: sp.locales,
+    mailboxLabels: undefined,
     refusedByServer: undefined,
     stoppedByServer: undefined,
     signatureUnchecked: undefined,
@@ -1024,6 +1027,20 @@ async function syncServerPlugins(
 
     markPluginStart('cached-ids');
     const outcomes = await fetchServerBundles(serverPlugins, get, cachedIds);
+    const labels = new Map<string, InstalledPlugin['mailboxLabels']>();
+    await Promise.all(outcomes.map(async outcome => {
+      if (!outcome || outcome.refused || outcome.shape.kind === 'refused' || outcome.shape.kind === 'unchecked') return;
+      const { sp, shape } = outcome;
+      if (typeof sp.mailboxLabelDefault !== 'string' || !signedShape(sp, shape).permissions.includes('admin:config')) return;
+      try {
+        const response = await apiFetch(`/api/admin/plugins/${encodeURIComponent(sp.id)}/config?public=1`, {
+          signal: AbortSignal.timeout(3000),
+        });
+        if (!response.ok) return;
+        const saved = await response.json();
+        labels.set(sp.id, parseMailboxLabels(saved.mailboxDisplayNamesV1 ?? sp.mailboxLabelDefault));
+      } catch { /* Missing labels must not prevent plugin sync. */ }
+    }));
     markPluginStart('bundles');
 
     for (const outcome of outcomes) {
@@ -1052,6 +1069,7 @@ async function syncServerPlugins(
 
       if (isNew || !local) {
         const plugin = newServerPlugin(sp, outcome.shape);
+        plugin.mailboxLabels = labels.get(sp.id);
         set(state =>
           state.plugins.some(p => p.id === sp.id)
             ? {}
@@ -1061,6 +1079,7 @@ async function syncServerPlugins(
       }
 
       const { next, deactivate } = followServerPlugin(local, sp, outcome.shape);
+      next.mailboxLabels = labels.get(sp.id);
       if (deactivate) deactivatePlugin(sp.id);
       if (needsBundle || JSON.stringify(next) !== JSON.stringify(local)) {
         set(state => ({

@@ -120,9 +120,16 @@ export function vacationScriptToInclude(
  * Whether the server says the auto-reply is off. Not known counts as on:
  * that keeps an auto-reply for some senders to those senders.
  */
-export async function autoReplyIsOff(client: IJMAPClient, accountId?: string): Promise<boolean> {
+export async function autoReplyIsOff(
+  client: IJMAPClient,
+  accountId?: string,
+  options?: { background?: boolean },
+): Promise<boolean> {
   try {
-    return !(await client.getVacationResponse(accountId)).isEnabled;
+    const response = options?.background
+      ? await client.getVacationResponse(accountId, { background: true })
+      : await client.getVacationResponse(accountId);
+    return !response.isEnabled;
   } catch {
     return false;
   }
@@ -147,6 +154,7 @@ export async function isVacationAudienceIdle(
   scripts: readonly SieveScript[],
   script: SieveScript | null | undefined,
   parsed: Pick<ParseResult, 'vacationAudience' | 'includeVacation' | 'vacationScriptName'>,
+  options?: { background?: boolean },
 ): Promise<boolean> {
   if (!parsed.vacationAudience) return false;
   const active = scripts.find(s => s.isActive);
@@ -154,7 +162,7 @@ export async function isVacationAudienceIdle(
   const managedRuns = active.id === script?.id
     ? !!parsed.includeVacation && isManagedScriptName(parsed.vacationScriptName ?? VACATION_SCRIPT_NAME)
     : isManagedScriptName(active.name);
-  return managedRuns && autoReplyIsOff(client, accountId);
+  return managedRuns && autoReplyIsOff(client, accountId, options);
 }
 
 // Let plugins graft their managed sections (e.g. an inbox-category

@@ -379,7 +379,7 @@ describe('a server build', () => {
   });
 });
 
-// So a typo in the path can't quietly turn the checks above off on a machine with the repo.
-it.skipIf(process.env.CI)('finds the collector on this machine', () => {
+// So a typo in BULWARK_DASHBOARD_DIR can't quietly turn the collector checks above off.
+it.skipIf(!process.env.BULWARK_DASHBOARD_DIR)('finds the collector when BULWARK_DASHBOARD_DIR is set', () => {
   expect(collector).not.toBeNull();
 });

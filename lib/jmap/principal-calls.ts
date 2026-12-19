@@ -36,7 +36,10 @@ export class PrincipalSteps {
    * ids still returns: on 1.0 the principals the user knows, on 0.16
    * everyone, unless the role may not read principals either.
    */
-  async listPrincipals(targetAccountId?: string, options?: { throwOnError?: boolean }): Promise<PrincipalListing> {
+  async listPrincipals(
+    targetAccountId?: string,
+    options?: { throwOnError?: boolean; background?: boolean },
+  ): Promise<PrincipalListing> {
     if (!this.c.api.supportsPrincipals()) return { principals: [], status: "ok" };
     const accountId = targetAccountId || this.c.accountId;
     const pageSize = this.c.api.getMaxObjectsInGet();
@@ -44,13 +47,13 @@ export class PrincipalSteps {
     const all: Principal[] = [];
     try {
       for (let position = 0; position < MAX_PRINCIPALS;) {
-        const page = await this.#queryPrincipals(accountId, { position, limit: pageSize });
+        const page = await this.#queryPrincipals(accountId, { position, limit: pageSize }, options?.background);
         if (!page.ok) {
           const { error } = page;
           if (options?.throwOnError) throw new PrincipalsRequestError(error?.type ?? null, error?.description);
           if (page.forbidden) {
             return {
-              principals: await this.#getKnownPrincipals(accountId),
+              principals: await this.#getKnownPrincipals(accountId, options?.background),
               status: "restricted",
               ...(page.directoryQueriesOff ? { directoryQueriesOff: true } : {}),
             };
@@ -84,11 +87,13 @@ export class PrincipalSteps {
   async #queryPrincipals(
     accountId: string,
     args: { filter?: Record<string, unknown>; position?: number; limit: number },
+    background?: boolean,
   ): Promise<
     | { ok: true; ids: string[]; list: Principal[] }
     | { ok: false; forbidden: boolean; directoryQueriesOff: boolean; error: JmapErrorInfo | undefined }
   > {
-    const page = await principals.queryPrincipals(this.c.transport, accountId, args);
+    const transport = background ? this.c.backgroundTransport : this.c.transport;
+    const page = await principals.queryPrincipals(transport, accountId, args);
     if (!page.ok) {
       const { error } = page;
       return { ok: false, forbidden: error?.type === "forbidden", directoryQueriesOff: error?.description === DIRECTORY_QUERIES_OFF, error };
@@ -96,7 +101,7 @@ export class PrincipalSteps {
     return { ok: true, ids: page.ids, list: page.list.map((p) => ({ ...p, accountId })) };
   }
   /** The principals of {@link listPrincipals}, without the status. */
-  async getPrincipals(targetAccountId?: string, options?: { throwOnError?: boolean }): Promise<Principal[]> {
+  async getPrincipals(targetAccountId?: string, options?: { throwOnError?: boolean; background?: boolean }): Promise<Principal[]> {
     return (await this.listPrincipals(targetAccountId, options)).principals;
   }
   /**
@@ -105,9 +110,10 @@ export class PrincipalSteps {
    * account, their groups and the accounts that shared something with them.
    * Empty when that is refused too.
    */
-  async #getKnownPrincipals(accountId: string): Promise<Principal[]> {
+  async #getKnownPrincipals(accountId: string, background?: boolean): Promise<Principal[]> {
     try {
-      const result = await principals.getPrincipals(this.c.transport, accountId, null, principals.PRINCIPAL_PROPERTIES, { onError: 'empty', empty: null });
+      const transport = background ? this.c.backgroundTransport : this.c.transport;
+      const result = await principals.getPrincipals(transport, accountId, null, principals.PRINCIPAL_PROPERTIES, { onError: 'empty', empty: null });
       return (result?.list ?? []).map((p) => ({ ...p, accountId }));
     } catch (error) {
       console.error("Failed to fetch principals:", error);

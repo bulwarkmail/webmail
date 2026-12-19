@@ -1,12 +1,18 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 import { encodeRemoteUrl } from '../remote-content-proxy';
+import { resetDelegateWarningForTests } from '../remote-content-delegate';
 
 // /api/remote-content/<token> (#1021): fetches one remote picture of a
-// message for a signed-in reader while the admin gate is on. Every fetch
-// goes through the rebinding-safe public fetch (redirects too), nothing of
-// the reader goes along, and only raster pictures come back.
+// message for a signed-in reader while the admin gate is on. A direct fetch
+// goes through the rebinding-safe public fetch (redirects too); with
+// REMOTE_CONTENT_PROXY_URL and a key, the operator's proxy is asked instead.
+// Nothing of the reader goes along, and only raster pictures come back.
 
 const state = vi.hoisted(() => ({
   gate: true,
@@ -15,6 +21,7 @@ const state = vi.hoisted(() => ({
   leaseOk: true,
   secret: true,
   upstream: [] as Array<Response | Error>,
+  delegated: [] as Array<{ url: string; init: RequestInit & { headers?: Record<string, string> } }>,
   calls: [] as Array<{ url: string; init: { headers?: Record<string, string> } }>,
 }));
 
@@ -61,9 +68,23 @@ async function get(url: string, token = encodeRemoteUrl(url)) {
 }
 
 beforeEach(() => {
-  Object.assign(state, { gate: true, noThirdParty: false, signedIn: true, leaseOk: true, secret: true, upstream: [], calls: [] });
+  Object.assign(state, { gate: true, noThirdParty: false, signedIn: true, leaseOk: true, secret: true, upstream: [], calls: [], delegated: [] });
+  resetDelegateWarningForTests();
+  for (const name of ['REMOTE_CONTENT_PROXY_URL', 'REMOTE_CONTENT_PROXY_KEY', 'REMOTE_CONTENT_PROXY_KEY_FILE']) vi.stubEnv(name, '');
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit & { headers?: Record<string, string> }) => {
+    state.delegated.push({ url, init });
+    const next = state.upstream.shift();
+    if (!next) throw new Error('no proxy answer queued');
+    if (next instanceof Error) throw next;
+    return next;
+  });
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe('GET /api/remote-content/<token>', () => {
   it('serves a remote PNG with headers that keep it a picture of this origin', async () => {
@@ -162,5 +183,136 @@ describe('GET /api/remote-content/<token>', () => {
     expect(body.toString('base64')).toBe(GIF_PLACEHOLDER);
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(state.calls).toHaveLength(0);
+  });
+});
+
+describe('GET /api/remote-content/<token> through a dedicated proxy', () => {
+  beforeEach(() => {
+    vi.stubEnv('REMOTE_CONTENT_PROXY_URL', 'https://rcp.internal:8443/');
+    vi.stubEnv('REMOTE_CONTENT_PROXY_KEY', 'k3y');
+  });
+
+  it('asks the proxy for the picture and never the sender', async () => {
+    state.upstream.push(new Response(PNG, { headers: { 'content-type': 'application/octet-stream' } }));
+    const url = 'https://t.example/p.png?u=42';
+    const { res, body } = await get(url);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('image/png');
+    expect(body.equals(Buffer.from(PNG))).toBe(true);
+    expect(state.calls).toHaveLength(0);
+    expect(state.delegated).toHaveLength(1);
+    expect(state.delegated[0].url).toBe(`https://rcp.internal:8443/i/${encodeRemoteUrl(url)}`);
+    expect(state.delegated[0].init.redirect).toBe('manual');
+    expect(state.delegated[0].init.signal).toBeInstanceOf(AbortSignal);
+    const sent = state.delegated[0].init.headers ?? {};
+    expect(sent.Authorization).toBe('Bearer k3y');
+    expect(Object.keys(sent).map((h) => h.toLowerCase()).sort()).toEqual(['accept', 'authorization', 'user-agent']);
+    expect(sent['User-Agent']).not.toContain('Reader Browser');
+  });
+
+  it('asks for a picture under one token, whichever form of it the page used', async () => {
+    const url = 'https://t.example/p.png';
+    // The last character's low bits carry nothing: these decode to the same address.
+    for (const token of ['aHR0cHM6Ly90LmV4YW1wbGUvcC5wbmc', 'aHR0cHM6Ly90LmV4YW1wbGUvcC5wbmd', 'aHR0cHM6Ly90LmV4YW1wbGUvcC5wbmf']) {
+      state.upstream.push(new Response(PNG));
+      await get(url, token);
+    }
+    expect(new Set(state.delegated.map((d) => d.url))).toEqual(new Set([`https://rcp.internal:8443/i/${encodeRemoteUrl(url)}`]));
+  });
+
+  it('keeps the path of a proxy mounted under one', async () => {
+    vi.stubEnv('REMOTE_CONTENT_PROXY_URL', ' https://edge.example/rcp/ ');
+    vi.stubEnv('REMOTE_CONTENT_PROXY_KEY', ' k3y\n');
+    state.upstream.push(new Response(PNG));
+    await get('https://t.example/p.png');
+    expect(state.delegated[0].url).toBe(`https://edge.example/rcp/i/${encodeRemoteUrl('https://t.example/p.png')}`);
+    expect(state.delegated[0].init.headers?.Authorization).toBe('Bearer k3y');
+  });
+
+  it('reads the key from REMOTE_CONTENT_PROXY_KEY_FILE', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rcp-key-'));
+    try {
+      fs.writeFileSync(path.join(dir, 'key'), 'from-file\n');
+      vi.stubEnv('REMOTE_CONTENT_PROXY_KEY', '');
+      vi.stubEnv('REMOTE_CONTENT_PROXY_KEY_FILE', path.join(dir, 'key'));
+      state.upstream.push(new Response(PNG));
+      await get('https://t.example/p.png');
+      expect(state.delegated[0].init.headers?.Authorization).toBe('Bearer from-file');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    ['refuses', new Response(null, { status: 400 })],
+    ['redirects', new Response(null, { status: 302, headers: { location: 'https://evil.example/' } })],
+    ['cannot be reached', new Error('ECONNREFUSED')],
+    ['answers an SVG', new Response('<svg xmlns="http://www.w3.org/2000/svg"/>', { headers: { 'content-type': 'image/svg+xml' } })],
+    ['answers more than 10 MB', new Response(PNG, { headers: { 'content-length': String(11 * 1024 * 1024) } })],
+  ])('answers the pixel when the proxy %s', async (_what, answer) => {
+    state.upstream.push(answer);
+    const { res, body } = await get('https://t.example/p.png');
+    expect(res.headers.get('content-type')).toBe('image/gif');
+    expect(body.toString('base64')).toBe(GIF_PLACEHOLDER);
+    expect(state.delegated).toHaveLength(1);
+    expect(state.calls).toHaveLength(0);
+  });
+
+  it('gives up on a proxy that never answers', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', (url: string, init: RequestInit & { headers?: Record<string, string> }) => {
+      state.delegated.push({ url, init });
+      return new Promise((_resolve, reject) => init.signal?.addEventListener('abort', () => reject(new Error('aborted'))));
+    });
+    const pending = get('https://t.example/p.png');
+    await vi.advanceTimersByTimeAsync(10_000);
+    const { body } = await pending;
+    expect(body.toString('base64')).toBe(GIF_PLACEHOLDER);
+    expect(state.delegated).toHaveLength(1);
+  });
+
+  it.each([
+    ['the admin gate is off', () => { state.gate = false; }, 404],
+    ['there is no session secret', () => { state.secret = false; }, 404],
+    ['there is no session', () => { state.signedIn = false; }, 401],
+    ['third-party traffic is off', () => { state.noThirdParty = true; }, 403],
+  ])('asks nothing of the proxy while %s', async (_what, setup, status) => {
+    setup();
+    const { res } = await get('https://t.example/p.png');
+    expect(res.status).toBe(status);
+    expect(state.delegated).toHaveLength(0);
+  });
+
+  it('asks nothing of the proxy for a token the route refuses', async () => {
+    const { res } = await get('https://t.example/p.png', encodeRemoteUrl('file:///etc/passwd'));
+    expect(res.status).toBe(400);
+    expect(state.delegated).toHaveLength(0);
+  });
+
+  it.each([
+    ['a URL and no key', 'https://rcp.internal', ''],
+    ['a key and no URL', '', 'k3y'],
+    ['a URL that is not one', 'rcp.internal:8443', 'k3y'],
+    ['a URL with a query', 'https://rcp.internal/?a=1', 'k3y'],
+    ['a URL with credentials', 'https://u:p@rcp.internal', 'k3y'],
+    ['another scheme', 'ftp://rcp.internal', 'k3y'],
+  ])('fetches by itself, and says why, with %s', async (_what, url, key) => {
+    vi.stubEnv('REMOTE_CONTENT_PROXY_URL', url);
+    vi.stubEnv('REMOTE_CONTENT_PROXY_KEY', key);
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    state.upstream.push(new Response(PNG));
+    await get('https://t.example/p.png');
+    expect(state.delegated).toHaveLength(0);
+    expect(state.calls).toHaveLength(1);
+    expect(warn.mock.calls.flat().join(' ')).toMatch(/REMOTE_CONTENT_PROXY_URL/);
+  });
+
+  it('says it once, not on every picture', async () => {
+    vi.stubEnv('REMOTE_CONTENT_PROXY_KEY', '');
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    state.upstream.push(new Response(PNG), new Response(PNG));
+    await get('https://t.example/a.png');
+    await get('https://t.example/b.png');
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 });

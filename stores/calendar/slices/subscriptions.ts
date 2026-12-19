@@ -2,6 +2,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 import { debug } from '@/lib/debug';
 import { feedChanged, feedFields } from '@/lib/calendar-feed-diff';
+import { reconcileIcsUtcTimes } from '@/lib/ics-utc-times';
 import { generateUUID } from '@/lib/uuid';
 import { apiFetch } from '@/lib/browser-navigation';
 import { explainServerAuthError } from '@/lib/server-auth-status';
@@ -61,11 +62,11 @@ async function readSubscription(client: IJMAPClient, sub: ICalSubscription) {
     throw new Error(explainServerAuthError(response.status, data.error, 'Failed to fetch calendar'));
   }
 
-  const blob = await response.blob();
-  const file = new File([blob], 'subscription.ics', { type: 'text/calendar' });
+  const text = await response.text();
+  const file = new File([text], 'subscription.ics', { type: 'text/calendar' });
   const uploaded = await client.uploadBlob(file);
   const accountId = client.getCalendarsAccountId();
-  return client.parseCalendarEvents(accountId, uploaded.blobId);
+  return reconcileIcsUtcTimes(await client.parseCalendarEvents(accountId, uploaded.blobId), text);
 }
 
 async function removeStaleEvents(client: IJMAPClient, sub: ICalSubscription, staleEvents: CalendarEvent[]) {

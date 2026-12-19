@@ -49,11 +49,16 @@ describe('admin data from before 1.10.0', () => {
     expect(await verifyAdminPassword('wrong')).toBe(false);
   });
 
-  it('a policy with cross views on and no cross-account gate (before 1.7.8) keeps the gate off', async () => {
+  it('a policy with cross views on and no cross-account gate (before 1.7.8) uses the current default, while an explicit false stays off', async () => {
     writeFileSync(configFile('policy.json'), JSON.stringify({ features: { crossUnreadViewEnabled: true }, restrictions: {} }));
     await configManager.reload();
     const policy = configManager.getPolicy();
     expect(policy.features.crossUnreadViewEnabled).toBe(true);
-    expect(policy.features.unifiedCrossAccountEnabled).toBe(false);
+    expect(policy.features.unifiedCrossAccountEnabled).toBe(true);
+    expect(policy.features.crossStarredViewEnabled).toBe(false);
+
+    writeFileSync(configFile('policy.json'), JSON.stringify({ features: { unifiedCrossAccountEnabled: false }, restrictions: {} }));
+    await configManager.reload();
+    expect(configManager.getPolicy().features.unifiedCrossAccountEnabled).toBe(false);
   });
 });

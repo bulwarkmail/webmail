@@ -57,11 +57,14 @@ export function principalAddress(principal: { email?: string | null; name?: stri
  * routes import the contact store, and the auth store would pull modules
  * that only run in the browser into them (the production build refuses that).
  */
-function identityDomainsOf(client: IJMAPClient): Promise<string[]> {
+function identityDomainsOf(client: IJMAPClient, options?: { background?: boolean }): Promise<string[]> {
   const cached = identityDomains.get(client);
   if (cached && Date.now() - cached.loadedAt < IDENTITY_DOMAINS_TTL_MS) return cached.domains;
   const domains = Promise.resolve()
-    .then(() => (typeof client.getIdentities === 'function' ? client.getIdentities() : []))
+    .then(() => {
+      if (typeof client.getIdentities !== 'function') return [];
+      return options?.background ? client.getIdentities({ background: true }) : client.getIdentities();
+    })
     .then(domainsOf, (): string[] => []);
   identityDomains.set(client, { loadedAt: Date.now(), domains });
   return domains;
@@ -76,6 +79,7 @@ function identityDomainsOf(client: IJMAPClient): Promise<string[]> {
 export async function directoryScopeFor(
   client: IJMAPClient,
   principals: ReadonlyArray<{ id: string; email?: string | null; name?: string | null }> = [],
+  options?: { background?: boolean },
 ): Promise<DirectoryScope | null> {
   // The public policy from before the sign-in carries no directory rules.
   if (usePolicyStore.getState().partial) await usePolicyStore.getState().refreshIfPartial();
@@ -91,7 +95,7 @@ export async function directoryScopeFor(
   // Stalwart's master login is account%admin: the account decides.
   const login = domainOf(client.getUsername().split('%')[0]);
   if (login) ownDomains.add(login);
-  for (const domain of await identityDomainsOf(client)) ownDomains.add(domain);
+  for (const domain of await identityDomainsOf(client, options)) ownDomains.add(domain);
   const accountId = typeof client.getAccountId === 'function' ? client.getAccountId() : null;
   const self = principals.find((p) => p.id === accountId);
   const own = self ? domainOf(principalAddress(self)) : '';
@@ -117,10 +121,13 @@ export function inDirectoryScope(email: string | null | undefined, scope: Direct
  * accounts goes through this; a listing that can't be scoped counts as failed
  * rather than shown whole. Never rejects.
  */
-export async function loadScopedPrincipalDirectory(client: IJMAPClient): Promise<PrincipalListing> {
-  const listing = await loadPrincipalDirectory(client);
+export async function loadScopedPrincipalDirectory(
+  client: IJMAPClient,
+  options?: { background?: boolean },
+): Promise<PrincipalListing> {
+  const listing = await loadPrincipalDirectory(client, options);
   try {
-    const scope = await directoryScopeFor(client, listing.principals);
+    const scope = await directoryScopeFor(client, listing.principals, options);
     if (!scope) return listing;
     return { ...listing, principals: listing.principals.filter((p) => inDirectoryScope(principalAddress(p), scope)) };
   } catch {

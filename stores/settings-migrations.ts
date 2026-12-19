@@ -54,6 +54,7 @@ export function migrateSettings(persisted: unknown, version: number): SettingsSt
   migrateUndoSendDefault(state);
   migrateTrustedSendersBookDefault(state);
   migrateFocusOutlineDefault(state);
+  if (version < 18) migrateUnifiedCrossAccountDefault(state);
   // v15: attachments always sit under the header; the setting is gone.
   dropAttachmentPosition(state);
   // v8: admin policy defaults (#1248) skip settings the user chose.
@@ -208,6 +209,17 @@ function migrateTrustedSendersBookDefault(state: Record<string, unknown>): void 
   if (!('trustedSendersAddressBook' in state) || state.trustedSendersAddressBook === true) return;
   const chosen = Array.isArray(state.explicitSettings) && state.explicitSettings.includes('trustedSendersAddressBook');
   if (!chosen || typeof state.trustedSendersAddressBook !== 'boolean') state.trustedSendersAddressBook = true;
+}
+
+/**
+ * v18: the unified mailbox spans every signed-in login by default (#2179).
+ * Off that the user never chose was only the old default and turns on; off
+ * they explicitly picked stays off.
+ */
+export function migrateUnifiedCrossAccountDefault(state: Record<string, unknown>): void {
+  if (state.unifiedCrossAccount !== false) return;
+  const chosen = Array.isArray(state.explicitSettings) && state.explicitSettings.includes('unifiedCrossAccount');
+  if (!chosen) state.unifiedCrossAccount = true;
 }
 
 /**

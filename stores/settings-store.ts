@@ -304,7 +304,7 @@ export const useSettingsStore = create<SettingsState>()(
     },
     {
       name: 'settings-storage',
-      version: 17,
+      version: 18,
       migrate: migrateSettings,
       onRehydrateStorage: () => {
         return (state) => {

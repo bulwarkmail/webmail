@@ -335,6 +335,23 @@ optgroup {
   }
 }
 
+/* The page lists of admin and settings scroll on their own next to the page.
+   Their thumb shows only while the pointer or focus is in the list, so a long
+   page doesn't get a second scrollbar beside its own (#2192). Only where a
+   pointer can hover, so touch screens keep theirs. This uses scrollbar-color,
+   not ::-webkit-scrollbar-thumb: Chromium doesn't repaint the latter when
+   only the list's :hover changes. */
+@media (hover: hover) {
+  :root:not([data-native-scrollbars="on"]) [data-page-list] {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  :root:not([data-native-scrollbars="on"]) [data-page-list]:is(:hover, :focus-within) {
+    scrollbar-color: var(--color-border) transparent;
+  }
+}
+
 /* Toast animations. They slide in from the end edge: --toast-slide is -1 in RTL. */
 @keyframes toast-enter {
   from {
@@ -632,9 +649,40 @@ html:has([data-window-menu-bar]) [data-window-drag-band] {
   display: none;
 }
 
-/* macOS: the traffic lights sit at the top of the rail, with room there only. */
+/*
+ * macOS: reserve a dedicated top strip above the app's columns for the traffic
+ * lights so they never overlap the narrow rail or folder column. Collapses to
+ * 0 in fullscreen when Chromium hides the overlay and removes the attribute.
+ */
+html[data-window-controls-left] {
+  --app-top-inset: calc(env(safe-area-inset-top, 0px) + var(--titlebar-row-height));
+  --titlebar-inset: var(--titlebar-row-height);
+}
+
+html[data-window-controls-left][data-window-controls]:not([data-menu-bar]) {
+  --drawer-band: 0px;
+}
+
+html[data-window-controls-left][data-window-controls]:not([data-menu-bar]):not([dir="rtl"])[data-left-drawer="inset"],
+html[data-window-controls-left][data-window-controls]:not([data-menu-bar])[dir="rtl"][data-right-drawer="inset"] {
+  --drawer-inset: 0px;
+}
+
 html[data-window-controls-left] [data-window-rail] {
-  padding-top: var(--titlebar-row-height);
+  padding-top: 0;
+}
+
+html[data-window-controls-left][data-window-controls]:not([data-interface-layout="mountain-view"]) [data-window-end-column] {
+  padding-top: 0;
+}
+
+html[data-window-controls-left][data-window-controls]:not([data-interface-layout="mountain-view"]) [data-window-only] {
+  display: none !important;
+}
+
+html[data-window-controls-left][data-window-controls]:not([dir="rtl"]) [data-window-beside-controls] {
+  top: calc(var(--app-top-inset) + 1.25rem);
+  right: 1.25rem;
 }
 
 /* Safe area insets for notched devices (iPhone X+, etc.) */

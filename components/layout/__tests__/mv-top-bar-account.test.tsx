@@ -14,6 +14,8 @@ vi.mock('@/i18n/navigation', () => ({
 }));
 
 const { MvTopBar } = await import('../mv-top-bar');
+const { resolveMvTopBarScope } = await import('@/components/mail/mail-top-bars');
+const { UNIFIED_INBOX, UNIFIED_MAILBOX_IDS, CROSS_ALL } = await import('@/lib/jmap/types');
 const { useAccountStore } = await import('@/stores/account-store');
 const { useAuthStore } = await import('@/stores/auth-store');
 
@@ -50,5 +52,37 @@ describe('Mountain View top bar brand', () => {
     render(<MvTopBar showMenuButton={false} spansAccounts />);
     expect(screen.getByText('Mail')).toBeTruthy();
     expect(screen.queryByTestId('mv-topbar-account')).toBeNull();
+  });
+
+  it('shows the shared mailbox address instead of the personal login address (#2182)', () => {
+    render(<MvTopBar showMenuButton={false} browsedAccountLabel="team@meridianlabs.example" />);
+    expect(screen.getByTestId('mv-topbar-account').textContent).toBe('team@meridianlabs.example');
+    expect(screen.queryByText('nora@lindqvist.example')).toBeNull();
+  });
+
+  it('falls back to the app name when a shared mailbox has no address (#2182)', () => {
+    render(<MvTopBar showMenuButton={false} browsedAccountLabel={null} />);
+    expect(screen.getByText('Mail')).toBeTruthy();
+    expect(screen.queryByTestId('mv-topbar-account')).toBeNull();
+  });
+
+  it('spans accounts for any unified or cross view and labels shared mailboxes (#2182)', () => {
+    const folders = [
+      { id: 'inbox', isShared: false },
+      { id: 'shared:inbox', isShared: true, accountName: 'team@meridianlabs.example' },
+      { id: 'anon:inbox', isShared: true },
+    ];
+    expect(resolveMvTopBarScope(UNIFIED_INBOX, null, folders)).toEqual({ spansAccounts: true });
+    expect(resolveMvTopBarScope(UNIFIED_MAILBOX_IDS.trash, null, folders)).toEqual({ spansAccounts: true });
+    expect(resolveMvTopBarScope(CROSS_ALL, null, folders)).toEqual({ spansAccounts: true });
+    expect(resolveMvTopBarScope('shared:inbox', null, folders)).toEqual({
+      spansAccounts: false,
+      browsedAccountLabel: 'team@meridianlabs.example',
+    });
+    expect(resolveMvTopBarScope('anon:inbox', null, folders)).toEqual({
+      spansAccounts: false,
+      browsedAccountLabel: null,
+    });
+    expect(resolveMvTopBarScope('inbox', null, folders)).toEqual({ spansAccounts: false });
   });
 });

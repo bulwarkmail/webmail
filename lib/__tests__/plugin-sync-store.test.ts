@@ -17,13 +17,17 @@ vi.mock('@/lib/plugin-storage', () => ({
   },
   fileStorage: { clearFiles: vi.fn().mockResolvedValue(undefined) },
 }));
-vi.mock('@/lib/plugin-loader', () => ({
+vi.mock('@/lib/plugin-runtime', () => ({
   loadPlugin: vi.fn().mockResolvedValue(undefined),
   deactivatePlugin: vi.fn(),
+  runUninstallHook: vi.fn().mockResolvedValue(undefined),
   setPluginStoreAccessor: vi.fn(),
   setupAutoDisable: vi.fn(),
   setSandboxLocale: vi.fn(),
   forgetSlotOffers: vi.fn(),
+  unwatchPluginConfig: vi.fn(),
+  watchServerRemovals: vi.fn(),
+  forEachInstance: vi.fn(),
 }));
 const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), downloadManagedBundle: vi.fn() }));
 vi.mock('@/lib/browser-navigation', () => ({
@@ -65,6 +69,31 @@ beforeEach(() => {
   vi.clearAllMocks();
   usePluginStore.setState({ plugins: [adminPlugin()], initialized: true });
   useSettingsStore.getState().enableSync(USER, SERVER);
+});
+
+describe('managed mailbox labels', () => {
+  it.each([
+    [{}, 'Счета'],
+    [{ mailboxDisplayNamesV1: '{"ru":{"Bills":"К оплате"}}' }, 'К оплате'],
+    [{ mailboxDisplayNamesV1: '{}' }, undefined],
+  ] as const)('uses only public config and honours admin overrides %j', async (saved, expected) => {
+    usePluginStore.setState({ plugins: [], initialized: false });
+    mocks.downloadManagedBundle.mockResolvedValue('export default {}');
+    const provider = {
+      ...adminPlugin({ id: 'labels', permissions: ['admin:config'], forceEnabled: true }),
+      mailboxLabelDefault: '{"ru":{"Bills":"Счета"}}',
+    };
+    mocks.apiFetch.mockImplementation(async (path: string) => {
+      if (path === '/api/plugins') return Response.json({ plugins: [provider], themes: [] });
+      if (path === '/api/admin/plugins/labels/config?public=1') return Response.json(saved);
+      throw new Error('Unexpected config URL');
+    });
+    await usePluginStore.getState().initializePlugins();
+    const [plugin] = usePluginStore.getState().plugins;
+    expect(plugin).toMatchObject({ id: 'labels', managed: true, enabled: true });
+    expect(plugin.mailboxLabels?.[0]?.[2]).toBe(expected);
+    expect(mocks.apiFetch.mock.calls.map(args => args[0])).toContain('/api/admin/plugins/labels/config?public=1');
+  });
 });
 
 describe('what goes up with the settings', () => {

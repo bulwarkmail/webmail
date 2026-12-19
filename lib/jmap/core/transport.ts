@@ -47,7 +47,7 @@ export interface JmapTransport {
   /** POSTs `body` to the account's upload URL; the server's answer as it came. */
   upload(accountId: string, body: BodyInit, contentType: string): Promise<Response>;
   /** GETs a blob from the account's download URL; the server's answer as it came. */
-  download(accountId: string, blobId: string, name: string, type: string): Promise<Response>;
+  download(accountId: string, blobId: string, name: string, type: string, options?: { background?: boolean }): Promise<Response>;
   /** The primary account for `capability`, else the mail account. */
   accountFor(capability: string): string;
   /** The session's entry for one account. */

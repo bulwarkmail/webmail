@@ -1,6 +1,9 @@
 import { parseISO } from 'date-fns';
 import type { CalendarEvent, CalendarLocation } from '@/lib/jmap/types';
 import { parseDurationSeconds } from '@/lib/calendar-duration';
+import { isValidTimeZone, toLocalDateTime } from '@/lib/timezone-core';
+
+const EXPLICIT_OFFSET_RE = /(?:Z|[+-]\d{2}:?\d{2})$/i;
 
 function isDateOnlyValue(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -28,9 +31,13 @@ function normalizeAllDayDurationValue(duration: string | undefined): string | un
   return `P${totalSeconds / 86400}D`;
 }
 
-export function isAllDayEventLike(event: Pick<Partial<CalendarEvent>, 'start' | 'duration' | 'showWithoutTime'>): boolean {
+export function isAllDayEventLike(event: Pick<Partial<CalendarEvent>, 'start' | 'duration' | 'showWithoutTime' | 'timeZone'>): boolean {
   if (event.showWithoutTime) {
     return true;
+  }
+
+  if (event.timeZone) {
+    return false;
   }
 
   if (!event.start || !event.duration || !isMidnightValue(event.start)) {
@@ -106,9 +113,36 @@ function withZeroDurationEnd<T extends Partial<CalendarEvent>>(event: T): T {
   return { ...event, duration: 'PT0S', utcEnd: event.utcStart } as T;
 }
 
+/**
+ * A timed event whose `start` still carries `Z` or a UTC offset is an instant,
+ * not a floating wall clock. Convert it into a LocalDateTime in its zone (or
+ * `Etc/UTC` when no zone is set) so servers that strip `Z` on `CalendarEvent/set`
+ * and local readers do not reinterpret the UTC timestamp as local time.
+ */
+function normalizeZonedStart<T extends Partial<CalendarEvent>>(event: T): T {
+  if (event.showWithoutTime || typeof event.start !== 'string' || !EXPLICIT_OFFSET_RE.test(event.start)) {
+    return event;
+  }
+  const instant = new Date(event.start);
+  if (Number.isNaN(instant.getTime())) {
+    return event;
+  }
+  const hasExplicitZone = typeof event.timeZone === 'string' && isValidTimeZone(event.timeZone);
+  const targetZone = hasExplicitZone ? event.timeZone! : 'Etc/UTC';
+  const localStart = toLocalDateTime(event.start, targetZone);
+  if (localStart === event.start && hasExplicitZone) {
+    return event;
+  }
+  return {
+    ...event,
+    start: localStart,
+    ...(hasExplicitZone ? {} : { timeZone: 'Etc/UTC' }),
+  } as T;
+}
+
 export function normalizeCalendarEventLike<T extends Partial<CalendarEvent>>(event: T): T {
   // First normalize Stalwart's singular property names to RFC 8984 plural forms
-  const normalized = normalizeStalwartPropertyNames(event);
+  const normalized = normalizeZonedStart(normalizeStalwartPropertyNames(event));
 
   if (!isAllDayEventLike(normalized)) {
     return withZeroDurationEnd(normalized);

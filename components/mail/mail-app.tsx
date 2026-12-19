@@ -28,7 +28,7 @@ import { nextSendTime, scheduledShownTotal, withoutHeldSend } from "@/lib/held-s
 import { resumeHeldAnswers } from "@/lib/outgoing/held-answers";
 
 import { MobileHeader } from "@/components/layout/mobile-header";
-import { ThreadGroup, Email, Mailbox, UNIFIED_MAILBOX_IDS, UNIFIED_ROLE_BY_ID, CROSS_VIEW_BY_ID, isUnifiedMailboxId, isCrossViewId } from "@/lib/jmap/types";
+import { ThreadGroup, Email, Mailbox, UNIFIED_MAILBOX_IDS, UNIFIED_ROLE_BY_ID, CROSS_VIEW_BY_ID } from "@/lib/jmap/types";
 import { useAccountStore } from "@/stores/account-store";
 import { useShallow } from "zustand/react/shallow";
 import { usePolicyStore } from "@/stores/policy-store";
@@ -140,7 +140,7 @@ import { renderContinueDraftBanner } from "@/components/mail/mail-continue-draft
 import { renderMailList } from "@/components/mail/mail-list";
 import { renderMailSearchBar } from "@/components/mail/mail-search-bar";
 import { StableResizeHandle, renderMailFolderColumn } from "@/components/mail/mail-folder-column";
-import { renderMailTopBars } from "@/components/mail/mail-top-bars";
+import { renderMailTopBars, resolveMvTopBarScope } from "@/components/mail/mail-top-bars";
 import { renderMailComposer } from "@/components/mail/mail-page-composer";
 
 export interface MailAppProps {
@@ -612,9 +612,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // unified section does.
   const allInboxesReachable = enableUnifiedMailbox && crossAccountActive;
   const allInboxesSelected = selectedMailbox === UNIFIED_MAILBOX_IDS.inbox;
-  // The all-accounts folders and views merge every connected account only when
-  // cross-account is active; otherwise they stay within the active account.
-  const listSpansAccounts = crossAccountActive && (isUnifiedMailboxId(selectedMailbox) || isCrossViewId(selectedMailbox));
+  const { spansAccounts: listSpansAccounts, browsedAccountLabel } = useMemo(
+    () => resolveMvTopBarScope(selectedMailbox, selectedKeyword, viewMailboxes),
+    [selectedMailbox, selectedKeyword, viewMailboxes],
+  );
 
   // The node the Mountain View top bar renders under its search field; the filter
   // panel is portalled into it so it hangs off the control that opens it.
@@ -2012,7 +2013,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
           handleClearSearch, handleInlineApp, handleMailboxSelect, handleManageApps, handleSearch,
           handleSelectContactSuggestion, inlineApp, isAdvancedSearchOpen, isRateLimited, isScheduledView,
           mvShell, rateLimitSecondsLeft, searchFilters, searchQuery, setFilterAnchor, setSearchQuery: handleSearchQueryChange,
-          setShowShortcutsModal, spansAccounts: listSpansAccounts, tCommon, toggleAdvancedSearch,
+          setShowShortcutsModal, spansAccounts: listSpansAccounts, browsedAccountLabel, tCommon, toggleAdvancedSearch,
         })}
         <div className="flex flex-1 overflow-hidden">
         {renderMailFolderColumn({

@@ -15,9 +15,10 @@ const NO_IDENTITIES: GetResult<identities.JmapIdentity> = { accountId: '', state
 export class IdentitySteps {
   constructor(private readonly c: ClientHost) {}
 
-  async getIdentities(): Promise<Identity[]> {
+  async getIdentities(options?: { background?: boolean }): Promise<Identity[]> {
     try {
-      const result = await identities.getIdentities(this.c.transport, this.c.accountId, { onError: 'empty', empty: NO_IDENTITIES });
+      const transport = options?.background ? this.c.backgroundTransport : this.c.transport;
+      const result = await identities.getIdentities(transport, this.c.accountId, { onError: 'empty', empty: NO_IDENTITIES });
       // Stalwart may send an identity's name in RFC 5322 mailbox form,
       // "Name <addr>"; re-sent as from.name it doubles the address.
       return (result.list || []).map((id) => ({ ...id, name: sanitizeDisplayName(id.name) }));

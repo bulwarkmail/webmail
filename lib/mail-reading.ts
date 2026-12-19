@@ -117,6 +117,7 @@ export function applyMailTextSize(doc: Document, options: MailTextSizeOptions): 
   const body = doc.body;
   const view = doc.defaultView;
   if (!body || !view || body.hasAttribute(DONE_ATTR)) return false;
+  if (!view.getComputedStyle(body)) return false;
   const factor = options.sizesFromCss ? 1 : options.factor;
   const minPx = options.sizesFromCss ? 0 : options.minPx;
   if (factor === 1 && !(minPx > 0) && !options.unjustify) return false;

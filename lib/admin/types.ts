@@ -158,7 +158,7 @@ export const DEFAULT_FEATURE_GATES: FeatureGates = {
   crossUnreadViewEnabled: false,
   crossStarredViewEnabled: false,
   crossAllViewEnabled: false,
-  unifiedCrossAccountEnabled: false,
+  unifiedCrossAccountEnabled: true,
   accountArchiveEnabled: false,
   accountArchivePasswordsEnabled: false,
   customFromEnabled: true,

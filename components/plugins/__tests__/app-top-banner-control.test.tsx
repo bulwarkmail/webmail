@@ -39,6 +39,7 @@ vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({
 vi.mock('@/lib/plugin-sandbox/host-theme', () => ({ snapshotHostTheme: () => ({}) }));
 
 import { PluginIframeSlot } from '@/components/plugins/plugin-iframe-slot';
+import { resetLocalesMemory } from '@/lib/plugin-sandbox/plugin-locales';
 import { usePluginStore } from '@/stores/plugin-store';
 import { useUIStore } from '@/stores/ui-store';
 
@@ -64,6 +65,8 @@ async function mount(slot: 'app-top-banner' | 'email-banner', height: number) {
 }
 
 beforeEach(() => {
+  localStorage.clear();
+  resetLocalesMemory();
   plugins.clear();
   createSlotInstance.mockClear();
   disablePlugin.mockClear();
@@ -88,6 +91,13 @@ describe('the host\'s control beside a plugin\'s top banner', () => {
     fireEvent.click(screen.getByRole('button', { name: 'plugin_menu Calendar agenda' }));
     const menu = screen.getByRole('menu');
     expect(menu.querySelector('[data-context-menu-header]')?.textContent).toBe('from_plugin Calendar agenda');
+  });
+
+  it('names the plugin as its own translations name it, like its Settings entry', async () => {
+    install({ locales: { en: { 'Calendar agenda': 'Agenda' } } });
+    await mount('app-top-banner', 40);
+    fireEvent.click(screen.getByRole('button', { name: 'plugin_menu Agenda' }));
+    expect(screen.getByRole('menu').querySelector('[data-context-menu-header]')?.textContent).toBe('from_plugin Agenda');
   });
 
   it('gives a plugin the administrator turned on for everyone the name only', async () => {

@@ -7,6 +7,7 @@ import { act, render, screen } from '@testing-library/react';
 
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string, values?: { name?: string }) => (values?.name ? `${key}:${values.name}` : key),
+  useLocale: () => 'en',
 }));
 vi.mock('../plugin-iframe-slot', () => ({ PluginIframeSlot: () => null }));
 

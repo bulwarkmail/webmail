@@ -30,6 +30,9 @@ vi.mock('@/hooks/use-tag-drop', () => ({
 }));
 vi.mock('../account-switcher', () => ({ AccountSwitcher: () => null }));
 
+const aliases = new Map<string, string>();
+vi.mock('@/hooks/use-mailbox-labels', () => ({ useMailboxLabels: () => aliases }));
+
 const { Sidebar } = await import('../sidebar');
 const { useAuthStore } = await import('@/stores/auth-store');
 const { useSettingsStore } = await import('@/stores/settings-store');
@@ -59,6 +62,16 @@ describe('Sidebar folder names', () => {
       folderCountModes: {},
       unreadCountStyle: 'count',
     } as never);
+  });
+
+  it('shows an alias with the original on hover and keeps the selected id', () => {
+    aliases.set('News', 'Рассылки');
+    try {
+      render(<Sidebar mailboxes={mailboxes} selectedMailbox="news" />);
+      expect(folder('Рассылки, 2 unread')).toHaveAttribute('aria-current', 'page');
+      expect(screen.getByText('Рассылки')).toHaveAttribute('title', 'Рассылки (News)');
+      expect(mailboxes[2].name).toBe('News');
+    } finally { aliases.clear(); }
   });
 
   it('marks the open folder as current, and only that one', () => {

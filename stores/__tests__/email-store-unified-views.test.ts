@@ -9,41 +9,55 @@ import { toast } from '@/stores/toast-store';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { emailKeyFor, threadKeyFor } from '@/lib/thread-utils';
 import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
-import { CROSS_ALL, UNIFIED_INBOX, CROSS_UNREAD, CROSS_STARRED } from '@/lib/jmap/types';
+import { UNIFIED_INBOX, UNIFIED_MAILBOX_IDS, CROSS_ALL, CROSS_UNREAD, CROSS_STARRED } from '@/lib/jmap/types';
+import { useAccountStore } from '@/stores/account-store';
+import { usePolicyStore } from '@/stores/policy-store';
+import { buildUnifiedAccountClients, invalidateUnifiedMailboxes, unifiedScopeOptions } from '@/stores/email/account-clients';
 import { LIST_HOOK_BUDGET_MS } from '@/stores/email/scheduled';
 import { beginEmailListRequest } from '@/stores/email/list-requests';
 import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 import { forgetFolderLists } from '@/lib/folder-list-cache';
-import { invalidateUnifiedMailboxes } from '@/stores/email/account-clients';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
 // The unified and cross-account views: bulk archive across owners, loading
 // and refreshing their lists, rows kept in view and slow list plugins.
 
-// The views load through lib/unified-mailbox. Each block stands in for the
-// loaders it controls and leaves the others real.
+// The views load through lib/unified-mailbox and build their account list in
+// stores/email/account-clients. Each block stands in for the loaders it
+// controls and leaves the others real.
 const unifiedMailbox = vi.hoisted(() => ({
   build: vi.fn(), cross: vi.fn(), unified: vi.fn(),
   actual: null as null | typeof import('@/lib/unified-mailbox'),
+  actualClients: null as null | typeof import('@/stores/email/account-clients'),
 }));
 vi.mock('@/lib/unified-mailbox', async (importActual) => {
   const actual = await importActual<typeof import('@/lib/unified-mailbox')>();
   unifiedMailbox.actual = actual;
   return {
     ...actual,
-    buildUnifiedAccountClients: unifiedMailbox.build,
     fetchCrossViewEmails: unifiedMailbox.cross,
     fetchUnifiedEmails: unifiedMailbox.unified,
+  };
+});
+vi.mock('@/stores/email/account-clients', async (importActual) => {
+  const actual = await importActual<typeof import('@/stores/email/account-clients')>();
+  unifiedMailbox.actualClients = actual;
+  return {
+    ...actual,
+    buildUnifiedAccountClients: unifiedMailbox.build,
   };
 });
 
 /** Replaces the named loaders with bare stand-ins (the account list with an empty one) and restores the rest. */
 function standIn(replaced: Array<'build' | 'cross' | 'unified'>) {
   const actual = unifiedMailbox.actual!;
-  // The account list is built in stores/email/account-clients, so this module
-  // has no real one to put back: the stand-in only keeps the blocks' set-up calls working.
-  const real = { build: undefined, cross: actual.fetchCrossViewEmails, unified: actual.fetchUnifiedEmails };
+  const actualClients = unifiedMailbox.actualClients!;
+  const real = {
+    build: actualClients.buildUnifiedAccountClients,
+    cross: actual.fetchCrossViewEmails,
+    unified: actual.fetchUnifiedEmails,
+  };
   for (const name of ['build', 'cross', 'unified'] as const) {
     unifiedMailbox[name].mockReset();
     if (!replaced.includes(name)) unifiedMailbox[name].mockImplementation(real[name] as never);
@@ -776,6 +790,7 @@ describe('fetch unified', () => {
       expect(emails.map((e) => e.id)).toEqual(['a', 'b']); // not emptied
       expect(emails.find((e) => e.id === 'b')?.keywords?.$seen).toBe(true);
       expect(fetchCrossViewMock).toHaveBeenCalledTimes(1);
+      expect(buildMock).toHaveBeenCalledTimes(1);
       expect(client.getEmails).not.toHaveBeenCalled(); // never sent __cross_all__
     });
 
@@ -1385,5 +1400,208 @@ describe('slow fetched hook', () => {
       await vi.waitFor(() => expect(subjects()).toContain('a +fast +slow'));
       expect(subjects()).toEqual(['a +fast +slow', 'b (newer)']);
     });
+  });
+});
+
+describe('cross-login unified views by default (#2179)', () => {
+  beforeAll(freshStores);
+  beforeAll(() => standIn([]));
+
+  const box = (id: string, role: Mailbox['role'], owner: string, unread: number, total: number, shared = false): Mailbox => ({
+    id: shared ? `${owner}:${id}` : id,
+    originalId: shared ? id : undefined,
+    name: role ?? id,
+    role,
+    parentId: null,
+    sortOrder: 0,
+    totalEmails: total,
+    unreadEmails: unread,
+    totalThreads: total,
+    unreadThreads: unread,
+    isSubscribed: true,
+    isShared: shared,
+    accountId: owner,
+    accountName: shared ? `${owner}@example.org` : undefined,
+    myRights: {
+      mayReadItems: true, mayAddItems: true, mayRemoveItems: true,
+      maySetSeen: true, maySetKeywords: true, mayCreateChild: true,
+      mayRename: true, mayDelete: true, maySubmit: true,
+    },
+  }) as unknown as Mailbox;
+
+  const msg = (id: string, mailboxId: string, receivedAt: string): Email => ({
+    id,
+    threadId: `t-${id}`,
+    mailboxIds: { [mailboxId]: true },
+    keywords: {},
+    from: [{ email: 'sender@example.org' }],
+    to: [{ email: 'me@example.org' }],
+    subject: `subject ${id}`,
+    receivedAt,
+    preview: '',
+    hasAttachment: false,
+    size: 100,
+  }) as unknown as Email;
+
+  let clientA: IJMAPClient;
+  let clientB: IJMAPClient;
+
+  beforeEach(() => {
+    freshStores();
+    useAccountStore.setState(useAccountStore.getInitialState(), true);
+    usePolicyStore.setState(usePolicyStore.getInitialState(), true);
+
+    const aFolders = [
+      box('a-inbox', 'inbox', 'jmap-a', 2, 5),
+      box('a-trash', 'trash', 'jmap-a', 1, 3),
+      box('a-archive', 'archive', 'jmap-a', 0, 1),
+      box('a-custom', undefined, 'jmap-a', 0, 1),
+    ];
+    const bFolders = [
+      box('b-inbox', 'inbox', 'jmap-b', 4, 7),
+      box('b-trash', 'trash', 'jmap-b', 2, 6),
+      box('b-archive', 'archive', 'jmap-b', 0, 2),
+      box('b-custom', undefined, 'jmap-b', 0, 1),
+    ];
+
+    clientA = makeClientDouble({
+      getAccountId: () => 'jmap-a',
+      getServerUrl: () => 'https://a.example.org',
+      getMailboxes: vi.fn(async () => aFolders),
+      getAllMailboxes: vi.fn(async () => aFolders),
+      getEmails: vi.fn(async (mailboxId: string) => ({
+        emails: mailboxId === 'a-inbox'
+          ? [msg('a-m1', 'a-inbox', '2026-12-01T10:00:00Z')]
+          : mailboxId === 'a-trash'
+            ? [msg('a-t1', 'a-trash', '2026-12-01T09:00:00Z')]
+            : [],
+        total: 1,
+        hasMore: false,
+      })),
+      markAsRead: vi.fn().mockResolvedValue(undefined),
+      toggleStar: vi.fn().mockResolvedValue(undefined),
+      moveToTrash: vi.fn().mockResolvedValue(undefined),
+      moveEmail: vi.fn().mockResolvedValue(undefined),
+      deleteEmail: vi.fn().mockResolvedValue(undefined),
+      batchArchiveEmails: vi.fn().mockResolvedValue(undefined),
+      emptyMailbox: vi.fn().mockResolvedValue(undefined),
+    });
+
+    clientB = makeClientDouble({
+      getAccountId: () => 'jmap-b',
+      getServerUrl: () => 'https://b.example.org',
+      getMailboxes: vi.fn(async () => bFolders),
+      getAllMailboxes: vi.fn(async () => bFolders),
+      getEmails: vi.fn(async (mailboxId: string) => ({
+        emails: mailboxId === 'b-inbox'
+          ? [msg('b-m1', 'b-inbox', '2026-12-01T11:00:00Z')]
+          : mailboxId === 'b-trash'
+            ? [msg('b-t1', 'b-trash', '2026-12-01T12:00:00Z')]
+            : [],
+        total: 1,
+        hasMore: false,
+      })),
+      markAsRead: vi.fn().mockResolvedValue(undefined),
+      toggleStar: vi.fn().mockResolvedValue(undefined),
+      moveToTrash: vi.fn().mockResolvedValue(undefined),
+      moveEmail: vi.fn().mockResolvedValue(undefined),
+      deleteEmail: vi.fn().mockResolvedValue(undefined),
+      batchArchiveEmails: vi.fn().mockResolvedValue(undefined),
+      emptyMailbox: vi.fn().mockResolvedValue(undefined),
+    });
+
+    useAccountStore.setState({
+      activeAccountId: 'login-a',
+      accounts: [
+        {
+          id: 'login-a', label: 'Alice', email: 'alice@example.org', username: 'alice@example.org',
+          serverUrl: 'https://a.example.org', displayName: 'Alice', cookieSlot: 0, avatarColor: '#123456',
+          rememberMe: true, isConnected: true, hasError: false, isDefault: true, lastLoginAt: 0, authMode: 'basic',
+        },
+        {
+          id: 'login-b', label: 'Bob', email: 'bob@example.org', username: 'bob@example.org',
+          serverUrl: 'https://b.example.org', displayName: 'Bob', cookieSlot: 1, avatarColor: '#654321',
+          rememberMe: true, isConnected: true, hasError: false, isDefault: false, lastLoginAt: 0, authMode: 'basic',
+        },
+      ] as never,
+    });
+    const clients = new Map<string, IJMAPClient>([['login-a', clientA], ['login-b', clientB]]);
+    useAuthStore.setState({
+      activeAccountId: 'login-a',
+      client: clientA,
+      getClientForAccount: (id: string) => clients.get(id) as never,
+      getAllConnectedClients: () => clients as never,
+    } as never);
+    // Only turn on the user-facing "Unified mailbox" switch — defaults for
+    // unifiedCrossAccount and unifiedCrossAccountEnabled must span every login.
+    useSettingsStore.setState({ enableUnifiedMailbox: true });
+    useEmailStore.setState({ mailboxes: aFolders });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('fetches Unified Inbox and All Trash across every signed-in login and sums their counts', async () => {
+    const scope = await buildUnifiedAccountClients(unifiedScopeOptions());
+    expect(scope.map((a) => a.accountId).sort()).toEqual(['login-a', 'login-b']);
+
+    useEmailStore.getState().refreshUnifiedCounts(scope);
+    const counts = useEmailStore.getState().unifiedCounts;
+    expect(counts.find((c) => c.role === 'inbox')).toEqual({ role: 'inbox', unreadEmails: 6, totalEmails: 12 });
+    expect(counts.find((c) => c.role === 'trash')).toEqual({ role: 'trash', unreadEmails: 3, totalEmails: 9 });
+
+    useEmailStore.setState({ selectedMailbox: UNIFIED_INBOX, isUnifiedView: true, unifiedRole: 'inbox', crossView: null });
+    await useEmailStore.getState().fetchEmails(clientA, UNIFIED_INBOX);
+    expect(useEmailStore.getState().emails.map((e) => [e.id, e.sourceClientAccountId])).toEqual([
+      ['b-m1', 'login-b'],
+      ['a-m1', 'login-a'],
+    ]);
+
+    useEmailStore.setState({ selectedMailbox: UNIFIED_MAILBOX_IDS.trash, isUnifiedView: true, unifiedRole: 'trash', crossView: null });
+    await useEmailStore.getState().fetchEmails(clientA, UNIFIED_MAILBOX_IDS.trash);
+    expect(useEmailStore.getState().emails.map((e) => [e.id, e.sourceClientAccountId])).toEqual([
+      ['b-t1', 'login-b'],
+      ['a-t1', 'login-a'],
+    ]);
+  });
+
+  it('routes mark-read, star, move, archive and delete in Unified Inbox to each message’s owning login client', async () => {
+    useEmailStore.setState({ selectedMailbox: UNIFIED_INBOX, isUnifiedView: true, unifiedRole: 'inbox', crossView: null });
+    await useEmailStore.getState().fetchEmails(clientA, UNIFIED_INBOX);
+    const bobEmail = useEmailStore.getState().emails.find((e) => e.id === 'b-m1')!;
+    const bobKey = emailKeyFor(bobEmail);
+
+    await useEmailStore.getState().markAsRead(clientA, bobEmail.id, true, bobKey);
+    expect(clientB.markAsRead).toHaveBeenCalledWith('b-m1', true, 'jmap-b');
+    expect(clientA.markAsRead).not.toHaveBeenCalled();
+
+    await useEmailStore.getState().toggleStar(clientA, bobEmail.id, bobKey);
+    expect(clientB.toggleStar).toHaveBeenCalledWith('b-m1', true, 'jmap-b');
+    expect(clientA.toggleStar).not.toHaveBeenCalled();
+
+    await useEmailStore.getState().moveToMailbox(clientA, bobEmail.id, 'b-custom', bobKey);
+    expect(clientB.moveEmail).toHaveBeenCalledWith('b-m1', 'b-custom', 'jmap-b');
+    expect(clientA.moveEmail).not.toHaveBeenCalled();
+
+    // Reload Unified Inbox so b-m1 is back in the list for archive + delete checks.
+    await useEmailStore.getState().fetchEmails(clientA, UNIFIED_INBOX);
+    const bobForArchive = useEmailStore.getState().emails.find((e) => e.id === 'b-m1')!;
+    useEmailStore.setState({ selectedEmailKeys: new Set([emailKeyFor(bobForArchive)]) });
+    await useEmailStore.getState().batchArchive(clientA);
+    expect(clientB.batchArchiveEmails).toHaveBeenCalledWith(
+      [{ id: 'b-m1', receivedAt: bobForArchive.receivedAt }],
+      'b-archive',
+      expect.any(String),
+      expect.any(Array),
+      'jmap-b',
+    );
+    expect(clientA.batchArchiveEmails).not.toHaveBeenCalled();
+
+    await useEmailStore.getState().fetchEmails(clientA, UNIFIED_INBOX);
+    const bobForDelete = useEmailStore.getState().emails.find((e) => e.id === 'b-m1')!;
+    await useEmailStore.getState().deleteEmail(clientA, bobForDelete.id, false, emailKeyFor(bobForDelete));
+    expect(clientB.moveToTrash).toHaveBeenCalledWith('b-m1', 'b-trash', 'jmap-b', false);
+    expect(clientA.moveToTrash).not.toHaveBeenCalled();
   });
 });

@@ -820,7 +820,7 @@ export const DEFAULT_SETTINGS = {
   // Unified Mailbox
   enableUnifiedMailbox: false,
   includeGroupInUnified: true,
-  unifiedCrossAccount: false,
+  unifiedCrossAccount: true,
 
   allMailFolderIds: {} as Record<string, string[]>,
   preferredIdentityIds: {} as Record<string, string>,

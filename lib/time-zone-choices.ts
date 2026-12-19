@@ -74,9 +74,46 @@ export function timeZoneCity(id: string): string {
   return parts.length > 2 ? `${city}, ${parts[1].replace(/_/g, ' ')}` : city;
 }
 
-function offsetOf(id: string, now: Date): { offset: string; minutes: number } {
+const MAX_FORMATTER_CACHE = 4096;
+const MAX_CHOICES_CACHE = 32;
+const CHOICES_BUCKET_MS = 60_000;
+
+const offsetFormatters = new Map<string, Intl.DateTimeFormat | null>();
+const nameFormatters = new Map<string, Intl.DateTimeFormat | null>();
+const choicesCache = new Map<string, { common: TimeZoneChoice[]; all: TimeZoneChoice[] }>();
+
+function getOffsetFormatter(id: string): Intl.DateTimeFormat | null {
+  if (offsetFormatters.has(id)) return offsetFormatters.get(id) ?? null;
+  let fmt: Intl.DateTimeFormat | null = null;
   try {
-    const part = new Intl.DateTimeFormat('en-US', { timeZone: id, timeZoneName: 'longOffset' })
+    fmt = new Intl.DateTimeFormat('en-US', { timeZone: id, timeZoneName: 'longOffset' });
+  } catch {
+    fmt = null;
+  }
+  if (offsetFormatters.size >= MAX_FORMATTER_CACHE) offsetFormatters.clear();
+  offsetFormatters.set(id, fmt);
+  return fmt;
+}
+
+function getNameFormatter(id: string, locale: string | undefined): Intl.DateTimeFormat | null {
+  const key = `${locale ?? ''}\0${id}`;
+  if (nameFormatters.has(key)) return nameFormatters.get(key) ?? null;
+  let fmt: Intl.DateTimeFormat | null = null;
+  try {
+    fmt = new Intl.DateTimeFormat(locale, { timeZone: id, timeZoneName: 'longGeneric' });
+  } catch {
+    fmt = null;
+  }
+  if (nameFormatters.size >= MAX_FORMATTER_CACHE) nameFormatters.clear();
+  nameFormatters.set(key, fmt);
+  return fmt;
+}
+
+function offsetOf(id: string, now: Date): { offset: string; minutes: number } {
+  const fmt = getOffsetFormatter(id);
+  if (!fmt) return { offset: 'GMT', minutes: 0 };
+  try {
+    const part = fmt
       .formatToParts(now)
       .find((p) => p.type === 'timeZoneName')?.value ?? 'GMT';
     const m = /GMT([+-])(\d{2}):(\d{2})/.exec(part);
@@ -89,8 +126,10 @@ function offsetOf(id: string, now: Date): { offset: string; minutes: number } {
 }
 
 function zoneName(id: string, locale: string | undefined, now: Date): string | undefined {
+  const fmt = getNameFormatter(id, locale);
+  if (!fmt) return undefined;
   try {
-    return new Intl.DateTimeFormat(locale, { timeZone: id, timeZoneName: 'longGeneric' })
+    return fmt
       .formatToParts(now)
       .find((p) => p.type === 'timeZoneName')?.value;
   } catch {
@@ -109,8 +148,15 @@ export function timeZoneChoices(
   opts: { locale?: string; now?: Date; extra?: string[] } = {},
 ): { common: TimeZoneChoice[]; all: TimeZoneChoice[] } {
   const now = opts.now ?? new Date();
+  const extra = (opts.extra ?? []).filter(Boolean);
+  const ts = now.getTime();
+  const bucket = Number.isFinite(ts) ? Math.floor(ts / CHOICES_BUCKET_MS) : 'NaN';
+  const cacheKey = `${opts.locale ?? ''}\x1f${bucket}\x1f${extra.join('\0')}\x1f${zones.join('\0')}`;
+  const cached = choicesCache.get(cacheKey);
+  if (cached) return { common: cached.common.slice(), all: cached.all.slice() };
+
   const listed = new Set(zones);
-  for (const id of opts.extra ?? []) if (id) listed.add(id);
+  for (const id of extra) listed.add(id);
 
   const byCity = new Map<string, TimeZoneChoice>();
   for (const id of listed) {
@@ -119,7 +165,7 @@ export function timeZoneChoices(
     const key = `${city}|${minutes}`;
     const existing = byCity.get(key);
     // Keep an id the caller asked for (the stored one) over its alias.
-    if (existing && !(opts.extra ?? []).includes(id)) continue;
+    if (existing && !extra.includes(id)) continue;
     byCity.set(key, { value: id, city, offset, offsetMinutes: minutes, name: zoneName(id, opts.locale, now), common: false });
   }
   const all = [...byCity.values()].sort((a, b) => a.offsetMinutes - b.offsetMinutes || a.city.localeCompare(b.city));
@@ -132,7 +178,14 @@ export function timeZoneChoices(
       ?? all.find((c) => c.city === timeZoneCity(id));
     if (choice && !common.includes(choice)) common.push({ ...choice, common: true });
   }
-  return { common, all };
+
+  if (choicesCache.size >= MAX_CHOICES_CACHE) {
+    const oldest = choicesCache.keys().next().value;
+    if (oldest !== undefined) choicesCache.delete(oldest);
+  }
+  const result = { common, all };
+  choicesCache.set(cacheKey, result);
+  return { common: common.slice(), all: all.slice() };
 }
 
 

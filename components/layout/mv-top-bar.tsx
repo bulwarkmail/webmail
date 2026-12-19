@@ -91,6 +91,13 @@ interface MvTopBarProps {
    * folders do, so no single address names it and the bar keeps the brand.
    */
   spansAccounts?: boolean;
+  /**
+   * Label of the shared/group mailbox currently being browsed, when outside the
+   * user's own folders: a string shows that shared mailbox's address/name, and
+   * `null` keeps the app name so the user's personal login address never labels
+   * another account's shared mailbox (#2182).
+   */
+  browsedAccountLabel?: string | null;
 }
 
 /**
@@ -112,6 +119,7 @@ export function MvTopBar({
   onSelectAllInboxes,
   allInboxesSelected = false,
   spansAccounts = false,
+  browsedAccountLabel,
 }: MvTopBarProps) {
   const t = useTranslations("sidebar");
   const tSearch = useTranslations("advanced_search");
@@ -135,10 +143,14 @@ export function MvTopBar({
   // which app they are in; which account they are in is what they look for.
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
   const accounts = useAccountStore((s) => s.accounts);
-  const activeAccount = accounts.length > 1 && !spansAccounts
+  const activeAccount = accounts.length > 1 && !spansAccounts && browsedAccountLabel === undefined
     ? accounts.find((a) => a.id === activeAccountId)
     : undefined;
-  const accountAddress = activeAccount ? toUnicodeEmail(activeAccount.email || activeAccount.username) : "";
+  const accountAddress = accounts.length > 1 && !spansAccounts
+    ? (browsedAccountLabel !== undefined
+      ? (browsedAccountLabel ? toUnicodeEmail(browsedAccountLabel) : "")
+      : (activeAccount ? toUnicodeEmail(activeAccount.email || activeAccount.username) : ""))
+    : "";
   const supportsCalendar = client?.supportsCalendars?.() ?? false;
   const calendarEnabled = usePolicyStore((s) => s.isFeatureEnabled("calendarEnabled"));
   // Tasks as their own app (#1698), as the rail has them.

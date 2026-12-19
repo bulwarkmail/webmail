@@ -214,7 +214,7 @@ export function fitEmailBodyWidth(doc: Document, options: FitOptions = {}): numb
 
   // Anchor the shrink at the inline start so the content stays flush with the
   // edge the reader's eye starts from.
-  const rtl = doc.defaultView?.getComputedStyle(body).direction === 'rtl';
+  const rtl = doc.defaultView?.getComputedStyle(body)?.direction === 'rtl';
   body.style.transformOrigin = rtl ? 'top right' : 'top left';
   body.style.transform = `scale(${scale})`;
   return scale;

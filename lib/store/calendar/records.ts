@@ -71,7 +71,13 @@ export function instantOf(value: string, zone: string | null | undefined): numbe
 export function instantsOf(object: Record<string, unknown>, zone: string | null | undefined): { start: number | null; end: number | null } {
   const at = typeof object.start === 'string' ? object.start : typeof object.due === 'string' ? object.due : null;
   if (!at) return { start: null, end: null };
-  const start = instantOf(at, typeof object.timeZone === 'string' ? object.timeZone : zone);
+  let start: number | null;
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(at)) {
+    const instant = parseISO(at);
+    start = Number.isNaN(instant.getTime()) ? null : instant.getTime();
+  } else {
+    start = instantOf(at, typeof object.timeZone === 'string' ? object.timeZone : zone);
+  }
   if (start === null) return { start: null, end: null };
   const seconds = typeof object.duration === 'string' ? parseDurationSeconds(object.duration) : null;
   return { start, end: start + (seconds ?? 0) * 1000 };

@@ -5,6 +5,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { Folder, FolderSearch, History, Search, Users, type AppIcon } from "@/components/icons";
 import { standardRoleIcon } from "@/components/icons/mailbox-role-icon";
 import { ContextMenuHeader, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
+import { useMailboxLabels } from "@/hooks/use-mailbox-labels";
+import { siblingLabels } from "@/lib/plugin-mailbox-labels";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import {
@@ -99,12 +101,29 @@ export function MoveFolderList({
   const panel = variant === "panel";
   const showFilter = alwaysFilter || moveMenuIsLong(model);
 
-  const labelOf = (node: Pick<MoveMenuNode, "role" | "name">) =>
+  const baseLabel = (node: MoveMenuNode) =>
     localizeMailboxName(node.role, node.name, (key) => tSidebar(`mailboxes.${key}`));
 
-  const nodes = filterMoveNodes(model.nodes, query, labelOf, locale);
+  // The filter copies matching nodes. Carry the label on a view copy,
+  // leaving the model and the ids used by onPick untouched.
+  const labels = useMailboxLabels();
+  type ViewNode = MoveMenuNode & { alias?: string };
+  const labelOf = (node: ViewNode) => node.alias ?? baseLabel(node);
+  const recentViews = new Map<MoveMenuNode, ViewNode>();
+  const decorate = (items: MoveMenuNode[], path: string[] = []): ViewNode[] => {
+    if (!labels.size) return items;
+    const aliases = siblingLabels(items, labels, baseLabel);
+    return items.map(node => {
+      const alias = aliases?.get(node);
+      const children = decorate(node.children, [...path, alias ?? node.name]);
+      const view = { ...node, alias, children, path };
+      if (model.recent.includes(node)) recentViews.set(node, view);
+      return view;
+    });
+  };
+  const nodes = filterMoveNodes(decorate(model.nodes), query, labelOf, locale);
   const others = model.others
-    .map((account) => ({ ...account, nodes: filterMoveNodes(account.nodes, query, labelOf, locale) }))
+    .map((account) => ({ ...account, nodes: filterMoveNodes(decorate(account.nodes), query, labelOf, locale) }))
     .filter((account) => countTargets(account.nodes) > 0);
   const filtering = query.trim().length > 0;
 
@@ -133,9 +152,10 @@ export function MoveFolderList({
     return () => cancelAnimationFrame(frame);
   }, [showFilter, panel]);
 
-  const row = (node: MoveMenuNode, label: string, key: string, title?: string) => {
+  const row = (node: ViewNode, label: string, key: string, title?: string) => {
     const Icon = moveMailboxIcon(node.role);
-    const rowTitle = title ?? (node.current ? t("current_folder", { folder: label }) : label);
+    const summary = title ?? (node.current ? t("current_folder", { folder: label }) : label);
+    const rowTitle = node.alias ? `${summary} (${node.name})` : summary;
     if (panel) {
       return (
         <button
@@ -234,7 +254,8 @@ export function MoveFolderList({
           ) : (
             <ContextMenuHeader>{t("recent")}</ContextMenuHeader>
           )}
-          {recent.map((node) => {
+          {recent.map((original) => {
+            const node = recentViews.get(original) ?? original;
             const label = [...node.path, labelOf(node)].join(" / ");
             return row({ ...node, children: [] }, label, `recent-${node.id}`, label);
           })}

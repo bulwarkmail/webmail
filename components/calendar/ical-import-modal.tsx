@@ -15,6 +15,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
 import { apiFetch } from "@/lib/browser-navigation";
 import { explainServerAuthError } from "@/lib/server-auth-status";
+import { reconcileIcsUtcTimes } from "@/lib/ics-utc-times";
 import { IS_LITE } from "@/lib/lite";
 import { isOfflineNow } from "@/lib/offline/state";
 import { eventTargets, preferredTarget } from "@/lib/calendar-targets";
@@ -109,9 +110,10 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
 
     try {
       const blob = new File([file], file.name, { type: "text/calendar" });
+      const text = typeof file.text === "function" ? await file.text().catch(() => "") : "";
       const uploaded = await client.uploadBlob(blob);
       const accountId = client.getCalendarsAccountId();
-      const events = await client.parseCalendarEvents(accountId, uploaded.blobId);
+      const events = reconcileIcsUtcTimes(await client.parseCalendarEvents(accountId, uploaded.blobId), text);
 
       if (events.length === 0) {
         setError(t("no_events"));
@@ -198,11 +200,11 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
         throw new Error(explainServerAuthError(response.status, data.error, t("url_fetch_failed")));
       }
 
-      const blob = await response.blob();
-      const file = new File([blob], "calendar.ics", { type: "text/calendar" });
+      const text = await response.text();
+      const file = new File([text], "calendar.ics", { type: "text/calendar" });
       const uploaded = await client.uploadBlob(file);
       const accountId = client.getCalendarsAccountId();
-      const events = await client.parseCalendarEvents(accountId, uploaded.blobId);
+      const events = reconcileIcsUtcTimes(await client.parseCalendarEvents(accountId, uploaded.blobId), text);
 
       if (events.length === 0) {
         setError(t("no_events"));

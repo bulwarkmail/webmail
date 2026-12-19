@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useSettingsStore } from '../settings-store';
-import { migrateAttachmentKeywordsDefault, migrateCalendarTasksDefault, migrateSettings } from '../settings-migrations';
+import { migrateAttachmentKeywordsDefault, migrateCalendarTasksDefault, migrateSettings, migrateUnifiedCrossAccountDefault } from '../settings-migrations';
 import { DEFAULT_SETTINGS, undoSendOptions } from '../settings-state';
 
 // How settings stored, exported or synced by older builds become this
@@ -129,6 +129,24 @@ describe('tasks on by default (pim-8)', () => {
     expect(settings().enableCalendarTasks).toBe(true);
     expect(imports({ enableCalendarTasks: false, explicitSettings: ['enableCalendarTasks'] })).toBe(true);
     expect(settings().enableCalendarTasks).toBe(false);
+  });
+});
+
+// #2179: unified mailbox spans every signed-in login by default; an explicit
+// opt-out stays off.
+describe('cross-account unified mailbox default (#2179)', () => {
+  it('turns on unifiedCrossAccount when false was only the old default', () => {
+    const state: Record<string, unknown> = { unifiedCrossAccount: false, explicitSettings: [] };
+    migrateUnifiedCrossAccountDefault(state);
+    expect(state.unifiedCrossAccount).toBe(true);
+    expect(migrate({ unifiedCrossAccount: false, explicitSettings: [] }, 17).unifiedCrossAccount).toBe(true);
+  });
+
+  it('keeps unifiedCrossAccount off when the user explicitly disabled it', () => {
+    const state: Record<string, unknown> = { unifiedCrossAccount: false, explicitSettings: ['unifiedCrossAccount'] };
+    migrateUnifiedCrossAccountDefault(state);
+    expect(state.unifiedCrossAccount).toBe(false);
+    expect(migrate({ unifiedCrossAccount: false, explicitSettings: ['unifiedCrossAccount'] }, 17).unifiedCrossAccount).toBe(false);
   });
 });
 

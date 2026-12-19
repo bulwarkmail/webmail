@@ -43,7 +43,11 @@ export function getSieveCapabilities(t: JmapTransport, accountId?: string): Siev
   return (caps as SieveCapabilities) || null;
 }
 
-export async function getSieveScripts(t: JmapTransport, accountId?: string): Promise<SieveScript[]> {
+export async function getSieveScripts(
+  t: JmapTransport,
+  accountId?: string,
+  options?: { background?: boolean },
+): Promise<SieveScript[]> {
   const targetAccountId = accountId || t.accountFor(SIEVE_CAPABILITY);
   let byAccount = sieveScriptsCache.get(t);
   if (!byAccount) {
@@ -54,14 +58,12 @@ export async function getSieveScripts(t: JmapTransport, accountId?: string): Pro
   if (hit && Date.now() - hit.at < SIEVE_CACHE_TTL_MS) {
     return hit.promise;
   }
+  const reqArgs: Parameters<JmapTransport['request']> = options?.background
+    ? [[["SieveScript/get", { accountId: targetAccountId, properties: SIEVE_SCRIPT_PROPERTIES }, "0"]], [...SIEVE_USING], { background: true }]
+    : [[["SieveScript/get", { accountId: targetAccountId, properties: SIEVE_SCRIPT_PROPERTIES }, "0"]], [...SIEVE_USING]];
   const entry = {
     at: Date.now(),
-    promise: t.request([
-      ["SieveScript/get", {
-        accountId: targetAccountId,
-        properties: SIEVE_SCRIPT_PROPERTIES,
-      }, "0"]
-    ], [...SIEVE_USING]).then((response) => {
+    promise: t.request(...reqArgs).then((response) => {
       const result = expectResult<GetResult<SieveScript>>(response, "SieveScript/get", { onError: 'throw', message: 'Failed to fetch Sieve scripts' });
       return result.list || [];
     }),
@@ -74,10 +76,18 @@ export async function getSieveScripts(t: JmapTransport, accountId?: string): Pro
   return entry.promise;
 }
 
-export async function getSieveScriptContent(t: JmapTransport, blobId: string, accountId?: string): Promise<string> {
+export async function getSieveScriptContent(
+  t: JmapTransport,
+  blobId: string,
+  accountId?: string,
+  options?: { background?: boolean },
+): Promise<string> {
   // Blobs are scoped per account, so a shared/group account's script must be
   // downloaded against that owner's accountId, not the primary one.
-  const response = await t.download(accountId || t.accountFor(SIEVE_CAPABILITY), blobId, 'script.sieve', 'application/sieve');
+  const targetAccountId = accountId || t.accountFor(SIEVE_CAPABILITY);
+  const response = options?.background
+    ? await t.download(targetAccountId, blobId, 'script.sieve', 'application/sieve', { background: true })
+    : await t.download(targetAccountId, blobId, 'script.sieve', 'application/sieve');
   if (!response.ok) throw new Error(`Failed to download script: ${response.status}`);
   return response.text();
 }

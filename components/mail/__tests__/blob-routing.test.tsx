@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox, ThreadGroup } from '@/lib/jmap/types';
 import { JMAPClient } from '@/lib/jmap/client';
+import { SessionConnection } from '@/lib/jmap/core/session';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -117,7 +118,9 @@ function makeClient(accountId: string) {
   };
 }
 const connectedClients: JMAPClient[] = [];
+const networkRetryDelay = SessionConnection.NETWORK_RETRY_DELAY_MS;
 afterEach(() => {
+  SessionConnection.NETWORK_RETRY_DELAY_MS = networkRetryDelay;
   connectedClients.splice(0).forEach(client => client.disconnect());
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -128,6 +131,8 @@ let other: ReturnType<typeof makeClient>;
 const asClient = (c: ReturnType<typeof makeClient>) => c as unknown as IJMAPClient;
 
 beforeEach(() => {
+  // The one retry after a dropped connection comes at once here.
+  SessionConnection.NETWORK_RETRY_DELAY_MS = 0;
   device.mobile = false;
   useUIStore.setState({ isMobile: false });
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));

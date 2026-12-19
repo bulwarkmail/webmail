@@ -9,11 +9,11 @@ const principalCache = new WeakMap<IJMAPClient, Promise<Principal[]>>();
  * through. An empty answer (failed fetch, client not signed in yet) is not
  * kept, so the next caller asks again.
  */
-export function cachedPrincipals(client: IJMAPClient): Promise<Principal[]> {
+export function cachedPrincipals(client: IJMAPClient, options?: { background?: boolean }): Promise<Principal[]> {
   let cached = principalCache.get(client);
   if (!cached) {
     cached = Promise.resolve()
-      .then(() => client.getPrincipals())
+      .then(() => (options?.background ? client.getPrincipals(undefined, { background: true }) : client.getPrincipals()))
       .catch(() => [] as Principal[])
       .then((principals) => {
         if (principals.length === 0) principalCache.delete(client);

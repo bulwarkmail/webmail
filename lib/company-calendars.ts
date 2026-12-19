@@ -29,6 +29,7 @@ import { IS_LITE } from '@/lib/lite';
 import { onBeforeSignOut, onFullSignOut } from '@/lib/sign-out-cleanup';
 import { useAccountStore } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
+import { reconcileIcsUtcTimes } from '@/lib/ics-utc-times';
 
 export const COMPANY_CALENDAR_PREFIX = '__company-calendar__:';
 
@@ -275,7 +276,7 @@ export function loadFeedEvents(client: FeedClient, accountKey: string, feed: Com
         const file = new File([text], 'company-calendar.ics', { type: 'text/calendar' });
         // The XHR path (progress callback): a 429 is this upload's alone.
         const uploaded = await client.uploadBlob(file, { accountId, onProgress: () => {} });
-        events = await client.parseCalendarEvents(accountId, uploaded.blobId);
+        events = reconcileIcsUtcTimes(await client.parseCalendarEvents(accountId, uploaded.blobId), text);
       }
       const entry: FeedCacheEntry = { hash, fetchedAt: now, events };
       memory.set(key, entry);
