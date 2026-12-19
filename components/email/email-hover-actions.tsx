@@ -143,7 +143,11 @@ export const ROW_HOVER_PLUGIN_MAX = 2;
 function reserveRowRoom(actions: HTMLDivElement | null): (() => void) | void {
   const row = actions?.closest<HTMLElement>("[data-menu-row]");
   if (!actions || !row) return;
+  // The date, tags and thread count can wrap onto a second line. Measure
+  // only armed rows, and keep the strip below the whole header as it resizes.
+  const header = row.querySelector<HTMLElement>("[data-row-header]");
   const apply = () => {
+    if (header) actions.style.top = `${header.offsetTop + header.offsetHeight}px`;
     const width = actions.offsetWidth;
     if (width > 0) {
       row.style.setProperty("--row-actions-w", `${width}px`);
@@ -157,6 +161,7 @@ function reserveRowRoom(actions: HTMLDivElement | null): (() => void) | void {
   // Shown and hidden by CSS (hover, keyboard focus): its size says which.
   const observer = new ResizeObserver(apply);
   observer.observe(actions);
+  if (header) observer.observe(header);
   return () => {
     observer.disconnect();
     row.removeAttribute("data-hover-actions-shown");
@@ -412,7 +417,10 @@ export function EmailHoverActions({
           "absolute z-10 items-center",
           visibilityClass,
           CORNER_CLASSES[hoverActionsCorner],
+          !mountainView && hoverActionsCorner.startsWith('bottom') && "items-end",
         )}
+        ref={mountainView ? undefined : reserveRowRoom}
+        data-floating-side={hoverActionsCorner.endsWith('left') ? 'left' : 'right'}
       >
         <div className="relative flex items-center rounded-lg shadow-md border border-border overflow-hidden bg-background">
           <div className={cn("absolute inset-0", hoverBackgroundClassName)} />
