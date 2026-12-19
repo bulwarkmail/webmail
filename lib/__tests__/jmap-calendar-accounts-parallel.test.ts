@@ -62,6 +62,9 @@ describe('calendar accounts load side by side', () => {
     fetchSpy.mockResolvedValueOnce(jsonResponse(makeSession()));
     client = new JMAPClient('https://mail.example.com', 'user@test.com', 'pass123');
     await client.connect();
+    // Calendar calls load on first use (lib/jmap/client.ts); preload them so
+    // the concurrency checks below do not race the dynamic import.
+    await import('../jmap/calendars');
     fetchSpy.mockReset();
 
     held = new Map(ACCOUNTS.map((id) => [id, deferred()]));
