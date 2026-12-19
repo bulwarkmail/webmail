@@ -601,8 +601,8 @@ const localDateTime = (value: string | undefined | null) => {
 const OWN_LOCATION_IDS = ['dep', 'arr', 'hotel', 'pickup', 'dropoff', 'venue', 'restaurant'];
 
 /**
- * An event as the calendar store saves it and reads it back: a timed event
- * from midnight that lasts whole days becomes all-day without a zone
+ * The store infers all-day spans from floating midnight starts that last
+ * whole days. A booking with a time zone keeps its pickup and return times
  * (sanitizeOutgoingCalendarEventData on the way out, normalizeCalendarEventLike
  * on the way in). Comparing against this keeps such an event from looking
  * changed for ever.

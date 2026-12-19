@@ -41,6 +41,7 @@ const mocks = vi.hoisted(() => {
 
   const settingsState = {
     calendarInvitationParsingEnabled: true,
+    timeZone: 'Pacific/Honolulu',
   };
 
   const calendarState = {
@@ -163,7 +164,10 @@ vi.mock('@/stores/email-store', () => ({
 }));
 
 vi.mock('@/stores/settings-store', () => ({
-  useSettingsStore: (selector: (state: typeof mocks.settingsState) => unknown) => selector(mocks.settingsState),
+  useSettingsStore: Object.assign(
+    (selector: (state: typeof mocks.settingsState) => unknown) => selector(mocks.settingsState),
+    { getState: () => mocks.settingsState },
+  ),
 }));
 
 vi.mock('@/stores/calendar-store', () => ({
@@ -532,7 +536,8 @@ describe('CalendarInvitationBanner', () => {
 
     fireEvent.click(screen.getByText('View in calendar'));
 
-    expect(mocks.calendarState.setSelectedDate).toHaveBeenCalledTimes(1);
+    // 09:00 UTC falls on the previous calendar day in Honolulu.
+    expect(mocks.calendarState.setSelectedDate).toHaveBeenCalledExactlyOnceWith(new Date(2026, 2, 19, 23));
     expect(mocks.pushMock).toHaveBeenCalledWith('/calendar');
   });
 

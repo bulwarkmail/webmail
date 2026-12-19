@@ -493,7 +493,7 @@ describe('eventNeedsUpdate', () => {
     expect(eventNeedsUpdate({ ...serverShaped(wanted), duration: 'P2D' }, wanted)).toBe(true);
   });
 
-  it('sees no change in a midnight-to-midnight span the store saved as all-day', async () => {
+  it('keeps a zoned midnight-to-midnight booking timed through a store round trip', async () => {
     const card = await booking({
       '@context': ctx, '@type': 'RentalCarReservation', reservationNumber: 'RC-0000',
       reservationFor: { '@type': 'RentalCar', name: 'Golf', rentalCompany: { name: 'Sixt' } },
@@ -503,6 +503,15 @@ describe('eventNeedsUpdate', () => {
     const [wanted] = bookingToEvents(card, { senderDomain: 'sixt.de' });
     expect(wanted).toMatchObject({ start: '2026-12-04T00:00:00', duration: 'PT72H', timeZone: 'Europe/Berlin' });
     // What the store's createEvent sends, and what its lookup turns the server's answer into.
+    const sent = sanitizeOutgoingCalendarEventData({ ...wanted });
+    expect(sent).toMatchObject({ showWithoutTime: false, duration: 'PT72H', timeZone: 'Europe/Berlin' });
+    const readBack = normalizeCalendarEventLike(serverShaped(sent));
+    expect(eventNeedsUpdate(readBack, wanted)).toBe(false);
+    expect(bookingEventPatch(readBack, wanted, 'sixt.de')).toEqual({});
+  });
+
+  it('sees no change when the store saves a floating midnight-to-midnight span as all-day', () => {
+    const wanted = { start: '2026-12-04T00:00:00', duration: 'PT72H', timeZone: null, showWithoutTime: false };
     const sent = sanitizeOutgoingCalendarEventData({ ...wanted });
     expect(sent).toMatchObject({ showWithoutTime: true, duration: 'P3D', timeZone: null });
     const readBack = normalizeCalendarEventLike(serverShaped(sent));
