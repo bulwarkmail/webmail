@@ -40,6 +40,7 @@ export interface ProReplyContext {
   cc?: { email?: string; name?: string }[];
   bcc?: { email?: string; name?: string }[];
   deliveredTo?: string[];
+  sharedMailboxEmail?: string;
   subject?: string;
   body?: string;
   htmlBody?: string;

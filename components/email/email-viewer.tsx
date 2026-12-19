@@ -56,6 +56,7 @@ import { ReaderSelectionMenu, useReaderSelectionMenu, watchElementSelection } fr
 import { QuickReplyBox } from "./quick-reply-box";
 import { DraftBanner, ReaderNotice, RemoteContentNotice, ScheduledBanner } from "./reader-banners";
 import { useQuickReply } from "@/hooks/use-quick-reply";
+import { resolveSharedMailboxEmail } from "@/lib/reply-identity";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/date-format";
 
@@ -668,7 +669,11 @@ export function EmailViewer({
   const [allowExternalContent, setAllowExternalContent] = useQuietState(false);
   // The quick reply under the message: its text, the identity it goes out
   // from, sending, and its draft when the user is signed out.
-  const quickReply = useQuickReply({ email, source: blobSource, identities, activeAccountId, onQuickReply, onSaveQuickReplyDraft, onOpenQuickReplyDraft });
+  const quickReplySharedEmail = useMemo(
+    () => resolveSharedMailboxEmail(mailboxes, { selectedMailbox, ownerAccountId: blobSource?.accountId, email }),
+    [mailboxes, selectedMailbox, blobSource?.accountId, email],
+  );
+  const quickReply = useQuickReply({ email, source: blobSource, identities, activeAccountId, sharedMailboxEmail: quickReplySharedEmail, onQuickReply, onSaveQuickReplyDraft, onOpenQuickReplyDraft });
   const {
     setText: setQuickReplyText, setFocused: setIsQuickReplyFocused, boxRef: quickReplyBoxRef,
   } = quickReply;

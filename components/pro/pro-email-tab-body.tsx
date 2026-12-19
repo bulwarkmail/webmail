@@ -17,7 +17,7 @@ import { useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-iden
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { useIsFocusedProTab } from "@/hooks/use-pane-context";
 import { findDraftIdentityIdForLogin } from "@/lib/draft-source";
-import { deliveryAddresses } from "@/lib/reply-identity";
+import { deliveryAddresses, resolveSharedMailboxEmail } from "@/lib/reply-identity";
 import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
 import { useProTabStore, type ProComposeTabData, type ProEmailTabData, type ProReplyContext } from "@/stores/pro-tab-store";
@@ -148,6 +148,12 @@ function replyLogin(email: Email, source: EmailWriteSource): string | undefined 
 }
 
 export function buildReplyContext(email: Email, source: EmailWriteSource): ProReplyContext {
+  const emailStore = useEmailStore.getState();
+  const knownMailboxes = [
+    ...emailStore.mailboxes,
+    ...Object.values(emailStore.accountMailboxes).flat(),
+    ...Object.values(emailStore.accountSharedMailboxes).flat(),
+  ];
   return {
     phishingMarked: phishingMarkedNow(email),
     from: email.from,
@@ -156,6 +162,10 @@ export function buildReplyContext(email: Email, source: EmailWriteSource): ProRe
     cc: email.cc,
     bcc: email.bcc,
     deliveredTo: deliveryAddresses(email.headers),
+    sharedMailboxEmail: resolveSharedMailboxEmail(knownMailboxes, {
+      ownerAccountId: source.accountId ?? email.sourceAccountId,
+      email,
+    }),
     subject: email.subject,
     ...getQuoteBodies(email),
     receivedAt: email.receivedAt,

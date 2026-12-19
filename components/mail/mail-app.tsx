@@ -92,7 +92,7 @@ import { useProMultiAccountMailboxes } from "@/hooks/use-pro-multi-account-mailb
 import { phishingMarkedNow } from "@/hooks/use-phishing-report";
 import { labelSourceHeaders } from "@/lib/outgoing/classification";
 import { openMailImport } from "@/stores/mail-transfer-store";
-import { deliveryAddresses, resolveComposeAccountEmail } from "@/lib/reply-identity";
+import { deliveryAddresses, resolveComposeAccountEmail, resolveSharedMailboxEmail } from "@/lib/reply-identity";
 import { useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
 import { Mail, MailOpen, CheckSquare, RefreshCw, Reply, ReplyAll, Forward, Archive, Trash2, FolderInput, ShieldAlert, ShieldCheck, Upload, Star } from "@/components/icons";
 import { useRegisterCommands } from "@/lib/command-registry";
@@ -1290,6 +1290,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     cc: composerSourceEmail.cc,
     bcc: composerSourceEmail.bcc,
     deliveredTo: deliveryAddresses(composerSourceEmail.headers),
+    sharedMailboxEmail: resolveSharedMailboxEmail(viewMailboxes, { selectedMailbox, email: composerSourceEmail }),
     subject: composerSourceEmail.subject,
     phishingMarked: phishingMarkedNow(composerSourceEmail),
     ...getQuoteBodies(composerSourceEmail),
