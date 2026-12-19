@@ -80,7 +80,7 @@ export function CommandPalette({ onClose, onShowShortcuts }: { onClose: () => vo
   const listRef = useRef<HTMLUListElement>(null);
 
   const client = useAuthStore((s) => s.client);
-  const supportsCalendar = client?.supportsCalendars() ?? false;
+  const supportsCalendar = client?.supportsCalendars?.() ?? false;
   const isFeatureEnabled = usePolicyStore((s) => s.isFeatureEnabled);
   const colorModeLocked = usePolicyStore((s) => s.getColorModePolicy().locked);
   const resolvedTheme = useThemeStore((s) => s.resolvedTheme);

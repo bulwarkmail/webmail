@@ -32,7 +32,12 @@ export function buildServerIdentifiers(
 
 const candidateCache = new WeakMap<JMAPClient, { serverUrl: string; promise: Promise<string[]> }>();
 
-export function connectedAccountCandidates(client: JMAPClient, serverUrl: string): Promise<string[]> {
+/**
+ * `fresh` asks the server again instead of reusing an earlier answer for this
+ * client: a switch to a login that has sat connected in the background must
+ * find out now whether the server still accepts it (#1539).
+ */
+export function connectedAccountCandidates(client: JMAPClient, serverUrl: string, { fresh = false }: { fresh?: boolean } = {}): Promise<string[]> {
   // accountId is generated differently per auth mode: OAuth/SSO registers from
   // the primary-identity EMAIL, basic auth from the typed login username. A
   // single derivation can't match both, so collect every server-confirmed
@@ -43,7 +48,7 @@ export function connectedAccountCandidates(client: JMAPClient, serverUrl: string
   // username (always the target) and would defeat the desync check. An empty
   // result means nothing could be confirmed → the caller should NOT force a
   // re-auth.
-  const cached = candidateCache.get(client);
+  const cached = fresh ? undefined : candidateCache.get(client);
   if (cached && cached.serverUrl === serverUrl) return cached.promise;
   let identFailed = false;
   let promise!: Promise<string[]>;

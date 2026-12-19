@@ -118,7 +118,7 @@ export function NavigationRail({
   const { appLogoLightUrl, appLogoDarkUrl } = useConfig();
   const resolvedTheme = useThemeStore((s) => s.resolvedTheme);
   const client = useAuthStore((s) => s.client);
-  const supportsCalendar = client?.supportsCalendars() ?? false;
+  const supportsCalendar = client?.supportsCalendars?.() ?? false;
   const supportsFiles = client?.supportsFiles() ?? false;
   const supportsContacts = client?.supportsContacts() ?? false;
   const showRailAccountList = useSettingsStore((s) => s.showRailAccountList);

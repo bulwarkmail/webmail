@@ -65,6 +65,11 @@ export function confirmGroups(client: KindClient): Promise<ReadonlySet<string>> 
         answered = true;
         confirmed = new Set(ids.filter((id) => types[id] === 'group'));
       }
+    } else {
+      // Nothing to ask: still store the answer after a tick, never in the
+      // caller's turn. mailAccountKind starts this lookup while a component
+      // renders, and a store write there re-renders its subscribers mid-render.
+      await undefined;
     }
     if (!answered) failedAt.set(client, Date.now());
     if (answered) {

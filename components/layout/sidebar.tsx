@@ -875,7 +875,7 @@ function SidebarImpl({
 
       {/* No rule under it on Mountain View's canvas, which has none. */}
       {!isCollapsed && <DemoBanner ruled={!mvShell} />}
-      {!isCollapsed && client?.supportsVacationResponse() && <LazyVacationBanner />}
+      {!isCollapsed && client?.supportsVacationResponse?.() && <LazyVacationBanner />}
 
       {/* With the switcher off and several accounts, which one the folders are (settings-p3-19). */}
       {accountLine && (

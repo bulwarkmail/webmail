@@ -2082,7 +2082,7 @@ export function EmailViewer({
                 version={effectiveEmailContent.html}
               />
             )}
-            {!isBodyLoading && effectiveEmailContent.isHtml && (
+            {!isBodyLoading && effectiveEmailContent.isHtml && hasAboveQuoteOffers && (
               <ViewerReaderAboveQuote
                 store={frameReadyStore}
                 srcDoc={emailIframeSrcDoc}
@@ -2109,8 +2109,10 @@ export function EmailViewer({
           )}
 
           {/* Team mailboxes: the note line at the conversation's newest end,
-              where there is no reply box to sit above. */}
-          {!isDraft && !isScheduled && (
+              where there is no reply box to sit above. Outside a team
+              mailbox it draws nothing (no TeamNotesContext), so it isn't
+              mounted there. */}
+          {!isDraft && !isScheduled && !!teamOfEmail && (
             showQuickReplyBase ? (
               <ViewerTeamNoteArea
                 store={frameReadyStore}
@@ -2289,19 +2291,9 @@ function ViewerReadingMask({ store, isHtml, srcDoc, containerRef, iframeRef, ban
   return <ReadingMask containerRef={containerRef} frame={isHtml && ready ? iframeRef.current : null} bandHeight={bandHeight} />;
 }
 
-function ViewerReaderAboveQuote(props: {
-  store: FrameReadyStore;
-  srcDoc: string;
-  iframeRef: React.RefObject<HTMLIFrameElement | null>;
-  extraProps: Record<string, unknown>;
-  version: string;
-}) {
-  const offered = usePluginSlotOffers("reader-above-quote").length > 0;
-  if (!offered) return null;
-  return <ViewerReaderAboveQuoteSubscribed {...props} />;
-}
-
-function ViewerReaderAboveQuoteSubscribed({ store, srcDoc, iframeRef, extraProps, version }: {
+// Mounted only while a plugin offers reader-above-quote (the viewer already
+// knows: hasAboveQuoteOffers), so it costs no render on every viewer render.
+function ViewerReaderAboveQuote({ store, srcDoc, iframeRef, extraProps, version }: {
   store: FrameReadyStore;
   srcDoc: string;
   iframeRef: React.RefObject<HTMLIFrameElement | null>;

@@ -139,7 +139,7 @@ export function MvTopBar({
     ? accounts.find((a) => a.id === activeAccountId)
     : undefined;
   const accountAddress = activeAccount ? toUnicodeEmail(activeAccount.email || activeAccount.username) : "";
-  const supportsCalendar = client?.supportsCalendars() ?? false;
+  const supportsCalendar = client?.supportsCalendars?.() ?? false;
   const calendarEnabled = usePolicyStore((s) => s.isFeatureEnabled("calendarEnabled"));
   // Tasks as their own app (#1698), as the rail has them.
   const tasksAppChosen = useSettingsStore((s) => s.enableCalendarTasks && s.showTasksApp);

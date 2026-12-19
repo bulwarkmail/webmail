@@ -59,7 +59,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const proActive = useProInterfaceActive();
   const { isDemoMode } = useAuthStore(useShallow((state) => ({ isDemoMode: state.isDemoMode })));
   const client = useAuthStore((s) => s.client);
-  const supportsCalendar = client?.supportsCalendars() ?? false;
+  const supportsCalendar = client?.supportsCalendars?.() ?? false;
   const calendarEnabled = usePolicyStore((s) => s.isFeatureEnabled('calendarEnabled'));
   const filesEnabled = usePolicyStore((s) => s.isFeatureEnabled('filesEnabled'));
   // Opening Files probes FileNode once more; a failed probe hides it too.

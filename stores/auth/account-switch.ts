@@ -215,7 +215,10 @@ export function accountSwitchActions(set: AuthSet, get: AuthGet): Pick<AuthState
         return;
       }
 
-      const connectedCandidates = await connectedAccountCandidates(targetClient, targetAccount.serverUrl);
+      // A client connected just now has answered already; one that sat
+      // connected in the background is asked again, which is also how a login
+      // deleted on the server since shows up here (acceptSwitchTarget).
+      const connectedCandidates = await connectedAccountCandidates(targetClient, targetAccount.serverUrl, { fresh: wasConnected });
       if (superseded()) return;
       if (!acceptSwitchTarget(set, state.activeAccountId, targetAccount, targetClient, connectedCandidates)) return;
 
