@@ -19,12 +19,12 @@ import { ContextMenu, ContextMenuItem } from "@/components/ui/context-menu";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { useStalwartAdmin } from "@/hooks/use-stalwart-admin";
 import { withBasePath } from "@/lib/browser-navigation";
-import { interceptLeave } from "@/lib/leave-guard";
+import { interceptLeave, leaveWhenAllowed } from "@/lib/leave-guard";
 import { usePluginPages } from "@/hooks/use-plugin-pages";
 import type { RegisteredPage } from "@/lib/plugin-sandbox/pages";
 import { useBottomControls } from "@/hooks/use-bottom-controls";
 import { useAllInboxesUnread } from "@/hooks/use-all-inboxes-unread";
-import { writePluginPageHints, writeRailHints, type RailHint } from "@/lib/boot-skeleton/hints";
+import { readRailHints, writePluginPageHints, writeRailHints, type RailHint } from "@/lib/boot-skeleton/hints";
 import { usePrefetchAfterStart } from "@/hooks/use-prefetch-after-start";
 import { savePendingMailto } from "@/lib/protocol-handlers/session";
 import { useSidebarAppBadges } from "@/components/layout/sidebar-app-badge";
@@ -118,9 +118,10 @@ export function NavigationRail({
   const { appLogoLightUrl, appLogoDarkUrl } = useConfig();
   const resolvedTheme = useThemeStore((s) => s.resolvedTheme);
   const client = useAuthStore((s) => s.client);
-  const supportsCalendar = client?.supportsCalendars?.() ?? false;
-  const supportsFiles = client?.supportsFiles() ?? false;
-  const supportsContacts = client?.supportsContacts() ?? false;
+  const railHints = adminActive && !client && (!!onLogout || !!onCompose) ? readRailHints() : null;
+  const supportsCalendar = client ? (client.supportsCalendars?.() ?? false) : (railHints?.includes('calendar') ?? false);
+  const supportsFiles = client ? client.supportsFiles() : (railHints?.includes('files') ?? false);
+  const supportsContacts = client ? client.supportsContacts() : (railHints?.includes('contacts') ?? false);
   const showRailAccountList = useSettingsStore((s) => s.showRailAccountList);
   const showAccessibilityButton = useSettingsStore((s) => s.showAccessibilityButton);
   const simpleMode = useSettingsStore((s) => s.simpleMode);
@@ -129,16 +130,18 @@ export function NavigationRail({
   // the phone's tab bar, which keeps its width for the apps (the mail page
   // floats Compose over the list), under Mountain View, whose folder column
   // has its own, on the Pro shell's rail, whose panes have their own button,
-  // or the admin panel's.
-  const composeOnRail = !mountainView && !onNavigate && !adminActive;
+  // or on the admin panel's rail when no webmail account is signed in.
+  const composeOnRail = !mountainView && !onNavigate && (!adminActive || !!onLogout || !!onCompose);
   const handleRailCompose = useCallback(() => {
     if (onCompose) {
       onCompose();
       return;
     }
-    // The mail page opens a pending in-app draft when it mounts.
-    savePendingMailto({ to: [], cc: [], bcc: [], subject: "", body: "", inApp: true });
-    router.push("/");
+    leaveWhenAllowed(() => {
+      // The mail page opens a pending in-app draft when it mounts.
+      savePendingMailto({ to: [], cc: [], bcc: [], subject: "", body: "", inApp: true });
+      router.push("/");
+    });
   }, [onCompose, router]);
   const sidebarAppsEnabled = usePolicyStore((s) => s.isFeatureEnabled('sidebarAppsEnabled'));
   const filesEnabled = usePolicyStore((s) => s.isFeatureEnabled('filesEnabled'));
@@ -274,7 +277,7 @@ export function NavigationRail({
   // rail is still missing the apps the server offers.
   const quotaShown = !!quota && quota.total > 0;
   useEffect(() => {
-    if (!client) return;
+    if (!client || adminActive) return;
     const items: RailHint[] = [];
     for (const item of navItems) if (item.id !== 'mail' && !item.hidden) items.push(item.id as RailHint);
     if (sidebarAppsEnabled && onManageApps) items.push('add-app');
@@ -284,14 +287,15 @@ export function NavigationRail({
     writeRailHints(items);
     // navItems is rebuilt every render; its inputs are listed instead.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [client, supportsCalendar, calendarEnabled, tasksAppHidden, supportsContacts, contactsEnabled, supportsFiles, filesEnabled, sidebarAppsEnabled, !!onManageApps, isStalwartAdmin, showAccessibilityButton, quotaShown]);
+  }, [client, adminActive, supportsCalendar, calendarEnabled, tasksAppHidden, supportsContacts, contactsEnabled, supportsFiles, filesEnabled, sidebarAppsEnabled, !!onManageApps, isStalwartAdmin, showAccessibilityButton, quotaShown]);
 
   // And how many plugin pages it lists: the skeleton draws as many entries
   // where theirs arrive, so they don't push the rest down when they do.
   const pluginPageCount = pluginPages.length;
   useEffect(() => {
-    if (client) writePluginPageHints(pluginPageCount);
-  }, [client, pluginPageCount]);
+    if (!client || adminActive) return;
+    writePluginPageHints(pluginPageCount);
+  }, [client, adminActive, pluginPageCount]);
 
   const getIsActive = (href: string, itemId: string) => {
     if (activeAppId) return false;
@@ -420,8 +424,8 @@ export function NavigationRail({
 
       {/* Footer: Admin + Settings + Help + Storage Quota + Sign Out + Push Status */}
       {renderRailFooter({
-        accounts, activeAccountId, adminActive, handleNavClick, hasUpdate, isSettingsActive, isStalwartAdmin,
-        logout, logoutAll, logoutMenu, logoutMenuOpen, onLogout, onShowShortcuts, prefetchLinks, quota,
+        accounts, activeAccountId, activeAppId, adminActive, handleNavClick, hasUpdate, isSettingsActive, isStalwartAdmin,
+        logout, logoutAll, logoutMenu, logoutMenuOpen, onCloseInlineApp, onLogout, onShowShortcuts, prefetchLinks, quota,
         quotaUsagePercent, router, setShowShortcutsModal, showAccessibilityButton, showRailAccountList,
         showShortcutsModal, simpleMode, switchAccount, t, updateImportant, updateLabel,
       })}

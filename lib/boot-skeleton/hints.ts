@@ -8,6 +8,21 @@ import { BOOT_HINTS_KEY } from './keys';
  */
 export type RailHint = 'calendar' | 'tasks' | 'contacts' | 'files' | 'add-app' | 'admin' | 'a11y' | 'quota';
 
+const RAIL_HINTS: ReadonlySet<string> = new Set<RailHint>([
+  'calendar', 'tasks', 'contacts', 'files', 'add-app', 'admin', 'a11y', 'quota',
+]);
+
+export function readRailHints(): RailHint[] | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const parsed = JSON.parse(localStorage.getItem(BOOT_HINTS_KEY) || 'null');
+    if (!parsed || typeof parsed !== 'object' || parsed.v !== 1 || !Array.isArray(parsed.rail)) return null;
+    return (parsed.rail as unknown[]).filter((item): item is RailHint => typeof item === 'string' && RAIL_HINTS.has(item));
+  } catch {
+    return null;
+  }
+}
+
 let lastWritten: string | null = null;
 
 /** Replaces one part of the stored hints and keeps the others. */

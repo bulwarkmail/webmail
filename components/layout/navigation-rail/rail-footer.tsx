@@ -2,6 +2,7 @@
 
 import { StorageQuotaCircle } from "./storage-quota-circle";
 import { getPathPrefix } from "@/lib/browser-navigation";
+import { interceptLeave } from "@/lib/leave-guard";
 import { cn } from "@/lib/cn";
 import { Shield, Accessibility, Settings, Keyboard, Check, Plus, LogOut } from "@/components/icons";
 import { NotificationBell } from "@/components/notifications/notification-center";
@@ -24,6 +25,7 @@ import { type useTranslations } from "next-intl";
 export interface RailFooterProps {
   accounts: AccountEntry[];
   activeAccountId: string | null;
+  activeAppId?: string | null;
   adminActive: boolean;
   handleNavClick: (itemId: RailItemId) => (e: React.MouseEvent<Element, MouseEvent>) => void;
   hasUpdate: boolean;
@@ -33,6 +35,7 @@ export interface RailFooterProps {
   logoutAll: AuthState['logoutAll'];
   logoutMenu: UseContextMenuReturn<null>;
   logoutMenuOpen: boolean;
+  onCloseInlineApp?: (() => void) | undefined;
   onLogout: (() => void) | undefined;
   onShowShortcuts: (() => void) | undefined;
   prefetchLinks: false | undefined;
@@ -52,23 +55,32 @@ export interface RailFooterProps {
 
 /** The rail's footer: admin, settings, help, accessibility, storage, the accounts and sign out. */
 export function renderRailFooter({
-  accounts, activeAccountId, adminActive, handleNavClick, hasUpdate, isSettingsActive, isStalwartAdmin, logout,
-  logoutAll, logoutMenu, logoutMenuOpen, onLogout, onShowShortcuts, prefetchLinks, quota, quotaUsagePercent,
+  accounts, activeAccountId, activeAppId, adminActive, handleNavClick, hasUpdate, isSettingsActive, isStalwartAdmin, logout,
+  logoutAll, logoutMenu, logoutMenuOpen, onCloseInlineApp, onLogout, onShowShortcuts, prefetchLinks, quota, quotaUsagePercent,
   router, setShowShortcutsModal, showAccessibilityButton, showRailAccountList, showShortcutsModal, simpleMode,
   switchAccount, t, updateImportant, updateLabel,
 }: RailFooterProps) {
+  const isAdminCurrent = adminActive && !activeAppId;
   return (
     <div className="mt-auto flex flex-col items-center gap-2 pb-3 px-1">
       {(isStalwartAdmin || adminActive) && (
         <a
           href={`${getPathPrefix()}/admin`}
+          onClick={(e) => {
+            if (adminActive && activeAppId) {
+              e.preventDefault();
+              onCloseInlineApp?.();
+              return;
+            }
+            interceptLeave(e);
+          }}
           className={cn(
             "flex items-center justify-center w-10 h-10 rounded-md transition-colors relative",
-            adminActive ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground hover:bg-muted",
+            isAdminCurrent ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground hover:bg-muted",
           )}
           title={t("admin") || "Admin"}
           aria-label={updateLabel ? `${t("admin") || "Admin"}, ${updateLabel}` : undefined}
-          aria-current={adminActive ? "page" : undefined}
+          aria-current={isAdminCurrent ? "page" : undefined}
         >
           <Shield className="w-[18px] h-[18px]" />
           {hasUpdate && (

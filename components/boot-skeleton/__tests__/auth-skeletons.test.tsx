@@ -108,10 +108,23 @@ describe('rail with the admin panel current', () => {
     expect(plain.innerHTML).toContain('boot-rail-admin:flex');
   });
 
-  it('has no account or quota circle: the admin panel has no mailbox', () => {
-    const circles = (html: string) => dom(html).querySelectorAll('.rounded-full.w-8.h-8').length;
-    expect(circles(renderToString(<RailSkeleton active="admin" />))).toBe(0);
-    expect(circles(renderToString(<RailSkeleton active="mail" />))).toBe(2);
+  it('gates compose, quota, and account placeholders on rail hints for admin', () => {
+    expect(css).toMatch(/@custom-variant boot-has-rail \(&:where\(\[data-boot-rail\] \*\)\);/);
+
+    const adminRail = dom(renderToString(<RailSkeleton active="admin" />));
+    const adminCompose = adminRail.querySelector('.bg-primary.text-primary-foreground')!;
+    expect(adminCompose.className.split(/\s+/)).toEqual(expect.arrayContaining(['hidden', 'boot-has-rail:flex']));
+    const adminCircles = [...adminRail.querySelectorAll('.rounded-full.w-8.h-8')];
+    expect(adminCircles).toHaveLength(2);
+    expect(adminCircles[0].className.split(/\s+/)).toEqual(expect.arrayContaining(['hidden', 'boot-rail-quota:block']));
+    expect(adminCircles[1].parentElement!.className.split(/\s+/)).toEqual(expect.arrayContaining(['hidden', 'boot-has-rail:flex']));
+
+    const mailRail = dom(renderToString(<RailSkeleton active="mail" />));
+    const mailCompose = mailRail.querySelector('.bg-primary.text-primary-foreground')!;
+    expect(mailCompose.className.split(/\s+/)).not.toContain('hidden');
+    const mailCircles = [...mailRail.querySelectorAll('.rounded-full.w-8.h-8')];
+    expect(mailCircles).toHaveLength(2);
+    expect(mailCircles[1].parentElement!.className.split(/\s+/)).not.toContain('hidden');
   });
 
   it('adds Admin to the bottom bar before Settings', () => {

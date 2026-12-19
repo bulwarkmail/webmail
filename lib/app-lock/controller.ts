@@ -268,12 +268,11 @@ async function settleNoFile(): Promise<void> {
   if (phase === 'checking') {
     setLockedHere(false);
     const next = setupNeeded() ? 'setup' : 'open';
+    const held = next === 'open' ? hold : null;
+    if (next === 'open') hold = null;
     setPhase(next);
     tellServiceWorker('off');
-    if (next === 'open') {
-      hold?.release();
-      hold = null;
-    }
+    held?.release();
   }
   if (waited) {
     void looking.then((late) => {
@@ -420,6 +419,8 @@ function openUp(): void {
   stopStay?.();
   setLockedHere(false);
   markDocument(false);
+  const held = hold;
+  hold = null;
   setPhase('open');
   startIdle();
   if (readAppLockFile().on) {
@@ -428,8 +429,7 @@ function openUp(): void {
     tellServiceWorker('unlocked');
     warmSealing();
   }
-  hold?.release();
-  hold = null;
+  held?.release();
 }
 
 /**
@@ -1166,9 +1166,10 @@ function afterOff(): void {
   dropKey();
   setLockedHere(false);
   markDocument(false);
-  setPhase('open');
-  hold?.release();
+  const held = hold;
   hold = null;
+  setPhase('open');
+  held?.release();
 }
 
 /**

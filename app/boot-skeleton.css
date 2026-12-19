@@ -65,6 +65,7 @@
 @custom-variant boot-rail-admin (&:where([data-boot-rail~="admin"] *));
 @custom-variant boot-rail-a11y (&:where([data-boot-rail~="a11y"] *));
 @custom-variant boot-rail-quota (&:where([data-boot-rail~="quota"] *));
+@custom-variant boot-has-rail (&:where([data-boot-rail] *));
 
 /* A placeholder shape. A slow opacity pulse rather than a moving shimmer:
    opacity runs on the compositor, so the skeleton costs the main thread

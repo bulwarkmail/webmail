@@ -9,7 +9,23 @@ vi.mock('@/hooks/use-admin-navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks/use-admin-navigation')>()),
   navigateAdmin: (...args: unknown[]) => navigateAdmin(...args),
 }));
-vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
+const railCalls: Record<string, unknown>[] = [];
+const mvTopBarCalls: Record<string, unknown>[] = [];
+vi.mock('@/components/layout/navigation-rail', () => ({
+  NavigationRail: (props: Record<string, unknown>) => {
+    railCalls.push(props);
+    return <div data-testid="navigation-rail" />;
+  },
+}));
+vi.mock('@/components/layout/mv-top-bar', () => ({
+  MvTopBar: (props: Record<string, unknown>) => {
+    mvTopBarCalls.push(props);
+    return <div data-testid="mv-top-bar" />;
+  },
+}));
+vi.mock('@/components/layout/sidebar-apps-modal', () => ({ SidebarAppsModal: () => null }));
+vi.mock('@/components/layout/inline-app-view', () => ({ InlineAppView: () => <div data-testid="inline-app" /> }));
+vi.mock('@/components/lazy-keyboard-shortcuts-modal', () => ({ LazyKeyboardShortcutsModal: () => null }));
 vi.mock('@/components/settings/about-data-settings', () => ({
   AboutFooter: ({ showVersion }: { showVersion?: boolean }) => <span data-testid="about" data-version={String(showVersion)} />,
 }));
@@ -20,6 +36,10 @@ vi.mock('@/lib/browser-navigation', () => ({
 }));
 
 import { AdminShell } from '../admin-shell';
+import { useAccountStore } from '@/stores/account-store';
+import { useAuthStore } from '@/stores/auth-store';
+import { useEmailStore } from '@/stores/email-store';
+import { useSettingsStore } from '@/stores/settings-store';
 import { useUpdateStore } from '@/stores/update-store';
 import { apiFetch } from '@/lib/browser-navigation';
 
@@ -59,7 +79,25 @@ describe('AdminShell', () => {
     Element.prototype.scrollTo = () => {};
     pathname = '/admin';
     navigateAdmin.mockClear();
+    railCalls.length = 0;
+    mvTopBarCalls.length = 0;
     vi.mocked(apiFetch).mockImplementation(() => Promise.resolve({ ok: false } as Response));
+    useAccountStore.setState({ accounts: [] } as never);
+    useAuthStore.setState({
+      isAuthenticated: false,
+      isLoading: false,
+      client: null,
+      activeAccountId: null,
+      checkAuth: vi.fn(async () => {}),
+      logout: vi.fn(async () => {}),
+    } as never);
+    useEmailStore.setState({
+      quota: null,
+      isPushConnected: false,
+      fetchQuota: vi.fn(async () => {}),
+      fetchMailboxes: vi.fn(async () => {}),
+    } as never);
+    useSettingsStore.getState().resetToDefaults();
     useUpdateStore.setState({ status: null, startPolling: () => {} } as never);
   });
 
@@ -169,5 +207,82 @@ describe('AdminShell', () => {
     render(shell({ authenticated: true, isStalwartAutoLogin: false }));
     await waitFor(() => expect(screen.getByTestId('admin-page-settings').textContent).toContain('state_not_set'));
     expect(navigateAdmin).not.toHaveBeenCalled();
+  });
+
+  it('restores webmail session, fetches quota without mailboxes, and wires full rail props', async () => {
+    const checkAuth = vi.fn(async () => {});
+    const fetchQuota = vi.fn(async () => {});
+    const fetchMailboxes = vi.fn(async () => {});
+    const client = { supportsCalendars: () => true, supportsContacts: () => true, supportsFiles: () => true };
+    const quota = { used: 100, total: 1000 };
+
+    useAccountStore.setState({
+      accounts: [{ id: 'acc-1', label: 'Alice', serverUrl: 'https://mail.example.com', username: 'alice', authMode: 'basic', rememberMe: true, isConnected: false, hasError: false, cookieSlot: 0 }],
+    } as never);
+    useAuthStore.setState({
+      isAuthenticated: false,
+      isLoading: false,
+      client: null,
+      activeAccountId: 'acc-1',
+      checkAuth,
+    } as never);
+    useEmailStore.setState({
+      quota: null,
+      isPushConnected: true,
+      fetchQuota,
+      fetchMailboxes,
+    } as never);
+
+    render(shell({ authenticated: true, isStalwartAutoLogin: false }));
+    expect(checkAuth).toHaveBeenCalledTimes(1);
+
+    useAuthStore.setState({ isAuthenticated: true, client } as never);
+    useEmailStore.setState({ quota } as never);
+
+    await waitFor(() => {
+      const last = railCalls[railCalls.length - 1];
+      expect(last).toMatchObject({
+        collapsed: true,
+        adminActive: true,
+        quota,
+        isPushConnected: true,
+      });
+      expect(last?.onLogout).toBeTypeOf('function');
+      expect(last?.onCompose).toBeTypeOf('function');
+      expect(last?.onManageApps).toBeTypeOf('function');
+      expect(last?.onInlineApp).toBeTypeOf('function');
+      expect(last?.onCloseInlineApp).toBeTypeOf('function');
+    });
+    expect(fetchMailboxes).not.toHaveBeenCalled();
+
+    useEmailStore.setState({ quota: null } as never);
+    await waitFor(() => expect(fetchQuota).toHaveBeenCalledWith(client));
+    expect(fetchMailboxes).not.toHaveBeenCalled();
+  });
+
+  it('does not call checkAuth or expose webmail controls for password-only admins', () => {
+    const checkAuth = vi.fn(async () => {});
+    useAuthStore.setState({ checkAuth } as never);
+
+    render(shell({ authenticated: true, isStalwartAutoLogin: false }));
+    expect(checkAuth).not.toHaveBeenCalled();
+    const last = railCalls[railCalls.length - 1];
+    expect(last?.adminActive).toBe(true);
+    expect(last?.quota).toBeNull();
+    expect(last?.onLogout).toBeUndefined();
+    expect(last?.onCompose).toBeUndefined();
+    expect(last?.onManageApps).toBeUndefined();
+  });
+
+  it('renders MvTopBar with adminActive instead of the vertical rail under Mountain View', () => {
+    useSettingsStore.setState({ interfaceLayout: 'mountain-view' } as never);
+    render(shell({ authenticated: true, isStalwartAutoLogin: false }));
+    expect(screen.getByTestId('mv-top-bar')).toBeTruthy();
+    expect(screen.queryByTestId('navigation-rail')).toBeNull();
+    expect(mvTopBarCalls[mvTopBarCalls.length - 1]).toMatchObject({
+      showMenuButton: false,
+      adminActive: true,
+      showAccountSwitcher: false,
+    });
   });
 });

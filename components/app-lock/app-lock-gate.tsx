@@ -30,16 +30,23 @@ const pendingSubscriptions = new Map<() => void, (() => void) | undefined>();
 function loadController(): Promise<AppLockController> {
   if (loadedController) return Promise.resolve(loadedController);
   if (!loadingController) {
-    loadingController = import("@/lib/app-lock/controller").then((mod) => {
-      loadedController = mod;
-      for (const [listener, existing] of pendingSubscriptions) {
-        if (!existing) {
-          pendingSubscriptions.set(listener, mod.subscribeAppLockPhase(listener));
-          listener();
+    loadingController = import("@/lib/app-lock/controller").then(
+      (mod) => {
+        mod.bootAppLock();
+        loadedController = mod;
+        for (const [listener, existing] of [...pendingSubscriptions]) {
+          if (!existing && pendingSubscriptions.has(listener)) {
+            pendingSubscriptions.set(listener, mod.subscribeAppLockPhase(listener));
+            listener();
+          }
         }
-      }
-      return mod;
-    });
+        return mod;
+      },
+      (err) => {
+        loadingController = null;
+        throw err;
+      },
+    );
   }
   return loadingController;
 }
@@ -54,13 +61,20 @@ function canSkipController(): boolean {
   );
 }
 
+type HeldSnapshot = AppLockPhase | "loading" | "held";
 const serverPhase = (): AppLockPhase => "open";
+const serverHeldSnapshot = (): HeldSnapshot => "open";
 const neverChanges = () => () => {};
 const onClient = () => true;
 const inServerMarkup = () => false;
 
 function getPhaseSnapshot(): AppLockPhase {
   return loadedController ? loadedController.getAppLockPhase() : "open";
+}
+
+function getHeldSnapshot(): HeldSnapshot {
+  if (!loadedController) return canSkipController() ? "open" : "loading";
+  return loadedController.appLockHold() ? "held" : loadedController.getAppLockPhase();
 }
 
 function subscribePhase(listener: () => void): () => void {
@@ -83,7 +97,7 @@ function subscribePhase(listener: () => void): () => void {
  * the lock screen from showing too. A hold that comes that late takes the app away instead.
  */
 function Held({ children }: { children: React.ReactNode }) {
-  const phase = useSyncExternalStore(subscribePhase, getPhaseSnapshot, serverPhase);
+  const heldState = useSyncExternalStore(subscribePhase, getHeldSnapshot, serverHeldSnapshot);
   const hydrated = useSyncExternalStore(neverChanges, onClient, inServerMarkup);
   if (typeof window !== "undefined") {
     if (!loadedController) {
@@ -101,7 +115,7 @@ function Held({ children }: { children: React.ReactNode }) {
       }
     }
   }
-  return phase === "locked-stay" ? null : children;
+  return heldState === "locked-stay" ? null : children;
 }
 
 /**
