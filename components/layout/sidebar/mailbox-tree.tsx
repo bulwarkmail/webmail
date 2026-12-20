@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import {
   ChevronDown,
 } from "@/components/icons";
-import { Avatar } from "@/components/ui/avatar";
+import { SharedAccountAvatar } from "@/components/layout/sidebar/shared-account-avatar";
 import { MailboxNode } from "@/lib/mailbox-tree";
 import { useMailboxLabels } from "@/hooks/use-mailbox-labels";
 import { siblingLabels } from "@/lib/plugin-mailbox-labels";
@@ -260,15 +260,7 @@ function MailboxTreeItemRow({
       <SidebarRow
         icon={sharedAccountName
           ? (
-            <Avatar
-              name={sharedAccountName}
-              email={sharedAccountName}
-              size="sm"
-              className="h-4 w-4 rounded text-[0.55rem]"
-              disableFavicon
-              preferSharedContact
-              title={null}
-            />
+<SharedAccountAvatar accountId={node.accountId} name={sharedAccountName} title={null} />
           )
           : letterIcon
             ? <FolderInitial name={label} className={getIconClass(isSelected, false, false)} />
