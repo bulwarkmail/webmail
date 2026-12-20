@@ -20,7 +20,8 @@ import { buildTagViewAccountClients, buildUnifiedAccountClients, tagViewAccounts
 import { loadAggregatePage } from "@/stores/email/aggregate-pages";
 import { applyEmailDeltaNow, seedNewMailBaseline } from "@/stores/email/delta-sync";
 import { countsGivenBefore, type TagCounts } from "@/lib/jmap/tag-counts";
-import { applyUnreadSection, draftThreadsPatch, folderListFilter, folderListState, listRowKey, loadUnreadSection, runInitialDataLoad, threadCountsPatch, unreadFirstFor } from "@/stores/email/folder-list";
+import { deferDraftThreads } from "@/lib/reply-drafts";
+import { applyUnreadSection, draftThreadsPatch, loadDraftThreads, folderListFilter, folderListState, listRowKey, loadUnreadSection, runInitialDataLoad, threadCountsPatch, unreadFirstFor } from "@/stores/email/folder-list";
 import { beginEmailListRequest, captureEmailListQuery } from "@/stores/email/list-requests";
 import { mockEmailData } from "@/stores/email/mock-data";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
@@ -269,10 +270,8 @@ async function catchUpShownRows(load: FolderLoad, remembered: FolderList | undef
   // The boot snapshot carries no conversation sizes.
   if (get().threadEmailCounts.size === 0) void get().fetchThreadEmailCounts(client);
   // Nor the drafts' conversations (#1798).
-  if (!remembered?.draftThreads) {
-    void effectiveClient.getDraftThreads(accountId).then((drafts) => {
-      if (drafts && isCurrentView()) set(draftThreadsPatch(drafts));
-    }).catch(() => {});
+  if (!remembered?.draftThreads || (deferDraftThreads(effectiveClient) && !remembered.draftThreads.size)) {
+    loadDraftThreads(effectiveClient, accountId, isCurrentView, set, get);
   }
   return true;
 }
@@ -321,6 +320,7 @@ async function fetchFolderFirstPage(load: FolderLoad, set: StoreSet, get: StoreG
     isLoading: false
   });
   shownFolderList = { key: listKey, mailboxId, pageSize: emailsPerPage };
+  if (deferDraftThreads(effectiveClient)) loadDraftThreads(effectiveClient, accountId, isCurrentView, set, get);
   await load.showSection();
   if (!isCurrentView()) return;
   rememberFolderList(listKey, folderListState(get()), emailsPerPage);
@@ -797,7 +797,7 @@ export function followShownFolderList(store: StoreApi<EmailStore>): void {
       shownFolderList = null;
       return;
     }
-    if (state.emails === prev.emails || !shownFolderList) return;
+    if (!shownFolderList || (state.emails === prev.emails && state.draftThreads === prev.draftThreads)) return;
     if (
       state.selectedMailbox !== shownFolderList.mailboxId ||
       state.searchQuery ||

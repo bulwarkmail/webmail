@@ -10,7 +10,8 @@ import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
 import { unreadSectionSize, openSectionRows, withoutReached, unreadSectionStep, type UnreadSection } from "@/lib/unread-first";
 import { buildUnifiedAccountClients, tagViewAccounts, unifiedScopeOptions } from "@/stores/email/account-clients";
 import { loadAggregatePage } from "@/stores/email/aggregate-pages";
-import { applyUnreadSection, draftThreadsPatch, folderListFilter, loadUnreadSection, notifyNewInboxMail, unreadFirstFor } from "@/stores/email/folder-list";
+import { deferDraftThreads } from "@/lib/reply-drafts";
+import { applyUnreadSection, draftThreadsPatch, loadDraftThreads, folderListFilter, loadUnreadSection, notifyNewInboxMail, unreadFirstFor } from "@/stores/email/folder-list";
 import { captureEmailListQuery } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { mergeRetainedRows, retainingCrossView } from "@/stores/email/retained-rows";
@@ -30,6 +31,7 @@ interface RefreshPage {
 /** The re-queried head of the view and what decides how it is merged. */
 interface RefreshQuery {
   page: RefreshPage;
+  draftLookup?: { client: IJMAPClient; accountId?: string };
   /** The real folder on screen; undefined for the unified and cross views. */
   mailbox: Mailbox | undefined;
   unifiedErrors: Map<string, string> | undefined;
@@ -141,6 +143,7 @@ async function queryRefreshPage(client: IJMAPClient, view: RefreshView, get: Sto
   query.sync = result.state && !categoryFilter
     ? { state: result.state, accountId: accountId ?? effectiveClient.getAccountId(), mailboxId: selectedMailbox }
     : null;
+  if (deferDraftThreads(effectiveClient)) query.draftLookup = { client: effectiveClient, accountId };
   return { ...query, page: result };
 }
 
@@ -451,6 +454,10 @@ async function refreshView(client: IJMAPClient, set: StoreSet, get: StoreGet): P
     let page: RefreshPage = { ...query.page, emails: await prepareFetchedRows(query.page.emails, get) };
     if (!isCurrentView()) return;
     set({ emailListSync: query.sync, ...draftThreadsPatch(page.draftThreads), ...(get().listError ? { listError: null } : {}) });
+
+    if (query.draftLookup) {
+      loadDraftThreads(query.draftLookup.client, query.draftLookup.accountId, isCurrentView, set, get);
+    }
 
     page = withoutRowsRemovedMeanwhile(page, listedBeforeQuery, get().emails);
     const listed = get().emails;
