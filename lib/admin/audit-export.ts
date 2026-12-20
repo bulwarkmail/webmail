@@ -1,4 +1,5 @@
 import { scanAuditLog, type AuditFilters } from './audit';
+import type { Translate } from './audit-format';
 import type { AuditEntry } from './types';
 
 const MAX_ROWS = 5_000;
@@ -25,7 +26,7 @@ function csvRow(entry: AuditEntry): string {
 }
 
 /** A complete result or a clear error. Never download a truncated investigation. */
-export async function exportAuditLog(filters: AuditFilters, format: 'csv' | 'json') {
+export async function exportAuditLog(filters: AuditFilters, format: 'csv' | 'json', words?: Translate) {
   const csv = format === 'csv';
   const parts = [csv ? 'ts,action,outcome,actor,via,ip,correlationId,detail\r\n' : '['];
   const end = csv ? '' : ']\n';
@@ -38,7 +39,7 @@ export async function exportAuditLog(filters: AuditFilters, format: 'csv' | 'jso
     if (bytes > MAX_BYTES) throw new AuditExportTooLarge();
     parts.push(row);
     count++;
-  });
+  }, words);
   parts.push(end);
   return { body: parts.join(''), count };
 }

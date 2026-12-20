@@ -24,13 +24,15 @@ export function usePluginSigningStatus(): { status: PluginSigningStatus | null; 
   return { status, reload };
 }
 
-const KEY_PLACE = { config: 'the data dir', store: 'the shared store' } as const;
+/** The `t` of admin.signing, for the helpers below that are no components. */
+type Translate = (key: string, values?: Record<string, string | number>) => string;
 
 interface Question {
   title: string;
   message: string;
   confirmText: string;
-  cancelText: string;
+  /** Left out: the dialog's own Cancel. */
+  cancelText?: string;
   variant?: 'default' | 'destructive';
 }
 
@@ -51,88 +53,89 @@ function Notice({ id, text }: { id: string; text: string }) {
   );
 }
 
-const FIELD_NAMES: Record<ShapeField, string> = {
-  version: 'version',
-  code: 'code',
-  tier: 'tier',
-  permissions: 'permissions',
-  httpOrigins: 'web origins',
-  apiPostPaths: 'API paths',
-  frameOrigins: 'embeds',
-  credentials: 'credentials',
-};
-
-const TIER_TEXT = {
-  privileged: 'Privileged: runs outside the strict sandbox, on its own origin, with its own storage and the browser\'s real cryptography',
-  default: 'Default: runs in the strict sandbox',
-};
-
-/** What the stored signature files say, in words (SignatureRecord). */
-function recordText(record: SignatureRecord): string {
-  switch (record.kind) {
-    case 'signed': return 'Signed as:';
-    case 'none': return record.ed25519 === 'valid' ? 'Not signed with ML-DSA-65 yet.' : 'No signature this server can check.';
-    case 'unreadable': return "Its signature file can't be read.";
-    case 'unverifiable': return 'Signed with a key this server doesn\'t have, or altered. What it was signed as can\'t be checked.';
-    case 'other-plugin': return `Its signature file belongs to another plugin (${record.names}).`;
+/** A field of a plugin shape in words, for "changed since it was signed". */
+function fieldName(field: ShapeField, t: Translate): string {
+  switch (field) {
+    case 'version': return t('field_version');
+    case 'code': return t('field_code');
+    case 'tier': return t('field_tier');
+    case 'permissions': return t('field_permissions');
+    case 'httpOrigins': return t('field_http_origins');
+    case 'apiPostPaths': return t('field_api_post_paths');
+    case 'frameOrigins': return t('field_frame_origins');
+    case 'credentials': return t('field_credentials');
   }
 }
 
-const listed = (values: string[]) => (values.length > 0 ? values.join(', ') : 'none');
+/** What the stored signature files say, in words (SignatureRecord). */
+function recordText(record: SignatureRecord, t: Translate): string {
+  switch (record.kind) {
+    case 'signed': return t('record_signed');
+    case 'none': return record.ed25519 === 'valid' ? t('record_none_classic') : t('record_none');
+    case 'unreadable': return t('record_unreadable');
+    case 'unverifiable': return t('record_unverifiable');
+    case 'other-plugin': return t('record_other_plugin', { names: record.names });
+  }
+}
 
-/** Tier and permissions in words, for the rows and the questions. */
+/** Tier, permissions and lists in words, for the rows and the questions. */
 function useDescribe() {
-  const t = useTranslations('plugins.permissions');
+  const t = useTranslations('admin.signing');
+  const tPermissions = useTranslations('plugins.permissions');
   const permission = (p: string) => {
     const key = `${permissionKey(p)}.title`;
-    return t.has(key) ? `${t(key)} (${p})` : p;
+    return tPermissions.has(key) ? t('permission_with_id', { title: tPermissions(key), id: p }) : p;
   };
   return {
-    tier: (shape: PluginShape) => (shape.tier === 'privileged' ? TIER_TEXT.privileged : TIER_TEXT.default),
-    permissions: (shape: PluginShape) => (shape.permissions.length > 0 ? shape.permissions.map(permission).join('; ') : 'none'),
+    /** A whole sentence, with its full stop. */
+    tier: (shape: PluginShape) => (shape.tier === 'privileged' ? t('tier_privileged') : t('tier_default')),
+    permissions: (shape: PluginShape) => (shape.permissions.length > 0 ? shape.permissions.map(permission).join('; ') : t('none')),
+    listed: (values: string[]) => (values.length > 0 ? values.join(', ') : t('none')),
   };
 }
 
 /** One plugin shape in plain words, with the fields that changed marked. */
 function Shape({ label, shape, changes, testId, byId = [] }: { label: string; shape: PluginShape; changes: ShapeField[]; testId: string; byId?: string[] }) {
+  const t = useTranslations('admin.signing');
   const describe = useDescribe();
   const changed = (field: ShapeField) => changes.includes(field);
   const part = (field: ShapeField, text: string) => (
     <span className={changed(field) ? 'font-semibold text-amber-700 dark:text-amber-400' : undefined} data-changed={changed(field) || undefined}>
-      {text}{changed(field) ? ' (changed)' : ''}
+      {changed(field) ? t('changed_part', { text }) : text}
     </span>
   );
   return (
     <p data-testid={testId} className="mt-1 break-words text-muted-foreground">
       <span className="text-foreground">{label}</span>{' '}
-      {part('version', `Version ${shape.version}.`)}{' '}
-      {part('tier', `${describe.tier(shape)}.`)}{' '}
-      {part('permissions', `Permissions: ${describe.permissions(shape)}.`)}{' '}
-      {byId.length > 0 && <>{`Also by its id: ${describe.permissions({ ...shape, permissions: byId })}.`}{' '}</>}
-      {part('httpOrigins', `Web origins: ${listed(shape.httpOrigins)}.`)}{' '}
-      {part('apiPostPaths', `API paths: ${listed(shape.apiPostPaths)}.`)}{' '}
-      {part('frameOrigins', `Embeds: ${listed(shape.frameOrigins)}.`)}{' '}
-      {part('credentials', `Credentials: ${listed(shape.credentials)}.`)}{' '}
-      <span className="break-all">{part('code', `Code SHA-256: ${shape.bundleHash}`)}</span>
+      {part('version', t('shape_version', { version: shape.version }))}{' '}
+      {part('tier', describe.tier(shape))}{' '}
+      {part('permissions', t('shape_permissions', { list: describe.permissions(shape) }))}{' '}
+      {byId.length > 0 && <>{t('shape_by_id', { list: describe.permissions({ ...shape, permissions: byId }) })}{' '}</>}
+      {part('httpOrigins', t('shape_web_origins', { list: describe.listed(shape.httpOrigins) }))}{' '}
+      {part('apiPostPaths', t('shape_api_paths', { list: describe.listed(shape.apiPostPaths) }))}{' '}
+      {part('frameOrigins', t('shape_embeds', { list: describe.listed(shape.frameOrigins) }))}{' '}
+      {part('credentials', t('shape_credentials', { list: describe.listed(shape.credentials) }))}{' '}
+      <span className="break-all">{part('code', t('shape_code', { hash: shape.bundleHash }))}</span>
     </p>
   );
 }
 
 /** A refused plugin: what it is now, what its signature files say, and its own "Sign as installed". */
 function RefusedRow({ plugin, signing, onSign }: { plugin: RefusedPlugin; signing: boolean; onSign: (plugins: RefusedPlugin[]) => void }) {
+  const t = useTranslations('admin.signing');
   const d = plugin.details;
   return (
     <li data-testid="plugin-signing-refused-row" className="text-sm">
       <p className="font-medium text-foreground">{plugin.name} <span className="font-normal text-muted-foreground">({plugin.id}): {plugin.reason}</span></p>
-      {!d && <p className="mt-1 text-muted-foreground">Install it again.</p>}
+      {!d && <p className="mt-1 text-muted-foreground">{t('install_again')}</p>}
       {d && (
         <>
           {d.signedAs
-            ? <Shape label={recordText(d.record)} shape={d.signedAs} changes={[]} testId="plugin-signing-signed-as" />
-            : <p data-testid="plugin-signing-signed-as" className="mt-1 text-muted-foreground">{recordText(d.record)}</p>}
-          <Shape label="Now:" shape={d} changes={d.changes} testId="plugin-signing-now" byId={d.grantedById} />
+            ? <Shape label={recordText(d.record, t)} shape={d.signedAs} changes={[]} testId="plugin-signing-signed-as" />
+            : <p data-testid="plugin-signing-signed-as" className="mt-1 text-muted-foreground">{recordText(d.record, t)}</p>}
+          <Shape label={t('now')} shape={d} changes={d.changes} testId="plugin-signing-now" byId={d.grantedById} />
           <Button className="mt-2" variant="outline" size="xs" disabled={signing} onClick={() => onSign([plugin])}>
-            Sign as installed
+            {t('sign_as_installed')}
           </Button>
         </>
       )}
@@ -142,10 +145,11 @@ function RefusedRow({ plugin, signing, onSign }: { plugin: RefusedPlugin; signin
 
 /** One line per thing the admin has to know about plugin signing, and the refused plugins with "Sign as installed". */
 export function PluginSigningNotices({ status, reload, ask, setMessage }: Props) {
+  const t = useTranslations('admin.signing');
   const [signing, setSigning] = useState(false);
   const describe = useDescribe();
   if (!status || status.state === 'none') return null;
-  if (status.state === 'broken') return <Notice id="plugin-signing-broken-banner" text={`Plugin signing doesn't work: ${status.message}`} />;
+  if (status.state === 'broken') return <Notice id="plugin-signing-broken-banner" text={t('broken', { message: status.message })} />;
 
   // Signed together only what the server marks for it (RefusedPlugin.bulk): no signature files, the
   // default tier, nothing beyond the app, and no permission that reads, sends or changes user data.
@@ -153,14 +157,15 @@ export function PluginSigningNotices({ status, reload, ask, setMessage }: Props)
   /** Everything a signature would cover that reaches beyond the app, in words. */
   const inWords = (p: RefusedPlugin) => {
     const d = p.details!;
-    const reach = [
-      d.frameOrigins.length > 0 ? ` Embeds: ${d.frameOrigins.join(', ')}.` : '',
-      d.httpOrigins.length > 0 ? ` Web origins: ${d.httpOrigins.join(', ')}.` : '',
-      d.apiPostPaths.length > 0 ? ` API paths: ${d.apiPostPaths.join(', ')}.` : '',
-      d.credentials.length > 0 ? ` Credentials: ${d.credentials.join(', ')}.` : '',
-    ].join('');
-    const byId = (d.grantedById ?? []).length > 0 ? ` Also by its id: ${describe.permissions({ ...d, permissions: d.grantedById })}.` : '';
-    return `${p.name}: ${describe.tier(d)}. Permissions: ${describe.permissions(d)}.${byId}${reach}`;
+    return [
+      t('plugin_tier', { name: p.name, tier: describe.tier(d) }),
+      t('shape_permissions', { list: describe.permissions(d) }),
+      ...((d.grantedById ?? []).length > 0 ? [t('shape_by_id', { list: describe.permissions({ ...d, permissions: d.grantedById }) })] : []),
+      ...(d.frameOrigins.length > 0 ? [t('shape_embeds', { list: d.frameOrigins.join(', ') })] : []),
+      ...(d.httpOrigins.length > 0 ? [t('shape_web_origins', { list: d.httpOrigins.join(', ') })] : []),
+      ...(d.apiPostPaths.length > 0 ? [t('shape_api_paths', { list: d.apiPostPaths.join(', ') })] : []),
+      ...(d.credentials.length > 0 ? [t('shape_credentials', { list: d.credentials.join(', ') })] : []),
+    ].join(' ');
   };
 
   /** The question for one plugin that is not signed together with others: why it needs reading. */
@@ -169,22 +174,20 @@ export function PluginSigningNotices({ status, reload, ask, setMessage }: Props)
     // Its ML-DSA-65 statement verifies and names what it is now: only the Ed25519 signature is missing or broken.
     if (d.record.kind === 'signed' && d.changes.length === 0) {
       return {
-        title: `Sign ${p.name} as installed?`,
-        message: `Its Ed25519 signature is missing or broken; its ML-DSA-65 signature matches what it is now: ${inWords(p)}`,
-        confirmText: 'Sign as installed',
-        cancelText: 'Cancel',
+        title: t('sign_title', { name: p.name }),
+        message: t('sign_ed25519_missing', { plugin: inWords(p) }),
+        confirmText: t('sign_as_installed'),
       };
     }
     const why = d.changes.length > 0
-      ? `${p.name} changed since it was signed: ${d.changes.map((f) => FIELD_NAMES[f]).join(', ')}.`
-      : `${recordText(d.record)} It is now: ${inWords(p)}`;
+      ? t('sign_changed', { name: p.name, fields: d.changes.map((f) => fieldName(f, t)).join(', ') })
+      : t('sign_record_now', { record: recordText(d.record, t), plugin: inWords(p) });
     return d.bulk
-      ? { title: `Sign ${p.name} as installed?`, message: `${inWords(p)} Bulwark then vouches for it, and browsers load it again. Do this only if you installed it yourself.`, confirmText: 'Sign as installed', cancelText: 'Cancel' }
+      ? { title: t('sign_title', { name: p.name }), message: t('sign_bulk_one', { plugin: inWords(p) }), confirmText: t('sign_as_installed') }
       : {
-          title: `Sign ${p.name} as it is now?`,
-          message: `${why} If this isn't what you installed, someone else could change the server's files: install the plugin again instead.`,
-          confirmText: 'Sign as installed',
-          cancelText: 'Cancel',
+          title: t('sign_now_title', { name: p.name }),
+          message: t('sign_now_message', { why }),
+          confirmText: t('sign_as_installed'),
           variant: 'destructive',
         };
   }
@@ -193,10 +196,9 @@ export function PluginSigningNotices({ status, reload, ask, setMessage }: Props)
     const question: Question = plugins.length === 1
       ? oneQuestion(plugins[0])
       : {
-          title: `Sign ${plugins.length} plugins with no permission to read, send or change data?`,
-          message: `${plugins.map(inWords).join(' ')} None of them has a permission that reads, sends or changes the user's data, or reaches beyond the app. Like every plugin, they still see which page is open (with message and contact ids and Files folder names) and the app's error messages. Bulwark then vouches for them, and browsers load them again. Do this only right after the upgrade to this version.`,
-          confirmText: 'Sign as installed',
-          cancelText: 'Cancel',
+          title: t('sign_bulk_title', { count: plugins.length }),
+          message: t('sign_bulk_message', { plugins: plugins.map(inWords).join(' ') }),
+          confirmText: t('sign_as_installed'),
         };
     if (!(await ask(question))) return;
     setSigning(true);
@@ -208,10 +210,10 @@ export function PluginSigningNotices({ status, reload, ask, setMessage }: Props)
       });
       const data = await res.json().catch(() => ({})) as { error?: string };
       setMessage(res.ok
-        ? { type: 'success', text: `Signed. Browsers load ${plugins.length === 1 ? 'the plugin' : 'the plugins'} again when users next open or reload Bulwark.` }
-        : { type: 'error', text: data.error ?? 'Could not sign the plugins' });
+        ? { type: 'success', text: t('signed', { count: plugins.length }) }
+        : { type: 'error', text: data.error ?? t('sign_failed') });
     } catch {
-      setMessage({ type: 'error', text: 'Could not sign the plugins' });
+      setMessage({ type: 'error', text: t('sign_failed') });
     } finally {
       setSigning(false);
       reload();
@@ -223,24 +225,24 @@ export function PluginSigningNotices({ status, reload, ask, setMessage }: Props)
       {status.state === 'ed25519-only' && (
         <Notice
           id="plugin-signing-classic-banner"
-          text="Plugins are signed with Ed25519 only, because the admin config is read-only and has no ML-DSA-65 key. That signature covers the code, not the tier, permissions or what the plugin may reach (origins, paths, credentials): whoever can change the plugin registry can widen them. Make a key file with node scripts/plugin-signing-pq-key.mjs <file>, set PLUGIN_SIGNING_PQ_KEY_FILE to it and restart."
+          text={t('classic', { command: 'node scripts/plugin-signing-pq-key.mjs <file>', variable: 'PLUGIN_SIGNING_PQ_KEY_FILE' })}
         />
       )}
       {status.state === 'hybrid' && status.sources.ed25519 === 'file' && status.sources.hybrid && status.sources.hybrid !== 'file' && (
         <Notice
           id="plugin-signing-key-place-banner"
-          text={`The ML-DSA-65 signing key was made in ${KEY_PLACE[status.sources.hybrid]}, while the Ed25519 key is the file PLUGIN_SIGNING_KEY_FILE names. Set PLUGIN_SIGNING_PQ_KEY_FILE to keep both outside.`}
+          text={t('key_place', { place: status.sources.hybrid, file: 'PLUGIN_SIGNING_KEY_FILE', variable: 'PLUGIN_SIGNING_PQ_KEY_FILE' })}
         />
       )}
       {status.refused.length > 0 && (
         <div data-testid="plugin-signing-refused">
-          <Notice id="plugin-signing-refused-banner" text="Browsers refuse these plugins. Install them again, or sign one as installed if you know it is what you installed." />
+          <Notice id="plugin-signing-refused-banner" text={t('refused')} />
           <ul className="mt-3 space-y-4 pl-6">
             {status.refused.map((plugin) => <RefusedRow key={plugin.id} plugin={plugin} signing={signing} onSign={(p) => void sign(p)} />)}
           </ul>
           {bulk.length > 1 && (
             <Button className="mt-3 ml-6" variant="outline" size="sm" disabled={signing} onClick={() => void sign(bulk)}>
-              Sign {bulk.length} plugins with no permission to read, send or change data
+              {t('sign_bulk_button', { count: bulk.length })}
             </Button>
           )}
         </div>

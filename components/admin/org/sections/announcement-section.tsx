@@ -1,6 +1,7 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import { AlertCircle, AlertTriangle, Info, Plus, RotateCcw, Trash2 } from '@/components/icons';
 import { SettingItem, SettingsSection, ToggleSwitch } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
@@ -24,19 +25,26 @@ const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/announcements
 /** Same cap as the sanitiser. */
 const MAX_TEXT = 4000;
 
-const LANGUAGE_NAMES: Record<string, string> = {
-  ar: 'Arabic', ca: 'Catalan', cs: 'Czech', da: 'Danish', de: 'German', el: 'Greek', en: 'English', es: 'Spanish',
-  et: 'Estonian', fa: 'Persian', fr: 'French', he: 'Hebrew', hu: 'Hungarian', it: 'Italian', ja: 'Japanese',
-  ko: 'Korean', lv: 'Latvian', mn: 'Mongolian', nb: 'Norwegian', nn: 'Norwegian Nynorsk', nl: 'Dutch', pl: 'Polish', pt: 'Portuguese',
-  ro: 'Romanian', ru: 'Russian', sk: 'Slovak', sl: 'Slovenian', sv: 'Swedish', th: 'Thai', tr: 'Turkish', uk: 'Ukrainian', vi: 'Vietnamese',
-  zh: 'Chinese (Simplified)', 'zh-TW': 'Chinese (Traditional)',
-};
-const languageName = (code: string) => LANGUAGE_NAMES[code] ?? code;
+/** Codes the browser names differently from the app: Norwegian, and Chinese by script. */
+const NAME_CODES: Record<string, string> = { nb: 'no', zh: 'zh-Hans', 'zh-TW': 'zh-Hant' };
 
-const SEVERITY: Record<AnnouncementSeverity, { label: string; hint: string; icon: typeof Info; className: string }> = {
-  info: { label: 'Information', hint: 'Grey. For news and planned changes.', icon: Info, className: 'bg-muted/60 border-border text-foreground' },
-  warning: { label: 'Warning', hint: 'Amber. For maintenance and things users have to do.', icon: AlertTriangle, className: 'bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-200' },
-  critical: { label: 'Critical', hint: 'Red, and screen readers interrupt to read it. For outages and security incidents.', icon: AlertCircle, className: 'bg-destructive/10 border-destructive/30 text-destructive' },
+/** Language names from the browser (Intl.DisplayNames) in the admin's language, like the language switcher. */
+function useLanguageName(): (code: string) => string {
+  const locale = useLocale();
+  return useMemo(() => {
+    try {
+      const names = new Intl.DisplayNames([locale], { type: 'language', languageDisplay: 'standard' });
+      return (code: string) => names.of(NAME_CODES[code] ?? code) ?? code;
+    } catch {
+      return (code: string) => code;
+    }
+  }, [locale]);
+}
+
+const SEVERITY: Record<AnnouncementSeverity, { labelKey: string; hintKey: string; icon: typeof Info; className: string }> = {
+  info: { labelKey: 'severity_info', hintKey: 'severity_info_hint', icon: Info, className: 'bg-muted/60 border-border text-foreground' },
+  warning: { labelKey: 'severity_warning', hintKey: 'severity_warning_hint', icon: AlertTriangle, className: 'bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-200' },
+  critical: { labelKey: 'severity_critical', hintKey: 'severity_critical_hint', icon: AlertCircle, className: 'bg-destructive/10 border-destructive/30 text-destructive' },
 };
 
 const inputClass =
@@ -60,10 +68,12 @@ export function fromLocalInput(value: string): string {
 }
 
 function Preview({ announcement, locale }: { announcement: Announcement; locale: string }) {
+  const t = useTranslations('admin.org.announcement');
+  const languageName = useLanguageName();
   const text = announcement.text[locale] ?? '';
   const s = SEVERITY[announcement.severity] ?? SEVERITY.info;
   const Icon = s.icon;
-  if (!text.trim()) return <p className="text-sm text-muted-foreground">No text in {languageName(locale)} yet.</p>;
+  if (!text.trim()) return <p className="text-sm text-muted-foreground">{t('no_text', { language: languageName(locale) })}</p>;
   return (
     <div className={cn('flex items-start gap-2 rounded-md border px-3 text-sm', s.className)} data-testid="org-announcement-preview">
       <Icon className="mt-3 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -84,7 +94,9 @@ function Preview({ announcement, locale }: { announcement: Announcement; locale:
  * written in a scope (mergeOrganisation's whole-section rule).
  */
 export function AnnouncementSection({ draft }: { draft: OrgPolicyDraft }) {
+  const t = useTranslations('admin.org.announcement');
   const nav = useAdminNavText();
+  const languageName = useLanguageName();
   const id = useId();
   const inScope = !!draft.scope;
   const scopeOwn = inScope && KEYS.some((key) => draft.orgValue('announcement', key).own);
@@ -136,28 +148,29 @@ export function AnnouncementSection({ draft }: { draft: OrgPolicyDraft }) {
   const { startsAt, endsAt } = announcement;
   const badRange = !!startsAt && !!endsAt && Date.parse(endsAt) <= Date.parse(startsAt);
   const ended = !!endsAt && Date.parse(endsAt) <= Date.now();
+  const severityHint = SEVERITY[announcement.severity]?.hintKey;
 
   return (
     <SettingsSection
       id="announcement"
       title={nav.section('org-notices', 'announcement')}
-      description="A message across the top of mail, calendar, contacts, files and settings for everyone in scope: maintenance, outages, new rules. Plain text; web addresses become links."
+      description={t('description')}
     >
       <div className="space-y-4">
         {inScope && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/30 px-3 py-2 text-sm" data-testid="org-announcement-scope">
             <span>
               {scopeOwn
-                ? 'This scope has its own announcement. Users here see it instead of Everyone’s.'
-                : everyoneHasText ? 'This scope shows Everyone’s announcement.' : 'Everyone has no announcement.'}
+                ? t('scope_own')
+                : everyoneHasText ? t('scope_inherits') : t('everyone_none')}
             </span>
             {scopeOwn ? (
               <Button type="button" variant="outline" size="sm" onClick={useEveryone}>
-                <RotateCcw className="me-1 h-3.5 w-3.5" /> Use Everyone&apos;s announcement
+                <RotateCcw className="me-1 h-3.5 w-3.5" /> {t('use_everyone')}
               </Button>
             ) : (
               <Button type="button" variant="outline" size="sm" onClick={() => create(everyoneHasText ? announcement : undefined)} data-testid="org-announcement-own">
-                Set an announcement for this scope
+                {t('set_own')}
               </Button>
             )}
           </div>
@@ -166,10 +179,10 @@ export function AnnouncementSection({ draft }: { draft: OrgPolicyDraft }) {
         {editing && !has && (
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-sm text-muted-foreground" data-testid="org-announcement-empty">
-              {inScope ? 'This scope shows no announcement.' : 'No announcement.'}
+              {inScope ? t('scope_empty') : t('empty')}
             </p>
             <Button type="button" variant="outline" size="sm" onClick={() => create()} data-testid="org-announcement-add">
-              <Plus className="me-1 h-4 w-4" /> Write an announcement
+              <Plus className="me-1 h-4 w-4" /> {t('write')}
             </Button>
           </div>
         )}
@@ -179,7 +192,7 @@ export function AnnouncementSection({ draft }: { draft: OrgPolicyDraft }) {
         {editing && has && current && (
           <>
             <div>
-              <div className="mb-2 flex flex-wrap items-center gap-2" role="group" aria-label="Languages">
+              <div className="mb-2 flex flex-wrap items-center gap-2" role="group" aria-label={t('languages')}>
                 {languages.map((code) => (
                   <button
                     key={code}
@@ -193,18 +206,18 @@ export function AnnouncementSection({ draft }: { draft: OrgPolicyDraft }) {
                 ))}
                 {unused.length > 0 && (
                   <select
-                    aria-label="Add a language"
+                    aria-label={t('add_language')}
                     data-testid="org-announcement-add-language"
                     className="h-8 max-w-full rounded-md border border-input bg-background px-2 text-sm"
                     value=""
                     onChange={(e) => addLanguage(e.target.value)}
                   >
-                    <option value="">Add a language…</option>
+                    <option value="">{t('add_language_option')}</option>
                     {unused.map((code) => <option key={code} value={code}>{languageName(code)}</option>)}
                   </select>
                 )}
               </div>
-              <label htmlFor={`${id}-text`} className={labelClass}>Text in {languageName(current)}</label>
+              <label htmlFor={`${id}-text`} className={labelClass}>{t('text_label', { language: languageName(current) })}</label>
               <textarea
                 id={`${id}-text`}
                 data-testid="org-announcement-text"
@@ -217,22 +230,22 @@ export function AnnouncementSection({ draft }: { draft: OrgPolicyDraft }) {
               />
               <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs text-muted-foreground">
-                  Users see the text in their language, else in the fallback language. Keep it to a sentence or two.
+                  {t('text_hint')}
                 </p>
                 {languages.length > 1 && (
                   <button type="button" onClick={() => removeLanguage(current)} className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-2 hover:underline">
-                    <Trash2 className="h-3 w-3" /> Remove {languageName(current)}
+                    <Trash2 className="h-3 w-3" /> {t('remove_language', { language: languageName(current) })}
                   </button>
                 )}
               </div>
               {!(announcement.text[current] ?? '').trim() && (
-                <p className="mt-1 text-xs text-red-600 dark:text-red-400">An empty text is not saved.</p>
+                <p className="mt-1 text-xs text-red-600 dark:text-red-400">{t('empty_text')}</p>
               )}
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label htmlFor={`${id}-fallback`} className={labelClass}>Fallback language</label>
+                <label htmlFor={`${id}-fallback`} className={labelClass}>{t('fallback')}</label>
                 <select
                   id={`${id}-fallback`}
                   className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
@@ -243,7 +256,7 @@ export function AnnouncementSection({ draft }: { draft: OrgPolicyDraft }) {
                 </select>
               </div>
               <div>
-                <label htmlFor={`${id}-severity`} className={labelClass}>Severity</label>
+                <label htmlFor={`${id}-severity`} className={labelClass}>{t('severity')}</label>
                 <select
                   id={`${id}-severity`}
                   data-testid="org-announcement-severity"
@@ -251,12 +264,12 @@ export function AnnouncementSection({ draft }: { draft: OrgPolicyDraft }) {
                   value={announcement.severity}
                   onChange={(e) => set({ severity: e.target.value as AnnouncementSeverity })}
                 >
-                  {ANNOUNCEMENT_SEVERITIES.map((sev) => <option key={sev} value={sev}>{SEVERITY[sev].label}</option>)}
+                  {ANNOUNCEMENT_SEVERITIES.map((sev) => <option key={sev} value={sev}>{t(SEVERITY[sev].labelKey)}</option>)}
                 </select>
-                <p className="mt-1 text-xs text-muted-foreground">{SEVERITY[announcement.severity]?.hint}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{severityHint && t(severityHint)}</p>
               </div>
               <div>
-                <label htmlFor={`${id}-start`} className={labelClass}>Show from</label>
+                <label htmlFor={`${id}-start`} className={labelClass}>{t('starts')}</label>
                 <input
                   id={`${id}-start`}
                   type="datetime-local"
@@ -265,10 +278,10 @@ export function AnnouncementSection({ draft }: { draft: OrgPolicyDraft }) {
                   value={toLocalInput(startsAt)}
                   onChange={(e) => set({ startsAt: fromLocalInput(e.target.value) })}
                 />
-                <p className="mt-1 text-xs text-muted-foreground">Empty: right away.</p>
+                <p className="mt-1 text-xs text-muted-foreground">{t('starts_hint')}</p>
               </div>
               <div>
-                <label htmlFor={`${id}-end`} className={labelClass}>Show until</label>
+                <label htmlFor={`${id}-end`} className={labelClass}>{t('ends')}</label>
                 <input
                   id={`${id}-end`}
                   type="datetime-local"
@@ -277,34 +290,34 @@ export function AnnouncementSection({ draft }: { draft: OrgPolicyDraft }) {
                   value={toLocalInput(endsAt)}
                   onChange={(e) => set({ endsAt: fromLocalInput(e.target.value) })}
                 />
-                <p className="mt-1 text-xs text-muted-foreground">Empty: until you remove it.</p>
+                <p className="mt-1 text-xs text-muted-foreground">{t('ends_hint')}</p>
               </div>
             </div>
-            {badRange && <p className="text-xs text-red-600 dark:text-red-400" role="alert">The end is before the start, so nobody sees it.</p>}
-            {!badRange && ended && <p className="text-xs text-amber-700 dark:text-amber-300">The end time has passed, so nobody sees it.</p>}
-            <p className="text-xs text-muted-foreground">Times are in your browser&apos;s time zone. Open tabs show and hide the announcement on time without a reload.</p>
+            {badRange && <p className="text-xs text-red-600 dark:text-red-400" role="alert">{t('bad_range')}</p>}
+            {!badRange && ended && <p className="text-xs text-amber-700 dark:text-amber-300">{t('ended')}</p>}
+            <p className="text-xs text-muted-foreground">{t('time_zone')}</p>
 
-            <SettingItem label="Users can close it" description="Closed stays closed for that account in that browser until you change its text or severity; moving the start or end doesn't show it again. Turn this off for messages everyone must see.">
+            <SettingItem label={t('dismissible')} description={t('dismissible_hint')}>
               <ToggleSwitch checked={announcement.dismissible} onChange={(v) => set({ dismissible: v })} testId="org-announcement-dismissible" />
             </SettingItem>
 
             <div>
-              <p className={labelClass}>Preview</p>
+              <p className={labelClass}>{t('preview')}</p>
               <Preview announcement={announcement} locale={current} />
             </div>
 
             <div>
               <Button type="button" variant="outline" size="sm" onClick={remove} data-testid="org-announcement-remove">
-                <Trash2 className="me-1 h-4 w-4" /> Remove the announcement
+                <Trash2 className="me-1 h-4 w-4" /> {t('remove')}
               </Button>
             </div>
           </>
         )}
 
         <p className="text-xs text-muted-foreground">
-          Open tabs show a change within 15 minutes. In Bulwark Lite anyone can read it without signing in.{' '}
+          {t('note')}{' '}
           <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className={docsLinkClass}>
-            How announcements work
+            {t('docs')}
           </a>
         </p>
       </div>

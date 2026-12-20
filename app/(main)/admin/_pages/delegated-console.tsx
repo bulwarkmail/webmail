@@ -3,13 +3,14 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { DelegationReport } from './delegation-report';
-import { labels } from './delegated-permissions';
+import { delegablePermissions, permissionName } from './delegated-permissions';
 import { Button } from '@/components/ui/button';
 import { AdminSessions } from './admin-sessions';
 import { LogsPage } from './logs';
 
 export function DelegatedConsole({ permissions, expires, serverTime, onLogout }: { permissions: string[]; expires?: number; serverTime?: number; onLogout: () => void }) {
   const t = useTranslations();
+  const tDelegation = useTranslations('admin.delegation');
   const [expired, setExpired] = useState(false);
   useEffect(() => {
     if (!expires) return;
@@ -26,10 +27,10 @@ export function DelegatedConsole({ permissions, expires, serverTime, onLogout }:
         {expires && <p role="status">{t('smime.expires')} {new Date(expires * 1000).toLocaleString()}</p>}
         {expired ? <Button onClick={() => window.location.reload()}>{t('sidebar.sign_in_again')}</Button> : <>
         <details className="rounded-md border border-border p-3 text-sm">
-          <summary className="cursor-pointer font-medium">Your permissions across this installation</summary>
+          <summary className="cursor-pointer font-medium">{tDelegation('your_permissions')}</summary>
           <ul className="mt-2 list-inside list-disc">
-            {Object.entries(labels).filter(([key]) => permissions.includes(key)).map(([key, name]) => (
-              <li key={key}>{name}</li>
+            {delegablePermissions.filter(key => permissions.includes(key)).map(key => (
+              <li key={key}>{permissionName(tDelegation, key)}</li>
             ))}
           </ul>
         </details>

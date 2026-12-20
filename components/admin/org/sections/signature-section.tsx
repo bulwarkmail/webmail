@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Check } from '@/components/icons';
 import { SettingsSection } from '@/components/settings/settings-section';
 import { SIGNATURE_FIELDS, type SignatureField } from '@/lib/admin/organisation-policy';
@@ -29,29 +30,30 @@ const textareaClass =
 const labelClass = 'mb-1 block text-sm font-medium text-foreground';
 const hintClass = 'mt-1 text-xs text-muted-foreground';
 
-const PLACEHOLDER_HELP: Record<SignaturePlaceholder, string> = {
-  name: 'name of the address the mail is sent from',
-  full_name: 'that name with the user\'s titles: “Dr. Alex Example, PhD”',
-  name_prefix: 'title before the name the user fills in, such as “Dr.”',
-  name_suffix: 'title after the name the user fills in, such as “PhD”',
-  email: 'that address',
-  identity: 'name and address, as in From',
-  company: 'company name from Branding, for the web address Bulwark is opened on',
-  domain: 'domain of the address',
-  title: 'job title the user fills in',
-  department: 'department the user fills in',
-  phone: 'phone number the user fills in',
-  mobile: 'mobile number the user fills in',
-};
+/** Catalog keys (admin.org.signatures) of what each placeholder puts in. */
+const PLACEHOLDER_HELP = {
+  name: 'help_name',
+  full_name: 'help_full_name',
+  name_prefix: 'help_name_prefix',
+  name_suffix: 'help_name_suffix',
+  email: 'help_email',
+  identity: 'help_identity',
+  company: 'help_company',
+  domain: 'help_domain',
+  title: 'help_title',
+  department: 'help_department',
+  phone: 'help_phone',
+  mobile: 'help_mobile',
+} as const satisfies Record<SignaturePlaceholder, string>;
 
-const FIELD_LABELS: Record<SignatureField, string> = {
-  name_prefix: 'Title before name',
-  name_suffix: 'Title after name',
-  title: 'Job title',
-  department: 'Department',
-  phone: 'Phone',
-  mobile: 'Mobile',
-};
+const FIELD_LABELS = {
+  name_prefix: 'field_name_prefix',
+  name_suffix: 'field_name_suffix',
+  title: 'field_title',
+  department: 'field_department',
+  phone: 'field_phone',
+  mobile: 'field_mobile',
+} as const satisfies Record<SignatureField, string>;
 
 /** The placeholder to add to ask users for a detail: `{full_name}` puts both titles around the name. */
 const ASKED_WITH: Record<SignatureField, SignaturePlaceholder> = {
@@ -63,18 +65,17 @@ const ASKED_WITH: Record<SignatureField, SignaturePlaceholder> = {
   mobile: 'mobile',
 };
 
+/** Sample details for the preview; the job title and department come from the catalog. */
 const SAMPLE_DETAILS = {
   name_prefix: 'Dr.',
   name_suffix: 'PhD',
-  title: 'Head of Sales',
-  department: 'Sales',
   phone: '+49 30 1234567',
   mobile: '+49 170 1234567',
 };
 
-const describeText = (value: string) => {
+const describeText = (value: string, none: string) => {
   const first = value.trim().split('\n')[0] ?? '';
-  return first ? (first.length > 60 ? `${first.slice(0, 60)}…` : first) : 'none';
+  return first ? (first.length > 60 ? `${first.slice(0, 60)}…` : first) : none;
 };
 
 export interface FocusedTemplate {
@@ -97,6 +98,7 @@ export function TemplateField({ label, hint, value, own, everyone, rows, testId,
   onFocusField: (el: HTMLTextAreaElement) => void;
 }) {
   const id = useId();
+  const tOrg = useTranslations('admin.org');
   return (
     <div>
       <label htmlFor={id} className={labelClass}>{label}</label>
@@ -111,13 +113,14 @@ export function TemplateField({ label, hint, value, own, everyone, rows, testId,
         onChange={(e) => onChange(e.target.value)}
       />
       <p className={hintClass}>{hint}</p>
-      <InheritNote draft={draft} own={own} everyone={describeText(everyone)} onReset={onReset} />
+      <InheritNote draft={draft} own={own} everyone={describeText(everyone, tOrg('value_none'))} onReset={onReset} />
     </div>
   );
 }
 
 /** What a template looks like filled in with sample values: the HTML and the plain text. */
 export function TemplatePreview({ html, text, testId }: { html: string; text: string; testId: string }) {
+  const t = useTranslations('admin.org.signatures');
   const plain = getPlainTextSignature({ textSignature: text, htmlSignature: html });
   return (
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-2" data-testid={testId}>
@@ -126,11 +129,11 @@ export function TemplatePreview({ html, text, testId }: { html: string; text: st
         <div className="min-h-[3rem] rounded-md border border-border bg-background p-3 text-sm break-words">
           {html
             ? <div dangerouslySetInnerHTML={{ __html: sanitizeSignatureHtmlForDisplay(html) }} />
-            : <span className="text-muted-foreground">{plain ? 'Plain text only' : 'Nothing'}</span>}
+            : <span className="text-muted-foreground">{plain ? t('preview_plain_only') : t('preview_nothing')}</span>}
         </div>
       </div>
       <div className="min-w-0">
-        <p className="mb-1 text-xs font-medium text-muted-foreground">Plain text{!text && html ? ' (from the HTML)' : ''}</p>
+        <p className="mb-1 text-xs font-medium text-muted-foreground">{!text && html ? t('preview_plain_from_html') : t('preview_plain')}</p>
         <pre className="min-h-[3rem] whitespace-pre-wrap break-words rounded-md border border-border bg-background p-3 font-sans text-sm">{plain || ' '}</pre>
       </div>
     </div>
@@ -160,6 +163,7 @@ export function insertPlaceholder(target: FocusedTemplate | null, placeholder: S
  */
 export function SignatureSection({ draft }: { draft: OrgPolicyDraft }) {
   const nav = useAdminNavText();
+  const t = useTranslations('admin.org.signatures');
   const config = useConfig();
   const focused = useRef<FocusedTemplate | null>(null);
   const [emptyDetails, setEmptyDetails] = useState(false);
@@ -193,7 +197,7 @@ export function SignatureSection({ draft }: { draft: OrgPolicyDraft }) {
   const domain = draft.scope?.match.domains?.[0]?.replace(/^\*\./, '') ?? 'example.com';
   const values = signatureValuesFor(
     { name: 'Alex Example', email: `alex@${domain}` },
-    emptyDetails ? EMPTY_SIGNATURE_DETAILS : SAMPLE_DETAILS,
+    emptyDetails ? EMPTY_SIGNATURE_DETAILS : { ...SAMPLE_DETAILS, title: t('sample_title'), department: t('sample_department') },
     config.loginCompanyName || 'Example Ltd',
   );
   const sample = buildOrgSignature({ html: html.value, text: text.value }, values);
@@ -205,13 +209,13 @@ export function SignatureSection({ draft }: { draft: OrgPolicyDraft }) {
       <SettingsSection
         id="signature"
         title={nav.section('org-signatures', 'signature')}
-        description="The signature at the end of every message, filled in for the address it is sent from. Users without a signature of their own get it; lock it to replace everyone's."
+        description={t('description')}
       >
         <div className="space-y-5">
           <TemplateField
             draft={draft}
-            label="HTML signature"
-            hint="Placeholders are filled in as text. A line whose placeholders are all empty is left out, so a user without a mobile number gets no “Mobile:” line."
+            label={t('html_label')}
+            hint={t('html_hint')}
             value={html.value}
             own={html.own}
             everyone={html.everyone}
@@ -223,8 +227,8 @@ export function SignatureSection({ draft }: { draft: OrgPolicyDraft }) {
           />
           <TemplateField
             draft={draft}
-            label="Plain-text signature"
-            hint="For plain-text mail. Leave it empty to send the HTML signature as text."
+            label={t('text_label')}
+            hint={t('text_hint')}
             value={text.value}
             own={text.own}
             everyone={text.everyone}
@@ -236,8 +240,8 @@ export function SignatureSection({ draft }: { draft: OrgPolicyDraft }) {
           />
 
           <div>
-            <p className={labelClass}>Placeholders</p>
-            <p className={hintClass}>Click one to insert it at the cursor of the template you last edited.</p>
+            <p className={labelClass}>{t('placeholders')}</p>
+            <p className={hintClass}>{t('placeholders_hint')}</p>
             <ul className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2" data-testid="org-signature-placeholders">
               {SIGNATURE_PLACEHOLDERS.map((placeholder) => (
                 <li key={placeholder} className="flex min-w-0 items-baseline gap-2 text-xs">
@@ -249,7 +253,7 @@ export function SignatureSection({ draft }: { draft: OrgPolicyDraft }) {
                   >
                     {`{${placeholder}}`}
                   </button>
-                  <span className="min-w-0 text-muted-foreground">{PLACEHOLDER_HELP[placeholder]}</span>
+                  <span className="min-w-0 text-muted-foreground">{t(PLACEHOLDER_HELP[placeholder])}</span>
                 </li>
               ))}
             </ul>
@@ -257,15 +261,15 @@ export function SignatureSection({ draft }: { draft: OrgPolicyDraft }) {
 
           <div>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <p className={labelClass}>Preview</p>
+              <p className={labelClass}>{t('preview')}</p>
               <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
                 <input type="checkbox" className="rounded border-input" checked={emptyDetails} onChange={(e) => setEmptyDetails(e.target.checked)} />
-                For a user who filled in no details
+                {t('preview_empty_details')}
               </label>
             </div>
             {sample
               ? <TemplatePreview html={sample.html} text={sample.text} testId="org-signature-preview" />
-              : <p className="text-sm text-muted-foreground">No organisation signature: users send their own.</p>}
+              : <p className="text-sm text-muted-foreground">{t('preview_none')}</p>}
           </div>
 
           {restrictionKeysForPage('org-signatures').map((def) => <RestrictionRow key={def.key} draft={draft} def={def} />)}
@@ -275,7 +279,7 @@ export function SignatureSection({ draft }: { draft: OrgPolicyDraft }) {
       <SettingsSection
         id="details"
         title={nav.section('org-signatures', 'details')}
-        description="Users fill these in once, under Settings > Account. They are asked only for what the signature uses."
+        description={t('details_description')}
       >
         <ul className="space-y-1.5" data-testid="org-signature-fields">
           {SIGNATURE_FIELDS.map((field) => {
@@ -283,9 +287,12 @@ export function SignatureSection({ draft }: { draft: OrgPolicyDraft }) {
             return (
               <li key={field} className={cn('flex flex-wrap items-center gap-x-2 text-sm', used ? 'text-foreground' : 'text-muted-foreground')} data-used={used || undefined}>
                 <Check className={cn('h-4 w-4 shrink-0', used ? 'text-primary' : 'opacity-0')} aria-hidden="true" />
-                <span>{FIELD_LABELS[field]}</span>
+                <span>{t(FIELD_LABELS[field])}</span>
                 <span className="text-xs text-muted-foreground">
-                  {used ? 'asked for' : <>add <code className="font-mono">{`{${ASKED_WITH[field]}}`}</code> to ask for it</>}
+                  {used ? t('field_asked') : t.rich('field_ask', {
+                    placeholder: `{${ASKED_WITH[field]}}`,
+                    code: (chunks) => <code className="font-mono">{chunks}</code>,
+                  })}
                 </span>
               </li>
             );
@@ -296,13 +303,13 @@ export function SignatureSection({ draft }: { draft: OrgPolicyDraft }) {
       <SettingsSection
         id="disclaimer"
         title={nav.section('org-signatures', 'disclaimer')}
-        description="Added below everything, the quoted message included, when a message is sent. Never in drafts. Users see it under the editor and can't remove it."
+        description={t('disclaimer_description')}
       >
         <div className="space-y-5">
           <TemplateField
             draft={draft}
-            label="HTML disclaimer"
-            hint="Goes into the HTML part, below a line. The placeholders work here too."
+            label={t('disclaimer_html_label')}
+            hint={t('disclaimer_html_hint')}
             value={disclaimerHtml.value}
             own={disclaimerHtml.own}
             everyone={disclaimerHtml.everyone}
@@ -314,8 +321,8 @@ export function SignatureSection({ draft }: { draft: OrgPolicyDraft }) {
           />
           <TemplateField
             draft={draft}
-            label="Plain-text disclaimer"
-            hint="Goes into the text part, after a blank line. Leave it empty to send the HTML disclaimer as text."
+            label={t('disclaimer_text_label')}
+            hint={t('disclaimer_text_hint')}
             value={disclaimerText.value}
             own={disclaimerText.own}
             everyone={disclaimerText.everyone}
@@ -327,7 +334,10 @@ export function SignatureSection({ draft }: { draft: OrgPolicyDraft }) {
           />
           {sampleDisclaimer && <TemplatePreview html={sampleDisclaimer.html} text={sampleDisclaimer.text} testId="org-disclaimer-sample" />}
           <p className="text-xs text-muted-foreground">
-            Bulwark adds the signature and the disclaimer in the browser. Mail sent from other apps over <Term id="imap">IMAP</Term> and <Term id="smtp">SMTP</Term> gets neither.
+            {t.rich('clients_note', {
+              imap: (chunks) => <Term id="imap">{chunks}</Term>,
+              smtp: (chunks) => <Term id="smtp">{chunks}</Term>,
+            })}
           </p>
         </div>
       </SettingsSection>

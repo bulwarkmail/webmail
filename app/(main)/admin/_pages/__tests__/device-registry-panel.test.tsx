@@ -3,6 +3,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DeviceView } from '@/lib/devices/types';
 import { DeviceRegistryPanel } from '../device-registry-panel';
 
+// Admin texts come from the catalog (admin.*): render them in English.
+vi.mock('next-intl', async () => {
+  const { createTranslator } = await import('use-intl/core');
+  const messages = (await import('@/locales/en/common.json')).default;
+  return {
+    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
+    useLocale: () => 'en',
+    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
+  };
+});
+
 const device = (over: Partial<DeviceView>): DeviceView => ({
   id: `${'a'.repeat(64)}/${'b'.repeat(32)}`,
   userKey: 'a'.repeat(64),

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { auditActionLabel, formatAuditDetail } from '../audit-format';
+import { createTranslator } from 'use-intl/core';
+import en from '@/locales/en/common.json';
+import de from '@/locales/de/common.json';
+import {
+  AUDIT_ACTION_LABELS, AUDIT_WORDS, auditActionKey, auditActionLabel, formatAuditActor, formatAuditDetail, type Translate,
+} from '../audit-format';
+
+const tEn = createTranslator({ locale: 'en', messages: en, namespace: 'admin.logs' }) as unknown as Translate;
+const tDe = createTranslator({ locale: 'de', messages: de, namespace: 'admin.logs' }) as unknown as Translate;
 
 describe('formatAuditDetail', () => {
   it('names what a reverted setting was, not "undefined → undefined"', () => {
@@ -56,7 +64,44 @@ describe('auditActionLabel', () => {
     expect(auditActionLabel('something.new')).toBe('something.new');
   });
 
+  it('says whether a plugin approval approved or denied; the filter names both', () => {
+    expect(auditActionLabel('plugin.approval', undefined, { pluginId: 'p', decision: 'approved' })).toBe('Plugin approved');
+    expect(auditActionLabel('plugin.approval', undefined, { pluginId: 'p', decision: 'denied' })).toBe('Plugin denied');
+    expect(auditActionLabel('plugin.approval')).toBe('Plugin approved or denied');
+    expect(auditActionLabel('plugin.approval', tDe, { decision: 'denied' })).toBe('Plugin abgelehnt');
+  });
+
   it('writes the reason of a blocked sign-in in words', () => {
     expect(formatAuditDetail({ reason: 'rate_limit' })).toBe('too many attempts');
+  });
+});
+
+describe('audit words from the catalog', () => {
+  it('has every action under its own key, in the same English', () => {
+    const keys = Object.keys(AUDIT_ACTION_LABELS).map(auditActionKey);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const [action, label] of Object.entries(AUDIT_ACTION_LABELS)) expect(auditActionLabel(action, tEn)).toBe(label);
+  });
+
+  it('writes the same English with the catalog as without it', () => {
+    const logs = (en.admin as unknown as Record<string, Record<string, string>>).logs;
+    for (const [key, english] of Object.entries(AUDIT_WORDS)) expect(logs[key]).toBe(english);
+    const details = [
+      { reason: 'rate_limit' }, { method: 'stalwart', delegated: true, via: 'group' }, { method: 'stalwart', via: 'group', group: 'mail-admins' },
+      { key: 'appName', oldValue: 'Webmail' }, { key: 'k', old: undefined, new: 2 }, { restrictionCount: 3 },
+    ];
+    for (const detail of details) expect(formatAuditDetail(detail, tEn)).toBe(formatAuditDetail(detail));
+    for (const actor of [{ via: 'password' as const }, { via: 'password' as const, delegated: true }, { via: 'password' as const, delegated: true, name: 'alice@example.com' }]) {
+      expect(formatAuditActor(actor, tEn)).toBe(formatAuditActor(actor));
+    }
+  });
+
+  it('names actions and details in the admin language, ids stay ids', () => {
+    expect(auditActionLabel('admin.login', tDe)).toBe('Angemeldet');
+    expect(auditActionLabel('something.new', tDe)).toBe('something.new');
+    expect(formatAuditDetail({ reason: 'rate_limit' }, tDe)).toBe('zu viele Versuche');
+    expect(formatAuditDetail({ reason: 'auto_login_disabled' }, tDe)).toBe('auto login disabled');
+    expect(formatAuditDetail({ key: 'appName', oldValue: 'Webmail' }, tDe)).toBe('appName: zurückgesetzt von Webmail');
+    expect(formatAuditActor({ via: 'password' }, tDe)).toBe('Admin-Passwort');
   });
 });

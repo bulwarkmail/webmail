@@ -1,8 +1,22 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTranslator } from 'use-intl/core';
+import en from '@/locales/en/common.json';
 import { listReachableHosts } from '@/lib/admin/reachable-hosts';
 import { OUTGOING_HOSTS } from '@/lib/admin/outgoing-hosts-registry';
 import type { OrgPolicyDraft } from '@/components/admin/org/use-org-policy-draft';
+import type { SettingsPolicy } from '@/lib/admin/types';
+
+// Admin texts come from the catalog (admin.*): render them in English.
+vi.mock('next-intl', async () => {
+  const { createTranslator } = await import('use-intl/core');
+  const messages = (await import('@/locales/en/common.json')).default;
+  return {
+    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
+    useLocale: () => 'en',
+    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
+  };
+});
 
 const apiFetch = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/browser-navigation', async (orig) => ({
@@ -10,7 +24,7 @@ vi.mock('@/lib/browser-navigation', async (orig) => ({
   apiFetch: (...args: unknown[]) => apiFetch(...args),
 }));
 
-const { ThirdPartySection } = await import('@/components/admin/org/sections/third-party-section');
+const { ThirdPartySection, BUILT_IN_TEXT, REACHABLE_KEYS, builtInWords, reachableWords } = await import('@/components/admin/org/sections/third-party-section');
 
 const setMessage = vi.fn();
 const draft = { setMessage } as unknown as OrgPolicyDraft;
@@ -125,5 +139,65 @@ describe('listReachableHosts', () => {
       ['push.runtime.example', 'NEXT_PUBLIC_PUSH_RELAY_URL (environment)', true],
       ['any address your users enter', 'ALLOW_CUSTOM_JMAP_ENDPOINT', true],
     ]);
+  });
+});
+
+// The page words the registry and the reachable list from the catalog
+// (admin.org.third_party); the server and its checks keep them in English.
+describe('third-party texts in the catalog', () => {
+  type T = (key: string, values?: Record<string, string | number>) => string;
+  const t = createTranslator({ locale: 'en', messages: en, namespace: 'admin.org.third_party' }) as unknown as T;
+
+  it('words every built-in host as the registry does', () => {
+    expect(Object.keys(BUILT_IN_TEXT).sort()).toEqual(OUTGOING_HOSTS.map((h) => h.id).sort());
+    for (const host of OUTGOING_HOSTS) {
+      for (const field of ['host', 'usedBy', 'off', 'inMode'] as const) expect(builtInWords(t, host, field)).toBe(host[field]);
+    }
+  });
+
+  it('words every kind of reachable line, and leaves only names, hosts and variables as they are', () => {
+    const config: Record<string, unknown> = {
+      jmapServerUrl: 'https://mail.corp.example',
+      jmapInternalServerUrl: 'http://mail.internal.example:8080',
+      jmapServers: [{ id: 'b', label: 'Branch', url: 'https://jmap.branch.example', internalUrl: 'http://jmap.branch.internal.example', oauth: { issuerUrl: 'https://sso.branch.example' } }],
+      oauthEnabled: true,
+      oauthIssuerUrl: 'https://sso.corp.example',
+      oauthAuthorizeUrl: 'https://login.corp.example/authorize',
+      extensionDirectoryUrl: 'https://extensions.corp.example',
+      wopiClientUrl: 'https://office.corp.example',
+      errorReportingDsn: 'https://key@errors.corp.example/3',
+      appLogoLightUrl: 'https://cdn.corp.example/logo.svg',
+      allowCustomJmapEndpoint: true,
+    };
+    const app = (id: string, name: string, url: string) => ({ id, name, url, icon: 'Globe', openMode: 'inline', showOnMobile: true });
+    const policy = {
+      pushRelays: [{ label: 'Own', url: 'https://push.corp.example' }],
+      pushRelayUrl: '',
+      defaultSidebarApps: [app('w', 'Wiki', 'https://wiki.corp.example')],
+      organisation: { calendars: { feeds: [{ id: 'hol', name: 'Holidays', url: 'https://cal.corp.example/h.ics' }], freeBusyGroup: '' } },
+      scopes: [{ id: 'sales', label: 'Sales', match: { groups: ['sales@corp.example'] }, policy: { defaultSidebarApps: [app('crm', 'CRM', 'https://crm.corp.example')] } }],
+      features: {},
+    } as unknown as SettingsPolicy;
+    const hosts = listReachableHosts({
+      get: (key) => config[key],
+      policy,
+      env: { LIBRETRANSLATE_URL: 'https://translate.corp.example', NEXT_PUBLIC_PUSH_RELAY_URL: 'https://push.runtime.example', OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otel.corp.example' },
+      buildRelayUrl: 'https://push.build.example',
+      plugins: [{ name: 'Link check', origins: ['https://links.corp.example'] }],
+    });
+
+    // The list holds every kind the catalog words, a plugin's server too.
+    const kinds = new Set(hosts.map((h) => h.kind));
+    for (const [english, key] of Object.entries(REACHABLE_KEYS)) if (key.startsWith('kind_')) expect(kinds.has(english), english).toBe(true);
+    expect(kinds.has('Plugin Link check')).toBe(true);
+
+    const variable = /^[A-Za-z][A-Za-z0-9_]*( \([^)]*\))?$/;
+    for (const h of hosts) {
+      expect(reachableWords(t, h)).toEqual({ kind: h.kind, host: h.host, setIn: h.setIn, ...(h.note ? { note: h.note } : {}) });
+      expect(h.names?.plugin !== undefined || h.kind in REACHABLE_KEYS, h.kind).toBe(true);
+      expect(h.origin !== undefined || h.host in REACHABLE_KEYS, h.host).toBe(true);
+      expect(h.names?.feed !== undefined || h.names?.app !== undefined || h.setIn in REACHABLE_KEYS || variable.test(h.setIn), h.setIn).toBe(true);
+      if (h.note) expect(h.note in REACHABLE_KEYS, h.note).toBe(true);
+    }
   });
 });

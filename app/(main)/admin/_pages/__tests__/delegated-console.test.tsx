@@ -2,7 +2,16 @@ import { expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { DelegatedConsole } from '../delegated-console';
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+// Admin texts come from the catalog (admin.*): render them in English.
+vi.mock('next-intl', async () => {
+  const { createTranslator } = await import('use-intl/core');
+  const messages = (await import('@/locales/en/common.json')).default;
+  return {
+    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
+    useLocale: () => 'en',
+    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
+  };
+});
 vi.mock('../admin-sessions', () => ({ AdminSessions: () => <div>Session controls</div> }));
 vi.mock('../logs', () => ({ LogsPage: ({ canExport }: { canExport: boolean }) =>
   <div>{canExport ? 'Export enabled' : 'Read only'}</div> }));
@@ -18,14 +27,14 @@ it('lists only effective rights and hides unrelated controls', () => {
 
 it('hides panels and offers a fresh sign-in at the delegation deadline', async () => {
   render(<DelegatedConsole expires={1} permissions={['audit.view']} onLogout={vi.fn()} />);
-  expect(await screen.findByText('sidebar.sign_in_again')).toBeVisible();
+  expect(await screen.findByText('Sign in again')).toBeVisible();
   expect(screen.queryByText('Read only')).toBeNull();
 });
 
 it('uses the server clock if the browser clock is ahead', async () => {
   render(<DelegatedConsole expires={100} serverTime={1} permissions={['audit.view']} onLogout={vi.fn()} />);
   expect(screen.getByText('Read only')).toBeVisible();
-  expect(screen.queryByText('sidebar.sign_in_again')).toBeNull();
+  expect(screen.queryByText('Sign in again')).toBeNull();
 });
 
 it('loads the assignment report on demand without offering export to a viewer', async () => {

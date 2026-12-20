@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { apiFetch } from '@/lib/browser-navigation';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import type { ExtensionEntry } from './extension-detail';
@@ -17,6 +18,7 @@ interface ExtensionListText {
  * the page changed but hasn't saved yet.
  */
 export function useInstalledExtensions(kind: 'plugins' | 'themes', text: ExtensionListText) {
+  const tExtension = useTranslations('admin.extension');
   const endpoint = `/api/admin/${kind}`;
   const [entries, setEntries] = useState<ExtensionEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -69,7 +71,7 @@ export function useInstalledExtensions(kind: 'plugins' | 'themes', text: Extensi
     const errors: string[] = [];
     for (const entry of switched) {
       const error = await setEnabled(entry.id, isOn(entry));
-      if (error) errors.push(`${entry.name}: ${error}`);
+      if (error) errors.push(tExtension('switch_error', { name: entry.name, error }));
     }
     setEnabledDraft({});
     return errors;

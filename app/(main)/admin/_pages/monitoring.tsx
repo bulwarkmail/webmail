@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
 import { apiFetch } from '@/lib/browser-navigation';
 
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
@@ -43,21 +44,30 @@ interface InstancesData {
   instances: number | null;
 }
 
+/** The words of the storage line: admin.monitoring in the catalog. */
+export type Translate = (key: string, values?: { count: number }) => string;
+
 /** The storage line: which store, and how many instances share it (#1066). */
-export function storageSummary(data: InstancesData | null): { value: string; description?: string } {
+export function storageSummary(data: InstancesData | null, t: Translate): { value: string; description?: string } {
   if (!data) return { value: '-' };
-  if (data.mode === 'local') return { value: 'Local files on this server' };
+  if (data.mode === 'local') return { value: t('storage_local') };
   const value = data.instances === null
-    ? 'Shared store, store unreachable'
-    : `Shared store, ${data.instances} ${data.instances === 1 ? 'instance' : 'instances'} checked in during the last minute`;
+    ? t('storage_unreachable')
+    : t('storage_instances', { count: data.instances });
   return { value, description: data.location };
 }
+
+const code = (chunks: ReactNode) => <code className="font-mono">{chunks}</code>;
 
 const KEYS = ['errorReportingDsn', 'errorReportingSampleRate', 'errorReportingEnvironment'] as const;
 const DOCS = 'https://bulwarkmail.org/docs/deployment/monitoring';
 
 export function MonitoringPage() {
   const nav = useAdminNavText();
+  const t = useTranslations('admin.monitoring');
+  const tAdminCommon = useTranslations('admin.common');
+  const tOrg = useTranslations('admin.org');
+  const loadFailed = tAdminCommon('load_failed');
   const [config, setConfig] = useState<Record<string, ConfigEntry>>({});
   const [state, setState] = useState<MonitoringState | null>(null);
   const [instances, setInstances] = useState<InstancesData | null>(null);
@@ -81,10 +91,10 @@ export function MonitoringPage() {
       }
       if (!configRes.ok || !stateRes.ok) throw new Error();
     } catch {
-      setMessage({ type: 'error', text: 'Could not load the settings' });
+      setMessage({ type: 'error', text: loadFailed });
     }
     setLoading(false);
-  }, [setMessage]);
+  }, [setMessage, loadFailed]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -108,12 +118,12 @@ export function MonitoringPage() {
       body: JSON.stringify(edits),
     });
     if (res.ok) {
-      setMessage({ type: 'success', text: 'Saved. Browsers pick it up on their next page load.' });
+      setMessage({ type: 'success', text: t('saved') });
       setEdits({});
       await load();
     } else {
       const data = await res.json().catch(() => ({}));
-      setMessage({ type: 'error', text: data.error || 'Failed to save' });
+      setMessage({ type: 'error', text: data.error || tAdminCommon('save_failed') });
     }
     setSaving(false);
   }
@@ -141,13 +151,13 @@ export function MonitoringPage() {
     return (
       <div>
         <AdminPageHeader title={nav.page('monitoring')} description={nav.description('monitoring')} />
-        <AdminBodySkeleton status="Loading" />
+        <AdminBodySkeleton status={tOrg('loading')} />
       </div>
     );
   }
 
   const today = state?.errorsToday;
-  const storage = storageSummary(instances);
+  const storage = storageSummary(instances, t);
 
   return (
     <div>
@@ -157,33 +167,28 @@ export function MonitoringPage() {
 
         <SettingsSection id="errors" title={nav.section('monitoring', 'errors')}>
           <ConfigNote>
-            Send errors from browsers and from this server to your own error tracker: Bugsink, GlitchTip or
-            Sentry. Off while the address is empty. Message text, addresses, file names, tokens and URLs are
-            removed before anything is sent. <a className={docsLinkClass} href={DOCS} target="_blank" rel="noreferrer">What is sent</a>
+            {t('errors_note')} <a className={docsLinkClass} href={DOCS} target="_blank" rel="noreferrer">{t('errors_note_link')}</a>
           </ConfigNote>
-          <ConfigTextItem label="Error reporting address (DSN)" configKey="errorReportingDsn" value={currentValue('errorReportingDsn')} source={config.errorReportingDsn?.source} onChange={handleChange} onRevert={handleRevert} placeholder="https://<key>@errors.example.com/1" />
-          <ConfigTextItem label="Sample rate" configKey="errorReportingSampleRate" value={currentValue('errorReportingSampleRate')} source={config.errorReportingSampleRate?.source} onChange={handleChange} onRevert={handleRevert} placeholder="1" />
-          <ConfigTextItem label="Environment" configKey="errorReportingEnvironment" value={currentValue('errorReportingEnvironment')} source={config.errorReportingEnvironment?.source} onChange={handleChange} onRevert={handleRevert} placeholder="production" />
+          <ConfigTextItem label={t('dsn')} configKey="errorReportingDsn" value={currentValue('errorReportingDsn')} source={config.errorReportingDsn?.source} onChange={handleChange} onRevert={handleRevert} placeholder="https://<key>@errors.example.com/1" />
+          <ConfigTextItem label={t('sample_rate')} configKey="errorReportingSampleRate" value={currentValue('errorReportingSampleRate')} source={config.errorReportingSampleRate?.source} onChange={handleChange} onRevert={handleRevert} placeholder="1" />
+          <ConfigTextItem label={t('environment')} configKey="errorReportingEnvironment" value={currentValue('errorReportingEnvironment')} source={config.errorReportingEnvironment?.source} onChange={handleChange} onRevert={handleRevert} placeholder="production" />
         </SettingsSection>
 
         <SettingsSection id="errors-today" title={nav.section('monitoring', 'errors-today')}>
           {!state?.collecting ? (
-            <ConfigNote>
-              Not counting errors. Counting starts when an error reporting address is set, the metrics
-              endpoint is on, or error counts are sent with the usage stats.
-            </ConfigNote>
+            <ConfigNote>{t('not_counting')}</ConfigNote>
           ) : !today || today.total === 0 ? (
-            <p className="text-sm text-muted-foreground">No errors so far today (UTC).</p>
+            <p className="text-sm text-muted-foreground">{t('no_errors')}</p>
           ) : (
             <div className="space-y-2">
-              <p className="text-sm text-muted-foreground">{today.total} errors today (UTC), most frequent first.</p>
+              <p className="text-sm text-muted-foreground">{t('errors_today', { count: today.total })}</p>
               <ul className="divide-y divide-border rounded-md border border-border text-sm">
                 {today.top.map((entry) => (
                   <li key={entry.fingerprint} className="flex items-start justify-between gap-4 px-3 py-2">
                     <div className="min-w-0">
                       <div className="font-medium">{entry.name}{entry.code ? `: ${entry.code}` : ''}</div>
                       <div className="truncate font-mono text-xs text-muted-foreground">
-                        {entry.frames[0] ? `${entry.frames[0].path}:${entry.frames[0].line ?? ''}:${entry.frames[0].column ?? ''}` : 'no stack'}
+                        {entry.frames[0] ? `${entry.frames[0].path}:${entry.frames[0].line ?? ''}:${entry.frames[0].column ?? ''}` : t('no_stack')}
                         {' · '}{entry.runtime}{' · '}{entry.version}
                       </div>
                     </div>
@@ -198,37 +203,37 @@ export function MonitoringPage() {
         <SettingsSection id="metrics" title={nav.section('monitoring', 'metrics')}>
           <p className="text-sm">
             {state?.metrics?.enabled
-              ? <>On. Prometheus scrapes <code className="font-mono">/api/metrics</code> on each replica with the token as a bearer token.</>
-              : <>Off. Set <code className="font-mono">METRICS_TOKEN</code> (or <code className="font-mono">METRICS_TOKEN_FILE</code>) in the environment to turn on <code className="font-mono">/api/metrics</code>.</>}
+              ? t.rich('metrics_on', { path: '/api/metrics', code })
+              : t.rich('metrics_off', { token: 'METRICS_TOKEN', tokenFile: 'METRICS_TOKEN_FILE', path: '/api/metrics', code })}
           </p>
           <ConfigNote>
-            Requests per route group, sign-ins, calls to Stalwart and other services, browser errors, memory and
-            event-loop lag. <a className={docsLinkClass} href={`${DOCS}#metrics`} target="_blank" rel="noreferrer">Metric list and scrape config</a>
+            {t('metrics_note')} <a className={docsLinkClass} href={`${DOCS}#metrics`} target="_blank" rel="noreferrer">{t('metrics_note_link')}</a>
           </ConfigNote>
         </SettingsSection>
 
         <SettingsSection id="health" title={nav.section('monitoring', 'health')}>
-          <SettingItem label="Storage" description={storage.description}>
+          <SettingItem label={t('storage')} description={storage.description}>
             <span className="text-sm text-foreground">{storage.value}</span>
           </SettingItem>
           <ul className="space-y-1 text-sm">
-            <li><code className="font-mono">/api/health/live</code>: the process answers. For liveness probes and the Docker health check.</li>
-            <li><code className="font-mono">/api/health/ready</code>: config loaded, data dirs writable, Stalwart reachable. For readiness probes.</li>
+            <li>{t.rich('health_live', { path: '/api/health/live', code })}</li>
+            <li>{t.rich('health_ready', { path: '/api/health/ready', code })}</li>
           </ul>
         </SettingsSection>
 
         <SettingsSection id="tracing" title={nav.section('monitoring', 'tracing')}>
           <p className="text-sm">
             {state?.tracing?.active
-              ? <>On. Spans go to <code className="font-mono">{state.tracing.endpointHost ?? 'the OTLP endpoint'}</code> over OTLP/HTTP.</>
+              ? (state.tracing.endpointHost
+                ? t.rich('tracing_on', { host: state.tracing.endpointHost, code })
+                : t.rich('tracing_on_default', { code }))
               : state?.tracing?.configured
-                ? <>Configured, but not running in this process. Restart Bulwark after setting the <code className="font-mono">OTEL_*</code> variables.</>
-                : <>Off. Set <code className="font-mono">OTEL_EXPORTER_OTLP_ENDPOINT</code> (and the other standard <code className="font-mono">OTEL_*</code> variables you need) to send traces.</>}
+                ? t.rich('tracing_configured', { variables: 'OTEL_*', code })
+                : t.rich('tracing_off', { endpoint: 'OTEL_EXPORTER_OTLP_ENDPOINT', variables: 'OTEL_*', code })}
           </p>
           <ConfigNote>
-            Next&apos;s request spans plus spans for calls to Stalwart and other services. Stalwart gets the trace
-            context, so its spans join the trace. URLs, user agents and addresses are removed from spans.{' '}
-            <a className={docsLinkClass} href={`${DOCS}#tracing`} target="_blank" rel="noreferrer">Setup</a>
+            {t('tracing_note')}{' '}
+            <a className={docsLinkClass} href={`${DOCS}#tracing`} target="_blank" rel="noreferrer">{t('tracing_note_link')}</a>
           </ConfigNote>
         </SettingsSection>
       </div>
@@ -238,7 +243,7 @@ export function MonitoringPage() {
         saving={saving}
         onSave={handleSave}
         onDiscard={() => setEdits({})}
-        note="Browsers pick it up on their next page load"
+        note={t('save_note')}
       />
     </div>
   );

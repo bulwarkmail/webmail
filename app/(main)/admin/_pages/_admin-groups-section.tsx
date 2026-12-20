@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Plus, Trash2 } from '@/components/icons';
 import { apiFetch } from '@/lib/browser-navigation';
 import { Button } from '@/components/ui/button';
@@ -26,23 +27,31 @@ interface OwnGroups {
 
 const SHOWN_GROUPS = 20;
 
-function ownGroupsLine(own: OwnGroups): string {
+/** `t` of the admin.groups namespace. */
+type Translate = (key: string, values?: Record<string, string | number>) => string;
+
+function ownGroupsLine(own: OwnGroups, t: Translate): string {
   if (!own.signedIn) {
-    return 'No mail account is signed in to this webmail in this browser, so there are no groups to show.';
+    return t('own_not_signed_in');
   }
-  const who = own.account || 'Your sign-in';
+  // Named by the account when the server knows it, else "your sign-in".
+  const who = { named: own.account ? 'yes' : 'no', account: own.account ?? '' };
   if (own.groups == null) {
-    return `The identity provider gave no answer for ${who}: that sign-in did not go through it, or it has no userinfo endpoint.`;
+    return t('own_no_answer', who);
   }
   if (own.groups.length === 0) {
-    return `The identity provider reports no “${own.claim}” claim for ${who}. Add the scope that carries it under Extra scopes (often “groups”) and sign in again.`;
+    return t('own_no_claim', { ...who, claim: own.claim });
   }
   const shown = own.groups.slice(0, SHOWN_GROUPS).join(', ');
   const more = own.groups.length - SHOWN_GROUPS;
-  return `${who} is in: ${shown}${more > 0 ? ` and ${more} more` : ''}`;
+  return more > 0
+    ? t('own_member_more', { ...who, groups: shown, count: more })
+    : t('own_member', { ...who, groups: shown });
 }
 
 export function AdminGroupsSection({ value, source, mode, onChange, onRevert }: Props) {
+  const t = useTranslations('admin.groups');
+  const tAccounts = useTranslations('admin.accounts');
   const [drafts, setDrafts] = useState<string[]>(() => [...value]);
   const lastEmittedRef = useRef(value);
   const [own, setOwn] = useState<OwnGroups | null>(null);
@@ -76,9 +85,9 @@ export function AdminGroupsSection({ value, source, mode, onChange, onRevert }: 
     <div className="space-y-3 py-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div className="min-w-0 sm:pe-4">
-          <span className="text-sm font-medium text-foreground">Admin groups</span>
+          <span className="text-sm font-medium text-foreground">{t('title')}</span>
           <p className="text-xs text-muted-foreground mt-1">
-            Members of these groups at your identity provider get the same access as Stalwart admin accounts, following the setting above. Only for accounts that sign in with SSO. Enter each name as the provider reports it.
+            {t('intro')}
           </p>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -86,13 +95,13 @@ export function AdminGroupsSection({ value, source, mode, onChange, onRevert }: 
           {source === 'admin' && <RevertButton onClick={onRevert} />}
           <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setDrafts((prev) => [...prev, ''])}>
             <Plus className="w-3.5 h-3.5" />
-            Add group
+            {t('add')}
           </Button>
         </div>
       </div>
 
       {drafts.length === 0 && (
-        <div className="text-xs text-muted-foreground italic">No admin groups.</div>
+        <div className="text-xs text-muted-foreground italic">{t('empty')}</div>
       )}
 
       {drafts.map((d, i) => (
@@ -102,7 +111,7 @@ export function AdminGroupsSection({ value, source, mode, onChange, onRevert }: 
             value={d}
             onChange={(e) => commit(drafts.map((x, j) => (j === i ? e.target.value : x)))}
             placeholder="mail-admins"
-            aria-label="Group"
+            aria-label={t('group')}
             autoComplete="off"
             spellCheck={false}
             maxLength={256}
@@ -112,18 +121,18 @@ export function AdminGroupsSection({ value, source, mode, onChange, onRevert }: 
             type="button"
             onClick={() => commit(drafts.filter((_, j) => j !== i))}
             className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-destructive transition-colors"
-            title="Remove group"
-            aria-label="Remove group"
+            title={t('remove')}
+            aria-label={t('remove')}
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
         </div>
       ))}
 
-      {own && <p data-testid="own-groups" className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{ownGroupsLine(own)}</p>}
+      {own && <p data-testid="own-groups" className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{ownGroupsLine(own, t)}</p>}
 
       {mode === 'off' && (
-        <p className="text-xs text-muted-foreground">Ignored while Stalwart admin accounts is set to Off.</p>
+        <p className="text-xs text-muted-foreground">{tAccounts('ignored_off')}</p>
       )}
     </div>
   );

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
 import { Loader2, Send, ExternalLink } from '@/components/icons';
 import { SettingsSection, SettingItem, ToggleSwitch } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
@@ -37,8 +38,15 @@ interface TelemetryStatus {
 
 type ErrorsMode = 'on' | 'off' | 'instant';
 
+const strong = (chunks: ReactNode) => <strong>{chunks}</strong>;
+
 export function TelemetryPage() {
   const nav = useAdminNavText();
+  const t = useTranslations('admin.telemetry');
+  const tAdminCommon = useTranslations('admin.common');
+  const tOrg = useTranslations('admin.org');
+  const tCommon = useTranslations('common');
+  const tTime = useTranslations('admin.time');
   const [status, setStatus] = useState<TelemetryStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -80,7 +88,7 @@ export function TelemetryPage() {
     });
     if (r.ok) return null;
     const j = (await r.json().catch(() => ({}))) as { error?: string };
-    return j.error ?? 'failed';
+    return j.error ?? t('error_failed');
   }
 
   async function save(): Promise<void> {
@@ -90,22 +98,22 @@ export function TelemetryPage() {
       const errors: string[] = [];
       if (consentDirty && consentDraft) {
         const error = await post({ action: 'set-consent', consent: consentDraft });
-        if (error) errors.push(`Heartbeats: ${error}`);
+        if (error) errors.push(t('error_heartbeats', { error }));
       }
       // After the heartbeat switch: error counts need it on.
       if (errorsDirty && errorsDraft) {
         const error = await post({ action: 'set-errors-consent', consent: errorsDraft });
-        if (error) errors.push(`Error counts: ${error}`);
+        if (error) errors.push(t('error_errors', { error }));
       }
       if (endpointDirty) {
         const error = await post({ action: 'set-endpoint', endpoint: endpointDraft });
-        if (error) errors.push(`Endpoint: ${error}`);
+        if (error) errors.push(t('error_endpoint', { error }));
       }
       setConsentDraft(null);
       setErrorsDraft(null);
       setMessage(errors.length > 0
-        ? { type: 'error', text: `Couldn't save: ${errors.join('; ')}` }
-        : { type: 'success', text: 'Telemetry settings saved.' });
+        ? { type: 'error', text: t('save_failed', { errors: errors.join('; ') }) }
+        : { type: 'success', text: t('saved') });
       await refresh();
     } finally { setBusy(null); }
   }
@@ -121,8 +129,8 @@ export function TelemetryPage() {
       });
       const j = (await r.json().catch(() => ({}))) as { ok?: boolean; status?: number; error?: string };
       setMessage(j.ok
-        ? { type: 'success', text: `sent (HTTP ${j.status ?? '?'})` }
-        : { type: 'error', text: `failed: ${j.error ?? 'unknown'}` });
+        ? { type: 'success', text: t('sent', { status: String(j.status ?? '?') }) }
+        : { type: 'error', text: j.error ? t('send_failed', { error: j.error }) : t('send_failed_unknown') });
       await refresh();
     } finally { setBusy(null); }
   }
@@ -134,8 +142,8 @@ export function TelemetryPage() {
       <div>
         {header}
         <EmptyState
-          title="Could not load the usage stats"
-          action={<Button type="button" size="sm" onClick={() => void refresh()}>Retry</Button>}
+          title={t('load_failed')}
+          action={<Button type="button" size="sm" onClick={() => void refresh()}>{tAdminCommon('retry')}</Button>}
         />
       </div>
     );
@@ -146,7 +154,7 @@ export function TelemetryPage() {
     return (
       <div>
         {header}
-        <AdminBodySkeleton status="Loading" />
+        <AdminBodySkeleton status={tOrg('loading')} />
       </div>
     );
   }
@@ -161,13 +169,13 @@ export function TelemetryPage() {
   const errorsMode: ErrorsMode = shownOn ? (errorsDraft ?? status.errorsConsent ?? 'off') : 'off';
   const errorsShownOn = errorsMode !== 'off';
   const errorsDescription = [
-    'Adds how often each error happened yesterday, the error name and where in the code it happened. No message text, no URLs, no instance id goes to the error tracker.',
-    !shownOn && 'Needs the heartbeat on.',
-    status.errorsConsentSource === 'env' && 'Locked by the BULWARK_TELEMETRY_ERRORS env var.',
+    t('errors_description'),
+    !shownOn && t('needs_heartbeat'),
+    status.errorsConsentSource === 'env' && t('locked_env', { variable: 'BULWARK_TELEMETRY_ERRORS' }),
   ].filter(Boolean).join(' ');
   const instantDescription = [
-    'Also sends today\'s counts within about a minute when an error is new or happens noticeably more often, so a broken release shows up the same day. The same fields as the daily counts; the collector learns roughly when errors happen.',
-    !errorsShownOn && 'Needs error counts on.',
+    t('instant_description'),
+    !errorsShownOn && t('needs_errors'),
   ].filter(Boolean).join(' ');
 
   // The payload as it will be once the switches are saved.
@@ -176,12 +184,12 @@ export function TelemetryPage() {
     : (({ errors: _omit, ...v1 }) => ({ ...v1, schema: '1' }))(status.payloadPreview as Record<string, unknown> & { errors?: unknown });
 
   const consentDescription = [
-    status.consent === 'pending' && 'Initialising - no heartbeats sent yet.',
-    status.consent === 'on' && status.endpoint && 'Heartbeats are enabled. Thanks for helping us improve!',
-    status.consent === 'on' && !status.endpoint && 'Heartbeats are on, but none are sent because the collector URL is empty.',
-    status.consent === 'off' && 'Heartbeats are off (default).',
-    noThirdParty && 'Locked off: no third-party traffic is on (Users > Security).',
-    envOverridden && !noThirdParty && 'Locked by the BULWARK_TELEMETRY env var.',
+    status.consent === 'pending' && t('consent_pending'),
+    status.consent === 'on' && status.endpoint && t('consent_on'),
+    status.consent === 'on' && !status.endpoint && t('consent_on_no_endpoint'),
+    status.consent === 'off' && t('consent_off'),
+    noThirdParty && t('locked_no_third_party'),
+    envOverridden && !noThirdParty && t('locked_env', { variable: 'BULWARK_TELEMETRY' }),
   ].filter(Boolean).join(' ');
 
   return (
@@ -191,22 +199,19 @@ export function TelemetryPage() {
 
       <div className="space-y-10">
         <ConfigNote>
-          Bulwark can send one anonymous heartbeat per day so we can see how many instances are
-          running, on what platforms, and which features they use. It&apos;s <strong>off by
-          default</strong>; one click below enables it and helps us make the product better. No
-          email addresses, no hostnames, no IPs are sent.{' '}
+          {t.rich('intro', { strong })}{' '}
           <a
             href="https://bulwarkmail.org/docs/legal/privacy/telemetry"
             target="_blank"
             rel="noreferrer"
             className={`inline-flex items-center gap-1 ${docsLinkClass}`}
           >
-            Full schema and policy <ExternalLink className="h-3 w-3" />
+            {t('intro_link')} <ExternalLink className="h-3 w-3" />
           </a>
         </ConfigNote>
 
         <SettingsSection id="status" title={nav.section('telemetry', 'status')}>
-          <SettingItem label="Send anonymous heartbeats" description={consentDescription}>
+          <SettingItem label={t('heartbeats')} description={consentDescription}>
             <ToggleSwitch
               checked={shownOn}
               disabled={busy === 'save' || envOverridden}
@@ -217,23 +222,23 @@ export function TelemetryPage() {
               }}
             />
           </SettingItem>
-          <SettingItem label="Also send anonymous error counts" description={errorsDescription}>
+          <SettingItem label={t('error_counts')} description={errorsDescription}>
             <ToggleSwitch
               checked={errorsShownOn}
               disabled={busy === 'save' || errorsLocked}
               onChange={(checked) => { setErrorsDraft(checked ? 'on' : 'off'); setMessage(null); }}
             />
           </SettingItem>
-          <SettingItem label="Send error counts right away" description={instantDescription}>
+          <SettingItem label={t('instant')} description={instantDescription}>
             <ToggleSwitch
               checked={errorsMode === 'instant'}
               disabled={busy === 'save' || errorsLocked || !errorsShownOn}
               onChange={(checked) => { setErrorsDraft(checked ? 'instant' : 'on'); setMessage(null); }}
             />
           </SettingItem>
-          <SettingItem label="Last sent">
+          <SettingItem label={t('last_sent')}>
             <div className="flex items-center gap-3">
-              <span className="text-sm text-foreground">{timeAgo(status.lastSentAt)}</span>
+              <span className="text-sm text-foreground">{timeAgo(status.lastSentAt, tTime)}</span>
               <Button
                 type="button"
                 variant="outline"
@@ -243,7 +248,7 @@ export function TelemetryPage() {
                 onClick={() => void sendNow()}
               >
                 {busy === 'send' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                Send now
+                {t('send_now')}
               </Button>
             </div>
           </SettingItem>
@@ -251,10 +256,10 @@ export function TelemetryPage() {
               heartbeats off they were stale ("Next scheduled: 7 hours ago"). */}
           {isOn && (
             <>
-              <SettingItem label="Next scheduled">
-                <span className="text-sm text-foreground">{nextRun(status.nextScheduledAt)}</span>
+              <SettingItem label={t('next_scheduled')}>
+                <span className="text-sm text-foreground">{nextRun(status.nextScheduledAt, tTime)}</span>
               </SettingItem>
-              <SettingItem label="Consented at">
+              <SettingItem label={t('consented_at')}>
                 <span className="text-sm text-foreground">{status.consentedAt ? new Date(status.consentedAt).toLocaleString() : '-'}</span>
               </SettingItem>
             </>
@@ -264,12 +269,12 @@ export function TelemetryPage() {
         <SettingsSection
           id="accounts"
           title={nav.section('telemetry', 'accounts')}
-          description="Unique accounts that have logged in over the last 90 days. Identities are stored as a per-instance HMAC, never as plaintext usernames. These are the numbers reported in the heartbeat as bucketed ranges."
+          description={t('accounts_description')}
         >
-          <SettingItem label="Total (90 days)">
+          <SettingItem label={t('total_90')}>
             <span className="text-sm font-mono text-foreground">{status.accountCounts?.total ?? 0}</span>
           </SettingItem>
-          <SettingItem label="Active (7 days)">
+          <SettingItem label={t('active_7')}>
             <span className="text-sm font-mono text-foreground">{status.accountCounts?.active7d ?? 0}</span>
           </SettingItem>
         </SettingsSection>
@@ -277,15 +282,15 @@ export function TelemetryPage() {
         <SettingsSection
           id="endpoint"
           title={nav.section('telemetry', 'endpoint')}
-          description={`Where heartbeats are sent. The project's collector is ${status.defaultEndpoint}. Point at your own collector (open source at bulwarkmail/dashboard), or clear this field to stop sending.`}
+          description={t('endpoint_description', { url: status.defaultEndpoint, repository: 'bulwarkmail/dashboard' })}
         >
-          <SettingItem label="Collector URL">
+          <SettingItem label={t('collector_url')}>
             <input
               type="url"
               value={endpointDraft}
               onChange={(e) => { setEndpointDraft(e.target.value); setMessage(null); }}
-              placeholder="Empty: no heartbeats are sent"
-              aria-label="Collector URL"
+              placeholder={t('collector_placeholder')}
+              aria-label={t('collector_url')}
               autoComplete="off"
               spellCheck={false}
               className={cn(inputClass, 'w-full sm:w-80')}
@@ -296,14 +301,14 @@ export function TelemetryPage() {
         <SettingsSection
           id="payload"
           title={nav.section('telemetry', 'payload')}
-          description="Exactly what the next heartbeat would send from this install, right now."
+          description={t('payload_description')}
         >
           {/* One click away instead of a page-long block of JSON. Send now
               sits with Last sent above. */}
           <details className="group">
             <summary className="cursor-pointer text-sm font-medium text-primary hover:underline">
-              <span className="group-open:hidden">Show the heartbeat</span>
-              <span className="hidden group-open:inline">Hide the heartbeat</span>
+              <span className="group-open:hidden">{t('show_payload')}</span>
+              <span className="hidden group-open:inline">{t('hide_payload')}</span>
             </summary>
             <pre data-testid="telemetry-payload-preview" className="mt-2 text-xs bg-muted/50 rounded-md p-3 overflow-x-auto max-h-96">
               {JSON.stringify(previewPayload, null, 2)}
@@ -311,10 +316,7 @@ export function TelemetryPage() {
           </details>
           {errorsMode === 'instant' && (
             <>
-              <p className="text-sm text-muted-foreground">
-                Sent right away: today&apos;s error counts as they would go out now. Each minute only
-                the errors that are new or reached a higher count range are sent.
-              </p>
+              <p className="text-sm text-muted-foreground">{t('instant_preview')}</p>
               <pre className="text-xs bg-muted/50 rounded-md p-3 overflow-x-auto max-h-96">
                 {JSON.stringify({
                   schema: '1',
@@ -333,7 +335,7 @@ export function TelemetryPage() {
         saving={busy === 'save'}
         onSave={() => void save()}
         onDiscard={() => { setEndpointDraft(status.endpoint); setConsentDraft(null); setErrorsDraft(null); }}
-        saveLabel="Save"
+        saveLabel={tCommon('save')}
       />
     </div>
   );

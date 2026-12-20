@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { Loader2 } from '@/components/icons';
 import { apiFetch } from '@/lib/browser-navigation';
 import { Button } from '@/components/ui/button';
@@ -13,6 +14,11 @@ import { useTimeoutWhileMounted } from '@/hooks/use-timeout-while-mounted';
 
 export default function ChangePasswordPage() {
   const router = useRouter();
+  const t = useTranslations('admin.password');
+  // The same field names as the user's own password change.
+  const tFields = useTranslations('settings.security.password');
+  const tShell = useTranslations('admin.shell');
+  const tSidebar = useTranslations('sidebar');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -25,11 +31,11 @@ export default function ChangePasswordPage() {
     setMessage(null);
 
     if (newPassword.length < 8) {
-      setMessage({ type: 'error', text: 'The new password must be at least 8 characters.' });
+      setMessage({ type: 'error', text: t('too_short') });
       return;
     }
     if (newPassword !== confirmPassword) {
-      setMessage({ type: 'error', text: 'The new passwords do not match.' });
+      setMessage({ type: 'error', text: t('mismatch') });
       return;
     }
 
@@ -41,27 +47,27 @@ export default function ChangePasswordPage() {
     });
 
     if (res.ok) {
-      setMessage({ type: 'success', text: 'Password changed. Taking you back to the overview.' });
+      setMessage({ type: 'success', text: t('changed') });
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
       later(() => router.push('/admin'), 2000);
     } else {
       const data = await res.json().catch(() => ({}));
-      setMessage({ type: 'error', text: data.error || 'Could not change the password.' });
+      setMessage({ type: 'error', text: data.error || t('failed') });
     }
     setLoading(false);
   }
 
   const fields = [
-    { id: 'current', label: 'Current password', value: currentPassword, set: setCurrentPassword, autoComplete: 'current-password' },
-    { id: 'new', label: 'New password', value: newPassword, set: setNewPassword, autoComplete: 'new-password' },
-    { id: 'confirm', label: 'Confirm new password', value: confirmPassword, set: setConfirmPassword, autoComplete: 'new-password' },
+    { id: 'current', label: tFields('current'), value: currentPassword, set: setCurrentPassword, autoComplete: 'current-password' },
+    { id: 'new', label: tFields('new'), value: newPassword, set: setNewPassword, autoComplete: 'new-password' },
+    { id: 'confirm', label: tFields('confirm'), value: confirmPassword, set: setConfirmPassword, autoComplete: 'new-password' },
   ] as const;
 
   return (
     <div className="max-w-md">
-      <AdminPageHeader title="Change password" description="The password for this admin panel. At least 8 characters." back={{ href: '/admin', label: 'Admin' }} />
+      <AdminPageHeader title={tShell('change_password')} description={t('description')} back={{ href: '/admin', label: tSidebar('admin') }} />
 
 
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -83,7 +89,7 @@ export default function ChangePasswordPage() {
 
         <Button type="submit" size="sm" disabled={loading} className="gap-2">
           {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-          Change password
+          {tShell('change_password')}
         </Button>
       </form>
     </div>

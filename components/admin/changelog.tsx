@@ -1,4 +1,5 @@
 import { Fragment, useMemo, type ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
 import { AlertTriangle } from '@/components/icons';
 import { parseChangelog, type Inline } from '@/lib/admin/changelog-markdown';
 import { cn } from '@/lib/cn';
@@ -47,11 +48,12 @@ export function ChangelogNotes({ markdown, className }: { markdown: string; clas
 
 /** "Security" and "Breaking" next to an update, when its notes have those headings. */
 export function ChangelogBadges({ flags }: { flags: ChangelogFlags | undefined }) {
+  const t = useTranslations('admin.extension');
   if (!flags?.security && !flags?.breaking) return null;
   return (
     <>
-      {flags.security && <Badge tone="danger" icon={<AlertTriangle className="h-3 w-3" />}>Security</Badge>}
-      {flags.breaking && <Badge tone="warning" icon={<AlertTriangle className="h-3 w-3" />}>Breaking</Badge>}
+      {flags.security && <Badge tone="danger" icon={<AlertTriangle className="h-3 w-3" />}>{t('changelog_security')}</Badge>}
+      {flags.breaking && <Badge tone="warning" icon={<AlertTriangle className="h-3 w-3" />}>{t('changelog_breaking')}</Badge>}
     </>
   );
 }
@@ -60,6 +62,7 @@ export const anyFlag = (entries: ChangelogEntry[], key: keyof ChangelogFlags) =>
 
 /** The notes of several versions, newest first, each under its version. */
 export function ChangelogEntries({ entries }: { entries: ChangelogEntry[] }) {
+  const t = useTranslations('admin.extension');
   return (
     <ol className="space-y-3">
       {entries.map((e) => (
@@ -69,7 +72,7 @@ export function ChangelogEntries({ entries }: { entries: ChangelogEntry[] }) {
             {e.publishedAt && <span className="text-muted-foreground">{new Date(e.publishedAt).toLocaleDateString()}</span>}
             <ChangelogBadges flags={e.notes} />
           </div>
-          {e.changelog ? <ChangelogNotes markdown={e.changelog} /> : <p className="text-xs italic text-muted-foreground">No notes for this version.</p>}
+          {e.changelog ? <ChangelogNotes markdown={e.changelog} /> : <p className="text-xs italic text-muted-foreground">{t('changelog_none')}</p>}
         </li>
       ))}
     </ol>

@@ -2,7 +2,9 @@
  * The reason and error codes the update agent writes into out/status.json
  * and out/history.json (`settingsError`, `requestError`, `last.reason`),
  * each with what the admin reads: why, and what to do. A code that isn't
- * here shows as the code itself. Add a code here when the agent gets one.
+ * here shows as the code itself. Add a code here when the agent gets one,
+ * and its sentence to admin.updater.codes in every catalog: the updates page
+ * shows that one, in the admin's language, and a test keeps the English equal.
  */
 export const UPDATER_CODE_TEXT: Record<string, string> = {
   'not-ready': 'The new version did not become ready in time, so the previous one keeps running. Check the log, then try again.',
@@ -41,8 +43,8 @@ export const UPDATER_CODE_TEXT: Record<string, string> = {
   'internal': 'The updater hit an unexpected error. The log has the details.',
 };
 
-/** The sentence for a code, or the code itself when it is unknown. */
-export function updaterCodeText(code: string | null | undefined): string | null {
-  if (!code) return null;
-  return Object.prototype.hasOwnProperty.call(UPDATER_CODE_TEXT, code) ? UPDATER_CODE_TEXT[code] : code;
+/** The catalog key of a code's sentence under admin.updater, or null when the code is unknown. */
+export function updaterCodeKey(code: string | null | undefined): string | null {
+  if (!code || !Object.prototype.hasOwnProperty.call(UPDATER_CODE_TEXT, code)) return null;
+  return `codes.${code.replace(/-/g, '_')}`;
 }

@@ -15,18 +15,10 @@ import type { SettingRestriction } from './types';
 export type ProofreadingState = 'off-locked' | 'off' | 'on' | 'on-locked';
 export type PluginProofreadingState = 'follow' | 'off-locked' | 'on-locked';
 
-export const PROOFREADING_STATES: readonly { value: ProofreadingState; label: string }[] = [
-  { value: 'off-locked', label: 'Off, locked (hidden for users)' },
-  { value: 'off', label: 'Off by default, users can turn it on' },
-  { value: 'on', label: 'On by default, users can turn it off' },
-  { value: 'on-locked', label: 'On, required' },
-];
+/** The states in the order the page offers them; the page names them (admin.org.proofreading). */
+export const PROOFREADING_STATES: readonly ProofreadingState[] = ['off-locked', 'off', 'on', 'on-locked'];
 
-export const PLUGIN_STATES: readonly { value: PluginProofreadingState; label: string }[] = [
-  { value: 'follow', label: 'Follow the setting above' },
-  { value: 'off-locked', label: 'Off, locked' },
-  { value: 'on-locked', label: 'On, required' },
-];
+export const PLUGIN_STATES: readonly PluginProofreadingState[] = ['follow', 'off-locked', 'on-locked'];
 
 /** The state a restriction and default stand for. */
 export function proofreadingState(restriction: SettingRestriction | undefined, preset: unknown): ProofreadingState {

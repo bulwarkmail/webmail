@@ -1,11 +1,22 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PolicyDefaultsSection } from '@/components/admin/policy/user-settings-policy';
 import { TagDefaults } from '@/components/admin/policy/tag-defaults';
 import { EVERYONE, useOrgScopeStore } from '@/components/admin/org/use-org-policy-draft';
 import { DEFAULT_POLICY, type SettingsPolicy } from '@/lib/admin/types';
 import { otherDefaultKeys } from '@/lib/admin/policy-settings';
+
+// Admin texts come from the catalog (admin.*): render them in English.
+vi.mock('next-intl', async () => {
+  const { createTranslator } = await import('use-intl/core');
+  const messages = (await import('@/locales/en/common.json')).default;
+  return {
+    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
+    useLocale: () => 'en',
+    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
+  };
+});
 
 // #1612: the tags new users start with, set on the admin Defaults page.
 
@@ -88,6 +99,16 @@ describe('Tags defaults', () => {
     expect(options[0]).toHaveValue('red-light');
     expect(options[13]).toHaveValue('red');
     expect(options[38]).toHaveValue('gray-dark');
+  });
+
+  it('names each colour "Light red", "Red" or "Dark red"', () => {
+    render(<Harness initial={policyWith({ defaults: { emailKeywords: [{ id: 'a', label: 'A', color: 'red' }] } })} />);
+    const options = within(block().getByRole('combobox', { name: 'Colour' })).getAllByRole('option') as HTMLOptionElement[];
+    for (const option of options) {
+      const [hue, shade] = option.value.split('-');
+      const name = shade === 'light' ? `Light ${hue}` : shade === 'dark' ? `Dark ${hue}` : hue.charAt(0).toUpperCase() + hue.slice(1);
+      expect(option.textContent, option.value).toBe(name);
+    }
   });
 
   it('refuses a second tag with the same name until it is renamed', () => {

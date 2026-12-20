@@ -90,7 +90,7 @@ describe('User policy page: locks', () => {
   it('offers to give an old lock without a value one', () => {
     const stored = { ...BASE, restrictions: { showPreview: { locked: true } }, defaults: { showPreview: false } };
     show(LockedSettingsSection, stored);
-    const preview = row(section('restrictions'), 'Show Preview');
+    const preview = row(section('restrictions'), 'Show preview text');
     expect(within(preview).getByText('No value: each user keeps the value they had.')).toBeTruthy();
     fireEvent.click(within(preview).getByRole('button', { name: 'Lock to Off' }));
 

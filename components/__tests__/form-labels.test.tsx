@@ -14,6 +14,17 @@ import { AccountSecuritySettings } from '@/components/settings/account-security-
 import { useAccountSecurityStore } from '@/stores/account-security-store';
 import { useAuthStore } from '@/stores/auth-store';
 
+// The global mock's keys, plus t.rich: the admin server list puts code into
+// its notes with it.
+vi.mock('next-intl', () => {
+  const t = Object.assign((key: string) => key, { rich: (key: string) => key });
+  return {
+    useTranslations: () => t,
+    useLocale: () => 'en',
+    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
+  };
+});
+
 // Every field of the big forms has a name a screen reader reads out (WCAG
 // 1.3.1, 3.3.2, 4.1.2): a <label> tied to it or an aria-label, never just
 // a placeholder. The audit found 143 fields without one; these forms were

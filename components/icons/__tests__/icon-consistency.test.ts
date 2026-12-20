@@ -93,7 +93,7 @@ const MEANINGS: { meaning: string; glyph: string; sites: Site[] }[] = [
   { meaning: 'Schedule view', glyph: 'layout-list', sites: [[MENU_BAR, key('view.calendar.agenda')], ['components/calendar/use-calendar-commands.ts', /mode: "agenda", key: "a", icon: (\w+)/]] },
   { meaning: 'Today', glyph: 'calendar-dot', sites: [[MENU_BAR, key('go.today')], ['components/calendar/use-calendar-commands.ts', /id: "today",[^\n]*?icon: (\w+)/], ['components/calendar/empty-space-context-menu.tsx', /icon=\{(\w+)\} label=\{t\("events\.go_to_today"\)\}/]] },
   { meaning: 'Error', glyph: 'alert-circle', sites: [['app/global-error.tsx', /<(\w+) className="w-10 h-10/], ['components/filters/sieve-editor-modal.tsx', /<(AlertCircle) className="w-4 h-4 mt-0\.5/], ['components/global-search/search-result-list.tsx', /<(\w+) className="w-3\.5 h-3\.5 shrink-0 text-amber-500"/]] },
-  { meaning: 'Warning', glyph: 'alert-triangle', sites: [['components/ui/avatar.tsx', /<(\w+) className=\{warningIconClasses\[size\]\}/], ['app/(main)/admin/_pages/version.tsx', /label: 'Deprecated', tone: 'danger', Icon: (\w+)/]] },
+  { meaning: 'Warning', glyph: 'alert-triangle', sites: [['components/ui/avatar.tsx', /<(\w+) className=\{warningIconClasses\[size\]\}/], ['app/(main)/admin/_pages/version.tsx', /label: t\('severity_deprecated'\), tone: 'danger', Icon: (\w+)/]] },
 ];
 
 describe('one glyph per meaning', () => {
