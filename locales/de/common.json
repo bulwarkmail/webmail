@@ -9433,7 +9433,7 @@
         "organisation": "Eigene Einstellungen für einzelne Domains oder Gruppen, sehen, was für einen Benutzer gilt, und die Richtlinie in einer Datei halten",
         "org-signatures": "Die Signatur und der rechtliche Hinweis, die jede Nachricht trägt",
         "org-templates": "Vorlagen, die alle Benutzer wählen können, und was Benutzer selbst behalten dürfen",
-        "org-security": "Warnungen bei Mails von und an Empfänger außerhalb der Organisation, Phishing-Meldungen, Abmeldezeiten und Verbindungen nach außen",
+        "org-security": "Warnungen bei Mails von und an Empfänger außerhalb der Organisation, Schutz vor Datenverlust, Phishing-Meldungen, Abmeldezeiten und Verbindungen nach außen",
         "org-sharing": "Schlagwörter in geteilten Postfächern, Stellvertretungen und das Wiederherstellen gelöschter Elemente",
         "org-labels": "Kennzeichnungen wie Intern oder Vertraulich, die Benutzer beim Schreiben wählen und die mit der Nachricht ankommen",
         "org-proofreading": "Rechtschreib- und Grammatikprüfung beim Schreiben: Pflicht, aus oder nach Wahl der Benutzer",
@@ -9500,6 +9500,7 @@
         },
         "org-security": {
           "external": "Externe Mails",
+          "data-protection": "Schutz vor Datenverlust",
           "phishing": "Phishing-Meldungen",
           "sessions": "Sitzungen",
           "third-party": "Verbindungen zu Drittanbietern"
@@ -11649,7 +11650,6 @@
       "save": "Speichern",
       "save_note": "Benutzer erhalten die Änderung innerhalb von 15 Minuten",
       "data_protection": {
-        "title": "Schutz vor Datenverlust",
         "description": "Diese Prüfungen laufen im Bulwark-Editor, in Schnellantworten und bei Weiterleitungen durch Plugins. Andere Clients und Plugins, die Rohnachrichten senden, können sie umgehen. Sie lesen den Betreff, den Klartext sowie Namen und Größen von Anhängen lokal. Sie können weder den Inhalt von Dateien prüfen noch Zustellregeln auf dem Mailserver durchsetzen. Benutzer können die Regeln lesen.",
         "precedence": "Eine Sperre hat Vorrang. Die erste zutreffende Sperre liefert die Meldung. Eine Liste für einen Bereich ersetzt die gesamte geerbte Liste.",
         "action_inform": "Absender informieren",

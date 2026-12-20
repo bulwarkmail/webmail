@@ -9434,7 +9434,7 @@
         "organisation": "Dai ad alcuni domini o gruppi impostazioni proprie, vedi cosa vale per un utente e tieni i criteri in un unico file",
         "org-signatures": "La firma e la nota legale presenti in ogni messaggio",
         "org-templates": "Modelli che ogni utente può scegliere, e cosa gli utenti possono tenere di propri",
-        "org-security": "Avvisi sulla posta da e verso l'esterno dell'organizzazione, segnalazioni di phishing, tempi di disconnessione e connessioni esterne",
+        "org-security": "Avvisi sulla posta da e verso l'esterno dell'organizzazione, prevenzione della perdita di dati, segnalazioni di phishing, tempi di disconnessione e connessioni esterne",
         "org-sharing": "Etichette nelle caselle condivise, delegati e recupero degli elementi eliminati",
         "org-labels": "Classificazioni come Interno o Riservato che gli utenti scelgono mentre scrivono e che arrivano con il messaggio",
         "org-proofreading": "Controllo ortografico e grammaticale durante la scrittura: obbligatorio, disattivato o a scelta dell'utente",
@@ -9501,6 +9501,7 @@
         },
         "org-security": {
           "external": "Posta esterna",
+          "data-protection": "Prevenzione della perdita di dati",
           "phishing": "Segnalazioni di phishing",
           "sessions": "Sessioni",
           "third-party": "Traffico verso terzi"
@@ -11650,7 +11651,6 @@
       "save": "Salva",
       "save_note": "Gli utenti ricevono la modifica entro 15 minuti",
       "data_protection": {
-        "title": "Prevenzione della perdita di dati",
         "description": "Questi controlli vengono eseguiti nell'editor di Bulwark, nelle risposte rapide e negli inoltri dei plugin. Altri client e plugin che inviano messaggi grezzi possono aggirarli. Leggono localmente l'oggetto, il testo semplice e il nome e la dimensione degli allegati. Non possono esaminare il contenuto dei file né applicare regole di consegna sul server di posta. Gli utenti possono leggere le regole.",
         "precedence": "Un blocco ha la precedenza. Il primo blocco corrispondente fornisce il messaggio. Un elenco per un ambito sostituisce l'intero elenco ereditato.",
         "action_inform": "Avvisa il mittente",

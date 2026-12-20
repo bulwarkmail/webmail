@@ -293,3 +293,56 @@ describe('shared template sender', () => {
     expect(english).toEqual([]);
   });
 });
+
+describe('data loss prevention section', () => {
+  // The admin section (#2235) shipped in English in every locale, and the
+  // description of its page left it out. Condition, Action and Classification
+  // are the same word in French, and so is Possible IBAN in Catalan; the rule
+  // title and the match line are only placeholders.
+  const KEYS = [
+    'admin.nav.sections.org-security.data-protection',
+    'admin.org.data_protection.description',
+    'admin.org.data_protection.precedence',
+    'admin.org.data_protection.action_inform',
+    'admin.org.data_protection.action_confirm',
+    'admin.org.data_protection.action_block',
+    'admin.org.data_protection.detector_any',
+    'admin.org.data_protection.detector_phrase',
+    'admin.org.data_protection.detector_payment_card',
+    'admin.org.data_protection.detector_attachment',
+    'admin.org.data_protection.any_classification',
+    'admin.org.data_protection.min_bytes',
+    'admin.org.data_protection.external_only',
+    'admin.org.data_protection.except_domains',
+    'admin.org.data_protection.missing_classification',
+    'admin.org.data_protection.move_up',
+    'admin.org.data_protection.remove',
+    'admin.org.data_protection.add_rule',
+    'admin.org.data_protection.invalid_rule',
+    'admin.org.data_protection.phrase',
+    'admin.org.data_protection.extension',
+    'admin.org.data_protection.minimum_bytes',
+    'admin.org.data_protection.exclude_domains',
+    'admin.org.data_protection.external_recipients_only',
+    'admin.org.data_protection.sender_message',
+    'admin.org.data_protection.add_to_draft',
+    'admin.org.data_protection.test_rules',
+    'admin.org.data_protection.sample_text',
+    'admin.org.data_protection.recipient_domain',
+    'admin.org.data_protection.sample_file',
+    'admin.org.data_protection.file_size',
+    'admin.org.data_protection.external_recipient',
+    'admin.org.data_protection.no_match',
+  ];
+  const en = loadLocale(referenceLocale);
+  it.each(locales.filter((l) => l !== referenceLocale))('%s translates the section', (locale) => {
+    const table = loadLocale(locale);
+    const english = KEYS.filter((key) => resolveKey(table, key) === resolveKey(en, key));
+    expect(english).toEqual([]);
+  });
+  it.each(locales)('%s names the section in the description of its page', (locale) => {
+    const table = loadLocale(locale);
+    const name = String(resolveKey(table, KEYS[0])).toLocaleLowerCase(locale);
+    expect(String(resolveKey(table, 'admin.nav.descriptions.org-security')).toLocaleLowerCase(locale)).toContain(name);
+  });
+});

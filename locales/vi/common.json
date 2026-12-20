@@ -9434,7 +9434,7 @@
         "organisation": "Cấp cài đặt riêng cho một số tên miền hoặc nhóm, xem điều gì áp dụng cho một người dùng và giữ chính sách trong một tệp",
         "org-signatures": "Chữ ký và tuyên bố miễn trừ pháp lý mà mọi thư đều mang theo",
         "org-templates": "Mẫu mà mọi người dùng có thể chọn, và những mẫu riêng mà người dùng được giữ lại",
-        "org-security": "Cảnh báo về thư từ và gửi tới bên ngoài tổ chức, báo cáo lừa đảo, thời gian đăng xuất và kết nối ra bên ngoài",
+        "org-security": "Cảnh báo về thư từ và gửi tới bên ngoài tổ chức, ngăn ngừa mất dữ liệu, báo cáo lừa đảo, thời gian đăng xuất và kết nối ra bên ngoài",
         "org-sharing": "Thẻ trong hộp thư dùng chung, người được ủy quyền và khôi phục các mục đã xóa",
         "org-labels": "Nhãn như Nội bộ hoặc Mật mà người dùng chọn khi soạn thư và đi kèm theo thư",
         "org-proofreading": "Kiểm tra chính tả và ngữ pháp khi người dùng soạn thư: bắt buộc, tắt hoặc tùy người dùng",
@@ -9501,6 +9501,7 @@
         },
         "org-security": {
           "external": "Thư bên ngoài",
+          "data-protection": "Ngăn ngừa mất dữ liệu",
           "phishing": "Báo cáo lừa đảo",
           "sessions": "Phiên",
           "third-party": "Lưu lượng bên thứ ba"
@@ -11650,7 +11651,6 @@
       "save": "Lưu",
       "save_note": "Người dùng nhận được thay đổi trong vòng 15 phút",
       "data_protection": {
-        "title": "Ngăn ngừa mất dữ liệu",
         "description": "Các kiểm tra này chạy trong trình soạn thư của Bulwark, trong trả lời nhanh và khi plugin chuyển tiếp thư. Các ứng dụng khách và plugin khác gửi thư thô có thể bỏ qua chúng. Chúng đọc cục bộ tiêu đề, văn bản thuần và tên cùng kích thước của tệp đính kèm. Chúng không thể kiểm tra nội dung tệp hay áp dụng quy tắc gửi trên máy chủ thư. Người dùng có thể đọc các quy tắc.",
         "precedence": "Chặn được ưu tiên. Thông báo lấy từ quy tắc chặn khớp đầu tiên. Danh sách cho một phạm vi sẽ thay thế toàn bộ danh sách kế thừa.",
         "action_inform": "Thông báo cho người gửi",

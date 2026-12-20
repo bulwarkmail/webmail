@@ -9432,7 +9432,7 @@
         "organisation": "Doneu a alguns dominis o grups la seva pròpia configuració, vegeu què s'aplica a un usuari i manteniu la política en un sol fitxer",
         "org-signatures": "La signatura i l'avís legal que porta cada missatge",
         "org-templates": "Plantilles que tots els usuaris poden triar i què poden conservar els usuaris pel seu compte",
-        "org-security": "Avisos sobre el correu des de fora i cap a fora de l'organització, informes de pesca de credencials, temps de tancament de sessió i connexions externes",
+        "org-security": "Avisos sobre el correu des de fora i cap a fora de l'organització, prevenció de pèrdua de dades, informes de pesca de credencials, temps de tancament de sessió i connexions externes",
         "org-sharing": "Etiquetes a les bústies compartides, delegats i recuperació d'elements suprimits",
         "org-labels": "Etiquetes com Intern o Confidencial que els usuaris trien en escriure i que arriben amb el missatge",
         "org-proofreading": "Revisió d'ortografia i gramàtica mentre els usuaris escriuen: obligatòria, desactivada o a la seva elecció",
@@ -9499,6 +9499,7 @@
         },
         "org-security": {
           "external": "Correu extern",
+          "data-protection": "Prevenció de pèrdua de dades",
           "phishing": "Informes de pesca de credencials",
           "sessions": "Sessions",
           "third-party": "Trànsit de tercers"
@@ -11648,7 +11649,6 @@
       "save": "Desa",
       "save_note": "Els usuaris reben el canvi en 15 minuts",
       "data_protection": {
-        "title": "Prevenció de pèrdua de dades",
         "description": "Aquestes comprovacions s'executen a l'editor de Bulwark, a les respostes ràpides i als reenviaments dels connectors. Altres clients i connectors que envien correu en brut se les poden saltar. Llegeixen localment l'assumpte, el text pla i el nom i la mida dels fitxers adjunts. No poden inspeccionar el contingut dels fitxers ni aplicar regles de lliurament al servidor de correu. Els usuaris poden llegir les regles.",
         "precedence": "Un bloqueig té prioritat. El primer bloqueig que coincideix aporta el missatge. Una llista per a un àmbit substitueix tota la llista heretada.",
         "action_inform": "Avisa el remitent",

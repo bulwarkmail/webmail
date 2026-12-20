@@ -9438,7 +9438,7 @@
         "organisation": "Da a algunos dominios o grupos sus propios ajustes, consulta qué se aplica a un usuario y mantén la política en un solo archivo",
         "org-signatures": "La firma y el aviso legal que lleva cada mensaje",
         "org-templates": "Plantillas que todos los usuarios pueden elegir y qué pueden conservar los usuarios por su cuenta",
-        "org-security": "Avisos sobre correo desde y hacia fuera de la organización, informes de phishing, tiempos de cierre de sesión y conexiones externas",
+        "org-security": "Avisos sobre correo desde y hacia fuera de la organización, prevención de pérdida de datos, informes de phishing, tiempos de cierre de sesión y conexiones externas",
         "org-sharing": "Etiquetas en buzones compartidos, delegados y recuperación de elementos eliminados",
         "org-labels": "Etiquetas como Interno o Confidencial que los usuarios eligen al escribir y que llegan con el mensaje",
         "org-proofreading": "Revisión de ortografía y gramática mientras los usuarios escriben: obligatoria, desactivada o a su elección",
@@ -9505,6 +9505,7 @@
         },
         "org-security": {
           "external": "Correo externo",
+          "data-protection": "Prevención de pérdida de datos",
           "phishing": "Informes de phishing",
           "sessions": "Sesiones",
           "third-party": "Tráfico de terceros"
@@ -11654,7 +11655,6 @@
       "save": "Guardar",
       "save_note": "Los usuarios reciben el cambio en un plazo de 15 minutos",
       "data_protection": {
-        "title": "Prevención de pérdida de datos",
         "description": "Estas comprobaciones se ejecutan en el editor de Bulwark, las respuestas rápidas y los reenvíos de plugins. Otros clientes y plugins que envían correo sin procesar pueden saltárselas. Leen localmente el asunto, el texto sin formato y el nombre y el tamaño de los adjuntos. No pueden inspeccionar el contenido de los archivos ni aplicar reglas de entrega en el servidor de correo. Los usuarios pueden leer las reglas.",
         "precedence": "Un bloqueo tiene prioridad. El primer bloqueo que coincide aporta el mensaje. Una lista para un ámbito sustituye a toda la lista heredada.",
         "action_inform": "Avisar al remitente",

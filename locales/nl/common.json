@@ -9432,7 +9432,7 @@
         "organisation": "Geef domeinen of groepen eigen instellingen, bekijk wat voor een gebruiker geldt en bewaar het beleid in één bestand",
         "org-signatures": "De handtekening en de juridische disclaimer die elk bericht meekrijgt",
         "org-templates": "Sjablonen die elke gebruiker kan kiezen, en wat gebruikers zelf mogen bewaren",
-        "org-security": "Waarschuwingen bij mail van en naar buiten de organisatie, phishingmeldingen, afmeldtijden en verbindingen naar buiten",
+        "org-security": "Waarschuwingen bij mail van en naar buiten de organisatie, preventie van gegevensverlies, phishingmeldingen, afmeldtijden en verbindingen naar buiten",
         "org-sharing": "Labels in gedeelde mailboxen, gedelegeerden en het herstellen van verwijderde items",
         "org-labels": "Labels zoals Intern of Vertrouwelijk die gebruikers bij het schrijven kiezen en die met het bericht meekomen",
         "org-proofreading": "Spelling- en grammaticacontrole tijdens het schrijven: verplicht, uit of naar keuze",
@@ -9499,6 +9499,7 @@
         },
         "org-security": {
           "external": "Externe mail",
+          "data-protection": "Preventie van gegevensverlies",
           "phishing": "Phishingmeldingen",
           "sessions": "Sessies",
           "third-party": "Verkeer naar derden"
@@ -11648,7 +11649,6 @@
       "save": "Opslaan",
       "save_note": "Gebruikers krijgen de wijziging binnen 15 minuten",
       "data_protection": {
-        "title": "Preventie van gegevensverlies",
         "description": "Deze controles draaien in de opsteller van Bulwark, in snelle antwoorden en bij doorsturen door plug-ins. Andere clients en plug-ins die ruwe e-mail versturen, kunnen ze omzeilen. Ze lezen het onderwerp, de platte tekst en de namen en groottes van bijlagen lokaal. Ze kunnen de inhoud van bestanden niet controleren en geen bezorgregels op de mailserver afdwingen. Gebruikers kunnen de regels lezen.",
         "precedence": "Een blokkering gaat voor. De eerste blokkering die overeenkomt, levert het bericht. Een lijst voor een bereik vervangt de hele overgenomen lijst.",
         "action_inform": "Afzender informeren",

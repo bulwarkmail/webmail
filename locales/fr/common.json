@@ -9436,7 +9436,7 @@
         "organisation": "Donner leurs propres paramètres à certains domaines ou groupes, voir ce qui s'applique à un utilisateur et garder la politique dans un seul fichier",
         "org-signatures": "La signature et la mention légale que porte chaque message",
         "org-templates": "Les modèles que tout utilisateur peut choisir, et ce que les utilisateurs peuvent garder pour eux",
-        "org-security": "Avertissements pour le courrier venant de l'extérieur de l'organisation ou y partant, signalements d'hameçonnage, délais de déconnexion et connexions extérieures",
+        "org-security": "Avertissements pour le courrier venant de l'extérieur de l'organisation ou y partant, prévention des fuites de données, signalements d'hameçonnage, délais de déconnexion et connexions extérieures",
         "org-sharing": "Étiquettes dans les boîtes partagées, délégués et récupération des éléments supprimés",
         "org-labels": "Des classifications comme Interne ou Confidentiel que les utilisateurs choisissent en écrivant et qui arrivent avec le message",
         "org-proofreading": "Vérification de l'orthographe et de la grammaire pendant la rédaction : obligatoire, désactivée ou au choix de l'utilisateur",
@@ -9503,6 +9503,7 @@
         },
         "org-security": {
           "external": "Courrier externe",
+          "data-protection": "Prévention des fuites de données",
           "phishing": "Signalements d'hameçonnage",
           "sessions": "Sessions",
           "third-party": "Trafic vers des tiers"
@@ -11652,7 +11653,6 @@
       "save": "Enregistrer",
       "save_note": "Les utilisateurs reçoivent la modification sous 15 minutes",
       "data_protection": {
-        "title": "Prévention des fuites de données",
         "description": "Ces contrôles s'exécutent dans l'éditeur de Bulwark, les réponses rapides et les transferts par des plugins. D'autres clients et plugins qui envoient des messages bruts peuvent les contourner. Ils lisent localement l'objet, le texte brut ainsi que le nom et la taille des pièces jointes. Ils ne peuvent ni examiner le contenu des fichiers ni appliquer de règles de distribution sur le serveur de messagerie. Les utilisateurs peuvent lire les règles.",
         "precedence": "Un blocage l'emporte. Le premier blocage correspondant fournit le message. Une liste propre à une portée remplace toute la liste héritée.",
         "action_inform": "Informer l'expéditeur",

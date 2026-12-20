@@ -9435,7 +9435,7 @@
         "organisation": "Give some domains or groups their own settings, see what applies to a user, and keep the policy in one file",
         "org-signatures": "The signature and legal disclaimer every message carries",
         "org-templates": "Templates every user can pick, and what users may keep of their own",
-        "org-security": "Warnings about mail from and to outside the organisation, phishing reports, sign-out times and outside connections",
+        "org-security": "Warnings about mail from and to outside the organisation, data loss prevention, phishing reports, sign-out times and outside connections",
         "org-sharing": "Tags in shared mailboxes, delegates and recovering deleted items",
         "org-labels": "Labels such as Internal or Confidential that users pick when they write, and that arrive with the message",
         "org-proofreading": "Spelling and grammar checks while users write: required, off, or their choice",
@@ -9502,6 +9502,7 @@
         },
         "org-security": {
           "external": "External mail",
+          "data-protection": "Data loss prevention",
           "phishing": "Phishing reports",
           "sessions": "Sessions",
           "third-party": "Third-party traffic"
@@ -11651,7 +11652,6 @@
       "save": "Save",
       "save_note": "Users get the change within 15 minutes",
       "data_protection": {
-        "title": "Data loss prevention",
         "description": "These checks run in the Bulwark composer, quick replies and plugin forwards. Other clients and plugins sending raw mail can bypass them. They read the subject, plain text and attachment names and sizes locally. They cannot inspect file contents or enforce delivery rules on the mail server. Users can read the rules.",
         "precedence": "A block takes precedence. The first matching block supplies the message. A scoped list replaces the entire inherited list.",
         "action_inform": "Notify sender",

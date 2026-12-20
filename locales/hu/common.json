@@ -9428,7 +9428,7 @@
         "organisation": "Saját beállítások egyes tartományoknak vagy csoportoknak, mi vonatkozik egy felhasználóra, és a teljes szabályzat egy fájlban",
         "org-signatures": "Az aláírás és a jogi nyilatkozat, amely minden üzenetben szerepel",
         "org-templates": "Sablonok, amelyeket minden felhasználó választhat, és amit a felhasználók a sajátjukból megtarthatnak",
-        "org-security": "Figyelmeztetések a szervezeten kívülről érkező és oda küldött levelekhez, adathalászat-jelentések, kijelentkezési idők és külső kapcsolatok",
+        "org-security": "Figyelmeztetések a szervezeten kívülről érkező és oda küldött levelekhez, adatvesztés-megelőzés, adathalászat-jelentések, kijelentkezési idők és külső kapcsolatok",
         "org-sharing": "Címkék a megosztott postafiókokban, meghatalmazottak és a törölt elemek visszaállítása",
         "org-labels": "Besorolások, például Belső vagy Bizalmas, amelyeket a felhasználók íráskor választanak, és amelyek az üzenettel együtt érkeznek",
         "org-proofreading": "Helyesírás- és nyelvtan-ellenőrzés íráskor: kötelező, kikapcsolt vagy a felhasználóra bízott",
@@ -9495,6 +9495,7 @@
         },
         "org-security": {
           "external": "Külső levelek",
+          "data-protection": "Adatvesztés-megelőzés",
           "phishing": "Adathalászat-jelentések",
           "sessions": "Munkamenetek",
           "third-party": "Külső szolgáltatások forgalma"
@@ -11644,7 +11645,6 @@
       "save": "Mentés",
       "save_note": "A felhasználók 15 percen belül megkapják a módosítást",
       "data_protection": {
-        "title": "Adatvesztés-megelőzés",
         "description": "Ezek az ellenőrzések a Bulwark szerkesztőjében, a gyors válaszokban és a bővítmények általi továbbításokban futnak. Más kliensek és nyers leveleket küldő bővítmények megkerülhetik őket. Helyben olvassák a tárgyat, az egyszerű szöveget, valamint a mellékletek nevét és méretét. Nem tudják vizsgálni a fájlok tartalmát, és nem tudnak kézbesítési szabályokat érvényesíteni a levelezőkiszolgálón. A felhasználók elolvashatják a szabályokat.",
         "precedence": "A tiltás élvez elsőbbséget. Az üzenetet az első illeszkedő tiltás adja. Egy hatókör saját listája a teljes örökölt listát felváltja.",
         "action_inform": "Feladó értesítése",

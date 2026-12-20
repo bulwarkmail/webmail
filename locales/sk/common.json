@@ -9431,7 +9431,7 @@
         "organisation": "Vlastné nastavenia pre vybrané domény alebo skupiny, prehľad toho, čo platí pre používateľa, a celá politika v jednom súbore",
         "org-signatures": "Podpis a právne upozornenie, ktoré obsahuje každá správa",
         "org-templates": "Šablóny, ktoré si môže vybrať každý používateľ, a čo si používatelia môžu ponechať vlastné",
-        "org-security": "Upozornenia na poštu zvonka a mimo organizácie, hlásenia phishingu, časy odhlásenia a pripojenia navonok",
+        "org-security": "Upozornenia na poštu zvonka a mimo organizácie, prevencia straty údajov, hlásenia phishingu, časy odhlásenia a pripojenia navonok",
         "org-sharing": "Štítky v zdieľaných schránkach, zástupcovia a obnovenie odstránených položiek",
         "org-labels": "Označenia ako Interné alebo Dôverné, ktoré používatelia vyberajú pri písaní a ktoré prídu spolu so správou",
         "org-proofreading": "Kontrola pravopisu a gramatiky počas písania: povinná, vypnutá alebo podľa voľby používateľa",
@@ -9498,6 +9498,7 @@
         },
         "org-security": {
           "external": "Externá pošta",
+          "data-protection": "Prevencia straty údajov",
           "phishing": "Hlásenia phishingu",
           "sessions": "Relácie",
           "third-party": "Prenos k tretím stranám"
@@ -11647,7 +11648,6 @@
       "save": "Uložiť",
       "save_note": "Používatelia dostanú zmenu do 15 minút",
       "data_protection": {
-        "title": "Prevencia straty údajov",
         "description": "Tieto kontroly bežia v editore Bulwark, v rýchlych odpovediach a pri preposielaní doplnkami. Iní klienti a doplnky, ktoré odosielajú nespracovanú poštu, ich môžu obísť. Lokálne čítajú predmet, čistý text a názvy a veľkosti príloh. Nemôžu kontrolovať obsah súborov ani vynucovať pravidlá doručovania na poštovom serveri. Používatelia si pravidlá môžu prečítať.",
         "precedence": "Blokovanie má prednosť. Správu poskytne prvé zodpovedajúce blokovanie. Zoznam pre určitý rozsah nahradí celý zdedený zoznam.",
         "action_inform": "Upozorniť odosielateľa",

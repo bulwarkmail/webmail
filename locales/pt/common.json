@@ -9435,7 +9435,7 @@
         "organisation": "Dê configurações próprias a alguns domínios ou grupos, veja o que vale para um usuário e mantenha a política em um só arquivo",
         "org-signatures": "A assinatura e o aviso legal que acompanham cada mensagem",
         "org-templates": "Modelos que todos os usuários podem escolher e o que os usuários podem manter como seus",
-        "org-security": "Alertas sobre e-mails de e para fora da organização, denúncias de phishing, tempos de saída e conexões externas",
+        "org-security": "Alertas sobre e-mails de e para fora da organização, prevenção contra perda de dados, denúncias de phishing, tempos de saída e conexões externas",
         "org-sharing": "Etiquetas em caixas compartilhadas, delegados e recuperação de itens excluídos",
         "org-labels": "Rótulos como Interno ou Confidencial que os usuários escolhem ao escrever e que chegam com a mensagem",
         "org-proofreading": "Verificação de ortografia e gramática durante a escrita: obrigatória, desativada ou à escolha do usuário",
@@ -9502,6 +9502,7 @@
         },
         "org-security": {
           "external": "E-mail externo",
+          "data-protection": "Prevenção contra perda de dados",
           "phishing": "Denúncias de phishing",
           "sessions": "Sessões",
           "third-party": "Tráfego de terceiros"
@@ -11651,7 +11652,6 @@
       "save": "Salvar",
       "save_note": "Os usuários recebem a alteração em até 15 minutos",
       "data_protection": {
-        "title": "Prevenção contra perda de dados",
         "description": "Estas verificações são executadas no editor do Bulwark, nas respostas rápidas e nos encaminhamentos de plugins. Outros clientes e plugins que enviam mensagens brutas podem ignorá-las. Elas leem localmente o assunto, o texto simples e o nome e o tamanho dos anexos. Não conseguem inspecionar o conteúdo dos arquivos nem aplicar regras de entrega no servidor de e-mail. Os usuários podem ler as regras.",
         "precedence": "Um bloqueio tem prioridade. O primeiro bloqueio correspondente fornece a mensagem. Uma lista para um escopo substitui toda a lista herdada.",
         "action_inform": "Avisar o remetente",

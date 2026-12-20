@@ -9431,7 +9431,7 @@
         "organisation": "Piešķiriet dažiem domēniem vai grupām savus iestatījumus, skatiet, kas attiecas uz lietotāju, un glabājiet politiku vienā failā",
         "org-signatures": "Paraksts un juridiskā atruna, kas ir katrā ziņojumā",
         "org-templates": "Veidnes, ko var izvēlēties ikviens lietotājs, un kas lietotājiem drīkst būt pašiem savs",
-        "org-security": "Brīdinājumi par pastu no organizācijas ārpuses un uz to, ziņojumi par pikšķerēšanu, atteikšanās laiki un ārējie savienojumi",
+        "org-security": "Brīdinājumi par pastu no organizācijas ārpuses un uz to, datu noplūdes novēršana, ziņojumi par pikšķerēšanu, atteikšanās laiki un ārējie savienojumi",
         "org-sharing": "Tagi kopīgotās pastkastēs, pilnvarotie un dzēsto vienumu atjaunošana",
         "org-labels": "Klasifikācijas, piemēram, Iekšēji vai Konfidenciāli, ko lietotāji izvēlas rakstot un kas pienāk kopā ar ziņojumu",
         "org-proofreading": "Pareizrakstības un gramatikas pārbaude rakstīšanas laikā: obligāta, izslēgta vai pēc lietotāja izvēles",
@@ -9498,6 +9498,7 @@
         },
         "org-security": {
           "external": "Ārējais pasts",
+          "data-protection": "Datu noplūdes novēršana",
           "phishing": "Ziņojumi par pikšķerēšanu",
           "sessions": "Sesijas",
           "third-party": "Trešo pušu datplūsma"
@@ -11647,7 +11648,6 @@
       "save": "Saglabāt",
       "save_note": "Lietotāji saņems izmaiņas 15 minūšu laikā",
       "data_protection": {
-        "title": "Datu noplūdes novēršana",
         "description": "Šīs pārbaudes darbojas Bulwark redaktorā, ātrajās atbildēs un spraudņu pārsūtījumos. Citi klienti un spraudņi, kas sūta neapstrādātu pastu, tās var apiet. Tās lokāli nolasa tēmu, vienkāršo tekstu un pielikumu nosaukumus un izmērus. Tās nevar pārbaudīt failu saturu vai ieviest piegādes noteikumus pasta serverī. Lietotāji var lasīt noteikumus.",
         "precedence": "Bloķēšanai ir prioritāte. Ziņojumu sniedz pirmā atbilstošā bloķēšana. Darbības jomas saraksts aizstāj visu mantoto sarakstu.",
         "action_inform": "Informēt sūtītāju",

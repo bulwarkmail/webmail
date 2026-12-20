@@ -41,11 +41,14 @@ it('simulates a draft locally without sending the sample or saving the policy', 
 });
 
 it('takes its text from the catalog, so other languages can translate it', async () => {
-  // Every string of this section marked, so English left in the component shows.
+  // Every string of this section marked, and its name in the admin
+  // navigation, so English left in the component shows.
   const marked = Object.fromEntries(
     Object.entries(en.admin.org.data_protection).map(([key, value]) => [key, `[${value}]`]),
   );
-  const messages = { ...en, admin: { ...en.admin, org: { ...en.admin.org, data_protection: marked } } } as typeof en;
+  const security = { ...en.admin.nav.sections['org-security'], 'data-protection': `[${en.admin.nav.sections['org-security']['data-protection']}]` };
+  const nav = { ...en.admin.nav, sections: { ...en.admin.nav.sections, 'org-security': security } };
+  const messages = { ...en, admin: { ...en.admin, nav, org: { ...en.admin.org, data_protection: marked } } } as typeof en;
   renderSection(messages);
   expect(await screen.findByText('[Data loss prevention]')).toBeInTheDocument();
   fireEvent.click(screen.getByText('[Add a rule]'));

@@ -64,6 +64,19 @@ describe('admin page URLs', () => {
     for (const id of pageIds) expect(navIds).toContain(id);
   });
 
+  it('lists every section of the organisation pages, so the admin search finds it', () => {
+    const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
+    for (const page of ADMIN_PAGES.filter((p) => p.id.startsWith('org-'))) {
+      const source = read(`app/(main)/admin/_pages/${page.id}.tsx`);
+      const sections = [...source.matchAll(/from '@\/components\/admin\/org\/sections\/([^']+)'/g)]
+        .map((m) => read(`components/admin/org/sections/${m[1]}.tsx`));
+      const pageIds = [source, ...sections].flatMap((s) => [...s.matchAll(/<SettingsSection\s+id="([^"]+)"/g)].map((m) => m[1]));
+      expect(pageIds.length, page.id).toBeGreaterThan(0);
+      const navIds = page.sections.map((s) => s.id);
+      for (const id of pageIds) expect(navIds, page.id).toContain(id);
+    }
+  });
+
   it('registers every page once, with the detail flag only where a detail page exists', () => {
     expect(ADMIN_PAGES.map((p) => p.id)).toEqual([...ADMIN_PAGE_IDS]);
     expect(ADMIN_PAGES.filter((p) => p.hasDetail).map((p) => p.id)).toEqual(['plugins', 'themes', 'marketplace']);

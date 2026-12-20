@@ -9429,7 +9429,7 @@
         "organisation": "Gi enkelte domener eller grupper egne innstillinger, se hva som gjelder for en bruker, og hold retningslinjene i én fil",
         "org-signatures": "Signaturen og ansvarsfraskrivelsen som følger med hver melding",
         "org-templates": "Maler alle brukere kan velge, og hva brukerne kan beholde av egne maler",
-        "org-security": "Advarsler om e-post til og fra utenfor organisasjonen, rapporter om nettfisking, tid før utlogging og eksterne tilkoblinger",
+        "org-security": "Advarsler om e-post til og fra utenfor organisasjonen, forebygging av datatap, rapporter om nettfisking, tid før utlogging og eksterne tilkoblinger",
         "org-sharing": "Etiketter i delte postkasser, stedfortredere og gjenoppretting av slettede elementer",
         "org-labels": "Merker som Intern eller Konfidensiell som brukerne velger når de skriver, og som følger med meldingen",
         "org-proofreading": "Stave- og grammatikkontroll mens brukerne skriver: påkrevd, av eller valgfritt",
@@ -9496,6 +9496,7 @@
         },
         "org-security": {
           "external": "Ekstern e-post",
+          "data-protection": "Forebygging av datatap",
           "phishing": "Rapporter om nettfisking",
           "sessions": "Økter",
           "third-party": "Tredjepartstrafikk"
@@ -11645,7 +11646,6 @@
       "save": "Lagre",
       "save_note": "Brukerne får endringen innen 15 minutter",
       "data_protection": {
-        "title": "Forebygging av datatap",
         "description": "Disse kontrollene kjører i Bulwarks redigeringsprogram, i hurtigsvar og ved videresending fra utvidelser. Andre klienter og utvidelser som sender rå e-post, kan omgå dem. De leser emnet, ren tekst og navn og størrelse på vedlegg lokalt. De kan ikke undersøke innholdet i filer eller håndheve leveringsregler på e-postserveren. Brukerne kan lese reglene.",
         "precedence": "En blokkering har forrang. Den første blokkeringen som passer, gir meldingen. En liste for et område erstatter hele den arvede listen.",
         "action_inform": "Informer avsenderen",

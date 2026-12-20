@@ -9436,7 +9436,7 @@
         "organisation": "Nekaterim domenam ali skupinam dajte lastne nastavitve, preverite, kaj velja za uporabnika, in hranite pravilnik v eni datoteki",
         "org-signatures": "Podpis in pravno obvestilo, ki ju nosi vsako sporočilo",
         "org-templates": "Predloge, ki jih lahko izbere vsak uporabnik, in kaj lahko uporabniki obdržijo svojega",
-        "org-security": "Opozorila o pošti od zunaj in navzven, prijave lažnega predstavljanja, časi odjave in zunanje povezave",
+        "org-security": "Opozorila o pošti od zunaj in navzven, preprečevanje izgube podatkov, prijave lažnega predstavljanja, časi odjave in zunanje povezave",
         "org-sharing": "Oznake v skupnih poštnih predalih, pooblaščenci in obnova izbrisanih elementov",
         "org-labels": "Oznake, kot sta Interno ali Zaupno, ki jih uporabniki izberejo pri pisanju in ki prispejo s sporočilom",
         "org-proofreading": "Preverjanje črkovanja in slovnice med pisanjem: obvezno, izklopljeno ali po izbiri uporabnika",
@@ -9503,6 +9503,7 @@
         },
         "org-security": {
           "external": "Zunanja pošta",
+          "data-protection": "Preprečevanje izgube podatkov",
           "phishing": "Prijave lažnega predstavljanja",
           "sessions": "Seje",
           "third-party": "Promet tretjih oseb"
@@ -11652,7 +11653,6 @@
       "save": "Shrani",
       "save_note": "Uporabniki dobijo spremembo v 15 minutah",
       "data_protection": {
-        "title": "Preprečevanje izgube podatkov",
         "description": "Ta preverjanja tečejo v urejevalniku Bulwark, v hitrih odgovorih in pri posredovanju prek vtičnikov. Drugi odjemalci in vtičniki, ki pošiljajo neobdelano pošto, se jim lahko izognejo. Lokalno berejo zadevo, navadno besedilo ter imena in velikosti prilog. Ne morejo pregledati vsebine datotek ali uveljaviti pravil dostave na poštnem strežniku. Uporabniki lahko pravila preberejo.",
         "precedence": "Blokada ima prednost. Sporočilo da prva ustrezna blokada. Seznam za posamezen obseg nadomesti celoten podedovani seznam.",
         "action_inform": "Obvesti pošiljatelja",

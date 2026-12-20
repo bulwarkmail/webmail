@@ -9432,7 +9432,7 @@
         "organisation": "Osobne ustawienia dla wybranych domen lub grup, podgląd tego, co obowiązuje użytkownika, i cała polityka w jednym pliku",
         "org-signatures": "Podpis i zastrzeżenie prawne dołączane do każdej wiadomości",
         "org-templates": "Szablony dostępne dla każdego użytkownika i to, jakie własne szablony mogą zachować użytkownicy",
-        "org-security": "Ostrzeżenia o poczcie spoza organizacji i wysyłanej poza nią, zgłoszenia phishingu, czasy wylogowania i połączenia zewnętrzne",
+        "org-security": "Ostrzeżenia o poczcie spoza organizacji i wysyłanej poza nią, zapobieganie utracie danych, zgłoszenia phishingu, czasy wylogowania i połączenia zewnętrzne",
         "org-sharing": "Etykiety we wspólnych skrzynkach, pełnomocnicy i odzyskiwanie usuniętych elementów",
         "org-labels": "Etykiety takie jak Wewnętrzne lub Poufne, które użytkownicy wybierają podczas pisania i które trafiają do odbiorcy razem z wiadomością",
         "org-proofreading": "Sprawdzanie pisowni i gramatyki podczas pisania: obowiązkowe, wyłączone lub do wyboru",
@@ -9499,6 +9499,7 @@
         },
         "org-security": {
           "external": "Poczta zewnętrzna",
+          "data-protection": "Zapobieganie utracie danych",
           "phishing": "Zgłoszenia phishingu",
           "sessions": "Sesje",
           "third-party": "Ruch do podmiotów trzecich"
@@ -11648,7 +11649,6 @@
       "save": "Zapisz",
       "save_note": "Użytkownicy otrzymają zmianę w ciągu 15 minut",
       "data_protection": {
-        "title": "Zapobieganie utracie danych",
         "description": "Te kontrole działają w edytorze Bulwark, w szybkich odpowiedziach i przy przekazywaniu wiadomości przez wtyczki. Inne klienty i wtyczki wysyłające surowe wiadomości mogą je ominąć. Odczytują lokalnie temat, zwykły tekst oraz nazwy i rozmiary załączników. Nie mogą sprawdzać zawartości plików ani egzekwować reguł doręczania na serwerze poczty. Użytkownicy mogą czytać reguły.",
         "precedence": "Blokada ma pierwszeństwo. Komunikat pochodzi z pierwszej pasującej blokady. Lista dla danego zakresu zastępuje całą odziedziczoną listę.",
         "action_inform": "Powiadom nadawcę",

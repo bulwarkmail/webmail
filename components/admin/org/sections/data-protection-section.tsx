@@ -9,6 +9,7 @@ import { InheritNote } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { parseDomainList } from '@/lib/admin/organisation-policy';
 import { detectors, evaluateProtection, parseRules, type Detector, type ProtectionRule } from '@/lib/org/data-protection';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 /** Catalog keys of what each action does, as the rule list and the Action field name it. */
 const ACTION_KEYS = { inform: 'action_inform', confirm: 'action_confirm', block: 'action_block' } as const satisfies Record<ProtectionRule['action'], string>;
@@ -21,6 +22,7 @@ const field = inputClass + ' block w-full min-w-0';
 
 export function DataProtectionSection({ draft }: { draft: OrgPolicyDraft }) {
   const t = useTranslations('admin.org.data_protection');
+  const nav = useAdminNavText();
   const actionName = (action: ProtectionRule['action']) => t(ACTION_KEYS[action]);
   const detectorName = (detector: Detector) => t(DETECTOR_KEYS[detector]);
   const { value: rules, own, everyone } = draft.orgValue('dataProtection', 'rules');
@@ -40,7 +42,7 @@ export function DataProtectionSection({ draft }: { draft: OrgPolicyDraft }) {
   });
   const labelOptions = <><option value="">{t('any_classification')}</option>{labels.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</>;
   return (
-    <SettingsSection id="data-protection" title={t('title')} description={t('description')}>
+    <SettingsSection id="data-protection" title={nav.section('org-security', 'data-protection')} description={t('description')}>
       <InheritNote draft={draft} own={own} everyone={String(everyone.length)} onReset={() => draft.clearOrgValue('dataProtection', 'rules')} />
       <p className="text-sm text-muted-foreground">{t('precedence')}</p>
       <ol className="divide-y">

@@ -9432,7 +9432,7 @@
         "organisation": "Setări proprii pentru anumite domenii sau grupuri, ce se aplică unui utilizator și politica într-un singur fișier",
         "org-signatures": "Semnătura și declinarea de responsabilitate pe care le poartă fiecare mesaj",
         "org-templates": "Șabloane pe care le poate alege orice utilizator și ce șabloane proprii pot păstra utilizatorii",
-        "org-security": "Avertismente pentru e-mailurile din și către afara organizației, raportări de phishing, timpi de deconectare și conexiuni externe",
+        "org-security": "Avertismente pentru e-mailurile din și către afara organizației, prevenirea pierderii de date, raportări de phishing, timpi de deconectare și conexiuni externe",
         "org-sharing": "Etichete în căsuțele partajate, delegați și recuperarea elementelor șterse",
         "org-labels": "Etichete precum Intern sau Confidențial, pe care utilizatorii le aleg când scriu și care ajung odată cu mesajul",
         "org-proofreading": "Verificarea ortografiei și gramaticii în timpul scrierii: obligatorie, dezactivată sau la alegerea utilizatorului",
@@ -9499,6 +9499,7 @@
         },
         "org-security": {
           "external": "E-mailuri externe",
+          "data-protection": "Prevenirea pierderii de date",
           "phishing": "Raportări de phishing",
           "sessions": "Sesiuni",
           "third-party": "Trafic către terți"
@@ -11648,7 +11649,6 @@
       "save": "Salvare",
       "save_note": "Utilizatorii primesc modificarea în cel mult 15 minute",
       "data_protection": {
-        "title": "Prevenirea pierderii de date",
         "description": "Aceste verificări rulează în editorul Bulwark, în răspunsurile rapide și în redirecționările făcute de pluginuri. Alți clienți și pluginuri care trimit mesaje brute le pot ocoli. Ele citesc local subiectul, textul simplu și numele și dimensiunea atașamentelor. Nu pot examina conținutul fișierelor și nu pot impune reguli de livrare pe serverul de e-mail. Utilizatorii pot citi regulile.",
         "precedence": "O blocare are prioritate. Prima blocare potrivită furnizează mesajul. O listă pentru un domeniu de aplicare înlocuiește întreaga listă moștenită.",
         "action_inform": "Anunță expeditorul",

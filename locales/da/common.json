@@ -9429,7 +9429,7 @@
         "organisation": "Giv nogle domæner eller grupper deres egne indstillinger, se hvad der gælder for en bruger, og hold politikken i én fil",
         "org-signatures": "Den signatur og ansvarsfraskrivelse, som hver besked har med",
         "org-templates": "Skabeloner, som alle brugere kan vælge, og hvad brugerne selv må beholde",
-        "org-security": "Advarsler om mail til og fra modtagere uden for organisationen, phishingrapporter, logudtider og forbindelser udadtil",
+        "org-security": "Advarsler om mail til og fra modtagere uden for organisationen, forebyggelse af datatab, phishingrapporter, logudtider og forbindelser udadtil",
         "org-sharing": "Tags i delte postkasser, stedfortrædere og gendannelse af slettede elementer",
         "org-labels": "Mærkater som Intern eller Fortrolig, som brugerne vælger, når de skriver, og som følger med beskeden",
         "org-proofreading": "Stave- og grammatikkontrol, mens brugerne skriver: påkrævet, slået fra eller efter eget valg",
@@ -9496,6 +9496,7 @@
         },
         "org-security": {
           "external": "Ekstern mail",
+          "data-protection": "Forebyggelse af datatab",
           "phishing": "Phishingrapporter",
           "sessions": "Sessioner",
           "third-party": "Trafik til tredjeparter"
@@ -11645,7 +11646,6 @@
       "save": "Gem",
       "save_note": "Brugerne får ændringen inden for 15 minutter",
       "data_protection": {
-        "title": "Forebyggelse af datatab",
         "description": "Disse kontroller kører i Bulwarks editor, i hurtige svar og ved videresendelser fra plugins. Andre klienter og plugins, der sender rå mail, kan omgå dem. De læser emnet, ren tekst og navne og størrelser på vedhæftede filer lokalt. De kan ikke undersøge indholdet af filer eller håndhæve leveringsregler på mailserveren. Brugerne kan læse reglerne.",
         "precedence": "En blokering har forrang. Den første blokering, der passer, leverer beskeden. En liste for et område erstatter hele den nedarvede liste.",
         "action_inform": "Informer afsenderen",

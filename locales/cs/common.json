@@ -9432,7 +9432,7 @@
         "organisation": "Vlastní nastavení pro vybrané domény nebo skupiny, přehled toho, co platí pro uživatele, a zásady v jednom souboru",
         "org-signatures": "Podpis a právní upozornění, které nese každá zpráva",
         "org-templates": "Šablony, které si může vybrat každý uživatel, a co si uživatelé smějí ponechat vlastního",
-        "org-security": "Varování u pošty z organizace ven a zvenčí, hlášení phishingu, doby odhlášení a připojení mimo organizaci",
+        "org-security": "Varování u pošty z organizace ven a zvenčí, prevence ztráty dat, hlášení phishingu, doby odhlášení a připojení mimo organizaci",
         "org-sharing": "Štítky ve sdílených schránkách, zástupci a obnova smazaných položek",
         "org-labels": "Označení jako Interní nebo Důvěrné, která uživatelé vybírají při psaní a která dorazí se zprávou",
         "org-proofreading": "Kontrola pravopisu a gramatiky při psaní: povinná, vypnutá nebo podle volby uživatele",
@@ -9499,6 +9499,7 @@
         },
         "org-security": {
           "external": "Externí pošta",
+          "data-protection": "Prevence ztráty dat",
           "phishing": "Hlášení phishingu",
           "sessions": "Relace",
           "third-party": "Provoz třetích stran"
@@ -11648,7 +11649,6 @@
       "save": "Uložit",
       "save_note": "Uživatelé změnu dostanou do 15 minut",
       "data_protection": {
-        "title": "Prevence ztráty dat",
         "description": "Tyto kontroly běží v editoru Bulwark, v rychlých odpovědích a při přeposílání doplňky. Jiní klienti a doplňky, které odesílají nezpracovanou poštu, je mohou obejít. Místně čtou předmět, prostý text a názvy a velikosti příloh. Nemohou kontrolovat obsah souborů ani vynucovat pravidla doručování na poštovním serveru. Uživatelé si pravidla mohou přečíst.",
         "precedence": "Blokování má přednost. Zprávu poskytne první odpovídající blokování. Seznam pro určitý rozsah nahradí celý zděděný seznam.",
         "action_inform": "Upozornit odesílatele",

@@ -9429,7 +9429,7 @@
         "organisation": "Anna mõnele domeenile või grupile oma seaded, vaata, mis kasutajale kehtib, ja hoia poliitikat ühes failis",
         "org-signatures": "Allkiri ja õiguslik lahtiütlus, mis on igal kirjal",
         "org-templates": "Mallid, mida iga kasutaja saab valida, ja mida kasutajad tohivad endale hoida",
-        "org-security": "Hoiatused organisatsiooniväliste saatjate ja adressaatidega kirjade kohta, õngitsusteated, väljalogimise ajad ja välisühendused",
+        "org-security": "Hoiatused organisatsiooniväliste saatjate ja adressaatidega kirjade kohta, andmelekke vältimine, õngitsusteated, väljalogimise ajad ja välisühendused",
         "org-sharing": "Sildid jagatud postkastides, asendajad ja kustutatud üksuste taastamine",
         "org-labels": "Märgised nagu Sisemine või Konfidentsiaalne, mille kasutajad kirjutades valivad ja mis jõuavad kirjaga kohale",
         "org-proofreading": "Õigekirja- ja grammatikakontroll kirjutamise ajal: kohustuslik, väljas või kasutaja valikul",
@@ -9496,6 +9496,7 @@
         },
         "org-security": {
           "external": "Väline post",
+          "data-protection": "Andmelekke vältimine",
           "phishing": "Õngitsusteated",
           "sessions": "Seansid",
           "third-party": "Kolmandate osapoolte liiklus"
@@ -11645,7 +11646,6 @@
       "save": "Salvesta",
       "save_note": "Kasutajad saavad muudatuse 15 minuti jooksul",
       "data_protection": {
-        "title": "Andmelekke vältimine",
         "description": "Need kontrollid töötavad Bulwarki koostajas, kiirvastustes ja pistikprogrammide edastustes. Teised kliendid ja toorkirju saatvad pistikprogrammid saavad neist mööda minna. Need loevad kohalikult teemat, lihtteksti ning manuste nimesid ja suurusi. Need ei saa kontrollida failide sisu ega jõustada meiliserveris kohaletoimetamise reegleid. Kasutajad saavad reegleid lugeda.",
         "precedence": "Blokeering on eelistatud. Teate annab esimene sobiv blokeering. Ulatuse oma loend asendab kogu päritud loendi.",
         "action_inform": "Teavita saatjat",

@@ -9430,7 +9430,7 @@
         "organisation": "Gi einskilde domene eller grupper eigne innstillingar, sjå kva som gjeld for ein brukar, og hald retningslinjene i éi fil",
         "org-signatures": "Signaturen og ansvarsfråskrivinga som følgjer med kvar melding",
         "org-templates": "Malar alle brukarar kan velje, og kva brukarane kan halde på av eigne malar",
-        "org-security": "Åtvaringar om e-post til og frå utanfor organisasjonen, phishing-rapportar, tid før utlogging og eksterne tilkoplingar",
+        "org-security": "Åtvaringar om e-post til og frå utanfor organisasjonen, førebygging av datatap, phishing-rapportar, tid før utlogging og eksterne tilkoplingar",
         "org-sharing": "Etikettar i delte postkassar, stadfortredarar og gjenoppretting av sletta element",
         "org-labels": "Merkelappar som Intern eller Konfidensiell som brukarane vel når dei skriv, og som følgjer med meldinga",
         "org-proofreading": "Stave- og grammatikkontroll medan brukarane skriv: påkravd, av eller valfritt",
@@ -9497,6 +9497,7 @@
         },
         "org-security": {
           "external": "Ekstern e-post",
+          "data-protection": "Førebygging av datatap",
           "phishing": "Phishing-rapportar",
           "sessions": "Økter",
           "third-party": "Tredjepartstrafikk"
@@ -11646,7 +11647,6 @@
       "save": "Lagre",
       "save_note": "Brukarane får endringa innan 15 minutt",
       "data_protection": {
-        "title": "Førebygging av datatap",
         "description": "Desse kontrollane køyrer i redigeringsprogrammet til Bulwark, i snøggsvar og ved vidaresending frå utvidingar. Andre klientar og utvidingar som sender rå e-post, kan gå utanom dei. Dei les emnet, rein tekst og namn og storleik på vedlegg lokalt. Dei kan ikkje undersøkje innhaldet i filer eller handheve leveringsreglar på e-posttenaren. Brukarane kan lese reglane.",
         "precedence": "Ei blokkering har forrang. Den første blokkeringa som passar, gjev meldinga. Ei liste for eit område erstattar heile den arva lista.",
         "action_inform": "Informer avsendaren",
