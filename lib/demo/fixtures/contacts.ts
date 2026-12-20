@@ -3,7 +3,7 @@ import {
   type Person, portraitUri,
   NORA, NORA_PERSONAL, ALICE, BOB, PRIYA, AHMED, JAMES, MICHAEL, RACHEL, WEI, MARIA, LISA,
   SARAH, OLIVIA, JENNIFER, KENJI, SOFIA, ANNA, ELIAS, CARLOS, MARCUS, EMMA, DAVID, DANIEL,
-  TOMAS, LENA, YUSUF,
+  TOMAS, LENA, YUSUF, SUPPORT,
 } from './people';
 
 export const AB = {
@@ -66,9 +66,10 @@ export function createDemoContacts(): ContactCard[] {
   return [
     // ── Meridian Labs ──────────────────────────────────────────
     // Nora's own card: it gives her avatar a photo and her @mention a hover card.
+    // Her private address has a card of its own in Personal, with the
+    // personal account's picture.
     person('demo-contact-nora', AB.work, NORA, 'work', {
       ...meridian('Engineering', 'Engineering Lead'),
-      moreEmails: [['nora@lindqvist.example', 'private']],
       phones: phone('+49 30 555 0199', 'voice'),
       anniversaries: { a1: { kind: 'birth', date: { year: 1990, month: 6, day: 2 } } },
     }),
@@ -91,6 +92,8 @@ export function createDemoContacts(): ContactCard[] {
     person('demo-contact-wei', AB.work, WEI, 'work', { ...meridian('Data', 'Data Scientist') }),
     person('demo-contact-maria', AB.work, MARIA, 'work', { ...meridian('People Ops', 'People Partner'), phones: phone('+49 30 555 0108', 'voice') }),
     person('demo-contact-lisa', AB.work, LISA, 'work', { ...meridian('Engineering', 'Frontend Engineer') }),
+    // The Support mailbox's picture, as the sidebar's icon dialog saves it.
+    person('demo-contact-support', AB.work, SUPPORT, 'work'),
 
     // ── Work, outside the company ──────────────────────────────
     person('demo-contact-sarah', AB.work, SARAH, 'work', {
@@ -124,6 +127,7 @@ export function createDemoContacts(): ContactCard[] {
     person('demo-contact-yusuf', AB.work, YUSUF, 'work', { organizations: { o1: { name: 'Demir Retail' } }, titles: { t1: { name: 'Lead Developer', kind: 'title' } } }),
 
     // ── Personal ───────────────────────────────────────────────
+    person('demo-contact-nora-private', AB.personal, NORA_PERSONAL, 'private'),
     person('demo-contact-sofia', AB.personal, SOFIA, 'private', {
       phones: phone('+39 051 555 0111', 'voice', 'private'),
       addresses: { a1: { components: [{ kind: 'name', value: 'Via Zamboni' }, { kind: 'number', value: '18' }, { kind: 'postcode', value: '40126' }, { kind: 'locality', value: 'Bologna' }, { kind: 'country', value: 'Italy' }], contexts: { private: true } } },
@@ -238,8 +242,9 @@ export function createDemoPersonalContacts(): ContactCard[] {
       addressBookIds: { [AB.home]: true },
       ...(card.members ? { members: Object.fromEntries(Object.keys(card.members).map((id) => [homeId(id), true])) } : {}),
     }));
+  // Nora's private card comes with the Personal book; her work address keeps the work photo.
   return [
-    person('demo-home-contact-nora', AB.home, NORA_PERSONAL, 'private', { moreEmails: [[NORA.email, 'work']] }),
+    person('demo-home-contact-nora', AB.home, NORA, 'work'),
     ...copies,
   ];
 }
