@@ -21,6 +21,8 @@ import { isOfflineNow } from "@/lib/offline/state";
 import { eventTargets, preferredTarget } from "@/lib/calendar-targets";
 import { CalendarSelect } from "@/components/calendar/calendar-select";
 import { useAccountStore } from "@/stores/account-store";
+import { useUserCalendarAddresses } from "@/hooks/use-user-calendar-addresses";
+import { useEventUserEmails } from "@/hooks/use-event-user-emails";
 
 interface ICalImportModalProps {
   calendars: Calendar[];
@@ -52,6 +54,7 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
   const locale = useLocale();
   const tForm = useTranslations("calendar.form");
   const importEvents = useCalendarStore((s) => s.importEvents);
+  const userEmailsFor = useEventUserEmails(useUserCalendarAddresses(client));
   const timeFormat = useSettingsStore((s) => s.timeFormat);
 
   const [step, setStep] = useState<ImportStep>("select");
@@ -246,14 +249,17 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
     if (eventsToImport.length === 0) return;
 
     setStep("importing");
+    const target = calendars.find((c) => c.id === calendarId);
     try {
-      const count = await importEvents(client, eventsToImport, calendarId);
+      // With the user's addresses, a published event the user was not
+      // invited to (a ticket) becomes the user's own; an invitation keeps
+      // its organizer for the RSVP.
+      const count = await importEvents(client, eventsToImport, calendarId, { userEmails: userEmailsFor(target) });
       if (count === null) {
         // A plugin stopped the import and said why.
         setStep("preview");
         return;
       }
-      const target = calendars.find((c) => c.id === calendarId);
       if (target) rememberEventCalendar?.(target);
       toast.success(t("success", { count }));
       onClose();
@@ -261,7 +267,7 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
       toast.error(t("error"));
       setStep("preview");
     }
-  }, [parsedEvents, selectedIndices, importEvents, client, calendarId, calendars, rememberEventCalendar, t, onClose]);
+  }, [parsedEvents, selectedIndices, importEvents, client, calendarId, calendars, rememberEventCalendar, t, onClose, userEmailsFor]);
 
   const formatEventDate = (event: Partial<CalendarEvent>): string => {
     if (!event.start) return "";

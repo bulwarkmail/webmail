@@ -1,19 +1,17 @@
 "use client";
 
-import { calendarEmail } from '@/lib/calendar-address';
 import { useMemo } from "react";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useIdentityStore } from "@/stores/identity-store";
 import { useAccountStore } from "@/stores/account-store";
 import { usePolicyStore } from "@/stores/policy-store";
-import { useAccountPrincipalEmails } from "@/hooks/use-account-principal-emails";
+import { useUserCalendarAddresses } from "@/hooks/use-user-calendar-addresses";
 import { useEventUserEmails } from "@/hooks/use-event-user-emails";
 import { withoutUnsubscribedShares } from "@/lib/calendar-visibility";
 import { useContactNameResolver } from "@/hooks/use-contact-name-resolver";
 import { useTaskStore } from "@/stores/task-store";
 import { useContactStore } from "@/stores/contact-store";
-import { collectUserCalendarAddresses } from "@/lib/calendar-participants";
 import { usePrintListener, usePrinting } from "@/components/print/print-root";
 import { usePrintStore } from "@/stores/print-store";
 import type { useCalendarShell } from "@/components/calendar/use-calendar-shell";
@@ -65,7 +63,6 @@ export function useCalendarData() {
 
 export function useCalendarIdentity(
   { client }: ReturnType<typeof useCalendarShell>,
-  { identities }: ReturnType<typeof useCalendarData>,
 ) {
   const activeLocalAccountId = useAccountStore((s) => s.activeAccountId);
   const lastEventCalendarIds = useCalendarStore((s) => s.lastEventCalendarIds);
@@ -74,23 +71,9 @@ export function useCalendarIdentity(
   const printing = usePrinting();
   const printTarget = usePrintStore((s) => s.target);
 
-  // Aliases live on the principal, not on identities; the calendar needs them
-  // so an alias-organized event is recognised as the user's own (see isOrganizer).
-  const accountEmails = useAccountPrincipalEmails(client);
-
-  // The default ParticipantIdentity (draft-ietf-jmap-calendars §6) is the
-  // address new invitations are organised from, so it goes first: the event
-  // modal takes currentUserEmails[0] as organizer.
-  const participantIdentities = useCalendarStore((s) => s.participantIdentities);
-  const currentUserEmails = useMemo(
-    () => collectUserCalendarAddresses(
-      participantIdentities.filter(i => i.isDefault).map(i => calendarEmail(i.calendarAddress)),
-      participantIdentities.map(i => calendarEmail(i.calendarAddress)),
-      identities.map(id => id.email),
-      accountEmails,
-    ),
-    [participantIdentities, identities, accountEmails]
-  );
+  // The default ParticipantIdentity comes first: the event modal takes
+  // currentUserEmails[0] as organizer. Aliases count as the user's own.
+  const currentUserEmails = useUserCalendarAddresses(client);
   // An event of another signed-in login is answered as that login (pim-12).
   const userEmailsFor = useEventUserEmails(currentUserEmails);
   const resolveContactName = useContactNameResolver();

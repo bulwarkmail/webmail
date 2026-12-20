@@ -126,13 +126,16 @@ export interface CalendarStore {
    * plugin stopped the import. With `throwIfNoneImported`, rejects with the
    * server's first refusal (its SetError type kept) when none was. With
    * `sendSchedulingMessages`, the server sends the iTIP messages the new
-   * events call for (joining a forwarded invitation sends the REPLY).
+   * events call for (joining a forwarded invitation sends the REPLY). With
+   * `userEmails` (the import dialog), an event whose organizer is someone
+   * else and that does not invite the user is imported as the user's own,
+   * without organizer and participants.
    */
   importEvents: (
     client: IJMAPClient,
     events: Partial<CalendarEvent>[],
     calendarId: string,
-    options?: { throwIfNoneImported?: boolean; sendSchedulingMessages?: boolean },
+    options?: ImportEventsOptions,
   ) => Promise<number | null>;
   updateCalendar: (client: IJMAPClient, calendarId: string, updates: Partial<Calendar>) => Promise<void>;
   /**
@@ -205,4 +208,12 @@ export interface CalendarStore {
     deletedSubscriptionIds: unknown,
     opts: { merge: boolean; owner?: string }
   ) => void;
+}
+
+/** Options of a calendar import (CalendarState.importEvents). */
+export interface ImportEventsOptions {
+  throwIfNoneImported?: boolean;
+  sendSchedulingMessages?: boolean;
+  /** The user's calendar addresses; given, a foreign published event is imported as the user's own. */
+  userEmails?: string[];
 }

@@ -19,7 +19,7 @@ export function useCalendarPage(props: CalendarAppProps) {
   const shell = useCalendarShell(props);
   const data = useCalendarData();
   const mode = useCalendarViewMode(shell, data);
-  const identity = useCalendarIdentity(shell, data);
+  const identity = useCalendarIdentity(shell);
   const editors = useCalendarEditors(shell, data);
   const pane = useCalendarPane();
   // The redirect check runs first: it has to see a pending webcal link
