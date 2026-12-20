@@ -35,6 +35,16 @@ export function isHoverAction(entry: unknown): entry is HoverAction {
   return typeof entry === 'string' && APP_ACTIONS.has(entry);
 }
 
+/** An app action, the team buttons or a plugin button's place. */
+export function isHoverEntry(entry: unknown): entry is HoverEntry {
+  return isHoverAction(entry) || entry === TEAM_HOVER_ENTRY || (typeof entry === 'string' && PLUGIN_ENTRY_RE.test(entry));
+}
+
+/** A list written by hand (policy.json) the setting takes as it is: known entries only, at most MAX_HOVER_ENTRIES. */
+export function isHoverEntryList(value: readonly unknown[]): boolean {
+  return value.length <= MAX_HOVER_ENTRIES && value.every(isHoverEntry);
+}
+
 /** A plugin button's entry, from its key on the surface (`<plugin id>:<action id>`). */
 export function pluginHoverEntry(actionKey: string): HoverEntry {
   return `${PLUGIN_PREFIX}${actionKey}`;
@@ -48,8 +58,7 @@ export function pluginActionKey(entry: HoverEntry): string | null {
 /** An imported or synced value as entries, each once; null when it isn't a list. */
 export function hoverEntriesFrom(value: unknown): HoverEntry[] | null {
   if (!Array.isArray(value)) return null;
-  const entries = value.filter((entry): entry is HoverEntry =>
-    isHoverAction(entry) || entry === TEAM_HOVER_ENTRY || (typeof entry === 'string' && PLUGIN_ENTRY_RE.test(entry)));
+  const entries = value.filter(isHoverEntry);
   return [...new Set(entries)].slice(0, MAX_HOVER_ENTRIES);
 }
 
