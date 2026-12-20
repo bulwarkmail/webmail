@@ -25,8 +25,10 @@ interface HoverButton {
  * turned on above, the team mailbox buttons where a signed-in login has a
  * team mailbox, and every plugin's button, moved by dragging a row or with
  * its arrows. A button not listed here (a plugin turned off) keeps its place.
+ * An admin's lock on the hover actions leaves the order readable but out of
+ * reach, as a SettingItem does with its control.
  */
-export function HoverActionOrder({ archiveActionEnabled }: { archiveActionEnabled: boolean }) {
+export function HoverActionOrder({ archiveActionEnabled, locked = false }: { archiveActionEnabled: boolean; locked?: boolean }) {
   const t = useTranslations('settings.email_behavior');
   const stored = useSettingsStore((s) => s.hoverActions);
   const updateSetting = useSettingsStore((s) => s.updateSetting);
@@ -58,7 +60,7 @@ export function HoverActionOrder({ archiveActionEnabled }: { archiveActionEnable
       {plugins.length > ROW_HOVER_PLUGIN_MAX && (
         <p className="text-xs text-muted-foreground mt-1">{t('hover_actions.order_plugin_limit', { count: ROW_HOVER_PLUGIN_MAX })}</p>
       )}
-      <ol className="mt-2 flex flex-col">
+      <ol className={cn('mt-2 flex flex-col', locked && 'opacity-60')} inert={locked || undefined}>
         {shown.map((entry, index) => {
           const button = buttons.get(entry);
           if (!button) return null;

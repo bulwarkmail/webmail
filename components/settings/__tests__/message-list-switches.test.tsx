@@ -241,6 +241,34 @@ describe('quick hover actions', () => {
       expect(screen.queryByTestId('hover-action-order')).toBeNull();
     });
 
+    it('locks the actions and their order when locked by policy, and leaves both out when hidden (#2136)', () => {
+      const policy = usePolicyStore.getState();
+      const restrict = (hoverActions: { locked?: boolean; hidden?: boolean }) =>
+        usePolicyStore.setState((state) => ({
+          policy: { ...state.policy, restrictions: { ...state.policy.restrictions, hoverActions } },
+        }));
+      useSettingsStore.setState({ hoverActions: ['delete', 'star'] } as never);
+      try {
+        restrict({ locked: true });
+        const { unmount } = render(<MessageListSettings />);
+        const order = screen.getByTestId('hover-action-order');
+        expect(order.closest('[data-search-label]')!.querySelector('[data-org-locked]')).not.toBeNull();
+        expect(screen.getByRole('button', { name: 'hover_actions.delete' }).closest('[inert]')).not.toBeNull();
+        expect(within(order).getAllByTestId('move-down')[0].closest('[inert]')).not.toBeNull();
+        // The lock stays on its own setting: the display mode row is free.
+        expect(screen.getByText('hover_actions.mode_label').closest('[data-search-label]')!.querySelector('[inert]')).toBeNull();
+        unmount();
+
+        restrict({ hidden: true });
+        render(<MessageListSettings />);
+        expect(screen.queryByRole('button', { name: 'hover_actions.delete' })).toBeNull();
+        expect(screen.queryByTestId('hover-action-order')).toBeNull();
+        expect(screen.getByText('hover_actions.mode_label')).toBeInTheDocument();
+      } finally {
+        usePolicyStore.setState(policy, true);
+      }
+    });
+
     it('lists the team buttons while a signed-in login has a team mailbox, also one not active (#2136)', () => {
       // The active login has none. Another one has, and its folders browsed
       // from here show their rows with the active login's settings.

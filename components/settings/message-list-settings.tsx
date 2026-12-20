@@ -13,6 +13,7 @@ import { cn } from '@/lib/cn';
 import { SettingsSection, SettingItem, Select, ToggleSwitch, RadioGroup } from './settings-section';
 import { HoverActionOrder } from './hover-action-order';
 import { MessageListOrderSettings } from './message-list-order-settings';
+import { OrgLockedNote } from './org-locked-note';
 import { PrivacyLinkRow } from './privacy-settings';
 import { AlertTriangle, Check, Loader2, Archive } from '@/components/icons';
 import { usePolicyStore } from '@/stores/policy-store';
@@ -35,6 +36,7 @@ export function MessageListSettings() {
   const [reorganizeResult, setReorganizeResult] = useState<string | null>(null);
   const { isSettingLocked, isSettingHidden, isFeatureEnabled } = usePolicyStore();
   const archiveActionEnabled = isFeatureEnabled('archiveActionEnabled');
+  const hoverActionsLocked = isSettingLocked('hoverActions');
   // Swipes exist on touch screens only; a mouse user never sees these rows.
   const touchDevice = useMediaQuery('(pointer: coarse)');
   // With the Archive action off, a stored 'archive' swipe does nothing (the row
@@ -274,13 +276,15 @@ export function MessageListSettings() {
 
       {(isFeatureEnabled('hoverActionsConfigEnabled') || touchDevice) && (
       <SettingsSection id="actions" title={tPage('sections.actions')}>
-        {isFeatureEnabled('hoverActionsConfigEnabled') && (
+        {isFeatureEnabled('hoverActionsConfigEnabled') && !isSettingHidden('hoverActions') && (
         <div data-search-label={t('hover_actions.label')} className="py-3 border-b border-border last:border-0 space-y-3">
           <div>
             <label className="text-sm font-medium text-foreground">{t('hover_actions.label')}</label>
             <p className="text-xs text-muted-foreground mt-1">{t('hover_actions.description')}</p>
+            {hoverActionsLocked && <OrgLockedNote className="mt-1" />}
           </div>
-          <div className="flex flex-wrap gap-2">
+          {/* As in a SettingItem: the admin's choice stays readable, inert keeps mouse and keyboard off it. */}
+          <div className={cn('flex flex-wrap gap-2', hoverActionsLocked && 'opacity-60')} inert={hoverActionsLocked || undefined}>
             {ALL_HOVER_ACTIONS.filter((action) => archiveActionEnabled || action.id !== 'archive').map((action) => {
               const isEnabled = hoverActions.includes(action.id);
               return (
@@ -307,7 +311,7 @@ export function MessageListSettings() {
               );
             })}
           </div>
-          <HoverActionOrder archiveActionEnabled={archiveActionEnabled} />
+          <HoverActionOrder archiveActionEnabled={archiveActionEnabled} locked={hoverActionsLocked} />
         </div>
         )}
 
