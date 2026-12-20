@@ -1,4 +1,5 @@
 import { useEmailStore } from "@/stores/email-store";
+import { useSettingsStore } from "@/stores/settings-store";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { around, arrive, depart, NOOP, shown, type Departure, type Surface } from "./list-motion";
 
@@ -154,7 +155,14 @@ const LEAVING: Record<string, (s: State, a: Args) => string[] | null> = {
   moveToMailboxCrossAware: (s, [, id, to, key]) => unlessHere(s, to, key ? [key as string] : resolve(s, [id as string])),
   moveEmailsToMailbox: (s, [, ids, to, , rows]) =>
     unlessHere(s, to, (rows as State["emails"] | undefined)?.map(emailKeyFor) ?? resolve(s, ids as string[])),
-  moveThreadToMailbox: (s, [, id, to, key]) => unlessHere(s, to, threadOf(s, id as string, key as string | undefined)),
+  moveThreadToMailbox: (s, [, id, to, key]) =>
+    unlessHere(
+      s,
+      to,
+      useSettingsStore.getState().disableThreading
+        ? (key ? [key as string] : resolve(s, [id as string]))
+        : threadOf(s, id as string, key as string | undefined),
+    ),
   batchMoveToMailbox: (s, [, to, target]) => unlessHere(s, to, targeted(s, target)),
   batchArchive: (s, [, target]) => (role(s) === "archive" ? null : targeted(s, target)),
   markAsSpam: (s, [, id, key]) => (role(s) === "junk" ? null : key ? [key as string] : resolve(s, [id as string])),

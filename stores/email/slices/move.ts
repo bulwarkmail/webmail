@@ -6,6 +6,7 @@ import { allowEmailMove, emitEmailMove } from "@/lib/plugin-mail-hooks";
 import { emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { useAuthStore } from "@/stores/auth-store";
+import { useSettingsStore } from "@/stores/settings-store";
 import { applyBatchMailboxCounterUpdate, arrivalCounts, countOut, knownMessages, patchViewedFolders, shiftCounts } from "@/stores/email/counters";
 import { canRemoveFromFolder, moveRowsToMailbox, moveSourceMailboxId, movedEmailState, otherAccountFolder, removalFolder, resolveMoveDestination } from "@/stores/email/moves";
 import { receiptPoint, restoreBatchesFor } from "@/stores/email/restore-points";
@@ -751,7 +752,9 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
           return moved;
         };
 
-        if (!email?.threadId) {
+        // With conversation grouping off each row is one message, so only it
+        // moves (#2202), as it does without a thread.
+        if (!email?.threadId || useSettingsStore.getState().disableThreading) {
           return await moveOne();
         }
 

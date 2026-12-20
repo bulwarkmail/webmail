@@ -329,6 +329,34 @@ describe('Archive with the list beside the reading pane', () => {
   });
 });
 
+describe('Archive on the open message with conversation grouping off', () => {
+  beforeEach(() => {
+    useSettingsStore.setState({ interfaceLayout: 'default', mailLayout: 'split', disableThreading: true } as never);
+  });
+  afterEach(() => {
+    useSettingsStore.setState({ disableThreading: false } as never);
+  });
+
+  it('archives only the open message when two messages share a threadId', async () => {
+    const [first, second, third] = inbox();
+    const threaded = [{ ...second, threadId: first.threadId }, third];
+    useEmailStore.setState({ emails: [first, ...threaded], selectedEmail: first, selectedMailbox: 'inbox' } as never);
+    client.getThread = vi.fn(async (threadId: string) => ({ id: threadId, emailIds: ['m1', 'm2'] }));
+    client.getEmailFields = vi.fn().mockResolvedValue([
+      { id: 'm1', mailboxIds: { inbox: true } },
+      { id: 'm2', mailboxIds: { inbox: true } },
+    ]);
+    client.batchMoveEmails = vi.fn().mockResolvedValue(undefined);
+
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub archive', {}, { timeout: 5000 }));
+
+    await waitFor(() => expect(client.moveEmail).toHaveBeenCalledWith('m1', 'archive', undefined));
+    expect(client.batchMoveEmails).not.toHaveBeenCalled();
+    await waitFor(() => expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['m2', 'm3']));
+  });
+});
+
 describe('Delete with the list beside the reading pane', () => {
   beforeEach(() => {
     useSettingsStore.setState({ interfaceLayout: 'default', mailLayout: 'horizontal', explicitSettings: [] } as never);

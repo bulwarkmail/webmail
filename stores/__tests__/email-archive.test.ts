@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEmailStore } from '../email-store';
+import { useSettingsStore } from '@/stores/settings-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
@@ -50,6 +51,7 @@ function makeEmail(id: string, threadId: string, mailboxId = 'inbox'): Email {
 
 describe('email-store archive thread behavior', () => {
   beforeEach(() => {
+    useSettingsStore.setState({ disableThreading: false } as never);
     const inbox = makeMailbox({ id: 'shared-inbox', role: 'inbox', isShared: true, accountId: 'shared-account', originalId: 'server-inbox' });
     const archive = makeMailbox({ id: 'archive-local', role: 'archive', accountId: 'shared-account', originalId: 'server-archive' });
     const threadEmailA = makeEmail('email-1', 'thread-1', 'shared-inbox');
@@ -66,6 +68,10 @@ describe('email-store archive thread behavior', () => {
       threadEmailsCache: new Map([['thread-1', [threadEmailA, threadEmailB]]]),
       error: null,
     });
+  });
+
+  afterEach(() => {
+    useSettingsStore.setState({ disableThreading: false } as never);
   });
 
   it("archives the thread's messages in the folder and removes cached thread state", async () => {
@@ -136,5 +142,30 @@ describe('email-store archive thread behavior', () => {
     await useEmailStore.getState().restoreEmails(client, batches);
     expect(client.restoreEmails).toHaveBeenCalledWith(batches[0].points, 'shared-account');
     expect(useEmailStore.getState().refreshCurrentMailbox).toHaveBeenCalled();
+  });
+
+  it('archives only the picked message when conversation grouping is off', async () => {
+    useSettingsStore.setState({ disableThreading: true } as never);
+    const client = {
+      getThread: vi.fn().mockResolvedValue({ id: 'thread-1', emailIds: ['email-1', 'email-2'] }),
+      getEmailFields: vi.fn().mockResolvedValue([
+        { id: 'email-1', mailboxIds: { 'server-inbox': true } },
+        { id: 'email-2', mailboxIds: { 'server-inbox': true } },
+      ]),
+      batchMoveEmails: vi.fn().mockResolvedValue(undefined),
+      moveEmail: vi.fn().mockResolvedValue(undefined),
+    } as unknown as IJMAPClient;
+
+    await useEmailStore.getState().moveThreadToMailbox(client, 'email-1', 'archive-local');
+
+    expect(client.getThread).not.toHaveBeenCalled();
+    expect(client.getEmailFields).not.toHaveBeenCalled();
+    expect(client.batchMoveEmails).not.toHaveBeenCalled();
+    expect(client.moveEmail).toHaveBeenCalledTimes(1);
+    expect(client.moveEmail).toHaveBeenCalledWith('email-1', 'server-archive', 'shared-account');
+
+    const state = useEmailStore.getState();
+    expect(state.emails.map(email => email.id)).toEqual(['email-2', 'email-3']);
+    expect(state.selectedEmail?.id).toBe('email-2');
   });
 });

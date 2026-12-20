@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useEmailStore } from '@/stores/email-store';
+import { useSettingsStore } from '@/stores/settings-store';
 import { installMailMotion } from '../mail-list-motion';
 import { renderHook } from '@testing-library/react';
 import { useListboxFocus } from '@/components/email/list-a11y';
@@ -133,6 +134,7 @@ beforeEach(() => {
   Element.prototype.animate = fakeAnimate as unknown as Element['animate'];
   delete document.documentElement.dataset.motion;
   window.matchMedia = ((q: string) => ({ matches: false, media: q })) as unknown as typeof window.matchMedia;
+  useSettingsStore.setState({ disableThreading: false } as never);
   useEmailStore.setState({
     mailboxes: [{ id: 'mb-inbox', role: 'inbox', name: 'Inbox' }, { id: 'mb-junk', role: 'junk', name: 'Junk' }, { id: 'mb-work', role: null, name: 'Work' }],
     selectedMailbox: 'mb-inbox',
@@ -142,7 +144,7 @@ beforeEach(() => {
   } as never);
   setup();
 });
-afterEach(async () => { document.body.innerHTML = ''; await Promise.resolve(); });
+afterEach(async () => { document.body.innerHTML = ''; useSettingsStore.setState({ disableThreading: false } as never); await Promise.resolve(); });
 
 describe('a message leaving the list', () => {
   it('fades away where it was, at once, however fast the server takes it away', async () => {
@@ -313,6 +315,19 @@ describe('a message leaving the list', () => {
     useEmailStore.setState({ emails: [{ id: 'e1', threadId: 't1' }, { id: 'e0', threadId: 't1' }] } as never);
     await useEmailStore.getState().moveThreadToMailbox(client, 'e0', 'mb-work');
     expect(slidOut('Lunch on Friday')).toBe(true);
+  });
+
+  it('slides out only the picked message when conversation grouping is off', async () => {
+    useSettingsStore.setState({ disableThreading: true } as never);
+    fakeActions();
+    useEmailStore.setState({ emails: [{ id: 'e1', threadId: 't1' }, { id: 'e2', threadId: 't1' }, { id: 'e3', threadId: 't3' }] } as never);
+    const sibling = row('e2');
+    await useEmailStore.getState().moveThreadToMailbox(client, 'e1', 'mb-work');
+    expect(slidOut('Lunch on Friday')).toBe(true);
+    expect(slidOut('Invoice')).toBe(false);
+    expect(hidden(sibling)).toBe(false);
+    expect(sibling.hasAttribute('inert')).toBe(false);
+    expect(sibling.hasAttribute('aria-hidden')).toBe(false);
   });
 
   it('slides out a conversation row once all its messages leave, and keeps it while one stays', async () => {
