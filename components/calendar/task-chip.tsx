@@ -33,7 +33,7 @@ export function CalendarTaskChip({ task, calendar, onToggleComplete, onSelect, t
     <div
       data-calendar-task={task.id}
       className={cn(
-        "start-bar ps-[3px] rounded font-medium flex items-center overflow-hidden",
+        "start-bar ps-[3px] rounded-xs font-medium flex items-center overflow-hidden",
         touch ? "min-h-11 text-xs" : "h-full text-[0.625rem]",
         className,
       )}
