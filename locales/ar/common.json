@@ -9221,7 +9221,7 @@
         "version": {
           "status": "الحالة",
           "updates": "التحديثات التلقائية",
-          "schedule": "الجدول الزمني",
+          "schedule": "فحص الإصدار",
           "source": "المصدر"
         },
         "license": {

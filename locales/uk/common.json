@@ -9228,7 +9228,7 @@
         "version": {
           "status": "Стан",
           "updates": "Автоматичні оновлення",
-          "schedule": "Розклад",
+          "schedule": "Перевірка версії",
           "source": "Джерело"
         },
         "license": {

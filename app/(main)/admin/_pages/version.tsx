@@ -192,7 +192,7 @@ export function VersionPage() {
 
         {agent && <UpdaterSettingsSection updater={updater} />}
 
-        <SettingsSection id="schedule" title={nav.section('version', 'schedule')} description="Hourly polling with ±5 minute jitter.">
+        <SettingsSection id="schedule" title={nav.section('version', 'schedule')}>
           <SettingItem label="Last checked">
             <span className="text-sm text-foreground">{timeAgo(data.lastCheckedAt)}</span>
           </SettingItem>

@@ -9224,7 +9224,7 @@
         "version": {
           "status": "Status",
           "updates": "Automatiske oppdateringar",
-          "schedule": "Tidsplan",
+          "schedule": "Versjonssjekk",
           "source": "Kjelde"
         },
         "license": {

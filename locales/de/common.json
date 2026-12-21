@@ -9227,7 +9227,7 @@
         "version": {
           "status": "Status",
           "updates": "Automatische Updates",
-          "schedule": "Zeitplan",
+          "schedule": "Versionsprüfung",
           "source": "Quelle"
         },
         "license": {

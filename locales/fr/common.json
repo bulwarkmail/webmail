@@ -9230,7 +9230,7 @@
         "version": {
           "status": "État",
           "updates": "Mises à jour automatiques",
-          "schedule": "Planification",
+          "schedule": "Vérification de version",
           "source": "Source"
         },
         "license": {

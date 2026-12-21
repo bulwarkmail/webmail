@@ -9226,7 +9226,7 @@
         "version": {
           "status": "Stare",
           "updates": "Actualizări automate",
-          "schedule": "Program",
+          "schedule": "Verificarea versiunii",
           "source": "Sursă"
         },
         "license": {

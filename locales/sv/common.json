@@ -9231,7 +9231,7 @@
         "version": {
           "status": "Status",
           "updates": "Automatiska uppdateringar",
-          "schedule": "Schema",
+          "schedule": "Versionskontroll",
           "source": "Källa"
         },
         "license": {

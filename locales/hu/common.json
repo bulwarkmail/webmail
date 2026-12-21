@@ -9222,7 +9222,7 @@
         "version": {
           "status": "Állapot",
           "updates": "Automatikus frissítések",
-          "schedule": "Ütemezés",
+          "schedule": "Verzióellenőrzés",
           "source": "Forrás"
         },
         "license": {

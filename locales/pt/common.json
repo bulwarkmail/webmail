@@ -9229,7 +9229,7 @@
         "version": {
           "status": "Status",
           "updates": "Atualizações automáticas",
-          "schedule": "Agendamento",
+          "schedule": "Verificação de versão",
           "source": "Origem"
         },
         "license": {

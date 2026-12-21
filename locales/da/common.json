@@ -9223,7 +9223,7 @@
         "version": {
           "status": "Status",
           "updates": "Automatiske opdateringer",
-          "schedule": "Tidsplan",
+          "schedule": "Versionstjek",
           "source": "Kilde"
         },
         "license": {

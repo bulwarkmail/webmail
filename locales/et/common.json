@@ -9223,7 +9223,7 @@
         "version": {
           "status": "Olek",
           "updates": "Automaatsed uuendused",
-          "schedule": "Ajakava",
+          "schedule": "Versioonikontroll",
           "source": "Allikas"
         },
         "license": {

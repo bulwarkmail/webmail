@@ -9225,7 +9225,7 @@
         "version": {
           "status": "狀態",
           "updates": "自動更新",
-          "schedule": "排程",
+          "schedule": "版本檢查",
           "source": "來源"
         },
         "license": {

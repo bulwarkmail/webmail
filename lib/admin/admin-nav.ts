@@ -265,7 +265,7 @@ export const ADMIN_PAGES: readonly AdminPageDef[] = [
     sections: [
       { id: 'status', keywords: 'running latest release severity advisory available update now roll back rollback restart reboot log history' },
       { id: 'updates', keywords: 'automatic updater agent channel stable beta maintenance window time zone security releases os updates reboot' },
-      { id: 'schedule', keywords: 'last checked next' },
+      { id: 'schedule', keywords: 'version check hourly last checked next' },
       { id: 'source', keywords: 'endpoint disabled env' },
     ],
   },

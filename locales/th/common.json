@@ -9224,7 +9224,7 @@
         "version": {
           "status": "สถานะ",
           "updates": "อัปเดตอัตโนมัติ",
-          "schedule": "กำหนดเวลา",
+          "schedule": "ตรวจสอบเวอร์ชัน",
           "source": "แหล่งที่มา"
         },
         "license": {

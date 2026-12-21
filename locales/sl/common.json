@@ -9230,7 +9230,7 @@
         "version": {
           "status": "Stanje",
           "updates": "Samodejne posodobitve",
-          "schedule": "Urnik",
+          "schedule": "Preverjanje različice",
           "source": "Vir"
         },
         "license": {

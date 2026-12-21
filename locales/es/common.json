@@ -9232,7 +9232,7 @@
         "version": {
           "status": "Estado",
           "updates": "Actualizaciones automáticas",
-          "schedule": "Programación",
+          "schedule": "Comprobación de versión",
           "source": "Origen"
         },
         "license": {
