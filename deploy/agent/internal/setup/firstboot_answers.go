@@ -103,23 +103,36 @@ type CloudInitInfo struct {
 	Hostname string
 }
 
-// ReadCloudInit looks at cloud-init's run directory below root.
+// ReadCloudInit looks at cloud-init's run directory below root. A
+// datasource that answered makes cloud-init active: cloud-id names it from
+// the init stage on (the first boot runs before cloud-init's final stage
+// writes result.json); "none" does not count.
 func ReadCloudInit(root string) CloudInitInfo {
 	var ci CloudInitInfo
 	j := func(p string) string { return filepath.Join(root, p) }
+	var res struct {
+		V1 struct {
+			Datasource *string `json:"datasource"`
+		} `json:"v1"`
+	}
+	if b, err := os.ReadFile(j("run/cloud-init/result.json")); err == nil && json.Unmarshal(b, &res) == nil && res.V1.Datasource != nil {
+		ds := *res.V1.Datasource
+		ci.Active = ds != "" && !strings.HasPrefix(ds, "DataSourceNone")
+	}
+	if b, err := os.ReadFile(j("run/cloud-init/cloud-id")); err == nil {
+		id := strings.TrimSpace(string(b))
+		ci.Active = id != "" && id != "none"
+	}
+	if _, err := os.Stat(j("run/cloud-init/disabled")); err == nil {
+		ci.Active = false
+	}
 	var inst struct {
 		V1 struct {
-			CloudName     string `json:"cloud_name"`
 			LocalHostname string `json:"local_hostname"`
 		} `json:"v1"`
 	}
 	if b, err := os.ReadFile(j("run/cloud-init/instance-data.json")); err == nil && json.Unmarshal(b, &inst) == nil {
-		name := strings.ToLower(inst.V1.CloudName)
-		ci.Active = name != "" && name != "none" && name != "unknown"
 		ci.Hostname = inst.V1.LocalHostname
-	}
-	if _, err := os.Stat(j("run/cloud-init/disabled")); err == nil {
-		ci.Active = false
 	}
 	var cc struct {
 		Hostname string `json:"hostname"`

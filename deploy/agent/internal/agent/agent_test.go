@@ -251,3 +251,25 @@ func TestPlanRebootAfterUpdates(t *testing.T) {
 		t.Fatalf("reboot retried right away")
 	}
 }
+
+// status.firstBoot says what a machine image's first boot could not do,
+// until a version check after it succeeded.
+func TestFirstBootNote(t *testing.T) {
+	p := layout.Paths{Root: t.TempDir()}
+	if n := firstBootNote(p, time.Time{}); n != nil {
+		t.Fatalf("no first boot: %+v", n)
+	}
+	os.MkdirAll(p.LibDir(), 0o755)
+	done := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	st := layout.FirstbootState{Schema: 1, FinishedAt: &done, Note: "no internet within 10m0s of the first start"}
+	if err := control.WriteJSON(p.FirstbootStateFile(), st, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	n := firstBootNote(p, done.Add(-time.Hour))
+	if n == nil || n.Note != st.Note || n.OSUpdated {
+		t.Fatalf("%+v", n)
+	}
+	if n := firstBootNote(p, done.Add(time.Minute)); n != nil {
+		t.Fatalf("still shown after a successful check: %+v", n)
+	}
+}

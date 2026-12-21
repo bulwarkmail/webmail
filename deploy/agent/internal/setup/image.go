@@ -31,6 +31,23 @@ Debian cloud image, never on a machine in use.
                          account, masks SSH and trims the free space
 `
 
+// CloudInitDefaultUser makes admin cloud-init's default user.
+const CloudInitDefaultUser = `# Written by bulwark image prepare: the user a cloud's SSH keys go to is
+# admin, as on the console. It has no password; SSH starts only once it
+# has a key.
+system_info:
+  default_user:
+    name: admin
+    lock_passwd: true
+    gecos: Bulwark admin
+    groups: [adm, sudo, systemd-journal]
+    sudo: ["ALL=(ALL) NOPASSWD:ALL"]
+    shell: /bin/bash
+`
+
+// CloudInitDefaultUserFile is where CloudInitDefaultUser goes.
+const CloudInitDefaultUserFile = "/etc/cloud/cloud.cfg.d/90-bulwark.cfg"
+
 // imagePackages are what a machine image has on top of setup's packages.
 var imagePackages = []string{"qemu-guest-agent", "cloud-guest-utils", "cloud-initramfs-growroot", "openssh-server", "ufw", "curl"}
 
@@ -124,7 +141,15 @@ func prepareImage(ctx context.Context, env Env, o *out, version string) error {
 	// Caddy's package starts it with its example site on port 80; setup
 	// starts it again on the first boot with Bulwark's Caddyfile.
 	r.sys.systemctl(ctx, "disable", "--now", "caddy")
+	if b, err := os.ReadFile(r.p.Caddyfile()); err == nil && ClassifyCaddyfile(b) == CaddyfileStock {
+		os.Remove(r.p.Caddyfile())
+	}
 	o.ok("Caddy stays off until the first boot")
+	// cloud-init's default user is admin, as on the console and on Proxmox:
+	// it gets the keys a cloud passes, and no password.
+	if _, err := WriteIfChanged(CloudInitDefaultUserFile, []byte(CloudInitDefaultUser), 0o644); err != nil {
+		return fail("configure cloud-init", err, "")
+	}
 	if err := agent.ApplyOSUpdates(r.p, true); err != nil {
 		return fail("turn on OS security updates", err, "")
 	}

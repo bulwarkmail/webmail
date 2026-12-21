@@ -61,7 +61,8 @@ func writeTree(t *testing.T, root string, files map[string]string) {
 func TestReadCloudInit(t *testing.T) {
 	root := t.TempDir()
 	writeTree(t, root, map[string]string{
-		"run/cloud-init/instance-data.json":         `{"v1":{"cloud_name":"nocloud","local_hostname":"bulwark"}}`,
+		"run/cloud-init/cloud-id":                   "nocloud\n",
+		"run/cloud-init/instance-data.json":         `{"v1":{"cloud_name":"unknown","local_hostname":"bulwark"}}`,
 		"run/cloud-init/combined-cloud-config.json": `{"hostname":"bulwark","fqdn":"Webmail.Example.com"}`,
 	})
 	if ci := ReadCloudInit(root); !ci.Active || ci.Hostname != "webmail.example.com" {
@@ -72,10 +73,18 @@ func TestReadCloudInit(t *testing.T) {
 	if ci := ReadCloudInit(root); !ci.Active || ci.Hostname != "vm101" {
 		t.Fatalf("%+v", ci)
 	}
-	// No datasource: cloud-init disabled itself.
-	empty := t.TempDir()
-	writeTree(t, empty, map[string]string{"run/cloud-init/disabled": ""})
-	if ci := ReadCloudInit(empty); ci.Active {
+	// No datasource: cloud-init did not run, or fell back to none.
+	early := t.TempDir()
+	writeTree(t, early, map[string]string{"run/cloud-init/result.json": `{"v1":{"datasource":"DataSourceNoCloud [seed=/dev/vdb]","errors":[]}}`})
+	if ci := ReadCloudInit(early); !ci.Active {
+		t.Fatal("result.json alone")
+	}
+	if ci := ReadCloudInit(t.TempDir()); ci.Active {
+		t.Fatalf("%+v", ci)
+	}
+	none := t.TempDir()
+	writeTree(t, none, map[string]string{"run/cloud-init/cloud-id": "none\n"})
+	if ci := ReadCloudInit(none); ci.Active {
 		t.Fatalf("%+v", ci)
 	}
 }

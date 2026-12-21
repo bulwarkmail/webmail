@@ -991,6 +991,11 @@ func (r *run) firewall(ctx context.Context) error {
 	for _, p := range want {
 		wantSet[p] = true
 		if have[p] {
+			// On a machine image the first boot opened 80 itself, for the
+			// DNS check; the rule is setup's all the same.
+			if r.opts.Baked != nil {
+				r.rec.Firewall = addUnique(r.rec.Firewall, p)
+			}
 			continue
 		}
 		if _, err := r.sys.Run(ctx, "ufw", "allow", p); err != nil {
