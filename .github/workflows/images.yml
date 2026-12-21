@@ -1,0 +1,127 @@
+name: "Release: VM images"
+
+# The Bulwark Webmail machine images for a release, called by
+# agent-release.yml after it built the bulwark binaries: Debian 13 with the
+# release's binary and webmail baked in (deploy/image/build.sh, Packer in
+# QEMU), sealed.
+#
+#   bulwark-webmail-<version>-amd64.qcow2      Proxmox, KVM, OpenStack
+#   bulwark-webmail-<version>-arm64.qcow2
+#   bulwark-webmail-<version>-amd64.ova        VirtualBox, VMware
+#   bulwark-webmail-<version>-amd64.vhdx.zip   Hyper-V generation 2
+#
+# each with its build provenance bundle <asset>.sigstore.json. The caller
+# adds them to the release's SHA256SUMS and uploads them.
+#
+# amd64 builds with KVM. The arm64 runner may have no KVM: then QEMU
+# emulates the build (TCG), which takes much longer.
+#
+# No Actions cache: the images are published.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The release version (1.24.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Image (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-latest, timeout: 40 }
+          - { arch: arm64, runner: ubuntu-24.04-arm, timeout: 150 }
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the binary
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bulwark-linux-${{ matrix.arch }}
+          path: bin
+
+      - name: KVM
+        id: kvm
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+            echo "accel=kvm" >> "$GITHUB_OUTPUT"
+            echo "KVM available"
+          else
+            echo "accel=tcg" >> "$GITHUB_OUTPUT"
+            echo "::warning::No KVM on this runner: the $(uname -m) image builds emulated (TCG)"
+          fi
+
+      - name: Install QEMU and Packer
+        env:
+          PACKER_VERSION: 1.16.3
+          PACKER_SHA256_AMD64: 9d625866a239583652e6ea210234abfd6416a27459cd482e5a03a845b9726d6c
+          PACKER_SHA256_ARM64: 47f27ba2f2b313fc259e549d6bf9512b8f2a10fda9fdf4abd6aff8f267e7a032
+        run: |
+          sudo apt-get -qq update
+          if [ "$(uname -m)" = x86_64 ]; then set -- qemu-system-x86 ovmf; a=amd64; sum=$PACKER_SHA256_AMD64; else set -- qemu-system-arm qemu-efi-aarch64; a=arm64; sum=$PACKER_SHA256_ARM64; fi
+          sudo DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends qemu-utils genisoimage zip "$@"
+          curl -fsSL -o packer.zip "https://releases.hashicorp.com/packer/${PACKER_VERSION}/packer_${PACKER_VERSION}_linux_${a}.zip"
+          echo "$sum  packer.zip" | sha256sum -c -
+          unzip -q packer.zip packer -d "$RUNNER_TEMP/packer"
+          echo "$RUNNER_TEMP/packer" >> "$GITHUB_PATH"
+
+      - name: Build
+        env:
+          ARCH: ${{ matrix.arch }}
+          ACCEL: ${{ steps.kvm.outputs.accel }}
+          BULWARK_VERSION: ${{ inputs.version }}
+          WORK: ${{ runner.temp }}/image-work
+        run: |
+          start=$(date +%s)
+          BULWARK_BIN="$PWD/bin/bulwark-linux-$ARCH" deploy/image/build.sh "$ARCH" out
+          echo "::notice::$ARCH image built with $ACCEL in $(( $(date +%s) - start )) s"
+          ls -l out
+
+      # The OVA's VMDK and the VHDX boot in QEMU the way VirtualBox, VMware
+      # and Hyper-V start them (BIOS and UEFI, Secure Boot).
+      - name: Check the formats
+        if: matrix.arch == 'amd64'
+        env:
+          WORK: ${{ runner.temp }}/formats
+        run: deploy/test/image-formats.sh out
+
+      - name: Attest build provenance
+        id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: out/bulwark-webmail-*
+          create-storage-record: false
+
+      - name: Keep the bundle next to each image
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          for f in out/bulwark-webmail-*; do cp "$BUNDLE" "$f.sigstore.json"; done
+          ls -l out
+
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.arch }}
+          path: out/*
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0

@@ -7,6 +7,10 @@ name: "Release: Host agent"
 # workflow file on refs/tags/<version> (deploy/agent/internal/agent/
 # selfupdate.go); install.sh checks SHA256SUMS.
 #
+# Then the machine images with these binaries (images.yml), in the same
+# SHA256SUMS, which deploy/proxmox.sh checks; once they are on the release,
+# image-smoke.yml boots the amd64 image and updates it.
+#
 # A manual run must be dispatched on a release tag: it rebuilds and replaces
 # that release's assets.
 #
@@ -100,9 +104,20 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  images:
+    name: Images
+    needs: build
+    uses: ./.github/workflows/images.yml
+    with:
+      version: ${{ github.ref_name }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+
   publish:
     name: Publish
-    needs: build
+    needs: [build, images]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -120,13 +135,23 @@ jobs:
           pattern: bulwark-linux-*
           merge-multiple: true
 
+      - name: Download the images
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: assets
+          pattern: image-*
+          merge-multiple: true
+
       - name: Checksums
         run: |
           cp deploy/install.sh assets/install.sh
+          cp deploy/proxmox.sh assets/proxmox.sh
           cd assets
-          # Later jobs add the VM images here, to the same SHA256SUMS,
-          # before the upload below.
-          sha256sum bulwark-linux-amd64 bulwark-linux-arm64 install.sh > SHA256SUMS
+          # GitHub takes release assets up to 2 GiB.
+          for f in *; do
+            if [ "$(stat -c %s "$f")" -ge 2147483648 ]; then echo "::error::$f is larger than 2 GiB"; exit 1; fi
+          done
+          sha256sum bulwark-linux-amd64 bulwark-linux-arm64 install.sh proxmox.sh bulwark-webmail-*.qcow2 bulwark-webmail-*.ova bulwark-webmail-*.vhdx.zip > SHA256SUMS
           cat SHA256SUMS
           ls -l
 
@@ -135,7 +160,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
+          # SHA256SUMS last: proxmox.sh finds the images through it.
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
             assets/bulwark-linux-amd64 assets/bulwark-linux-amd64.sigstore.json \
             assets/bulwark-linux-arm64 assets/bulwark-linux-arm64.sigstore.json \
-            assets/install.sh assets/SHA256SUMS
+            assets/install.sh assets/proxmox.sh \
+            assets/bulwark-webmail-*
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber assets/SHA256SUMS
+
+  smoke:
+    name: Image smoke test
+    needs: publish
+    uses: ./.github/workflows/image-smoke.yml
+    with:
+      release: ${{ github.ref_name }}
+    permissions:
+      contents: read
