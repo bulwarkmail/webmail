@@ -1,6 +1,5 @@
 import { cookies } from 'next/headers';
 import { NextRequest } from 'next/server';
-import { sessionCookieName } from '@/lib/auth/session-cookie';
 import { readCurrentStalwartAuthContext } from '@/lib/stalwart/auth-context';
 import { isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
@@ -15,7 +14,6 @@ export interface StalwartCredentials {
    * sign-in claimed a bare name; key per-user data on this one.
    */
   accountName: string;
-  hasSessionCookie: boolean;
   slot: number;
   /**
    * Whether `serverUrl` matches an admin-configured server. A `false` here
@@ -73,7 +71,6 @@ export async function getStalwartCredentials(request: NextRequest): Promise<Stal
       authHeader: context.authHeader,
       username: context.username,
       accountName: context.accountName ?? context.username,
-      hasSessionCookie: !!cookieStore.get(sessionCookieName(slot))?.value,
       slot,
       trusted: await isTrustedJmapServerUrl(serverUrl),
       ...(context.signedInAt !== undefined ? { signedInAt: context.signedInAt } : {}),

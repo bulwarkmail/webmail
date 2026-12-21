@@ -1,5 +1,176 @@
 # Changelog
 
+## 1.24.0 (2026-12-19)
+
+1.24.0 makes plugins part of the app. Their notices, sidebar rows, detail rows, badges and event buttons are drawn by Bulwark itself, show with the page instead of after it, and follow the theme, text size and right-to-left layouts. Plugin buttons that don't fit a toolbar go into its own More menu. On a phone every plugin can be reached: panels open over the whole screen, dialogs fill it or come up as sheets, and plugin actions sit in the menus. Each plugin has its own page in Settings > Add-ons, with a settings form drawn like the app's. All official plugins have new versions for 1.24.
+
+The mail sidebar has a new look, and small questions such as a link, a folder to move to or a send time open as popovers at the button that asked instead of dialogs in the middle of the screen. Remote pictures can load through a remote content proxy you already run. The calendar gets Team week and Team month views that show who is away on each day. A reload draws the rail, the folder column, the list and the message where they were, and a linked message opens in its own folder without passing through the Inbox.
+
+1.24.0 fixes a security issue in filter rules made from a received message (GHSA-r8v3-4qf2-r9vw), which affects 1.22.0 to 1.23.0. Translation no longer goes to the public MyMemory service: servers that translated without `LIBRETRANSLATE_URL` have no translation after the update until the administrator sets up LibreTranslate.
+
+Thank you for your donations:
+
+- _You? [Become a sponsor!](https://github.com/sponsors/bulwarkmail)_
+
+**One-time**
+
+- [@systemflair](https://github.com/systemflair)
+- Anonymous
+
+**Monthly**
+
+- [@hvdhelm](https://github.com/hvdhelm)
+- [@ehcoolguy](https://github.com/ehcoolguy)
+- [@jnk0](https://github.com/jnk0)
+- [@Balestrino](https://github.com/Balestrino)
+- [@comexos](https://github.com/comexos)
+- [@Monarobase](https://github.com/Monarobase)
+- [@Focus-On-Agency](https://github.com/Focus-On-Agency)
+- Anonymous
+- [@superspacehosting](https://github.com/superspacehosting)
+- [@naokton](https://github.com/naokton)
+- [@yerTools](https://github.com/yerTools)
+- [@jsaathof](https://github.com/jsaathof)
+- [@berkersal](https://github.com/berkersal)
+- [@NABarnes](https://github.com/NABarnes)
+- [@felixzieger](https://github.com/felixzieger)
+- [@pr0ton11](https://github.com/pr0ton11)
+- [@fpauser](https://github.com/fpauser)
+- [@proxforge](https://github.com/proxforge)
+- [@pauladams8](https://github.com/pauladams8)
+- [@djpriest](https://github.com/djpriest)
+- [@umakers](https://github.com/umakers)
+- [@zplizzi](https://github.com/zplizzi)
+- [@jeremiah](https://github.com/jeremiah)
+- [@Theoretisch1337](https://github.com/Theoretisch1337)
+- [@svandive](https://github.com/svandive)
+- [@HiltMundell](https://github.com/HiltMundell)
+
+### Breaking Changes
+
+- **Translation**: The webmail no longer sends message text to the public MyMemory service. Plugins translate only through your own LibreTranslate (`LIBRETRANSLATE_URL`); without it, translation is off and the Translate plugin tells users to ask their administrator. Installs that relied on the old default need to set up LibreTranslate to keep translating. `TRANSLATION_PROVIDER=mymemory` now turns translation off
+- **Plugins**: The new versions of the official plugins need Bulwark 1.24. Update Bulwark first, then the plugins
+
+### Security
+
+- **Filters**: A crafted mail subject could become live Sieve code after **Create rule**, discarding or redirecting all incoming mail. A filter rule made from a received message could change other parts of the user's server-side filter script the next time the filters were saved. Values are now written on one line, and the script's marked sections are only read where they stand as comments of the script itself. Affects 1.22.0 to 1.23.0 (GHSA-r8v3-4qf2-r9vw)
+- **Mail**: Spam and AI verdict headers count only when they stand above the receiving server's own Received line. A sender could put a green AI verdict on their own mail with an `X-Spam-LLM` or `X-Spam-AI` header (#2144, thanks @rev2ret)
+- **Docker**: The images are built on Node.js 26.15.1, which fixes a memory corruption in `JSON.parse` (CVE-2026-143945)
+- **Plugins**: A pattern in a plugin's settings runs in linear time, so no value can stall the server or the browser. Patterns with backreferences or lookaround are refused at install
+- **Plugins**: A plugin can copy to the clipboard or open a calendar event only right after the user acted on that plugin
+- **Plugins**: Plugin notices above a message carry the plugin's name, and those that state a verdict carry a plugin mark, so they can't pass for the reader's own security notices
+- **Plugins**: Sign-out forgets the sender pictures, notices and detail rows plugins gave for that account, and a device wipe leaves no plugin data behind
+- **Plugins**: A user's `secret` plugin settings stay in the browser they were typed in and are no longer synced
+- **Plugins**: Links in a plugin's detail rows and settings help go through the link checks also on a middle click and from the browser's menu
+- **Plugins**: Withdrawing an approval request takes only the caller's part of a request several users made
+- **Plugins**: One failed read of the plugin registry no longer removes the admin's plugins from every browser
+- **Dependencies**: vite and semver are updated for their security advisories
+
+### Changes
+
+- **Mail**: The mail sidebar has a new look: folders are rounded rows with the open one tinted, unread counts are small badges, and section headings are quieter with their buttons showing on hover
+- **Mail**: Inserting a link or a picture, Move to, renaming an attachment, Send later, a quick rule, the template picker, Copy to calendar, the question which events of a series to change and the address book picker open as popovers at the button that asked, instead of dialogs in the middle of the screen
+- **Mail**: Unified Inbox and the other unified views hold the accounts of every signed-in login by default, not only the active one's (#2179)
+- **Mail**: The hover buttons of a message row no longer cover its date and the other details on the row (#2181, thanks @mmomjian)
+- **Team mailboxes**: Assign opens as a popover at its button and assigns on the click, and the team filters show in the unified mailbox too
+- **Plugins**: Plugin buttons that don't fit the top bar, the reader toolbar, the selection bar or the composer go into that bar's own menu, as a section named after the plugin at its end. The separate puzzle button for plugin actions is gone
+- **Plugins**: Plugin buttons, sidebar sections and list badges show with the page on the next load, before the plugins have started, and a plugin's frames keep their place while they load, so the page no longer jumps when plugins come up
+- **Plugins**: Each plugin has its own page in Settings > Add-ons: its settings drawn like the rest of Settings, its connected accounts with Disconnect, and Details with its version, permissions, Reset settings and Remove. Lists of domains or addresses are entered as tags, and a value that doesn't fit says what to change
+- **Plugins**: On a phone, plugin panels open over the whole screen with a back arrow and the plugin's name, plugin dialogs fill the screen with their buttons at the bottom, and short questions are sheets from the bottom. Panels next to a message open from its More panel, composer panels from Options, and the side panel and rail entries from the phone header's ⋮
+- **Plugins**: On a touch screen, selecting text in a message shows a Selection actions button for the plugins' entries
+- **Plugins**: Plugin pages that don't fit the phone's tab bar go into a More entry there
+- **Plugins**: A plugin's part that can't be shown leaves one grey line, "<Plugin> could not be shown", with Retry, instead of an empty space
+- **Plugins**: A plugin update keeps the plugin on and asks only for the permissions it adds
+- **Plugins**: Turning a plugin off keeps what users stored in it and the accounts they connected; turning it on again brings it back as they left it
+- **Plugins**: Disconnect in Settings > Add-ons lets the plugin revoke its access on the service first
+- **Plugins**: List filters of plugins look like the team mailbox filters, and scroll sideways on a phone
+- **Plugins**: Sender pictures from plugins such as Gravatar show in every avatar, and from the first render of the next page load
+- **Category tabs**: The tab row has scroll buttons when the tabs don't fit, and keeps the picked tab in view
+- **Settings**: Settings > Filters lists filter rules left by a plugin that isn't installed, as "Rules from" and its id, and lets you remove them
+
+### Features
+
+- **Mail**: With `REMOTE_CONTENT_PROXY_URL` and `REMOTE_CONTENT_PROXY_KEY` (or `REMOTE_CONTENT_PROXY_KEY_FILE`) set, "Remote pictures through this server" asks your own remote content proxy for each picture instead of fetching it itself, so pictures share that proxy's cache and way out with the other mail clients behind it. The session check, the size cap and the picture check apply as before (#1021, thanks @loxK)
+- **Mail**: A shared account can have its own icon or picture: right-click it in the sidebar and choose "Change icon or image…". It is saved as a contact in a shared address book, so everyone who has that book sees it; without a writable shared book it goes to your own and only you see it
+- **Mail**: A mail with a Bulwark licence file attached offers "Activate licence" above the message to an admin, and "Replace licence" where one is installed. Everyone else is pointed to the admin sign-in
+- **Mail**: A single message of a conversation can be exported as .eml from its menu and dragged out as a file (#2199, thanks @magnetic6)
+- **Mail**: "Attachment buttons" in Settings > Reading > Attachments chooses which of Download, Save to Files, Rename and Copy as file an attachment above the message shows. A click on the tile still opens the file (#2170, thanks @jannis6023)
+- **Mail**: A download that takes longer than a second shows a toast with the file name, the percentage and Cancel (#2160, thanks @vj1235432)
+- **Mail**: `d` deletes the open or selected message, and Space pages through the reading pane (#2154, thanks @joebitcoinorg and @rev2ret)
+- **Calendar**: Team week and Team month show the people or contact group you add as rows and mark for each day who is away, partly busy or tentative, with a count of the people away (#1878, thanks @w9n and @RobinSchuerer)
+- **Calendar**: Private and hidden events carry a mark in the agenda and on event cards (#2195, thanks @KhadeerBasha1232)
+- **Calendar**: "New task" from a right-click on a day fills in that day as the due date (#2190, thanks @sanitz)
+- **Calendar**: The event editor says "This event is in the past: attendees will not be notified." where that is the case (#2073, thanks @chutescarabee7)
+- **Calendar, Contacts**: A shared address book or calendar you can write to can be the default for new contacts and events (#2109, thanks @HIY-BLN)
+- **Plugins**: Kit 4 gives plugins menus, date and time fields, tag fields, colour swatches, a chat box, Markdown, skeletons and error states, all with 44 px touch targets, following the list density and text size
+
+### For plugin authors
+
+- **Host-drawn surfaces**: `onReaderNotices` and `api.ui.setReaderNotices` (notices above a message), `api.ui.setSidebarSection` (a sidebar section as rows, with calendar colour dots, group headings and header buttons), `onEmailDetailRows` (rows in the message details), `api.ui.setKeywordBadges` (list badges per keyword), and `setActions` on `calendar-event-actions` and `calendar-event-detail` (event buttons, with `hasMeetingLink` and `notMeetingLink`). No new permission
+- **API**: `api.translate` (`text`, `languages`, `detect`) behind the new `translate` permission, with typed errors such as `not_configured`; message views carry `language` and `detectedLanguage`
+- **API**: `api.storage.onChange`, `api.config.onChange`, `api.ui.setOfferedSlots`, `api.ui.setActionState`, `api.email.getHeaders`, `api.ui.openEvent`, `api.ui.copyText`, and `items`, `detail`, `checkbox` and `link` on `confirm` and `alert`, `validate` on `prompt`
+- **Hooks**: `onUninstall`, `onDisconnect` and `onMailAccountsChange`; `composerId` in `onComposeSend` and `onBeforeDraftAutoSave`; shortcuts and command palette entries get the view, the composer and the open message
+- **Hooks**: `onBeforeEmailDelete` is called once per Delete with all its messages, and the user sees a line when a plugin stops the action (#2177)
+- **Actions**: `primary` marks the main action, which folds last; `static` lets the host draw an action before the plugin starts; `disabled` on composer actions
+- **Frames**: `placeholderHeight` reserves a frame's height the first time; the panel slots and `app-page` get `deviceType` and `hostShowsTitle`; every `shouldShow` gets `deviceType`
+- **Phones**: `openPanel` opens a full-screen view on a phone instead of answering `null`. There it, `togglePanel` and `openDialog` without `anchor` need a user action on the plugin in the last 5 seconds, and reject with `user_action_required` otherwise
+- **Settings**: `settingsSchema` takes `secret` and `list` fields and `{ value, label }` options; every field takes `placeholder`, `unit`, `step`, `group`, `visibleWhen`, `help`, `pattern`, `error` and `required`
+- **Folders**: A managed plugin can give its custom mail folder labels in the user's language (#2207, thanks @zbyte)
+- **Deprecated**: the frame slots `toolbar-actions`, `context-menu-email`, `composer-toolbar`, `attachment-actions` and `composer-attachment-source`, the kit's `Card`, the pill look of `Badge` and `InfoBar`'s `eyebrow`, and `/api/translate` through `apiPostPaths`. All still work. The plugin guide on the website lists what replaces each
+
+### For administrators
+
+- **Scheduling**: Meeting polls and booking pages have switches under Admin > Settings > Scheduling, which win over `MEETING_POLLS_ENABLED` and `BOOKING_PAGES_ENABLED`. While they are off, the calendar shows admins "Turn on meeting polls" and "Turn on booking pages"
+- **Compose**: The +tag on the From address in the composer can be turned off in the admin dashboard or with `SUB_ADDRESSING_ENABLED=false` (#2058, thanks @mttfire21)
+- **Translation**: `TRANSLATION_PROVIDER` takes `libretranslate` (the default) or `off`. Each user can translate 30 times a minute and 300 times an hour
+- **Plugins**: The plugin's page in the admin console draws its settings in groups, with fields that show only when needed and a check on each value; Save names a required field left empty, and saved secrets are masked (#2052)
+- **Plugins**: Removing a plugin deletes the accounts all users connected for it, on the server at once. Turning it off keeps them
+- **Plugins**: A user who removes their own plugin before an admin decided on it withdraws the approval request
+- **Plugins**: A device wipe removes every plugin from that browser. Plugins you installed come back at the next sign-in
+
+### Performance
+
+- **Start-up**: The first requests to the mail server are sent together and none twice, and calendars, contacts, files and other parts that the mail view doesn't need load when they are first used
+- **Start-up**: Fonts that were never used are no longer preloaded, and styles the first screen doesn't need load after it
+- **Mail**: Going back to a folder that hasn't changed asks the server nothing, an opened message's body is kept for the next time, and sending or switching to an account already loaded makes fewer requests
+- **Calendar**: The calendars and events of shared accounts load a few at a time instead of one after the other (#2203, thanks @vj1235432)
+- **Server**: Chromium reuses the CORS preflight for JMAP calls (#2166, thanks @vj1235432)
+
+### Fixes
+
+- **Loading**: A reload draws the navigation rail with its logo, admin entry and storage ring, the folder column with your own folders, and the list and message at their last sizes, so nothing moves when the data arrives
+- **Loading**: A reloaded message link opens in the message's own folder and account, without showing your own Inbox first, and the reading pane holds the message's place instead of staying blank
+- **Loading**: Team mailbox filters, Assign and Done, the note field, the reply box, sender pictures, attachment rows in the list and shared account pictures keep their place while a message loads
+- **Mail**: Out of office shows as on only within its period and as the server runs it, turning it off from the sidebar ends its forwarding too, and its recipients survive a save that is still under way (#2219, thanks @dealerweb)
+- **Mail**: Report spam in the reader toolbar of an open conversation moves the whole conversation (#2178)
+- **Mail**: Deleting from a search across all folders no longer depends on the folder browsed before the search (#2175)
+- **Mail**: The delete question and its toast count what is deleted, and a delete across two accounts whose second part fails keeps Undo for the first (#2174, #2173)
+- **Mail**: The Empty Trash question counts the messages of the account on screen (#2214, thanks @mentax007)
+- **Mail**: Confirm questions no longer show blank in the first second after the mail view opens (#2176)
+- **Mail**: Sending a reply from a draft or a delayed message marks the original as answered (#985)
+- **Mail**: A reply to a message you sent yourself from a shared mailbox takes its sender and recipients from that mailbox (#2194, thanks @RichardHeilmann)
+- **Mail**: A folder rule made from a message also catches mail the spam filter flagged but the server still delivers to the Inbox (#2076)
+- **Mail**: Where a newsletter offers unsubscribing by mail and by a one-click link, Unsubscribe uses the mail with its confirmation, since opening the one-click link in a tab often fails (#2211, thanks @tobymarks)
+- **Mail**: Large messages and attachments are fetched when you drag them, not on hover (#2165, thanks @vj1235432)
+- **Mail**: A folder list whose last state belongs to another account is loaded anew instead of caught up (#2172, thanks @Mohammod-Tasin)
+- **Mail**: The mail frame is sized to content that is positioned outside the text flow (#2197, thanks @eslevitt)
+- **Mail**: Dark mode leaves transparent photos and illustrations in mail as they are, and the text keeps its colour when you come back from the calendar (#2213, thanks @luca-wsb)
+- **Mail**: The reading place is kept also where the phone reader scrolls with the page
+- **Mountain View**: The top bar no longer shows your own address in the unified mailbox and in shared mailboxes (#2182, thanks @andreigae)
+- **Pro**: Closing the active tab goes to the tab used last (#2159, thanks @rev2ret)
+- **Calendar**: A meeting made in someone else's shared calendar is organised by that calendar's owner, so invitations go out (#2158, thanks @chutescarabee7 and @rev2ret)
+- **Calendar**: Changes in the calendars of shared accounts reach the open calendar (#2209, thanks @chutescarabee7 and @lumpenop)
+- **Calendar**: Subscribed ICS calendars read event times with a `Z` as UTC (bulwarkmail/desktop#14, thanks @myriad007)
+- **Tasks**: Tasks without progress show under Pending (#2193, thanks @piepmax)
+- **Tasks**: The open task panel follows a change made to the task in the list (#2189, thanks @sanitz)
+- **Desktop app**: On macOS the window buttons have their own strip and no longer lie over the app rail and the folder column (bulwarkmail/desktop#19, thanks @systemflair)
+- **Admin**: The navigation rail is whole again in the admin dashboard, and going back to mail no longer shows a black screen
+- **Admin**: Saving admin changes on Windows retries while another process holds the file, and the policy simulator no longer stretches the page (thanks @dealerweb)
+- **Settings**: The page lists of Settings and the admin dashboard show their scrollbar only on hover (#2200, thanks @KhadeerBasha1232)
+- **Plugins**: A plugin's translated name shows in its dialogs, frames and notices (#2157, thanks @Mohammod-Tasin)
+- **Plugins**: A plugin that sends raw mail from another account's message reaches the right account (bulwarkmail/plugins#67, thanks @OMFA0)
+- **Start-up**: The directory and filter loads at start-up no longer count as user requests (#2180)
+
 ## 1.23.0 (2026-12-15)
 
 [![Support plans for Bulwark are on the way.](https://img.rath.li/bulwarkmail/webmail/release-1.23.0/support-plans-97bed00d.png)](https://bulwarkmail.org/support#sign-up)

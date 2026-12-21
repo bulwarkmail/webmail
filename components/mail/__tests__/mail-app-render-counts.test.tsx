@@ -203,7 +203,9 @@ const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(300); }
 // The limits: what the page drew when this test was written, per path.
 const LIMITS = {
   open: { commits: 5, renders: 210 },
-  folder: { commits: 1, renders: 94 },
+  // Two commits: the folder column settles one render after it is first drawn,
+  // which here is this switch (its folders are unfolded from the first render).
+  folder: { commits: 2, renders: 80 },
   search: { commits: 2, renders: 80 },
 };
 

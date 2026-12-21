@@ -13,7 +13,7 @@ let sameOrigin = true;
 let claimed = { username: 'alice@example.org', accountName: 'alice@example.org' };
 vi.mock('@/lib/stalwart/credentials', () => ({
   getStalwartCredentials: async () => (signedIn
-    ? { ...claimed, serverUrl: 'https://mail.example.org', authHeader: 'Bearer session', slot: 0, trusted: true, hasSessionCookie: true }
+    ? { ...claimed, serverUrl: 'https://mail.example.org', authHeader: 'Bearer session', slot: 0, trusted: true }
     : null),
 }));
 vi.mock('@/lib/admin/config-manager', () => ({

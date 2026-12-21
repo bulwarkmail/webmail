@@ -13,7 +13,7 @@
 
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { SettingsPolicy } from '@/lib/admin/types';
-import { useConfirmedGroups } from '@/lib/plugin-sandbox/account-kind';
+import { groupsToDraw } from '@/lib/plugin-sandbox/account-kind';
 import { teamMailboxesOn } from './policy';
 
 export interface TeamRef {
@@ -36,7 +36,9 @@ export function teamKey(loginId: string, accountId: string): string {
  * null when it isn't a team mailbox with the feature on. Synchronous and
  * safe during render: until the server confirmed the account as a group
  * (confirmGroups in lib/plugin-sandbox/account-kind.ts, which the caller
- * starts outside render) it says null.
+ * starts outside render) it goes by the groups the last visit confirmed, so
+ * a team mailbox is drawn as one from the first render; with neither it
+ * says null.
  */
 export function teamFor(
   client: IJMAPClient | null | undefined,
@@ -46,7 +48,7 @@ export function teamFor(
 ): TeamRef | null {
   if (!client || !loginId || !accountId || accountId === client.getAccountId()) return null;
   if (client.getAccountInfo?.(accountId)?.isPersonal) return null;
-  if (!useConfirmedGroups.getState().groups.get(client)?.has(accountId)) return null;
+  if (!groupsToDraw(client, loginId)?.has(accountId)) return null;
   const groupAddress = client.getAccountInfo?.(accountId)?.name?.trim().toLowerCase();
   if (!groupAddress) return null;
   if (!teamMailboxesOn(rawPolicy, client.getUsername?.() ?? '', groupAddress)) return null;

@@ -700,6 +700,22 @@
       "forwarded_on": "Du videresendte denne meldingen {date}.",
       "forwarded": "Du har videresendt denne meldingen."
     },
+    "license_activation": {
+      "label": "Bulwark-lisens",
+      "prompt": "Bulwark-lisensfil vedlagt.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Erstatter lisensen som er installert på denne serveren nå.",
+      "activate": "Aktiver lisens",
+      "replace": "Erstatt lisens",
+      "activated": "Bulwark-lisens aktivert på denne serveren.",
+      "already_active": "Denne Bulwark-lisensen er aktiv på denne serveren.",
+      "newer_active": "En nyere versjon av denne Bulwark-lisensen er allerede aktiv på denne serveren.",
+      "sign_in_prompt": "Bulwark-lisensfil vedlagt. Logg inn i administrasjonspanelet for å aktivere den på denne serveren.",
+      "open_admin": "Åpne lisensinnstillinger",
+      "sign_in_admin": "Logg inn i administrasjon",
+      "read_failed": "Lisensfilen kunne ikke leses.",
+      "activate_failed": "Lisensen kunne ikke aktiveres."
+    },
     "edit_draft": "Rediger",
     "copy_source": "Kopier til utklippstavlen",
     "source_loading": "Laster inn kilden",
@@ -4444,7 +4460,8 @@
     "delete_with_contents_title": "Mappen er ikke tom",
     "delete_with_contents_message": "Mappen «{name}» inneholder fortsatt {count, plural, one {1 melding} other {# meldinger}}. Slette mappen og alle meldingene i den? Dette kan ikke angres.",
     "delete_with_contents_confirm": "Slett mappe og meldinger",
-    "hide_folder": "Skjul fra sidepanelet"
+    "hide_folder": "Skjul fra sidepanelet",
+    "change_shared_account_icon": "Endre ikon eller bilde…"
   },
   "mail_p2_folders": {
     "all_folders": "Alle mapper",
@@ -9297,5 +9314,32 @@
       "save": "Lagre",
       "save_note": "Brukerne får endringen innen 15 minutter"
     }
+  },
+  "shared_account_icon": {
+    "title": "Endre ikon eller bilde",
+    "preview_sidebar": "Forhåndsvisning i sidepanel",
+    "tab_icon": "Ikon",
+    "tab_image": "Bilde",
+    "background_color": "Bakgrunnsfarge",
+    "custom_color": "Egendefinert farge",
+    "choose_image": "Velg et bilde",
+    "replace_image": "Erstatt bilde",
+    "image_hint": "PNG, JPEG, WebP, GIF eller SVG (opptil 10 MB)",
+    "image_invalid": "Kunne ikke lese bildet. Velg en PNG-, JPEG-, WebP-, GIF- eller SVG-fil.",
+    "image_too_large": "Bildet er for stort. Velg en fil under 10 MB.",
+    "loading_books": "Laster adressebøker…",
+    "no_email_address": "Ingen e-postadresse ble funnet for denne delte kontoen, så den kan ikke lagres som kontakt.",
+    "no_writable_book": "Ingen skrivbar adressebok er tilgjengelig for å lagre denne kontakten.",
+    "personal_fallback_notice": "Ingen skrivbar delt adressebok ble funnet. Dette ikonet lagres i din personlige adressebok, så bare du vil se det.",
+    "saved_in_book": "Lagret som kontakt i {book}",
+    "save_in_label": "Lagre i adressebok",
+    "reset_to_initials": "Tilbakestill til initialer",
+    "cancel": "Avbryt",
+    "save": "Lagre",
+    "saving": "Lagrer…",
+    "save_failed": "Kunne ikke lagre ikon",
+    "remove_failed": "Kunne ikke tilbakestille ikon",
+    "toast_saved": "Ikon for delt konto lagret",
+    "toast_removed": "Ikon for delt konto tilbakestilt til initialer"
   }
 }

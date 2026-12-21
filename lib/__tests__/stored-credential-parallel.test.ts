@@ -42,7 +42,7 @@ vi.mock('@/lib/stalwart/credentials', () => ({
   getStalwartCredentials: async (request: Request) => ({
     serverUrl: 'https://mail.example.org',
     authHeader: request.headers.get('x-test-credential') ?? credential.value,
-    username: 'user@example.org', accountName: 'user@example.org', hasSessionCookie: true, slot: 0, trusted: true,
+    username: 'user@example.org', accountName: 'user@example.org', slot: 0, trusted: true,
   }),
 }));
 

@@ -9,6 +9,9 @@ import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { parseDomainList } from '@/lib/admin/organisation-policy';
 import { detectors, evaluateProtection, parseRules, type Detector, type ProtectionRule } from '@/lib/org/data-protection';
 
+/** What each action does, as the rule list and the Action field name it. */
+const ACTION_NAMES: Record<ProtectionRule['action'], string> = { inform: 'Notify sender', confirm: 'Require confirmation', block: 'Block in Bulwark' };
+
 const names = {
   any: 'Any message', phrase: 'Contains a phrase', iban: 'Possible IBAN',
   'payment-card': 'Possible payment card number', attachment: 'Attachment',
@@ -41,7 +44,7 @@ export function DataProtectionSection({ draft }: { draft: OrgPolicyDraft }) {
         {rules.map((rule, index) => (
           <li key={rule.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
             <div className="min-w-0 break-words">
-              <strong>{rule.action} / {names[rule.detector]}</strong>
+              <strong>{names[rule.detector]}: {ACTION_NAMES[rule.action]}</strong>
               <p>{[rule.phrase, rule.extension, rule.minimumBytes && rule.minimumBytes + ' bytes or more',
                 rule.externalOnly && 'External only', rule.label && (labels.find(l => l.id === rule.label)?.name ?? rule.label),
                 rule.exceptDomains.length > 0 && 'Except ' + rule.exceptDomains.join(', ')].filter(Boolean).join(' / ')}</p>
@@ -87,7 +90,7 @@ export function DataProtectionSection({ draft }: { draft: OrgPolicyDraft }) {
             {detectors.map(key => <option key={key} value={key}>{names[key]}</option>)}
           </select></label>
           <label>Action<select className={field} name="action">
-            <option value="inform">Notify sender</option><option value="confirm">Require confirmation</option><option value="block">Block in Bulwark</option>
+            {(['inform', 'confirm', 'block'] as const).map(action => <option key={action} value={action}>{ACTION_NAMES[action]}</option>)}
           </select></label>
           {detector === 'phrase' && <label>Phrase (case insensitive)<input className={field} name="phrase" required maxLength={200} /></label>}
           {detector === 'attachment' && <>
@@ -111,7 +114,7 @@ export function DataProtectionSection({ draft }: { draft: OrgPolicyDraft }) {
           <label>File size in bytes<input type="number" min={0} className={field} value={size} onChange={e => setSize(Number(e.target.value))} /></label>
           <label>Classification<select className={field} value={label} onChange={e => setLabel(e.target.value)}>{labelOptions}</select></label>
           <label><input type="checkbox" checked={outside} onChange={e => setOutside(e.target.checked)} /> External recipient</label>
-          <div role="status" className="sm:col-span-2">{matches.length ? matches.map(r => <p key={r.id}>{r.action} / {r.message}</p>) : 'No matching rule'}</div>
+          <div role="status" className="sm:col-span-2">{matches.length ? matches.map(r => <p key={r.id}>{ACTION_NAMES[r.action]}: {r.message}</p>) : 'No matching rule'}</div>
         </div>
       </details>
     </SettingsSection>

@@ -700,6 +700,22 @@
       "forwarded_on": "Je hebt dit bericht doorgestuurd op {date}.",
       "forwarded": "Je hebt dit bericht doorgestuurd."
     },
+    "license_activation": {
+      "label": "Bulwark-licentie",
+      "prompt": "Bulwark-licentiebestand bijgevoegd.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Vervangt de licentie die momenteel op deze server is geïnstalleerd.",
+      "activate": "Licentie activeren",
+      "replace": "Licentie vervangen",
+      "activated": "Bulwark-licentie geactiveerd op deze server.",
+      "already_active": "Deze Bulwark-licentie is actief op deze server.",
+      "newer_active": "Een nieuwere versie van deze Bulwark-licentie is al actief op deze server.",
+      "sign_in_prompt": "Bulwark-licentiebestand bijgevoegd. Meld u aan bij het beheerderspaneel om deze op deze server te activeren.",
+      "open_admin": "Licentie-instellingen openen",
+      "sign_in_admin": "Aanmelden bij Beheer",
+      "read_failed": "Het licentiebestand kon niet worden gelezen.",
+      "activate_failed": "De licentie kon niet worden geactiveerd."
+    },
     "edit_draft": "Bewerken",
     "copy_source": "Kopiëren naar klembord",
     "source_loading": "Bron laden",
@@ -4447,7 +4463,8 @@
     "placeholder_folder_name": "Mapnaam",
     "create": "Aanmaken",
     "rename_confirm": "Hernoemen",
-    "hide_folder": "Verbergen in zijbalk"
+    "hide_folder": "Verbergen in zijbalk",
+    "change_shared_account_icon": "Pictogram of afbeelding wijzigen…"
   },
   "mail_p2_folders": {
     "all_folders": "Alle mappen",
@@ -9300,5 +9317,32 @@
       "save": "Opslaan",
       "save_note": "Gebruikers krijgen de wijziging binnen 15 minuten"
     }
+  },
+  "shared_account_icon": {
+    "title": "Pictogram of afbeelding wijzigen",
+    "preview_sidebar": "Voorbeeld in zijbalk",
+    "tab_icon": "Pictogram",
+    "tab_image": "Afbeelding",
+    "background_color": "Achtergrondkleur",
+    "custom_color": "Aangepaste kleur",
+    "choose_image": "Afbeelding kiezen",
+    "replace_image": "Afbeelding vervangen",
+    "image_hint": "PNG, JPEG, WebP, GIF of SVG (tot 10 MB)",
+    "image_invalid": "Kon die afbeelding niet lezen. Kies een PNG-, JPEG-, WebP-, GIF- of SVG-bestand.",
+    "image_too_large": "Afbeelding is te groot. Kies een bestand kleiner dan 10 MB.",
+    "loading_books": "Adresboeken laden…",
+    "no_email_address": "Er is geen e-mailadres gevonden voor dit gedeelde account, dus het kan niet als contact worden opgeslagen.",
+    "no_writable_book": "Er is geen beschrijfbaar adresboek beschikbaar om dit contact op te slaan.",
+    "personal_fallback_notice": "Er is geen beschrijfbaar gedeeld adresboek gevonden. Dit pictogram wordt opgeslagen in je persoonlijke adresboek en is alleen voor jou zichtbaar.",
+    "saved_in_book": "Opgeslagen als contact in {book}",
+    "save_in_label": "Opslaan in adresboek",
+    "reset_to_initials": "Terugzetten naar initialen",
+    "cancel": "Annuleren",
+    "save": "Opslaan",
+    "saving": "Opslaan…",
+    "save_failed": "Pictogram opslaan mislukt",
+    "remove_failed": "Pictogram terugzetten mislukt",
+    "toast_saved": "Pictogram van gedeeld account opgeslagen",
+    "toast_removed": "Pictogram van gedeeld account teruggezet naar initialen"
   }
 }

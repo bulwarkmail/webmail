@@ -80,7 +80,8 @@ function report(path: string, cost: { commits: number; renders: number; byName: 
 
 // The limits: what each path drew when this test was written.
 const LIMITS = {
-  sidebarMount: { commits: 2, renders: 112 },
+  // One more on mount: the shared account's picture resolves its address in a component of its own.
+  sidebarMount: { commits: 2, renders: 113 },
   sidebarSwitch: { commits: 2, renders: 221 },
   railMount: { commits: 1, renders: 1 },
   railClick: { commits: 1, renders: 13 },

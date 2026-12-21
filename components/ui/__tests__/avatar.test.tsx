@@ -4,7 +4,7 @@ import { Avatar } from '../avatar';
 import { useAuthStore } from '@/stores/auth-store';
 import { useContactStore } from '@/stores/contact-store';
 import { useAccountStore } from '@/stores/account-store';
-import { useFaviconRefreshStore } from '@/stores/favicon-refresh-store';
+import { failedSenderIcons, useFaviconRefreshStore } from '@/stores/favicon-refresh-store';
 import { clearContactPhotoCache } from '@/lib/contact-photo-cache';
 import type { ContactCard } from '@/lib/jmap/types';
 import { setNoThirdPartyTraffic } from '@/lib/third-party-mode';
@@ -321,6 +321,52 @@ describe('Avatar', () => {
     expect(img()?.getAttribute('src')).toBe(`/api/favicon?domain=example.cz&v=${stamp}`);
   });
 
+  describe('sender icons wait for their load', () => {
+    beforeEach(() => {
+      useFaviconRefreshStore.setState({ refreshedAt: 0 });
+      useFaviconRefreshStore.getState().refresh();
+      useFaviconRefreshStore.setState({ refreshedAt: 0 });
+    });
+
+    it('shows the initials on their colour until the icon has loaded, never a white circle', () => {
+      const { container } = render(<Avatar name="Jan Novak" email="jan@icons.cz" />);
+      const circle = container.firstElementChild as HTMLElement;
+      const img = container.querySelector('img')!;
+      expect(img.getAttribute('src')).toBe('/api/favicon?domain=icons.cz');
+      expect(circle.textContent).toBe('JN');
+      expect(circle.style.backgroundColor).not.toBe('rgb(255, 255, 255)');
+      expect(img.hasAttribute('data-loaded')).toBe(false);
+
+      Object.defineProperty(img, 'naturalWidth', { value: 32 });
+      fireEvent.load(img);
+
+      // The icon covers the initials from then on, on its own white ground.
+      expect(img.hasAttribute('data-loaded')).toBe(true);
+      expect(img.className).toContain('bg-white');
+    });
+
+    it('asks nothing for a domain an earlier visit found without an icon', () => {
+      localStorage.setItem('bulwark-failed-sender-icons-v1', JSON.stringify([['favicon', 'noicon.cz', true, Date.now()]]));
+      failedSenderIcons.reload();
+      const { container } = render(<Avatar name="Jan" email="jan@noicon.cz" />);
+      expect(container.querySelector('img')).toBeNull();
+      expect(container.textContent).toBe('JA');
+    });
+
+    it('keeps a "no icon" answer for later visits, but not a failed load', async () => {
+      const first = render(<Avatar name="Jan" email="jan@empty.cz" />);
+      const img = first.container.querySelector('img')!;
+      Object.defineProperty(img, 'naturalWidth', { value: 1 });
+      fireEvent.load(img);
+      fireEvent.error(render(<Avatar name="Eva" email="eva@offline.cz" />).container.querySelector('img')!);
+      await Promise.resolve();
+
+      failedSenderIcons.reload();
+      expect(failedSenderIcons.get('favicon', 'empty.cz')).toBe(true);
+      expect(failedSenderIcons.get('favicon', 'offline.cz')).toBeUndefined();
+    });
+  });
+
   // #903: no sender icons, and so no /api/favicon request, while third-party traffic is off.
   it('shows initials instead of the sender favicon in the no-third-party mode', () => {
     useFaviconRefreshStore.setState({ refreshedAt: 0 });
@@ -417,6 +463,62 @@ describe('Avatar', () => {
       } finally {
         useSettingsStore.setState({ senderFavicons: true });
       }
+    });
+  });
+
+  describe('preferSharedContact and title', () => {
+    afterEach(() => {
+      useContactStore.setState({ contacts: [] });
+    });
+
+    it('uses the shared contact photo when preferSharedContact is true', () => {
+      useContactStore.setState({
+        contacts: [
+          {
+            id: 'personal',
+            isShared: false,
+            addressBookIds: { p: true },
+            emails: { e0: { address: 'info@example.org' } },
+            media: { photo: { kind: 'photo', uri: 'data:image/png;base64,PERSONAL' } },
+          },
+          {
+            id: 'shared',
+            isShared: true,
+            addressBookIds: { s: true },
+            emails: { e0: { address: 'info@example.org' } },
+            media: { photo: { kind: 'photo', uri: 'data:image/png;base64,SHARED' } },
+          },
+        ] as never,
+      });
+
+      const sharedView = render(<Avatar name="Info" email="info@example.org" preferSharedContact />);
+      expect(sharedView.container.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,SHARED');
+
+      const defaultView = render(<Avatar name="Info" email="info@example.org" />);
+      expect(defaultView.container.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,PERSONAL');
+    });
+
+    it('draws the picture of the last visit until the contacts are in, and drops it when they have none', async () => {
+      const { rememberSharedPicture } = await import('@/lib/shared-account-picture');
+      useAuthStore.setState({ activeAccountId: 'login-1' });
+      useContactStore.setState({ contacts: [], contactsLoaded: false, error: null });
+      await rememberSharedPicture('login-1', 'Team@Example.org', 'data:image/png;base64,TEAM');
+      try {
+        const { container } = render(<Avatar name="Team" email="team@example.org" preferSharedContact disableFavicon />);
+        expect(container.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,TEAM');
+
+        act(() => useContactStore.setState({ contactsLoaded: true }));
+        expect(container.querySelector('img')).toBeNull();
+        expect(container.textContent).toBe('TE');
+      } finally {
+        useAuthStore.setState({ activeAccountId: null });
+        useContactStore.setState({ contactsLoaded: false });
+      }
+    });
+
+    it('omits the title attribute when title is null', () => {
+      const { container } = render(<Avatar name="Support" email="support@example.org" disableImages title={null} />);
+      expect(container.firstElementChild?.hasAttribute('title')).toBe(false);
     });
   });
 });

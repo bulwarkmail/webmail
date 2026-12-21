@@ -21,11 +21,14 @@ type Listener = (attachments: Attachment[]) => void;
 /**
  * Loader handed to list rows: starts a lazy fetch, returns its cancel.
  * `peek` answers from the cache without fetching, so a row the list mounts
- * again can draw its chips in its first render.
+ * again can draw its chips in its first render. `remembered` is what an
+ * earlier visit learned (lib/list-attachment-memory.ts): whether the email
+ * has a real attachment, for the rows whose parts are not in yet.
  */
 export interface LoadListAttachments {
   (email: Email, onLoad: Listener): () => void;
   peek?: (email: Email) => Attachment[] | undefined;
+  remembered?: (email: Email) => boolean | undefined;
 }
 
 interface Queue {

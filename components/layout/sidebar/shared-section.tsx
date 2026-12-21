@@ -6,9 +6,8 @@ import { compactSharedMailbox } from "@/lib/compact-shared-mailbox";
 import { renderScheduledRow, type ScheduledRowProps } from "./scheduled-row";
 import { MailboxTreeRows } from "@/components/layout/sidebar/mailbox-tree";
 import { SharedAccountTags } from "@/components/layout/sidebar/tags";
-import { SidebarRow, getIconClass } from "@/components/layout/sidebar/sidebar-row";
-import { User } from "@/components/icons";
-import { Avatar } from "@/components/ui/avatar";
+import { SidebarRow } from "@/components/layout/sidebar/sidebar-row";
+import { SharedAccountAvatar } from "@/components/layout/sidebar/shared-account-avatar";
 import { type useTranslations } from "next-intl";
 
 export interface SharedSectionProps {
@@ -154,7 +153,9 @@ export function renderSharedSection(
               return (
                 <SidebarRow
                   key={account.id}
-                  icon={<User className={getIconClass(selectedHere, false, false)} />}
+                  icon={
+<SharedAccountAvatar accountId={sharedAccount.accountId} name={account.name} title={null} />
+                  }
                   label={account.name}
                   isSelected={selectedHere}
                   unread={subtreeUnread(account)}
@@ -180,13 +181,7 @@ export function renderSharedSection(
                   isCollapsed={isCollapsed}
                   sub
                   icon={
-                    <Avatar
-                      name={account.name}
-                      email={account.name}
-                      size="sm"
-                      className="h-4 w-4 rounded text-[0.55rem]"
-                      disableFavicon
-                    />
+<SharedAccountAvatar accountId={sharedAccount.accountId} name={account.name} />
                   }
                   testId="section-shared-account"
                   railKey={account.id}

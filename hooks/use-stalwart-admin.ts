@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/browser-navigation";
 import { IS_LITE } from "@/lib/lite";
 import { signInAsStalwartAdmin } from "@/lib/admin/stalwart-sign-in";
+import { stalwartAdminAnswered, stalwartAdminAsked } from "@/lib/admin/stalwart-admin-settled";
 import { useAccountStore } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
 
@@ -63,12 +64,17 @@ export function useStalwartAdmin(ask = true): boolean {
       if (asked.current.has(slot)) continue;
       asked.current.add(slot);
       const headers = { 'X-JMAP-Cookie-Slot': String(slot) };
+      // Whoever reserves the console's entry meanwhile learns when the
+      // answer is in (lib/admin/stalwart-admin-settled.ts).
+      stalwartAdminAsked();
+      let saidAdmin = false;
       apiFetch('/api/admin/auth', { headers })
         .then(res => res.json())
         .then(data => {
           if (!data.stalwartAdmin || admin.current) return;
           // Signed out while the answer was on its way.
           if (!asked.current.has(slot)) return;
+          saidAdmin = true;
           admin.current = { slot, autoLogin: data.stalwartAutoLogin === true };
           setIsStalwartAdmin(true);
           // Shared with whoever else on the page asks for it (the admin
@@ -78,7 +84,8 @@ export function useStalwartAdmin(ask = true): boolean {
           }
         })
         // Unanswered: ask this login again the next time the set changes.
-        .catch(() => { asked.current.delete(slot); });
+        .catch(() => { asked.current.delete(slot); })
+        .finally(() => stalwartAdminAnswered(saidAdmin));
     }
   }, [connectedSlots, revision, ask]);
 

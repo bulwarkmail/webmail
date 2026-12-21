@@ -13,7 +13,7 @@ import { ADMIN_PAGES, type AdminPageDef, type AdminPageId } from "@/lib/admin/ad
 import { cn } from "@/lib/cn";
 import { Bar, Block, SkeletonRegion, repeat, textWidth } from "./kit";
 import { TextLine } from "./login-skeleton";
-import { BottomBarSkeleton, RailSkeleton, type RailLabels } from "./shell";
+import { BottomBarSkeleton, MvTopBarSkeleton, RailSkeleton, type RailLabels } from "./shell";
 
 const GROUPS = ADMIN_GROUPS.map((group) => ({
   group,
@@ -198,11 +198,12 @@ export function AdminSkeleton({ label, page, backLabel, searchLabel, labels, nam
     <SkeletonRegion
       surface="admin"
       label={label}
-      className={cn("h-dvh bg-background pt-[var(--app-top-inset)]", className)}
+      className={cn("flex flex-col h-dvh bg-background desk:mv:bg-[var(--mv-canvas)] pt-[var(--app-top-inset)]", className)}
     >
+      <MvTopBarSkeleton search={false} menu={false} active="admin" className="hidden desk:mv:flex" />
       {/* Desktop */}
-      <div className="hidden desk:flex h-full">
-        <RailSkeleton active="admin" className="flex" />
+      <div className="hidden desk:flex flex-1 min-h-0 desk:mv:mb-4 desk:mv:mx-4 desk:mv:rounded-[var(--mv-card-radius)] desk:mv:bg-background desk:mv:overflow-hidden">
+        <RailSkeleton active="admin" className="flex desk:mv:hidden" />
 
         <div aria-hidden="true" className="flex w-64 shrink-0 flex-col border-e border-border bg-secondary">
           <div className="border-b border-border">
@@ -266,7 +267,7 @@ export function AdminSkeleton({ label, page, backLabel, searchLabel, labels, nam
       </div>
 
       {/* Phone and tablet */}
-      <div className="flex desk:hidden h-full flex-col">
+      <div className="flex desk:hidden flex-1 min-h-0 flex-col">
         <div aria-hidden="true" className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-background px-2">
           <span className="flex h-10 w-10 items-center justify-center rounded-md text-foreground">
             <ArrowLeft className="h-5 w-5" />

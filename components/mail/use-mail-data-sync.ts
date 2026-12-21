@@ -15,6 +15,7 @@ import { createMailPushListener } from "@/lib/mail-push-listener";
 import { useAuthStore } from '@/stores/auth-store';
 import { debug } from "@/lib/debug";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
+import { preloadEmailViewer } from "@/components/mail/mail-reader";
 
 /** The unified views list every login's mail, so a background login's push reaches the list (#1350). */
 const UNIFIED_LIST_PUSH = {
@@ -199,7 +200,7 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
   useEffect(() => {
     if (!isAuthenticated) return;
     const warm = () => {
-      void import("@/components/email/email-viewer");
+      preloadEmailViewer().catch(() => { /* tried again when the reader mounts */ });
     };
     if (!hasRows) {
       const id = setTimeout(warm, 5000);

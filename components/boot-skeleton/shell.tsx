@@ -17,7 +17,7 @@ import {
   PenSquare,
   Plus,
   Search,
-  Settings, Calendar, ListCheck, Users, UserShield, Folder,
+  Settings, Calendar, ListCheck, Users, Shield, Folder,
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { Bar, Block, Circle, repeat, SkeletonRegion, type SkeletonSurface } from "./kit";
@@ -88,10 +88,18 @@ export function RailSkeleton({
   return (
     <div aria-hidden="true" className={cn("w-14 bg-secondary flex-col flex-shrink-0", className)} style={RAIL_BORDER}>
       <div className="flex flex-col h-full items-center">
+        {/* The logo above the entries, where the last rail had one: its own
+            picture, from the address it was loaded from (bulwark-boot-hints). */}
+        <div className="hidden boot-rail-logo:flex items-center justify-center py-3 px-1">
+          <span className="sk-rail-logo block w-8 h-8" />
+        </div>
         <div className="flex flex-col flex-1 min-h-0 items-center gap-1 py-3 px-1">
-          {/* Compose heads the rail; not on the Pro shell's rail or the admin panel's. */}
-          {search || active === "admin" ? null : (
-            <span className="flex items-center justify-center w-10 h-10 mb-2 rounded-lg bg-primary text-primary-foreground">
+          {/* Compose heads the rail; not on the Pro shell's rail, and only with rail hints on the admin panel's. */}
+          {search ? null : (
+            <span className={cn(
+              "items-center justify-center w-10 h-10 mb-2 rounded-lg bg-primary text-primary-foreground",
+              active === "admin" ? "hidden boot-has-rail:flex" : "flex",
+            )}>
               <PenSquare className="w-[18px] h-[18px] flex-shrink-0" />
             </span>
           )}
@@ -121,7 +129,7 @@ export function RailSkeleton({
         </div>
         <div className="mt-auto flex flex-col items-center gap-2 pb-3 px-1 text-muted-foreground">
           <span className={cn(footerItem, active === "admin" ? "bg-primary/10 text-primary" : "hidden boot-rail-admin:flex")}>
-            <UserShield className="w-[18px] h-[18px]" />
+            <Shield className="w-[18px] h-[18px]" />
           </span>
           <span className={footerItem}>
             <Bell className="w-[18px] h-[18px]" />
@@ -136,15 +144,14 @@ export function RailSkeleton({
           <span className={footerItem}>
             <Keyboard className="w-[18px] h-[18px]" />
           </span>
-          {/* The admin panel's rail has no mailbox: no quota, no account. */}
-          {active === "admin" ? null : (
-            <>
-              <Circle className="hidden boot-rail-quota:block w-8 h-8" />
-              <span className="flex items-center justify-center w-10 h-10 pointer-coarse:w-11 pointer-coarse:h-11">
-                <Circle className="w-8 h-8" />
-              </span>
-            </>
-          )}
+          {/* On the admin panel, show quota/account placeholders only when rail hints exist (signed-in webmail user). */}
+          <Circle className="hidden boot-rail-quota:block w-8 h-8" />
+          <span className={cn(
+            "items-center justify-center w-10 h-10 pointer-coarse:w-11 pointer-coarse:h-11",
+            active === "admin" ? "hidden boot-has-rail:flex" : "flex",
+          )}>
+            <Circle className="w-8 h-8" />
+          </span>
         </div>
       </div>
     </div>
@@ -167,7 +174,7 @@ export function BottomBarSkeleton({
   // The admin panel's own bar has its entry before Settings.
   const items: { id: RailActive; icon: typeof Mail }[] = [
     ...APPS,
-    ...(active === "admin" ? [{ id: "admin" as const, icon: UserShield }] : []),
+    ...(active === "admin" ? [{ id: "admin" as const, icon: Shield }] : []),
   ];
   // The real bar's entries (navigation-rail/tab-bar.tsx): 52px or wider, sharing the width.
   const entry = "flex-col items-center justify-center gap-1 py-2 px-0.5 min-h-[44px] grow shrink-0 basis-[52px]";
@@ -228,11 +235,13 @@ export function BottomBarSkeleton({
 export function MvTopBarSkeleton({
   search = true,
   menu = true,
+  active,
   className,
 }: {
   search?: boolean;
   /** The sidebar toggle before the brand (MvTopBar showMenuButton). */
   menu?: boolean;
+  active?: RailActive;
   className?: string;
 }) {
   const round = "grid place-items-center w-12 h-12 rounded-full text-muted-foreground";
@@ -261,8 +270,8 @@ export function MvTopBarSkeleton({
         <span className={round}>
           <Keyboard className="w-5 h-5" />
         </span>
-        <span className={cn(round, "hidden boot-rail-admin:grid")}>
-          <UserShield className="w-5 h-5" />
+        <span className={cn(round, active === "admin" ? "bg-primary/10 text-primary" : "hidden boot-rail-admin:grid")}>
+          <Shield className="w-5 h-5" />
         </span>
         <span className={round}>
           <Settings className="w-5 h-5" />
@@ -271,7 +280,10 @@ export function MvTopBarSkeleton({
           <Grid3x3 className="w-5 h-5" />
         </span>
         {/* The account switcher (AccountSwitcher variant="header"). */}
-        <span className="flex items-center justify-center w-10 h-10 pointer-coarse:w-11 pointer-coarse:h-11 ms-1">
+        <span className={cn(
+          "items-center justify-center w-10 h-10 pointer-coarse:w-11 pointer-coarse:h-11 ms-1",
+          active === "admin" ? "hidden boot-has-rail:flex" : "flex",
+        )}>
           <Circle className="w-8 h-8" />
         </span>
       </div>

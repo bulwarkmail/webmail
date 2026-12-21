@@ -13,6 +13,7 @@
 
 import { create } from 'zustand';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { remembered } from '@/lib/remembered';
 
 export type MailAccountKind = 'personal' | 'group' | 'shared';
 
@@ -45,10 +46,51 @@ function sharedAccountIds(client: KindClient): string[] {
 }
 
 /**
+ * Per login, the group accounts the server confirmed on the last visit. Only
+ * team mailboxes read it (lib/team-mailboxes/team.ts), to draw their parts at
+ * the first render; the server's answer replaces it as soon as it is in.
+ * Plugins never hear "group" from it.
+ */
+const rememberedGroups = remembered<string[]>({
+  key: 'bulwark-confirmed-groups-v1',
+  max: 50,
+  parse: (raw) => (Array.isArray(raw) && raw.every((id) => typeof id === 'string') ? raw.slice(0, 200) : undefined),
+});
+
+/**
+ * The group accounts of the login `loginId` reached through `client`: the
+ * server's answer once it is in, until then what the last visit learned.
+ * For drawing only, never for what a plugin may know or do.
+ */
+export function groupsToDraw(client: object, loginId: string): ReadonlySet<string> | undefined {
+  const confirmed = useConfirmedGroups.getState().groups.get(client);
+  if (confirmed) return confirmed;
+  const ids = rememberedGroups.get('login', loginId);
+  return ids ? new Set(ids) : undefined;
+}
+
+/** For tests: forget the groups remembered from the last visit. */
+export function forgetRememberedGroups(): void {
+  rememberedGroups.clear();
+}
+
+/**
  * Asks the server once per client which of its accounts are groups. A
  * failed or missing lookup confirms none, and is asked again a minute later.
+ * With `loginId` the answer is also kept for the next visit (groupsToDraw).
  */
-export function confirmGroups(client: KindClient): Promise<ReadonlySet<string>> {
+export function confirmGroups(client: KindClient, loginId?: string | null): Promise<ReadonlySet<string>> {
+  const lookup = confirmGroupsOnce(client);
+  if (loginId) {
+    void lookup.then(() => {
+      const confirmed = useConfirmedGroups.getState().groups.get(client);
+      if (confirmed) rememberedGroups.set('login', loginId, [...confirmed].sort());
+    });
+  }
+  return lookup;
+}
+
+function confirmGroupsOnce(client: KindClient): Promise<ReadonlySet<string>> {
   const known = useConfirmedGroups.getState().groups.get(client);
   if (known) return Promise.resolve(known);
   const running = pending.get(client);

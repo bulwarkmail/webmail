@@ -393,61 +393,72 @@ function endUnregisteredSession(set: AuthSet, get: AuthGet): void {
   set({ isLoading: false });
 }
 
-export function startUpActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'checkAuth' | 'reconnectOfflineClients'> {
-  return {
-    checkAuth: async () => {
-      // An account on a server the device's OS policy refuses stays stored, with its
-      // cookies and local data, and stays out of everything until it's allowed again.
-      const everyAccount = useAccountStore.getState().accounts;
-      let accounts = everyAccount.filter((account) => !accountRefusedByDesktopPolicy(account));
-      if (everyAccount.length > 0 && accounts.length === 0) {
+async function runCheckAuth(set: AuthSet, get: AuthGet): Promise<void> {
+  // An account on a server the device's OS policy refuses stays stored, with its
+  // cookies and local data, and stays out of everything until it's allowed again.
+  const everyAccount = useAccountStore.getState().accounts;
+  let accounts = everyAccount.filter((account) => !accountRefusedByDesktopPolicy(account));
+  if (everyAccount.length > 0 && accounts.length === 0) {
+    set({ isLoading: false, isAuthenticated: false, client: null, activeAccountId: null });
+    if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) leaveForRefusedServer();
+    return;
+  }
+
+  // If every account is a demo account, re-initialize demo mode
+  // instead of trying to restore a server session (which doesn't exist).
+  if (accounts.length > 0 && accounts.every((a) => a.serverUrl === DEMO_SERVER_URL)) {
+    await get().loginDemo();
+    return;
+  }
+
+  // (Not in Lite: nothing hands sessions over server-side.) Not while a
+  // forgotten PIN's cookies wait to be cleared: this would sign that
+  // login back in with no PIN. The DELETE goes first, and adoption waits for it.
+  if (accounts.length === 0 && !IS_LITE && await clearPendingCookies()) {
+    await adoptHandedOverSession();
+    accounts = useAccountStore.getState().accounts;
+  }
+
+  if (accounts.length > 0) {
+    // Null out client so the page doesn't fire data-loading effects
+    // with a stale client reference while we're restoring accounts.
+    set({ isLoading: true, client: null });
+
+    // The offline hooks have to be there before the first request, or a
+    // start without the server has nothing to paint from.
+    if (!IS_LITE && useOfflineStore.getState().enabled.length > 0) {
+      await import('@/lib/offline/offline-mode').then((offline) => offline.registerOfflineHooks()).catch(() => {});
+    }
+
+    // A wipe comes before anything from this device is shown: one a closed
+    // window cut short, and what the instance has to say, briefly.
+    if (!IS_LITE && (useOfflineStore.getState().enabled.length > 0 || getDesktopBridge()?.mode === 'instance' || wipeWorkWaiting())) {
+      await import('@/lib/offline/device-wipe').then((wipe) => wipe.runDeviceGate()).catch(() => {});
+      accounts = useAccountStore.getState().accounts;
+      if (accounts.length === 0) {
         set({ isLoading: false, isAuthenticated: false, client: null, activeAccountId: null });
-        if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) leaveForRefusedServer();
         return;
       }
+    }
 
-      // If every account is a demo account, re-initialize demo mode
-      // instead of trying to restore a server session (which doesn't exist).
-      if (accounts.length > 0 && accounts.every((a) => a.serverUrl === DEMO_SERVER_URL)) {
-        await get().loginDemo();
-        return;
-      }
+    await restoreRegisteredLogins(set, get, accounts);
+    return;
+  }
 
-      // (Not in Lite: nothing hands sessions over server-side.) Not while a
-      // forgotten PIN's cookies wait to be cleared: this would sign that
-      // login back in with no PIN. The DELETE goes first, and adoption waits for it.
-      if (accounts.length === 0 && !IS_LITE && await clearPendingCookies()) {
-        await adoptHandedOverSession();
-        accounts = useAccountStore.getState().accounts;
-      }
+  endUnregisteredSession(set, get);
+}
 
-      if (accounts.length > 0) {
-        // Null out client so the page doesn't fire data-loading effects
-        // with a stale client reference while we're restoring accounts.
-        set({ isLoading: true, client: null });
+export function startUpActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'checkAuth' | 'reconnectOfflineClients'> {
+  let checkAuthInFlight: Promise<void> | null = null;
 
-        // The offline hooks have to be there before the first request, or a
-        // start without the server has nothing to paint from.
-        if (!IS_LITE && useOfflineStore.getState().enabled.length > 0) {
-          await import('@/lib/offline/offline-mode').then((offline) => offline.registerOfflineHooks()).catch(() => {});
-        }
-
-        // A wipe comes before anything from this device is shown: one a closed
-        // window cut short, and what the instance has to say, briefly.
-        if (!IS_LITE && (useOfflineStore.getState().enabled.length > 0 || getDesktopBridge()?.mode === 'instance' || wipeWorkWaiting())) {
-          await import('@/lib/offline/device-wipe').then((wipe) => wipe.runDeviceGate()).catch(() => {});
-          accounts = useAccountStore.getState().accounts;
-          if (accounts.length === 0) {
-            set({ isLoading: false, isAuthenticated: false, client: null, activeAccountId: null });
-            return;
-          }
-        }
-
-        await restoreRegisteredLogins(set, get, accounts);
-        return;
-      }
-
-      endUnregisteredSession(set, get);
+  return {
+    checkAuth: () => {
+      if (checkAuthInFlight) return checkAuthInFlight;
+      const run = runCheckAuth(set, get).finally(() => {
+        if (checkAuthInFlight === run) checkAuthInFlight = null;
+      });
+      checkAuthInFlight = run;
+      return run;
     },
 
     reconnectOfflineClients: async () => {

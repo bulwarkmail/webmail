@@ -65,6 +65,47 @@
 @custom-variant boot-rail-admin (&:where([data-boot-rail~="admin"] *));
 @custom-variant boot-rail-a11y (&:where([data-boot-rail~="a11y"] *));
 @custom-variant boot-rail-quota (&:where([data-boot-rail~="quota"] *));
+@custom-variant boot-has-rail (&:where([data-boot-rail] *));
+/* The rail had a logo above its entries (bulwark-boot-hints logo). */
+@custom-variant boot-rail-logo (&:where([data-boot-rail-logo="on"] *));
+/* The folder column's lines are known from the last session
+   (bulwark-boot-hints sidebar): drawn where they were, on a window wide
+   enough for the unfolded column. */
+@custom-variant boot-side-shape {
+  @media (width >= 64rem) {
+    &:where([data-boot-sidebar="on"] *) {
+      @slot;
+    }
+  }
+}
+
+/* The rail's logo, drawn from the address the last session loaded it from. */
+.sk-rail-logo {
+  background: var(--boot-rail-logo) center / contain no-repeat;
+}
+
+/* One line of the folder column (components/boot-skeleton/mail-skeleton.tsx):
+   hidden until the boot script's own rules place it, with the chevron of a
+   heading, the icon and the name. */
+[data-sk-fr] {
+  display: none;
+  position: absolute;
+  inset-inline: 0.5rem;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+}
+[data-sk-fr] > :nth-child(1) {
+  display: var(--sk-fr-chevron, block);
+}
+[data-sk-fr] > :nth-child(2) {
+  display: var(--sk-fr-icon, block);
+}
+[data-sk-fr] > :nth-child(3) {
+  width: var(--sk-fr-bar, 50%);
+  height: var(--sk-fr-bar-h, 0.75rem);
+}
 
 /* A placeholder shape. A slow opacity pulse rather than a moving shimmer:
    opacity runs on the compositor, so the skeleton costs the main thread

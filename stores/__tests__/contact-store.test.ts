@@ -3,6 +3,7 @@ import {
   useContactStore,
   findContactPhotoEntry,
   getContactPhotoIndex,
+  getSharedContactPhotoIndex,
   getContactPhotoRef,
   getContactPhotoUri,
   hasContactPhoto,
@@ -895,6 +896,31 @@ describe('contact-store', () => {
       expect(index.get('ann@example.com')).toEqual(expect.objectContaining({ blobId: 'dbcAnn' }));
       expect(index.get('boss@example.com')).toEqual(expect.objectContaining({ blobId: 'dbcAnn' }));
       expect(getContactPhotoIndex(contacts)).toBe(index);
+    });
+  });
+
+  describe('getSharedContactPhotoIndex', () => {
+    it('prefers photos from shared contacts over personal contacts for the same address', () => {
+      const contacts = [
+        makeContact({
+          id: 'personal-1',
+          isShared: false,
+          emails: { e0: { address: 'team@example.com' }, e1: { address: 'only-personal@example.com' } },
+          media: { photo: { kind: 'photo', uri: 'https://x.test/personal.jpg' } },
+        }),
+        makeContact({
+          id: 'shared-1',
+          isShared: true,
+          emails: { e0: { address: 'Team@Example.com' } },
+          media: { photo: { kind: 'photo', blobId: 'blobShared', mediaType: 'image/png' } },
+        }),
+      ];
+
+      const index = getSharedContactPhotoIndex(contacts);
+
+      expect(index.get('team@example.com')).toEqual(expect.objectContaining({ blobId: 'blobShared' }));
+      expect(index.get('only-personal@example.com')).toEqual({ uri: 'https://x.test/personal.jpg' });
+      expect(getSharedContactPhotoIndex(contacts)).toBe(index);
     });
   });
 

@@ -700,6 +700,22 @@
       "forwarded_on": "لقد أعدت توجيه هذه الرسالة في {date}.",
       "forwarded": "لقد أعدت توجيه هذه الرسالة."
     },
+    "license_activation": {
+      "label": "ترخيص Bulwark",
+      "prompt": "ملف ترخيص Bulwark مرفق.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "يستبدل الترخيص المثبت حاليًا على هذا الخادم.",
+      "activate": "تفعيل الترخيص",
+      "replace": "استبدال الترخيص",
+      "activated": "تم تفعيل ترخيص Bulwark على هذا الخادم.",
+      "already_active": "ترخيص Bulwark هذا مفعّل على هذا الخادم.",
+      "newer_active": "يتوفر إصدار أحدث من ترخيص Bulwark هذا مفعّل بالفعل على هذا الخادم.",
+      "sign_in_prompt": "ملف ترخيص Bulwark مرفق. سجّل الدخول إلى لوحة الإدارة لتفعيله على هذا الخادم.",
+      "open_admin": "فتح إعدادات الترخيص",
+      "sign_in_admin": "تسجيل الدخول إلى الإدارة",
+      "read_failed": "تعذرت قراءة ملف الترخيص.",
+      "activate_failed": "تعذر تفعيل الترخيص."
+    },
     "edit_draft": "تعديل",
     "copy_source": "نسخ إلى الحافظة",
     "source_loading": "جارٍ تحميل المصدر",
@@ -4442,7 +4458,8 @@
     "delete_with_contents_title": "المجلد ليس فارغًا",
     "delete_with_contents_message": "لا يزال المجلد \"{name}\" يحتوي على {count, plural, one {رسالة واحدة} other {# رسائل}}. هل تريد حذف المجلد وكل رسائله؟ لا يمكن التراجع عن هذا.",
     "delete_with_contents_confirm": "حذف المجلد والرسائل",
-    "hide_folder": "إخفاء من الشريط الجانبي"
+    "hide_folder": "إخفاء من الشريط الجانبي",
+    "change_shared_account_icon": "تغيير الأيقونة أو الصورة…"
   },
   "mail_p2_folders": {
     "all_folders": "كل المجلدات",
@@ -9295,5 +9312,32 @@
       "save": "حفظ",
       "save_note": "يتلقى المستخدمون التغيير خلال 15 دقيقة"
     }
+  },
+  "shared_account_icon": {
+    "title": "تغيير الأيقونة أو الصورة",
+    "preview_sidebar": "معاينة الشريط الجانبي",
+    "tab_icon": "أيقونة",
+    "tab_image": "صورة",
+    "background_color": "لون الخلفية",
+    "custom_color": "لون مخصص",
+    "choose_image": "اختر صورة",
+    "replace_image": "استبدال الصورة",
+    "image_hint": "PNG أو JPEG أو WebP أو GIF أو SVG (حتى 10 ميجابايت)",
+    "image_invalid": "تعذرت قراءة هذه الصورة. اختر ملف PNG أو JPEG أو WebP أو GIF أو SVG.",
+    "image_too_large": "الصورة كبيرة جدًا. اختر ملفًا أقل من 10 ميجابايت.",
+    "loading_books": "جارٍ تحميل دفاتر العناوين…",
+    "no_email_address": "لم يتم العثور على عنوان بريد إلكتروني لهذا الحساب المشترك، لذلك لا يمكن حفظه كجهة اتصال.",
+    "no_writable_book": "لا يتوفر دفتر عناوين قابل للكتابة لحفظ جهة الاتصال هذه.",
+    "personal_fallback_notice": "لم يتم العثور على دفتر عناوين مشترك قابل للكتابة. سيتم حفظ هذه الأيقونة في دفتر عناوينك الشخصي، ولن يراها سواك.",
+    "saved_in_book": "تم الحفظ كجهة اتصال في {book}",
+    "save_in_label": "حفظ في دفتر العناوين",
+    "reset_to_initials": "إعادة التعيين إلى الأحرف الأولى",
+    "cancel": "إلغاء",
+    "save": "حفظ",
+    "saving": "جارٍ الحفظ…",
+    "save_failed": "فشل حفظ الأيقونة",
+    "remove_failed": "فشلت إعادة تعيين الأيقونة",
+    "toast_saved": "تم حفظ أيقونة الحساب المشترك",
+    "toast_removed": "تمت إعادة تعيين أيقونة الحساب المشترك إلى الأحرف الأولى"
   }
 }

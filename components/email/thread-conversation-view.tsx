@@ -110,6 +110,11 @@ import { useRemoteContentBlockedByOrg } from "@/hooks/use-third-party-mode";
 import { ConversationHeaderActions, type ConversationActions } from "./conversation-header-actions";
 import { PhishingMarkBanner } from "./phishing-mark-banner";
 import { OwnResponseBanner, hasOwnResponse } from "./own-response-banner";
+import { LicenseActivationBanner } from "./license-activation-banner";
+import { IS_DESKTOP_BUILD } from "@/lib/desktop/flag";
+import { findBulwarkLicenseAttachment } from "@/lib/license-mail";
+import { IS_LITE } from "@/lib/lite";
+import { emailKeyFor } from "@/lib/thread-utils";
 import { useFirstRowLimit } from "@/hooks/use-first-row-limit";
 import { usePhishingMarked } from "@/hooks/use-phishing-report";
 import { useDevicePolicy } from "@/hooks/use-device-policy";
@@ -778,8 +783,8 @@ export function ConversationEmailBody({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [showVerificationCodes, email.id, email.subject, email.bodyValues],
   );
-  const { client } = useAuthStore(useShallow((state) => ({
-    client: state.client, revision: state.connectedAccountsRevision,
+  const { client, isDemoMode } = useAuthStore(useShallow((state) => ({
+    client: state.client, revision: state.connectedAccountsRevision, isDemoMode: state.isDemoMode,
   })));
   const fallbackSource = useEmailStore(useShallow(() => resolveEmailBlobContext(email, client)));
   const source = blobSource ?? fallbackSource;
@@ -972,6 +977,10 @@ export function ConversationEmailBody({
       : null,
   }));
 
+  const licenseAttachment = !IS_LITE && !IS_DESKTOP_BUILD && !isDemoMode && !phishingMarked && !email.keywords?.$draft && !email.isScheduled
+    ? findBulwarkLicenseAttachment(email, visibleAttachments)
+    : null;
+
   return (
     <div ref={bodyRootRef} className={className}>
       {/* A security warning first, so it is read before a file is opened. */}
@@ -1031,6 +1040,16 @@ export function ConversationEmailBody({
         </div>
       )}
       {hasOwnResponse(email) && <OwnResponseBanner email={email} blobSource={source} className="border-b-0 bg-muted/50 px-4 sm:px-4" />}
+      {licenseAttachment && (
+        <LicenseActivationBanner
+          key={emailKeyFor(email)}
+          attachment={licenseAttachment}
+          blobClient={blobClient}
+          blobAccountId={accountId}
+          wrapperClassName="border-b-0 bg-muted/50"
+          className="px-4 lg:px-4"
+        />
+      )}
 
       {verificationCode && (
         <div className="flex" style={{ paddingInline: 'var(--density-card-p)', paddingTop: 'var(--density-card-p)' }}>

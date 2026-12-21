@@ -700,6 +700,22 @@
       "forwarded_on": "Ați redirecționat acest mesaj pe {date}.",
       "forwarded": "Ați redirecționat acest mesaj."
     },
+    "license_activation": {
+      "label": "Licență Bulwark",
+      "prompt": "Fișier de licență Bulwark atașat.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Înlocuiește licența instalată în prezent pe acest server.",
+      "activate": "Activează licența",
+      "replace": "Înlocuiește licența",
+      "activated": "Licența Bulwark a fost activată pe acest server.",
+      "already_active": "Această licență Bulwark este activă pe acest server.",
+      "newer_active": "O versiune mai nouă a acestei licențe Bulwark este deja activă pe acest server.",
+      "sign_in_prompt": "Fișier de licență Bulwark atașat. Conectați-vă în panoul de administrare pentru a o activa pe acest server.",
+      "open_admin": "Deschide setările licenței",
+      "sign_in_admin": "Conectare la administrare",
+      "read_failed": "Fișierul de licență nu a putut fi citit.",
+      "activate_failed": "Licența nu a putut fi activată."
+    },
     "edit_draft": "Editare",
     "copy_source": "Copiați în clipboard",
     "source_loading": "Se încarcă sursa",
@@ -4447,7 +4463,8 @@
     "delete_with_contents_title": "Dosarul nu este gol",
     "delete_with_contents_message": "Dosarul „{name}” încă mai conține {count, plural, one {1 mesaj} other {# mesaje}}. Ștergi dosarul și toate mesajele sale? Acțiunea nu poate fi anulată.",
     "delete_with_contents_confirm": "Șterge dosarul și mesajele",
-    "hide_folder": "Ascunde din bara laterală"
+    "hide_folder": "Ascunde din bara laterală",
+    "change_shared_account_icon": "Schimbă pictograma sau imaginea…"
   },
   "mail_p2_folders": {
     "all_folders": "Toate dosarele",
@@ -9300,5 +9317,32 @@
       "save": "Salvare",
       "save_note": "Utilizatorii primesc modificarea în cel mult 15 minute"
     }
+  },
+  "shared_account_icon": {
+    "title": "Schimbă pictograma sau imaginea",
+    "preview_sidebar": "Previzualizare bară laterală",
+    "tab_icon": "Pictogramă",
+    "tab_image": "Imagine",
+    "background_color": "Culoare de fundal",
+    "custom_color": "Culoare personalizată",
+    "choose_image": "Alege o imagine",
+    "replace_image": "Înlocuiește imaginea",
+    "image_hint": "PNG, JPEG, WebP, GIF sau SVG (până la 10 MB)",
+    "image_invalid": "Nu s-a putut citi această imagine. Alege un fișier PNG, JPEG, WebP, GIF sau SVG.",
+    "image_too_large": "Imaginea este prea mare. Alege un fișier sub 10 MB.",
+    "loading_books": "Se încarcă agendele de adrese…",
+    "no_email_address": "Nu a fost găsită nicio adresă de e-mail pentru acest cont partajat, deci nu poate fi salvat ca persoană de contact.",
+    "no_writable_book": "Nu este disponibilă nicio agendă de adrese cu drept de scriere pentru a salva acest contact.",
+    "personal_fallback_notice": "Nu a fost găsită nicio agendă partajată cu drept de scriere. Această pictogramă va fi salvată în agenda personală, astfel încât doar tu o vei vedea.",
+    "saved_in_book": "Salvat ca persoană de contact în {book}",
+    "save_in_label": "Salvează în agenda de adrese",
+    "reset_to_initials": "Resetează la inițiale",
+    "cancel": "Anulează",
+    "save": "Salvează",
+    "saving": "Se salvează…",
+    "save_failed": "Nu s-a putut salva pictograma",
+    "remove_failed": "Nu s-a putut reseta pictograma",
+    "toast_saved": "Pictograma contului partajat a fost salvată",
+    "toast_removed": "Pictograma contului partajat a fost resetată la inițiale"
   }
 }

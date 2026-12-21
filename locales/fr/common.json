@@ -700,6 +700,22 @@
       "forwarded_on": "Vous avez transféré ce message le {date}.",
       "forwarded": "Vous avez transféré ce message."
     },
+    "license_activation": {
+      "label": "Licence Bulwark",
+      "prompt": "Fichier de licence Bulwark joint.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Remplace la licence actuellement installée sur ce serveur.",
+      "activate": "Activer la licence",
+      "replace": "Remplacer la licence",
+      "activated": "Licence Bulwark activée sur ce serveur.",
+      "already_active": "Cette licence Bulwark est active sur ce serveur.",
+      "newer_active": "Une version plus récente de cette licence Bulwark est déjà active sur ce serveur.",
+      "sign_in_prompt": "Fichier de licence Bulwark joint. Connectez-vous au panneau d’administration pour l’activer sur ce serveur.",
+      "open_admin": "Ouvrir les paramètres de licence",
+      "sign_in_admin": "Se connecter à l’administration",
+      "read_failed": "Le fichier de licence n’a pas pu être lu.",
+      "activate_failed": "La licence n’a pas pu être activée."
+    },
     "edit_draft": "Modifier",
     "copy_source": "Copier dans le presse-papiers",
     "source_loading": "Chargement de la source",
@@ -4451,7 +4467,8 @@
     "placeholder_folder_name": "Nom du dossier",
     "create": "Créer",
     "rename_confirm": "Renommer",
-    "hide_folder": "Masquer de la barre latérale"
+    "hide_folder": "Masquer de la barre latérale",
+    "change_shared_account_icon": "Modifier l’icône ou l’image…"
   },
   "mail_p2_folders": {
     "all_folders": "Tous les dossiers",
@@ -9304,5 +9321,32 @@
       "save": "Enregistrer",
       "save_note": "Les utilisateurs reçoivent la modification sous 15 minutes"
     }
+  },
+  "shared_account_icon": {
+    "title": "Modifier l’icône ou l’image",
+    "preview_sidebar": "Aperçu dans la barre latérale",
+    "tab_icon": "Icône",
+    "tab_image": "Image",
+    "background_color": "Couleur d’arrière-plan",
+    "custom_color": "Couleur personnalisée",
+    "choose_image": "Choisir une image",
+    "replace_image": "Remplacer l’image",
+    "image_hint": "PNG, JPEG, WebP, GIF ou SVG (jusqu’à 10 Mo)",
+    "image_invalid": "Impossible de lire cette image. Choisissez un fichier PNG, JPEG, WebP, GIF ou SVG.",
+    "image_too_large": "L’image est trop volumineuse. Choisissez un fichier de moins de 10 Mo.",
+    "loading_books": "Chargement des carnets d’adresses…",
+    "no_email_address": "Aucune adresse e-mail n’a été trouvée pour ce compte partagé, il ne peut donc pas être enregistré comme contact.",
+    "no_writable_book": "Aucun carnet d’adresses accessible en écriture n’est disponible pour enregistrer ce contact.",
+    "personal_fallback_notice": "Aucun carnet d’adresses partagé accessible en écriture n’a été trouvé. Cette icône sera enregistrée dans votre carnet personnel et ne sera visible que par vous.",
+    "saved_in_book": "Enregistré comme contact dans {book}",
+    "save_in_label": "Enregistrer dans le carnet d’adresses",
+    "reset_to_initials": "Rétablir les initiales",
+    "cancel": "Annuler",
+    "save": "Enregistrer",
+    "saving": "Enregistrement…",
+    "save_failed": "Échec de l’enregistrement de l’icône",
+    "remove_failed": "Échec de la réinitialisation de l’icône",
+    "toast_saved": "Icône du compte partagé enregistrée",
+    "toast_removed": "Icône du compte partagé réinitialisée aux initiales"
   }
 }

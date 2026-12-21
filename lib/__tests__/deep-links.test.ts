@@ -3,7 +3,7 @@ import {
   buildFolderRef,
   resolveFolderRef,
   isFolderLinkOpen,
-  mailFolderRefFromPath,
+  mailLinkFromLocation,
   buildMailPath,
   mailDeepLinkPath,
   parseMailPath,
@@ -180,17 +180,18 @@ describe('isFolderLinkOpen', () => {
   });
 });
 
-describe('mailFolderRefFromPath', () => {
-  it('reads the folder of a folder link behind any mount and locale prefix', () => {
-    expect(mailFolderRefFromPath('/mail/folder/trash')).toBe('trash');
-    expect(mailFolderRefFromPath('/en/mail/folder/inbox')).toBe('inbox');
-    expect(mailFolderRefFromPath('/webmail/de/mail/folder/Mxyz/')).toBe('Mxyz');
-    expect(mailFolderRefFromPath('/de/mail/folder/Projects%20ACME')).toBe('Projects%20ACME');
+describe('mailLinkFromLocation', () => {
+  it('reads a link behind any mount and locale prefix, with its query', () => {
+    expect(mailLinkFromLocation('/mail/folder/trash', '')).toMatchObject({ kind: 'folder', ref: 'trash' });
+    expect(mailLinkFromLocation('/webmail/de/mail/folder/Mxyz/', '')).toMatchObject({ kind: 'folder', ref: 'Mxyz' });
+    expect(mailLinkFromLocation('/de/mail/folder/Projects%20ACME', '')).toMatchObject({ kind: 'folder', ref: 'Projects ACME' });
+    expect(mailLinkFromLocation('/en/mail/message/m1', '?owner=shr')).toMatchObject({ kind: 'message', id: 'm1', ownerAccountId: 'shr' });
+    expect(mailLinkFromLocation('/mail', '?email=m2')).toMatchObject({ kind: 'message', id: 'm2' });
   });
 
-  it('is null for the bare app, other mail links and other surfaces', () => {
-    for (const path of ['/', '/en', '/en/mail', '/mail/folder/', '/en/mail/message/m1', '/en/calendar', '/email/folder/x']) {
-      expect(mailFolderRefFromPath(path), path).toBeNull();
+  it('is null for the bare app and other surfaces', () => {
+    for (const path of ['/', '/en', '/en/mail', '/mail/folder/', '/en/calendar', '/email/folder/x']) {
+      expect(mailLinkFromLocation(path, ''), path).toBeNull();
     }
   });
 });
