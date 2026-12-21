@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import {
   Menu, ChevronRight, ChevronDown, Search, ArrowUpDown, LayoutGrid, LayoutList,
-  PanelRight, Clipboard, MoreHorizontal, FolderOpen, Folder, RefreshCw, TrashX, Info, Plus, Upload, SortAscending, SortDescending,
+  PanelRight, Eye, EyeOff, Clipboard, MoreHorizontal, FolderOpen, Folder, RefreshCw, TrashX, Info, Plus, Upload, SortAscending, SortDescending,
 } from "@/components/icons";
 import { Button, TOUCH_HIT_AREA } from "@/components/ui/button";
 import { ToolbarButton, ToolbarSearch, TOOLBAR_ACTIVE } from "@/components/ui/toolbar";
@@ -57,6 +57,9 @@ interface FilesHeaderProps {
   onSortChange: (key: SortKey, dir: SortDir) => void;
   viewMode: ViewMode;
   onViewModeChange: (mode: ViewMode) => void;
+  /** Dot-files (.env) are listed. The same switch as Settings > Files > Show hidden files. */
+  showHidden: boolean;
+  onToggleShowHidden: () => void;
   showDetails: boolean;
   onToggleDetails: () => void;
   clipboardCount: number;
@@ -94,6 +97,8 @@ export function FilesHeader({
   onSortChange,
   viewMode,
   onViewModeChange,
+  showHidden,
+  onToggleShowHidden,
   showDetails,
   onToggleDetails,
   clipboardCount,
@@ -241,7 +246,7 @@ export function FilesHeader({
               <button
                 type="button"
                 onClick={onNavigateAccountRoot}
-                className="px-1.5 py-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted truncate max-w-[12rem]"
+                className="px-1.5 py-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted truncate max-w-48"
               >
                 {accountLabel}
               </button>
@@ -368,6 +373,9 @@ export function FilesHeader({
               </button>
             ))}
           </div>}
+          {!narrow && <ToolbarButton label={t("show_hidden_files")} active={showHidden} onClick={onToggleShowHidden} aria-pressed={showHidden}>
+            {showHidden ? <Eye /> : <EyeOff />}
+          </ToolbarButton>}
           {!compact && !toolsHidden && <ShowFolderOnScreen />}
           {!narrow && <DetailsToggle showDetails={showDetails} onToggle={onToggleDetails} label={t("details")} />}
           {toggleSlot}
@@ -379,6 +387,7 @@ export function FilesHeader({
                 {narrow && (viewMode === "list"
                   ? <ContextMenuItem icon={LayoutGrid} label={t("grid_view")} onClick={() => { close(); onViewModeChange("grid"); }} />
                   : <ContextMenuItem icon={LayoutList} label={t("list_view")} onClick={() => { close(); onViewModeChange("list"); }} />)}
+                {narrow && <ContextMenuCheckItem icon={showHidden ? Eye : EyeOff} label={t("show_hidden_files")} checked={showHidden} onClick={() => { close(); onToggleShowHidden(); }} />}
                 {narrow && <ContextMenuItem icon={PanelRight} label={t("details")} onClick={() => { close(); onToggleDetails(); }} />}
                 {/* The phone header has no room for Refresh as a button. */}
                 <ContextMenuItem icon={RefreshCw} label={t("refresh")} onClick={() => { close(); onRefresh(); }} disabled={isLoading} />

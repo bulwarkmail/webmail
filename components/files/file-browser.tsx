@@ -301,6 +301,7 @@ export function FileBrowser({
   const viewMode: ViewMode = settings.defaultViewMode;
   // The toggle and Settings > Files edit the same preference.
   const handleViewModeChange = useCallback((mode: ViewMode) => updateSettings({ defaultViewMode: mode }), [updateSettings]);
+  const handleToggleShowHidden = useCallback(() => updateSettings({ showHiddenFiles: !settings.showHiddenFiles }), [updateSettings, settings.showHiddenFiles]);
   const iconOptions = useMemo(() => ({
     showIcons: settings.showIcons,
     coloredIcons: settings.coloredIcons,
@@ -1329,8 +1330,8 @@ export function FileBrowser({
       pluginRows={selectionPane && !inTrash ? <PluginActions surface="file-actions" variant="rows" context={{ files: selectedViews }} mimeType={pluginMimeType} /> : null}
       onClearSelection={onClearSelection}
       className={cn(
-        "flex-shrink-0",
-        isNarrow ? "absolute inset-y-0 end-0 z-30 w-80 max-w-[85%] shadow-xl" : "w-72",
+        "shrink-0",
+        isNarrow ? "absolute inset-y-0 inset-e-0 z-30 w-80 max-w-[85%] shadow-xl" : "w-72",
       )}
     />
   );
@@ -1355,7 +1356,7 @@ export function FileBrowser({
         <>
           <div
             data-pane="sidebar"
-            className={cn("border-e border-border flex-shrink-0", !sidebarPane.isResizing && "transition-[width] duration-300")}
+            className={cn("border-e border-border shrink-0", !sidebarPane.isResizing && "transition-[width] duration-300")}
             style={{ width: `${sidebarPane.width}px` }}
           >
             {sidebar}
@@ -1388,6 +1389,8 @@ export function FileBrowser({
           onSortChange={(key, dir) => { setSortKey(key); setSortDir(dir); }}
           viewMode={viewMode}
           onViewModeChange={handleViewModeChange}
+          showHidden={settings.showHiddenFiles}
+          onToggleShowHidden={handleToggleShowHidden}
           showDetails={showDetails}
           onToggleDetails={() => toggleDetails()}
           clipboardCount={clipboard?.names.length ?? 0}
@@ -1488,7 +1491,7 @@ export function FileBrowser({
           {isNarrow && canCreate && !selectionPane && (
             <Button
               size="icon-lg"
-              className="absolute bottom-4 end-4 z-20 rounded-full shadow-lg"
+              className="absolute bottom-4 inset-e-4 z-20 rounded-full shadow-lg"
               aria-label={t("new")}
               onClick={(e) => menu.openContextMenuFrom(e.currentTarget, { kind: "new" }, "end")}
             >
