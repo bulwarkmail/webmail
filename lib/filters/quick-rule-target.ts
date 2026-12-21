@@ -20,7 +20,7 @@ export interface QuickRuleTarget {
   /** JMAP mail account the message belongs to. */
   accountId: string;
   sieveAccountId: string;
-  /** A shared or group account: no rules are offered for it. */
+  /** A shared or group account: its rules are in its own script. */
   shared: boolean;
   supportsSieve: boolean;
   /** The account's own folders (store ids). */
@@ -56,25 +56,42 @@ export function resolveQuickRuleTarget(email: Email): QuickRuleTarget | null {
   }
   const client = context.client;
   const ownAccountId = client.getAccountId();
-  const accountId = context.accountId ?? ownAccountId;
   // A shared folder's store id is namespaced (`owner:id`), and so are the
   // mailboxIds of the messages in it. Its bare `originalId` can equal one of
   // the user's own folder ids (a group account has an Inbox too), so it must
   // not be compared.
-  const inSharedFolder = Object.keys(email.mailboxIds ?? {}).some(id =>
-    context.mailboxes.some(m => m.isShared && m.id === id));
+  const sharedFolder = Object.keys(email.mailboxIds ?? {})
+    .map(id => context.mailboxes.find(m => m.isShared && m.id === id))
+    .find(Boolean);
+  const accountId = context.accountId && context.accountId !== ownAccountId
+    ? context.accountId
+    : sharedFolder?.accountId ?? ownAccountId;
   const clientAccountId = email.sourceClientAccountId
     ?? useEmailStore.getState().viewingAccountId
     ?? auth.activeAccountId
     ?? null;
+  // A shared or group account keeps its rules in its own script, which names
+  // its folders by their server ids.
+  if (accountId !== ownAccountId) {
+    return {
+      client,
+      clientAccountId,
+      key: `${clientKey(client)}|${accountId}`,
+      accountId,
+      sieveAccountId: accountId,
+      shared: true,
+      supportsSieve: accountSupportsSieve(client, accountId),
+      mailboxes: serverMailboxes(context.mailboxes.filter(m => m.isShared && m.accountId === accountId)),
+    };
+  }
   return {
     client,
     clientAccountId,
     key: `${clientKey(client)}|${accountId}`,
     accountId,
     sieveAccountId: client.getSieveAccountId(),
-    shared: accountId !== ownAccountId || inSharedFolder,
-    supportsSieve: typeof client.supportsSieve === 'function' && client.supportsSieve(),
+    shared: false,
+    supportsSieve: accountSupportsSieve(client, client.getSieveAccountId()),
     mailboxes: context.mailboxes.filter(m => !m.isShared),
   };
 }
@@ -214,11 +231,14 @@ export function resolveUnifiedRuleTargets(
  * search views have no real folder selected).
  */
 export function sourceMailboxOf(email: Email, target: QuickRuleTarget): Mailbox | undefined {
-  const ids = Object.entries(email.mailboxIds ?? {}).filter(([, on]) => on).map(([id]) => id);
+  // A shared account's folders are listed under their server ids.
+  const prefix = target.shared ? `${target.accountId}:` : '';
+  const bare = (id: string) => (prefix && id.startsWith(prefix) ? id.slice(prefix.length) : id);
+  const ids = Object.entries(email.mailboxIds ?? {}).filter(([, on]) => on).map(([id]) => bare(id));
   const selected = useEmailStore.getState().selectedMailbox;
   const find = (id: string) => target.mailboxes.find(m => m.id === id);
-  if (selected && ids.includes(selected)) {
-    const mailbox = find(selected);
+  if (selected && ids.includes(bare(selected))) {
+    const mailbox = find(bare(selected));
     if (mailbox) return mailbox;
   }
   for (const id of ids) {

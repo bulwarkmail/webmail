@@ -41,9 +41,12 @@ describe('resolveQuickRuleTarget', () => {
     expect(target!.mailboxes.map((m) => m.id)).toEqual(['a', 'h']);
   });
 
-  it('treats a message in the group Inbox as shared', () => {
+  it('writes a rule for a message in the group Inbox to the group\'s own script', () => {
     useEmailStore.setState({ selectedMailbox: 'c:a' } as never);
-    expect(resolveQuickRuleTarget(email({ 'c:a': true }))?.shared).toBe(true);
+    const target = resolveQuickRuleTarget(email({ 'c:a': true }))!;
+    expect(target).toMatchObject({ shared: true, accountId: 'c', sieveAccountId: 'c', supportsSieve: true });
+    expect(target.mailboxes.map((m) => m.id)).toEqual(['a']);
+    expect(sourceMailboxOf(email({ 'c:a': true }), target)?.id).toBe('a');
   });
 
   it('treats a stamped message of another account as shared', () => {

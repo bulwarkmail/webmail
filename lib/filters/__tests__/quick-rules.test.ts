@@ -402,8 +402,8 @@ describe('placement helpers', () => {
 });
 
 describe('rulesMenuAvailability', () => {
-  const account = (key: string, overrides: Partial<{ shared: boolean; supportsSieve: boolean }> = {}) =>
-    ({ key, shared: false, supportsSieve: true, ...overrides });
+  const account = (key: string, overrides: Partial<{ supportsSieve: boolean }> = {}) =>
+    ({ key, supportsSieve: true, ...overrides });
 
   it('offers rules for one personal account with Sieve', () => {
     expect(rulesMenuAvailability([account('a'), account('a')])).toBe('available');
@@ -413,13 +413,8 @@ describe('rulesMenuAvailability', () => {
     expect(rulesMenuAvailability([account('a', { supportsSieve: false })])).toBe('hidden');
   });
 
-  it('hides them for a shared or group account', () => {
-    expect(rulesMenuAvailability([account('a', { shared: true })])).toBe('hidden');
-  });
-
   it('disables them for a selection that spans accounts', () => {
     expect(rulesMenuAvailability([account('a'), account('b')])).toBe('cross_account');
-    expect(rulesMenuAvailability([account('a'), account('b', { shared: true })])).toBe('cross_account');
   });
 
   it('hides them when an account cannot be resolved', () => {

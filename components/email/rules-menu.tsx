@@ -88,8 +88,8 @@ export function useQuickRuleText(): QuickRuleText {
 
 /**
  * Whether messages get a Rules entry, and for which account. Every message
- * of a selection has to belong to the same account; shared/group accounts
- * and accounts without Sieve get none.
+ * of a selection has to belong to the same account; accounts whose Sieve
+ * script the login can't reach get none.
  */
 export function useRulesAvailability(emails: Email[]): { availability: RulesMenuAvailability; target: QuickRuleTarget | null } {
   // The auth client is read by the resolution; a login change re-resolves.
@@ -98,7 +98,7 @@ export function useRulesAvailability(emails: Email[]): { availability: RulesMenu
     if (!client) return { availability: "hidden", target: null };
     const targets = emails.map((email) => resolveQuickRuleTarget(email));
     const availability = rulesMenuAvailability(
-      targets.map((t) => t && { key: t.key, shared: t.shared, supportsSieve: t.supportsSieve }),
+      targets.map((t) => t && { key: t.key, supportsSieve: t.supportsSieve }),
     );
     return { availability, target: availability === "available" ? targets[0] : null };
   }, [emails, client]);

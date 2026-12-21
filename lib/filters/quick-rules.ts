@@ -485,8 +485,6 @@ export function applyQuickRule(rules: FilterRule[], candidate: FilterRule): Quic
 export interface RuleAccountInfo {
   /** Identifies the login + JMAP account, so a selection can be compared. */
   key: string;
-  /** A shared or group account: its filters are not the user's to set. */
-  shared: boolean;
   supportsSieve: boolean;
 }
 
@@ -502,7 +500,7 @@ export function rulesMenuAvailability(accounts: Array<RuleAccountInfo | null>): 
   const known = accounts as RuleAccountInfo[];
   if (new Set(known.map(a => a.key)).size > 1) return 'cross_account';
   const [account] = known;
-  if (account.shared || !account.supportsSieve) return 'hidden';
+  if (!account.supportsSieve) return 'hidden';
   return 'available';
 }
 

@@ -487,7 +487,7 @@ export async function createFolderAndRunPreset(
   const { target } = request;
   let created;
   try {
-    created = await createMailboxWithHooks(target.client, name.trim());
+    created = await createMailboxWithHooks(target.client, name.trim(), undefined, target.shared ? target.accountId : undefined);
   } catch (error) {
     toast.error(text.notifications('rule_folder_failed'), error instanceof Error ? error.message : undefined);
     return;
@@ -498,7 +498,8 @@ export async function createFolderAndRunPreset(
   if (useAuthStore.getState().client === target.client && !email.viewingAccountId) {
     void email.fetchMailboxes(target.client);
   }
-  const mailbox = { id: created.id, path: created.name, name: created.name };
+  // A shared account's script names the folder by its server id.
+  const mailbox = { id: created.originalId || created.id, path: created.name, name: created.name };
   await runPresetRule({
     target,
     preset: request.preset(mailbox),

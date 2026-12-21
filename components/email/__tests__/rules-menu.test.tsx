@@ -138,10 +138,10 @@ describe('Rules entry of the message menu', () => {
     expect(screen.queryByTestId('ctx-rules')).toBeNull();
   });
 
-  it('is hidden for a message in a shared account', () => {
-    targets.set('e1', target({ shared: true, key: 'shared' }));
+  it('is offered for a message in a shared account whose script the login reaches', () => {
+    targets.set('e1', target({ shared: true, key: 'shared', accountId: 'c', sieveAccountId: 'c' }));
     renderMenu(email('e1'));
-    expect(screen.queryByTestId('ctx-rules')).toBeNull();
+    expect(screen.getByTestId('ctx-rules')).toBeTruthy();
   });
 
   it('is disabled, with the reason, for a selection that spans accounts', () => {
