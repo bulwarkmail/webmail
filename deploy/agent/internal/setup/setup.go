@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
@@ -887,6 +888,24 @@ func (r *run) startCaddy(ctx context.Context) error {
 	if err := r.sys.systemctl(ctx, "enable", "caddy"); err != nil {
 		return fail("start Caddy", err, rerun)
 	}
+	if r.holdsPort() {
+		// The old container still has 127.0.0.1:3000; Caddy takes it over
+		// once that one stops.
+		r.sys.systemctl(ctx, "stop", "caddy")
+		r.o.ok("Caddy is ready and starts once %s stops", r.adopt.Container)
+		return nil
+	}
+	return r.reloadCaddy(ctx)
+}
+
+// holdsPort reports whether the container setup takes over publishes the
+// port Caddy listens on.
+func (r *run) holdsPort() bool {
+	return r.adopt != nil && r.prevInstall == nil && r.adopt.PublishedPort == strconv.Itoa(layout.ProxyCheckPort)
+}
+
+// reloadCaddy starts Caddy, or reloads it when it runs.
+func (r *run) reloadCaddy(ctx context.Context) error {
 	if r.sys.active(ctx, "caddy") {
 		if err := r.sys.systemctl(ctx, "reload", "caddy"); err != nil {
 			if err := r.sys.systemctl(ctx, "restart", "caddy"); err != nil {
@@ -895,6 +914,11 @@ func (r *run) startCaddy(ctx context.Context) error {
 		}
 	} else if err := r.sys.systemctl(ctx, "restart", "caddy"); err != nil {
 		return fail("start Caddy", err, "`journalctl -u caddy` says why Caddy does not start.")
+	}
+	// A port taken meanwhile stops Caddy right after it started.
+	time.Sleep(2 * time.Second)
+	if !r.sys.active(ctx, "caddy") {
+		return fail("start Caddy", errors.New("Caddy stopped right after it started"), "`journalctl -u caddy` says why (often a port another program holds). "+rerun)
 	}
 	if r.in.Proxy == layout.ProxyLocal {
 		r.o.ok("Caddy answers on http://127.0.0.1:3000 (no public ports, no certificates)")
@@ -1036,8 +1060,19 @@ func (r *run) firstWebmail(ctx context.Context) error {
 	rl.Echo = func(s string) { fmt.Fprintf(r.o.w, "      | %s\n", s) }
 
 	if r.adopt != nil {
+		// The download happens while the old container still serves; the
+		// engine verifies the image before it runs it.
+		if _, err := r.sys.Run(ctx, "docker", "pull", "--quiet", target.Tag); err != nil {
+			return fail("download the webmail", err, "Nothing was changed; "+r.adopt.Container+" still runs. "+rerun)
+		}
 		if err := r.stopAdopted(ctx, eng, rl); err != nil {
 			return err
+		}
+		if r.holdsPort() {
+			if err := r.reloadCaddy(ctx); err != nil {
+				r.restartAdopted(ctx)
+				return err
+			}
 		}
 	}
 	run := eng.Update(ctx, target, rl)
@@ -1080,6 +1115,10 @@ func (r *run) stopAdopted(ctx context.Context, eng *engine.Engine, rl *runlog.Lo
 
 func (r *run) restartAdopted(ctx context.Context) {
 	a := r.adopt
+	if r.holdsPort() {
+		// Give the port back.
+		r.sys.systemctl(ctx, "stop", "caddy")
+	}
 	policy := r.adoptRaw.HostConfig.RestartPolicy.Name
 	if policy == "" {
 		policy = "unless-stopped"
