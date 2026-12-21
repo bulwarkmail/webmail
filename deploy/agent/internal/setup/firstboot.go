@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strings"
@@ -84,6 +85,10 @@ func FirstbootMain(env Env, args []string) int {
 	if err != nil {
 		fmt.Fprintf(con, "bulwark firstboot: %v\n", err)
 	}
+	// The boot waits for this unit, so systemd would print its "job is
+	// running" spinner over the questions. SIGRTMIN+21 turns its status
+	// output off.
+	exec.Command("kill", "-s", "RTMIN+21", "1").Run()
 	fb := &firstboot{env: env, p: p, con: con, hasConsole: con.Usable(), st: st, baked: baked, sleep: sleepCtx}
 	if len(st.Answers) > 0 {
 		json.Unmarshal(st.Answers, &fb.answers)
