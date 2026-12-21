@@ -70,6 +70,16 @@ func TestParseRejects(t *testing.T) {
 	}
 }
 
+// The live server sends a null agent version until a release carries the
+// agent's binaries.
+func TestParseTakesAnAnswerWithoutAnAgentRelease(t *testing.T) {
+	b := strings.Replace(body("stable", cand("1.24.1", "normal", false, t0)), `{"version":"1.24.1"}}`, `{"version":null}}`, 1)
+	r := mustParse(t, b, "stable")
+	if r.AgentVersion != "" || len(r.Candidates) != 1 {
+		t.Fatalf("%+v", r)
+	}
+}
+
 func installed(v string, skipped ...string) Installed {
 	in := Installed{Channel: "stable", Version: v, Skipped: map[string]bool{}}
 	for _, s := range skipped {

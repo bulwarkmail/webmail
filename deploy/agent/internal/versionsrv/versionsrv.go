@@ -46,7 +46,7 @@ type Response struct {
 	Channel      string
 	CheckedAt    time.Time
 	Candidates   []Candidate // oldest first
-	AgentVersion string
+	AgentVersion string // empty while no release has an agent
 }
 
 type wireCandidate struct {
@@ -59,8 +59,9 @@ type wireCandidate struct {
 	AutoInstallAfter *string `json:"autoInstallAfter"`
 }
 
+// The version is null until a release carries the agent's binaries.
 type wireAgent struct {
-	Version *string `json:"version"`
+	Version *string `json:"version" optional:"true"`
 }
 
 type wireResponse struct {
@@ -118,10 +119,12 @@ func Parse(body []byte, channel string) (*Response, error) {
 	if r.CheckedAt, ok = parseTime(*w.CheckedAt); !ok {
 		return nil, invalid("checkedAt is not an RFC 3339 time")
 	}
-	if !semver.Valid(*w.Agent.Version) {
-		return nil, invalid("agent version %q", *w.Agent.Version)
+	if w.Agent.Version != nil {
+		if !semver.Valid(*w.Agent.Version) {
+			return nil, invalid("agent version %q", *w.Agent.Version)
+		}
+		r.AgentVersion = *w.Agent.Version
 	}
-	r.AgentVersion = *w.Agent.Version
 	if len(*w.Candidates) > MaxCandidates {
 		return nil, invalid("%d candidates, at most %d", len(*w.Candidates), MaxCandidates)
 	}

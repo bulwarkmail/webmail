@@ -60,7 +60,7 @@ func devBuild(v string) bool {
 }
 
 func (a *Agent) maybeSelfUpdate(resp *versionsrv.Response) {
-	if a.SelfUpdater == nil || devBuild(a.Version) || !semver.Less(a.Version, resp.AgentVersion) {
+	if a.SelfUpdater == nil || devBuild(a.Version) || resp.AgentVersion == "" || !semver.Less(a.Version, resp.AgentVersion) {
 		return
 	}
 	for _, s := range a.State.Get().SkippedAgent {
