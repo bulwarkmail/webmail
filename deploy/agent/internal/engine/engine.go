@@ -555,7 +555,16 @@ func (e *Engine) logTail(ctx context.Context, name string, rl *runlog.Log) {
 // abort undoes a run whose target never went live: the target container
 // goes, the old one keeps (or gets back) the traffic. skip adds the target
 // to the skip list.
+//
+// An update's target boots on the live data volumes while the old version
+// serves. When the volumes no longer match the backup taken before the
+// update, the target may have migrated them, so the backup goes back in
+// (see restoreAndRollBack).
 func (e *Engine) abort(ctx context.Context, j *state.Journal, run control.Run, rl *runlog.Log, reason error, skip bool) control.Run {
+	if e.dataChanged(ctx, j, rl) {
+		j.KeepTarget = !skip
+		return e.restoreAndRollBack(ctx, j, run, rl, reason)
+	}
 	name := Container(j.To.Slot)
 	result := control.ResultFailed
 	if c, err := e.Docker.Inspect(ctx, name); err == nil && c.Exists && c.Labels[docker.LabelDigest] == j.To.Digest &&
@@ -583,6 +592,47 @@ func (e *Engine) abort(ctx context.Context, j *state.Journal, run control.Run, r
 			s.Skipped = state.AddSkipped(s.Skipped, key)
 		}
 	})
+}
+
+// changedListMax is how many changed paths the run log lists.
+const changedListMax = 50
+
+// dataChanged reports whether an update that is being undone before its
+// target went live has to restore the backup: the target was started and
+// the data volumes no longer match the backup. The comparison covers every
+// file's content and metadata, so no write of the target can go unseen;
+// when it cannot be made, the answer is yes. It cannot tell the target's
+// writes from the old version's, so the old version's writes since the
+// backup also count.
+func (e *Engine) dataChanged(ctx context.Context, j *state.Journal, rl *runlog.Log) bool {
+	if j.Action != "update" || j.From == nil || j.BackupID == "" || stepIndex(j.Step) < stepIndex(state.StepStart) {
+		return false
+	}
+	name := Container(j.To.Slot)
+	// The target must not write while the volumes are compared.
+	if c, err := e.Docker.Inspect(ctx, name); err == nil && c.Exists && (c.Running || c.Restarting) {
+		if err := e.Docker.Stop(ctx, name, brokenStopTimeout); err != nil {
+			rl.Printf("warning: stop %s: %v", name, err)
+		}
+	}
+	changed, err := e.Backups.Changed(ctx, j.BackupID, j.From.Ref(), e.Install)
+	if err != nil {
+		rl.Printf("could not compare the data volumes with backup %s, restoring it to be safe: %v", j.BackupID, err)
+		return true
+	}
+	if len(changed) == 0 {
+		rl.Printf("the data volumes still match backup %s, %s wrote nothing, so the data stays", j.BackupID, j.To.Version)
+		return false
+	}
+	rl.Printf("the data volumes changed since backup %s while %s was starting, so it goes back in; changed:", j.BackupID, j.To.Version)
+	for i, p := range changed {
+		if i == changedListMax {
+			rl.Printf("  and %d more", len(changed)-changedListMax)
+			break
+		}
+		rl.Printf("  %s", p)
+	}
+	return true
 }
 
 // ensureRunning starts d's container, or creates it again from its image
@@ -614,16 +664,28 @@ func (e *Engine) ensureRunning(ctx context.Context, d *state.Deployment, rl Prin
 	}
 }
 
-// rollbackAfterSwitch goes back to j.From after j.To had the traffic. The
-// data goes back to the backup taken before the update, since the new
-// version may have written it in a newer format.
+// rollbackAfterSwitch goes back to j.From after j.To had the traffic.
 func (e *Engine) rollbackAfterSwitch(ctx context.Context, j *state.Journal, run control.Run, rl *runlog.Log, reason error) control.Run {
+	return e.restoreAndRollBack(ctx, j, run, rl, reason)
+}
+
+// restoreAndRollBack goes back to j.From with the data of the backup taken
+// before the update, since the new version may have written it in a newer
+// format. It runs after j.To had the traffic, and before that when j.To
+// changed the data volumes. Both containers stop for the restore, so the
+// webmail is down until j.From is ready again, and everything saved since
+// the backup is lost; the run records from when to when.
+func (e *Engine) restoreAndRollBack(ctx context.Context, j *state.Journal, run control.Run, rl *runlog.Log, reason error) control.Run {
 	j.Reason = string(codes.Of(reason))
 	rl.Printf("rolling back: %v", reason)
 	e.journal(j, state.StepRollback)
 	name := Container(j.To.Slot)
 	key := SkipKey(j.To.Image)
-	skip := func(s *state.State) { s.Skipped = state.AddSkipped(s.Skipped, key) }
+	skip := func(s *state.State) {
+		if !j.KeepTarget {
+			s.Skipped = state.AddSkipped(s.Skipped, key)
+		}
+	}
 	e.logTail(ctx, name, rl)
 	if j.From == nil {
 		e.Docker.Remove(ctx, name)
@@ -638,17 +700,37 @@ func (e *Engine) rollbackAfterSwitch(ctx context.Context, j *state.Journal, run 
 	}
 	var restoreErr error
 	if j.BackupID != "" {
+		// Before the switch the old version still serves and holds the
+		// files open; it stops so the restore writes into quiet volumes.
+		old := Container(j.From.Slot)
+		if c, err := e.Docker.Inspect(ctx, old); err == nil && c.Exists && (c.Running || c.Restarting) {
+			rl.Printf("stopping %s to restore the data, the webmail is down until it is ready again", old)
+			if err := e.Docker.Stop(ctx, old, e.Cfg.StopTimeout); err != nil {
+				rl.Printf("warning: stop %s: %v", old, err)
+			}
+		}
+		until := e.Clock.Now().UTC()
 		e.journal(j, state.StepRestore)
 		restoreErr = e.Backups.Restore(ctx, j.BackupID, j.From.Ref(), e.Install, rl.Printf)
 		if restoreErr != nil {
 			rl.Printf("restore failed: %v", restoreErr)
+		} else {
+			from := until
+			if m, err := e.Backups.Get(j.BackupID); err == nil {
+				from = m.At
+			}
+			run.DataRestored = &control.DataRestored{Backup: j.BackupID, From: from, Until: until}
+			rl.Printf("the data is back as it was at %s; changes saved between %s and %s are lost",
+				from.Format(time.RFC3339), from.Format(time.RFC3339), until.Format(time.RFC3339))
 		}
 	}
 	e.ensureRunning(ctx, j.From, rl)
 	// Caddy goes back right away: the new container is down, so the old
 	// one answering a few seconds later is the fastest way back.
-	if err := e.Proxy.Switch(ctx, Port(j.From.Slot), e.Builds()); err != nil {
-		rl.Printf("switching Caddy back failed: %v", err)
+	if e.Proxy.Port() != Port(j.From.Slot) {
+		if err := e.Proxy.Switch(ctx, Port(j.From.Slot), e.Builds()); err != nil {
+			rl.Printf("switching Caddy back failed: %v", err)
+		}
 	}
 	old := Container(j.From.Slot)
 	if err := e.waitReady(ctx, old, Port(j.From.Slot), rl); err != nil {

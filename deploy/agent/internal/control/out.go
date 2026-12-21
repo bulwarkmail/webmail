@@ -52,6 +52,18 @@ type Run struct {
 	Reason     *codes.Code `json:"reason"`
 	StartedAt  time.Time   `json:"startedAt"`
 	FinishedAt time.Time   `json:"finishedAt"`
+	// DataRestored is set when the run wrote a backup back into the data
+	// volumes because the failed version had changed them.
+	DataRestored *DataRestored `json:"dataRestored,omitempty"`
+}
+
+// DataRestored says which backup a failed update restored and which
+// changes that undid: everything saved between From (the backup) and Until
+// (when the webmail stopped for the restore).
+type DataRestored struct {
+	Backup string    `json:"backup"`
+	From   time.Time `json:"from"`
+	Until  time.Time `json:"until"`
 }
 
 // Run actions and results.

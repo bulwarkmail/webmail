@@ -68,6 +68,9 @@ type Journal struct {
 	Restore    string      `json:"restore,omitempty"` // backup to restore (rollback --restore-data, backup restore)
 	SwitchedAt *time.Time  `json:"switchedAt,omitempty"`
 	Reason     string      `json:"reason,omitempty"` // why a rollback step runs
+	// KeepTarget leaves the target off the skip list when the rollback
+	// finishes, for failures that are not the target's fault.
+	KeepTarget bool `json:"keepTarget,omitempty"`
 }
 
 // State is the whole file.

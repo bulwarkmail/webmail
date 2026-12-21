@@ -161,7 +161,16 @@ export function parseRun(raw: unknown): UpdaterRun | null {
   const finishedAt = nullableTime(raw.finishedAt);
   if (from === undefined || to === undefined || reason === undefined || finishedAt === undefined) return null;
   if (!isTime(raw.startedAt)) return null;
-  return { id: raw.id, action: raw.action, from, to, result: raw.result, reason, startedAt: raw.startedAt, finishedAt };
+  const dataRestored = parseDataRestored(raw.dataRestored);
+  if (dataRestored === undefined) return null;
+  return { id: raw.id, action: raw.action, from, to, result: raw.result, reason, startedAt: raw.startedAt, finishedAt, dataRestored };
+}
+
+function parseDataRestored(raw: unknown): UpdaterRun['dataRestored'] | undefined {
+  if (raw === null || raw === undefined) return null;
+  if (!isObject(raw) || typeof raw.backup !== 'string' || !LOG_ID_PATTERN.test(raw.backup)) return undefined;
+  if (!isTime(raw.from) || !isTime(raw.until)) return undefined;
+  return { backup: raw.backup, from: raw.from, until: raw.until };
 }
 
 function parseAvailable(raw: unknown): UpdaterAvailable | null | undefined {

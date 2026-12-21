@@ -309,10 +309,11 @@ type fakeDisk struct{ free uint64 }
 func (f fakeDisk) Free(string) (uint64, error) { return f.free, nil }
 
 const (
-	dOld    = "sha256:" + "1111111111111111111111111111111111111111111111111111111111111111"
-	dNew    = "sha256:" + "2222222222222222222222222222222222222222222222222222222222222222"
-	dBroken = "sha256:" + "3333333333333333333333333333333333333333333333333333333333333333"
-	dDying  = "sha256:" + "4444444444444444444444444444444444444444444444444444444444444444"
+	dOld           = "sha256:" + "1111111111111111111111111111111111111111111111111111111111111111"
+	dNew           = "sha256:" + "2222222222222222222222222222222222222222222222222222222222222222"
+	dBroken        = "sha256:" + "3333333333333333333333333333333333333333333333333333333333333333"
+	dDying         = "sha256:" + "4444444444444444444444444444444444444444444444444444444444444444"
+	dMigrateBroken = "sha256:" + "5555555555555555555555555555555555555555555555555555555555555555"
 )
 
 type rig struct {
@@ -338,12 +339,14 @@ func newRig(t *testing.T) *rig {
 	d.images[dNew] = behaviour{readyAfter: 5 * time.Second, write: "new-format"}
 	d.images[dBroken] = behaviour{}
 	d.images[dDying] = behaviour{readyAfter: 5 * time.Second, dieAfter: 2 * time.Minute, write: "new-format"}
+	d.images[dMigrateBroken] = behaviour{write: "migrated"}
 	r := &rig{t: t, clock: clock, docker: d, proxy: &fakeProxy{}, paths: p,
 		ver: &fakeVerifier{digests: map[string]string{
 			"ghcr.io/bulwarkmail/webmail:1.23.0": dOld,
 			"ghcr.io/bulwarkmail/webmail:1.24.0": dNew,
 			"ghcr.io/bulwarkmail/webmail:1.24.1": dBroken,
 			"ghcr.io/bulwarkmail/webmail:1.24.2": dDying,
+			"ghcr.io/bulwarkmail/webmail:1.24.3": dMigrateBroken,
 		}, bad: map[string]bool{}}}
 	r.e = r.engine()
 	return r

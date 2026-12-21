@@ -13,6 +13,11 @@
 #             adopt     takes over a compose install of release 1.23.0
 #             preflight runs setup into each preflight error and prints
 #                       the messages
+#             failed-update  two broken releases from a registry in the
+#                       guest that never get ready: one leaves the data
+#                       alone (no restore), one changes it (the backup goes
+#                       back in, a write the old version took meanwhile is
+#                       lost and named in the log)
 #
 # Environment:
 #   BULWARK_BIN   the bulwark binary to test (default: built from deploy/agent)
@@ -30,7 +35,7 @@
 # shellcheck disable=SC2016,SC2029
 set -euo pipefail
 
-distro=${1:?usage: installer-guest.sh <distro> [basic|caddy|adopt|preflight]}
+distro=${1:?usage: installer-guest.sh <distro> [basic|caddy|adopt|preflight|failed-update]}
 scenario=${2:-basic}
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
@@ -72,6 +77,7 @@ fi
 (cd "$dist" && sha256sum "bulwark-linux-$arch" >SHA256SUMS)
 cp "$repo/deploy/install.sh" "$dist/install.sh"
 cp "$here/fake-jmap.py" "$run/fake-jmap.py"
+cp "$here/fake-version.py" "$run/fake-version.py"
 
 # --- guest ----------------------------------------------------------------
 qpid=""
@@ -159,6 +165,7 @@ log "copying the installer into the guest"
 g 'mkdir -p /tmp/bw/dist'
 for f in "$dist"/*; do gput "$f" "/tmp/bw/dist/$(basename "$f")"; done
 gput "$run/fake-jmap.py" /tmp/bw/fake-jmap.py
+gput "$run/fake-version.py" /tmp/bw/fake-version.py
 # A fake JMAP server and the download location for install.sh.
 g 'sudo systemd-run --unit bw-fake-jmap --quiet python3 /tmp/bw/fake-jmap.py 127.0.0.1 8080 &&
    sudo systemd-run --unit bw-dist --quiet python3 -m http.server --bind 127.0.0.1 --directory /tmp/bw/dist 8081 >/dev/null && sleep 1'
@@ -294,6 +301,72 @@ preflight)
 	p "Caddyfile with other sites" "sudo mkdir -p /etc/caddy && printf 'shop.example.com {\n\treverse_proxy 127.0.0.1:8000\n}\n' | sudo tee /etc/caddy/Caddyfile >/dev/null && sudo $B --no-caddy; r=\$?; sudo rm -f /etc/caddy/Caddyfile; exit \$r"
 	p "disk full" "free=\$(df --output=avail -B1 /var/lib | tail -1); sudo fallocate -l \$((free - 2*1024*1024*1024)) /var/lib/bw-fill && sudo $B --no-caddy; r=\$?; sudo rm -f /var/lib/bw-fill; exit \$r"
 	check "the failed runs changed nothing" '! test -e /etc/bulwark && ! test -e /usr/local/bin/bulwark && ! command -v docker >/dev/null && ! command -v caddy >/dev/null'
+	;;
+failed-update)
+	log "first run (--no-caddy)"
+	installer --no-caddy --jmap-url "$jmap" --channel stable --yes >&2
+	common_checks local
+	mp=$(volume_path bulwark-data)
+	g "echo sentinel-$$ | sudo tee '$mp/bulwark-test-sentinel' >/dev/null && sudo chown 1001 '$mp/bulwark-test-sentinel'"
+	log "two broken releases from a registry in the guest"
+	g 'echo "[]" > /tmp/bw/candidates.json && sudo systemd-run --unit bw-fake-version --quiet python3 /tmp/bw/fake-version.py 127.0.0.1 8090 /tmp/bw/candidates.json '"$version"
+	g 'sudo docker run -d --name bw-registry -p 127.0.0.1:5000:5000 registry:2 >/dev/null'
+	g 'mkdir -p /tmp/bw/quiet /tmp/bw/migrates &&
+	   printf "FROM busybox:1.37
+USER 1001
+CMD ["sleep", "3600"]
+" > /tmp/bw/quiet/Dockerfile &&
+	   printf "#!/bin/sh
+sed -i s/sentinel/migrated/ /app/data/bulwark-test-sentinel
+echo v2 > /app/data/bulwark-test-migrated
+echo migrated the data
+exec sleep 3600
+" > /tmp/bw/migrates/run.sh &&
+	   chmod 0755 /tmp/bw/migrates/run.sh &&
+	   printf "FROM busybox:1.37
+COPY run.sh /run.sh
+USER 1001
+CMD ["/run.sh"]
+" > /tmp/bw/migrates/Dockerfile &&
+	   sudo docker build -q -t 127.0.0.1:5000/bulwark/webmail:99.0.1 /tmp/bw/quiet >/dev/null &&
+	   sudo docker build -q -t 127.0.0.1:5000/bulwark/webmail:99.0.2 /tmp/bw/migrates >/dev/null &&
+	   sudo docker push -q 127.0.0.1:5000/bulwark/webmail:99.0.1 >/dev/null &&
+	   sudo docker push -q 127.0.0.1:5000/bulwark/webmail:99.0.2 >/dev/null'
+	g 'printf "%s\n" "{\"versionServer\": \"http://127.0.0.1:8090\", \"stableImage\": \"127.0.0.1:5000/bulwark/webmail\", \"allowUnsigned\": true, \"readyTimeout\": 30, \"readyStable\": 5, \"watch\": 30}" | sudo tee /etc/bulwark/dev.json >/dev/null &&
+	   sudo chmod 0600 /etc/bulwark/dev.json && sudo systemctl restart bulwark-agent && sleep 5'
+	g 'echo "[{\"version\": \"99.0.1\"}, {\"version\": \"99.0.2\"}]" > /tmp/bw/candidates.json'
+
+	g 'sudo bulwark update --version 99.0.1 --json' >"$run/quiet.json" || true
+	python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["data"]; assert d["result"]=="rolled-back" and d["reason"]=="not-ready" and "dataRestored" not in d, d' "$run/quiet.json" ||
+		{ cat "$run/quiet.json" >&2; die "99.0.1 (writes nothing) did not roll back without a restore"; }
+	printf 'ok    99.0.1 (never ready, writes nothing) rolled back and kept the data\n' >&2
+	id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data"]["id"])' "$run/quiet.json")
+	check "its log says the data stays" "sudo bulwark logs --run $id | grep -q 'wrote nothing, so the data stays'"
+	check "the sentinel is untouched" "sudo grep -qx sentinel-$$ '$mp/bulwark-test-sentinel'"
+
+	# A write of the old version while the new one starts: the restore
+	# takes it back out, and the log names it.
+	g 'sudo bulwark update --version 99.0.2 --json' >"$run/migrates.json" &
+	upd=$!
+	check "the update reaches the ready step" 'for i in $(seq 1 120); do sudo grep -q "\"step\": \"ready\"" /var/lib/bulwark/state.json && exit 0; sleep 0.5; done; exit 1'
+	g "echo saved-meanwhile | sudo tee '$mp/bulwark-test-meanwhile' >/dev/null"
+	wait "$upd" || true
+	python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["data"]; r=d.get("dataRestored") or {}; assert d["result"]=="rolled-back" and d["reason"]=="not-ready" and r.get("backup") and r["from"]<=r["until"], d' "$run/migrates.json" ||
+		{ cat "$run/migrates.json" >&2; die "99.0.2 (changes the data) did not restore the backup"; }
+	printf 'ok    99.0.2 (never ready, changes the data) rolled back and restored the backup\n' >&2
+	id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data"]["id"])' "$run/migrates.json")
+	g "sudo bulwark logs --run $id" >"$run/migrates.log"
+	if ! grep -q 'bulwark-test-meanwhile' "$run/migrates.log" || ! grep -q 'changes saved between' "$run/migrates.log"; then
+		cat "$run/migrates.log" >&2
+		die "the log does not name the lost write and the time span"
+	fi
+	printf 'ok    the log names the lost write and from when to when\n' >&2
+	check "the sentinel is back as it was" "sudo grep -qx sentinel-$$ '$mp/bulwark-test-sentinel'"
+	check "the new version's file is gone" "! sudo test -e '$mp/bulwark-test-migrated'"
+	check "the write taken meanwhile is gone" "! sudo test -e '$mp/bulwark-test-meanwhile'"
+	check "status.last says the data was restored" "sudo python3 -c 'import json; d=json.load(open(\"/var/lib/bulwark/control/out/status.json\")); assert d[\"last\"][\"dataRestored\"][\"backup\"], d[\"last\"]'"
+	check "bulwark status names the lost time span" "sudo bulwark status | grep -q 'changes saved between'"
+	check "the old version answers again" 'for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:3000/api/ready && exit 0; sleep 1; done; exit 1'
 	;;
 *) die "unknown scenario $scenario" ;;
 esac

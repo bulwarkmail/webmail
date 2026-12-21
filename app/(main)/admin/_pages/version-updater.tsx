@@ -227,6 +227,11 @@ function RunLine({ run, onShowLog }: { run: UpdaterRun; onShowLog: (run: Updater
         <span className="text-xs text-muted-foreground">{timeAgo(run.finishedAt ?? run.startedAt)}</span>
       </div>
       {reason && <p className="text-xs text-muted-foreground">{reason}</p>}
+      {run.dataRestored && (
+        <p className="text-xs text-muted-foreground">
+          The data went back to the backup from {when(run.dataRestored.from)}. Changes saved between then and {when(run.dataRestored.until)} are lost; the log lists the files.
+        </p>
+      )}
       <button type="button" className={cn(docsLinkClass, 'text-xs')} onClick={() => onShowLog(run)}>
         Show log
       </button>

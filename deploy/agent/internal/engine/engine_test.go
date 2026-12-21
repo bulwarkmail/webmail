@@ -107,8 +107,8 @@ func TestUpdateNotReadyRollsBackWithoutRestore(t *testing.T) {
 	if c, _ := r.docker.Inspect(context.Background(), layout.ContainerB); c.Exists {
 		t.Fatalf("the broken container must go")
 	}
-	if r.docker.imports != 0 {
-		t.Fatalf("data restored although the new version never had traffic")
+	if r.docker.imports != 0 || run.DataRestored != nil {
+		t.Fatalf("data restored although the new version wrote nothing")
 	}
 	if !skipped(r, "1.24.1") {
 		t.Fatalf("1.24.1 not skipped")
@@ -117,6 +117,30 @@ func TestUpdateNotReadyRollsBackWithoutRestore(t *testing.T) {
 		if p == layout.PortB {
 			t.Fatalf("the proxy was switched to the broken container")
 		}
+	}
+}
+
+func TestUpdateNotReadyAfterWritingRestoresData(t *testing.T) {
+	r := installed(t)
+	backupAt := r.clock.Now()
+	run := r.update("1.24.3")
+	if run.Result != control.ResultRolledBack || run.Reason == nil || *run.Reason != codes.NotReady {
+		t.Fatalf("%+v", run)
+	}
+	r.assertLive("1.23.0")
+	// Same length as the original, so only the content tells them apart.
+	if got := r.docker.data(); got != "original" {
+		t.Fatalf("data after the failed update = %q, want the backup", got)
+	}
+	d := run.DataRestored
+	if d == nil || d.Backup == "" || !d.From.Equal(backupAt) || d.Until.Before(d.From) {
+		t.Fatalf("dataRestored = %+v, want the backup taken at %s", d, backupAt)
+	}
+	if h := ReadHistory(r.paths); len(h) == 0 || h[0].DataRestored == nil {
+		t.Fatalf("history does not say the data was restored")
+	}
+	if !skipped(r, "1.24.3") {
+		t.Fatalf("1.24.3 not skipped")
 	}
 }
 
@@ -332,10 +356,9 @@ func TestRecoverFailingUpdateFromEveryStep(t *testing.T) {
 				t.Fatalf("got %+v", run)
 			}
 			r.assertLive("1.23.0")
-			// The fake writes at container start. Data goes back only once the
-			// new version had the traffic; at "switch" the proxy had not moved.
-			restored := r.docker.data() == "original"
-			if wantRestore := step != state.StepSwitch; restored != wantRestore {
+			// The fake writes at container start, so the data goes back even
+			// at "switch", where the proxy had not moved yet.
+			if r.docker.data() != "original" {
 				t.Fatalf("data %q after recovering a failed update at %s", r.docker.data(), step)
 			}
 		})

@@ -35,6 +35,8 @@ export interface UpdaterRun {
   reason: string | null;
   startedAt: string;
   finishedAt: string | null;
+  /** The failed update had changed the data, so this backup went back in: changes saved from `from` to `until` are lost. */
+  dataRestored: { backup: string; from: string; until: string } | null;
 }
 
 export interface UpdaterAvailable {

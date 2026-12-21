@@ -465,6 +465,10 @@ func runLine(r control.Run) string {
 	if r.Reason != nil {
 		res += " (" + string(*r.Reason) + ")"
 	}
+	if d := r.DataRestored; d != nil {
+		res += fmt.Sprintf(", data restored from backup %s: changes saved between %s and %s are lost",
+			d.Backup, d.From.Local().Format("2006-01-02 15:04"), d.Until.Local().Format("2006-01-02 15:04"))
+	}
 	return fmt.Sprintf("%s  %s: %s", r.ID, what, res)
 }
 

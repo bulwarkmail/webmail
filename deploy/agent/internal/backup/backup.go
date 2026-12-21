@@ -5,6 +5,7 @@
 package backup
 
 import (
+	"archive/tar"
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
@@ -18,6 +19,7 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -142,6 +144,21 @@ func (s *Store) Create(ctx context.Context, id, image, version, digest string, i
 		logf("backed up %s (%s) into %s, %d bytes", vol, mount, file, n)
 		m.Volumes = append(m.Volumes, Volume{Mount: mount, Volume: vol, File: file, Bytes: n, SHA256: sum})
 	}
+	// The fingerprint is read back from the files just written, so it
+	// describes exactly what a restore brings back.
+	fp := map[string]Fingerprint{}
+	for _, v := range m.Volumes {
+		f, err := fileFingerprint(filepath.Join(tmp, v.File))
+		if err != nil {
+			os.RemoveAll(tmp)
+			return Manifest{}, codes.Wrap(codes.BackupFailed, fmt.Errorf("read back %s: %w", v.File, err))
+		}
+		fp[v.Mount] = f
+	}
+	if err := control.WriteJSON(filepath.Join(tmp, fingerprintFile), fp, 0o600); err != nil {
+		os.RemoveAll(tmp)
+		return Manifest{}, codes.Wrap(codes.BackupFailed, err)
+	}
 	if err := control.WriteJSON(filepath.Join(tmp, "manifest.json"), m, 0o600); err != nil {
 		os.RemoveAll(tmp)
 		return Manifest{}, codes.Wrap(codes.BackupFailed, err)
@@ -231,6 +248,125 @@ func (s *Store) Restore(ctx context.Context, id, image string, in *layout.Instal
 		logf("restored %s (%s) from backup %s", v.Volume, v.Mount, id)
 	}
 	return nil
+}
+
+// fingerprintFile holds, per mount point, a hash of every entry of the
+// volume at backup time.
+const fingerprintFile = "fingerprint.json"
+
+// Fingerprint maps each path in a volume to a hash of its type, mode,
+// owner, size, modification time, link target and content. Two fingerprints
+// are equal exactly when a restore would change nothing.
+type Fingerprint map[string]string
+
+// ReadFingerprint hashes every entry of a tar stream.
+func ReadFingerprint(r io.Reader) (Fingerprint, error) {
+	fp := Fingerprint{}
+	tr := tar.NewReader(r)
+	for {
+		h, err := tr.Next()
+		if err == io.EOF {
+			return fp, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		sum := sha256.New()
+		fmt.Fprintf(sum, "%c %o %d %d %d %d %q\n", h.Typeflag, h.Mode, h.Uid, h.Gid, h.Size, h.ModTime.Unix(), h.Linkname)
+		if _, err := io.Copy(sum, tr); err != nil {
+			return nil, err
+		}
+		name := strings.TrimPrefix(strings.TrimPrefix(h.Name, "./"), "/")
+		name = strings.TrimSuffix(name, "/")
+		if name == "" || name == "." {
+			name = "."
+		}
+		fp[name] = hex.EncodeToString(sum.Sum(nil))
+	}
+}
+
+func fileFingerprint(path string) (Fingerprint, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		return nil, err
+	}
+	fp, err := ReadFingerprint(gz)
+	if err != nil {
+		return nil, err
+	}
+	return fp, nil
+}
+
+// diff lists the paths added, removed or changed between a and b, sorted.
+func diff(a, b Fingerprint) []string {
+	var out []string
+	for k, v := range a {
+		if b[k] != v {
+			out = append(out, k)
+		}
+	}
+	for k := range b {
+		if _, ok := a[k]; !ok {
+			out = append(out, k)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Changed reads the volumes of in through image and lists every path that
+// differs from backup id, as mount point plus path. A volume whose
+// fingerprint is missing from the backup counts as changed. The webmail
+// may keep running while this reads.
+func (s *Store) Changed(ctx context.Context, id, image string, in *layout.Install) ([]string, error) {
+	b, err := os.ReadFile(filepath.Join(s.Dir, id, fingerprintFile))
+	if err != nil {
+		return nil, fmt.Errorf("backup %s has no fingerprint: %w", id, err)
+	}
+	var saved map[string]Fingerprint
+	if err := json.Unmarshal(b, &saved); err != nil {
+		return nil, fmt.Errorf("backup %s: broken fingerprint: %w", id, err)
+	}
+	var out []string
+	for _, mount := range in.MountOrder() {
+		want, ok := saved[mount]
+		if !ok {
+			return nil, fmt.Errorf("backup %s has no fingerprint for %s", id, mount)
+		}
+		pr, pw := io.Pipe()
+		done := make(chan error, 1)
+		var now Fingerprint
+		go func() {
+			fp, err := ReadFingerprint(pr)
+			// Drain what follows the end-of-archive marker so the export
+			// never blocks on a full pipe.
+			io.Copy(io.Discard, pr)
+			now = fp
+			done <- err
+		}()
+		err := s.Docker.VolumeExport(ctx, image, in.Volumes[mount], pw)
+		pw.CloseWithError(err)
+		ferr := <-done
+		if err != nil {
+			return nil, fmt.Errorf("read %s: %w", in.Volumes[mount], err)
+		}
+		if ferr != nil {
+			return nil, fmt.Errorf("read %s: %w", in.Volumes[mount], ferr)
+		}
+		for _, p := range diff(want, now) {
+			if p == "." {
+				out = append(out, mount)
+			} else {
+				out = append(out, mount+"/"+p)
+			}
+		}
+	}
+	return out, nil
 }
 
 func checkSum(path, want string) error {

@@ -5,8 +5,9 @@ name: "CI: Installer"
 # image, driven by deploy/test/installer-guest.sh (the same script runs
 # locally). Each leg installs in --no-caddy mode against a fake JMAP
 # server, runs the installer again, checks status, firewall and heartbeat,
-# and uninstalls keeping the data. Nightly runs add the compose takeover
-# and Caddy serving a hostname.
+# and uninstalls keeping the data. Nightly runs add the compose takeover,
+# Caddy serving a hostname and failed updates that do or don't change the
+# data.
 #
 # The arm64 leg boots a guest when the runner has KVM; without it, it runs
 # the installer on the runner itself (Ubuntu 24.04).
@@ -87,6 +88,7 @@ jobs:
           - { distro: ubuntu-24.04, arch: amd64, runner: ubuntu-latest, scenario: adopt, nightly: true }
           - { distro: ubuntu-24.04, arch: amd64, runner: ubuntu-latest, scenario: caddy, nightly: true }
           - { distro: debian-12, arch: amd64, runner: ubuntu-latest, scenario: preflight, nightly: true }
+          - { distro: debian-12, arch: amd64, runner: ubuntu-latest, scenario: failed-update, nightly: true }
     steps:
       - name: Skip outside the nightly run
         id: gate
