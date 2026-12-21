@@ -1,0 +1,147 @@
+name: "CI: Installer"
+
+# The one-line installer end to end: deploy/install.sh and `bulwark setup`
+# in a QEMU/KVM guest of each supported distribution's official cloud
+# image, driven by deploy/test/installer-guest.sh (the same script runs
+# locally). Each leg installs in --no-caddy mode against a fake JMAP
+# server, runs the installer again, checks status, firewall and heartbeat,
+# and uninstalls keeping the data. Nightly runs add the compose takeover
+# and Caddy serving a hostname.
+#
+# The arm64 leg boots a guest when the runner has KVM; without it, it runs
+# the installer on the runner itself (Ubuntu 24.04).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - deploy/agent/**
+      - deploy/install.sh
+      - deploy/test/**
+      - .github/workflows/installer.yml
+  pull_request:
+    paths:
+      - deploy/agent/**
+      - deploy/install.sh
+      - deploy/test/**
+      - .github/workflows/installer.yml
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: deploy/agent/go.mod
+          cache-dependency-path: deploy/agent/go.sum
+
+      - name: Build
+        working-directory: deploy/agent
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          version=$(tr -d '[:space:]' < ../../VERSION)
+          for arch in amd64 arm64; do
+            GOOS=linux GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=$version" -o "../../out/bulwark-linux-$arch" ./cmd/bulwark
+          done
+
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bulwark
+          path: out/*
+          retention-days: 1
+
+  guest:
+    name: ${{ matrix.distro }} ${{ matrix.arch }} ${{ matrix.scenario }}
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { distro: debian-12, arch: amd64, runner: ubuntu-latest, scenario: basic }
+          - { distro: debian-13, arch: amd64, runner: ubuntu-latest, scenario: basic }
+          - { distro: ubuntu-22.04, arch: amd64, runner: ubuntu-latest, scenario: basic }
+          - { distro: ubuntu-24.04, arch: amd64, runner: ubuntu-latest, scenario: basic }
+          - { distro: ubuntu-24.04, arch: arm64, runner: ubuntu-24.04-arm, scenario: basic }
+          - { distro: ubuntu-24.04, arch: amd64, runner: ubuntu-latest, scenario: adopt, nightly: true }
+          - { distro: ubuntu-24.04, arch: amd64, runner: ubuntu-latest, scenario: caddy, nightly: true }
+          - { distro: debian-12, arch: amd64, runner: ubuntu-latest, scenario: preflight, nightly: true }
+    steps:
+      - name: Skip outside the nightly run
+        id: gate
+        env:
+          NIGHTLY: ${{ matrix.nightly && 'true' || 'false' }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$NIGHTLY" = true ] && [ "$EVENT" != schedule ] && [ "$EVENT" != workflow_dispatch ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bulwark
+          path: out
+
+      - name: KVM
+        if: steps.gate.outputs.run == 'true'
+        id: kvm
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+            echo "direct=0" >> "$GITHUB_OUTPUT"
+            echo "KVM available"
+          else
+            echo "direct=1" >> "$GITHUB_OUTPUT"
+            echo "No KVM on this runner: the installer runs on the runner itself"
+          fi
+
+      - name: Install QEMU
+        if: steps.gate.outputs.run == 'true' && steps.kvm.outputs.direct == '0'
+        run: |
+          sudo apt-get -qq update
+          if [ "$(uname -m)" = x86_64 ]; then set -- qemu-system-x86; else set -- qemu-system-arm qemu-efi-aarch64; fi
+          sudo DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends qemu-utils cloud-image-utils "$@"
+
+      - name: Run
+        if: steps.gate.outputs.run == 'true'
+        env:
+          DIRECT: ${{ steps.kvm.outputs.direct }}
+          BULWARK_BIN: out/bulwark-linux-${{ matrix.arch }}
+          DISTRO: ${{ matrix.distro }}
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          chmod +x "$BULWARK_BIN"
+          BULWARK_BIN="$PWD/$BULWARK_BIN" deploy/test/installer-guest.sh "$DISTRO" "$SCENARIO"
