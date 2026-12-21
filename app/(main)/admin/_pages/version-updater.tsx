@@ -198,6 +198,7 @@ const ACTION_TEXT: Record<string, string> = {
   restart: 'Restart',
   'self-update': 'Updater update',
   'os-reboot': 'Host reboot',
+  restore: 'Backup restore',
 };
 
 function resultBadge(result: string): { label: string; tone: BadgeTone } {

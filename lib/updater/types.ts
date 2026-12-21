@@ -28,7 +28,7 @@ export interface UpdaterSettings {
 
 export interface UpdaterRun {
   id: string;
-  action: 'update' | 'rollback' | 'restart' | 'self-update' | 'os-reboot' | (string & {});
+  action: 'update' | 'rollback' | 'restart' | 'self-update' | 'os-reboot' | 'restore' | (string & {});
   from: string | null;
   to: string | null;
   result: 'ok' | 'rolled-back' | 'failed' | (string & {});
