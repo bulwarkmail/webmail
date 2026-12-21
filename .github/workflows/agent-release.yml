@@ -11,8 +11,17 @@ name: "Release: Host agent"
 # SHA256SUMS, which deploy/proxmox.sh checks; once they are on the release,
 # image-smoke.yml boots the amd64 image and updates it.
 #
-# A manual run must be dispatched on a release tag: it rebuilds and replaces
-# that release's assets.
+# Started by hand it is a dry run by default: the same build, image, attest
+# and checksum steps, with version 0.0.0-dryrun.<run number> (or the
+# version input) in the binaries and image names and the webmail of
+# VERSION in the images. Everything stays in the run as workflow
+# artifacts (bulwark-linux-<arch>, image-<arch>, release-files) for three
+# days; nothing goes to a release, tag or package, and the smoke test does
+# not run. The attestations name refs/heads/<branch>, which the agent's
+# self-update does not accept (it wants refs/tags/<version>).
+#
+# Started by hand with dry-run off it must run on a release tag: it
+# rebuilds and replaces that release's assets.
 #
 # The binaries build without the Actions cache: any job on main can write
 # that cache, and these binaries are published.
@@ -20,18 +29,107 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Dry run, keep everything in the run (off rebuilds the release of the tag it runs on)
+        type: boolean
+        default: true
+      version:
+        description: "Dry run: version for the binaries and images (empty: 0.0.0-dryrun.<run number>)"
+        type: string
+        required: false
+      webmail:
+        description: "Dry run: webmail release the images carry (empty: VERSION)"
+        type: string
+        required: false
+      images:
+        description: "Dry run: build the VM images too"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
+# A release run per tag at a time; dry runs don't wait for each other.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.dry-run && github.run_id || 'release' }}
   cancel-in-progress: false
 
 jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      webmail: ${{ steps.version.outputs.webmail }}
+      dry-run: ${{ steps.version.outputs.dry-run }}
+      images: ${{ steps.version.outputs.images }}
+      retention: ${{ steps.version.outputs.retention }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: VERSION
+          sparse-checkout-cone-mode: false
+
+      # A release: the tag is the version (1.24.0) of the binaries, the
+      # images and the webmail they carry; the agent downloads
+      # releases/download/<version>/ and verifies refs/tags/<version>.
+      - name: Version
+        id: version
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
+          REF: ${{ github.ref }}
+          TAG: ${{ github.ref_name }}
+          IN_VERSION: ${{ inputs.version }}
+          IN_WEBMAIL: ${{ inputs.webmail }}
+          IN_IMAGES: ${{ inputs.images }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'
+          file=$(tr -d '[:space:]' < VERSION)
+          if [ "$DRY_RUN" = true ]; then
+            version=${IN_VERSION:-0.0.0-dryrun.$RUN_NUMBER}
+            webmail=${IN_WEBMAIL:-$file}
+            # A pre-release, so a dry-run binary never claims a release.
+            if ! printf '%s' "$version" | grep -Eq "$semver" || ! printf '%s' "$version" | grep -q -- -; then
+              echo "::error::$version is not a pre-release version like 0.0.0-dryrun.1"
+              exit 1
+            fi
+            if ! printf '%s' "$webmail" | grep -Eq "$semver"; then
+              echo "::error::$webmail is not a webmail release like 1.24.0"
+              exit 1
+            fi
+            {
+              echo "version=$version"
+              echo "webmail=$webmail"
+              echo "dry-run=true"
+              echo "images=$IN_IMAGES"
+              echo "retention=3"
+            } >> "$GITHUB_OUTPUT"
+            echo "::notice::Dry run: binaries $version, images with webmail $webmail; nothing is published"
+            exit 0
+          fi
+          if [ "${REF#refs/tags/}" = "$REF" ] || ! printf '%s' "$TAG" | grep -Eq "$semver"; then
+            echo "::error::$REF is not a release tag like 1.24.0"
+            exit 1
+          fi
+          if [ "$file" != "$TAG" ]; then
+            echo "::warning::VERSION says $file, the tag is $TAG; the binary installs webmail $TAG"
+          fi
+          {
+            echo "version=$TAG"
+            echo "webmail=$TAG"
+            echo "dry-run=false"
+            echo "images=true"
+            echo "retention=1"
+          } >> "$GITHUB_OUTPUT"
+
   build:
     name: Build (${{ matrix.arch }})
-    if: startsWith(github.ref, 'refs/tags/')
+    needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -54,31 +152,15 @@ jobs:
           go-version-file: deploy/agent/go.mod
           cache: false
 
-      # The tag is the version (1.24.0); the agent downloads
-      # releases/download/<version>/ and verifies refs/tags/<version>.
-      - name: Version
-        id: version
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          if ! printf '%s' "$TAG" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
-            echo "::error::$TAG is not a release tag like 1.24.0"
-            exit 1
-          fi
-          if [ "$(tr -d '[:space:]' < VERSION)" != "$TAG" ]; then
-            echo "::warning::VERSION says $(cat VERSION), the tag is $TAG; the binary installs webmail $TAG"
-          fi
-          echo "version=$TAG" >> "$GITHUB_OUTPUT"
-
-      # Reproducible: no paths, no build id, the version from the tag, a
-      # static binary.
+      # Reproducible: no paths, no build id, the version from the tag (or
+      # the dry run's), a static binary.
       - name: Build
         working-directory: deploy/agent
         env:
           CGO_ENABLED: "0"
           GOOS: linux
           GOARCH: ${{ matrix.arch }}
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           go build -trimpath -ldflags "-s -w -buildid= -X main.version=$VERSION" -o "$GITHUB_WORKSPACE/out/bulwark-linux-$GOARCH" ./cmd/bulwark
           sha256sum "$GITHUB_WORKSPACE/out/bulwark-linux-$GOARCH"
@@ -102,22 +184,27 @@ jobs:
           name: bulwark-linux-${{ matrix.arch }}
           path: out/*
           if-no-files-found: error
-          retention-days: 1
+          retention-days: ${{ fromJSON(needs.version.outputs.retention) }}
 
   images:
     name: Images
-    needs: build
+    needs: [version, build]
+    if: needs.version.outputs.images == 'true'
     uses: ./.github/workflows/images.yml
     with:
-      version: ${{ github.ref_name }}
+      version: ${{ needs.version.outputs.version }}
+      webmail: ${{ needs.version.outputs.webmail }}
+      retention-days: ${{ fromJSON(needs.version.outputs.retention) }}
     permissions:
       contents: read
       id-token: write
       attestations: write
 
+  # A dry run stops before the upload and keeps SHA256SUMS, install.sh and
+  # proxmox.sh as the artifact release-files instead.
   publish:
-    name: Publish
-    needs: [build, images]
+    name: ${{ needs.version.outputs.dry-run == 'true' && 'Checksums' || 'Publish' }}
+    needs: [version, build, images]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -155,10 +242,23 @@ jobs:
           cat SHA256SUMS
           ls -l
 
+      - name: Keep the checksums (dry run)
+        if: needs.version.outputs.dry-run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: |
+            assets/SHA256SUMS
+            assets/install.sh
+            assets/proxmox.sh
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Upload to the release
+        if: needs.version.outputs.dry-run == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.version.outputs.version }}
         run: |
           # SHA256SUMS last: proxmox.sh finds the images through it.
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
@@ -170,9 +270,10 @@ jobs:
 
   smoke:
     name: Image smoke test
-    needs: publish
+    needs: [version, publish]
+    if: needs.version.outputs.dry-run == 'false'
     uses: ./.github/workflows/image-smoke.yml
     with:
-      release: ${{ github.ref_name }}
+      release: ${{ needs.version.outputs.version }}
     permissions:
       contents: read

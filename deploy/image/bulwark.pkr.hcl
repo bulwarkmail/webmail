@@ -29,6 +29,11 @@ variable "arch" {
 
 variable "version" {
   type        = string
+  description = "The release (1.24.0): the image's name."
+}
+
+variable "webmail" {
+  type        = string
   description = "The webmail release the image carries (1.24.0)."
 }
 
@@ -161,7 +166,7 @@ build {
       "sudo cloud-init status --wait >/dev/null || true",
       "sudo install -m 0755 /tmp/bulwark /usr/local/bin/bulwark",
       "rm -f /tmp/bulwark",
-      "sudo /usr/local/bin/bulwark image prepare --version ${var.version}",
+      "sudo /usr/local/bin/bulwark image prepare --version ${var.webmail}",
     ]
   }
 
@@ -178,7 +183,7 @@ build {
     pause_before = "15s"
     inline = [
       "uname -r",
-      "sudo /usr/local/bin/bulwark image prepare --version ${var.version}",
+      "sudo /usr/local/bin/bulwark image prepare --version ${var.webmail}",
     ]
   }
 }

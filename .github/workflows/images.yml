@@ -13,6 +13,13 @@ name: "Release: VM images"
 # each with its build provenance bundle <asset>.sigstore.json. The caller
 # adds them to the release's SHA256SUMS and uploads them.
 #
+# Started by hand it is a dry run of the images alone: build.sh builds the
+# bulwark binary from the branch (not attested), the images are named
+# 0.0.0-dryrun.<run number> (or the version input), carry the webmail of
+# VERSION, are attested like a release's and stay in the run as the
+# artifacts image-<arch> for three days. agent-release.yml's dry run
+# builds them with its attested binaries instead.
+#
 # amd64 builds with KVM. The arm64 runner may have no KVM: then QEMU
 # emulates the build (TCG), which takes much longer.
 #
@@ -21,8 +28,34 @@ on:
   workflow_call:
     inputs:
       version:
-        description: The release version (1.24.0)
+        description: The release version (1.24.0), in the image names and the binary
         required: true
+        type: string
+      webmail:
+        description: The webmail release the images carry (empty is version)
+        required: false
+        type: string
+        default: ""
+      retention-days:
+        description: How long the image artifacts are kept
+        required: false
+        type: number
+        default: 1
+      # Not a dispatch input, so a run started by hand builds the binary.
+      binaries:
+        description: Use the calling run's bulwark-linux-<arch> artifacts (false builds the binary from the checkout)
+        required: false
+        type: boolean
+        default: true
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version in the image names and the binary (empty is 0.0.0-dryrun.<run number>)
+        required: false
+        type: string
+      webmail:
+        description: Webmail release the images carry (empty is VERSION)
+        required: false
         type: string
 
 permissions:
@@ -50,10 +83,32 @@ jobs:
           persist-credentials: false
 
       - name: Download the binary
+        if: inputs.binaries
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: bulwark-linux-${{ matrix.arch }}
           path: bin
+
+      - name: Set up Go
+        if: ${{ !inputs.binaries }}
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: deploy/agent/go.mod
+          cache: false
+
+      - name: Version
+        id: version
+        env:
+          VERSION_IN: ${{ inputs.version }}
+          WEBMAIL_IN: ${{ inputs.webmail }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          version=${VERSION_IN:-0.0.0-dryrun.$RUN_NUMBER}
+          file=$(tr -d '[:space:]' < VERSION)
+          if [ -n "$WEBMAIL_IN" ]; then webmail=$WEBMAIL_IN; elif [ -n "$VERSION_IN" ]; then webmail=$VERSION_IN; else webmail=$file; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "webmail=$webmail" >> "$GITHUB_OUTPUT"
+          echo "Images $version with webmail $webmail"
 
       - name: KVM
         id: kvm
@@ -87,11 +142,14 @@ jobs:
         env:
           ARCH: ${{ matrix.arch }}
           ACCEL: ${{ steps.kvm.outputs.accel }}
-          BULWARK_VERSION: ${{ inputs.version }}
+          BULWARK_VERSION: ${{ steps.version.outputs.version }}
+          BULWARK_WEBMAIL: ${{ steps.version.outputs.webmail }}
+          BINARIES: ${{ inputs.binaries }}
           WORK: ${{ runner.temp }}/image-work
         run: |
           start=$(date +%s)
-          BULWARK_BIN="$PWD/bin/bulwark-linux-$ARCH" deploy/image/build.sh "$ARCH" out
+          if [ "$BINARIES" = true ]; then export BULWARK_BIN="$PWD/bin/bulwark-linux-$ARCH"; fi
+          deploy/image/build.sh "$ARCH" out
           echo "::notice::$ARCH image built with $ACCEL in $(( $(date +%s) - start )) s"
           ls -l out
 
@@ -123,5 +181,5 @@ jobs:
           name: image-${{ matrix.arch }}
           path: out/*
           if-no-files-found: error
-          retention-days: 1
+          retention-days: ${{ inputs.retention-days || 3 }}
           compression-level: 0

@@ -11,7 +11,10 @@
 #   bulwark-webmail-<version>-amd64.vhdx.zip    amd64
 #
 # Environment:
-#   BULWARK_VERSION  the webmail release the image carries (default: VERSION)
+#   BULWARK_VERSION  the release: the image's name and the binary's version
+#                    (default: VERSION)
+#   BULWARK_WEBMAIL  the webmail release the image carries (default:
+#                    BULWARK_VERSION; a dry run's 0.0.0-dryrun.N has none)
 #   BULWARK_BIN      the bulwark binary for <arch> (default: built from deploy/agent)
 #   WORK             downloads and the build (default /var/tmp/bulwark-image-build)
 #   PACKER           the packer binary (default: packer on PATH)
@@ -26,6 +29,7 @@ repo=$(cd "$here/../.." && pwd)
 WORK=${WORK:-/var/tmp/bulwark-image-build}
 PACKER=${PACKER:-packer}
 version=${BULWARK_VERSION:-$(tr -d '[:space:]' <"$repo/VERSION")}
+webmail=${BULWARK_WEBMAIL:-$version}
 name="bulwark-webmail-$version-$arch"
 
 case "$arch" in
@@ -88,10 +92,10 @@ if [ "$arch" = arm64 ]; then
 	cp "$efi_vars" "$build/efivars.fd"
 	efi_vars="$build/efivars.fd"
 fi
-log "building $name with $ACCEL"
+log "building $name (webmail $webmail) with $ACCEL"
 start=$(date +%s)
 "$PACKER" build -color=false \
-	-var "arch=$arch" -var "version=$version" -var "binary=$build/bulwark" \
+	-var "arch=$arch" -var "version=$version" -var "webmail=$webmail" -var "binary=$build/bulwark" \
 	-var "base_image=$base" -var "base_sha512=$want" -var "output_dir=$build/out" -var "accelerator=$ACCEL" \
 	-var "ssh_public_key=$(cat "$build/key.pub")" -var "ssh_private_key_file=$build/key" \
 	-var "efi_code=$efi_code" -var "efi_vars=$efi_vars" \
