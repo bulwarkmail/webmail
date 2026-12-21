@@ -700,6 +700,22 @@
       "forwarded_on": "Bu iletiyi {date} tarihinde ilettiniz.",
       "forwarded": "Bu iletiyi ilettiniz."
     },
+    "license_activation": {
+      "label": "Bulwark lisansı",
+      "prompt": "Bulwark lisans dosyası ekli.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Bu sunucuda şu anda yüklü olan lisansın yerini alır.",
+      "activate": "Lisansı etkinleştir",
+      "replace": "Lisansı değiştir",
+      "activated": "Bulwark lisansı bu sunucuda etkinleştirildi.",
+      "already_active": "Bu Bulwark lisansı bu sunucuda etkin.",
+      "newer_active": "Bu Bulwark lisansının daha yeni bir sürümü bu sunucuda zaten etkin.",
+      "sign_in_prompt": "Bulwark lisans dosyası ekli. Bu sunucuda etkinleştirmek için yönetici panelinde oturum açın.",
+      "open_admin": "Lisans ayarlarını aç",
+      "sign_in_admin": "Yönetici panelinde oturum aç",
+      "read_failed": "Lisans dosyası okunamadı.",
+      "activate_failed": "Lisans etkinleştirilemedi."
+    },
     "edit_draft": "Düzenle",
     "copy_source": "Panoya kopyala",
     "source_loading": "Kaynak yükleniyor",
@@ -4439,7 +4455,8 @@
     "delete_with_contents_title": "Klasör boş değil",
     "delete_with_contents_message": "\"{name}\" klasöründe hâlâ {count} ileti var. Klasör ve tüm iletileri silinsin mi? Bu işlem geri alınamaz.",
     "delete_with_contents_confirm": "Klasörü ve iletileri sil",
-    "hide_folder": "Kenar çubuğundan gizle"
+    "hide_folder": "Kenar çubuğundan gizle",
+    "change_shared_account_icon": "Simge veya görsel değiştir…"
   },
   "mail_p2_folders": {
     "all_folders": "Tüm klasörler",
@@ -9292,5 +9309,32 @@
       "save": "Kaydet",
       "save_note": "Kullanıcılar değişikliği 15 dakika içinde alır"
     }
+  },
+  "shared_account_icon": {
+    "title": "Simge veya görsel değiştir",
+    "preview_sidebar": "Kenar çubuğu önizlemesi",
+    "tab_icon": "Simge",
+    "tab_image": "Görsel",
+    "background_color": "Arka plan rengi",
+    "custom_color": "Özel renk",
+    "choose_image": "Bir görsel seç",
+    "replace_image": "Görseli değiştir",
+    "image_hint": "PNG, JPEG, WebP, GIF veya SVG (en fazla 10 MB)",
+    "image_invalid": "Bu görsel okunamadı. PNG, JPEG, WebP, GIF veya SVG dosyası seçin.",
+    "image_too_large": "Görsel çok büyük. 10 MB altında bir dosya seçin.",
+    "loading_books": "Adres defterleri yükleniyor…",
+    "no_email_address": "Bu paylaşılan hesap için e-posta adresi bulunamadığından kişi olarak kaydedilemiyor.",
+    "no_writable_book": "Bu kişiyi kaydetmek için yazılabilir bir adres defteri yok.",
+    "personal_fallback_notice": "Yazılabilir paylaşılan adres defteri bulunamadı. Bu simge kişisel adres defterinize kaydedilecek, bu nedenle yalnızca siz görebileceksiniz.",
+    "saved_in_book": "{book} içinde kişi olarak kaydedildi",
+    "save_in_label": "Adres defterine kaydet",
+    "reset_to_initials": "Baş harflere sıfırla",
+    "cancel": "İptal",
+    "save": "Kaydet",
+    "saving": "Kaydediliyor…",
+    "save_failed": "Simge kaydedilemedi",
+    "remove_failed": "Simge sıfırlanamadı",
+    "toast_saved": "Paylaşılan hesap simgesi kaydedildi",
+    "toast_removed": "Paylaşılan hesap simgesi baş harflere sıfırlandı"
   }
 }

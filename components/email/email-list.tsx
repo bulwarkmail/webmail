@@ -7,6 +7,7 @@ import { MemoizedThreadListItem, type ListFolder } from "./thread-list-item";
 import { useRowSlots } from "./list-row-slots";
 import { ListColumnsHeader } from "./list-columns";
 import { useListboxFocus } from "./list-a11y";
+import { useListHeadHint } from "./use-list-head-hint";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 import type { Attachment } from "@/lib/jmap/types";
 import type { LoadListAttachments } from "@/lib/list-attachments";
@@ -875,6 +876,8 @@ export const EmailList = memo(function EmailList({
     [selectedMailbox, effectiveMailboxRole],
   );
   const isSearching = !!searchQuery || !isFilterEmpty(searchFilters);
+  // What stands above the rows, for the skeleton of the next load of this address.
+  useListHeadHint(parentRef, !hasSelection && !isSearching);
   const emptySlotProps = useMemo(() => ({ ...listSlotProps, searching: isSearching }), [listSlotProps, isSearching]);
 
   const {

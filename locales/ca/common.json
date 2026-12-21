@@ -700,6 +700,22 @@
       "forwarded_on": "Heu reenviat aquest missatge el {date}.",
       "forwarded": "Heu reenviat aquest missatge."
     },
+    "license_activation": {
+      "label": "Llicència de Bulwark",
+      "prompt": "Fitxer de llicència de Bulwark adjunt.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Substitueix la llicència instal·lada actualment en aquest servidor.",
+      "activate": "Activa la llicència",
+      "replace": "Substitueix la llicència",
+      "activated": "Llicència de Bulwark activada en aquest servidor.",
+      "already_active": "Aquesta llicència de Bulwark és activa en aquest servidor.",
+      "newer_active": "Ja hi ha una versió més recent d’aquesta llicència de Bulwark activa en aquest servidor.",
+      "sign_in_prompt": "Fitxer de llicència de Bulwark adjunt. Inicieu la sessió al tauler d’administració per activar-la en aquest servidor.",
+      "open_admin": "Obre la configuració de llicència",
+      "sign_in_admin": "Inicia la sessió com a administrador",
+      "read_failed": "No s’ha pogut llegir el fitxer de llicència.",
+      "activate_failed": "No s’ha pogut activar la llicència."
+    },
     "edit_draft": "Edita",
     "copy_source": "Copia al porta-retalls",
     "source_loading": "S'està carregant el codi font",
@@ -4438,7 +4454,8 @@
     "delete_with_contents_title": "La carpeta no està buida",
     "delete_with_contents_message": "La carpeta \"{name}\" encara conté {count, plural, one {1 missatge} other {# missatges}}. Vols suprimir la carpeta i tots els seus missatges? No es pot desfer.",
     "delete_with_contents_confirm": "Suprimeix la carpeta i els missatges",
-    "hide_folder": "Amaga de la barra lateral"
+    "hide_folder": "Amaga de la barra lateral",
+    "change_shared_account_icon": "Canvia la icona o la imatge…"
   },
   "mail_p2_folders": {
     "all_folders": "Totes les carpetes",
@@ -9291,5 +9308,32 @@
       "save": "Desa",
       "save_note": "Els usuaris reben el canvi en 15 minuts"
     }
+  },
+  "shared_account_icon": {
+    "title": "Canvia la icona o la imatge",
+    "preview_sidebar": "Previsualització de la barra lateral",
+    "tab_icon": "Icona",
+    "tab_image": "Imatge",
+    "background_color": "Color de fons",
+    "custom_color": "Color personalitzat",
+    "choose_image": "Tria una imatge",
+    "replace_image": "Substitueix la imatge",
+    "image_hint": "PNG, JPEG, WebP, GIF o SVG (fins a 10 MB)",
+    "image_invalid": "No s’ha pogut llegir aquesta imatge. Tria un fitxer PNG, JPEG, WebP, GIF o SVG.",
+    "image_too_large": "La imatge és massa gran. Tria un fitxer de menys de 10 MB.",
+    "loading_books": "S’estan carregant les llibretes d’adreces…",
+    "no_email_address": "No s’ha trobat cap adreça electrònica per a aquest compte compartit, així que no es pot desar com a contacte.",
+    "no_writable_book": "No hi ha cap llibreta d’adreces amb permís d’escriptura disponible per desar aquest contacte.",
+    "personal_fallback_notice": "No s’ha trobat cap llibreta d’adreces compartida amb permís d’escriptura. Aquesta icona es desarà a la teva llibreta personal i només la veuràs tu.",
+    "saved_in_book": "Desat com a contacte a {book}",
+    "save_in_label": "Desa a la llibreta d’adreces",
+    "reset_to_initials": "Restableix a les inicials",
+    "cancel": "Cancel·la",
+    "save": "Desa",
+    "saving": "S’està desant…",
+    "save_failed": "No s’ha pogut desar la icona",
+    "remove_failed": "No s’ha pogut restablir la icona",
+    "toast_saved": "Icona del compte compartit desada",
+    "toast_removed": "Icona del compte compartit restablerta a les inicials"
   }
 }

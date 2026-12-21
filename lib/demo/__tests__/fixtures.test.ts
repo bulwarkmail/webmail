@@ -160,8 +160,17 @@ describe('demo fixtures: structure', () => {
     const cast = PORTRAITS.filter((p) => senders.has(p.email));
     expect(cast.length).toBeGreaterThanOrEqual(5);
     for (const p of cast) expect(photoOf(p.email), p.name).toBe(`/demo/portraits/${p.portrait}.jpg`);
-    expect(photoOf(NORA_PERSONAL.email)).toBe('/demo/portraits/nora-lindqvist.jpg');
+    expect(photoOf(NORA_PERSONAL.email)).toBe('/demo/portraits/nora-lindqvist-private.jpg');
     expect(photoOf(NORA.email)).toBe('/demo/portraits/nora-lindqvist.jpg');
+  });
+
+  it('the work login shows the personal account and the Support mailbox with their own pictures', () => {
+    const photoOf = (address: string) => work.contacts
+      .find((c) => Object.values(c.emails ?? {}).some((e) => e.address === address))
+      ?.media?.photo1?.uri;
+    expect(photoOf(NORA_PERSONAL.email)).toBe('/demo/portraits/nora-lindqvist-private.jpg');
+    expect(photoOf(NORA.email)).toBe('/demo/portraits/nora-lindqvist.jpg');
+    expect(photoOf('support@meridianlabs.example')).toBe('/demo/portraits/meridian-support.jpg');
   });
 });
 

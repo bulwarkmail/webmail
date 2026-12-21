@@ -242,6 +242,92 @@ describe('judgeImagePixels', () => {
     });
     expect(judgeImagePixels(shot, bg)).toBe('fine');
   });
+
+  it('flips a flat two-tone transparent brand logo', () => {
+    const logo = image(60, 20, (x, y) => {
+      if (x >= 4 && x < 22 && y >= 4 && y < 16) return [243, 128, 32, 255];
+      if (x >= 26 && x < 56 && y >= 6 && y < 14) return [0, 0, 0, 255];
+      return [0, 0, 0, 0];
+    });
+    expect(judgeImagePixels(logo, bg)).toBe('flip');
+  });
+
+  it('flips a dark monochrome brand-tinted wordmark', () => {
+    const logo = image(40, 20, (x, y) => (x > 5 && x < 35 && y > 5 && y < 15 ? [0, 32, 91, 255] : [0, 0, 0, 0]));
+    expect(judgeImagePixels(logo, bg)).toBe('flip');
+  });
+
+  it.each(['rgb(20, 20, 20)', 'rgb(30, 30, 46)', 'rgb(46, 52, 64)'])(
+    'leaves a transparent cutout illustration with red, white, and black regions on %s',
+    (themeBg) => {
+      const santa = image(60, 60, (x, y) => {
+        if (x < 12 || x >= 48 || y < 6 || y >= 54) return [0, 0, 0, 0];
+        if (y < 20) return [215, 20, 20, 255];
+        if (y < 30) return [245, 245, 245, 255];
+        if (y < 44) return [215, 20, 20, 255];
+        return [20, 20, 20, 255];
+      });
+      expect(judgeImagePixels(santa, c(themeBg))).toBe('fine');
+    },
+  );
+
+  it('leaves a transparent circular color portrait', () => {
+    const portrait = image(48, 48, (x, y) => {
+      const dx = x - 24, dy = y - 24;
+      if (dx * dx + dy * dy > 20 * 20) return [0, 0, 0, 0];
+      if (dy < -6) {
+        const v = Math.round(20 + 30 * Math.max(0, 1 - Math.abs(dx) / 18));
+        return [v + 15, v + 5, v, 255];
+      }
+      if (dy > 8) {
+        if (Math.abs(dx) < 5) return [235, 235, 238, 255];
+        const v = Math.round(25 + (dx + 20) * 0.6);
+        return [v, v + 2, v + 8, 255];
+      }
+      const shade = Math.max(0.4, 1 - Math.hypot(dx - 3, dy) * 0.03);
+      return [Math.round(235 * shade), Math.round(185 * shade), Math.round(155 * shade), 255];
+    });
+    expect(judgeImagePixels(portrait, c('rgb(30, 30, 46)'))).toBe('fine');
+  });
+
+  it('leaves a transparent dark grayscale portrait with continuous shading', () => {
+    const bwPortrait = image(48, 48, (x, y) => {
+      const dx = x - 24, dy = y - 24;
+      if (dx * dx + dy * dy > 20 * 20) return [0, 0, 0, 0];
+      const v = Math.round(10 + 75 * Math.max(0, 1 - Math.hypot(dx - 4, dy + 3) / 28));
+      return [v, v, v, 255];
+    });
+    expect(judgeImagePixels(bwPortrait, c('rgb(30, 30, 46)'))).toBe('fine');
+  });
+
+  it('leaves a transparent dark badge with a white glyph and a bright yellow emoji', () => {
+    const badge = image(48, 48, (x, y) => {
+      const dx = x - 24, dy = y - 24;
+      if (dx * dx + dy * dy > 20 * 20) return [0, 0, 0, 0];
+      if (Math.abs(dx) < 4 && Math.abs(dy) < 12) return [255, 255, 255, 255];
+      if (Math.abs(dx) < 9 && dy >= -5 && dy <= 0) return [255, 255, 255, 255];
+      return [20, 20, 20, 255];
+    });
+    const emoji = image(48, 48, (x, y) => {
+      const dx = x - 24, dy = y - 24;
+      if (dx * dx + dy * dy > 20 * 20) return [0, 0, 0, 0];
+      if ((dx + 7) ** 2 + (dy + 6) ** 2 < 10 || (dx - 7) ** 2 + (dy + 6) ** 2 < 10) return [0, 0, 0, 255];
+      if (dy > 3 && Math.hypot(dx, dy) > 8 && Math.hypot(dx, dy) < 12) return [0, 0, 0, 255];
+      return [255, 210, 40, 255];
+    });
+    expect(judgeImagePixels(badge, bg)).toBe('fine');
+    expect(judgeImagePixels(emoji, bg)).toBe('fine');
+  });
+
+  it('leaves a transparent flat vivid-red and black graphic that would wash out', () => {
+    const graphic = image(48, 48, (x, y) => {
+      const d = Math.hypot(x - 24, y - 24);
+      if (d > 20) return [0, 0, 0, 0];
+      if (d > 16) return [20, 20, 20, 255];
+      return [215, 18, 18, 255];
+    });
+    expect(judgeImagePixels(graphic, bg)).toBe('fine');
+  });
 });
 
 describe('flipFilterMatrix', () => {

@@ -700,6 +700,22 @@
       "forwarded_on": "Edastasid selle kirja {date}.",
       "forwarded": "Edastasid selle kirja."
     },
+    "license_activation": {
+      "label": "Bulwarki litsents",
+      "prompt": "Bulwarki litsentsifail on lisatud.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Asendab praegu sellesse serverisse installitud litsentsi.",
+      "activate": "Aktiveeri litsents",
+      "replace": "Asenda litsents",
+      "activated": "Bulwarki litsents aktiveeriti selles serveris.",
+      "already_active": "See Bulwarki litsents on selles serveris aktiivne.",
+      "newer_active": "Selle Bulwarki litsentsi uuem versioon on selles serveris juba aktiivne.",
+      "sign_in_prompt": "Bulwarki litsentsifail on lisatud. Logige halduspaneeli sisse, et see selles serveris aktiveerida.",
+      "open_admin": "Ava litsentsi seaded",
+      "sign_in_admin": "Logi haldusesse sisse",
+      "read_failed": "Litsentsifaili ei saanud lugeda.",
+      "activate_failed": "Litsentsi ei saanud aktiveerida."
+    },
     "edit_draft": "Muuda",
     "copy_source": "Kopeeri lõikelauale",
     "source_loading": "Lähteteksti laadimine",
@@ -4388,6 +4404,7 @@
     "delete_folder": "Kustuta kaust",
     "refresh": "Värskenda",
     "hide_shared_account": "Peida külgribalt",
+    "change_shared_account_icon": "Muuda ikooni või pilti…",
     "move_shared_account_up": "Liiguta üles",
     "move_shared_account_down": "Liiguta alla",
     "add_to_favorites": "Lisa lemmikutesse",
@@ -9288,5 +9305,32 @@
       "save": "Salvesta",
       "save_note": "Kasutajad saavad muudatuse 15 minuti jooksul"
     }
+  },
+  "shared_account_icon": {
+    "title": "Muuda ikooni või pilti",
+    "preview_sidebar": "Külgriba eelvaade",
+    "tab_icon": "Ikoon",
+    "tab_image": "Pilt",
+    "background_color": "Taustavärv",
+    "custom_color": "Kohandatud värv",
+    "choose_image": "Vali pilt",
+    "replace_image": "Asenda pilt",
+    "image_hint": "PNG, JPEG, WebP, GIF või SVG (kuni 10 MB)",
+    "image_invalid": "Seda pilti ei saanud lugeda. Vali PNG-, JPEG-, WebP-, GIF- või SVG-fail.",
+    "image_too_large": "Pilt on liiga suur. Vali fail, mis on väiksem kui 10 MB.",
+    "loading_books": "Aadressiraamatute laadimine…",
+    "no_email_address": "Selle jagatud konto jaoks ei leitud e-posti aadressi, seega ei saa seda kontaktina salvestada.",
+    "no_writable_book": "Selle kontakti salvestamiseks pole ühtegi kirjutatavat aadressiraamatut.",
+    "personal_fallback_notice": "Kirjutatavat jagatud aadressiraamatut ei leitud. See ikoon salvestatakse sinu isiklikku aadressiraamatusse, nii et ainult sina näed seda.",
+    "saved_in_book": "Salvestatud kontaktina raamatus {book}",
+    "save_in_label": "Salvesta aadressiraamatusse",
+    "reset_to_initials": "Lähtesta initsiaalidele",
+    "cancel": "Loobu",
+    "save": "Salvesta",
+    "saving": "Salvestamine…",
+    "save_failed": "Ikooni salvestamine ebaõnnestus",
+    "remove_failed": "Ikooni lähtestamine ebaõnnestus",
+    "toast_saved": "Jagatud konto ikoon salvestatud",
+    "toast_removed": "Jagatud konto ikoon lähtestati initsiaalidele"
   }
 }

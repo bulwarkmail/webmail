@@ -22,7 +22,7 @@ it('simulates a draft locally without sending the sample or saving the policy', 
   fireEvent.click(screen.getByRole('button', { name: 'Add to draft' }));
   fireEvent.click(screen.getByText('Test draft rules locally'));
   fireEvent.change(screen.getByLabelText('Sample text'), { target: { value: 'New design' } });
-  expect(screen.getByRole('status')).toHaveTextContent('block / Review the project name.');
+  expect(screen.getByRole('status')).toHaveTextContent('Block in Bulwark: Review the project name.');
   fireEvent.click(screen.getByLabelText('External recipient'));
   expect(screen.getByRole('status')).toHaveTextContent('No matching rule');
   expect(apiFetch).toHaveBeenCalledTimes(1);

@@ -64,7 +64,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   clearServerDeviceSubjects();
   (getStalwartCredentials as Mock).mockResolvedValue({
-    serverUrl: 'https://mail.example.com', authHeader: 'Basic dXNlcjpwYXNz', username: 'user@example.com', trusted: true, slot: 0, hasSessionCookie: true,
+    serverUrl: 'https://mail.example.com', authHeader: 'Basic dXNlcjpwYXNz', username: 'user@example.com', trusted: true, slot: 0,
   });
   (getWopiActions as Mock).mockResolvedValue({ edit: { docx: OFFICE }, view: {} });
   (fetchJmapSession as Mock).mockResolvedValue({

@@ -700,6 +700,22 @@
       "forwarded_on": "Bạn đã chuyển tiếp thư này vào {date}.",
       "forwarded": "Bạn đã chuyển tiếp thư này."
     },
+    "license_activation": {
+      "label": "Giấy phép Bulwark",
+      "prompt": "Đã đính kèm tệp giấy phép Bulwark.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Thay thế giấy phép hiện đang được cài đặt trên máy chủ này.",
+      "activate": "Kích hoạt giấy phép",
+      "replace": "Thay thế giấy phép",
+      "activated": "Đã kích hoạt giấy phép Bulwark trên máy chủ này.",
+      "already_active": "Giấy phép Bulwark này đang hoạt động trên máy chủ này.",
+      "newer_active": "Một phiên bản mới hơn của giấy phép Bulwark này đã hoạt động trên máy chủ này.",
+      "sign_in_prompt": "Đã đính kèm tệp giấy phép Bulwark. Hãy đăng nhập vào trang quản trị để kích hoạt trên máy chủ này.",
+      "open_admin": "Mở cài đặt giấy phép",
+      "sign_in_admin": "Đăng nhập trang quản trị",
+      "read_failed": "Không thể đọc tệp giấy phép.",
+      "activate_failed": "Không thể kích hoạt giấy phép."
+    },
     "edit_draft": "Chỉnh sửa",
     "copy_source": "Sao chép vào bảng nhớ tạm",
     "source_loading": "Đang tải nguồn",
@@ -4393,6 +4409,7 @@
     "delete_folder": "Xóa thư mục",
     "refresh": "Làm mới",
     "hide_shared_account": "Ẩn khỏi thanh bên",
+    "change_shared_account_icon": "Đổi biểu tượng hoặc hình ảnh…",
     "move_shared_account_up": "Di chuyển lên",
     "move_shared_account_down": "Di chuyển xuống",
     "add_to_favorites": "Thêm vào mục ưa thích",
@@ -9293,5 +9310,32 @@
       "save": "Lưu",
       "save_note": "Người dùng nhận được thay đổi trong vòng 15 phút"
     }
+  },
+  "shared_account_icon": {
+    "title": "Đổi biểu tượng hoặc hình ảnh",
+    "preview_sidebar": "Xem trước thanh bên",
+    "tab_icon": "Biểu tượng",
+    "tab_image": "Hình ảnh",
+    "background_color": "Màu nền",
+    "custom_color": "Màu tùy chỉnh",
+    "choose_image": "Chọn hình ảnh",
+    "replace_image": "Thay thế hình ảnh",
+    "image_hint": "PNG, JPEG, WebP, GIF hoặc SVG (tối đa 10 MB)",
+    "image_invalid": "Không thể đọc hình ảnh này. Hãy chọn tệp PNG, JPEG, WebP, GIF hoặc SVG.",
+    "image_too_large": "Hình ảnh quá lớn. Hãy chọn tệp nhỏ hơn 10 MB.",
+    "loading_books": "Đang tải sổ địa chỉ…",
+    "no_email_address": "Không tìm thấy địa chỉ email cho tài khoản dùng chung này nên không thể lưu làm liên hệ.",
+    "no_writable_book": "Không có sổ địa chỉ có quyền ghi để lưu liên hệ này.",
+    "personal_fallback_notice": "Không tìm thấy sổ địa chỉ dùng chung có quyền ghi. Biểu tượng này sẽ được lưu trong sổ địa chỉ cá nhân của bạn nên chỉ mình bạn thấy.",
+    "saved_in_book": "Đã lưu làm liên hệ trong {book}",
+    "save_in_label": "Lưu vào sổ địa chỉ",
+    "reset_to_initials": "Đặt lại về chữ cái đầu",
+    "cancel": "Hủy",
+    "save": "Lưu",
+    "saving": "Đang lưu…",
+    "save_failed": "Không thể lưu biểu tượng",
+    "remove_failed": "Không thể đặt lại biểu tượng",
+    "toast_saved": "Đã lưu biểu tượng tài khoản dùng chung",
+    "toast_removed": "Đã đặt lại biểu tượng tài khoản dùng chung về chữ cái đầu"
   }
 }

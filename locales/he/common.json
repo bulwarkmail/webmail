@@ -626,6 +626,22 @@
       "forwarded_on": "העברת הודעה זו ב-{date}.",
       "forwarded": "העברת הודעה זו."
     },
+    "license_activation": {
+      "label": "רישיון Bulwark",
+      "prompt": "קובץ רישיון Bulwark מצורף.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "מחליף את הרישיון המותקן כעת בשרת זה.",
+      "activate": "הפעלת רישיון",
+      "replace": "החלפת רישיון",
+      "activated": "רישיון Bulwark הופעל בשרת זה.",
+      "already_active": "רישיון Bulwark זה פעיל בשרת זה.",
+      "newer_active": "גרסה חדשה יותר של רישיון Bulwark זה כבר פעילה בשרת זה.",
+      "sign_in_prompt": "קובץ רישיון Bulwark מצורף. היכנסו ללוח הניהול כדי להפעיל אותו בשרת זה.",
+      "open_admin": "פתיחת הגדרות הרישיון",
+      "sign_in_admin": "כניסה לניהול",
+      "read_failed": "לא ניתן לקרוא את קובץ הרישיון.",
+      "activate_failed": "לא ניתן להפעיל את הרישיון."
+    },
     "edit_draft": "ערוך",
     "copy_source": "העתק ללוח",
     "source_loading": "טוען את המקור",
@@ -6335,7 +6351,8 @@
     "delete_with_contents_title": "התיקייה אינה ריקה",
     "delete_with_contents_message": "התיקייה \"{name}\" עדיין מכילה {count, plural, one {הודעה אחת} other {# הודעות}}. למחוק את התיקייה ואת כל ההודעות שבה? לא ניתן לבטל פעולה זו.",
     "delete_with_contents_confirm": "מחיקת התיקייה וההודעות",
-    "hide_folder": "הסתרה מסרגל הצד"
+    "hide_folder": "הסתרה מסרגל הצד",
+    "change_shared_account_icon": "שינוי סמל או תמונה…"
   },
   "mail_p2_folders": {
     "all_folders": "כל התיקיות",
@@ -9290,5 +9307,32 @@
       "save": "שמירה",
       "save_note": "המשתמשים יקבלו את השינוי תוך 15 דקות"
     }
+  },
+  "shared_account_icon": {
+    "title": "שינוי סמל או תמונה",
+    "preview_sidebar": "תצוגה מקדימה בסרגל הצד",
+    "tab_icon": "סמל",
+    "tab_image": "תמונה",
+    "background_color": "צבע רקע",
+    "custom_color": "צבע מותאם אישית",
+    "choose_image": "בחירת תמונה",
+    "replace_image": "החלפת תמונה",
+    "image_hint": "PNG, JPEG, WebP, GIF או SVG (עד 10 MB)",
+    "image_invalid": "לא ניתן לקרוא את התמונה. יש לבחור קובץ PNG, JPEG, WebP, GIF או SVG.",
+    "image_too_large": "התמונה גדולה מדי. יש לבחור קובץ קטן מ-10 MB.",
+    "loading_books": "טוען פנקסי כתובות…",
+    "no_email_address": "לא נמצאה כתובת דוא״ל עבור חשבון משותף זה, ולכן לא ניתן לשמור אותו כאיש קשר.",
+    "no_writable_book": "אין פנקס כתובות הניתן לכתיבה כדי לשמור איש קשר זה.",
+    "personal_fallback_notice": "לא נמצא פנקס כתובות משותף הניתן לכתיבה. סמל זה יישמר בפנקס הכתובות האישי שלך, כך שרק אתה תראה אותו.",
+    "saved_in_book": "נשמר כאיש קשר ב-{book}",
+    "save_in_label": "שמירה בפנקס כתובות",
+    "reset_to_initials": "איפוס לראשי תיבות",
+    "cancel": "ביטול",
+    "save": "שמירה",
+    "saving": "שומר…",
+    "save_failed": "שמירת הסמל נכשלה",
+    "remove_failed": "איפוס הסמל נכשל",
+    "toast_saved": "סמל החשבון המשותף נשמר",
+    "toast_removed": "סמל החשבון המשותף אופס לראשי תיבות"
   }
 }

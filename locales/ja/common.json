@@ -700,6 +700,22 @@
       "forwarded_on": "{date} にこのメッセージを転送しました。",
       "forwarded": "このメッセージを転送しました。"
     },
+    "license_activation": {
+      "label": "Bulwark ライセンス",
+      "prompt": "Bulwark のライセンスファイルが添付されています。",
+      "details": "{customer} · {plan}",
+      "replaces_current": "このサーバーに現在インストールされているライセンスを置き換えます。",
+      "activate": "ライセンスを有効化",
+      "replace": "ライセンスを置き換え",
+      "activated": "このサーバーで Bulwark ライセンスを有効化しました。",
+      "already_active": "この Bulwark ライセンスはこのサーバーで有効です。",
+      "newer_active": "この Bulwark ライセンスの新しいバージョンがこのサーバーですでに有効です。",
+      "sign_in_prompt": "Bulwark のライセンスファイルが添付されています。このサーバーで有効化するには管理パネルにサインインしてください。",
+      "open_admin": "ライセンス設定を開く",
+      "sign_in_admin": "管理画面にサインイン",
+      "read_failed": "ライセンスファイルを読み込めませんでした。",
+      "activate_failed": "ライセンスを有効化できませんでした。"
+    },
     "edit_draft": "編集",
     "copy_source": "クリップボードにコピー",
     "source_loading": "ソースを読み込んでいます",
@@ -4438,7 +4454,8 @@
     "placeholder_folder_name": "フォルダー名",
     "create": "作成",
     "rename_confirm": "名前を変更",
-    "hide_folder": "サイドバーから非表示"
+    "hide_folder": "サイドバーから非表示",
+    "change_shared_account_icon": "アイコンまたは画像を変更…"
   },
   "mail_p2_folders": {
     "all_folders": "すべてのフォルダー",
@@ -9291,5 +9308,32 @@
       "save": "保存",
       "save_note": "ユーザーには15分以内に反映されます"
     }
+  },
+  "shared_account_icon": {
+    "title": "アイコンまたは画像を変更",
+    "preview_sidebar": "サイドバーのプレビュー",
+    "tab_icon": "アイコン",
+    "tab_image": "画像",
+    "background_color": "背景色",
+    "custom_color": "カスタムカラー",
+    "choose_image": "画像を選択",
+    "replace_image": "画像を差し替え",
+    "image_hint": "PNG、JPEG、WebP、GIF、または SVG（最大 10 MB）",
+    "image_invalid": "画像を読み込めませんでした。PNG、JPEG、WebP、GIF、または SVG ファイルを選択してください。",
+    "image_too_large": "画像が大きすぎます。10 MB 未満のファイルを選択してください。",
+    "loading_books": "アドレス帳を読み込み中…",
+    "no_email_address": "この共有アカウントのメールアドレスが見つからないため、連絡先として保存できません。",
+    "no_writable_book": "この連絡先を保存できる書き込み可能なアドレス帳がありません。",
+    "personal_fallback_notice": "書き込み可能な共有アドレス帳が見つかりませんでした。このアイコンは個人用アドレス帳に保存されるため、自分にのみ表示されます。",
+    "saved_in_book": "{book} に連絡先として保存されます",
+    "save_in_label": "保存先のアドレス帳",
+    "reset_to_initials": "イニシャルに戻す",
+    "cancel": "キャンセル",
+    "save": "保存",
+    "saving": "保存中…",
+    "save_failed": "アイコンの保存に失敗しました",
+    "remove_failed": "アイコンのリセットに失敗しました",
+    "toast_saved": "共有アカウントのアイコンを保存しました",
+    "toast_removed": "共有アカウントのアイコンをイニシャルに戻しました"
   }
 }

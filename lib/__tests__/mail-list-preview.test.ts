@@ -36,4 +36,23 @@ describe('cleanMailListPreview', () => {
       parse.mockRestore();
     }
   });
+
+  it('strips mid-string HTML comments and tags after plain text', () => {
+    const preview = 'kritika-xnilsit[bot] left a comment (xnilsit/home-ops#1662)\n\n<!-- kritika:pr-1662 -->\n## <a href="https://example.test"><picture><img src="x" /></picture></a> Summary';
+    expect(cleanMailListPreview(preview)).toBe('kritika-xnilsit[bot] left a comment (xnilsit/home-ops#1662) ## Summary');
+  });
+
+  it('strips truncated trailing comments and tags', () => {
+    expect(cleanMailListPreview('Hello <!-- unclosed')).toBe('Hello');
+    expect(cleanMailListPreview('Hello <a href="https://example.test/very-long')).toBe('Hello');
+  });
+
+  it('keeps prose angle brackets intact', () => {
+    for (const text of [
+      'Thanks <3',
+      'Contact <a@example.test> today',
+      'See <https://example.org> for details',
+      'Check a < b && b > c',
+    ]) expect(cleanMailListPreview(text)).toBe(text);
+  });
 });

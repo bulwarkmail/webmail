@@ -700,6 +700,22 @@
       "forwarded_on": "Você encaminhou esta mensagem em {date}.",
       "forwarded": "Você encaminhou esta mensagem."
     },
+    "license_activation": {
+      "label": "Licença Bulwark",
+      "prompt": "Ficheiro de licença Bulwark anexado.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Substitui a licença atualmente instalada neste servidor.",
+      "activate": "Ativar licença",
+      "replace": "Substituir licença",
+      "activated": "Licença Bulwark ativada neste servidor.",
+      "already_active": "Esta licença Bulwark está ativa neste servidor.",
+      "newer_active": "Já está ativa neste servidor uma versão mais recente desta licença Bulwark.",
+      "sign_in_prompt": "Ficheiro de licença Bulwark anexado. Inicie sessão no painel de administração para a ativar neste servidor.",
+      "open_admin": "Abrir definições da licença",
+      "sign_in_admin": "Iniciar sessão na administração",
+      "read_failed": "Não foi possível ler o ficheiro de licença.",
+      "activate_failed": "Não foi possível ativar a licença."
+    },
     "edit_draft": "Editar",
     "copy_source": "Copiar para a área de transferência",
     "source_loading": "Carregando o código-fonte",
@@ -4441,7 +4457,8 @@
     "placeholder_folder_name": "Nome da pasta",
     "create": "Criar",
     "rename_confirm": "Renomear",
-    "hide_folder": "Ocultar da barra lateral"
+    "hide_folder": "Ocultar da barra lateral",
+    "change_shared_account_icon": "Alterar ícone ou imagem…"
   },
   "mail_p2_folders": {
     "all_folders": "Todas as pastas",
@@ -9294,5 +9311,32 @@
       "save": "Salvar",
       "save_note": "Os usuários recebem a alteração em até 15 minutos"
     }
+  },
+  "shared_account_icon": {
+    "title": "Alterar ícone ou imagem",
+    "preview_sidebar": "Pré-visualização na barra lateral",
+    "tab_icon": "Ícone",
+    "tab_image": "Imagem",
+    "background_color": "Cor de fundo",
+    "custom_color": "Cor personalizada",
+    "choose_image": "Escolher uma imagem",
+    "replace_image": "Substituir imagem",
+    "image_hint": "PNG, JPEG, WebP, GIF ou SVG (até 10 MB)",
+    "image_invalid": "Não foi possível ler essa imagem. Escolha um arquivo PNG, JPEG, WebP, GIF ou SVG.",
+    "image_too_large": "A imagem é muito grande. Escolha um arquivo com menos de 10 MB.",
+    "loading_books": "Carregando agendas…",
+    "no_email_address": "Nenhum endereço de e-mail foi encontrado para esta conta compartilhada, portanto ela não pode ser salva como contato.",
+    "no_writable_book": "Nenhuma agenda gravável está disponível para salvar este contato.",
+    "personal_fallback_notice": "Nenhuma agenda compartilhada gravável foi encontrada. Este ícone será salvo na sua agenda pessoal, então apenas você o verá.",
+    "saved_in_book": "Salvo como contato em {book}",
+    "save_in_label": "Salvar na agenda",
+    "reset_to_initials": "Redefinir para iniciais",
+    "cancel": "Cancelar",
+    "save": "Salvar",
+    "saving": "Salvando…",
+    "save_failed": "Falha ao salvar o ícone",
+    "remove_failed": "Falha ao redefinir o ícone",
+    "toast_saved": "Ícone da conta compartilhada salvo",
+    "toast_removed": "Ícone da conta compartilhada redefinido para iniciais"
   }
 }

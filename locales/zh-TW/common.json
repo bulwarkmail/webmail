@@ -700,6 +700,22 @@
       "forwarded_on": "您已於 {date} 轉寄此郵件。",
       "forwarded": "您已轉寄此郵件。"
     },
+    "license_activation": {
+      "label": "Bulwark 授權",
+      "prompt": "已附加 Bulwark 授權檔案。",
+      "details": "{customer} · {plan}",
+      "replaces_current": "將會取代目前安裝在此伺服器上的授權。",
+      "activate": "啟用授權",
+      "replace": "取代授權",
+      "activated": "已在此伺服器上啟用 Bulwark 授權。",
+      "already_active": "此 Bulwark 授權已在此伺服器上啟用。",
+      "newer_active": "此 Bulwark 授權的較新版本已在此伺服器上啟用。",
+      "sign_in_prompt": "已附加 Bulwark 授權檔案。請登入管理面板以在此伺服器上啟用。",
+      "open_admin": "開啟授權設定",
+      "sign_in_admin": "登入管理面板",
+      "read_failed": "無法讀取授權檔案。",
+      "activate_failed": "無法啟用授權。"
+    },
     "edit_draft": "編輯",
     "copy_source": "複製到剪貼簿",
     "source_loading": "正在載入原始碼",
@@ -4437,7 +4453,8 @@
     "delete_with_contents_title": "資料夾不是空的",
     "delete_with_contents_message": "資料夾「{name}」中仍有 {count} 封郵件。要刪除該資料夾及其所有郵件嗎？此操作無法復原。",
     "delete_with_contents_confirm": "刪除資料夾和郵件",
-    "hide_folder": "從側邊欄隱藏"
+    "hide_folder": "從側邊欄隱藏",
+    "change_shared_account_icon": "變更圖示或圖片…"
   },
   "mail_p2_folders": {
     "all_folders": "所有信件匣",
@@ -9290,5 +9307,32 @@
       "save": "儲存",
       "save_note": "使用者會在 15 分鐘內收到變更"
     }
+  },
+  "shared_account_icon": {
+    "title": "變更圖示或圖片",
+    "preview_sidebar": "側邊欄預覽",
+    "tab_icon": "圖示",
+    "tab_image": "圖片",
+    "background_color": "背景顏色",
+    "custom_color": "自訂顏色",
+    "choose_image": "選擇圖片",
+    "replace_image": "更換圖片",
+    "image_hint": "PNG、JPEG、WebP、GIF 或 SVG（最大 10 MB）",
+    "image_invalid": "無法讀取該圖片。請選擇 PNG、JPEG、WebP、GIF 或 SVG 檔案。",
+    "image_too_large": "圖片過大。請選擇小於 10 MB 的檔案。",
+    "loading_books": "正在載入通訊錄…",
+    "no_email_address": "找不到此共用帳戶的電子郵件地址，因此無法儲存為聯絡人。",
+    "no_writable_book": "沒有可用於儲存此聯絡人的可寫入通訊錄。",
+    "personal_fallback_notice": "找不到可寫入的共用通訊錄。此圖示將儲存至您的個人通訊錄，因此只有您自己看得到。",
+    "saved_in_book": "將作為聯絡人儲存於 {book}",
+    "save_in_label": "儲存至通訊錄",
+    "reset_to_initials": "重設為縮寫",
+    "cancel": "取消",
+    "save": "儲存",
+    "saving": "正在儲存…",
+    "save_failed": "儲存圖示失敗",
+    "remove_failed": "重設圖示失敗",
+    "toast_saved": "已儲存共用帳戶圖示",
+    "toast_removed": "已將共用帳戶圖示重設為縮寫"
   }
 }

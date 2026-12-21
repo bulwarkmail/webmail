@@ -8,7 +8,9 @@
  * shared Support mailbox (delegated to her, no login of its own).
  *
  * Portraits are Unsplash photos (free to use under the Unsplash License),
- * resized to 256px and served from public/demo/portraits/.
+ * resized to 256px and served from public/demo/portraits/. The Support
+ * mailbox's picture is a headset drawn on teal, as the sidebar's icon
+ * dialog draws one.
  */
 import { withBasePath } from '@/lib/browser-navigation';
 import type { EmailAddress } from '@/lib/jmap/types';
@@ -31,8 +33,10 @@ export const PERSONAL_DOMAIN = 'lindqvist.example';
 // ── The persona ───────────────────────────────────────────────
 export const NORA = p('Nora', 'Lindqvist', `nora@${WORK_DOMAIN}`, 'nora-lindqvist');
 export const NORA_ALIAS = p('Nora', 'Lindqvist', `nora.lindqvist@${WORK_DOMAIN}`, 'nora-lindqvist');
-export const NORA_PERSONAL = p('Nora', 'Lindqvist', `nora@${PERSONAL_DOMAIN}`, 'nora-lindqvist');
-export const SUPPORT: Person = { name: 'Meridian Support', email: `support@${WORK_DOMAIN}`, given: 'Meridian', surname: 'Support' };
+/** Her personal account has her beagle as its picture. */
+export const NORA_PERSONAL = p('Nora', 'Lindqvist', `nora@${PERSONAL_DOMAIN}`, 'nora-lindqvist-private');
+/** The shared mailbox; its picture is a headset icon set for it in the sidebar. */
+export const SUPPORT: Person = { name: 'Meridian Support', email: `support@${WORK_DOMAIN}`, given: 'Meridian', surname: 'Support', portrait: 'meridian-support' };
 
 // ── Meridian Labs ─────────────────────────────────────────────
 export const ALICE = p('Alice', 'Johnson', `alice.johnson@${WORK_DOMAIN}`, 'alice-johnson');
@@ -71,7 +75,7 @@ export const YUSUF = p('Yusuf', 'Demir', 'yusuf@demir-retail.example', 'yusuf-de
 
 /** Everyone with a portrait, for the fixture test that checks the files exist. */
 export const PORTRAITS: Person[] = [
-  NORA, ALICE, BOB, PRIYA, AHMED, JAMES, MICHAEL, RACHEL, WEI, MARIA, LISA,
+  NORA, NORA_PERSONAL, SUPPORT, ALICE, BOB, PRIYA, AHMED, JAMES, MICHAEL, RACHEL, WEI, MARIA, LISA,
   SARAH, OLIVIA, JENNIFER, KENJI, SOFIA, ANNA, ELIAS, CARLOS, MARCUS, EMMA, DAVID, DANIEL,
   TOMAS, LENA, YUSUF,
 ];

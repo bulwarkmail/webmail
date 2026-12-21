@@ -36,7 +36,7 @@ const VALUE_PREFIX = 'settings.value.';
  * webmail has it too.
  */
 export const METADATA_SETTING_NAMES: readonly string[] = [
-  'dateFormat', 'timeFormat', 'includeGroupInUnified', 'externalContentPolicy', 'trustedSendersAddressBook',
+  'dateFormat', 'dateLocale', 'timeFormat', 'includeGroupInUnified', 'externalContentPolicy', 'trustedSendersAddressBook',
   'senderFavicons', 'hideInlineImageAttachments', 'groupContactsByLetter', 'sortContactsByLastName',
   'showContactsDirectory', 'theme', 'fontSize', 'density', 'showToolbarLabels', 'emailAlwaysLightMode', 'appFont',
   'colorBlindPalette', 'autoSelectReplyIdentity', 'replyIdentityMatch', 'attachmentReminderEnabled',
@@ -54,7 +54,7 @@ export const METADATA_SETTING_NAMES: readonly string[] = [
   'sidebarApps', 'keepAppsLoaded', 'emailDownloadTemplate', 'attachmentDownloadTemplate',
   'filenameSpaceReplacement', 'filenameLowercase', 'filenameStripDiacritics', 'birthdayCalendarColor',
   'toastDuration', 'quickReplyEnabled', 'calendarTintedEvents', 'recipientMentionsEnabled', 'mentionAddsRecipientTo',
-  'sharedSentRecipientSuggestions', 'collectRecipientAddresses', 'readingWidth',
+  'sharedSentRecipientSuggestions', 'collectRecipientAddresses', 'readingWidth', 'doNotDisturb',
 ];
 
 /**

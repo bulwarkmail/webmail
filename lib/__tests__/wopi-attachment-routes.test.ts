@@ -92,7 +92,6 @@ beforeEach(() => {
     username: 'user@example.com',
     trusted: true,
     slot: 0,
-    hasSessionCookie: true,
   });
   (getWopiActions as Mock).mockResolvedValue({ edit: { docx: OFFICE, odt: OFFICE }, view: {} });
   (fetchJmapSession as Mock).mockResolvedValue({

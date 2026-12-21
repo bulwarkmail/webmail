@@ -700,6 +700,22 @@
       "forwarded_on": "Du videresendte denne besked {date}.",
       "forwarded": "Du har videresendt denne besked."
     },
+    "license_activation": {
+      "label": "Bulwark-licens",
+      "prompt": "Bulwark-licensfil vedhæftet.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Erstatter den licens, der i øjeblikket er installeret på denne server.",
+      "activate": "Aktivér licens",
+      "replace": "Erstat licens",
+      "activated": "Bulwark-licens aktiveret på denne server.",
+      "already_active": "Denne Bulwark-licens er aktiv på denne server.",
+      "newer_active": "En nyere version af denne Bulwark-licens er allerede aktiv på denne server.",
+      "sign_in_prompt": "Bulwark-licensfil vedhæftet. Log ind i administrationspanelet for at aktivere den på denne server.",
+      "open_admin": "Åbn licensindstillinger",
+      "sign_in_admin": "Log ind i administrationen",
+      "read_failed": "Licensfilen kunne ikke læses.",
+      "activate_failed": "Licensen kunne ikke aktiveres."
+    },
     "edit_draft": "Redigér",
     "copy_source": "Kopier til udklipsholder",
     "source_loading": "Indlæser kilden",
@@ -4435,7 +4451,8 @@
     "delete_with_contents_title": "Mappen er ikke tom",
     "delete_with_contents_message": "Mappen \"{name}\" indeholder stadig {count, plural, one {1 besked} other {# beskeder}}. Slet mappen og alle dens beskeder? Dette kan ikke fortrydes.",
     "delete_with_contents_confirm": "Slet mappe og beskeder",
-    "hide_folder": "Skjul i sidepanelet"
+    "hide_folder": "Skjul i sidepanelet",
+    "change_shared_account_icon": "Skift ikon eller billede…"
   },
   "mail_p2_folders": {
     "all_folders": "Alle mapper",
@@ -9288,5 +9305,32 @@
       "save": "Gem",
       "save_note": "Brugerne får ændringen inden for 15 minutter"
     }
+  },
+  "shared_account_icon": {
+    "title": "Skift ikon eller billede",
+    "preview_sidebar": "Forhåndsvisning i sidepanel",
+    "tab_icon": "Ikon",
+    "tab_image": "Billede",
+    "background_color": "Baggrundsfarve",
+    "custom_color": "Brugerdefineret farve",
+    "choose_image": "Vælg et billede",
+    "replace_image": "Erstat billede",
+    "image_hint": "PNG, JPEG, WebP, GIF eller SVG (op til 10 MB)",
+    "image_invalid": "Kunne ikke læse billedet. Vælg en PNG-, JPEG-, WebP-, GIF- eller SVG-fil.",
+    "image_too_large": "Billedet er for stort. Vælg en fil under 10 MB.",
+    "loading_books": "Indlæser adressebøger…",
+    "no_email_address": "Der blev ikke fundet nogen e-mailadresse for denne delte konto, så den kan ikke gemmes som kontakt.",
+    "no_writable_book": "Der er ingen skrivbar adressebog tilgængelig til at gemme denne kontakt.",
+    "personal_fallback_notice": "Der blev ikke fundet nogen skrivbar delt adressebog. Dette ikon gemmes i din personlige adressebog, så kun du kan se det.",
+    "saved_in_book": "Gemt som kontakt i {book}",
+    "save_in_label": "Gem i adressebog",
+    "reset_to_initials": "Nulstil til initialer",
+    "cancel": "Annuller",
+    "save": "Gem",
+    "saving": "Gemmer…",
+    "save_failed": "Kunne ikke gemme ikon",
+    "remove_failed": "Kunne ikke nulstille ikon",
+    "toast_saved": "Ikon for delt konto gemt",
+    "toast_removed": "Ikon for delt konto nulstillet til initialer"
   }
 }
