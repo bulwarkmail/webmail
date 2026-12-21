@@ -62,7 +62,7 @@
     "appointment_type": "Avtaletype",
     "location": "Offentleg stad",
     "time_zone": "Tidssone",
-    "duration": "Varigheit i minutt",
+    "duration": "Lengd i minutt",
     "buffer": "Buffer i minutt på kvar side (begge avtalane legg til bufferen sin)",
     "notice": "Minste varsel i minutt",
     "advance": "Tal på dagar fram som blir tilbodne",
@@ -75,7 +75,7 @@
     "new": "Ny bookingside",
     "refresh": "Oppdater",
     "refresh_note": "Oppdater sidene minst kvar 30. dag for å halde fram med å ta imot førespurnader. Endringar i tilgangsreglane for kalenderen kan òg setje gjestelenkjer på pause til du oppdaterer.",
-    "empty": "Ingen sider enno. Publiser bestemte tidspunkt som gjester kan be om.",
+    "empty": "Ingen sider enno. Publiser bestemte tidspunkt som gjestar kan be om.",
     "limit": "Slett ei side på pause for å opprette ei ny. Grensa di er ti sider.",
     "page_paused": "{title} (på pause)",
     "page_published": "{title} (publisert)",
@@ -99,7 +99,7 @@
   "meeting_polls": {
     "title": "Møterøystingar",
     "turn_on": "Slå på møterøystingar",
-    "error_search": "Fyll inn gjester, varigheit og ein framtidig røystefrist før du søkjer.",
+    "error_search": "Fyll inn gjestar, lengd og ein framtidig røystefrist før du søkjer.",
     "rate_limited": "Grensa for oppslag av tilgjenge er nådd. Prøv igjen seinare.",
     "availability_unavailable": "Tilgjenge kunne ikkje hentast.",
     "no_times": "Fann ingen tidspunkt dei neste ti arbeidsdagane.",
@@ -111,7 +111,7 @@
     "error_unavailable": "Røystingar er ikkje tilgjengelege. Sjekk kontoen og tilkoplinga.",
     "error_failed": "Røystingar er ikkje tilgjengelege. Prøv igjen.",
     "meeting_title": "Møtetittel",
-    "guests": "E-postadressene til gjestene, skilde med komma",
+    "guests": "E-postadressene til gjestane, skilde med komma",
     "deadline": "Røystefrist",
     "suggest": "Føreslå tidspunkt etter fristen",
     "option": "Alternativ {number}",
@@ -120,7 +120,7 @@
     "new": "Ny røysting",
     "limit": "Slett ei lukka eller avlyst røysting for å opprette ei ny. Grensa di er 25 røystingar.",
     "refresh_note": "Oppdater røystingane minst kvar 30. dag for å halde røystinga open. Endringar i tilgangsreglane for kalenderen kan òg setje gjestelenkjer på pause til du oppdaterer.",
-    "empty": "Ingen røystingar enno. Spør gjester kva tidspunkt som passar.",
+    "empty": "Ingen røystingar enno. Spør gjestar kva tidspunkt som passar.",
     "poll_open": "{title} (open)",
     "poll_expired": "{title} (utgått)",
     "poll_closed": "{title} (lukka)",
@@ -381,7 +381,7 @@
     "mv_storage_used": "{percent} % av {total} brukt",
     "accessibility": "Tilgjenge",
     "folder_hidden": "Mappa er gøymd. Vis ho att under Innstillingar › Mapper og etikettar.",
-    "folder_hide_failed": "Kunne ikkje gøyma mappa."
+    "folder_hide_failed": "Klarte ikkje gøyme mappa."
   },
   "account_unread": {
     "others": "Ulesne i andre kontoar: {count}",
@@ -704,7 +704,7 @@
       "label": "Bulwark-lisens",
       "prompt": "Bulwark-lisensfil lagd ved.",
       "details": "{customer} · {plan}",
-      "replaces_current": "Erstatter lisensen som er installert på denne tenaren no.",
+      "replaces_current": "Erstattar lisensen som er installert på denne tenaren no.",
       "activate": "Aktiver lisens",
       "replace": "Erstatt lisens",
       "activated": "Bulwark-lisens aktivert på denne tenaren.",
@@ -1647,7 +1647,7 @@
     "delete_refused": "Tenaren nekta å slette dei utan å gje grunn.",
     "delete_trash_missing": "Ein av kontoane har inga papirkorg.",
     "spam_own_copies": "{count, plural, one {Ikkje meldt som søppelpost: denne meldinga sende du sjølv.} other {Ikkje meldt som søppelpost: desse meldingane sende du sjølv.}}",
-    "row_only_drafts": "{count, plural, one {Ikkje endra: dette er eit utkast. Opna Utkast for å endra det.} other {Ikkje endra: dette er utkast. Opna Utkast for å endra dei.}}",
+    "row_only_drafts": "{count, plural, one {Ikkje endra: dette er eit utkast. Opne Utkast for å endre det.} other {Ikkje endra: dette er utkast. Opne Utkast for å endre dei.}}",
     "archive_own_copies": "{count, plural, one {Ikkje arkivert: denne meldinga sende du sjølv, så ho blir i Sendt.} other {Ikkje arkivert: desse meldingane sende du sjølv, så dei blir i Sendt.}}",
     "left_folder": "{count, plural, one {Fjerna frå {folder}. Ho blir i den andre mappa si.} other {# fjerna frå {folder}. Dei blir i dei andre mappene sine.}}",
     "plugin_stopped_action": "Eit tillegg stoppa dette.",
@@ -3112,7 +3112,7 @@
       "hide_folder": "Gøym frå sidefeltet",
       "show_folder_named": "Vis {name} i sidefeltet",
       "hide_folder_named": "Gøym {name} frå sidefeltet",
-      "error_subscription": "Kunne ikkje visa eller gøyma mappa."
+      "error_subscription": "Klarte ikkje vise eller gøyme mappa."
     },
     "advanced": {
       "debug_mode": {
@@ -3890,7 +3890,7 @@
         "default": "Standard"
       },
       "toast_duration": {
-        "label": "Varigheit for varsel",
+        "label": "Visingstid for varsel",
         "description": "Kor lenge meldingar som «Flytta til Arkiv» med Angre-knappen vert verande på skjermen.",
         "until_closed": "Til eg lukkar dei",
         "seconds": "{seconds} sekund"
@@ -4158,7 +4158,7 @@
       "probe_invalid": "Den URL-en er ikkje gyldig. Pass på at han startar med http:// eller https://.",
       "probe_unreachable": "Klarte ikkje kople til den adressa. Sjekk URL-en og at tenaren er på nett.",
       "unreachable_dns": "Fann ikkje {host}. Sjekk stavemåten og at DNS-oppføringa finst.",
-      "unreachable_refused": "{host} avviste tilkoplinga. Sjekk porten og at e-postserveren køyrer.",
+      "unreachable_refused": "{host} avviste tilkoplinga. Sjekk porten og at e-posttenaren køyrer.",
       "unreachable_refused_local": "Ingenting svarar på {host}. I Docker er localhost sjølve Bulwark-containeren: bruk vertsnamnet eller tenestenamnet til e-postserveren.",
       "unreachable_timeout": "{host} svarte ikkje innan 5 sekund. Sjekk adressa og at ingen brannmur blokkerer denne serveren.",
       "unreachable_tls": "TLS-sertifikatet til {host} er ikkje klarert. Bruk eit sertifikat frå ein offentleg CA, eller legg til din eigen CA med NODE_EXTRA_CA_CERTS.",
@@ -6227,12 +6227,12 @@
       "file": "Fil"
     },
     "shared_items": "Det du deler",
-    "stop_sharing": "Slutt å dela {item} med {name}",
-    "stop_sharing_title": "Slutta å dela {item} med {name}?",
+    "stop_sharing": "Slutt å dele {item} med {name}",
+    "stop_sharing_title": "Slutte å dele {item} med {name}?",
     "stop_sharing_message": "{name} mistar tilgangen til {item}. Alt anna du deler med dei, blir verande.",
-    "stop_sharing_confirm": "Slutt å dela",
+    "stop_sharing_confirm": "Slutt å dele",
     "stopped_sharing": "{name} har ikkje lenger tilgang til {item}",
-    "stop_sharing_failed": "Kunne ikkje slutta å dela {item}"
+    "stop_sharing_failed": "Klarte ikkje slutte å dele {item}"
   },
   "saved_searches": {
     "title": "Lagra søk",
@@ -7815,7 +7815,7 @@
     "description": "Tekststorleik, kontrast og rørsle. Alt+Shift+A opnar dette frå kvar som helst.",
     "button": "Tilgjengelegheit",
     "all_settings": "Alle tilgjengeinnstillingar",
-    "preset_applied": "{name} endra {count, plural, one {# setting} other {# settings}}.",
+    "preset_applied": "{name} endra {count, plural, one {# innstilling} other {# innstillingar}}.",
     "command": "Tilgjengeinnstillingar",
     "command_keywords": "a11y tekst storleik kontrast rørsle zoom"
   },
