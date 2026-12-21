@@ -164,6 +164,14 @@ describe('/api/admin/updater', () => {
     expect(audit.entries.map((e) => e.action)).toEqual(['updater.update']);
   });
 
+  it('numbers a second request above the first while the status still shows the old seq', async () => {
+    beat();
+    writeFileSync(out('status.json'), JSON.stringify(status()));
+    await post({ action: 'check' });
+    const res = await post({ action: 'update' });
+    expect(await res.json()).toEqual({ ok: true, seq: 9 });
+  });
+
   it('writes settings with the next seq, and refuses them with a read-only config while actions still go through', async () => {
     beat();
     writeFileSync(out('status.json'), JSON.stringify(status()));

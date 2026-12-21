@@ -138,9 +138,31 @@ async function writeInFile(name: 'settings.json' | 'request.json', value: unknow
   }
 }
 
+/**
+ * The seq of the file the webmail wrote last, or 0. The agent may have taken
+ * that file without having published its status yet, so the next seq has to
+ * be above it as well as above the one in the status.
+ */
+async function writtenSeq(name: 'settings.json' | 'request.json'): Promise<number> {
+  const dir = updaterDir();
+  if (!dir) return 0;
+  let handle;
+  try {
+    handle = await open(path.join(dir, 'in', name), constants.O_RDONLY | constants.O_NOFOLLOW);
+    const info = await handle.stat();
+    if (!info.isFile() || info.size > 4096) return 0;
+    const seq = (JSON.parse(await handle.readFile('utf8')) as { seq?: unknown }).seq;
+    return typeof seq === 'number' && Number.isSafeInteger(seq) && seq > 0 ? seq : 0;
+  } catch {
+    return 0;
+  } finally {
+    await handle?.close().catch(() => {});
+  }
+}
+
 /** Hands new settings to the agent; returns the seq it will report once it took them. */
 export async function writeSettings(settings: UpdaterSettings, status: UpdaterStatus): Promise<number> {
-  const seq = status.settingsSeq + 1;
+  const seq = Math.max(status.settingsSeq, await writtenSeq('settings.json')) + 1;
   await writeInFile('settings.json', {
     schema: 1,
     seq,
@@ -156,7 +178,7 @@ export async function writeSettings(settings: UpdaterSettings, status: UpdaterSt
 
 /** Asks the agent to do `action`; returns the seq it will report once it took the request. */
 export async function writeRequest(action: UpdaterAction, status: UpdaterStatus, now = new Date()): Promise<number> {
-  const seq = status.requestSeq + 1;
+  const seq = Math.max(status.requestSeq, await writtenSeq('request.json')) + 1;
   await writeInFile('request.json', {
     schema: 1,
     seq,
