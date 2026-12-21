@@ -17,9 +17,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"golang.org/x/sys/unix"
 
@@ -548,8 +550,24 @@ func (e *Engine) logTail(ctx context.Context, name string, rl *runlog.Log) {
 	}
 	rl.Printf("last lines of %s:", name)
 	for _, l := range strings.Split(strings.TrimRight(out, "\n"), "\n") {
-		rl.Printf("  | %s", l)
+		rl.Printf("  | %s", plainLine(l))
 	}
+}
+
+// terminalCodes are colour and cursor sequences (CSI and OSC) that a
+// container writes for a terminal; the run log is read on the console page.
+var terminalCodes = regexp.MustCompile(`\x1b(\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\)?)`)
+
+// plainLine drops terminal codes and other control characters from a line
+// of container output, keeping tabs.
+func plainLine(s string) string {
+	s = terminalCodes.ReplaceAllString(s, "")
+	return strings.Map(func(r rune) rune {
+		if r == '\t' || !unicode.IsControl(r) {
+			return r
+		}
+		return -1
+	}, s)
 }
 
 // abort undoes a run whose target never went live: the target container

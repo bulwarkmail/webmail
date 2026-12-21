@@ -449,3 +449,14 @@ func TestUpdateLocalTargetNeedsNoRegistry(t *testing.T) {
 		t.Fatalf("current %+v", r.e.State.Get().Current)
 	}
 }
+
+func TestPlainLineDropsTerminalCodes(t *testing.T) {
+	in := "\x1b[34m[INFO ]\x1b[0m 2026-12-21T21:47:37Z Using a shared store \x1b[90m{\"replica\":\"a\"}\x1b[0m\r"
+	want := `[INFO ] 2026-12-21T21:47:37Z Using a shared store {"replica":"a"}`
+	if got := plainLine(in); got != want {
+		t.Fatalf("plainLine = %q, want %q", got, want)
+	}
+	if got := plainLine("\x1b]8;;https://example.com\x07link\x1b]8;;\x07\tdone"); got != "link\tdone" {
+		t.Fatalf("plainLine with OSC = %q", got)
+	}
+}
