@@ -1265,7 +1265,11 @@ func (r *run) firstWebmail(ctx context.Context) error {
 		}
 		return fail("install the webmail", fmt.Errorf("webmail %s: %s", r.version, reason), how)
 	}
-	r.o.ok("webmail %s runs (digest-pinned, build provenance verified)", r.version)
+	if cfg.AllowUnsigned && !target.Local {
+		r.o.ok("webmail %s runs (digest-pinned, not verified: dev.json allows unsigned images)", r.version)
+	} else {
+		r.o.ok("webmail %s runs (digest-pinned, build provenance verified)", r.version)
+	}
 	return nil
 }
 
