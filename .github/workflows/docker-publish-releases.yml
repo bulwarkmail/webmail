@@ -166,8 +166,10 @@ jobs:
       - name: Create manifest list and push
         working-directory: /tmp/digests
         run: |
-          docker buildx imagetools create $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
-            $(for digest in *; do printf '%s@sha256:%s ' "$IMAGE_NAME" "$digest"; done)
+          mapfile -t tags < <(jq -r '.tags[] | ("-t", .)' <<< "$DOCKER_METADATA_OUTPUT_JSON")
+          sources=()
+          for digest in *; do sources+=("$IMAGE_NAME@sha256:$digest"); done
+          docker buildx imagetools create "${tags[@]}" "${sources[@]}"
 
       - name: Inspect image
         id: inspect
@@ -332,8 +334,10 @@ jobs:
       - name: Create manifest list and push
         working-directory: /tmp/digests-always
         run: |
-          docker buildx imagetools create $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
-            $(for digest in *; do printf '%s@sha256:%s ' "$IMAGE_NAME" "$digest"; done)
+          mapfile -t tags < <(jq -r '.tags[] | ("-t", .)' <<< "$DOCKER_METADATA_OUTPUT_JSON")
+          sources=()
+          for digest in *; do sources+=("$IMAGE_NAME@sha256:$digest"); done
+          docker buildx imagetools create "${tags[@]}" "${sources[@]}"
 
       - name: Inspect image
         id: inspect

@@ -18,7 +18,6 @@ name: "Lite: Static bundle"
 
 on:
   release:
-    name: Attach to release
     types: [published]
   push:
     branches: [main]

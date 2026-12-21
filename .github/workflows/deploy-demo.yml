@@ -77,7 +77,7 @@ jobs:
 
       - name: Check the live demo
         run: |
-          for i in $(seq 1 10); do
+          for _ in $(seq 1 10); do
             code=$(curl -s -o /dev/null -w '%{http_code}' https://demo.bulwarkmail.org/api/health)
             [ "$code" = 200 ] && { echo "live: $code"; exit 0; }
             sleep 3

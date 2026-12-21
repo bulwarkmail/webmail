@@ -79,7 +79,7 @@ jobs:
             --read-only --tmpfs /tmp --tmpfs /etc/nginx/conf.d:uid=101,gid=101 \
             -e LITE_CSP_CONNECT_SRC=https://mail.example.com \
             bulwark-lite:e2e
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             curl -fsS http://localhost:4173/lite-build.json && exit 0
             sleep 1
           done
