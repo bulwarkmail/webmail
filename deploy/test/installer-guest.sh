@@ -17,6 +17,11 @@
 #                       the messages
 #             firewall  a hoster's rules in legacy iptables: setup leaves
 #                       the firewall alone and doesn't turn ufw on
+#             selfupdate  the agent updates itself from BULWARK_BIN to the
+#                       build in SELFUPDATE_NEW, refuses a forged bundle and
+#                       a binary that names another version, and the guard
+#                       puts it back when the build in SELFUPDATE_BROKEN
+#                       writes no heartbeat
 #             failed-update  two broken releases from a registry in the
 #                       guest that never get ready: one leaves the data
 #                       alone (no restore), one changes it (the backup goes
@@ -25,6 +30,16 @@
 #
 # Environment:
 #   BULWARK_BIN   the bulwark binary to test (default: built from deploy/agent)
+#   SELFUPDATE_NEW, SELFUPDATE_BROKEN
+#                 selfupdate: directories with bulwark-linux-<arch> and its
+#                 .sigstore.json from agent-release.yml dry runs, newer than
+#                 BULWARK_BIN (pre-release versions like 0.0.0-dryrun.2);
+#                 the broken one must exit when the agent starts. BULWARK_BIN
+#                 must be a dry run's build too, one that knows dev.json's
+#                 agentRefs
+#   SELFUPDATE_REFS
+#                 selfupdate: the refs the dry runs ran on, for dev.json's
+#                 agentRefs (default: refs/heads/main)
 #   WORK          downloads and guests (default /var/tmp/bulwark-installer-test)
 #   SSH_PORT      host port forwarded to the guest's SSH (default: random > 20000)
 #   DIRECT=1      run on this machine instead of a guest (CI runners without
@@ -39,7 +54,7 @@
 # shellcheck disable=SC2016,SC2029
 set -euo pipefail
 
-distro=${1:?usage: installer-guest.sh <distro> [basic|caddy|adopt|preflight|firewall|failed-update]}
+distro=${1:?usage: installer-guest.sh <distro> [basic|caddy|adopt|preflight|firewall|failed-update|selfupdate]}
 scenario=${2:-basic}
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
@@ -447,6 +462,144 @@ CMD ["/run.sh"]
 	check "status.last says the data was restored" "sudo python3 -c 'import json; d=json.load(open(\"/var/lib/bulwark/control/out/status.json\")); assert d[\"last\"][\"dataRestored\"][\"backup\"], d[\"last\"]'"
 	check "bulwark status names the lost time span" "sudo bulwark status | grep -q 'changes saved between'"
 	check "the old version answers again" 'for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:3000/api/ready && exit 0; sleep 1; done; exit 1'
+	;;
+selfupdate)
+	if [ -z "${SELFUPDATE_NEW:-}" ] || [ -z "${SELFUPDATE_BROKEN:-}" ]; then die "selfupdate needs SELFUPDATE_NEW and SELFUPDATE_BROKEN"; fi
+	asset="bulwark-linux-$arch"
+	for d in "$SELFUPDATE_NEW" "$SELFUPDATE_BROKEN"; do
+		if [ ! -s "$d/$asset" ] || [ ! -s "$d/$asset.sigstore.json" ]; then die "$d has no $asset with its .sigstore.json"; fi
+	done
+	g 'mkdir -p /tmp/bw/new /tmp/bw/broken'
+	for f in "$asset" "$asset.sigstore.json"; do
+		gput "$SELFUPDATE_NEW/$f" "/tmp/bw/new/$f"
+		gput "$SELFUPDATE_BROKEN/$f" "/tmp/bw/broken/$f"
+	done
+	gput "$here/fake-version.py" /tmp/bw/fake-version.py
+	binver() { g "chmod +x $1 && $1 version --json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["version"])'; }
+	old=$(binver "/tmp/bw/dist/$asset")
+	new=$(binver "/tmp/bw/new/$asset")
+	broken=$(binver "/tmp/bw/broken/$asset")
+	# Announced versions whose files are wrong: the new binary with the
+	# broken build's bundle, and the new binary under another version.
+	forged="$new.901"
+	renamed="$new.902"
+	log "agent $old -> $new; refused: $forged (forged bundle), $renamed (says $new); rolled back: $broken"
+
+	# state.json and the heartbeat, read in the guest.
+	py() { g "sudo python3 -c 'import json,sys; s=json.load(open(\"/var/lib/bulwark/state.json\")); h=json.load(open(\"/var/lib/bulwark/control/out/heartbeat.json\")); l=s.get(\"last\") or {}; $1'"; }
+	agent_is() { g "sudo /usr/local/bin/bulwark version --json | grep -q '\"$1\"'" && py "sys.exit(h[\"agentVersion\"] != \"$1\")"; }
+	last_is() { py "sys.exit(not (l.get(\"action\") == \"self-update\" and l.get(\"to\") == \"$1\" and l.get(\"result\") == \"$2\" and str(l.get(\"reason\")) == \"$3\"))"; }
+	skipped() { py "sys.exit(\"$1\" not in (s.get(\"skippedAgent\") or []))"; }
+	no_marker() { g '! sudo test -e /var/lib/bulwark/self-update.json'; }
+	broken_on() { g "sudo /usr/local/bin/bulwark version --json | grep -q '\"$broken\"'"; }
+	runs() { g "sudo python3 -c 'import json; print(len(json.load(open(\"/var/lib/bulwark/history.json\"))))'"; }
+	wait_until() {
+		local what=$1 limit=$2
+		shift 2
+		local deadline=$(($(date +%s) + limit))
+		until "$@" 2>/dev/null; do
+			[ "$(date +%s)" -lt "$deadline" ] || {
+				g 'sudo journalctl -u bulwark-agent -u bulwark-agent-guard --no-pager -n 60' >&2 || true
+				die "$what (waited $limit s)"
+			}
+			sleep 5
+		done
+		printf 'ok    %s\n' "$what" >&2
+	}
+	announce() {
+		g "sudo systemctl stop bw-fake-version 2>/dev/null; sudo systemd-run --collect --unit bw-fake-version --quiet python3 /tmp/bw/fake-version.py 127.0.0.1 8090 /tmp/bw/candidates.json $1 &&
+		   for i in 1 2 3 4 5 6 7 8 9 10; do curl -fsS -o /dev/null 'http://127.0.0.1:8090/v2/update?channel=stable' && break; sleep 1; done" ||
+			die "the fake version server did not start"
+		g 'sudo bulwark check --json' >"$run/check.json" 2>&1 || {
+			cat "$run/check.json" >&2
+			g 'sudo journalctl -u bulwark-agent -u bw-fake-version --no-pager -n 30' >&2 || true
+			die "bulwark check failed"
+		}
+	}
+
+	log "install with agent $old"
+	installer --no-caddy --jmap-url "$jmap" --channel off --version "$version" --yes >"$run/first.log" 2>&1 || {
+		cat "$run/first.log" >&2
+		die "the installer failed"
+	}
+	check "the webmail answers /api/ready" 'curl -fsS -o /dev/null http://127.0.0.1:3000/api/ready'
+	wait_until "agent $old runs and writes its heartbeat" 60 agent_is "$old"
+
+	# The releases come over HTTPS with a certificate the guest trusts, the
+	# version server over plain HTTP on 127.0.0.1, as dev.json allows.
+	g "set -e
+	   cd /tmp/bw && mkdir -p rel/$new rel/$broken rel/$forged rel/$renamed
+	   cp new/$asset new/$asset.sigstore.json rel/$new/
+	   cp broken/$asset broken/$asset.sigstore.json rel/$broken/
+	   cp new/$asset rel/$forged/ && cp broken/$asset.sigstore.json rel/$forged/
+	   cp new/$asset new/$asset.sigstore.json rel/$renamed/
+	   echo [] > candidates.json
+	   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout rel.key -out rel.crt \
+	     -subj /CN=127.0.0.1 -addext subjectAltName=IP:127.0.0.1 -days 2 2>/dev/null
+	   sudo cp rel.crt /usr/local/share/ca-certificates/bw-test-release.crt && sudo update-ca-certificates >/dev/null 2>&1"
+	cat >"$run/rel-server.py" <<'EOF'
+import functools, http.server, ssl
+h = functools.partial(http.server.SimpleHTTPRequestHandler, directory="/tmp/bw/rel")
+s = http.server.ThreadingHTTPServer(("127.0.0.1", 8443), h)
+c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+c.load_cert_chain("/tmp/bw/rel.crt", "/tmp/bw/rel.key")
+s.socket = c.wrap_socket(s.socket, server_side=True)
+s.serve_forever()
+EOF
+	gput "$run/rel-server.py" /tmp/bw/rel-server.py
+	g 'sudo systemd-run --unit bw-rel --quiet python3 /tmp/bw/rel-server.py'
+	# Attestation checks stay on; only the refs differ from a release's
+	# refs/tags/<version>, because the dry runs ran on branches.
+	refs=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1].split()))' "${SELFUPDATE_REFS:-refs/heads/main}")
+	printf '{"versionServer": "http://127.0.0.1:8090", "releaseDownload": "https://127.0.0.1:8443", "agentRefs": %s}\n' "$refs" >"$run/dev.json"
+	gput "$run/dev.json" /tmp/bw/dev.json
+	g 'sudo install -m 0600 -o root -g root /tmp/bw/dev.json /etc/bulwark/dev.json && sudo rm -f /var/lib/bulwark/control/out/heartbeat.json && sudo systemctl restart bulwark-agent'
+	wait_until "agent $old is back with dev.json" 60 agent_is "$old"
+
+	log "self-update to $new"
+	announce "$new"
+	wait_until "agent $new runs and writes its heartbeat" 180 agent_is "$new"
+	wait_until "the guard kept $new and removed the marker" 200 no_marker
+	check "the guard says $new is up" "sudo journalctl -u bulwark-agent-guard --no-pager | grep -q 'agent $new is up'"
+	py "sys.exit(not (l[\"action\"] == \"self-update\" and l[\"from\"] == \"$old\" and l[\"to\"] == \"$new\" and l[\"result\"] == \"ok\"))" ||
+		die "the last run is not the self-update $old -> $new"
+	printf 'ok    the last run is the self-update %s -> %s, ok\n' "$old" "$new" >&2
+	check "the previous binary is $old" "sudo /usr/local/bin/bulwark.previous version --json | grep -q '\"$old\"'"
+	run_id=$(py 'print(l["id"])')
+	g "sudo bulwark logs --run $run_id" | tee "$run/selfupdate.log" >&2
+	grep -q 'build provenance verified' "$run/selfupdate.log" || die "the run log has no verified build provenance"
+	check "the webmail still answers" 'curl -fsS -o /dev/null http://127.0.0.1:3000/api/ready'
+
+	log "a forged bundle ($forged)"
+	announce "$forged"
+	wait_until "$forged is refused: attestation-failed" 120 last_is "$forged" failed attestation-failed
+	skipped "$forged" || die "$forged is not skipped"
+	agent_is "$new" || die "the agent is no longer $new"
+
+	log "a binary that says another version ($renamed)"
+	announce "$renamed"
+	wait_until "$renamed is refused: selfcheck-failed" 120 last_is "$renamed" failed selfcheck-failed
+	skipped "$renamed" || die "$renamed is not skipped"
+	agent_is "$new" || die "the agent is no longer $new"
+
+	log "a build that exits at start ($broken)"
+	announce "$broken"
+	wait_until "$broken is installed" 120 broken_on
+	wait_until "the guard put $new back" 240 agent_is "$new"
+	wait_until "the guard finished" 60 no_marker
+	check "the broken agent exited at start" "sudo journalctl -u bulwark-agent --no-pager | grep -q 'broken on purpose'"
+	check "the guard says $broken wrote no heartbeat" "sudo journalctl -u bulwark-agent-guard --no-pager | grep -q 'agent $broken wrote no heartbeat, back to $new'"
+	last_is "$broken" failed heartbeat-missing || die "the last run is not $broken, failed with heartbeat-missing"
+	printf 'ok    the last run is %s, failed: heartbeat-missing\n' "$broken" >&2
+	skipped "$broken" || die "$broken is not skipped"
+	before=$(runs)
+	announce "$broken"
+	sleep 20
+	[ "$(runs)" = "$before" ] || die "a check tried $broken again"
+	agent_is "$new" || die "the agent is no longer $new"
+	printf 'ok    a later check does not try %s again\n' "$broken" >&2
+	check "the webmail still answers" 'curl -fsS -o /dev/null http://127.0.0.1:3000/api/ready'
+	g 'sudo journalctl -u bulwark-agent -u bulwark-agent-guard --no-pager -o short-iso | grep -E "agent .* (starting|is available)|now running agent|broken on purpose|is up|no heartbeat"' >&2 || true
 	;;
 *) die "unknown scenario $scenario" ;;
 esac
