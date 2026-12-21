@@ -275,5 +275,8 @@ jobs:
     uses: ./.github/workflows/image-smoke.yml
     with:
       release: ${{ needs.version.outputs.version }}
+    # image-smoke.yml reads a dry run's artifacts when started by hand; a
+    # called workflow gets no more than this.
     permissions:
       contents: read
+      actions: read
