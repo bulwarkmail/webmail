@@ -10,7 +10,8 @@ import { sanitizePolicyDefaults } from './policy-defaults';
 import { sanitizeOrganisationPolicy } from './organisation-policy';
 import { sanitizeRestrictions, sanitizeScopes } from './policy-scopes';
 import { versionOf } from '@/lib/shared-store/keys';
-import { serializeLocal } from '@/lib/shared-store/local';
+import { withLocalFileLock } from '@/lib/shared-store/local';
+import type { HeldLock } from '@/lib/shared-store/file-lock';
 import { isSharedMode, type StoredDoc } from '@/lib/shared-store';
 import { announceChange, onSharedChange } from '@/lib/shared-store/changes';
 import { adminConfigDocs } from './admin-store';
@@ -69,10 +70,6 @@ export function isPolicyConflict(error: unknown): error is PolicyConflictError {
   return error instanceof Error && error.name === 'PolicyConflictError';
 }
 
-/** Policy writes in this process, one after another, so a version check and its write can't interleave. */
-const POLICY_WRITE_QUEUE = 'admin-config\0policy.json';
-/** Config read-modify-writes (updateAdminConfig) in this process, one after another. */
-const CONFIG_WRITE_QUEUE = 'admin-config\0config.json';
 
 interface ParsedDoc {
   /** null when the stored document doesn't parse (shared mode). */
@@ -437,10 +434,12 @@ class ConfigManager {
     }
     // Start from what is on disk, so a save here doesn't undo a change another
     // replica saved a moment ago. Same before every write below.
-    await this.reloadIfChanged();
-    Object.assign(this.adminConfig, updates);
-    await this.writeJsonFile('config.json', this.adminConfig);
-    this.applyLoggerSettings();
+    await this.lockedWrite('config.json', async (lock) => {
+      await this.reloadIfChanged();
+      Object.assign(this.adminConfig, updates);
+      await this.writeJsonFile('config.json', this.adminConfig, lock);
+      this.applyLoggerSettings();
+    });
   }
 
   /**
@@ -462,12 +461,12 @@ class ConfigManager {
       });
       return stored;
     }
-    return serializeLocal(CONFIG_WRITE_QUEUE, async () => {
+    return this.lockedWrite('config.json', async (lock) => {
       await this.reloadIfChanged();
       stored = change(ConfigManager.resolve(this.adminConfig, key, defaultValue));
       if (stored === undefined) return undefined;
       this.adminConfig[key] = stored;
-      await this.writeJsonFile('config.json', this.adminConfig);
+      await this.writeJsonFile('config.json', this.adminConfig, lock);
       this.applyLoggerSettings();
       return stored;
     });
@@ -483,10 +482,12 @@ class ConfigManager {
         delete config[key];
       });
     }
-    await this.reloadIfChanged();
-    delete this.adminConfig[key];
-    await this.writeJsonFile('config.json', this.adminConfig);
-    this.applyLoggerSettings();
+    await this.lockedWrite('config.json', async (lock) => {
+      await this.reloadIfChanged();
+      delete this.adminConfig[key];
+      await this.writeJsonFile('config.json', this.adminConfig, lock);
+      this.applyLoggerSettings();
+    });
   }
 
   /**
@@ -509,9 +510,11 @@ class ConfigManager {
         config.setupComplete = true;
       });
     }
-    await this.reloadIfChanged();
-    this.adminConfig.setupComplete = true;
-    await this.writeJsonFile('config.json', this.adminConfig);
+    await this.lockedWrite('config.json', async (lock) => {
+      await this.reloadIfChanged();
+      this.adminConfig.setupComplete = true;
+      await this.writeJsonFile('config.json', this.adminConfig, lock);
+    });
   }
 
   /**
@@ -555,14 +558,14 @@ class ConfigManager {
       options = { ...options, ifVersion: version };
     }
     if (this.usesStore()) return this.setSharedPolicy(policy, options.ifVersion);
-    return serializeLocal(POLICY_WRITE_QUEUE, async () => {
+    return this.lockedWrite('policy.json', async (lock) => {
       if (options.ifVersion !== undefined) {
         // Compare with what is on disk now, not with what this process saw last.
         await this.reloadIfChanged();
         if (options.ifVersion !== this.getPolicyVersion()) throw new PolicyConflictError();
       }
       this.policyCache = ConfigManager.completePolicy(policy);
-      await this.writeJsonFile('policy.json', this.policyCache as unknown as Record<string, unknown>);
+      await this.writeJsonFile('policy.json', this.policyCache as unknown as Record<string, unknown>, lock);
       return this.getPolicyVersion();
     });
   }
@@ -575,13 +578,13 @@ class ConfigManager {
   async updatePolicy(change: (current: SettingsPolicy) => SettingsPolicy | undefined): Promise<void> {
     assertWritable('update settings policy');
     if (this.usesStore()) return this.updateSharedPolicy(change);
-    await serializeLocal(POLICY_WRITE_QUEUE, async () => {
+    await this.lockedWrite('policy.json', async (lock) => {
       // Change what is on disk now, not what this process saw last.
       await this.reloadIfChanged();
       const next = change(this.policyCache);
       if (next === undefined) return;
       this.policyCache = ConfigManager.completePolicy(next);
-      await this.writeJsonFile('policy.json', this.policyCache as unknown as Record<string, unknown>);
+      await this.writeJsonFile('policy.json', this.policyCache as unknown as Record<string, unknown>, lock);
     });
   }
 
@@ -730,8 +733,18 @@ class ConfigManager {
     }
   }
 
-  private async writeJsonFile(filename: WatchedFile, data: Record<string, unknown>): Promise<void> {
+  /**
+   * Local mode: a read-modify-write of config.json or policy.json, one at a
+   * time here and against the other container on the same volume during an
+   * update (#2256).
+   */
+  private lockedWrite<T>(filename: WatchedFile, task: (lock: HeldLock) => Promise<T>): Promise<T> {
+    return withLocalFileLock(getConfigPath(filename), task);
+  }
+
+  private async writeJsonFile(filename: WatchedFile, data: Record<string, unknown>, lock: HeldLock): Promise<void> {
     await ensureConfigDir();
+    await lock.check();
     // Owner-only: config.json carries the session secret and OAuth client secrets.
     const text = await writeJsonAtomic(getConfigPath(filename), data, 0o600);
     if (filename === 'policy.json') this.policyVersion = versionOf(Buffer.from(text, 'utf-8'));

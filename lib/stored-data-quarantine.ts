@@ -3,7 +3,7 @@ import path from 'node:path';
 import { logger } from '@/lib/logger';
 import { isSharedMode } from '@/lib/shared-store';
 import { versionOf } from '@/lib/shared-store/keys';
-import { serializeLocal } from '@/lib/shared-store/local';
+import { withLocalFileLock } from '@/lib/shared-store/local';
 import type { DocCollection, StoredDoc } from '@/lib/shared-store/types';
 
 /**
@@ -29,11 +29,12 @@ export async function moveUnreadableAside(
   if (!isSharedMode()) {
     const file = path.resolve(localFile);
     const target = `${file}.unreadable-${stamp}`;
-    // On the collection's own queue for this file, so no write lands between
+    // Under the collection's own lock for this file, so no write lands between
     // the check and the rename.
-    const moved = await serializeLocal(`doc\0${file}`, async () => {
+    const moved = await withLocalFileLock(file, async (lock) => {
       const now = await readFile(file).catch(() => null);
       if (!now || versionOf(now) !== current.version) return false;
+      await lock.check();
       await rename(file, target);
       return true;
     });

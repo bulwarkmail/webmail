@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { appendFile, mkdir, open, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { LOCK_SUFFIX, withFileLock, type HeldLock } from './file-lock';
 import { assertDocId, assertKey, assertName, toBuffer, versionOf } from './keys';
 
 /**
@@ -108,6 +109,17 @@ export function serializeLocal<T>(key: string, task: () => Promise<T>): Promise<
     if (queues.get(key) === tail) queues.delete(key);
   });
   return run;
+}
+
+/**
+ * Read, change and write `file` with nothing else writing it meanwhile: other
+ * tasks for it in this process queue (serializeLocal), another process on the
+ * same volume waits for the lock (see file-lock.ts). Call `lock.check()` right
+ * before the write.
+ */
+export function withLocalFileLock<T>(file: string, task: (lock: HeldLock) => Promise<T>): Promise<T> {
+  const resolved = path.resolve(file);
+  return serializeLocal(`doc\0${resolved}`, () => withFileLock(resolved, task));
 }
 
 function isMissing(error: unknown): boolean {
@@ -315,7 +327,7 @@ export function localCollection(name: string, options: CollectionOptions): DocCo
     return { data, version: versionOf(data) };
   }
 
-  async function writeCurrent(file: string, data: Buffer): Promise<void> {
+  async function writeCurrent(file: string, data: Buffer, lock: HeldLock): Promise<void> {
     await mkdir(path.dirname(file), { recursive: true });
     const tmp = layout.tmpName ? layout.tmpName(file) : `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
     if (layout.fsync) {
@@ -333,6 +345,7 @@ export function localCollection(name: string, options: CollectionOptions): DocCo
       await writeFile(tmp, data, layout.mode !== undefined ? { mode: layout.mode } : undefined);
     }
     try {
+      await lock.check();
       await renameOver(tmp, file);
     } catch (error) {
       await unlink(tmp).catch(() => {});
@@ -365,8 +378,6 @@ export function localCollection(name: string, options: CollectionOptions): DocCo
     }
   }
 
-  const queueKey = (file: string) => `doc\0${file}`;
-
   return {
     name,
     async get(id) {
@@ -388,39 +399,43 @@ export function localCollection(name: string, options: CollectionOptions): DocCo
       const file = fileFor(id);
       const bytes = toBuffer(data);
       await pruneExpired();
-      return serializeLocal(queueKey(file), async () => {
+      return withLocalFileLock(file, async (lock) => {
         if (putOptions.ifVersion !== undefined) {
           const current = await readCurrent(file);
           const matches = putOptions.ifVersion === null ? current === null : current?.version === putOptions.ifVersion;
           if (!matches) return { ok: false, current };
         }
-        await writeCurrent(file, bytes);
+        await writeCurrent(file, bytes, lock);
         return { ok: true, version: versionOf(bytes) };
       });
     },
     async update(id, fn) {
       const file = fileFor(id);
-      return serializeLocal(queueKey(file), async () => {
+      return withLocalFileLock(file, async (lock) => {
         const current = await readCurrent(file);
         const next = fn(current?.data ?? null);
         if (next === undefined) return { data: undefined, version: current?.version ?? null };
         if (next === null) {
-          if (current) await removeCurrent(file);
+          if (current) {
+            await lock.check();
+            await removeCurrent(file);
+          }
           return { data: null, version: null };
         }
         const bytes = toBuffer(next);
-        await writeCurrent(file, bytes);
+        await writeCurrent(file, bytes, lock);
         return { data: bytes, version: versionOf(bytes) };
       });
     },
     async delete(id, putOptions: PutOptions = {}) {
       const file = fileFor(id);
-      return serializeLocal(queueKey(file), async () => {
+      return withLocalFileLock(file, async (lock) => {
         if (putOptions.ifVersion !== undefined) {
           const current = await readCurrent(file);
           const matches = putOptions.ifVersion === null ? current === null : current?.version === putOptions.ifVersion;
           if (!matches) return false;
         }
+        await lock.check();
         await removeCurrent(file);
         return true;
       });
@@ -451,7 +466,7 @@ export function localCollection(name: string, options: CollectionOptions): DocCo
   };
 }
 
-/** Every regular file under `dir`, skipping temp files. */
+/** Every regular file under `dir`, skipping temp files and write locks. */
 async function walk(dir: string): Promise<string[]> {
   let entries;
   try {
@@ -463,7 +478,9 @@ async function walk(dir: string): Promise<string[]> {
   const files: string[] = [];
   for (const entry of entries) {
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) files.push(...(await walk(full)));
+    if (entry.isDirectory()) {
+      if (!entry.name.endsWith(LOCK_SUFFIX) && !entry.name.endsWith('.tmp')) files.push(...(await walk(full)));
+    }
     else if (entry.isFile() && !entry.name.endsWith('.tmp')) files.push(full);
   }
   return files;
@@ -494,7 +511,7 @@ export function localLog(name: string, options: LogOptions): AppendLog {
   return {
     async append(line) {
       const file = path.resolve(local.path());
-      await serializeLocal(`log\0${file}`, async () => {
+      await withLocalFileLock(file, async () => {
         await mkdir(path.dirname(file), { recursive: true });
         await appendFile(file, line.replace(/[\r\n]+/g, ' ') + '\n', 'utf-8');
         await rotateIfNeeded(file);
@@ -503,7 +520,7 @@ export function localLog(name: string, options: LogOptions): AppendLog {
     async appendMany(lines) {
       if (lines.length === 0) return;
       const file = path.resolve(local.path());
-      await serializeLocal(`log\0${file}`, async () => {
+      await withLocalFileLock(file, async () => {
         await mkdir(path.dirname(file), { recursive: true });
         await appendFile(file, lines.map((line) => line.replace(/[\r\n]+/g, ' ') + '\n').join(''), 'utf-8');
         await rotateIfNeeded(file);
@@ -511,7 +528,7 @@ export function localLog(name: string, options: LogOptions): AppendLog {
     },
     async clear() {
       const file = path.resolve(local.path());
-      await serializeLocal(`log\0${file}`, async () => {
+      await withLocalFileLock(file, async () => {
         await unlink(file).catch((error) => {
           if (!isMissing(error)) throw error;
         });

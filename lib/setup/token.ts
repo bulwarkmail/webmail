@@ -113,8 +113,18 @@ export async function ensureSetupToken(ttlSeconds: number = DEFAULT_TTL_SECONDS)
     ttlSeconds,
   };
   const path = getStatePath(TOKEN_FILE);
+  const text = JSON.stringify(payload, null, 2);
   // Owner-only: whoever reads it can finish the setup wizard.
-  await writeFile(path, JSON.stringify(payload, null, 2), { encoding: 'utf-8', mode: 0o600 });
+  try {
+    // 'wx': another container on the same volume that made one a moment ago keeps its token.
+    await writeFile(path, text, { encoding: 'utf-8', mode: 0o600, flag: 'wx' });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    const other = await readToken();
+    if (other) return other.token;
+    // Unreadable: replace it, as before.
+    await writeFile(path, text, { encoding: 'utf-8', mode: 0o600 });
+  }
   return token;
 }
 
