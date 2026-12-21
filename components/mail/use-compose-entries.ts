@@ -538,7 +538,17 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     let source = email;
     if (email) {
       const hooks = REPLY_HOOKS[mode];
-      source = await hooks.enrich(email);
+      // A list row, or a message whose body hasn't arrived yet, has no Reply-To,
+      // body or attachments (the list fetches few properties). Built from it, a
+      // reply to a self-sent message with an outside Reply-To (a web form's mail)
+      // goes back to its To, and quotes the cut preview: fetch it in full first.
+      let full = email;
+      if (!email.bodyValues) {
+        const { client: sourceClient, accountId } = resolveEmailBlobContext(email, client);
+        const fetched = await sourceClient?.getEmail(email.id, accountId);
+        if (fetched) full = { ...email, ...fetched };
+      }
+      source = await hooks.enrich(full);
       const ok = await hooks.ask({
         originalEmailId: email.id,
         originalEmail: emailToReadView(email),

@@ -261,6 +261,71 @@ describe("a list row's Reply, Reply all and Forward", () => {
   });
 });
 
+describe('a Reply, Reply all or Forward started before the message is open in full', () => {
+  type Quoted = { replyToAddresses?: unknown; body?: string };
+  // A web form's mail: sent from one of the user's own addresses, with the
+  // visitor in Reply-To. The list row has neither the Reply-To nor the body.
+  const row = (): Email => {
+    const { bodyValues: _body, ...rest } = {
+      ...message('m2', 20),
+      from: [{ name: 'Form', email: 'me@example.org' }],
+      to: [{ name: 'Me', email: 'me@example.org' }],
+      preview: 'Hello, I would like to book a cour',
+    } as Email;
+    return rest as Email;
+  };
+  const full = (): Email => ({
+    ...row(),
+    replyTo: [{ name: 'Visitor', email: 'visitor@example.net' }],
+    textBody: [{ partId: '1', type: 'text/plain' }],
+    bodyValues: { 1: { value: 'Hello, I would like to book a course for three people.' } },
+  } as unknown as Email);
+
+  it.each([
+    ['onReply', 'reply'],
+    ['onReplyAll', 'replyAll'],
+    ['onForward', 'forward'],
+  ])('%s builds it from the message fetched in full, with its Reply-To and whole body', async (handler) => {
+    const client = useAuthStore.getState().client as unknown as Record<string, unknown>;
+    const getEmail = vi.fn(async (_id: string) => full());
+    client.getEmail = getEmail;
+    useEmailStore.setState({ emails: [message('m1', 30), row()] } as never);
+    render(<MailApp />);
+    await viewer();
+    const m2 = useEmailStore.getState().emails[1];
+    await act(async () => { await (seen.list![handler] as (e: Email) => Promise<void>)(m2); });
+    await composer();
+    await waitFor(() => expect(seen.composer?.sourceEmailId).toBe('m2'));
+    expect(getEmail.mock.calls.map(([id]) => id)).toContain('m2');
+    const quoted = seen.composer?.replyTo as Quoted;
+    expect(quoted.replyToAddresses).toEqual([{ name: 'Visitor', email: 'visitor@example.net' }]);
+    expect(quoted.body).toContain('three people');
+  });
+
+  it("doesn't fetch the message open in the reader again", async () => {
+    const client = useAuthStore.getState().client as unknown as Record<string, unknown>;
+    const getEmail = vi.fn(async (id: string) => message(id, 30));
+    client.getEmail = getEmail;
+    render(<MailApp />);
+    const props = await viewer();
+    await act(async () => { await (props.onReply as () => Promise<void>)(); });
+    await composer();
+    expect(getEmail.mock.calls.map(([id]) => id)).not.toContain('m1');
+  });
+
+  it("still opens the reply when the message can't be fetched", async () => {
+    const client = useAuthStore.getState().client as unknown as Record<string, unknown>;
+    client.getEmail = vi.fn(async () => null);
+    useEmailStore.setState({ emails: [message('m1', 30), row()] } as never);
+    render(<MailApp />);
+    await viewer();
+    const m2 = useEmailStore.getState().emails[1];
+    await act(async () => { await (seen.list!.onReply as (e: Email) => Promise<void>)(m2); });
+    const node = await composer();
+    expect(node.dataset.mode).toBe('reply');
+  });
+});
+
 describe("a row's Reply where the row's message has a reply draft", () => {
   it.each([
     ['onReply'],
