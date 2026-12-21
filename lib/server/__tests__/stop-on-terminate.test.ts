@@ -6,11 +6,10 @@ import { stopOnTerminate, type SignalTarget } from '../stop-on-terminate';
 // The draining old container stops its scheduled jobs on SIGTERM, and the
 // process still exits the way it would have without this handler.
 
-function fakeProcess(): SignalTarget & EventEmitter & { kill: ReturnType<typeof vi.fn> } {
-  const emitter = new EventEmitter() as EventEmitter & SignalTarget & { kill: ReturnType<typeof vi.fn> };
-  emitter.pid = 42;
-  emitter.kill = vi.fn();
-  return emitter;
+function fakeProcess() {
+  const kill = vi.fn((_pid: number, _signal: 'SIGTERM') => true);
+  const emitter = Object.assign(new EventEmitter(), { pid: 42, kill });
+  return emitter satisfies SignalTarget;
 }
 
 describe('stopOnTerminate', () => {
