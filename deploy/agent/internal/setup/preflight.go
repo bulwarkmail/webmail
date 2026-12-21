@@ -282,6 +282,8 @@ func jmapNetError(base, host string, err error) error {
 		return fmt.Errorf("%s refused the connection: nothing listens there on that port. Check the URL and that the mail server runs. %s", base, reach)
 	case errors.As(err, &unknownCA):
 		return fmt.Errorf("TLS error at %s: the certificate is signed by an unknown authority (%s). The webmail refuses it too; give the mail server a certificate from a public CA such as Let's Encrypt", base, certName(unknownCA.Cert))
+	case errors.As(err, &hostErr) && hostErr.Certificate != nil && len(hostErr.Certificate.DNSNames) == 0 && len(hostErr.Certificate.IPAddresses) == 0:
+		return fmt.Errorf("TLS error at %s: the certificate names no host in its subject alternative names (only the old common name %q, which clients no longer accept). Issue a certificate with the hostname as a SAN", base, hostErr.Certificate.Subject.CommonName)
 	case errors.As(err, &hostErr):
 		return fmt.Errorf("TLS error at %s: the certificate is for %s, not %s. Use the name the certificate is for, or fix the certificate", base, certNames(hostErr.Certificate), host)
 	case errors.As(err, &invalid):
