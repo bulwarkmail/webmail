@@ -139,6 +139,14 @@ interface AdminCache {
    */
   fromEnvOnly?: boolean;
   unlisten?: () => void;
+  /**
+   * Local mode: the file stamps (DocCollection.stamp) the copies were read
+   * at. Another process on the same volume (the old and the new container
+   * during an update) writes the files too: a changed stamp reads them again.
+   * Undefined reads on the next call.
+   */
+  configStamp?: string | null;
+  stateStamp?: string | null;
 }
 
 const CACHE_KEY = Symbol.for('bulwark.admin.password');
@@ -157,6 +165,42 @@ export function resetAdminCacheForTests(): void {
   cache.stateRead = undefined;
   cache.unlisten = undefined;
   cache.fromEnvOnly = undefined;
+  cache.configStamp = undefined;
+  cache.stateStamp = undefined;
+}
+
+/** A document's stamp, or undefined when the collection has none (always read then). */
+async function stampOf(docs: DocCollection, id: string): Promise<string | null | undefined> {
+  try {
+    return docs.stamp ? await docs.stamp(id) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Local mode: admin-state.json from memory while its file is unchanged,
+ * read again when another process (or a hand edit) replaced it.
+ */
+async function localState(): Promise<AdminStateData | null> {
+  const stamp = await stampOf(adminStateDocs(), ADMIN_STATE_FILE);
+  if (cache.state && stamp !== undefined && stamp === cache.stateStamp) return cache.state;
+  // Stamped before reading, so a write that lands mid-read is seen next time.
+  const state = await readStateData();
+  cache.stateStamp = stamp;
+  // A missing or unreadable file keeps what this process had (as before).
+  if (state || !cache.state) cache.state = state;
+  return cache.state;
+}
+
+/** Local mode: admin.json, the same way. */
+async function localConfig(): Promise<AdminConfigData | null> {
+  const stamp = await stampOf(adminConfigDocs(), ADMIN_CONFIG_FILE);
+  if (cache.config && stamp !== undefined && stamp === cache.configStamp) return cache.config;
+  const config = (await readConfigDoc())?.data ?? null;
+  cache.configStamp = stamp;
+  if (config || !cache.config) cache.config = config;
+  return cache.config;
 }
 
 function freshState(): AdminStateData {
@@ -165,15 +209,12 @@ function freshState(): AdminStateData {
 }
 
 /**
- * The admin state. Local mode: read once, then from memory, as before.
+ * The admin state. Local mode: from memory while the file is unchanged.
  * Shared mode: from the store on every call (a sign-out on another replica
  * counts at once); calls that overlap share one read.
  */
 export async function loadState(): Promise<AdminStateData | null> {
-  if (!isSharedMode()) {
-    if (!cache.state) cache.state = await readStateData();
-    return cache.state;
-  }
+  if (!isSharedMode()) return localState();
   cache.stateRead ??= readStateData()
     .then((state) => {
       cache.state = state;
@@ -186,23 +227,28 @@ export async function loadState(): Promise<AdminStateData | null> {
 }
 
 /**
- * Change the admin state with `change`. Local mode: from the copy in memory
- * (kept even when the write fails), as before. Shared mode: against the
- * stored state, retried on a concurrent write, so a sign-out on one replica
- * and a sign-in on another both stay. `change` may run more than once.
+ * Change the admin state with `change`, against the stored state, so a
+ * sign-out in one process and a sign-in in another both stay: replicas with
+ * a shared store, or two containers on one volume during an update. Local
+ * mode keeps the change in memory when the write fails (a sign-out still
+ * counts in this process). `change` may run more than once.
  */
 export async function updateState(change: (previous: AdminStateData | null) => AdminStateData): Promise<AdminStateData> {
-  if (!isSharedMode() && process.env.ADMIN_SESSION_INVENTORY !== 'true') {
-    const next = change(await loadState());
-    cache.state = next;
-    await writeStateData(next);
-    return next;
+  const local = !isSharedMode();
+  let result;
+  try {
+    result = await adminStateDocs().update(ADMIN_STATE_FILE, (current) =>
+      // A missing file in local mode: what this process had (a state dir that wasn't writable at start).
+      JSON.stringify(change(current ? parseJson<AdminStateData>(current, ADMIN_STATE_FILE) : local ? cache.state : null), null, 2),
+    );
+  } catch (error) {
+    if (local && !isStoreUnavailable(error)) cache.state = change(cache.state);
+    throw error;
   }
-  const result = await adminStateDocs().update(ADMIN_STATE_FILE, (current) =>
-    JSON.stringify(change(current ? parseJson<AdminStateData>(current, ADMIN_STATE_FILE) : null), null, 2),
-  );
   const next = result.data ? parseJson<AdminStateData>(result.data, ADMIN_STATE_FILE) : null;
   if (next) cache.state = next;
+  // Read again next time: the stamp of what was just written isn't known here.
+  if (local) cache.stateStamp = undefined;
   return next ?? change(null);
 }
 
@@ -352,8 +398,9 @@ export async function verifyAdminPassword(password: string): Promise<boolean> {
   }
   if (isSharedMode()) {
     cache.config = (await readConfigDoc())?.data ?? null;
-  } else if (!cache.config) {
-    cache.config = (await readConfigDoc())?.data ?? null;
+  } else {
+    // Changed by another process on the same volume: that password counts.
+    await localConfig();
   }
   const config = cache.config;
   if (!config) return false;
@@ -399,6 +446,7 @@ export async function changeAdminPassword(currentPassword: string, newPassword: 
     if (!(await writeConfigData(next, { ifVersion: stored!.version })).ok) throw new AdminPasswordConflictError();
   } else {
     await writeConfigData(next);
+    cache.configStamp = undefined;
   }
   cache.config = next;
 
@@ -443,6 +491,8 @@ export async function setInitialAdminPassword(
     cache.state = await stateForNewPassword();
     await writeConfigData(cache.config);
     await writeStateData(cache.state);
+    cache.configStamp = undefined;
+    cache.stateStamp = undefined;
   }
   cache.initialized = true;
   return true;
@@ -455,12 +505,7 @@ export async function updateLastLogin(): Promise<void> {
   if (!cache.config) return;
   const lastLogin = new Date().toISOString();
   try {
-    if (isSharedMode() || process.env.ADMIN_SESSION_INVENTORY === 'true') {
-      await updateState((previous) => ({ ...(previous ?? freshState()), lastLogin }));
-    } else {
-      cache.state = { ...(cache.state ?? freshState()), lastLogin };
-      await writeStateData(cache.state);
-    }
+    await updateState((previous) => ({ ...(previous ?? freshState()), lastLogin }));
   } catch (error) {
     logger.warn('Failed to update admin last-login state', {
       error: error instanceof Error ? error.message : 'Unknown error',
