@@ -700,6 +700,22 @@
       "forwarded_on": "Du vidarebefordrade det här meddelandet {date}.",
       "forwarded": "Du har vidarebefordrat det här meddelandet."
     },
+    "license_activation": {
+      "label": "Bulwark-licens",
+      "prompt": "Bulwark-licensfil bifogad.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Ersätter licensen som för närvarande är installerad på den här servern.",
+      "activate": "Aktivera licens",
+      "replace": "Ersätt licens",
+      "activated": "Bulwark-licens aktiverad på den här servern.",
+      "already_active": "Den här Bulwark-licensen är aktiv på den här servern.",
+      "newer_active": "En nyare version av den här Bulwark-licensen är redan aktiv på den här servern.",
+      "sign_in_prompt": "Bulwark-licensfil bifogad. Logga in i adminpanelen för att aktivera den på den här servern.",
+      "open_admin": "Öppna licensinställningar",
+      "sign_in_admin": "Logga in som administratör",
+      "read_failed": "Licensfilen kunde inte läsas.",
+      "activate_failed": "Licensen kunde inte aktiveras."
+    },
     "edit_draft": "Redigera",
     "copy_source": "Kopiera till urklipp",
     "source_loading": "Läser in källan",
@@ -4443,7 +4459,8 @@
     "delete_with_contents_title": "Mappen är inte tom",
     "delete_with_contents_message": "Mappen ”{name}” innehåller fortfarande {count, plural, one {1 meddelande} other {# meddelanden}}. Ta bort mappen och alla dess meddelanden? Det går inte att ångra.",
     "delete_with_contents_confirm": "Ta bort mapp och meddelanden",
-    "hide_folder": "Dölj i sidopanelen"
+    "hide_folder": "Dölj i sidopanelen",
+    "change_shared_account_icon": "Ändra ikon eller bild…"
   },
   "mail_p2_folders": {
     "all_folders": "Alla mappar",
@@ -9306,5 +9323,32 @@
       "save": "Spara",
       "save_note": "Användarna får ändringen inom 15 minuter"
     }
+  },
+  "shared_account_icon": {
+    "title": "Ändra ikon eller bild",
+    "preview_sidebar": "Förhandsvisning i sidopanel",
+    "tab_icon": "Ikon",
+    "tab_image": "Bild",
+    "background_color": "Bakgrundsfärg",
+    "custom_color": "Anpassad färg",
+    "choose_image": "Välj en bild",
+    "replace_image": "Ersätt bild",
+    "image_hint": "PNG, JPEG, WebP, GIF eller SVG (upp till 10 MB)",
+    "image_invalid": "Det gick inte att läsa bilden. Välj en PNG-, JPEG-, WebP-, GIF- eller SVG-fil.",
+    "image_too_large": "Bilden är för stor. Välj en fil under 10 MB.",
+    "loading_books": "Läser in adressböcker…",
+    "no_email_address": "Ingen e-postadress hittades för det här delade kontot, så det kan inte sparas som kontakt.",
+    "no_writable_book": "Det finns ingen skrivbar adressbok tillgänglig för att spara den här kontakten.",
+    "personal_fallback_notice": "Ingen skrivbar delad adressbok hittades. Den här ikonen sparas i din personliga adressbok, så bara du kan se den.",
+    "saved_in_book": "Sparad som kontakt i {book}",
+    "save_in_label": "Spara i adressbok",
+    "reset_to_initials": "Återställ till initialer",
+    "cancel": "Avbryt",
+    "save": "Spara",
+    "saving": "Sparar…",
+    "save_failed": "Det gick inte att spara ikonen",
+    "remove_failed": "Det gick inte att återställa ikonen",
+    "toast_saved": "Ikon för delat konto sparad",
+    "toast_removed": "Ikon för delat konto återställd till initialer"
   }
 }

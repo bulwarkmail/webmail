@@ -700,6 +700,22 @@
       "forwarded_on": "Továbbította ezt az üzenetet: {date}.",
       "forwarded": "Továbbította ezt az üzenetet."
     },
+    "license_activation": {
+      "label": "Bulwark-licenc",
+      "prompt": "Bulwark-licencfájl csatolva.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Lecseréli a kiszolgálón jelenleg telepített licencet.",
+      "activate": "Licenc aktiválása",
+      "replace": "Licenc cseréje",
+      "activated": "A Bulwark-licenc aktiválva lett ezen a kiszolgálón.",
+      "already_active": "Ez a Bulwark-licenc aktív ezen a kiszolgálón.",
+      "newer_active": "Ennek a Bulwark-licencnek egy újabb verziója már aktív ezen a kiszolgálón.",
+      "sign_in_prompt": "Bulwark-licencfájl csatolva. Jelentkezzen be az adminisztrációs felületre, hogy aktiválja ezen a kiszolgálón.",
+      "open_admin": "Licencbeállítások megnyitása",
+      "sign_in_admin": "Bejelentkezés az adminisztrációba",
+      "read_failed": "A licencfájlt nem sikerült beolvasni.",
+      "activate_failed": "A licencet nem sikerült aktiválni."
+    },
     "edit_draft": "Szerkesztés",
     "copy_source": "Másolás a vágólapra",
     "source_loading": "Forrás betöltése",
@@ -4434,7 +4450,8 @@
     "delete_with_contents_title": "A mappa nem üres",
     "delete_with_contents_message": "A(z) „{name}” mappa még {count, plural, one {1 üzenetet} other {# üzenetet}} tartalmaz. Törlöd a mappát az összes üzenetével együtt? Ez nem vonható vissza.",
     "delete_with_contents_confirm": "Mappa és üzenetek törlése",
-    "hide_folder": "Elrejtés az oldalsávról"
+    "hide_folder": "Elrejtés az oldalsávról",
+    "change_shared_account_icon": "Ikon vagy kép módosítása…"
   },
   "mail_p2_folders": {
     "all_folders": "Összes mappa",
@@ -9297,5 +9314,32 @@
       "save": "Mentés",
       "save_note": "A felhasználók 15 percen belül megkapják a módosítást"
     }
+  },
+  "shared_account_icon": {
+    "title": "Ikon vagy kép módosítása",
+    "preview_sidebar": "Oldalsáv előnézet",
+    "tab_icon": "Ikon",
+    "tab_image": "Kép",
+    "background_color": "Háttérszín",
+    "custom_color": "Egyéni szín",
+    "choose_image": "Kép kiválasztása",
+    "replace_image": "Kép cseréje",
+    "image_hint": "PNG, JPEG, WebP, GIF vagy SVG (legfeljebb 10 MB)",
+    "image_invalid": "A kép nem olvasható. Válasszon PNG, JPEG, WebP, GIF vagy SVG fájlt.",
+    "image_too_large": "A kép túl nagy. Válasszon 10 MB-nál kisebb fájlt.",
+    "loading_books": "Címjegyzékek betöltése…",
+    "no_email_address": "Nem található e-mail-cím ehhez a megosztott fiókhoz, ezért nem menthető névjegyként.",
+    "no_writable_book": "Nincs írható címjegyzék a névjegy mentéséhez.",
+    "personal_fallback_notice": "Nem található írható megosztott címjegyzék. Ez az ikon a személyes címjegyzékébe lesz mentve, így csak Ön látja.",
+    "saved_in_book": "Mentve névjegyként itt: {book}",
+    "save_in_label": "Mentés címjegyzékbe",
+    "reset_to_initials": "Visszaállítás kezdőbetűkre",
+    "cancel": "Mégse",
+    "save": "Mentés",
+    "saving": "Mentés…",
+    "save_failed": "Nem sikerült menteni az ikont",
+    "remove_failed": "Nem sikerült visszaállítani az ikont",
+    "toast_saved": "Megosztott fiók ikonja mentve",
+    "toast_removed": "Megosztott fiók ikonja visszaállítva kezdőbetűkre"
   }
 }

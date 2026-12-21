@@ -195,7 +195,7 @@ export const NON_REQUEST_HOSTS: readonly { host: string; files: readonly string[
   { host: 'bulwarkmail.com', why: 'JMAP capability URI', files: ['lib/jmap/email-list.ts'] },
   { host: 'develop.sentry.dev', why: 'link to the envelope format in a comment', files: ['lib/error-reporting/envelope.ts'] },
   { host: 'extensions.bulwarkmail.org', why: 'signed statement type URIs', files: ['lib/admin/directory-keys.ts'] },
-  { host: 'www.w3.org', why: 'XML namespaces', files: ['components/ui/flag-icons.tsx', 'lib/favicon-badge.ts', 'components/icons/markup.ts', 'components/settings/settings-section.tsx', 'lib/plugin-sandbox/ui-kit/components.tsx'] },
+  { host: 'www.w3.org', why: 'XML namespaces', files: ['components/ui/flag-icons.tsx', 'lib/favicon-badge.ts', 'components/icons/markup.ts', 'components/settings/settings-section.tsx', 'lib/plugin-sandbox/ui-kit/components.tsx', 'lib/shared-account-avatar.ts'] },
   { host: 'creativecommons.org', why: 'licence metadata inside an SVG', files: ['components/ui/flag-icons.tsx'] },
   { host: 'github.com', why: 'source code link (AGPL) and SVG metadata', files: ['components/settings/about-data-settings.tsx', 'components/ui/flag-icons.tsx'] },
   { host: 'www.rfc-editor.org', why: 'comments', files: ['lib/jmap/calendars.ts', 'lib/jmap/imip-sending.ts'] },
@@ -216,6 +216,7 @@ export const NON_REQUEST_HOSTS: readonly { host: string; files: readonly string[
  */
 export const BUILT_URL_FILES: readonly { file: string; why: string }[] = [
   { file: 'lib/desktop/policy-schema.ts', why: 'parses a host out of a policy value to check it, and fetches nothing' },
+  { file: 'lib/shared-account-picture.ts', why: "scheme check of a shared account's picture address before it is kept; only a blob: URL of this page is read" },
   { file: 'app/(main)/admin/_pages/marketplace-detail.tsx', why: "link to an extension's source host, from the directory's answer" },
   { file: 'app/(main)/setup/_screens.tsx', why: "the instance's own origin" },
   { file: 'app/(main)/setup/_steps/server-step.tsx', why: 'scheme checks of the admin-entered server URL' },

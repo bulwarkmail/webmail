@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Compose heads the navigation rail, above the apps, on every page with the
@@ -20,12 +20,18 @@ vi.mock('@/i18n/navigation', () => ({
 }));
 
 const { NavigationRail } = await import('../navigation-rail');
+const { useAuthStore } = await import('@/stores/auth-store');
 const { useUpdateStore } = await import('@/stores/update-store');
 const { useSettingsStore } = await import('@/stores/settings-store');
+const { resetRailHintsMemo } = await import('@/lib/boot-skeleton/hints');
+const { BOOT_HINTS_KEY } = await import('@/lib/boot-skeleton/keys');
 const { consumePendingMailto } = await import('@/lib/protocol-handlers/session');
 
 beforeEach(() => {
   push.mockReset();
+  localStorage.clear();
+  resetRailHintsMemo();
+  useAuthStore.setState({ client: null } as never);
   useUpdateStore.setState({ startPolling: vi.fn() } as never);
   useSettingsStore.getState().resetToDefaults();
   consumePendingMailto();
@@ -73,5 +79,39 @@ describe('Compose on the navigation rail', () => {
     useSettingsStore.setState({ interfaceLayout: 'mountain-view' } as never);
     render(<NavigationRail orientation="vertical" collapsed onCompose={vi.fn()} />);
     expect(compose()).toBeNull();
+  });
+
+  it('shows Compose on the admin rail when a webmail session is wired', () => {
+    const onCompose = vi.fn();
+    render(<NavigationRail orientation="vertical" collapsed adminActive onLogout={vi.fn()} onCompose={onCompose} />);
+    const button = compose()!;
+    expect(button).not.toBeNull();
+    fireEvent.click(button);
+    expect(onCompose).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses boot hints before the client connects on admin and never overwrites them', () => {
+    const hints = JSON.stringify({ v: 1, rail: ['mail', 'calendar', 'contacts', 'files'], pluginPages: 2 });
+    localStorage.setItem(BOOT_HINTS_KEY, hints);
+    const { rerender } = render(<NavigationRail orientation="vertical" collapsed adminActive onLogout={vi.fn()} />);
+    expect(screen.getByRole('link', { name: 'calendar' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'contacts' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'files' })).toBeTruthy();
+
+    act(() => {
+      useAuthStore.setState({
+        client: {
+          supportsCalendars: () => true,
+          supportsContacts: () => true,
+          supportsFiles: () => true,
+        },
+      } as never);
+    });
+    rerender(<NavigationRail orientation="vertical" collapsed adminActive onLogout={vi.fn()} />);
+    expect(JSON.parse(localStorage.getItem(BOOT_HINTS_KEY)!)).toEqual({
+      v: 1,
+      rail: ['mail', 'calendar', 'contacts', 'files'],
+      pluginPages: 2,
+    });
   });
 });

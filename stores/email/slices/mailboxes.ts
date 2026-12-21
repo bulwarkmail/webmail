@@ -24,6 +24,7 @@ import { isClientOnScreen, loginClient, mailboxesInView, resolveActionClient, re
 import { setKeyword, withRowKeywords } from "@/stores/email/row-patches";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID } from "@/stores/email/scheduled";
 import { currentSearchScopeDefault } from "@/stores/email/search-helpers";
+import { startMailFolder } from "@/stores/email/snapshot";
 import { cancelEmailSearch } from "@/stores/email/search-results";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
@@ -344,7 +345,13 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           : { mailboxSyncStates: fetched.states };
         // Find inbox from PRIMARY account (not shared accounts)
         const inboxMailbox = mailboxes.find(m => m.role === 'inbox' && !m.isShared);
-        const nextSelected = selectionValid ? currentSelectedMailbox : inboxMailbox?.id ?? '';
+        // The first folders of a page loaded on a link: the folder the link
+        // shows (a shared account's inbox for a message there), so the list
+        // doesn't load the own inbox first and then swap.
+        const startFolder = isInitialLoad && !selectionValid
+          ? startMailFolder(mailboxes, useAuthStore.getState().activeAccountId)
+          : null;
+        const nextSelected = selectionValid ? currentSelectedMailbox : startFolder ?? inboxMailbox?.id ?? '';
         // A default search scope moves to the default of the folder now open:
         // a folder opened before the list arrived, or the inbox picked here,
         // only gets its scope once it is in the list (#1485). A scope naming a

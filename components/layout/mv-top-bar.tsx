@@ -30,6 +30,7 @@ import { useStalwartAdmin } from "@/hooks/use-stalwart-admin";
 import { useUpdateStore, selectHasUpdate } from "@/stores/update-store";
 import { cn } from "@/lib/cn";
 import { interceptLeave } from "@/lib/leave-guard";
+import { readRailHints } from "@/lib/boot-skeleton/hints";
 import { openKeyboardShortcuts } from "@/lib/app-commands";
 import { useSettingsStore } from "@/stores/settings-store";
 import { AccountSwitcher } from "@/components/layout/account-switcher";
@@ -80,6 +81,10 @@ interface MvTopBarProps {
   onInlineApp?: (appId: string, url: string, name: string) => void;
   onCloseInlineApp?: () => void;
   activeAppId?: string | null;
+  /** The admin panel's own top bar: highlights Admin even for password admins. */
+  adminActive?: boolean;
+  /** Hide the account switcher when no webmail account is signed in (password-only admin). */
+  showAccountSwitcher?: boolean;
   /**
    * Opens the merged across-accounts inbox from the account popover. Outside
    * mail the bar opens mail on that inbox itself, when it can be built.
@@ -116,6 +121,8 @@ export function MvTopBar({
   onInlineApp,
   onCloseInlineApp,
   activeAppId,
+  adminActive = false,
+  showAccountSwitcher = true,
   onSelectAllInboxes,
   allInboxesSelected = false,
   spansAccounts = false,
@@ -151,7 +158,10 @@ export function MvTopBar({
       ? (browsedAccountLabel ? toUnicodeEmail(browsedAccountLabel) : "")
       : (activeAccount ? toUnicodeEmail(activeAccount.email || activeAccount.username) : ""))
     : "";
-  const supportsCalendar = client?.supportsCalendars?.() ?? false;
+  const railHints = adminActive && !client && showAccountSwitcher ? readRailHints() : null;
+  const supportsCalendar = client ? (client.supportsCalendars?.() ?? false) : (railHints?.includes("calendar") ?? false);
+  const supportsContacts = client ? client.supportsContacts() : (railHints?.includes("contacts") ?? false);
+  const supportsFiles = client ? client.supportsFiles() : (railHints?.includes("files") ?? false);
   const calendarEnabled = usePolicyStore((s) => s.isFeatureEnabled("calendarEnabled"));
   // Tasks as their own app (#1698), as the rail has them.
   const tasksAppChosen = useSettingsStore((s) => s.enableCalendarTasks && s.showTasksApp);
@@ -192,15 +202,16 @@ export function MvTopBar({
     ...(supportsCalendar && calendarEnabled && tasksAppShown
       ? [{ id: "tasks", icon: ListCheck, label: t("tasks"), href: "/tasks" }]
       : []),
-    ...((client?.supportsContacts() ?? false) && contactsEnabled
+    ...(supportsContacts && contactsEnabled
       ? [{ id: "contacts", icon: Users, label: t("contacts"), href: "/contacts" }]
       : []),
-    ...((client?.supportsFiles() ?? false) && filesEnabled
+    ...(supportsFiles && filesEnabled
       ? [{ id: "files", icon: Folder, label: t("files"), href: "/files" }]
       : []),
     { id: "settings", icon: Settings, label: t("settings"), href: "/settings" },
   ];
 
+  const isAdminCurrent = adminActive && !activeAppId;
   const isActive = (href: string) =>
     !activeAppId && (href === "/" ? pathname === "/" || pathname === "" : pathname.startsWith(href));
 
@@ -324,13 +335,24 @@ export function MvTopBar({
         </button>
         {/* Admin (Stalwart admins), as in the navigation rail this bar replaces.
             A hard navigation because /admin lives outside the [locale] tree. */}
-        {isStalwartAdmin && (
+        {(isStalwartAdmin || adminActive) && (
           <a
             href={`${getPathPrefix()}/admin`}
-            onClick={(e) => { interceptLeave(e); }}
-            className="relative grid place-items-center w-12 h-12 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+            onClick={(e) => {
+              if (adminActive && activeAppId) {
+                e.preventDefault();
+                onCloseInlineApp?.();
+                return;
+              }
+              interceptLeave(e);
+            }}
+            className={cn(
+              "relative grid place-items-center w-12 h-12 rounded-full transition-colors",
+              isAdminCurrent ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
             title={t("admin")}
             aria-label={hasUpdate ? `${t("admin")}, ${tShell(updateImportant ? "update_important" : "update_available")}` : t("admin")}
+            aria-current={isAdminCurrent ? "page" : undefined}
           >
             <Shield className="w-5 h-5" />
             {hasUpdate && (
@@ -477,12 +499,14 @@ export function MvTopBar({
           )}
         </div>
 
-        <AccountSwitcher
-          variant="header"
-          className="ms-1"
-          onSelectAllInboxes={selectAllInboxes}
-          allInboxesSelected={allInboxesSelected}
-        />
+        {showAccountSwitcher && (
+          <AccountSwitcher
+            variant="header"
+            className="ms-1"
+            onSelectAllInboxes={selectAllInboxes}
+            allInboxesSelected={allInboxesSelected}
+          />
+        )}
       </div>
     </header>
   );

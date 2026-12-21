@@ -166,7 +166,8 @@ describe('reader commits and component renders', () => {
     await settle();
     measured.remote = { ...c.stats };
     expect(c.stats.commits).toBeLessThanOrEqual(2);
-    expect(c.stats.renders).toBeLessThanOrEqual(73);
+    // The reply box is in the page from the first render, so it draws along.
+    expect(c.stats.renders).toBeLessThanOrEqual(75);
   });
 
   it('opening the phone action panel', async () => {

@@ -700,6 +700,22 @@
       "forwarded_on": "您已于 {date} 转发此邮件。",
       "forwarded": "您已转发此邮件。"
     },
+    "license_activation": {
+      "label": "Bulwark 许可证",
+      "prompt": "已附加 Bulwark 许可证文件。",
+      "details": "{customer} · {plan}",
+      "replaces_current": "将替换当前安装在此服务器上的许可证。",
+      "activate": "激活许可证",
+      "replace": "替换许可证",
+      "activated": "已在此服务器上激活 Bulwark 许可证。",
+      "already_active": "此 Bulwark 许可证已在此服务器上激活。",
+      "newer_active": "此 Bulwark 许可证的更新版本已在此服务器上激活。",
+      "sign_in_prompt": "已附加 Bulwark 许可证文件。请登录管理面板以在此服务器上激活。",
+      "open_admin": "打开许可证设置",
+      "sign_in_admin": "登录管理面板",
+      "read_failed": "无法读取许可证文件。",
+      "activate_failed": "无法激活许可证。"
+    },
     "edit_draft": "编辑",
     "copy_source": "复制到剪贴板",
     "source_loading": "正在加载源代码",
@@ -4437,7 +4453,8 @@
     "placeholder_folder_name": "文件夹名称",
     "create": "创建",
     "rename_confirm": "重命名",
-    "hide_folder": "从侧边栏隐藏"
+    "hide_folder": "从侧边栏隐藏",
+    "change_shared_account_icon": "更改图标或图片…"
   },
   "mail_p2_folders": {
     "all_folders": "所有文件夹",
@@ -9300,5 +9317,32 @@
       "save": "保存",
       "save_note": "用户将在 15 分钟内收到更改"
     }
+  },
+  "shared_account_icon": {
+    "title": "更改图标或图片",
+    "preview_sidebar": "侧边栏预览",
+    "tab_icon": "图标",
+    "tab_image": "图片",
+    "background_color": "背景颜色",
+    "custom_color": "自定义颜色",
+    "choose_image": "选择图片",
+    "replace_image": "更换图片",
+    "image_hint": "PNG、JPEG、WebP、GIF 或 SVG（最大 10 MB）",
+    "image_invalid": "无法读取该图片。请选择 PNG、JPEG、WebP、GIF 或 SVG 文件。",
+    "image_too_large": "图片过大。请选择小于 10 MB 的文件。",
+    "loading_books": "正在加载通讯录…",
+    "no_email_address": "未找到此共享账户的电子邮件地址，因此无法保存为联系人。",
+    "no_writable_book": "没有可用于保存此联系人的可写通讯录。",
+    "personal_fallback_notice": "未找到可写的共享通讯录。此图标将保存到您的个人通讯录中，因此只有您自己可见。",
+    "saved_in_book": "将作为联系人保存在 {book} 中",
+    "save_in_label": "保存到通讯录",
+    "reset_to_initials": "重置为首字母",
+    "cancel": "取消",
+    "save": "保存",
+    "saving": "正在保存…",
+    "save_failed": "保存图标失败",
+    "remove_failed": "重置图标失败",
+    "toast_saved": "已保存共享账户图标",
+    "toast_removed": "已将共享账户图标重置为首字母"
   }
 }

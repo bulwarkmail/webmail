@@ -189,4 +189,9 @@ describe('METADATA_SETTING_NAMES', () => {
   it('syncs the reading width the app offers on tablets (bulwarkmail/native#183)', () => {
     expect(METADATA_SETTING_NAMES).toContain('readingWidth');
   });
+
+  it('syncs dateLocale and doNotDisturb across webmail and native', () => {
+    expect(METADATA_SETTING_NAMES).toContain('dateLocale');
+    expect(METADATA_SETTING_NAMES).toContain('doNotDisturb');
+  });
 });

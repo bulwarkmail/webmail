@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import { type ThreadGroup, type Email } from "@/lib/jmap/types";
 
 export interface FullscreenAddressInput {
+  /** The address is left as loaded while the page applies the link it was loaded on. */
+  addressHeld: boolean;
   conversationThread: ThreadGroup | null;
   fullscreenReading: boolean;
   isEmbedded: boolean;
@@ -18,7 +20,7 @@ export interface FullscreenAddressInput {
  * the address as `?view=fullscreen`.
  */
 export function useFullscreenAddress({
-  conversationThread, fullscreenReading, isEmbedded, proInterfaceActive, selectedEmail, setFullscreenReading,
+  addressHeld, conversationThread, fullscreenReading, isEmbedded, proInterfaceActive, selectedEmail, setFullscreenReading,
   showComposer,
 }: FullscreenAddressInput) {
   // Leaving fullscreen reading: once nothing is open in the viewer any more
@@ -35,7 +37,7 @@ export function useFullscreenAddress({
   // the address bar - and any reload of it - on the normal view.
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (isEmbedded || proInterfaceActive) return;
+    if (isEmbedded || proInterfaceActive || addressHeld) return;
     const { pathname, search } = window.location;
     const params = new URLSearchParams(search);
     const has = params.get("view") === "fullscreen";
@@ -45,6 +47,6 @@ export function useFullscreenAddress({
     else params.delete("view");
     const qs = params.toString();
     window.history.replaceState(window.history.state, "", `${pathname}${qs ? `?${qs}` : ""}`);
-  }, [fullscreenReading, isEmbedded, proInterfaceActive, selectedEmail]);
+  }, [addressHeld, fullscreenReading, isEmbedded, proInterfaceActive, selectedEmail]);
   return {  };
 }

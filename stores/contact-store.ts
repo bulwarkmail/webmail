@@ -261,6 +261,7 @@ export function getContactPhotoUri(contact: ContactCard): string | undefined {
 }
 
 const photoIndexes = new WeakMap<ContactCard[], Map<string, ContactPhotoRef>>();
+const sharedPhotoIndexes = new WeakMap<ContactCard[], Map<string, ContactPhotoRef>>();
 
 /**
  * Lowercased address to the photo of the first contact that has both, built
@@ -280,6 +281,30 @@ export function getContactPhotoIndex(contacts: ContactCard[]): Map<string, Conta
       }
     }
     photoIndexes.set(contacts, index);
+  }
+  return index;
+}
+
+/**
+ * Lowercased address to photo index that checks shared contacts first, so an
+ * icon or image saved in a shared address book takes priority over a personal
+ * card with the same email address.
+ */
+export function getSharedContactPhotoIndex(contacts: ContactCard[]): Map<string, ContactPhotoRef> {
+  let index = sharedPhotoIndexes.get(contacts);
+  if (!index) {
+    index = new Map();
+    const record = (contact: ContactCard) => {
+      const photo = getContactPhotoRef(contact);
+      if (!photo) return;
+      for (const entry of Object.values(contact.emails ?? {})) {
+        const address = entry?.address?.toLowerCase();
+        if (address && !index!.has(address)) index!.set(address, photo);
+      }
+    };
+    for (const contact of contacts) if (contact.isShared) record(contact);
+    for (const contact of contacts) if (!contact.isShared) record(contact);
+    sharedPhotoIndexes.set(contacts, index);
   }
   return index;
 }

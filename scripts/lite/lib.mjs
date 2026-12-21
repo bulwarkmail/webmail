@@ -149,6 +149,8 @@ export const LITE_API_STRING_ALLOWLIST = [
   "/api/account/stalwart/jmap",
   // Admin shield probe - skipped in Lite (components/layout/navigation-rail.tsx).
   "/api/admin/auth",
+  // In-mail Bulwark licence activation banner - gated by IS_LITE.
+  "/api/admin/license",
   // Settings/policy - replaced by config.json / policy.json.
   "/api/config",
   "/api/admin/policy",

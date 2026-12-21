@@ -3,9 +3,10 @@
 import { useRef, useEffect, useLayoutEffect } from "react";
 import { initialLinkSearch } from "@/hooks/use-lite-link-segments";
 import { consumePendingDeepLinkEntry } from "@/lib/deep-link-handoff";
-import { parseMailPath, type MailDeepLink } from "@/lib/deep-links";
+import { isLinkInLogin, parseMailPath, type MailDeepLink } from "@/lib/deep-links";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
 import { type Email, type Mailbox } from "@/lib/jmap/types";
+import { useAuthStore } from "@/stores/auth-store";
 
 export interface MailLinkOnLoadInput {
   applyMailDeepLinkRef: React.RefObject<(link: MailDeepLink, opts?: { onLoad?: boolean | undefined; replyText?: string | undefined; fromAddress?: boolean | undefined; } | undefined) => Promise<void>>;
@@ -18,7 +19,8 @@ export interface MailLinkOnLoadInput {
   mailboxes: Mailbox[];
   proTakingOver: boolean;
   selectEmail: (email: Email | null) => void;
-  setDeepLinkPane: React.Dispatch<React.SetStateAction<"message" | "thread" | null>>;
+  /** The link the page was loaded on is applied or dropped: the reader and the address are free. */
+  settleStartLink: () => void;
 }
 
 /**
@@ -27,7 +29,7 @@ export interface MailLinkOnLoadInput {
  */
 export function useMailLinkOnLoad({
   applyMailDeepLinkRef, client, deepLinkHandledRef, emails, initialMailLoadDone, isAuthenticated, linkSegments,
-  mailboxes, proTakingOver, selectEmail, setDeepLinkPane,
+  mailboxes, proTakingOver, selectEmail, settleStartLink,
 }: MailLinkOnLoadInput) {
   // The URL keeper below (useBrowserNavigation) rewrites the address bar as
   // soon as the view initializes - long before the deep-link effect gets to
@@ -61,10 +63,23 @@ export function useMailLinkOnLoad({
     if (!isAuthenticated || !client) return;
     if (mailboxes.length === 0) {
       // The account has no folders to open the link in: stop holding the reader open for it.
-      if (initialMailLoadDone) setDeepLinkPane(null);
+      if (initialMailLoadDone) settleStartLink();
       return;
     }
-    if (!initialMailLoadDone) return;
+    // A message or conversation of the login on screen opens while the
+    // folder's list loads: the store picked that folder from the address
+    // already (startMailFolder), and the message only replaces the list if it
+    // is in another folder, which then loads after the boot fetch for the
+    // list. Anything else waits for that fetch, so a folder switch isn't
+    // overwritten by it.
+    if (!initialMailLoadDone) {
+      const early = linkSegments
+        ? parseMailPath(linkSegments, new URLSearchParams(initialSearchRef.current ?? window.location.search))
+        : null;
+      const opensEarly = !!early && (early.kind === 'message' || early.kind === 'thread')
+        && isLinkInLogin(early, useAuthStore.getState().activeAccountId);
+      if (!opensEarly) return;
+    }
 
     // Inside the Pro shell the route is /pro, so the link arrives through the
     // handoff the redirect parked it in rather than as route params. Its query
@@ -78,7 +93,7 @@ export function useMailLinkOnLoad({
 
     if (!link && !openLatestUnread) {
       deepLinkHandledRef.current = true;
-      setDeepLinkPane(null);
+      settleStartLink();
       return;
     }
 
@@ -90,15 +105,16 @@ export function useMailLinkOnLoad({
     deepLinkHandledRef.current = true;
 
     if (link) {
-      void applyMailDeepLinkRef.current(link, { onLoad: true, fromAddress: true }).finally(() => setDeepLinkPane(null));
+      void applyMailDeepLinkRef.current(link, { onLoad: true, fromAddress: true }).finally(settleStartLink);
       return;
     }
+    settleStartLink();
 
     // emails are sorted receivedAt-desc, so the first unread is the newest.
     const newestUnread = emails.find(e => !e.keywords?.$seen);
     if (newestUnread) {
       selectEmail(newestUnread);
     }
-  }, [isAuthenticated, client, mailboxes.length, emails, linkSegments, initialMailLoadDone, selectEmail, proTakingOver, applyMailDeepLinkRef, deepLinkHandledRef, setDeepLinkPane]);
+  }, [isAuthenticated, client, mailboxes.length, emails, linkSegments, initialMailLoadDone, selectEmail, proTakingOver, applyMailDeepLinkRef, deepLinkHandledRef, settleStartLink]);
   return {  };
 }

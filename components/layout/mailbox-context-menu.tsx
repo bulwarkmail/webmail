@@ -28,7 +28,7 @@ import {
   ArrowUp,
   ArrowDown,
   Star,
-  StarOff, TrashX, CursorText, Share,
+  StarOff, TrashX, CursorText, Share, Icons,
 } from "@/components/icons";
 import { FolderRulesSubMenu } from "@/components/email/rules-menu";
 import { openMailExport } from "@/stores/mail-transfer-store";
@@ -145,6 +145,8 @@ interface MailboxContextMenuProps {
   onRefresh?: () => void;
   /** Hide a shared account's mail folders from the sidebar (#1228). */
   onHideSharedAccount?: (accountId: string) => void;
+  /** Choose a custom icon or image for a shared account, saved in contacts. */
+  onChangeSharedAccountIcon?: (accountId: string) => void;
   /** Unsubscribe from an own folder so it leaves the sidebar; only while unsubscribed folders are hidden (#1398). */
   onHideFolder?: (mailboxId: string) => void;
   /** Move a shared account one place up or down among the visible ones. */
@@ -187,6 +189,7 @@ export function MailboxContextMenu({
   onImportEmail,
   onRefresh,
   onHideSharedAccount,
+  onChangeSharedAccountIcon,
   onHideFolder,
   sharedAccountOrder,
   notifications,
@@ -238,31 +241,44 @@ export function MailboxContextMenu({
           </>
         );
       })()}
-      {accountId && onHideSharedAccount && (
+      {accountId && (onChangeSharedAccountIcon || onHideSharedAccount) && (
         <>
           <ContextMenuSeparator />
-          {sharedAccountOrder?.canMove(accountId, "up") && (
+          {onChangeSharedAccountIcon && (
             <ContextMenuItem
-              icon={ArrowUp}
-              label={t("move_shared_account_up")}
-              onClick={() => handleAction(() => sharedAccountOrder.move(accountId, "up"))}
-              testId="mailbox-move-shared-account-up"
+              icon={Icons}
+              label={t("change_shared_account_icon")}
+              onClick={() => handleAction(() => onChangeSharedAccountIcon(accountId))}
+              disabled={offline}
+              testId="mailbox-change-shared-account-icon"
             />
           )}
-          {sharedAccountOrder?.canMove(accountId, "down") && (
-            <ContextMenuItem
-              icon={ArrowDown}
-              label={t("move_shared_account_down")}
-              onClick={() => handleAction(() => sharedAccountOrder.move(accountId, "down"))}
-              testId="mailbox-move-shared-account-down"
-            />
+          {onHideSharedAccount && (
+            <>
+              {sharedAccountOrder?.canMove(accountId, "up") && (
+                <ContextMenuItem
+                  icon={ArrowUp}
+                  label={t("move_shared_account_up")}
+                  onClick={() => handleAction(() => sharedAccountOrder.move(accountId, "up"))}
+                  testId="mailbox-move-shared-account-up"
+                />
+              )}
+              {sharedAccountOrder?.canMove(accountId, "down") && (
+                <ContextMenuItem
+                  icon={ArrowDown}
+                  label={t("move_shared_account_down")}
+                  onClick={() => handleAction(() => sharedAccountOrder.move(accountId, "down"))}
+                  testId="mailbox-move-shared-account-down"
+                />
+              )}
+              <ContextMenuItem
+                icon={EyeOff}
+                label={t("hide_shared_account")}
+                onClick={() => handleAction(() => onHideSharedAccount(accountId))}
+                testId="mailbox-hide-shared-account"
+              />
+            </>
           )}
-          <ContextMenuItem
-            icon={EyeOff}
-            label={t("hide_shared_account")}
-            onClick={() => handleAction(() => onHideSharedAccount(accountId))}
-            testId="mailbox-hide-shared-account"
-          />
         </>
       )}
     </>

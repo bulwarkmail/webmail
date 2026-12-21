@@ -2,7 +2,7 @@ import { act, useEffect, type ReactNode } from "react";
 import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToPipeableStream } from "react-dom/server";
-import { hydrateRoot, type Root } from "react-dom/client";
+import { hydrateRoot, createRoot, type Root } from "react-dom/client";
 
 /**
  * The gate against real React: the server's stream, then hydration. The controller is
@@ -36,6 +36,7 @@ const lock = vi.hoisted(() => {
     classicalNotice: false,
     noticeShown: 0,
     toasts: [] as string[],
+    onBoot: null as (() => void) | null,
   };
   return state;
 });
@@ -50,7 +51,11 @@ vi.mock("@/stores/toast-store", () => ({
 
 vi.mock("@/lib/app-lock/controller", () => ({
   appLockHold: () => lock.hold?.promise ?? null,
-  bootAppLock: () => {},
+  bootAppLock: () => {
+    const run = lock.onBoot;
+    lock.onBoot = null;
+    run?.();
+  },
   getAppLockPhase: () => lock.phase,
   recheckAppLockSetup: () => {},
   startAppLock: () => () => {},
@@ -140,6 +145,7 @@ beforeEach(() => {
   lock.classicalNotice = false;
   lock.noticeShown = 0;
   lock.toasts = [];
+  lock.onBoot = null;
   effects = 0;
   recoverable = [];
 });
@@ -261,5 +267,64 @@ describe("once it has hydrated", () => {
     await act(async () => lock.setPhase("locked-stay"));
     expect(container.querySelector('[data-testid="app"]')).toBeNull();
     expect(lockScreen()?.textContent).toBe("locked-stay");
+  });
+});
+
+describe("client-side navigation into the gate (soft nav from /admin)", () => {
+  afterEach(() => {
+    vi.doUnmock("@/lib/desktop/bridge");
+  });
+
+  async function mountFreshGate(): Promise<HTMLElement> {
+    vi.resetModules();
+    vi.doMock("@/lib/desktop/bridge", () => ({ isDesktopApp: () => true }));
+    const { AppLockGate: FreshAppLockGate } = await import("../app-lock-gate");
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<FreshAppLockGate><App /></FreshAppLockGate>);
+    });
+    // Allow dynamic import of controller to settle and re-render subscribers.
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    return container;
+  }
+
+  it("renders the app when controller resolves open with no hold", async () => {
+    const container = await mountFreshGate();
+    expect(container.querySelector('[data-testid="app"]')).not.toBeNull();
+    expect(lockScreen()).toBeNull();
+    expect(effects).toBe(1);
+  });
+
+  it("holds while checking and renders the app once unlocked", async () => {
+    lock.onBoot = () => {
+      lock.phase = "checking";
+      lock.takeHold();
+    };
+    const container = await mountFreshGate();
+    expect(container.querySelector('[data-testid="app"]')).toBeNull();
+    expect(lockScreen()).toBeNull();
+    await act(async () => lock.open());
+    expect(container.querySelector('[data-testid="app"]')).not.toBeNull();
+    expect(lockScreen()).toBeNull();
+    expect(effects).toBe(1);
+  });
+
+  it("shows the lock screen when locked and renders the app after unlocking", async () => {
+    lock.onBoot = () => {
+      lock.phase = "locked";
+      lock.takeHold();
+    };
+    const container = await mountFreshGate();
+    expect(container.querySelector('[data-testid="app"]')).toBeNull();
+    expect(lockScreen()?.textContent).toBe("locked");
+    await act(async () => lock.open());
+    expect(lockScreen()).toBeNull();
+    expect(container.querySelector('[data-testid="app"]')).not.toBeNull();
+    expect(effects).toBe(1);
   });
 });

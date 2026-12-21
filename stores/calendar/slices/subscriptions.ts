@@ -16,6 +16,7 @@ import { subscriptionOwner } from '@/stores/calendar/calendar-kinds';
 import { planEventRemoval } from '@/stores/calendar/event-removal';
 import { withNextSortOrder } from '@/stores/calendar/slices/calendars';
 import { importEventsUnhooked, reloadImportedEvents } from '@/stores/calendar/event-import';
+import { publishFeedMirrorIds } from '@/lib/calendar-feed-mirrors';
 
 // In-flight refresh dedup. Concurrent callers (auto-interval +
 // manual refresh, two account-switch reloads, etc.) share the same
@@ -230,6 +231,11 @@ export function createSubscriptionsSlice(
         }
 
         void calendarHooks.onICalSubscriptionChange.emit({ subscriptionId: subscription.id, change: 'added' });
+        const ownerKey = subscriptionOwner(client);
+        const ownedIds = get().icalSubscriptions
+          .filter((s) => (s.owner ? s.owner === ownerKey : (!s.accountId || s.accountId === client.getAccountId())))
+          .map((s) => s.calendarId);
+        void publishFeedMirrorIds(client, client.getAccountId(), ownedIds);
         return subscription;
       } catch (error) {
         debug.error('Failed to add iCal subscription:', error);
@@ -322,6 +328,11 @@ export function createSubscriptionsSlice(
         events: state.events.filter(e => !e.calendarIds?.[sub.calendarId]),
       }));
       void calendarHooks.onICalSubscriptionChange.emit({ subscriptionId, change: 'removed' });
+      const ownerKey = subscriptionOwner(client);
+      const ownedIds = get().icalSubscriptions
+        .filter((s) => (s.owner ? s.owner === ownerKey : (!s.accountId || s.accountId === client.getAccountId())))
+        .map((s) => s.calendarId);
+      void publishFeedMirrorIds(client, client.getAccountId(), ownedIds, [sub.calendarId]);
     },
 
     applySyncedState: (subscriptions, deletedSubscriptionIds, opts) => {
@@ -397,6 +408,12 @@ export function createSubscriptionsSlice(
         const currentAccountId = client.getAccountId();
         const owner = subscriptionOwner(client);
         const now = Date.now();
+        const ownedIds = icalSubscriptions
+          .filter((s) => (s.owner ? s.owner === owner : (!s.accountId || s.accountId === currentAccountId)))
+          .map((s) => s.calendarId);
+        if (ownedIds.length > 0) {
+          void publishFeedMirrorIds(client, currentAccountId, ownedIds);
+        }
 
         for (const sub of icalSubscriptions) {
           // Only refresh subs of this login. Older ones without an owner

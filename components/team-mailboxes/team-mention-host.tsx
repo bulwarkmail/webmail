@@ -58,7 +58,7 @@ export function TeamMentionHost() {
 
   // Which accounts are groups: asked once per client, outside render.
   useEffect(() => {
-    for (const client of clients.values()) void confirmGroups(client);
+    for (const [loginId, client] of clients) void confirmGroups(client, loginId);
   }, [clients]);
 
   useEffect(() => {

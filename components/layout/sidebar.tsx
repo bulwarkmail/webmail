@@ -53,6 +53,7 @@ import { useFolderArrowKeys } from "@/components/layout/sidebar/use-folder-arrow
 import { SidebarTagsSection } from "@/components/layout/sidebar/tags-section";
 import { SidebarUnifiedSection } from "@/components/layout/sidebar/unified-section";
 import { useExpandedSet } from "@/components/layout/sidebar/use-expanded-set";
+import { useSidebarShapeHint } from "@/components/layout/sidebar/use-sidebar-shape-hint";
 import dynamic from "next/dynamic";
 import { DemoBanner } from "@/components/layout/sidebar/banners";
 
@@ -67,6 +68,7 @@ import { OWN_FOLDERS_KEY, SidebarSectionHeader, isSystemFolder } from "@/compone
 import { renderScheduledRow, type ScheduledRowProps } from "./sidebar/scheduled-row";
 import { renderCustomFolders, type CustomFoldersProps } from "./sidebar/custom-folders";
 import { renderSharedSection, type SharedSectionProps } from "./sidebar/shared-section";
+import { SharedAccountIconDialog, type SharedAccountIconTarget } from "./sidebar/shared-account-icon-dialog";
 import { useMailboxNotificationActions } from "@/components/layout/sidebar/use-mailbox-notification-actions";
 import { useSharedAccountOrder } from "@/components/layout/sidebar/use-shared-account-order";
 import { useSidebarRail } from "@/components/layout/sidebar/use-sidebar-rail";
@@ -248,6 +250,7 @@ function SidebarImpl({
   })));
   const [showAllTags, setShowAllTags] = useState(false);
   const [moreExpanded, setMoreExpanded] = useState(false);
+  const [iconPickerTarget, setIconPickerTarget] = useState<SharedAccountIconTarget | null>(null);
   const [foldersExpanded, setFoldersExpanded] = usePersistedState('sidebarFoldersExpanded', true);
   const [tagsExpanded, setTagsExpanded] = usePersistedState('sidebarTagsExpanded', true);
   const [unifiedExpanded, setUnifiedExpanded] = usePersistedState('sidebarUnifiedExpanded', true);
@@ -351,6 +354,16 @@ function SidebarImpl({
     if (menuOpenRef.current) return;
     closeRailPeek();
   }, { event: 'pointerdown', capture: true });
+
+  // The next page load's skeleton draws the column as it stands now
+  // (lib/boot-skeleton/hints.ts): only the unfolded column of the standard
+  // layout, which is the one a reload starts with.
+  const density = useSettingsStore(s => s.density);
+  useSidebarShapeHint(
+    rootRef,
+    navRef,
+    !isCollapsed && !isDrawer && !isEmbedded && !mvShell && mailboxes.length > 0 ? `default|${density || 'regular'}` : null,
+  );
 
   // Large imports first show their top-level folders; saved expansion
   // choices take precedence.
@@ -630,6 +643,14 @@ function SidebarImpl({
         const { hiddenSharedMailAccounts: hidden, updateSetting } = useSettingsStore.getState();
         updateSetting('hiddenSharedMailAccounts', setSharedMailAccountHidden(hidden, activeAccountId, accountId, true));
         toast.info(t("shared_account_hidden"));
+      }
+    : undefined;
+
+  const changeSharedAccountIcon = activeAccountId && client?.supportsContacts?.()
+    ? (accountId: string) => {
+        const node = allSharedAccounts.find((n) => sharedAccountMenuId(n.accountId) === accountId);
+        if (!node) return;
+        setIconPickerTarget({ accountId, accountName: node.name });
       }
     : undefined;
 
@@ -1196,6 +1217,7 @@ function SidebarImpl({
         onImportEmail={onImportEmail}
         onRefresh={onRefreshMailboxes}
         onHideSharedAccount={hideSharedAccount}
+        onChangeSharedAccountIcon={changeSharedAccountIcon}
         onHideFolder={hideFolder}
         sharedAccountOrder={activeAccountId ? sharedAccountOrder : undefined}
         notifications={notificationActions}
@@ -1203,6 +1225,12 @@ function SidebarImpl({
       />
       {/* Mounted only while open: closed, it would add a render to every login's sidebar. */}
       {favoritePromptProps.isOpen && <PromptDialog {...favoritePromptProps} />}
+      {iconPickerTarget && (
+        <SharedAccountIconDialog
+          target={iconPickerTarget}
+          onClose={() => setIconPickerTarget(null)}
+        />
+      )}
     </div>
   );
 }

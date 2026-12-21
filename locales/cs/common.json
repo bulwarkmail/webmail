@@ -700,6 +700,22 @@
       "forwarded_on": "Tuto zprávu jste přeposlali {date}.",
       "forwarded": "Tuto zprávu jste přeposlali."
     },
+    "license_activation": {
+      "label": "Licence Bulwark",
+      "prompt": "Přiložen soubor licence Bulwark.",
+      "details": "{customer} · {plan}",
+      "replaces_current": "Nahradí licenci aktuálně nainstalovanou na tomto serveru.",
+      "activate": "Aktivovat licenci",
+      "replace": "Nahradit licenci",
+      "activated": "Licence Bulwark byla na tomto serveru aktivována.",
+      "already_active": "Tato licence Bulwark je na tomto serveru aktivní.",
+      "newer_active": "Na tomto serveru je již aktivní novější verze této licence Bulwark.",
+      "sign_in_prompt": "Přiložen soubor licence Bulwark. Přihlaste se do administračního panelu a aktivujte ji na tomto serveru.",
+      "open_admin": "Otevřít nastavení licence",
+      "sign_in_admin": "Přihlásit se do administrace",
+      "read_failed": "Soubor licence se nepodařilo přečíst.",
+      "activate_failed": "Licenci se nepodařilo aktivovat."
+    },
     "edit_draft": "Upravit",
     "copy_source": "Kopírovat do schránky",
     "source_loading": "Načítání zdroje",
@@ -4438,7 +4454,8 @@
     "delete_with_contents_title": "Složka není prázdná",
     "delete_with_contents_message": "Složka „{name}“ stále obsahuje {count, plural, one {1 zprávu} few {# zprávy} other {# zpráv}}. Smazat složku i všechny její zprávy? Tuto akci nelze vrátit.",
     "delete_with_contents_confirm": "Smazat složku i zprávy",
-    "hide_folder": "Skrýt z postranního panelu"
+    "hide_folder": "Skrýt z postranního panelu",
+    "change_shared_account_icon": "Změnit ikonu nebo obrázek…"
   },
   "mail_p2_folders": {
     "all_folders": "Všechny složky",
@@ -9301,5 +9318,32 @@
       "save": "Uložit",
       "save_note": "Uživatelé změnu dostanou do 15 minut"
     }
+  },
+  "shared_account_icon": {
+    "title": "Změnit ikonu nebo obrázek",
+    "preview_sidebar": "Náhled v postranním panelu",
+    "tab_icon": "Ikona",
+    "tab_image": "Obrázek",
+    "background_color": "Barva pozadí",
+    "custom_color": "Vlastní barva",
+    "choose_image": "Vybrat obrázek",
+    "replace_image": "Nahradit obrázek",
+    "image_hint": "PNG, JPEG, WebP, GIF nebo SVG (až 10 MB)",
+    "image_invalid": "Tento obrázek se nepodařilo přečíst. Vyberte soubor PNG, JPEG, WebP, GIF nebo SVG.",
+    "image_too_large": "Obrázek je příliš velký. Vyberte soubor menší než 10 MB.",
+    "loading_books": "Načítání adresářů…",
+    "no_email_address": "Pro tento sdílený účet nebyla nalezena e-mailová adresa, takže jej nelze uložit jako kontakt.",
+    "no_writable_book": "Pro uložení tohoto kontaktu není k dispozici žádný zapisovatelný adresář.",
+    "personal_fallback_notice": "Nebyl nalezen žádný zapisovatelný sdílený adresář. Tato ikona bude uložena do vašeho osobního adresáře, takže ji uvidíte pouze vy.",
+    "saved_in_book": "Uloženo jako kontakt v {book}",
+    "save_in_label": "Uložit do adresáře",
+    "reset_to_initials": "Obnovit iniciály",
+    "cancel": "Zrušit",
+    "save": "Uložit",
+    "saving": "Ukládání…",
+    "save_failed": "Ikonu se nepodařilo uložit",
+    "remove_failed": "Ikonu se nepodařilo obnovit",
+    "toast_saved": "Ikona sdíleného účtu uložena",
+    "toast_removed": "Ikona sdíleného účtu obnovena na iniciály"
   }
 }

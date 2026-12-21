@@ -25,6 +25,7 @@ import type { StateChange } from '@/lib/jmap/core/protocol';
 import { jmapErrorType } from '@/lib/jmap/core/errors';
 import { subscribePushStateChanges } from '@/lib/push-events';
 import { debug } from '@/lib/debug';
+import { remembered } from '@/lib/remembered';
 import { keywordPointer } from '@/lib/jmap/patch-pointer';
 import {
   assignChanges,
@@ -85,7 +86,11 @@ export interface TeamState {
   status: TeamStatus;
   /** Raw ids of the "Team notes" folders (normally one). */
   folderIds: string[];
-  /** Whether this user can write notes here; null until known. */
+  /**
+   * Whether this user can write notes here; null until known. While the
+   * team loads, the answer of the last visit if there was one, so the Note
+   * button and field don't show and then vanish for a member who may only read.
+   */
   canWrite: boolean | null;
   /** The person notes are written as (never the group's address). */
   author: NoteAuthor | null;
@@ -134,12 +139,24 @@ export function onNotesArrived(listener: ArrivalListener): () => void {
   return () => { arrivalListeners.delete(listener); };
 }
 
+/** Per login and team account: whether the user could write notes on the last visit. */
+const rememberedCanWrite = remembered<boolean>({
+  key: 'bulwark-team-can-write-v1',
+  max: 100,
+  parse: (raw) => (typeof raw === 'boolean' ? raw : undefined),
+});
+
 function patchTeam(key: string, patch: (team: TeamState) => Partial<TeamState>): void {
+  let canWrite: { ref: TeamRef; value: boolean } | null = null;
   useTeamMailboxStore.setState((state) => {
     const team = state.teams[key];
     if (!team) return state;
-    return { teams: { ...state.teams, [key]: { ...team, ...patch(team), version: team.version + 1 } } };
+    const changes = patch(team);
+    if (typeof changes.canWrite === 'boolean') canWrite = { ref: team.ref, value: changes.canWrite };
+    return { teams: { ...state.teams, [key]: { ...team, ...changes, version: team.version + 1 } } };
   });
+  const known = canWrite as { ref: TeamRef; value: boolean } | null;
+  if (known) rememberedCanWrite.set(known.ref.loginId, known.ref.accountId, known.value);
 }
 
 function team(key: string): TeamState | undefined {
@@ -223,7 +240,7 @@ export function ensureTeamLoaded(ref: TeamRef, client: IJMAPClient): Promise<voi
     teams: {
       ...state.teams,
       [ref.key]: {
-        ref, status: 'loading', folderIds: [], canWrite: null, author: null,
+        ref, status: 'loading', folderIds: [], canWrite: rememberedCanWrite.get(ref.loginId, ref.accountId) ?? null, author: null,
         windowStart: Date.now() - NOTES_WINDOW_DAYS * 86_400_000,
         notes: {}, pending: {}, conversations: {}, version: 0,
       },

@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { uiHooks } from "@/lib/plugin-hooks";
+import { storedWidth } from "@/lib/boot-skeleton/stored-width";
 
 export type ActiveView = "sidebar" | "list" | "viewer";
 
@@ -85,7 +86,26 @@ interface UIState {
   goBack: () => void;
 }
 
-// Column widths are hydrated from localStorage by the page component on mount
+/**
+ * The pane sizes the user dragged, read when the store is made so the first
+ * render draws the panes at the sizes the page skeleton showed them at
+ * (lib/boot-skeleton/boot-script.ts reads the same key the same way). The
+ * server, and a browser without storage, start from the defaults.
+ */
+function storedColumnWidths(): Pick<UIState, "sidebarWidth" | "emailListWidth" | "emailListHeight"> {
+  let stored: Record<string, unknown> = {};
+  if (typeof window !== "undefined") {
+    try {
+      const parsed = JSON.parse(localStorage.getItem("column-widths") || "null");
+      if (parsed && typeof parsed === "object") stored = parsed;
+    } catch { /* corrupt or blocked: the defaults */ }
+  }
+  return {
+    sidebarWidth: storedWidth(stored.sidebarWidth, SIDEBAR_DEFAULT, SIDEBAR_MIN, SIDEBAR_MAX),
+    emailListWidth: storedWidth(stored.emailListWidth, EMAIL_LIST_DEFAULT, EMAIL_LIST_MIN, EMAIL_LIST_MAX),
+    emailListHeight: storedWidth(stored.emailListHeight, EMAIL_LIST_HEIGHT_DEFAULT, EMAIL_LIST_HEIGHT_MIN, EMAIL_LIST_HEIGHT_MAX),
+  };
+}
 
 export const useUIStore = create<UIState>((set, get) => ({
   // Initial state (SSR-safe defaults)
@@ -94,9 +114,7 @@ export const useUIStore = create<UIState>((set, get) => ({
   isMobile: false,
   isCompact: false,
   isDesktop: true,
-  sidebarWidth: SIDEBAR_DEFAULT,
-  emailListWidth: EMAIL_LIST_DEFAULT,
-  emailListHeight: EMAIL_LIST_HEIGHT_DEFAULT,
+  ...storedColumnWidths(),
   sidebarCollapsed: false,
   compactSidebarExpanded: false,
   composingCount: 0,

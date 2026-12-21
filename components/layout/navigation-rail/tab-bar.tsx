@@ -99,6 +99,7 @@ export function renderPhoneTabBar({
   unreadCountStyle, updateImportant, updateLabel, visibleItems, visibleSidebarApps,
 }: PhoneTabBarProps) {
   const moreOpen = more.menu.contextMenu.isOpen;
+  const isAdminCurrent = adminActive && !activeAppId;
   return (
     <nav
       ref={tabBarRef}
@@ -277,16 +278,24 @@ export function renderPhoneTabBar({
       {(isStalwartAdmin || adminActive) && (
         <a
           href={`${getPathPrefix()}/admin`}
+          onClick={(e) => {
+            if (adminActive && activeAppId) {
+              e.preventDefault();
+              onCloseInlineApp?.();
+              return;
+            }
+            interceptLeave(e);
+          }}
           className={cn(
             TAB_ENTRY,
             "transition-colors duration-150",
-            adminActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
+            isAdminCurrent ? "text-primary" : "text-muted-foreground hover:text-foreground"
           )}
-          aria-current={adminActive ? "page" : undefined}
+          aria-current={isAdminCurrent ? "page" : undefined}
         >
           <span className="relative">
             <Shield className="w-5 h-5" />
-            {adminActive && !mountainView && (
+            {isAdminCurrent && !mountainView && (
               <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-0.5 rounded-full bg-primary" />
             )}
             {hasUpdate && (

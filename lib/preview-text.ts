@@ -76,7 +76,71 @@ export function stripEmphasisMarkers(text: string): string {
   return text.replace(EMPHASIS_RE, '$1$3');
 }
 
-/** A message preview ready to show: no leading padding, style sheet or emphasis markers. */
+const HTML_COMMENT_RE = /<!--[\s\S]*?(?:-->|$)/g;
+const HTML_DOCTYPE_RE = /<!doctype\b[^>]*(?:>|$)/gi;
+const HTML_IGNORED_BLOCK_RE = /<(style|script|title|head)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi;
+const HTML_BLOCK_TAG_NAMES =
+  'html|body|meta|link|table|tbody|thead|tfoot|tr|td|th|div|p|br|hr|section|article|header|footer|nav|main|aside|h[1-6]|ul|ol|li|pre|blockquote|center|figure|figcaption|details|summary|dl|dt|dd';
+const HTML_INLINE_TAG_NAMES =
+  'span|a|img|picture|source|code|strong|b|em|i|u|s|small|sub|sup|font';
+const HTML_TAG_RE = new RegExp(
+  `<\\/?(?:(${HTML_BLOCK_TAG_NAMES})|(${HTML_INLINE_TAG_NAMES}))(?=[\\s/>]|$)(?:[^>"']|"[^"]*(?:"|$)|'[^']*(?:'|$))*(?:>|$)`,
+  'gi',
+);
+const NAMED_ENTITIES: Record<string, string> = {
+  nbsp: ' ',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+};
+const HTML_ENTITY_RE = /&(#x[0-9a-f]+|#[0-9]+|nbsp|amp|lt|gt|quot|apos);/gi;
+
+function decodeHtmlEntities(text: string): string {
+  return text.replace(HTML_ENTITY_RE, (match, entity: string) => {
+    if (entity.startsWith('#x') || entity.startsWith('#X')) {
+      const code = Number.parseInt(entity.slice(2), 16);
+      return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+    }
+    if (entity.startsWith('#')) {
+      const code = Number.parseInt(entity.slice(1), 10);
+      return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+    }
+    return NAMED_ENTITIES[entity.toLowerCase()] ?? match;
+  });
+}
+
+/**
+ * Strips HTML comments, doctypes, ignored head/style/script/title blocks, and
+ * allowlisted HTML tags (including truncated trailing markup) from a preview,
+ * keeping prose angle-bracket text like `<3` and `<a@example.test>` intact.
+ */
+export function stripHtmlMarkup(text: string): string {
+  if (!text.includes('<')) return text;
+  let hasMarkup = false;
+  let out = text.replace(HTML_COMMENT_RE, () => {
+    hasMarkup = true;
+    return ' ';
+  });
+  out = out.replace(HTML_DOCTYPE_RE, () => {
+    hasMarkup = true;
+    return ' ';
+  });
+  out = out.replace(HTML_IGNORED_BLOCK_RE, () => {
+    hasMarkup = true;
+    return ' ';
+  });
+  out = out.replace(HTML_TAG_RE, (_match, blockTag: string | undefined) => {
+    hasMarkup = true;
+    return blockTag ? ' ' : '';
+  });
+  if (!hasMarkup) return text;
+  return decodeHtmlEntities(out).replace(/\s+/g, ' ').trim();
+}
+
+/** A message preview ready to show: no leading padding, HTML markup, style sheet or emphasis markers. */
 export function cleanPreview(text: string | null | undefined): string {
-  return stripEmphasisMarkers(stripInvisibleLeading(stripLeadingCss(stripInvisibleLeading(text ?? ''))));
+  const withoutHtml = stripHtmlMarkup(stripInvisibleLeading(text ?? ''));
+  return stripEmphasisMarkers(stripInvisibleLeading(stripLeadingCss(stripInvisibleLeading(withoutHtml))));
 }

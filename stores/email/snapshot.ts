@@ -1,6 +1,6 @@
 import type { StoreApi } from "zustand";
 import type { Mailbox } from "@/lib/jmap/types";
-import { mailFolderRefFromPath, resolveFolderRef } from "@/lib/deep-links";
+import { isInLinkAccount, isLinkInLogin, linkStartFolder, mailLinkFromLocation, type MailDeepLink } from "@/lib/deep-links";
 import { sanitizeSortLevels } from "@/lib/message-list-order";
 import { withoutHiddenFolders } from "@/lib/team-mailboxes/hidden-folders";
 import { isAppLockOn } from "@/lib/app-lock/state";
@@ -38,11 +38,46 @@ function persistedAuthState(): { isAuthenticated?: unknown; activeAccountId?: un
   }
 }
 
+// The mail link the page was loaded on, read from the address once at module
+// load: the router may rewrite the address before the store needs it. It
+// stays until the page has applied or dropped it (settleStartMailLink).
+let startLink: MailDeepLink | null | undefined;
+
+function readStartLink(): MailDeepLink | null {
+  try {
+    return typeof window === 'undefined'
+      ? null
+      : mailLinkFromLocation(window.location.pathname, window.location.search);
+  } catch {
+    return null;
+  }
+}
+
+/** The mail link the page was loaded on, while the page has not applied it yet. */
+export function startMailLink(): MailDeepLink | null {
+  if (startLink === undefined) startLink = readStartLink();
+  return startLink;
+}
+
+/** The page has applied the link it was loaded on, or dropped it. */
+export function settleStartMailLink(): void {
+  startLink = null;
+}
+
+/**
+ * The folder to show first for the link the page was loaded on, or null.
+ * See `linkStartFolder`.
+ */
+export function startMailFolder(mailboxes: Mailbox[], activeLogin: string | null | undefined): string | null {
+  return linkStartFolder(startMailLink(), mailboxes, activeLogin);
+}
+
 /** Restores the snapshot into `store` and keeps it written from there on. Browser only. */
 export function bootEmailSnapshot(store: StoreApi<EmailStore>): void {
   // Restore at module load, before the first render reads the store - and only
   // when the last session ended authenticated, so a logged-out visitor never
   // sees cached mail, and for the account the snapshot was taken from.
+  startLink = readStartLink();
   try {
     const auth = persistedAuthState();
     const authed = auth?.isAuthenticated === true;
@@ -62,15 +97,23 @@ export function bootEmailSnapshot(store: StoreApi<EmailStore>): void {
         const snapMailboxes = withoutHiddenFolders(snap.mailboxes as Mailbox[]);
         // The snapshot holds the last plain folder open in any tab, which may
         // be Trash from a session that ended in a unified view. A folder link
-        // opens the folder it names; everything else starts in the account's
-        // own inbox. Rows cached for another folder are dropped, so the list
-        // never shows one folder's mail and then swaps to the linked one.
+        // opens the folder it names. A message or conversation link opens the
+        // snapshot's folder when it has rows and is in the link's account
+        // (reloading an open message, the folder it was opened from), else
+        // the inbox of the link's account. Everything else starts in the
+        // account's own inbox. Rows cached for another folder are dropped, so
+        // the list never shows one folder's mail and then swaps to the linked
+        // one.
         const ownInbox = snapMailboxes.find(m => m.role === 'inbox' && !m.isShared);
-        const folderRef = mailFolderRefFromPath(window.location.pathname);
-        const linked = folderRef ? resolveFolderRef(folderRef, snapMailboxes) : null;
-        const selectedMailbox = linked && snapMailboxes.some(m => m.id === linked)
-          ? linked
-          : ownInbox?.id ?? snapMailbox;
+        const link = startMailLink();
+        const savedFolder = snapMailboxes.find(m => m.id === snapMailbox);
+        const keepsSavedFolder = (link?.kind === 'message' || link?.kind === 'thread')
+          && isLinkInLogin(link, snap.account)
+          && !!savedFolder
+          && isInLinkAccount(savedFolder, link.ownerAccountId)
+          && Array.isArray(snap.emails) && snap.emails.length > 0;
+        const linked = keepsSavedFolder ? snapMailbox : linkStartFolder(link, snapMailboxes, snap.account);
+        const selectedMailbox = linked ?? ownInbox?.id ?? snapMailbox;
         store.setState({
           mailboxes: snapMailboxes,
           selectedMailbox,
