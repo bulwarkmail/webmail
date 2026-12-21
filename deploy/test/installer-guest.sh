@@ -44,6 +44,7 @@
 #   SSH_PORT      host port forwarded to the guest's SSH (default: random > 20000)
 #   DIRECT=1      run on this machine instead of a guest (CI runners without
 #                 KVM only; refuses to run outside GitHub Actions)
+#   DIRECT_FIREWALL=1  with DIRECT=1: let setup configure the runner's firewall too
 #   KEEP=1        leave the guest running after the run
 #   ARCH          amd64 or arm64 (default: this machine's). Another
 #                 architecture than this machine's is emulated, which takes
@@ -206,9 +207,9 @@ g 'sudo systemd-run --unit bw-fake-jmap --quiet python3 /tmp/bw/fake-jmap.py 127
    sudo systemd-run --unit bw-dist --quiet python3 -m http.server --bind 127.0.0.1 --directory /tmp/bw/dist 8081 >/dev/null && sleep 1'
 
 jmap="http://$guest_ip:8080"
-# On a CI runner the firewall stays as it is.
+# On a CI runner the firewall stays as it is, unless the leg asks for it.
 fw=""
-[ "${DIRECT:-}" = "1" ] && fw="--skip-firewall"
+[ "${DIRECT:-}" = "1" ] && [ "${DIRECT_FIREWALL:-}" != "1" ] && fw="--skip-firewall"
 installer() {
 	# The pipe path: curl | sh -s -- flags, no terminal.
 	g "curl -fsSL http://127.0.0.1:8081/install.sh | sudo BULWARK_DOWNLOAD_BASE=http://127.0.0.1:8081 sh -s -- $fw $*"

@@ -9,8 +9,9 @@ name: "CI: Installer"
 # Caddy serving a hostname, failed updates that do or don't change the
 # data, and a hoster's firewall in legacy iptables.
 #
-# The arm64 leg boots a guest when the runner has KVM; without it, it runs
-# the installer on the runner itself (Ubuntu 24.04).
+# The arm64 legs boot a guest when the runner has KVM; without it, they run
+# the installer on the runner itself (Ubuntu 24.04, nightly also 22.04 and
+# both with the firewall step).
 
 on:
   push:
@@ -72,7 +73,7 @@ jobs:
           retention-days: 1
 
   guest:
-    name: ${{ matrix.distro }} ${{ matrix.arch }} ${{ matrix.scenario }}
+    name: ${{ matrix.distro }} ${{ matrix.arch }} ${{ matrix.scenario }}${{ matrix.firewall && ' firewall' || '' }}
     needs: build
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
@@ -85,6 +86,8 @@ jobs:
           - { distro: ubuntu-22.04, arch: amd64, runner: ubuntu-latest, scenario: basic }
           - { distro: ubuntu-24.04, arch: amd64, runner: ubuntu-latest, scenario: basic }
           - { distro: ubuntu-24.04, arch: arm64, runner: ubuntu-24.04-arm, scenario: basic }
+          - { distro: ubuntu-24.04, arch: arm64, runner: ubuntu-24.04-arm, scenario: basic, nightly: true, firewall: true }
+          - { distro: ubuntu-22.04, arch: arm64, runner: ubuntu-22.04-arm, scenario: basic, nightly: true, firewall: true }
           - { distro: ubuntu-24.04, arch: amd64, runner: ubuntu-latest, scenario: adopt, nightly: true }
           - { distro: ubuntu-24.04, arch: amd64, runner: ubuntu-latest, scenario: caddy, nightly: true }
           - { distro: debian-12, arch: amd64, runner: ubuntu-latest, scenario: preflight, nightly: true }
@@ -145,6 +148,7 @@ jobs:
           BULWARK_BIN: out/bulwark-linux-${{ matrix.arch }}
           DISTRO: ${{ matrix.distro }}
           SCENARIO: ${{ matrix.scenario }}
+          DIRECT_FIREWALL: ${{ matrix.firewall && '1' || '' }}
         run: |
           chmod +x "$BULWARK_BIN"
           BULWARK_BIN="$PWD/$BULWARK_BIN" deploy/test/installer-guest.sh "$DISTRO" "$SCENARIO"
