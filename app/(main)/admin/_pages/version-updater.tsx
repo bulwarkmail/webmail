@@ -384,7 +384,7 @@ export function UpdaterStatusRows({ updater }: { updater: Updater }) {
               type="button" size="sm" variant="outline" className="gap-2" disabled={disabled}
               onClick={() => void ask('rollback', {
                 title: `Roll back to ${status.previous!.version}?`,
-                message: `Bulwark goes back to ${status.previous!.version}, with the data backup taken before the last update. Mail stays on the mail server.`,
+                message: `Bulwark goes back to ${status.previous!.version} and is not updated to ${status.current.version} again by itself. Settings and data stay as they are now; to also put back the backup from before the update, run bulwark rollback --restore-data on the host.`,
                 confirmText: 'Roll back',
                 variant: 'destructive',
               })}
