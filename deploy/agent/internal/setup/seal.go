@@ -317,6 +317,9 @@ func CheckSealed(root string) []string {
 		}
 		return nil
 	})
+	if m, _ := filepath.Glob(j("boot/vmlinuz-*-cloud-amd64")); len(m) > 0 {
+		add("the cloud kernel is left (%s); it has no e1000 for VirtualBox and VMware", filepath.Base(m[0]))
+	}
 	if v, _ := confValue(j("etc/ufw/ufw.conf"), "ENABLED"); v != "yes" {
 		add("ufw is not enabled for the first boot")
 	}

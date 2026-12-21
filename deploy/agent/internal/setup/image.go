@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/agent"
@@ -30,6 +32,10 @@ Debian cloud image, never on a machine in use.
                          cloud-init state, apt lists and logs, locks every
                          account, masks SSH and trims the free space
 `
+
+// SealedMark is what a successful `bulwark image seal --poweroff` writes
+// to the console last.
+const SealedMark = "bulwark image seal: sealed"
 
 // CloudInitDefaultUser makes admin cloud-init's default user.
 const CloudInitDefaultUser = `# Written by bulwark image prepare: the user a cloud's SSH keys go to is
@@ -93,9 +99,18 @@ func ImageMain(env Env, args []string) int {
 		}
 		var s sys
 		err = Seal(ctx, s, o.ok)
-		if err == nil && poweroff {
-			// The build's SSH session ends here; the build tool waits for the
-			// machine to stop.
+		if poweroff {
+			// The build's SSH session ends here and the build tool only waits
+			// for the machine to stop, so the verdict goes to the serial
+			// console, where build.sh looks for it.
+			verdict := SealedMark
+			if err != nil {
+				verdict = "bulwark image seal: FAILED: " + firstLine(err.Error())
+			}
+			if c, cerr := os.OpenFile("/dev/console", os.O_WRONLY|syscall.O_NOCTTY, 0); cerr == nil {
+				fmt.Fprintf(c, "\n%s\n", verdict)
+				c.Close()
+			}
 			s.systemctl(ctx, "poweroff", "--no-block")
 		}
 	default:
@@ -138,6 +153,11 @@ func prepareImage(ctx context.Context, env Env, o *out, version string) error {
 		}
 		o.ok("installed %s", strings.Join(missing, " "))
 	}
+	if runtime.GOARCH == "amd64" {
+		if err := genericKernel(ctx, r); err != nil {
+			return err
+		}
+	}
 	// Caddy's package starts it with its example site on port 80; setup
 	// starts it again on the first boot with Bulwark's Caddyfile.
 	r.sys.systemctl(ctx, "disable", "--now", "caddy")
@@ -178,6 +198,42 @@ func prepareImage(ctx context.Context, env Env, o *out, version string) error {
 		return err
 	}
 	o.ok("webmail %s is in the image as %s (build provenance verified)", b.Version, b.Ref())
+	return nil
+}
+
+// genericKernel gives the amd64 image Debian's generic kernel instead of
+// the cloud one, which lacks e1000 and other drivers VirtualBox and VMware
+// use. The cloud kernel goes at once, also while it runs (debconf is told
+// not to abort that); the build reboots into the generic one before the
+// seal.
+func genericKernel(ctx context.Context, r *run) error {
+	if !r.sys.dpkgInstalled(ctx, "linux-image-amd64") {
+		if err := r.sys.apt(ctx, "install", "--no-install-recommends", "linux-image-amd64"); err != nil {
+			return fail("install the generic kernel", err, "")
+		}
+	}
+	out, _ := r.sys.Run(ctx, "dpkg-query", "-W", "-f", "${Package} ${Status}\n", "linux-image-*cloud*")
+	var cloud []string
+	for _, l := range strings.Split(out, "\n") {
+		if f := strings.Fields(l); len(f) > 1 && strings.HasSuffix(l, " installed") {
+			cloud = append(cloud, f[0])
+		}
+	}
+	if len(cloud) > 0 {
+		if _, err := r.sys.run(ctx, strings.NewReader("linux-base linux-base/removing-running-kernel boolean false\n"), nil, "debconf-set-selections"); err != nil {
+			return fail("remove the cloud kernel", err, "")
+		}
+		if err := r.sys.apt(ctx, append([]string{"purge"}, cloud...)...); err != nil {
+			return fail("remove the cloud kernel", err, "")
+		}
+		r.o.ok("replaced the cloud kernel (%s) with Debian's generic kernel", strings.Join(cloud, " "))
+	}
+	running, _ := r.sys.Run(ctx, "uname", "-r")
+	if strings.Contains(running, "-cloud-") {
+		r.o.note("still running the cloud kernel; the generic kernel starts after a reboot")
+	} else {
+		r.o.ok("runs Debian's generic kernel %s", strings.TrimSpace(running))
+	}
 	return nil
 }
 

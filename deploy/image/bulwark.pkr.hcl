@@ -164,4 +164,21 @@ build {
       "sudo /usr/local/bin/bulwark image prepare --version ${var.version}",
     ]
   }
+
+  # On amd64 prepare swaps the cloud kernel for Debian's generic one (the
+  # cloud kernel has no e1000 for VirtualBox and VMware); the build boots it
+  # once, and prepare checks again on it.
+  provisioner "shell" {
+    inline            = ["sudo systemctl reboot"]
+    expect_disconnect = true
+    skip_clean        = true
+  }
+
+  provisioner "shell" {
+    pause_before = "15s"
+    inline = [
+      "uname -r",
+      "sudo /usr/local/bin/bulwark image prepare --version ${var.version}",
+    ]
+  }
 }

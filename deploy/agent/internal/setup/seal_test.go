@@ -37,7 +37,8 @@ func builtTree(t *testing.T) string {
 		"etc/systemd/system/multi-user.target.wants/ssh.service": "",
 		"etc/systemd/system/sockets.target.wants/ssh.socket":     "",
 		"etc/systemd/system/multi-user.target.wants/bulwark-firstboot.service": "",
-		"tmp/packer-shell": "x",
+		"tmp/packer-shell":                        "x",
+		"boot/vmlinuz-6.12.122+deb13-cloud-amd64": "x",
 	})
 	return root
 }
@@ -49,7 +50,7 @@ func TestSealChecklist(t *testing.T) {
 		"SSH host keys", "/etc/machine-id is not empty", "var/lib/dbus/machine-id", "engine-id", "root has a usable password",
 		"nobody has a usable password", "user packer", "90-cloud-init-users", "50-cloud-init.yaml", "var/lib/cloud/instance",
 		"root/.ssh", "ssh.service is not masked", "ssh.service is enabled", "ssh.socket is enabled", "apt lists",
-		"the journal", "dpkg.log is not empty", "ufw is not enabled", "/etc/bulwark/setup.json", "DHCP fallback",
+		"the journal", "dpkg.log is not empty", "ufw is not enabled", "/etc/bulwark/setup.json", "DHCP fallback", "the cloud kernel is left",
 	} {
 		if !strings.Contains(before, want) {
 			t.Errorf("the checklist misses %q:\n%s", want, before)
@@ -58,7 +59,9 @@ func TestSealChecklist(t *testing.T) {
 	if err := sealFiles(root); err != nil {
 		t.Fatal(err)
 	}
-	// Removing users takes userdel; everything else is file work.
+	// Removing users and kernels takes userdel and apt; everything else is
+	// file work.
+	os.Remove(filepath.Join(root, "boot/vmlinuz-6.12.122+deb13-cloud-amd64"))
 	after := CheckSealed(root)
 	if len(after) != 1 || !strings.Contains(after[0], "user packer") {
 		t.Fatalf("after the seal:\n%s", strings.Join(after, "\n"))

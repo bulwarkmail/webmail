@@ -99,6 +99,12 @@ start=$(date +%s)
 	tail -60 "$build/out-console.log" >&2 2>/dev/null || true
 	exit 1
 }
+# The seal powers the machine off whether it worked or not; its verdict is
+# on the serial console.
+grep -aq "bulwark image seal: sealed" "$build/out-console.log" || {
+	grep -a "bulwark image seal" "$build/out-console.log" >&2 || echo "build.sh: the seal left no verdict on the console" >&2
+	exit 1
+}
 log "built in $(($(date +%s) - start)) s"
 
 # --- outputs ------------------------------------------------------------

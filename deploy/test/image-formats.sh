@@ -107,6 +107,11 @@ boot() {
 		if grep -aq "Hostname for the webmail" "$run/console.log" 2>/dev/null; then
 			kill "$(cat "$run/qemu.pid")"
 			sleep 1
+			# No driver for the network adapter shows as a network that never
+			# comes up.
+			if grep -aq "Failed to start.*systemd-networkd-w" "$run/console.log"; then
+				die "$label: the network did not come up (no driver for the adapter?)"
+			fi
 			ok "$label boots to the first boot's question in $(($(date +%s) - start)) s"
 			return 0
 		fi
