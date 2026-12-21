@@ -1,0 +1,141 @@
+name: "Release: Host agent"
+
+# The bulwark binary (host agent, CLI and installer) for a published
+# release: bulwark-linux-amd64 and bulwark-linux-arm64, each with its build
+# provenance bundle <asset>.sigstore.json, SHA256SUMS and install.sh. The
+# agent's self-update downloads these and checks the bundle against this
+# workflow file on refs/tags/<version> (deploy/agent/internal/agent/
+# selfupdate.go); install.sh checks SHA256SUMS.
+#
+# A manual run must be dispatched on a release tag: it rebuilds and replaces
+# that release's assets.
+#
+# The binaries build without the Actions cache: any job on main can write
+# that cache, and these binaries are published.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build (${{ matrix.arch }})
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: true
+      matrix:
+        arch: [amd64, arm64]
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: deploy/agent/go.mod
+          cache: false
+
+      # The tag is the version (1.24.0); the agent downloads
+      # releases/download/<version>/ and verifies refs/tags/<version>.
+      - name: Version
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "::error::$TAG is not a release tag like 1.24.0"
+            exit 1
+          fi
+          if [ "$(tr -d '[:space:]' < VERSION)" != "$TAG" ]; then
+            echo "::warning::VERSION says $(cat VERSION), the tag is $TAG; the binary installs webmail $TAG"
+          fi
+          echo "version=$TAG" >> "$GITHUB_OUTPUT"
+
+      # Reproducible: no paths, no build id, the version from the tag, a
+      # static binary.
+      - name: Build
+        working-directory: deploy/agent
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: ${{ matrix.arch }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          go build -trimpath -ldflags "-s -w -buildid= -X main.version=$VERSION" -o "$GITHUB_WORKSPACE/out/bulwark-linux-$GOARCH" ./cmd/bulwark
+          sha256sum "$GITHUB_WORKSPACE/out/bulwark-linux-$GOARCH"
+
+      - name: Attest build provenance
+        id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: out/bulwark-linux-${{ matrix.arch }}
+          create-storage-record: false
+
+      - name: Keep the bundle next to the binary
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+          ARCH: ${{ matrix.arch }}
+        run: cp "$BUNDLE" "out/bulwark-linux-$ARCH.sigstore.json"
+
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bulwark-linux-${{ matrix.arch }}
+          path: out/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: assets
+          pattern: bulwark-linux-*
+          merge-multiple: true
+
+      - name: Checksums
+        run: |
+          cp deploy/install.sh assets/install.sh
+          cd assets
+          # Later jobs add the VM images here, to the same SHA256SUMS,
+          # before the upload below.
+          sha256sum bulwark-linux-amd64 bulwark-linux-arm64 install.sh > SHA256SUMS
+          cat SHA256SUMS
+          ls -l
+
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            assets/bulwark-linux-amd64 assets/bulwark-linux-amd64.sigstore.json \
+            assets/bulwark-linux-arm64 assets/bulwark-linux-arm64.sigstore.json \
+            assets/install.sh assets/SHA256SUMS
