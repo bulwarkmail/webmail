@@ -20,6 +20,11 @@
 #                      storage with the "snippets" content type)
 #   --ssh-key FILE     public key for the user admin (cloud-init); SSH stays
 #                      off without one
+#   --ip ADDRESS       static address with prefix length, like 192.0.2.10/24
+#                      (cloud-init; default: DHCP)
+#   --gateway ADDRESS  the gateway, needed with --ip
+#   --dns ADDRESSES    DNS servers for --ip, separated by spaces (default:
+#                      the node's)
 #   --memory MB        default 2048
 #   --cores N          default 2
 #   --disk-size SIZE   default 20G
@@ -33,7 +38,7 @@
 bulwark_proxmox() {
 	set -euo pipefail
 	local base_default="https://github.com/bulwarkmail/webmail/releases"
-	local vmid="" storage="" bridge="" name="" hostname="" jmap_url="" ssh_key=""
+	local vmid="" storage="" bridge="" name="" hostname="" jmap_url="" ssh_key="" ip="" gateway="" dns=""
 	local memory=2048 cores=2 disk_size=20G version="" start=1 yes=0
 	local created=0 work="" snippet="" arch="" pve_major=0 pve_minor=0
 
@@ -84,6 +89,10 @@ machine image.
   --jmap-url URL     your mail server's JMAP URL (cloud-init; needs a storage
                      with the content type "snippets")
   --ssh-key FILE     public key for the user admin (cloud-init)
+  --ip ADDRESS       static address with prefix length, like 192.0.2.10/24
+                     (cloud-init; default: DHCP)
+  --gateway ADDRESS  the gateway, needed with --ip
+  --dns ADDRESSES    DNS servers for --ip, separated by spaces (default: the node's)
   --memory MB        default 2048
   --cores N          default 2
   --disk-size SIZE   default 20G
@@ -93,7 +102,7 @@ machine image.
 EOF
 			exit 0
 			;;
-		--vmid | --storage | --bridge | --name | --hostname | --jmap-url | --ssh-key | --memory | --cores | --disk-size | --version)
+		--vmid | --storage | --bridge | --name | --hostname | --jmap-url | --ssh-key | --ip | --gateway | --dns | --memory | --cores | --disk-size | --version)
 			[ $# -ge 2 ] || die "$flag needs a value"
 			value=$2
 			shift
@@ -105,6 +114,9 @@ EOF
 			--hostname) hostname=$value ;;
 			--jmap-url) jmap_url=$value ;;
 			--ssh-key) ssh_key=$value ;;
+			--ip) ip=$value ;;
+			--gateway) gateway=$value ;;
+			--dns) dns=$value ;;
 			--memory) memory=$value ;;
 			--cores) cores=$value ;;
 			--disk-size) disk_size=$value ;;
@@ -211,20 +223,38 @@ EOF
 		[[ "$key_line" =~ ^(ssh-(ed25519|rsa)|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh.com|sk-ecdsa-sha2-nistp256@openssh.com)\ [A-Za-z0-9+/=]+(\ .*)?$ ]] ||
 			die "\"$ssh_key\" is not an SSH public key or a file with one" "Give the .pub file, like --ssh-key ~/.ssh/id_ed25519.pub"
 	fi
+	local v4='((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])'
+	if [ -n "$ip" ]; then
+		[[ "$ip" =~ ^$v4/([1-9]|[12][0-9]|3[0-2])$ ]] || die "--ip is an IPv4 address with its prefix length, like 192.0.2.10/24"
+		[ -n "$gateway" ] || die "--ip needs --gateway" "Like --ip 192.0.2.10/24 --gateway 192.0.2.1"
+		[[ "$gateway" =~ ^$v4$ ]] || die "--gateway is an IPv4 address, like 192.0.2.1"
+		if [ -n "$dns" ] && ! [[ "$dns" =~ ^$v4(\ $v4)*$ ]]; then die "--dns is one or more IPv4 addresses separated by spaces, like \"192.0.2.53 192.0.2.54\""; fi
+	elif [ -n "$gateway$dns" ]; then
+		die "--gateway and --dns only go with --ip"
+	fi
 	if ! [[ "$memory" =~ ^[0-9]+$ ]] || [ "$memory" -lt 1024 ]; then die "--memory is megabytes, at least 1024"; fi
 	if ! [[ "$cores" =~ ^[1-9][0-9]*$ ]]; then die "--cores is a number"; fi
 	if ! [[ "$disk_size" =~ ^[0-9]+G$ ]] || [ "${disk_size%G}" -lt 10 ]; then die "--disk-size is like 20G, at least 10G"; fi
 	[ -n "$name" ] || name=${hostname:-bulwark}
 	[[ "$name" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] || die "\"$name\" is not a VM name (letters, digits, dots and dashes)"
 
-	# A snippet storage carries the JMAP URL to cloud-init.
-	local snippet_storage=""
-	if [ -n "$jmap_url" ]; then
+	# A snippet storage carries the JMAP URL to cloud-init, and the hostname
+	# when the VM has another name: cloud-init's own hostname is the VM's name.
+	local snippet_storage="" ci_hostname=""
+	if [ -n "$hostname" ] && [ "$name" != "$hostname" ]; then ci_hostname=$hostname; fi
+	if [ -n "$jmap_url$ci_hostname" ]; then
 		snippet_storage=$(pvesm status --content snippets 2>/dev/null | awk 'NR > 1 && $3 == "active" { print $1; exit }')
 		if [ -z "$snippet_storage" ]; then
-			say "Note: no storage takes snippets, so the JMAP URL can't go through cloud-init; the VM's console asks for it."
+			if [ -n "$jmap_url" ]; then
+				say "Note: no storage takes snippets, so the JMAP URL can't go through cloud-init; the VM's console asks for it."
+			fi
+			if [ -n "$ci_hostname" ]; then
+				say "Note: no storage takes snippets, so the hostname can't go through cloud-init next to another VM name; the VM's console asks for it."
+				say "      (Without --name the VM is named after the hostname, which passes it.)"
+			fi
 			say "      (Datacenter > Storage > local > Content: add Snippets, to pass it next time.)"
 			jmap_url=""
+			ci_hostname=""
 		fi
 	fi
 
@@ -300,15 +330,22 @@ EOF
 	"${resize[@]}" "$vmid" scsi0 "$disk_size" >/dev/null ||
 		die "growing the disk to $disk_size failed" "VM $vmid is removed again; check the storage's free space."
 
-	if [ -n "$hostname$jmap_url$key_line" ]; then
-		qm set "$vmid" --ide2 "$storage:cloudinit" --ipconfig0 ip=dhcp,ip6=auto --ciuser admin >/dev/null ||
+	if [ -n "$hostname$jmap_url$key_line$ip" ]; then
+		local ipconfig="ip=dhcp,ip6=auto"
+		[ -z "$ip" ] || ipconfig="ip=$ip,gw=$gateway"
+		qm set "$vmid" --ide2 "$storage:cloudinit" --ipconfig0 "$ipconfig" --ciuser admin >/dev/null ||
 			die "adding the cloud-init drive failed"
+		if [ -n "$dns" ]; then
+			qm set "$vmid" --nameserver "$dns" >/dev/null || die "setting the DNS servers failed"
+		fi
 		if [ -n "$key_line" ]; then
 			printf '%s\n' "$key_line" >"$work/key.pub"
 			qm set "$vmid" --sshkeys "$work/key.pub" >/dev/null || die "setting the SSH key failed"
 		fi
-		if [ -n "$jmap_url" ]; then
-			local spath
+		if [ -n "$jmap_url$ci_hostname" ]; then
+			local spath answers=""
+			[ -z "$jmap_url" ] || answers="\"jmapUrl\": \"$jmap_url\""
+			[ -z "$ci_hostname" ] || answers="${answers:+$answers, }\"hostname\": \"$ci_hostname\""
 			spath=$(pvesm path "$snippet_storage:snippets/bulwark-$vmid.yaml")
 			mkdir -p "$(dirname "$spath")"
 			snippet=$spath
@@ -319,10 +356,10 @@ write_files:
   - path: /etc/bulwark/firstboot.json
     permissions: "0644"
     content: |
-      {"jmapUrl": "$jmap_url"}
+      {$answers}
 EOF
 			qm set "$vmid" --cicustom "vendor=$snippet_storage:snippets/bulwark-$vmid.yaml" >/dev/null ||
-				die "passing the JMAP URL to cloud-init failed"
+				die "passing the answers to cloud-init failed"
 		fi
 	fi
 

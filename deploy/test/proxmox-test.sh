@@ -224,6 +224,21 @@ expect_err nosnip "no storage takes snippets"
 grep -q -- "--cicustom" "$t/nosnip.log" && die "cicustom without a snippet storage"
 ok "without a snippet storage the JMAP URL is left to the console"
 
+# --- a static address, and a VM name that is not the hostname -------------------
+run static 9 -- "${flags[@]}" --name webmail-vm --ip 192.0.2.10/24 --gateway 192.0.2.1 --dns "192.0.2.53 192.0.2.54" --no-start
+expect_status static 0
+grep -qx "qm set 123 --ide2 local-lvm:cloudinit --ipconfig0 ip=192.0.2.10/24,gw=192.0.2.1 --ciuser admin" "$t/static.log" || die "the static address did not reach cloud-init"
+grep -qx "qm set 123 --nameserver 192.0.2.53 192.0.2.54" "$t/static.log" || die "the DNS servers did not reach cloud-init"
+grep -q '{"jmapUrl": "https://jmap.example.com", "hostname": "mail.example.com"}' "$t/snippets/bulwark-123.yaml" || die "the snippet lacks the hostname of a VM with another name"
+rm -f "$t/snippets/bulwark-123.yaml"
+ok "a static address and DNS go to cloud-init; the hostname goes into the snippet when the VM has another name"
+
+run nogw 9 -- --yes --vmid 125 --ip 192.0.2.10/24
+expect_status nogw 1
+expect_err nogw "ip needs --gateway"
+grep -q "^qm " "$t/nogw.log" && die "--ip without --gateway created something"
+ok "--ip without --gateway is refused"
+
 run download 8 BULWARK_DOWNLOAD_BASE="file://$t/nothing" -- "${flags[@]}"
 expect_status download 1
 expect_err download "could not download"
