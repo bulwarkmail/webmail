@@ -805,7 +805,19 @@ func (r *run) writeEnv() error {
 	modeChanged := r.prevInstall != nil && r.prevInstall.Proxy != r.in.Proxy
 	if fresh || modeChanged {
 		cur, _ := EnvValue(vars, "TRUSTED_PROXY_DEPTH")
-		vars = SetEnv(vars, "TRUSTED_PROXY_DEPTH", ProxyDepth(r.in.Proxy, cur, fresh && r.adopt != nil))
+		adopted := fresh && r.adopt != nil
+		if adopted {
+			r.rec.LocalProxyDepth = ProxyDepth(layout.ProxyLocal, cur, true)
+		} else if modeChanged && r.prevInstall.Proxy == layout.ProxyLocal {
+			if n, err := strconv.Atoi(strings.TrimSpace(cur)); err == nil && n >= 1 {
+				r.rec.LocalProxyDepth = strconv.Itoa(n)
+			}
+		}
+		depth := ProxyDepth(r.in.Proxy, cur, adopted)
+		if r.in.Proxy == layout.ProxyLocal && !adopted && r.rec.LocalProxyDepth != "" {
+			depth = r.rec.LocalProxyDepth
+		}
+		vars = SetEnv(vars, "TRUSTED_PROXY_DEPTH", depth)
 	}
 	vars = SetEnv(vars, "BULWARK_UPDATER_DIR", layout.UpdaterDirInContainer)
 	if _, has := EnvValue(vars, "JMAP_SERVER_URL"); has && r.opts.Set["--jmap-url"] {

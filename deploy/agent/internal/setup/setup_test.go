@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -587,5 +588,44 @@ func TestProxyDepth(t *testing.T) {
 		if got := ProxyDepth(c.mode, c.cur, c.adopted); got != c.want {
 			t.Errorf("%+v: got %s", c, got)
 		}
+	}
+}
+
+// A Compose install taken over behind its own proxy keeps its proxy depth
+// when it moves to --caddy and back to --no-caddy (#2262).
+func TestProxyDepthSurvivesCaddyRoundTrip(t *testing.T) {
+	root := t.TempDir()
+	p := layout.Paths{Root: root}
+	if err := os.MkdirAll(filepath.Join(root, "etc/bulwark"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	in := func(mode string) *layout.Install {
+		return &layout.Install{Hostname: "mail.example.com", Proxy: mode, EnvFile: "/etc/bulwark/webmail.env"}
+	}
+	var rec SetupRecord
+	step := func(prev *layout.Install, mode string, adopt *Adoption) string {
+		t.Helper()
+		r := &run{o: &out{w: io.Discard}, p: p, prevInstall: prev, in: in(mode), adopt: adopt, rec: rec}
+		if err := r.writeEnv(); err != nil {
+			t.Fatal(err)
+		}
+		rec = r.rec
+		b, err := os.ReadFile(filepath.Join(root, "etc/bulwark/webmail.env"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, _ := EnvValue(ParseEnvFile(b), "TRUSTED_PROXY_DEPTH")
+		return v
+	}
+	// CDN and nginx in front of the old container; Caddy comes in between.
+	adopt := &Adoption{Container: "webmail", Env: []EnvVar{{"TRUSTED_PROXY_DEPTH", "2"}}}
+	if got := step(nil, layout.ProxyLocal, adopt); got != "3" {
+		t.Fatalf("after the takeover: %s, want 3", got)
+	}
+	if got := step(in(layout.ProxyLocal), layout.ProxyCaddy, nil); got != "1" {
+		t.Fatalf("with --caddy: %s, want 1", got)
+	}
+	if got := step(in(layout.ProxyCaddy), layout.ProxyLocal, nil); got != "3" {
+		t.Fatalf("back to --no-caddy: %s, want 3", got)
 	}
 }

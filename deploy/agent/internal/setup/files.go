@@ -223,6 +223,10 @@ type SetupRecord struct {
 	Adopted *AdoptedRecord `json:"adopted,omitempty"`
 	// Packages lists the apt packages setup installed.
 	Packages []string `json:"packages,omitempty"`
+	// LocalProxyDepth is TRUSTED_PROXY_DEPTH behind the admin's own proxy
+	// (--no-caddy): set at a takeover and when the install moves to
+	// --caddy, and used again when it moves back.
+	LocalProxyDepth string `json:"localProxyDepth,omitempty"`
 }
 
 // AdoptedRecord names the compose install setup took over.
