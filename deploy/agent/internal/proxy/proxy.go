@@ -29,12 +29,17 @@ import (
 // serves the hostname with automatic HTTPS. With "local" it serves plain
 // HTTP on 127.0.0.1:3000 only, for a machine behind its own proxy. Both have
 // the loopback listener on :3000, which the agent uses to check a switch.
-func MainCaddyfile(in *layout.Install, upstreamPath string) string {
+// email, when set, is the ACME account's contact address (proxy "caddy"
+// only); it must pass ValidEmail.
+func MainCaddyfile(in *layout.Install, upstreamPath, email string) string {
 	var b strings.Builder
-	b.WriteString("# Written by bulwark setup. The Bulwark agent rewrites the imported\n")
+	b.WriteString(CaddyfileHeader + " The Bulwark agent rewrites the imported\n")
 	b.WriteString("# upstream file whenever it switches containers.\n")
 	if in.Proxy == layout.ProxyLocal {
 		b.WriteString("{\n\tauto_https off\n\tservers {\n\t\ttrusted_proxies static 127.0.0.1/32 ::1/128\n\t}\n}\n\n")
+	}
+	if in.Proxy == layout.ProxyCaddy && email != "" && ValidEmail(email) {
+		fmt.Fprintf(&b, "{\n\temail %s\n}\n\n", email)
 	}
 	if in.Proxy == layout.ProxyCaddy {
 		fmt.Fprintf(&b, "%s {\n\timport %s\n}\n\n", in.Hostname, upstreamPath)
@@ -42,6 +47,16 @@ func MainCaddyfile(in *layout.Install, upstreamPath string) string {
 	fmt.Fprintf(&b, "http://:%d {\n\tbind 127.0.0.1 [::1]\n\timport %s\n}\n", layout.ProxyCheckPort, upstreamPath)
 	return b.String()
 }
+
+// CaddyfileHeader starts every Caddyfile setup writes; setup recognises its
+// own file by it.
+const CaddyfileHeader = "# Written by bulwark setup."
+
+var emailRe = regexp.MustCompile(`^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,63}$`)
+
+// ValidEmail reports whether s is an address Caddy can take as the ACME
+// contact. Nothing outside a plain address gets into the Caddyfile.
+func ValidEmail(s string) bool { return emailRe.MatchString(s) }
 
 var buildRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
@@ -151,8 +166,23 @@ func (c *Caddy) Check(ctx context.Context, buildID string) error {
 	deadline := time.Now().Add(15 * time.Second)
 	var last error
 	for time.Now().Before(deadline) {
+		if buildID == "" {
+			// The new container gave no build id (up to 1.24.0 the setup
+			// wizard's gate answers 503 on /api/version until it ran): a
+			// ready answer through the proxy has to do.
+			if Ready(ctx, c.HTTP, layout.ProxyCheckPort) {
+				return nil
+			}
+			last = errors.New("the proxy does not answer /api/ready with 200")
+			select {
+			case <-ctx.Done():
+				return codes.Wrap(codes.ProxyFailed, ctx.Err())
+			case <-time.After(500 * time.Millisecond):
+			}
+			continue
+		}
 		got, err := BuildID(ctx, c.HTTP, url)
-		if err == nil && (buildID == "" || got == buildID) {
+		if err == nil && got == buildID {
 			return nil
 		}
 		if err == nil {

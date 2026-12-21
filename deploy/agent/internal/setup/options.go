@@ -1,0 +1,327 @@
+package setup
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"io"
+	"net/url"
+	"strings"
+
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/proxy"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/semver"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/settings"
+)
+
+// UsageError is a mistake on the command line (exit status 2).
+type UsageError struct{ Msg string }
+
+func (u UsageError) Error() string { return u.Msg }
+
+// Options are setup's flags.
+type Options struct {
+	Hostname     string
+	JMAPURL      string
+	NoCaddy      bool
+	Yes          bool
+	Email        string
+	Channel      string
+	SkipDNS      bool
+	SkipFirewall bool
+	JSON         bool
+	Version      string
+	// Set records which flags were given.
+	Set map[string]bool
+}
+
+const SetupUsage = `Usage: bulwark setup [flags]
+
+Installs Bulwark Webmail on this machine, or repairs and upgrades an
+install. Asks for the hostname and the JMAP server; the flags answer for
+unattended runs.
+
+  --hostname NAME     the name the webmail is served on (mail.example.com)
+  --jmap-url URL      your mail server's JMAP URL (https://mail.example.com)
+  --no-caddy          this machine is behind your own proxy: the webmail
+                      answers on http://127.0.0.1:3000, no certificates,
+                      no public ports
+  --email ADDRESS     contact address for Let's Encrypt (optional)
+  --channel CHANNEL   update channel: stable (default), beta or off
+  --version X         install webmail X instead of this installer's version
+  --skip-dns-check    don't check that the hostname points at this machine
+  --skip-firewall     leave the firewall alone
+  --yes               don't ask before taking over an existing install
+  --json              print the result as JSON
+`
+
+const UninstallUsage = `Usage: bulwark uninstall [--purge-data] [--yes] [--json]
+
+Removes the agent, its units, the webmail containers, the Caddy
+configuration and the firewall rules setup added. Docker, Caddy and the
+data volumes stay. --purge-data removes the data volumes, the backups and
+/etc/bulwark too.
+`
+
+// ParseSetup parses setup's arguments.
+func ParseSetup(args []string) (Options, error) {
+	o := Options{Set: map[string]bool{}}
+	withValue := map[string]*string{
+		"--hostname": &o.Hostname, "--jmap-url": &o.JMAPURL, "--email": &o.Email,
+		"--channel": &o.Channel, "--version": &o.Version,
+	}
+	bools := map[string]*bool{
+		"--no-caddy": &o.NoCaddy, "--yes": &o.Yes, "-y": &o.Yes, "--skip-dns-check": &o.SkipDNS,
+		"--skip-firewall": &o.SkipFirewall, "--json": &o.JSON,
+	}
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "-h" || a == "--help" {
+			return o, UsageError{SetupUsage}
+		}
+		name, val, has := strings.Cut(a, "=")
+		if p, ok := withValue[name]; ok {
+			if !has {
+				if i+1 >= len(args) || strings.HasPrefix(args[i+1], "--") {
+					return o, UsageError{name + " needs a value"}
+				}
+				i++
+				val = args[i]
+			}
+			*p = strings.TrimSpace(val)
+			o.Set[name] = true
+			continue
+		}
+		if p, ok := bools[name]; ok && !has {
+			*p = true
+			if name == "-y" {
+				name = "--yes"
+			}
+			o.Set[name] = true
+			continue
+		}
+		return o, UsageError{fmt.Sprintf("setup does not take %q; run `bulwark setup --help`", a)}
+	}
+	if o.Set["--hostname"] {
+		o.Hostname = strings.TrimSuffix(strings.ToLower(o.Hostname), ".")
+		if err := CheckHostname(o.Hostname); err != nil {
+			return o, UsageError{err.Error()}
+		}
+	}
+	if o.Set["--jmap-url"] {
+		u, err := NormalizeJMAPURL(o.JMAPURL)
+		if err != nil {
+			return o, UsageError{err.Error()}
+		}
+		o.JMAPURL = u
+	}
+	if o.Set["--email"] && !proxy.ValidEmail(o.Email) {
+		return o, UsageError{fmt.Sprintf("--email %q is not an email address", o.Email)}
+	}
+	if o.Set["--channel"] {
+		switch o.Channel {
+		case settings.ChannelStable, settings.ChannelBeta, settings.ChannelOff:
+		default:
+			return o, UsageError{"--channel is stable, beta or off"}
+		}
+	}
+	if o.Set["--version"] && !semver.Valid(o.Version) {
+		return o, UsageError{fmt.Sprintf("--version %q is not a release version like 1.24.0", o.Version)}
+	}
+	return o, nil
+}
+
+// UninstallOptions are uninstall's flags.
+type UninstallOptions struct {
+	Purge bool
+	Yes   bool
+	JSON  bool
+}
+
+// ParseUninstall parses uninstall's arguments.
+func ParseUninstall(args []string) (UninstallOptions, error) {
+	var o UninstallOptions
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "-h" || a == "--help":
+			return o, UsageError{UninstallUsage}
+		case a == "--purge-data":
+			o.Purge = true
+		case a == "--yes" || a == "-y":
+			o.Yes = true
+		case a == "--json":
+			o.JSON = true
+		default:
+			return o, UsageError{fmt.Sprintf("uninstall does not take %q; run `bulwark uninstall --help`", a)}
+		}
+	}
+	return o, nil
+}
+
+// CheckHostname explains what is wrong with a hostname.
+func CheckHostname(h string) error {
+	switch {
+	case h == "":
+		return errors.New("the hostname is empty")
+	case strings.Contains(h, "://") || strings.Contains(h, "/"):
+		return fmt.Errorf("%q is a URL; give the hostname alone, like mail.example.com", h)
+	case !layout.ValidHostname(h):
+		return fmt.Errorf("%q is not a hostname like mail.example.com", h)
+	case !strings.Contains(h, "."):
+		return fmt.Errorf("%q needs a domain, like mail.example.com", h)
+	}
+	return nil
+}
+
+// NormalizeJMAPURL checks a JMAP server URL and drops a trailing slash
+// and a pasted /.well-known/jmap.
+func NormalizeJMAPURL(s string) (string, error) {
+	s = strings.TrimSpace(s)
+	if s != "" && !strings.Contains(s, "://") {
+		s = "https://" + s
+	}
+	u, err := url.Parse(s)
+	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return "", fmt.Errorf("%q is not a JMAP server URL like https://mail.example.com", s)
+	}
+	u.Path = strings.TrimSuffix(strings.TrimSuffix(u.Path, "/"), "/.well-known/jmap")
+	u.Path = strings.TrimSuffix(u.Path, "/")
+	u.RawPath = ""
+	return u.String(), nil
+}
+
+// Asker asks the admin a question on a terminal.
+type Asker interface {
+	Ask(question, def string) (string, error)
+}
+
+// LineAsker reads answers line by line (from the terminal, /dev/tty when
+// stdin is the pipe of `curl | sh`).
+type LineAsker struct {
+	In  *bufio.Reader
+	Out io.Writer
+}
+
+func (l *LineAsker) Ask(question, def string) (string, error) {
+	if def != "" {
+		fmt.Fprintf(l.Out, "%s [%s]: ", question, def)
+	} else {
+		fmt.Fprintf(l.Out, "%s: ", question)
+	}
+	line, err := l.In.ReadString('\n')
+	if err != nil && (line == "" || !errors.Is(err, io.EOF)) {
+		return "", fmt.Errorf("no answer: %w", err)
+	}
+	line = strings.TrimSpace(line)
+	if line == "" {
+		return def, nil
+	}
+	return line, nil
+}
+
+// Answers are what setup needs to know, from flags, a previous run or the
+// admin.
+type Answers struct {
+	Hostname string
+	JMAPURL  string
+	NoCaddy  bool
+}
+
+// Need says which answers setup still needs: hostname unless the proxy
+// is local, the JMAP URL unless an adopted install brings its own.
+type Need struct {
+	Hostname bool
+	JMAPURL  bool
+}
+
+// Resolve fills in the missing answers, asking when it can. prev holds a
+// previous run's answers (or what an adopted install brings). With no
+// asker and something missing it fails and names the flags to pass.
+func Resolve(o Options, prev Answers, need Need, ask Asker) (Answers, error) {
+	a := Answers{Hostname: prev.Hostname, JMAPURL: prev.JMAPURL, NoCaddy: prev.NoCaddy}
+	if o.Set["--no-caddy"] {
+		a.NoCaddy = true
+	}
+	if o.Set["--hostname"] {
+		a.Hostname = o.Hostname
+	}
+	if o.Set["--jmap-url"] {
+		a.JMAPURL = o.JMAPURL
+	}
+	var missing []string
+	if need.Hostname && a.Hostname == "" && !a.NoCaddy {
+		missing = append(missing, "--hostname")
+	}
+	if need.JMAPURL && a.JMAPURL == "" {
+		missing = append(missing, "--jmap-url")
+	}
+	if len(missing) == 0 {
+		return a, nil
+	}
+	if ask == nil {
+		return a, UsageError{fmt.Sprintf("no terminal to ask on; pass %s (missing: %s)",
+			strings.Join(needFlags(need, a.NoCaddy), " and "), strings.Join(missing, ", "))}
+	}
+	for _, m := range missing {
+		for tries := 0; ; tries++ {
+			if tries == 5 {
+				return a, UsageError{"no valid answer; pass " + m + " instead"}
+			}
+			switch m {
+			case "--hostname":
+				v, err := ask.Ask("Hostname for the webmail (like mail.example.com)", "")
+				if err != nil {
+					return a, err
+				}
+				v = strings.TrimSuffix(strings.ToLower(v), ".")
+				if err := CheckHostname(v); err != nil {
+					fmt.Fprintln(askOut(ask), err)
+					continue
+				}
+				a.Hostname = v
+			case "--jmap-url":
+				v, err := ask.Ask("Your mail server's JMAP URL (like https://mail.example.com)", "")
+				if err != nil {
+					return a, err
+				}
+				u, err := NormalizeJMAPURL(v)
+				if err != nil {
+					fmt.Fprintln(askOut(ask), err)
+					continue
+				}
+				a.JMAPURL = u
+			}
+			break
+		}
+	}
+	return a, nil
+}
+
+func needFlags(need Need, noCaddy bool) []string {
+	var f []string
+	if need.Hostname && !noCaddy {
+		f = append(f, "--hostname")
+	}
+	if need.JMAPURL {
+		f = append(f, "--jmap-url")
+	}
+	return f
+}
+
+func askOut(a Asker) io.Writer {
+	if l, ok := a.(*LineAsker); ok {
+		return l.Out
+	}
+	return io.Discard
+}
+
+// Confirm asks a yes/no question; the default is no.
+func Confirm(ask Asker, question string) (bool, error) {
+	v, err := ask.Ask(question+" (yes/no)", "no")
+	if err != nil {
+		return false, err
+	}
+	v = strings.ToLower(strings.TrimSpace(v))
+	return v == "y" || v == "yes", nil
+}

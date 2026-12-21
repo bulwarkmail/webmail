@@ -21,6 +21,7 @@ import (
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/engine"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/proxy"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/setup"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/state"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/verify"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/versionsrv"
@@ -30,6 +31,7 @@ import (
 var version = "0.0.0-dev"
 
 func main() {
+	setupEnv := setup.Env{Version: version, Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr, NewEngine: newEngine}
 	os.Exit(cli.Main(cli.Env{
 		Version:  version,
 		Stdout:   os.Stdout,
@@ -38,7 +40,26 @@ func main() {
 		Guard: func(p layout.Paths) (string, error) {
 			return agent.Guard(p, time.Now(), systemctl(p))
 		},
+		Setup:     func(args []string) int { return setup.Main(setupEnv, args) },
+		Uninstall: func(args []string) int { return setup.UninstallMain(setupEnv, args) },
 	}, os.Args[1:]))
+}
+
+// newEngine builds the engine the agent runs updates with; setup installs
+// the first webmail through it too.
+func newEngine(p layout.Paths, in *layout.Install, cfg layout.Config, st *state.Store) *engine.Engine {
+	dk := &docker.CLI{Env: []string{"DOCKER_CONFIG=" + p.DockerConfigDir()}}
+	local := &http.Client{Timeout: 10 * time.Second}
+	return &engine.Engine{
+		Paths: p, Install: in, Cfg: cfg, Docker: dk,
+		Proxy:    &proxy.Caddy{Paths: p, Reload: cfg.CaddyReload, HTTP: local},
+		Probe:    engine.HTTPProber{HTTP: local},
+		Clock:    engine.RealClock{},
+		Verifier: &verify.Verifier{TUFCache: p.TUFCacheDir()},
+		Disk:     engine.RealDisk{},
+		State:    st,
+		Backups:  &backup.Store{Dir: p.BackupsDir(), Docker: dk},
+	}
 }
 
 // realHost reports whether the paths are the machine's own; with --root
@@ -80,19 +101,8 @@ func runAgent(p layout.Paths) error {
 	if err != nil {
 		return err
 	}
-	dk := &docker.CLI{Env: []string{"DOCKER_CONFIG=" + p.DockerConfigDir()}}
-	local := &http.Client{Timeout: 10 * time.Second}
-	verifier := &verify.Verifier{TUFCache: p.TUFCacheDir()}
-	eng := &engine.Engine{
-		Paths: p, Install: in, Cfg: cfg, Docker: dk,
-		Proxy:    &proxy.Caddy{Paths: p, Reload: cfg.CaddyReload, HTTP: local},
-		Probe:    engine.HTTPProber{HTTP: local},
-		Clock:    engine.RealClock{},
-		Verifier: verifier,
-		Disk:     engine.RealDisk{},
-		State:    st,
-		Backups:  &backup.Store{Dir: p.BackupsDir(), Docker: dk},
-	}
+	eng := newEngine(p, in, cfg, st)
+	verifier := eng.Verifier.(*verify.Verifier)
 	a := &agent.Agent{
 		Paths: p, Install: in, Cfg: cfg, Version: version, Engine: eng, State: st,
 		VS:    &versionsrv.Client{Base: cfg.VersionServer, HTTP: versionsrv.NewHTTPClient(), UA: "bulwark-agent/" + version},

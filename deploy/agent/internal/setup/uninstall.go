@@ -1,0 +1,248 @@
+package setup
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/state"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/units"
+)
+
+// UninstallResult is what --json prints under "data".
+type UninstallResult struct {
+	KeptVolumes []string `json:"keptVolumes,omitempty"`
+	Removed     []string `json:"removedVolumes,omitempty"`
+	KeptPaths   []string `json:"keptPaths,omitempty"`
+	Notes       []string `json:"notes,omitempty"`
+}
+
+// UninstallPlan is what uninstall removes and keeps.
+type UninstallPlan struct {
+	Install *layout.Install
+	Record  SetupRecord
+	Purge   bool
+}
+
+// Volumes are the install's data volumes (host directories excluded).
+func (u UninstallPlan) Volumes() []string {
+	var v []string
+	if u.Install == nil {
+		return nil
+	}
+	for _, m := range u.Install.MountOrder() {
+		if s := u.Install.Volumes[m]; s != "" && !layout.IsBindSource(s) {
+			v = append(v, s)
+		}
+	}
+	return v
+}
+
+// Binds are the host directories an adopted install keeps its data in;
+// uninstall never deletes them.
+func (u UninstallPlan) Binds() []string {
+	var v []string
+	if u.Install == nil {
+		return nil
+	}
+	for _, m := range u.Install.MountOrder() {
+		if s := u.Install.Volumes[m]; layout.IsBindSource(s) {
+			v = append(v, s)
+		}
+	}
+	return v
+}
+
+// RemovePaths are the files and directories uninstall deletes below p.
+// Data, backups and /etc/bulwark stay unless Purge.
+func (u UninstallPlan) RemovePaths(p layout.Paths) []string {
+	paths := []string{p.Binary(), p.PreviousBinary(), p.AptConf(), p.CaddyUpstream(), p.LogDir(), p.Socket()}
+	for _, n := range units.Names() {
+		paths = append(paths, filepath.Join(p.SystemdDir(), n))
+	}
+	// Everything in /var/lib/bulwark except the backups.
+	if ents, err := os.ReadDir(p.LibDir()); err == nil {
+		for _, e := range ents {
+			if filepath.Join(p.LibDir(), e.Name()) == p.BackupsDir() && !u.Purge {
+				continue
+			}
+			paths = append(paths, filepath.Join(p.LibDir(), e.Name()))
+		}
+	}
+	if u.Purge {
+		paths = append(paths, p.EtcDir())
+		paths = append(paths, p.LibDir())
+	}
+	sort.Strings(paths)
+	return paths
+}
+
+// UninstallMain runs `bulwark uninstall`.
+func UninstallMain(env Env, args []string) int {
+	opts, err := ParseUninstall(args)
+	if err != nil {
+		return usage(env, opts.JSON, err)
+	}
+	logw := env.Stdout
+	if opts.JSON {
+		logw = env.Stderr
+	}
+	o := &out{w: logw}
+	res, err := uninstall(context.Background(), env, opts, o, layout.Default)
+	if err != nil {
+		return report(env, opts.JSON, nil, err)
+	}
+	res.Notes = o.notes
+	if opts.JSON {
+		writeJSON(env.Stdout, map[string]any{"ok": true, "data": res})
+	}
+	return 0
+}
+
+func uninstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p layout.Paths) (*UninstallResult, error) {
+	if os.Geteuid() != 0 {
+		return nil, fail("not root", errors.New("uninstall changes the system and has to run as root"), "Run it with sudo: `sudo bulwark uninstall`.")
+	}
+	var s sys
+	plan := UninstallPlan{Purge: opts.Purge}
+	if in, err := p.LoadInstall(); err == nil {
+		plan.Install = in
+	} else if _, statErr := os.Stat(p.InstallFile()); statErr == nil {
+		return nil, fail("read install.json", err, "Fix /etc/bulwark/install.json and run uninstall again.")
+	}
+	rec, _ := LoadSetupRecord(filepath.Join(p.EtcDir(), "setup.json"))
+	plan.Record = rec
+	version := ""
+	if st, err := state.Open(p.StateFile()); err == nil && st.Get().Current != nil {
+		version = st.Get().Current.Version
+	}
+
+	if opts.Purge && !opts.Yes {
+		ask := openAsker(env.Stdin, o.w)
+		if ask == nil {
+			return nil, UsageError{"--purge-data deletes the webmail's data; pass --yes as well to do that without a terminal"}
+		}
+		want := "delete"
+		if plan.Install != nil && plan.Install.Hostname != "" {
+			want = plan.Install.Hostname
+		}
+		fmt.Fprintf(o.w, "This deletes the volumes %s, the backups and /etc/bulwark for good.\n", strings.Join(plan.Volumes(), ", "))
+		v, err := ask.Ask(fmt.Sprintf("Type %s to confirm", want), "")
+		if err != nil {
+			return nil, err
+		}
+		if strings.TrimSpace(v) != want {
+			return nil, fail("uninstall", errors.New("not confirmed"), "Nothing was removed.")
+		}
+	}
+
+	// The agent first, so it does not start a container again.
+	for _, u := range []string{"bulwark-agent.service", "bulwark-agent-guard.timer", "bulwark-agent-guard.service"} {
+		s.systemctl(ctx, "disable", "--now", u)
+	}
+	o.ok("stopped the Bulwark agent")
+
+	for _, c := range []string{layout.ContainerA, layout.ContainerB} {
+		if out, err := s.Run(ctx, "docker", "container", "inspect", "--format", "{{.Name}}", c); err == nil && strings.TrimSpace(out) != "" {
+			if _, err := s.Run(ctx, "docker", "rm", "--force", c); err != nil {
+				return nil, fail("remove the webmail containers", err, "Run uninstall again.")
+			}
+		}
+	}
+	o.ok("removed the webmail containers")
+
+	// Caddy: the admin's own Caddyfile comes back; without one Caddy stops.
+	caddyfile := p.Caddyfile()
+	if b, err := os.ReadFile(caddyfile); err == nil && ClassifyCaddyfile(b) == CaddyfileOurs {
+		if rec.CaddyfileBackup != "" {
+			if old, err := os.ReadFile(rec.CaddyfileBackup); err == nil {
+				WriteIfChanged(caddyfile, old, 0o644)
+				os.Remove(rec.CaddyfileBackup)
+				s.systemctl(ctx, "reload-or-restart", "caddy")
+				o.ok("put back the Caddyfile from before setup")
+			}
+		} else {
+			s.systemctl(ctx, "disable", "--now", "caddy")
+			os.Remove(caddyfile)
+			o.ok("stopped Caddy and removed its Bulwark configuration")
+		}
+	}
+
+	if len(rec.Firewall) > 0 || rec.UFWEnabled {
+		// ufw goes off first when setup switched it on, so removing the SSH
+		// rule never closes the port.
+		if rec.UFWEnabled {
+			s.Run(ctx, "ufw", "--force", "disable")
+		}
+		for _, r := range rec.Firewall {
+			// Keep the SSH rule while ufw stays on.
+			if !rec.UFWEnabled && r != "80/tcp" && r != "443/tcp" {
+				continue
+			}
+			s.Run(ctx, "ufw", "delete", "allow", r)
+		}
+		if rec.UFWEnabled {
+			o.ok("switched ufw off, as it was before setup, and removed its rules")
+		} else {
+			o.ok("removed the firewall rules setup added (the SSH rule stays)")
+		}
+	}
+
+	for _, path := range plan.RemovePaths(p) {
+		if err := os.RemoveAll(path); err != nil {
+			o.note("could not remove %s: %v", path, err)
+		}
+	}
+	s.systemctl(ctx, "daemon-reload")
+	o.ok("removed the bulwark binary, units and agent state")
+
+	res := &UninstallResult{}
+	if opts.Purge {
+		for _, v := range plan.Volumes() {
+			if _, err := s.Run(ctx, "docker", "volume", "rm", v); err != nil {
+				o.note("could not remove the volume %s: %v", v, err)
+				continue
+			}
+			res.Removed = append(res.Removed, v)
+		}
+		o.ok("deleted the data volumes, the backups and /etc/bulwark")
+		for _, b := range plan.Binds() {
+			res.KeptPaths = append(res.KeptPaths, b)
+		}
+		if len(res.KeptPaths) > 0 {
+			o.note("the host directories %s were left in place; remove them yourself if you don't need them", strings.Join(res.KeptPaths, ", "))
+		}
+	} else {
+		res.KeptVolumes = plan.Volumes()
+		res.KeptPaths = append(plan.Binds(), p.BackupsDir(), p.EtcDir())
+		o.ok("kept the data (%s), the backups in %s and %s", strings.Join(append(plan.Volumes(), plan.Binds()...), ", "), p.BackupsDir(), p.EtcDir())
+	}
+
+	if rec.Adopted != nil && !opts.Purge {
+		o.note("the old compose container %s is still there, stopped; `docker update --restart unless-stopped %s && docker start %s` runs it again on the same data", rec.Adopted.Container, rec.Adopted.Container, rec.Adopted.Container)
+	}
+	if !opts.Purge && plan.Install != nil {
+		o.note("to run the webmail again: run the installer, it picks up %s and the volumes; or by hand: %s", p.EtcDir(), RunAgainCommand(plan.Install, version))
+	}
+	o.note("Docker and Caddy stay installed. To remove them: apt-get purge docker-ce docker-ce-cli containerd.io caddy && rm %s %s %s %s", dockerList, dockerKeyring, caddyList, caddyKeyring)
+	return res, nil
+}
+
+// RunAgainCommand is a `docker run` that serves the kept data on
+// 127.0.0.1:3000.
+func RunAgainCommand(in *layout.Install, version string) string {
+	if version == "" {
+		version = "latest"
+	}
+	parts := []string{"docker run -d --name bulwark-webmail --restart unless-stopped -p 127.0.0.1:3000:3000 --env-file " + in.EnvFile}
+	for _, m := range in.MountOrder() {
+		parts = append(parts, "-v "+in.Volumes[m]+":"+m)
+	}
+	parts = append(parts, layout.StableImage+":"+version)
+	return strings.Join(parts, " ")
+}

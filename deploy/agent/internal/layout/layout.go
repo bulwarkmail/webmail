@@ -147,6 +147,23 @@ var (
 // ValidVolumeName reports whether s is a Docker volume name.
 func ValidVolumeName(s string) bool { return volumeNameRe.MatchString(s) }
 
+// ValidMountSource reports whether s can hold data for a mount point: a
+// Docker volume name, or the clean absolute path of a host directory that
+// an adopted compose install bind-mounted. Docker mounts both the same way
+// (--volume source:target).
+func ValidMountSource(s string) bool {
+	if strings.HasPrefix(s, "/") {
+		return len(s) > 1 && len(s) <= 4096 && path.Clean(s) == s && !strings.ContainsAny(s, ":,\x00\n")
+	}
+	return ValidVolumeName(s)
+}
+
+// IsBindSource reports whether a mount source is a host directory.
+func IsBindSource(s string) bool { return strings.HasPrefix(s, "/") }
+
+// ValidHostname reports whether s is a DNS name.
+func ValidHostname(s string) bool { return len(s) <= 253 && hostnameRe.MatchString(s) }
+
 // Validate checks an install description and fills Volumes for the single
 // layout.
 func (in *Install) Validate() error {
@@ -173,7 +190,7 @@ func (in *Install) Validate() error {
 		if len(in.Volumes) == 0 {
 			in.Volumes = map[string]string{"/app/data": SingleVolume}
 		}
-		if len(in.Volumes) != 1 || !ValidVolumeName(in.Volumes["/app/data"]) {
+		if len(in.Volumes) != 1 || !ValidMountSource(in.Volumes["/app/data"]) {
 			return fmt.Errorf("install.json: the single layout has exactly one volume on /app/data")
 		}
 	case LayoutLegacy:
@@ -191,8 +208,8 @@ func (in *Install) Validate() error {
 			if !ok {
 				return fmt.Errorf("install.json: no volume for %s", m)
 			}
-			if !ValidVolumeName(name) {
-				return fmt.Errorf("install.json: %q is not a Docker volume name", name)
+			if !ValidMountSource(name) {
+				return fmt.Errorf("install.json: %q is not a Docker volume name or an absolute host path", name)
 			}
 		}
 	default:

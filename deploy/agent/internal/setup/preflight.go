@@ -1,0 +1,365 @@
+package setup
+
+import (
+	"bufio"
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/netip"
+	"os"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+)
+
+// Listener is one listening TCP socket from `ss -Hltnp`.
+type Listener struct {
+	Addr    string // 0.0.0.0, [::], 127.0.0.1, *
+	Port    int
+	Process string // nginx
+	PID     int
+}
+
+var ssUsers = regexp.MustCompile(`\("([^"]+)",pid=([0-9]+)`)
+
+// ParseSS reads the output of `ss -Hltnp` (no header).
+func ParseSS(out string) []Listener {
+	var ls []Listener
+	sc := bufio.NewScanner(strings.NewReader(out))
+	for sc.Scan() {
+		f := strings.Fields(sc.Text())
+		// State Recv-Q Send-Q Local Peer [Process]
+		if len(f) < 5 {
+			continue
+		}
+		local := f[3]
+		i := strings.LastIndex(local, ":")
+		if i < 0 {
+			continue
+		}
+		port, err := strconv.Atoi(local[i+1:])
+		if err != nil {
+			continue
+		}
+		l := Listener{Addr: local[:i], Port: port}
+		if len(f) > 5 {
+			if m := ssUsers.FindStringSubmatch(strings.Join(f[5:], " ")); m != nil {
+				l.Process = m[1]
+				l.PID, _ = strconv.Atoi(m[2])
+			}
+		}
+		ls = append(ls, l)
+	}
+	return ls
+}
+
+// PortConflicts returns the listeners on ports that a process other than
+// one of allowed holds.
+func PortConflicts(ls []Listener, ports []int, allowed map[string]bool) []Listener {
+	want := map[int]bool{}
+	for _, p := range ports {
+		want[p] = true
+	}
+	var out []Listener
+	seen := map[string]bool{}
+	for _, l := range ls {
+		if !want[l.Port] || allowed[l.Process] {
+			continue
+		}
+		key := fmt.Sprintf("%d/%s/%d", l.Port, l.Process, l.PID)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, l)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Port < out[j].Port })
+	return out
+}
+
+// PortError explains a port conflict.
+func PortError(c []Listener, local bool) error {
+	var parts []string
+	for _, l := range c {
+		who := "another program"
+		if l.Process != "" {
+			who = fmt.Sprintf("%s (pid %d)", l.Process, l.PID)
+		}
+		parts = append(parts, fmt.Sprintf("port %d is in use by %s", l.Port, who))
+	}
+	msg := strings.Join(parts, ", ")
+	if local {
+		return fmt.Errorf("%s. Bulwark's proxy listens on 127.0.0.1:3000 and the webmail on 127.0.0.1:3001 and 3002. Stop or move that program and run setup again", msg)
+	}
+	return fmt.Errorf("%s. Caddy needs ports 80 and 443 to serve the webmail and get its certificate. Stop that program, or keep it as your proxy: run setup with --no-caddy and point it at http://127.0.0.1:3000", msg)
+}
+
+// DNSResult compares what a hostname resolves to with this machine's
+// addresses.
+type DNSResult struct {
+	Resolved []netip.Addr
+	Local    []netip.Addr
+	// Foreign are resolved addresses that are not this machine's.
+	Foreign []netip.Addr
+}
+
+// CompareDNS splits resolved into this machine's addresses and others.
+func CompareDNS(resolved, local []netip.Addr) DNSResult {
+	r := DNSResult{Resolved: resolved, Local: local}
+	mine := map[netip.Addr]bool{}
+	for _, a := range local {
+		mine[a.Unmap()] = true
+	}
+	for _, a := range resolved {
+		if !mine[a.Unmap()] {
+			r.Foreign = append(r.Foreign, a)
+		}
+	}
+	return r
+}
+
+// Error explains a mismatch, or returns nil when every address is this
+// machine's.
+func (r DNSResult) Error(host string) error {
+	how := "Point its A record (and AAAA, or remove that) at this machine, wait until the change is visible and run setup again. Behind your own proxy: --no-caddy. To go on anyway: --skip-dns-check"
+	if len(r.Resolved) == 0 {
+		return fmt.Errorf("%s has no A or AAAA record. Caddy can only get a certificate when it points at this machine (%s). %s",
+			host, addrList(r.Local, "no public address found"), how)
+	}
+	if len(r.Foreign) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%s points at %s, but this machine's addresses are %s. %s",
+		host, addrList(r.Resolved, ""), addrList(r.Local, "none found"), how)
+}
+
+func addrList(a []netip.Addr, empty string) string {
+	if len(a) == 0 {
+		return empty
+	}
+	s := make([]string, len(a))
+	for i, x := range a {
+		s[i] = x.String()
+	}
+	return strings.Join(s, ", ")
+}
+
+// PublicAddrs are the machine's global unicast addresses that aren't
+// private, loopback or link-local; behind NAT there are none.
+func PublicAddrs(addrs []net.Addr) []netip.Addr {
+	var out []netip.Addr
+	for _, a := range addrs {
+		var ip net.IP
+		switch v := a.(type) {
+		case *net.IPNet:
+			ip = v.IP
+		case *net.IPAddr:
+			ip = v.IP
+		}
+		na, ok := netip.AddrFromSlice(ip)
+		if !ok {
+			continue
+		}
+		na = na.Unmap()
+		if !na.IsGlobalUnicast() || na.IsPrivate() || isCGNAT(na) {
+			continue
+		}
+		out = append(out, na)
+	}
+	return out
+}
+
+// AllAddrs are every global unicast address on the machine, private ones
+// included (a hostname may point at a private address on a LAN).
+func AllAddrs(addrs []net.Addr) []netip.Addr {
+	var out []netip.Addr
+	for _, a := range addrs {
+		if n, ok := a.(*net.IPNet); ok {
+			if na, ok := netip.AddrFromSlice(n.IP); ok && na.Unmap().IsGlobalUnicast() {
+				out = append(out, na.Unmap())
+			}
+		}
+	}
+	return out
+}
+
+var cgnat = netip.MustParsePrefix("100.64.0.0/10")
+
+func isCGNAT(a netip.Addr) bool { return cgnat.Contains(a) }
+
+// ReachProbe checks across NAT that hostname reaches this machine: it
+// serves a random token on port 80 for a moment and fetches it through
+// the hostname.
+func ReachProbe(ctx context.Context, host string) bool {
+	tok := randomHex(16)
+	ln, err := net.Listen("tcp", ":80")
+	if err != nil {
+		return false
+	}
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/.well-known/bulwark-setup/"+tok {
+			io.WriteString(w, tok)
+			return
+		}
+		http.NotFound(w, r)
+	}), ReadHeaderTimeout: 5 * time.Second}
+	go srv.Serve(ln)
+	defer srv.Close()
+	cctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(cctx, http.MethodGet, "http://"+host+"/.well-known/bulwark-setup/"+tok, nil)
+	resp, err := (&http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}).Do(req)
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 256))
+	return resp.StatusCode == 200 && string(b) == tok
+}
+
+// CheckJMAP fetches <base>/.well-known/jmap and explains what went wrong:
+// DNS, a refused connection, a TLS problem, a timeout or an answer that is
+// not JMAP. 200 with a JMAP session and 401 count as reachable.
+func CheckJMAP(ctx context.Context, hc *http.Client, base string) error {
+	u := strings.TrimSuffix(base, "/") + "/.well-known/jmap"
+	cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(cctx, http.MethodGet, u, nil)
+	if err != nil {
+		return fmt.Errorf("%s is not a URL: %v", base, err)
+	}
+	req.Header.Set("Accept", "application/json")
+	resp, err := hc.Do(req)
+	if err != nil {
+		return jmapNetError(base, req.URL.Hostname(), err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 256<<10))
+	switch resp.StatusCode {
+	case http.StatusUnauthorized:
+		return nil
+	case http.StatusOK:
+		var s struct {
+			Capabilities map[string]json.RawMessage `json:"capabilities"`
+		}
+		if json.Unmarshal(body, &s) != nil || s.Capabilities == nil {
+			return fmt.Errorf("%s answered, but not with a JMAP session (%s). Check that the URL is your mail server's JMAP address", u, describeBody(resp, body))
+		}
+		return nil
+	}
+	return fmt.Errorf("%s answered HTTP %d instead of a JMAP session. Check that the URL is your mail server's JMAP address and that it serves /.well-known/jmap", u, resp.StatusCode)
+}
+
+func describeBody(resp *http.Response, body []byte) string {
+	ct := resp.Header.Get("Content-Type")
+	if ct == "" {
+		ct = "no content type"
+	}
+	return fmt.Sprintf("%s, %d bytes", ct, len(body))
+}
+
+func jmapNetError(base, host string, err error) error {
+	var dnsErr *net.DNSError
+	var unknownCA x509.UnknownAuthorityError
+	var hostErr x509.HostnameError
+	var invalid x509.CertificateInvalidError
+	var recordErr tls.RecordHeaderError
+	var netErr net.Error
+	reach := "The webmail has to reach it from this machine."
+	switch {
+	case errors.As(err, &dnsErr):
+		return fmt.Errorf("%s does not resolve (DNS: %s). Check the URL and the mail server's DNS records. %s", host, dnsErr.Err, reach)
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return fmt.Errorf("%s refused the connection: nothing listens there on that port. Check the URL and that the mail server runs. %s", base, reach)
+	case errors.As(err, &unknownCA):
+		return fmt.Errorf("TLS error at %s: the certificate is signed by an unknown authority (%s). The webmail refuses it too; give the mail server a certificate from a public CA such as Let's Encrypt", base, certName(unknownCA.Cert))
+	case errors.As(err, &hostErr):
+		return fmt.Errorf("TLS error at %s: the certificate is for %s, not %s. Use the name the certificate is for, or fix the certificate", base, certNames(hostErr.Certificate), host)
+	case errors.As(err, &invalid):
+		return fmt.Errorf("TLS error at %s: the certificate is not valid (%s). Renew or fix the mail server's certificate", base, invalidReason(invalid))
+	case errors.As(err, &recordErr) || strings.Contains(err.Error(), "server gave HTTP response to HTTPS client"):
+		return fmt.Errorf("TLS error at %s: the server does not speak TLS on that port. Use http:// or the HTTPS port", base)
+	case errors.As(err, &netErr) && netErr.Timeout():
+		return fmt.Errorf("%s did not answer within 15 seconds. Check the URL and that a firewall lets this machine through. %s", base, reach)
+	case errors.Is(err, syscall.ENETUNREACH) || errors.Is(err, syscall.EHOSTUNREACH):
+		return fmt.Errorf("%s is unreachable from this machine (no route). %s", base, reach)
+	}
+	return fmt.Errorf("could not reach %s: %v. %s", base, err, reach)
+}
+
+func certName(c *x509.Certificate) string {
+	if c == nil {
+		return "no certificate"
+	}
+	return "issued by " + c.Issuer.CommonName
+}
+
+func certNames(c *x509.Certificate) string {
+	if c == nil {
+		return "another name"
+	}
+	if len(c.DNSNames) > 0 {
+		return strings.Join(c.DNSNames, ", ")
+	}
+	return c.Subject.CommonName
+}
+
+func invalidReason(e x509.CertificateInvalidError) string {
+	switch e.Reason {
+	case x509.Expired:
+		if e.Cert != nil {
+			return "expired or not yet valid: valid " + e.Cert.NotBefore.UTC().Format("2006-01-02") + " to " + e.Cert.NotAfter.UTC().Format("2006-01-02")
+		}
+		return "expired or not yet valid"
+	}
+	return e.Error()
+}
+
+// MemTotal reads MemTotal from /proc/meminfo, in bytes.
+func MemTotal(meminfo string) uint64 {
+	for _, line := range strings.Split(meminfo, "\n") {
+		if strings.HasPrefix(line, "MemTotal:") {
+			f := strings.Fields(line)
+			if len(f) >= 2 {
+				kb, _ := strconv.ParseUint(f[1], 10, 64)
+				return kb * 1024
+			}
+		}
+	}
+	return 0
+}
+
+const (
+	minDisk = 4 << 30
+	minRAM  = 1 << 30
+)
+
+// DiskError explains too little free space, or returns nil.
+func DiskError(path string, free uint64) error {
+	if free >= minDisk {
+		return nil
+	}
+	return fmt.Errorf("%.1f GB free on %s; Bulwark needs about 4 GB for Docker, the images and backups. Free some space or grow the disk and run setup again", float64(free)/(1<<30), path)
+}
+
+// RAMWarning is a note for machines with little memory, or "".
+func RAMWarning(total uint64) string {
+	if total == 0 || total >= minRAM-(64<<20) {
+		return ""
+	}
+	return fmt.Sprintf("this machine has %d MB of memory; Bulwark runs best with 1 GB or more (two webmail containers run side by side during an update)", total>>20)
+}
+
+func readFile(p string) string {
+	b, _ := os.ReadFile(p)
+	return string(b)
+}

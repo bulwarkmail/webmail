@@ -60,6 +60,8 @@ const usage = `Usage: bulwark <command> [--json]
   logs [--run <id>] [-f]          the log of the last run (or of <id>)
   history                         the last 50 runs
   version                         the agent's version
+  setup [flags]                   install, repair or upgrade (bulwark setup --help)
+  uninstall [--purge-data]        remove Bulwark, keep the data (bulwark uninstall --help)
   agent                           run the agent (systemd starts it)
   selfcheck                       check the configuration and state
 `
@@ -73,6 +75,9 @@ type Env struct {
 	RunAgent func(p layout.Paths) error
 	// Guard runs the self-update guard.
 	Guard func(p layout.Paths) (string, error)
+	// Setup and Uninstall run those commands with their own flags.
+	Setup     func(args []string) int
+	Uninstall func(args []string) int
 }
 
 type usageError struct{ msg string }
@@ -121,6 +126,12 @@ func (o opts) has(f string) bool { _, ok := o.flags[f]; return ok }
 
 // Main runs the command line and returns the exit status.
 func Main(env Env, args []string) int {
+	if len(args) > 0 && args[0] == "setup" && env.Setup != nil {
+		return env.Setup(args[1:])
+	}
+	if len(args) > 0 && args[0] == "uninstall" && env.Uninstall != nil {
+		return env.Uninstall(args[1:])
+	}
 	o, err := parse(args)
 	if err != nil || len(o.args) == 0 {
 		if err == nil {
@@ -135,7 +146,7 @@ func Main(env Env, args []string) int {
 		"status": {}, "check": {}, "update": {"--version": true, "--force": true}, "rollback": {"--restore-data": true},
 		"restart": {}, "reboot": {}, "channel": {}, "window": {"--timezone": true}, "set": {}, "backup": {},
 		"logs": {"--run": true, "-f": true, "--follow": true}, "history": {}, "version": {}, "agent": {},
-		"selfcheck": {}, "guard": {}, "setup": {}, "uninstall": {}, "help": {},
+		"selfcheck": {}, "guard": {}, "help": {},
 	}
 	allowed, ok := known[cmd]
 	if !ok {
@@ -152,8 +163,6 @@ func Main(env Env, args []string) int {
 		return 0
 	case "version":
 		return done(env, o, map[string]string{"version": env.Version}, env.Version)
-	case "setup", "uninstall":
-		return fail(env, o, nil, usageError{"`bulwark " + cmd + "` is not available in this version"})
 	case "agent":
 		if err := env.RunAgent(p); err != nil {
 			fmt.Fprintf(env.Stderr, "bulwark agent: %v\n", err)
