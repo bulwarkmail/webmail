@@ -311,14 +311,14 @@ export function UpdaterNowRow({ updater }: { updater: Updater }) {
 export function UpdaterStatusRows({ updater }: { updater: Updater }) {
   const status = updater.status!;
   const [logRun, setLogRun] = useState<UpdaterRun | null>(null);
-  const { dialogProps, confirm } = useConfirmDialog();
+  const { dialogProps, confirm: confirmDialog } = useConfirmDialog();
   const disabled = updater.busy || !!updater.pendingRequest;
   const available = status.available;
   const history = (updater.overview?.history ?? []).filter((run) => run.id !== status.last?.id).slice(0, 10);
   const showReboot = status.rebootPending || status.settings.osUpdates;
 
-  const ask = async (action: UpdaterAction, options: Parameters<typeof confirm>[0] | null) => {
-    if (options && !(await confirm(options))) return;
+  const ask = async (action: UpdaterAction, options: Parameters<typeof confirmDialog>[0] | null) => {
+    if (options && !(await confirmDialog(options))) return;
     await updater.send(action);
   };
 

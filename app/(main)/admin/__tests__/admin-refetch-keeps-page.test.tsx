@@ -33,13 +33,20 @@ import { BrandingPage } from '../_pages/branding';
 import { SettingsPage } from '../_pages/settings';
 import { VersionPage } from '../_pages/version';
 
+// The Updates page also asks for the host updater, which these servers don't
+// have; that answer comes at once and isn't one of the page's loads.
+const NO_UPDATER = { configured: false, present: false, heartbeat: null, status: null, history: [], settingsLocked: false };
+const isUpdaterCall = (url: unknown) => String(url).startsWith('/api/admin/updater');
+const pageCalls = () => apiFetch.mock.calls.filter(([url]) => !isUpdaterCall(url)).length;
+
 // Answers the first load at once and holds every later one until released,
 // so the test can look at the page while it reloads.
 function holdReloads(answer: (init?: RequestInit) => unknown) {
   let release: () => void = () => {};
   const held = new Promise<void>((resolve) => { release = resolve; });
   let loads = 0;
-  apiFetch.mockImplementation(async (_url: string, init?: RequestInit) => {
+  apiFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (isUpdaterCall(url)) return json(NO_UPDATER);
     if (init?.method && init.method !== 'GET') return json({ ok: true });
     if (loads++ > 0) await held;
     return json(answer(init));
@@ -54,7 +61,7 @@ const config = () => ({
 
 async function startReload(button: RegExp) {
   fireEvent.click(screen.getByRole('button', { name: button }));
-  await waitFor(() => expect(apiFetch).toHaveBeenCalledTimes(3));
+  await waitFor(() => expect(pageCalls()).toBe(3));
   await act(async () => {});
 }
 
