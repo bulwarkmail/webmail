@@ -134,7 +134,7 @@ jobs:
         if: steps.gate.outputs.run == 'true' && steps.kvm.outputs.direct == '0'
         run: |
           sudo apt-get -qq update
-          if [ "$(uname -m)" = x86_64 ]; then set -- qemu-system-x86; else set -- qemu-system-arm qemu-efi-aarch64; fi
+          if [ "$(uname -m)" = x86_64 ]; then set -- qemu-system-x86; else set -- qemu-system-arm qemu-efi-aarch64 ipxe-qemu; fi
           sudo DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends qemu-utils cloud-image-utils "$@"
 
       - name: Run

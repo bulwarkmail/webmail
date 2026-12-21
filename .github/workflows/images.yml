@@ -131,7 +131,7 @@ jobs:
           PACKER_SHA256_ARM64: 47f27ba2f2b313fc259e549d6bf9512b8f2a10fda9fdf4abd6aff8f267e7a032
         run: |
           sudo apt-get -qq update
-          if [ "$(uname -m)" = x86_64 ]; then set -- qemu-system-x86 ovmf; a=amd64; sum=$PACKER_SHA256_AMD64; else set -- qemu-system-arm qemu-efi-aarch64; a=arm64; sum=$PACKER_SHA256_ARM64; fi
+          if [ "$(uname -m)" = x86_64 ]; then set -- qemu-system-x86 ovmf; a=amd64; sum=$PACKER_SHA256_AMD64; else set -- qemu-system-arm qemu-efi-aarch64 ipxe-qemu; a=arm64; sum=$PACKER_SHA256_ARM64; fi
           sudo DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends qemu-utils genisoimage zip "$@"
           curl -fsSL -o packer.zip "https://releases.hashicorp.com/packer/${PACKER_VERSION}/packer_${PACKER_VERSION}_linux_${a}.zip"
           echo "$sum  packer.zip" | sha256sum -c -
