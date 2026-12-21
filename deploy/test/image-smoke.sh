@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Smoke test of a Bulwark Webmail machine image (amd64 qcow2) in QEMU/KVM.
-# The same script runs locally and in CI (.github/workflows/image-smoke.yml).
+# Smoke test of a Bulwark Webmail machine image (qcow2) in QEMU/KVM. The
+# same script runs locally and in CI (.github/workflows/image-smoke.yml).
 #
-#   deploy/test/image-smoke.sh <bulwark-webmail-<version>-amd64.qcow2>
+#   deploy/test/image-smoke.sh <bulwark-webmail-<version>-<amd64|arm64>.qcow2>
+#
+# An image of another architecture than the machine's, or a machine
+# without KVM, runs emulated (TCG); the waits are then SLOW times longer.
 #
 # 1. First boot from a NoCloud seed that answers everything: proxy "local"
 #    (no certificate can be issued in a guest), a fake JMAP server and a
@@ -11,7 +14,7 @@
 #    host keys and machine-id are new; the root disk grew to the disk's
 #    size; the guest agent answers (the test talks to the guest only
 #    through it).
-# 3. The agent updates PREVIOUS to the image's version, verified against
+# 3. The agent updates PREVIOUS to the image's webmail, verified against
 #    the real build provenance, while a curl loop through the proxy must
 #    never fail; a sentinel in the data volume survives.
 # 4. Two broken releases from a registry in the guest (dev.json
@@ -23,8 +26,11 @@
 #    other host keys, the larger disk.
 #
 # Environment:
+#   WEBMAIL    the webmail release the image carries (default: the version
+#              in its name; a dry run's 0.0.0-dryrun.N image needs it)
 #   PREVIOUS   the release the guest starts on (default: the newest release
-#              before the image's version on GitHub)
+#              before WEBMAIL on GitHub)
+#   SLOW       factor for the waits (default 1 with KVM, 6 emulated)
 #   WORK       guests and logs (default /var/tmp/bulwark-image-smoke)
 #   KEEP=1     leave the first guest running
 #
@@ -36,11 +42,19 @@ set -euo pipefail
 image=$(cd "$(dirname "${1:?usage: image-smoke.sh <image.qcow2>}")" && pwd)/$(basename "$1")
 here=$(cd "$(dirname "$0")" && pwd)
 WORK=${WORK:-/var/tmp/bulwark-image-smoke}
-version=$(basename "$image" | sed -n 's/^bulwark-webmail-\(.*\)-amd64\.qcow2$/\1/p')
-[ -n "$version" ] || {
-	echo "image-smoke.sh: name the image bulwark-webmail-<version>-amd64.qcow2" >&2
+name_version=$(basename "$image" | sed -n 's/^bulwark-webmail-\(.*\)-\(amd64\|arm64\)\.qcow2$/\1/p')
+image_arch=$(basename "$image" | sed -n 's/^bulwark-webmail-.*-\(amd64\|arm64\)\.qcow2$/\1/p')
+[ -n "$name_version" ] || {
+	echo "image-smoke.sh: name the image bulwark-webmail-<version>-<amd64|arm64>.qcow2" >&2
 	exit 2
 }
+version=${WEBMAIL:-$name_version}
+case "$version" in
+*-dryrun*)
+	echo "image-smoke.sh: $image is a dry run's image; set WEBMAIL to the webmail release it carries" >&2
+	exit 2
+	;;
+esac
 if [ -z "${PREVIOUS:-}" ]; then
 	PREVIOUS=$(curl -fsSL "https://api.github.com/repos/bulwarkmail/webmail/releases?per_page=30" |
 		python3 -c 'import json,sys
@@ -87,8 +101,25 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-accel=(-accel tcg)
-[ -w /dev/kvm ] && accel=(-accel kvm -cpu host)
+host_arch=$(uname -m)
+case "$host_arch" in x86_64) host_arch=amd64 ;; aarch64) host_arch=arm64 ;; esac
+if [ "$image_arch" = "$host_arch" ] && [ -w /dev/kvm ]; then
+	accel=(-accel kvm -cpu host -smp 2)
+	SLOW=${SLOW:-1}
+else
+	accel=(-accel "tcg,thread=multi" -cpu max -smp 4)
+	SLOW=${SLOW:-6}
+fi
+if [ "$image_arch" = amd64 ]; then
+	qemu=(qemu-system-x86_64 -machine q35)
+else
+	qemu=(qemu-system-aarch64 -machine virt
+		-drive "if=pflash,format=raw,readonly=on,file=/usr/share/AAVMF/AAVMF_CODE.fd"
+		-drive "if=pflash,format=raw,file=$run/efivars.fd")
+	cp /usr/share/AAVMF/AAVMF_VARS.fd "$run/efivars.fd"
+fi
+# slow <seconds>: a wait scaled for emulation.
+slow() { echo $(($1 * SLOW)); }
 
 # boot <disk> <seed or ""> <ssh port>
 boot() {
@@ -96,7 +127,7 @@ boot() {
 	local extra=()
 	[ -n "$seed" ] && extra=(-drive "file=$seed,if=virtio,format=raw,readonly=on")
 	rm -f "$run/qga.sock"
-	qemu-system-x86_64 -machine q35 "${accel[@]}" -m 3072 -smp 2 -display none \
+	"${qemu[@]}" "${accel[@]}" -m 3072 -display none \
 		-serial "file:$run/console.log" \
 		-drive "file=$disk,if=virtio,format=qcow2,discard=unmap" "${extra[@]}" \
 		-nic "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:$port-:22" \
@@ -104,10 +135,10 @@ boot() {
 		-device virtio-serial -device "virtserialport,chardev=qga0,name=org.qemu.guest_agent.0" \
 		-pidfile "$run/qemu.pid" -daemonize
 	qpid=$(cat "$run/qemu.pid")
-	python3 "$here/qga.py" "$run/qga.sock" wait 300 || die "the guest agent did not answer"
+	python3 "$here/qga.py" "$run/qga.sock" wait "$(slow 300)" || die "the guest agent did not answer"
 }
 # g runs a shell command in the guest as root.
-g() { python3 "$here/qga.py" "$run/qga.sock" exec "$1" "${2:-600}"; }
+g() { python3 "$here/qga.py" "$run/qga.sock" exec "$1" "$(slow "${2:-600}")"; }
 check() {
 	local what=$1
 	shift
@@ -121,17 +152,17 @@ check() {
 # wait_for <what> <seconds> <command>
 wait_for() {
 	local what=$1 limit=$2 cmd=$3
-	local deadline=$(($(date +%s) + limit))
+	local deadline=$(($(date +%s) + limit * SLOW))
 	while [ "$(date +%s)" -lt "$deadline" ]; do
 		if g "$cmd" >/dev/null 2>&1; then
 			ok "$what"
 			return 0
 		fi
 		# The guest may reboot to finish its updates.
-		python3 "$here/qga.py" "$run/qga.sock" wait 120 >/dev/null 2>&1 || true
+		python3 "$here/qga.py" "$run/qga.sock" wait "$(slow 120)" >/dev/null 2>&1 || true
 		sleep 5
 	done
-	die "$what (waited $limit s)"
+	die "$what (waited $((limit * SLOW)) s)"
 }
 status_field() { g "bulwark status --json | python3 -c 'import json,sys; d=json.load(sys.stdin)[\"data\"]; print($1)'"; }
 ssh_silent() {
@@ -150,7 +181,7 @@ EOF
 b64() { base64 -w0 "$1"; }
 
 # --- 1. first boot ----------------------------------------------------------
-log "image $version, starting on $PREVIOUS; broken releases $broken1 and $broken2"
+log "image $name_version ($image_arch, ${accel[1]}) with webmail $version, starting on $PREVIOUS; broken releases $broken1 and $broken2"
 qemu-img create -q -f qcow2 -F qcow2 -b "$image" "$run/disk1.qcow2" 20G
 cat >"$run/user-data" <<EOF
 #cloud-config
@@ -168,7 +199,7 @@ write_files:
   - path: /etc/bulwark/dev.json
     permissions: "0644"
     content: |
-      {"versionServer": "http://127.0.0.1:8090", "readyStable": 5, "watch": 30}
+      {"versionServer": "http://127.0.0.1:8090", "readyTimeout": $(slow 180), "readyStable": 5, "watch": 30}
 EOF
 printf 'instance-id: smoke-%s\nlocal-hostname: bulwark-smoke\n' "$$" >"$run/meta-data"
 cloud-localds "$run/seed.img" "$run/user-data" "$run/meta-data"
