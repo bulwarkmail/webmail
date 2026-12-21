@@ -15,6 +15,8 @@
 #                       with a hostname and back (a failed move first)
 #             preflight runs setup into each preflight error and prints
 #                       the messages
+#             firewall  a hoster's rules in legacy iptables: setup leaves
+#                       the firewall alone and doesn't turn ufw on
 #             failed-update  two broken releases from a registry in the
 #                       guest that never get ready: one leaves the data
 #                       alone (no restore), one changes it (the backup goes
@@ -37,7 +39,7 @@
 # shellcheck disable=SC2016,SC2029
 set -euo pipefail
 
-distro=${1:?usage: installer-guest.sh <distro> [basic|caddy|adopt|preflight|failed-update]}
+distro=${1:?usage: installer-guest.sh <distro> [basic|caddy|adopt|preflight|firewall|failed-update]}
 scenario=${2:-basic}
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
@@ -363,6 +365,22 @@ preflight)
 	p "Caddyfile with other sites" "sudo mkdir -p /etc/caddy && printf 'shop.example.com {\n\treverse_proxy 127.0.0.1:8000\n}\n' | sudo tee /etc/caddy/Caddyfile >/dev/null && sudo $B --no-caddy; r=\$?; sudo rm -f /etc/caddy/Caddyfile; exit \$r"
 	p "disk full" "free=\$(df --output=avail -B1 /var/lib | tail -1); sudo fallocate -l \$((free - 2*1024*1024*1024)) /var/lib/bw-fill && sudo $B --no-caddy; r=\$?; sudo rm -f /var/lib/bw-fill; exit \$r"
 	check "the failed runs changed nothing" '! test -e /etc/bulwark && ! test -e /usr/local/bin/bulwark && ! command -v docker >/dev/null && ! command -v caddy >/dev/null'
+	;;
+firewall)
+	log "a hoster's firewall in legacy iptables"
+	g 'sudo apt-get -qq update >/dev/null && sudo DEBIAN_FRONTEND=noninteractive apt-get -qq install -y iptables >/dev/null &&
+	   sudo iptables-legacy -A INPUT -i lo -j ACCEPT &&
+	   sudo iptables-legacy -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT &&
+	   sudo iptables-legacy -A INPUT -p tcp --dport 22 -j ACCEPT &&
+	   sudo iptables-legacy -P INPUT DROP'
+	check "nft does not show the legacy rules" "! sudo nft list ruleset 2>/dev/null | grep -q 'dport 22'"
+	installer --no-caddy --jmap-url "$jmap" --channel off --yes | tee "$run/first.log" >&2
+	grep -q 'left the firewall alone: iptables rules from another tool are loaded (iptables-legacy)' "$run/first.log" ||
+		die "setup did not name the legacy iptables rules"
+	printf 'ok    setup left the firewall alone and named the legacy iptables rules\n' >&2
+	check "ufw stays off" "! sudo ufw status 2>/dev/null | grep -q 'Status: active'"
+	check "the hoster's rules are still there" "sudo iptables-legacy -S INPUT | grep -q -- '-P INPUT DROP' && sudo iptables-legacy -S INPUT | grep -q 'dport 22'"
+	check "the webmail answers /api/ready through Caddy" 'curl -fsS -o /dev/null http://127.0.0.1:3000/api/ready'
 	;;
 failed-update)
 	log "first run (--no-caddy)"

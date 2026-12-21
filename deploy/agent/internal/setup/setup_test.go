@@ -290,7 +290,7 @@ table ip nat {
 		iifname "docker0" counter return
 	}
 }`
-	if r := ForeignFirewall(false, dockerAndUFW); r != "" {
+	if r := ForeignFirewall(false, dockerAndUFW, nil); r != "" {
 		t.Fatalf("ufw and docker flagged: %s", r)
 	}
 	debianDefault := `table inet filter {
@@ -301,7 +301,7 @@ table ip nat {
 		type filter hook forward priority filter; policy accept;
 	}
 }`
-	if r := ForeignFirewall(false, debianDefault); r != "" {
+	if r := ForeignFirewall(false, debianDefault, nil); r != "" {
 		t.Fatalf("empty default table flagged: %s", r)
 	}
 	hoster := debianDefault + `
@@ -312,11 +312,42 @@ table inet hoster_fw {
 		ct state established,related accept
 	}
 }`
-	if r := ForeignFirewall(false, hoster); !strings.Contains(r, "inet hoster_fw") {
+	if r := ForeignFirewall(false, hoster, nil); !strings.Contains(r, "inet hoster_fw") {
 		t.Fatalf("got %q", r)
 	}
-	if r := ForeignFirewall(true, ""); r != "firewalld is active" {
+	if r := ForeignFirewall(true, "", nil); r != "firewalld is active" {
 		t.Fatalf("got %q", r)
+	}
+
+	// Legacy iptables rules don't show in nft's ruleset.
+	ufwDocker := `*filter
+:INPUT DROP [0:0]
+:FORWARD DROP [0:0]
+:OUTPUT ACCEPT [0:0]
+:DOCKER - [0:0]
+:ufw-before-input - [0:0]
+:f2b-sshd - [0:0]
+-A INPUT -p tcp -m multiport --dports 22 -j f2b-sshd
+-A INPUT -j ufw-before-input
+-A FORWARD -i docker0 ! -o docker0 -j ACCEPT
+-A f2b-sshd -j RETURN
+COMMIT
+*nat
+:POSTROUTING ACCEPT [0:0]
+-A POSTROUTING -s 172.17.0.0/16 ! -o docker0 -j MASQUERADE
+-A POSTROUTING -o eth0 -j MASQUERADE
+COMMIT
+`
+	if r := ForeignFirewall(false, "", []IptablesDump{{"iptables-legacy-save", ufwDocker}}); r != "" {
+		t.Fatalf("ufw, Docker, fail2ban and NAT flagged: %s", r)
+	}
+	hosterRules := "*filter\n:INPUT ACCEPT [0:0]\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport 22 -j ACCEPT\n-A INPUT -j HOSTER-DROP\nCOMMIT\n"
+	hosterPolicy := "*filter\n:INPUT DROP [0:0]\n:FORWARD ACCEPT [0:0]\nCOMMIT\n"
+	for name, dump := range map[string]string{"rules": hosterRules, "policy": hosterPolicy} {
+		r := ForeignFirewall(false, debianDefault, []IptablesDump{{"iptables-nft-save", ""}, {"ip6tables-legacy-save", dump}})
+		if r != "iptables rules from another tool are loaded (ip6tables-legacy)" {
+			t.Fatalf("hoster %s: got %q", name, r)
+		}
 	}
 }
 

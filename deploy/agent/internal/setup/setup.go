@@ -1066,7 +1066,15 @@ func (r *run) foreignFirewall(ctx context.Context) string {
 	if r.sys.Has("nft") {
 		nft, _ = r.sys.Run(ctx, "nft", "list", "ruleset")
 	}
-	return ForeignFirewall(fwd, nft)
+	var dumps []IptablesDump
+	for _, c := range []string{"iptables-legacy-save", "ip6tables-legacy-save", "iptables-nft-save", "ip6tables-nft-save"} {
+		if r.sys.Has(c) {
+			if out, err := r.sys.Run(ctx, c); err == nil {
+				dumps = append(dumps, IptablesDump{Cmd: c, Dump: out})
+			}
+		}
+	}
+	return ForeignFirewall(fwd, nft, dumps)
 }
 
 // firewall opens SSH (and 80, 443 with Caddy) in ufw. It never closes
