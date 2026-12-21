@@ -183,7 +183,14 @@ func report(env Env, asJSON bool, data any, err error) int {
 		writeJSON(env.Stdout, map[string]any{"ok": false, "error": e, "data": data})
 		return 1
 	}
-	fmt.Fprintf(env.Stderr, "FAIL  %s\n", msg)
+	if se != nil && se.Step == "preflight" {
+		// One line per problem.
+		for _, line := range strings.Split(se.Err.Error(), "\n") {
+			fmt.Fprintf(env.Stderr, "FAIL  %s\n", line)
+		}
+	} else {
+		fmt.Fprintf(env.Stderr, "FAIL  %s\n", msg)
+	}
 	if how != "" {
 		fmt.Fprintf(env.Stderr, "      %s\n", how)
 	}
@@ -477,14 +484,11 @@ func (r *run) preflight(ctx context.Context) error {
 		r.o.ok("preflight checks passed")
 		return nil
 	}
-	for _, p := range problems[:len(problems)-1] {
-		fmt.Fprintf(r.env.Stderr, "FAIL  %v\n", p)
-	}
 	how := "Nothing was changed. Fix this and run setup again."
 	if len(problems) > 1 {
 		how = "Nothing was changed. Fix these problems and run setup again."
 	}
-	return fail("preflight", problems[len(problems)-1], how)
+	return &StepError{Step: "preflight", Err: errors.Join(problems...), How: how}
 }
 
 func (r *run) checkDNS(ctx context.Context, ls []Listener) error {
