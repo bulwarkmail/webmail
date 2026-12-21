@@ -187,7 +187,7 @@ common_checks() {
 	local mode=$1
 	check "the webmail answers /api/ready through Caddy" 'curl -fsS -o /dev/null http://127.0.0.1:3000/api/ready'
 	check "bulwark status --json reports $version" "sudo bulwark status --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d[\"ok\"], d; assert d[\"data\"][\"current\"][\"version\"]==\"$version\", d[\"data\"][\"current\"]'"
-	check "the agent writes its heartbeat into the shared directory" "sudo python3 -c 'import json,datetime as t; h=json.load(open(\"/var/lib/bulwark/control/out/heartbeat.json\")); a=t.datetime.fromisoformat(h[\"at\"].replace(\"Z\",\"+00:00\")); assert (t.datetime.now(t.timezone.utc)-a).total_seconds()<60, h; assert h[\"agentVersion\"]==\"$version\", h'"
+	check "the agent writes its heartbeat into the shared directory" "sudo python3 -c 'import json,datetime as t; h=json.load(open(\"/var/lib/bulwark/control/out/heartbeat.json\")); a=t.datetime.strptime(h[\"at\"][:19],\"%Y-%m-%dT%H:%M:%S\").replace(tzinfo=t.timezone.utc); assert (t.datetime.now(t.timezone.utc)-a).total_seconds()<60, h; assert h[\"agentVersion\"]==\"$version\", h'"
 	if [ -n "$fw" ]; then
 		:
 	elif check "ufw is active and lets SSH in" "sudo ufw status | grep -q 'Status: active' && sudo ufw status | grep -qE '^22/tcp +ALLOW'" && [ "$mode" = local ]; then
