@@ -229,11 +229,8 @@ func (u *BinaryUpdater) Update(ctx context.Context, runID, version string, rl *r
 		return codes.Wrap(codes.SelfCheckFailed, fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out))))
 	}
 	vout, err := exec.CommandContext(cctx, newBin, "version", "--json").Output()
-	var v struct {
-		Version string `json:"version"`
-	}
-	if err != nil || json.Unmarshal(vout, &v) != nil || v.Version != version {
-		return codes.Wrap(codes.SelfCheckFailed, fmt.Errorf("the new binary reports version %q", v.Version))
+	if got := reportedVersion(vout); err != nil || got != version {
+		return codes.Wrap(codes.SelfCheckFailed, fmt.Errorf("the new binary reports version %q", got))
 	}
 	rl.Printf("the new agent passed its self-check")
 
@@ -256,6 +253,20 @@ func (u *BinaryUpdater) Update(ctx context.Context, runID, version string, rl *r
 	}
 	rl.Printf("installed agent %s, restarting", version)
 	return u.Systemctl("--no-block", "restart", "bulwark-agent.service")
+}
+
+// reportedVersion reads the version from `bulwark version --json`:
+// {"ok": true, "data": {"version": "1.24.0"}}.
+func reportedVersion(out []byte) string {
+	var v struct {
+		Data struct {
+			Version string `json:"version"`
+		} `json:"data"`
+	}
+	if json.Unmarshal(out, &v) != nil {
+		return ""
+	}
+	return v.Data.Version
 }
 
 // copyFile copies src over dst atomically, mode 0755.
