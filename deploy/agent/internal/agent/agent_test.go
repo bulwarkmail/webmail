@@ -228,6 +228,44 @@ func TestPlanWindowAndSecurity(t *testing.T) {
 	}
 }
 
+func TestFirstInstallTimeInStatus(t *testing.T) {
+	a, c := newAgent(t)
+	a.State.Update(func(s *state.State) { s.Current = nil })
+	a.settings.Window = settings.Window{Start: "03:00", End: "05:00"}
+	a.resp = &versionsrv.Response{Channel: "stable", AgentVersion: "1.24.0",
+		Candidates: []versionsrv.Candidate{cand("1.24.0", "normal", c.t.Add(time.Hour))}}
+
+	// 12:00, outside the window and before autoInstallAfter: the first
+	// install runs anyway, and the status says so.
+	if at := a.Status().Available.AutoInstallAt; at == nil || !at.Equal(c.t) {
+		t.Fatalf("autoInstallAt %v before the first install, want now (%s)", at, c.t)
+	}
+	a.Plan(context.Background())
+	if j := a.drain(); j == nil || j.target.Image.Version != "1.24.0" {
+		t.Fatalf("the first install did not start")
+	}
+
+	// A failed first install is tried again 10 minutes later.
+	reason := codes.NotReady
+	a.State.Update(func(s *state.State) {
+		s.Last = &control.Run{Action: control.RunUpdate, Result: control.ResultFailed, Reason: &reason, FinishedAt: c.t}
+	})
+	c.t = c.t.Add(time.Minute)
+	retry := c.t.Add(9 * time.Minute)
+	if at := a.Status().Available.AutoInstallAt; at == nil || !at.Equal(retry) {
+		t.Fatalf("autoInstallAt %v after a failed first install, want %s", at, retry)
+	}
+	a.Plan(context.Background())
+	if a.drain() != nil {
+		t.Fatalf("the first install was retried at once")
+	}
+	c.t = retry
+	a.Plan(context.Background())
+	if a.drain() == nil {
+		t.Fatalf("the first install was not retried after 10 minutes")
+	}
+}
+
 func TestPlanRebootAfterUpdates(t *testing.T) {
 	a, c := newAgent(t)
 	a.settings.Window = settings.Window{Start: "03:00", End: "05:00"}

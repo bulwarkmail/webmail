@@ -401,10 +401,8 @@ func (a *Agent) Plan(ctx context.Context) {
 	st := a.State.Get()
 	if st.Current == nil {
 		// Nothing installed yet (fresh setup): install the newest release,
-		// whatever the window. A failed first install waits for the next
-		// check.
-		if st.Last != nil && st.Last.Action == control.RunUpdate && st.Last.Result != control.ResultOK &&
-			now.Sub(st.Last.FinishedAt) < 10*time.Minute {
+		// whatever the window and the channel.
+		if firstInstallAt(st, now).After(now) {
 			return
 		}
 		if p := versionsrv.Now(resp, in); p != nil {
@@ -437,6 +435,21 @@ func (a *Agent) Plan(ctx context.Context) {
 		a.mu.Unlock()
 		a.enqueue(&job{action: "os-reboot", auto: true})
 	}
+}
+
+// firstInstallRetry is how long a failed first install waits before the
+// next try.
+const firstInstallRetry = 10 * time.Minute
+
+// firstInstallAt is when Plan installs the first webmail: now, or
+// firstInstallRetry after a failed try.
+func firstInstallAt(st state.State, now time.Time) time.Time {
+	if st.Last != nil && st.Last.Action == control.RunUpdate && st.Last.Result != control.ResultOK {
+		if retry := st.Last.FinishedAt.Add(firstInstallRetry); retry.After(now) {
+			return retry
+		}
+	}
+	return now
 }
 
 // enqueue hands a job to the runner. It returns false when a run is
@@ -617,7 +630,7 @@ func (a *Agent) UpdateNowPick(version string, force bool) func(ctx context.Conte
 }
 
 // available is status.available.
-func (a *Agent) available(s settings.Settings, now time.Time) *control.Available {
+func (a *Agent) available(st state.State, s settings.Settings, now time.Time) *control.Available {
 	resp := a.response()
 	if resp == nil {
 		return nil
@@ -642,8 +655,14 @@ func (a *Agent) available(s settings.Settings, now time.Time) *control.Available
 	if p.Security {
 		sev = versionsrv.SeveritySecurity
 	}
+	at := versionsrv.InstallAt(p, s, now)
+	if st.Current == nil {
+		// The first install does not wait for the window (see Plan).
+		t := firstInstallAt(st, now)
+		at = &t
+	}
 	return &control.Available{Version: p.Version, Severity: sev, Advisory: p.Advisory, ReleasedAt: p.ReleasedAt,
-		AutoInstallAt: versionsrv.InstallAt(p, s, now)}
+		AutoInstallAt: at}
 }
 
 // Status builds status.json.
@@ -668,7 +687,7 @@ func (a *Agent) Status() control.Status {
 	if p := st.Previous; p != nil {
 		out.Previous = &control.Previous{Version: p.Version, Digest: p.Digest}
 	}
-	out.Available = a.available(s, now)
+	out.Available = a.available(st, s, now)
 	out.RebootPending = RebootRequired(a.Paths)
 	if out.Available != nil && out.Available.AutoInstallAt != nil {
 		t := *out.Available.AutoInstallAt
