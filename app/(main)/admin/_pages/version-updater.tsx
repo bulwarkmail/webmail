@@ -270,7 +270,7 @@ function LogDialog({ run, onClose }: { run: UpdaterRun | null; onClose: () => vo
         <pre
           ref={logRef}
           data-testid="updater-log"
-          className="max-h-[60vh] overflow-auto whitespace-pre-wrap wrap-anywhere rounded-md bg-muted/50 p-3 font-mono text-xs text-foreground max-sm:max-h-none sm:whitespace-pre"
+          className="max-h-[60vh] overflow-auto whitespace-pre-wrap wrap-anywhere rounded-md bg-muted/50 p-3 font-mono text-xs text-foreground max-sm:max-h-[calc(100dvh-9rem)] sm:whitespace-pre"
         >
           {text || 'The log is empty.'}
         </pre>
