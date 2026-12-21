@@ -307,6 +307,14 @@ describe('mail paths', () => {
     expect(buildMailPath({ mailboxId: 'c', emailId: null, threadId: null, ownerAccountId: 'cn' }, MAILBOXES)).toBe('/mail/folder/c');
   });
 
+  it('reads the folder the Mail tab names beside a message', () => {
+    expect(parseMailPath(['message', 'm1'], new URLSearchParams('folder=inbox'))).toEqual({
+      kind: 'message', id: 'm1', accountId: undefined, folderRef: 'inbox',
+    });
+    // A message permalink has no folder: the Pro shell opens it as an email tab.
+    expect(parseMailPath(['message', 'm1'])).not.toHaveProperty('folderRef');
+  });
+
   it('still understands the legacy ?email= notification link', () => {
     expect(parseMailPath([], new URLSearchParams('email=m9'))).toEqual({
       kind: 'message',
