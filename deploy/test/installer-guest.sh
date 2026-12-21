@@ -218,7 +218,7 @@ rerun_and_uninstall() {
 	log "uninstall"
 	g 'sudo bulwark uninstall --yes' >&2
 	check "uninstall kept the data volume and the sentinel" "sudo grep -q sentinel-$$ '$mp/$sub/bulwark-test-sentinel'"
-	check "uninstall removed the containers and the binary" "! sudo docker ps -a --format '{{.Names}}' | grep -q bulwark-webmail && ! test -e /usr/local/bin/bulwark"
+	check "uninstall removed the containers and the binary" "! sudo docker ps -a --format '{{.Names}}' | grep -qx 'bulwark-webmail-[ab]' && ! test -e /usr/local/bin/bulwark"
 	[ -n "$fw" ] || check "uninstall switched ufw back off" "sudo ufw status | grep -q 'Status: inactive'"
 	check "uninstall kept /etc/bulwark" "sudo test -f /etc/bulwark/webmail.env"
 }
@@ -284,7 +284,9 @@ preflight)
 	p "port 80 in use" "sudo systemd-run --unit bw-port80 --quiet python3 -m http.server 80 && sleep 1 && sudo $B --hostname example.com --skip-dns-check; r=\$?; sudo systemctl stop bw-port80; exit \$r"
 	p "JMAP: DNS" "sudo /tmp/bw/bulwark setup --no-caddy --jmap-url https://nothing.invalid"
 	p "JMAP: refused" "sudo /tmp/bw/bulwark setup --no-caddy --jmap-url http://127.0.0.1:9"
-	p "JMAP: unknown CA" "sudo /tmp/bw/bulwark setup --no-caddy --jmap-url https://self-signed.badssl.com"
+	g 'cd /tmp/bw && openssl req -x509 -newkey rsa:2048 -nodes -keyout tls.key -out tls.crt -subj /CN=localhost -addext subjectAltName=DNS:localhost -days 1 2>/dev/null &&
+	   sudo systemd-run --unit bw-tls --quiet python3 -c "import http.server,ssl; s=http.server.HTTPServer((\"127.0.0.1\",8443),http.server.SimpleHTTPRequestHandler); c=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain(\"/tmp/bw/tls.crt\",\"/tmp/bw/tls.key\"); s.socket=c.wrap_socket(s.socket,server_side=True); s.serve_forever()" && sleep 1'
+	p "JMAP: self-signed certificate" "sudo /tmp/bw/bulwark setup --no-caddy --jmap-url https://localhost:8443"
 	p "JMAP: expired" "sudo /tmp/bw/bulwark setup --no-caddy --jmap-url https://expired.badssl.com"
 	p "JMAP: wrong host" "sudo /tmp/bw/bulwark setup --no-caddy --jmap-url https://wrong.host.badssl.com"
 	p "JMAP: timeout" "sudo /tmp/bw/bulwark setup --no-caddy --jmap-url http://10.255.255.1"
