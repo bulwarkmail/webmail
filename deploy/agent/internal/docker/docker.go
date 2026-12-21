@@ -200,7 +200,7 @@ type inspectJSON struct {
 }
 
 func (c *CLI) Inspect(ctx context.Context, name string) (Container, error) {
-	cmd := c.cmd(ctx, "container", "inspect", "--type", "container", name)
+	cmd := c.cmd(ctx, "container", "inspect", name)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil {

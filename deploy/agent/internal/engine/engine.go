@@ -124,6 +124,9 @@ type Engine struct {
 	Progress func(string)
 }
 
+// brokenStopTimeout is how long a failed new container gets to stop.
+const brokenStopTimeout = 5 * time.Second
+
 // Free space needed besides the backup itself, and for the image.
 const (
 	backupMargin = 256 << 20
@@ -613,7 +616,8 @@ func (e *Engine) rollbackAfterSwitch(ctx context.Context, j *state.Journal, run 
 			s.Current = nil
 		})
 	}
-	if err := e.Docker.Stop(ctx, name, 30*time.Second); err != nil {
+	// The new container failed; nothing in it is worth waiting for.
+	if err := e.Docker.Stop(ctx, name, brokenStopTimeout); err != nil {
 		rl.Printf("warning: stop %s: %v", name, err)
 	}
 	var restoreErr error
@@ -625,12 +629,14 @@ func (e *Engine) rollbackAfterSwitch(ctx context.Context, j *state.Journal, run 
 		}
 	}
 	e.ensureRunning(ctx, j.From, rl)
+	// Caddy goes back right away: the new container is down, so the old
+	// one answering a few seconds later is the fastest way back.
+	if err := e.Proxy.Switch(ctx, Port(j.From.Slot), e.Builds()); err != nil {
+		rl.Printf("switching Caddy back failed: %v", err)
+	}
 	old := Container(j.From.Slot)
 	if err := e.waitReady(ctx, old, Port(j.From.Slot), rl); err != nil {
 		rl.Printf("warning: %s is not ready either: %v", old, err)
-	}
-	if err := e.Proxy.Switch(ctx, Port(j.From.Slot), e.Builds()); err != nil {
-		rl.Printf("switching Caddy back failed: %v", err)
 	}
 	if err := e.Docker.Remove(ctx, name); err != nil {
 		rl.Printf("warning: remove %s: %v", name, err)
@@ -668,6 +674,7 @@ func (e *Engine) complete(ctx context.Context, j *state.Journal, run control.Run
 			s.Skipped = state.AddSkipped(s.Skipped, SkipKey(j.From.Image))
 		case "restart":
 			to.BackupBefore = j.From.BackupBefore
+			to.Since = j.From.Since
 			s.Current = &to
 		case "restore":
 			to.Slot = j.From.Slot
