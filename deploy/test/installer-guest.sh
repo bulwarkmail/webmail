@@ -11,6 +11,8 @@
 #             caddy     the same with Caddy serving a hostname (the
 #                       certificate can't be issued in a guest)
 #             adopt     takes over a compose install of release 1.23.0
+#                       that published port 3000, then moves it to Caddy
+#                       with a hostname and back (a failed move first)
 #             preflight runs setup into each preflight error and prints
 #                       the messages
 #             failed-update  two broken releases from a registry in the
@@ -230,6 +232,64 @@ rerun_and_uninstall() {
 	check "uninstall kept /etc/bulwark" "sudo test -f /etc/bulwark/webmail.env"
 }
 
+# The webmail's TRUSTED_PROXY_DEPTH as the running container sees it.
+proxy_depth() {
+	g 'for c in $(sudo docker ps --format "{{.Names}}" | grep -E "^bulwark-webmail-[ab]$"); do sudo docker exec "$c" printenv TRUSTED_PROXY_DEPTH; done'
+}
+
+# Moves a --no-caddy install to Caddy with a hostname and back while a
+# request loop on 127.0.0.1:3000 must never fail. A move that fails at
+# Caddy's reload comes first and must leave the old mode as it was.
+proxy_switch() {
+	local files='/etc/bulwark/install.json /etc/bulwark/webmail.env /etc/caddy/Caddyfile'
+	local to_caddy="sudo bulwark setup --caddy --hostname webmail.example.test --skip-dns-check $fw --yes"
+	log "a move to Caddy whose reload fails"
+	g 'sudo mkdir -p /etc/systemd/system/caddy.service.d && printf "[Service]\nExecReload=\nExecReload=/bin/false\n" | sudo tee /etc/systemd/system/caddy.service.d/bw-fail.conf >/dev/null && sudo systemctl daemon-reload'
+	local before
+	before=$(g "sudo sha256sum $files")
+	if g "$to_caddy" >"$run/switch-fail.log" 2>&1; then
+		cat "$run/switch-fail.log" >&2
+		die "the move did not fail"
+	fi
+	if ! grep -q 'runs as before, behind your proxy' "$run/switch-fail.log"; then
+		cat "$run/switch-fail.log" >&2
+		die "the failed move does not say that the old mode stays"
+	fi
+	printf 'ok    the failed move says the webmail runs as before\n' >&2
+	[ "$(g "sudo sha256sum $files")" = "$before" ] || die "the failed move left changed files"
+	printf 'ok    the failed move put install.json, webmail.env and the Caddyfile back\n' >&2
+	check "after the failed move 127.0.0.1:3000 answers" 'curl -fsS -o /dev/null http://127.0.0.1:3000/api/ready'
+	check "after the failed move nothing listens on 443" "! sudo ss -Hltn | grep -q ':443 '"
+	[ -n "$fw" ] || check "after the failed move ufw keeps 80 and 443 closed" "! sudo ufw status | grep -qE '^(80|443)/tcp'"
+	g 'sudo rm /etc/systemd/system/caddy.service.d/bw-fail.conf && sudo systemctl daemon-reload'
+
+	g 'sudo systemd-run --unit bw-curl-loop --quiet sh -c "while :; do if curl -fsS -o /dev/null -m 5 http://127.0.0.1:3000/api/ready; then echo ok; else echo FAIL \$(date +%T.%N); fi; sleep 0.2; done > /tmp/bw/curl.log 2>&1"'
+	log "move to Caddy with a hostname"
+	g "$to_caddy" >&2
+	check "Caddy listens on 80 and 443" "sudo ss -Hltn | grep -q ':443 ' && sudo ss -Hltn | grep -q ':80 '"
+	check "the Caddyfile serves the hostname" "grep -q '^webmail.example.test {' /etc/caddy/Caddyfile"
+	check "install.json says caddy" "sudo grep -q '\"proxy\": \"caddy\"' /etc/bulwark/install.json"
+	[ "$(proxy_depth)" = 1 ] || die "the webmail runs with TRUSTED_PROXY_DEPTH $(proxy_depth), want 1"
+	printf 'ok    the webmail restarted with TRUSTED_PROXY_DEPTH 1\n' >&2
+	[ -n "$fw" ] || check "ufw lets 80 and 443 in" "sudo ufw status | grep -qE '^80/tcp +ALLOW' && sudo ufw status | grep -qE '^443/tcp +ALLOW'"
+	log "and back behind the own proxy"
+	g "sudo bulwark setup --no-caddy $fw --yes" >&2
+	check "nothing listens on 443 any more" "! sudo ss -Hltn | grep -q ':443 '"
+	check "install.json says local" "sudo grep -q '\"proxy\": \"local\"' /etc/bulwark/install.json"
+	[ "$(proxy_depth)" = 2 ] || die "the webmail runs with TRUSTED_PROXY_DEPTH $(proxy_depth), want 2"
+	printf 'ok    the webmail restarted with TRUSTED_PROXY_DEPTH 2\n' >&2
+	[ -n "$fw" ] || check "ufw closed 80 and 443 again" "! sudo ufw status | grep -qE '^(80|443)/tcp'"
+	g 'sudo systemctl stop bw-curl-loop'
+	local fails oks
+	fails=$(g 'grep -c FAIL /tmp/bw/curl.log || true')
+	oks=$(g 'grep -c ^ok /tmp/bw/curl.log || true')
+	if [ "$fails" != 0 ] || [ "$oks" -lt 20 ]; then
+		g 'grep FAIL /tmp/bw/curl.log | head' >&2
+		die "requests on 127.0.0.1:3000 failed during the moves ($fails of $((fails + oks)))"
+	fi
+	printf 'ok    %s requests on 127.0.0.1:3000 during both moves, none failed\n' "$oks" >&2
+}
+
 case "$scenario" in
 basic)
 	log "first run (--no-caddy)"
@@ -269,6 +329,8 @@ adopt)
 	check "webmail.env carries the compose environment" "sudo grep -qx '$secret_before' /etc/bulwark/webmail.env && sudo grep -q 'JMAP_SERVER_URL=$jmap' /etc/bulwark/webmail.env"
 	check "the old port still answers" 'curl -fsS -o /dev/null http://127.0.0.1:3000/api/ready'
 	check "a backup of the compose data was taken" "sudo sh -c 'ls /var/lib/bulwark/backups' | grep -q adopt"
+	common_checks local
+	proxy_switch
 	common_checks local
 	rerun_and_uninstall bulwark_bulwark-admin-state . "--yes" local
 	;;

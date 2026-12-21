@@ -24,6 +24,7 @@ type Options struct {
 	Hostname     string
 	JMAPURL      string
 	NoCaddy      bool
+	Caddy        bool
 	Yes          bool
 	Email        string
 	Channel      string
@@ -54,6 +55,9 @@ unattended runs.
   --no-caddy          this machine is behind your own proxy: the webmail
                       answers on http://127.0.0.1:3000, no certificates,
                       no public ports
+  --caddy             let Caddy serve the hostname with a certificate,
+                      also on an install that runs behind your own proxy
+                      (with --hostname); 127.0.0.1:3000 keeps answering
   --email ADDRESS     contact address for Let's Encrypt (optional)
   --channel CHANNEL   update channel: stable (default), beta or off
   --version X         install webmail X instead of this installer's version
@@ -79,7 +83,7 @@ func ParseSetup(args []string) (Options, error) {
 		"--channel": &o.Channel, "--version": &o.Version,
 	}
 	bools := map[string]*bool{
-		"--no-caddy": &o.NoCaddy, "--yes": &o.Yes, "-y": &o.Yes, "--skip-dns-check": &o.SkipDNS,
+		"--no-caddy": &o.NoCaddy, "--caddy": &o.Caddy, "--yes": &o.Yes, "-y": &o.Yes, "--skip-dns-check": &o.SkipDNS,
 		"--skip-firewall": &o.SkipFirewall, "--json": &o.JSON,
 	}
 	for i := 0; i < len(args); i++ {
@@ -109,6 +113,9 @@ func ParseSetup(args []string) (Options, error) {
 			continue
 		}
 		return o, UsageError{fmt.Sprintf("setup does not take %q; run `bulwark setup --help`", a)}
+	}
+	if o.Caddy && o.NoCaddy {
+		return o, UsageError{"--caddy and --no-caddy exclude each other"}
 	}
 	if o.Set["--hostname"] {
 		o.Hostname = strings.TrimSuffix(strings.ToLower(o.Hostname), ".")
@@ -250,6 +257,9 @@ func Resolve(o Options, prev Answers, need Need, ask Asker) (Answers, error) {
 	a := Answers{Hostname: prev.Hostname, JMAPURL: prev.JMAPURL, NoCaddy: prev.NoCaddy}
 	if o.Set["--no-caddy"] {
 		a.NoCaddy = true
+	}
+	if o.Set["--caddy"] {
+		a.NoCaddy = false
 	}
 	if o.Set["--hostname"] {
 		a.Hostname = o.Hostname

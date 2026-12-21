@@ -130,6 +130,22 @@ func TestResolveAnswers(t *testing.T) {
 	if err != nil || a.Hostname != "new.example.com" || a.JMAPURL != "https://j.example.com" {
 		t.Fatalf("got %+v, %v", a, err)
 	}
+	// --caddy moves an install behind the admin's proxy to Caddy; it needs
+	// a hostname, from the flag or the earlier run.
+	local := Answers{JMAPURL: "https://j.example.com", NoCaddy: true}
+	a, err = Resolve(flags("--caddy", "--hostname", "mail.example.com"), local, Need{Hostname: true}, nil)
+	if err != nil || a.NoCaddy || a.Hostname != "mail.example.com" {
+		t.Fatalf("got %+v, %v", a, err)
+	}
+	if _, err := Resolve(flags("--caddy"), local, Need{Hostname: true}, nil); err == nil || !strings.Contains(err.Error(), "missing: --hostname") {
+		t.Fatalf("--caddy without a hostname: %v", err)
+	}
+	if a, err := Resolve(flags("--hostname", "mail.example.com"), local, Need{Hostname: true}, nil); err != nil || !a.NoCaddy {
+		t.Fatalf("--hostname alone must keep the mode: %+v, %v", a, err)
+	}
+	if _, err := ParseSetup([]string{"--caddy", "--no-caddy"}); err == nil {
+		t.Fatal("--caddy with --no-caddy accepted")
+	}
 	// Prompts: a bad answer is asked again.
 	ask := &fakeAsker{answers: []string{"https://mail.example.com", "mail.example.com", "jmap.example.com"}}
 	a, err = Resolve(flags(), Answers{}, fresh, ask)

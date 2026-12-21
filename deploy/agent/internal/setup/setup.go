@@ -26,6 +26,7 @@ import (
 
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/agent"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/api"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/codes"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/control"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/docker"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/engine"
@@ -117,6 +118,16 @@ type run struct {
 	unitsChanged    bool
 	settingsChanged bool
 	noAsk           bool
+
+	// envChanged: webmail.env of an existing install changed. newContainer:
+	// this run started a webmail container, which read the current file.
+	envChanged   bool
+	newContainer bool
+	// snap holds the files a proxy mode switch rewrites, to put back when
+	// the switch fails.
+	snap           []snapFile
+	agentRestart   bool
+	webmailRestart bool
 }
 
 // Main runs `bulwark setup` and returns the exit status.
@@ -258,6 +269,10 @@ func (r *run) run(ctx context.Context) (*Result, error) {
 	if err := r.confirmAdoption(); err != nil {
 		return nil, err
 	}
+	if r.switching() {
+		fmt.Fprintf(r.o.w, "      moving the webmail from %s to %s\n", describeInstall(r.prevInstall), describeInstall(&layout.Install{Hostname: r.answers.Hostname, Proxy: r.proxyMode()}))
+		r.snap = r.snapshot()
+	}
 	steps := []func(context.Context) error{
 		r.installBinary,
 		r.writeLayout,
@@ -269,14 +284,94 @@ func (r *run) run(ctx context.Context) (*Result, error) {
 		r.firstWebmail,
 		r.startAgent,
 		r.upgradeWebmail,
+		r.restartWebmail,
 		r.waitReady,
 	}
 	for _, s := range steps {
 		if err := s(ctx); err != nil {
+			if r.snap != nil {
+				return nil, r.revertSwitch(ctx, err)
+			}
 			return nil, err
 		}
 	}
 	return r.result(ctx)
+}
+
+// switching reports whether this run moves an existing install between
+// Caddy with a hostname and the local mode behind the admin's own proxy.
+func (r *run) switching() bool {
+	return r.prevInstall != nil && r.prevInstall.Proxy != r.proxyMode()
+}
+
+type snapFile struct {
+	path string
+	mode os.FileMode
+	b    []byte
+}
+
+// snapshot reads the files a mode switch rewrites.
+func (r *run) snapshot() []snapFile {
+	var out []snapFile
+	for _, f := range []struct {
+		path string
+		mode os.FileMode
+	}{
+		{r.p.InstallFile(), 0o644},
+		{filepath.Join(r.p.Root, r.prevInstall.EnvFile), 0o600},
+		{r.p.Caddyfile(), 0o644},
+	} {
+		if b, err := os.ReadFile(f.path); err == nil {
+			out = append(out, snapFile{f.path, f.mode, b})
+		}
+	}
+	return out
+}
+
+// revertSwitch puts the old mode back after a failed switch: the files,
+// Caddy, the firewall rules, the agent and the webmail's settings.
+func (r *run) revertSwitch(ctx context.Context, cause error) error {
+	fmt.Fprintf(r.o.w, "      the switch failed, going back to %s\n", describeInstall(r.prevInstall))
+	ok := true
+	for _, f := range r.snap {
+		if _, err := WriteIfChanged(f.path, f.b, f.mode); err != nil {
+			fmt.Fprintf(r.o.w, "      could not restore %s: %v\n", f.path, err)
+			ok = false
+		}
+	}
+	r.in = r.prevInstall
+	if err := r.sys.systemctl(ctx, "reload", "caddy"); err != nil {
+		if err := r.sys.systemctl(ctx, "restart", "caddy"); err != nil {
+			fmt.Fprintf(r.o.w, "      Caddy did not start with the old Caddyfile: %v\n", err)
+			ok = false
+		}
+	}
+	if !r.opts.SkipFirewall {
+		if err := r.firewall(ctx); err != nil {
+			fmt.Fprintf(r.o.w, "      could not put the firewall rules back: %v\n", err)
+			ok = false
+		}
+	}
+	if r.agentRestart {
+		r.sys.systemctl(ctx, "restart", "bulwark-agent.service")
+	}
+	if r.webmailRestart {
+		if err := r.agentRestartWebmail(ctx); err != nil {
+			fmt.Fprintf(r.o.w, "      the webmail did not restart with its old settings: %v\n", err)
+			ok = false
+		}
+	}
+	var se *StepError
+	if !errors.As(cause, &se) {
+		return cause
+	}
+	back := *se
+	if ok {
+		back.How = "The webmail runs as before, " + describeInstall(r.prevInstall) + ". " + se.How
+	} else {
+		back.How = "Going back did not finish either; the lines above say what is left. " + se.How
+	}
+	return &back
 }
 
 // checkHost: root, OS, architecture, systemd.
@@ -725,7 +820,8 @@ func (r *run) writeEnv() error {
 		return fail("write webmail.env", err, rerun)
 	}
 	if changed && !fresh {
-		r.o.ok("updated %s (the next start of the webmail reads it)", path)
+		r.envChanged = true
+		r.o.ok("updated %s", path)
 	} else {
 		r.o.ok("wrote %s", path)
 	}
@@ -939,6 +1035,11 @@ func (r *run) holdsPort() bool {
 func (r *run) reloadCaddy(ctx context.Context) error {
 	if r.sys.active(ctx, "caddy") {
 		if err := r.sys.systemctl(ctx, "reload", "caddy"); err != nil {
+			if r.switching() {
+				// Caddy keeps the old configuration after a failed reload;
+				// a restart would drop it too.
+				return fail("start Caddy", err, "`journalctl -u caddy` says why Caddy did not take the new configuration.")
+			}
 			if err := r.sys.systemctl(ctx, "restart", "caddy"); err != nil {
 				return fail("start Caddy", err, "`journalctl -u caddy` says why Caddy does not start.")
 			}
@@ -1127,6 +1228,7 @@ func (r *run) firstWebmail(ctx context.Context) error {
 		}
 	}
 	run := eng.Update(ctx, target, rl)
+	r.newContainer = true
 	if run.Result != control.ResultOK {
 		reason := "failed"
 		if run.Reason != nil {
@@ -1199,6 +1301,7 @@ func (r *run) startAgent(ctx context.Context) error {
 	}
 	since := time.Now().Add(-time.Second)
 	if restart {
+		r.agentRestart = true
 		if err := r.sys.systemctl(ctx, "restart", "bulwark-agent.service"); err != nil {
 			return fail("start the agent", err, "`journalctl -u bulwark-agent` says why it does not start. "+rerun)
 		}
@@ -1248,8 +1351,60 @@ func (r *run) upgradeWebmail(ctx context.Context) error {
 	if run.Result != control.ResultOK {
 		return fail("update the webmail", fmt.Errorf("update to %s: %s", r.version, run.Result), "The previous version runs. `sudo bulwark logs` has the log.")
 	}
+	r.newContainer = true
 	r.o.ok("updated the webmail to %s", r.version)
 	return nil
+}
+
+// restartWebmail restarts the running webmail through the agent when
+// webmail.env changed, so the change applies now. The agent starts the
+// new container next to the old one and switches over, so no request is
+// dropped.
+func (r *run) restartWebmail(ctx context.Context) error {
+	if !r.envChanged || r.newContainer {
+		return nil
+	}
+	if fresh, err := state.Open(r.p.StateFile()); err != nil || fresh.Get().Current == nil {
+		return nil
+	}
+	r.webmailRestart = true
+	if err := r.agentRestartWebmail(ctx); err != nil {
+		return fail("restart the webmail", err, "`sudo bulwark logs` has the log.")
+	}
+	r.o.ok("restarted the webmail with the new settings, without dropping requests")
+	return nil
+}
+
+func (r *run) agentRestartWebmail(ctx context.Context) error {
+	var data json.RawMessage
+	var err error
+	for i := 0; i < 30; i++ {
+		data, err = api.Call(ctx, r.p.Socket(), api.Request{Cmd: api.CmdRestart}, nil)
+		if !errors.Is(err, api.ErrNoAgent) && !isBusy(err) {
+			break
+		}
+		time.Sleep(time.Second)
+	}
+	if err != nil {
+		return err
+	}
+	var run control.Run
+	json.Unmarshal(data, &run)
+	if run.Result != control.ResultOK {
+		reason := run.Result
+		if run.Reason != nil {
+			reason += " (" + string(*run.Reason) + ")"
+		}
+		return fmt.Errorf("restart: %s", reason)
+	}
+	return nil
+}
+
+// isBusy reports the agent refusing a request while another run is in
+// progress, which ends by itself.
+func isBusy(err error) bool {
+	var ae *api.Error
+	return errors.As(err, &ae) && ae.Code == codes.Busy
 }
 
 // waitReady waits until the webmail answers /api/ready through Caddy.
