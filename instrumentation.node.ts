@@ -155,7 +155,7 @@ Promise.resolve()
     const license = await import("./lib/license");
     // All run on one replica of the deployment, the scheduler leader
     // (#1066); a single instance always leads.
-    const { startSchedulerLeader } = await import("./lib/scheduler-leader");
+    const { startSchedulerLeader, stopSchedulerLeader } = await import("./lib/scheduler-leader");
     await startSchedulerLeader([
       { name: "telemetry", start: startScheduler, stop: stopScheduler },
       { name: "telemetry-errors", start: instantErrors.startInstantErrors, stop: instantErrors.stopInstantErrors },
@@ -165,6 +165,13 @@ Promise.resolve()
         ? []
         : [{ name: "license", start: license.startScheduler, stop: license.stopScheduler }]),
     ]);
+    // On SIGTERM (an update swapping the container, a rollout) the jobs stop
+    // and the lease goes to another replica; Next's own handler still exits.
+    const { stopOnTerminate } = await import("./lib/server/stop-on-terminate");
+    stopOnTerminate(() => {
+      logger.info("Stopping scheduled jobs for shutdown");
+      return stopSchedulerLeader();
+    });
     if (process.env.NEXT_PUBLIC_BULWARK_DESKTOP === "1") {
       (await import("./lib/desktop/server-links")).installDesktopServerLinks();
     }
