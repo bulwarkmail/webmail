@@ -15,7 +15,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/netip"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -511,12 +510,7 @@ func (r *run) checkDNS(ctx context.Context, ls []Listener) error {
 	cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	ips, err := net.DefaultResolver.LookupIPAddr(cctx, r.answers.Hostname)
-	var resolved []netip.Addr
-	for _, ip := range ips {
-		if a, ok := netip.AddrFromSlice(ip.IP); ok {
-			resolved = append(resolved, a.Unmap())
-		}
-	}
+	resolved := PublicDNS(ips)
 	var dnsErr *net.DNSError
 	if err != nil && !(errors.As(err, &dnsErr) && dnsErr.IsNotFound) {
 		return fmt.Errorf("could not look up %s: %v. Check this machine's DNS resolver, or pass --skip-dns-check", r.answers.Hostname, err)
@@ -525,7 +519,7 @@ func (r *run) checkDNS(ctx context.Context, ls []Listener) error {
 	res := CompareDNS(resolved, AllAddrs(addrs))
 	if err := res.Error(r.answers.Hostname); err != nil {
 		port80Free := len(PortConflicts(ls, []int{80}, nil)) == 0
-		if len(resolved) > 0 && port80Free && ReachProbe(ctx, r.answers.Hostname) {
+		if len(resolved) > 0 && port80Free && ReachProbe(ctx, r.answers.Hostname, resolved) {
 			// Behind NAT the public address is not on an interface, but the
 			// hostname reaches this machine.
 			return nil

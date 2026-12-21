@@ -196,10 +196,23 @@ var cgnat = netip.MustParsePrefix("100.64.0.0/10")
 
 func isCGNAT(a netip.Addr) bool { return cgnat.Contains(a) }
 
+// PublicDNS keeps the addresses a hostname lookup gave that can point at
+// this machine from elsewhere. /etc/hosts often maps the machine's own
+// name to 127.0.1.1, which says nothing about its DNS records.
+func PublicDNS(ips []net.IPAddr) []netip.Addr {
+	var out []netip.Addr
+	for _, ip := range ips {
+		if a, ok := netip.AddrFromSlice(ip.IP); ok && !a.Unmap().IsLoopback() && !a.Unmap().IsUnspecified() {
+			out = append(out, a.Unmap())
+		}
+	}
+	return out
+}
+
 // ReachProbe checks across NAT that hostname reaches this machine: it
-// serves a random token on port 80 for a moment and fetches it through
-// the hostname.
-func ReachProbe(ctx context.Context, host string) bool {
+// serves a random token on port 80 for a moment and fetches it from the
+// hostname's DNS addresses (never through /etc/hosts).
+func ReachProbe(ctx context.Context, host string, addrs []netip.Addr) bool {
 	tok := randomHex(16)
 	ln, err := net.Listen("tcp", ":80")
 	if err != nil {
@@ -216,14 +229,26 @@ func ReachProbe(ctx context.Context, host string) bool {
 	defer srv.Close()
 	cctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	req, _ := http.NewRequestWithContext(cctx, http.MethodGet, "http://"+host+"/.well-known/bulwark-setup/"+tok, nil)
-	resp, err := (&http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}).Do(req)
-	if err != nil {
-		return false
+	for _, a := range addrs {
+		dial := func(ctx context.Context, network, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, network, netip.AddrPortFrom(a, 80).String())
+		}
+		hc := &http.Client{
+			Transport:     &http.Transport{DialContext: dial, DisableKeepAlives: true},
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		}
+		req, _ := http.NewRequestWithContext(cctx, http.MethodGet, "http://"+host+"/.well-known/bulwark-setup/"+tok, nil)
+		resp, err := hc.Do(req)
+		if err != nil {
+			continue
+		}
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 256))
+		resp.Body.Close()
+		if resp.StatusCode == 200 && string(b) == tok {
+			return true
+		}
 	}
-	defer resp.Body.Close()
-	b, _ := io.ReadAll(io.LimitReader(resp.Body, 256))
-	return resp.StatusCode == 200 && string(b) == tok
+	return false
 }
 
 // CheckJMAP fetches <base>/.well-known/jmap and explains what went wrong:
