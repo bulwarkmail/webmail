@@ -21,7 +21,7 @@ vi.mock('next-intl/middleware', async () => {
 import { proxy } from '@/proxy';
 import { GET as ready } from '@/app/api/ready/route';
 import { configManager } from '@/lib/admin/config-manager';
-import { setBootState, setStoreForTests } from '../index';
+import { setBootState, setLocalBootState, setStoreForTests } from '../index';
 import { fakeSharedStore } from './fake-shared';
 
 afterEach(() => {
@@ -41,6 +41,23 @@ describe('/api/ready', () => {
     const res = await ready();
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ ready: true, store: 'local' });
+  });
+
+  it('waits for the admin boot with local files, and stays out after a failed one', async () => {
+    setLocalBootState('starting');
+    let res = await ready();
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ ready: false, store: 'local', state: 'starting' });
+    // Requests are still served meanwhile, as before.
+    expect((await proxy(request('/en/mail')))?.status).not.toBe(503);
+
+    setLocalBootState('done');
+    expect((await ready()).status).toBe(200);
+
+    setLocalBootState('failed');
+    res = await ready();
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ state: 'boot-failed' });
   });
 
   it('is not ready while a shared-store replica is starting', async () => {

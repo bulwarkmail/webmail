@@ -4,7 +4,7 @@ import { initAdminPassword } from "./lib/admin/password";
 import { detectSetupState } from "./lib/setup/state";
 import { ensureSetupToken } from "./lib/setup/token";
 import { ensureSessionSecret } from "./lib/auth/session-secret";
-import { bootState, getStore, sharedStoreUrl } from "./lib/shared-store";
+import { bootState, getStore, localBootState, setLocalBootState, sharedStoreUrl } from "./lib/shared-store";
 import { bootSharedMode } from "./lib/shared-store/boot";
 import { importLocalData } from "./lib/shared-store/import";
 import { exportSharedData } from "./lib/shared-store/export";
@@ -33,6 +33,9 @@ installBodyBudget();
 // With REDIS_URL every replica shares one store (#1066). Without it,
 // everything below runs exactly as it always has.
 const shared = sharedStoreUrl() !== null;
+// /api/ready answers 503 until the admin boot below is done (shared mode
+// has its own boot state).
+if (!shared) setLocalBootState("starting");
 
 async function loadAdmin(): Promise<void> {
   await configManager.load();
@@ -130,6 +133,7 @@ Promise.resolve()
         logger.warn("Failed to issue setup token", { error: errorMessage(err) });
       }
     }
+    if (!shared) setLocalBootState("done");
   })
   .then(async () => {
     // Anonymous telemetry, off by default. Admins turn it on in the admin UI
@@ -167,4 +171,5 @@ Promise.resolve()
   })
   .catch((err) => {
     logger.warn("Admin dashboard init skipped", { error: errorMessage(err) });
+    if (!shared && localBootState() === "starting") setLocalBootState("failed");
   });
