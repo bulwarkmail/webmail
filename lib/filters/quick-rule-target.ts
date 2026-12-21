@@ -114,7 +114,8 @@ function serverMailboxes(mailboxes: Mailbox[]): Mailbox[] {
 function accountSupportsSieve(client: IJMAPClient, accountId: string): boolean {
   if (typeof client.supportsSieve !== 'function' || !client.supportsSieve()) return false;
   if (accountId === client.getSieveAccountId()) return true;
-  return typeof client.getSieveAccounts === 'function' && client.getSieveAccounts().some(a => a.id === accountId);
+  const accounts = typeof client.getSieveAccounts === 'function' ? client.getSieveAccounts() : null;
+  return Array.isArray(accounts) && accounts.some(a => a.id === accountId);
 }
 
 /** A folder's rule target, and the folder under the id its rules use. */
