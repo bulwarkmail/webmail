@@ -515,7 +515,7 @@ func (r *run) checkDNS(ctx context.Context, ls []Listener) error {
 	if err != nil && !(errors.As(err, &dnsErr) && dnsErr.IsNotFound) {
 		return fmt.Errorf("could not look up %s: %v. Check this machine's DNS resolver, or pass --skip-dns-check", r.answers.Hostname, err)
 	}
-	addrs, _ := net.InterfaceAddrs()
+	addrs := hostAddrs()
 	res := CompareDNS(resolved, AllAddrs(addrs))
 	if err := res.Error(r.answers.Hostname); err != nil {
 		port80Free := len(PortConflicts(ls, []int{80}, nil)) == 0
@@ -527,6 +527,28 @@ func (r *run) checkDNS(ctx context.Context, ls []Listener) error {
 		return err
 	}
 	return nil
+}
+
+// hostAddrs are the addresses of the machine's own interfaces, without
+// Docker's bridges, which no DNS record points at.
+func hostAddrs() []net.Addr {
+	ifs, err := net.Interfaces()
+	if err != nil {
+		return nil
+	}
+	var out []net.Addr
+	for _, i := range ifs {
+		if !ContainerInterface(i.Name) {
+			a, _ := i.Addrs()
+			out = append(out, a...)
+		}
+	}
+	return out
+}
+
+// ContainerInterface reports Docker's bridge and veth interfaces.
+func ContainerInterface(name string) bool {
+	return name == "docker0" || strings.HasPrefix(name, "br-") || strings.HasPrefix(name, "veth")
 }
 
 // adoptedVersion is the webmail version of the adopted container's image.
