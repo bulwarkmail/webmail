@@ -1,0 +1,65 @@
+name: "CI: Host agent"
+
+# The bulwark host agent and CLI in deploy/agent: formatting, vet, unit
+# tests and a static build for both architectures. It runs only when the
+# agent changes.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - deploy/agent/**
+      - .github/workflows/agent.yml
+  pull_request:
+    paths:
+      - deploy/agent/**
+      - .github/workflows/agent.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  check:
+    name: Check and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: deploy/agent
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: deploy/agent/go.mod
+          cache-dependency-path: deploy/agent/go.sum
+
+      - name: Formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "Run gofmt -w on:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          for arch in amd64 arm64; do
+            GOOS=linux GOARCH=$arch go build -trimpath -ldflags "-s -w" -o "bulwark-linux-$arch" ./cmd/bulwark
+          done
+          ls -l bulwark-linux-*
