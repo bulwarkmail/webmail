@@ -27,6 +27,10 @@
 #                       alone (no restore), one changes it (the backup goes
 #                       back in, a write the old version took meanwhile is
 #                       lost and named in the log)
+#             adopt-update  takes over the compose install and works on its
+#                       seven volumes: an update, a broken release that
+#                       changes three of them (rolled back, the backup goes
+#                       back in) and `bulwark rollback --restore-data`
 #             updates-page  leaves a guest (KEEP=1) for the docs'
 #                       screenshots of the console's Updates page: 1.24.0
 #                       running, 1.24.1 available and broken, all of them
@@ -63,7 +67,7 @@
 # shellcheck disable=SC2016,SC2029
 set -euo pipefail
 
-distro=${1:?usage: installer-guest.sh <distro> [basic|caddy|adopt|preflight|firewall|failed-update|selfupdate|updates-page]}
+distro=${1:?usage: installer-guest.sh <distro> [basic|caddy|adopt|preflight|firewall|failed-update|adopt-update|selfupdate|updates-page]}
 scenario=${2:-basic}
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
@@ -334,6 +338,23 @@ proxy_switch() {
 	printf 'ok    %s requests on 127.0.0.1:3000 during both moves, none failed\n' "$oks" >&2
 }
 
+# Docker and the repository's docker-compose.yml running release 1.23.0,
+# with its seven volumes, on 127.0.0.1:3000.
+compose_install() {
+	log "a compose install of 1.23.0"
+	g 'sudo apt-get -qq update >/dev/null && sudo DEBIAN_FRONTEND=noninteractive apt-get -qq install -y ca-certificates curl >/dev/null &&
+	   sudo install -d -m 0755 /etc/apt/keyrings &&
+	   . /etc/os-release && sudo curl -fsSL "https://download.docker.com/linux/$ID/gpg" -o /etc/apt/keyrings/docker.asc &&
+	   echo "deb [signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/$ID $VERSION_CODENAME stable" | sudo tee /etc/apt/sources.list.d/docker.list >/dev/null &&
+	   sudo apt-get -qq update >/dev/null && sudo DEBIAN_FRONTEND=noninteractive apt-get -qq install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin >/dev/null'
+	g 'mkdir -p ~/bulwark'
+	sed 's#ghcr.io/bulwarkmail/webmail:latest#ghcr.io/bulwarkmail/webmail:1.23.0#' "$repo/docker-compose.yml" >"$run/docker-compose.yml"
+	gput "$run/docker-compose.yml" bulwark/docker-compose.yml
+	g "printf 'JMAP_SERVER_URL=%s\nSESSION_SECRET=%s\n' '$jmap' \"\$(openssl rand -hex 32)\" > ~/bulwark/.env.local"
+	g 'cd ~/bulwark && sudo docker compose up -d --quiet-pull 2>&1 | tail -2'
+	check "1.23.0 answers on 127.0.0.1:3000" 'for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:3000/api/health && exit 0; sleep 2; done; exit 1'
+}
+
 # A registry and a version server in the guest, and dev.json pointing the
 # installed agent at both, with short waits.
 local_releases() {
@@ -386,18 +407,7 @@ caddy)
 	rerun_and_uninstall bulwark-data . "--skip-dns-check --yes" caddy
 	;;
 adopt)
-	log "a compose install of 1.23.0"
-	g 'sudo apt-get -qq update >/dev/null && sudo DEBIAN_FRONTEND=noninteractive apt-get -qq install -y ca-certificates curl >/dev/null &&
-	   sudo install -d -m 0755 /etc/apt/keyrings &&
-	   . /etc/os-release && sudo curl -fsSL "https://download.docker.com/linux/$ID/gpg" -o /etc/apt/keyrings/docker.asc &&
-	   echo "deb [signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/$ID $VERSION_CODENAME stable" | sudo tee /etc/apt/sources.list.d/docker.list >/dev/null &&
-	   sudo apt-get -qq update >/dev/null && sudo DEBIAN_FRONTEND=noninteractive apt-get -qq install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin >/dev/null'
-	g 'mkdir -p ~/bulwark'
-	sed 's#ghcr.io/bulwarkmail/webmail:latest#ghcr.io/bulwarkmail/webmail:1.23.0#' "$repo/docker-compose.yml" >"$run/docker-compose.yml"
-	gput "$run/docker-compose.yml" bulwark/docker-compose.yml
-	g "printf 'JMAP_SERVER_URL=%s\nSESSION_SECRET=%s\n' '$jmap' \"\$(openssl rand -hex 32)\" > ~/bulwark/.env.local"
-	g 'cd ~/bulwark && sudo docker compose up -d --quiet-pull 2>&1 | tail -2'
-	check "1.23.0 answers on 127.0.0.1:3000" 'for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:3000/api/health && exit 0; sleep 2; done; exit 1'
+	compose_install
 	secret_before=$(g "grep SESSION_SECRET ~/bulwark/.env.local")
 	log "installer takes it over"
 	installer --yes --channel off | tee "$run/first.log" >&2
@@ -512,6 +522,104 @@ EOF
 	check "status.last says the data was restored" "sudo python3 -c 'import json; d=json.load(open(\"/var/lib/bulwark/control/out/status.json\")); assert d[\"last\"][\"dataRestored\"][\"backup\"], d[\"last\"]'"
 	check "bulwark status names the lost time span" "sudo bulwark status | grep -q 'changes saved between'"
 	check "the old version answers again" 'for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:3000/api/ready && exit 0; sleep 1; done; exit 1'
+	;;
+adopt-update)
+	compose_install
+	# Test files in each of the seven volumes. set <stage> replaces them on
+	# the host; check <stage> reads them as the running webmail sees them:
+	# content, owner, mode, and no file of another stage.
+	cat >"$run/seven.sh" <<'EOF'
+set -eu
+cmd=$1 stage=$2
+c=$(docker ps --format '{{.Names}}' | grep -xE 'bulwark-webmail-(1|a|b)')
+for v in settings admin admin-state telemetry plugin-secrets version-check license; do
+	if [ "$cmd" = set ]; then
+		d=$(docker volume inspect -f '{{.Mountpoint}}' "bulwark_bulwark-$v")/bw-test
+		rm -rf "$d"
+		mkdir "$d"
+		echo "$stage $v" >"$d/sentinel"
+		echo "$stage" >"$d/only-$stage"
+		chown -R 1001:1001 "$d"
+		chmod 0640 "$d/sentinel"
+	fi
+	want="$stage $v 1001:1001:640 only-$stage sentinel"
+	got=$(docker exec "$c" sh -c 'cd "$1" && echo $(cat sentinel) $(stat -c %u:%g:%a sentinel) $(ls)' _ "/app/data/$v/bw-test") || true
+	[ "$got" = "$want" ] || { echo "$v: got '$got', want '$want'" >&2; exit 1; }
+done
+EOF
+	gput "$run/seven.sh" /tmp/bw/seven.sh
+	seven() { g "sudo sh /tmp/bw/seven.sh $*"; }
+	# The id of the run whose --json output is in $1.
+	run_id() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data"]["id"])' "$1"; }
+	restored_all() { [ "$(grep -c 'restored bulwark_bulwark-' "$1")" = 7 ]; }
+
+	seven set adopted
+	log "installer takes it over"
+	installer --yes --channel stable >&2
+	check "install.json has the legacy layout" "sudo grep -q '\"dataLayout\": \"legacy\"' /etc/bulwark/install.json"
+	seven check adopted || die "the takeover changed the test files"
+	printf 'ok    the seven volumes came along\n' >&2
+
+	log "a good and a broken release from a registry in the guest"
+	local_releases
+	push_release 99.0.1 <<EOF
+FROM ghcr.io/bulwarkmail/webmail:$version
+LABEL org.opencontainers.image.version=99.0.1
+EOF
+	push_broken_release 99.0.2 <<'EOF'
+cd /app/data
+echo migrated > settings/bw-test/sentinel
+rm plugin-secrets/bw-test/sentinel
+echo v2 > license/bw-test/migrated
+echo migrated the data
+exec sleep 3600
+EOF
+	announce_releases 99.0.1 99.0.2
+
+	log "update to 99.0.1"
+	g 'sudo bulwark update --version 99.0.1 --json' >"$run/good.json" || { cat "$run/good.json" >&2; die "the update to 99.0.1 failed"; }
+	good=$(run_id "$run/good.json")
+	check "99.0.1 runs" "sudo bulwark status --json | python3 -c 'import json,sys; d=json.load(sys.stdin)[\"data\"]; assert d[\"current\"][\"version\"]==\"99.0.1\", d'"
+	seven check adopted || die "the update changed the test files"
+	printf 'ok    the update kept the test files in all seven volumes\n' >&2
+	cat >"$run/backup.py" <<'EOF'
+import json, sys, tarfile
+d = "/var/lib/bulwark/backups/" + sys.argv[1]
+m = json.load(open(d + "/manifest.json"))
+assert m["layout"] == "legacy" and len(m["volumes"]) == 7, m
+names = {"settings", "admin", "admin-state", "telemetry", "plugin-secrets", "version-check", "license"}
+assert {v["volume"] for v in m["volumes"]} == {"bulwark_bulwark-" + n for n in names}, m
+for v in m["volumes"]:
+    n = v["mount"].removeprefix("/app/data/")
+    assert v["volume"] == "bulwark_bulwark-" + n, v
+    got = tarfile.open(d + "/" + v["file"]).extractfile("./bw-test/sentinel").read().decode()
+    assert got == "adopted " + n + "\n", (v, got)
+EOF
+	gput "$run/backup.py" /tmp/bw/backup.py
+	check "its backup holds all seven volumes" "sudo python3 /tmp/bw/backup.py $good"
+
+	log "update to 99.0.2, which changes three volumes and never gets ready"
+	seven set updated
+	g 'sudo bulwark update --version 99.0.2 --json' >"$run/broken.json" || true
+	g "sudo bulwark logs --run $(run_id "$run/broken.json")" >"$run/broken.log"
+	python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["data"]; assert d["result"]=="rolled-back" and d["reason"]=="not-ready" and d["dataRestored"]["backup"]==d["id"], d' "$run/broken.json" ||
+		{ cat "$run/broken.json" "$run/broken.log" >&2; die "99.0.2 did not roll back and restore the backup"; }
+	printf 'ok    99.0.2 rolled back and restored the backup\n' >&2
+	for f in settings/bw-test/sentinel plugin-secrets/bw-test/sentinel license/bw-test/migrated; do
+		grep -q "  /app/data/$f\$" "$run/broken.log" || { cat "$run/broken.log" >&2; die "the log does not name /app/data/$f"; }
+	done
+	printf 'ok    the log names the changed file in each of the three volumes\n' >&2
+	restored_all "$run/broken.log" || { cat "$run/broken.log" >&2; die "the log does not show seven restored volumes"; }
+	seven check updated || { cat "$run/broken.log" >&2; die "the rollback did not put every volume back"; }
+	printf 'ok    all seven volumes are back as they were before 99.0.2\n' >&2
+
+	log "rollback --restore-data to $version"
+	g 'sudo bulwark rollback --restore-data --json' >"$run/rollback.json" || { cat "$run/rollback.json" >&2; die "the rollback failed"; }
+	g "sudo bulwark logs --run $(run_id "$run/rollback.json")" >"$run/rollback.log"
+	restored_all "$run/rollback.log" || { cat "$run/rollback.log" >&2; die "the log does not show seven restored volumes"; }
+	seven check adopted || { cat "$run/rollback.log" >&2; die "the rollback did not put every volume back"; }
+	printf 'ok    all seven volumes are back as they were before 99.0.1\n' >&2
+	common_checks local
 	;;
 selfupdate)
 	if [ -z "${SELFUPDATE_NEW:-}" ] || [ -z "${SELFUPDATE_BROKEN:-}" ]; then die "selfupdate needs SELFUPDATE_NEW and SELFUPDATE_BROKEN"; fi
