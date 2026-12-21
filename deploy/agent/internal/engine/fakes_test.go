@@ -270,10 +270,14 @@ type fakeProxy struct {
 	port     int
 	switches []int
 	failNext bool
+	onSwitch func() // runs first in every Switch
 }
 
 func (p *fakeProxy) Port() int { return p.port }
 func (p *fakeProxy) Switch(ctx context.Context, port int, builds []string) error {
+	if p.onSwitch != nil {
+		p.onSwitch()
+	}
 	if p.failNext {
 		p.failNext = false
 		return codes.Wrap(codes.ProxyFailed, errors.New("reload failed"))

@@ -365,6 +365,40 @@ func TestRecoverFailingUpdateFromEveryStep(t *testing.T) {
 	}
 }
 
+// An agent that stops between a rollback's restore and the end of the run
+// must not restore the backup a second time when it starts again (#2261).
+func TestRecoverAfterRollbackRestoreKeepsData(t *testing.T) {
+	r := installed(t)
+	r.proxy.onSwitch = func() {
+		if r.docker.imports > 0 {
+			r.proxy.onSwitch = nil
+			panic("crash")
+		}
+	}
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Fatalf("the rollback never switched Caddy back after the restore")
+			}
+		}()
+		r.update("1.24.2")
+	}()
+	if r.docker.imports != 1 {
+		t.Fatalf("%d restores before the crash, want 1", r.docker.imports)
+	}
+	run := r.restartAgent()
+	if run == nil || run.Result != control.ResultRolledBack {
+		t.Fatalf("got %+v", run)
+	}
+	r.assertLive("1.23.0")
+	if r.docker.imports != 1 {
+		t.Fatalf("the backup was restored %d times", r.docker.imports)
+	}
+	if run.DataRestored == nil {
+		t.Fatalf("the recovered run does not say the data was restored")
+	}
+}
+
 func TestRecoverRollbackRestore(t *testing.T) {
 	for _, step := range []string{state.StepStopOld, state.StepRestore, state.StepStart, state.StepReady, state.StepSwitch} {
 		t.Run(step, func(t *testing.T) {

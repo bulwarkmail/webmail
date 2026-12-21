@@ -68,6 +68,9 @@ type Journal struct {
 	Restore    string      `json:"restore,omitempty"` // backup to restore (rollback --restore-data, backup restore)
 	SwitchedAt *time.Time  `json:"switchedAt,omitempty"`
 	Reason     string      `json:"reason,omitempty"` // why a rollback step runs
+	// Restored is set as soon as a rollback's restore finished, so an
+	// agent that stops later does not restore the backup again.
+	Restored *control.DataRestored `json:"restored,omitempty"`
 	// KeepTarget leaves the target off the skip list when the rollback
 	// finishes, for failures that are not the target's fault.
 	KeepTarget bool `json:"keepTarget,omitempty"`

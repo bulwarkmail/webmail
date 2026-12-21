@@ -699,7 +699,12 @@ func (e *Engine) restoreAndRollBack(ctx context.Context, j *state.Journal, run c
 		rl.Printf("warning: stop %s: %v", name, err)
 	}
 	var restoreErr error
-	if j.BackupID != "" {
+	if j.Restored != nil {
+		// The agent stopped after the restore; the data in the volumes
+		// is the backup's plus whatever the old version wrote since.
+		run.DataRestored = j.Restored
+		rl.Printf("backup %s was already restored before the agent stopped, the data stays", j.Restored.Backup)
+	} else if j.BackupID != "" {
 		// Before the switch the old version still serves and holds the
 		// files open; it stops so the restore writes into quiet volumes.
 		old := Container(j.From.Slot)
@@ -720,6 +725,8 @@ func (e *Engine) restoreAndRollBack(ctx context.Context, j *state.Journal, run c
 				from = m.At
 			}
 			run.DataRestored = &control.DataRestored{Backup: j.BackupID, From: from, Until: until}
+			j.Restored = run.DataRestored
+			e.journal(j, state.StepRollback)
 			rl.Printf("the data is back as it was at %s; changes saved between %s and %s are lost",
 				from.Format(time.RFC3339), from.Format(time.RFC3339), until.Format(time.RFC3339))
 		}
