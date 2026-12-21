@@ -202,6 +202,11 @@ g 'mkdir -p /tmp/bw/dist'
 for f in "$dist"/*; do gput "$f" "/tmp/bw/dist/$(basename "$f")"; done
 gput "$run/fake-jmap.py" /tmp/bw/fake-jmap.py
 gput "$run/fake-version.py" /tmp/bw/fake-version.py
+# An emulated guest starts the webmail too slowly for the agent's three
+# minutes: the test overrides give it more.
+if [ "$arch" != "$host_arch" ] && { [ "$scenario" = basic ] || [ "$scenario" = caddy ]; }; then
+	g 'sudo install -d -m 0755 /etc/bulwark && echo "{\"readyTimeout\": 1800, \"stopTimeout\": 600}" | sudo tee /etc/bulwark/dev.json >/dev/null && sudo chmod 600 /etc/bulwark/dev.json'
+fi
 # A fake JMAP server and the download location for install.sh.
 g 'sudo systemd-run --unit bw-fake-jmap --quiet python3 /tmp/bw/fake-jmap.py 127.0.0.1 8080 &&
    sudo systemd-run --unit bw-dist --quiet python3 -m http.server --bind 127.0.0.1 --directory /tmp/bw/dist 8081 >/dev/null && sleep 1'
