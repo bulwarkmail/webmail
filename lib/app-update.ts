@@ -11,12 +11,10 @@
  */
 
 import { apiFetch } from '@/lib/browser-navigation';
-import { IS_LITE, LITE_BUILD_ID } from '@/lib/lite';
+import { IS_LITE } from '@/lib/lite';
+import { currentBuildId } from '@/lib/served-build';
 
-/** The build this tab runs; empty where there is none (tests). */
-export function currentBuildId(): string {
-  return (IS_LITE ? LITE_BUILD_ID : process.env.NEXT_PUBLIC_BUILD_ID) ?? '';
-}
+export { currentBuildId };
 
 const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH ?? '').replace(/\/+$/, '');
 

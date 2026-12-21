@@ -1,5 +1,6 @@
 import { locales } from '@/i18n/routing';
 import { getLiteMount } from '@/lib/lite';
+import { noteServedBuild } from '@/lib/served-build';
 
 export function replaceWindowLocation(url: string): void {
   if (typeof window === 'undefined') {
@@ -67,6 +68,9 @@ export function getPathPrefix(locale?: string): string {
  * Server code (route handlers, layout files running at SSR) should keep using
  * the raw Fetch API - the mount prefix is a browser-only concept.
  *
+ * Answers of this app's server are checked for another build than the
+ * tab's (lib/served-build.ts), so a tab notices an update on its next call.
+ *
  * @example
  *   await apiFetch('/api/jmap', { method: 'POST', body })
  *   // Browser at /webmail/en/inbox  → /webmail/api/jmap
@@ -74,7 +78,9 @@ export function getPathPrefix(locale?: string): string {
  */
 export function apiFetch(input: string, init?: RequestInit): Promise<Response> {
   if (input.startsWith('/') && !input.startsWith('//')) {
-    return fetch(getPathPrefix() + input, init);
+    const pending = fetch(getPathPrefix() + input, init);
+    void Promise.resolve(pending).then(noteServedBuild, () => {});
+    return pending;
   }
   return fetch(input, init);
 }
