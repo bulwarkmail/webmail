@@ -92,6 +92,16 @@ export default function SetupWizardPage() {
     }
     setAuthenticated(true);
     setStepIndex(0);
+    // The status load ran before the token was accepted, so it could not
+    // see what the installer saved (--jmap-url): load it now and show it
+    // in the first step.
+    try {
+      const status = await apiFetch('/api/setup/status', { cache: 'no-store' });
+      const data = (await status.json()) as StatusResponse;
+      if (data.partialConfig) setConfig((prev) => mergePartial(prev, data.partialConfig!));
+    } catch {
+      // The steps still work without it; the fields stay empty.
+    }
   }
 
   // ─── Step persistence ───────────────────────────────────────────────────
