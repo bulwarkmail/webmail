@@ -47,7 +47,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ inputs.release || inputs.run-id || github.ref }}
+  group: ${{ github.workflow }}-${{ inputs.release || inputs.run-id && format('{0}-{1}', inputs.run-id, inputs.arch) || github.ref }}
   cancel-in-progress: false
 
 jobs:
