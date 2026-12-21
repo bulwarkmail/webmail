@@ -27,6 +27,11 @@
 #                       alone (no restore), one changes it (the backup goes
 #                       back in, a write the old version took meanwhile is
 #                       lost and named in the log)
+#             updates-page  leaves a guest (KEEP=1) for the docs'
+#                       screenshots of the console's Updates page: 1.24.0
+#                       running, 1.24.1 available and broken, all of them
+#                       the image in UPDATES_PAGE_IMAGE from a registry in
+#                       the guest that answers as ghcr.io
 #
 # Environment:
 #   BULWARK_BIN   the bulwark binary to test (default: built from deploy/agent)
@@ -58,7 +63,7 @@
 # shellcheck disable=SC2016,SC2029
 set -euo pipefail
 
-distro=${1:?usage: installer-guest.sh <distro> [basic|caddy|adopt|preflight|firewall|failed-update|selfupdate]}
+distro=${1:?usage: installer-guest.sh <distro> [basic|caddy|adopt|preflight|firewall|failed-update|selfupdate|updates-page]}
 scenario=${2:-basic}
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
@@ -622,6 +627,60 @@ EOF
 	printf 'ok    a later check does not try %s again\n' "$broken" >&2
 	check "the webmail still answers" 'curl -fsS -o /dev/null http://127.0.0.1:3000/api/ready'
 	g 'sudo journalctl -u bulwark-agent -u bulwark-agent-guard --no-pager -o short-iso | grep -E "agent .* (starting|is available)|now running agent|broken on purpose|is up|no heartbeat"' >&2 || true
+	;;
+updates-page)
+	# A believable install for the docs' screenshots of the console's
+	# Updates page: the webmail image in UPDATES_PAGE_IMAGE (a branch
+	# image of main) served as releases 1.23.2 and 1.24.0 from a registry
+	# in the guest that answers as ghcr.io, so the run logs name the
+	# production image. 1.24.0 came as an update from 1.23.2, and 1.24.1,
+	# announced but not installed, is the same build with a shared store
+	# address that leads nowhere: it never gets ready. Run with KEEP=1,
+	# forward a port to the guest's 127.0.0.1:3000 and open the setup link.
+	[ "${KEEP:-}" = 1 ] || die "updates-page sets up a guest to look at; run it with KEEP=1"
+	image=${UPDATES_PAGE_IMAGE:-ghcr.io/bulwarkmail/webmail-beta:latest}
+	log "Docker, $image and a registry that answers as ghcr.io"
+	g '. /etc/os-release && sudo install -d -m 0755 /etc/apt/keyrings &&
+	   sudo curl -fsSL -o /etc/apt/keyrings/docker.asc https://download.docker.com/linux/$ID/gpg &&
+	   echo "deb [signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/$ID $VERSION_CODENAME stable" | sudo tee /etc/apt/sources.list.d/docker.list >/dev/null &&
+	   sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker-ce docker-ce-cli containerd.io >/dev/null'
+	g "sudo docker pull -q '$image' >/dev/null && sudo docker pull -q registry:2 >/dev/null"
+	g 'mkdir -p /tmp/bw/reg && cd /tmp/bw/reg &&
+	   openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=ghcr.io -addext subjectAltName=DNS:ghcr.io -keyout key.pem -out cert.pem 2>/dev/null &&
+	   sudo cp cert.pem /usr/local/share/ca-certificates/bw-fake-ghcr.crt && sudo update-ca-certificates >/dev/null &&
+	   sudo install -d /etc/docker/certs.d/ghcr.io && sudo cp cert.pem /etc/docker/certs.d/ghcr.io/ca.crt &&
+	   echo "127.0.0.1 ghcr.io" | sudo tee -a /etc/hosts >/dev/null &&
+	   sudo docker run -d --name bw-registry --restart always -p 127.0.0.1:443:443 -v /tmp/bw/reg:/certs:ro \
+	     -e REGISTRY_HTTP_ADDR=0.0.0.0:443 -e REGISTRY_HTTP_TLS_CERTIFICATE=/certs/cert.pem -e REGISTRY_HTTP_TLS_KEY=/certs/key.pem registry:2 >/dev/null && sleep 2'
+	# The broken release names itself 1.24.1, as a real one would.
+	cat >"$run/Dockerfile.broken" <<'DOCKERFILE'
+FROM ghcr.io/bulwarkmail/webmail:1.24.0
+USER root
+RUN sed -i 's/"version": "[^"]*"/"version": "1.24.1"/' /app/package.json
+USER nextjs
+ENV REDIS_URL=redis://:9f2c41d07be3a856@redis:6379/0
+DOCKERFILE
+	gput "$run/Dockerfile.broken" /tmp/bw/Dockerfile.broken
+	g "for v in 1.23.2 1.24.0; do sudo docker tag '$image' ghcr.io/bulwarkmail/webmail:\$v && sudo docker push -q ghcr.io/bulwarkmail/webmail:\$v >/dev/null; done &&
+	   mkdir -p /tmp/bw/broken && cp /tmp/bw/Dockerfile.broken /tmp/bw/broken/Dockerfile &&
+	   sudo docker build -q -t ghcr.io/bulwarkmail/webmail:1.24.1 /tmp/bw/broken >/dev/null &&
+	   sudo docker push -q ghcr.io/bulwarkmail/webmail:1.24.1 >/dev/null &&
+	   sudo docker image rm -f '$image' ghcr.io/bulwarkmail/webmail:1.23.2 ghcr.io/bulwarkmail/webmail:1.24.0 ghcr.io/bulwarkmail/webmail:1.24.1 >/dev/null"
+	g 'echo "[{\"version\": \"1.24.0\", \"releasedAt\": \"2026-12-15T10:00:00Z\"}]" > /tmp/bw/candidates.json &&
+	   sudo systemd-run --unit bw-fake-version --quiet python3 /tmp/bw/fake-version.py 127.0.0.1 8090 /tmp/bw/candidates.json '"$version"' &&
+	   sudo install -d -m 0755 /etc/bulwark &&
+	   printf "%s\n" "{\"versionServer\": \"http://127.0.0.1:8090\", \"allowUnsigned\": true}" | sudo tee /etc/bulwark/dev.json >/dev/null &&
+	   sudo chmod 0600 /etc/bulwark/dev.json'
+	# The setup wizard tests the JMAP server from inside the container,
+	# which can't reach the guest's loopback: serve it on the Docker bridge.
+	g 'sudo systemd-run --unit bw-fake-jmap-bridge --quiet python3 /tmp/bw/fake-jmap.py 172.17.0.1 8080 && sleep 1'
+	log "install 1.23.2, update to 1.24.0"
+	installer --no-caddy --hostname mail.example.com --jmap-url http://172.17.0.1:8080 --channel stable --version 1.23.2 --yes | tee "$run/first.log" >&2
+	g 'sudo ufw allow from 172.17.0.0/16 to 172.17.0.1 port 8080 proto tcp >/dev/null'
+	g 'sudo bulwark update --version 1.24.0' >&2
+	g 'echo "[{\"version\": \"1.24.0\", \"releasedAt\": \"2026-12-15T10:00:00Z\"}, {\"version\": \"1.24.1\", \"autoInstallAfter\": \"$(date -u -d tomorrow +%Y-%m-%dT02:00:00Z)\"}]" > /tmp/bw/candidates.json && sudo bulwark check >/dev/null'
+	check "1.24.1 is available" "sudo bulwark status | grep -q 1.24.1"
+	grep -o 'http[^ ]*/setup#token=[0-9a-f]*' "$run/first.log" | tail -1 >&2 || true
 	;;
 *) die "unknown scenario $scenario" ;;
 esac
