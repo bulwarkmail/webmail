@@ -75,7 +75,12 @@ const ConsoleLogLevelFile = "/etc/sysctl.d/90-bulwark-console.conf"
 const SSHGeneratorMask = "/etc/systemd/system-generators/systemd-ssh-generator"
 
 // imagePackages are what a machine image has on top of setup's packages.
-var imagePackages = []string{"qemu-guest-agent", "cloud-guest-utils", "cloud-initramfs-growroot", "openssh-server", "ufw", "curl"}
+// The guest tools of the three hypervisor families each start only on their
+// own hypervisor; they report the address and take the shutdown request.
+var imagePackages = []string{"qemu-guest-agent", "open-vm-tools", "cloud-guest-utils", "cloud-initramfs-growroot", "openssh-server", "ufw", "curl"}
+
+// hypervPackage is Hyper-V's guest tools; the VHDX is amd64 only.
+const hypervPackage = "hyperv-daemons"
 
 // ImageMain runs `bulwark image`.
 func ImageMain(env Env, args []string) int {
@@ -162,7 +167,11 @@ func prepareImage(ctx context.Context, env Env, o *out, version string) error {
 		return err
 	}
 	var missing []string
-	for _, p := range imagePackages {
+	want := imagePackages
+	if runtime.GOARCH == "amd64" {
+		want = append(append([]string{}, want...), hypervPackage)
+	}
+	for _, p := range want {
 		if !r.sys.dpkgInstalled(ctx, p) {
 			missing = append(missing, p)
 		}
