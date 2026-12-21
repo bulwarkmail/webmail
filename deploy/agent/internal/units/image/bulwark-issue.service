@@ -1,0 +1,15 @@
+# Written by bulwark image prepare. Puts the webmail's address (and the
+# setup link while the setup wizard is open) above the console's login
+# prompt.
+[Unit]
+Description=Show the Bulwark address on the console
+After=bulwark-agent.service caddy.service
+ConditionPathExists=/var/lib/bulwark/firstboot.done
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/bulwark issue
+TimeoutStartSec=5min
+
+[Install]
+WantedBy=multi-user.target

@@ -61,8 +61,8 @@ func (u UninstallPlan) Binds() []string {
 // RemovePaths are the files and directories uninstall deletes below p.
 // Data, backups and /etc/bulwark stay unless Purge.
 func (u UninstallPlan) RemovePaths(p layout.Paths) []string {
-	paths := []string{p.Binary(), p.PreviousBinary(), p.AptConf(), p.CaddyUpstream(), p.LogDir(), p.Socket()}
-	for _, n := range units.Names() {
+	paths := []string{p.Binary(), p.PreviousBinary(), p.AptConf(), p.CaddyUpstream(), p.LogDir(), p.Socket(), p.IssueFile()}
+	for _, n := range append(units.Names(), units.ImageNames()...) {
 		paths = append(paths, filepath.Join(p.SystemdDir(), n))
 	}
 	// Everything in /var/lib/bulwark except the backups.
@@ -142,7 +142,7 @@ func uninstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p la
 	}
 
 	// The agent first, so it does not start a container again.
-	for _, u := range []string{"bulwark-agent.service", "bulwark-agent-guard.timer", "bulwark-agent-guard.service"} {
+	for _, u := range append([]string{"bulwark-agent.service", "bulwark-agent-guard.timer", "bulwark-agent-guard.service"}, units.ImageNames()...) {
 		s.systemctl(ctx, "disable", "--now", u)
 	}
 	o.ok("stopped the Bulwark agent")

@@ -104,6 +104,18 @@ type Status struct {
 	Last          *Run              `json:"last"`
 	Skipped       []string          `json:"skipped"`
 	Backups       []Backup          `json:"backups"`
+	// FirstBoot is set on a machine image whose first boot could not
+	// install the OS updates or check for a newer webmail, until the
+	// agent's first successful check after it.
+	FirstBoot *FirstBoot `json:"firstBoot,omitempty"`
+}
+
+// FirstBoot is what a machine image's first boot could not do.
+type FirstBoot struct {
+	FinishedAt     time.Time `json:"finishedAt"`
+	OSUpdated      bool      `json:"osUpdated"`
+	WebmailChecked bool      `json:"webmailChecked"`
+	Note           string    `json:"note"`
 }
 
 // WriteFileAtomic writes b to path through a temporary file in the same

@@ -681,7 +681,18 @@ func (a *Agent) Status() control.Status {
 		}
 	}
 	out.Backups = backup.Summaries(a.Engine.Backups.List())
+	out.FirstBoot = firstBootNote(a.Paths, st.LastCheck)
 	return out
+}
+
+// firstBootNote reports what a machine image's first boot could not do,
+// until a version check after it succeeded.
+func firstBootNote(p layout.Paths, lastCheck time.Time) *control.FirstBoot {
+	fb, err := p.LoadFirstbootState()
+	if err != nil || fb.FinishedAt == nil || fb.Note == "" || lastCheck.After(*fb.FinishedAt) {
+		return nil
+	}
+	return &control.FirstBoot{FinishedAt: *fb.FinishedAt, OSUpdated: fb.OSUpdated, WebmailChecked: fb.WebmailChecked, Note: fb.Note}
 }
 
 // StatusChanged rewrites status.json; the engine calls it on every step.

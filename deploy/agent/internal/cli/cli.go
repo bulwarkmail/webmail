@@ -63,6 +63,9 @@ const usage = `Usage: bulwark <command> [--json]
   setup [flags]                   install, repair or upgrade (bulwark setup --help)
   uninstall [--purge-data]        remove Bulwark, keep the data (bulwark uninstall --help)
   agent                           run the agent (systemd starts it)
+  image <prepare|seal>            build a machine image (bulwark image --help)
+  firstboot                       a machine image's first start (systemd starts it)
+  issue                           write the address above the console's login prompt
   selfcheck                       check the configuration and state
 `
 
@@ -75,9 +78,13 @@ type Env struct {
 	RunAgent func(p layout.Paths) error
 	// Guard runs the self-update guard.
 	Guard func(p layout.Paths) (string, error)
-	// Setup and Uninstall run those commands with their own flags.
+	// Setup and Uninstall run those commands with their own flags, and so
+	// do the machine image's commands.
 	Setup     func(args []string) int
 	Uninstall func(args []string) int
+	Image     func(args []string) int
+	Firstboot func(args []string) int
+	Issue     func(args []string) int
 }
 
 type usageError struct{ msg string }
@@ -131,6 +138,12 @@ func Main(env Env, args []string) int {
 	}
 	if len(args) > 0 && args[0] == "uninstall" && env.Uninstall != nil {
 		return env.Uninstall(args[1:])
+	}
+	if len(args) > 0 {
+		own := map[string]func([]string) int{"image": env.Image, "firstboot": env.Firstboot, "issue": env.Issue}
+		if f := own[args[0]]; f != nil {
+			return f(args[1:])
+		}
 	}
 	o, err := parse(args)
 	if err != nil || len(o.args) == 0 {
@@ -509,6 +522,9 @@ func statusText(s control.Status, now time.Time) string {
 	}
 	if s.RequestError != nil {
 		fmt.Fprintf(&b, "Last console request refused: %s\n", *s.RequestError)
+	}
+	if f := s.FirstBoot; f != nil {
+		fmt.Fprintf(&b, "First boot %s: %s\n", when(f.FinishedAt, loc), f.Note)
 	}
 	if s.Dev {
 		b.WriteString("Test mode: /etc/bulwark/dev.json is present\n")

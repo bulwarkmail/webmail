@@ -1,0 +1,23 @@
+# Written by bulwark image prepare. Runs once, on the first start of a
+# machine made from the Bulwark machine image: takes the answers from
+# cloud-init or asks on the console, installs updates and runs setup.
+# The login prompts wait for it, so the console shows its questions.
+[Unit]
+Description=Bulwark first boot
+Documentation=https://bulwarkmail.org/docs
+After=cloud-config.service network-online.target docker.service systemd-resolved.service
+Wants=network-online.target
+Before=getty@tty1.service serial-getty@ttyS0.service serial-getty@ttyAMA0.service serial-getty@hvc0.service
+ConditionPathExists=!/var/lib/bulwark/firstboot.done
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/bulwark firstboot
+TimeoutStartSec=infinity
+StandardInput=null
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

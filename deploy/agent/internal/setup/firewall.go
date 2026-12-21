@@ -37,6 +37,15 @@ func FirewallPorts(sshPorts []int, local bool) []string {
 	return out
 }
 
+// WebPorts are the TCP ports setup opens without SSH: 80 and 443 when
+// Caddy serves the hostname, none behind the admin's own proxy.
+func WebPorts(local bool) []string {
+	if local {
+		return nil
+	}
+	return []string{"80/tcp", "443/tcp"}
+}
+
 var sshdPortRe = regexp.MustCompile(`(?m)^port ([0-9]+)$`)
 
 // SSHPorts collects the ports sshd listens on: from `sshd -T`, from the

@@ -1,0 +1,11 @@
+# Written by bulwark image prepare. The setup link changes when the
+# webmail restarts; this keeps the console's banner current.
+[Unit]
+Description=Refresh the Bulwark address on the console
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=10min
+
+[Install]
+WantedBy=timers.target

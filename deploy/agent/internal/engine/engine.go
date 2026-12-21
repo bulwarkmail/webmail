@@ -98,6 +98,10 @@ type Target struct {
 	Tag      string      // reference to resolve: repo:1.24.1 or repo:sha-abc1234
 	Identity verify.Identity
 	Skip     string // skip-list key
+	// Local is an image already in Docker's store whose digest
+	// (Image.Digest) was verified when the machine image was built: the
+	// run neither resolves nor verifies nor pulls it, so it works offline.
+	Local bool
 }
 
 // Printer takes log lines; *runlog.Log is one.
@@ -331,6 +335,14 @@ func (e *Engine) Update(ctx context.Context, t Target, rl *runlog.Log) control.R
 		return e.finish(rl, run, control.ResultFailed, err, nil)
 	}
 
+	if t.Local {
+		if t.Image.Digest == "" {
+			return e.finish(rl, run, control.ResultFailed, codes.Wrap(codes.Internal, errors.New("a local target needs its digest")), nil)
+		}
+		rl.Printf("%s is in this machine's image store, verified when the machine image was built", j.To.Ref())
+		return e.afterPull(ctx, j, run, cur, now, rl)
+	}
+
 	e.journal(j, state.StepVerify)
 	digest, err := e.Verifier.ResolveDigest(ctx, t.Tag)
 	if err != nil {
@@ -356,7 +368,11 @@ func (e *Engine) Update(ctx context.Context, t Target, rl *runlog.Log) control.R
 		return e.finish(rl, run, control.ResultFailed, err, nil)
 	}
 	rl.Printf("pulled %s", j.To.Ref())
+	return e.afterPull(ctx, j, run, cur, now, rl)
+}
 
+// afterPull backs up the running version's data and swaps to j.To.
+func (e *Engine) afterPull(ctx context.Context, j *state.Journal, run control.Run, cur *state.Deployment, now time.Time, rl *runlog.Log) control.Run {
 	if cur != nil {
 		j.BackupID = rl.ID
 		e.journal(j, state.StepBackup)

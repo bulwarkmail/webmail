@@ -117,6 +117,7 @@ type run struct {
 	binaryChanged   bool
 	unitsChanged    bool
 	settingsChanged bool
+	noAsk           bool
 }
 
 // Main runs `bulwark setup` and returns the exit status.
@@ -149,6 +150,20 @@ func Main(env Env, args []string) int {
 	}
 	fmt.Fprintln(env.Stdout, "Updates: `sudo bulwark status`. Run the installer again to repair or upgrade.")
 	return 0
+}
+
+// Run runs setup with opts, the way the first boot of a machine image
+// does: no questions, progress to w.
+func Run(ctx context.Context, env Env, opts Options, w io.Writer) (*Result, error) {
+	if opts.Set == nil {
+		opts.Set = map[string]bool{}
+	}
+	r := &run{env: env, opts: opts, o: &out{w: w}, p: layout.Default, noAsk: true}
+	res, err := r.run(ctx)
+	if res != nil {
+		res.Notes = r.o.notes
+	}
+	return res, err
 }
 
 func usage(env Env, asJSON bool, err error) int {
@@ -415,7 +430,7 @@ func (r *run) resolveAnswers() error {
 		need.JMAPURL = true
 	}
 	var ask Asker
-	if a := openAsker(r.env.Stdin, r.o.w); a != nil {
+	if a := openAsker(r.env.Stdin, r.o.w); a != nil && !r.noAsk {
 		ask = a
 	}
 	r.ask = ask
@@ -957,9 +972,14 @@ func (r *run) firewall(ctx context.Context) error {
 		r.o.note("ufw is not installed, the firewall was left alone")
 		return nil
 	}
-	sshdT, _ := r.sys.Run(ctx, "sshd", "-T")
-	ssOut, _ := r.sys.Run(ctx, "ss", "-Hltnp")
-	want := FirewallPorts(SSHPorts(sshdT, ParseSS(ssOut), os.Getenv("SSH_CONNECTION")), local)
+	var want []string
+	if r.opts.SSHOff {
+		want = WebPorts(local)
+	} else {
+		sshdT, _ := r.sys.Run(ctx, "sshd", "-T")
+		ssOut, _ := r.sys.Run(ctx, "ss", "-Hltnp")
+		want = FirewallPorts(SSHPorts(sshdT, ParseSS(ssOut), os.Getenv("SSH_CONNECTION")), local)
+	}
 	added, _ := r.sys.Run(ctx, "ufw", "show", "added")
 	have := map[string]bool{}
 	for _, l := range strings.Split(added, "\n") {
@@ -999,6 +1019,10 @@ func (r *run) firewall(ctx context.Context) error {
 	}
 	if err := r.rec.Save(r.setupRecordPath()); err != nil {
 		return fail("firewall", err, rerun)
+	}
+	if len(want) == 0 {
+		r.o.ok("firewall lets nothing in")
+		return nil
 	}
 	r.o.ok("firewall lets in TCP %s", strings.Join(want, ", "))
 	return nil
@@ -1050,6 +1074,12 @@ func (r *run) firstWebmail(ctx context.Context) error {
 	eng := r.env.NewEngine(r.p, r.in, cfg, r.st)
 	pick := &versionsrv.Pick{Candidate: versionsrv.Candidate{Version: r.version}}
 	target := (&agent.Agent{Cfg: cfg}).Target(settings.ChannelStable, pick)
+	if b := r.opts.Baked; b != nil && b.Version == r.version && b.Repo == target.Image.Repo {
+		if _, err := r.sys.Run(ctx, "docker", "image", "inspect", "--format", "{{.Id}}", b.Ref()); err == nil {
+			target.Image.Digest = b.Digest
+			target.Local = true
+		}
+	}
 
 	id := runlog.NewID(time.Now(), "setup")
 	rl, err := runlog.Open(id, time.Now, r.p.LogDir(), r.p.OutLogsDir())

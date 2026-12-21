@@ -33,6 +33,14 @@ type Options struct {
 	Version      string
 	// Set records which flags were given.
 	Set map[string]bool
+
+	// Set by the first boot of a machine image, not by flags.
+	// Baked is the webmail image the machine image carries; setup runs it
+	// from the local store when it installs that version.
+	Baked *layout.Baked
+	// SSHOff keeps SSH closed in the firewall: sshd stays off until the
+	// admin sets a key or password.
+	SSHOff bool
 }
 
 const SetupUsage = `Usage: bulwark setup [flags]

@@ -369,3 +369,26 @@ func TestReconcileRestoresProxyAndContainer(t *testing.T) {
 	r.e.Reconcile(context.Background(), t.Logf)
 	r.assertLive("1.23.0")
 }
+
+// A baked image installs offline: no resolve, no verification, no pull.
+func TestUpdateLocalTargetNeedsNoRegistry(t *testing.T) {
+	r := newRig(t)
+	tg := target("1.23.0")
+	tg.Image.Digest = dOld
+	tg.Local = true
+	r.ver.digests = map[string]string{}
+	r.ver.bad = map[string]bool{dOld: true}
+	l := r.log("update")
+	defer l.Close()
+	run := r.e.Update(context.Background(), tg, l)
+	if run.Result != control.ResultOK {
+		t.Fatalf("%+v", run)
+	}
+	r.assertLive("1.23.0")
+	if len(r.docker.pulls) != 0 {
+		t.Fatalf("pulled %v", r.docker.pulls)
+	}
+	if r.e.State.Get().Current.Digest != dOld {
+		t.Fatalf("current %+v", r.e.State.Get().Current)
+	}
+}

@@ -95,6 +95,14 @@ func (p Paths) Binary() string          { return p.j("usr/local/bin", BinaryName
 func (p Paths) PreviousBinary() string  { return p.j("usr/local/bin", BinaryName+".previous") }
 func (p Paths) SystemdDir() string      { return p.j("etc/systemd/system") }
 
+// Machine image files: what the image build baked in, the first boot's
+// answers (written by cloud-init's write_files or by hand) and its
+// progress, and the console's login banner.
+func (p Paths) ImageFile() string          { return p.j("etc/bulwark/image.json") }
+func (p Paths) FirstbootFile() string      { return p.j("etc/bulwark/firstboot.json") }
+func (p Paths) FirstbootStateFile() string { return p.j("var/lib/bulwark/firstboot.json") }
+func (p Paths) IssueFile() string          { return p.j("etc/issue.d/bulwark.issue") }
+
 // Real maps a host path below Root to the path it has on a real host, for
 // files that name other files (the Caddy upstream file). On a real host both
 // are the same.
@@ -278,3 +286,5 @@ func (p Paths) LoadInstall() (*Install, error) {
 	}
 	return &in, nil
 }
+
+func isNotExist(err error) bool { return errors.Is(err, os.ErrNotExist) }

@@ -42,6 +42,9 @@ func main() {
 		},
 		Setup:     func(args []string) int { return setup.Main(setupEnv, args) },
 		Uninstall: func(args []string) int { return setup.UninstallMain(setupEnv, args) },
+		Image:     func(args []string) int { return setup.ImageMain(setupEnv, args) },
+		Firstboot: func(args []string) int { return setup.FirstbootMain(setupEnv, args) },
+		Issue:     func(args []string) int { return setup.IssueMain(setupEnv, args) },
 	}, os.Args[1:]))
 }
 
