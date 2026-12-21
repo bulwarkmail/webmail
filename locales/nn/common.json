@@ -9223,6 +9223,7 @@
         },
         "version": {
           "status": "Status",
+          "updates": "Automatiske oppdateringar",
           "schedule": "Tidsplan",
           "source": "Kjelde"
         },

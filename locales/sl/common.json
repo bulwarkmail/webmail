@@ -9229,6 +9229,7 @@
         },
         "version": {
           "status": "Stanje",
+          "updates": "Samodejne posodobitve",
           "schedule": "Urnik",
           "source": "Vir"
         },

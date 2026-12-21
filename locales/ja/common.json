@@ -9225,6 +9225,7 @@
         },
         "version": {
           "status": "状態",
+          "updates": "自動アップデート",
           "schedule": "スケジュール",
           "source": "取得元"
         },

@@ -9227,6 +9227,7 @@
         },
         "version": {
           "status": "Status",
+          "updates": "Automatic updates",
           "schedule": "Schedule",
           "source": "Source"
         },

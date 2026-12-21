@@ -20,6 +20,7 @@ import { apiFetch } from '@/lib/browser-navigation';
 import type { UpdateStatus, UpdateSeverity } from '@/lib/version-check/types';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { timeAgo } from './time-text';
+import { UpdateNowButton, UpdaterMissingRow, UpdaterNowRow, UpdaterSettingsSection, UpdaterStatusRows, useUpdater } from './version-updater';
 
 interface VersionAdminStatus {
   current: string;
@@ -56,6 +57,8 @@ export function VersionPage() {
   const [loading, setLoading] = useState(true);
   const [checking, setChecking] = useState(false);
   const setMessage = useAdminFeedback();
+  const updater = useUpdater();
+  const agent = updater.status;
 
   async function refresh(): Promise<void> {
     setLoading(true);
@@ -75,6 +78,8 @@ export function VersionPage() {
     setChecking(true);
     setMessage(null);
     try {
+      // The host's updater asks the version server too, for what it installs.
+      if (agent) void updater.send('check');
       const r = await apiFetch('/api/admin/version', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -95,10 +100,20 @@ export function VersionPage() {
       title={nav.page('version')}
       description={nav.description('version')}
       actions={(
-        <Button type="button" size="sm" className="gap-2" disabled={checking || loading} onClick={() => void checkNow()}>
-          {checking ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-          Check now
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <UpdateNowButton updater={updater} onConfirm={() => void updater.send('update')} />
+          <Button
+            type="button"
+            size="sm"
+            variant={agent?.available && !agent.available.held ? 'outline' : 'default'}
+            className="gap-2"
+            disabled={checking || loading || updater.busy}
+            onClick={() => void checkNow()}
+          >
+            {checking || agent?.state === 'checking' ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+            Check now
+          </Button>
+        </div>
       )}
     />
   );
@@ -138,13 +153,17 @@ export function VersionPage() {
 
       <div className="space-y-10">
         <SettingsSection id="status" title={nav.section('version', 'status')}>
-          <SettingItem label="Severity">
-            <Badge tone={chip.tone} icon={<ChipIcon className="h-3 w-3" />}>{chip.label}</Badge>
-          </SettingItem>
+          {/* With the host's updater, its rows say what is available and what it does. */}
+          <UpdaterNowRow updater={updater} />
+          {!agent && (
+            <SettingItem label="Severity">
+              <Badge tone={chip.tone} icon={<ChipIcon className="h-3 w-3" />}>{chip.label}</Badge>
+            </SettingItem>
+          )}
           <SettingItem label="Running" description={data.build !== 'unknown' ? `Build ${data.build}` : undefined}>
             <span className="text-sm font-mono text-foreground">{data.current}</span>
           </SettingItem>
-          {newer && (
+          {newer && !agent && (
             <SettingItem label="Latest release">
               {releaseUrl ? (
                 <a
@@ -160,12 +179,18 @@ export function VersionPage() {
               )}
             </SettingItem>
           )}
-          {status?.advisory && (
+          {status?.advisory && !agent && (
             <SettingItem label="Advisory">
               <span className="text-sm font-mono text-red-600 dark:text-red-400">{status.advisory}</span>
             </SettingItem>
           )}
+          {agent && <UpdaterStatusRows updater={updater} />}
+          {updater.overview && !agent && (
+            <UpdaterMissingRow configured={updater.overview.configured} running={updater.overview.present} />
+          )}
         </SettingsSection>
+
+        {agent && <UpdaterSettingsSection updater={updater} />}
 
         <SettingsSection id="schedule" title={nav.section('version', 'schedule')} description="Hourly polling with ±5 minute jitter.">
           <SettingItem label="Last checked">

@@ -9223,6 +9223,7 @@
         },
         "version": {
           "status": "상태",
+          "updates": "자동 업데이트",
           "schedule": "일정",
           "source": "소스"
         },

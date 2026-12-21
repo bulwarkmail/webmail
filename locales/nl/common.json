@@ -9225,6 +9225,7 @@
         },
         "version": {
           "status": "Status",
+          "updates": "Automatische updates",
           "schedule": "Planning",
           "source": "Bron"
         },

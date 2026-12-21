@@ -9226,6 +9226,7 @@
         },
         "version": {
           "status": "Durum",
+          "updates": "Otomatik güncellemeler",
           "schedule": "Zamanlama",
           "source": "Kaynak"
         },

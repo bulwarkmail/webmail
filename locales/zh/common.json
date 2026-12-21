@@ -9224,6 +9224,7 @@
         },
         "version": {
           "status": "状态",
+          "updates": "自动更新",
           "schedule": "计划",
           "source": "来源"
         },

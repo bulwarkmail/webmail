@@ -9225,6 +9225,7 @@
         },
         "version": {
           "status": "Estat",
+          "updates": "Actualitzacions automàtiques",
           "schedule": "Programació",
           "source": "Origen"
         },

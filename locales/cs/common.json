@@ -9225,6 +9225,7 @@
         },
         "version": {
           "status": "Stav",
+          "updates": "Automatické aktualizace",
           "schedule": "Plán",
           "source": "Zdroj"
         },

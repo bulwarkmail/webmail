@@ -9224,6 +9224,7 @@
         },
         "version": {
           "status": "מצב",
+          "updates": "עדכונים אוטומטיים",
           "schedule": "תזמון",
           "source": "מקור"
         },

@@ -9231,6 +9231,7 @@
         },
         "version": {
           "status": "Estado",
+          "updates": "Actualizaciones automáticas",
           "schedule": "Programación",
           "source": "Origen"
         },

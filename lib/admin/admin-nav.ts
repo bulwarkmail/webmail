@@ -261,9 +261,10 @@ export const ADMIN_PAGES: readonly AdminPageDef[] = [
   {
     id: 'version',
     group: 'system',
-    keywords: 'version release upgrade check security advisory',
+    keywords: 'version release upgrade check security advisory automatic updates updater rollback',
     sections: [
-      { id: 'status', keywords: 'running latest release severity advisory' },
+      { id: 'status', keywords: 'running latest release severity advisory available update now roll back rollback restart reboot log history' },
+      { id: 'updates', keywords: 'automatic updater agent channel stable beta maintenance window time zone security releases os updates reboot' },
       { id: 'schedule', keywords: 'last checked next' },
       { id: 'source', keywords: 'endpoint disabled env' },
     ],
