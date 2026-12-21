@@ -45,6 +45,9 @@
 #   DIRECT=1      run on this machine instead of a guest (CI runners without
 #                 KVM only; refuses to run outside GitHub Actions)
 #   KEEP=1        leave the guest running after the run
+#   ARCH          amd64 or arm64 (default: this machine's). Another
+#                 architecture than this machine's is emulated, which takes
+#                 about ten times as long
 #
 # Guests use user-mode networking; the only forwarded port is SSH, bound to
 # 127.0.0.1.
@@ -59,10 +62,15 @@ scenario=${2:-basic}
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 WORK=${WORK:-/var/tmp/bulwark-installer-test}
-arch=$(uname -m)
+host_arch=$(uname -m)
+case "$host_arch" in
+x86_64) host_arch=amd64 ;;
+aarch64) host_arch=arm64 ;;
+esac
+arch=${ARCH:-$host_arch}
 case "$arch" in
-x86_64) arch=amd64 ;;
-aarch64) arch=arm64 ;;
+amd64 | arm64) ;;
+*) echo "ARCH is amd64 or arm64" >&2 && exit 2 ;;
 esac
 
 log() { printf '\n== %s\n' "$*" >&2; }
@@ -145,7 +153,15 @@ EOF
 	cloud-localds "$run/seed.img" "$run/user-data" "$run/meta-data"
 	SSH_PORT=${SSH_PORT:-$((20000 + RANDOM % 20000))}
 	accel=(-accel tcg)
-	[ -w /dev/kvm ] && accel=(-accel kvm -cpu host)
+	smp=2
+	boot_tries=120
+	if [ "$arch" != "$host_arch" ]; then
+		# Emulated: more cores and more patience.
+		smp=4
+		boot_tries=600
+	elif [ -w /dev/kvm ]; then
+		accel=(-accel kvm -cpu host)
+	fi
 	if [ "$arch" = amd64 ]; then
 		qemu=(qemu-system-x86_64 -machine q35 "${accel[@]}")
 	else
@@ -153,10 +169,10 @@ EOF
 		qemu=(qemu-system-aarch64 -machine virt "${accel[@]}"
 			-drive "if=pflash,format=raw,readonly=on,file=/usr/share/AAVMF/AAVMF_CODE.fd"
 			-drive "if=pflash,format=raw,file=$run/vars.fd")
-		[ -w /dev/kvm ] || qemu+=(-cpu max)
+		if [ "${accel[1]}" = tcg ]; then qemu+=(-cpu max); fi
 	fi
 	log "booting $distro ($arch) with SSH on 127.0.0.1:$SSH_PORT"
-	"${qemu[@]}" -m 3072 -smp 2 -display none -serial "file:$run/console.log" \
+	"${qemu[@]}" -m 3072 -smp "$smp" -display none -serial "file:$run/console.log" \
 		-drive "file=$run/disk.qcow2,if=virtio,format=qcow2" \
 		-drive "file=$run/seed.img,if=virtio,format=raw" \
 		-nic "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:$SSH_PORT-:22" \
@@ -167,7 +183,7 @@ EOF
 	scpopts=(-i "$run/key" -P "$SSH_PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
 	g() { ssh "${sshopts[@]}" bulwark@127.0.0.1 "$@"; }
 	gput() { scp -q "${scpopts[@]}" "$1" "bulwark@127.0.0.1:$2"; }
-	for _ in $(seq 1 120); do
+	for _ in $(seq 1 "$boot_tries"); do
 		if g true 2>/dev/null; then break; fi
 		sleep 3
 	done
