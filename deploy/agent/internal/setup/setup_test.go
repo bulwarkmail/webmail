@@ -342,6 +342,11 @@ COMMIT
 	if r := ForeignFirewall(false, "", []IptablesDump{{"iptables-legacy-save", ufwDocker}}); r != "" {
 		t.Fatalf("ufw, Docker, fail2ban and NAT flagged: %s", r)
 	}
+	// ufw's IPv6 chains are ufw6-*, also with its DROP policy.
+	ufw6 := "*filter\n:INPUT DROP [0:0]\n:FORWARD DROP [0:0]\n:OUTPUT ACCEPT [0:0]\n:ufw6-before-input - [0:0]\n-A INPUT -j ufw6-before-input\nCOMMIT\n"
+	if r := ForeignFirewall(false, "", []IptablesDump{{"ip6tables-nft-save", ufw6}}); r != "" {
+		t.Fatalf("ufw's IPv6 rules flagged: %s", r)
+	}
 	hosterRules := "*filter\n:INPUT ACCEPT [0:0]\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp --dport 22 -j ACCEPT\n-A INPUT -j HOSTER-DROP\nCOMMIT\n"
 	hosterPolicy := "*filter\n:INPUT DROP [0:0]\n:FORWARD ACCEPT [0:0]\nCOMMIT\n"
 	for name, dump := range map[string]string{"rules": hosterRules, "policy": hosterPolicy} {

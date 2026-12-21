@@ -107,7 +107,10 @@ func ForeignFirewall(firewalldActive bool, nftRuleset string, iptables []Iptable
 // chain that does not hand over to ufw, Docker or fail2ban, or a DROP or
 // REJECT policy on INPUT without ufw's chains.
 func foreignIptables(dump string) bool {
-	ufw := strings.Contains(dump, "\n:ufw-") || strings.HasPrefix(dump, ":ufw-")
+	ufw := false
+	for _, p := range []string{":ufw-", ":ufw6-"} {
+		ufw = ufw || strings.Contains(dump, "\n"+p) || strings.HasPrefix(dump, p)
+	}
 	table := ""
 	sc := bufio.NewScanner(strings.NewReader(dump))
 	for sc.Scan() {
