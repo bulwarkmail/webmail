@@ -1,0 +1,371 @@
+package engine
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/codes"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/control"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/runlog"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/state"
+)
+
+var runN int
+
+func (r *rig) log(action string) *runlog.Log {
+	runN++
+	id := runlog.NewID(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).Add(time.Duration(runN)*time.Second), action)
+	l, err := runlog.Open(id, r.clock.Now, r.paths.LogDir())
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return l
+}
+
+func (r *rig) update(version string) control.Run {
+	l := r.log("update")
+	defer l.Close()
+	return r.e.Update(context.Background(), target(version), l)
+}
+
+// installed brings the rig to 1.23.0 live in slot a.
+func installed(t *testing.T) *rig {
+	r := newRig(t)
+	if run := r.update("1.23.0"); run.Result != control.ResultOK {
+		t.Fatalf("first install: %+v", run)
+	}
+	st := r.e.State.Get()
+	if st.Current == nil || st.Current.Slot != SlotA || r.proxy.port != layout.PortA {
+		t.Fatalf("first install landed in %+v, proxy %d", st.Current, r.proxy.port)
+	}
+	return r
+}
+
+func (r *rig) assertLive(version string) {
+	r.t.Helper()
+	st := r.e.State.Get()
+	if st.Journal != nil {
+		r.t.Fatalf("journal left: %+v", st.Journal)
+	}
+	if st.Current == nil || st.Current.Version != version {
+		r.t.Fatalf("current %+v, want %s", st.Current, version)
+	}
+	if r.proxy.port != Port(st.Current.Slot) {
+		r.t.Fatalf("proxy on %d, current in slot %s", r.proxy.port, st.Current.Slot)
+	}
+	if !r.docker.running(Container(st.Current.Slot)) {
+		r.t.Fatalf("current container %s not running", Container(st.Current.Slot))
+	}
+	if r.docker.running(Container(Other(st.Current.Slot))) {
+		r.t.Fatalf("idle container %s still running", Container(Other(st.Current.Slot)))
+	}
+}
+
+func skipped(r *rig, v string) bool {
+	for _, s := range r.e.State.Get().Skipped {
+		if s == v {
+			return true
+		}
+	}
+	return false
+}
+
+func TestUpdateSwapsWithoutRestore(t *testing.T) {
+	r := installed(t)
+	run := r.update("1.24.0")
+	if run.Result != control.ResultOK || run.Reason != nil {
+		t.Fatalf("%+v", run)
+	}
+	r.assertLive("1.24.0")
+	st := r.e.State.Get()
+	if st.Previous == nil || st.Previous.Version != "1.23.0" {
+		t.Fatalf("previous %+v", st.Previous)
+	}
+	if c, _ := r.docker.Inspect(context.Background(), layout.ContainerA); !c.Exists || c.Running {
+		t.Fatalf("the old container must stay, stopped: %+v", c)
+	}
+	if st.Current.BackupBefore == "" || len(r.e.Backups.List()) != 1 {
+		t.Fatalf("no backup recorded")
+	}
+	if r.docker.imports != 0 {
+		t.Fatalf("a successful update restored data")
+	}
+	if len(r.e.Builds()) != 1 {
+		t.Fatalf("the old build's static files were not archived: %v", r.e.Builds())
+	}
+}
+
+func TestUpdateNotReadyRollsBackWithoutRestore(t *testing.T) {
+	r := installed(t)
+	run := r.update("1.24.1")
+	if run.Result != control.ResultRolledBack || run.Reason == nil || *run.Reason != codes.NotReady {
+		t.Fatalf("%+v", run)
+	}
+	r.assertLive("1.23.0")
+	if c, _ := r.docker.Inspect(context.Background(), layout.ContainerB); c.Exists {
+		t.Fatalf("the broken container must go")
+	}
+	if r.docker.imports != 0 {
+		t.Fatalf("data restored although the new version never had traffic")
+	}
+	if !skipped(r, "1.24.1") {
+		t.Fatalf("1.24.1 not skipped")
+	}
+	for _, p := range r.proxy.switches[1:] {
+		if p == layout.PortB {
+			t.Fatalf("the proxy was switched to the broken container")
+		}
+	}
+}
+
+func TestUpdateDiesAfterSwitchRestoresData(t *testing.T) {
+	r := installed(t)
+	run := r.update("1.24.2")
+	if run.Result != control.ResultRolledBack || *run.Reason != codes.DiedAfterSwitch {
+		t.Fatalf("%+v", run)
+	}
+	r.assertLive("1.23.0")
+	if got := r.docker.data(); got != "original" {
+		t.Fatalf("data after rollback = %q, want the backup", got)
+	}
+	if !skipped(r, "1.24.2") {
+		t.Fatalf("1.24.2 not skipped")
+	}
+	if st := r.e.State.Get(); st.Previous != nil {
+		t.Fatalf("a failed update changed previous: %+v", st.Previous)
+	}
+}
+
+func TestUpdateAttestationFailureChangesNothing(t *testing.T) {
+	r := installed(t)
+	r.ver.bad[dNew] = true
+	run := r.update("1.24.0")
+	if run.Result != control.ResultFailed || *run.Reason != codes.AttestationFailed {
+		t.Fatalf("%+v", run)
+	}
+	r.assertLive("1.23.0")
+	for _, p := range r.docker.pulls {
+		if digestOf(p) == dNew {
+			t.Fatalf("an unverified image was pulled")
+		}
+	}
+}
+
+func TestUpdateDiskFull(t *testing.T) {
+	r := installed(t)
+	r.e.Disk = fakeDisk{free: 10 << 20}
+	run := r.update("1.24.0")
+	if run.Result != control.ResultFailed || *run.Reason != codes.DiskFull {
+		t.Fatalf("%+v", run)
+	}
+	if len(r.e.Backups.List()) != 0 || len(r.docker.pulls) != 1 {
+		t.Fatalf("disk-full must fail before anything happens")
+	}
+}
+
+func TestProxyFailureKeepsOld(t *testing.T) {
+	r := installed(t)
+	r.proxy.failNext = true
+	run := r.update("1.24.0")
+	if run.Result != control.ResultRolledBack || *run.Reason != codes.ProxyFailed {
+		t.Fatalf("%+v", run)
+	}
+	r.assertLive("1.23.0")
+	if skipped(r, "1.24.0") {
+		t.Fatalf("a proxy failure is not the version's fault")
+	}
+}
+
+func TestRollback(t *testing.T) {
+	r := installed(t)
+	r.update("1.24.0")
+	l := r.log("rollback")
+	run := r.e.Rollback(context.Background(), false, l)
+	if run.Result != control.ResultOK {
+		t.Fatalf("%+v", run)
+	}
+	r.assertLive("1.23.0")
+	if r.docker.imports != 0 || r.docker.data() != "new-format" {
+		t.Fatalf("rollback without --restore-data touched the data")
+	}
+	if !skipped(r, "1.24.0") {
+		t.Fatalf("rolling back must skip 1.24.0")
+	}
+	if st := r.e.State.Get(); st.Previous == nil || st.Previous.Version != "1.24.0" {
+		t.Fatalf("previous after rollback %+v", st.Previous)
+	}
+}
+
+func TestRollbackRestoreData(t *testing.T) {
+	r := installed(t)
+	r.update("1.24.0")
+	l := r.log("rollback")
+	run := r.e.Rollback(context.Background(), true, l)
+	if run.Result != control.ResultOK {
+		t.Fatalf("%+v", run)
+	}
+	r.assertLive("1.23.0")
+	if r.docker.data() != "original" {
+		t.Fatalf("data %q, want the pre-update backup", r.docker.data())
+	}
+}
+
+func TestRollbackWithoutPrevious(t *testing.T) {
+	r := installed(t)
+	run := r.e.Rollback(context.Background(), false, r.log("rollback"))
+	if run.Result != control.ResultFailed || *run.Reason != codes.NoPrevious {
+		t.Fatalf("%+v", run)
+	}
+}
+
+func TestRestartSwapsSlots(t *testing.T) {
+	r := installed(t)
+	run := r.e.Restart(context.Background(), r.log("restart"))
+	if run.Result != control.ResultOK {
+		t.Fatalf("%+v", run)
+	}
+	r.assertLive("1.23.0")
+	if st := r.e.State.Get(); st.Current.Slot != SlotB {
+		t.Fatalf("restart stayed in slot %s", st.Current.Slot)
+	}
+}
+
+func TestBackupsKeepRollbackTarget(t *testing.T) {
+	r := installed(t)
+	r.update("1.24.0")
+	before := r.e.State.Get().Current.BackupBefore
+	for i := 0; i < 5; i++ {
+		r.clock.Sleep(context.Background(), 3600e9)
+		l := r.log("backup")
+		if _, err := r.e.Backups.Create(context.Background(), l.ID, "img", "1.24.0", dNew, r.e.Install, r.clock.Now(), l.Printf); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.e.Backups.Prune(before)
+	list := r.e.Backups.List()
+	found := false
+	for _, m := range list {
+		found = found || m.ID == before
+	}
+	if len(list) != 4 || !found {
+		t.Fatalf("kept %d backups, rollback backup kept: %v", len(list), found)
+	}
+}
+
+// runCrashing runs f and stops it dead, as a power loss would, right after
+// the engine journals step.
+func (r *rig) runCrashing(step string, f func()) bool {
+	crashed := false
+	r.e.Changed = func() {
+		if j := r.e.State.Get().Journal; j != nil && j.Step == step {
+			r.e.Changed = nil
+			panic("crash")
+		}
+	}
+	func() {
+		defer func() {
+			if recover() != nil {
+				crashed = true
+			}
+		}()
+		f()
+	}()
+	r.e.Changed = nil
+	return crashed
+}
+
+func (r *rig) restartAgent() *control.Run {
+	r.e = r.engine()
+	l := r.log("recover")
+	defer l.Close()
+	return r.e.Recover(context.Background(), l)
+}
+
+func TestRecoverGoodUpdateFromEveryStep(t *testing.T) {
+	steps := []string{state.StepPrepare, state.StepVerify, state.StepPull, state.StepBackup, state.StepStatic,
+		state.StepStart, state.StepReady, state.StepSwitch, state.StepStop, state.StepWatch}
+	for _, step := range steps {
+		t.Run(step, func(t *testing.T) {
+			r := installed(t)
+			if !r.runCrashing(step, func() { r.update("1.24.0") }) {
+				t.Fatalf("never reached %s", step)
+			}
+			run := r.restartAgent()
+			if run == nil {
+				t.Fatal("nothing recovered")
+			}
+			if stepIndex(step) >= stepIndex(state.StepSwitch) {
+				if run.Result != control.ResultOK {
+					t.Fatalf("after the switch a healthy update completes, got %+v", run)
+				}
+				r.assertLive("1.24.0")
+			} else {
+				if run.Result == control.ResultOK || *run.Reason != codes.Interrupted {
+					t.Fatalf("before the switch the run is undone, got %+v", run)
+				}
+				r.assertLive("1.23.0")
+				if skipped(r, "1.24.0") {
+					t.Fatalf("an interrupted run must not skip the version")
+				}
+			}
+			if r.docker.data() == "original" && stepIndex(step) >= stepIndex(state.StepStart) && run.Result == control.ResultOK {
+				t.Fatalf("data lost the new version's writes")
+			}
+		})
+	}
+}
+
+func TestRecoverFailingUpdateFromEveryStep(t *testing.T) {
+	steps := []string{state.StepSwitch, state.StepStop, state.StepWatch, state.StepRollback, state.StepRestore}
+	for _, step := range steps {
+		t.Run(step, func(t *testing.T) {
+			r := installed(t)
+			if !r.runCrashing(step, func() { r.update("1.24.2") }) {
+				t.Fatalf("never reached %s", step)
+			}
+			// The dying container is gone by the time the agent is back.
+			r.clock.Sleep(context.Background(), 10*60e9)
+			run := r.restartAgent()
+			if run == nil || run.Result == control.ResultOK {
+				t.Fatalf("got %+v", run)
+			}
+			r.assertLive("1.23.0")
+			// The fake writes at container start. Data goes back only once the
+			// new version had the traffic; at "switch" the proxy had not moved.
+			restored := r.docker.data() == "original"
+			if wantRestore := step != state.StepSwitch; restored != wantRestore {
+				t.Fatalf("data %q after recovering a failed update at %s", r.docker.data(), step)
+			}
+		})
+	}
+}
+
+func TestRecoverRollbackRestore(t *testing.T) {
+	for _, step := range []string{state.StepStopOld, state.StepRestore, state.StepStart, state.StepReady, state.StepSwitch} {
+		t.Run(step, func(t *testing.T) {
+			r := installed(t)
+			r.update("1.24.0")
+			if !r.runCrashing(step, func() { r.e.Rollback(context.Background(), true, r.log("rollback")) }) {
+				t.Fatalf("never reached %s", step)
+			}
+			run := r.restartAgent()
+			if run == nil || run.Result != control.ResultOK {
+				t.Fatalf("got %+v", run)
+			}
+			r.assertLive("1.23.0")
+			if r.docker.data() != "original" {
+				t.Fatalf("data %q", r.docker.data())
+			}
+		})
+	}
+}
+
+func TestReconcileRestoresProxyAndContainer(t *testing.T) {
+	r := installed(t)
+	r.docker.Stop(context.Background(), layout.ContainerA, 0)
+	r.proxy.port = layout.PortB
+	r.e.Reconcile(context.Background(), t.Logf)
+	r.assertLive("1.23.0")
+}

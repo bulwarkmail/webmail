@@ -1,0 +1,1016 @@
+// Package engine runs updates, rollbacks, restarts and restores of the
+// webmail container without dropping requests, and finishes or undoes an
+// interrupted run when the agent starts again.
+//
+// Two slots, a and b, hold the containers bulwark-webmail-a (127.0.0.1:3001)
+// and bulwark-webmail-b (127.0.0.1:3002). A run starts the target in the
+// idle slot, waits until it stays ready, points Caddy at it and stops the
+// old container, which stays as the rollback target. Before every step the
+// run's journal is written to state.json.
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"golang.org/x/sys/unix"
+
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/backup"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/codes"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/control"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/docker"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/proxy"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/runlog"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/state"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/verify"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/versionsrv"
+)
+
+// Clock is the time source; tests advance a fake one.
+type Clock interface {
+	Now() time.Time
+	Sleep(ctx context.Context, d time.Duration) error
+}
+
+// RealClock is the system clock.
+type RealClock struct{}
+
+func (RealClock) Now() time.Time { return time.Now() }
+func (RealClock) Sleep(ctx context.Context, d time.Duration) error {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
+}
+
+// Prober talks to a webmail container directly.
+type Prober interface {
+	Ready(ctx context.Context, port int) bool
+	BuildID(ctx context.Context, port int) (string, error)
+}
+
+// HTTPProber is the real prober.
+type HTTPProber struct{ HTTP *http.Client }
+
+func (p HTTPProber) Ready(ctx context.Context, port int) bool { return proxy.Ready(ctx, p.HTTP, port) }
+func (p HTTPProber) BuildID(ctx context.Context, port int) (string, error) {
+	return proxy.BuildID(ctx, p.HTTP, fmt.Sprintf("http://127.0.0.1:%d", port))
+}
+
+// ImageVerifier resolves and verifies images.
+type ImageVerifier interface {
+	ResolveDigest(ctx context.Context, ref string) (string, error)
+	VerifyImage(ctx context.Context, repo, digest string, id verify.Identity) error
+}
+
+// Disk reports free space.
+type Disk interface {
+	Free(path string) (uint64, error)
+}
+
+// RealDisk uses statfs.
+type RealDisk struct{}
+
+func (RealDisk) Free(path string) (uint64, error) {
+	var st unix.Statfs_t
+	if err := unix.Statfs(path, &st); err != nil {
+		return 0, err
+	}
+	return st.Bavail * uint64(st.Bsize), nil
+}
+
+// Target is what an update installs.
+type Target struct {
+	Image    state.Image // Digest is filled in by the run
+	Tag      string      // reference to resolve: repo:1.24.1 or repo:sha-abc1234
+	Identity verify.Identity
+	Skip     string // skip-list key
+}
+
+// Printer takes log lines; *runlog.Log is one.
+type Printer interface {
+	Printf(format string, a ...any)
+}
+
+// Engine runs one run at a time; the agent serialises calls.
+type Engine struct {
+	Paths    layout.Paths
+	Install  *layout.Install
+	Cfg      layout.Config
+	Docker   docker.API
+	Proxy    proxy.API
+	Probe    Prober
+	Clock    Clock
+	Verifier ImageVerifier
+	Disk     Disk
+	State    *state.Store
+	Backups  *backup.Store
+	// Changed is called after every state change, to refresh status.json.
+	Changed func()
+	// Progress is called with the agent state while a run is busy.
+	Progress func(string)
+}
+
+// Free space needed besides the backup itself, and for the image.
+const (
+	backupMargin = 256 << 20
+	imageSpace   = 1 << 30
+)
+
+// Slots.
+const (
+	SlotA = "a"
+	SlotB = "b"
+)
+
+// Container returns a slot's container name.
+func Container(slot string) string {
+	if slot == SlotB {
+		return layout.ContainerB
+	}
+	return layout.ContainerA
+}
+
+// Port returns a slot's host port.
+func Port(slot string) int {
+	if slot == SlotB {
+		return layout.PortB
+	}
+	return layout.PortA
+}
+
+// Other returns the other slot.
+func Other(slot string) string {
+	if slot == SlotA {
+		return SlotB
+	}
+	return SlotA
+}
+
+func (e *Engine) changed() {
+	if e.Changed != nil {
+		e.Changed()
+	}
+}
+
+func (e *Engine) save(f func(*state.State)) {
+	if err := e.State.Update(f); err != nil {
+		// The journal could not be written; the run goes on, and the next
+		// write tries again. Reconcile repairs what a lost journal misses.
+		fmt.Fprintf(os.Stderr, "bulwark: write state: %v\n", err)
+	}
+	e.changed()
+}
+
+func (e *Engine) journal(j *state.Journal, step string) {
+	j.Step = step
+	cp := *j
+	e.save(func(s *state.State) { s.Journal = &cp })
+}
+
+// Spec is the container for img in slot.
+func (e *Engine) Spec(slot string, img state.Image) docker.RunSpec {
+	var mounts []docker.Mount
+	for _, m := range e.Install.MountOrder() {
+		mounts = append(mounts, docker.Mount{Source: e.Install.Volumes[m], Target: m})
+	}
+	mounts = append(mounts,
+		docker.Mount{Source: e.Paths.InDir(), Target: layout.UpdaterDirInContainer + "/in"},
+		docker.Mount{Source: e.Paths.OutDir(), Target: layout.UpdaterDirInContainer + "/out", ReadOnly: true},
+	)
+	labels := map[string]string{
+		docker.LabelManaged: "1",
+		docker.LabelVersion: img.Version,
+		docker.LabelDigest:  img.Digest,
+		docker.LabelChannel: img.Channel,
+	}
+	if img.Commit != "" {
+		labels[docker.LabelCommit] = img.Commit
+	}
+	return docker.RunSpec{
+		Name:     Container(slot),
+		Image:    img.Ref(),
+		HostPort: Port(slot),
+		EnvFile:  filepath.Join(e.Paths.Root, e.Install.EnvFile),
+		Env: []string{
+			"HOSTNAME=0.0.0.0",
+			"PORT=3000",
+			"BULWARK_UPDATER_DIR=" + layout.UpdaterDirInContainer,
+		},
+		Mounts:      mounts,
+		Labels:      labels,
+		StopTimeout: e.Cfg.StopTimeout,
+	}
+}
+
+func version(d *state.Deployment) string {
+	if d == nil {
+		return ""
+	}
+	return d.Version
+}
+
+// SkipKey is the skip-list key of an image.
+func SkipKey(img state.Image) string {
+	if img.Channel == "beta" && len(img.Commit) >= 7 {
+		return versionsrv.Key("beta", versionsrv.Candidate{Commit: img.Commit})
+	}
+	return img.Version
+}
+
+// finish records a finished run and clears the journal.
+func (e *Engine) finish(rl *runlog.Log, run control.Run, result string, reason error, f func(*state.State)) control.Run {
+	run.Result = result
+	run.FinishedAt = e.Clock.Now().UTC()
+	if reason != nil {
+		c := codes.Of(reason)
+		run.Reason = &c
+		rl.Printf("%s: %v", result, reason)
+	} else {
+		rl.Printf("%s", result)
+	}
+	e.save(func(s *state.State) {
+		if f != nil {
+			f(s)
+		}
+		s.Journal = nil
+		r := run
+		s.Last = &r
+	})
+	e.appendHistory(run)
+	return run
+}
+
+// History is the last 50 runs, newest first.
+const historyKeep = 50
+
+// ReadHistory returns the stored history.
+func ReadHistory(p layout.Paths) []control.Run {
+	var h []control.Run
+	if b, err := os.ReadFile(p.HistoryFile()); err == nil {
+		if err := json.Unmarshal(b, &h); err != nil {
+			h = nil
+		}
+	}
+	return h
+}
+
+func (e *Engine) appendHistory(run control.Run) {
+	h := ReadHistory(e.Paths)
+	h = append([]control.Run{run}, h...)
+	if len(h) > historyKeep {
+		h = h[:historyKeep]
+	}
+	control.WriteJSON(e.Paths.HistoryFile(), h, 0o600)
+	control.WriteJSON(filepath.Join(e.Paths.OutDir(), "history.json"), h, 0o644)
+}
+
+// checkDisk fails with disk-full before anything changes.
+func (e *Engine) checkDisk(ctx context.Context, cur *state.Deployment, rl *runlog.Log) error {
+	if cur != nil {
+		size, err := e.Backups.Size(ctx, cur.Ref(), e.Install)
+		if err != nil {
+			return codes.Wrap(codes.BackupFailed, fmt.Errorf("measure the data volumes: %w", err))
+		}
+		free, err := e.Disk.Free(e.Paths.BackupsDir())
+		if err != nil {
+			return codes.Wrap(codes.BackupFailed, err)
+		}
+		rl.Printf("data volumes hold %d MiB, %d MiB free for the backup", size>>20, free>>20)
+		if free < uint64(size)+backupMargin {
+			return codes.Wrap(codes.DiskFull, fmt.Errorf("%d MiB free in %s, the backup needs %d MiB", free>>20, e.Paths.BackupsDir(), (uint64(size)+backupMargin)>>20))
+		}
+	}
+	if root, err := e.Docker.RootDir(ctx); err == nil && root != "" {
+		if free, err := e.Disk.Free(root); err == nil {
+			rl.Printf("%d MiB free in %s", free>>20, root)
+			if free < imageSpace {
+				return codes.Wrap(codes.DiskFull, fmt.Errorf("%d MiB free in %s, the image needs about %d MiB", free>>20, root, imageSpace>>20))
+			}
+		}
+	}
+	return nil
+}
+
+// Update installs t, backing up the data first.
+func (e *Engine) Update(ctx context.Context, t Target, rl *runlog.Log) control.Run {
+	st := e.State.Get()
+	cur := st.Current
+	now := e.Clock.Now().UTC()
+	run := control.Run{ID: rl.ID, Action: control.RunUpdate, From: version(cur), To: t.Image.Version, StartedAt: now}
+	idle := SlotA
+	if cur != nil {
+		idle = Other(cur.Slot)
+	}
+	j := &state.Journal{RunID: rl.ID, Action: "update", StartedAt: now, From: cur,
+		To: &state.Deployment{Image: t.Image, Slot: idle}}
+	e.journal(j, state.StepPrepare)
+	rl.Printf("update %s to %s from %s", orNone(run.From), t.Image.Version, t.Tag)
+
+	if err := e.checkDisk(ctx, cur, rl); err != nil {
+		return e.finish(rl, run, control.ResultFailed, err, nil)
+	}
+
+	e.journal(j, state.StepVerify)
+	digest, err := e.Verifier.ResolveDigest(ctx, t.Tag)
+	if err != nil {
+		return e.finish(rl, run, control.ResultFailed, err, nil)
+	}
+	rl.Printf("%s is %s", t.Tag, digest)
+	if e.Cfg.AllowUnsigned {
+		rl.Printf("WARNING: dev.json allows unsigned images, the attestation is not checked")
+	} else {
+		if err := e.Verifier.VerifyImage(ctx, t.Image.Repo, digest, t.Identity); err != nil {
+			skip := func(s *state.State) {}
+			if codes.Of(err) == codes.AttestationFailed {
+				skip = func(s *state.State) { s.Skipped = state.AddSkipped(s.Skipped, t.Skip) }
+			}
+			return e.finish(rl, run, control.ResultFailed, err, skip)
+		}
+		rl.Printf("build provenance verified: %s, %s on %s", t.Identity.Repository, t.Identity.Workflow, strings.Join(t.Identity.Refs, " or "))
+	}
+	j.To.Digest = digest
+
+	e.journal(j, state.StepPull)
+	if err := e.Docker.Pull(ctx, j.To.Ref()); err != nil {
+		return e.finish(rl, run, control.ResultFailed, err, nil)
+	}
+	rl.Printf("pulled %s", j.To.Ref())
+
+	if cur != nil {
+		j.BackupID = rl.ID
+		e.journal(j, state.StepBackup)
+		if _, err := e.Backups.Create(ctx, j.BackupID, cur.Ref(), cur.Version, cur.Digest, e.Install, now, rl.Printf); err != nil {
+			return e.finish(rl, run, control.ResultFailed, err, nil)
+		}
+		e.journal(j, state.StepStatic)
+		if err := e.ArchiveStatic(ctx, Container(cur.Slot)); err != nil {
+			rl.Printf("warning: could not archive the old build's static files: %v", err)
+		} else {
+			rl.Printf("archived the running build's static files")
+		}
+	}
+	return e.startAndSwitch(ctx, j, run, rl, true)
+}
+
+func orNone(s string) string {
+	if s == "" {
+		return "(nothing)"
+	}
+	return s
+}
+
+// startAndSwitch starts j.To in its slot, waits for it, switches Caddy to
+// it, stops j.From and, with watch, keeps an eye on it for the watch time.
+func (e *Engine) startAndSwitch(ctx context.Context, j *state.Journal, run control.Run, rl *runlog.Log, watch bool) control.Run {
+	name, port := Container(j.To.Slot), Port(j.To.Slot)
+	e.journal(j, state.StepStart)
+	if err := e.Docker.Remove(ctx, name); err != nil {
+		return e.abort(ctx, j, run, rl, codes.Wrap(codes.StartFailed, err), false)
+	}
+	if err := e.Docker.Run(ctx, e.Spec(j.To.Slot, j.To.Image)); err != nil {
+		return e.abort(ctx, j, run, rl, err, false)
+	}
+	rl.Printf("started %s (%s) on 127.0.0.1:%d", name, j.To.Version, port)
+
+	e.journal(j, state.StepReady)
+	if err := e.waitReady(ctx, name, port, rl); err != nil {
+		return e.abort(ctx, j, run, rl, err, j.Action == "update")
+	}
+	build, err := e.Probe.BuildID(ctx, port)
+	if err != nil {
+		rl.Printf("warning: no build id from the new container: %v", err)
+	}
+
+	e.journal(j, state.StepSwitch)
+	if err := e.switchTo(ctx, port, build, rl); err != nil {
+		if j.From != nil {
+			if err2 := e.Proxy.Switch(ctx, Port(j.From.Slot), e.Builds()); err2 != nil {
+				rl.Printf("switching Caddy back failed too: %v", err2)
+			}
+		}
+		return e.abort(ctx, j, run, rl, err, false)
+	}
+	at := e.Clock.Now().UTC()
+	j.SwitchedAt = &at
+	rl.Printf("Caddy now sends requests to %s", name)
+
+	e.journal(j, state.StepStop)
+	e.stopOld(ctx, j, rl)
+
+	if watch {
+		e.journal(j, state.StepWatch)
+		if err := e.watch(ctx, name, port, at, rl); err != nil {
+			return e.rollbackAfterSwitch(ctx, j, run, rl, err)
+		}
+	}
+	return e.complete(ctx, j, run, rl)
+}
+
+func (e *Engine) switchTo(ctx context.Context, port int, build string, rl *runlog.Log) error {
+	if err := e.Proxy.Switch(ctx, port, e.Builds()); err != nil {
+		return err
+	}
+	return e.Proxy.Check(ctx, build)
+}
+
+func (e *Engine) stopOld(ctx context.Context, j *state.Journal, rl *runlog.Log) {
+	if j.From == nil || j.From.Slot == j.To.Slot {
+		return
+	}
+	old := Container(j.From.Slot)
+	c, err := e.Docker.Inspect(ctx, old)
+	if err != nil || !c.Exists || (!c.Running && !c.Restarting) {
+		return
+	}
+	rl.Printf("stopping %s, in-flight requests get %s to finish", old, e.Cfg.StopTimeout)
+	if err := e.Docker.Stop(ctx, old, e.Cfg.StopTimeout); err != nil {
+		rl.Printf("warning: stop %s: %v", old, err)
+	}
+}
+
+// waitReady polls /api/ready until it has answered 200 for ReadyStable,
+// for at most ReadyTimeout. A container that exits or restarts fails at
+// once.
+func (e *Engine) waitReady(ctx context.Context, name string, port int, rl *runlog.Log) error {
+	start := e.Clock.Now()
+	var okSince time.Time
+	restarts := -1
+	for e.Clock.Now().Sub(start) < e.Cfg.ReadyTimeout {
+		if c, err := e.Docker.Inspect(ctx, name); err == nil {
+			if restarts < 0 {
+				restarts = c.RestartCount
+			}
+			if !c.Exists || c.RestartCount > restarts || (!c.Running && !c.Restarting) {
+				return codes.Wrap(codes.NotReady, fmt.Errorf("%s stopped (%s) before it was ready", name, c.Status))
+			}
+		}
+		now := e.Clock.Now()
+		if e.Probe.Ready(ctx, port) {
+			if okSince.IsZero() {
+				okSince = now
+				rl.Printf("%s is ready, checking that it stays ready", name)
+			}
+			if now.Sub(okSince) >= e.Cfg.ReadyStable {
+				return nil
+			}
+		} else {
+			okSince = time.Time{}
+		}
+		if err := e.Clock.Sleep(ctx, time.Second); err != nil {
+			return codes.Wrap(codes.NotReady, err)
+		}
+	}
+	return codes.Wrap(codes.NotReady, fmt.Errorf("%s did not stay ready within %s", name, e.Cfg.ReadyTimeout))
+}
+
+// notReadyLimit is how long the new container may fail /api/ready during
+// the watch before it counts as dead.
+const notReadyLimit = 30 * time.Second
+
+// watch checks the new container until the watch time after the switch has
+// passed. It fails when the container stops, restarts or stays unready.
+func (e *Engine) watch(ctx context.Context, name string, port int, switchedAt time.Time, rl *runlog.Log) error {
+	until := switchedAt.Add(e.Cfg.Watch)
+	first, err := e.Docker.Inspect(ctx, name)
+	if err != nil {
+		return codes.Wrap(codes.DiedAfterSwitch, err)
+	}
+	if !first.Exists || !first.Running {
+		return codes.Wrap(codes.DiedAfterSwitch, fmt.Errorf("%s is not running", name))
+	}
+	rl.Printf("watching %s until %s", name, until.UTC().Format(time.RFC3339))
+	var badSince time.Time
+	for e.Clock.Now().Before(until) {
+		if err := e.Clock.Sleep(ctx, 5*time.Second); err != nil {
+			return codes.Wrap(codes.Interrupted, err)
+		}
+		c, err := e.Docker.Inspect(ctx, name)
+		if err != nil {
+			continue
+		}
+		if !c.Exists || !c.Running || c.Restarting || c.RestartCount > first.RestartCount || !c.StartedAt.Equal(first.StartedAt) {
+			return codes.Wrap(codes.DiedAfterSwitch, fmt.Errorf("%s stopped or restarted (%s)", name, c.Status))
+		}
+		now := e.Clock.Now()
+		if e.Probe.Ready(ctx, port) {
+			badSince = time.Time{}
+		} else if badSince.IsZero() {
+			badSince = now
+		} else if now.Sub(badSince) >= notReadyLimit {
+			return codes.Wrap(codes.DiedAfterSwitch, fmt.Errorf("%s has not been ready for %s", name, notReadyLimit))
+		}
+	}
+	rl.Printf("%s stayed up", name)
+	return nil
+}
+
+func (e *Engine) logTail(ctx context.Context, name string, rl *runlog.Log) {
+	out, err := e.Docker.Logs(ctx, name, 60)
+	if err != nil && out == "" {
+		return
+	}
+	rl.Printf("last lines of %s:", name)
+	for _, l := range strings.Split(strings.TrimRight(out, "\n"), "\n") {
+		rl.Printf("  | %s", l)
+	}
+}
+
+// abort undoes a run whose target never went live: the target container
+// goes, the old one keeps (or gets back) the traffic. skip adds the target
+// to the skip list.
+func (e *Engine) abort(ctx context.Context, j *state.Journal, run control.Run, rl *runlog.Log, reason error, skip bool) control.Run {
+	name := Container(j.To.Slot)
+	result := control.ResultFailed
+	if c, err := e.Docker.Inspect(ctx, name); err == nil && c.Exists && c.Labels[docker.LabelDigest] == j.To.Digest &&
+		stepIndex(j.Step) >= stepIndex(state.StepStart) && (j.From == nil || j.From.Slot != j.To.Slot) {
+		e.logTail(ctx, name, rl)
+		if err := e.Docker.Remove(ctx, name); err != nil {
+			rl.Printf("warning: remove %s: %v", name, err)
+		}
+		result = control.ResultRolledBack
+	}
+	if j.From != nil {
+		e.ensureRunning(ctx, j.From, rl)
+		if e.Proxy.Port() != Port(j.From.Slot) {
+			if err := e.Proxy.Switch(ctx, Port(j.From.Slot), e.Builds()); err != nil {
+				rl.Printf("switching Caddy back failed: %v", err)
+			}
+		}
+	}
+	if j.Action != "update" {
+		result = control.ResultFailed
+	}
+	key := SkipKey(j.To.Image)
+	return e.finish(rl, run, result, reason, func(s *state.State) {
+		if skip {
+			s.Skipped = state.AddSkipped(s.Skipped, key)
+		}
+	})
+}
+
+// ensureRunning starts d's container, or creates it again from its image
+// when it is gone.
+func (e *Engine) ensureRunning(ctx context.Context, d *state.Deployment, rl Printer) {
+	name := Container(d.Slot)
+	c, err := e.Docker.Inspect(ctx, name)
+	if err != nil {
+		rl.Printf("warning: inspect %s: %v", name, err)
+		return
+	}
+	switch {
+	case c.Exists && c.Labels[docker.LabelDigest] != d.Digest:
+		rl.Printf("%s runs another image, creating it again", name)
+		e.Docker.Remove(ctx, name)
+		fallthrough
+	case !c.Exists || c.Labels[docker.LabelDigest] != d.Digest:
+		if err := e.Docker.Run(ctx, e.Spec(d.Slot, d.Image)); err != nil {
+			rl.Printf("warning: start %s again: %v", name, err)
+		} else {
+			rl.Printf("created %s (%s) again", name, d.Version)
+		}
+	case !c.Running && !c.Restarting:
+		if err := e.Docker.Start(ctx, name); err != nil {
+			rl.Printf("warning: start %s: %v", name, err)
+		} else {
+			rl.Printf("started %s again", name)
+		}
+	}
+}
+
+// rollbackAfterSwitch goes back to j.From after j.To had the traffic. The
+// data goes back to the backup taken before the update, since the new
+// version may have written it in a newer format.
+func (e *Engine) rollbackAfterSwitch(ctx context.Context, j *state.Journal, run control.Run, rl *runlog.Log, reason error) control.Run {
+	j.Reason = string(codes.Of(reason))
+	rl.Printf("rolling back: %v", reason)
+	e.journal(j, state.StepRollback)
+	name := Container(j.To.Slot)
+	key := SkipKey(j.To.Image)
+	skip := func(s *state.State) { s.Skipped = state.AddSkipped(s.Skipped, key) }
+	e.logTail(ctx, name, rl)
+	if j.From == nil {
+		e.Docker.Remove(ctx, name)
+		return e.finish(rl, run, control.ResultFailed, reason, func(s *state.State) {
+			skip(s)
+			s.Current = nil
+		})
+	}
+	if err := e.Docker.Stop(ctx, name, 30*time.Second); err != nil {
+		rl.Printf("warning: stop %s: %v", name, err)
+	}
+	var restoreErr error
+	if j.BackupID != "" {
+		e.journal(j, state.StepRestore)
+		restoreErr = e.Backups.Restore(ctx, j.BackupID, j.From.Ref(), e.Install, rl.Printf)
+		if restoreErr != nil {
+			rl.Printf("restore failed: %v", restoreErr)
+		}
+	}
+	e.ensureRunning(ctx, j.From, rl)
+	old := Container(j.From.Slot)
+	if err := e.waitReady(ctx, old, Port(j.From.Slot), rl); err != nil {
+		rl.Printf("warning: %s is not ready either: %v", old, err)
+	}
+	if err := e.Proxy.Switch(ctx, Port(j.From.Slot), e.Builds()); err != nil {
+		rl.Printf("switching Caddy back failed: %v", err)
+	}
+	if err := e.Docker.Remove(ctx, name); err != nil {
+		rl.Printf("warning: remove %s: %v", name, err)
+	}
+	from := *j.From
+	result, why := control.ResultRolledBack, reason
+	if restoreErr != nil {
+		result, why = control.ResultFailed, restoreErr
+	}
+	return e.finish(rl, run, result, why, func(s *state.State) {
+		skip(s)
+		s.Current = &from
+	})
+}
+
+// complete records a successful run.
+func (e *Engine) complete(ctx context.Context, j *state.Journal, run control.Run, rl *runlog.Log) control.Run {
+	now := e.Clock.Now().UTC()
+	to := *j.To
+	to.Since = now
+	var dropImage string
+	r := e.finish(rl, run, control.ResultOK, nil, func(s *state.State) {
+		switch j.Action {
+		case "update":
+			to.BackupBefore = j.BackupID
+			if s.Previous != nil && s.Previous.Digest != to.Digest && (j.From == nil || s.Previous.Digest != j.From.Digest) {
+				dropImage = s.Previous.Ref()
+			}
+			s.Previous = j.From
+			s.Current = &to
+			s.Skipped = state.RemoveSkipped(s.Skipped, SkipKey(to.Image))
+		case "rollback":
+			s.Previous = j.From
+			s.Current = &to
+			s.Skipped = state.AddSkipped(s.Skipped, SkipKey(j.From.Image))
+		case "restart":
+			to.BackupBefore = j.From.BackupBefore
+			s.Current = &to
+		case "restore":
+			to.Slot = j.From.Slot
+			to.Since = j.From.Since
+			s.Current = &to
+		}
+	})
+	if dropImage != "" {
+		if err := e.Docker.RemoveImage(ctx, dropImage); err == nil {
+			rl.Printf("removed the image %s", dropImage)
+		}
+	}
+	st := e.State.Get()
+	protect := []string{}
+	if st.Current != nil && st.Current.BackupBefore != "" {
+		protect = append(protect, st.Current.BackupBefore)
+	}
+	for _, id := range e.Backups.Prune(protect...) {
+		rl.Printf("removed the old backup %s", id)
+	}
+	return r
+}
+
+// Rollback goes back to the previous version. With restoreData the data
+// goes back to the backup taken before the current version was installed.
+func (e *Engine) Rollback(ctx context.Context, restoreData bool, rl *runlog.Log) control.Run {
+	st := e.State.Get()
+	now := e.Clock.Now().UTC()
+	run := control.Run{ID: rl.ID, Action: control.RunRollback, From: version(st.Current), To: version(st.Previous), StartedAt: now}
+	if st.Current == nil {
+		return e.finish(rl, run, control.ResultFailed, codes.Wrap(codes.NotInstalled, errors.New("nothing is installed")), nil)
+	}
+	if st.Previous == nil {
+		return e.finish(rl, run, control.ResultFailed, codes.Wrap(codes.NoPrevious, errors.New("there is no previous version")), nil)
+	}
+	to := *st.Previous
+	to.Slot = Other(st.Current.Slot)
+	j := &state.Journal{RunID: rl.ID, Action: "rollback", StartedAt: now, From: st.Current, To: &to}
+	if restoreData {
+		if st.Current.BackupBefore == "" {
+			return e.finish(rl, run, control.ResultFailed, codes.Wrap(codes.NoBackup, errors.New("no backup was taken before the current version")), nil)
+		}
+		if _, err := e.Backups.Get(st.Current.BackupBefore); err != nil {
+			return e.finish(rl, run, control.ResultFailed, err, nil)
+		}
+		j.Restore = st.Current.BackupBefore
+	}
+	e.journal(j, state.StepPrepare)
+	rl.Printf("roll back %s to %s", run.From, run.To)
+	return e.rollbackFrom(ctx, j, run, rl, state.StepPull)
+}
+
+func (e *Engine) rollbackFrom(ctx context.Context, j *state.Journal, run control.Run, rl *runlog.Log, step string) control.Run {
+	if step == state.StepPull {
+		e.journal(j, state.StepPull)
+		if err := e.Docker.Pull(ctx, j.To.Ref()); err != nil {
+			rl.Printf("pull %s: %v (using the local copy)", j.To.Ref(), err)
+		}
+		step = state.StepStopOld
+	}
+	if j.Restore != "" && (step == state.StepStopOld || step == state.StepRestore) {
+		e.journal(j, state.StepStopOld)
+		rl.Printf("stopping %s to restore the data, the webmail is down until the previous version is ready", Container(j.From.Slot))
+		if err := e.Docker.Stop(ctx, Container(j.From.Slot), e.Cfg.StopTimeout); err != nil {
+			rl.Printf("warning: stop: %v", err)
+		}
+		e.journal(j, state.StepRestore)
+		if err := e.Backups.Restore(ctx, j.Restore, j.To.Ref(), e.Install, rl.Printf); err != nil {
+			return e.abort(ctx, j, run, rl, err, false)
+		}
+	}
+	return e.startAndSwitch(ctx, j, run, rl, false)
+}
+
+// Restart creates the current version again in the other slot and swaps,
+// so no request is dropped.
+func (e *Engine) Restart(ctx context.Context, rl *runlog.Log) control.Run {
+	st := e.State.Get()
+	now := e.Clock.Now().UTC()
+	run := control.Run{ID: rl.ID, Action: control.RunRestart, From: version(st.Current), To: version(st.Current), StartedAt: now}
+	if st.Current == nil {
+		return e.finish(rl, run, control.ResultFailed, codes.Wrap(codes.NotInstalled, errors.New("nothing is installed")), nil)
+	}
+	to := *st.Current
+	to.Slot = Other(st.Current.Slot)
+	j := &state.Journal{RunID: rl.ID, Action: "restart", StartedAt: now, From: st.Current, To: &to}
+	e.journal(j, state.StepPrepare)
+	rl.Printf("restart %s in slot %s", to.Version, to.Slot)
+	return e.startAndSwitch(ctx, j, run, rl, false)
+}
+
+// RestoreBackup writes a backup back into the volumes. The webmail is
+// down while it runs.
+func (e *Engine) RestoreBackup(ctx context.Context, id string, rl *runlog.Log) control.Run {
+	st := e.State.Get()
+	now := e.Clock.Now().UTC()
+	run := control.Run{ID: rl.ID, Action: "restore", From: version(st.Current), To: version(st.Current), StartedAt: now}
+	if st.Current == nil {
+		return e.finish(rl, run, control.ResultFailed, codes.Wrap(codes.NotInstalled, errors.New("nothing is installed")), nil)
+	}
+	if _, err := e.Backups.Get(id); err != nil {
+		return e.finish(rl, run, control.ResultFailed, err, nil)
+	}
+	cur := *st.Current
+	j := &state.Journal{RunID: rl.ID, Action: "restore", StartedAt: now, From: st.Current, To: &cur, Restore: id}
+	e.journal(j, state.StepPrepare)
+	return e.restoreFrom(ctx, j, run, rl, state.StepStopOld)
+}
+
+func (e *Engine) restoreFrom(ctx context.Context, j *state.Journal, run control.Run, rl *runlog.Log, step string) control.Run {
+	name := Container(j.From.Slot)
+	if step == state.StepStopOld || step == state.StepRestore {
+		e.journal(j, state.StepStopOld)
+		rl.Printf("stopping %s, the webmail is down until the restore finishes", name)
+		if err := e.Docker.Stop(ctx, name, e.Cfg.StopTimeout); err != nil {
+			rl.Printf("warning: stop: %v", err)
+		}
+		e.journal(j, state.StepRestore)
+		if err := e.Backups.Restore(ctx, j.Restore, j.From.Ref(), e.Install, rl.Printf); err != nil {
+			e.ensureRunning(ctx, j.From, rl)
+			return e.finish(rl, run, control.ResultFailed, err, nil)
+		}
+	}
+	e.journal(j, state.StepStart)
+	e.ensureRunning(ctx, j.From, rl)
+	e.journal(j, state.StepReady)
+	if err := e.waitReady(ctx, name, Port(j.From.Slot), rl); err != nil {
+		return e.finish(rl, run, control.ResultFailed, err, nil)
+	}
+	return e.complete(ctx, j, run, rl)
+}
+
+// stepIndex orders steps; anything unknown counts as before the switch.
+func stepIndex(step string) int {
+	order := []string{state.StepPrepare, state.StepVerify, state.StepPull, state.StepBackup, state.StepStatic,
+		state.StepStopOld, state.StepRestore, state.StepStart, state.StepReady, state.StepSwitch, state.StepStop,
+		state.StepWatch, state.StepRollback}
+	for i, s := range order {
+		if s == step {
+			return i
+		}
+	}
+	return 0
+}
+
+// Recover finishes or undoes the run a journal describes. It runs at agent
+// start, before anything else.
+func (e *Engine) Recover(ctx context.Context, rl *runlog.Log) *control.Run {
+	st := e.State.Get()
+	j := st.Journal
+	if j == nil {
+		return nil
+	}
+	run := control.Run{ID: j.RunID, Action: j.Action, From: version(j.From), To: version(j.To), StartedAt: j.StartedAt}
+	if j.Action == "update" {
+		run.Action = control.RunUpdate
+	}
+	rl.Printf("the agent stopped during this run at step %q, recovering", j.Step)
+	interrupted := codes.Wrap(codes.Interrupted, fmt.Errorf("the agent stopped at step %s", j.Step))
+	var r control.Run
+	switch j.Action {
+	case "update", "restart":
+		r = e.recoverSwap(ctx, j, run, rl, interrupted)
+	case "rollback":
+		switch {
+		case stepIndex(j.Step) <= stepIndex(state.StepPull):
+			r = e.finish(rl, run, control.ResultFailed, interrupted, nil)
+		case j.Step == state.StepStopOld || j.Step == state.StepRestore:
+			r = e.rollbackFrom(ctx, j, run, rl, state.StepStopOld)
+		case j.Step == state.StepStart || j.Step == state.StepReady:
+			r = e.startAndSwitch(ctx, j, run, rl, false)
+		default:
+			r = e.recoverSwap(ctx, j, run, rl, interrupted)
+		}
+	case "restore":
+		switch j.Step {
+		case state.StepPrepare:
+			r = e.finish(rl, run, control.ResultFailed, interrupted, nil)
+		case state.StepStart, state.StepReady:
+			r = e.restoreFrom(ctx, j, run, rl, state.StepStart)
+		default:
+			r = e.restoreFrom(ctx, j, run, rl, state.StepStopOld)
+		}
+	default:
+		r = e.finish(rl, run, control.ResultFailed, interrupted, nil)
+	}
+	return &r
+}
+
+// recoverSwap handles update, restart and the switch part of rollback.
+func (e *Engine) recoverSwap(ctx context.Context, j *state.Journal, run control.Run, rl *runlog.Log, interrupted error) control.Run {
+	idx := stepIndex(j.Step)
+	if j.Step == state.StepRollback || (j.Action == "update" && j.Step == state.StepRestore) {
+		reason := interrupted
+		if j.Reason != "" {
+			reason = codes.Wrap(codes.Code(j.Reason), errors.New("rollback interrupted, finishing it"))
+		}
+		return e.rollbackAfterSwitch(ctx, j, run, rl, reason)
+	}
+	if idx < stepIndex(state.StepSwitch) {
+		// The target never had the traffic.
+		return e.abort(ctx, j, run, rl, interrupted, false)
+	}
+	name, port := Container(j.To.Slot), Port(j.To.Slot)
+	c, err := e.Docker.Inspect(ctx, name)
+	up := err == nil && c.Exists && c.Running && c.Labels[docker.LabelDigest] == j.To.Digest && e.Probe.Ready(ctx, port)
+	live := e.Proxy.Port() == port
+	if !up {
+		if live || idx > stepIndex(state.StepSwitch) {
+			if j.Action == "update" {
+				return e.rollbackAfterSwitch(ctx, j, run, rl, interrupted)
+			}
+		}
+		return e.abort(ctx, j, run, rl, interrupted, false)
+	}
+	if !live {
+		build, _ := e.Probe.BuildID(ctx, port)
+		if err := e.switchTo(ctx, port, build, rl); err != nil {
+			if j.From != nil {
+				e.Proxy.Switch(ctx, Port(j.From.Slot), e.Builds())
+			}
+			return e.abort(ctx, j, run, rl, err, false)
+		}
+	}
+	if j.SwitchedAt == nil {
+		at := e.Clock.Now().UTC()
+		j.SwitchedAt = &at
+	}
+	e.journal(j, state.StepStop)
+	e.stopOld(ctx, j, rl)
+	if j.Action == "update" {
+		e.journal(j, state.StepWatch)
+		if err := e.watch(ctx, name, port, *j.SwitchedAt, rl); err != nil {
+			return e.rollbackAfterSwitch(ctx, j, run, rl, err)
+		}
+	}
+	return e.complete(ctx, j, run, rl)
+}
+
+// Reconcile makes Docker and Caddy match state.json when no run is in
+// progress: the current container runs and has the traffic.
+func (e *Engine) Reconcile(ctx context.Context, logf func(string, ...any)) {
+	st := e.State.Get()
+	if st.Current == nil || st.Journal != nil {
+		return
+	}
+	rl := printf(logf)
+	cur := st.Current
+	name := Container(cur.Slot)
+	c, err := e.Docker.Inspect(ctx, name)
+	if err != nil {
+		logf("reconcile: %v", err)
+		return
+	}
+	if !c.Exists || c.Labels[docker.LabelDigest] != cur.Digest || (!c.Running && !c.Restarting) {
+		e.ensureRunning(ctx, cur, rl)
+	}
+	if e.Proxy.Port() != Port(cur.Slot) {
+		logf("reconcile: Caddy points at %d, switching it to %s", e.Proxy.Port(), name)
+		if err := e.Proxy.Switch(ctx, Port(cur.Slot), e.Builds()); err != nil {
+			logf("reconcile: %v", err)
+		}
+	}
+}
+
+type printf func(string, ...any)
+
+func (p printf) Printf(f string, a ...any) { p(f, a...) }
+
+// ArchiveStatic copies a container's /app/.next/static into
+// static/<build id>/_next/static and keeps the newest three builds.
+func (e *Engine) ArchiveStatic(ctx context.Context, name string) error {
+	dir := e.Paths.StaticDir()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	os.Chmod(dir, 0o755)
+	tmp, err := os.MkdirTemp(dir, ".partial-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmp)
+	os.Chmod(tmp, 0o755)
+	if err := e.Docker.CopyFrom(ctx, name, "/app/.next/BUILD_ID", filepath.Join(tmp, "BUILD_ID")); err != nil {
+		return err
+	}
+	b, err := os.ReadFile(filepath.Join(tmp, "BUILD_ID"))
+	if err != nil {
+		return err
+	}
+	id := strings.TrimSpace(string(b))
+	if !proxy.ValidBuildID(id) {
+		return fmt.Errorf("build id %q", id)
+	}
+	dst := filepath.Join(dir, id)
+	now := e.Clock.Now()
+	if _, err := os.Stat(dst); err == nil {
+		os.Chtimes(dst, now, now)
+	} else {
+		if err := os.MkdirAll(filepath.Join(tmp, "_next"), 0o755); err != nil {
+			return err
+		}
+		if err := e.Docker.CopyFrom(ctx, name, "/app/.next/static", filepath.Join(tmp, "_next", "static")); err != nil {
+			return err
+		}
+		os.Remove(filepath.Join(tmp, "BUILD_ID"))
+		if err := os.Rename(tmp, dst); err != nil {
+			return err
+		}
+		os.Chtimes(dst, now, now)
+	}
+	for i, b := range e.allBuilds() {
+		if i >= 3 {
+			os.RemoveAll(filepath.Join(dir, b))
+		}
+	}
+	return nil
+}
+
+// Builds lists the archived builds Caddy serves from, newest first.
+func (e *Engine) Builds() []string {
+	out := e.allBuilds()
+	if len(out) > 3 {
+		out = out[:3]
+	}
+	return out
+}
+
+func (e *Engine) allBuilds() []string {
+	ents, _ := os.ReadDir(e.Paths.StaticDir())
+	type b struct {
+		id string
+		t  time.Time
+	}
+	var list []b
+	for _, en := range ents {
+		if !en.IsDir() || !proxy.ValidBuildID(en.Name()) {
+			continue
+		}
+		if fi, err := en.Info(); err == nil {
+			list = append(list, b{en.Name(), fi.ModTime()})
+		}
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].t.After(list[j].t) })
+	var out []string
+	for _, x := range list {
+		out = append(out, x.id)
+	}
+	return out
+}
