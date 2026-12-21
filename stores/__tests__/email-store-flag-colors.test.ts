@@ -3,6 +3,9 @@ import { useEmailStore } from '@/stores/email-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { clearAllHooks } from '@/lib/plugin-hooks';
 import { emailKeyFor } from '@/lib/thread-utils';
+import { flagColorOf } from '@/lib/flag-colors';
+import { setSelectionStarredWithUndo } from '@/lib/email-action-toast';
+import { clearUndoHistory, undoLatest } from '@/lib/undo-history';
 import type { Email } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
@@ -41,6 +44,7 @@ describe('unstarring a colored star', () => {
     useEmailStore.setState(useEmailStore.getInitialState(), true);
     useAuthStore.setState(useAuthStore.getInitialState(), true);
     clearAllHooks();
+    clearUndoHistory();
   });
 
   const keywordsOf = (id: string) => useEmailStore.getState().emails.find((e) => e.id === id)?.keywords;
@@ -63,5 +67,41 @@ describe('unstarring a colored star', () => {
     }, undefined);
     expect(keywordsOf('e2')).toEqual({ $seen: true });
     expect(cachedKeywordsOf('e2')).toMatchObject({ $flagged: false, $mailflagbit2: false });
+  });
+
+  it('puts the colors back with the stars when the selection\'s unstar is undone', async () => {
+    const labels = { undo: 'Undo', done: 'Undone', failed: 'Failed' };
+    await setSelectionStarredWithUndo(client as unknown as IJMAPClient, false, { success: 'Unstarred', error: 'Failed', labels });
+    client.batchUpdateKeywords.mockClear();
+    undoLatest();
+    await vi.waitFor(() => expect(client.batchUpdateKeywords).toHaveBeenCalledTimes(2));
+    expect(client.batchUpdateKeywords).toHaveBeenCalledWith(['e1'], {
+      'keywords/$flagged': true,
+      'keywords/$mailflagbit0': null,
+      'keywords/$mailflagbit1': null,
+      'keywords/$mailflagbit2': true,
+    }, undefined);
+  });
+});
+
+describe('picking a star color', () => {
+  let client: { getAccountId: () => string; batchUpdateKeywords: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    client = { getAccountId: () => 'primary', batchUpdateKeywords: vi.fn().mockResolvedValue(undefined) };
+    const rows = [mail('e1')];
+    useAuthStore.setState({ client: client as unknown as IJMAPClient, activeAccountId: 'A' });
+    useEmailStore.setState({ emails: rows, selectedMailbox: 'inbox', threadEmailsCache: new Map([['t1', rows]]) });
+  });
+  afterEach(() => {
+    useEmailStore.setState(useEmailStore.getInitialState(), true);
+    useAuthStore.setState(useAuthStore.getInitialState(), true);
+    clearAllHooks();
+  });
+
+  it('shows the new color in an unfolded conversation', async () => {
+    await useEmailStore.getState().patchEmailKeywords(client as unknown as IJMAPClient, 'e1', { $mailflagbit0: true, $mailflagbit2: false });
+    const cached = useEmailStore.getState().threadEmailsCache.get('t1')?.[0];
+    expect(flagColorOf(cached?.keywords)).toBe('orange');
   });
 });

@@ -24,6 +24,14 @@ export function starPatch(starred: boolean): Record<string, true | null> {
     : Object.fromEntries(STAR_KEYWORDS.map((keyword) => [keywordPointer(keyword), null]));
 }
 
+/** `keywords` starred or unstarred, as starPatch writes it: unstarring takes the color bits off too. */
+export function withStar(keywords: Record<string, boolean> | undefined, starred: boolean): Record<string, boolean> {
+  const next = { ...keywords };
+  if (starred) next[KEYWORD_FLAGGED] = true;
+  else for (const keyword of STAR_KEYWORDS) delete next[keyword];
+  return next;
+}
+
 /** The flag color of a starred message; none when it isn't starred. */
 export function flagColorOf(keywords: Email["keywords"] | undefined): FlagColor | undefined {
   if (!keywords?.[KEYWORD_FLAGGED]) return undefined;
@@ -45,11 +53,15 @@ export function flagColorChanges(color: FlagColor): Record<string, boolean> {
   };
 }
 
-/** Each color's star. Mid tones, so the star reads on light and dark backgrounds alike. */
+/**
+ * Each color's star. Mid tones, so the star reads on light and dark backgrounds
+ * alike. Yellow is a lighter fill with a darker outline, so it doesn't look like
+ * the amber star of a flag without color bits.
+ */
 export const FLAG_COLOR_STAR_CLASS: Record<FlagColor, string> = {
   red: "fill-red-500 text-red-500",
   orange: "fill-orange-500 text-orange-500",
-  yellow: "fill-yellow-400 text-yellow-400",
+  yellow: "fill-yellow-300 text-yellow-500",
   green: "fill-green-500 text-green-500",
   blue: "fill-blue-500 text-blue-500",
   purple: "fill-purple-500 text-purple-500",

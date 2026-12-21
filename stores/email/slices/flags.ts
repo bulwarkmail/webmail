@@ -10,7 +10,7 @@ import { emailKeyFor, KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY } from "@/lib/thread
 import { useAuthStore } from "@/stores/auth-store";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { KEYWORD_FLAGGED, KEYWORD_SEEN, keywordPointer } from "@/lib/jmap/patch-pointer";
-import { STAR_KEYWORDS, starPatch } from "@/lib/flag-colors";
+import { STAR_KEYWORDS, starPatch, withStar } from "@/lib/flag-colors";
 import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, applyTagCountReadDelta, knownMessages, readCounts } from "@/stores/email/counters";
 import { refillAfterKeywordChange } from "@/stores/email/folder-list";
 import { retainingCrossView, updateRetainedForView } from "@/stores/email/retained-rows";
@@ -189,14 +189,9 @@ function readRowPatch(state: EmailStore, target: (email: Email) => boolean, emai
   };
 }
 
-/** A retag that stars or unstars, as starPatch writes it: unstarring takes the color bits off too. */
+/** A retag that stars or unstars (withStar). */
 function restar(starred: boolean): (keywords: Record<string, boolean> | undefined) => Record<string, boolean> {
-  return (keywords) => {
-    const next = { ...keywords };
-    if (starred) next[KEYWORD_FLAGGED] = true;
-    else for (const keyword of STAR_KEYWORDS) delete next[keyword];
-    return next;
-  };
+  return (keywords) => withStar(keywords, starred);
 }
 
 /** The thread cache with the messages `target` matches starred or unstarred, as restar. */
@@ -506,6 +501,11 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         else delete next[key];
       }
       get().setEmailKeywordsLocal(emailId, next, emailKey, source);
+      // An unfolded conversation's messages show their own keywords too, such as a star's color.
+      set((state) => {
+        const target = context ? context.matcherFor(state) : isTarget;
+        return { threadEmailsCache: keys.reduce((cache, key) => withCachedKeyword(cache, target, key, changes[key]), state.threadEmailsCache) };
+      });
       void emailHooks.onEmailKeywordChange.emit({ emailIds: [emailId], ...keywordChangeLists(changes) });
       refillAfterKeywordChange(get, client, keys.filter(k => !!previous[k] !== !!changes[k]));
       return true;
