@@ -185,8 +185,9 @@ def checks(con, run, ssh_port):
     # Caddy can't get a certificate in a guest; ask the webmail behind it.
     web = subprocess.run(["ssh", "-i", os.path.join(run, "key"), "-p", str(ssh_port), "-o", "StrictHostKeyChecking=no",
                           "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=10",
-                          "admin@127.0.0.1", "up=$(grep -oE 'reverse_proxy [^ ]+' /etc/caddy/Caddyfile | head -1 | cut -d' ' -f2); "
-                          "echo \"upstream $up\"; curl -fsS -o /dev/null -w '%{http_code}\\n' http://$up/api/ready"],
+                          "admin@127.0.0.1", "up=$(sed -n 's/^# live //p' /etc/caddy/bulwark-upstream.caddy); "
+                          "echo \"upstream $up\"; curl -fsS -o /dev/null http://$up/api/ready && "
+                          "curl -fsS -o /dev/null -w '%{http_code}\\n' http://127.0.0.1:3000/api/ready"],
                          capture_output=True, text=True, timeout=t(60))
     if web.returncode != 0 or not web.stdout.strip().endswith("200"):
         raise SystemExit(f"FAILED: the webmail behind Caddy: {web.stdout} {web.stderr}")
