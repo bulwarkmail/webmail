@@ -34,6 +34,9 @@
 #   WORK       guests and logs (default /var/tmp/bulwark-image-smoke)
 #   KEEP=1     leave the first guest running
 #
+# The fake version server announces the image's own agent (the version in
+# its name), so the agent does not update itself during the test.
+#
 # Guests use user-mode networking; the only forwarded port (SSH, to check
 # that nothing answers) is bound to 127.0.0.1 above 20000.
 # shellcheck disable=SC2016
@@ -190,7 +193,7 @@ fqdn: webmail.example.test
 bootcmd:
   - [sh, -c, "mkdir -p /var/lib/bw-test && echo $(b64 "$here/fake-jmap.py") | base64 -d > /var/lib/bw-test/fake-jmap.py && echo $(b64 "$here/fake-version.py") | base64 -d > /var/lib/bw-test/fake-version.py && touch /var/lib/bw-test/candidates.json && (test -s /var/lib/bw-test/candidates.json || echo '[]' > /var/lib/bw-test/candidates.json)"]
   - [systemd-run, --no-block, --unit, bw-fake-jmap, python3, /var/lib/bw-test/fake-jmap.py, 127.0.0.1, "8080"]
-  - [systemd-run, --no-block, --unit, bw-fake-version, python3, /var/lib/bw-test/fake-version.py, 127.0.0.1, "8090", /var/lib/bw-test/candidates.json, "$version"]
+  - [systemd-run, --no-block, --unit, bw-fake-version, python3, /var/lib/bw-test/fake-version.py, 127.0.0.1, "8090", /var/lib/bw-test/candidates.json, "$name_version"]
 write_files:
   - path: /etc/bulwark/firstboot.json
     permissions: "0644"
