@@ -334,6 +334,39 @@ proxy_switch() {
 	printf 'ok    %s requests on 127.0.0.1:3000 during both moves, none failed\n' "$oks" >&2
 }
 
+# A registry and a version server in the guest, and dev.json pointing the
+# installed agent at both, with short waits.
+local_releases() {
+	g 'echo "[]" > /tmp/bw/candidates.json && sudo systemd-run --unit bw-fake-version --quiet python3 /tmp/bw/fake-version.py 127.0.0.1 8090 /tmp/bw/candidates.json '"$version"
+	g 'sudo docker run -d --quiet --name bw-registry -p 127.0.0.1:5000:5000 registry:2 >/dev/null'
+	g 'printf "%s\n" "{\"versionServer\": \"http://127.0.0.1:8090\", \"stableImage\": \"127.0.0.1:5000/bulwark/webmail\", \"allowUnsigned\": true, \"readyTimeout\": 20, \"readyStable\": 5, \"watch\": 15}" | sudo tee /etc/bulwark/dev.json >/dev/null &&
+	   sudo chmod 0600 /etc/bulwark/dev.json && sudo systemctl restart bulwark-agent && sleep 5'
+}
+# Builds the Dockerfile on stdin, with the files given after the version,
+# and pushes it to the guest's registry as release $1.
+push_release() {
+	local v=$1 f
+	shift
+	cat >"$run/Dockerfile"
+	g "mkdir -p /tmp/bw/release-$v"
+	for f in "$run/Dockerfile" "$@"; do gput "$f" "/tmp/bw/release-$v/$(basename "$f")"; done
+	g "cd /tmp/bw/release-$v && if ! sudo docker build -q -t 127.0.0.1:5000/bulwark/webmail:$v . >build.log 2>&1; then cat build.log; exit 1; fi && sudo docker push -q 127.0.0.1:5000/bulwark/webmail:$v" >&2
+}
+# A release that runs the script on stdin and never answers /api/ready.
+push_broken_release() {
+	cat >"$run/run.sh"
+	push_release "$1" "$run/run.sh" <<'EOF'
+FROM busybox:1.37
+COPY run.sh /run.sh
+USER 1001
+CMD ["sh", "/run.sh"]
+EOF
+}
+announce_releases() {
+	printf '%s\n' "$@" | python3 -c 'import json,sys; print(json.dumps([{"version": v} for v in sys.stdin.read().split()]))' >"$run/candidates.json"
+	gput "$run/candidates.json" /tmp/bw/candidates.json
+}
+
 case "$scenario" in
 basic)
 	log "first run (--no-caddy)"
@@ -431,32 +464,17 @@ failed-update)
 	mp=$(volume_path bulwark-data)
 	g "echo sentinel-$$ | sudo tee '$mp/bulwark-test-sentinel' >/dev/null && sudo chown 1001 '$mp/bulwark-test-sentinel'"
 	log "two broken releases from a registry in the guest"
-	g 'echo "[]" > /tmp/bw/candidates.json && sudo systemd-run --unit bw-fake-version --quiet python3 /tmp/bw/fake-version.py 127.0.0.1 8090 /tmp/bw/candidates.json '"$version"
-	g 'sudo docker run -d --name bw-registry -p 127.0.0.1:5000:5000 registry:2 >/dev/null'
-	g 'mkdir -p /tmp/bw/quiet /tmp/bw/migrates &&
-	   printf "FROM busybox:1.37
-USER 1001
-CMD ["sleep", "3600"]
-" > /tmp/bw/quiet/Dockerfile &&
-	   printf "#!/bin/sh
+	local_releases
+	push_broken_release 99.0.1 <<'EOF'
+exec sleep 3600
+EOF
+	push_broken_release 99.0.2 <<'EOF'
 sed -i s/sentinel/migrated/ /app/data/bulwark-test-sentinel
 echo v2 > /app/data/bulwark-test-migrated
 echo migrated the data
 exec sleep 3600
-" > /tmp/bw/migrates/run.sh &&
-	   chmod 0755 /tmp/bw/migrates/run.sh &&
-	   printf "FROM busybox:1.37
-COPY run.sh /run.sh
-USER 1001
-CMD ["/run.sh"]
-" > /tmp/bw/migrates/Dockerfile &&
-	   sudo docker build -q -t 127.0.0.1:5000/bulwark/webmail:99.0.1 /tmp/bw/quiet >/dev/null &&
-	   sudo docker build -q -t 127.0.0.1:5000/bulwark/webmail:99.0.2 /tmp/bw/migrates >/dev/null &&
-	   sudo docker push -q 127.0.0.1:5000/bulwark/webmail:99.0.1 >/dev/null &&
-	   sudo docker push -q 127.0.0.1:5000/bulwark/webmail:99.0.2 >/dev/null'
-	g 'printf "%s\n" "{\"versionServer\": \"http://127.0.0.1:8090\", \"stableImage\": \"127.0.0.1:5000/bulwark/webmail\", \"allowUnsigned\": true, \"readyTimeout\": 30, \"readyStable\": 5, \"watch\": 30}" | sudo tee /etc/bulwark/dev.json >/dev/null &&
-	   sudo chmod 0600 /etc/bulwark/dev.json && sudo systemctl restart bulwark-agent && sleep 5'
-	g 'echo "[{\"version\": \"99.0.1\"}, {\"version\": \"99.0.2\"}]" > /tmp/bw/candidates.json'
+EOF
+	announce_releases 99.0.1 99.0.2
 
 	g 'sudo bulwark update --version 99.0.1 --json' >"$run/quiet.json" || true
 	python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["data"]; assert d["result"]=="rolled-back" and d["reason"]=="not-ready" and "dataRestored" not in d, d' "$run/quiet.json" ||
@@ -483,6 +501,11 @@ CMD ["/run.sh"]
 		die "the log does not name the lost write and the time span"
 	fi
 	printf 'ok    the log names the lost write and from when to when\n' >&2
+	if ! grep -q 'migrated the data' "$run/migrates.log" || ! grep -q '/app/data/bulwark-test-migrated' "$run/migrates.log"; then
+		cat "$run/migrates.log" >&2
+		die "99.0.2 did not change the data, or the log does not name what it changed"
+	fi
+	printf 'ok    the log names the file 99.0.2 wrote\n' >&2
 	check "the sentinel is back as it was" "sudo grep -qx sentinel-$$ '$mp/bulwark-test-sentinel'"
 	check "the new version's file is gone" "! sudo test -e '$mp/bulwark-test-migrated'"
 	check "the write taken meanwhile is gone" "! sudo test -e '$mp/bulwark-test-meanwhile'"
