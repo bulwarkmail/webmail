@@ -214,10 +214,13 @@ func (u *BinaryUpdater) Update(ctx context.Context, runID, version string, rl *r
 	}
 	rl.Printf("downloaded %s %s", asset, version)
 	id := verify.Identity{Repository: u.Cfg.Repository, Workflow: u.Cfg.AgentWorkflow, Refs: verify.StableRefs(version)}
+	if len(u.Cfg.AgentRefs) > 0 {
+		id.Refs = u.Cfg.AgentRefs
+	}
 	if err := u.Verifier.VerifyBlob([]byte(bundle.String()), h.Sum(nil), id); err != nil {
 		return err
 	}
-	rl.Printf("build provenance verified: %s, %s", id.Repository, id.Workflow)
+	rl.Printf("build provenance verified: %s, %s, %s", id.Repository, id.Workflow, strings.Join(id.Refs, " or "))
 
 	cctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()

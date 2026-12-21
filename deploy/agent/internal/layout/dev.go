@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/strictjson"
@@ -24,7 +25,10 @@ type Dev struct {
 	ReleaseWorkflow string `json:"releaseWorkflow,omitempty"`
 	BranchWorkflow  string `json:"branchWorkflow,omitempty"`
 	AgentWorkflow   string `json:"agentWorkflow,omitempty"`
-	ReleaseDownload string `json:"releaseDownload,omitempty"`
+	// AgentRefs replace refs/tags/<version> as the refs an agent binary's
+	// attestation may name, for a dry run's binaries (refs/heads/main).
+	AgentRefs       []string `json:"agentRefs,omitempty"`
+	ReleaseDownload string   `json:"releaseDownload,omitempty"`
 	// AllowUnsigned skips the attestation check, for images built locally.
 	AllowUnsigned bool `json:"allowUnsigned,omitempty"`
 	// CaddyReload replaces `systemctl reload caddy`, for a Caddy that runs
@@ -47,6 +51,7 @@ type Config struct {
 	ReleaseWorkflow string
 	BranchWorkflow  string
 	AgentWorkflow   string
+	AgentRefs       []string
 	ReleaseDownload string
 	AllowUnsigned   bool
 	CaddyReload     []string
@@ -104,6 +109,12 @@ func (p Paths) LoadConfig() (Config, error) {
 	set(&c.BranchWorkflow, d.BranchWorkflow)
 	set(&c.AgentWorkflow, d.AgentWorkflow)
 	set(&c.ReleaseDownload, d.ReleaseDownload)
+	for _, r := range d.AgentRefs {
+		if !strings.HasPrefix(r, "refs/") {
+			return c, fmt.Errorf("dev.json: agentRefs: %q is not a ref like refs/heads/main", r)
+		}
+	}
+	c.AgentRefs = d.AgentRefs
 	c.AllowUnsigned = d.AllowUnsigned
 	if len(d.CaddyReload) > 0 {
 		c.CaddyReload = d.CaddyReload
