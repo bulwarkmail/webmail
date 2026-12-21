@@ -250,7 +250,7 @@ func (e *Engine) finish(rl *runlog.Log, run control.Run, result string, reason e
 		r := run
 		s.Last = &r
 	})
-	e.appendHistory(run)
+	e.AppendHistory(run)
 	return run
 }
 
@@ -268,14 +268,18 @@ func ReadHistory(p layout.Paths) []control.Run {
 	return h
 }
 
-func (e *Engine) appendHistory(run control.Run) {
-	h := ReadHistory(e.Paths)
+// AppendHistory adds run to history.json, newest first.
+func (e *Engine) AppendHistory(run control.Run) { AppendHistoryTo(e.Paths, run) }
+
+// AppendHistoryTo adds run to the history below p.
+func AppendHistoryTo(p layout.Paths, run control.Run) {
+	h := ReadHistory(p)
 	h = append([]control.Run{run}, h...)
 	if len(h) > historyKeep {
 		h = h[:historyKeep]
 	}
-	control.WriteJSON(e.Paths.HistoryFile(), h, 0o600)
-	control.WriteJSON(filepath.Join(e.Paths.OutDir(), "history.json"), h, 0o644)
+	control.WriteJSON(p.HistoryFile(), h, 0o600)
+	control.WriteJSON(filepath.Join(p.OutDir(), "history.json"), h, 0o644)
 }
 
 // checkDisk fails with disk-full before anything changes.

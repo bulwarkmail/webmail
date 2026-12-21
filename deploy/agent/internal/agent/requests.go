@@ -1,0 +1,199 @@
+package agent
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/codes"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/control"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/settings"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/state"
+)
+
+// PollControl reads control/in/settings.json and control/in/request.json.
+func (a *Agent) PollControl(ctx context.Context) {
+	a.pollSettings()
+	a.pollRequest(ctx)
+}
+
+func codePtr(err error) *codes.Code {
+	c := codes.Of(err)
+	return &c
+}
+
+func sameCode(a, b *codes.Code) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+func (a *Agent) setSettingsErr(c *codes.Code) {
+	a.mu.Lock()
+	changed := !sameCode(a.settingsErr, c)
+	a.settingsErr = c
+	a.mu.Unlock()
+	if changed {
+		a.writeStatus()
+	}
+}
+
+func (a *Agent) pollSettings() {
+	b, err := control.ReadIn(a.Paths.InDir(), control.SettingsName)
+	if errors.Is(err, control.ErrNotPresent) {
+		return
+	}
+	if err != nil {
+		a.setSettingsErr(codePtr(err))
+		return
+	}
+	seq, s, err := control.ParseSettings(b)
+	if err != nil {
+		a.setSettingsErr(codePtr(err))
+		return
+	}
+	if seq <= a.State.Get().SettingsSeq {
+		return
+	}
+	if err := a.ApplySettings(s, func(st *state.State) { st.SettingsSeq = seq }); err != nil {
+		a.logf("apply console settings: %v", err)
+		a.setSettingsErr(codePtr(codes.Wrap(codes.Internal, err)))
+		return
+	}
+	a.logf("applied settings %d from the console", seq)
+	a.setSettingsErr(nil)
+}
+
+// ApplySettings makes s the settings in effect. extra changes the state in
+// the same write (the console's seq).
+func (a *Agent) ApplySettings(s settings.Settings, extra func(*state.State)) error {
+	if err := s.Validate(); err != nil {
+		return codes.Wrap(codes.InvalidValue, err)
+	}
+	if err := SaveSettings(a.Paths, s); err != nil {
+		return err
+	}
+	if extra != nil {
+		if err := a.State.Update(extra); err != nil {
+			return err
+		}
+	}
+	a.mu.Lock()
+	old := a.settings
+	a.settings = s
+	if old.Channel != s.Channel {
+		// Ask about the new channel right away.
+		a.nextCheck = a.now()
+	}
+	a.mu.Unlock()
+	if err := ApplyOSUpdates(a.Paths, s.OSUpdates); err != nil {
+		a.logf("os updates: %v", err)
+	}
+	a.writeStatus()
+	return nil
+}
+
+func (a *Agent) pollRequest(ctx context.Context) {
+	b, err := control.ReadIn(a.Paths.InDir(), control.RequestName)
+	if errors.Is(err, control.ErrNotPresent) {
+		return
+	}
+	a.mu.Lock()
+	prevErr := a.requestErr
+	a.mu.Unlock()
+	if err != nil {
+		if !sameCode(prevErr, codePtr(err)) {
+			a.setRequestErr(codes.Of(err))
+		}
+		return
+	}
+	req, err := control.ParseRequest(b)
+	if err != nil {
+		if !sameCode(prevErr, codePtr(err)) {
+			a.setRequestErr(codes.Of(err))
+		}
+		return
+	}
+	if req.Seq <= a.State.Get().RequestSeq {
+		// Already handled, or a replay.
+		return
+	}
+	code := a.acceptRequest(ctx, req)
+	a.mu.Lock()
+	a.requestErr = code
+	a.mu.Unlock()
+	if code != nil {
+		a.logf("request %d (%s) refused: %s", req.Seq, req.Action, *code)
+	} else {
+		a.logf("request %d: %s", req.Seq, req.Action)
+	}
+	a.writeStatus()
+}
+
+// acceptRequest decides about a well-formed request with a new seq. The
+// seq counts as handled either way.
+func (a *Agent) acceptRequest(ctx context.Context, req control.Request) *codes.Code {
+	now := a.now()
+	refuse := func(c codes.Code) *codes.Code {
+		a.State.Update(func(s *state.State) { s.RequestSeq = req.Seq })
+		return &c
+	}
+	if !req.Fresh(now) {
+		return refuse(codes.StaleRequest)
+	}
+	if !a.idle() {
+		return refuse(codes.Busy)
+	}
+	st := a.State.Get()
+	if control.IsMutating(req.Action) {
+		n := 0
+		for _, t := range st.Requests {
+			if now.Sub(t) < time.Hour {
+				n++
+			}
+		}
+		if n >= maxPerHour {
+			return refuse(codes.RateLimited)
+		}
+	}
+	if req.Action != control.ActionCheck && req.Action != control.ActionReboot && st.Current == nil {
+		return refuse(codes.NotInstalled)
+	}
+	if req.Action == control.ActionCheck {
+		a.mu.Lock()
+		tooSoon := now.Sub(a.lastCheckReq) < checkMinGap
+		if !tooSoon {
+			a.lastCheckReq = now
+		}
+		a.mu.Unlock()
+		if tooSoon {
+			return refuse(codes.RateLimited)
+		}
+	}
+	a.State.Update(func(s *state.State) {
+		s.RequestSeq = req.Seq
+		if control.IsMutating(req.Action) {
+			var keep []time.Time
+			for _, t := range s.Requests {
+				if now.Sub(t) < time.Hour {
+					keep = append(keep, t)
+				}
+			}
+			s.Requests = append(keep, now.UTC())
+		}
+	})
+	switch req.Action {
+	case control.ActionCheck:
+		go a.Check(ctx)
+	case control.ActionUpdate:
+		a.enqueue(&job{action: "update", request: true, pick: a.UpdateNowPick("", false)})
+	case control.ActionRollback:
+		a.enqueue(&job{action: "rollback", request: true})
+	case control.ActionRestart:
+		a.enqueue(&job{action: "restart", request: true})
+	case control.ActionReboot:
+		a.enqueue(&job{action: "reboot", request: true})
+	}
+	return nil
+}

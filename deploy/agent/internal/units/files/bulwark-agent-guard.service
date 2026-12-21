@@ -1,0 +1,17 @@
+# Written by bulwark setup. Started by bulwark-agent-guard.timer after the
+# agent replaced itself: keeps the new agent when it wrote a heartbeat, or
+# puts the previous binary back.
+[Unit]
+Description=Bulwark agent self-update guard
+ConditionPathExists=/var/lib/bulwark/self-update.json
+ConditionPathExists=/usr/local/bin/bulwark.previous
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/bulwark.previous guard
+ProtectSystem=strict
+ReadWritePaths=/var/lib/bulwark /usr/local/bin
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes

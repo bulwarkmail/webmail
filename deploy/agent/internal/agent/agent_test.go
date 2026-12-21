@@ -1,0 +1,253 @@
+package agent
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/backup"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/codes"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/control"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/engine"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/settings"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/state"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/versionsrv"
+)
+
+type clock struct{ t time.Time }
+
+func (c *clock) Now() time.Time { return c.t }
+func (c *clock) Sleep(ctx context.Context, d time.Duration) error {
+	c.t = c.t.Add(d)
+	return nil
+}
+
+func newAgent(t *testing.T) (*Agent, *clock) {
+	t.Helper()
+	old := control.Owners
+	control.Owners = append([]uint32{uint32(os.Getuid())}, old...)
+	t.Cleanup(func() { control.Owners = old })
+	p := layout.Paths{Root: t.TempDir()}
+	for _, d := range []string{p.EtcDir(), p.LibDir(), p.InDir(), p.OutDir(), p.BackupsDir(), p.LogDir()} {
+		os.MkdirAll(d, 0o755)
+	}
+	st, err := state.Open(p.StateFile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &clock{t: time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)}
+	s := settings.Default()
+	s.Timezone = "UTC"
+	s.OSUpdates = false
+	a := &Agent{
+		Paths: p, Cfg: layout.Production(), Version: "1.24.0", State: st, Clock: c,
+		Engine:   &engine.Engine{Paths: p, Backups: &backup.Store{Dir: p.BackupsDir()}},
+		settings: s, jobs: make(chan *job, 4), phase: control.StateIdle,
+	}
+	st.Update(func(s *state.State) {
+		s.Current = &state.Deployment{Image: state.Image{Channel: "stable", Repo: layout.StableImage, Version: "1.24.0", Digest: "sha256:aa"}, Slot: "a"}
+	})
+	return a, c
+}
+
+func (a *Agent) drain() *job {
+	select {
+	case j := <-a.jobs:
+		a.queued--
+		return j
+	default:
+		return nil
+	}
+}
+
+func request(t *testing.T, a *Agent, seq int, at time.Time, action string) {
+	t.Helper()
+	body := fmt.Sprintf(`{"schema":1,"seq":%d,"at":%q,"action":%q}`, seq, at.UTC().Format(time.RFC3339), action)
+	if err := os.WriteFile(filepath.Join(a.Paths.InDir(), control.RequestName), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func reqErr(a *Agent) codes.Code {
+	if a.requestErr == nil {
+		return ""
+	}
+	return *a.requestErr
+}
+
+func TestRequestRunsOnce(t *testing.T) {
+	a, c := newAgent(t)
+	request(t, a, 1, c.t, "restart")
+	a.PollControl(context.Background())
+	if j := a.drain(); j == nil || j.action != "restart" {
+		t.Fatalf("request not accepted: %v", reqErr(a))
+	}
+	// The file stays; the same seq must not run again.
+	a.PollControl(context.Background())
+	if j := a.drain(); j != nil {
+		t.Fatalf("replayed request ran again")
+	}
+	request(t, a, 1, c.t, "rollback")
+	a.PollControl(context.Background())
+	if a.drain() != nil || a.State.Get().RequestSeq != 1 {
+		t.Fatalf("an old seq with other content ran")
+	}
+}
+
+func TestRequestStale(t *testing.T) {
+	a, c := newAgent(t)
+	request(t, a, 1, c.t.Add(-11*time.Minute), "update")
+	a.PollControl(context.Background())
+	if a.drain() != nil || reqErr(a) != codes.StaleRequest {
+		t.Fatalf("stale request: %v", reqErr(a))
+	}
+	request(t, a, 2, c.t.Add(3*time.Minute), "update")
+	a.PollControl(context.Background())
+	if a.drain() != nil || reqErr(a) != codes.StaleRequest {
+		t.Fatalf("future request: %v", reqErr(a))
+	}
+}
+
+func TestRequestInvalidChangesNothing(t *testing.T) {
+	a, c := newAgent(t)
+	body := fmt.Sprintf(`{"schema":1,"seq":9,"at":%q,"action":"update","image":"evil"}`, c.t.Format(time.RFC3339))
+	os.WriteFile(filepath.Join(a.Paths.InDir(), control.RequestName), []byte(body), 0o600)
+	a.PollControl(context.Background())
+	if a.drain() != nil || reqErr(a) != codes.InvalidFile || a.State.Get().RequestSeq != 0 {
+		t.Fatalf("invalid request: %v seq %d", reqErr(a), a.State.Get().RequestSeq)
+	}
+}
+
+func TestRequestRateLimit(t *testing.T) {
+	a, c := newAgent(t)
+	for i := 1; i <= 7; i++ {
+		c.t = c.t.Add(time.Minute)
+		request(t, a, i, c.t, "restart")
+		a.PollControl(context.Background())
+		j := a.drain()
+		if i <= maxPerHour && j == nil {
+			t.Fatalf("request %d refused: %v", i, reqErr(a))
+		}
+		if i > maxPerHour && (j != nil || reqErr(a) != codes.RateLimited) {
+			t.Fatalf("request %d not rate-limited", i)
+		}
+	}
+	c.t = c.t.Add(time.Hour)
+	request(t, a, 8, c.t, "restart")
+	a.PollControl(context.Background())
+	if a.drain() == nil {
+		t.Fatalf("still limited an hour later: %v", reqErr(a))
+	}
+}
+
+func TestRequestBusy(t *testing.T) {
+	a, c := newAgent(t)
+	a.busy = true
+	request(t, a, 1, c.t, "update")
+	a.PollControl(context.Background())
+	if a.drain() != nil || reqErr(a) != codes.Busy {
+		t.Fatalf("busy: %v", reqErr(a))
+	}
+}
+
+func TestConsoleSettings(t *testing.T) {
+	a, _ := newAgent(t)
+	write := func(seq int, zone string) {
+		body := fmt.Sprintf(`{"schema":1,"seq":%d,"channel":"beta","window":{"start":"01:00","end":"02:00"},"timezone":%q,"securityImmediately":false,"osUpdates":false,"osReboot":false}`, seq, zone)
+		os.WriteFile(filepath.Join(a.Paths.InDir(), control.SettingsName), []byte(body), 0o600)
+	}
+	write(3, "Europe/Berlin")
+	a.PollControl(context.Background())
+	if s := a.Settings(); s.Channel != "beta" || s.Timezone != "Europe/Berlin" || a.State.Get().SettingsSeq != 3 {
+		t.Fatalf("not applied: %+v", s)
+	}
+	if s, err := LoadSettings(a.Paths); err != nil || s.Channel != "beta" {
+		t.Fatalf("not saved: %v %+v", err, s)
+	}
+	// A CLI change after that wins until the console writes a newer seq.
+	cli := a.Settings()
+	cli.Channel = "stable"
+	a.ApplySettings(cli, nil)
+	a.PollControl(context.Background())
+	if a.Settings().Channel != "stable" {
+		t.Fatalf("an old console file overrode the CLI")
+	}
+	write(4, "Nowhere/City")
+	a.PollControl(context.Background())
+	if a.Settings().Timezone != "Europe/Berlin" || a.settingsErr == nil || *a.settingsErr != codes.InvalidValue {
+		t.Fatalf("bad zone applied or not reported: %+v %v", a.Settings(), a.settingsErr)
+	}
+}
+
+func cand(v, sev string, after time.Time) versionsrv.Candidate {
+	return versionsrv.Candidate{Version: v, Severity: sev, AutoInstallAfter: after, ReleasedAt: after}
+}
+
+func TestPlanWindowAndSecurity(t *testing.T) {
+	a, c := newAgent(t)
+	a.settings.Window = settings.Window{Start: "03:00", End: "05:00"}
+	past := c.t.Add(-time.Hour)
+	a.resp = &versionsrv.Response{Channel: "stable", AgentVersion: "1.24.0",
+		Candidates: []versionsrv.Candidate{cand("1.24.1", "normal", past)}}
+
+	a.Plan(context.Background()) // 12:00, outside the window
+	if a.drain() != nil {
+		t.Fatalf("a normal update started outside the window")
+	}
+	st := a.Status()
+	if st.NextRun == nil || !st.NextRun.Equal(time.Date(2026, 12, 22, 3, 0, 0, 0, time.UTC)) {
+		t.Fatalf("nextRun %v", st.NextRun)
+	}
+
+	a.resp.Candidates[0].Severity = "security"
+	a.Plan(context.Background())
+	if j := a.drain(); j == nil || j.target.Image.Version != "1.24.1" {
+		t.Fatalf("a security update waits for the window")
+	}
+
+	a.settings.SecurityImmediately = false
+	a.Plan(context.Background())
+	if a.drain() != nil {
+		t.Fatalf("security update outside the window with securityImmediately off")
+	}
+
+	c.t = time.Date(2026, 12, 22, 3, 30, 0, 0, time.UTC)
+	a.Plan(context.Background())
+	if a.drain() == nil {
+		t.Fatalf("no update inside the window")
+	}
+
+	a.settings.Channel = "off"
+	a.Plan(context.Background())
+	if a.drain() != nil {
+		t.Fatalf("channel off installed automatically")
+	}
+}
+
+func TestPlanRebootAfterUpdates(t *testing.T) {
+	a, c := newAgent(t)
+	a.settings.Window = settings.Window{Start: "03:00", End: "05:00"}
+	a.settings.OSReboot = true
+	os.MkdirAll(filepath.Dir(a.Paths.RebootRequired()), 0o755)
+	os.WriteFile(a.Paths.RebootRequired(), nil, 0o644)
+	c.t = time.Date(2026, 12, 22, 3, 30, 0, 0, time.UTC)
+	a.resp = &versionsrv.Response{Channel: "stable", AgentVersion: "1.24.0",
+		Candidates: []versionsrv.Candidate{cand("1.24.1", "normal", c.t.Add(-time.Hour))}}
+	a.Plan(context.Background())
+	if j := a.drain(); j == nil || j.action != "update" {
+		t.Fatalf("the update goes before the reboot")
+	}
+	a.resp.Candidates = nil
+	a.Plan(context.Background())
+	if j := a.drain(); j == nil || j.action != "os-reboot" {
+		t.Fatalf("no reboot in the window")
+	}
+	a.Plan(context.Background())
+	if a.drain() != nil {
+		t.Fatalf("reboot retried right away")
+	}
+}
