@@ -390,8 +390,12 @@ func Seal(ctx context.Context, s sys, w func(string, ...any)) error {
 		w("cleaned cloud-init's state")
 	}
 	s.Run(ctx, "apt-get", "clean")
+	// journald writes to /run until the next boot, so /var/log/journal
+	// stays empty after the clean-up below; on a slow (emulated) build it
+	// otherwise starts a new file before the check.
 	s.Run(ctx, "journalctl", "--rotate")
 	s.Run(ctx, "journalctl", "--vacuum-time=1s")
+	s.Run(ctx, "journalctl", "--relinquish-var")
 	for _, u := range sshUnits {
 		s.Run(ctx, "systemctl", "disable", u)
 	}
