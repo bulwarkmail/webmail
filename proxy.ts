@@ -300,6 +300,9 @@ export async function proxy(request: NextRequest) {
     const allowed =
       isSetupPath(pathname) ||
       pathname === "/api/health" ||
+      // The build id: the host agent (deploy/agent) checks by it that Caddy
+      // reaches the container it just started, also before the wizard ran.
+      pathname === "/api/version" ||
       pathname.startsWith("/_next/") ||
       pathname.startsWith("/branding/") ||
       // Public read endpoint - serves wizard-uploaded branding assets so
