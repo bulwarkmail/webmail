@@ -67,7 +67,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ matrix.timeout }}
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         include:
           - { arch: amd64, runner: ubuntu-latest, timeout: 40 }

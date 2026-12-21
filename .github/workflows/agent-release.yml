@@ -203,7 +203,7 @@ jobs:
   # A dry run stops before the upload and keeps SHA256SUMS, install.sh and
   # proxmox.sh as the artifact release-files instead.
   publish:
-    name: ${{ needs.version.outputs.dry-run == 'true' && 'Checksums' || 'Publish' }}
+    name: Publish
     needs: [version, build, images]
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -84,7 +84,9 @@ fi
 # --- Packer -------------------------------------------------------------
 # A throwaway login for the build; the seal removes the user and the key.
 ssh-keygen -q -t ed25519 -N "" -C bulwark-image-build -f "$build/key"
-export PACKER_PLUGIN_PATH="$WORK/packer-plugins" PACKER_LOG=${PACKER_LOG:-0} CHECKPOINT_DISABLE=1
+# Packer's debug log goes to a file; it has QEMU's own errors when the
+# machine does not start.
+export PACKER_PLUGIN_PATH="$WORK/packer-plugins" PACKER_LOG=1 PACKER_LOG_PATH="$build/packer.log" CHECKPOINT_DISABLE=1
 "$PACKER" init "$here/bulwark.pkr.hcl" >&2
 efi_code=/usr/share/AAVMF/AAVMF_CODE.fd
 efi_vars=/usr/share/AAVMF/AAVMF_VARS.fd
@@ -100,6 +102,7 @@ start=$(date +%s)
 	-var "ssh_public_key=$(cat "$build/key.pub")" -var "ssh_private_key_file=$build/key" \
 	-var "efi_code=$efi_code" -var "efi_vars=$efi_vars" \
 	"$here/bulwark.pkr.hcl" || {
+	grep -a -e 'Executing /' -e 'Qemu stderr' "$build/packer.log" | grep -v -e 'pw.conf' | tail -20 >&2 || true
 	tail -60 "$build/out-console.log" >&2 2>/dev/null || true
 	exit 1
 }
