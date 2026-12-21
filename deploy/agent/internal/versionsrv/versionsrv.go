@@ -46,7 +46,7 @@ type Response struct {
 	Channel      string
 	CheckedAt    time.Time
 	Candidates   []Candidate // oldest first
-	AgentVersion string // empty while no release has an agent
+	AgentVersion string      // empty while no release has an agent
 }
 
 type wireCandidate struct {
