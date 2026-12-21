@@ -9,8 +9,9 @@ static address (first without a prefix length, then right); an
 unreachable JMAP server, then a fake one on this machine; an SSH key for
 the user admin; the DNS check skipped when setup's preflight reports it.
 Then it checks the banner above the login prompt, that no account logs
-in without a password on the console, the static address and SSH with
-the key, and that the webmail answers behind Caddy.
+in without a password on the console, the static address, SSH with the
+key, that the webmail answers behind Caddy, and that no kernel message
+below error level reached the console after the dialog started.
 
 Needs pexpect, qemu-img and qemu-system-x86_64 or qemu-system-aarch64 with
 AAVMF. An image of another architecture than the machine's, or a machine
@@ -21,6 +22,7 @@ guest. Ports bind to 127.0.0.1 above 20000.
 import os
 import platform
 import random
+import re
 import shutil
 import socket
 import subprocess
@@ -94,6 +96,8 @@ def main():
         con.logfile_read = open(os.path.join(work, "console.log"), "w")
         dialogue(con, jmap_port, pub)
         checks(con, run, ssh_port)
+        con.logfile_read.flush()
+        quiet_console(os.path.join(work, "console.log"))
         print("PASSED: the console dialogue, the banner, no password logins, the static address, SSH with the key and the webmail")
         return 0
     finally:
@@ -144,6 +148,17 @@ def dialogue(con, jmap_port, pub):
         con.expect_exact("runs at https://webmail.example.test", timeout=t(900))
     con.expect(r"https://webmail\.example\.test/setup#token=[0-9a-f]{64}", timeout=t(120))
     print(f"ok    setup finished and printed the setup link, {time.time() - t0:.0f} s after the first prompt")
+
+
+def quiet_console(log):
+    # Kernel and systemd lines below error level stay off the console once
+    # the dialog runs (image prepare's kernel.printk drop-in).
+    text = open(log, encoding="utf-8", errors="replace").read()
+    text = text[text.find("first start of this machine"):]
+    lines = re.findall(r"^\[\s*\d+\.\d+\] .*$", text, re.M)
+    if lines:
+        raise SystemExit("FAILED: kernel messages on the console during the dialog:\n" + "\n".join(lines[:20]))
+    print("ok    no kernel messages on the console after the dialog started")
 
 
 def checks(con, run, ssh_port):

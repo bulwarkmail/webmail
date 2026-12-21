@@ -54,6 +54,26 @@ system_info:
 // CloudInitDefaultUserFile is where CloudInitDefaultUser goes.
 const CloudInitDefaultUserFile = "/etc/cloud/cloud.cfg.d/90-bulwark.cfg"
 
+// ConsoleLogLevel keeps kernel messages below error level, such as
+// Docker's bridge lines and systemd's notices, off the console, so the
+// first boot dialog and the address banner above the login prompt stay
+// readable. systemd-sysctl applies it before the dialog starts; the
+// journal still has every message.
+const ConsoleLogLevel = `# Written by bulwark image prepare: only errors and worse reach the
+# console, so the first boot dialog stays readable. dmesg and the journal
+# keep everything.
+kernel.printk = 4 4 1 4
+`
+
+// ConsoleLogLevelFile is where ConsoleLogLevel goes.
+const ConsoleLogLevelFile = "/etc/sysctl.d/90-bulwark-console.conf"
+
+// SSHGeneratorMask turns off systemd-ssh-generator, which offers sshd on
+// AF_VSOCK. The image's sshd listens on the network only, and on a VM
+// without a vsock device the generator prints an error on the console at
+// every daemon-reload, also in the middle of the first boot dialog.
+const SSHGeneratorMask = "/etc/systemd/system-generators/systemd-ssh-generator"
+
 // imagePackages are what a machine image has on top of setup's packages.
 var imagePackages = []string{"qemu-guest-agent", "cloud-guest-utils", "cloud-initramfs-growroot", "openssh-server", "ufw", "curl"}
 
@@ -170,6 +190,20 @@ func prepareImage(ctx context.Context, env Env, o *out, version string) error {
 	if _, err := WriteIfChanged(CloudInitDefaultUserFile, []byte(CloudInitDefaultUser), 0o644); err != nil {
 		return fail("configure cloud-init", err, "")
 	}
+	if _, err := WriteIfChanged(ConsoleLogLevelFile, []byte(ConsoleLogLevel), 0o644); err != nil {
+		return fail("quiet the console", err, "")
+	}
+	r.sys.Run(ctx, "sysctl", "-q", "-p", ConsoleLogLevelFile)
+	if err := os.MkdirAll(filepath.Dir(SSHGeneratorMask), 0o755); err != nil {
+		return fail("quiet the console", err, "")
+	}
+	if t, err := os.Readlink(SSHGeneratorMask); err != nil || t != "/dev/null" {
+		os.Remove(SSHGeneratorMask)
+		if err := os.Symlink("/dev/null", SSHGeneratorMask); err != nil {
+			return fail("quiet the console", err, "")
+		}
+	}
+	o.ok("kernel messages below error level stay off the console")
 	if err := agent.ApplyOSUpdates(r.p, true); err != nil {
 		return fail("turn on OS security updates", err, "")
 	}
