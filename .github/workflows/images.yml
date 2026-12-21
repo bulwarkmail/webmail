@@ -17,11 +17,12 @@ name: "Release: VM images"
 # bulwark binary from the branch (not attested), the images are named
 # 0.0.0-dryrun.<run number> (or the version input), carry the webmail of
 # VERSION, are attested like a release's and stay in the run as the
-# artifacts image-<arch> for three days. agent-release.yml's dry run
-# builds them with its attested binaries instead.
+# artifacts image-<arch> for three days, with their SHA256SUMS.
+# agent-release.yml's dry run builds them with its attested binaries
+# instead and keeps the release's SHA256SUMS in its artifact release-files.
 #
-# amd64 builds with KVM. The arm64 runner may have no KVM: then QEMU
-# emulates the build (TCG), which takes much longer.
+# amd64 builds with KVM. The arm64 runner has no KVM: QEMU emulates the
+# build (TCG), which takes about 25 minutes there.
 #
 # No Actions cache: the images are published.
 on:
@@ -174,6 +175,18 @@ jobs:
         run: |
           for f in out/bulwark-webmail-*; do cp "$BUNDLE" "$f.sigstore.json"; done
           ls -l out
+
+      # A run started by hand keeps the images' lines of a release's
+      # SHA256SUMS next to them; called by agent-release.yml, its publish
+      # job writes the release's SHA256SUMS for all files.
+      - name: Checksums (dry run)
+        if: ${{ !inputs.binaries }}
+        working-directory: out
+        run: |
+          files=(bulwark-webmail-*.qcow2)
+          for f in bulwark-webmail-*.ova bulwark-webmail-*.vhdx.zip; do if [ -e "$f" ]; then files+=("$f"); fi; done
+          sha256sum "${files[@]}" > SHA256SUMS
+          cat SHA256SUMS
 
       - name: Upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
