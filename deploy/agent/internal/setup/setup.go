@@ -836,7 +836,11 @@ func (r *run) writeCaddyfile(ctx context.Context) error {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fail("write the Caddyfile", err, rerun)
 	}
-	content := proxy.MainCaddyfile(r.in, r.p.Real(r.p.CaddyUpstream()), r.rec.Email)
+	cfg, err := r.p.LoadConfig()
+	if err != nil {
+		return fail("write the Caddyfile", err, rerun)
+	}
+	content := proxy.MainCaddyfile(r.in, r.p.Real(r.p.CaddyUpstream()), r.rec.Email, cfg.ACMECA)
 	switch ClassifyCaddyfile(old) {
 	case CaddyfileOther:
 		return fail("write the Caddyfile", caddyfileOtherError(path), rerun)

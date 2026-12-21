@@ -30,16 +30,26 @@ import (
 // HTTP on 127.0.0.1:3000 only, for a machine behind its own proxy. Both have
 // the loopback listener on :3000, which the agent uses to check a switch.
 // email, when set, is the ACME account's contact address (proxy "caddy"
-// only); it must pass ValidEmail.
-func MainCaddyfile(in *layout.Install, upstreamPath, email string) string {
+// only); it must pass ValidEmail. acmeCA, when set, is the ACME directory
+// Caddy uses instead of its default (proxy "caddy" only), from dev.json.
+func MainCaddyfile(in *layout.Install, upstreamPath, email, acmeCA string) string {
 	var b strings.Builder
 	b.WriteString(CaddyfileHeader + " The Bulwark agent rewrites the imported\n")
 	b.WriteString("# upstream file whenever it switches containers.\n")
 	if in.Proxy == layout.ProxyLocal {
 		b.WriteString("{\n\tauto_https off\n\tservers {\n\t\ttrusted_proxies static 127.0.0.1/32 ::1/128\n\t}\n}\n\n")
 	}
-	if in.Proxy == layout.ProxyCaddy && email != "" && ValidEmail(email) {
-		fmt.Fprintf(&b, "{\n\temail %s\n}\n\n", email)
+	if in.Proxy == layout.ProxyCaddy {
+		var g strings.Builder
+		if email != "" && ValidEmail(email) {
+			fmt.Fprintf(&g, "\temail %s\n", email)
+		}
+		if acmeCA != "" {
+			fmt.Fprintf(&g, "\tacme_ca %s\n", acmeCA)
+		}
+		if g.Len() > 0 {
+			fmt.Fprintf(&b, "{\n%s}\n\n", g.String())
+		}
 	}
 	if in.Proxy == layout.ProxyCaddy {
 		fmt.Fprintf(&b, "%s {\n\timport %s\n}\n\n", in.Hostname, upstreamPath)

@@ -34,6 +34,11 @@ type Dev struct {
 	// CaddyReload replaces `systemctl reload caddy`, for a Caddy that runs
 	// in a container during tests.
 	CaddyReload []string `json:"caddyReload,omitempty"`
+	// ACMECA is the ACME directory URL (https only) that setup writes into
+	// the main Caddyfile as acme_ca, for an installer run against Let's
+	// Encrypt's staging CA:
+	// https://acme-staging-v02.api.letsencrypt.org/directory
+	ACMECA string `json:"acmeCA,omitempty"`
 	// Timings in seconds, to keep test runs short.
 	ReadyTimeout int `json:"readyTimeout,omitempty"`
 	ReadyStable  int `json:"readyStable,omitempty"`
@@ -55,6 +60,7 @@ type Config struct {
 	ReleaseDownload string
 	AllowUnsigned   bool
 	CaddyReload     []string
+	ACMECA          string
 	ReadyTimeout    time.Duration
 	ReadyStable     time.Duration
 	Watch           time.Duration
@@ -118,6 +124,13 @@ func (p Paths) LoadConfig() (Config, error) {
 	c.AllowUnsigned = d.AllowUnsigned
 	if len(d.CaddyReload) > 0 {
 		c.CaddyReload = d.CaddyReload
+	}
+	if d.ACMECA != "" {
+		u, err := url.Parse(d.ACMECA)
+		if err != nil || u.Scheme != "https" || u.Host == "" || strings.ContainsAny(d.ACMECA, " \t\r\n{}\"#") {
+			return c, fmt.Errorf("dev.json: acmeCA must be an https URL")
+		}
+		c.ACMECA = d.ACMECA
 	}
 	dur := func(dst *time.Duration, s int) {
 		if s > 0 {
