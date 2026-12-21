@@ -20,7 +20,7 @@ vi.mock('@/stores/toast-store', () => ({ toast }));
 const target = vi.hoisted(() => ({ value: null as unknown }));
 vi.mock('@/lib/filters/quick-rule-target', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/filters/quick-rule-target')>()),
-  resolveMailboxRuleTarget: () => target.value,
+  resolveMailboxRuleTarget: () => (target.value ? { target: target.value, mailbox: inbox } : null),
 }));
 
 const { FilterSettings } = await import('../filter-settings');

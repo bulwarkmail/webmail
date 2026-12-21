@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import { standardRoleIcon } from "@/components/icons/mailbox-role-icon";
-import { ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
+import { ContextMenuHeader, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
 import {
   Ban,
   ChevronLeft,
@@ -27,6 +27,7 @@ import { generateUUID } from "@/lib/uuid";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { sortFolderTree } from "@/lib/move-menu";
 import { useAuthStore } from "@/stores/auth-store";
+import { useEmailStore } from "@/stores/email-store";
 import { useFilterStore } from "@/stores/filter-store";
 import { useQuickRuleStore, type FiltersStatus } from "@/stores/quick-rule-store";
 import { captureVisibleAnchorRect } from "@/components/ui/anchored-popover";
@@ -57,6 +58,7 @@ import {
   loadListIds,
   resolveMailboxRuleTarget,
   resolveQuickRuleTarget,
+  resolveUnifiedRuleTargets,
   sourceMailboxOf,
   type QuickRuleTarget,
 } from "@/lib/filters/quick-rule-target";
@@ -934,21 +936,9 @@ type FolderRules =
   | { state: "opaque" }
   | { state: "ready"; rules: FilterRule[] };
 
-function FolderRulesContent({
-  mailbox,
-  target,
-  onDone,
-}: {
-  mailbox: Mailbox;
-  target: QuickRuleTarget;
-  onDone: () => void;
-}) {
-  const t = useTranslations("context_menu");
-  const tSidebar = useTranslations("sidebar");
-  const text = useQuickRuleText();
-  const router = useRouter();
+/** The account's saved rules, read from the server. */
+function useAccountRules(target: QuickRuleTarget): FolderRules {
   const [rules, setRules] = useState<FolderRules>({ state: "loading" });
-
   // Read from the server: the filter store only holds the rules while
   // Settings has loaded them, and may hold another account's.
   useEffect(() => {
@@ -961,6 +951,23 @@ function FolderRulesContent({
       .catch(() => { if (!cancelled) setRules({ state: "error" }); });
     return () => { cancelled = true; };
   }, [target]);
+  return rules;
+}
+
+/** One account's rules, each running over the mail already in `mailbox`. */
+function FolderRuleItems({
+  mailbox,
+  target,
+  onDone,
+}: {
+  mailbox: Mailbox;
+  target: QuickRuleTarget;
+  onDone: () => void;
+}) {
+  const t = useTranslations("context_menu");
+  const tSidebar = useTranslations("sidebar");
+  const text = useQuickRuleText();
+  const rules = useAccountRules(target);
 
   const folderName = localizeMailboxName(mailbox.role, mailbox.name, (k) => tSidebar(`mailboxes.${k}`));
   const note = (key: string, testId: string) => (
@@ -968,7 +975,7 @@ function FolderRulesContent({
   );
 
   return (
-    <div className="max-w-[22rem]">
+    <>
       {rules.state === "loading" && note("rules.loading", "folder-rules:loading")}
       {rules.state === "error" && note("rules.load_failed", "folder-rules:error")}
       {rules.state === "opaque" && note("rules.opaque_hint", "rules:opaque-hint")}
@@ -991,36 +998,74 @@ function FolderRulesContent({
           />
         );
       })}
-      <ContextMenuSeparator />
-      <ContextMenuItem
-        icon={Settings}
-        label={t("rules.manage")}
-        testId="folder-rules:manage"
-        onClick={() => {
-          void openFilterSettings(target, (href) => router.push(href));
-          onDone();
-        }}
-      />
-    </div>
+    </>
+  );
+}
+
+function ManageRulesItem({ target, onDone }: { target: QuickRuleTarget; onDone: () => void }) {
+  const t = useTranslations("context_menu");
+  const router = useRouter();
+  return (
+    <ContextMenuItem
+      icon={Settings}
+      label={t("rules.manage")}
+      testId="folder-rules:manage"
+      onClick={() => {
+        void openFilterSettings(target, (href) => router.push(href));
+        onDone();
+      }}
+    />
   );
 }
 
 /**
  * The "Rules" entry of a folder's right-click menu: runs one of the account's
- * saved rules over the mail already in the folder (#1166). Hidden for shared
- * folders and accounts without Sieve.
+ * saved rules over the mail already in the folder (#1166). A shared or group
+ * account's folder runs that account's rules. Hidden for accounts without Sieve.
  */
 export function FolderRulesSubMenu({ mailbox, onClose, disabled = false }: { mailbox: Mailbox; onClose: () => void; disabled?: boolean }) {
   const t = useTranslations("context_menu");
   const client = useAuthStore((s) => s.client);
-  const target = useMemo(
-    () => (client && !mailbox.isShared ? resolveMailboxRuleTarget(mailbox) : null),
+  const resolved = useMemo(
+    () => (client ? resolveMailboxRuleTarget(mailbox) : null),
     [client, mailbox],
   );
-  if (!target || !target.supportsSieve) return null;
+  if (!resolved || !resolved.target.supportsSieve) return null;
   return (
     <ContextMenuSubMenu icon={FilterCog} label={t("rules.title")} testId="mailbox-rules" disabled={disabled}>
-      <FolderRulesContent mailbox={mailbox} target={target} onDone={onClose} />
+      <div className="max-w-[22rem]">
+        <FolderRuleItems mailbox={resolved.mailbox} target={resolved.target} onDone={onClose} />
+        <ContextMenuSeparator />
+        <ManageRulesItem target={resolved.target} onDone={onClose} />
+      </div>
+    </ContextMenuSubMenu>
+  );
+}
+
+/**
+ * The "Rules" entry of a unified row ("All Inboxes"): each account's rules,
+ * run over that account's folder of the row. Several accounts are listed
+ * under their names.
+ */
+export function UnifiedRulesSubMenu({ role, onClose, disabled = false }: { role: string; onClose: () => void; disabled?: boolean }) {
+  const t = useTranslations("context_menu");
+  const scope = useEmailStore((s) => s.unifiedScope);
+  const targets = useMemo(() => resolveUnifiedRuleTargets(role, scope), [role, scope]);
+  if (targets.length === 0) return null;
+  const named = targets.length > 1;
+  return (
+    <ContextMenuSubMenu icon={FilterCog} label={t("rules.title")} testId="mailbox-rules" disabled={disabled}>
+      <div className="max-w-[22rem]">
+        {targets.map(({ target, mailbox, label }, i) => (
+          <div key={target.key} data-testid={`unified-rules:${i}`}>
+            {named && i > 0 && <ContextMenuSeparator />}
+            {named && <ContextMenuHeader>{label}</ContextMenuHeader>}
+            <FolderRuleItems mailbox={mailbox} target={target} onDone={onClose} />
+          </div>
+        ))}
+        <ContextMenuSeparator />
+        <ManageRulesItem target={targets[0].target} onDone={onClose} />
+      </div>
     </ContextMenuSubMenu>
   );
 }

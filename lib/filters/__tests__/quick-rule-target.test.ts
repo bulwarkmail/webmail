@@ -4,12 +4,13 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useAccountStore } from '@/stores/account-store';
 import { useIdentityStore } from '@/stores/identity-store';
-import { getOwnAddresses, getRuleAccountAddresses, knownListId, knownSpamBypass, loadListIds, resolveQuickRuleTarget, sourceMailboxOf, type QuickRuleTarget } from '../quick-rule-target';
+import { getOwnAddresses, getRuleAccountAddresses, knownListId, knownSpamBypass, loadListIds, resolveMailboxRuleTarget, resolveQuickRuleTarget, resolveUnifiedRuleTargets, sourceMailboxOf, type QuickRuleTarget } from '../quick-rule-target';
 
 const client = {
   getAccountId: () => 'd',
   getSieveAccountId: () => 'd',
   supportsSieve: () => true,
+  getSieveAccounts: () => [{ id: 'd', name: 'usera', isPrimary: true }, { id: 'c', name: 'Group', isPrimary: false }],
 };
 
 // usera's own folders plus the Inbox of the group account `c` they belong to.
@@ -57,6 +58,34 @@ describe('resolveQuickRuleTarget', () => {
     const target = resolveQuickRuleTarget(email({ h: true }))!;
     expect(sourceMailboxOf(email({ h: true }), target)?.id).toBe('h');
     expect(sourceMailboxOf(email({ 'c:a': true }), target)).toBeUndefined();
+  });
+});
+
+describe('rules on a folder', () => {
+  beforeEach(() => {
+    useAuthStore.setState({ client, activeAccountId: 'login-a' } as never);
+    useEmailStore.setState({ mailboxes, selectedMailbox: 'a', viewingAccountId: null, accountMailboxes: {} } as never);
+  });
+
+  it('runs a group folder\'s rules from the group\'s own script, under its server ids', () => {
+    const resolved = resolveMailboxRuleTarget(mailboxes[2])!;
+    expect(resolved.target).toMatchObject({ shared: true, accountId: 'c', sieveAccountId: 'c', supportsSieve: true });
+    expect(resolved.mailbox.id).toBe('a');
+    expect(resolved.target.mailboxes.map((m) => m.id)).toEqual(['a']);
+  });
+
+  it('offers no rules for a group whose script the login cannot reach', () => {
+    useAuthStore.setState({ client: { ...client, getSieveAccounts: () => [{ id: 'd', name: 'usera', isPrimary: true }] } } as never);
+    expect(resolveMailboxRuleTarget(mailboxes[2])?.target.supportsSieve).toBe(false);
+  });
+
+  it('gives a unified row one folder per account in its scope', () => {
+    const scope = [
+      { accountId: 'login-a', accountLabel: 'usera', client, mailboxes, clientAccountId: 'login-a', jmapAccountId: 'd' },
+      { accountId: 'c', accountLabel: 'Group', client, mailboxes, clientAccountId: 'login-a', jmapAccountId: 'c', isShared: true },
+    ];
+    const targets = resolveUnifiedRuleTargets('inbox', scope as never);
+    expect(targets.map((t) => [t.label, t.target.sieveAccountId, t.mailbox.id])).toEqual([['usera', 'd', 'a'], ['Group', 'c', 'a']]);
   });
 });
 

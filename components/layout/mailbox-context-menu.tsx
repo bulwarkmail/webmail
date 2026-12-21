@@ -30,7 +30,7 @@ import {
   Star,
   StarOff, TrashX, CursorText, Share, Icons,
 } from "@/components/icons";
-import { FolderRulesSubMenu } from "@/components/email/rules-menu";
+import { FolderRulesSubMenu, UnifiedRulesSubMenu } from "@/components/email/rules-menu";
 import { openMailExport } from "@/stores/mail-transfer-store";
 import { useDevicePolicy } from "@/hooks/use-device-policy";
 import { useConnectionState } from "@/hooks/use-connection-state";
@@ -53,7 +53,7 @@ export type MailboxContextTarget =
   | { kind: "scheduled"; favorite?: boolean }
   // A unified/cross-account row ("All Trash", "All Inbox", ...) - a virtual
   // aggregate, not a single mailbox, so only actions that make sense across
-  // every account's copy (empty, refresh) apply; rename/delete/share/etc. don't.
+  // every account's copy (empty, rules, refresh) apply; rename/delete/share/etc. don't.
   | { kind: "unified-mailbox"; role: UnifiedMailboxRole; label: string; totalEmails: number };
 
 const PATH_SEPARATOR = " › ";
@@ -396,6 +396,9 @@ export function MailboxContextMenu({
             disabled={!onEmptyUnifiedMailbox || target.totalEmails === 0}
             destructive
           />
+        )}
+        {(target.role === "inbox" || target.role === "archive") && (
+          <UnifiedRulesSubMenu role={target.role} onClose={onClose} disabled={offline} />
         )}
         <ContextMenuItem
           icon={RefreshCw}

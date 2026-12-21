@@ -421,7 +421,7 @@ export function FilterSettings() {
   const inboxOffer = useMemo(() => {
     if (!isPrimaryAccount || !client) return null;
     const inbox = storeMailboxes.find((m) => m.role === "inbox" && !m.isShared);
-    const target = inbox ? resolveMailboxRuleTarget(inbox) : null;
+    const target = inbox ? resolveMailboxRuleTarget(inbox)?.target ?? null : null;
     if (!inbox || !target || target.client !== client) return null;
     const folder = localizeMailboxName(inbox.role, inbox.name, (k) => tSidebar(`mailboxes.${k}`));
     return { inbox, target, folder };

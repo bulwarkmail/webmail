@@ -1,5 +1,6 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Email, Mailbox } from '@/lib/jmap/types';
+import type { UnifiedAccountClient } from '@/lib/unified-mailbox';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -79,28 +80,132 @@ export function resolveQuickRuleTarget(email: Email): QuickRuleTarget | null {
 }
 
 /**
- * The account a folder of the sidebar belongs to, for running rules on it.
- * Resolved like the other folder actions (the viewed account); null when the
- * folder is not one of that account's own.
+ * The folders of a shared or group account under their server ids, as its
+ * Sieve script names them: the store namespaces them (`owner:id`).
  */
-export function resolveMailboxRuleTarget(mailbox: Mailbox): QuickRuleTarget | null {
+function serverMailboxes(mailboxes: Mailbox[]): Mailbox[] {
+  const serverId = (id: string) => mailboxes.find(m => m.id === id)?.originalId || id;
+  return mailboxes.map(m => ({
+    ...m,
+    id: m.originalId || m.id,
+    parentId: m.parentId ? serverId(m.parentId) : undefined,
+    isShared: false,
+  }));
+}
+
+/** Whether `client` may read and write the Sieve script of `accountId`. */
+function accountSupportsSieve(client: IJMAPClient, accountId: string): boolean {
+  if (typeof client.supportsSieve !== 'function' || !client.supportsSieve()) return false;
+  if (accountId === client.getSieveAccountId()) return true;
+  return typeof client.getSieveAccounts === 'function' && client.getSieveAccounts().some(a => a.id === accountId);
+}
+
+/** A folder's rule target, and the folder under the id its rules use. */
+export interface MailboxRuleTarget {
+  target: QuickRuleTarget;
+  mailbox: Mailbox;
+}
+
+function sharedMailboxRuleTarget(
+  client: IJMAPClient,
+  clientAccountId: string | null,
+  mailbox: Mailbox,
+  accountMailboxes: Mailbox[],
+): MailboxRuleTarget | null {
+  const accountId = mailbox.accountId;
+  if (!accountId) return null;
+  const mailboxes = serverMailboxes(accountMailboxes.filter(m => m.isShared && m.accountId === accountId));
+  const folder = mailboxes.find(m => m.id === (mailbox.originalId || mailbox.id));
+  if (!folder) return null;
+  return {
+    target: {
+      client,
+      clientAccountId,
+      key: `${clientKey(client)}|${accountId}`,
+      accountId,
+      sieveAccountId: accountId,
+      shared: true,
+      supportsSieve: accountSupportsSieve(client, accountId),
+      mailboxes,
+    },
+    mailbox: folder,
+  };
+}
+
+/**
+ * The account a folder of the sidebar belongs to, for running rules on it.
+ * Resolved like the other folder actions (the viewed account). A folder of a
+ * shared or group account runs that account's rules, from its own script.
+ */
+export function resolveMailboxRuleTarget(mailbox: Mailbox): MailboxRuleTarget | null {
   const auth = useAuthStore.getState();
   if (!auth.client) return null;
   const context = resolveEmailActionContext({}, auth.client);
   const client = context.client;
+  const clientAccountId = useEmailStore.getState().viewingAccountId ?? auth.activeAccountId ?? null;
+  if (mailbox.isShared) return sharedMailboxRuleTarget(client, clientAccountId, mailbox, context.mailboxes);
   const accountId = client.getAccountId();
   const mailboxes = context.mailboxes.filter(m => !m.isShared);
-  if (!mailboxes.some(m => m.id === mailbox.id)) return null;
+  const folder = mailboxes.find(m => m.id === mailbox.id);
+  if (!folder) return null;
   return {
-    client,
-    clientAccountId: useEmailStore.getState().viewingAccountId ?? auth.activeAccountId ?? null,
-    key: `${clientKey(client)}|${accountId}`,
-    accountId,
-    sieveAccountId: client.getSieveAccountId(),
-    shared: false,
-    supportsSieve: typeof client.supportsSieve === 'function' && client.supportsSieve(),
-    mailboxes,
+    target: {
+      client,
+      clientAccountId,
+      key: `${clientKey(client)}|${accountId}`,
+      accountId,
+      sieveAccountId: client.getSieveAccountId(),
+      shared: false,
+      supportsSieve: accountSupportsSieve(client, client.getSieveAccountId()),
+      mailboxes,
+    },
+    mailbox: folder,
   };
+}
+
+/** One account's folder of a unified row ("All Inboxes"), for running rules on it. */
+export interface UnifiedRuleTarget extends MailboxRuleTarget {
+  label: string;
+}
+
+/**
+ * The folders with `role` that make up a unified row, one per account in its
+ * scope that keeps rules (Sieve).
+ */
+export function resolveUnifiedRuleTargets(
+  role: string,
+  scope: UnifiedAccountClient[] = useEmailStore.getState().unifiedScope ?? [],
+): UnifiedRuleTarget[] {
+  const result: UnifiedRuleTarget[] = [];
+  for (const entry of scope) {
+    const own = !entry.isShared;
+    const resolved = own
+      ? (() => {
+        const mailboxes = entry.mailboxes.filter(m => !m.isShared);
+        const sieveAccountId = entry.client.getSieveAccountId();
+        return {
+          target: {
+            client: entry.client,
+            clientAccountId: entry.clientAccountId,
+            key: `${clientKey(entry.client)}|${entry.jmapAccountId}`,
+            accountId: entry.jmapAccountId,
+            sieveAccountId,
+            shared: false,
+            supportsSieve: accountSupportsSieve(entry.client, sieveAccountId),
+            mailboxes,
+          },
+          mailbox: mailboxes.find(m => m.role === role),
+        };
+      })()
+      : (() => {
+        const box = entry.mailboxes.find(m => m.role === role && m.isShared && m.accountId === entry.jmapAccountId);
+        return box ? sharedMailboxRuleTarget(entry.client, entry.clientAccountId, box, entry.mailboxes) : null;
+      })();
+    if (!resolved?.mailbox || !resolved.target.supportsSieve) continue;
+    if (result.some(r => r.target.key === resolved.target.key)) continue;
+    result.push({ target: resolved.target, mailbox: resolved.mailbox, label: entry.accountLabel });
+  }
+  return result;
 }
 
 /**

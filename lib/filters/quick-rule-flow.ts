@@ -11,6 +11,7 @@ import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { type BatchActionTarget } from '@/stores/email/types';
 import { emailKeyFor } from '@/lib/thread-utils';
 import { useFilterStore } from '@/stores/filter-store';
+import { useManagedAccountStore } from '@/stores/managed-account-store';
 import { emailHooks } from '@/lib/plugin-hooks';
 import { createMailboxWithHooks } from '@/lib/plugin-mail-hooks';
 import { useQuickRuleStore, type NewFolderRequest, type QuickRuleEditor } from '@/stores/quick-rule-store';
@@ -514,5 +515,11 @@ export async function openFilterSettings(target: QuickRuleTarget, navigate: (hre
   if (login && login !== auth.activeAccountId && auth.getClientForAccount(login) === target.client) {
     await auth.switchAccount(login);
   }
+  // A shared or group account's rules are in its own script: Settings opens
+  // scoped to it, as Manage does under Accounts.
+  const shared = target.sieveAccountId !== target.client.getSieveAccountId()
+    ? target.client.getSharedAccounts().find(a => a.id === target.sieveAccountId)
+    : undefined;
+  useManagedAccountStore.getState().setManagedAccount(shared ?? null);
   navigate(buildSettingsPath('filters'));
 }
