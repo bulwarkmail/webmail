@@ -341,6 +341,49 @@ describe('a Reply, Reply all or Forward started before the message is open in fu
   });
 });
 
+describe('a Reply whose message is slow to arrive or never does', () => {
+  const row = (id: string, minute: number): Email => {
+    const { bodyValues: _body, ...rest } = message(id, minute) as Email;
+    return rest as Email;
+  };
+  const start = async (getEmail: (id: string) => Promise<Email | null>) => {
+    (useAuthStore.getState().client as unknown as Record<string, unknown>).getEmail = vi.fn(getEmail);
+    useEmailStore.setState({ emails: [message('m1', 30), row('m2', 20), row('m3', 10)] } as never);
+    render(<MailApp />);
+    await viewer();
+    return (id: string) => (seen.list!.onReply as (e: Email) => Promise<void>)(useEmailStore.getState().emails.find((e) => e.id === id)!);
+  };
+
+  it('opens the reply from the row when the fetch fails', async () => {
+    const reply = await start(() => Promise.reject(new Error('offline')));
+    await act(async () => { await reply('m2'); });
+    await waitFor(() => expect(seen.composer?.sourceEmailId).toBe('m2'), { timeout: 5000 });
+  });
+
+  it('answers the message pressed last, whichever arrives first', async () => {
+    const slow = Promise.withResolvers<Email>();
+    const reply = await start((id) => (id === 'm2' ? slow.promise : Promise.resolve(message(id, 10))));
+    let first!: Promise<void>;
+    await act(async () => { first = reply('m2'); await reply('m3'); });
+    await waitFor(() => expect(seen.composer?.sourceEmailId).toBe('m3'), { timeout: 5000 });
+    await act(async () => { slow.resolve(message('m2', 20)); await first; });
+    expect(seen.composer?.sourceEmailId).toBe('m3');
+    expect(useEmailStore.getState().selectedEmail?.id).toBe('m3');
+  });
+
+  it('leaves a message begun meanwhile open', async () => {
+    const slow = Promise.withResolvers<Email>();
+    const reply = await start(() => slow.promise);
+    let first!: Promise<void>;
+    await act(async () => { first = reply('m2'); });
+    fireEvent.click(screen.getByRole('button', { name: 'stub compose' }));
+    const node = await composer();
+    await act(async () => { slow.resolve(message('m2', 20)); await first; });
+    expect(node.dataset.mode).toBe('compose');
+    expect(useEmailStore.getState().selectedEmail?.id).toBe('m1');
+  });
+});
+
 describe("a row's Reply where the row's message has a reply draft", () => {
   it.each([
     ['onReply'],
