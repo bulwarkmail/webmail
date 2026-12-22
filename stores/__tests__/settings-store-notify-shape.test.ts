@@ -344,6 +344,38 @@ describe('settings plugin hooks', () => {
     expect(after).not.toHaveBeenCalled();
   });
 
+  it("shows the hooks the app's hover actions alone, and not a move of the other buttons (#2136)", async () => {
+    const before = vi.fn(() => true);
+    const after = vi.fn();
+    settingsHooks.onBeforeSettingChange.register('test', before);
+    settingsHooks.onSettingChange.register('test', after);
+    useSettingsStore.setState({ hoverActions: ['delete', 'plugin:p:later', 'team'] });
+
+    // Only the team and plugin buttons moved: nothing a plugin sees changed.
+    useSettingsStore.getState().updateSetting('hoverActions', ['team', 'plugin:p:later', 'delete']);
+    await flush();
+    expect(before).not.toHaveBeenCalled();
+    expect(after).not.toHaveBeenCalled();
+    expect(useSettingsStore.getState().hoverActions).toEqual(['team', 'plugin:p:later', 'delete']);
+
+    useSettingsStore.getState().updateSetting('hoverActions', ['team', 'star', 'plugin:p:later', 'delete']);
+    await flush();
+    expect(before).toHaveBeenCalledWith({ key: 'hoverActions', value: ['star', 'delete'], previous: ['delete'] });
+    expect(after).toHaveBeenCalledWith({ key: 'hoverActions', value: ['star', 'delete'], previous: ['delete'] });
+    expect(useSettingsStore.getState().hoverActions).toEqual(['team', 'star', 'plugin:p:later', 'delete']);
+
+    // A reset the same: nothing when it only drops places, the actions alone otherwise.
+    after.mockClear();
+    useSettingsStore.setState({ hoverActions: ['plugin:p:later', 'delete', 'star', 'markRead', 'archive'] });
+    useSettingsStore.getState().resetSettings(['hoverActions']);
+    await flush();
+    expect(after).not.toHaveBeenCalled();
+    useSettingsStore.setState({ hoverActions: ['team', 'star'] });
+    useSettingsStore.getState().resetSettings(['hoverActions']);
+    await flush();
+    expect(after).toHaveBeenCalledWith({ key: 'hoverActions', value: ['delete', 'star', 'markRead', 'archive'], previous: ['star'] });
+  });
+
   it('lets no plugin hold up turning proofreading off, overall or for one plugin (#1397)', async () => {
     useSettingsStore.setState({ proofreading: true, proofreadingPlugins: {} });
     settingsHooks.onBeforeSettingChange.register('test', () => false);

@@ -1843,6 +1843,8 @@
   },
   "settings": {
     "title": "設定",
+    "move_item_top": "將 {name} 移至頂端",
+    "move_item_bottom": "將 {name} 移至底端",
     "org_locked": "由您的組織設定",
     "back_to_mail": "回到郵件",
     "back_to_settings": "返回設定",
@@ -2237,6 +2239,15 @@
         "sound_desc": "播放行事曆提醒的音訊提醒"
       }
     },
+    "start_app": {
+      "title": "啟動",
+      "label": "啟動時開啟",
+      "description": "開啟應用程式或登入時顯示。指向郵件的連結仍會開啟該郵件。",
+      "mail": "郵件",
+      "calendar": "行事曆",
+      "contacts": "聯絡人",
+      "tasks": "任務"
+    },
     "language_region": {
       "title": "語言、地區與時間",
       "description": "語言、日期格式、時間格式以及其他區域設定",
@@ -2527,6 +2538,10 @@
         "spam": "標示為垃圾郵件",
         "not_spam": "非垃圾郵件",
         "none_selected": "未選取任何動作",
+        "order_label": "順序",
+        "order_description": "拖曳按鈕或使用箭頭來移動它。",
+        "order_plugin_limit": "郵件只會顯示外掛程式的前 {count} 個按鈕，其餘按鈕在其選單中。",
+        "team": "團隊信箱動作",
         "mode_label": "顯示模式",
         "mode_inline": "內嵌",
         "mode_floating": "浮動",
@@ -5116,6 +5131,7 @@
       "delete": "刪除",
       "call": "撥打電話",
       "duplicate": "建立副本",
+      "copy_to_new": "複製為新聯絡人",
       "print": "列印"
     },
     "filters": {
@@ -5969,6 +5985,16 @@
     "read_failed": "無法讀取郵件。請再試一次。",
     "images_dropped": "{count, plural, other {有 # 張圖片無法載入，已略過。}}",
     "too_large_to_sync": "此範本超過伺服器為每個範本保存的 8 KB 上限，因此只會保留在此瀏覽器中。"
+  },
+  "flag_colors": {
+    "menu": "星號顏色",
+    "red": "紅色",
+    "orange": "橘色",
+    "yellow": "黃色",
+    "green": "綠色",
+    "blue": "藍色",
+    "purple": "紫色",
+    "gray": "灰色"
   },
   "free_busy_share": {
     "button": "與 {group} 共用我的忙碌/空閒時間",
@@ -11717,5 +11743,12 @@
     "remove_failed": "重設圖示失敗",
     "toast_saved": "已儲存共用帳戶圖示",
     "toast_removed": "已將共用帳戶圖示重設為縮寫"
+  },
+  "date_field": {
+    "date": "日期",
+    "time": "時間",
+    "date_of": "{field}: 日期",
+    "time_of": "{field}: 時間",
+    "invalid": "請輸入類似 {example} 的日期。"
   }
 }

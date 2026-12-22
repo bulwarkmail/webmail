@@ -11,6 +11,7 @@ import { PLUGIN_REFUSED_ERROR } from '@/lib/outgoing-hosts';
 import { pluginStorage } from '@/lib/plugin-storage';
 import { useLocaleStore } from '@/stores/locale-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { withoutPluginEntries } from '@/lib/hover-actions';
 import {
   connectSyncedPrefs, forgetSyncedPlugin, stampPluginOn, stampPluginSettings, syncedPluginOn, syncedPluginSettings,
 } from '@/lib/plugin-sandbox/synced-prefs';
@@ -767,7 +768,8 @@ function parseNeedsAppVersion(error: string): { required: string; current: strin
 
 /**
  * The account's preferences that name the plugin: its proofreading switch and
- * notice, and its print style when chosen (back to the standard one).
+ * notice, its print style when chosen (back to the standard one), and the
+ * places of its hover buttons (#2136).
  */
 function forgetPreferencesOf(id: string): void {
   const settings = useSettingsStore.getState();
@@ -781,6 +783,8 @@ function forgetPreferencesOf(id: string): void {
   const seen = without(settings.proofreadingNoticeSeen);
   if (seen) settings.updateSetting('proofreadingNoticeSeen', seen);
   if (typeof settings.printTheme === 'string' && settings.printTheme.startsWith(`${id}/`)) settings.updateSetting('printTheme', 'standard');
+  const hoverActions = withoutPluginEntries(settings.hoverActions, id);
+  if (hoverActions.length < settings.hoverActions.length) settings.updateSetting('hoverActions', hoverActions);
 }
 
 /**

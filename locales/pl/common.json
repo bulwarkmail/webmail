@@ -1844,6 +1844,8 @@
   },
   "settings": {
     "title": "Ustawienia",
+    "move_item_top": "Przenieś {name} na początek",
+    "move_item_bottom": "Przenieś {name} na koniec",
     "org_locked": "Ustawione przez Twoją organizację",
     "back_to_mail": "Powrót do poczty",
     "back_to_settings": "Wróć do ustawień",
@@ -2235,6 +2237,15 @@
         "error_teardown": "Push jest wyłączony w tej przeglądarce, ale serwer poczty lub przekaźnik był niedostępny. Powiadomienia mogą przychodzić jeszcze przez kilka dni. Aby zatrzymać je wcześniej, gdy znów będziesz online, włącz ustawienia zaawansowane i unieważnij to urządzenie w sekcji Zarejestrowane urządzenia."
       }
     },
+    "start_app": {
+      "title": "Uruchamianie",
+      "label": "Otwieraj przy uruchomieniu",
+      "description": "Wyświetlana po otwarciu aplikacji lub zalogowaniu. Link do wiadomości nadal otwiera tę wiadomość.",
+      "mail": "Poczta",
+      "calendar": "Kalendarz",
+      "contacts": "Kontakty",
+      "tasks": "Zadania"
+    },
     "language_region": {
       "title": "Język, region i czas",
       "description": "Język, format daty, format godziny i inne preferencje regionalne",
@@ -2525,6 +2536,10 @@
         "spam": "Oznacz jako spam",
         "not_spam": "Nie spam",
         "none_selected": "Nie wybrano żadnych akcji",
+        "order_label": "Kolejność",
+        "order_description": "Przeciągnij przycisk lub przesuń go strzałkami.",
+        "order_plugin_limit": "Wiadomość pokazuje pierwsze {count} przyciski wtyczek, pozostałe są w jej menu.",
+        "team": "Akcje skrzynki zespołu",
         "mode_label": "Tryb wyświetlania",
         "mode_inline": "Wbudowany",
         "mode_floating": "Pływający",
@@ -5115,6 +5130,7 @@
       "delete": "Usuń",
       "call": "Zadzwoń",
       "duplicate": "Duplikuj",
+      "copy_to_new": "Kopiuj do nowego kontaktu",
       "print": "Drukuj"
     },
     "filters": {
@@ -6629,6 +6645,16 @@
     "read_failed": "Nie udało się odczytać wiadomości. Spróbuj ponownie.",
     "images_dropped": "{count, plural, one {Nie udało się wczytać jednego obrazu i został pominięty.} few {Nie udało się wczytać # obrazów i zostały pominięte.} other {Nie udało się wczytać # obrazów i zostały pominięte.}}",
     "too_large_to_sync": "Ten szablon przekracza 8 KB, które serwer przechowuje na szablon, więc zostanie tylko w tej przeglądarce."
+  },
+  "flag_colors": {
+    "menu": "Kolor gwiazdki",
+    "red": "Czerwony",
+    "orange": "Pomarańczowy",
+    "yellow": "Żółty",
+    "green": "Zielony",
+    "blue": "Niebieski",
+    "purple": "Fioletowy",
+    "gray": "Szary"
   },
   "free_busy_share": {
     "button": "Udostępnij moją dostępność grupie {group}",
@@ -11718,5 +11744,12 @@
     "remove_failed": "Nie udało się przywrócić ikony",
     "toast_saved": "Ikona konta współdzielonego została zapisana",
     "toast_removed": "Ikona konta współdzielonego została przywrócona do inicjałów"
+  },
+  "date_field": {
+    "date": "Data",
+    "time": "Godzina",
+    "date_of": "{field}: data",
+    "time_of": "{field}: godzina",
+    "invalid": "Wpisz datę w formacie {example}."
   }
 }

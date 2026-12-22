@@ -1845,6 +1845,8 @@
   },
   "settings": {
     "title": "Ayarlar",
+    "move_item_top": "{name} öğesini en üste taşı",
+    "move_item_bottom": "{name} öğesini en alta taşı",
     "org_locked": "Kuruluşunuz tarafından ayarlandı",
     "back_to_mail": "Postaya Dön",
     "back_to_settings": "Ayarlara dön",
@@ -2236,6 +2238,15 @@
         "error_teardown": "Anlık bildirim bu tarayıcıda kapatıldı, ancak posta sunucusuna veya aktarıcıya ulaşılamadı. Bildirimler birkaç gün daha gelebilir. Daha erken durdurmak için yeniden çevrimiçi olduğunuzda gelişmiş ayarları açın ve bu cihazı Kayıtlı cihazlar bölümünden iptal edin."
       }
     },
+    "start_app": {
+      "title": "Başlangıç",
+      "label": "Başlangıçta aç",
+      "description": "Uygulamayı açtığınızda veya oturum açtığınızda gösterilir. Bir iletiye giden bağlantı yine o iletiyi açar.",
+      "mail": "Posta",
+      "calendar": "Takvim",
+      "contacts": "Kişiler",
+      "tasks": "Görevler"
+    },
     "language_region": {
       "title": "Dil, Bölge ve Saat",
       "description": "Dil, tarih biçimi, saat biçimi ve diğer bölgesel tercihler",
@@ -2526,6 +2537,10 @@
         "spam": "Spam Olarak İşaretle",
         "not_spam": "Önemsiz değil",
         "none_selected": "Hiç işlem seçilmedi",
+        "order_label": "Sıra",
+        "order_description": "Bir düğmeyi sürükleyin veya oklarıyla taşıyın.",
+        "order_plugin_limit": "Bir e-posta, eklentilerin ilk {count} düğmesini gösterir; diğerleri menüsündedir.",
+        "team": "Ekip posta kutusu işlemleri",
         "mode_label": "Görüntüleme Modu",
         "mode_inline": "Satır içi",
         "mode_floating": "Kayan",
@@ -5116,6 +5131,7 @@
       "delete": "Sil",
       "call": "Ara",
       "duplicate": "Çoğalt",
+      "copy_to_new": "Yeni kişiye kopyala",
       "print": "Yazdır"
     },
     "filters": {
@@ -5971,6 +5987,16 @@
     "read_failed": "İleti okunamadı. Yeniden deneyin.",
     "images_dropped": "{count, plural, one {Bir görsel yüklenemedi ve dışarıda bırakıldı.} other {# görsel yüklenemedi ve dışarıda bırakıldı.}}",
     "too_large_to_sync": "Bu şablon, sunucunun şablon başına sakladığı 8 KB'tan büyük; bu yüzden yalnızca bu tarayıcıda kalacak."
+  },
+  "flag_colors": {
+    "menu": "Yıldız rengi",
+    "red": "Kırmızı",
+    "orange": "Turuncu",
+    "yellow": "Sarı",
+    "green": "Yeşil",
+    "blue": "Mavi",
+    "purple": "Mor",
+    "gray": "Gri"
   },
   "free_busy_share": {
     "button": "Müsaitlik durumumu {group} ile paylaş",
@@ -11719,5 +11745,12 @@
     "remove_failed": "Simge sıfırlanamadı",
     "toast_saved": "Paylaşılan hesap simgesi kaydedildi",
     "toast_removed": "Paylaşılan hesap simgesi baş harflere sıfırlandı"
+  },
+  "date_field": {
+    "date": "Tarih",
+    "time": "Saat",
+    "date_of": "{field}: tarih",
+    "time_of": "{field}: saat",
+    "invalid": "{example} gibi bir tarih girin."
   }
 }

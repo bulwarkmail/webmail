@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { SettingsSection, SettingItem, ToggleSwitch } from "./settings-section";
 import { IconPicker } from "@/components/layout/icon-picker";
 import { useSettingsStore } from "@/stores/settings-store";
+import { usePolicyStore } from "@/stores/policy-store";
 import type { SidebarApp } from "@/stores/settings-state";
 import { useManagedSidebarApps } from "@/hooks/use-resolved-sidebar-apps";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
@@ -231,6 +232,8 @@ export function SidebarAppsSettings() {
   const t = useTranslations("settings.sidebar_apps");
   const tApps = useTranslations("sidebar_apps");
   const { sidebarApps, keepAppsLoaded, addSidebarApp, updateSidebarApp, removeSidebarApp, reorderSidebarApps, updateSetting } = useSettingsStore();
+  const keepLoadedLocked = usePolicyStore((s) => s.isSettingLocked("keepAppsLoaded"));
+  const keepLoadedHidden = usePolicyStore((s) => s.isSettingHidden("keepAppsLoaded"));
   const [editingApp, setEditingApp] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const { dialogProps: confirmDialogProps, confirm: confirmDialog } = useConfirmDialog();
@@ -337,12 +340,14 @@ export function SidebarAppsSettings() {
           )}
         </div>
 
-        <SettingItem advanced label={t("keep_loaded")} description={t("keep_loaded_description")}>
+        {!keepLoadedHidden && (
+        <SettingItem advanced label={t("keep_loaded")} description={t("keep_loaded_description")} locked={keepLoadedLocked}>
           <ToggleSwitch
             checked={keepAppsLoaded}
             onChange={(v) => updateSetting("keepAppsLoaded", v)}
           />
         </SettingItem>
+        )}
       </SettingsSection>
 
       <ManagedAppsSection />

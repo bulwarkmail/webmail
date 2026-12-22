@@ -1846,6 +1846,8 @@
   },
   "settings": {
     "title": "Settings",
+    "move_item_top": "Move {name} to the top",
+    "move_item_bottom": "Move {name} to the bottom",
     "org_locked": "Set by your organisation",
     "back_to_mail": "Back to mail",
     "back_to_settings": "Back to settings",
@@ -2240,6 +2242,15 @@
         "sound_desc": "Play an audio alert for calendar reminders"
       }
     },
+    "start_app": {
+      "title": "Start",
+      "label": "Open at start",
+      "description": "Shown when you open the app or sign in. A link to a message still opens that message.",
+      "mail": "Mail",
+      "calendar": "Calendar",
+      "contacts": "Contacts",
+      "tasks": "Tasks"
+    },
     "language_region": {
       "title": "Language, region & time",
       "description": "Language, date format, time format, and other regional preferences",
@@ -2530,6 +2541,10 @@
         "spam": "Report spam",
         "not_spam": "Not spam",
         "none_selected": "No actions selected",
+        "order_label": "Order",
+        "order_description": "Drag a button or use its arrows to move it.",
+        "order_plugin_limit": "A message shows the first {count} plugin buttons; the others are in its menu.",
+        "team": "Team mailbox actions",
         "mode_label": "Display mode",
         "mode_inline": "Inline",
         "mode_floating": "Floating",
@@ -5119,6 +5134,7 @@
       "delete": "Delete",
       "call": "Call",
       "duplicate": "Duplicate",
+      "copy_to_new": "Copy to new contact",
       "print": "Print"
     },
     "filters": {
@@ -5972,6 +5988,16 @@
     "read_failed": "Couldn't read the message. Try again.",
     "images_dropped": "{count, plural, one {One image couldn't be loaded and was left out.} other {# images couldn't be loaded and were left out.}}",
     "too_large_to_sync": "This template is larger than the 8 KB the server keeps per template, so it will stay in this browser only."
+  },
+  "flag_colors": {
+    "menu": "Star color",
+    "red": "Red",
+    "orange": "Orange",
+    "yellow": "Yellow",
+    "green": "Green",
+    "blue": "Blue",
+    "purple": "Purple",
+    "gray": "Gray"
   },
   "free_busy_share": {
     "button": "Share my free/busy with {group}",
@@ -11720,5 +11746,12 @@
     "remove_failed": "Failed to reset icon",
     "toast_saved": "Shared account icon saved",
     "toast_removed": "Shared account icon reset to initials"
+  },
+  "date_field": {
+    "date": "Date",
+    "time": "Time",
+    "date_of": "{field}: date",
+    "time_of": "{field}: time",
+    "invalid": "Enter a date like {example}."
   }
 }

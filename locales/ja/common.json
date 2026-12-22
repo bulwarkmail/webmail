@@ -1844,6 +1844,8 @@
   },
   "settings": {
     "title": "設定",
+    "move_item_top": "{name}を先頭へ移動",
+    "move_item_bottom": "{name}を末尾へ移動",
     "org_locked": "組織によって設定されています",
     "back_to_mail": "メールに戻る",
     "back_to_settings": "設定に戻る",
@@ -2235,6 +2237,15 @@
         "error_teardown": "このブラウザのプッシュはオフになりましたが、メールサーバーまたはリレーに接続できませんでした。数日間は通知が届く場合があります。早く止めるには、オンラインに戻ったら詳細設定をオンにして、登録済みデバイスでこのデバイスを取り消してください。"
       }
     },
+    "start_app": {
+      "title": "起動",
+      "label": "起動時に開く",
+      "description": "アプリを開いたときやサインイン後に表示されます。メッセージへのリンクは引き続きそのメッセージを開きます。",
+      "mail": "メール",
+      "calendar": "カレンダー",
+      "contacts": "連絡先",
+      "tasks": "タスク"
+    },
     "language_region": {
       "title": "言語、地域、時刻",
       "description": "言語、日付形式、時刻形式、その他の地域設定",
@@ -2525,6 +2536,10 @@
         "spam": "スパムとしてマーク",
         "not_spam": "迷惑メールではない",
         "none_selected": "アクションが選択されていません",
+        "order_label": "順序",
+        "order_description": "ボタンをドラッグするか、矢印で移動します。",
+        "order_plugin_limit": "メールにはプラグインのボタンが先頭から{count}個表示され、残りはメニューにあります。",
+        "team": "チームのメールボックスの操作",
         "mode_label": "表示モード",
         "mode_inline": "インライン",
         "mode_floating": "フローティング",
@@ -5115,6 +5130,7 @@
       "delete": "削除",
       "call": "電話する",
       "duplicate": "複製",
+      "copy_to_new": "新しい連絡先にコピー",
       "print": "印刷"
     },
     "filters": {
@@ -6629,6 +6645,16 @@
     "read_failed": "メッセージを読み込めませんでした。もう一度お試しください。",
     "images_dropped": "{count, plural, other {# 件の画像を読み込めなかったため、含めませんでした。}}",
     "too_large_to_sync": "このテンプレートはサーバーがテンプレートごとに保存できる 8 KB を超えているため、このブラウザーにのみ保存されます。"
+  },
+  "flag_colors": {
+    "menu": "スターの色",
+    "red": "赤",
+    "orange": "オレンジ",
+    "yellow": "黄",
+    "green": "緑",
+    "blue": "青",
+    "purple": "紫",
+    "gray": "灰色"
   },
   "free_busy_share": {
     "button": "自分の空き時間を {group} と共有",
@@ -11718,5 +11744,12 @@
     "remove_failed": "アイコンのリセットに失敗しました",
     "toast_saved": "共有アカウントのアイコンを保存しました",
     "toast_removed": "共有アカウントのアイコンをイニシャルに戻しました"
+  },
+  "date_field": {
+    "date": "日付",
+    "time": "時刻",
+    "date_of": "{field}: 日付",
+    "time_of": "{field}: 時刻",
+    "invalid": "{example} のように日付を入力してください。"
   }
 }

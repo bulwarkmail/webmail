@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { inputClass } from '@/components/admin/config-items';
+import { DateField } from '@/components/ui/date-field';
 import { apiFetch } from '@/lib/browser-navigation';
 import type { DiscoveryCase } from '@/lib/admin/discovery-case';
 
@@ -149,8 +150,8 @@ export function DiscoveryCases() {
               {item.custodians.map(value => <option key={value}>{value}</option>)}
             </select></label>}
             {(scope === 'group' || scope === 'domain') && <label>{t('target')}<input name="value" maxLength={256} required className={inputClass} /></label>}
-            <label>{t('from')}<input type="date" name="from" className={inputClass} /></label>
-            <label>{t('through')}<input type="date" name="through" className={inputClass} /></label>
+            <div>{t('from')}<DateField aria-label={t('from')} name="from" /></div>
+            <div>{t('through')}<DateField aria-label={t('through')} name="through" /></div>
             {['user', 'case'].includes(scope) && !item.custodians.length
               ? <p>{t('custodian_first')}</p> : <Button type="submit">{t('save_request')}</Button>}
           </form>}

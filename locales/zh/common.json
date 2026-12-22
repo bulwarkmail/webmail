@@ -1843,6 +1843,8 @@
   },
   "settings": {
     "title": "设置",
+    "move_item_top": "将 {name} 移到顶部",
+    "move_item_bottom": "将 {name} 移到底部",
     "org_locked": "由您的组织设置",
     "back_to_mail": "返回邮件",
     "back_to_settings": "返回设置",
@@ -2234,6 +2236,15 @@
         "error_teardown": "此浏览器的推送已关闭，但无法连接邮件服务器或中继。通知可能还会持续几天。如需尽快停止，请在恢复联网后打开高级设置，并在已注册设备中撤销此设备。"
       }
     },
+    "start_app": {
+      "title": "启动",
+      "label": "启动时打开",
+      "description": "打开应用或登录时显示。指向邮件的链接仍会打开该邮件。",
+      "mail": "邮件",
+      "calendar": "日历",
+      "contacts": "联系人",
+      "tasks": "任务"
+    },
     "language_region": {
       "title": "语言、地区与时间",
       "description": "语言、日期格式、时间格式以及其他区域设置",
@@ -2524,6 +2535,10 @@
         "spam": "标记为垃圾邮件",
         "not_spam": "非垃圾邮件",
         "none_selected": "未选择任何操作",
+        "order_label": "顺序",
+        "order_description": "拖动按钮或使用箭头移动它。",
+        "order_plugin_limit": "邮件只显示插件的前 {count} 个按钮，其余按钮在其菜单中。",
+        "team": "团队邮箱操作",
         "mode_label": "显示模式",
         "mode_inline": "内嵌",
         "mode_floating": "浮动",
@@ -5114,6 +5129,7 @@
       "delete": "删除",
       "call": "拨打电话",
       "duplicate": "复制",
+      "copy_to_new": "复制为新联系人",
       "print": "打印"
     },
     "filters": {
@@ -6628,6 +6644,16 @@
     "read_failed": "无法读取邮件。请重试。",
     "images_dropped": "{count, plural, other {有 # 张图片无法加载，已略去。}}",
     "too_large_to_sync": "此模板超过了服务器为每个模板保存的 8 KB 上限，因此只会保留在此浏览器中。"
+  },
+  "flag_colors": {
+    "menu": "星标颜色",
+    "red": "红色",
+    "orange": "橙色",
+    "yellow": "黄色",
+    "green": "绿色",
+    "blue": "蓝色",
+    "purple": "紫色",
+    "gray": "灰色"
   },
   "free_busy_share": {
     "button": "与 {group} 共享我的忙闲时间",
@@ -11717,5 +11743,12 @@
     "remove_failed": "重置图标失败",
     "toast_saved": "已保存共享账户图标",
     "toast_removed": "已将共享账户图标重置为首字母"
+  },
+  "date_field": {
+    "date": "日期",
+    "time": "时间",
+    "date_of": "{field}: 日期",
+    "time_of": "{field}: 时间",
+    "invalid": "请输入类似 {example} 的日期。"
   }
 }

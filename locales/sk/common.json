@@ -1843,6 +1843,8 @@
   },
   "settings": {
     "title": "Nastavenia",
+    "move_item_top": "Posunúť {name} úplne nahor",
+    "move_item_bottom": "Posunúť {name} úplne nadol",
     "org_locked": "Nastavené vašou organizáciou",
     "back_to_mail": "Späť na poštu",
     "back_to_settings": "Späť do nastavení",
@@ -2237,6 +2239,15 @@
         "error_teardown": "Push je v tomto prehliadači vypnutý, ale poštový server alebo relay neboli dostupné. Oznámenia môžu ešte niekoľko dní prichádzať. Ak ich chcete zastaviť skôr, keď budete online, zapnite rozšírené nastavenia a odvolajte toto zariadenie v časti Registrované zariadenia."
       }
     },
+    "start_app": {
+      "title": "Spustenie",
+      "label": "Otvoriť pri spustení",
+      "description": "Zobrazí sa po otvorení aplikácie alebo po prihlásení. Odkaz na správu stále otvorí danú správu.",
+      "mail": "Pošta",
+      "calendar": "Kalendár",
+      "contacts": "Kontakty",
+      "tasks": "Úlohy"
+    },
     "language_region": {
       "title": "Jazyk, región a čas",
       "description": "Jazyk, formát dátumu, formát času a ďalšie regionálne predvoľby",
@@ -2527,6 +2538,10 @@
         "spam": "Označiť ako spam",
         "not_spam": "Nie je spam",
         "none_selected": "Neboli vybrané žiadne akcie",
+        "order_label": "Poradie",
+        "order_description": "Presuňte tlačidlo myšou alebo ho posuňte šípkami.",
+        "order_plugin_limit": "Správa zobrazuje prvé {count} tlačidlá doplnkov, ostatné sú v jej ponuke.",
+        "team": "Akcie tímovej schránky",
         "mode_label": "Režim zobrazenia",
         "mode_inline": "Vložené",
         "mode_floating": "Plávajúce",
@@ -5116,6 +5131,7 @@
       "delete": "Zmazať",
       "call": "Zavolať",
       "duplicate": "Duplikovať",
+      "copy_to_new": "Kopírovať do nového kontaktu",
       "print": "Vytlačiť"
     },
     "filters": {
@@ -5969,6 +5985,16 @@
     "read_failed": "Správu sa nepodarilo prečítať. Skúste to znova.",
     "images_dropped": "{count, plural, one {Jeden obrázok sa nepodarilo načítať a bol vynechaný.} few {# obrázky sa nepodarilo načítať a boli vynechané.} other {# obrázkov sa nepodarilo načítať a boli vynechané.}}",
     "too_large_to_sync": "Táto šablóna je väčšia ako 8 KB, ktoré server ukladá na jednu šablónu, takže zostane iba v tomto prehliadači."
+  },
+  "flag_colors": {
+    "menu": "Farba hviezdičky",
+    "red": "Červená",
+    "orange": "Oranžová",
+    "yellow": "Žltá",
+    "green": "Zelená",
+    "blue": "Modrá",
+    "purple": "Fialová",
+    "gray": "Sivá"
   },
   "free_busy_share": {
     "button": "Zdieľať môj voľný čas so skupinou {group}",
@@ -11717,5 +11743,12 @@
     "remove_failed": "Ikonu sa nepodarilo obnoviť",
     "toast_saved": "Ikona zdieľaného účtu bola uložená",
     "toast_removed": "Ikona zdieľaného účtu bola obnovená na iniciály"
+  },
+  "date_field": {
+    "date": "Dátum",
+    "time": "Čas",
+    "date_of": "{field}: dátum",
+    "time_of": "{field}: čas",
+    "invalid": "Zadajte dátum v tvare {example}."
   }
 }

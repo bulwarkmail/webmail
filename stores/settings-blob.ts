@@ -6,6 +6,7 @@ import { isEventLength } from '@/lib/calendar-event-length';
 import { isMapsProvider } from '@/lib/event-links';
 import { normalizeFilesSettings } from '@/lib/files-settings';
 import { sanitizeSortLevels } from '@/lib/message-list-order';
+import { hoverEntriesFrom } from '@/lib/hover-actions';
 import { isSearchDefaultScope } from '@/lib/search-default-scope';
 import { isUnreadSectionSize } from '@/lib/unread-first';
 import { sanitizeSignatureDetails } from '@/lib/org-signature';
@@ -84,6 +85,8 @@ function importedValue(key: string, value: unknown): unknown {
   // through (an unsupportedSort refusal empties the folder).
   if (key === 'messageListOrder') return sanitizeSortLevels(value);
   if (key === 'messageListOrderScope' && value !== 'inbox' && value !== 'all') return SKIP;
+  // The hover buttons: entries this build can place, each once (#2136).
+  if (key === 'hoverActions') return hoverEntriesFrom(value) ?? SKIP;
   if (key === 'mvUnreadSectionSize' && !isUnreadSectionSize(value)) return SKIP;
   if (key === 'replyQuoteDisplay' && !isReplyQuoteDisplay(value)) return SKIP;
   if (key === 'searchDefaultScope' && !isSearchDefaultScope(value)) return SKIP;
@@ -176,6 +179,7 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       notificationMutes: state.notificationMutes,
       pushRelayUrl: state.pushRelayUrl,
       protocolOpenMode: state.protocolOpenMode,
+      startApp: state.startApp,
       calendarNotificationsEnabled: state.calendarNotificationsEnabled,
       calendarNotificationSound: state.calendarNotificationSound,
       calendarInvitationParsingEnabled: state.calendarInvitationParsingEnabled,

@@ -117,6 +117,9 @@ export function undoSendOptions(current: SendDelaySeconds): SendDelaySeconds[] {
   return SEND_DELAY_SECONDS.filter((seconds) => seconds !== 60 || current === 60);
 }
 export type ProtocolOpenMode = 'active-session' | 'new-tab';
+/** The apps Settings > General > Open at start offers (#2164). */
+export const START_APPS = ['mail', 'calendar', 'contacts', 'tasks'] as const;
+export type StartApp = typeof START_APPS[number];
 
 /**
  * Settings that must never round-trip through the cross-device sync API.
@@ -164,6 +167,12 @@ export const CROSS_ACCOUNT_VIEW_KEYS = new Set<string>([
 ]);
 
 export type HoverAction = 'delete' | 'star' | 'markRead' | 'archive' | 'tag' | 'spam';
+/**
+ * One place on a message row's hover bar (#2136): an app action, the team
+ * mailbox buttons as one block ('team'), or a plugin's button
+ * (`plugin:<plugin id>:<action id>`). See lib/hover-actions.ts.
+ */
+export type HoverEntry = HoverAction | 'team' | `plugin:${string}`;
 /** Action fired by a mobile list-row swipe. 'none' disables that direction. */
 export type SwipeAction = 'none' | 'archive' | 'delete' | 'markRead' | 'star' | 'spam';
 type HoverActionsMode = 'inline' | 'floating';
@@ -260,7 +269,7 @@ export interface SettingsState extends AccessibilitySettings {
   mailAttachmentAction: MailAttachmentAction;
   emailAlwaysLightMode: boolean; // Always render email content in light mode
   archiveMode: ArchiveMode; // How to organize archived emails: single folder, by year, or by year+month
-  hoverActions: HoverAction[]; // Quick actions shown on hover in mail list
+  hoverActions: HoverEntry[]; // Quick actions shown on hover in mail list, and where the team and plugin buttons go
   hoverActionsMode: HoverActionsMode; // Display mode: inline (current) or floating corner
   hoverActionsCorner: HoverActionsCorner; // Corner for floating mode
   swipeRightAction: SwipeAction; // Mobile: action when a list row is swiped right
@@ -392,6 +401,9 @@ export interface SettingsState extends AccessibilitySettings {
 
   // Protocol Handlers
   protocolOpenMode: ProtocolOpenMode;
+
+  /** Settings > General > Open at start; Mail when the chosen app is not shown. */
+  startApp: StartApp;
 
   // Calendar Notifications
   calendarNotificationsEnabled: boolean;
@@ -708,7 +720,7 @@ export const DEFAULT_SETTINGS = {
   mailAttachmentAction: 'preview' as MailAttachmentAction,
   emailAlwaysLightMode: false,
   archiveMode: 'single' as ArchiveMode,
-  hoverActions: ['delete', 'star', 'markRead', 'archive'] as HoverAction[],
+  hoverActions: ['delete', 'star', 'markRead', 'archive'] as HoverEntry[],
   hoverActionsMode: 'inline' as HoverActionsMode,
   hoverActionsCorner: 'top-right' as HoverActionsCorner,
   swipeRightAction: 'archive' as SwipeAction,
@@ -802,6 +814,8 @@ export const DEFAULT_SETTINGS = {
 
   // Protocol Handlers
   protocolOpenMode: 'new-tab' as ProtocolOpenMode,
+
+  startApp: 'mail' as StartApp,
 
   // Calendar Notifications
   calendarNotificationsEnabled: true,

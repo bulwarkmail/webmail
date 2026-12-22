@@ -2,7 +2,7 @@ import { NextIntlClientProvider } from "next-intl";
 import en from "@/locales/en/common.json";
 import de from "@/locales/de/common.json";
 import { afterEach, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import PollPage from "@/app/(main)/poll/page";
 import { MeetingPolls } from "../meeting-polls";
 import { meetingEvent } from "@/lib/calendar/meeting-event";
@@ -82,12 +82,14 @@ it("uses working-hour suggestions after the deadline and discloses unchecked gue
   fireEvent.click(await screen.findByText("New poll"));
   const deadline = new Date(Date.now() + 86400000 * 3).toISOString().slice(0,10) + "T12:00";
   fireEvent.change(screen.getByLabelText("Time zone"),{target:{value:"UTC"}});
-  fireEvent.change(screen.getByLabelText("Voting deadline"),{target:{value:deadline}});
+  const deadlineField = within(screen.getByRole("group",{name:"Voting deadline"}));
+  fireEvent.change(deadlineField.getByLabelText("Voting deadline: date"),{target:{value:deadline.slice(0,10)}});
+  fireEvent.change(deadlineField.getByLabelText("Voting deadline: time"),{target:{value:"12:00"}});
   fireEvent.change(screen.getByLabelText(/Guest email/),{target:{value:"pat@example.org"}});
   fireEvent.click(screen.getByText("Suggest times after deadline"));
   expect(await screen.findByText(/Availability unknown for pat/)).toBeVisible();
   fireEvent.click(screen.getAllByRole("button",{name:/^\d{4}-/})[0]);
-  const start = (screen.getByLabelText("Option 1") as HTMLInputElement).value;
+  const start = String(new FormData(screen.getByRole("group",{name:"Option 1"}).closest("form")!).getAll("start")[0]);
   expect(Date.parse(start+"Z")).toBeGreaterThan(Date.parse(deadline+"Z"));
 });
 

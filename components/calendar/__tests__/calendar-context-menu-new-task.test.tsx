@@ -99,12 +99,12 @@ describe('Calendar empty-space context menu "New task"', () => {
     rightClickDay('2026-11-20');
     fireEvent.click(await screen.findByText('events.new_task'));
 
-    expect(await screen.findByDisplayValue('2026-11-20')).toBeTruthy();
+    expect(await screen.findByDisplayValue('11/20/2026')).toBeTruthy();
 
     // Right-clicking another day while the clean form is open updates the default due date.
     rightClickDay('2026-11-25');
     fireEvent.click(await screen.findByText('events.new_task'));
-    expect(await screen.findByDisplayValue('2026-11-25')).toBeTruthy();
+    expect(await screen.findByDisplayValue('11/25/2026')).toBeTruthy();
 
     // Saving creates the task with the prefilled all-day due date.
     fireEvent.change(screen.getByPlaceholderText('tasks.title_placeholder'), { target: { value: 'Call dentist' } });
@@ -137,7 +137,7 @@ describe('Calendar empty-space context menu "New task"', () => {
 
     rightClickDay('2026-11-20');
     fireEvent.click(await screen.findByText('events.new_task'));
-    expect(await screen.findByDisplayValue('2026-11-20')).toBeTruthy();
+    expect(await screen.findByDisplayValue('11/20/2026')).toBeTruthy();
 
     fireEvent.click(screen.getByLabelText('tasks.include_time'));
     fireEvent.change(screen.getByPlaceholderText('tasks.title_placeholder'), { target: { value: 'Morning standup' } });

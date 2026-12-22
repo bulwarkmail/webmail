@@ -15,6 +15,7 @@ import type { PolicyScope } from '@/lib/admin/policy-scopes';
 import { apiFetch } from '@/lib/browser-navigation';
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
 import { useAdminFeedback } from '@/components/admin/feedback';
+import { invalidDateField } from '@/components/ui/date-field';
 
 /** The scope id the Organisation pages edit; '' is Everyone (the global policy). */
 export const EVERYONE = '';
@@ -194,6 +195,13 @@ export function useOrgPolicyDraft(dirtyId: string) {
 
   async function save() {
     if (!policy) return;
+    // The draft still has the last date that could be read, not what the field shows.
+    const unreadDate = invalidDateField(document);
+    if (unreadDate) {
+      unreadDate.focus();
+      setMessage({ type: 'error', text: unreadDate.validationMessage });
+      return;
+    }
     setSaving(true);
     setMessage(null);
     try {

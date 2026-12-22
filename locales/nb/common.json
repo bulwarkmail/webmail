@@ -1841,6 +1841,8 @@
   },
   "settings": {
     "title": "Innstillinger",
+    "move_item_top": "Flytt {name} øverst",
+    "move_item_bottom": "Flytt {name} nederst",
     "org_locked": "Bestemt av organisasjonen din",
     "back_to_mail": "Tilbake til e-post",
     "back_to_settings": "Tilbake til innstillinger",
@@ -2235,6 +2237,15 @@
         "sound_desc": "Spill av et lydvarsel for kalenderpåminnelser"
       }
     },
+    "start_app": {
+      "title": "Oppstart",
+      "label": "Åpne ved oppstart",
+      "description": "Vises når du åpner appen eller logger på. En lenke til en melding åpner fortsatt den meldingen.",
+      "mail": "E-post",
+      "calendar": "Kalender",
+      "contacts": "Kontakter",
+      "tasks": "Oppgaver"
+    },
     "language_region": {
       "title": "Språk, region og tid",
       "description": "Språk, datoformat, tidsformat og andre regionale preferanser",
@@ -2525,6 +2536,10 @@
         "spam": "Merk som søppelpost",
         "not_spam": "Ikke søppelpost",
         "none_selected": "Ingen handlinger er valgt",
+        "order_label": "Rekkefølge",
+        "order_description": "Dra en knapp, eller bruk pilene for å flytte den.",
+        "order_plugin_limit": "En e-post viser de første {count} knappene fra tillegg; resten finner du i menyen.",
+        "team": "Handlinger for teampostkasser",
         "mode_label": "Visningsmodus",
         "mode_inline": "På raden",
         "mode_floating": "Flytende",
@@ -5114,6 +5129,7 @@
       "delete": "Slett",
       "call": "Ring",
       "duplicate": "Dupliser",
+      "copy_to_new": "Kopier til ny kontakt",
       "print": "Skriv ut"
     },
     "filters": {
@@ -5967,6 +5983,16 @@
     "read_failed": "Kunne ikke lese meldingen. Prøv igjen.",
     "images_dropped": "{count, plural, one {Ett bilde kunne ikke lastes inn og ble utelatt.} other {# bilder kunne ikke lastes inn og ble utelatt.}}",
     "too_large_to_sync": "Malen er større enn de 8 KB serveren lagrer per mal, så den blir bare liggende i denne nettleseren."
+  },
+  "flag_colors": {
+    "menu": "Stjernefarge",
+    "red": "Rød",
+    "orange": "Oransje",
+    "yellow": "Gul",
+    "green": "Grønn",
+    "blue": "Blå",
+    "purple": "Lilla",
+    "gray": "Grå"
   },
   "free_busy_share": {
     "button": "Del min ledig/opptatt med {group}",
@@ -11715,5 +11741,12 @@
     "remove_failed": "Kunne ikke tilbakestille ikon",
     "toast_saved": "Ikon for delt konto lagret",
     "toast_removed": "Ikon for delt konto tilbakestilt til initialer"
+  },
+  "date_field": {
+    "date": "Dato",
+    "time": "Klokkeslett",
+    "date_of": "{field}: dato",
+    "time_of": "{field}: klokkeslett",
+    "invalid": "Skriv inn en dato som {example}."
   }
 }

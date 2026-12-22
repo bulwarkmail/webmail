@@ -17,7 +17,7 @@ import {
   Merge,
   Printer,
   FolderInput,
-  CheckSquare, Copy, UsersPlus,
+  CheckSquare, Copy, CopyPlus, UsersPlus,
 } from "@/components/icons";
 import type { ContactCard } from "@/lib/jmap/types";
 import { copyWithToast } from "@/lib/clipboard";
@@ -59,6 +59,8 @@ interface ContactContextMenuProps {
   onCompose?: () => void;
   /** "Merge with…": pick another card to merge this one with. */
   onMergeWith?: () => void;
+  /** "Copy to new contact": the create form, filled in from this card. */
+  onCopyToNew?: () => void;
   /** Move to another address book; undefined where there is none to move to. */
   onMoveTo?: () => void;
   onBatchMoveTo?: () => void;
@@ -88,6 +90,7 @@ export function ContactContextMenu({
   onAddToGroup,
   onCompose,
   onMergeWith,
+  onCopyToNew,
   onMoveTo,
   onBatchMoveTo,
   inDetail = false,
@@ -209,6 +212,13 @@ export function ContactContextMenu({
           icon={Merge}
           label={tMerge("merge_with")}
           onClick={handle(onMergeWith)}
+        />
+      )}
+      {onCopyToNew && (
+        <ContextMenuItem
+          icon={CopyPlus}
+          label={t("context_menu.copy_to_new")}
+          onClick={handle(onCopyToNew)}
         />
       )}
       {onMoveTo && !readOnly && (

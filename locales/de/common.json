@@ -1845,6 +1845,8 @@
   },
   "settings": {
     "title": "Einstellungen",
+    "move_item_top": "{name} ganz nach oben verschieben",
+    "move_item_bottom": "{name} ganz nach unten verschieben",
     "org_locked": "Von Ihrer Organisation festgelegt",
     "back_to_mail": "Zurück zu E-Mails",
     "back_to_settings": "Zurück zu den Einstellungen",
@@ -2236,6 +2238,15 @@
         "error_teardown": "Push ist in diesem Browser aus, aber der Mailserver oder das Relay waren nicht erreichbar. Benachrichtigungen können noch einige Tage ankommen. Um sie früher zu beenden, schalten Sie die erweiterten Einstellungen ein, sobald Sie wieder online sind, und widerrufen Sie dieses Gerät unter „Registrierte Geräte“."
       }
     },
+    "start_app": {
+      "title": "Start",
+      "label": "Beim Start öffnen",
+      "description": "Wird beim Öffnen der App und nach der Anmeldung angezeigt. Ein Link zu einer Nachricht öffnet weiterhin diese Nachricht.",
+      "mail": "E-Mail",
+      "calendar": "Kalender",
+      "contacts": "Kontakte",
+      "tasks": "Aufgaben"
+    },
     "language_region": {
       "title": "Sprache, Region & Zeit",
       "description": "Sprache, Datums- und Zeitformat sowie weitere regionale Einstellungen",
@@ -2526,6 +2537,10 @@
         "spam": "Als Spam markieren",
         "not_spam": "Kein Spam",
         "none_selected": "Keine Aktionen ausgewählt",
+        "order_label": "Reihenfolge",
+        "order_description": "Ziehen Sie eine Schaltfläche oder verschieben Sie sie mit ihren Pfeilen.",
+        "order_plugin_limit": "Eine Nachricht zeigt die ersten {count} Plugin-Schaltflächen, die übrigen stehen in ihrem Menü.",
+        "team": "Team-Postfach-Aktionen",
         "mode_label": "Anzeigemodus",
         "mode_inline": "Eingebettet",
         "mode_floating": "Schwebend",
@@ -5116,6 +5131,7 @@
       "delete": "Löschen",
       "call": "Anrufen",
       "duplicate": "Duplizieren",
+      "copy_to_new": "In neuen Kontakt kopieren",
       "print": "Drucken"
     },
     "filters": {
@@ -6630,6 +6646,16 @@
     "read_failed": "Die Nachricht konnte nicht gelesen werden. Versuchen Sie es erneut.",
     "images_dropped": "{count, plural, one {Ein Bild konnte nicht geladen werden und wurde weggelassen.} other {# Bilder konnten nicht geladen werden und wurden weggelassen.}}",
     "too_large_to_sync": "Diese Vorlage ist größer als die 8 KB, die der Server pro Vorlage speichert, und bleibt daher nur in diesem Browser."
+  },
+  "flag_colors": {
+    "menu": "Sternfarbe",
+    "red": "Rot",
+    "orange": "Orange",
+    "yellow": "Gelb",
+    "green": "Grün",
+    "blue": "Blau",
+    "purple": "Lila",
+    "gray": "Grau"
   },
   "free_busy_share": {
     "button": "Meine Frei/Gebucht-Zeiten für {group} freigeben",
@@ -11719,5 +11745,12 @@
     "remove_failed": "Symbol konnte nicht zurückgesetzt werden",
     "toast_saved": "Symbol für freigegebenes Konto gespeichert",
     "toast_removed": "Symbol für freigegebenes Konto auf Initialen zurückgesetzt"
+  },
+  "date_field": {
+    "date": "Datum",
+    "time": "Uhrzeit",
+    "date_of": "{field}: Datum",
+    "time_of": "{field}: Uhrzeit",
+    "invalid": "Geben Sie ein Datum wie {example} ein."
   }
 }

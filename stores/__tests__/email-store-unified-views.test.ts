@@ -1264,7 +1264,7 @@ describe('retained in view', () => {
 
       const emails = useEmailStore.getState().emails;
       expect(emails.map(e => e.id)).toEqual(['a', 'b']);
-      expect(emails.find(e => e.id === 'a')?.keywords?.$flagged).toBe(false);
+      expect(emails.find(e => e.id === 'a')?.keywords?.$flagged).toBeFalsy();
     });
 
     it('re-starring drops the retention', async () => {

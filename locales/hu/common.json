@@ -1840,6 +1840,8 @@
   },
   "settings": {
     "title": "Beállítások",
+    "move_item_top": "{name} áthelyezése a lista elejére",
+    "move_item_bottom": "{name} áthelyezése a lista végére",
     "org_locked": "A szervezeted állította be",
     "back_to_mail": "Vissza a levelekhez",
     "back_to_settings": "Vissza a beállításokhoz",
@@ -2234,6 +2236,15 @@
         "sound_desc": "Hangjelzés lejátszása naptári emlékeztetőkhöz"
       }
     },
+    "start_app": {
+      "title": "Indítás",
+      "label": "Megnyitás indításkor",
+      "description": "Az alkalmazás megnyitásakor vagy bejelentkezéskor jelenik meg. Az üzenetre mutató hivatkozás továbbra is azt az üzenetet nyitja meg.",
+      "mail": "Levelek",
+      "calendar": "Naptár",
+      "contacts": "Névjegyek",
+      "tasks": "Feladatok"
+    },
     "language_region": {
       "title": "Nyelv, régió és idő",
       "description": "Nyelv, dátumformátum, időformátum és egyéb regionális beállítások",
@@ -2524,6 +2535,10 @@
         "spam": "Megjelölés spamként",
         "not_spam": "Nem spam",
         "none_selected": "Nincs művelet kiválasztva",
+        "order_label": "Sorrend",
+        "order_description": "Húzd át a gombot, vagy mozgasd a nyilaival.",
+        "order_plugin_limit": "Egy üzenet a bővítmények első {count} gombját mutatja, a többi a menüjében van.",
+        "team": "Csapat-postafiók műveletei",
         "mode_label": "Megjelenítési mód",
         "mode_inline": "Beágyazott",
         "mode_floating": "Lebegő",
@@ -5113,6 +5128,7 @@
       "delete": "Törlés",
       "call": "Hívás",
       "duplicate": "Duplikálás",
+      "copy_to_new": "Másolás új névjegybe",
       "print": "Nyomtatás"
     },
     "filters": {
@@ -5966,6 +5982,16 @@
     "read_failed": "Nem sikerült beolvasni az üzenetet. Próbálja újra.",
     "images_dropped": "{count, plural, one {Egy képet nem sikerült betölteni, ezért kimaradt.} other {# képet nem sikerült betölteni, ezért kimaradtak.}}",
     "too_large_to_sync": "Ez a sablon nagyobb annál a 8 KB-nál, amennyit a szerver sablononként tárol, ezért csak ebben a böngészőben marad meg."
+  },
+  "flag_colors": {
+    "menu": "Csillag színe",
+    "red": "Piros",
+    "orange": "Narancs",
+    "yellow": "Sárga",
+    "green": "Zöld",
+    "blue": "Kék",
+    "purple": "Lila",
+    "gray": "Szürke"
   },
   "free_busy_share": {
     "button": "Szabad/foglalt időim megosztása ezzel: {group}",
@@ -11714,5 +11740,12 @@
     "remove_failed": "Nem sikerült visszaállítani az ikont",
     "toast_saved": "Megosztott fiók ikonja mentve",
     "toast_removed": "Megosztott fiók ikonja visszaállítva kezdőbetűkre"
+  },
+  "date_field": {
+    "date": "Dátum",
+    "time": "Időpont",
+    "date_of": "{field}: dátum",
+    "time_of": "{field}: időpont",
+    "invalid": "Adjon meg egy dátumot így: {example}."
   }
 }

@@ -1848,6 +1848,8 @@
   },
   "settings": {
     "title": "Nastavitve",
+    "move_item_top": "Premakni {name} na vrh",
+    "move_item_bottom": "Premakni {name} na dno",
     "org_locked": "Nastavila vaša organizacija",
     "back_to_mail": "Nazaj na pošto",
     "back_to_settings": "Nazaj na nastavitve",
@@ -2242,6 +2244,15 @@
         "sound_desc": "Predvajaj zvočno opozorilo za opomnike koledarja"
       }
     },
+    "start_app": {
+      "title": "Zagon",
+      "label": "Odpri ob zagonu",
+      "description": "Prikaže se ob odprtju aplikacije ali prijavi. Povezava do sporočila še vedno odpre to sporočilo.",
+      "mail": "Pošta",
+      "calendar": "Koledar",
+      "contacts": "Stiki",
+      "tasks": "Opravila"
+    },
     "language_region": {
       "title": "Jezik, regija in čas",
       "description": "Jezik, oblika datuma, oblika časa in druge regionalne nastavitve",
@@ -2532,6 +2543,10 @@
         "spam": "Prijavi neželeno",
         "not_spam": "Ni neželeno",
         "none_selected": "Ni izbranih dejanj",
+        "order_label": "Vrstni red",
+        "order_description": "Povlecite gumb ali ga premaknite s puščicami.",
+        "order_plugin_limit": "Sporočilo prikaže prva {count} gumba vtičnikov, ostali so v njegovem meniju.",
+        "team": "Dejanja ekipnega poštnega predala",
         "mode_label": "Način prikaza",
         "mode_inline": "V vrstici",
         "mode_floating": "Plavajoče",
@@ -5121,6 +5136,7 @@
       "delete": "Izbriši",
       "call": "Pokliči",
       "duplicate": "Podvoji",
+      "copy_to_new": "Kopiraj v nov stik",
       "print": "Natisni"
     },
     "filters": {
@@ -5974,6 +5990,16 @@
     "read_failed": "Sporočila ni bilo mogoče prebrati. Poskusite znova.",
     "images_dropped": "{count, plural, one {# slike ni bilo mogoče naložiti in je izpuščena.} two {# slik ni bilo mogoče naložiti in sta izpuščeni.} few {# slik ni bilo mogoče naložiti in so izpuščene.} other {# slik ni bilo mogoče naložiti in so izpuščene.}}",
     "too_large_to_sync": "Ta predloga je večja od 8 KB, kolikor strežnik hrani na predlogo, zato bo ostala samo v tem brskalniku."
+  },
+  "flag_colors": {
+    "menu": "Barva zvezdice",
+    "red": "Rdeča",
+    "orange": "Oranžna",
+    "yellow": "Rumena",
+    "green": "Zelena",
+    "blue": "Modra",
+    "purple": "Vijolična",
+    "gray": "Siva"
   },
   "free_busy_share": {
     "button": "Deli moj prosto/zasedeno s skupino {group}",
@@ -11722,5 +11748,12 @@
     "remove_failed": "Ikone ni bilo mogoče ponastaviti",
     "toast_saved": "Ikona računa v skupni rabi je shranjena",
     "toast_removed": "Ikona računa v skupni rabi je ponastavljena na začetnice"
+  },
+  "date_field": {
+    "date": "Datum",
+    "time": "Čas",
+    "date_of": "{field}: datum",
+    "time_of": "{field}: čas",
+    "invalid": "Vnesite datum, na primer {example}."
   }
 }

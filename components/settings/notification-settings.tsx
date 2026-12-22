@@ -91,7 +91,7 @@ export function NotificationSettings() {
   } = useSettingsStore();
   const { isSettingLocked, isSettingHidden, isFeatureEnabled } = usePolicyStore();
   const policy = usePolicyStore((s) => s.policy);
-  const pushRelayLocked = policy.pushRelayUrlLocked === true;
+  const pushRelayLocked = policy.pushRelayUrlLocked === true || isSettingLocked('pushRelayUrl');
   const client = useAuthStore((s) => s.client);
   // No calendar on the server or turned off by the admin: nothing to notify about.
   const calendarShown = (client?.supportsCalendars?.() ?? false) && isFeatureEnabled('calendarEnabled');
@@ -105,6 +105,11 @@ export function NotificationSettings() {
   // "Inbox only" is enforced by the server's emailPush filter; without that
   // capability the toggle would do nothing.
   const inboxOnlyAvailable = supported && !inApp && !!client && serverSupportsEmailPush(client);
+  // With each of its rows hidden by the admin, a section has nothing to show.
+  const mailRowsHidden = isSettingHidden('emailNotificationsEnabled') && isSettingHidden('emailNotificationSound') &&
+    (!inboxOnlyAvailable || isSettingHidden('pushNotifyInboxOnly')) && isSettingHidden('faviconUnreadBadge') &&
+    (!severalAccounts || isSettingHidden('unreadBadgeAllAccounts'));
+  const calendarRowsHidden = isSettingHidden('calendarNotificationsEnabled') && isSettingHidden('calendarNotificationSound');
   const [pushStatus, setPushStatus] = useState<PushStatus>(
     supported ? { kind: 'idle' } : { kind: 'unsupported' },
   );
@@ -356,6 +361,7 @@ export function NotificationSettings() {
         </SettingsSection>
       )}
 
+      {!mailRowsHidden && (
       <SettingsSection id="mail" title={t('email.title')} description={t('email.description')}>
         {!isSettingHidden('emailNotificationsEnabled') && (
         <SettingItem
@@ -370,9 +376,11 @@ export function NotificationSettings() {
         </SettingItem>
         )}
 
+        {!isSettingHidden('emailNotificationSound') && (
         <SettingItem
           label={t('email.sound')}
           description={t('email.sound_desc')}
+          locked={isSettingLocked('emailNotificationSound')}
         >
           <ToggleSwitch
             checked={emailNotificationSound}
@@ -380,6 +388,7 @@ export function NotificationSettings() {
             disabled={!emailNotificationsEnabled}
           />
         </SettingItem>
+        )}
 
         {inboxOnlyAvailable && !isSettingHidden('pushNotifyInboxOnly') && (
         <SettingItem
@@ -396,19 +405,22 @@ export function NotificationSettings() {
         )}
 
         {/* The tab/app icon badge is a new-mail signal too; people look for it here. The desktop app has no tab: the taskbar icon. */}
+        {!isSettingHidden('faviconUnreadBadge') && (
         <SettingItem
           label={wordingFor({ app: tDesktopP2('unread_badge_label'), browser: tAppearance('favicon_unread_badge.label') })}
           description={wordingFor({ app: tDesktopP2('unread_badge_description'), browser: tAppearance('favicon_unread_badge.description') })}
+          locked={isSettingLocked('faviconUnreadBadge')}
         >
           <ToggleSwitch
             checked={faviconUnreadBadge}
             onChange={(checked) => updateSetting('faviconUnreadBadge', checked)}
           />
         </SettingItem>
+        )}
 
         {/* Only means something with a second account. */}
-        {severalAccounts && (
-        <SettingItem label={tUnread('badge_all_accounts.label')} description={wordingFor({ app: tWords('badge_all_app'), browser: tWords('badge_all_browser') })}>
+        {severalAccounts && !isSettingHidden('unreadBadgeAllAccounts') && (
+        <SettingItem label={tUnread('badge_all_accounts.label')} description={wordingFor({ app: tWords('badge_all_app'), browser: tWords('badge_all_browser') })} locked={isSettingLocked('unreadBadgeAllAccounts')}>
           <ToggleSwitch
             checked={unreadBadgeAllAccounts}
             onChange={(checked) => updateSetting('unreadBadgeAllAccounts', checked)}
@@ -417,8 +429,9 @@ export function NotificationSettings() {
         </SettingItem>
         )}
       </SettingsSection>
+      )}
 
-      {calendarShown && (
+      {calendarShown && !calendarRowsHidden && (
       <SettingsSection id="calendar" title={t('calendar.title')} description={t('calendar.description')}>
         {!isSettingHidden('calendarNotificationsEnabled') && (
         <SettingItem
@@ -433,9 +446,11 @@ export function NotificationSettings() {
         </SettingItem>
         )}
 
+        {!isSettingHidden('calendarNotificationSound') && (
         <SettingItem
           label={t('calendar.sound')}
           description={t('calendar.sound_desc')}
+          locked={isSettingLocked('calendarNotificationSound')}
         >
           <ToggleSwitch
             checked={calendarNotificationSound}
@@ -443,13 +458,17 @@ export function NotificationSettings() {
             disabled={!calendarNotificationsEnabled}
           />
         </SettingItem>
+        )}
       </SettingsSection>
       )}
 
+      {/* The section holds this one row. */}
+      {!isSettingHidden('notificationSoundChoice') && (
       <SettingsSection id="sound" title={t('sound_selection.title')} description={t('sound_selection.description')}>
         <SettingItem
           label={t('sound_selection.choose')}
           description={t('sound_selection.choose_desc')}
+          locked={isSettingLocked('notificationSoundChoice')}
         >
           <div className="flex items-center gap-2">
             <Button
@@ -473,6 +492,7 @@ export function NotificationSettings() {
           </div>
         </SettingItem>
       </SettingsSection>
+      )}
 
       {/* The desktop app's taskbar flash and quiet hours. Nothing in a browser. */}
       <DesktopOsSettings part="notifications" />
@@ -509,6 +529,7 @@ export function NotificationSettings() {
           <p className="text-xs text-muted-foreground">{t('push.shared_mailboxes_no_push')}</p>
         )}
 
+        {!isSettingHidden('pushRelayUrl') && (
         <SettingItem
           advanced
           label={t('push.relay_label')}
@@ -526,6 +547,7 @@ export function NotificationSettings() {
             />
           )}
         </SettingItem>
+        )}
 
         {pushStatus.kind === 'error' && (
           <p role="alert" className="flex items-start gap-1.5 text-xs text-destructive">

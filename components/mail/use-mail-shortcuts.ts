@@ -21,6 +21,7 @@ import { guardOfflineMailChanges } from "@/lib/offline-key-guard";
 import { useAppCommands } from "@/lib/app-commands";
 import { useMailSearchRequests } from "@/lib/mail-search-request";
 import { useDesktopCommands } from "@/lib/desktop/commands";
+import { usePolicyStore } from "@/stores/policy-store";
 import { refreshMailView } from "@/lib/manual-mail-refresh";
 import { markSelectionReadWithUndo, runBatchEmailAction, setSelectionStarredWithUndo, toastWithUndo, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
 import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
@@ -596,7 +597,11 @@ export function useMailShortcuts({
     });
   };
   const mailLayoutSetting = useSettingsStore((s) => s.mailLayout);
-  const layoutFixed = interfaceLayout === 'mountain-view';
+  // Mountain View draws its own layout. An admin who locks or hides the
+  // layout keeps it as set, so View > Reading pane can't switch it either,
+  // as the list menus do with sorting and grouping by date.
+  const layoutByPolicy = usePolicyStore((s) => s.isSettingLocked('mailLayout') || s.isSettingHidden('mailLayout'));
+  const layoutFixed = interfaceLayout === 'mountain-view' || layoutByPolicy;
   // File > Save as…: the message on screen, or every one selected, as .eml files. One
   // message is then archived or deleted as "After export" says, as its ⋮ menu's Save as does.
   const saveEmails = useSaveEmails();

@@ -38,6 +38,7 @@ import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/date-format";
 
 import { cn } from "@/lib/cn";
+import { flagColorOf, flagStarClass } from "@/lib/flag-colors";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
 import { IconButton } from "@/components/ui/icon-button";
 import { MailConversationSkeleton } from "@/components/boot-skeleton/mail-skeleton";
@@ -544,7 +545,7 @@ function EmailCard({
               </span>
             )}
             {isStarred && (
-              <Star className="w-4 h-4 fill-amber-400 text-amber-400 flex-shrink-0" />
+              <Star className={cn("w-4 h-4 flex-shrink-0", flagStarClass(flagColorOf(email.keywords)))} />
             )}
             {email.hasAttachment && (
               <Paperclip className="w-4 h-4 text-muted-foreground flex-shrink-0" />

@@ -1848,6 +1848,8 @@
   },
   "settings": {
     "title": "Paramètres",
+    "move_item_top": "Placer {name} en premier",
+    "move_item_bottom": "Placer {name} en dernier",
     "org_locked": "Défini par votre organisation",
     "back_to_mail": "Retour aux emails",
     "back_to_settings": "Retour aux paramètres",
@@ -2239,6 +2241,15 @@
         "error_teardown": "Les notifications push sont désactivées dans ce navigateur, mais le serveur de messagerie ou le relais n'a pas pu être joint. Des notifications peuvent encore arriver pendant quelques jours. Pour les arrêter plus tôt, activez les paramètres avancés une fois de nouveau en ligne et révoquez cet appareil sous Appareils enregistrés."
       }
     },
+    "start_app": {
+      "title": "Démarrage",
+      "label": "Ouvrir au démarrage",
+      "description": "Affichée à l'ouverture de l'application ou à la connexion. Un lien vers un message ouvre toujours ce message.",
+      "mail": "Messagerie",
+      "calendar": "Calendrier",
+      "contacts": "Contacts",
+      "tasks": "Tâches"
+    },
     "language_region": {
       "title": "Langue, région et heure",
       "description": "Langue, format de date, format d'heure et autres préférences régionales",
@@ -2529,6 +2540,10 @@
         "spam": "Marquer comme spam",
         "not_spam": "Non indésirable",
         "none_selected": "Aucune action sélectionnée",
+        "order_label": "Ordre",
+        "order_description": "Faites glisser un bouton ou utilisez ses flèches pour le déplacer.",
+        "order_plugin_limit": "Un message affiche les {count} premiers boutons des plugins ; les autres sont dans son menu.",
+        "team": "Actions de boîte d’équipe",
         "mode_label": "Mode d'affichage",
         "mode_inline": "En ligne",
         "mode_floating": "Flottant",
@@ -5119,6 +5134,7 @@
       "delete": "Supprimer",
       "call": "Appeler",
       "duplicate": "Dupliquer",
+      "copy_to_new": "Copier dans un nouveau contact",
       "print": "Imprimer"
     },
     "filters": {
@@ -6633,6 +6649,16 @@
     "read_failed": "Impossible de lire le message. Réessayez.",
     "images_dropped": "{count, plural, one {Une image n'a pas pu être chargée et a été laissée de côté.} other {# images n'ont pas pu être chargées et ont été laissées de côté.}}",
     "too_large_to_sync": "Ce modèle dépasse les 8 Ko que le serveur conserve par modèle : il restera uniquement dans ce navigateur."
+  },
+  "flag_colors": {
+    "menu": "Couleur du favori",
+    "red": "Rouge",
+    "orange": "Orange",
+    "yellow": "Jaune",
+    "green": "Vert",
+    "blue": "Bleu",
+    "purple": "Violet",
+    "gray": "Gris"
   },
   "free_busy_share": {
     "button": "Partager mes disponibilités avec {group}",
@@ -11722,5 +11748,12 @@
     "remove_failed": "Échec de la réinitialisation de l’icône",
     "toast_saved": "Icône du compte partagé enregistrée",
     "toast_removed": "Icône du compte partagé réinitialisée aux initiales"
+  },
+  "date_field": {
+    "date": "Date",
+    "time": "Heure",
+    "date_of": "{field}: date",
+    "time_of": "{field}: heure",
+    "invalid": "Saisissez une date comme {example}."
   }
 }

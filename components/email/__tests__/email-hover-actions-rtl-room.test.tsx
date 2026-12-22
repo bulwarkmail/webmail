@@ -12,6 +12,7 @@ import { groupEmailsByThread } from '@/lib/thread-utils';
 vi.mock('@/components/plugins/plugin-actions', () => ({
   PluginActions: () => null,
   usePluginActions: () => [],
+  primaryFirst: <T,>(actions: T[]) => actions,
   useMessageActionTarget: () => ({ accountKind: 'personal', keywords: [] }),
   useRowActionTarget: (target: unknown) => target,
 }));

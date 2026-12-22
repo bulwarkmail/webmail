@@ -1849,6 +1849,8 @@
   },
   "settings": {
     "title": "Inställningar",
+    "move_item_top": "Flytta {name} överst",
+    "move_item_bottom": "Flytta {name} underst",
     "org_locked": "Ange av din organisation",
     "back_to_mail": "Tillbaka till e-posten",
     "back_to_settings": "Tillbaka till inställningarna",
@@ -2243,6 +2245,15 @@
         "sound_desc": "Spela ett ljud för kalenderpåminnelser"
       }
     },
+    "start_app": {
+      "title": "Start",
+      "label": "Öppna vid start",
+      "description": "Visas när du öppnar appen eller loggar in. En länk till ett meddelande öppnar fortfarande det meddelandet.",
+      "mail": "E-post",
+      "calendar": "Kalender",
+      "contacts": "Kontakter",
+      "tasks": "Uppgifter"
+    },
     "language_region": {
       "title": "Språk, region och tid",
       "description": "Språk, datumformat, tidsformat och andra regionala inställningar",
@@ -2533,6 +2544,10 @@
         "spam": "Rapportera skräppost",
         "not_spam": "Inte skräppost",
         "none_selected": "Inga åtgärder valda",
+        "order_label": "Ordning",
+        "order_description": "Dra en knapp eller flytta den med pilarna.",
+        "order_plugin_limit": "Ett meddelande visar de första {count} knapparna från insticksprogram; resten finns i dess meny.",
+        "team": "Åtgärder för teambrevlådor",
         "mode_label": "Visningsläge",
         "mode_inline": "Infogad",
         "mode_floating": "Flytande",
@@ -5122,6 +5137,7 @@
       "delete": "Ta bort",
       "call": "Ring",
       "duplicate": "Duplicera",
+      "copy_to_new": "Kopiera till ny kontakt",
       "print": "Skriv ut"
     },
     "filters": {
@@ -5975,6 +5991,16 @@
     "read_failed": "Det gick inte att läsa meddelandet. Försök igen.",
     "images_dropped": "{count, plural, one {En bild kunde inte läsas in och utelämnades.} other {# bilder kunde inte läsas in och utelämnades.}}",
     "too_large_to_sync": "Mallen är större än de 8 KB som servern sparar per mall, så den finns bara kvar i den här webbläsaren."
+  },
+  "flag_colors": {
+    "menu": "Stjärnfärg",
+    "red": "Röd",
+    "orange": "Orange",
+    "yellow": "Gul",
+    "green": "Grön",
+    "blue": "Blå",
+    "purple": "Lila",
+    "gray": "Grå"
   },
   "free_busy_share": {
     "button": "Dela min free/busy med {group}",
@@ -11723,5 +11749,12 @@
     "remove_failed": "Det gick inte att återställa ikonen",
     "toast_saved": "Ikon för delat konto sparad",
     "toast_removed": "Ikon för delat konto återställd till initialer"
+  },
+  "date_field": {
+    "date": "Datum",
+    "time": "Tid",
+    "date_of": "{field}: datum",
+    "time_of": "{field}: tid",
+    "invalid": "Ange ett datum som {example}."
   }
 }

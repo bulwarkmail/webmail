@@ -4,7 +4,7 @@ import { useCallback, useMemo } from "react";
 import type { ContactCard } from "@/lib/jmap/types";
 import { toast } from "@/stores/toast-store";
 import { getContactDisplayName, useContactStore } from "@/stores/contact-store";
-import { findDuplicateGroups, ownerKey, type MergePlan } from "@/lib/contacts/merge";
+import { findDuplicateGroups, groupsOfContact, ownerKey, type MergePlan } from "@/lib/contacts/merge";
 import { getContactPhotoClient } from "@/hooks/use-contact-photo";
 import { inlineContactMedia, type ContactSaveOptions } from "@/lib/contact-media";
 import { generateUUID } from "@/lib/uuid";
@@ -15,7 +15,7 @@ import type { ContactsCategories } from "./use-contacts-categories";
 
 /** Opening, creating, editing, deleting and merging contacts. */
 export function useContactsContactActions(shell: ContactsShell, editorGuard: ContactsEditorGuard, data: ContactsData, categories: ContactsCategories) {
-  const { activeCategory, addLocalContact, clearSelection, client, confirmDialog, contacts, createContact, deleteContact, deleteLocalContact, mergeContacts, returnToEmail, selectedContactId, selectedContactIds, setCreatePrefill, setDefaultBookIdForCreate, setMergeCards, setNewGroupMemberIds, setReturnToEmail, setSelectedContact, setView, supportsSync, t, tMerge, toggleContactSelection, undoMergeContacts, updateContact, updateLocalContact, view } = shell;
+  const { activeCategory, addLocalContact, addMembersToGroup, clearSelection, client, confirmDialog, contacts, createContact, createPrefill, deleteContact, deleteLocalContact, mergeContacts, returnToEmail, selectedContactId, selectedContactIds, setCreatePrefill, setDefaultBookIdForCreate, setMergeCards, setNewGroupMemberIds, setReturnToEmail, setSelectedContact, setView, supportsSync, t, tMerge, toggleContactSelection, undoMergeContacts, updateContact, updateLocalContact, view } = shell;
   const { routerBack, setEditorDirty } = editorGuard;
   const { groups, individuals, selectedContact, selectedGroup } = data;
   const { isContactReadOnly } = categories;
@@ -43,6 +43,8 @@ export function useContactsContactActions(shell: ContactsShell, editorGuard: Con
 
   const handleCreateNew = () => {
     setSelectedContact(null);
+    // An empty form, also when a copy was started before and left.
+    setCreatePrefill(undefined);
     // When a specific address book is being viewed, create the new contact in
     // that book instead of falling back to the account's default book.
     if (typeof activeCategory === "object" && "addressBookId" in activeCategory) {
@@ -52,6 +54,15 @@ export function useContactsContactActions(shell: ContactsShell, editorGuard: Con
     }
     setView("create");
   };
+
+  // The create form, filled in from `source`; nothing is saved until the user saves.
+  const handleCopyToNew = useCallback((source: ContactCard) => {
+    setSelectedContact(null);
+    setDefaultBookIdForCreate(undefined);
+    // A book shared read-only takes no new card: the form offers the default book instead.
+    setCreatePrefill({ copyOf: isContactReadOnly(source) ? { ...source, addressBookIds: {} } : source });
+    setView("create");
+  }, [isContactReadOnly, setSelectedContact, setDefaultBookIdForCreate, setCreatePrefill, setView]);
 
   const handleEdit = () => {
     setView("edit");
@@ -209,6 +220,19 @@ export function useContactsContactActions(shell: ContactsShell, editorGuard: Con
     // A plugin stopped it: keep the form open with what was typed.
     if (!created) return;
     toast.success(t("toast.created"));
+    // A copy joins the groups of its original, unless it was saved to another account.
+    const copyOf = createPrefill?.copyOf;
+    const copy = useContactStore.getState().contacts.at(-1);
+    if (copyOf && copy && copy.accountId === copyOf.accountId && copy.localAccountId === copyOf.localAccountId) {
+      try {
+        for (const group of groupsOfContact(groups, copyOf)) {
+          if (!isContactReadOnly(group)) await addMembersToGroup(supportsSync && client ? client : null, group.id, [copy.id]);
+        }
+      } catch (error) {
+        console.error('Failed to add the copy to its groups:', error);
+        toast.error(t("toast.error_update"));
+      }
+    }
     setEditorDirty(false);
     setDefaultBookIdForCreate(undefined);
     setCreatePrefill(undefined);
@@ -218,7 +242,7 @@ export function useContactsContactActions(shell: ContactsShell, editorGuard: Con
       return;
     }
     showNewestContact();
-  }, [supportsSync, client, createContact, addLocalContact, t, returnToEmail, routerBack, setEditorDirty, showNewestContact, setCreatePrefill, setDefaultBookIdForCreate, setReturnToEmail]);
+  }, [supportsSync, client, createContact, addLocalContact, t, createPrefill, groups, isContactReadOnly, addMembersToGroup, returnToEmail, routerBack, setEditorDirty, showNewestContact, setCreatePrefill, setDefaultBookIdForCreate, setReturnToEmail]);
 
   const handleSaveEdit = useCallback(async (data: Partial<ContactCard>, options?: ContactSaveOptions) => {
     if (!selectedContact) return;
@@ -250,7 +274,7 @@ export function useContactsContactActions(shell: ContactsShell, editorGuard: Con
       setView(selectedContact ? "detail" : "list");
     }
   };
-  return { openBookId, handleSelectContact, handleRemoveRelated, handleCreateNew, handleEdit, confirmDeleteContacts, confirmDeleteGroup, deleteContactById, handleDelete, handleEditContact, handleDeleteContact, handleAddContactToGroup, showNewestContact, duplicateGroups, mergeable, handleMergeCards, handleBulkMerge, runMerge, handleSaveNew, handleSaveEdit, handleCancel };
+  return { openBookId, handleSelectContact, handleRemoveRelated, handleCreateNew, handleCopyToNew, handleEdit, confirmDeleteContacts, confirmDeleteGroup, deleteContactById, handleDelete, handleEditContact, handleDeleteContact, handleAddContactToGroup, showNewestContact, duplicateGroups, mergeable, handleMergeCards, handleBulkMerge, runMerge, handleSaveNew, handleSaveEdit, handleCancel };
 }
 
 export type ContactsContactActions = ReturnType<typeof useContactsContactActions>;

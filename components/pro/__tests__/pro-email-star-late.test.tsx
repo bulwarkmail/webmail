@@ -78,4 +78,19 @@ describe('the star in a folder tab reader', () => {
     expect(shown.id).toBe('m2');
     expect(shown.keywords.$flagged).toBeFalsy();
   });
+
+  it('takes the color bits off with the star (#2083)', async () => {
+    const client = {
+      getEmail: vi.fn(async (id: string) => ({ ...message(id), keywords: { $seen: true, $flagged: true, $mailflagbit2: true } })),
+      getUsername: () => 'me@example.org',
+      getAccountId: () => 'a',
+    };
+    render(<ProEmailView emailId="m3" client={client as never} clientAccountId="alice" onClose={() => {}} />);
+    await waitFor(() => expect((viewerProps.current?.email as { id?: string } | undefined)?.id).toBe('m3'));
+
+    let unstarred: Promise<void> = Promise.resolve();
+    act(() => { unstarred = (viewerProps.current!.onToggleStar as () => Promise<void>)(); });
+    await act(async () => { star.release(); await unstarred; });
+    expect((viewerProps.current!.email as { keywords: Record<string, boolean> }).keywords).toEqual({ $seen: true });
+  });
 });

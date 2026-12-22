@@ -1842,6 +1842,8 @@
   },
   "settings": {
     "title": "설정",
+    "move_item_top": "{name} 맨 위로 이동",
+    "move_item_bottom": "{name} 맨 아래로 이동",
     "org_locked": "조직에서 설정함",
     "back_to_mail": "메일로 돌아가기",
     "back_to_settings": "설정으로 돌아가기",
@@ -2233,6 +2235,15 @@
         "error_teardown": "이 브라우저에서 푸시가 꺼졌지만 메일 서버나 릴레이에 연결할 수 없었습니다. 며칠 동안 알림이 계속 올 수 있습니다. 더 빨리 중지하려면 다시 온라인 상태가 되었을 때 고급 설정을 켜고 등록된 기기에서 이 기기를 취소하세요."
       }
     },
+    "start_app": {
+      "title": "시작",
+      "label": "시작 시 열기",
+      "description": "앱을 열거나 로그인할 때 표시됩니다. 메시지 링크는 계속 해당 메시지를 엽니다.",
+      "mail": "메일",
+      "calendar": "캘린더",
+      "contacts": "연락처",
+      "tasks": "할 일"
+    },
     "language_region": {
       "title": "언어, 지역 및 시간",
       "description": "언어, 날짜 형식, 시간 형식 및 기타 지역 환경설정",
@@ -2523,6 +2534,10 @@
         "spam": "스팸으로 표시",
         "not_spam": "스팸 아님",
         "none_selected": "선택된 액션 없음",
+        "order_label": "순서",
+        "order_description": "버튼을 끌거나 화살표로 이동해 주세요.",
+        "order_plugin_limit": "메일에는 플러그인 버튼이 처음 {count}개만 표시되고, 나머지는 메뉴에 있습니다.",
+        "team": "팀 메일함 작업",
         "mode_label": "표시 모드",
         "mode_inline": "목록 안쪽",
         "mode_floating": "플로팅",
@@ -5113,6 +5128,7 @@
       "delete": "삭제",
       "call": "통화",
       "duplicate": "복제",
+      "copy_to_new": "새 연락처로 복사",
       "print": "인쇄"
     },
     "filters": {
@@ -6627,6 +6643,16 @@
     "read_failed": "메시지를 읽지 못했어요. 다시 시도하세요.",
     "images_dropped": "{count, plural, other {이미지 #개를 불러오지 못해 제외했어요.}}",
     "too_large_to_sync": "이 템플릿은 서버가 템플릿마다 저장하는 8 KB보다 커서 이 브라우저에만 남아요."
+  },
+  "flag_colors": {
+    "menu": "별표 색상",
+    "red": "빨강",
+    "orange": "주황",
+    "yellow": "노랑",
+    "green": "초록",
+    "blue": "파랑",
+    "purple": "보라",
+    "gray": "회색"
   },
   "free_busy_share": {
     "button": "내 일정 가능 여부를 {group}과(와) 공유",
@@ -11716,5 +11742,12 @@
     "remove_failed": "아이콘 재설정에 실패했습니다",
     "toast_saved": "공유 계정 아이콘이 저장되었습니다",
     "toast_removed": "공유 계정 아이콘이 이니셜로 재설정되었습니다"
+  },
+  "date_field": {
+    "date": "날짜",
+    "time": "시간",
+    "date_of": "{field}: 날짜",
+    "time_of": "{field}: 시간",
+    "invalid": "{example}처럼 날짜를 입력하세요."
   }
 }

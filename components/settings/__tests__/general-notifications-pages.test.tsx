@@ -63,7 +63,8 @@ async function settle() {
 beforeEach(() => {
   usePolicyStore.setState({
     ...usePolicyStore.getState(),
-    policy: {},
+    // The General page's Open at start reads the feature gates.
+    policy: { features: {} },
     isSettingLocked: () => false,
     isSettingHidden: () => false,
   } as never);

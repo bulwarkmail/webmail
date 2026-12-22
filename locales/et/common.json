@@ -1841,6 +1841,8 @@
   },
   "settings": {
     "title": "Seaded",
+    "move_item_top": "Liiguta {name} kõige üles",
+    "move_item_bottom": "Liiguta {name} kõige alla",
     "org_locked": "Määratud sinu organisatsiooni poolt",
     "back_to_mail": "Tagasi postkasti",
     "back_to_settings": "Tagasi seadete juurde",
@@ -2235,6 +2237,15 @@
         "sound_desc": "Mängi helimärguanne kalendri meeldetuletuste puhul"
       }
     },
+    "start_app": {
+      "title": "Käivitamine",
+      "label": "Ava käivitamisel",
+      "description": "Kuvatakse rakenduse avamisel või sisselogimisel. Link sõnumile avab endiselt selle sõnumi.",
+      "mail": "Kirjad",
+      "calendar": "Kalender",
+      "contacts": "Kontaktid",
+      "tasks": "Ülesanded"
+    },
     "language_region": {
       "title": "Keel, piirkond ja kellaaeg",
       "description": "Keel, kuupäevavorming, kellaajavorming ja muud piirkondlikud eelistused",
@@ -2525,6 +2536,10 @@
         "spam": "Märgi rämpspostiks",
         "not_spam": "Pole rämpspost",
         "none_selected": "Ühtegi toimingut pole valitud",
+        "order_label": "Järjekord",
+        "order_description": "Lohista nuppu või liiguta seda nooltega.",
+        "order_plugin_limit": "Kiri näitab pistikprogrammide esimest {count} nuppu, ülejäänud on selle menüüs.",
+        "team": "Meeskonna postkasti toimingud",
         "mode_label": "Kuvamisrežiim",
         "mode_inline": "Reasisene",
         "mode_floating": "Hõljuv",
@@ -5114,6 +5129,7 @@
       "delete": "Kustuta",
       "call": "Helista",
       "duplicate": "Dubleeri",
+      "copy_to_new": "Kopeeri uueks kontaktiks",
       "print": "Prindi"
     },
     "filters": {
@@ -5967,6 +5983,16 @@
     "read_failed": "Kirja ei õnnestunud lugeda. Proovige uuesti.",
     "images_dropped": "{count, plural, one {Üht pilti ei õnnestunud laadida ja see jäeti välja.} other {# pilti ei õnnestunud laadida ja need jäeti välja.}}",
     "too_large_to_sync": "See mall on suurem kui 8 KB, mida server ühe malli kohta hoiab, seega jääb see ainult sellesse brauserisse."
+  },
+  "flag_colors": {
+    "menu": "Tähe värv",
+    "red": "Punane",
+    "orange": "Oranž",
+    "yellow": "Kollane",
+    "green": "Roheline",
+    "blue": "Sinine",
+    "purple": "Lilla",
+    "gray": "Hall"
   },
   "free_busy_share": {
     "button": "Jaga minu vaba/hõivatud aega grupiga {group}",
@@ -11715,5 +11741,12 @@
     "remove_failed": "Ikooni lähtestamine ebaõnnestus",
     "toast_saved": "Jagatud konto ikoon salvestatud",
     "toast_removed": "Jagatud konto ikoon lähtestati initsiaalidele"
+  },
+  "date_field": {
+    "date": "Kuupäev",
+    "time": "Kellaaeg",
+    "date_of": "{field}: kuupäev",
+    "time_of": "{field}: kellaaeg",
+    "invalid": "Sisestage kuupäev kujul {example}."
   }
 }

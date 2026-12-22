@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { type AccessWindow, evaluateWindow, validWindow } from '@/lib/admin/access-window';
 import { inputClass } from '@/components/admin/config-items';
+import { DateTimeField } from '@/components/ui/date-time-field';
 
 function minutes(value: string) {
   const [hours, mins] = value.split(':').map(Number);
@@ -79,8 +80,8 @@ export function AccessHours({ value, change, expiry }: {
           change({...value,end:e.target.checked ? 1440 : previousEnd ?? Math.min(value.start + 60, 1439)});
         }} />{t('midnight')}</label>
       {!valid && <p role="alert">{t('invalid')}</p>}
-      <label className="block">{t('simulate')}<input type="datetime-local" className={inputClass}
-        value={when} onChange={e=>setWhen(e.target.value)} /></label>
+      <div className="block">{t('simulate')}<DateTimeField aria-label={t('simulate')}
+        value={when} onChange={setWhen} /></div>
       <p role="status">{assessment && (expiry && Date.parse(when + 'Z') >= Date.parse(expiry) ? t('result_expired') :
         !assessment.allowed ? t('result_denied') :
         assessment.outside ? t('result_reported') :

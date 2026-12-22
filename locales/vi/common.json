@@ -1846,6 +1846,8 @@
   },
   "settings": {
     "title": "Cài đặt",
+    "move_item_top": "Di chuyển {name} lên đầu",
+    "move_item_bottom": "Di chuyển {name} xuống cuối",
     "org_locked": "Do tổ chức của bạn đặt",
     "back_to_mail": "Quay lại thư",
     "back_to_settings": "Quay lại cài đặt",
@@ -2240,6 +2242,15 @@
         "sound_desc": "Phát âm báo cho lời nhắc lịch"
       }
     },
+    "start_app": {
+      "title": "Khởi động",
+      "label": "Mở khi khởi động",
+      "description": "Hiển thị khi bạn mở ứng dụng hoặc đăng nhập. Liên kết đến một thư vẫn mở thư đó.",
+      "mail": "Thư",
+      "calendar": "Lịch",
+      "contacts": "Danh bạ",
+      "tasks": "Công việc"
+    },
     "language_region": {
       "title": "Ngôn ngữ, khu vực và thời gian",
       "description": "Ngôn ngữ, định dạng ngày giờ và các tùy chọn khu vực khác",
@@ -2530,6 +2541,10 @@
         "spam": "Báo cáo thư rác",
         "not_spam": "Không phải thư rác",
         "none_selected": "Chưa chọn thao tác nào",
+        "order_label": "Thứ tự",
+        "order_description": "Kéo một nút hoặc dùng các mũi tên để di chuyển nút.",
+        "order_plugin_limit": "Mỗi thư hiện {count} nút đầu tiên của plugin; các nút còn lại nằm trong menu của thư.",
+        "team": "Thao tác của hộp thư nhóm",
         "mode_label": "Cách hiển thị",
         "mode_inline": "Trong dòng",
         "mode_floating": "Nổi",
@@ -5119,6 +5134,7 @@
       "delete": "Xóa",
       "call": "Gọi",
       "duplicate": "Nhân bản",
+      "copy_to_new": "Sao chép sang liên hệ mới",
       "print": "In"
     },
     "filters": {
@@ -5972,6 +5988,16 @@
     "read_failed": "Không thể đọc thư. Hãy thử lại.",
     "images_dropped": "{count, plural, other {Không tải được # hình ảnh nên đã bỏ qua.}}",
     "too_large_to_sync": "Mẫu này lớn hơn 8 KB mà máy chủ lưu giữ trên mỗi mẫu, nên nó sẽ chỉ nằm trong trình duyệt này."
+  },
+  "flag_colors": {
+    "menu": "Màu dấu sao",
+    "red": "Đỏ",
+    "orange": "Cam",
+    "yellow": "Vàng",
+    "green": "Xanh lá cây",
+    "blue": "Xanh dương",
+    "purple": "Màu tím",
+    "gray": "Màu xám"
   },
   "free_busy_share": {
     "button": "Chia sẻ lịch rảnh/bận của tôi với {group}",
@@ -11720,5 +11746,12 @@
     "remove_failed": "Không thể đặt lại biểu tượng",
     "toast_saved": "Đã lưu biểu tượng tài khoản dùng chung",
     "toast_removed": "Đã đặt lại biểu tượng tài khoản dùng chung về chữ cái đầu"
+  },
+  "date_field": {
+    "date": "Ngày",
+    "time": "Giờ",
+    "date_of": "{field}: ngày",
+    "time_of": "{field}: giờ",
+    "invalid": "Nhập ngày như {example}."
   }
 }

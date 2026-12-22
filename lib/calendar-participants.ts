@@ -415,6 +415,23 @@ export function eventOrganizer(event: CalendarEvent): { name: string; email: str
 }
 
 /**
+ * Whether an event read from an iCalendar file names an organizer other than
+ * the user and does not invite the user: a published event such as a ticket
+ * (RFC 5546 PUBLISH, or a file without METHOD), not an invitation. Kept as
+ * is, it would be stored as someone else's event (`isOrigin` false), which
+ * the user may not invite anyone to. False when the user's addresses are
+ * not known, since then an invitation cannot be told apart.
+ */
+export function isForeignPublication(event: Partial<CalendarEvent>, userEmails: string[]): boolean {
+  if (userEmails.length === 0) return false;
+  const full = event as CalendarEvent;
+  if (!eventOrganizer(full)) return false;
+  if (isOrganizer(full, userEmails)) return false;
+  const lower = userEmails.map((e) => e.toLowerCase());
+  return !Object.values(event.participants ?? {}).some((p) => participantMatchesEmail(p, lower));
+}
+
+/**
  * Whether the user writes `event` as its organizer: they organize it under
  * any of `userEmails`, or would on saving it with attendees (an event that
  * names no organizer gets the user, participantFieldsToSave), or the event

@@ -12,6 +12,7 @@ import { generateAvatarColor } from "@/lib/account-utils";
 import { useConfig } from "@/hooks/use-config";
 import { useContactPhotoSrc } from "@/hooks/use-contact-photo";
 import { usePluginAvatar } from "@/hooks/use-plugin-avatar";
+import { useAccountPicture } from "@/hooks/use-account-picture";
 import { withBasePath } from "@/lib/browser-navigation";
 import { IS_LITE } from "@/lib/lite";
 import { avatarUrlAllowed, sampleAvatarsAllowed } from "@/lib/outgoing-hosts";
@@ -251,12 +252,16 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   const contacts = useContactStore((s) => s.contacts);
   // The server's contacts are in: they alone decide a shared account's picture then.
   const contactsSettled = useContactStore((s) => s.contactsLoaded && !s.error);
-  // A signed-in account's own address keeps the colour it has in the account switcher.
-  const accountColor = useAccountStore((s) => {
+  // A signed-in account's own address keeps the colour it has in the account
+  // switcher, and shows the photo its identity provider gave (#2118).
+  const account = useAccountStore((s) => {
     const key = email?.trim().toLowerCase();
     if (!key) return undefined;
-    return s.accounts.find((a) => (a.email || a.username || "").trim().toLowerCase() === key)?.avatarColor;
+    return s.accounts.find((a) => (a.email || a.username || "").trim().toLowerCase() === key);
   });
+  const accountColor = account?.avatarColor;
+  const accountPicture = useAccountPicture(account, disableImages);
+  const [failedAccountPicture, setFailedAccountPicture] = useQuietState<string | null>(null);
   const { devMode } = useConfig();
   // Re-render when the config arrives: until then nothing outside is asked (#903).
   useNoThirdPartyTraffic();
@@ -318,7 +323,9 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   const showFavicon =
     !IS_LITE && senderIconsMayLoad() && !disableFavicon && senderFavicons && faviconDomain && !PERSONAL_DOMAINS.has(faviconDomain) && !imgError && !domainFailed;
 
-  // Priority: contact photo > BIMI logo > plugin avatar (e.g. Gravatar) > custom avatar > profile picture > company favicon > initials
+  // Priority: contact photo > identity provider photo > BIMI logo > plugin avatar (e.g. Gravatar) > custom avatar > profile picture > company favicon > initials
+  // The user's own contact card photo stays first: it is the one they chose here.
+  const resolvedAccountPicture = accountPicture && accountPicture !== failedAccountPicture && avatarUrlAllowed(accountPicture) ? accountPicture : null;
   const customAvatar = devMode && email && sampleAvatarsAllowed() ? CUSTOM_AVATARS[email.toLowerCase()] : null;
   // Gravatar and the like are outside hosts: initials instead in the no-third-party mode.
   const pluginAvatar = !pluginAvatarUrl || pluginAvatarUrl === failedPluginAvatar || !avatarUrlAllowed(pluginAvatarUrl) ? null : pluginAvatarUrl;
@@ -328,7 +335,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   const showBrand =
     !IS_LITE && senderIconsMayLoad() && senderFavicons && !!brandDomain && domain === brandDomain && brandDomain !== failedBrand && !failedBrandDomains.has(brandDomain);
   const brandSrc = showBrand ? withBasePath(`/api/bimi?domain=${encodeURIComponent(brandDomain!)}${faviconRefreshedAt ? `&v=${faviconRefreshedAt}` : ""}`) : null;
-  const photoSrc = resolvedContactPhoto || sharedStandIn || brandSrc || pluginAvatar || customAvatar || profilePic || null;
+  const photoSrc = resolvedContactPhoto || sharedStandIn || resolvedAccountPicture || brandSrc || pluginAvatar || customAvatar || profilePic || null;
   const faviconSrc = !imgError && !domainFailed && showFavicon ? withBasePath(`/api/favicon?domain=${encodeURIComponent(faviconDomain!)}${faviconRefreshedAt ? `&v=${faviconRefreshedAt}` : ""}`) : null;
   const imgSrc = disableImages ? null : (photoSrc || faviconSrc);
   const isFavicon = imgSrc !== null && imgSrc === faviconSrc;
@@ -346,6 +353,10 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
       if (pictureLogin && sharedEmail) forgetSharedPicture(pictureLogin, sharedEmail);
       return;
     }
+    if (resolvedAccountPicture && imgSrc === resolvedAccountPicture) {
+      setFailedAccountPicture(resolvedAccountPicture);
+      return;
+    }
     if (brandSrc && brandDomain && imgSrc === brandSrc) {
       failedBrandDomains.add(brandDomain, noIcon);
       setFailedBrand(brandDomain);
@@ -361,7 +372,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
     if (faviconDomain && isFavicon) {
       failedFaviconDomains.add(faviconDomain, noIcon);
     }
-  }, [imgSrc, pluginAvatar, faviconDomain, isFavicon, resolvedContactPhoto, sharedStandIn, pictureLogin, sharedEmail, brandSrc, brandDomain, setFailedBrand, setImgError, setFailedPluginAvatar]);
+  }, [imgSrc, pluginAvatar, faviconDomain, isFavicon, resolvedContactPhoto, sharedStandIn, pictureLogin, sharedEmail, resolvedAccountPicture, brandSrc, brandDomain, setFailedBrand, setImgError, setFailedPluginAvatar, setFailedAccountPicture]);
 
   // A sender icon is drawn only once it loaded and is a real icon: until
   // then the initials show, never an empty white circle. Other pictures

@@ -22,6 +22,8 @@ export {
   IconAlignRight as AlignRight,
   IconAppWindow as AppWindow,
   IconArchive as Archive,
+  IconArrowBarToDown as ArrowDownToLine,
+  IconArrowBarToUp as ArrowUpToLine,
   IconArrowBigUpLine as ArrowBigUpDash,
   IconArrowDown as ArrowDown,
   IconArrowLeft as ArrowLeft,

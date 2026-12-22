@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { DateTimeField } from "@/components/ui/date-time-field";
 import { AnchoredPopover, useIsPhoneViewport, type PopoverAnchorRect } from "@/components/ui/anchored-popover";
 import { Clock } from "@/components/icons";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -143,23 +143,22 @@ export function ScheduleSendDialog({
           }}
           className="border-t border-border p-2.5 space-y-2"
         >
-          <div className="flex items-center gap-1.5">
-            <Input
-              ref={fieldRef}
-              type="datetime-local"
-              aria-label={heading}
-              aria-invalid={!!error}
-              value={value}
-              onChange={(e) => {
-                setValue(e.target.value);
-                setError("");
-              }}
-              className={cn("h-8 min-w-0 flex-1 text-xs", error && "border-destructive")}
-            />
-            <Button type="submit" size="sm" disabled={disabled} className="h-8 shrink-0 whitespace-nowrap px-3 text-xs">
-              {confirmLabel ?? heading}
-            </Button>
-          </div>
+          <DateTimeField
+            ref={fieldRef}
+            aria-label={heading}
+            aria-invalid={!!error}
+            value={value}
+            defaultTime="08:00"
+            onChange={(next) => {
+              setValue(next);
+              setError("");
+            }}
+            dateClassName={cn(error && "border-destructive")}
+            timeClassName={cn(error && "border-destructive")}
+          />
+          <Button type="submit" size="sm" disabled={disabled} className="h-8 w-full px-3 text-xs">
+            {confirmLabel ?? heading}
+          </Button>
           {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         </form>
       </AnchoredPopover>
@@ -201,17 +200,18 @@ export function ScheduleSendDialog({
           </button>
         ))}
       </div>
-      <Input
+      <DateTimeField
         ref={fieldRef}
-        type="datetime-local"
         aria-label={heading}
         aria-invalid={!!error}
         value={value}
-        onChange={(e) => {
-          setValue(e.target.value);
+        defaultTime="08:00"
+        onChange={(next) => {
+          setValue(next);
           setError("");
         }}
-        className={cn(error && "border-destructive")}
+        dateClassName={cn(error && "border-destructive")}
+        timeClassName={cn(error && "border-destructive")}
       />
       {error && <p role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
     </Dialog>

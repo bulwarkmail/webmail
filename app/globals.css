@@ -384,6 +384,27 @@ optgroup {
   }
 }
 
+/* The page-loading bar (components/layout/navigation-progress.tsx): a segment
+   that runs along the top edge, toward the end edge in RTL too. With reduced
+   motion the animation ends at once and the segment rests at its own size,
+   the whole width. */
+@keyframes navigation-progress {
+  from {
+    inset-inline-start: -30%;
+    inline-size: 30%;
+  }
+  to {
+    inset-inline-start: 100%;
+    inline-size: 30%;
+  }
+}
+
+.navigation-progress-segment {
+  inset-inline-start: 0;
+  inline-size: 100%;
+  animation: navigation-progress 1.2s ease-in-out infinite;
+}
+
 .toast-enter {
   animation: toast-enter var(--toast-move) var(--toast-ease) forwards;
 }

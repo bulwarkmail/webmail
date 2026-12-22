@@ -6,6 +6,8 @@ import { sanitizeOutgoingCalendarEventData } from '@/lib/calendar-event-normaliz
 import { jmapSetError } from '@/lib/jmap/core/errors';
 import { calendarState, setCalendarState } from '@/stores/calendar/store-handle';
 import { resolveCalendar } from '@/stores/calendar/routing';
+import { isForeignPublication } from '@/lib/calendar-participants';
+import type { ImportEventsOptions } from '@/stores/calendar/types';
 
 function importParticipants(src: Partial<CalendarEvent>) {
   let cleanParticipants: Record<string, CalendarParticipant> | null = null;
@@ -45,8 +47,28 @@ function importParticipants(src: Partial<CalendarEvent>) {
   return cleanParticipants;
 }
 
-function prepareImport(event: Partial<CalendarEvent>, realCalendarId: string): Partial<CalendarEvent> {
+/**
+ * Overrides of a series imported as the user's own copy, without the
+ * organizer and participants that copy no longer has: a patch into the
+ * missing participants would be refused.
+ */
+function withoutScheduling(overrides: CalendarEvent['recurrenceOverrides'] | undefined) {
+  if (!overrides) return overrides;
+  const scheduling = (key: string) =>
+    key === 'organizerCalendarAddress' || key === 'replyTo' || key.startsWith('replyTo/')
+    || key === 'participants' || key.startsWith('participants/');
+  return Object.fromEntries(Object.entries(overrides).map(([id, patch]) => [
+    id,
+    patch ? Object.fromEntries(Object.entries(patch).filter(([key]) => !scheduling(key))) : patch,
+  ])) as CalendarEvent['recurrenceOverrides'];
+}
+
+function prepareImport(event: Partial<CalendarEvent>, realCalendarId: string, userEmails?: string[]): Partial<CalendarEvent> {
   const src = sanitizeOutgoingCalendarEventData(event as Partial<CalendarEvent>);
+  // A published event the user was not invited to (a ticket) becomes the
+  // user's own copy: with the foreign organizer kept, the server stores it
+  // as someone else's event the user may not invite anyone to.
+  const ownCopy = isForeignPublication(src, userEmails ?? []);
   const data: Partial<CalendarEvent> = {
     calendarIds: { [realCalendarId]: true },
     uid: src.uid,
@@ -71,15 +93,15 @@ function prepareImport(event: Partial<CalendarEvent>, realCalendarId: string): P
     // organizerCalendarAddress (replyTo is retired in jscalendarbis);
     // dropping it here would strip the ORGANIZER from imported invites
     // and break RSVP replies afterwards.
-    organizerCalendarAddress: src.organizerCalendarAddress || src.replyTo?.imip,
+    organizerCalendarAddress: ownCopy ? undefined : src.organizerCalendarAddress || src.replyTo?.imip,
     locations: src.locations,
     virtualLocations: src.virtualLocations,
     links: src.links,
     recurrenceRules: src.recurrenceRules,
-    recurrenceOverrides: src.recurrenceOverrides,
+    recurrenceOverrides: ownCopy ? withoutScheduling(src.recurrenceOverrides) : src.recurrenceOverrides,
     excludedRecurrenceRules: src.excludedRecurrenceRules,
     alerts: src.alerts,
-    participants: importParticipants(src),
+    participants: ownCopy ? undefined : importParticipants(src),
   };
   Object.keys(data).forEach(k => {
     const v = (data as Record<string, unknown>)[k];
@@ -162,7 +184,7 @@ export async function importEventsUnhooked(
   client: IJMAPClient,
   events: Partial<CalendarEvent>[],
   calendarId: string,
-  options?: { throwIfNoneImported?: boolean; sendSchedulingMessages?: boolean },
+  options?: ImportEventsOptions,
 ): Promise<number> {
   const { client: owner, realId, targetAccountId } = resolveCalendar(client, calendarState().calendars, calendarId);
   // Drop within-file UID duplicates first (first occurrence wins).
@@ -178,7 +200,7 @@ export async function importEventsUnhooked(
     return true;
   });
   const { linked, remaining } = await linkExistingEvents(owner, eventsToProcess, realId, targetAccountId);
-  const prepared = remaining.map((event) => prepareImport(event, realId));
+  const prepared = remaining.map((event) => prepareImport(event, realId, options?.userEmails));
 
   if (prepared.length === 0) return linked;
 

@@ -1844,6 +1844,8 @@
   },
   "settings": {
     "title": "Configuració",
+    "move_item_top": "Mou {name} a dalt de tot",
+    "move_item_bottom": "Mou {name} a baix de tot",
     "org_locked": "Establert per la vostra organització",
     "back_to_mail": "Torna al correu",
     "back_to_settings": "Torna als paràmetres",
@@ -2238,6 +2240,15 @@
         "sound_desc": "Reprodueix un avís sonor per als recordatoris del calendari"
       }
     },
+    "start_app": {
+      "title": "Inici",
+      "label": "Obre en iniciar",
+      "description": "Es mostra quan obres l'aplicació o inicies la sessió. Un enllaç a un missatge encara obre aquest missatge.",
+      "mail": "Correu",
+      "calendar": "Calendari",
+      "contacts": "Contactes",
+      "tasks": "Tasques"
+    },
     "language_region": {
       "title": "Idioma, regió i hora",
       "description": "Idioma, format de data, format d'hora i altres preferències regionals",
@@ -2528,6 +2539,10 @@
         "spam": "Marca com a brossa",
         "not_spam": "No és brossa",
         "none_selected": "Cap acció seleccionada",
+        "order_label": "Ordre",
+        "order_description": "Arrossegueu un botó o feu servir les fletxes per moure'l.",
+        "order_plugin_limit": "Un missatge mostra els {count} primers botons dels connectors; la resta són al seu menú.",
+        "team": "Accions de bústia d’equip",
         "mode_label": "Mode de visualització",
         "mode_inline": "Incrustat",
         "mode_floating": "Flotant",
@@ -5117,6 +5132,7 @@
       "delete": "Suprimeix",
       "call": "Truca",
       "duplicate": "Duplica",
+      "copy_to_new": "Copia a un contacte nou",
       "print": "Imprimeix"
     },
     "filters": {
@@ -5970,6 +5986,16 @@
     "read_failed": "No s'ha pogut llegir el missatge. Torna-ho a provar.",
     "images_dropped": "{count, plural, one {No s'ha pogut carregar una imatge i s'ha deixat fora.} other {No s'han pogut carregar # imatges i s'han deixat fora.}}",
     "too_large_to_sync": "Aquesta plantilla supera els 8 kB que el servidor desa per plantilla, així que només es quedarà en aquest navegador."
+  },
+  "flag_colors": {
+    "menu": "Color de l'estrella",
+    "red": "Vermell",
+    "orange": "Taronja",
+    "yellow": "Groc",
+    "green": "Verd",
+    "blue": "Blau",
+    "purple": "Morat",
+    "gray": "Gris"
   },
   "free_busy_share": {
     "button": "Comparteix la meva disponibilitat amb {group}",
@@ -11718,5 +11744,12 @@
     "remove_failed": "No s’ha pogut restablir la icona",
     "toast_saved": "Icona del compte compartit desada",
     "toast_removed": "Icona del compte compartit restablerta a les inicials"
+  },
+  "date_field": {
+    "date": "Data",
+    "time": "Hora",
+    "date_of": "{field}: data",
+    "time_of": "{field}: hora",
+    "invalid": "Introduïu una data com {example}."
   }
 }

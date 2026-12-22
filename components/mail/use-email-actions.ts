@@ -12,6 +12,7 @@ import { deleteMessages } from "@/lib/delete-messages";
 import { isArchiveActionEnabled } from "@/lib/archive-gate";
 import { archiveInboxTarget } from "@/lib/archive-inbox";
 import { createMailboxWithHooks } from "@/lib/plugin-mail-hooks";
+import { STAR_KEYWORDS } from "@/lib/flag-colors";
 import { keywordRestorePoints, recordQuietUndo, runBatchEmailAction, setConversationTagsWithUndo, toastWithUndo, undoKeywordAction, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
 import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
 import { listBesideReader, returnToListAfterAction } from "@/lib/return-to-list";
@@ -123,7 +124,8 @@ export function useEmailActions({
     if (!client) return;
     const changing = starToggleTargets(email, conversation);
     const wasStarred = changing[0].keywords?.$flagged === true;
-    const points = keywordRestorePoints(changing, ['$flagged']);
+    // With the color bits, so Undo of an unstar brings the color back.
+    const points = keywordRestorePoints(changing, [...STAR_KEYWORDS]);
     const results = await Promise.all(changing.map((e) => toggleStar(client, e.id, emailKeyFor(e))));
     const done = points.filter((_, i) => results[i]);
     if (done.length === 0) return;

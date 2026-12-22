@@ -6,10 +6,10 @@ import { isSearchDefaultScope } from '@/lib/search-default-scope';
 import { UNLOCKABLE_SETTING_KEYS, isAllowedAccessibilityValue, toastDurationAtLeast } from '@/lib/accessibility-settings';
 import { isValidSubAddressDelimiter } from '@/lib/sub-addressing';
 import { isValidKeywordDefinitionId, MAX_KEYWORD_LABEL_LENGTH } from '@/lib/keyword-nesting';
+import { isHoverEntryList } from '@/lib/hover-actions';
 import { usePolicyStore } from './policy-store';
 import {
   ALL_ATTACHMENT_ACTIONS,
-  ALL_HOVER_ACTIONS,
   DEFAULT_SETTINGS,
   DEVICE_LOCAL_SETTING_KEYS,
   MESSAGE_DOUBLE_CLICK,
@@ -29,7 +29,6 @@ import { KEYWORD_PALETTE, type KeywordDefinition } from './settings-keywords';
 // What an admin policy may set, and the values it and other clients may put
 // into the settings.
 
-const HOVER_ACTION_IDS: readonly unknown[] = ALL_HOVER_ACTIONS.map((action) => action.id);
 const ATTACHMENT_ACTION_IDS: readonly unknown[] = ALL_ATTACHMENT_ACTIONS.map((action) => action.id);
 
 /**
@@ -40,8 +39,9 @@ const ATTACHMENT_ACTION_IDS: readonly unknown[] = ALL_ATTACHMENT_ACTIONS.map((ac
  * per-account maps) stay the user's own.
  */
 const POLICY_LIST_SETTINGS: Record<string, (value: unknown[]) => boolean> = {
-  // Known actions only; an empty list is a choice too.
-  hoverActions: (value) => value.every((entry) => HOVER_ACTION_IDS.includes(entry)),
+  // Known entries only: the app's actions and where the team and plugin
+  // buttons go (lib/hover-actions). An empty list is a choice too.
+  hoverActions: isHoverEntryList,
   attachmentActions: (value) => value.every((entry) => ATTACHMENT_ACTION_IDS.includes(entry)),
   // Up to 50 lowercase words, each at most 40 characters on one line.
   attachmentReminderKeywords: (value) => value.length <= 50 && value.every((word) =>

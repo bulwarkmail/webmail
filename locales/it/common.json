@@ -1846,6 +1846,8 @@
   },
   "settings": {
     "title": "Impostazioni",
+    "move_item_top": "Sposta {name} all'inizio",
+    "move_item_bottom": "Sposta {name} alla fine",
     "org_locked": "Impostato dalla tua organizzazione",
     "back_to_mail": "Torna alla posta",
     "back_to_settings": "Torna alle impostazioni",
@@ -2237,6 +2239,15 @@
         "error_teardown": "Le notifiche push sono disattivate in questo browser, ma il server di posta o il relay non erano raggiungibili. Potrebbero arrivare notifiche ancora per qualche giorno. Per fermarle prima, quando torni online attiva le impostazioni avanzate e revoca questo dispositivo in Dispositivi registrati."
       }
     },
+    "start_app": {
+      "title": "Avvio",
+      "label": "Apri all'avvio",
+      "description": "Mostrata all'apertura dell'app o dopo l'accesso. Un link a un messaggio apre comunque quel messaggio.",
+      "mail": "Posta",
+      "calendar": "Calendario",
+      "contacts": "Contatti",
+      "tasks": "Attività"
+    },
     "language_region": {
       "title": "Lingua, regione e ora",
       "description": "Lingua, formato data, formato ora e altre preferenze regionali",
@@ -2527,6 +2538,10 @@
         "spam": "Segna come spam",
         "not_spam": "Non spam",
         "none_selected": "Nessuna azione selezionata",
+        "order_label": "Ordine",
+        "order_description": "Trascina un pulsante o usa le sue frecce per spostarlo.",
+        "order_plugin_limit": "Un messaggio mostra i primi {count} pulsanti dei plugin; gli altri sono nel suo menu.",
+        "team": "Azioni della casella di team",
         "mode_label": "Modalità di visualizzazione",
         "mode_inline": "In linea",
         "mode_floating": "Fluttuante",
@@ -5117,6 +5132,7 @@
       "delete": "Elimina",
       "call": "Chiama",
       "duplicate": "Duplica",
+      "copy_to_new": "Copia in un nuovo contatto",
       "print": "Stampa"
     },
     "filters": {
@@ -6631,6 +6647,16 @@
     "read_failed": "Impossibile leggere il messaggio. Riprova.",
     "images_dropped": "{count, plural, one {Un'immagine non è stata caricata ed è stata omessa.} other {# immagini non sono state caricate e sono state omesse.}}",
     "too_large_to_sync": "Questo modello supera gli 8 KB che il server conserva per modello, quindi resterà solo in questo browser."
+  },
+  "flag_colors": {
+    "menu": "Colore della stella",
+    "red": "Rosso",
+    "orange": "Arancione",
+    "yellow": "Giallo",
+    "green": "Verde",
+    "blue": "Blu",
+    "purple": "Viola",
+    "gray": "Grigio"
   },
   "free_busy_share": {
     "button": "Condividi la mia disponibilità con {group}",
@@ -11720,5 +11746,12 @@
     "remove_failed": "Impossibile ripristinare l’icona",
     "toast_saved": "Icona dell’account condiviso salvata",
     "toast_removed": "Icona dell’account condiviso ripristinata alle iniziali"
+  },
+  "date_field": {
+    "date": "Data",
+    "time": "Ora",
+    "date_of": "{field}: data",
+    "time_of": "{field}: ora",
+    "invalid": "Inserisci una data come {example}."
   }
 }

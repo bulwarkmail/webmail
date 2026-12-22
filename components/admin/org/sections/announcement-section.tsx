@@ -14,6 +14,7 @@ import {
 import { announcementParts } from '@/lib/org-announcement';
 import { routing } from '@/i18n/routing';
 import { cn } from '@/lib/cn';
+import { DateTimeField } from '@/components/ui/date-time-field';
 import { generateUUID } from '@/lib/uuid';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
@@ -269,26 +270,22 @@ export function AnnouncementSection({ draft }: { draft: OrgPolicyDraft }) {
                 <p className="mt-1 text-xs text-muted-foreground">{severityHint && t(severityHint)}</p>
               </div>
               <div>
-                <label htmlFor={`${id}-start`} className={labelClass}>{t('starts')}</label>
-                <input
+                <span className={labelClass}>{t('starts')}</span>
+                <DateTimeField
                   id={`${id}-start`}
-                  type="datetime-local"
-                  data-testid="org-announcement-start"
-                  className={inputClass}
+                  aria-label={t('starts')}
                   value={toLocalInput(startsAt)}
-                  onChange={(e) => set({ startsAt: fromLocalInput(e.target.value) })}
+                  onChange={(value) => set({ startsAt: fromLocalInput(value) })}
                 />
                 <p className="mt-1 text-xs text-muted-foreground">{t('starts_hint')}</p>
               </div>
               <div>
-                <label htmlFor={`${id}-end`} className={labelClass}>{t('ends')}</label>
-                <input
+                <span className={labelClass}>{t('ends')}</span>
+                <DateTimeField
                   id={`${id}-end`}
-                  type="datetime-local"
-                  data-testid="org-announcement-end"
-                  className={inputClass}
+                  aria-label={t('ends')}
                   value={toLocalInput(endsAt)}
-                  onChange={(e) => set({ endsAt: fromLocalInput(e.target.value) })}
+                  onChange={(value) => set({ endsAt: fromLocalInput(value) })}
                 />
                 <p className="mt-1 text-xs text-muted-foreground">{t('ends_hint')}</p>
               </div>
