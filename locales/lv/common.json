@@ -4329,6 +4329,8 @@
     "mark_read": "Atzīmēt kā izlasītu",
     "mark_unread": "Atzīmēt kā nelasītu",
     "star": "Pievienot zvaigznīti",
+    "reply_with_attachments": "Atbildēt ar pielikumiem",
+    "reply_all_with_attachments": "Atbildēt visiem ar pielikumiem",
     "unstar": "Noņemt zvaigznīti",
     "pin": "Piespraust",
     "unpin": "Atspraust",

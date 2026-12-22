@@ -4334,6 +4334,8 @@
     "mark_read": "Označi kot prebrano",
     "mark_unread": "Označi kot neprebrano",
     "star": "Označi z zvezdico",
+    "reply_with_attachments": "Odgovori s priponkami",
+    "reply_all_with_attachments": "Odgovori vsem s priponkami",
     "unstar": "Odstrani zvezdico",
     "pin": "Pripni",
     "unpin": "Odpni",

@@ -196,7 +196,7 @@ import { composeTextStyle, composeTextStyleCss } from "@/components/email/font-s
 import { buildMentionCandidates, type MentionCandidate } from "@/lib/recipient-mentions";
 import { describeRecipientChanges, type RecipientChange, type RecipientFields } from "@/lib/recipient-announcements";
 import { announce as announceStatus } from "@/lib/announce";
-import { normalizeCid } from "@/lib/attachment-visibility";
+import { collectReferencedCids, normalizeCid } from "@/lib/attachment-visibility";
 import { RichTextEditor } from "@/components/email/rich-text-editor";
 import { useProofreading } from "@/components/email/proofreading/use-proofreading";
 import { IssuePopup } from "@/components/email/proofreading/issue-popup";
@@ -501,6 +501,8 @@ export interface EmailComposerProps {
     // sourceAccountId: login holding this part, when it differs per part
     // (a batch forward across accounts); otherwise the original's login.
     attachments?: Array<{ blobId: string; name?: string; type: string; size: number; cid?: string; disposition?: string; sourceAccountId?: string }>;
+    /** Reply with attachments: the reply starts with the original's files, as a forward does. */
+    attachOriginals?: boolean;
     // Threading: parent's Message-ID and References, used to set RFC 5322
     // In-Reply-To and References on outgoing replies. See #234.
     messageId?: string;
@@ -1012,11 +1014,15 @@ export function EmailComposer({
     return { login, owner: loginClient?.getAccountId?.() };
   };
   const [attachments, setAttachments] = useState<ComposerAttachment[]>(() => {
-    if (initialData?.attachments?.length) return attachmentsFromDraft(initialData.attachments);
-    if (mode === 'forward' && replyTo?.attachments?.length) {
+    // An empty list is one the user emptied: a remount doesn't bring the original's files back.
+    if (initialData?.attachments) return attachmentsFromDraft(initialData.attachments);
+    if ((mode === 'forward' || replyTo?.attachOriginals) && replyTo?.attachments?.length) {
       const { login, owner } = quotedPartsSource();
       return attachmentsFromForward(replyTo.attachments, {
-        embeddedCids: collectInlineImageCids(body),
+        embeddedCids,
+      const embeddedCids = collectInlineImageCids(body);
+      // A reply's quote leaves its pictures out in plain text; they are no files to send back.
+      if (mode !== 'forward') collectReferencedCids(replyTo.htmlBody).forEach((cid) => embeddedCids.add(cid));
         login,
         owner,
         phishingMarked: !!replyTo.phishingMarked,

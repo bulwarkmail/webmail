@@ -82,6 +82,7 @@ interface EmailContextMenuProps {
   // Single email actions
   onReply?: () => void;
   onReplyAll?: () => void;
+  onReplyWithAttachments?: (all: boolean) => void;
   onForward?: () => void;
   onForwardAsAttachment?: () => void;
   /** Mountain View: search for the mail this sender has sent. */
@@ -209,6 +210,7 @@ export function EmailContextMenu({
   ruleEmails,
   onReply,
   onReplyAll,
+  onReplyWithAttachments,
   onForward,
   onForwardAsAttachment,
   onFindFromSender,
@@ -363,6 +365,7 @@ export function EmailContextMenu({
     canCopyToAccount: canCopy,
     onReply,
     onReplyAll,
+    onReplyWithAttachments,
     onForward,
     onForwardAsAttachment,
     onEditDraft,

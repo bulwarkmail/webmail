@@ -4273,6 +4273,8 @@
     "mark_read": "סמן כקריאה",
     "mark_unread": "סמן כלא נקרא",
     "star": "כוכב",
+    "reply_with_attachments": "השב עם הקבצים המצורפים",
+    "reply_all_with_attachments": "השב לכולם עם הקבצים המצורפים",
     "unstar": "הסר כוכב",
     "pin": "הצמד",
     "unpin": "בטל הצמדה",

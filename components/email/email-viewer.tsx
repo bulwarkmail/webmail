@@ -209,6 +209,8 @@ export interface EmailViewerProps {
   onReply?: (draftText?: string) => void;
   onReplyAll?: () => void;
   onForward?: () => void;
+  /** Reply, or Reply all, that starts with the message's attached files. */
+  onReplyWithAttachments?: (all: boolean) => void;
   onForwardAsAttachment?: () => void;
   onDelete?: () => void;
   /** Delete every message of the open conversation the list holds; only while it has more than one (#1885). */
@@ -353,6 +355,7 @@ export function EmailViewer({
   onReply,
   onReplyAll,
   onForward,
+  onReplyWithAttachments,
   onForwardAsAttachment,
   onDelete,
   onDeleteConversation,
@@ -1588,6 +1591,7 @@ export function EmailViewer({
     // With no arguments: the mail page's handlers read an optional draft text first.
     onReplyAll: onReplyAll ? () => onReplyAll() : undefined,
     onForward: onForward ? () => onForward() : undefined,
+    onReplyWithAttachments,
     onForwardAsAttachment: onForwardAsAttachment ? () => onForwardAsAttachment() : undefined,
     onEditDraft,
     onEditAsNew,

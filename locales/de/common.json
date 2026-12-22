@@ -4331,6 +4331,8 @@
     "mark_read": "Als gelesen markieren",
     "mark_unread": "Als ungelesen markieren",
     "star": "Stern hinzufügen",
+    "reply_with_attachments": "Mit Anhängen antworten",
+    "reply_all_with_attachments": "Allen mit Anhängen antworten",
     "unstar": "Stern entfernen",
     "pin": "Anheften",
     "unpin": "Lösen",

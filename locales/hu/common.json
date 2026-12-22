@@ -4326,6 +4326,8 @@
     "mark_read": "Olvasottnak jelölés",
     "mark_unread": "Olvasatlannak jelölés",
     "star": "Csillagozás",
+    "reply_with_attachments": "Válasz mellékletekkel",
+    "reply_all_with_attachments": "Válasz mindenkinek mellékletekkel",
     "unstar": "Csillagozás megszüntetése",
     "pin": "Rögzítés",
     "unpin": "Rögzítés feloldása",

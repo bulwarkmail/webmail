@@ -4333,6 +4333,8 @@
     "mark_read": "Marcar como lida",
     "mark_unread": "Marcar como não lida",
     "star": "Adicionar estrela",
+    "reply_with_attachments": "Responder com anexos",
+    "reply_all_with_attachments": "Responder a todos com anexos",
     "unstar": "Remover estrela",
     "pin": "Fixar",
     "unpin": "Desafixar",

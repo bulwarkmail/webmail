@@ -4325,6 +4325,8 @@
     "mark_read": "تمييز كمقروءة",
     "mark_unread": "تمييز كغير مقروءة",
     "star": "تمييز بنجمة",
+    "reply_with_attachments": "رد مع المرفقات",
+    "reply_all_with_attachments": "الرد على الجميع مع المرفقات",
     "unstar": "إزالة النجمة",
     "pin": "تثبيت",
     "unpin": "إلغاء التثبيت",

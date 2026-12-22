@@ -4329,6 +4329,8 @@
     "mark_read": "標示為已讀",
     "mark_unread": "標示為未讀",
     "star": "加上星號",
+    "reply_with_attachments": "回覆並附上附件",
+    "reply_all_with_attachments": "全部回覆並附上附件",
     "unstar": "移除星號",
     "pin": "固定",
     "unpin": "取消固定",

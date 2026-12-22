@@ -4330,6 +4330,8 @@
     "mark_read": "Markeren als gelezen",
     "mark_unread": "Markeren als ongelezen",
     "star": "Ster toevoegen",
+    "reply_with_attachments": "Beantwoorden met bijlagen",
+    "reply_all_with_attachments": "Allen beantwoorden met bijlagen",
     "unstar": "Ster verwijderen",
     "pin": "Vastmaken",
     "unpin": "Losmaken",

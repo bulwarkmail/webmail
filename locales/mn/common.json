@@ -4325,6 +4325,8 @@
     "mark_read": "Уншсан гэж тэмдэглэх",
     "mark_unread": "Уншаагүй гэж тэмдэглэх",
     "star": "од",
+    "reply_with_attachments": "Хавсралттай хариулах",
+    "reply_all_with_attachments": "Бүгдэд нь хавсралттай хариулах",
     "unstar": "Одгүй",
     "pin": "Бэхлэх",
     "unpin": "Буулгах",

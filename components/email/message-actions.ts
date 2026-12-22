@@ -11,6 +11,11 @@ import { buildMailPath } from "@/lib/deep-links";
 import { useCopyLink } from "@/hooks/use-copy-link";
 import { usePhishingReport } from "@/hooks/use-phishing-report";
 import type { Email } from "@/lib/jmap/types";
+import { collectReferencedCids } from "@/lib/attachment-visibility";
+import { getQuoteBodies } from "@/lib/email-composer-utils";
+import { buildReplyRecipients, ownReplyAddresses } from "@/lib/reply-recipients";
+import { useIdentityStore } from "@/stores/identity-store";
+import { attachedFiles } from "./composer-attachments";
 import { nativeSaveAvailable } from "@/lib/desktop/save-as";
 import {
   Reply,
@@ -61,6 +66,8 @@ export type MessageActionKey =
   | "edit_as_new"
   | "reply"
   | "reply_all"
+  | "reply_with_attachments"
+  | "reply_all_with_attachments"
   | "forward"
   | "forward_as_attachment"
   | "copy_message_link"
@@ -135,6 +142,8 @@ export interface MessageActionOptions {
   rules?: boolean;
   onReply?: () => void;
   onReplyAll?: () => void;
+  /** Reply, or Reply all, that starts with the message's attached files (#2264). */
+  onReplyWithAttachments?: (all: boolean) => void;
   onForward?: () => void;
   onForwardAsAttachment?: () => void;
   onEditDraft?: () => void;
@@ -176,6 +185,23 @@ export interface MessageActionOptions {
 }
 
 const SEPARATOR: MessageActionEntry = { kind: "separator" };
+
+/** Whether the message has files a reply could take along. A list row whose parts aren't loaded goes by the server's flag. */
+function hasAttachedFiles(email: Email): boolean {
+  if (!email.attachments) return !!email.hasAttachment;
+  return attachedFiles(email.attachments, collectReferencedCids(getQuoteBodies(email).htmlBody)).length > 0;
+}
+
+/** Whether Reply all goes to anyone Reply doesn't. */
+function replyAllAddsPeople(email: Email): boolean {
+  const source = { from: email.from, replyToAddresses: email.replyTo, to: email.to, cc: email.cc };
+  const own = ownReplyAddresses(useIdentityStore.getState().identities.map((identity) => identity.email));
+  const count = (mode: "reply" | "replyAll") => {
+    const { to, cc } = buildReplyRecipients(source, mode, own);
+    return to.length + cc.length;
+  };
+  return count("replyAll") > count("reply");
+}
 
 /** No separator first, last or twice in a row. */
 export function tidySeparators(entries: MessageActionEntry[]): MessageActionEntry[] {
@@ -274,6 +300,15 @@ export function useMessageActionList(o: MessageActionOptions): MessageActionEntr
       item("reply", Reply, t("reply"), o.onReply),
       item("reply_all", ReplyAll, t("reply_all"), o.onReplyAll),
       item("forward", Forward, t("forward"), o.onForward),
+      // Only on a message with files, and Reply all only where it reaches more people (#2264).
+      ...(o.onReplyWithAttachments && !isDraft && hasAttachedFiles(email)
+        ? [
+            item("reply_with_attachments", Reply, t("reply_with_attachments"), () => o.onReplyWithAttachments?.(false)),
+            ...(replyAllAddsPeople(email)
+              ? [item("reply_all_with_attachments", ReplyAll, t("reply_all_with_attachments"), () => o.onReplyWithAttachments?.(true))]
+              : []),
+          ]
+        : []),
       item("forward_as_attachment", MailForward, tViewer("forward_as_attachment"), o.onForwardAsAttachment, {
         disabled: !o.onForwardAsAttachment || !email.blobId,
       }),
@@ -428,7 +463,7 @@ export const ROW_MENU_KEYS: ReadonlySet<MessageActionKey> = new Set<MessageActio
  * the last group.
  */
 const MORE_GROUPS: MessageActionKey[][] = [
-  ["forward_as_attachment"],
+  ["reply_with_attachments", "reply_all_with_attachments", "forward_as_attachment"],
   ["create_event", "save_as_template"],
   ["copy_message_link", "copy_conversation_link"],
   ["copy_to_account", "rules", "remove_from_folder", "pin", "report_phishing", "find_from_sender"],

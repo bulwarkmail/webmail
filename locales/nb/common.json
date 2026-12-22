@@ -4327,6 +4327,8 @@
     "mark_read": "Merk som lest",
     "mark_unread": "Merk som ulest",
     "star": "Stjernemerk",
+    "reply_with_attachments": "Svar med vedlegg",
+    "reply_all_with_attachments": "Svar alle med vedlegg",
     "unstar": "Fjern stjerne",
     "pin": "Fest",
     "unpin": "Løsne",

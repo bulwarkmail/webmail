@@ -4332,6 +4332,8 @@
     "mark_read": "Mark as read",
     "mark_unread": "Mark as unread",
     "star": "Star",
+    "reply_with_attachments": "Reply with attachments",
+    "reply_all_with_attachments": "Reply all with attachments",
     "unstar": "Unstar",
     "pin": "Pin",
     "unpin": "Unpin",

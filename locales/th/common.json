@@ -1165,6 +1165,8 @@
   "context_menu": {
     "reply": "ตอบกลับ",
     "reply_all": "ตอบกลับทั้งหมด",
+    "reply_with_attachments": "ตอบกลับพร้อมไฟล์แนบ",
+    "reply_all_with_attachments": "ตอบกลับทั้งหมดพร้อมไฟล์แนบ",
     "forward": "ส่งต่อ",
     "mark_read": "ทำเครื่องหมายว่าอ่านแล้ว",
     "mark_unread": "ทำเครื่องหมายว่ายังไม่อ่าน",

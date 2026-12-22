@@ -4328,6 +4328,8 @@
     "mark_read": "읽은 상태로 표시",
     "mark_unread": "읽지 않은 상태로 표시",
     "star": "별표 달기",
+    "reply_with_attachments": "첨부파일과 함께 답장",
+    "reply_all_with_attachments": "첨부파일과 함께 전체 답장",
     "unstar": "별표 해제",
     "pin": "고정",
     "unpin": "고정 해제",

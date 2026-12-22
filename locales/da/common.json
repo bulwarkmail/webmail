@@ -4327,6 +4327,8 @@
     "mark_read": "Markér som læst",
     "mark_unread": "Markér som ulæst",
     "star": "Stjernemarkér",
+    "reply_with_attachments": "Svar med vedhæftninger",
+    "reply_all_with_attachments": "Svar alle med vedhæftninger",
     "unstar": "Fjern stjerne",
     "pin": "Fastgør",
     "unpin": "Frigør",

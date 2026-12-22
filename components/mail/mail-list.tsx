@@ -48,6 +48,7 @@ export interface MailListProps {
   handleOpenListAttachment: (email: Email, attachment: Attachment) => Promise<void>;
   handleReply: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
   handleReplyAll: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
+  handleReplyWithAttachments: (all: boolean, email?: Email | null) => Promise<void>;
   handleSelectContactSuggestion: (contact: ContactSuggestion, field: ContactSearchField) => Promise<void>;
   handleSetTag: (emailId: string, tagId: string | null, emailKey?: string | undefined, conversation?: Email[] | undefined) => Promise<void>;
   handleTogglePinned: (email: Email, conversation?: Email[]) => Promise<void>;
@@ -94,7 +95,7 @@ export function renderMailList({
   client, cursorOnly, emptyPaneBesideList, handleArchive, handleBatchForwardAsAttachment,
   handleCancelScheduledSend, handleClearSearch, handleCompose, handleDelete, handleEditAsNew, handleEditDraft,
   handleEmailPrefetch, handleEmailSelect, handleForward, handleForwardAsAttachment, handleMarkAsSpam,
-  handleMoveToMailbox, handleOpenConversation, handleOpenListAttachment, handleReply, handleReplyAll,
+  handleMoveToMailbox, handleOpenConversation, handleOpenListAttachment, handleReply, handleReplyAll, handleReplyWithAttachments,
   handleSelectContactSuggestion, handleSetTag, handleTogglePinned, handleUndoSpam, initialMailLoadDone,
   isEmbedded, isLoadingScheduled, isScheduledView, loadListAttachments, loadMoreScheduledEmails,
   markReadWithUndo, mvShell, openEmailInWindow, paneConversationView, proPaneId, reportDraftOpenFailure,
@@ -199,6 +200,7 @@ export function renderMailList({
         onReply={(email) => void handleReply(undefined, email)}
         onReplyAll={(email) => void handleReplyAll(undefined, email)}
         onForward={(email) => void handleForward(email)}
+        onReplyWithAttachments={(email, all) => void handleReplyWithAttachments(all, email)}
         onForwardAsAttachment={(email) => {
           selectEmail(email);
           handleForwardAsAttachment(email);

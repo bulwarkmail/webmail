@@ -4332,6 +4332,8 @@
     "mark_read": "Segna come letto",
     "mark_unread": "Segna come non letto",
     "star": "Aggiungi stella",
+    "reply_with_attachments": "Rispondi con gli allegati",
+    "reply_all_with_attachments": "Rispondi a tutti con gli allegati",
     "unstar": "Rimuovi stella",
     "pin": "Fissa",
     "unpin": "Non fissare più",

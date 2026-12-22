@@ -4330,6 +4330,8 @@
     "mark_read": "Marcați ca citit",
     "mark_unread": "Marcați ca necitit",
     "star": "Stea",
+    "reply_with_attachments": "Răspunde cu anexe",
+    "reply_all_with_attachments": "Răspunde tuturor cu anexe",
     "unstar": "Anulează marcarea cu stea",
     "pin": "Fixează",
     "unpin": "Anulează fixarea",

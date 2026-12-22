@@ -4330,6 +4330,8 @@
     "mark_read": "既読にする",
     "mark_unread": "未読にする",
     "star": "スターを付ける",
+    "reply_with_attachments": "添付ファイル付きで返信",
+    "reply_all_with_attachments": "添付ファイル付きで全員に返信",
     "unstar": "スターを外す",
     "pin": "ピン留め",
     "unpin": "ピン留めを外す",

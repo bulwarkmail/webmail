@@ -4327,6 +4327,8 @@
     "mark_read": "Märgi loetuks",
     "mark_unread": "Märgi lugemata",
     "star": "Tähista",
+    "reply_with_attachments": "Vasta koos manustega",
+    "reply_all_with_attachments": "Vasta kõigile koos manustega",
     "unstar": "Eemalda tähistus",
     "pin": "Kinnita",
     "unpin": "Eemalda kinnitus",

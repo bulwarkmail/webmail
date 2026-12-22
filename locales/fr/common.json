@@ -4334,6 +4334,8 @@
     "mark_read": "Marquer comme lu",
     "mark_unread": "Marquer comme non lu",
     "star": "Marquer comme favori",
+    "reply_with_attachments": "Répondre avec les pièces jointes",
+    "reply_all_with_attachments": "Répondre à tous avec les pièces jointes",
     "unstar": "Retirer des favoris",
     "pin": "Épingler",
     "unpin": "Désépingler",

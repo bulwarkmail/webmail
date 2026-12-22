@@ -126,6 +126,7 @@ interface EmailListProps {
   onReply?: (email: Email) => void;
   onReplyAll?: (email: Email) => void;
   onForward?: (email: Email) => void;
+  onReplyWithAttachments?: (email: Email, all: boolean) => void;
   onForwardAsAttachment?: (email: Email) => void;
   onBatchForwardAsAttachment?: () => void;
   /** The empty search state's "Clear search". */
@@ -235,6 +236,7 @@ export const EmailList = memo(function EmailList({
   onReply,
   onReplyAll,
   onForward,
+  onReplyWithAttachments,
   onForwardAsAttachment,
   onBatchForwardAsAttachment,
   onClearSearch,
@@ -1809,6 +1811,7 @@ export const EmailList = memo(function EmailList({
           onReply={() => onReply?.(contextMenuEmail!)}
           onReplyAll={() => onReplyAll?.(contextMenuEmail!)}
           onForward={() => onForward?.(contextMenuEmail!)}
+          onReplyWithAttachments={onReplyWithAttachments ? (all) => onReplyWithAttachments(contextMenuEmail!, all) : undefined}
           onForwardAsAttachment={() => onForwardAsAttachment?.(contextMenuEmail!)}
           onFindFromSender={onFindFromSender && contextMenuEmail.from?.[0]?.email
             ? () => onFindFromSender({ name: contextMenuEmail!.from![0].name || '', email: contextMenuEmail!.from![0].email })

@@ -4336,6 +4336,8 @@
     "mark_read": "Marcar como Leído",
     "mark_unread": "Marcar como No Leído",
     "star": "Destacar",
+    "reply_with_attachments": "Responder con archivos adjuntos",
+    "reply_all_with_attachments": "Responder a todos con archivos adjuntos",
     "unstar": "Quitar Destacado",
     "pin": "Anclar",
     "unpin": "Desanclar",

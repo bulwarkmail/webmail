@@ -4330,6 +4330,8 @@
     "mark_read": "Marca com a llegit",
     "mark_unread": "Marca com a no llegit",
     "star": "Marca amb estrella",
+    "reply_with_attachments": "Respon amb els fitxers adjunts",
+    "reply_all_with_attachments": "Respon a tots amb els fitxers adjunts",
     "unstar": "Treu l'estrella",
     "pin": "Fixa",
     "unpin": "Desfixa",

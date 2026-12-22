@@ -4335,6 +4335,8 @@
     "mark_read": "Markera som läst",
     "mark_unread": "Markera som oläst",
     "star": "Stjärnmärk",
+    "reply_with_attachments": "Svara med bilagor",
+    "reply_all_with_attachments": "Svara alla med bilagor",
     "unstar": "Ta bort stjärnmärkning",
     "pin": "Fäst",
     "unpin": "Lossa",

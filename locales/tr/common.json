@@ -4331,6 +4331,8 @@
     "mark_read": "Okundu Olarak İşaretle",
     "mark_unread": "Okunmadı Olarak İşaretle",
     "star": "Yıldız Ekle",
+    "reply_with_attachments": "Eklerle yanıtla",
+    "reply_all_with_attachments": "Tümünü eklerle yanıtla",
     "unstar": "Yıldızı Kaldır",
     "pin": "Sabitle",
     "unpin": "Sabitlemeyi kaldır",

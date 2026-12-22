@@ -525,12 +525,13 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
   //
   // A reply with no text of its own opens the reply draft saved for the
   // message instead (compose-p2-6), without asking plugins again, as any
-  // draft opened again.
+  // draft opened again. With attachments it starts a new reply: the draft
+  // may not have them, and stays in Drafts.
   //
   // Reading the message and asking plugins take time. Only the newest press
   // goes on, and none once another composer has opened meanwhile.
   const replyRunRef = useRef(0);
-  const openReplyComposer = async (mode: ReplyMode, email: Email | null, draftText?: unknown) => {
+  const openReplyComposer = async (mode: ReplyMode, email: Email | null, draftText?: unknown, attachOriginals = false) => {
     const composerWasOpen = showComposer;
     const run = ++replyRunRef.current;
     const openBefore = useEmailStore.getState().selectedEmail;
@@ -540,7 +541,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     // Only a string is text to start with: a click event handed on by a
     // button skipped the reply draft (compose-p3-3).
     const text = typeof draftText === 'string' && draftText ? draftText : undefined;
-    if (mode !== 'forward' && !text && await resumeReplyDraft(email, composerWasOpen || !isOpenMessage, mode)) return;
+    if (mode !== 'forward' && !text && !attachOriginals && await resumeReplyDraft(email, composerWasOpen || !isOpenMessage, mode)) return;
     let source = email;
     const overtaken = () => run !== replyRunRef.current || session !== composerSessionRef.current;
     if (email) {
@@ -576,11 +577,13 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
       // reader closed this one because its body didn't come: it goes back first.
       const open = useEmailStore.getState().selectedEmail;
       if (source && (!open || emailKeyFor(open) !== emailKeyFor(source))) selectEmail(source);
-      openFreshComposer(mode, { draftText: text });
+      openFreshComposer(mode, { draftText: text, attachOriginals });
     });
   };
   const handleReply = (draftText?: string, email: Email | null = selectedEmail) => openReplyComposer('reply', email, draftText);
   const handleReplyAll = (draftText?: string, email: Email | null = selectedEmail) => openReplyComposer('replyAll', email, draftText);
+  const handleReplyWithAttachments = (all: boolean, email: Email | null = selectedEmail) =>
+    openReplyComposer(all ? 'replyAll' : 'reply', email, undefined, true);
   const handleForward = (email: Email | null = selectedEmail) => openReplyComposer('forward', email);
 
   /**
@@ -872,6 +875,6 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
   };
 
   return {
-    handleBatchForwardAsAttachment, handleCompose, handleEditAsNew, handleEditDraft, handleForward, handleForwardAsAttachment, handleReply, handleReplyAll, openMailtoForAccount, proTakingOver, reportEditAsNewFailure, viewTrashIds,
+    handleBatchForwardAsAttachment, handleCompose, handleEditAsNew, handleEditDraft, handleForward, handleForwardAsAttachment, handleReply, handleReplyAll, handleReplyWithAttachments, openMailtoForAccount, proTakingOver, reportEditAsNewFailure, viewTrashIds,
   };
 }
