@@ -7,8 +7,9 @@ name: "CI: Installer"
 # server, runs the installer again, checks status, firewall and heartbeat,
 # and uninstalls keeping the data. Nightly runs add the compose takeover,
 # Caddy serving a hostname, failed updates that do or don't change the
-# data, an update and rollbacks on a takeover's seven volumes, and a
-# hoster's firewall in legacy iptables.
+# data, an update to a release that can't read the admin config, an update
+# and rollbacks on a takeover's seven volumes, and a hoster's firewall in
+# legacy iptables.
 #
 # The arm64 legs boot a guest when the runner has KVM; without it, they run
 # the installer on the runner itself (Ubuntu 24.04, nightly also 22.04 and
@@ -93,6 +94,7 @@ jobs:
           - { distro: ubuntu-24.04, arch: amd64, runner: ubuntu-latest, scenario: caddy, nightly: true }
           - { distro: debian-12, arch: amd64, runner: ubuntu-latest, scenario: preflight, nightly: true }
           - { distro: debian-12, arch: amd64, runner: ubuntu-latest, scenario: failed-update, nightly: true }
+          - { distro: debian-13, arch: amd64, runner: ubuntu-latest, scenario: unreadable-config, nightly: true }
           - { distro: ubuntu-24.04, arch: amd64, runner: ubuntu-latest, scenario: adopt-update, nightly: true }
           - { distro: debian-12, arch: amd64, runner: ubuntu-latest, scenario: firewall, nightly: true }
     steps:

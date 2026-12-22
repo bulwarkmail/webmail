@@ -27,6 +27,10 @@
 #                       alone (no restore), one changes it (the backup goes
 #                       back in, a write the old version took meanwhile is
 #                       lost and named in the log)
+#             unreadable-config  an update to a release that runs as
+#                       another user and can't read the admin config: it is
+#                       rolled back with that reason, the old release serves
+#                       again and the data is as before
 #             adopt-update  takes over the compose install and works on its
 #                       seven volumes: an update, a broken release that
 #                       changes three of them (rolled back, the backup goes
@@ -49,6 +53,10 @@
 #   SELFUPDATE_REFS
 #                 selfupdate: the refs the dry runs ran on, for dev.json's
 #                 agentRefs (default: refs/heads/main)
+#   UNREADABLE_BASE
+#                 unreadable-config: the webmail image the release is made
+#                 from (default: ghcr.io/bulwarkmail/webmail-beta:latest,
+#                 the newest build of main)
 #   WORK          downloads and guests (default /var/tmp/bulwark-installer-test)
 #   SSH_PORT      host port forwarded to the guest's SSH (default: random > 20000)
 #   DIRECT=1      run on this machine instead of a guest (CI runners without
@@ -67,7 +75,7 @@
 # shellcheck disable=SC2016,SC2029
 set -euo pipefail
 
-distro=${1:?usage: installer-guest.sh <distro> [basic|caddy|adopt|preflight|firewall|failed-update|adopt-update|selfupdate|updates-page]}
+distro=${1:?usage: installer-guest.sh <distro> [basic|caddy|adopt|preflight|firewall|failed-update|unreadable-config|adopt-update|selfupdate|updates-page]}
 scenario=${2:-basic}
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
@@ -522,6 +530,57 @@ EOF
 	check "status.last says the data was restored" "sudo python3 -c 'import json; d=json.load(open(\"/var/lib/bulwark/control/out/status.json\")); assert d[\"last\"][\"dataRestored\"][\"backup\"], d[\"last\"]'"
 	check "bulwark status names the lost time span" "sudo bulwark status | grep -q 'changes saved between'"
 	check "the old version answers again" 'for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:3000/api/ready && exit 0; sleep 1; done; exit 1'
+	;;
+unreadable-config)
+	log "first run (--no-caddy), then the setup wizard's result by hand"
+	installer --no-caddy --jmap-url "$jmap" --channel stable --yes >&2
+	common_checks local
+	mp=$(volume_path bulwark-data)
+	cat >"$run/finish-setup.py" <<'EOF'
+import json, os, sys
+d = sys.argv[1] + "/admin"
+def write(name, data):
+    f = d + "/" + name
+    with open(f + ".new", "w") as h:
+        json.dump(data, h)
+    os.chown(f + ".new", 1001, 1001)
+    os.chmod(f + ".new", 0o600)
+    os.rename(f + ".new", f)
+config = json.load(open(d + "/config.json"))
+config["setupComplete"] = True
+write("config.json", config)
+write("admin.json", {"passwordHash": "$scrypt$N=16384,r=8,p=1$AAAA$AAAA"})
+EOF
+	gput "$run/finish-setup.py" /tmp/bw/finish-setup.py
+	g "sudo python3 /tmp/bw/finish-setup.py '$mp'"
+	# Where the start page leads: /setup while the webmail thinks it is new.
+	serves='for i in $(seq 1 30); do to=$(curl -sS -o /dev/null -w "%{http_code} %{redirect_url}" http://127.0.0.1:3000/); case "$to" in 000* | 5* | */setup*) sleep 1 ;; *) exit 0 ;; esac; done; echo "/ answers $to"; exit 1'
+	check "the webmail serves its start page, not the setup wizard" "$serves"
+	admin_files() { g "cd / && sudo sh -c 'cd \"$mp/admin\" && sha256sum config.json admin.json && stat -c \"%n %u:%g %a %Y\" config.json admin.json'"; }
+	before=$(admin_files)
+
+	base=${UNREADABLE_BASE:-ghcr.io/bulwarkmail/webmail-beta:latest}
+	log "a release from $base that runs as another user"
+	local_releases
+	push_release 99.0.1 <<EOF
+FROM $base
+USER 1002
+EOF
+	announce_releases 99.0.1
+	g 'sudo bulwark update --version 99.0.1 --json' >"$run/unreadable.json" || true
+	python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["data"]; assert d["result"]=="rolled-back" and d["reason"]=="config-unreadable" and "dataRestored" not in d, d' "$run/unreadable.json" ||
+		{ cat "$run/unreadable.json" >&2; die "99.0.1 (can't read the admin config) did not roll back with config-unreadable"; }
+	printf 'ok    99.0.1 rolled back: config-unreadable\n' >&2
+	id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data"]["id"])' "$run/unreadable.json")
+	check "the log names the file and the reason" "sudo bulwark logs --run $id | grep -q 'config.json: EACCES'"
+	check "the log says the data stays" "sudo bulwark logs --run $id | grep -q 'wrote nothing, so the data stays'"
+	check "$version runs" "sudo bulwark status --json | python3 -c 'import json,sys; d=json.load(sys.stdin)[\"data\"]; assert d[\"current\"][\"version\"]==\"$version\", d'"
+	check "bulwark status says why" "sudo bulwark status | grep 'could not read the admin configuration'"
+	check "the console gets the reason" "sudo python3 -c 'import json; d=json.load(open(\"/var/lib/bulwark/control/out/status.json\")); assert d[\"last\"][\"reason\"]==\"config-unreadable\", d[\"last\"]'"
+	check "$version serves its start page again, not the setup wizard" "$serves"
+	[ "$(admin_files)" = "$before" ] || die "the update changed the admin files"
+	printf 'ok    the admin files are as they were\n' >&2
+	common_checks local
 	;;
 adopt-update)
 	compose_install
