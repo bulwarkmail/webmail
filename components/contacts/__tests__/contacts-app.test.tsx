@@ -363,6 +363,17 @@ describe('ContactsApp', () => {
     expect(contacts.find((c) => c.id === 'c-alice')).toEqual(office);
   });
 
+  it('opens an empty form for New contact after a copy was left', () => {
+    renderContacts();
+    fireEvent.contextMenu(screen.getByText('Alice Smith'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'context_menu.copy_to_new' }));
+    expect(screen.getByPlaceholderText('given_name')).toHaveValue('Alice');
+    fireEvent.click(screen.getByText('Bob Jones'));
+    const contacts = getRegisteredGroups().find((g) => g.label === 'contacts');
+    act(() => { contacts!.commands.find((c) => c.id === 'new-contact')!.run(); });
+    expect(screen.getByPlaceholderText('given_name')).toHaveValue('');
+  });
+
   it('adds New contact, Import and New group to the command palette while open', () => {
     renderContacts();
     const groups = getRegisteredGroups();

@@ -43,6 +43,8 @@ export function useContactsContactActions(shell: ContactsShell, editorGuard: Con
 
   const handleCreateNew = () => {
     setSelectedContact(null);
+    // An empty form, also when a copy was started before and left.
+    setCreatePrefill(undefined);
     // When a specific address book is being viewed, create the new contact in
     // that book instead of falling back to the account's default book.
     if (typeof activeCategory === "object" && "addressBookId" in activeCategory) {
