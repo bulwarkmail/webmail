@@ -6502,6 +6502,7 @@
     "paste_count": "{count, plural, one {Lim inn 1 element} other {Lim inn # elementer}}",
     "sort_by": "Sorter etter",
     "view_mode": "Oppsett",
+    "show_hidden_files": "Vis skjulte filer",
     "clear_search": "Tøm søk",
     "no_results_for": "Ingenting i denne mappen samsvarer med «{query}»",
     "download_count": "{count, plural, one {Last ned 1 fil} other {Last ned # filer}}",

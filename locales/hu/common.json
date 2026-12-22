@@ -6501,6 +6501,7 @@
     "paste_count": "{count, plural, one {1 elem beillesztése} other {# elem beillesztése}}",
     "sort_by": "Rendezés",
     "view_mode": "Elrendezés",
+    "show_hidden_files": "Rejtett fájlok mutatása",
     "clear_search": "Keresés törlése",
     "no_results_for": "Ebben a mappában semmi sem felel meg ennek: \"{query}\"",
     "download_count": "{count, plural, one {1 fájl letöltése} other {# fájl letöltése}}",

@@ -6182,6 +6182,7 @@
     "paste_count": "{count, plural, one {Incolla 1 elemento} other {Incolla # elementi}}",
     "sort_by": "Ordina per",
     "view_mode": "Visualizzazione",
+    "show_hidden_files": "Mostra file nascosti",
     "clear_search": "Cancella ricerca",
     "no_results_for": "Nessun elemento in questa cartella corrisponde a \"{query}\"",
     "download_count": "{count, plural, one {Scarica 1 file} other {Scarica # file}}",

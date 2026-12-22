@@ -301,6 +301,7 @@ export function FileBrowser({
   const viewMode: ViewMode = settings.defaultViewMode;
   // The toggle and Settings > Files edit the same preference.
   const handleViewModeChange = useCallback((mode: ViewMode) => updateSettings({ defaultViewMode: mode }), [updateSettings]);
+  const handleToggleShowHidden = useCallback(() => updateSettings({ showHiddenFiles: !settings.showHiddenFiles }), [updateSettings, settings.showHiddenFiles]);
   const iconOptions = useMemo(() => ({
     showIcons: settings.showIcons,
     coloredIcons: settings.coloredIcons,
@@ -1388,6 +1389,8 @@ export function FileBrowser({
           onSortChange={(key, dir) => { setSortKey(key); setSortDir(dir); }}
           viewMode={viewMode}
           onViewModeChange={handleViewModeChange}
+          showHidden={settings.showHiddenFiles}
+          onToggleShowHidden={handleToggleShowHidden}
           showDetails={showDetails}
           onToggleDetails={() => toggleDetails()}
           clipboardCount={clipboard?.names.length ?? 0}

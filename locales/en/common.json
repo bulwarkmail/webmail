@@ -6507,6 +6507,7 @@
     "paste_count": "{count, plural, one {Paste 1 item} other {Paste # items}}",
     "sort_by": "Sort by",
     "view_mode": "Layout",
+    "show_hidden_files": "Show hidden files",
     "clear_search": "Clear search",
     "no_results_for": "Nothing in this folder matches \"{query}\"",
     "download_count": "{count, plural, one {Download 1 file} other {Download # files}}",

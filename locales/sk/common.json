@@ -6504,6 +6504,7 @@
     "paste_count": "{count, plural, one {Vložiť 1 položku} few {Vložiť # položky} many {Vložiť # položky} other {Vložiť # položiek}}",
     "sort_by": "Zoradiť podľa",
     "view_mode": "Zobrazenie",
+    "show_hidden_files": "Zobrazovať skryté súbory",
     "clear_search": "Vymazať hľadanie",
     "no_results_for": "V tomto priečinku nič nezodpovedá výrazu „{query}“",
     "download_count": "{count, plural, one {Stiahnuť 1 súbor} few {Stiahnuť # súbory} many {Stiahnuť # súboru} other {Stiahnuť # súborov}}",

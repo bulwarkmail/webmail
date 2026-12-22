@@ -6180,6 +6180,7 @@
     "paste_count": "{count, plural, one {Wklej 1 element} few {Wklej # elementy} many {Wklej # elementów} other {Wklej # elementu}}",
     "sort_by": "Sortuj według",
     "view_mode": "Układ",
+    "show_hidden_files": "Pokazuj ukryte pliki",
     "clear_search": "Wyczyść wyszukiwanie",
     "no_results_for": "Nic w tym folderze nie pasuje do \"{query}\"",
     "download_count": "{count, plural, one {Pobierz 1 plik} few {Pobierz # pliki} many {Pobierz # plików} other {Pobierz # pliku}}",

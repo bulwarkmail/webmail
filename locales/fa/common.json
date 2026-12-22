@@ -6499,6 +6499,7 @@
     "paste_count": "{count, plural, one {چسباندن ۱ مورد} other {چسباندن # مورد}}",
     "sort_by": "مرتب‌سازی بر اساس",
     "view_mode": "نما",
+    "show_hidden_files": "نمایش فایل‌های مخفی",
     "clear_search": "پاک کردن جستجو",
     "no_results_for": "هیچ موردی در این پوشه با \"{query}\" مطابقت ندارد",
     "download_count": "{count, plural, one {دانلود ۱ فایل} other {دانلود # فایل}}",

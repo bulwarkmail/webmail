@@ -3172,6 +3172,7 @@
     "uploading": "กำลังอัปโหลด...",
     "uploading_count": "กำลังอัปโหลด {current} จาก {total}",
     "view_mode": "มุมมอง",
+    "show_hidden_files": "แสดงไฟล์ที่ซ่อนอยู่",
     "zoom_in": "ซูมเข้า",
     "zoom_out": "ซูมออก",
     "zoom_reset": "พอดีหน้าจอ"

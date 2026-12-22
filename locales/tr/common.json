@@ -6506,6 +6506,7 @@
     "paste_count": "{count, plural, one {1 ögeyi yapıştır} other {# ögeyi yapıştır}}",
     "sort_by": "Sırala",
     "view_mode": "Görünüm",
+    "show_hidden_files": "Gizli Dosyaları Göster",
     "clear_search": "Aramayı temizle",
     "no_results_for": "Bu klasörde \"{query}\" ile eşleşen bir şey yok",
     "download_count": "{count, plural, one {1 dosyayı indir} other {# dosyayı indir}}",

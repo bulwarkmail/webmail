@@ -6183,6 +6183,7 @@
     "paste_count": "{count, plural, one {Colar 1 item} other {Colar # itens}}",
     "sort_by": "Ordenar por",
     "view_mode": "Layout",
+    "show_hidden_files": "Mostrar arquivos ocultos",
     "clear_search": "Limpar pesquisa",
     "no_results_for": "Nada nesta pasta corresponde a \"{query}\"",
     "download_count": "{count, plural, one {Fazer o download de 1 arquivo} other {Fazer o download de # arquivos}}",

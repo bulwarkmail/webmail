@@ -6181,6 +6181,7 @@
     "paste_count": "{count, plural, one {1 Element einfügen} other {# Elemente einfügen}}",
     "sort_by": "Sortieren nach",
     "view_mode": "Ansicht",
+    "show_hidden_files": "Versteckte Dateien anzeigen",
     "clear_search": "Suche löschen",
     "no_results_for": "Nichts in diesem Ordner entspricht „{query}“",
     "download_count": "{count, plural, one {1 Datei herunterladen} other {# Dateien herunterladen}}",

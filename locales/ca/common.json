@@ -6505,6 +6505,7 @@
     "paste_count": "{count, plural, one {Enganxa 1 element} other {Enganxa # elements}}",
     "sort_by": "Ordena per",
     "view_mode": "Visualització",
+    "show_hidden_files": "Mostra els fitxers ocults",
     "clear_search": "Esborra la cerca",
     "no_results_for": "No hi ha res en aquesta carpeta que coincideixi amb «{query}»",
     "download_count": "{count, plural, one {Baixa 1 fitxer} other {Baixa # fitxers}}",

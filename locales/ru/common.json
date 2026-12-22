@@ -6183,6 +6183,7 @@
     "paste_count": "{count, plural, one {Вставить # элемент} few {Вставить # элемента} many {Вставить # элементов} other {Вставить # элемента}}",
     "sort_by": "Сортировка",
     "view_mode": "Вид",
+    "show_hidden_files": "Показывать скрытые файлы",
     "clear_search": "Очистить поиск",
     "no_results_for": "В этой папке ничего не найдено по запросу «{query}»",
     "download_count": "{count, plural, one {Скачать # файл} few {Скачать # файла} many {Скачать # файлов} other {Скачать # файла}}",
