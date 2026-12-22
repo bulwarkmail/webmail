@@ -14,7 +14,7 @@ interface MoveButtonsProps {
   name: string;
   onMove: (from: number, to: number) => void;
   disabled?: boolean;
-  /** Also Move to top / Move to bottom, for lists too long to step through. */
+  /** Also Move to top / Move to bottom, for lists too long to step through. Not on a phone, where four buttons leave no room for the row. */
   toEnds?: boolean;
   className?: string;
 }
@@ -51,6 +51,7 @@ export function MoveButtons({ index, count, name, onMove, disabled = false, toEn
           label={tSettings("move_item_top", { name })}
           disabled={disabled || atTop}
           onClick={(e) => { e.stopPropagation(); onMove(index, 0); }}
+          className="max-sm:hidden"
           data-testid="move-top"
         >
           <ArrowUpToLine className="w-3.5 h-3.5" />
@@ -80,6 +81,7 @@ export function MoveButtons({ index, count, name, onMove, disabled = false, toEn
           label={tSettings("move_item_bottom", { name })}
           disabled={disabled || atBottom}
           onClick={(e) => { e.stopPropagation(); onMove(index, count - 1); }}
+          className="max-sm:hidden"
           data-testid="move-bottom"
         >
           <ArrowDownToLine className="w-3.5 h-3.5" />
