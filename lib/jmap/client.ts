@@ -234,7 +234,7 @@ type TransportMethods = {
   [K in keyof Calls as Calls[K] extends (...args: never[]) => unknown ? K : never]:
     Calls[K] extends (transport: never, ...args: infer A) => infer T ? (...args: A) => T : never;
 };
-type LazyDomainMethods = AsyncDomainMethods<LazyDomainInstances[keyof LazyDomainInstances], 'setShareWith'>;
+type LazyDomainMethods = AsyncDomainMethods<LazyDomainInstances[keyof LazyDomainInstances], 'setShareWith' | 'fileImmediateSend'>;
 
 // The static block installs the methods described by the interface on this
 // exact prototype. client-contract.test.ts checks every method at runtime.
@@ -305,6 +305,8 @@ export class JMAPClient extends JmapCore {
       setShareWith: (method, accountId, id, principalId, rights, using, failure) =>
         this.lazyDomain('shares').then((shares) => shares.setShareWith(method, accountId, id, principalId, rights, using, failure)),
       hideFolders: (accountId, ids) => this.domains.mailboxes.hiddenFolders.add(accountId, ids),
+      fileImmediateSend: (submissionId, emailId, accountId, submissionAccountId) =>
+        this.lazyDomain('submission').then((steps) => steps.fileImmediateSend(submissionId, emailId, accountId, submissionAccountId)),
     };
   }
 

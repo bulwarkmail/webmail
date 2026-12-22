@@ -77,7 +77,8 @@ describe('sending an iMIP message', () => {
       },
     } as unknown as CalendarEvent;
     await client.sendImipInvitation(event).catch(() => {});
-    const sends = request.mock.calls.filter(([calls]) => (calls as Array<[string]>).some(([method]) => method === 'EmailSubmission/set'));
+    const sends = request.mock.calls.filter(([calls]) => (calls as Array<[string, { create?: unknown }]>)
+      .some(([method, args]) => method === 'EmailSubmission/set' && args.create));
     expect(sends).toHaveLength(1);
     expect(sends[0][2]).toEqual(expect.objectContaining({ networkOnly: true }));
   });
