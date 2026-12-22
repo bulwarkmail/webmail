@@ -6,9 +6,11 @@ import {
   checklistToActions,
   checklistProblem,
   emptyChecklist,
+  foldStopAction,
   forwardAddresses,
   parseSize,
   formatSize,
+  unfoldStopAction,
 } from '../rule-editor-model';
 
 describe('rule editor checklist', () => {
@@ -110,5 +112,25 @@ describe('rule editor checklist', () => {
     expect(parseSize('1500')).toEqual({ amount: '1500', unit: '' });
     expect(formatSize('10', 'M')).toBe('10M');
     expect(formatSize('', 'K')).toBe('');
+  });
+});
+
+describe('a rule saved with a stop action', () => {
+  it('opens a stop with nothing before it as a stop-only rule, not as Keep', () => {
+    expect(foldStopAction([{ type: 'stop' }], false)).toEqual({ actions: [], stopProcessing: true, stopOnly: true });
+  });
+
+  it('opens a stop after other actions as those actions, which then stop', () => {
+    expect(foldStopAction([{ type: 'star' }, { type: 'stop' }, { type: 'mark_read' }], false))
+      .toEqual({ actions: [{ type: 'star' }], stopProcessing: true, stopOnly: false });
+    expect(foldStopAction([{ type: 'star' }], true)).toEqual({ actions: [{ type: 'star' }], stopProcessing: true, stopOnly: false });
+  });
+
+  it('needs no other action while it is stop-only, and saves the stop again', () => {
+    expect(checklistProblem(emptyChecklist(), true)).toBeNull();
+    expect(checklistProblem(emptyChecklist(), false)).toBe('none');
+    expect(unfoldStopAction([], true)).toEqual([{ type: 'stop' }]);
+    expect(unfoldStopAction([{ type: 'star' }], true)).toEqual([{ type: 'star' }]);
+    expect(unfoldStopAction([], false)).toEqual([]);
   });
 });
