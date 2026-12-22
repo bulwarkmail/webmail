@@ -176,6 +176,7 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       notificationMutes: state.notificationMutes,
       pushRelayUrl: state.pushRelayUrl,
       protocolOpenMode: state.protocolOpenMode,
+      startApp: state.startApp,
       calendarNotificationsEnabled: state.calendarNotificationsEnabled,
       calendarNotificationSound: state.calendarNotificationSound,
       calendarInvitationParsingEnabled: state.calendarInvitationParsingEnabled,

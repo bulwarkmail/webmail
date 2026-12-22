@@ -2241,6 +2241,15 @@
         "error_teardown": "Les notifications push sont désactivées dans ce navigateur, mais le serveur de messagerie ou le relais n'a pas pu être joint. Des notifications peuvent encore arriver pendant quelques jours. Pour les arrêter plus tôt, activez les paramètres avancés une fois de nouveau en ligne et révoquez cet appareil sous Appareils enregistrés."
       }
     },
+    "start_app": {
+      "title": "Démarrage",
+      "label": "Ouvrir au démarrage",
+      "description": "Affichée à l'ouverture de l'application ou à la connexion. Un lien vers un message ouvre toujours ce message.",
+      "mail": "Messagerie",
+      "calendar": "Calendrier",
+      "contacts": "Contacts",
+      "tasks": "Tâches"
+    },
     "language_region": {
       "title": "Langue, région et heure",
       "description": "Langue, format de date, format d'heure et autres préférences régionales",

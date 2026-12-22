@@ -2240,6 +2240,15 @@
         "error_teardown": "As notificações push estão desativadas neste navegador, mas não foi possível acessar o servidor de e-mail ou o relay. As notificações podem continuar chegando por alguns dias. Para interrompê-las antes, ative as configurações avançadas quando estiver online novamente e revogue este dispositivo em Dispositivos registrados."
       }
     },
+    "start_app": {
+      "title": "Início",
+      "label": "Abrir ao iniciar",
+      "description": "Exibido ao abrir o app ou entrar na conta. Um link para uma mensagem continua abrindo essa mensagem.",
+      "mail": "E-mail",
+      "calendar": "Calendário",
+      "contacts": "Contatos",
+      "tasks": "Tarefas"
+    },
     "language_region": {
       "title": "Idioma, região e hora",
       "description": "Idioma, formato de data, formato de hora e outras preferências regionais",

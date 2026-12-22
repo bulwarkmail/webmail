@@ -2244,6 +2244,15 @@
         "sound_desc": "Predvajaj zvočno opozorilo za opomnike koledarja"
       }
     },
+    "start_app": {
+      "title": "Zagon",
+      "label": "Odpri ob zagonu",
+      "description": "Prikaže se ob odprtju aplikacije ali prijavi. Povezava do sporočila še vedno odpre to sporočilo.",
+      "mail": "Pošta",
+      "calendar": "Koledar",
+      "contacts": "Stiki",
+      "tasks": "Opravila"
+    },
     "language_region": {
       "title": "Jezik, regija in čas",
       "description": "Jezik, oblika datuma, oblika časa in druge regionalne nastavitve",

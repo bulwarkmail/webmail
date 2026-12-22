@@ -2236,6 +2236,15 @@
         "error_teardown": "Push šajā pārlūkā ir izslēgts, bet pasta serveri vai releju nevarēja sasniegt. Paziņojumi vēl dažas dienas var turpināt pienākt. Lai tos apturētu ātrāk, kad atkal būsiet tiešsaistē, ieslēdziet papildu iestatījumus un atsauciet šo ierīci sadaļā Reģistrētās ierīces."
       }
     },
+    "start_app": {
+      "title": "Palaišana",
+      "label": "Atvērt palaišanas laikā",
+      "description": "Tiek rādīta, atverot lietotni vai piesakoties. Saite uz ziņojumu joprojām atver šo ziņojumu.",
+      "mail": "Pasts",
+      "calendar": "Kalendārs",
+      "contacts": "Kontakti",
+      "tasks": "Uzdevumi"
+    },
     "language_region": {
       "title": "Valoda, reģions un laiks",
       "description": "Valoda, datuma formāts, laika formāts un citas reģionālās preferences",

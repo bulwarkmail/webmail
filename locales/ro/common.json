@@ -2240,6 +2240,15 @@
         "sound_desc": "Redă o alertă audio pentru mementourile din calendar"
       }
     },
+    "start_app": {
+      "title": "Pornire",
+      "label": "Deschide la pornire",
+      "description": "Se afișează când deschizi aplicația sau te conectezi. Un link către un mesaj deschide în continuare acel mesaj.",
+      "mail": "E-mail",
+      "calendar": "Calendar",
+      "contacts": "Contacte",
+      "tasks": "Sarcini"
+    },
     "language_region": {
       "title": "Limba, regiunea și ora",
       "description": "Limba, formatul datei, formatul orei și alte preferințe regionale",

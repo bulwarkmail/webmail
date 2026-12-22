@@ -2237,6 +2237,15 @@
         "error_teardown": "Push staat uit in deze browser, maar de mailserver of de relay was niet bereikbaar. Er kunnen nog een paar dagen meldingen binnenkomen. Wilt u ze eerder stoppen, zet dan de geavanceerde instellingen aan zodra u weer online bent en trek dit apparaat in onder Geregistreerde apparaten."
       }
     },
+    "start_app": {
+      "title": "Opstarten",
+      "label": "Openen bij opstarten",
+      "description": "Wordt getoond wanneer je de app opent of inlogt. Een link naar een bericht opent nog steeds dat bericht.",
+      "mail": "E-mail",
+      "calendar": "Agenda",
+      "contacts": "Contacten",
+      "tasks": "Taken"
+    },
     "language_region": {
       "title": "Taal, Regio & Tijd",
       "description": "Taal, datumnotatie, tijdnotatie en andere regionale voorkeuren",

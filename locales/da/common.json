@@ -2237,6 +2237,15 @@
         "sound_desc": "Afspil en lyd for kalenderpåmindelser"
       }
     },
+    "start_app": {
+      "title": "Start",
+      "label": "Åbn ved start",
+      "description": "Vises, når du åbner appen eller logger ind. Et link til en besked åbner stadig beskeden.",
+      "mail": "Mail",
+      "calendar": "Kalender",
+      "contacts": "Kontakter",
+      "tasks": "Opgaver"
+    },
     "language_region": {
       "title": "Sprog, region & tid",
       "description": "Sprog, datoformat, tidsformat og andre regionale indstillinger",

@@ -2242,6 +2242,15 @@
         "sound_desc": "Play an audio alert for calendar reminders"
       }
     },
+    "start_app": {
+      "title": "Start",
+      "label": "Open at start",
+      "description": "Shown when you open the app or sign in. A link to a message still opens that message.",
+      "mail": "Mail",
+      "calendar": "Calendar",
+      "contacts": "Contacts",
+      "tasks": "Tasks"
+    },
     "language_region": {
       "title": "Language, region & time",
       "description": "Language, date format, time format, and other regional preferences",

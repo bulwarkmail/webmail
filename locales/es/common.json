@@ -2243,6 +2243,15 @@
         "error_teardown": "Las notificaciones push están desactivadas en este navegador, pero no se pudo acceder al servidor de correo o al relé. Es posible que sigan llegando notificaciones durante unos días. Para detenerlas antes, activa los ajustes avanzados cuando vuelvas a tener conexión y revoca este dispositivo en Dispositivos registrados."
       }
     },
+    "start_app": {
+      "title": "Inicio",
+      "label": "Abrir al iniciar",
+      "description": "Se muestra al abrir la aplicación o al iniciar sesión. Un enlace a un mensaje sigue abriendo ese mensaje.",
+      "mail": "Correo",
+      "calendar": "Calendario",
+      "contacts": "Contactos",
+      "tasks": "Tareas"
+    },
     "language_region": {
       "title": "Idioma, Región y Hora",
       "description": "Idioma, formato de fecha, formato de hora y otras preferencias regionales",

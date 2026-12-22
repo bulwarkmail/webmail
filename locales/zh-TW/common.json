@@ -2239,6 +2239,15 @@
         "sound_desc": "播放行事曆提醒的音訊提醒"
       }
     },
+    "start_app": {
+      "title": "啟動",
+      "label": "啟動時開啟",
+      "description": "開啟應用程式或登入時顯示。指向郵件的連結仍會開啟該郵件。",
+      "mail": "郵件",
+      "calendar": "行事曆",
+      "contacts": "聯絡人",
+      "tasks": "任務"
+    },
     "language_region": {
       "title": "語言、地區與時間",
       "description": "語言、日期格式、時間格式以及其他區域設定",

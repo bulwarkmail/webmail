@@ -117,6 +117,9 @@ export function undoSendOptions(current: SendDelaySeconds): SendDelaySeconds[] {
   return SEND_DELAY_SECONDS.filter((seconds) => seconds !== 60 || current === 60);
 }
 export type ProtocolOpenMode = 'active-session' | 'new-tab';
+/** The apps Settings > General > Open at start offers (#2164). */
+export const START_APPS = ['mail', 'calendar', 'contacts', 'tasks'] as const;
+export type StartApp = typeof START_APPS[number];
 
 /**
  * Settings that must never round-trip through the cross-device sync API.
@@ -392,6 +395,9 @@ export interface SettingsState extends AccessibilitySettings {
 
   // Protocol Handlers
   protocolOpenMode: ProtocolOpenMode;
+
+  /** Settings > General > Open at start; Mail when the chosen app is not shown. */
+  startApp: StartApp;
 
   // Calendar Notifications
   calendarNotificationsEnabled: boolean;
@@ -802,6 +808,8 @@ export const DEFAULT_SETTINGS = {
 
   // Protocol Handlers
   protocolOpenMode: 'new-tab' as ProtocolOpenMode,
+
+  startApp: 'mail' as StartApp,
 
   // Calendar Notifications
   calendarNotificationsEnabled: true,

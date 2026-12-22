@@ -147,7 +147,7 @@ export const SHARED_SETTINGS = [
   'colorfulSidebarIcons', 'showFolderTotalCount', 'hideUnsubscribedFolders', 'hideUnsubscribedCalendars', 'hideAccountSwitcher', 'sidebarAccountSwitcher', 'showRailAccountList',
   'unifiedCrossAccount', 'includeGroupInUnified', 'enableCrossUnreadView', 'enableCrossStarredView', 'enableCrossAllView',
   'tintListRowsByAccount', 'showAccountDot', 'showSharedMailAccounts', 'compactSharedMailboxes', 'showAdvancedSettings',
-  'dateLocale', 'protocolOpenMode', 'showOnboardingOnNewDevices',
+  'dateLocale', 'protocolOpenMode', 'startApp', 'showOnboardingOnNewDevices',
   'mvInboxType', 'mvUnreadSectionSize', 'messageListOrderScope', 'tintListRowsByTag', 'senderFavicons', 'showAvatarsInJunk',
   'hoverActions', 'hoverActionsMode', 'hoverActionsCorner', 'swipeRightAction', 'swipeLeftAction',
   'searchDefaultScope', 'clearSearchOnFolderChange',

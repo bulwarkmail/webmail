@@ -2238,6 +2238,15 @@
         "sound_desc": "Spel av eit lydsignal for kalenderpåminningar"
       }
     },
+    "start_app": {
+      "title": "Oppstart",
+      "label": "Opna ved oppstart",
+      "description": "Blir vist når du opnar appen eller loggar på. Ei lenkje til ei melding opnar framleis den meldinga.",
+      "mail": "E-post",
+      "calendar": "Kalender",
+      "contacts": "Kontaktar",
+      "tasks": "Oppgåver"
+    },
     "language_region": {
       "title": "Språk, region og tid",
       "description": "Språk, datoformat, tidsformat og andre regionale val",
