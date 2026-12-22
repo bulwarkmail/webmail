@@ -2,6 +2,7 @@ import type { FilterCondition, FilterRule } from '@/lib/jmap/sieve-types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { EmailAddress, Mailbox } from '@/lib/jmap/types';
 import { isPeriodBoundary } from '@/lib/sieve/period';
+import { isSpamBypassedStatus } from './quick-rules';
 import { retroProperties, ruleMatches, toRetroMessage } from './retroactive';
 import { sizeInBytes } from './rule-editor-model';
 
@@ -17,6 +18,8 @@ export interface RulePreview {
   total: number;
   complete: boolean;
   inFolder?: number;
+  /** The spam filter flagged some of them and the server kept them out of Spam all the same (isSpamBypassedStatus). */
+  spamBypassed?: boolean;
 }
 
 export interface RulePreviewTarget {
@@ -24,6 +27,9 @@ export interface RulePreviewTarget {
   accountId: string;
   mailboxes: Mailbox[];
 }
+
+/** Raw values in message order: the server's own is the topmost, a relay's may stand below it. */
+const SPAM_STATUS = 'header:X-Spam-Status:all';
 
 export interface MatchOptions {
   folderId?: string;
@@ -221,12 +227,12 @@ function verifies(rule: FilterRule, plan: PreviewPlan, verify: Verify, record: R
 export async function findRuleMatches(
   target: RulePreviewTarget,
   rule: FilterRule,
-  options: MatchOptions & { limit: number },
+  options: MatchOptions & { limit: number; properties?: string[] },
 ): Promise<RuleMatches | null> {
   const plan = previewPlan(rule, target.mailboxes, options.folderId, { includeJunk: options.includeJunk });
   if (!plan) return null;
   const answers = await Promise.all(plan.probes.map((probe) =>
-    target.client.queryEmailFields(probe.filter, plan.properties, target.accountId, options.limit)
+    target.client.queryEmailFields(probe.filter, [...plan.properties, ...(options.properties ?? [])], target.accountId, options.limit)
       .then((records) => ({ probe, records }))));
   const found = new Map<string, Record<string, unknown>>();
   let complete = true;
@@ -247,7 +253,9 @@ function senderLabel(from: unknown): string {
 }
 
 export async function previewRule(target: RulePreviewTarget, rule: FilterRule, options: MatchOptions = {}): Promise<RulePreview | null> {
-  const matches = await findRuleMatches(target, rule, { includeJunk: options.includeJunk, limit: PREVIEW_SCAN });
+  const matches = await findRuleMatches(target, rule, {
+    includeJunk: options.includeJunk, limit: PREVIEW_SCAN, properties: options.includeJunk ? [] : [SPAM_STATUS],
+  });
   if (!matches) return null;
   const folder = options.folderId ? target.mailboxes.find((m) => m.id === options.folderId) : undefined;
   const folderServerId = folder ? folder.originalId || folder.id : options.folderId;
@@ -260,6 +268,7 @@ export async function previewRule(target: RulePreviewTarget, rule: FilterRule, o
     })),
     total: matches.records.length,
     complete: matches.complete,
+    ...(matches.records.some((r) => isSpamBypassedStatus((r[SPAM_STATUS] as unknown[] | undefined)?.[0])) ? { spamBypassed: true } : {}),
     ...(folderServerId
       ? { inFolder: matches.records.filter((r) => (r.mailboxIds as Record<string, boolean> | undefined)?.[folderServerId]).length }
       : {}),

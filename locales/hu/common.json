@@ -3329,6 +3329,7 @@
       "actions": "Műveletek",
       "remove_condition": "Feltétel eltávolítása",
       "include_spam": "A levélszemétnek jelölt üzenetek áthelyezése is",
+      "include_spam_hint": "A levélszemétszűrő megjelölte az egyező üzenetek egy részét. Ha ez nincs bekapcsolva, a szabály kihagyja az ilyen üzeneteket.",
       "attachment_type_placeholder": "pl. pdf, doc, jpg",
       "value_placeholder_multi": "Érték (több érték vesszővel elválasztva)",
       "regex_placeholder": "Reguláris kifejezés, pl. ^Cron|mailman",

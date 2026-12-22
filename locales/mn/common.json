@@ -3332,6 +3332,7 @@
       "actions": "Үйлдэл",
       "remove_condition": "Нөхцөлийг хасах",
       "include_spam": "Спам гэж тэмдэглэсэн захидлыг мөн зөөх",
+      "include_spam_hint": "Спам шүүлтүүр тохирсон захидлуудын заримыг тэмдэглэсэн. Үүнийг асаагаагүй бол дүрэм ийм захидлыг алгасна.",
       "attachment_type_placeholder": "жишээ нь pdf, doc, jpg",
       "value_placeholder_multi": "Утга (олон тоог таслалаар тусгаарласан)",
       "regex_placeholder": "Тогтмол илэрхийлэл, ж.нь ^Cron|mailman",

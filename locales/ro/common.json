@@ -3337,6 +3337,7 @@
       "actions": "Acțiuni",
       "remove_condition": "Elimină condiția",
       "include_spam": "Mută și mesajele marcate ca spam",
+      "include_spam_hint": "Filtrul de spam a marcat unele dintre mesajele potrivite. Fără această opțiune, regula omite astfel de mesaje.",
       "attachment_type_placeholder": "de ex. pdf, doc, jpg",
       "value_placeholder_multi": "Valoare (mai multe valori separate prin virgule)",
       "regex_placeholder": "Expresie regulată, de ex. ^Cron|mailman",

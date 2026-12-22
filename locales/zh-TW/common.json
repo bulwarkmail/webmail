@@ -3336,6 +3336,7 @@
       "actions": "動作",
       "remove_condition": "移除條件",
       "include_spam": "同時移動被標記為垃圾郵件的郵件",
+      "include_spam_hint": "垃圾郵件篩選器標記了部分符合的郵件。未啟用此選項時，規則會略過這類郵件。",
       "attachment_type_placeholder": "例如：pdf、doc、jpg",
       "value_placeholder_multi": "值（多個用逗號分隔）",
       "regex_placeholder": "正規表示式，例如 ^Cron|mailman",

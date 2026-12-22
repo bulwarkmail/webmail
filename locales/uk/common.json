@@ -3332,6 +3332,7 @@
       "actions": "Дії",
       "remove_condition": "Прибрати умову",
       "include_spam": "Переміщувати також листи, позначені як спам",
+      "include_spam_hint": "Спам-фільтр позначив деякі з відповідних листів. Без цієї опції правило пропускає такі листи.",
       "attachment_type_placeholder": "напр. pdf, doc, jpg",
       "value_placeholder_multi": "Значення (декілька через кому)",
       "regex_placeholder": "Регулярний вираз, напр. ^Cron|mailman",

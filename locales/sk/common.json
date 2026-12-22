@@ -3336,6 +3336,7 @@
       "actions": "Akcie",
       "remove_condition": "Odobrať podmienku",
       "include_spam": "Presúvať aj správy označené ako spam",
+      "include_spam_hint": "Filter spamu označil niektoré zo zodpovedajúcich správ. Bez tejto voľby pravidlo takéto správy preskočí.",
       "attachment_type_placeholder": "napr. pdf, doc, jpg",
       "value_placeholder_multi": "Hodnota (viac oddelených čiarkami)",
       "regex_placeholder": "Regulárny výraz, napr. ^Cron|mailman",

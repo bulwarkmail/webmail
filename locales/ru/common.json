@@ -3333,6 +3333,7 @@
       "actions": "Действия",
       "remove_condition": "Убрать условие",
       "include_spam": "Перемещать также письма, помеченные как спам",
+      "include_spam_hint": "Спам-фильтр пометил некоторые из подходящих писем. Без этой опции правило пропускает такие письма.",
       "attachment_type_placeholder": "напр. pdf, doc, jpg",
       "value_placeholder_multi": "Значение (несколько через запятую)",
       "regex_placeholder": "Регулярное выражение, например ^Cron|mailman",

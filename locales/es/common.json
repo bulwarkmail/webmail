@@ -3336,6 +3336,7 @@
       "actions": "Acciones",
       "remove_condition": "Quitar condición",
       "include_spam": "Mover también los mensajes marcados como spam",
+      "include_spam_hint": "El filtro de spam marcó algunos de los mensajes coincidentes. La regla omite esos mensajes si esta opción no está activada.",
       "attachment_type_placeholder": "p. ej. pdf, doc, jpg",
       "value_placeholder_multi": "Valor (varios separados por comas)",
       "regex_placeholder": "Expresión regular, p. ej. ^Cron|mailman",

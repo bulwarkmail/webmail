@@ -62,6 +62,14 @@ describe('rule preview', () => {
     expect(preview!.items.map((i) => i.id)).toEqual(['m2']);
   });
 
+  it('says when the server kept a flagged match out of Spam, by its own X-Spam-Status, not a relay\'s (#2076)', async () => {
+    const byStatus = (...lines: string[]) => server(() => [message('m1', 'a@b.example', 'x', { 'header:X-Spam-Status:all': lines })]);
+    const from = rule({ conditions: [{ field: 'from', comparator: 'address_is', value: 'a@b.example' }] });
+    const kept = byStatus(' No, reason=card-exists', ' No, score=-0.1');
+    expect((await previewRule(kept.target, from))!.spamBypassed).toBe(true);
+    expect((await previewRule(byStatus(' No', ' No, reason=card-exists').target, from))!.spamBypassed).toBeUndefined();
+  });
+
   it('finds an exact sender with part of a subject word, which the word search alone would miss', async () => {
     const hit = message('m1', 'a@b.example', 'northbank statement');
     const { target } = server((filter) => (mentions(filter, 'subject') ? [] : [hit]));

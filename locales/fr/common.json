@@ -3334,6 +3334,7 @@
       "actions": "Actions",
       "remove_condition": "Retirer la condition",
       "include_spam": "Déplacer aussi les messages marqués comme spam",
+      "include_spam_hint": "Le filtre antispam a signalé certains des messages correspondants. Sans cette option, la règle ignore ces messages.",
       "attachment_type_placeholder": "p. ex. pdf, doc, jpg",
       "value_placeholder_multi": "Valeur (plusieurs séparées par des virgules)",
       "regex_placeholder": "Expression régulière, p. ex. ^Cron|mailman",

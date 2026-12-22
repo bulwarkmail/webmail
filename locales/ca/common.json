@@ -3337,6 +3337,7 @@
       "actions": "Accions",
       "remove_condition": "Treu la condició",
       "include_spam": "Mou també els missatges marcats com a correu brossa",
+      "include_spam_hint": "El filtre de correu brossa ha marcat alguns dels missatges coincidents. La regla omet aquests missatges si aquesta opció no està activada.",
       "attachment_type_placeholder": "p. ex. pdf, doc, jpg",
       "value_placeholder_multi": "Valor (múltiples separats per comes)",
       "regex_placeholder": "Expressió regular, p. ex. ^Cron|mailman",

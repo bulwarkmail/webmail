@@ -3330,6 +3330,7 @@
       "actions": "アクション",
       "remove_condition": "条件を削除",
       "include_spam": "迷惑メールと判定されたメッセージも移動する",
+      "include_spam_hint": "一致するメッセージの一部は迷惑メールフィルターで迷惑メールと判定されました。このオプションがオフの場合、ルールはこのようなメッセージをスキップします。",
       "attachment_type_placeholder": "例: pdf, doc, jpg",
       "value_placeholder_multi": "値（カンマで複数指定可）",
       "regex_placeholder": "正規表現（例: ^Cron|mailman）",

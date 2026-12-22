@@ -3329,6 +3329,7 @@
       "actions": "操作",
       "remove_condition": "移除条件",
       "include_spam": "同时移动被标记为垃圾邮件的邮件",
+      "include_spam_hint": "垃圾邮件过滤器标记了部分匹配的邮件。未启用此选项时，规则会跳过这类邮件。",
       "attachment_type_placeholder": "例如：pdf、doc、jpg",
       "value_placeholder_multi": "值（多个用逗号分隔）",
       "regex_placeholder": "正则表达式，例如 ^Cron|mailman",

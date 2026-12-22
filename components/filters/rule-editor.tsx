@@ -624,6 +624,9 @@ export function RuleEditor({
                 {t("include_spam")}
               </label>
             )}
+            {(key === "move" || !checklist.move.on) && !includeSpam && previewCurrent?.spamBypassed && (
+              <p className="mt-1.5 text-xs text-amber-600 dark:text-amber-400">{t("include_spam_hint")}</p>
+            )}
           </>
         );
       case "forward":

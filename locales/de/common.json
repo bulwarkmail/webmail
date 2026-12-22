@@ -3331,6 +3331,7 @@
       "actions": "Aktionen",
       "remove_condition": "Bedingung entfernen",
       "include_spam": "Auch als Spam markierte Nachrichten verschieben",
+      "include_spam_hint": "Der Spamfilter hat einige der passenden Nachrichten als Spam eingestuft. Ohne diese Option überspringt die Regel solche Nachrichten.",
       "attachment_type_placeholder": "z.B. pdf, doc, jpg",
       "value_placeholder_multi": "Wert (mehrere mit Komma trennen)",
       "regex_placeholder": "Regulärer Ausdruck, z. B. ^Cron|mailman",

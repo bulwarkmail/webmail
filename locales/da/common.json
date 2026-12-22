@@ -3330,6 +3330,7 @@
       "actions": "Handlinger",
       "remove_condition": "Fjern betingelse",
       "include_spam": "Flyt også beskeder, der er markeret som spam",
+      "include_spam_hint": "Spamfilteret har markeret nogle af de matchende beskeder. Reglen springer sådanne beskeder over, medmindre dette er slået til.",
       "attachment_type_placeholder": "f.eks. pdf, doc, jpg",
       "value_placeholder_multi": "Værdi (flere adskilt med komma)",
       "regex_placeholder": "Regulært udtryk, f.eks. ^Cron|mailman",

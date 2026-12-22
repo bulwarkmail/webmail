@@ -3339,6 +3339,7 @@
       "actions": "Thao tác",
       "remove_condition": "Xóa điều kiện",
       "include_spam": "Đồng thời di chuyển các thư bị đánh dấu là thư rác",
+      "include_spam_hint": "Bộ lọc thư rác đã đánh dấu một số thư khớp. Quy tắc sẽ bỏ qua những thư này nếu tùy chọn này không được bật.",
       "attachment_type_placeholder": "Ví dụ: pdf, doc, jpg",
       "value_placeholder_multi": "Giá trị (phân tách nhiều giá trị bằng dấu phẩy)",
       "regex_placeholder": "Biểu thức chính quy, ví dụ ^Cron|mailman",
