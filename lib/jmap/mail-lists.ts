@@ -595,9 +595,9 @@ export class MailListSteps {
     delete email.spamStatus;
     delete email.spamLLM;
 
-    // Only spam/AI headers written by the receiving server above its own
-    // Received header give a verdict (#2144): any header below Received, from
-    // an untrusted server, or in an imported message or file gives none.
+    // Only spam/AI headers the receiving server wrote give a verdict (#2144,
+    // see spamHeaderOnReceipt): the sender's own, those of an untrusted
+    // server, or those in an imported message or file give none.
     if (orderedHeaders && !isImportedMessage(email) && !fromFile) {
       for (const headerName of ['X-Spam-Score', 'X-Spam-Status', 'X-Spam-Result', 'X-Rspamd-Score']) {
         const value = spamHeaderOnReceipt(orderedHeaders, headerName);
