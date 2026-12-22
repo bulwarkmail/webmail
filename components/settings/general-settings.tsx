@@ -5,6 +5,7 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { START_APPS, type StartApp } from '@/stores/settings-state';
 import { useBuiltInAppsShown } from '@/hooks/use-built-in-apps-shown';
+import { useProInterfaceActive } from '@/components/pro/pro-interface-redirect';
 import { SettingsSection, SettingItem, Select, ToggleSwitch } from './settings-section';
 import { LanguageSettings } from './language-settings';
 import { ProtocolHandlerSettings } from './protocol-handler-settings';
@@ -28,6 +29,8 @@ export function GeneralSettings({ supportsCalendar }: { supportsCalendar: boolea
   const tStart = useTranslations('settings.start_app');
   const { showOnboardingOnNewDevices, startApp, updateSetting } = useSettingsStore();
   const appsShown = useBuiltInAppsShown();
+  // The Pro interface opens its own tabs at start.
+  const proActive = useProInterfaceActive();
   const { isSettingLocked, isSettingHidden } = usePolicyStore();
   const { startTour, resetTourCompletion } = useTour();
 
@@ -35,8 +38,9 @@ export function GeneralSettings({ supportsCalendar }: { supportsCalendar: boolea
     <div className="space-y-8">
       <LanguageSettings />
 
+      {!proActive && !isSettingHidden('startApp') && (
       <SettingsSection id="start-app" title={tStart('title')}>
-        <SettingItem label={tStart('label')} description={tStart('description')}>
+        <SettingItem label={tStart('label')} description={tStart('description')} locked={isSettingLocked('startApp')}>
           <Select
             value={startApp}
             onChange={(value) => updateSetting('startApp', value as StartApp)}
@@ -46,6 +50,7 @@ export function GeneralSettings({ supportsCalendar }: { supportsCalendar: boolea
           />
         </SettingItem>
       </SettingsSection>
+      )}
 
       {!IS_LITE && <ProtocolHandlerSettings supportsCalendar={supportsCalendar} />}
 
