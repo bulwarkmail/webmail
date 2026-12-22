@@ -20,7 +20,7 @@ function renderHeader(props: Partial<React.ComponentProps<typeof FilesHeader>> =
     <FilesHeader
       crumbs={crumbs} onNavigateCrumb={noop} onDropOnCrumb={noop}
       searchQuery="" onSearchChange={noop} searchInputRef={{ current: null }} sortKey="name" sortDir="asc"
-      onSortChange={noop} viewMode="list" onViewModeChange={noop} showDetails={false} onToggleDetails={noop}
+      onSortChange={noop} viewMode="list" onViewModeChange={noop} showHidden={false} onToggleShowHidden={noop} showDetails={false} onToggleDetails={noop}
       clipboardCount={0} onPaste={noop} onRefresh={noop} isLoading={false} compact={false}
       selection={null}
       {...props}
@@ -29,6 +29,26 @@ function renderHeader(props: Partial<React.ComponentProps<typeof FilesHeader>> =
 }
 
 describe('Files header', () => {
+  it('has an eye toggle for hidden files that says whether they are shown', () => {
+    const onToggleShowHidden = vi.fn();
+    const { rerender } = renderHeader({ showHidden: false, onToggleShowHidden });
+    const eye = screen.getByRole('button', { name: 'show_hidden_files' });
+    expect(eye.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(eye);
+    expect(onToggleShowHidden).toHaveBeenCalledTimes(1);
+    const noop = vi.fn();
+    rerender(
+      <FilesHeader
+        crumbs={crumbs} onNavigateCrumb={noop} onDropOnCrumb={noop}
+        searchQuery="" onSearchChange={noop} searchInputRef={{ current: null }} sortKey="name" sortDir="asc"
+        onSortChange={noop} viewMode="list" onViewModeChange={noop} showHidden onToggleShowHidden={onToggleShowHidden}
+        showDetails={false} onToggleDetails={noop} clipboardCount={0} onPaste={noop} onRefresh={noop}
+        isLoading={false} compact={false} selection={null}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'show_hidden_files' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('leads with a labelled Upload, and New opens the rest of what can be made', () => {
     const onUpload = vi.fn();
     const newFolder = vi.fn();

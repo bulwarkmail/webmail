@@ -68,7 +68,7 @@ describe('Files selection (pim-p3-11)', () => {
       <FilesHeader
         crumbs={crumbs} onNavigateCrumb={onNavigateCrumb} onDropOnCrumb={noop} onMenuClick={onMenuClick}
         searchQuery="" onSearchChange={noop} searchInputRef={{ current: null }} sortKey="name" sortDir="asc"
-        onSortChange={noop} viewMode="list" onViewModeChange={noop} showDetails={false} onToggleDetails={noop}
+        onSortChange={noop} viewMode="list" onViewModeChange={noop} showHidden={false} onToggleShowHidden={noop} showDetails={false} onToggleDetails={noop}
         clipboardCount={0} onPaste={noop} onRefresh={noop} isLoading={false} compact={false}
         selection={{ count: 1 }}
       />,
