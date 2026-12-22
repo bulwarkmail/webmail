@@ -10,7 +10,7 @@ import { SCHEDULED_MAILBOX_ID, appPath, buildMailPath } from "@/lib/deep-links";
 import { debug } from "@/lib/debug";
 import { resolveEmailBlobContext, emailLinkSource } from "@/stores/email/routing";
 import { useProInterfaceActive } from "@/components/pro/pro-interface-redirect";
-import { type Email, type ThreadGroup, type Mailbox } from "@/lib/jmap/types";
+import { crossViewForId, UNIFIED_ROLE_BY_ID, type Email, type ThreadGroup, type Mailbox } from "@/lib/jmap/types";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
 import { type ActiveView } from "@/stores/ui-store";
 
@@ -140,6 +140,18 @@ export function useMailHistory({
     } else if (state.mailboxId && state.mailboxId !== ctx.selectedMailbox) {
       setScheduledView(false);
       selectMailbox(state.mailboxId);
+      // selectMailbox clears both virtual scopes. Resolve the saved one
+      // before fetching or the aggregate loader keeps the previous list.
+      const crossView = crossViewForId(state.mailboxId) ?? null;
+      const unifiedRole = Object.hasOwn(UNIFIED_ROLE_BY_ID, state.mailboxId)
+        ? UNIFIED_ROLE_BY_ID[state.mailboxId] : null;
+      if (crossView || unifiedRole) {
+        useEmailStore.setState({
+          isUnifiedView: true, crossView, unifiedRole,
+          emails: [], totalEmails: 0, hasMoreEmails: false,
+        });
+        restoredEmails = [];
+      }
       if (ctx.client) {
         const before = shownNow();
         try {
@@ -148,6 +160,7 @@ export function useMailHistory({
           debug.error('Failed to fetch emails on history restore:', error);
         }
         if (!stillWanted(before)) return;
+        if (crossView || unifiedRole) restoredEmails = useEmailStore.getState().emails;
       }
     }
 
@@ -171,7 +184,7 @@ export function useMailHistory({
         const found = restoredEmails.find(e => (entryKey !== null ? emailKeyFor(e) === entryKey : e.id === state.emailId));
         if (found) {
           selectEmail(found);
-        } else if (ctx.client && (entryKey === null || entryKey === state.emailId)) {
+        } else if (ctx.client && !useEmailStore.getState().isUnifiedView && (entryKey === null || entryKey === state.emailId)) {
           // Email isn't in the current list (e.g. mailbox just changed).
           // Fetch it directly, where the list is read: through the login
           // browsed, in the account of the folder restored above. A row of
