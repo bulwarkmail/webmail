@@ -17,11 +17,12 @@ const getUnifiedIcon = (role: UnifiedMailboxRole) => standardRoleIcon(role) ?? F
 const ALL_ACCOUNTS_ORDER: UnifiedMailboxRole[] = ['inbox', 'drafts', 'sent', 'archive', 'junk', 'trash'];
 
 /**
- * The unified mailbox at the top of the folder list: each role across the
- * accounts it spans, then the cross-account views (all unread, all starred,
- * all mail) the user turned on. While logins are still coming back the header
- * counts them. The default layout's "All accounts" shows the same rows `plain`,
- * in place of the account's folders: in folder order, with the plain folder names.
+ * The unified mailbox at the top of the folder list: the views across the
+ * accounts the user turned on (all unread, all starred, custom views, all
+ * mail), then each role across the accounts it spans. While logins are still
+ * coming back the header counts them. The default layout's "All accounts"
+ * shows the same rows `plain`, in place of the account's folders: in folder
+ * order, with the plain folder names.
  */
 export function SidebarUnifiedSection({
   testId, plain = false, label, expanded, onToggle, isCollapsed, first, progress, counts, selectedMailbox, selectedKeyword, colorful,
@@ -79,29 +80,6 @@ export function SidebarUnifiedSection({
       />
       {((expanded && !isCollapsed) || isCollapsed) && (
         <>
-          {rows.map((count) => {
-            const unifiedId = UNIFIED_MAILBOX_IDS[count.role];
-            const Icon = getUnifiedIcon(count.role);
-            const isSelected = !selectedKeyword && selectedMailbox === unifiedId;
-            return (
-              <SidebarRow
-                key={unifiedId}
-                icon={<Icon className={getIconClass(isSelected, false, colorful, count.role)} />}
-                label={plain ? t(`mailboxes.${count.role === 'junk' ? 'spam' : count.role}`) : t(`unified_${count.role}`)}
-                testRole={count.role}
-                testName={`unified-${count.role}`}
-                testMailboxId={unifiedId}
-                depth={0}
-                isSelected={isSelected}
-                unread={count.unreadEmails}
-                total={count.totalEmails}
-                countMode={commonFolderCountMode(folderCountModes, unifiedRoleMailboxIds(unifiedScope, count.role))}
-                onClick={() => onMailboxSelect?.(unifiedId)}
-                onContextMenu={(e) => onUnifiedContextMenu(e, count)}
-                isCollapsed={isCollapsed}
-              />
-            );
-          })}
           {[
             { show: showCrossUnread, id: CROSS_VIEW_IDS.unread, Icon: Mail, label: t('unified_all_unread'), unread: crossUnreadCount },
             { show: showCrossStarred, id: CROSS_VIEW_IDS.starred, Icon: Star, label: t('unified_all_starred'), unread: undefined as number | undefined },
@@ -121,6 +99,29 @@ export function SidebarUnifiedSection({
                 isSelected={isSelected}
                 unread={unread}
                 onClick={() => onMailboxSelect?.(id)}
+                isCollapsed={isCollapsed}
+              />
+            );
+          })}
+          {rows.map((count) => {
+            const unifiedId = UNIFIED_MAILBOX_IDS[count.role];
+            const Icon = getUnifiedIcon(count.role);
+            const isSelected = !selectedKeyword && selectedMailbox === unifiedId;
+            return (
+              <SidebarRow
+                key={unifiedId}
+                icon={<Icon className={getIconClass(isSelected, false, colorful, count.role)} />}
+                label={plain ? t(`mailboxes.${count.role === 'junk' ? 'spam' : count.role}`) : t(`unified_${count.role}`)}
+                testRole={count.role}
+                testName={`unified-${count.role}`}
+                testMailboxId={unifiedId}
+                depth={0}
+                isSelected={isSelected}
+                unread={count.unreadEmails}
+                total={count.totalEmails}
+                countMode={commonFolderCountMode(folderCountModes, unifiedRoleMailboxIds(unifiedScope, count.role))}
+                onClick={() => onMailboxSelect?.(unifiedId)}
+                onContextMenu={(e) => onUnifiedContextMenu(e, count)}
                 isCollapsed={isCollapsed}
               />
             );
