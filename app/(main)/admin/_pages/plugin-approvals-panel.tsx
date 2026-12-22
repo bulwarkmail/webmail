@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { AlertTriangle, Check, Code, Loader2, X } from '@/components/icons';
 import { apiFetch } from '@/lib/browser-navigation';
 import { HIGH_RISK_PERMISSIONS } from '@/lib/plugin-sandbox/permission-text';
@@ -9,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { useAdminShell } from '@/components/admin/shell-context';
 import { Badge, type BadgeTone } from '@/components/admin/badge';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 interface ApprovalEntry {
   pluginId: string;
@@ -48,8 +50,13 @@ const STATUS_TONE: Record<ApprovalEntry['status'], BadgeTone> = {
  * only while there is something to decide or to look back on.
  */
 export function PluginApprovalsPanel() {
+  const t = useTranslations('admin.approvals');
+  const tExtension = useTranslations('admin.extension');
+  const tOrg = useTranslations('admin.org');
+  const nav = useAdminNavText();
   const [entries, setEntries] = useState<ApprovalEntry[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // What failed, put in words when shown.
+  const [error, setError] = useState<{ action: 'load' | 'save'; reason: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [source, setSource] = useState<SourceView | null>(null);
   const [showPast, setShowPast] = useState(false);
@@ -64,7 +71,7 @@ export function PluginApprovalsPanel() {
         Number(b.status === 'pending') - Number(a.status === 'pending') || b.requestedAt.localeCompare(a.requestedAt)));
       setError(null);
     } catch (e) {
-      setError(`Could not load approval requests (${(e as Error).message})`);
+      setError({ action: 'load', reason: (e as Error).message });
     }
   }, []);
 
@@ -85,7 +92,7 @@ export function PluginApprovalsPanel() {
       await load();
       refreshBadges?.();
     } catch (e) {
-      setError(`Could not save the decision (${(e as Error).message})`);
+      setError({ action: 'save', reason: (e as Error).message });
     } finally {
       setBusy(null);
     }
@@ -121,11 +128,13 @@ export function PluginApprovalsPanel() {
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-sm font-medium text-foreground">{entry.manifest.name ?? entry.pluginId}</span>
           <span className="text-xs text-muted-foreground">v{entry.manifest.version}</span>
-          <Badge tone={STATUS_TONE[entry.status]}>{entry.status}</Badge>
+          <Badge tone={STATUS_TONE[entry.status]}>{t('status', { status: entry.status })}</Badge>
         </div>
         {entry.manifest.description && <p className="text-xs text-muted-foreground">{entry.manifest.description}</p>}
         <div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-          <code className="font-mono">{entry.pluginId}</code> &middot; by {entry.manifest.author ?? 'unknown'} &middot; requested by {entry.requestedBy} on {new Date(entry.requestedAt).toLocaleString()}
+          <code className="font-mono">{entry.pluginId}</code>
+          {' '}&middot; {entry.manifest.author != null ? tExtension('by_author', { author: entry.manifest.author }) : tExtension('by_unknown')}
+          {' '}&middot; {t('requested', { user: entry.requestedBy, date: new Date(entry.requestedAt).toLocaleString() })}
         </div>
         {perms.length > 0 && (
           <div className="flex flex-wrap gap-1">
@@ -135,25 +144,25 @@ export function PluginApprovalsPanel() {
           </div>
         )}
         {sendsTo.length > 0 && (
-          <div className="break-all text-xs text-muted-foreground">Can send data to: {sendsTo.join(', ')}</div>
+          <div className="break-all text-xs text-muted-foreground">{t('sends_to', { list: sendsTo.join(', ') })}</div>
         )}
         <div className="flex flex-wrap gap-2 pt-1">
           <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => viewSource(entry)}>
-            <Code className="h-3.5 w-3.5" /> View code
+            <Code className="h-3.5 w-3.5" /> {t('view_code')}
           </Button>
           {entry.status !== 'approved' && (
             <Button type="button" size="sm" className="h-8 gap-1.5 text-xs" disabled={busy === key} onClick={() => decide(entry, 'approved')}>
-              <Check className="h-3.5 w-3.5" /> Approve
+              <Check className="h-3.5 w-3.5" /> {t('approve')}
             </Button>
           )}
           {entry.status !== 'denied' && (
             <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 text-xs" disabled={busy === key} onClick={() => decide(entry, 'denied')}>
-              <X className="h-3.5 w-3.5" /> Deny
+              <X className="h-3.5 w-3.5" /> {t('deny')}
             </Button>
           )}
           {entry.status !== 'pending' && (
             <Button type="button" variant="ghost" size="sm" className="h-8 text-xs text-muted-foreground hover:text-destructive" disabled={busy === key} onClick={() => decide(entry, 'revoke')}>
-              Forget decision
+              {t('forget')}
             </Button>
           )}
         </div>
@@ -164,10 +173,16 @@ export function PluginApprovalsPanel() {
   return (
     <SettingsSection
       id="approvals"
-      title={pending.length > 0 ? `Approval requests (${pending.length})` : 'Approval requests'}
-      description="Plugins users installed themselves. Read the code before you approve: an approved plugin runs in that user's mail."
+      title={pending.length > 0
+        ? t('title_count', { title: nav.section('plugins', 'approvals'), count: pending.length })
+        : nav.section('plugins', 'approvals')}
+      description={t('description')}
     >
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && (
+        <p className="text-sm text-destructive">
+          {error.action === 'load' ? t('load_failed', { reason: error.reason }) : t('save_failed', { reason: error.reason })}
+        </p>
+      )}
       {pending.length > 0 && (
         <div className="divide-y divide-border rounded-lg border border-amber-300/60 dark:border-amber-700/60">
           {pending.map(renderEntry)}
@@ -181,7 +196,7 @@ export function PluginApprovalsPanel() {
             className="text-xs font-medium text-muted-foreground hover:text-foreground"
             aria-expanded={showPast}
           >
-            {showPast ? 'Hide' : 'Show'} {past.length} past decision{past.length === 1 ? '' : 's'}
+            {showPast ? t('past_hide', { count: past.length }) : t('past_show', { count: past.length })}
           </button>
           {showPast && (
             <div className="mt-2 divide-y divide-border rounded-lg border border-border">
@@ -196,7 +211,7 @@ export function PluginApprovalsPanel() {
       <Dialog
         isOpen={!!source}
         onClose={() => setSource(null)}
-        title={source ? `Code of ${source.entry.manifest.name ?? source.entry.pluginId} v${source.entry.manifest.version}` : ''}
+        title={source ? t('code_title', { name: source.entry.manifest.name ?? source.entry.pluginId, version: source.entry.manifest.version ?? '' }) : ''}
         size="lg"
         className="max-w-4xl"
         bodyClassName="flex flex-col"
@@ -207,8 +222,8 @@ export function PluginApprovalsPanel() {
           </div>
         )}
         {/* Focusable, so the keyboard can scroll the code. */}
-        <pre tabIndex={0} aria-label="Plugin code" className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-all rounded-md border border-border p-4 font-mono text-[0.6875rem] leading-relaxed">
-          {source?.error ?? source?.code ?? (<span className="inline-flex items-center gap-2"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> Loading</span>)}
+        <pre tabIndex={0} aria-label={t('code_label')} className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-all rounded-md border border-border p-4 font-mono text-[0.6875rem] leading-relaxed">
+          {source?.error ?? source?.code ?? (<span className="inline-flex items-center gap-2"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> {tOrg('loading')}</span>)}
         </pre>
       </Dialog>
     </SettingsSection>

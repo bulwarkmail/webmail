@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Plus, X } from '@/components/icons';
 import type { AdminAccountEntry } from '@/lib/admin/admin-accounts';
 import { Button } from '@/components/ui/button';
@@ -35,6 +36,7 @@ function toDrafts(value: AdminAccountEntry[]): AdminAccountEntry[] {
 }
 
 export function AdminAccountsSection({ value, source, servers, mode, onChange, onRevert }: Props) {
+  const t = useTranslations('admin.accounts');
   const [drafts, setDrafts] = useState<AdminAccountEntry[]>(() => toDrafts(value));
   const lastEmittedRef = useRef(value);
 
@@ -76,9 +78,9 @@ export function AdminAccountsSection({ value, source, servers, mode, onChange, o
     <div className="space-y-3 py-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div className="min-w-0 sm:pe-4">
-          <span className="text-sm font-medium text-foreground">Additional admin accounts</span>
+          <span className="text-sm font-medium text-foreground">{t('title')}</span>
           <p className="text-xs text-muted-foreground mt-1">
-            These mail accounts get the same access as Stalwart admin accounts, following the setting above, without needing an admin role in Stalwart. Each entry applies to one mail server only. Enter the account name the user signs in with.
+            {t('intro')}
           </p>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -86,17 +88,17 @@ export function AdminAccountsSection({ value, source, servers, mode, onChange, o
           {source === 'admin' && <RevertButton onClick={onRevert} />}
           <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={add} disabled={noServers}>
             <Plus className="w-3.5 h-3.5" />
-            Add account
+            {t('add')}
           </Button>
         </div>
       </div>
 
       {noServers && (
-        <p className="text-xs text-muted-foreground">Configure a mail server first (Settings &gt; JMAP servers).</p>
+        <p className="text-xs text-muted-foreground">{t('no_servers')}</p>
       )}
 
       {drafts.length === 0 && (
-        <div className="text-xs text-muted-foreground italic">No additional admin accounts.</div>
+        <div className="text-xs text-muted-foreground italic">{t('empty')}</div>
       )}
 
       {drafts.map((d, i) => {
@@ -108,11 +110,11 @@ export function AdminAccountsSection({ value, source, servers, mode, onChange, o
               <select
                 value={server?.url ?? d.serverUrl}
                 onChange={(e) => update(i, { serverUrl: e.target.value })}
-                aria-label="Mail server"
+                aria-label={t('server')}
                 className={cn(inputClass, 'w-full min-w-0 pe-8 cursor-pointer sm:w-64', stale && 'border-amber-500 dark:border-amber-600')}
               >
                 {!server && (
-                  <option value={d.serverUrl} disabled>{d.serverUrl || 'Choose a server'}</option>
+                  <option value={d.serverUrl} disabled>{d.serverUrl || t('choose_server')}</option>
                 )}
                 {servers.map((s) => (
                   <option key={s.url} value={s.url}>{s.label}</option>
@@ -124,7 +126,7 @@ export function AdminAccountsSection({ value, source, servers, mode, onChange, o
                   value={d.account}
                   onChange={(e) => update(i, { account: e.target.value })}
                   placeholder="user@example.com"
-                  aria-label="Account"
+                  aria-label={t('account')}
                   autoComplete="off"
                   spellCheck={false}
                   maxLength={256}
@@ -134,22 +136,22 @@ export function AdminAccountsSection({ value, source, servers, mode, onChange, o
                   type="button"
                   onClick={() => remove(i)}
                   className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-destructive transition-colors"
-                  title="Remove account"
-                  aria-label="Remove account"
+                  title={t('remove')}
+                  aria-label={t('remove')}
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
             {stale && (
-              <p className="text-[0.6875rem] text-amber-700 dark:text-amber-400">This server is no longer configured; the entry is ignored.</p>
+              <p className="text-[0.6875rem] text-amber-700 dark:text-amber-400">{t('stale')}</p>
             )}
           </div>
         );
       })}
 
       {mode === 'off' && (
-        <p className="text-xs text-muted-foreground">Ignored while Stalwart admin accounts is set to Off.</p>
+        <p className="text-xs text-muted-foreground">{t('ignored_off')}</p>
       )}
     </div>
   );

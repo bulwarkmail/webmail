@@ -14,7 +14,6 @@ import type { ClassificationLabel } from '@/lib/admin/organisation-policy';
 
 export interface LabelPreset {
   id: 'generic' | 'german-public-sector';
-  name: string;
   defaultId: string;
   list: ClassificationLabel[];
 }
@@ -30,7 +29,6 @@ const label = (l: Partial<ClassificationLabel> & Pick<ClassificationLabel, 'id' 
 export const LABEL_PRESETS: LabelPreset[] = [
   {
     id: 'generic',
-    name: 'Generic: Public / Internal / Confidential / Strictly confidential',
     defaultId: 'internal',
     list: [
       label({ id: 'public', name: 'Public', color: '#16a34a', marking: 'PUBLIC', description: 'Can be shared with anyone.', extraHeaderValue: 'Public' }),
@@ -48,7 +46,6 @@ export const LABEL_PRESETS: LabelPreset[] = [
   },
   {
     id: 'german-public-sector',
-    name: 'German public sector: OFFEN / VS-NfD',
     defaultId: 'offen',
     list: [
       label({ id: 'offen', name: 'OFFEN', color: '#6b7280', marking: 'OFFEN', description: 'Nicht eingestuft.', extraHeaderValue: 'OFFEN' }),

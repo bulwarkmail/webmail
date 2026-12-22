@@ -47,9 +47,9 @@ describe('company feeds on the server', () => {
     const hosts = listReachableHosts({ get: () => undefined, policy, env: {} })
       .filter((h) => h.kind === 'Company calendar');
     expect(hosts.map((h) => [h.host, h.setIn, h.side])).toEqual([
-      ['cal.example.org', 'Organisation > Calendars (Holidays)', 'server'],
-      ['intranet.example.org', 'Organisation > Calendars (Team)', 'server'],
-      ['two.example', 'Organisation > Calendars (Two)', 'server'],
+      ['cal.example.org', 'Users > Calendars (Holidays)', 'server'],
+      ['intranet.example.org', 'Users > Calendars (Team)', 'server'],
+      ['two.example', 'Users > Calendars (Two)', 'server'],
     ]);
   });
 });

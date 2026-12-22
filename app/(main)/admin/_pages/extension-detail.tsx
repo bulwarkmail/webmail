@@ -31,6 +31,8 @@ import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { useLatestRequest } from '@/hooks/use-latest-request';
 import { ChangelogNotes } from '@/components/admin/changelog';
 import { rollbackVersion, withdrawnNote } from './marketplace';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import type { Translate } from '@/lib/admin/extension-grants';
 
 /** A setting of the plugin's `configSchema`: the same fields as its user settings (lib/plugin-setting-fields.ts). */
 export type ConfigField = PluginField;
@@ -78,10 +80,10 @@ type Kind = 'plugin' | 'theme';
  * dialog's catalogue), with its id small beside it for those who know it.
  */
 function PermissionText({ perm }: { perm: string }) {
-  const t = useTranslations('plugins.permissions');
+  const tPermissions = useTranslations('plugins.permissions');
   return (
     <span className="min-w-0 flex-1">
-      <span className="text-sm text-foreground">{t(`${permissionKey(perm)}.title`)}</span>{' '}
+      <span className="text-sm text-foreground">{tPermissions(`${permissionKey(perm)}.title`)}</span>{' '}
       <code className="font-mono text-[0.6875rem] text-muted-foreground">{perm}</code>
     </span>
   );
@@ -90,32 +92,25 @@ function PermissionText({ perm }: { perm: string }) {
 /** What users get from an installed plugin, as one choice (PATCH: forceEnabled + defaultOff). */
 export type PluginUserMode = 'default-on' | 'always' | 'default-off';
 
-export const PLUGIN_USER_MODES: ReadonlyArray<{ value: PluginUserMode; label: string; description: string }> = [
-  {
-    value: 'default-on',
-    label: 'On for everyone, users can turn it off',
-    description: 'Every user gets it turned on. Anyone can turn it off for their own account in Settings > Add-ons.',
-  },
-  {
-    value: 'always',
-    label: 'On for everyone, always',
-    description: 'Every user gets it turned on and can\'t turn it off.',
-  },
-  {
-    value: 'default-off',
-    label: 'Off until users turn it on',
-    description: 'Users see it in Settings > Add-ons, turned off, and can turn it on for their own account.',
-  },
-];
+export const PLUGIN_USER_MODES: readonly PluginUserMode[] = ['default-on', 'always', 'default-off'];
+
+/** A user mode in words: the choice and what it means. */
+function userModeText(mode: PluginUserMode, t: Translate): { label: string; description: string } {
+  switch (mode) {
+    case 'default-on': return { label: t('mode_default_on'), description: t('mode_default_on_description') };
+    case 'always': return { label: t('mode_always'), description: t('mode_always_description') };
+    case 'default-off': return { label: t('mode_default_off'), description: t('mode_default_off_description') };
+  }
+}
 
 export function pluginUserMode(entry: { forceEnabled?: boolean; defaultOff?: boolean }): PluginUserMode {
   if (entry.forceEnabled) return 'always';
   return entry.defaultOff ? 'default-off' : 'default-on';
 }
 
-const KIND_LABEL: Record<Kind, { one: string; many: string; endpoint: string }> = {
-  plugin: { one: 'plugin', many: 'Plugins', endpoint: '/api/admin/plugins' },
-  theme: { one: 'theme', many: 'Themes', endpoint: '/api/admin/themes' },
+const KIND_ENDPOINT: Record<Kind, string> = {
+  plugin: '/api/admin/plugins',
+  theme: '/api/admin/themes',
 };
 
 interface Props {
@@ -128,8 +123,13 @@ interface Props {
  * can turn it off, what it may do, and the versions kept for a rollback.
  */
 export function ExtensionDetailPage({ kind, id }: Props) {
+  const t = useTranslations('admin.extension');
+  const tAdminCommon = useTranslations('admin.common');
+  const tOrg = useTranslations('admin.org');
+  const tCommon = useTranslations('common');
+  const nav = useAdminNavText();
   const { dialogProps: confirmProps, confirm } = useConfirmDialog();
-  const words = KIND_LABEL[kind];
+  const listEndpoint = KIND_ENDPOINT[kind];
   const listHref = adminPath(kind === 'plugin' ? 'plugins' : 'themes');
   const [entry, setEntry] = useState<ExtensionEntry | null>(null);
   const [loading, setLoading] = useState(true);
@@ -152,7 +152,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
     // Asked from a screen that is gone (an action's follow-up): nothing to show.
     if (!current()) return;
     const [listRes, configRes] = await Promise.all([
-      apiFetch(words.endpoint),
+      apiFetch(listEndpoint),
       kind === 'plugin' ? apiFetch(`/api/admin/plugins/${encodeURIComponent(id)}/config`) : Promise.resolve(null),
     ]);
     if (listRes.ok) {
@@ -163,7 +163,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
       const loaded = await configRes.json();
       if (current()) setConfig(loaded);
     }
-  }, [id, kind, words.endpoint, beginLoad]);
+  }, [id, kind, listEndpoint, beginLoad]);
 
   useEffect(() => {
     let cancelled = false;
@@ -242,7 +242,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
     if (problems.length > 0) {
       setShowErrors(true);
       const first = schema[problems[0]];
-      setMessage({ type: 'error', text: `Check "${translate(first.label)}"${problems.length > 1 ? ` and ${problems.length - 1} more` : ''}: the field says what to change.` });
+      setMessage({ type: 'error', text: t('check_field', { field: translate(first.label), more: problems.length - 1 }) });
       document.getElementById(`plugin-config-${problems[0]}`)?.focus();
       return;
     }
@@ -286,10 +286,10 @@ export function ExtensionDetailPage({ kind, id }: Props) {
         else await noteError(res);
       }
       setMessage(failed
-        ? { type: 'error', text: firstError ?? 'Some settings could not be saved' }
-        : { type: 'success', text: 'Settings saved' });
+        ? { type: 'error', text: firstError ?? t('settings_partial') }
+        : { type: 'success', text: t('settings_saved') });
     } catch {
-      setMessage({ type: 'error', text: 'Could not save the settings' });
+      setMessage({ type: 'error', text: t('settings_failed') });
     } finally {
       setSaving(false);
     }
@@ -299,14 +299,14 @@ export function ExtensionDetailPage({ kind, id }: Props) {
     setBusy(what);
     setMessage(null);
     try {
-      const res = await apiFetch(words.endpoint, {
+      const res = await apiFetch(listEndpoint, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, ...body }),
       });
       if (res.ok) return true;
       const data = await res.json().catch(() => ({}));
-      setMessage({ type: 'error', text: data.error || `Could not change the ${words.one}` });
+      setMessage({ type: 'error', text: data.error || t('change_failed', { kind }) });
       return false;
     } finally {
       setBusy(null);
@@ -328,26 +328,25 @@ export function ExtensionDetailPage({ kind, id }: Props) {
   async function save() {
     if (availabilityDirty && !(await saveAvailability())) return;
     if (dirty) await saveConfig();
-    else setMessage({ type: 'success', text: 'Saved' });
+    else setMessage({ type: 'success', text: t('saved') });
   }
 
   async function rollback(version: string) {
     if (!entry) return;
     const ok = await confirm({
-      title: `Roll back to v${version}?`,
-      message: `"${entry.name}" v${version} replaces v${entry.version}. The copy kept on this server is used.`
-        + (entry.changelog ? ` What v${entry.version} changed, listed under Versions, is undone.` : '')
-        + withdrawnNote(version, entry.previousWithdrawn?.[version]),
-      confirmText: 'Roll back',
-      cancelText: 'Cancel',
+      title: t('rollback_title', { version }),
+      message: t('rollback_message', { name: entry.name, version, installed: entry.version })
+        + (entry.changelog ? ` ${t('rollback_undoes', { installed: entry.version })}` : '')
+        + withdrawnNote(version, entry.previousWithdrawn?.[version], t),
+      confirmText: t('roll_back'),
     });
     if (!ok) return;
     setBusy(`rollback:${version}`);
     setMessage(null);
     try {
-      const result = await rollbackVersion({ kind, id, name: entry.name, version }, confirm);
+      const result = await rollbackVersion({ kind, id, name: entry.name, version }, confirm, t);
       if (result.ok) {
-        setMessage({ type: 'success', text: `"${entry.name}" rolled back to v${version}` });
+        setMessage({ type: 'success', text: t('rolled_back', { name: entry.name, version }) });
         await load();
       } else {
         setMessage({ type: 'error', text: result.error });
@@ -360,20 +359,18 @@ export function ExtensionDetailPage({ kind, id }: Props) {
   async function remove() {
     if (!entry) return;
     const ok = await confirm({
-      title: `Remove "${entry.name}"?`,
+      title: t('remove_title', { name: entry.name }),
       // A plugin's settings and stored keys go with it; a theme has neither.
       message: kind === 'plugin'
-        ? 'It is removed for every user, with the versions kept on this server. Its settings, stored keys and the accounts users connected for it are deleted, and what it stored for users goes when they next open Bulwark. To keep all of that, turn it off instead. This cannot be undone.'
-          + connectedAccountsNote(entry)
-        : 'It is removed for every user, with the versions kept on this server. This cannot be undone.',
-      confirmText: 'Remove',
-      cancelText: 'Cancel',
+        ? t('remove_plugin_message') + connectedAccountsNote(entry, t)
+        : t('remove_theme_message'),
+      confirmText: t('remove'),
       variant: 'destructive',
     });
     if (!ok) return;
     setBusy('remove');
     setMessage(null);
-    const res = await apiFetch(words.endpoint, {
+    const res = await apiFetch(listEndpoint, {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id }),
@@ -383,19 +380,19 @@ export function ExtensionDetailPage({ kind, id }: Props) {
       return;
     }
     const data = await res.json().catch(() => ({}));
-    setMessage({ type: 'error', text: data.error || 'Could not remove it' });
+    setMessage({ type: 'error', text: data.error || t('remove_failed') });
     setBusy(null);
   }
 
-  const back = { href: listHref, label: words.many };
+  const back = { href: listHref, label: nav.page(kind === 'plugin' ? 'plugins' : 'themes') };
   const Icon = kind === 'plugin' ? Puzzle : SwatchBook;
 
   if (loading && !entry) {
     return (
       <div>
-        <AdminPageHeader back={back} title={<span className="text-muted-foreground">Loading</span>} />
+        <AdminPageHeader back={back} title={<span className="text-muted-foreground">{tOrg('loading')}</span>} />
         <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
-          <Loader2 className="me-2 h-4 w-4 animate-spin" /> Loading
+          <Loader2 className="me-2 h-4 w-4 animate-spin" /> {tOrg('loading')}
         </div>
       </div>
     );
@@ -404,7 +401,11 @@ export function ExtensionDetailPage({ kind, id }: Props) {
   if (!entry) {
     return (
       <div>
-        <AdminPageHeader back={back} title={`${words.one[0].toUpperCase()}${words.one.slice(1)} not found`} description={<>Nothing is installed under the id <code className="font-mono text-xs">{id}</code>.</>} />
+        <AdminPageHeader
+          back={back}
+          title={t('not_found', { kind })}
+          description={t.rich('not_found_description', { id, code: (chunks) => <code className="font-mono text-xs">{chunks}</code> })}
+        />
       </div>
     );
   }
@@ -426,32 +427,32 @@ export function ExtensionDetailPage({ kind, id }: Props) {
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {entry.name}
             <span className="text-sm font-normal text-muted-foreground">v{entry.version}</span>
-            {entry.forceEnabled && <Badge tone="warning" icon={<Lock className="h-3 w-3" />}>Always on</Badge>}
-            {entry.dev && <Badge tone="info" title="Loaded from the dev plugins directory">Dev</Badge>}
+            {entry.forceEnabled && <Badge tone="warning" icon={<Lock className="h-3 w-3" />}>{t('always_on')}</Badge>}
+            {entry.dev && <Badge tone="info" title={t('dev_title')}>{t('dev')}</Badge>}
           </span>
         )}
         description={(
           <>
-            by {entry.author || 'unknown'}
-            {entry.type && <> &middot; {kind === 'plugin' ? pluginTypeLabel(entry.type) : entry.type}</>}
+            {entry.author ? t('by_author', { author: entry.author }) : t('by_unknown')}
+            {entry.type && <> &middot; {kind === 'plugin' ? pluginTypeLabel(entry.type, t) : entry.type}</>}
             {entry.variants && entry.variants.length > 0 && <> &middot; {entry.variants.join(', ')}</>}
-            {entry.installedAt && <> &middot; installed {new Date(entry.installedAt).toLocaleDateString()}</>}
+            {entry.installedAt && <> &middot; {t('installed_on', { date: new Date(entry.installedAt).toLocaleDateString() })}</>}
           </>
         )}
         actions={(
           <>
             <label className="flex h-9 items-center gap-2.5 rounded-md border border-input bg-background px-3 text-sm">
-              <span className={cn('font-medium', shownEnabled ? 'text-foreground' : 'text-muted-foreground')}>{shownEnabled ? 'On' : 'Off'}</span>
+              <span className={cn('font-medium', shownEnabled ? 'text-foreground' : 'text-muted-foreground')}>{shownEnabled ? tAdminCommon('on') : tAdminCommon('off')}</span>
               <ToggleSwitch
                 checked={shownEnabled}
                 disabled={busy === 'availability' || shownForced}
                 onChange={(v) => { setMessage(null); setAvailabilityDraft((prev) => ({ ...prev, enabled: v })); }}
-                ariaLabel={`${entry.name} enabled`}
+                ariaLabel={t('switch_label', { name: entry.name })}
               />
             </label>
             <Button variant="outline" size="sm" className="gap-2 text-destructive hover:text-destructive" disabled={busy === 'remove'} onClick={() => void remove()}>
               {busy === 'remove' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-              Remove
+              {t('remove')}
             </Button>
           </>
         )}
@@ -462,18 +463,16 @@ export function ExtensionDetailPage({ kind, id }: Props) {
       <ConfirmDialog {...confirmProps} />
 
       <div className="space-y-10">
-        <SettingsSection id="availability" title="Availability" description={`Whether users get this ${words.one} and whether they can turn it off.`}>
+        <SettingsSection id="availability" title={t('availability')} description={t('availability_description', { kind })}>
           {kind === 'plugin' ? (
             <SettingItem
-              label="For users"
-              description={shownEnabled
-                ? PLUGIN_USER_MODES.find((m) => m.value === shownMode)!.description
-                : 'The plugin is off for everyone. Turn it on at the top of this page first.'}
+              label={t('for_users')}
+              description={shownEnabled ? userModeText(shownMode, t).description : t('plugin_off')}
             >
               <Select
                 value={shownMode}
                 disabled={busy === 'availability'}
-                options={PLUGIN_USER_MODES.map(({ value, label }) => ({ value, label }))}
+                options={PLUGIN_USER_MODES.map((value) => ({ value, label: userModeText(value, t).label }))}
                 onChange={(value) => {
                   setMessage(null);
                   setAvailabilityDraft((prev) => ({ ...prev, forceEnabled: value === 'always', defaultOff: value === 'default-off' }));
@@ -482,8 +481,8 @@ export function ExtensionDetailPage({ kind, id }: Props) {
             </SettingItem>
           ) : (
             <SettingItem
-              label="Always on for everyone"
-              description="Users can't deactivate it. Turning this on also enables the theme."
+              label={t('theme_always_on')}
+              description={t('theme_always_on_description')}
             >
               <ToggleSwitch
                 checked={shownForced}
@@ -492,19 +491,19 @@ export function ExtensionDetailPage({ kind, id }: Props) {
               />
             </SettingItem>
           )}
-          <SettingItem label="Source" description={entry.source?.kind === 'marketplace' ? 'Installed from the extension directory; updates show up in the marketplace.' : 'Installed from an uploaded ZIP.'}>
+          <SettingItem label={t('source')} description={entry.source?.kind === 'marketplace' ? t('source_marketplace') : t('source_upload')}>
             {entry.source?.kind === 'marketplace' ? (
               <AdminLink href={adminPath('marketplace', entry.source.slug)} className="inline-flex items-center gap-1.5 text-sm text-foreground hover:underline">
-                <Store className="h-4 w-4 text-muted-foreground" /> Open in marketplace
+                <Store className="h-4 w-4 text-muted-foreground" /> {t('open_in_marketplace')}
               </AdminLink>
             ) : (
-              <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground"><Upload className="h-4 w-4" /> Upload</span>
+              <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground"><Upload className="h-4 w-4" /> {t('upload')}</span>
             )}
           </SettingItem>
         </SettingsSection>
 
         {kind === 'plugin' && (
-          <SettingsSection id="permissions" title="Permissions" description={perms.length === 0 ? 'This plugin asks for no permissions.' : 'What the plugin may do in each user\'s mailbox. High-risk ones first.'}>
+          <SettingsSection id="permissions" title={t('permissions')} description={perms.length === 0 ? t('permissions_none') : t('permissions_description')}>
             {perms.length > 0 && (
               <ul className="divide-y divide-border rounded-lg border border-border">
                 {perms.map((perm) => {
@@ -512,10 +511,10 @@ export function ExtensionDetailPage({ kind, id }: Props) {
                   return (
                     <li key={perm} className="flex items-center gap-2.5 px-3 py-2 text-sm">
                       {risky
-                        ? <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-label="High risk" />
+                        ? <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-label={t('high_risk')} />
                         : <Shield className="h-4 w-4 shrink-0 text-muted-foreground/60" />}
                       <PermissionText perm={perm} />
-                      {risky && <Badge tone="warning">High risk</Badge>}
+                      {risky && <Badge tone="warning">{t('high_risk')}</Badge>}
                     </li>
                   );
                 })}
@@ -524,15 +523,15 @@ export function ExtensionDetailPage({ kind, id }: Props) {
           </SettingsSection>
         )}
 
-        <SettingsSection id="versions" title="Versions" description={previous.length === 0 ? 'No earlier version is kept on this server.' : 'Earlier versions kept on this server can be put back without the directory.'}>
-          <VersionRow label="Installed" changelog={entry.changelog} notesLabel={`What's new in v${entry.version}`}>
+        <SettingsSection id="versions" title={t('versions')} description={previous.length === 0 ? t('versions_none') : t('versions_description')}>
+          <VersionRow label={t('version_installed')} changelog={entry.changelog} notesLabel={t('whats_new_in', { version: entry.version })}>
             <span className="font-mono text-sm text-foreground">v{entry.version}</span>
           </VersionRow>
           {previous.map((version) => (
-            <VersionRow key={version} label={`v${version}`} description="Kept on this server" changelog={entry.previousChangelogs?.[version]} notesLabel="Changelog">
+            <VersionRow key={version} label={`v${version}`} description={t('version_kept')} changelog={entry.previousChangelogs?.[version]} notesLabel={t('changelog')}>
               <Button variant="outline" size="sm" className="gap-1.5" disabled={busy !== null} onClick={() => void rollback(version)}>
                 {busy === `rollback:${version}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
-                Roll back
+                {t('roll_back')}
               </Button>
             </VersionRow>
           ))}
@@ -544,7 +543,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
         {/* Fields without a group under "Settings", each group under its own heading. */}
         {hasSchema && configGroups.map((g) => (
           g.heading === null ? (
-            <SettingsSection key="" id="settings" title="Settings" description="What this plugin reads from the server. Saved for every user.">
+            <SettingsSection key="" id="settings" title={tCommon('settings')} description={t('settings_description')}>
               <div>{g.rows}</div>
             </SettingsSection>
           ) : (
@@ -560,7 +559,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
         saving={saving || busy === 'availability'}
         onSave={() => void save()}
         onDiscard={() => { setFormValues(savedValues); setAvailabilityDraft({}); setShowErrors(false); }}
-        saveLabel="Save"
+        saveLabel={tCommon('save')}
       />
     </div>
   );
@@ -597,11 +596,12 @@ function VersionRow({ label, description, changelog, notesLabel, children }: {
  * host gives it an iframe here.
  */
 function PluginAdminSection({ pluginId }: { pluginId: string }) {
+  const t = useTranslations('admin.extension');
   const offers = usePluginSlotOffers('admin-plugin-page');
   const offer = offers.find((o) => o.pluginId === pluginId);
   if (!offer) return null;
   return (
-    <SettingsSection id="plugin-panel" title="Plugin panel">
+    <SettingsSection id="plugin-panel" title={t('plugin_panel')}>
       <PluginIframeSlot pluginId={pluginId} slot="admin-plugin-page" />
     </SettingsSection>
   );
@@ -613,13 +613,11 @@ function PluginAdminSection({ pluginId }: { pluginId: string }) {
  * that service unless the plugin says how to revoke it (credentials' revoke,
  * lib/plugin-secrets/revoke.ts), and then only for the servers that answer.
  */
-export function connectedAccountsNote(entry: { credentials?: unknown }): string {
+export function connectedAccountsNote(entry: { credentials?: unknown }, t: Translate): string {
   const specs = Object.values((entry.credentials && typeof entry.credentials === 'object' ? entry.credentials : {}) as Record<string, { scope?: unknown; label?: unknown; revoke?: unknown }>)
     .filter((c) => c?.scope === 'user');
   if (specs.length === 0) return '';
-  const services = [...new Set(specs.map((c) => (typeof c.label === 'string' && c.label ? c.label : 'the other service')))].join(', ');
+  const services = [...new Set(specs.map((c) => (typeof c.label === 'string' && c.label ? c.label : t('other_service'))))].join(', ');
   const revoked = specs.every((c) => !!c.revoke);
-  return revoked
-    ? ` Bulwark asks ${services} to revoke the app passwords and keys users created there for it. Any it can't reach stay valid on ${services}, and users have to revoke them there. Turning it off keeps them working.`
-    : ` App passwords and keys users created on ${services} for it stay valid there: users have to revoke them on ${services}. Turning it off instead keeps their accounts.`;
+  return ` ${revoked ? t('remove_accounts_revoked', { services }) : t('remove_accounts_kept', { services })}`;
 }

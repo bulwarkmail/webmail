@@ -28,7 +28,7 @@ import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { PluginSigningNotices, usePluginSigningStatus } from './plugin-signing-notices';
 import { useTranslations } from 'next-intl';
 import { usePromiseDialog } from '@/hooks/use-promise-dialog';
-import { anyGrants, describeReachAdded, readGrants, type Grants } from '@/lib/admin/extension-grants';
+import { anyGrants, describeReach, readGrants, type Grants } from '@/lib/admin/extension-grants';
 import { permissionKey, visiblePermissions } from '@/lib/plugin-sandbox/permission-text';
 
 /** What an uploaded package asks for, before it is saved (POST /api/admin/plugins with `review`). */
@@ -42,17 +42,18 @@ interface UploadReview {
 
 /** The permissions and reach an upload asks for, as rows. */
 function UploadGrants({ added, firstInstall }: { added: Grants; firstInstall: boolean }) {
-  const t = useTranslations('plugins.permissions');
+  const tPermissions = useTranslations('plugins.permissions');
+  const tExtension = useTranslations('admin.extension');
   const perms = visiblePermissions(added.permissions);
   return (
     <ul className="mt-3 space-y-2 text-sm" data-testid="upload-review-grants">
       {perms.map((perm) => (
         <li key={perm} data-permission={perm}>
-          <span className="font-medium text-foreground">{t(`${permissionKey(perm)}.title`)}</span>
-          {HIGH_RISK_PERMISSIONS.has(perm) && <span className="ms-2 text-xs text-muted-foreground">{t('high_risk')}</span>}
+          <span className="font-medium text-foreground">{tPermissions(`${permissionKey(perm)}.title`)}</span>
+          {HIGH_RISK_PERMISSIONS.has(perm) && <span className="ms-2 text-xs text-muted-foreground">{tPermissions('high_risk')}</span>}
         </li>
       ))}
-      {describeReachAdded(added, firstInstall).map((line) => (
+      {describeReach(added, firstInstall, tExtension).map((line) => (
         <li key={line} className="text-foreground [overflow-wrap:anywhere]">{line}</li>
       ))}
     </ul>
@@ -61,6 +62,11 @@ function UploadGrants({ added, firstInstall }: { added: Grants; firstInstall: bo
 
 export function PluginsPage() {
   const nav = useAdminNavText();
+  const t = useTranslations('admin.plugins');
+  const tExtension = useTranslations('admin.extension');
+  const tAdminCommon = useTranslations('admin.common');
+  const tOrg = useTranslations('admin.org');
+  const tCommon = useTranslations('common');
   const {
     entries: plugins,
     loading,
@@ -73,7 +79,7 @@ export function PluginsPage() {
     switchOne,
     switchAll,
     discardSwitches,
-  } = useInstalledExtensions('plugins', { loadError: 'Could not load the plugins', changeError: 'Could not change the plugin' });
+  } = useInstalledExtensions('plugins', { loadError: t('load_failed'), changeError: tExtension('change_failed', { kind: 'plugin' }) });
   const { policy, setPolicy, savedPolicy, setSavedPolicy, loadPolicy, savePolicy } = usePolicyDraft();
   const [uploading, setUploading] = useState(false);
   const setMessage = useAdminFeedback();
@@ -108,13 +114,13 @@ export function PluginsPage() {
     setMessage(null);
     const errors = await saveSwitches();
     if (policyDirty) {
-      const error = await savePolicy('Could not save the plugin policy');
+      const error = await savePolicy(t('policy_save_failed'));
       if (error) errors.push(error);
     }
     setSavingPolicy(false);
     setMessage(errors.length > 0
-      ? { type: 'error', text: `Couldn't save everything. ${errors.join('; ')}` }
-      : { type: 'success', text: 'Plugins saved. Users get the change when they next open or reload Bulwark.' });
+      ? { type: 'error', text: tExtension('save_partial', { errors: errors.join('; ') }) }
+      : { type: 'success', text: t('saved') });
   }
 
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -134,7 +140,7 @@ export function PluginsPage() {
       const asked = await send(true);
       const question = await asked.json();
       if (!asked.ok) {
-        setMessage({ type: 'error', text: question.error || 'Upload failed' });
+        setMessage({ type: 'error', text: question.error || tExtension('upload_failed') });
         return;
       }
       const review = question.review as { name: string; version: string; installedVersion?: string; added: unknown } | undefined;
@@ -148,9 +154,9 @@ export function PluginsPage() {
       const res = await send(false);
       const data = await res.json();
       if (res.ok) {
-        const warnings = data.warnings?.length ? ` (${data.warnings.length} warning${data.warnings.length === 1 ? '' : 's'})` : '';
+        const warnings: number = data.warnings?.length ?? 0;
         // Only asks when plugins are off as saved, not about an unsaved switch below.
-        const outcome = savedPolicy.features.pluginsEnabled ? 'already-on' : await offerToTurnOnPlugins(confirm);
+        const outcome = savedPolicy.features.pluginsEnabled ? 'already-on' : await offerToTurnOnPlugins(confirm, tExtension);
         if (outcome === 'turned-on') {
           setPolicy((prev) => ({ ...prev, features: { ...prev.features, pluginsEnabled: true } }));
           setSavedPolicy((prev) => ({ ...prev, features: { ...prev.features, pluginsEnabled: true } }));
@@ -159,15 +165,15 @@ export function PluginsPage() {
         setMessage({
           type: 'success',
           text: data.updated
-            ? `"${data.plugin.name}" updated to ${data.plugin.version}${warnings}.${turnOnNote(outcome)}`
-            : `"${data.plugin.name}" installed${warnings}.${turnOnNote(outcome)}`,
+            ? t('upload_updated', { name: data.plugin.name, version: data.plugin.version, warnings }) + turnOnNote(outcome, tExtension)
+            : t('upload_installed', { name: data.plugin.name, warnings }) + turnOnNote(outcome, tExtension),
         });
         await fetchPlugins();
       } else {
-        setMessage({ type: 'error', text: data.error || 'Upload failed' });
+        setMessage({ type: 'error', text: data.error || tExtension('upload_failed') });
       }
     } catch {
-      setMessage({ type: 'error', text: 'Upload failed' });
+      setMessage({ type: 'error', text: tExtension('upload_failed') });
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -177,17 +183,17 @@ export function PluginsPage() {
   return (
     <div>
       <AdminPageHeader
-        title="Plugins"
-        description="Plugins installed for every user of this Bulwark. Open one to configure it."
+        title={nav.page('plugins')}
+        description={t('page_description')}
         actions={(
           <>
             <AdminButtonLink href={adminPath('marketplace')}>
               <Store className="h-4 w-4" />
-              Marketplace
+              {nav.page('marketplace')}
             </AdminButtonLink>
             <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:bg-primary/90 hover:shadow focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background">
               {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-              Upload plugin
+              {t('upload')}
               <input
                 ref={fileInputRef}
                 type="file"
@@ -207,34 +213,36 @@ export function PluginsPage() {
         isOpen={review !== null}
         onClose={reviewDialog.close}
         onConfirm={() => reviewDialog.answer(true)}
-        title={review?.installedVersion ? `Update "${review.name}" to ${review.version}?` : `Install "${review?.name ?? ''}" ${review?.version ?? ''}?`}
+        title={review?.installedVersion
+          ? t('review_update_title', { name: review.name, version: review.version })
+          : t('review_install_title', { name: review?.name ?? '', version: review?.version ?? '' })}
         message={review?.installedVersion
-          ? `It may do more than ${review.installedVersion}, the installed version. What it adds:`
-          : 'It runs for every user of this Bulwark once it is on. It asks for:'}
+          ? t('review_update_message', { installed: review.installedVersion })
+          : t('review_install_message')}
         details={review ? <UploadGrants added={review.added} firstInstall={!review.installedVersion} /> : null}
-        confirmText={review?.installedVersion ? 'Update' : 'Install'}
+        confirmText={review?.installedVersion ? tExtension('update') : tExtension('install')}
       />
 
       <div className="space-y-10">
-        <SettingsSection id="policy" title={nav.section('plugins', 'policy')} description="Whether plugins run for users at all, and what users may install themselves.">
+        <SettingsSection id="policy" title={nav.section('plugins', 'policy')} description={t('policy_description')}>
           {/* A line, not a box with a second Turn on button: the switch right under it does that. */}
           {!pluginsEnabled && (
             <p role="status" data-testid="plugins-off-banner" className="flex items-start gap-2 text-sm text-amber-700 dark:text-amber-400">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              Plugins are off for users. Nothing on this page runs for anyone until you turn them on.
+              {t('off_banner')}
             </p>
           )}
           <PluginSigningNotices status={signingStatus} reload={reloadSigning} ask={confirm} setMessage={setMessage} />
-          <SettingItem label="Plugins" description="Load and run plugins for users at all. Off hides the plugin system everywhere.">
+          <SettingItem label={t('switch_plugins')} description={t('switch_plugins_description')}>
             <ToggleSwitch checked={pluginsEnabled} onChange={(v) => setFeature('pluginsEnabled', v)} />
           </SettingItem>
-          <SettingItem nested label="Users may upload plugins" description="Let users install plugin ZIPs for their own account from their settings.">
+          <SettingItem nested label={t('switch_upload')} description={t('switch_upload_description')}>
             <ToggleSwitch checked={pluginsEnabled && pluginsUploadEnabled} disabled={!pluginsEnabled} onChange={(v) => setFeature('pluginsUploadEnabled', v)} />
           </SettingItem>
           <SettingItem
             nested
-            label="Require approval"
-            description="A plugin a user uploads stays off until an admin has approved that exact package here."
+            label={t('switch_approval')}
+            description={t('switch_approval_description')}
           >
             <ToggleSwitch checked={pluginsEnabled && pluginsUploadEnabled && requirePluginApproval} disabled={!pluginsEnabled || !pluginsUploadEnabled} onChange={(v) => setFeature('requirePluginApproval', v)} />
           </SettingItem>
@@ -245,28 +253,28 @@ export function PluginsPage() {
         <SettingsSection
           id="installed"
           title={nav.section('plugins', 'installed')}
-          description={loading || plugins.length === 0 ? undefined : `${enabledCount} of ${plugins.length} on. The switch turns a plugin on or off for everyone; open one to choose whether users can turn it off.`}
+          description={loading || plugins.length === 0 ? undefined : t('installed_description', { on: enabledCount, count: plugins.length })}
         >
           {loading ? (
             <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
-              <Loader2 className="me-2 h-4 w-4 animate-spin" /> Loading
+              <Loader2 className="me-2 h-4 w-4 animate-spin" /> {tOrg('loading')}
             </div>
           ) : plugins.length === 0 ? (
             <EmptyState
               icon={Puzzle}
-              title={loadFailed ? 'Could not load the plugins' : 'No plugins installed'}
-              hint={loadFailed ? undefined : 'Install one from the marketplace or upload a plugin ZIP.'}
-              action={<AdminButtonLink href={adminPath('marketplace')}><Store className="h-4 w-4" /> Browse the marketplace</AdminButtonLink>}
+              title={loadFailed ? t('load_failed') : t('empty')}
+              hint={loadFailed ? undefined : t('empty_hint')}
+              action={<AdminButtonLink href={adminPath('marketplace')}><Store className="h-4 w-4" /> {t('browse_marketplace')}</AdminButtonLink>}
             />
           ) : (
             <>
               {plugins.length > 1 && (
                 <div className="flex items-center justify-end gap-1">
                   <Button variant="ghost" size="xs" className="gap-1.5 text-xs" disabled={savingPolicy || enabledCount === plugins.length} onClick={() => switchAll(true)}>
-                    <Power className="h-3.5 w-3.5" /> Enable all
+                    <Power className="h-3.5 w-3.5" /> {tExtension('enable_all')}
                   </Button>
                   <Button variant="ghost" size="xs" className="gap-1.5 text-xs" disabled={savingPolicy || enabledCount === 0} onClick={() => switchAll(false)}>
-                    <Power className="h-3.5 w-3.5" /> Disable all
+                    <Power className="h-3.5 w-3.5" /> {tExtension('disable_all')}
                   </Button>
                 </div>
               )}
@@ -284,13 +292,13 @@ export function PluginsPage() {
                       titleExtra={(
                         <>
                           <span className="text-xs text-muted-foreground">v{plugin.version}</span>
-                          {!plugin.enabled && <Badge>Off</Badge>}
-                          {plugin.forceEnabled && <Badge tone="warning" icon={<Lock className="h-3 w-3" />}>Always on</Badge>}
-                          {plugin.enabled && !plugin.forceEnabled && plugin.defaultOff && <Badge>Users turn it on</Badge>}
-                          {plugin.dev && <Badge tone="info" title="Loaded from the dev plugins directory">Dev</Badge>}
+                          {!plugin.enabled && <Badge>{tAdminCommon('off')}</Badge>}
+                          {plugin.forceEnabled && <Badge tone="warning" icon={<Lock className="h-3 w-3" />}>{tExtension('always_on')}</Badge>}
+                          {plugin.enabled && !plugin.forceEnabled && plugin.defaultOff && <Badge>{t('badge_users_turn_on')}</Badge>}
+                          {plugin.dev && <Badge tone="info" title={tExtension('dev_title')}>{tExtension('dev')}</Badge>}
                           {risky.length > 0 && (
                             <Badge tone="warning" icon={<AlertTriangle className="h-3 w-3" />} title={risky.join(', ')} className="whitespace-normal">
-                              {risky.length} high-risk permission{risky.length === 1 ? '' : 's'}
+                              {t('high_risk_count', { count: risky.length })}
                             </Badge>
                           )}
                         </>
@@ -298,10 +306,10 @@ export function PluginsPage() {
                       description={plugin.description}
                       meta={(
                         <>
-                          by {plugin.author || 'unknown'}
-                          {plugin.type && <> &middot; {pluginTypeLabel(plugin.type)}</>}
-                          {perms.length > 0 && <> &middot; {perms.length} permission{perms.length === 1 ? '' : 's'}</>}
-                          {plugin.source?.kind === 'marketplace' && <> &middot; Marketplace</>}
+                          {plugin.author ? tExtension('by_author', { author: plugin.author }) : tExtension('by_unknown')}
+                          {plugin.type && <> &middot; {pluginTypeLabel(plugin.type, tExtension)}</>}
+                          {perms.length > 0 && <> &middot; {tExtension('permission_count', { count: perms.length })}</>}
+                          {plugin.source?.kind === 'marketplace' && <> &middot; {tExtension('from_marketplace')}</>}
                         </>
                       )}
                       control={(
@@ -309,7 +317,7 @@ export function PluginsPage() {
                           checked={isOn(plugin)}
                           disabled={savingPolicy}
                           onChange={(checked) => switchOne(plugin.id, checked)}
-                          ariaLabel={`${plugin.name} enabled`}
+                          ariaLabel={tExtension('switch_label', { name: plugin.name })}
                         />
                       )}
                     />
@@ -326,8 +334,8 @@ export function PluginsPage() {
         saving={savingPolicy}
         onSave={() => void save()}
         onDiscard={() => { setPolicy(savedPolicy); discardSwitches(); }}
-        saveLabel="Save"
-        note="Users get the change when they next open or reload Bulwark"
+        saveLabel={tCommon('save')}
+        note={tExtension('save_note')}
       />
     </div>
   );

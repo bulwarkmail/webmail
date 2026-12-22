@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { type AccessWindow, evaluateWindow, validWindow, weekdays } from '@/lib/admin/access-window';
+import { useTranslations } from 'next-intl';
+import { type AccessWindow, evaluateWindow, validWindow } from '@/lib/admin/access-window';
 import { inputClass } from '@/components/admin/config-items';
 
 function minutes(value: string) {
@@ -9,11 +10,35 @@ function minutes(value: string) {
   return hours * 60 + mins;
 }
 
+/** calendar.days keys, Sunday first like the days of an AccessWindow. */
+const dayKeys = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
+
+function clock(n: number) {
+  return [Math.floor(n / 60), n % 60].map(part => String(part).padStart(2, '0')).join(':');
+}
+
+/**
+ * A schedule as the delegation pages show it, in the user's language
+ * (describeWindow says it in English for the report).
+ */
+export function useScheduleText(): (window: AccessWindow) => string {
+  const t = useTranslations('admin.access_hours');
+  const days = useTranslations('calendar.days');
+  return (window) => validWindow(window)
+    ? t('schedule', {
+      mode: window.mode, days: window.days.map(day => days(dayKeys[day])).join(', '),
+      start: clock(window.start), end: clock(window.end),
+    })
+    : t('schedule_invalid');
+}
+
 export function AccessHours({ value, change, expiry }: {
   value?: AccessWindow;
   expiry: string;
   change: (value: AccessWindow | undefined) => void;
 }) {
+  const t = useTranslations('admin.access_hours');
+  const days = useTranslations('calendar.days');
   const [previousEnd, setPreviousEnd] = useState<number>();
   const [when, setWhen] = useState('');
   const valid = value && validWindow(value);
@@ -21,8 +46,8 @@ export function AccessHours({ value, change, expiry }: {
   const time = (n: number) => !Number.isInteger(n) ? '' :
     [Math.floor(n/60),n%60].map(part => String(part).padStart(2,'0')).join(':');
   return <fieldset className="sm:col-span-2 space-y-2 min-w-0">
-    <legend>Conditional access</legend>
-    <label className="block">Access hours<select className={inputClass} value={value?.mode ?? 'off'}
+    <legend>{t('legend')}</legend>
+    <label className="block">{t('label')}<select className={inputClass} value={value?.mode ?? 'off'}
       onChange={event => {
         const mode = event.target.value;
         change(mode === 'off' ? undefined : {
@@ -30,36 +55,36 @@ export function AccessHours({ value, change, expiry }: {
           mode: mode === 'report' ? 'report' : 'enforce',
         });
       }}>
-      <option value="off">Any time</option>
-      <option value="report">Report only</option>
-      <option value="enforce">Enforce schedule</option>
+      <option value="off">{t('mode_off')}</option>
+      <option value="report">{t('mode_report')}</option>
+      <option value="enforce">{t('mode_enforce')}</option>
     </select></label>
     {value && <>
-      <p>Applies only to this assignment. Other roles still grant access. Hours use UTC throughout the year. Overnight shifts start on the selected days.</p>
+      <p>{t('scope')}</p>
       <div className="flex flex-wrap gap-3">
-        {weekdays.map((day,i) => <label key={day} className="flex gap-1">
+        {dayKeys.map((day,i) => <label key={day} className="flex gap-1">
           <input type="checkbox" checked={value.days.includes(i)} onChange={e => change({...value,
-            days:e.target.checked ? [...value.days,i].sort() : value.days.filter(d => d !== i)})} />{day}
+            days:e.target.checked ? [...value.days,i].sort() : value.days.filter(d => d !== i)})} />{days(day)}
         </label>)}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label>Start UTC<input type="time" required className={inputClass} value={time(value.start)}
+        <label>{t('start')}<input type="time" required className={inputClass} value={time(value.start)}
           onChange={e=>change({...value,start:minutes(e.target.value)})} /></label>
-        <label>End UTC<input disabled={value.end === 1440} type="time" required className={inputClass} value={time(value.end === 1440 ? 0 : value.end)}
+        <label>{t('end')}<input disabled={value.end === 1440} type="time" required className={inputClass} value={time(value.end === 1440 ? 0 : value.end)}
           onChange={e=>change({...value,end:minutes(e.target.value)})} /></label>
       </div>
       <label className="flex items-center gap-2"><input type="checkbox" checked={value.end === 1440}
         onChange={e => {
           if (e.target.checked) setPreviousEnd(value.end);
           change({...value,end:e.target.checked ? 1440 : previousEnd ?? Math.min(value.start + 60, 1439)});
-        }} />End at midnight (24:00 UTC)</label>
-      {!valid && <p role="alert">Select at least one day and two different times.</p>}
-      <label className="block">Simulate sign-in time (UTC)<input type="datetime-local" className={inputClass}
+        }} />{t('midnight')}</label>
+      {!valid && <p role="alert">{t('invalid')}</p>}
+      <label className="block">{t('simulate')}<input type="datetime-local" className={inputClass}
         value={when} onChange={e=>setWhen(e.target.value)} /></label>
-      <p role="status">{assessment && (expiry && Date.parse(when + 'Z') >= Date.parse(expiry) ? 'The assignment would already have expired.' :
-        !assessment.allowed ? 'Outside hours. This assignment would be denied.' :
-        assessment.outside ? 'Outside hours. Report only would allow this assignment. Repeated audit entries are limited.' :
-        'Inside the scheduled hours.')}</p>
+      <p role="status">{assessment && (expiry && Date.parse(when + 'Z') >= Date.parse(expiry) ? t('result_expired') :
+        !assessment.allowed ? t('result_denied') :
+        assessment.outside ? t('result_reported') :
+        t('result_inside'))}</p>
     </>}
   </fieldset>;
 }

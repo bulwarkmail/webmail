@@ -1,6 +1,17 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+// Admin texts come from the catalog (admin.*): render them in English.
+vi.mock('next-intl', async () => {
+  const { createTranslator } = await import('use-intl/core');
+  const messages = (await import('@/locales/en/common.json')).default;
+  return {
+    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
+    useLocale: () => 'en',
+    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
+  };
+});
+
 // Usability 2026-11-04, settings-21: Quick install of a plugin says what it
 // may do in every mailbox before anything is installed; themes stay one click.
 
@@ -52,9 +63,9 @@ describe('Quick install', () => {
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText('Install Send Checks?')).toBeTruthy();
     expect(within(dialog).getByText(/By Bulwark Team\./)).toBeTruthy();
-    // The next-intl mock returns keys: the user-facing permission titles.
-    expect(within(dialog).getByText('email_send.title')).toBeTruthy();
-    expect(within(dialog).getByText('email_read.title')).toBeTruthy();
+    // The user-facing permission titles.
+    expect(within(dialog).getByText('Change mail before it is sent')).toBeTruthy();
+    expect(within(dialog).getByText('Read your email')).toBeTruthy();
     expect(installs()).toEqual([]);
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Install' }));

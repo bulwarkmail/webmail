@@ -1,5 +1,6 @@
 import { apiFetch } from '@/lib/browser-navigation';
 import type { SettingsPolicy } from '@/lib/admin/types';
+import type { Translate } from '@/lib/admin/extension-grants';
 
 export interface TurnOnQuestion {
   title: string;
@@ -10,12 +11,14 @@ export interface TurnOnQuestion {
 
 export type TurnOnOutcome = 'already-on' | 'turned-on' | 'left-off' | 'failed';
 
-export const TURN_ON_PLUGINS_QUESTION: TurnOnQuestion = {
-  title: 'Turn on plugins for users too?',
-  message: 'Plugins are off for users, so this plugin won\'t run for anyone until you turn them on. You can change this later on the Plugins page.',
-  confirmText: 'Turn on',
-  cancelText: 'Leave off',
-};
+export function turnOnPluginsQuestion(t: Translate): TurnOnQuestion {
+  return {
+    title: t('turn_on_title'),
+    message: t('turn_on_message'),
+    confirmText: t('turn_on'),
+    cancelText: t('leave_off'),
+  };
+}
 
 /**
  * After a plugin is installed: if plugins are off for users (the
@@ -25,6 +28,7 @@ export const TURN_ON_PLUGINS_QUESTION: TurnOnQuestion = {
  */
 export async function offerToTurnOnPlugins(
   ask: (question: TurnOnQuestion) => boolean | Promise<boolean>,
+  t: Translate,
 ): Promise<TurnOnOutcome> {
   try {
     const res = await apiFetch('/api/admin/policy');
@@ -32,7 +36,7 @@ export async function offerToTurnOnPlugins(
     const etag = res.headers.get('ETag');
     const policy = (await res.json()) as SettingsPolicy;
     if (policy.features?.pluginsEnabled) return 'already-on';
-    if (!(await ask(TURN_ON_PLUGINS_QUESTION))) return 'left-off';
+    if (!(await ask(turnOnPluginsQuestion(t)))) return 'left-off';
     const saved = await apiFetch('/api/admin/policy', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', ...(etag ? { 'If-Match': etag } : {}) },
@@ -57,11 +61,11 @@ export async function pluginsOffForUsers(): Promise<boolean | null> {
 }
 
 /** The line added to the "installed" message for each outcome. */
-export function turnOnNote(outcome: TurnOnOutcome): string {
+export function turnOnNote(outcome: TurnOnOutcome, t: Translate): string {
   switch (outcome) {
-    case 'turned-on': return ' Plugins are now on for users.';
-    case 'left-off': return ' Plugins are still off for users, so it doesn\'t run yet.';
-    case 'failed': return ' Plugins could not be turned on for users; check the Plugins page.';
+    case 'turned-on': return ` ${t('turn_on_done')}`;
+    case 'left-off': return ` ${t('turn_on_left_off')}`;
+    case 'failed': return ` ${t('turn_on_failed')}`;
     default: return '';
   }
 }

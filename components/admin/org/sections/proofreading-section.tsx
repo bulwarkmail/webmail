@@ -7,6 +7,7 @@
 // force one (that part is global: plugins can't be forced per scope).
 
 import { useCallback, useEffect, useId, useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import { SettingItem, SettingsSection, Select } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
 import { AlertTriangle, Trash2 } from '@/components/icons';
@@ -26,6 +27,14 @@ import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 const LANGUAGE_KEY = 'writingLanguage';
 const INHERIT = 'inherit';
+
+/** Catalog keys (admin.org.proofreading) of the states. */
+const STATE_KEYS = {
+  'off-locked': 'state_off_locked', off: 'state_off', on: 'state_on', 'on-locked': 'state_on_locked',
+} as const satisfies Record<ProofreadingState, string>;
+const PLUGIN_STATE_KEYS = {
+  follow: 'plugin_follow', 'off-locked': 'plugin_off_locked', 'on-locked': 'state_on_locked',
+} as const satisfies Record<PluginProofreadingState, string>;
 
 interface CheckerPlugin {
   id: string;
@@ -71,13 +80,15 @@ const MAX_NOTICE = 4000;
  */
 function NoticeEditor({ draft }: { draft: OrgPolicyDraft }) {
   const id = useId();
+  const t = useTranslations('admin.org.proofreading');
+  const locale = useLocale();
   const { value, own, everyone } = draft.orgValue('proofreading', 'notice');
   const notice = value ?? {};
   const languages = Object.keys(notice);
   const [shown, setShown] = useState<string | null>(null);
   const current = shown && languages.includes(shown) ? shown : languages[0] ?? null;
   const unused = routing.locales.filter((code) => !languages.includes(code));
-  const name = (code: string) => languageName(code, 'en');
+  const name = (code: string) => languageName(code, locale);
   const write = (next: Record<string, string>) => draft.setOrgValue('proofreading', 'notice', next);
   const remove = (code: string) => {
     const next = { ...notice };
@@ -88,15 +99,13 @@ function NoticeEditor({ draft }: { draft: OrgPolicyDraft }) {
   const everyoneCount = Object.keys(everyone ?? {}).length;
 
   return (
-    <div className="border-b border-border py-3" data-search-label="Notice for users">
-      <p className="text-sm font-medium text-foreground">Notice for users</p>
+    <div className="border-b border-border py-3" data-search-label={t('notice')}>
+      <p className="text-sm font-medium text-foreground">{t('notice')}</p>
       <p className="mt-1 text-xs text-muted-foreground">
-        Shown once above the text when proofreading is on, and in the proofreading panel before a user turns it on, so
-        word it for both. Write your own, for example that the text stays on your servers. Languages without a text
-        show the built-in notice, which names the proofreading plugin.
+        {t('notice_description')}
       </p>
       <div className="mt-2 flex w-full flex-col items-start gap-2">
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Notice languages">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('notice_languages')}>
           {languages.map((code) => (
             <button
               key={code}
@@ -110,7 +119,7 @@ function NoticeEditor({ draft }: { draft: OrgPolicyDraft }) {
           ))}
           {unused.length > 0 && (
             <select
-              aria-label="Add a language"
+              aria-label={t('notice_add')}
               data-testid="org-proofreading-notice-add"
               className="h-8 max-w-full rounded-md border border-input bg-background px-2 text-sm"
               value=""
@@ -120,14 +129,14 @@ function NoticeEditor({ draft }: { draft: OrgPolicyDraft }) {
                 setShown(e.target.value);
               }}
             >
-              <option value="">{languages.length ? 'Add a language…' : 'Write your own…'}</option>
+              <option value="">{languages.length ? t('notice_add_option') : t('notice_write_option')}</option>
               {unused.map((code) => <option key={code} value={code}>{name(code)}</option>)}
             </select>
           )}
         </div>
         {current && (
           <div className="w-full">
-            <label htmlFor={`${id}-text`} className="mb-1 block text-xs font-medium text-foreground">Notice in {name(current)}</label>
+            <label htmlFor={`${id}-text`} className="mb-1 block text-xs font-medium text-foreground">{t('notice_in', { language: name(current) })}</label>
             <textarea
               id={`${id}-text`}
               data-testid="org-proofreading-notice-text"
@@ -140,10 +149,10 @@ function NoticeEditor({ draft }: { draft: OrgPolicyDraft }) {
             />
             <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">
-                {(notice[current] ?? '').trim() ? 'Plain text.' : 'An empty text is not saved; this language keeps the built-in notice.'}
+                {(notice[current] ?? '').trim() ? t('notice_plain') : t('notice_empty')}
               </p>
               <button type="button" onClick={() => remove(current)} className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-2 hover:underline">
-                <Trash2 className="h-3 w-3" /> Use the built-in notice in {name(current)}
+                <Trash2 className="h-3 w-3" /> {t('notice_use_built_in', { language: name(current) })}
               </button>
             </div>
           </div>
@@ -151,7 +160,7 @@ function NoticeEditor({ draft }: { draft: OrgPolicyDraft }) {
         <InheritNote
           draft={draft}
           own={own}
-          everyone={everyoneCount ? `own notice in ${everyoneCount} ${everyoneCount === 1 ? 'language' : 'languages'}` : 'built-in notice'}
+          everyone={everyoneCount ? t('everyone_notice', { count: everyoneCount }) : t('everyone_built_in')}
           onReset={() => draft.clearOrgValue('proofreading', 'notice')}
         />
       </div>
@@ -161,6 +170,9 @@ function NoticeEditor({ draft }: { draft: OrgPolicyDraft }) {
 
 export function ProofreadingSection({ draft }: { draft: OrgPolicyDraft }) {
   const nav = useAdminNavText();
+  const t = useTranslations('admin.org.proofreading');
+  const tOrg = useTranslations('admin.org');
+  const locale = useLocale();
   const [plugins, setPlugins] = useState<CheckerPlugin[] | null>(null);
   const [forcing, setForcing] = useState<string | null>(null);
   const [forceError, setForceError] = useState<string | null>(null);
@@ -207,7 +219,7 @@ export function ProofreadingSection({ draft }: { draft: OrgPolicyDraft }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, enabled: true, forceEnabled: true }),
       });
-      if (!res.ok) setForceError('Could not force the plugin on. Try it on its page under Plugins.');
+      if (!res.ok) setForceError(t('force_failed'));
       await loadPlugins();
     } finally {
       setForcing(null);
@@ -228,22 +240,22 @@ export function ProofreadingSection({ draft }: { draft: OrgPolicyDraft }) {
     setPreset(draft, LANGUAGE_KEY, value);
   };
 
-  const stateLabel = (s: ProofreadingState) => PROOFREADING_STATES.find((o) => o.value === s)?.label ?? s;
+  const stateLabel = (s: ProofreadingState) => t(STATE_KEYS[s]);
 
   return (
     <SettingsSection
       id="proofreading"
       title={nav.section('org-proofreading', 'proofreading')}
-      description="Proofreading plugins underline spelling and grammar mistakes while users write. The text users write (not their signature or quoted messages) goes to the service the plugin uses. Nothing is sent while a message is set to be signed or encrypted, also when proofreading is required; text written before the user turned that on may already have been checked."
+      description={t('description')}
     >
-      <SettingItem label="Proofreading" description="Off and locked hides the setting. On and required keeps it on in every composer.">
+      <SettingItem label={t('proofreading')} description={t('proofreading_description')}>
         <div className="flex flex-col items-start gap-1 sm:items-end">
           <Select
             value={draft.scope && !mainOwn ? INHERIT : mainState}
             onChange={(v) => writeMain(v as ProofreadingState | typeof INHERIT)}
             options={[
-              ...(draft.scope ? [{ value: INHERIT, label: `Same as Everyone (${stateLabel(everyoneState)})` }] : []),
-              ...PROOFREADING_STATES.map((o) => ({ value: o.value, label: o.label })),
+              ...(draft.scope ? [{ value: INHERIT, label: t('same_as_everyone_state', { state: stateLabel(everyoneState) }) }] : []),
+              ...PROOFREADING_STATES.map((value) => ({ value, label: stateLabel(value) })),
             ]}
           />
           <InheritNote draft={draft} own={mainOwn} everyone={stateLabel(everyoneState)} onReset={() => writeMain(INHERIT)} />
@@ -252,7 +264,7 @@ export function ProofreadingSection({ draft }: { draft: OrgPolicyDraft }) {
 
       {plugins && plugins.length === 0 && (
         <p className="text-xs text-muted-foreground">
-          No proofreading plugin is installed. Install one, such as Proofreading (LanguageTool), under Marketplace or Plugins.
+          {t('no_plugin')}
         </p>
       )}
 
@@ -260,7 +272,7 @@ export function ProofreadingSection({ draft }: { draft: OrgPolicyDraft }) {
         const r = draft.restriction(pluginPolicyKey(p.id));
         const state = pluginProofreadingState(r.value);
         return (
-          <SettingItem key={p.id} nested label={p.name} description={p.enabled ? undefined : 'Turned off under Plugins: it checks nothing.'}>
+          <SettingItem key={p.id} nested label={p.name} description={p.enabled ? undefined : t('plugin_off')}>
             <div className="flex flex-col items-start gap-1 sm:items-end">
               <Select
                 value={draft.scope && !r.own ? INHERIT : state}
@@ -269,10 +281,10 @@ export function ProofreadingSection({ draft }: { draft: OrgPolicyDraft }) {
                   v === INHERIT ? undefined : pluginRestrictionFor(v as PluginProofreadingState) ?? (draft.scope ? {} : undefined),
                 )}
                 options={[
-                  ...(draft.scope ? [{ value: INHERIT, label: 'Same as Everyone' }] : []),
-                  ...PLUGIN_STATES.map((o) => ({ value: o.value, label: o.label })),
+                  ...(draft.scope ? [{ value: INHERIT, label: t('same_as_everyone') }] : []),
+                  ...PLUGIN_STATES.map((value) => ({ value, label: t(PLUGIN_STATE_KEYS[value]) })),
                 ]}
-                ariaLabel={`Proofreading with ${p.name}`}
+                ariaLabel={t('plugin_aria', { name: p.name })}
               />
             </div>
           </SettingItem>
@@ -284,8 +296,7 @@ export function ProofreadingSection({ draft }: { draft: OrgPolicyDraft }) {
           <p className="flex items-start gap-2">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
-              Proofreading is required, but no proofreading plugin is forced on, so users can turn the plugin off under
-              Settings &gt; Add-ons and the check with it. Forcing a plugin on applies to everyone, not only this scope.
+              {t('force_warning')}
             </span>
           </p>
           <div className="flex flex-wrap gap-2">
@@ -293,7 +304,7 @@ export function ProofreadingSection({ draft }: { draft: OrgPolicyDraft }) {
               const p = plugins!.find((x) => x.id === id)!;
               return (
                 <Button key={id} variant="outline" size="xs" disabled={forcing !== null} onClick={() => void force(id)}>
-                  Force {p.name} on for everyone
+                  {t('force', { name: p.name })}
                 </Button>
               );
             })}
@@ -304,14 +315,14 @@ export function ProofreadingSection({ draft }: { draft: OrgPolicyDraft }) {
 
       <NoticeEditor draft={draft} />
 
-      <SettingItem label="Writing language" description="Presets the language users write in; proofreading and the browser's spell check use it. Locked, users can't change it.">
+      <SettingItem label={t('writing_language')} description={t('writing_language_description')}>
         <div className="flex flex-col items-start gap-1 sm:items-end">
           <div className="flex flex-wrap items-center gap-3">
             <Select
               value={languageValue ?? ''}
               onChange={(v) => writeLanguage(v, languageLocked)}
-              options={[{ value: '', label: 'Users choose' }, { value: 'auto', label: 'Detect automatically' }, ...writingLanguageOptions('en')]}
-              ariaLabel="Writing language"
+              options={[{ value: '', label: t('users_choose') }, { value: 'auto', label: t('detect') }, ...writingLanguageOptions(locale)]}
+              ariaLabel={t('writing_language')}
             />
             <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
               <input
@@ -321,16 +332,14 @@ export function ProofreadingSection({ draft }: { draft: OrgPolicyDraft }) {
                 disabled={!languageValue}
                 onChange={(e) => writeLanguage(languageValue ?? '', e.target.checked)}
               />
-              Lock
+              {tOrg('lock')}
             </label>
           </div>
         </div>
       </SettingItem>
 
       <p className="text-xs text-muted-foreground">
-        For a fully mandatory setup: force the plugin on, set Proofreading to &quot;On, required&quot; and, in the plugin&apos;s
-        settings, turn off users changing its language and rules. A plugin that reaches a server on your network needs that
-        address in PLUGIN_PROXY_PRIVATE_ORIGINS.
+        {t('setup_note', { variable: 'PLUGIN_PROXY_PRIVATE_ORIGINS' })}
       </p>
     </SettingsSection>
   );

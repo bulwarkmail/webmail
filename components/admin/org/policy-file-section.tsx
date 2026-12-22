@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import { Download, Loader2, Upload } from '@/components/icons';
 import { downloadBlob } from '@/lib/download-blob';
 import { SettingsSection } from '@/components/settings/settings-section';
@@ -10,29 +11,31 @@ import type { KeyChanges, PolicyChangeSummary } from '@/lib/admin/policy-diff';
 import type { OrgPolicyDraft } from './use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
+/** admin.policy_file in the catalog. */
+type Translate = (key: string, values?: Record<string, string | number>) => string;
+
 /** "contrast, fontSize and 3 more": which keys, so an admin can tell what the file does. */
-function names(keys: string[]): string {
+function names(t: Translate, keys: string[]): string {
   const shown = keys.slice(0, 5).join(', ');
-  return keys.length > 5 ? `${shown} and ${keys.length - 5} more` : shown;
+  return keys.length > 5 ? t('more', { names: shown, count: keys.length - 5 }) : shown;
 }
 
-function describe(label: string, changes: KeyChanges): string | null {
-  const parts = [
-    changes.added.length ? `${changes.added.length} added (${names(changes.added)})` : null,
-    changes.changed.length ? `${changes.changed.length} changed (${names(changes.changed)})` : null,
-    changes.removed.length ? `${changes.removed.length} removed (${names(changes.removed)})` : null,
-  ].filter(Boolean);
-  return parts.length ? `${label}: ${parts.join(', ')}` : null;
+/** "Defaults: 2 added (fontSize, contrast), 1 removed (reduceMotion)", from the line's message (line_*). */
+function describe(t: Translate, locale: string, line: string, changes: KeyChanges): string | null {
+  const parts = (['added', 'changed', 'removed'] as const)
+    .filter((kind) => changes[kind].length > 0)
+    .map((kind) => t(kind, { count: changes[kind].length, names: names(t, changes[kind]) }));
+  return parts.length ? t(line, { changes: new Intl.ListFormat(locale, { type: 'unit' }).format(parts) }) : null;
 }
 
-function summaryLines(summary: PolicyChangeSummary): string[] {
+function summaryLines(t: Translate, locale: string, summary: PolicyChangeSummary): string[] {
   return [
-    describe('Domains and groups', summary.scopes),
-    describe('Organisation settings', summary.organisation),
-    describe('Locked, limited and hidden settings', summary.restrictions),
-    describe('Features', summary.features),
-    describe('Defaults', summary.defaults),
-    summary.other.length ? `Also: ${summary.other.join(', ')}` : null,
+    describe(t, locale, 'line_scopes', summary.scopes),
+    describe(t, locale, 'line_organisation', summary.organisation),
+    describe(t, locale, 'line_restrictions', summary.restrictions),
+    describe(t, locale, 'line_features', summary.features),
+    describe(t, locale, 'line_defaults', summary.defaults),
+    summary.other.length ? t('line_other', { names: summary.other.join(', ') }) : null,
   ].filter((line): line is string => !!line);
 }
 
@@ -42,6 +45,9 @@ function summaryLines(summary: PolicyChangeSummary): string[] {
  * An import shows what it changes before it replaces anything.
  */
 export function PolicyFileSection({ draft }: { draft: OrgPolicyDraft }) {
+  const t = useTranslations('admin.policy_file');
+  const tCommon = useTranslations('common');
+  const locale = useLocale();
   const nav = useAdminNavText();
   const input = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<{ name: string; text: string; summary: PolicyChangeSummary } | null>(null);
@@ -50,7 +56,7 @@ export function PolicyFileSection({ draft }: { draft: OrgPolicyDraft }) {
   async function exportFile() {
     const res = await apiFetch('/api/admin/policy/file');
     if (!res.ok) {
-      draft.setMessage({ type: 'error', text: 'Could not export the policy' });
+      draft.setMessage({ type: 'error', text: t('export_failed') });
       return;
     }
     const blob = await res.blob();
@@ -65,7 +71,7 @@ export function PolicyFileSection({ draft }: { draft: OrgPolicyDraft }) {
       const res = await apiFetch('/api/admin/policy/file?preview=1', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        draft.setMessage({ type: 'error', text: data.error || 'Could not read the file' });
+        draft.setMessage({ type: 'error', text: data.error || t('read_failed') });
         return;
       }
       setPending({ name: file.name, text, summary: data.summary });
@@ -82,12 +88,12 @@ export function PolicyFileSection({ draft }: { draft: OrgPolicyDraft }) {
       const res = await apiFetch('/api/admin/policy/file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: pending.text });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        draft.setMessage({ type: 'error', text: data.error || 'Could not import the file' });
+        draft.setMessage({ type: 'error', text: data.error || t('import_failed') });
         return;
       }
       setPending(null);
       await draft.reload();
-      draft.setMessage({ type: 'success', text: `Imported ${pending.name}.` });
+      draft.setMessage({ type: 'success', text: t('imported', { name: pending.name }) });
     } finally {
       setBusy(false);
     }
@@ -97,11 +103,11 @@ export function PolicyFileSection({ draft }: { draft: OrgPolicyDraft }) {
     <SettingsSection
       id="policy-file"
       title={nav.section('organisation', 'policy-file')}
-      description="Everything on the pages under Users is one file, policy.json. Export it to keep it in git or copy it to another Bulwark or a Lite build; importing replaces the current policy."
+      description={t('description', { file: 'policy.json' })}
     >
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => void exportFile()}>
-          <Download className="h-3.5 w-3.5" /> Export policy.json
+          <Download className="h-3.5 w-3.5" /> {t('export_file', { file: 'policy.json' })}
         </Button>
         <Button
           type="button"
@@ -111,34 +117,34 @@ export function PolicyFileSection({ draft }: { draft: OrgPolicyDraft }) {
           disabled={busy || draft.dirty}
           onClick={() => input.current?.click()}
         >
-          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />} Import a file
+          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />} {t('import_file')}
         </Button>
         <input
           ref={input}
           type="file"
           accept="application/json,.json"
           className="hidden"
-          aria-label="Policy file to import"
+          aria-label={t('file_input')}
           onChange={(e) => { const file = e.target.files?.[0]; if (file) void pick(file); }}
         />
       </div>
-      {draft.dirty && <p className="text-xs text-muted-foreground">Save or discard your changes first.</p>}
+      {draft.dirty && <p className="text-xs text-muted-foreground">{t('save_first')}</p>}
       {pending && (
         <div className="rounded-md border border-border bg-muted/30 p-3 space-y-2" data-testid="policy-import-preview">
-          <p className="text-sm font-medium text-foreground">Importing {pending.name}</p>
+          <p className="text-sm font-medium text-foreground">{t('importing', { name: pending.name })}</p>
           {pending.summary.unchanged ? (
-            <p className="text-sm text-muted-foreground">It matches the current policy; nothing would change.</p>
+            <p className="text-sm text-muted-foreground">{t('unchanged')}</p>
           ) : (
             <ul className="list-disc ps-5 text-sm text-foreground">
-              {summaryLines(pending.summary).map((line) => <li key={line}>{line}</li>)}
+              {summaryLines(t, locale, pending.summary).map((line) => <li key={line}>{line}</li>)}
             </ul>
           )}
           <div className="flex flex-wrap gap-2">
             <Button type="button" size="sm" className="h-8 text-xs" disabled={busy || pending.summary.unchanged} onClick={() => void apply()}>
-              Replace the current policy
+              {t('replace')}
             </Button>
             <Button type="button" variant="outline" size="sm" className="h-8 text-xs" disabled={busy} onClick={() => setPending(null)}>
-              Cancel
+              {tCommon('cancel')}
             </Button>
           </div>
         </div>

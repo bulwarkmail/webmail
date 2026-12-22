@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { createTranslator } from 'use-intl/core';
 
 vi.mock('@/lib/browser-navigation', () => ({ apiFetch: vi.fn() }));
 
 import { adminPolicyPatch } from '@/stores/settings-policy';
 import { useSettingsStore } from '@/stores/settings-store';
 import { ACCESSIBILITY_ALLOWED, ACCESSIBILITY_KEYS, UNLOCKABLE_SETTING_KEYS } from '@/lib/accessibility-settings';
-import { RESTRICTION_KEYS, restrictionKeysForPage } from '@/lib/admin/restriction-keys';
+import { CATEGORY_LABEL_KEYS, RESTRICTION_KEYS, restrictionKeysForPage } from '@/lib/admin/restriction-keys';
 import {
   ACCESSIBILITY_POLICY_SETTINGS,
   PRESETTABLE_SETTINGS,
@@ -16,6 +17,7 @@ import {
   otherDefaultKeys,
   parseFreeSettingValue,
   restrictionAt,
+  settingOption,
   withDefaultAt,
   withRestrictionAt,
 } from '@/lib/admin/policy-settings';
@@ -123,6 +125,45 @@ describe('the lock list (lib/admin/restriction-keys.ts)', () => {
   it('a lock with a value sets it for everyone; a minimum raises nothing in the store', () => {
     expect(applied('singleKeyShortcuts', { restrictions: { singleKeyShortcuts: { locked: true, value: false } } }, true)).toBe(false);
     expect(applied('toastDuration', { restrictions: { toastDuration: { min: 20 } }, defaults: { toastDuration: 5 } }, 10)).toBeUndefined();
+  });
+});
+
+describe('the words the admin panel shows (#2078)', () => {
+  // The panel names a lock, a category, a group or an option through its
+  // message: the English next to each key has to say the same.
+  type Translate = (key: string, values?: Record<string, string | number>) => string;
+  const t = createTranslator({ locale: 'en', messages: en }) as unknown as Translate;
+
+  it('names and describes every lock through the catalog', () => {
+    for (const def of RESTRICTION_KEYS) {
+      expect(def.labelKey, def.key).toBeTruthy();
+      expect(t(def.labelKey!), def.key).toBe(def.label);
+      if (def.description === undefined) continue;
+      expect(def.descriptionKey, def.key).toBeTruthy();
+      expect(t(def.descriptionKey!, def.descriptionValues), def.key).toBe(def.description);
+    }
+  });
+
+  it('names the categories, groups and options of the defaults through the catalog', () => {
+    for (const [category, key] of Object.entries(CATEGORY_LABEL_KEYS)) expect(t(key), category).toBe(category);
+    for (const setting of PRESETTABLE_SETTINGS) {
+      if (setting.labelKey) expect(t(setting.labelKey), setting.key).toBe(setting.label);
+      if (setting.group !== undefined) expect(setting.groupKey && t(setting.groupKey), setting.key).toBe(setting.group);
+      for (const option of setting.options ?? []) {
+        if (option.labelKey) expect(t(option.labelKey, option.labelValues), `${setting.key}=${String(option.value)}`).toBe(option.label);
+      }
+    }
+  });
+
+  it('names every value a lock offers with the words users see, never the stored id', () => {
+    for (const def of RESTRICTION_KEYS) {
+      for (const value of def.allowedValues ?? []) {
+        const option = settingOption(def.key, value);
+        expect(option, `${def.key}=${value}`).toBeDefined();
+        expect(option!.label, `${def.key}=${value}`).not.toBe(value);
+        if (option!.labelKey) expect(t(option!.labelKey, option!.labelValues), `${def.key}=${value}`).toBe(option!.label);
+      }
+    }
   });
 });
 

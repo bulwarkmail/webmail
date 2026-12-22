@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
 import { AlertTriangle, ExternalLink, Loader2, RefreshCw, Send, Trash2, Upload } from '@/components/icons';
 import { SettingsSection, SettingItem, ToggleSwitch } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
@@ -31,12 +32,16 @@ const DOCS_URL = 'https://bulwarkmail.org/docs/licensing';
 /** The same shape the server checks; a code that fails here is never sent. */
 const ACTIVATION_CODE = /^[A-Z0-9][A-Z0-9-]{6,38}[A-Z0-9]$/;
 
-const ENTITLEMENT_LABELS: Record<string, string> = {
-  advisories: 'Early security notices',
-  lts: 'LTS releases',
-  support: 'Support with a response time',
-  listing: 'Listing as a supporter',
+/** What a licence includes, by its id; the catalog key of its name (admin.license). An unknown id shows as it is. */
+const ENTITLEMENT_KEYS: Readonly<Record<string, string>> = {
+  advisories: 'entitlement_advisories',
+  lts: 'entitlement_lts',
+  support: 'entitlement_support',
+  listing: 'entitlement_listing',
 };
+
+/** The words of the licence status: admin.license in the catalog. */
+export type Translate = (key: string, values?: { count: number }) => string;
 
 const linkClass = `inline-flex items-center gap-1 ${docsLinkClass}`;
 
@@ -50,14 +55,14 @@ export function normaliseActivationCode(raw: string | null | undefined): string 
   return ACTIVATION_CODE.test(code) ? code : null;
 }
 
-export function licenceStatus(license: InstalledLicenseView): { label: string; tone: BadgeTone } {
-  if (license.validity === 'expired') return { label: 'Expired', tone: 'danger' };
-  if (license.validity === 'not-yet-valid') return { label: 'Not valid yet', tone: 'warning' };
-  if (license.cancelled) return { label: 'Subscription ended', tone: 'warning' };
+export function licenceStatus(license: InstalledLicenseView, t: Translate): { label: string; tone: BadgeTone } {
+  if (license.validity === 'expired') return { label: t('status_expired'), tone: 'danger' };
+  if (license.validity === 'not-yet-valid') return { label: t('status_not_yet_valid'), tone: 'warning' };
+  if (license.cancelled) return { label: t('status_cancelled'), tone: 'warning' };
   if (license.daysLeft <= EXPIRY_NOTICE_DAYS && !license.renews) {
-    return { label: `Ends in ${license.daysLeft} ${license.daysLeft === 1 ? 'day' : 'days'}`, tone: 'warning' };
+    return { label: t('status_ends_in', { count: license.daysLeft }), tone: 'warning' };
   }
-  return { label: 'Active', tone: 'success' };
+  return { label: t('status_active'), tone: 'success' };
 }
 
 /** `utc` for a plain calendar day (YYYY-MM-DD), which must not move with the time zone. */
@@ -114,6 +119,12 @@ const SUPPORT_EMPTY = { subject: '', message: '', replyTo: '', includeDiagnostic
 
 export function LicensePage() {
   const nav = useAdminNavText();
+  const t = useTranslations('admin.license');
+  const tAdminCommon = useTranslations('admin.common');
+  const tOrg = useTranslations('admin.org');
+  const tCommon = useTranslations('common');
+  const tTime = useTranslations('admin.time');
+  const linkInvalid = t('link_invalid');
   const [data, setData] = useState<LicenseAdminStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -149,9 +160,9 @@ export function LicensePage() {
       setLinkCode(fromLink);
     } else {
       removeActivateParam();
-      setMessage({ type: 'error', text: 'The activation link is not valid. Enter the code by hand.' });
+      setMessage({ type: 'error', text: linkInvalid });
     }
-  }, [setMessage]);
+  }, [setMessage, linkInvalid]);
 
   /** One action; the answer when it worked, null (and a toast) when it didn't. */
   async function act(name: string, body: Record<string, unknown>, done: string): Promise<Record<string, unknown> | null> {
@@ -165,7 +176,7 @@ export function LicensePage() {
       });
       const answer = (await r.json().catch(() => ({}))) as Record<string, unknown>;
       if (!r.ok) {
-        setMessage({ type: 'error', text: typeof answer.error === 'string' ? answer.error : 'The request failed.' });
+        setMessage({ type: 'error', text: typeof answer.error === 'string' ? answer.error : t('request_failed') });
         // The page may still have changed: a failed sync is on record.
         await refresh();
         return null;
@@ -174,7 +185,7 @@ export function LicensePage() {
       await refresh();
       return answer;
     } catch {
-      setMessage({ type: 'error', text: 'This server could not be reached.' });
+      setMessage({ type: 'error', text: t('unreachable') });
       return null;
     } finally {
       setBusy(null);
@@ -188,26 +199,26 @@ export function LicensePage() {
     input.value = '';
     if (!file) return;
     if (file.size > MAX_LICENSE_TEXT_LENGTH) {
-      setMessage({ type: 'error', text: `This file is too large to be a Bulwark licence (more than ${MAX_LICENSE_TEXT_LENGTH / 1024} KB).` });
+      setMessage({ type: 'error', text: t('file_too_large', { size: MAX_LICENSE_TEXT_LENGTH / 1024 }) });
       return;
     }
     let text: string;
     try {
       text = await readText(file);
     } catch {
-      setMessage({ type: 'error', text: 'The file could not be read.' });
+      setMessage({ type: 'error', text: t('file_unreadable') });
       return;
     }
-    await act('install', { action: 'install', license: text }, 'Licence installed.');
+    await act('install', { action: 'install', license: text }, t('installed'));
   }
 
   async function activate(raw: string): Promise<boolean> {
     const normalised = normaliseActivationCode(raw);
     if (!normalised) {
-      setMessage({ type: 'error', text: 'This does not look like an activation code.' });
+      setMessage({ type: 'error', text: t('not_a_code') });
       return false;
     }
-    const ok = !!(await act('activate', { action: 'activate', code: normalised }, 'Licence activated.'));
+    const ok = !!(await act('activate', { action: 'activate', code: normalised }, t('activated')));
     if (ok) setCode('');
     return ok;
   }
@@ -229,20 +240,20 @@ export function LicensePage() {
 
   async function remove(): Promise<void> {
     const ok = await confirm({
-      title: 'Remove this licence?',
-      message: 'The licence is removed from this server and the daily sync stops. Every feature keeps working. The subscription itself is not cancelled: do that under Manage subscription.',
-      confirmText: 'Remove',
-      cancelText: 'Cancel',
+      title: t('remove_title'),
+      message: t('remove_message'),
+      confirmText: tAdminCommon('remove'),
+      cancelText: tCommon('cancel'),
       variant: 'destructive',
     });
     if (!ok) return;
-    await act('remove', { action: 'remove' }, 'Licence removed.');
+    await act('remove', { action: 'remove' }, t('removed'));
   }
 
   async function sendSupport(event: FormEvent): Promise<void> {
     event.preventDefault();
     const replyTo = support.replyTo.trim();
-    const answer = await act('support', { action: 'support', ...support, replyTo }, 'Support request sent.');
+    const answer = await act('support', { action: 'support', ...support, replyTo }, t('support_sent'));
     if (!answer) return;
     setSent({ reference: String(answer.reference ?? ''), replyTo });
     setSupport(SUPPORT_EMPTY);
@@ -255,8 +266,8 @@ export function LicensePage() {
       <div>
         {header}
         <EmptyState
-          title="Could not load the licence"
-          action={<Button type="button" size="sm" onClick={() => void refresh()}>Retry</Button>}
+          title={t('load_failed')}
+          action={<Button type="button" size="sm" onClick={() => void refresh()}>{tAdminCommon('retry')}</Button>}
         />
       </div>
     );
@@ -267,7 +278,7 @@ export function LicensePage() {
     return (
       <div>
         {header}
-        <AdminBodySkeleton status="Loading" />
+        <AdminBodySkeleton status={tOrg('loading')} />
       </div>
     );
   }
@@ -303,19 +314,20 @@ export function LicensePage() {
 
   const manageLink = links && (
     <AdminButtonLink href={accountUrl} external target="_blank" rel="noreferrer">
-      Manage subscription <ExternalLink className="h-3.5 w-3.5" />
+      {t('manage')} <ExternalLink className="h-3.5 w-3.5" />
     </AdminButtonLink>
   );
 
   const syncDescription = [
-    sync.source === 'env' && 'Switched off by the BULWARK_LICENSE_SYNC environment variable.',
-    sync.source === 'no-third-party' && 'Off while no third-party traffic is on (Users > Security).',
-    sync.source === 'file' && sync.enabled && 'Renews the licence by itself and fetches notices from Bulwark.',
-    sync.source === 'file' && !license && sync.enabled && 'Nothing is sent without a licence.',
-    !sync.enabled && 'Nothing is sent. Renew the licence by uploading the new file.',
+    sync.source === 'env' && t('sync_env', { variable: 'BULWARK_LICENSE_SYNC' }),
+    sync.source === 'no-third-party' && t('sync_no_third_party'),
+    sync.source === 'file' && sync.enabled && t('sync_renews'),
+    sync.source === 'file' && !license && sync.enabled && t('sync_needs_licence'),
+    !sync.enabled && t('sync_off'),
   ].filter(Boolean).join(' ');
 
-  const status = license ? licenceStatus(license) : null;
+  const status = license ? licenceStatus(license, t) : null;
+  const syncNow = () => void act('sync-now', { action: 'sync-now' }, t('synced'));
   const expired = license?.validity === 'expired';
 
   return (
@@ -326,24 +338,24 @@ export function LicensePage() {
         {linkCode && (
           <div
             role="group"
-            aria-label="Activate a licence"
+            aria-label={t('activate_group')}
             data-testid="license-activation-confirm"
             className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-4"
           >
             <p className="text-sm font-medium text-foreground">
-              Activate the licence for code <span className="font-mono break-all">{linkCode}</span> on this server?
+              {t.rich('activate_question', { code: linkCode, mono: (chunks) => <span className="font-mono break-all">{chunks}</span> })}
             </p>
             <p className="text-xs text-muted-foreground">
-              This server sends the code to {hostOf(serverUrl)} and stores the licence it gets back.
-              {license && ' The licence installed now is replaced.'}
+              {t('activate_sends', { host: hostOf(serverUrl) })}
+              {license && ` ${t('activate_replaces')}`}
             </p>
             <div className="flex flex-wrap gap-2">
               <Button type="button" size="sm" className="gap-2" disabled={working} onClick={() => void activateFromLink()}>
                 {busy === 'activate' && <Loader2 className="h-4 w-4 animate-spin" />}
-                Activate
+                {t('activate')}
               </Button>
               <Button type="button" size="sm" variant="outline" disabled={working} onClick={cancelLink}>
-                Cancel
+                {tCommon('cancel')}
               </Button>
             </div>
           </div>
@@ -351,69 +363,50 @@ export function LicensePage() {
 
         <SettingsSection id="licence" title={nav.section('license', 'licence')}>
           {data.settingsDamaged && (
-            <ConfigNote tone="warning">
-              This build of Bulwark has a broken licence setting, so it doesn't check whether old-format
-              licences have run past their cut-off date. Licences keep working. Please report this to the
-              Bulwark project: only a new release can fix it.
-            </ConfigNote>
+            <ConfigNote tone="warning">{t('settings_damaged')}</ConfigNote>
           )}
           {!license && (
             <>
               <ConfigNote>
-                Bulwark is free software under the AGPL. Every feature works without a licence, and a
-                licence never switches one off. A licence is a support subscription: depending on the
-                plan it brings early security notices, the LTS releases, support with a response time
-                and a listing as a supporter.{' '}
-                <ExternalTextLink href={DOCS_URL}>How licences work</ExternalTextLink>
+                {t('free_note')}{' '}
+                <ExternalTextLink href={DOCS_URL}>{t('free_note_link')}</ExternalTextLink>
               </ConfigNote>
               {data.invalid && data.invalidReason === 'bwl1-retired' && !sync.enabled && (
-                <ConfigNote tone="warning">
-                  The stored licence is in a format this version of Bulwark no longer accepts. Nothing was
-                  switched off. Download the current licence file from the licence portal and upload it; if
-                  the portal offers only the file for older versions, update Bulwark first.
-                </ConfigNote>
+                <ConfigNote tone="warning">{t('retired_upload')}</ConfigNote>
               )}
               {data.invalid && data.invalidReason === 'bwl1-retired' && sync.enabled && (
                 <ConfigNote tone="warning">
-                  The stored licence is in a format this version of Bulwark no longer accepts. Nothing was
-                  switched off. The next sync replaces it with the licence in the current format, or{' '}
-                  <button type="button" className="underline" disabled={working} onClick={() => void act('sync-now', { action: 'sync-now' }, 'Synced with the licence server.')}>
-                    sync now
-                  </button>. Without the sync, download the current licence file from the licence portal and
-                  upload it; if the portal offers only the file for older versions, update Bulwark first.
+                  {t.rich('retired_sync', {
+                    sync: (chunks) => <button type="button" className="underline" disabled={working} onClick={syncNow}>{chunks}</button>,
+                  })}
                 </ConfigNote>
               )}
               {data.invalid && data.invalidReason !== 'bwl1-retired' && (
                 <ConfigNote tone="warning">
-                  A licence is stored on this server, but it can no longer be read: it is damaged, or it
-                  was signed with a key this version of Bulwark does not know. Nothing was switched off.
-                  Upload the licence file again, update Bulwark, or{' '}
-                  <button type="button" className="underline" disabled={working} onClick={() => void remove()}>
-                    remove the stored licence
-                  </button>.
+                  {t.rich('invalid', {
+                    remove: (chunks) => <button type="button" className="underline" disabled={working} onClick={() => void remove()}>{chunks}</button>,
+                  })}
                 </ConfigNote>
               )}
               {links && (
                 <SettingItem
-                  label="Get a licence"
-                  description="Opens the Bulwark shop in a new tab, with this server's address and number of users filled in."
+                  label={t('get_licence')}
+                  description={t('get_licence_description')}
                 >
                   <AdminButtonLink href={buyUrl(serverUrl, users.total)} external target="_blank" rel="noreferrer">
-                    Get a licence <ExternalLink className="h-3.5 w-3.5" />
+                    {t('get_licence')} <ExternalLink className="h-3.5 w-3.5" />
                   </AdminButtonLink>
                 </SettingItem>
               )}
               <SettingItem
-                label="Licence file"
-                description="The .lic file from your order or your account. Its signature is checked on this server."
+                label={t('licence_file')}
+                description={t('licence_file_description')}
               >
-                {uploadButton('Upload licence file')}
+                {uploadButton(t('upload'))}
               </SettingItem>
               <SettingItem
-                label="Activation code"
-                description={mayContact
-                  ? 'The code from the shop. This server swaps it for the licence at the licence server.'
-                  : 'This server does not contact the licence server. Upload the licence file instead.'}
+                label={t('activation_code')}
+                description={mayContact ? t('activation_code_description') : t('activation_code_offline')}
               >
                 <form
                   className="flex w-full flex-wrap items-center gap-2 sm:w-auto"
@@ -424,7 +417,7 @@ export function LicensePage() {
                     value={code}
                     onChange={(event) => setCode(event.target.value)}
                     placeholder="BW-XXXX-XXXX-XXXX"
-                    aria-label="Activation code"
+                    aria-label={t('activation_code')}
                     autoComplete="off"
                     autoCapitalize="characters"
                     spellCheck={false}
@@ -434,7 +427,7 @@ export function LicensePage() {
                   />
                   <Button type="submit" size="sm" variant="outline" className="gap-2" disabled={!mayContact || working || !code.trim()}>
                     {busy === 'activate' && <Loader2 className="h-4 w-4 animate-spin" />}
-                    Activate
+                    {t('activate')}
                   </Button>
                 </form>
               </SettingItem>
@@ -445,79 +438,72 @@ export function LicensePage() {
             <>
               {expired && (
                 <ConfigNote tone="warning">
-                  This licence ended on {formatDay(license.validUntil)}. Nothing was switched off: every
-                  feature keeps working as before. What the licence included is no longer covered until
-                  it is renewed.{' '}
-                  {sync.enabled
-                    ? 'Once the subscription is renewed, this server picks up the new licence with the next daily sync.'
-                    : 'Once the subscription is renewed, upload the new licence file here.'}
+                  {t('expired_note', { date: formatDay(license.validUntil) })}{' '}
+                  {sync.enabled ? t('expired_sync') : t('expired_upload')}
                 </ConfigNote>
               )}
               {license.validity === 'not-yet-valid' && (
-                <ConfigNote>This licence starts on {formatDay(license.validFrom)}.</ConfigNote>
+                <ConfigNote>{t('starts_on', { date: formatDay(license.validFrom) })}</ConfigNote>
               )}
               {license.cancelled && !expired && (
-                <ConfigNote>
-                  The subscription was cancelled and will not renew. The licence stays valid until{' '}
-                  {formatDay(license.validUntil)}, and nothing is switched off after that either.
-                </ConfigNote>
+                <ConfigNote>{t('cancelled_note', { date: formatDay(license.validUntil) })}</ConfigNote>
               )}
-              <SettingItem label="Customer">
+              <SettingItem label={t('customer')}>
                 <span className="text-sm text-foreground">{license.customer}</span>
               </SettingItem>
-              <SettingItem label="Plan">
+              <SettingItem label={t('plan')}>
                 <span className="text-sm text-foreground capitalize">{license.plan}</span>
               </SettingItem>
-              <SettingItem label="Licence ID">
+              <SettingItem label={t('licence_id')}>
                 <span className="text-sm font-mono text-foreground break-all">{license.id}</span>
               </SettingItem>
-              <SettingItem label="Status">
+              <SettingItem label={t('status')}>
                 <div className="flex flex-wrap items-center gap-1.5" data-testid="license-status">
                   <Badge tone={status.tone}>{status.label}</Badge>
                   {license.testKey && (
-                    <Badge tone="warning" icon={<AlertTriangle className="h-3 w-3" />} title="Verified with a key from BULWARK_LICENSE_PUBLIC_KEYS, not one built into Bulwark">
-                      Signed by a test key
+                    <Badge tone="warning" icon={<AlertTriangle className="h-3 w-3" />} title={t('test_key_title', { variable: 'BULWARK_LICENSE_PUBLIC_KEYS' })}>
+                      {t('test_key')}
                     </Badge>
                   )}
                 </div>
               </SettingItem>
-              <SettingItem label="Valid until">
+              <SettingItem label={t('valid_until')}>
                 <span className="text-sm text-foreground">{formatDay(license.validUntil)}</span>
               </SettingItem>
-              <SettingItem label="Includes">
+              <SettingItem label={t('includes')}>
                 {license.entitlements.length === 0 ? (
                   <span className="text-sm text-muted-foreground">-</span>
                 ) : (
                   <ul className="space-y-0.5 text-sm text-foreground sm:text-end" data-testid="license-entitlements">
                     {license.entitlements.map((entitlement) => (
-                      <li key={entitlement}>{ENTITLEMENT_LABELS[entitlement] ?? entitlement}</li>
+                      <li key={entitlement}>{Object.hasOwn(ENTITLEMENT_KEYS, entitlement) ? t(ENTITLEMENT_KEYS[entitlement]) : entitlement}</li>
                     ))}
                   </ul>
                 )}
               </SettingItem>
               <SettingItem
-                label="Licensed for"
-                description={license.hostCovered ? undefined : 'This server is open under an address the licence does not name. Nothing is switched off; have the address added under Manage subscription.'}
+                label={t('licensed_for')}
+                description={license.hostCovered ? undefined : t('host_not_covered')}
               >
                 {license.hosts.length === 0 ? (
-                  <span className="text-sm text-foreground">Any address</span>
+                  <span className="text-sm text-foreground">{t('any_address')}</span>
                 ) : (
                   <div className="space-y-1 sm:text-end">
                     <ul className="space-y-0.5 text-sm font-mono text-foreground break-all">
                       {license.hosts.map((host) => <li key={host}>{host}</li>)}
                     </ul>
                     {!license.hostCovered && (
-                      <Badge tone="warning" icon={<AlertTriangle className="h-3 w-3" />}>This address is not one of them</Badge>
+                      <Badge tone="warning" icon={<AlertTriangle className="h-3 w-3" />}>{t('host_not_listed')}</Badge>
                     )}
                   </div>
                 )}
               </SettingItem>
               <div className="flex flex-wrap gap-2 pt-1">
-                {uploadButton('Replace licence file')}
+                {uploadButton(t('replace'))}
                 {manageLink}
                 <Button type="button" size="sm" variant="outline" className="gap-2" disabled={working} onClick={() => void remove()}>
                   {busy === 'remove' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                  Remove licence
+                  {t('remove')}
                 </Button>
               </div>
             </>
@@ -527,27 +513,23 @@ export function LicensePage() {
         <SettingsSection
           id="users"
           title={nav.section('license', 'users')}
-          description="Accounts that signed in within the last 90 days, counted by this server. A licence is bought for this number."
+          description={t('users_description')}
         >
           <SettingItem
-            label="Active users (90 days)"
-            description={license && users.seats === null ? 'This plan does not count users.' : undefined}
+            label={t('users_active_90')}
+            description={license && users.seats === null ? t('users_not_counted') : undefined}
           >
             <span className="text-sm font-mono text-foreground" data-testid="license-users">
-              {users.seats === null ? users.total : `${users.total} of ${users.seats}`}
+              {users.seats === null ? users.total : t('users_of', { total: String(users.total), seats: String(users.seats) })}
             </span>
           </SettingItem>
-          <SettingItem label="Active in the last 7 days">
+          <SettingItem label={t('users_active_7')}>
             <span className="text-sm font-mono text-foreground">{users.active7d}</span>
           </SettingItem>
           {users.over > 0 && (
             <ConfigNote tone="warning">
-              <span data-testid="license-users-over">
-                {users.over} {users.over === 1 ? 'user' : 'users'} more than the licence covers. Nothing is
-                switched off and nobody is locked out. Please raise the number of users in your
-                subscription.
-              </span>{' '}
-              {links && <ExternalTextLink href={accountUrl}>Manage subscription</ExternalTextLink>}
+              <span data-testid="license-users-over">{t('users_over', { count: users.over })}</span>{' '}
+              {links && <ExternalTextLink href={accountUrl}>{t('manage')}</ExternalTextLink>}
             </ConfigNote>
           )}
         </SettingsSection>
@@ -555,43 +537,40 @@ export function LicensePage() {
         <SettingsSection
           id="sync"
           title={nav.section('license', 'sync')}
-          description="With a licence installed, this server contacts the licence server once a day: it hands in the licence, takes a renewed one and reports how many users it has and what it runs. This is separate from the anonymous usage stats: it is sent under your licence, with exact numbers."
+          description={t('sync_description')}
         >
-          <SettingItem label="Sync with the licence server once a day" description={syncDescription}>
+          <SettingItem label={t('sync_label')} description={syncDescription}>
             <ToggleSwitch
               checked={sync.enabled}
               disabled={syncLocked || working}
               onChange={(checked) => void act(
                 'set-sync',
                 { action: 'set-sync', enabled: checked },
-                checked ? 'Daily sync switched on.' : 'Daily sync switched off.',
+                checked ? t('sync_switched_on') : t('sync_switched_off'),
               )}
             />
           </SettingItem>
           {license && (
             <SettingItem
-              label="Last sync"
-              description={sync.lastSyncOk === false && sync.lastSyncError ? `Failed: ${sync.lastSyncError}` : undefined}
+              label={t('last_sync')}
+              description={sync.lastSyncOk === false && sync.lastSyncError ? t('last_sync_failed', { error: sync.lastSyncError }) : undefined}
             >
               <div className="flex flex-wrap items-center gap-1.5" data-testid="license-last-sync">
-                <span className="text-sm text-foreground">{capitalized(timeAgo(sync.lastSyncAt))}</span>
-                {sync.lastSyncOk === true && <Badge tone="success">OK</Badge>}
-                {sync.lastSyncOk === false && <Badge tone="danger">Failed</Badge>}
+                <span className="text-sm text-foreground">{capitalized(timeAgo(sync.lastSyncAt, tTime))}</span>
+                {sync.lastSyncOk === true && <Badge tone="success">{t('sync_ok')}</Badge>}
+                {sync.lastSyncOk === false && <Badge tone="danger">{t('sync_failed')}</Badge>}
               </div>
             </SettingItem>
           )}
           {license && sync.enabled && (
-            <SettingItem label="Next sync">
-              <span className="text-sm text-foreground">{nextRun(sync.nextScheduledAt)}</span>
+            <SettingItem label={t('next_sync')}>
+              <span className="text-sm text-foreground">{nextRun(sync.nextScheduledAt, tTime)}</span>
             </SettingItem>
           )}
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-foreground">What is sent</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                The licence, a random id for this installation, and this report as it would go out now.
-                No user names, no addresses, no mail.
-              </p>
+              <p className="text-sm font-medium text-foreground">{t('what_is_sent')}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t('what_is_sent_description')}</p>
             </div>
             <Button
               type="button"
@@ -599,17 +578,17 @@ export function LicensePage() {
               size="sm"
               className="shrink-0 gap-2 self-start"
               disabled={working || !(license || data.invalidReason === 'bwl1-retired') || !sync.enabled}
-              onClick={() => void act('sync-now', { action: 'sync-now' }, 'Synced with the licence server.')}
+              onClick={syncNow}
             >
               {busy === 'sync-now' ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-              Sync now
+              {t('sync_now')}
             </Button>
           </div>
           {/* One click away instead of a page-long block of JSON. */}
           <details className="group">
             <summary className="cursor-pointer text-sm font-medium text-primary hover:underline">
-              <span className="group-open:hidden">Show the report</span>
-              <span className="hidden group-open:inline">Hide the report</span>
+              <span className="group-open:hidden">{t('show_report')}</span>
+              <span className="hidden group-open:inline">{t('hide_report')}</span>
             </summary>
             <pre data-testid="license-report-preview" className="mt-2 text-xs bg-muted/50 rounded-md p-3 overflow-x-auto max-h-96">
               {JSON.stringify(data.reportPreview, null, 2)}
@@ -618,18 +597,18 @@ export function LicensePage() {
         </SettingsSection>
 
         {notices.length > 0 && (
-          <SettingsSection id="notices" title={nav.section('license', 'notices')} description="From Bulwark, for licence holders.">
+          <SettingsSection id="notices" title={nav.section('license', 'notices')} description={t('notices_description')}>
             <ul className="divide-y divide-border rounded-lg border border-border">
               {notices.map((notice) => (
                 <li key={notice.id} className="space-y-1 px-4 py-3" data-testid="license-notice">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    {notice.kind === 'security-release' && <Badge tone="warning">Security release</Badge>}
+                    {notice.kind === 'security-release' && <Badge tone="warning">{t('security_release')}</Badge>}
                     {notice.date && <span className="text-xs text-muted-foreground">{formatDay(notice.date, true)}</span>}
                   </div>
                   <p className="text-sm text-foreground wrap-anywhere">{notice.text}</p>
                   {notice.url && (
                     <p className="text-xs text-muted-foreground">
-                      <ExternalTextLink href={notice.url}>More</ExternalTextLink>
+                      <ExternalTextLink href={notice.url}>{t('more')}</ExternalTextLink>
                     </p>
                   )}
                 </li>
@@ -642,25 +621,25 @@ export function LicensePage() {
           {sent && (
             <ConfigNote>
               <span data-testid="license-support-sent">
-                Request sent. Reference: <strong className="font-mono">{sent.reference}</strong>. The answer
-                goes to {sent.replyTo}.
+                {t.rich('support_request_sent', {
+                  reference: sent.reference,
+                  address: sent.replyTo,
+                  strong: (chunks) => <strong className="font-mono">{chunks}</strong>,
+                })}
               </span>
             </ConfigNote>
           )}
           {!license || !license.entitlements.includes('support') ? (
             <p className="text-sm text-muted-foreground">
-              Support with a response time comes with a licence that includes it.{' '}
-              <ExternalTextLink href={DOCS_URL}>About licences and support</ExternalTextLink>
+              {t('support_needs_licence')}{' '}
+              <ExternalTextLink href={DOCS_URL}>{t('support_needs_licence_link')}</ExternalTextLink>
             </p>
           ) : !mayContact ? (
-            <p className="text-sm text-muted-foreground">
-              This server does not contact the licence server, so a request cannot be sent from here.
-              Write to the support address from your contract instead.
-            </p>
+            <p className="text-sm text-muted-foreground">{t('support_offline')}</p>
           ) : (
             <form className="space-y-4" onSubmit={(event) => void sendSupport(event)}>
               <div>
-                <label htmlFor={`${formId}-subject`} className="mb-1 block text-sm font-medium text-foreground">Subject</label>
+                <label htmlFor={`${formId}-subject`} className="mb-1 block text-sm font-medium text-foreground">{t('subject')}</label>
                 <input
                   id={`${formId}-subject`}
                   type="text"
@@ -672,7 +651,7 @@ export function LicensePage() {
                 />
               </div>
               <div>
-                <label htmlFor={`${formId}-message`} className="mb-1 block text-sm font-medium text-foreground">Message</label>
+                <label htmlFor={`${formId}-message`} className="mb-1 block text-sm font-medium text-foreground">{t('message')}</label>
                 <textarea
                   id={`${formId}-message`}
                   required
@@ -685,7 +664,7 @@ export function LicensePage() {
                 />
               </div>
               <div>
-                <label htmlFor={`${formId}-reply`} className="mb-1 block text-sm font-medium text-foreground">Reply to</label>
+                <label htmlFor={`${formId}-reply`} className="mb-1 block text-sm font-medium text-foreground">{t('reply_to')}</label>
                 <input
                   id={`${formId}-reply`}
                   type="email"
@@ -706,11 +685,8 @@ export function LicensePage() {
                   onChange={(event) => setSupport((current) => ({ ...current, includeDiagnostics: event.target.checked }))}
                 />
                 <span>
-                  Include diagnostics
-                  <span className="block text-xs text-muted-foreground">
-                    The report shown under &quot;What is sent&quot; in Daily sync: version, platform, features
-                    in use and user numbers.
-                  </span>
+                  {t('diagnostics')}
+                  <span className="block text-xs text-muted-foreground">{t('diagnostics_description')}</span>
                 </span>
               </label>
               <Button
@@ -720,7 +696,7 @@ export function LicensePage() {
                 disabled={working || !support.subject.trim() || !support.message.trim() || !support.replyTo.trim()}
               >
                 {busy === 'support' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                Send request
+                {t('send_request')}
               </Button>
             </form>
           )}

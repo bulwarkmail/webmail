@@ -50,13 +50,16 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const location = useAdminLocation();
   const t = useTranslations('admin.shell');
+  const tLogin = useTranslations('admin.login');
   const nav = useAdminNavText();
   const requestLeave = useAdminUnsavedStore((s) => s.requestLeave);
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const [serverTime, setServerTime] = useState<number>();
   const [expires, setExpires] = useState<number>();
   const [permissions, setPermissions] = useState<string[]>();
-  const [authError, setAuthError] = useState<string | null>(null);
+  // Why admin access could not be checked: the server's or the browser's own
+  // message, else the HTTP status of a failed automatic sign-in.
+  const [authError, setAuthError] = useState<{ message?: string; status?: number } | null>(null);
   const [isStalwartAutoLogin, setIsStalwartAutoLogin] = useState(false);
   const [configReadOnly, setConfigReadOnly] = useState(false);
 
@@ -132,7 +135,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
             setAuthenticated(true);
             return;
           }
-          setAuthError(login.error || `Admin auto-login failed (HTTP ${login.status})`);
+          setAuthError(login.error ? { message: login.error } : { status: login.status });
           setAuthenticated(false);
           return;
         }
@@ -146,7 +149,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
         router.replace(`/admin/login?next=${next}${takeSsoAttempt() ? '&denied=1' : ''}`);
       } catch (err) {
         if (cancelled) return;
-        setAuthError(err instanceof Error ? err.message : 'Network error during admin check');
+        setAuthError(err instanceof Error ? { message: err.message } : {});
         setAuthenticated(false);
       }
     }
@@ -197,7 +200,9 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
         {authError ? (
           <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
             <p className="font-medium">{t('auth_failed')}</p>
-            <p className="mt-1 text-destructive/80">{authError}</p>
+            <p className="mt-1 text-destructive/80">
+              {authError.message ?? (authError.status === undefined ? tLogin('check_failed') : tLogin('auto_failed', { status: authError.status }))}
+            </p>
           </div>
         ) : authenticated === null ? (
           // The page's header and section placeholders, where the boot

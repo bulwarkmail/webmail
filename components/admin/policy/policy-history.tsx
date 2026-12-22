@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { apiFetch } from '@/lib/browser-navigation';
@@ -13,6 +14,7 @@ interface Version { version: string; captured: string }
 export function PolicyHistory({ current, dirty, onRestore }: {
   current: SettingsPolicy; dirty: boolean; onRestore: (policy: SettingsPolicy) => void;
 }) {
+  const t = useTranslations('admin.policy_history');
   const [versions, setVersions] = useState<Version[]>();
   const [value, setValue] = useState('');
   const [selected, setSelected] = useState<SettingsPolicy>();
@@ -47,7 +49,7 @@ export function PolicyHistory({ current, dirty, onRestore }: {
     return () => { stale = true; };
   }, [value]);
 
-  if (error) return <p role="alert">Could not load policy history. <Button type="button" variant="outline" onClick={() => setRevision(n => n + 1)}>Reload</Button></p>;
+  if (error) return <p role="alert">{t('load_failed')} <Button type="button" variant="outline" onClick={() => setRevision(n => n + 1)}>{t('reload')}</Button></p>;
   if (!versions) return null;
   const summary = selected && summarizePolicyChange(current, selected);
   const changes = summary && Object.entries(summary).flatMap(([key, area]) => {
@@ -58,26 +60,26 @@ export function PolicyHistory({ current, dirty, onRestore }: {
 
   return (
     <div className="space-y-2 pb-4 text-sm">
-      <h3 className="font-medium">Policy history</h3>
-      {!versions.length ? <p>The next dashboard save will keep a copy of the current policy.</p> : (
-        <label className="block">Copy captured before save
+      <h3 className="font-medium">{t('title')}</h3>
+      {!versions.length ? <p>{t('empty')}</p> : (
+        <label className="block">{t('version_label')}
           <select className="block max-w-full rounded-md border bg-background p-2" value={value}
             onChange={event => { setSelected(undefined); setValue(event.target.value); }}>
-            <option value="">Choose a version</option>
+            <option value="">{t('choose')}</option>
             {versions.map(row => <option key={row.version} value={row.version}>
               {new Date(row.captured).toLocaleString()} / {row.version.slice(0, 10)}
             </option>)}
           </select>
         </label>
       )}
-      <p role="status" className="break-words">{value && !selected ? 'Loading…' : summary?.unchanged ? 'Matches the saved policy.' : changes?.join(', ')}</p>
+      <p role="status" className="break-words">{value && !selected ? t('loading') : summary?.unchanged ? t('unchanged') : changes?.join(', ')}</p>
       {selected && !summary?.unchanged && (
-        <Button type="button" variant="outline" size="sm" onClick={() => setConfirm(true)}>Preview as draft</Button>
+        <Button type="button" variant="outline" size="sm" onClick={() => setConfirm(true)}>{t('preview')}</Button>
       )}
-      <ConfirmDialog isOpen={confirm} title="Load the entire policy into the editor?"
-        message={(dirty ? 'This replaces your unsaved changes. ' : '') + 'Review all sections, including organisation settings and scopes. Save to apply the policy or discard to keep the current version.'}
+      <ConfirmDialog isOpen={confirm} title={t('confirm_title')}
+        message={t(dirty ? 'confirm_message_dirty' : 'confirm_message')}
         onClose={() => setConfirm(false)} onConfirm={() => { setConfirm(false); if (selected) onRestore(selected); }}
-        confirmText="Load draft" />
+        confirmText={t('confirm')} />
     </div>
   );
 }

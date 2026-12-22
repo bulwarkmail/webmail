@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { create } from 'zustand';
 import type { FeatureGates, SettingRestriction, SettingsPolicy } from '@/lib/admin/types';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
@@ -55,6 +56,10 @@ export function useOrgPolicyDraft(dirtyId: string) {
   const policyETag = useRef<string | null>(null);
   // Outcomes show in a toast, like every admin page's.
   const setMessage = useAdminFeedback();
+  const t = useTranslations('admin.org');
+  // `load` keeps its identity across renders (the effect below runs it once),
+  // so it takes the text, not the translator.
+  const loadFailed = t('load_failed');
   const scopeId = useOrgScopeStore((s) => s.scopeId);
   const setScopeId = useOrgScopeStore((s) => s.setScopeId);
 
@@ -72,10 +77,10 @@ export function useOrgPolicyDraft(dirtyId: string) {
       if (!res.ok) throw new Error();
       adopt((await res.json()) as SettingsPolicy, res.headers.get('ETag'));
     } catch {
-      setMessage({ type: 'error', text: 'Could not load the policy' });
+      setMessage({ type: 'error', text: loadFailed });
       setPolicy((p) => p ?? { ...DEFAULT_POLICY, organisation: clone(DEFAULT_ORGANISATION_POLICY), scopes: [] });
     }
-  }, [adopt, setMessage]);
+  }, [adopt, setMessage, loadFailed]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -203,13 +208,13 @@ export function useOrgPolicyDraft(dirtyId: string) {
         const stored = ((await res.json().catch(() => null)) as { policy?: SettingsPolicy } | null)?.policy;
         if (stored) adopt(stored, res.headers.get('ETag'));
         else await load();
-        setMessage({ type: 'success', text: 'Saved. Users get the change the next time Bulwark loads.' });
+        setMessage({ type: 'success', text: t('saved') });
       } else {
         const data = await res.json().catch(() => ({}));
-        setMessage({ type: 'error', text: data.error || 'Could not save the policy' });
+        setMessage({ type: 'error', text: data.error || t('save_failed') });
       }
     } catch {
-      setMessage({ type: 'error', text: 'Could not save the policy' });
+      setMessage({ type: 'error', text: t('save_failed') });
     } finally {
       setSaving(false);
     }

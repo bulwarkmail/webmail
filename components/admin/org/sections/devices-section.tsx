@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { AlertTriangle } from '@/components/icons';
 import { SettingItem, SettingsSection, ToggleSwitch } from '@/components/settings/settings-section';
 import { InheritNote } from '../org-page';
@@ -14,49 +15,23 @@ type DeviceKey = 'noDownloads' | 'noExport' | 'noPrint' | 'noInstallPrompt' | 'n
 
 interface DeviceField {
   key: DeviceKey;
+  /** Catalog keys (admin.org.devices) of the switch's name and description. */
   label: string;
   description: string;
 }
 
 export const DEVICE_FIELDS: DeviceField[] = [
-  {
-    key: 'noDownloads',
-    label: 'No downloads',
-    description: 'Attachments and files open in the preview only, in mail and in Files.',
-  },
-  {
-    key: 'noExport',
-    label: 'No export',
-    description: 'No saving messages as .eml, View source or exporting folders. Contacts and events can still be exported.',
-  },
-  {
-    key: 'noPrint',
-    label: 'No printing',
-    description: 'Hides every Print button. Ctrl+P prints a page that says printing is off.',
-  },
-  {
-    key: 'noInstallPrompt',
-    label: 'No install prompt',
-    description: 'Bulwark doesn’t offer to install itself as an app.',
-  },
-  {
-    key: 'noNotificationPrompt',
-    label: 'No notification prompt',
-    description: 'People can still turn notifications on in Settings.',
-  },
-  {
-    key: 'pushWithoutContent',
-    label: 'Push without sender and subject',
-    description: 'Browser notifications say only “New mail”. The mobile app isn’t covered yet.',
-  },
-  {
-    key: 'watermark',
-    label: 'Watermark',
-    description: 'The user’s address and the date across messages, previews and printouts.',
-  },
+  { key: 'noDownloads', label: 'no_downloads', description: 'no_downloads_description' },
+  { key: 'noExport', label: 'no_export', description: 'no_export_description' },
+  { key: 'noPrint', label: 'no_print', description: 'no_print_description' },
+  { key: 'noInstallPrompt', label: 'no_install_prompt', description: 'no_install_prompt_description' },
+  { key: 'noNotificationPrompt', label: 'no_notification_prompt', description: 'no_notification_prompt_description' },
+  { key: 'pushWithoutContent', label: 'push_without_content', description: 'push_without_content_description' },
+  { key: 'watermark', label: 'watermark', description: 'watermark_description' },
 ];
 
-const onOff = (on: boolean) => (on ? 'on' : 'off');
+/** What the descriptions name as the app writes it. */
+const FIELD_TOKENS = { eml: '.eml' };
 
 /**
  * Organisation > Devices (enterprise pack item 13): the switches of
@@ -66,19 +41,20 @@ const onOff = (on: boolean) => (on ? 'on' : 'off');
  */
 export function DevicesSection({ draft }: { draft: OrgPolicyDraft }) {
   const nav = useAdminNavText();
+  const t = useTranslations('admin.org.devices');
+  const tOrg = useTranslations('admin.org');
   return (
     <SettingsSection
       id="devices"
       title={nav.section('org-devices', 'devices')}
-      description="Make it harder to copy mail out of Bulwark."
+      description={t('description')}
     >
       <div className={warningNoteClass} data-testid="org-devices-warning">
         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <p>
-          These don&apos;t stop screenshots, other mail apps or the browser&apos;s developer tools. Most are only checked
-          in the browser.{' '}
+          {t('warning')}{' '}
           <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className={docsLinkClass}>
-            What each switch covers
+            {t('docs_link')}
           </a>
         </p>
       </div>
@@ -86,10 +62,10 @@ export function DevicesSection({ draft }: { draft: OrgPolicyDraft }) {
       {DEVICE_FIELDS.map((field) => {
         const { value, own, everyone } = draft.orgValue('devices', field.key);
         return (
-          <SettingItem key={field.key} label={field.label} description={field.description}>
+          <SettingItem key={field.key} label={t(field.label)} description={t(field.description, FIELD_TOKENS)}>
             <div className="flex flex-col items-start gap-1 sm:items-end">
               <ToggleSwitch checked={value} onChange={(v) => draft.setOrgValue('devices', field.key, v)} testId={`org-devices-${field.key}`} />
-              <InheritNote draft={draft} own={own} everyone={onOff(everyone)} onReset={() => draft.clearOrgValue('devices', field.key)} />
+              <InheritNote draft={draft} own={own} everyone={tOrg(everyone ? 'value_on' : 'value_off')} onReset={() => draft.clearOrgValue('devices', field.key)} />
             </div>
           </SettingItem>
         );

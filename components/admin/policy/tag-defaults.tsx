@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Plus, X } from '@/components/icons';
 import { Select } from '@/components/settings/settings-section';
@@ -24,19 +25,22 @@ const MAX_LABEL_LENGTH = 100;
 const PALETTE_KEYS = KEYWORD_PALETTE_ROWS.flat().filter((key) => key in KEYWORD_PALETTE);
 const BASE_COLORS = KEYWORD_PALETTE_ROWS[1];
 
-/** "Light red", "Red", "Dark red". */
-function colorLabel(key: string): string {
-  const [hue, shade] = key.split('-');
-  const name = hue.charAt(0).toUpperCase() + hue.slice(1);
-  if (shade === 'light') return `Light ${hue}`;
-  if (shade === 'dark') return `Dark ${hue}`;
-  return name;
-}
-
-function describeCount(value: unknown): string {
-  const count = Array.isArray(value) ? value.length : 0;
-  return count === 0 ? 'no tags' : count === 1 ? '1 tag' : `${count} tags`;
-}
+/** What each palette colour is called (admin.policy.*): "Light red", "Red", "Dark red". */
+const COLOR_NAMES: Readonly<Record<string, string>> = {
+  'red-light': 'tags_color_red_light', red: 'tags_color_red', 'red-dark': 'tags_color_red_dark',
+  'orange-light': 'tags_color_orange_light', orange: 'tags_color_orange', 'orange-dark': 'tags_color_orange_dark',
+  'amber-light': 'tags_color_amber_light', amber: 'tags_color_amber', 'amber-dark': 'tags_color_amber_dark',
+  'yellow-light': 'tags_color_yellow_light', yellow: 'tags_color_yellow', 'yellow-dark': 'tags_color_yellow_dark',
+  'lime-light': 'tags_color_lime_light', lime: 'tags_color_lime', 'lime-dark': 'tags_color_lime_dark',
+  'green-light': 'tags_color_green_light', green: 'tags_color_green', 'green-dark': 'tags_color_green_dark',
+  'teal-light': 'tags_color_teal_light', teal: 'tags_color_teal', 'teal-dark': 'tags_color_teal_dark',
+  'cyan-light': 'tags_color_cyan_light', cyan: 'tags_color_cyan', 'cyan-dark': 'tags_color_cyan_dark',
+  'blue-light': 'tags_color_blue_light', blue: 'tags_color_blue', 'blue-dark': 'tags_color_blue_dark',
+  'indigo-light': 'tags_color_indigo_light', indigo: 'tags_color_indigo', 'indigo-dark': 'tags_color_indigo_dark',
+  'purple-light': 'tags_color_purple_light', purple: 'tags_color_purple', 'purple-dark': 'tags_color_purple_dark',
+  'pink-light': 'tags_color_pink_light', pink: 'tags_color_pink', 'pink-dark': 'tags_color_pink_dark',
+  'gray-light': 'tags_color_gray_light', gray: 'tags_color_gray', 'gray-dark': 'tags_color_gray_dark',
+};
 
 /** A tag being edited. A row added with Add tag has no id yet: it follows the name. */
 interface TagRow {
@@ -63,7 +67,8 @@ function toRows(value: unknown): TagRow[] {
 interface CheckedRow {
   row: TagRow;
   id: string;
-  error: string | null;
+  /** The message (admin.policy.*) that says what keeps the row out. */
+  error: 'tags_error_no_name' | 'tags_error_taken' | null;
 }
 
 /**
@@ -76,10 +81,10 @@ function checkRows(rows: TagRow[]): CheckedRow[] {
   return rows.map((row) => {
     const label = row.label.trim();
     const id = row.id ?? chooseKeywordId(null, label, ids);
-    let error: string | null = null;
-    if (!label) error = 'Give this tag a name.';
+    let error: CheckedRow['error'] = null;
+    if (!label) error = 'tags_error_no_name';
     else if (labels.has(label.toLowerCase()) || ids.some((taken) => taken.toLowerCase() === id.toLowerCase())) {
-      error = 'Another tag has this name.';
+      error = 'tags_error_taken';
     }
     if (id) ids.push(id);
     if (label) labels.add(label.toLowerCase());
@@ -111,6 +116,8 @@ function ColorTagPicker({ offered, onAdd, onCancel }: {
   onAdd: (tags: PolicyKeyword[]) => void;
   onCancel: () => void;
 }) {
+  const t = useTranslations('admin.policy');
+  const tCommon = useTranslations('common');
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const toggle = (id: string, on: boolean) => {
     const next = new Set(checked);
@@ -129,7 +136,7 @@ function ColorTagPicker({ offered, onAdd, onCancel }: {
         }
       }}
     >
-      <legend className="px-1 text-xs font-medium text-muted-foreground">Colour tags to add</legend>
+      <legend className="px-1 text-xs font-medium text-muted-foreground">{t('tags_picker')}</legend>
       <div className="flex flex-wrap gap-x-4 gap-y-2">
         {offered.map((tag, index) => (
           <label key={tag.id} className="flex cursor-pointer items-center gap-1.5 text-sm text-foreground">
@@ -153,10 +160,10 @@ function ColorTagPicker({ offered, onAdd, onCancel }: {
           disabled={checked.size === 0}
           onClick={() => onAdd(offered.filter((tag) => checked.has(tag.id)))}
         >
-          Add selected
+          {t('tags_add_selected')}
         </Button>
         <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={onCancel}>
-          Cancel
+          {tCommon('cancel')}
         </Button>
       </div>
     </fieldset>
@@ -168,6 +175,7 @@ function ColorTagPicker({ offered, onAdd, onCancel }: {
  * Everyone or the scope picked above. A default only: tags can't be locked.
  */
 export function TagDefaults({ policy, scopeId, onChange }: { policy: SettingsPolicy; scopeId: string; onChange: PolicyChange }) {
+  const t = useTranslations('admin.policy');
   const preset = defaultAt(policy, scopeId, TAGS_DEFAULT_KEY);
   const scoped = scopeId !== EVERYONE;
   const signature = preset.own ? JSON.stringify(preset.value) : null;
@@ -209,37 +217,39 @@ export function TagDefaults({ policy, scopeId, onChange }: { policy: SettingsPol
 
   return (
     <div data-testid="defaults-tags">
-      <p className={subLabelClass}>Tags</p>
+      <p className={subLabelClass}>{t('tags_title')}</p>
       <p className={cn(noteClass, 'mt-1')}>
-        The tags new users start with, in place of the seven colour tags. Users who signed in before this update, or have edited their tags, keep theirs.
+        {t('tags_description')}
       </p>
       {!preset.own ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <p className={noteClass}>
-            {scoped && preset.everyone !== undefined ? `From Everyone: ${describeCount(preset.everyone)}` : 'Built-in: the seven colour tags'}
+            {scoped && preset.everyone !== undefined
+              ? t('tags_from_everyone', { count: Array.isArray(preset.everyone) ? preset.everyone.length : 0 })
+              : t('tags_built_in')}
           </p>
           <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => update([])}>
-            <Plus className="h-3.5 w-3.5" /> Set default tags
+            <Plus className="h-3.5 w-3.5" /> {t('tags_set')}
           </Button>
         </div>
       ) : (
         <div className="mt-2 space-y-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Badge tone="accent">set</Badge>
-            <span className={noteClass}>Built-in: the seven colour tags</span>
-            <RevertButton onClick={revert} title={scoped ? "Use Everyone's value" : 'Remove the default'} />
+            <Badge tone="accent">{t('badge_set')}</Badge>
+            <span className={noteClass}>{t('tags_built_in')}</span>
+            <RevertButton onClick={revert} title={t(scoped ? 'use_everyone' : 'remove_default')} />
           </div>
-          {rows.length === 0 && <p className={noteClass}>No tags: new users start without any.</p>}
+          {rows.length === 0 && <p className={noteClass}>{t('tags_empty')}</p>}
           {checked.map(({ row, error }) => {
             const errorId = `tag-default-error-${row.key}`;
-            const colorOptions = PALETTE_KEYS.map((key) => ({ value: key, label: colorLabel(key) }));
-            if (!PALETTE_KEYS.includes(row.color)) colorOptions.unshift({ value: row.color, label: `${row.color} (not valid)` });
+            const colorOptions = PALETTE_KEYS.map((key) => ({ value: key, label: COLOR_NAMES[key] ? t(COLOR_NAMES[key]) : key }));
+            if (!PALETTE_KEYS.includes(row.color)) colorOptions.unshift({ value: row.color, label: t('not_valid', { value: row.color }) });
             return (
               <div key={row.key} data-testid="tag-default-row">
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="text"
-                    aria-label="Tag name"
+                    aria-label={t('tags_name')}
                     aria-invalid={error ? true : undefined}
                     aria-describedby={error ? errorId : undefined}
                     value={row.label}
@@ -252,28 +262,28 @@ export function TagDefaults({ policy, scopeId, onChange }: { policy: SettingsPol
                     <ColorDot color={row.color} />
                     <Select
                       value={row.color}
-                      ariaLabel="Colour"
+                      ariaLabel={t('tags_color')}
                       onChange={(color) => patchRow(row.key, { color })}
                       options={colorOptions}
                     />
                   </span>
                   <button
                     type="button"
-                    aria-label="Remove tag"
-                    title="Remove tag"
+                    aria-label={t('tags_remove')}
+                    title={t('tags_remove')}
                     onClick={() => update(rows.filter((r) => r.key !== row.key))}
                     className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
-                {error && <p id={errorId} className="mt-1 text-xs text-destructive">{error}</p>}
+                {error && <p id={errorId} className="mt-1 text-xs text-destructive">{t(error)}</p>}
               </div>
             );
           })}
           <div className="flex flex-wrap gap-2 pt-1">
             <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={addRow}>
-              <Plus className="h-3.5 w-3.5" /> Add tag
+              <Plus className="h-3.5 w-3.5" /> {t('tags_add')}
             </Button>
             <Button
               type="button"
@@ -282,10 +292,10 @@ export function TagDefaults({ policy, scopeId, onChange }: { policy: SettingsPol
               className="h-8 gap-1.5 text-xs"
               aria-expanded={picking && offered.length > 0}
               disabled={offered.length === 0}
-              title={offered.length === 0 ? 'All colour tags are already in the list' : undefined}
+              title={offered.length === 0 ? t('tags_all_added') : undefined}
               onClick={() => setPicking((open) => !open)}
             >
-              <Plus className="h-3.5 w-3.5" /> Add colour tags
+              <Plus className="h-3.5 w-3.5" /> {t('tags_add_colors')}
             </Button>
           </div>
           {picking && offered.length > 0 && (

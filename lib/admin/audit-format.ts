@@ -2,8 +2,39 @@ import type { AuditActor } from './types';
 
 const MAX_LENGTH = 100;
 
-function show(value: unknown): string {
-  return typeof value === 'string' ? value : JSON.stringify(value) ?? 'nothing';
+/**
+ * The words of the audit log in the admin's language: admin.logs in the
+ * catalog. Without one the formatters write English, which the server's
+ * search (audit.ts) matches entries against.
+ */
+export type Translate = (key: string, values?: Record<string, string | number>) => string;
+
+/** The English of those words, as admin.logs has them (a test holds the two together). */
+export const AUDIT_WORDS: Readonly<Record<string, string>> = {
+  actor_delegated: '{name} (delegated)',
+  actor_delegated_unnamed: 'Delegated administrator',
+  actor_password: 'Admin password',
+  detail_nothing: 'nothing',
+  reason_rate_limit: 'too many attempts',
+  detail_delegated_group: 'Delegated group',
+  detail_delegated_account: 'Delegated account',
+  detail_admin_group: 'Admin group {group}',
+  detail_admin_account: 'Admin account',
+  detail_stalwart_admin: 'Stalwart admin',
+  detail_reverted: '{key}: reverted from {value}',
+  detail_change: '{key}: {old} → {new}',
+  detail_restrictions: '{count} restriction(s)',
+  action_plugin_approved: 'Plugin approved',
+  action_plugin_denied: 'Plugin denied',
+};
+
+function say(t: Translate | undefined, key: string, values: Record<string, string | number> = {}): string {
+  if (t) return t(key, values);
+  return AUDIT_WORDS[key].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name]));
+}
+
+function show(value: unknown, t?: Translate): string {
+  return typeof value === 'string' ? value : JSON.stringify(value) ?? say(t, 'detail_nothing');
 }
 
 function shorten(text: string): string {
@@ -16,17 +47,17 @@ function shorten(text: string): string {
  * written in no admin session (a refused sign-in, a device's report) or
  * before entries recorded it.
  */
-export function formatAuditActor(actor: AuditActor | null | undefined): string {
+export function formatAuditActor(actor: AuditActor | null | undefined, t?: Translate): string {
   if (!actor) return '';
-  if (actor.delegated) return actor.name ? actor.name + ' (delegated)' : 'Delegated administrator';
+  if (actor.delegated) return actor.name ? say(t, 'actor_delegated', { name: actor.name }) : say(t, 'actor_delegated_unnamed');
   if (actor.name) return actor.name;
-  return actor.via === 'password' ? 'Admin password' : '';
+  return actor.via === 'password' ? say(t, 'actor_password') : '';
 }
 
 /**
  * What each audit action means, in the words of the admin panel. The log
- * keeps the ids (admin.login); people read these. In the order the log's
- * filter lists them.
+ * keeps the ids (admin.login); people read these, in their language from
+ * admin.logs under auditActionKey. In the order the log's filter lists them.
  */
 export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'admin.login': 'Signed in',
@@ -63,7 +94,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'plugin.rollback': 'Plugin rolled back',
   'plugin.sign-as-installed': 'Plugins signed as installed',
   'plugin.delete': 'Plugin removed',
-  'plugin.approval': 'Plugin approved',
+  'plugin.approval': 'Plugin approved or denied',
   'plugin.approval.revoke': 'Plugin approval withdrawn',
   'theme.install': 'Theme installed',
   'theme.update': 'Theme updated',
@@ -89,41 +120,62 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'device.forget': 'Device forgotten',
 };
 
-/** The readable name of an audit action; an unknown one keeps its id. */
-export function auditActionLabel(action: string): string {
-  return Object.hasOwn(AUDIT_ACTION_LABELS, action) ? AUDIT_ACTION_LABELS[action] : action;
+/** The catalog key of an action's name in admin.logs: action_ and its id, other characters as _. */
+export function auditActionKey(action: string): string {
+  return 'action_' + action.replace(/[^a-z0-9]+/gi, '_');
 }
 
+/**
+ * How a plugin approval was decided, as its word in admin.logs: the log keeps
+ * one action for both (plugin-approvals/route.ts) and the decision in its detail.
+ */
+const APPROVAL_DECISIONS: Readonly<Record<string, string>> = {
+  approved: 'action_plugin_approved',
+  denied: 'action_plugin_denied',
+};
+
+/**
+ * The readable name of an audit action; an unknown one keeps its id. Given the
+ * entry's detail, a plugin approval says whether it approved or denied.
+ */
+export function auditActionLabel(action: string, t?: Translate, detail?: Record<string, unknown> | null): string {
+  if (!Object.hasOwn(AUDIT_ACTION_LABELS, action)) return action;
+  const decision = action === 'plugin.approval' ? String(detail?.decision) : '';
+  if (Object.hasOwn(APPROVAL_DECISIONS, decision)) return say(t, APPROVAL_DECISIONS[decision]);
+  return t ? t(auditActionKey(action)) : AUDIT_ACTION_LABELS[action];
+}
+
+/** Reasons the log names in words (their key in admin.logs); any other shows its id. */
 const REASONS: Readonly<Record<string, string>> = {
-  rate_limit: 'too many attempts',
+  rate_limit: 'reason_rate_limit',
 };
 
 /** One line for an audit entry's detail; empty when it has none. */
-export function formatAuditDetail(detail: Record<string, unknown> | null | undefined): string {
+export function formatAuditDetail(detail: Record<string, unknown> | null | undefined, t?: Translate): string {
   if (!detail || Object.keys(detail).length === 0) return '';
   if (detail.reason) {
     const reason = String(detail.reason);
-    return Object.hasOwn(REASONS, reason) ? REASONS[reason] : reason.replace(/_/g, ' ');
+    return Object.hasOwn(REASONS, reason) ? say(t, REASONS[reason]) : reason.replace(/_/g, ' ');
   }
   // A sign-in through a mail account: what let the account in.
   if (detail.method === 'stalwart') {
-    if (detail.delegated) return detail.via === 'group' ? 'Delegated group' : 'Delegated account';
-    if (detail.via === 'group') return shorten(`Admin group ${show(detail.group)}`);
-    return detail.via === 'account_list' ? 'Admin account' : 'Stalwart admin';
+    if (detail.delegated) return say(t, detail.via === 'group' ? 'detail_delegated_group' : 'detail_delegated_account');
+    if (detail.via === 'group') return shorten(say(t, 'detail_admin_group', { group: show(detail.group, t) }));
+    return say(t, detail.via === 'account_list' ? 'detail_admin_account' : 'detail_stalwart_admin');
   }
   if (typeof detail.key === 'string') {
     // config.revert logs { key, oldValue }; other entries { key, old, new }.
-    if ('oldValue' in detail) return shorten(`${detail.key}: reverted from ${show(detail.oldValue)}`);
-    return shorten(`${detail.key}: ${show(detail.old)} → ${show(detail.new)}`);
+    if ('oldValue' in detail) return shorten(say(t, 'detail_reverted', { key: detail.key, value: show(detail.oldValue, t) }));
+    return shorten(say(t, 'detail_change', { key: detail.key, old: show(detail.old, t), new: show(detail.new, t) }));
   }
   if (Array.isArray(detail.changes)) {
     return shorten(detail.changes.map((c: { key?: unknown }) => String(c?.key)).join(', '));
   }
-  if (detail.restrictionCount !== undefined) return `${detail.restrictionCount} restriction(s)`;
+  if (detail.restrictionCount !== undefined) return say(t, 'detail_restrictions', { count: String(detail.restrictionCount) });
   // plugin.sign-as-installed: the plugins and versions (the entry keeps their code hashes too).
   if (Array.isArray(detail.plugins)) {
     return shorten(detail.plugins.map((p: { id?: unknown; version?: unknown }) => `${String(p?.id)} ${String(p?.version)}`).join(', '));
   }
   // Anything else: its fields as "name: value", not the raw entry.
-  return shorten(Object.entries(detail).map(([name, value]) => `${name}: ${show(value)}`).join(', '));
+  return shorten(Object.entries(detail).map(([name, value]) => `${name}: ${show(value, t)}`).join(', '));
 }

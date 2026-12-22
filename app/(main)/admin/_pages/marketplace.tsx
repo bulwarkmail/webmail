@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback, useMemo, type ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
 import {
   Search, Download, Check, Loader2, Store, Puzzle, SwatchBook, Star, AlertTriangle,
   ArrowUpCircle, ExternalLink, Ban, Info, Upload,
@@ -29,11 +30,12 @@ import { PluginPermissionList } from '@/components/plugins/plugin-permission-lis
 import {
   anyGrants,
   compactGrants,
-  describeReachAdded,
+  describeReach,
   grantsAdded,
   grantsOf,
   notAccepted,
   readGrants,
+  type Translate,
   type Grants,
 } from '@/lib/admin/extension-grants';
 import { offerToTurnOnPlugins, pluginsOffForUsers, turnOnNote, type TurnOnOutcome } from './turn-on-plugins';
@@ -81,12 +83,7 @@ type TypeFilter = 'all' | 'plugin' | 'theme';
 type Sort = 'created' | 'downloads' | 'updated' | 'name';
 type View = 'browse' | 'installed';
 
-const SORTS: Array<{ value: Sort; label: string }> = [
-  { value: 'created', label: 'Newest' },
-  { value: 'downloads', label: 'Most downloaded' },
-  { value: 'updated', label: 'Recently updated' },
-  { value: 'name', label: 'Name' },
-];
+const SORTS: readonly Sort[] = ['created', 'downloads', 'updated', 'name'];
 
 
 export const detailHref = (slug: string, version?: string | null) =>
@@ -126,53 +123,48 @@ export interface InstallQuestion {
   title: string;
   message: string;
   confirmText: string;
-  cancelText: string;
+  /** Left out: the dialog's own Cancel. */
+  cancelText?: string;
 }
-
-/** What the install question says about a theme's skin. */
-export const SKIN_NOTE = 'A theme with a skin restyles every part of the app, not only its colours.';
 
 /** The question for a 409 that lists what a version adds (lib/admin/extension-grants.ts). */
 export function grantsQuestion(
   name: string,
   added: Grants,
   compared: 'listing' | 'installed' | 'rollback',
+  tExtension: Translate,
 ): Omit<InstallQuestion, 'cancelText'> {
-  const names = added.permissions.join(', ');
-  const reach = describeReachAdded(added, compared === 'listing').join(' ');
+  const permissions = added.permissions.join(', ');
+  const reach = describeReach(added, compared === 'listing', tExtension);
   if (added.skin && !anyGrants({ ...added, skin: false })) {
-    if (compared === 'listing') return { title: 'Install a theme with a skin?', message: `${name} comes with a skin. ${SKIN_NOTE}`, confirmText: 'Install' };
-    if (compared === 'rollback') return { title: 'Bring the skin back?', message: `${name} brings back a skin. ${SKIN_NOTE}`, confirmText: 'Roll back' };
-    return { title: 'Allow the new skin?', message: `${name} adds a skin. ${SKIN_NOTE}`, confirmText: 'Update' };
+    if (compared === 'listing') return { title: tExtension('grants_skin_listing_title'), message: `${tExtension('grants_skin_listing', { name })} ${tExtension('skin_note')}`, confirmText: tExtension('install') };
+    if (compared === 'rollback') return { title: tExtension('grants_skin_rollback_title'), message: `${tExtension('grants_skin_rollback', { name })} ${tExtension('skin_note')}`, confirmText: tExtension('roll_back') };
+    return { title: tExtension('grants_skin_update_title'), message: `${tExtension('grants_skin_update', { name })} ${tExtension('skin_note')}`, confirmText: tExtension('update') };
   }
   if (compared === 'listing') {
-    const head = names
-      ? `${name} asks for permissions that the directory's listing did not show: ${names}.`
-      : `${name} may do more than the directory's listing shows.`;
-    return { title: 'Allow what the listing did not show?', message: `${head} ${reach}`.trim(), confirmText: 'Install' };
+    const head = permissions ? tExtension('grants_listing_permissions', { name, permissions }) : tExtension('grants_listing_more', { name });
+    return { title: tExtension('grants_listing_title'), message: [head, ...reach].join(' '), confirmText: tExtension('install') };
   }
   if (compared === 'rollback') {
-    const head = names
-      ? `${name} brings back permissions that the installed version doesn't have: ${names}.`
-      : `${name} may do more than the installed version.`;
-    return { title: 'Allow what comes back?', message: `${head} ${reach}`.trim(), confirmText: 'Roll back' };
+    const head = permissions ? tExtension('grants_rollback_permissions', { name, permissions }) : tExtension('grants_more_than_installed', { name });
+    return { title: tExtension('grants_rollback_title'), message: [head, ...reach].join(' '), confirmText: tExtension('roll_back') };
   }
-  const head = names
-    ? `${name} asks for new permissions that the installed version doesn't have: ${names}.`
-    : `${name} may do more than the installed version.`;
-  return { title: names ? 'Allow the new permissions?' : 'Allow what it adds?', message: `${head} ${reach}`.trim(), confirmText: 'Update' };
+  const head = permissions ? tExtension('grants_update_permissions', { name, permissions }) : tExtension('grants_more_than_installed', { name });
+  return {
+    title: permissions ? tExtension('grants_update_permissions_title') : tExtension('grants_update_title'),
+    message: [head, ...reach].join(' '),
+    confirmText: tExtension('update'),
+  };
 }
 
 /**
  * What the rollback confirm says about whether the directory had withdrawn
  * the kept version when it was installed (lib/admin/extension-history.ts).
  */
-export function withdrawnNote(version: string, withdrawn: { reason: string | null } | 'unknown' | undefined): string {
-  if (withdrawn === 'unknown') {
-    return ` Whether the directory had withdrawn v${version} is not known: this copy was kept before that was recorded.`;
-  }
+export function withdrawnNote(version: string, withdrawn: { reason: string | null } | 'unknown' | undefined, tExtension: Translate): string {
+  if (withdrawn === 'unknown') return ` ${tExtension('withdrawn_unknown', { version })}`;
   if (withdrawn) {
-    return ` The directory had withdrawn v${version} when it was installed${withdrawn.reason ? `: ${withdrawn.reason}` : '.'}`;
+    return ` ${withdrawn.reason ? tExtension('withdrawn_reason', { version, reason: withdrawn.reason }) : tExtension('withdrawn', { version })}`;
   }
   return '';
 }
@@ -186,6 +178,7 @@ export function withdrawnNote(version: string, withdrawn: { reason: string | nul
 export async function rollbackVersion(
   body: { kind: 'plugin' | 'theme'; id: string; name: string; version: string },
   confirm: (question: InstallQuestion) => boolean | Promise<boolean>,
+  tExtension: Translate,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   let accepted: Grants | undefined;
   const send = () => apiFetch(`/api/admin/extensions/${body.kind}/${encodeURIComponent(body.id)}/rollback`, {
@@ -201,16 +194,16 @@ export async function rollbackVersion(
     let data = await res.json().catch(() => ({}));
     const added = res.status === 409 ? reportedGrants(data) : null;
     if (added) {
-      const question = grantsQuestion(`"${body.name}" v${body.version}`, added, 'rollback');
-      if (!(await confirm({ ...question, cancelText: 'Cancel' }))) return { ok: false, error: 'Not rolled back.' };
+      const question = grantsQuestion(tExtension('rollback_label', { name: body.name, version: body.version }), added, 'rollback', tExtension);
+      if (!(await confirm({ ...question }))) return { ok: false, error: tExtension('rollback_cancelled') };
       accepted = added;
       res = await send();
       data = await res.json().catch(() => ({}));
     }
-    if (!res.ok) return { ok: false, error: data.error || 'Rollback failed' };
+    if (!res.ok) return { ok: false, error: data.error || tExtension('rollback_failed') };
     return { ok: true };
   } catch {
-    return { ok: false, error: 'Rollback failed - network error' };
+    return { ok: false, error: tExtension('rollback_network_error') };
   }
 }
 
@@ -224,6 +217,7 @@ export function reportedGrants(data: { grantsAdded?: unknown; permissionsAdded?:
 export async function installVersion(
   body: { slug: string; version: string; type: 'plugin' | 'theme' },
   confirm: (question: InstallQuestion) => boolean | Promise<boolean>,
+  tExtension: Translate,
   opts: { shown?: { permissions: readonly string[]; frameOrigins?: readonly string[] } } = {},
 ): Promise<{ ok: true; warnings: string[]; signature: string | null; updated: boolean } | { ok: false; error: string }> {
   let force = false;
@@ -249,37 +243,42 @@ export async function installVersion(
         // What the calling page already showed is not asked about again.
         const fresh = accepted ? notAccepted(added, accepted) : added;
         const compared = data.compared === 'listing' ? 'listing' : 'installed';
-        const question = grantsQuestion(`${body.slug} ${body.version}`, anyGrants(fresh) ? fresh : added, compared);
-        if (!(await confirm({ ...question, cancelText: 'Cancel' }))) {
-          return { ok: false, error: 'Not installed.' };
+        const question = grantsQuestion(`${body.slug} ${body.version}`, anyGrants(fresh) ? fresh : added, compared, tExtension);
+        if (!(await confirm({ ...question }))) {
+          return { ok: false, error: tExtension('install_cancelled') };
         }
         // The answer names exactly what the question listed, nothing more.
         accepted = added;
       } else if (data.yanked && !force) {
-        if (!(await confirm({ title: 'Install it anyway?', message: data.error, confirmText: 'Install', cancelText: 'Cancel' }))) {
-          return { ok: false, error: 'Not installed.' };
+        if (!(await confirm({ title: tExtension('install_withdrawn_title'), message: data.error, confirmText: tExtension('install') }))) {
+          return { ok: false, error: tExtension('install_cancelled') };
         }
         force = true;
       } else if (data.downgrade && !force) {
-        if (!(await confirm({ title: 'Install the older version anyway?', message: data.error, confirmText: 'Install', cancelText: 'Cancel' }))) {
-          return { ok: false, error: 'Not installed.' };
+        if (!(await confirm({ title: tExtension('install_older_title'), message: data.error, confirmText: tExtension('install') }))) {
+          return { ok: false, error: tExtension('install_cancelled') };
         }
         force = true;
       } else {
-        return { ok: false, error: data.error || 'Installation failed' };
+        return { ok: false, error: data.error || tExtension('install_failed') };
       }
       res = await send();
     }
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) return { ok: false, error: data.error || 'Installation failed' };
+    if (!res.ok) return { ok: false, error: data.error || tExtension('install_failed') };
     return { ok: true, warnings: data.warnings ?? [], signature: data.signature ?? null, updated: !!data.updated };
   } catch {
-    return { ok: false, error: 'Installation failed - network error' };
+    return { ok: false, error: tExtension('install_network_error') };
   }
 }
 
 export function MarketplacePage() {
   const nav = useAdminNavText();
+  const t = useTranslations('admin.marketplace');
+  const tExtension = useTranslations('admin.extension');
+  const tCommon = useTranslations('common');
+  const tOrg = useTranslations('admin.org');
+  const tCalendar = useTranslations('calendar');
   const { dialogProps: confirmProps, confirm } = useConfirmDialog();
   const [extensions, setExtensions] = useState<MarketplaceListing[]>([]);
   const [loading, setLoading] = useState(true);
@@ -295,7 +294,8 @@ export function MarketplacePage() {
   const [signing, setSigning] = useState<DirectorySigning | null>(null);
   const [installing, setInstalling] = useState<Set<string>>(new Set());
   const setMessage = useAdminFeedback();
-  const [error, setError] = useState<string | null>(null);
+  // The server's own words, or which failure to put in words when shown.
+  const [error, setError] = useState<{ text: string } | 'refused' | 'unreachable' | null>(null);
   const [updates, setUpdates] = useState<UpdatesResult | null>(null);
   const [updatesLoading, setUpdatesLoading] = useState(true);
   // A plugin's quick install asks first, with what it may do (themes don't).
@@ -333,7 +333,7 @@ export function MarketplacePage() {
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         if (!current()) return;
-        setError(data.error || 'Failed to connect to extension directory');
+        setError(data.error ? { text: data.error } : 'refused');
         setExtensions([]);
         return;
       }
@@ -347,7 +347,7 @@ export function MarketplacePage() {
       setSigning(data.signing ?? null);
     } catch {
       if (!current()) return;
-      setError('Failed to connect to extension directory. Make sure it is running.');
+      setError('unreachable');
       setExtensions([]);
     } finally {
       if (current()) setLoading(false);
@@ -369,11 +369,11 @@ export function MarketplacePage() {
 
   const [searchInput, setSearchInput] = useState('');
   useEffect(() => {
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       setQuery(searchInput);
       setPage(1);
     }, 300);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [searchInput]);
 
   const markInstalling = (slug: string, on: boolean) => setInstalling((prev) => {
@@ -386,22 +386,22 @@ export function MarketplacePage() {
   async function install(ext: { slug: string; name: string; type: 'plugin' | 'theme' }, version: string, isUpdate: boolean, turnOn?: boolean) {
     markInstalling(ext.slug, true);
     setMessage(null);
-    const result = await installVersion({ slug: ext.slug, version, type: ext.type }, confirm);
+    const result = await installVersion({ slug: ext.slug, version, type: ext.type }, confirm, tExtension);
     markInstalling(ext.slug, false);
     if (!result.ok) {
       setMessage({ type: 'error', text: result.error });
       return false;
     }
-    const warnings = result.warnings.length ? ` (${result.warnings.length} warning${result.warnings.length === 1 ? '' : 's'})` : '';
-    const signed = result.signature === 'verified' ? ', signed by the directory' : '';
+    const warnings = result.warnings.length;
+    const signed = result.signature === 'verified' ? 'yes' : 'no';
     const outcome: TurnOnOutcome = !isUpdate && ext.type === 'plugin'
-      ? await offerToTurnOnPlugins(turnOn === undefined ? confirm : () => turnOn)
+      ? await offerToTurnOnPlugins(turnOn === undefined ? confirm : () => turnOn, tExtension)
       : 'already-on';
     setMessage({
       type: 'success',
       text: isUpdate
-        ? `"${ext.name}" updated to v${version}${signed}${warnings}`
-        : `"${ext.name}" installed (v${version})${signed}${warnings}.${turnOnNote(outcome)}`,
+        ? t('update_done', { name: ext.name, version, signed, warnings })
+        : t('install_done', { name: ext.name, version, signed, warnings }) + turnOnNote(outcome, tExtension),
     });
     setExtensions((prev) => prev.map((e) => (e.slug === ext.slug
       ? { ...e, installed: true, installedVersion: version, installedSource: { kind: 'marketplace', slug: ext.slug, directoryUrl: directoryUrl ?? '' } }
@@ -421,8 +421,8 @@ export function MarketplacePage() {
       if (!ok) failed++;
     }
     setMessage(failed
-      ? { type: 'error', text: `${failed} update${failed === 1 ? '' : 's'} failed; see above` }
-      : { type: 'success', text: `All ${updates.updates.length} update${updates.updates.length === 1 ? '' : 's'} installed` });
+      ? { type: 'error', text: t('updates_failed', { count: failed }) }
+      : { type: 'success', text: t('updates_installed', { count: updates.updates.length }) });
   }
 
   const totalPages = Math.ceil(total / perPage);
@@ -430,6 +430,9 @@ export function MarketplacePage() {
   const noticeCount = updates
     ? updates.updates.length + updates.yanked.length + updates.advisories.length + updates.deprecated.length + updates.suspended.length
     : 0;
+  const errorText = error === 'refused'
+    ? t('connect_failed')
+    : error === 'unreachable' ? t('connect_failed_running') : error?.text ?? null;
 
   return (
     <div>
@@ -439,12 +442,12 @@ export function MarketplacePage() {
         actions={(
           <>
             {channel === 'beta' && (
-              <Badge tone="info" title="Pre-release versions are offered (extensionDirectoryChannel)">Beta channel</Badge>
+              <Badge tone="info" title={t('beta_channel_title', { key: 'extensionDirectoryChannel' })}>{t('beta_channel')}</Badge>
             )}
             {directoryUrl && (
               <AdminButtonLink external href={directoryUrl} target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="h-4 w-4" />
-                Open directory
+                {t('open_directory')}
               </AdminButtonLink>
             )}
           </>
@@ -457,13 +460,15 @@ export function MarketplacePage() {
         onClose={() => setQuickInstall(null)}
         role="alertdialog"
         showClose={false}
-        title={`Install ${quickInstall?.name ?? ''}?`}
-        description={`${quickInstall?.author ? `By ${quickInstall.author.displayName}. ` : ''}${quickPluginsOff
-          ? 'It is installed for every user. Plugins are off for users, so it only runs once you turn them on.'
-          : 'It is installed for every user and turned on for them; they can turn it off in their settings.'} What it may do in each mailbox:`}
+        title={t('quick_title', { name: quickInstall?.name ?? '' })}
+        description={[
+          ...(quickInstall?.author ? [t('quick_by', { author: quickInstall.author.displayName })] : []),
+          quickPluginsOff ? t('quick_off') : t('quick_on'),
+          t('quick_permissions'),
+        ].join(' ')}
         footer={(
           <>
-            <Button variant="outline" onClick={() => setQuickInstall(null)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setQuickInstall(null)}>{tCommon('cancel')}</Button>
             {quickPluginsOff && (
               <Button
                 variant="outline"
@@ -473,7 +478,7 @@ export function MarketplacePage() {
                   if (ext?.latestVersion) void install(ext, ext.latestVersion, false, false);
                 }}
               >
-                Install only
+                {t('install_only')}
               </Button>
             )}
             <Button
@@ -485,7 +490,7 @@ export function MarketplacePage() {
                 if (ext?.latestVersion) void install(ext, ext.latestVersion, false, turnOn);
               }}
             >
-              {quickPluginsOff ? 'Install and turn on plugins' : 'Install'}
+              {quickPluginsOff ? t('install_and_turn_on') : tExtension('install')}
             </Button>
           </>
         )}
@@ -515,7 +520,7 @@ export function MarketplacePage() {
         <div className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             <div className={pillGroupClass}>
-              {([['browse', 'Browse'], ['installed', `Installed${installedCount ? ` (${installedCount})` : ''}`]] as const).map(([v, label]) => (
+              {([['browse', t('browse')], ['installed', installedCount ? t('installed_tab_count', { count: installedCount }) : t('installed')]] as const).map(([v, label]) => (
                 <button key={v} type="button" onClick={() => setView(v)} aria-pressed={view === v} className={pillClass(view === v)}>
                   {label}
                 </button>
@@ -525,35 +530,39 @@ export function MarketplacePage() {
               <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 type="text"
-                placeholder={view === 'browse' ? 'Search extensions...' : 'Filter installed...'}
+                placeholder={view === 'browse' ? t('search_placeholder') : t('filter_placeholder')}
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                aria-label={view === 'browse' ? 'Search extensions' : 'Filter installed'}
+                aria-label={view === 'browse' ? t('search_label') : t('filter_label')}
                 className={cn(inputClass, 'w-full ps-9')}
               />
             </div>
             {view === 'browse' && (
               <>
                 <div className={cn(pillGroupClass, 'sm:self-auto')}>
-                  {(['all', 'plugin', 'theme'] as const).map((t) => (
+                  {(['all', 'plugin', 'theme'] as const).map((type) => (
                     <button
-                      key={t}
+                      key={type}
                       type="button"
-                      onClick={() => { setTypeFilter(t); setPage(1); }}
-                      aria-pressed={typeFilter === t}
-                      className={pillClass(typeFilter === t)}
+                      onClick={() => { setTypeFilter(type); setPage(1); }}
+                      aria-pressed={typeFilter === type}
+                      className={pillClass(typeFilter === type)}
                     >
-                      {t === 'all' ? 'All' : t === 'plugin' ? 'Plugins' : 'Themes'}
+                      {type === 'all' ? t('filter_all') : type === 'plugin' ? t('filter_plugins') : t('filter_themes')}
                     </button>
                   ))}
                 </div>
                 <select
                   value={sort}
                   onChange={(e) => { setSort(e.target.value as Sort); setPage(1); }}
-                  aria-label="Sort"
+                  aria-label={t('sort_label')}
                   className={cn(inputClass, 'cursor-pointer self-start pe-8 sm:self-auto')}
                 >
-                  {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                  {SORTS.map((s) => (
+                    <option key={s} value={s}>
+                      {s === 'created' ? t('sort_created') : s === 'downloads' ? t('sort_downloads') : s === 'updated' ? t('sort_updated') : t('sort_name')}
+                    </option>
+                  ))}
                 </select>
               </>
             )}
@@ -569,33 +578,33 @@ export function MarketplacePage() {
             />
           ) : (
             <>
-              {error && (
+              {errorText && (
                 <EmptyState
                   icon={Store}
-                  title={error}
-                  hint="The directory needs its v2 API (extensions.bulwarkmail.org has it; a self-hosted one must be from October 2026 or later)"
-                  action={<Button size="sm" onClick={fetchExtensions}>Retry</Button>}
+                  title={errorText}
+                  hint={t('needs_v2', { host: 'extensions.bulwarkmail.org' })}
+                  action={<Button size="sm" onClick={fetchExtensions}>{t('retry')}</Button>}
                 />
               )}
 
               {loading && !error && (
                 <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
-                  <Loader2 className="me-2 h-4 w-4 animate-spin" /> Loading
+                  <Loader2 className="me-2 h-4 w-4 animate-spin" /> {tOrg('loading')}
                 </div>
               )}
 
               {!loading && !error && extensions.length === 0 && (
                 <EmptyState
                   icon={Store}
-                  title="No extensions found"
-                  hint={query ? 'Try a different search term' : undefined}
+                  title={t('none_found')}
+                  hint={query ? t('none_found_hint') : undefined}
                 />
               )}
 
               {!loading && !error && extensions.length > 0 && (
                 <>
                   <div className="text-xs text-muted-foreground">
-                    {total} extension{total !== 1 ? 's' : ''} found
+                    {t('found', { count: total })}
                   </div>
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {extensions.map((ext) => (
@@ -615,13 +624,13 @@ export function MarketplacePage() {
                   {totalPages > 1 && (
                     <div className="flex items-center justify-center gap-2 pt-2">
                       <Button variant="outline" size="sm" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1}>
-                        Previous
+                        {tCalendar('nav_prev')}
                       </Button>
                       <span className="text-sm text-muted-foreground">
-                        Page {page} of {totalPages}
+                        {t('page_of', { page, pages: totalPages })}
                       </span>
                       <Button variant="outline" size="sm" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>
-                        Next
+                        {tCalendar('nav_next')}
                       </Button>
                     </div>
                   )}
@@ -647,13 +656,19 @@ function UpdatesSection({
   onUpdate: (u: UpdatesResult['updates'][number]) => void;
   onUpdateAll: () => void;
 }) {
+  const t = useTranslations('admin.marketplace');
+  const tExtension = useTranslations('admin.extension');
   const names = new Map(updates.installed.map((e) => [e.id, e.name]));
   const name = (slug: string) => names.get(slug) ?? slug;
+  /** A t.rich tag: the words it wraps, linking to the extension's page. */
+  const linkTo = (slug: string, className = 'font-medium hover:underline') => (chunks: ReactNode) => (
+    <AdminLink href={detailHref(slug)} className={className}>{chunks}</AdminLink>
+  );
   const busy = installing.size > 0;
   const hasNotices = updates.advisories.length > 0 || updates.yanked.length > 0 || updates.suspended.length > 0 || updates.deprecated.length > 0;
   const title = updates.updates.length > 0
-    ? `${updates.updates.length} update${updates.updates.length === 1 ? '' : 's'} available`
-    : 'Notices';
+    ? t('updates_available', { count: updates.updates.length })
+    : t('notices');
 
   return (
     <SettingsSection id="updates" title={title}>
@@ -663,7 +678,7 @@ function UpdatesSection({
             <div className="flex justify-end">
               <Button size="sm" className="gap-1.5" onClick={onUpdateAll} disabled={busy}>
                 {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowUpCircle className="h-3.5 w-3.5" />}
-                Update all
+                {t('update_all')}
               </Button>
             </div>
           )}
@@ -677,25 +692,25 @@ function UpdatesSection({
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <AdminLink href={detailHref(u.slug, u.version)} className="font-medium text-foreground hover:underline">{name(u.slug)}</AdminLink>
                       <span className="text-muted-foreground">v{u.currentVersion} → v{u.version}</span>
-                      {u.channel === 'beta' && <Badge tone="info">beta</Badge>}
+                      {u.channel === 'beta' && <Badge tone="info">{t('beta')}</Badge>}
                       <ChangelogBadges flags={{ security: anyFlag(entries, 'security'), breaking: anyFlag(entries, 'breaking') }} />
                     </div>
                     {(u.addedPermissions?.length ?? 0) > 0 && (
                       <p className="mt-1 text-xs text-amber-800 dark:text-amber-300" data-testid={`update-permissions-${u.slug}`}>
-                        New permissions: <span className="font-mono">{u.addedPermissions!.join(', ')}</span>
+                        {t.rich('new_permissions', { list: u.addedPermissions!.join(', '), mono: (chunks) => <span className="font-mono">{chunks}</span> })}
                       </p>
                     )}
                     {withNotes.length > 0 ? (
                       <details className="mt-1" data-testid={`update-notes-${u.slug}`}>
                         <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
-                          {entries.length > 1 ? `What's new in ${entries.length} versions` : "What's new"}
+                          {entries.length > 1 ? t('whats_new_versions', { count: entries.length }) : t('whats_new')}
                         </summary>
                         <div className="mt-2 max-h-80 overflow-y-auto pe-2">
                           <ChangelogEntries entries={entries} />
                         </div>
                       </details>
                     ) : (
-                      <p className="mt-0.5 text-xs text-muted-foreground">No changelog for this update.</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">{t('no_changelog')}</p>
                     )}
                   </div>
                   <Button
@@ -706,7 +721,7 @@ function UpdatesSection({
                     disabled={installing.has(u.slug)}
                   >
                     {installing.has(u.slug) ? <Loader2 className="h-3 w-3 animate-spin" /> : <ArrowUpCircle className="h-3 w-3" />}
-                    Update
+                    {tExtension('update')}
                   </Button>
                 </li>
               );
@@ -721,9 +736,8 @@ function UpdatesSection({
             <li key={a.id} className="flex items-start gap-2 text-destructive">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
-                <AdminLink href={detailHref(a.extension)} className="font-medium hover:underline">{name(a.extension)}</AdminLink>
-                {' '}has a security advisory ({a.severity}): {a.summary}
-                {a.fixedIn ? ` Fixed in v${a.fixedIn}.` : ' No fixed version yet.'}
+                {t.rich('advisory_line', { name: name(a.extension), severity: a.severity, summary: a.summary, link: linkTo(a.extension) })}
+                {' '}{a.fixedIn ? t('fixed_in', { version: a.fixedIn }) : t('no_fix_yet')}
               </span>
             </li>
           ))}
@@ -731,8 +745,7 @@ function UpdatesSection({
             <li key={slug} className="flex items-start gap-2 text-destructive">
               <Ban className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
-                <AdminLink href={detailHref(slug)} className="font-medium hover:underline">{name(slug)}</AdminLink>
-                {' '}was suspended by the directory. Consider removing it.
+                {t.rich('suspended_line', { name: name(slug), link: linkTo(slug) })}
               </span>
             </li>
           ))}
@@ -740,9 +753,9 @@ function UpdatesSection({
             <li key={`${y.slug}@${y.version}`} className="flex items-start gap-2 text-amber-800 dark:text-amber-300">
               <Ban className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
-                The installed v{y.version} of{' '}
-                <AdminLink href={detailHref(y.slug)} className="font-medium hover:underline">{name(y.slug)}</AdminLink>
-                {' '}was withdrawn by its publisher{y.reason ? `: ${y.reason}` : '.'}
+                {y.reason
+                  ? t.rich('yanked_line_reason', { version: y.version, name: name(y.slug), reason: y.reason, link: linkTo(y.slug) })
+                  : t.rich('yanked_line', { version: y.version, name: name(y.slug), link: linkTo(y.slug) })}
               </span>
             </li>
           ))}
@@ -750,9 +763,10 @@ function UpdatesSection({
             <li key={d.slug} className="flex items-start gap-2 text-muted-foreground">
               <Info className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
-                <AdminLink href={detailHref(d.slug)} className="font-medium text-foreground hover:underline">{name(d.slug)}</AdminLink>
-                {' '}is deprecated{d.message ? `: ${d.message}` : '.'}
-                {d.replacement && <> Use <AdminLink href={detailHref(d.replacement)} className="underline">{d.replacement}</AdminLink> instead.</>}
+                {d.message
+                  ? t.rich('deprecated_line_message', { name: name(d.slug), message: d.message, link: linkTo(d.slug, 'font-medium text-foreground hover:underline') })
+                  : t.rich('deprecated_line', { name: name(d.slug), link: linkTo(d.slug, 'font-medium text-foreground hover:underline') })}
+                {d.replacement && <>{' '}{t.rich('use_instead', { name: d.replacement, link: linkTo(d.replacement, 'underline') })}</>}
               </span>
             </li>
           ))}
@@ -776,6 +790,10 @@ function InstalledView({
   installing: Set<string>;
   onUpdate: (entry: InstalledEntry, version: string) => void;
 }) {
+  const t = useTranslations('admin.marketplace');
+  const tExtension = useTranslations('admin.extension');
+  const tAdminCommon = useTranslations('admin.common');
+  const tOrg = useTranslations('admin.org');
   const rows = useMemo(() => {
     if (!updates) return [];
     const q = filter.trim().toLowerCase();
@@ -790,21 +808,21 @@ function InstalledView({
   if (loading && !updates) {
     return (
       <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
-        <Loader2 className="me-2 h-4 w-4 animate-spin" /> Loading
+        <Loader2 className="me-2 h-4 w-4 animate-spin" /> {tOrg('loading')}
       </div>
     );
   }
 
   if (rows.length === 0) {
     return (
-      <EmptyState icon={Store} title={filter ? 'Nothing installed matches' : 'Nothing installed yet'} />
+      <EmptyState icon={Store} title={filter ? t('installed_none_match') : t('installed_none')} />
     );
   }
 
   return (
     <div className="space-y-3">
       {updates?.error && (
-        <ConfigNote tone="warning">Could not check for updates: {updates.error}</ConfigNote>
+        <ConfigNote tone="warning">{t('updates_check_failed', { error: updates.error })}</ConfigNote>
       )}
       <AdminList>
         {rows.map(({ entry, newer, yanked, advisory }) => {
@@ -820,12 +838,12 @@ function InstalledView({
               titleExtra={(
                 <>
                   <span className="text-xs text-muted-foreground">v{entry.version}</span>
-                  {!entry.enabled && <Badge>Off</Badge>}
+                  {!entry.enabled && <Badge>{tAdminCommon('off')}</Badge>}
                   {entry.source?.kind === 'upload'
-                    ? <Badge icon={<Upload className="h-3 w-3" />}>Uploaded</Badge>
-                    : <Badge icon={<Store className="h-3 w-3" />}>Marketplace</Badge>}
-                  {advisory && <Badge tone="danger" icon={<AlertTriangle className="h-3 w-3" />}>Advisory</Badge>}
-                  {yanked && <Badge tone="warning" icon={<Ban className="h-3 w-3" />}>Withdrawn</Badge>}
+                    ? <Badge icon={<Upload className="h-3 w-3" />}>{t('uploaded')}</Badge>
+                    : <Badge icon={<Store className="h-3 w-3" />}>{tExtension('from_marketplace')}</Badge>}
+                  {advisory && <Badge tone="danger" icon={<AlertTriangle className="h-3 w-3" />}>{t('advisory')}</Badge>}
+                  {yanked && <Badge tone="warning" icon={<Ban className="h-3 w-3" />}>{t('withdrawn')}</Badge>}
                 </>
               )}
               control={(
@@ -838,10 +856,10 @@ function InstalledView({
                       disabled={installing.has(entry.id)}
                     >
                       {installing.has(entry.id) ? <Loader2 className="h-3 w-3 animate-spin" /> : <ArrowUpCircle className="h-3 w-3" />}
-                      Update to v{newer}
+                      {t('update_to_version', { version: newer })}
                     </Button>
                   )}
-                  <AdminButtonLink href={manageHref} className="h-8 text-xs">Manage</AdminButtonLink>
+                  <AdminButtonLink href={manageHref} className="h-8 text-xs">{t('manage')}</AdminButtonLink>
                 </>
               )}
             />
@@ -853,9 +871,10 @@ function InstalledView({
 }
 
 function Rating({ rating }: { rating: { average: number; count: number } }) {
+  const t = useTranslations('admin.marketplace');
   if (!rating.count) return null;
   return (
-    <span className="inline-flex items-center gap-1" title={`${rating.average} out of 5 from ${rating.count} rating${rating.count === 1 ? '' : 's'}`}>
+    <span className="inline-flex items-center gap-1" title={t('rating', { average: rating.average, count: rating.count })}>
       <Star className="w-3 h-3 fill-current" />
       {rating.average.toFixed(1)}
       <span className="opacity-70">({rating.count})</span>
@@ -872,6 +891,8 @@ function ExtensionCard({
   installing: boolean;
   onInstall: () => void;
 }) {
+  const t = useTranslations('admin.marketplace');
+  const tExtension = useTranslations('admin.extension');
   const isPlugin = extension.type === 'plugin';
   const previewHref = detailHref(extension.slug);
   const offered = extension.latest;
@@ -919,13 +940,13 @@ function ExtensionCard({
             </div>
             <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
               <Badge tone={isPlugin ? 'info' : 'accent'}>
-                {isPlugin ? pluginTypeLabel(extension.pluginType) : 'Theme'}
+                {isPlugin ? pluginTypeLabel(extension.pluginType, tExtension) : tExtension('type_theme')}
               </Badge>
-              {offered?.channel === 'beta' && <Badge tone="info">beta</Badge>}
-              {extension.deprecated && <Badge>deprecated</Badge>}
+              {offered?.channel === 'beta' && <Badge tone="info">{t('beta')}</Badge>}
+              {extension.deprecated && <Badge>{t('deprecated_tag')}</Badge>}
               {extension.author && (
                 <span className="text-xs text-muted-foreground truncate">
-                  by {extension.author.displayName}
+                  {tExtension('by_author', { author: extension.author.displayName })}
                 </span>
               )}
             </div>
@@ -953,13 +974,13 @@ function ExtensionCard({
             <Rating rating={extension.rating} />
             {extension.permissions && extension.permissions.length > 0 && (
               <span title={extension.permissions.join(', ')}>
-                {extension.permissions.length} permission{extension.permissions.length !== 1 ? 's' : ''}
+                {tExtension('permission_count', { count: extension.permissions.length })}
               </span>
             )}
           </div>
           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground group-hover:text-foreground">
             <Info className="w-3 h-3" />
-            Details
+            {t('details')}
           </span>
         </div>
       </AdminLink>
@@ -971,30 +992,30 @@ function ExtensionCard({
             className="h-8 gap-1.5 text-xs"
             onClick={(e) => { e.preventDefault(); e.stopPropagation(); onInstall(); }}
             disabled={installing}
-            title={`Update from v${extension.installedVersion} to v${offered.version}`}
+            title={t('update_from_to', { from: extension.installedVersion ?? '', to: offered.version })}
           >
             {installing ? (
               <Loader2 className="w-3 h-3 animate-spin" />
             ) : (
               <ArrowUpCircle className="w-3 h-3" />
             )}
-            Update to v{offered.version}
+            {t('update_to_version', { version: offered.version })}
           </Button>
         ) : extension.installed ? (
           <Badge
             tone="success"
             icon={<Check className="w-3 h-3" />}
-            title={extension.installedVersion ? `Installed: v${extension.installedVersion}` : undefined}
+            title={extension.installedVersion ? t('installed_title', { version: extension.installedVersion }) : undefined}
           >
-            Installed{extension.installedVersion ? ` v${extension.installedVersion}` : ''}
+            {extension.installedVersion ? t('installed_version', { version: extension.installedVersion }) : t('installed')}
           </Badge>
         ) : !offered ? (
           <Badge
             tone="warning"
             icon={<AlertTriangle className="w-3 h-3" />}
-            title={`No published version runs on Bulwark v${CURRENT_APP_VERSION}. Open the details to see what the newest version needs.`}
+            title={t('no_version_runs_title', { version: CURRENT_APP_VERSION })}
           >
-            Not for v{CURRENT_APP_VERSION}
+            {t('not_for_version', { version: CURRENT_APP_VERSION })}
           </Badge>
         ) : (
           <Button
@@ -1002,14 +1023,14 @@ function ExtensionCard({
             className="h-8 gap-1.5 text-xs"
             onClick={(e) => { e.preventDefault(); e.stopPropagation(); onInstall(); }}
             disabled={installing}
-            title={`Install v${offered.version}`}
+            title={t('install_version', { version: offered.version })}
           >
             {installing ? (
               <Loader2 className="w-3 h-3 animate-spin" />
             ) : (
               <Download className="w-3 h-3" />
             )}
-            Quick install
+            {t('quick_install')}
           </Button>
         )}
       </div>
