@@ -4,8 +4,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 const enter = (field: string, value: string) => {
   const group = within(screen.getByRole('group', { name: field }));
   const [date, time] = value ? value.split('T') : ['', ''];
-  fireEvent.change(group.getByLabelText('date_of'), { target: { value: date } });
-  if (time) fireEvent.change(group.getByLabelText('time_of'), { target: { value: time } });
+  fireEvent.change(group.getByLabelText(/: date$/), { target: { value: date } });
+  if (time) fireEvent.change(group.getByLabelText(/: time$/), { target: { value: time } });
 };
 import { DelegationEditor } from '../delegation-editor';
 
