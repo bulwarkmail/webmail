@@ -40,7 +40,7 @@ export interface UnifiedAccountClient {
   // For personal accounts this is the user's folder selection
   // (`allMailFolderIds[accountId]`); shared/group accounts are not individually
   // configurable and leave this undefined. When undefined, getCrossIncludedMailboxes
-  // falls back to the role-exclusion default (inbox + custom folders).
+  // falls back to the default (every folder except role `all`).
   crossIncludedMailboxIds?: string[];
   customFolders?: CustomFolder[];
 }
@@ -423,8 +423,8 @@ export function fetchUnifiedMailboxCounts(
 // ─── Cross-account views (unread / starred / all) ─────────────────────────────
 //
 // These merge messages across EVERY account (including shared) and across all
-// folders except the CROSS_EXCLUDED_ROLES (junk, sent, archive, trash, drafts, all),
-// i.e. inbox + custom folders, into one date-sorted list. Unlike the per-role
+// folders except the CROSS_EXCLUDED_ROLES (role `all`), Trash and Junk included,
+// into one date-sorted list. Unlike the per-role
 // unified fan-out above, the query spans many mailboxes per account, so the
 // filter is built from each account's included-mailbox ids.
 
@@ -433,8 +433,7 @@ export function fetchUnifiedMailboxCounts(
  * Starred). When the account carries an explicit `crossIncludedMailboxIds`
  * selection (personal accounts honor the user's folder picker, shared accounts
  * include everything), only those mailboxes are used. Otherwise it falls back
- * to the role-exclusion default: everything whose role is not excluded (inbox +
- * custom/no-role folders).
+ * to the default: every folder whose role is not in CROSS_EXCLUDED_ROLES.
  */
 export function getCrossIncludedMailboxes(account: UnifiedAccountClient): Mailbox[] {
   if (account.crossIncludedMailboxIds) {

@@ -214,7 +214,7 @@ describe('the cross-account views', () => {
   });
 
   describe('getCrossIncludedMailboxes', () => {
-    it('excludes junk/sent/archive/trash/drafts, keeps inbox + custom folders', () => {
+    it('includes every folder by default, Trash and Junk too', () => {
       const account = makeAccount({
         accountId: 'a',
         mailboxes: [
@@ -228,15 +228,15 @@ describe('the cross-account views', () => {
         ],
       });
       const ids = getCrossIncludedMailboxes(account).map((m) => m.id);
-      expect(ids).toEqual(['inbox', 'projects']);
+      expect(ids).toEqual(['inbox', 'projects', 'junk', 'sent', 'archive', 'trash', 'drafts']);
     });
 
-    it('excludes an RFC 6154 All mailbox, which would pull in sent/archive mail (#1241)', () => {
+    it('excludes an RFC 6154 All mailbox, which would list mail twice (#1241)', () => {
       const account = makeAccount({
         accountId: 'a',
         mailboxes: [mb('inbox', 'inbox'), mb('all', 'all'), mb('sent', 'sent')],
       });
-      expect(getCrossIncludedMailboxes(account).map((m) => m.id)).toEqual(['inbox']);
+      expect(getCrossIncludedMailboxes(account).map((m) => m.id)).toEqual(['inbox', 'sent']);
     });
 
     it('honors an explicit crossIncludedMailboxIds selection (folder picker)', () => {
@@ -291,7 +291,7 @@ describe('the cross-account views', () => {
   });
 
   describe('getCrossUnreadTotal', () => {
-    it('sums unread across included folders of every account, ignoring excluded roles', () => {
+    it('sums unread across included folders of every account, Junk and Sent too', () => {
       const a = makeAccount({
         accountId: 'a',
         mailboxes: [mb('inbox', 'inbox', 3), mb('proj', undefined, 2), mb('junk', 'junk', 50)],
@@ -300,7 +300,7 @@ describe('the cross-account views', () => {
         accountId: 'b',
         mailboxes: [mb('inbox', 'inbox', 5), mb('sent', 'sent', 99)],
       });
-      expect(getCrossUnreadTotal([a, b])).toBe(10);
+      expect(getCrossUnreadTotal([a, b])).toBe(3 + 2 + 50 + 5 + 99);
     });
 
     it('does not count inbox unread twice through an all mailbox (#1241)', () => {
@@ -318,13 +318,13 @@ describe('the cross-account views', () => {
         mailboxes: [mb('inbox', 'inbox', 3), mb('projects', undefined, 4)],
         crossIncludedMailboxIds: ['inbox'],
       });
-      // shared account unrestricted -> role-exclusion default (inbox + custom)
+      // shared account unrestricted -> every folder but an `all` mailbox
       const shared = makeAccount({
         accountId: 'owner',
         isShared: true,
         mailboxes: [mb('ns:inbox', 'inbox', 5, 'orig-inbox'), mb('ns:team', undefined, 2, 'orig-team'), mb('ns:junk', 'junk', 9, 'orig-junk')],
       });
-      expect(getCrossUnreadTotal([personal, shared])).toBe(3 + 5 + 2);
+      expect(getCrossUnreadTotal([personal, shared])).toBe(3 + 5 + 2 + 9);
     });
   });
 
@@ -492,7 +492,13 @@ describe('the cross-account views', () => {
       expect(filter).toEqual({
         operator: 'AND',
         conditions: [
-          { operator: 'AND', conditions: [{ inMailbox: 'inbox' }, { hasKeyword: '$flagged' }] },
+          {
+            operator: 'AND',
+            conditions: [
+              { operator: 'OR', conditions: folders.map((f) => ({ inMailbox: f.id })) },
+              { hasKeyword: '$flagged' },
+            ],
+          },
           { text: 'invoice' },
         ],
       });
