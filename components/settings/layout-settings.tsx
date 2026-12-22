@@ -100,7 +100,8 @@ export function LayoutSection() {
         </div>
       </SettingItem>
       )}
-      <SettingItem label={t('toolbar_position.label')} description={t('toolbar_position.description')}>
+      {!isSettingHidden('toolbarPosition') && (
+      <SettingItem label={t('toolbar_position.label')} description={t('toolbar_position.description')} locked={isSettingLocked('toolbarPosition')}>
         <RadioGroup
           value={toolbarPosition}
           onChange={(value) => updateSetting('toolbarPosition', value as ToolbarPosition)}
@@ -110,6 +111,7 @@ export function LayoutSection() {
           ]}
         />
       </SettingItem>
+      )}
 
       {!mountainView && (
       <SettingItem label={t('toolbar_labels.label')} description={t('toolbar_labels.description')}>
@@ -130,27 +132,36 @@ export function SidebarSection() {
   const { sidebarAccountSwitcher, showRailAccountList, colorfulSidebarIcons, showFolderTotalCount, interfaceLayout, updateSetting } = useSettingsStore();
   const accounts = useAccountStore(s => s.accounts);
   const multiAccount = accounts.length > 1;
+  const { isSettingLocked, isSettingHidden } = usePolicyStore();
 
+  // With each of its rows hidden by the admin, the section has nothing to show.
+  if (isSettingHidden('sidebarAccountSwitcher') && isSettingHidden('colorfulSidebarIcons') &&
+    (interfaceLayout === 'mountain-view' || isSettingHidden('showFolderTotalCount')) &&
+    (!multiAccount || isSettingHidden('showRailAccountList'))) return null;
   return (
     <SettingsSection id="sidebar" title={t('sections.sidebar')}>
-      <SettingItem label={t('sidebar_account_switcher.label')} description={tP3('sidebar_account_switcher_description')}>
+      {!isSettingHidden('sidebarAccountSwitcher') && (
+      <SettingItem label={t('sidebar_account_switcher.label')} description={tP3('sidebar_account_switcher_description')} locked={isSettingLocked('sidebarAccountSwitcher')}>
         <ToggleSwitch
           checked={sidebarAccountSwitcher}
           onChange={(checked) => updateSetting('sidebarAccountSwitcher', checked)}
         />
       </SettingItem>
+      )}
 
-      <SettingItem label={t('colorful_sidebar_icons.label')} description={t('colorful_sidebar_icons.description')}>
+      {!isSettingHidden('colorfulSidebarIcons') && (
+      <SettingItem label={t('colorful_sidebar_icons.label')} description={t('colorful_sidebar_icons.description')} locked={isSettingLocked('colorfulSidebarIcons')}>
         <ToggleSwitch
           checked={colorfulSidebarIcons}
           onChange={(checked) => updateSetting('colorfulSidebarIcons', checked)}
         />
       </SettingItem>
+      )}
 
       {/* Mountain View shows one count per folder, whatever this says (#1692):
           the unread count, or the total where the folder's own counter is set to it. */}
-      {interfaceLayout !== 'mountain-view' && (
-        <SettingItem label={t('show_folder_total_count.label')} description={t('show_folder_total_count.description')}>
+      {interfaceLayout !== 'mountain-view' && !isSettingHidden('showFolderTotalCount') && (
+        <SettingItem label={t('show_folder_total_count.label')} description={t('show_folder_total_count.description')} locked={isSettingLocked('showFolderTotalCount')}>
           <ToggleSwitch
             checked={showFolderTotalCount}
             onChange={(checked) => updateSetting('showFolderTotalCount', checked)}
@@ -159,8 +170,8 @@ export function SidebarSection() {
       )}
 
       {/* The rail avatars only mean something with a second account. */}
-      {multiAccount && (
-        <SettingItem label={t('show_rail_account_list.label')} description={t('show_rail_account_list.description')}>
+      {multiAccount && !isSettingHidden('showRailAccountList') && (
+        <SettingItem label={t('show_rail_account_list.label')} description={t('show_rail_account_list.description')} locked={isSettingLocked('showRailAccountList')}>
           <ToggleSwitch
             checked={showRailAccountList}
             onChange={(checked) => updateSetting('showRailAccountList', checked)}
@@ -181,6 +192,9 @@ export function MultipleAccountsSection() {
   const tSidebar = useTranslations('sidebar');
   const { enableUnifiedMailbox, includeGroupInUnified, unifiedCrossAccount, allMailFolderIds, enableCrossUnreadView, enableCrossStarredView, enableCrossAllView, tintListRowsByAccount, showAccountDot, updateSetting } = useSettingsStore();
   const { isSettingLocked, isSettingHidden, isFeatureEnabled } = usePolicyStore();
+  // One choice sets both account markers: a lock or hide on either holds it.
+  const accountMarkerLocked = isSettingLocked('tintListRowsByAccount') || isSettingLocked('showAccountDot');
+  const accountMarkerHidden = isSettingHidden('tintListRowsByAccount') || isSettingHidden('showAccountDot');
   const accounts = useAccountStore(s => s.accounts);
   const activeAccountId = useAccountStore(s => s.activeAccountId);
   const mailboxes = useEmailStore(s => s.mailboxes);
@@ -246,6 +260,9 @@ export function MultipleAccountsSection() {
   const hasSingleAccountView = crossViews.some(({ allowed, setting }) => allowed && !isSettingHidden(setting)) &&
     (enableUnifiedMailbox || !isSettingHidden('enableUnifiedMailbox'));
   if (connectedAccountCount < 2 && sharedMailAccounts.length === 0 && !hasGroupInboxes && !hasSingleAccountView) return null;
+  // With each of its rows hidden by the admin and the Unified mailbox off, nothing is left to show.
+  if (isSettingHidden('enableUnifiedMailbox') && !enableUnifiedMailbox && (connectedAccountCount < 2 || accountMarkerHidden) &&
+    (sharedMailAccounts.length === 0 || (isSettingHidden('showSharedMailAccounts') && (!showSharedMailAccounts || isSettingHidden('compactSharedMailboxes'))))) return null;
 
   return (
     <SettingsSection id="accounts" title={t('sections.accounts')} description={t('sections.accounts_description')}>
@@ -391,8 +408,8 @@ export function MultipleAccountsSection() {
       {/* In unified views a row needs to say which account it came from:
           a coloured dot, or the whole row tinted. One choice, not two
           toggles that override each other. */}
-      {connectedAccountCount > 1 && (
-        <SettingItem label={t('account_marker.label')} description={t('account_marker.description')}>
+      {connectedAccountCount > 1 && !accountMarkerHidden && (
+        <SettingItem label={t('account_marker.label')} description={t('account_marker.description')} locked={accountMarkerLocked}>
           <RadioGroup
             value={tintListRowsByAccount ? 'tint' : showAccountDot ? 'dot' : 'none'}
             onChange={(value) => {
@@ -457,9 +474,12 @@ export function MultipleAccountsSection() {
 export function ExperimentalSection() {
   const t = useTranslations('settings.appearance');
   const { proInterface, updateSetting } = useSettingsStore();
+  const { isSettingLocked, isSettingHidden } = usePolicyStore();
+  // The section holds this one row.
+  if (isSettingHidden('proInterface')) return null;
   return (
     <SettingsSection id="experimental" title={t('sections.experimental')} advanced>
-      <SettingItem label={t('pro_interface.label')} description={t('pro_interface.description')} advanced>
+      <SettingItem label={t('pro_interface.label')} description={t('pro_interface.description')} locked={isSettingLocked('proInterface')} advanced>
         <ToggleSwitch
           checked={proInterface}
           onChange={(v) => updateSetting('proInterface', v)}

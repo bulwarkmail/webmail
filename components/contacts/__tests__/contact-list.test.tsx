@@ -2,6 +2,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { ContactList } from '../contact-list';
 import { useSettingsStore } from '@/stores/settings-store';
+import { usePolicyStore } from '@/stores/policy-store';
 import type { ContactCard } from '@/lib/jmap/types';
 
 function makeContact(overrides: Partial<ContactCard> & { id: string }): ContactCard {
@@ -287,5 +288,50 @@ describe('ContactList — the select-all box', () => {
     fireEvent.click(screen.getAllByRole('checkbox', { name: 'select_contact' })[1]);
     expect(onToggleSelection).toHaveBeenCalledWith('2');
     expect(onSelectContact).not.toHaveBeenCalled();
+  });
+});
+
+describe('ContactList sort order and the admin policy', () => {
+  // #2231: the sort chips write the same setting as Settings > Contacts, so the
+  // admin's lock or hide on it holds here too.
+
+  const initialPolicy = usePolicyStore.getState();
+
+  afterEach(() => {
+    usePolicyStore.setState(initialPolicy, true);
+    useSettingsStore.setState({ sortContactsByLastName: false });
+  });
+
+  const restrict = (rule: { hidden?: boolean; locked?: boolean }) =>
+    usePolicyStore.setState((state) => ({
+      policy: { ...state.policy, restrictions: { ...state.policy.restrictions, sortContactsByLastName: rule } },
+    }));
+
+  function openFilters() {
+    render(<ContactList {...defaultProps} />);
+    fireEvent.click(screen.getByLabelText('filters.toggle'));
+  }
+
+  it('changes the order from the chips', () => {
+    openFilters();
+    fireEvent.click(screen.getByText('filters.sort_last_name'));
+    expect(useSettingsStore.getState().sortContactsByLastName).toBe(true);
+  });
+
+  it('disables the chips when the admin locks the order', () => {
+    restrict({ locked: true });
+    openFilters();
+    const chip = screen.getByText('filters.sort_last_name').closest('button')!;
+    expect(chip).toBeDisabled();
+    expect(screen.getByText('filters.sort_first_name').closest('button')).toBeDisabled();
+    fireEvent.click(chip);
+    expect(useSettingsStore.getState().sortContactsByLastName).toBe(false);
+  });
+
+  it('leaves the chips out when the admin hides the order', () => {
+    restrict({ hidden: true });
+    openFilters();
+    expect(screen.queryByText('filters.sort_by')).toBeNull();
+    expect(screen.queryByText('filters.sort_last_name')).toBeNull();
   });
 });

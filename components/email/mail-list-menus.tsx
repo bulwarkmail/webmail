@@ -67,7 +67,9 @@ export function applySortChoice(key: SortChoiceKey, folderRole: string | null | 
 
 /**
  * The Sort entries (MAIL-30), as a submenu of the list header's ⋮. Nothing
- * when policy hides the order setting.
+ * when policy hides the order setting. Disabled outside the Inbox while the
+ * admin keeps the order to the Inbox: a pick there would have to turn on
+ * "Apply to all folders", which the admin fixed.
  */
 export function MailSortSubMenu({ folderRole, onPicked }: { folderRole: string | null | undefined; onPicked: () => void }) {
   const t = useTranslations("email_list.sort");
@@ -75,9 +77,11 @@ export function MailSortSubMenu({ folderRole, onPicked }: { folderRole: string |
   const locked = usePolicyStore((s) => s.isSettingLocked("messageListOrder"));
   // Re-render when the order changes elsewhere (Settings, another device).
   useSettingsStore((s) => s.messageListOrder);
-  useSettingsStore((s) => s.messageListOrderScope);
+  const scope = useSettingsStore((s) => s.messageListOrderScope);
+  const scopeFixed = usePolicyStore((s) => s.isSettingLocked("messageListOrderScope") || s.isSettingHidden("messageListOrderScope"));
   const client = useAuthStore((s) => s.client);
   if (hidden) return null;
+  const pickNeedsScope = scope === "inbox" && folderRole !== "inbox";
 
   const current = sortChoiceFor(getMessageListOrderFor(folderRole));
   // A server without hasKeyword can't order by read state or stars.
@@ -85,7 +89,7 @@ export function MailSortSubMenu({ folderRole, onPicked }: { folderRole: string |
   const keywordSort = sortOptions === null || sortOptions.includes("hasKeyword");
 
   return (
-    <ContextMenuSubMenu icon={ArrowUpDown} label={t("title")} disabled={locked} testId="mail-sort">
+    <ContextMenuSubMenu icon={ArrowUpDown} label={t("title")} disabled={locked || (scopeFixed && pickNeedsScope)} testId="mail-sort">
       {SORT_CHOICES.filter((choice) => keywordSort || !("keyword" in choice)).map((choice) => (
         <SortItem
           key={choice.key}

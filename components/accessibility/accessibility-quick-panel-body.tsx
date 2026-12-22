@@ -19,7 +19,7 @@ export function QuickPanel({ isOpen, onClose, signedIn }: { isOpen: boolean; onC
   const t = useTranslations('accessibility_panel');
   const tA = useTranslations('settings.accessibility');
   const settings = useSettingsStore();
-  const { isSettingLocked } = usePolicyStore();
+  const { isSettingLocked, isSettingHidden } = usePolicyStore();
   const [applied, setApplied] = useState<{ id: AccessibilityPresetId; changes: PresetChange[] } | null>(null);
   const set = (key: string, value: unknown) => {
     settings.updateSetting(key as SettingKey, value as never);
@@ -107,7 +107,7 @@ export function QuickPanel({ isOpen, onClose, signedIn }: { isOpen: boolean; onC
         <SettingItem label={tA('reduce_motion.label')} locked={isSettingLocked('reduceMotion')}>
           {systemToggle('reduceMotion')}
         </SettingItem>
-        {signedIn && (
+        {signedIn && !isSettingHidden('singleKeyShortcuts') && (
           <SettingItem label={tA('single_key_shortcuts.label')} locked={isSettingLocked('singleKeyShortcuts')}>
             <ToggleSwitch checked={settings.singleKeyShortcuts} onChange={(checked) => set('singleKeyShortcuts', checked)} />
           </SettingItem>

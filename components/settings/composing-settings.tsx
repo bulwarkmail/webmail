@@ -12,6 +12,8 @@ import { TemplateSettings } from './template-settings';
 import { ProofreadingSettings } from './proofreading-settings';
 import { PrivacyLinkRow, SettingsLinkRow, goToSettings } from './privacy-settings';
 import { X } from '@/components/icons';
+import { cn } from '@/lib/cn';
+import { OrgLockedNote } from './org-locked-note';
 
 /**
  * The Composing page: the editor, replying, what happens before a send,
@@ -26,8 +28,9 @@ export function ComposingSettings() {
   const tSignatures = useTranslations('uxs2_ident.signatures');
   const tTabs = useTranslations('settings.tabs');
   const templatesEnabled = usePolicyStore((s) => s.isFeatureEnabled('templatesEnabled'));
-  // The admin panel can lock or hide these four (restriction-keys.ts).
+  // Each row follows an admin's lock or hide on its setting.
   const { isSettingLocked, isSettingHidden } = usePolicyStore();
+  const keywordsLocked = isSettingLocked('attachmentReminderKeywords');
   const [newKeyword, setNewKeyword] = useState('');
 
   const {
@@ -73,15 +76,17 @@ export function ComposingSettings() {
         </SettingItem>
         )}
 
-        <SettingItem label={t('recipient_mentions.label')} description={t('recipient_mentions.description')}>
+        {!isSettingHidden('recipientMentionsEnabled') && (
+        <SettingItem label={t('recipient_mentions.label')} description={t('recipient_mentions.description')} locked={isSettingLocked('recipientMentionsEnabled')}>
           <ToggleSwitch
             checked={recipientMentionsEnabled}
             onChange={(checked) => updateSetting('recipientMentionsEnabled', checked)}
           />
         </SettingItem>
+        )}
 
-        {recipientMentionsEnabled && (
-          <SettingItem nested label={t('mention_adds_recipient.label')} description={t('mention_adds_recipient.description')}>
+        {recipientMentionsEnabled && !isSettingHidden('mentionAddsRecipientTo') && (
+          <SettingItem nested label={t('mention_adds_recipient.label')} description={t('mention_adds_recipient.description')} locked={isSettingLocked('mentionAddsRecipientTo')}>
             <Select
               value={mentionAddsRecipientTo}
               onChange={(value) => updateSetting('mentionAddsRecipientTo', value as MentionAddsRecipientTo)}
@@ -94,12 +99,14 @@ export function ComposingSettings() {
           </SettingItem>
         )}
 
-        <SettingItem label={t('shared_sent_recipients.label')} description={t('shared_sent_recipients.description')}>
+        {!isSettingHidden('sharedSentRecipientSuggestions') && (
+        <SettingItem label={t('shared_sent_recipients.label')} description={t('shared_sent_recipients.description')} locked={isSettingLocked('sharedSentRecipientSuggestions')}>
           <ToggleSwitch
             checked={sharedSentRecipientSuggestions}
             onChange={(checked) => updateSetting('sharedSentRecipientSuggestions', checked)}
           />
         </SettingItem>
+        )}
 
         {!isSettingHidden('collectRecipientAddresses') && (
         <SettingItem label={t('collect_recipient_addresses.label')} description={t('collect_recipient_addresses.description')} locked={isSettingLocked('collectRecipientAddresses')}>
@@ -110,12 +117,14 @@ export function ComposingSettings() {
         </SettingItem>
         )}
 
-        <SettingItem advanced label={t('rtl_editing.label')} description={t('rtl_editing.description')}>
+        {!isSettingHidden('rtlEditingSupport') && (
+        <SettingItem advanced label={t('rtl_editing.label')} description={t('rtl_editing.description')} locked={isSettingLocked('rtlEditingSupport')}>
           <ToggleSwitch
             checked={rtlEditingSupport}
             onChange={(checked) => updateSetting('rtlEditingSupport', checked)}
           />
         </SettingItem>
+        )}
       </SettingsSection>
 
       <ProofreadingSettings />
@@ -131,14 +140,17 @@ export function ComposingSettings() {
         </SettingItem>
         )}
 
-        <SettingItem label={t('quick_reply.label')} description={t('quick_reply.description')}>
+        {!isSettingHidden('quickReplyEnabled') && (
+        <SettingItem label={t('quick_reply.label')} description={t('quick_reply.description')} locked={isSettingLocked('quickReplyEnabled')}>
           <ToggleSwitch
             checked={quickReplyEnabled}
             onChange={(checked) => updateSetting('quickReplyEnabled', checked)}
           />
         </SettingItem>
+        )}
 
-        <SettingItem label={t('reply_quote.label')} description={t('reply_quote.description')}>
+        {!isSettingHidden('replyQuoteDisplay') && (
+        <SettingItem label={t('reply_quote.label')} description={t('reply_quote.description')} locked={isSettingLocked('replyQuoteDisplay')}>
           <Select
             value={replyQuoteDisplay}
             onChange={(value) => updateSetting('replyQuoteDisplay', value as ReplyQuoteDisplay)}
@@ -148,6 +160,7 @@ export function ComposingSettings() {
             ]}
           />
         </SettingItem>
+        )}
 
         {!isSettingHidden('autoSelectReplyIdentity') && (
         <SettingItem label={tWords('reply_from_received.label')} description={tWords('reply_from_received.description')} locked={isSettingLocked('autoSelectReplyIdentity')}>
@@ -179,7 +192,8 @@ export function ComposingSettings() {
           onClick={() => goToSettings('account', 'addresses')}
         />
 
-        <SettingItem label={t('signature_position.label')} description={t('signature_position.description')}>
+        {!isSettingHidden('signaturePosition') && (
+        <SettingItem label={t('signature_position.label')} description={t('signature_position.description')} locked={isSettingLocked('signaturePosition')}>
           <Select
             value={signaturePosition}
             onChange={(value) => updateSetting('signaturePosition', value as 'above_quote' | 'below_quote')}
@@ -189,31 +203,39 @@ export function ComposingSettings() {
             ]}
           />
         </SettingItem>
+        )}
 
-        <SettingItem label={t('signature_new_mail.label')} description={t('signature_new_mail.description')}>
+        {!isSettingHidden('signatureNewMailEnabled') && (
+        <SettingItem label={t('signature_new_mail.label')} description={t('signature_new_mail.description')} locked={isSettingLocked('signatureNewMailEnabled')}>
           <ToggleSwitch
             checked={signatureNewMailEnabled}
             onChange={(checked) => updateSetting('signatureNewMailEnabled', checked)}
           />
         </SettingItem>
+        )}
 
-        <SettingItem label={t('signature_reply_forward.label')} description={t('signature_reply_forward.description')}>
+        {!isSettingHidden('signatureReplyForwardEnabled') && (
+        <SettingItem label={t('signature_reply_forward.label')} description={t('signature_reply_forward.description')} locked={isSettingLocked('signatureReplyForwardEnabled')}>
           <ToggleSwitch
             checked={signatureReplyForwardEnabled}
             onChange={(checked) => updateSetting('signatureReplyForwardEnabled', checked)}
           />
         </SettingItem>
+        )}
 
-        <SettingItem advanced label={t('signature_separator.label')} description={t('signature_separator.description')}>
+        {!isSettingHidden('signatureSeparatorEnabled') && (
+        <SettingItem advanced label={t('signature_separator.label')} description={t('signature_separator.description')} locked={isSettingLocked('signatureSeparatorEnabled')}>
           <ToggleSwitch
             checked={signatureSeparatorEnabled}
             onChange={(checked) => updateSetting('signatureSeparatorEnabled', checked)}
           />
         </SettingItem>
+        )}
       </SettingsSection>
 
       <SettingsSection id="sending" title={tPage('sections.sending')}>
-        <SettingItem label={tWords('undo_send.label')} description={tWords('undo_send.description')}>
+        {!isSettingHidden('sendDelaySeconds') && (
+        <SettingItem label={tWords('undo_send.label')} description={tWords('undo_send.description')} locked={isSettingLocked('sendDelaySeconds')}>
           <div className="flex flex-col items-end gap-1">
             <Select
               value={String(sendDelaySeconds)}
@@ -228,20 +250,25 @@ export function ComposingSettings() {
             )}
           </div>
         </SettingItem>
+        )}
 
-        <SettingItem label={t('attachment_reminder.label')} description={t('attachment_reminder.description')}>
+        {!isSettingHidden('attachmentReminderEnabled') && (
+        <SettingItem label={t('attachment_reminder.label')} description={t('attachment_reminder.description')} locked={isSettingLocked('attachmentReminderEnabled')}>
           <ToggleSwitch
             checked={attachmentReminderEnabled}
             onChange={(checked) => updateSetting('attachmentReminderEnabled', checked)}
           />
         </SettingItem>
-        {attachmentReminderEnabled && (
+        )}
+        {attachmentReminderEnabled && !isSettingHidden('attachmentReminderKeywords') && (
           <div className="py-3 border-b border-border space-y-2">
             <div>
               <label className="text-sm font-medium text-foreground">{t('attachment_reminder.keywords_label')}</label>
               <p className="text-xs text-muted-foreground mt-1">{t('attachment_reminder.keywords_description')}</p>
+              {keywordsLocked && <OrgLockedNote className="mt-1" />}
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            {/* As in a SettingItem: the admin's words stay readable, inert keeps mouse and keyboard off them. */}
+            <div className={cn('flex flex-wrap gap-1.5', keywordsLocked && 'opacity-60')} inert={keywordsLocked || undefined}>
               {attachmentReminderKeywords.map((kw) => (
                 <span key={kw} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-muted text-foreground">
                   {kw}
@@ -257,7 +284,8 @@ export function ComposingSettings() {
               ))}
             </div>
             <form
-              className="flex gap-2"
+              className={cn('flex gap-2', keywordsLocked && 'opacity-60')}
+              inert={keywordsLocked || undefined}
               onSubmit={(e) => {
                 e.preventDefault();
                 const trimmed = newKeyword.trim().toLowerCase();
@@ -286,22 +314,26 @@ export function ComposingSettings() {
           </div>
         )}
 
-        <SettingItem label={t('empty_subject_warning.label')} description={t('empty_subject_warning.description')}>
+        {!isSettingHidden('emptySubjectWarningEnabled') && (
+        <SettingItem label={t('empty_subject_warning.label')} description={t('empty_subject_warning.description')} locked={isSettingLocked('emptySubjectWarningEnabled')}>
           <ToggleSwitch
             checked={emptySubjectWarningEnabled}
             onChange={(checked) => updateSetting('emptySubjectWarningEnabled', checked)}
           />
         </SettingItem>
+        )}
 
-        <SettingItem label={t('placeholder_warning.label')} description={t('placeholder_warning.description')}>
+        {!isSettingHidden('placeholderWarningEnabled') && (
+        <SettingItem label={t('placeholder_warning.label')} description={t('placeholder_warning.description')} locked={isSettingLocked('placeholderWarningEnabled')}>
           <ToggleSwitch
             checked={placeholderWarningEnabled}
             onChange={(checked) => updateSetting('placeholderWarningEnabled', checked)}
           />
         </SettingItem>
+        )}
 
-        {archiveActionEnabled && (
-          <SettingItem label={t('archive_after_reply.label')} description={t('archive_after_reply.description')}>
+        {archiveActionEnabled && !isSettingHidden('archiveAfterReply') && (
+          <SettingItem label={t('archive_after_reply.label')} description={t('archive_after_reply.description')} locked={isSettingLocked('archiveAfterReply')}>
             <ToggleSwitch
               checked={archiveAfterReply}
               onChange={(checked) => updateSetting('archiveAfterReply', checked)}

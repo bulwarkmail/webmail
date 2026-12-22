@@ -158,23 +158,31 @@ function ReadReceiptsSection() {
   const t = useTranslations('settings.email_behavior');
   const tPage = useTranslations('settings.composing_page');
   const { requestReadReceiptDefault, requestDsnDefault, readReceiptResponse, updateSetting } = useSettingsStore();
+  const { isSettingLocked, isSettingHidden } = usePolicyStore();
+  // With each of its rows hidden by the admin, the section has nothing to show.
+  if (isSettingHidden('requestReadReceiptDefault') && isSettingHidden('requestDsnDefault') && isSettingHidden('readReceiptResponse')) return null;
   return (
     <SettingsSection id="receipts" title={tPage('sections.receipts')}>
-      <SettingItem label={t('request_read_receipt.label')} description={t('request_read_receipt.description')}>
+      {!isSettingHidden('requestReadReceiptDefault') && (
+      <SettingItem label={t('request_read_receipt.label')} description={t('request_read_receipt.description')} locked={isSettingLocked('requestReadReceiptDefault')}>
         <ToggleSwitch
           checked={requestReadReceiptDefault}
           onChange={(checked) => updateSetting('requestReadReceiptDefault', checked)}
         />
       </SettingItem>
+      )}
 
-      <SettingItem label={t('request_dsn.label')} description={t('request_dsn.description')}>
+      {!isSettingHidden('requestDsnDefault') && (
+      <SettingItem label={t('request_dsn.label')} description={t('request_dsn.description')} locked={isSettingLocked('requestDsnDefault')}>
         <ToggleSwitch
           checked={requestDsnDefault}
           onChange={(checked) => updateSetting('requestDsnDefault', checked)}
         />
       </SettingItem>
+      )}
 
-      <SettingItem label={t('read_receipt_response.label')} description={t('read_receipt_response.description')}>
+      {!isSettingHidden('readReceiptResponse') && (
+      <SettingItem label={t('read_receipt_response.label')} description={t('read_receipt_response.description')} locked={isSettingLocked('readReceiptResponse')}>
         <Select
           value={readReceiptResponse}
           onChange={(value) => updateSetting('readReceiptResponse', value as 'ask' | 'always' | 'never')}
@@ -185,6 +193,7 @@ function ReadReceiptsSection() {
           ]}
         />
       </SettingItem>
+      )}
     </SettingsSection>
   );
 }
@@ -201,11 +210,12 @@ function SenderPicturesSection() {
   const faviconsAllowed = !useNoThirdPartyTraffic();
   const refreshFavicons = useFaviconRefreshStore((s) => s.refresh);
   const { senderFavicons, showAvatarsInJunk, updateSetting } = useSettingsStore();
+  const { isSettingLocked, isSettingHidden } = usePolicyStore();
   return (
     <SettingsSection id="senders" title={tPage('sections.senders')}>
-      {!IS_LITE && faviconsAllowed && (
+      {!IS_LITE && faviconsAllowed && !isSettingHidden('senderFavicons') && (
         // Named like its section, "Sender pictures", not "favicons" (settings-p2-18).
-        <SettingItem label={tP2('sender_favicons.label')} description={tP2('sender_favicons.description')}>
+        <SettingItem label={tP2('sender_favicons.label')} description={tP2('sender_favicons.description')} locked={isSettingLocked('senderFavicons')}>
           <ToggleSwitch checked={senderFavicons} onChange={(checked) => updateSetting('senderFavicons', checked)} />
         </SettingItem>
       )}
@@ -224,9 +234,11 @@ function SenderPicturesSection() {
         </SettingItem>
       )}
 
-      <SettingItem label={tAdvanced('show_avatars_in_junk.label')} description={tAdvanced('show_avatars_in_junk.description')} advanced>
+      {!isSettingHidden('showAvatarsInJunk') && (
+      <SettingItem label={tAdvanced('show_avatars_in_junk.label')} description={tAdvanced('show_avatars_in_junk.description')} locked={isSettingLocked('showAvatarsInJunk')} advanced>
         <ToggleSwitch checked={showAvatarsInJunk} onChange={(checked) => updateSetting('showAvatarsInJunk', checked)} />
       </SettingItem>
+      )}
     </SettingsSection>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useSettingsStore } from "@/stores/settings-store";
+import { usePolicyStore } from "@/stores/policy-store";
 import { STANDARD_PRINT_THEME, usePrintThemes } from "@/lib/plugin-sandbox/print-themes";
 import { SettingsSection, SettingItem, Select } from "./settings-section";
 
@@ -17,10 +18,14 @@ export function PrintingSection() {
   const updateSetting = useSettingsStore((s) => s.updateSetting);
   const themes = usePrintThemes();
   const current = themes.some((theme) => theme.key === value) ? value : STANDARD_PRINT_THEME;
+  const locked = usePolicyStore((s) => s.isSettingLocked("printTheme"));
+  const hidden = usePolicyStore((s) => s.isSettingHidden("printTheme"));
 
+  // The section holds this one row.
+  if (hidden) return null;
   return (
     <SettingsSection id="printing" title={t("title")} description={t("description")}>
-      <SettingItem label={t("style_label")} description={t("style_description")}>
+      <SettingItem label={t("style_label")} description={t("style_description")} locked={locked}>
         <Select
           value={current}
           onChange={(next) => updateSetting("printTheme", next)}

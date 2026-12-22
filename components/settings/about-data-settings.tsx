@@ -178,7 +178,7 @@ export function AboutDataSettings() {
   const [inApp, setInApp] = useState(false);
   useEffect(() => setInApp(isDesktopApp()), []);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { isFeatureEnabled } = usePolicyStore();
+  const { isFeatureEnabled, isSettingLocked, isSettingHidden } = usePolicyStore();
   const handleExport = () => {
     const settingsJson = exportSettings();
     downloadBlob(new Blob([settingsJson], { type: 'application/json' }), `webmail-settings-${new Date().toISOString().split('T')[0]}.json`);
@@ -210,8 +210,8 @@ export function AboutDataSettings() {
   return (
     <div className="space-y-8">
       <SettingsSection id="backup" title={t('sections.backup')} description={inApp ? tWords('backup_app') : t('sections.backup_description')}>
-        {settingsSyncEnabled && (
-          <SettingItem label={t('settings_sync.label')} description={inApp ? tWords('sync_app') : t('settings_sync.description')} term="sync">
+        {settingsSyncEnabled && !isSettingHidden('settingsSyncDisabled') && (
+          <SettingItem label={t('settings_sync.label')} description={inApp ? tWords('sync_app') : t('settings_sync.description')} term="sync" locked={isSettingLocked('settingsSyncDisabled')}>
             <ToggleSwitch checked={!settingsSyncDisabled} onChange={(checked) => updateSetting('settingsSyncDisabled', !checked)} />
           </SettingItem>
         )}

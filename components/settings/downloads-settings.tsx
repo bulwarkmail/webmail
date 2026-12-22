@@ -3,7 +3,9 @@
 import { useMemo, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { useSettingsStore } from "@/stores/settings-store";
+import { usePolicyStore } from "@/stores/policy-store";
 import { SettingsSection, SettingItem, Select, ToggleSwitch } from "./settings-section";
+import { OrgLockedNote } from "./org-locked-note";
 import { RotateCcw } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
@@ -53,6 +55,8 @@ interface TemplateEditorProps {
   resetLabel: string;
   previewLabel: string;
   placeholder?: string;
+  /** Set by the admin: shown as in a SettingItem, readable but not editable. */
+  locked?: boolean;
 }
 
 function TemplateEditor({
@@ -66,6 +70,7 @@ function TemplateEditor({
   resetLabel,
   previewLabel,
   placeholder,
+  locked,
 }: TemplateEditorProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   return (
@@ -73,8 +78,10 @@ function TemplateEditor({
       <div>
         <label className="text-sm font-medium text-foreground">{label}</label>
         <p className="text-xs text-muted-foreground mt-1">{description}</p>
+        {locked && <OrgLockedNote className="mt-1" />}
       </div>
-      <div className="flex flex-col gap-2">
+      {/* As in a SettingItem: the admin's template stays readable, inert keeps mouse and keyboard off it. */}
+      <div className={cn("flex flex-col gap-2", locked && "opacity-60")} inert={locked || undefined}>
         <div className="flex items-stretch gap-2">
           <input
             aria-label={label}
@@ -144,6 +151,7 @@ export function DownloadsSettings() {
     postExportAction,
     updateSetting,
   } = useSettingsStore();
+  const { isSettingLocked, isSettingHidden } = usePolicyStore();
   // With the Archive action off a stored "archive" keeps the message, so it shows as "keep".
   const postExportShown = archiveActionEnabled || postExportAction !== "archive" ? postExportAction : "keep";
 
@@ -191,8 +199,15 @@ export function DownloadsSettings() {
     [bundleOptions, sampleEmail],
   );
 
+  // With each of its rows hidden by the admin, the section has nothing to show.
+  const rowsHidden = [
+    "emailDownloadTemplate", "attachmentDownloadTemplate", "bundleDownloadTemplate", "filenameSpaceReplacement",
+    "filenameLowercase", "filenameStripDiacritics", "filenameCollapseSeparators", "postExportAction",
+  ].every((key) => isSettingHidden(key));
+  if (rowsHidden) return null;
   return (
     <SettingsSection id="downloads" advanced title={t("title")} description={t("description")}>
+      {!isSettingHidden("emailDownloadTemplate") && (
       <TemplateEditor
         label={t("email_template.label")}
         description={t("email_template.description")}
@@ -204,7 +219,10 @@ export function DownloadsSettings() {
         resetLabel={t("reset")}
         previewLabel={t("preview")}
         placeholder={DEFAULT_EMAIL_TEMPLATE}
+        locked={isSettingLocked("emailDownloadTemplate")}
       />
+      )}
+      {!isSettingHidden("attachmentDownloadTemplate") && (
       <TemplateEditor
         label={t("attachment_template.label")}
         description={t("attachment_template.description")}
@@ -216,7 +234,10 @@ export function DownloadsSettings() {
         resetLabel={t("reset")}
         previewLabel={t("preview")}
         placeholder={DEFAULT_ATTACHMENT_TEMPLATE}
+        locked={isSettingLocked("attachmentDownloadTemplate")}
       />
+      )}
+      {!isSettingHidden("bundleDownloadTemplate") && (
       <TemplateEditor
         label={t("bundle_template.label")}
         description={t("bundle_template.description")}
@@ -228,8 +249,11 @@ export function DownloadsSettings() {
         resetLabel={t("reset")}
         previewLabel={t("preview")}
         placeholder={DEFAULT_BUNDLE_TEMPLATE}
+        locked={isSettingLocked("bundleDownloadTemplate")}
       />
-      <SettingItem label={t("spaces.label")} description={t("spaces.description")}>
+      )}
+      {!isSettingHidden("filenameSpaceReplacement") && (
+      <SettingItem label={t("spaces.label")} description={t("spaces.description")} locked={isSettingLocked("filenameSpaceReplacement")}>
         <Select
           value={filenameSpaceReplacement}
           onChange={(value) => updateSetting("filenameSpaceReplacement", value as "keep" | "underscore" | "dash")}
@@ -240,25 +264,33 @@ export function DownloadsSettings() {
           ]}
         />
       </SettingItem>
-      <SettingItem label={t("lowercase.label")} description={t("lowercase.description")}>
+      )}
+      {!isSettingHidden("filenameLowercase") && (
+      <SettingItem label={t("lowercase.label")} description={t("lowercase.description")} locked={isSettingLocked("filenameLowercase")}>
         <ToggleSwitch
           checked={filenameLowercase}
           onChange={(checked) => updateSetting("filenameLowercase", checked)}
         />
       </SettingItem>
-      <SettingItem label={t("strip_diacritics.label")} description={t("strip_diacritics.description")}>
+      )}
+      {!isSettingHidden("filenameStripDiacritics") && (
+      <SettingItem label={t("strip_diacritics.label")} description={t("strip_diacritics.description")} locked={isSettingLocked("filenameStripDiacritics")}>
         <ToggleSwitch
           checked={filenameStripDiacritics}
           onChange={(checked) => updateSetting("filenameStripDiacritics", checked)}
         />
       </SettingItem>
-      <SettingItem label={t("collapse_separators.label")} description={t("collapse_separators.description")}>
+      )}
+      {!isSettingHidden("filenameCollapseSeparators") && (
+      <SettingItem label={t("collapse_separators.label")} description={t("collapse_separators.description")} locked={isSettingLocked("filenameCollapseSeparators")}>
         <ToggleSwitch
           checked={filenameCollapseSeparators}
           onChange={(checked) => updateSetting("filenameCollapseSeparators", checked)}
         />
       </SettingItem>
-      <SettingItem label={t("after_export.label")} description={t("after_export.description")}>
+      )}
+      {!isSettingHidden("postExportAction") && (
+      <SettingItem label={t("after_export.label")} description={t("after_export.description")} locked={isSettingLocked("postExportAction")}>
         <Select
           value={postExportShown}
           onChange={(value) => updateSetting("postExportAction", value as "keep" | "archive" | "trash")}
@@ -269,6 +301,7 @@ export function DownloadsSettings() {
           ]}
         />
       </SettingItem>
+      )}
     </SettingsSection>
   );
 }

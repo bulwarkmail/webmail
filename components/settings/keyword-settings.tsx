@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "@/stores/toast-store";
 import { useSettingsStore } from "@/stores/settings-store";
+import { usePolicyStore } from "@/stores/policy-store";
 import {
   KEYWORD_PALETTE,
   KEYWORD_PALETTE_ROWS,
@@ -625,6 +626,8 @@ export function KeywordSettings() {
   const locale = useLocale();
   const { emailKeywords, nestedTags, addKeyword, updateKeyword, renameKeyword, removeKeyword, reorderKeywords, updateSetting } =
     useSettingsStore();
+  const nestingLocked = usePolicyStore((s) => s.isSettingLocked("nestedTags"));
+  const nestingHidden = usePolicyStore((s) => s.isSettingHidden("nestedTags"));
   const { client } = useAuthStore();
   const { fetchTagCounts } = useEmailStore();
   const renameKeywordInFilters = useFilterStore((state) => state.renameKeywordInFilters);
@@ -754,12 +757,14 @@ export function KeywordSettings() {
 
   return (
     <SettingsSection id="tags" title={t("title")} description={t("description")}>
-      <SettingItem label={t("nesting.label")} description={t("nesting.description")}>
+      {!nestingHidden && (
+      <SettingItem label={t("nesting.label")} description={t("nesting.description")} locked={nestingLocked}>
         <ToggleSwitch
           checked={nestedTags}
           onChange={(checked) => updateSetting("nestedTags", checked)}
         />
       </SettingItem>
+      )}
 
       <div className="space-y-2">
         {isMigrating && (
