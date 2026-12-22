@@ -6,6 +6,7 @@ import { useEmailStore } from '@/stores/email-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useToastStore } from '@/stores/toast-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';
+import { emailKeyFor } from '@/lib/thread-utils';
 import { EmailList } from '../email-list';
 
 // Usability test 2026-11-04, mail-14: the Spam folder's banner said "empty the
@@ -188,5 +189,20 @@ describe('Empty Trash count in multi-account and large Trash folders (#2214)', (
     fireEvent.click(screen.getByRole('button', { name: 'mail_p2_folders.empty_trash' }));
     const dialog = screen.getByRole('alertdialog');
     expect(dialog.textContent).toContain('mail_p2_folders.empty_trash_confirm {"count":5000}');
+  });
+});
+
+describe('the select-all banner in another login\'s folder (#2280)', () => {
+  it('names the viewed folder and its total, not the folder with the same id in the main account', () => {
+    const other = { ...mailbox('p', 'Crexi', ''), totalEmails: 900, totalThreads: 744 };
+    const viewed = { ...mailbox('p', 'Logs', ''), totalEmails: 2893, totalThreads: 2893 };
+    const email = { id: 'm1', threadId: 't1', blobId: 'b1', mailboxIds: { p: true }, keywords: {}, subject: 'Log',
+      receivedAt: '2026-10-01T00:00:00Z', from: [{ email: 'logs@example.org' }], size: 1, hasAttachment: false } as Email;
+    useEmailStore.setState({
+      emails: [email], mailboxes: [other], accountMailboxes: { 'acc-2': [viewed] }, viewingAccountId: 'acc-2',
+      selectedMailbox: 'p', totalEmails: 2893, hasMoreEmails: true, selectedEmailKeys: new Set([emailKeyFor(email)]),
+    });
+    render(<LiveEmailList />);
+    expect(screen.getByText(/select_all_in_folder/).textContent).toContain('{"count":2893,"folder":"Logs"}');
   });
 });

@@ -3332,6 +3332,7 @@
       "actions": "الإجراءات",
       "remove_condition": "إزالة الشرط",
       "include_spam": "نقل الرسائل المصنفة كرسائل مزعجة أيضًا",
+      "include_spam_hint": "صنّف مرشح الرسائل المزعجة بعض الرسائل المطابقة كرسائل مزعجة. تتخطى القاعدة هذه الرسائل ما لم يُفعَّل هذا الخيار.",
       "attachment_type_placeholder": "مثال: pdf, doc, jpg",
       "value_placeholder_multi": "القيمة (عدة قيم مفصولة بفواصل)",
       "regex_placeholder": "تعبير نمطي، مثل ^Cron|mailman",

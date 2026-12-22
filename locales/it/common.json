@@ -3332,6 +3332,7 @@
       "actions": "Azioni",
       "remove_condition": "Rimuovi condizione",
       "include_spam": "Sposta anche i messaggi contrassegnati come spam",
+      "include_spam_hint": "Il filtro antispam ha contrassegnato alcuni dei messaggi corrispondenti. Senza questa opzione la regola ignora questi messaggi.",
       "attachment_type_placeholder": "es. pdf, doc, jpg",
       "value_placeholder_multi": "Valore (più valori separati da virgole)",
       "regex_placeholder": "Espressione regolare, ad es. ^Cron|mailman",

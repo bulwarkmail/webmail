@@ -3330,6 +3330,7 @@
       "actions": "Akcje",
       "remove_condition": "Usuń warunek",
       "include_spam": "Przenoś również wiadomości oznaczone jako spam",
+      "include_spam_hint": "Filtr spamu oznaczył niektóre z pasujących wiadomości. Bez tej opcji reguła pomija takie wiadomości.",
       "attachment_type_placeholder": "np. pdf, doc, jpg",
       "value_placeholder_multi": "Wartość (kilka oddzielonych przecinkami)",
       "regex_placeholder": "Wyrażenie regularne, np. ^Cron|mailman",

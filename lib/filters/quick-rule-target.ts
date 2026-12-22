@@ -344,9 +344,11 @@ export async function loadListIds(target: QuickRuleTarget, emails: Email[]): Pro
   if (missing.length === 0) return;
   // Stalwart parses List-Id as a structured header and answers the text form
   // with null, so the raw form is asked for too; the id itself is plain ASCII.
+  // Of several X-Spam-Status only the topmost is the server's own; without
+  // `:all` JMAP answers with the lowest, which a relay may have written.
   const records = await target.client.getEmailFields(
     missing,
-    ['header:List-Id:asText', 'header:List-Id', 'header:X-Spam-Status:asText', 'header:X-Spam-Status'],
+    ['header:List-Id:asText', 'header:List-Id', 'header:X-Spam-Status:all'],
     target.accountId,
   );
   const byId = new Map(records.map(r => [String(r.id), r]));
@@ -354,7 +356,7 @@ export async function loadListIds(target: QuickRuleTarget, emails: Email[]): Pro
     const r = byId.get(id);
     const listId = r ? extractListId(r['header:List-Id:asText'] ?? unfoldHeader(r['header:List-Id'])) : null;
     const spamBypass = r
-      ? isSpamBypassedStatus(r['header:X-Spam-Status:asText'] ?? r['header:X-Spam-Status'])
+      ? isSpamBypassedStatus((r['header:X-Spam-Status:all'] as unknown[] | undefined)?.[0])
       : false;
     listIdCache.set(`${target.key}|${id}`, listId);
     spamBypassCache.set(`${target.key}|${id}`, spamBypass);

@@ -3331,6 +3331,7 @@
       "actions": "عملیات‌ها",
       "remove_condition": "حذف شرط",
       "include_spam": "پیام‌های علامت‌خورده به‌عنوان هرزنامه هم منتقل شوند",
+      "include_spam_hint": "فیلتر هرزنامه برخی از پیام‌های منطبق را علامت زده است. اگر این گزینه روشن نباشد، قانون از این پیام‌ها می‌گذرد.",
       "attachment_type_placeholder": "مثال: pdf, doc, jpg",
       "value_placeholder_multi": "مقدار (چندتا با کاما جدا شوند)",
       "regex_placeholder": "عبارت باقاعده، مثلاً ^Cron|mailman",

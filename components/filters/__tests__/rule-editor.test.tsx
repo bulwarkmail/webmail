@@ -223,6 +223,16 @@ describe('RuleEditor', () => {
     await waitFor(() => expect(screen.getByText('Your account statement is available')).toBeTruthy());
   });
 
+  it('says that the rule skips flagged mail it matches, until spam is included (#2076)', async () => {
+    const previewMatches = vi.fn().mockResolvedValue({ items: [], total: 2, complete: true, spamBypassed: true });
+    const move = { ...existing(), actions: [{ type: 'move' as const, value: 'News' }] };
+    render(<RuleEditor rule={move} mailboxes={[]} previewMatches={previewMatches} onSave={() => {}} onClose={() => {}} />);
+    await afterPreviewPause();
+    expect(await screen.findByText(en.settings.filters.include_spam_hint)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(en.settings.filters.include_spam));
+    expect(screen.queryByText(en.settings.filters.include_spam_hint)).toBeNull();
+  });
+
   it('announces the count in the live region that announced the search, so a screen reader hears it', async () => {
     const previewMatches = vi.fn().mockResolvedValue({ items: [], total: 4, complete: true });
     render(<RuleEditor rule={existing()} mailboxes={[]} previewMatches={previewMatches} onSave={() => {}} onClose={() => {}} />);

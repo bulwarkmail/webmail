@@ -364,14 +364,55 @@ function receivingServerReceipt(received: string, trusted: ReadonlySet<string>):
 }
 
 /**
+ * Whether the header at `index` belongs to the block Stalwart's SMTP DATA
+ * handler writes below its own Received line. The order there is fixed:
+ * Received, Authentication-Results, Received-SPF, X-Spam-Result, X-Spam-AI
+ * (only when the AI classifier ran), X-Spam-Score, then Return-Path and the
+ * message as the sender wrote it. The sender's own headers start in the same
+ * stretch, above the next hop's Received line, so the stretch alone proves
+ * nothing. What does:
+ *
+ * - The block follows Received with nothing else in between, and a sender's
+ *   header only comes after all of it. An X-Spam-AI below X-Spam-Score is the
+ *   sender's, also when the classifier didn't run.
+ * - X-Spam-Status stands above Received, where a sender can't write. Stalwart
+ *   adds it on delivery only while its spam filter is on; without the filter
+ *   a complete block may be the sender's.
+ *
+ * Left open: a server that has the filter on but skips it for some senders,
+ * and adds no Return-Path, passes on a block those senders wrote. And a
+ * signed-in user of the same server can write the whole top of a message, as
+ * with authenticationResultsOnReceipt.
+ */
+function inStalwartSpamBlock(headers: readonly { name: string; value: string }[], receivedIndex: number, index: number): boolean {
+  const receipt = headers[receivedIndex].value;
+  if (SUBMISSION_PROTOCOL_RE.test(receipt) || stalwartReceivedHost(receipt) === undefined) return false;
+  const nameAt = (at: number) => headers[at]?.name?.toLowerCase();
+  const above = headers.slice(0, receivedIndex).map((header) => header?.name?.toLowerCase());
+  if (!above.includes('x-spam-status') || above.includes('x-spam-result')) return false;
+  let at = receivedIndex + 1;
+  if (nameAt(at) === 'authentication-results') {
+    if (!receivedByAuthservHost(receipt, headers[at].value)) return false;
+    at++;
+  }
+  if (nameAt(at) === 'received-spf') at++;
+  const first = at;
+  if (nameAt(at) !== 'x-spam-result') return false;
+  at++;
+  if (nameAt(at) === 'x-spam-ai') at++;
+  return nameAt(at) === 'x-spam-score' && index >= first && index <= at;
+}
+
+/**
  * The value of the topmost `headerName` header when the receiving server wrote
  * it on delivery, or undefined (#2144). Unlike Authentication-Results, spam
  * headers carry no server hostname, so only their position separates them from
  * headers the sender added: the topmost occurrence must sit above the
  * message's topmost Received line, and that Received line must be the
  * receiving server's own receipt from outside (Stalwart or a server in
- * TRUSTED_AUTHSERV_IDS, not an authenticated submission). Takes the headers in
- * message order.
+ * TRUSTED_AUTHSERV_IDS, not an authenticated submission), or in the block
+ * Stalwart writes right below that line (inStalwartSpamBlock, #2260). Takes
+ * the headers in message order.
  */
 export function spamHeaderOnReceipt(
   headers: readonly { name: string; value: string }[],
@@ -382,10 +423,12 @@ export function spamHeaderOnReceipt(
   const index = headers.findIndex((header) => header?.name?.toLowerCase() === target);
   if (index < 0) return undefined;
   const receivedIndex = headers.findIndex((header) => header?.name?.toLowerCase() === 'received');
-  if (receivedIndex < 0 || index > receivedIndex) return undefined;
   const receipt = headers[receivedIndex]?.value;
-  if (!receipt || !receivingServerReceipt(receipt, new Set(trusted))) return undefined;
-  return headers[index]?.value || undefined;
+  if (!receipt) return undefined;
+  const written = index < receivedIndex
+    ? receivingServerReceipt(receipt, new Set(trusted))
+    : inStalwartSpamBlock(headers, receivedIndex, index);
+  return written ? headers[index].value || undefined : undefined;
 }
 
 /**

@@ -3330,6 +3330,7 @@
       "actions": "Akce",
       "remove_condition": "Odebrat podmínku",
       "include_spam": "Přesouvat i zprávy označené jako spam",
+      "include_spam_hint": "Filtr spamu označil některé z odpovídajících zpráv. Bez této volby pravidlo takové zprávy přeskočí.",
       "attachment_type_placeholder": "např. pdf, doc, jpg",
       "value_placeholder_multi": "Hodnota (více oddělených čárkami)",
       "regex_placeholder": "Regulární výraz, např. ^Cron|mailman",

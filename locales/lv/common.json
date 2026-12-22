@@ -3329,6 +3329,7 @@
       "actions": "Darbības",
       "remove_condition": "Noņemt nosacījumu",
       "include_spam": "Pārvietot arī ziņas, kas atzīmētas kā mēstules",
+      "include_spam_hint": "Mēstuļu filtrs atzīmēja dažas no atbilstošajām ziņām. Ja šī opcija nav ieslēgta, kārtula šādas ziņas izlaiž.",
       "attachment_type_placeholder": "piem. pdf, doc, jpg",
       "value_placeholder_multi": "Vērtība (vairākas atdalītas ar komatu)",
       "regex_placeholder": "Regulārā izteiksme, piem., ^Cron|mailman",

@@ -3328,6 +3328,7 @@
       "actions": "동작",
       "remove_condition": "조건 제거",
       "include_spam": "스팸으로 표시된 메시지도 이동",
+      "include_spam_hint": "스팸 필터가 일치하는 메시지 중 일부를 스팸으로 표시했습니다. 이 옵션을 켜지 않으면 규칙이 이런 메시지를 건너뜁니다.",
       "attachment_type_placeholder": "예: pdf, doc, jpg",
       "value_placeholder_multi": "값 (쉼표로 여러 개 구분)",
       "regex_placeholder": "정규식 (예: ^Cron|mailman)",

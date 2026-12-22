@@ -3339,6 +3339,7 @@
       "actions": "Actions",
       "remove_condition": "Remove condition",
       "include_spam": "Also move messages marked as spam",
+      "include_spam_hint": "The spam filter flagged some of the matching messages. The rule skips such messages unless this is on.",
       "attachment_type_placeholder": "e.g. pdf, doc, jpg",
       "value_placeholder_multi": "Value (multiple separated by commas)",
       "regex_placeholder": "Regular expression, e.g. ^Cron|mailman",

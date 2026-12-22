@@ -3334,6 +3334,7 @@
       "actions": "Handlinger",
       "remove_condition": "Fjern betingelse",
       "include_spam": "Flytt også meldinger som er merket som søppelpost",
+      "include_spam_hint": "Søppelpostfilteret har merket noen av meldingene som passer. Regelen hopper over slike meldinger når dette er av.",
       "attachment_type_placeholder": "f.eks. pdf, doc, jpg",
       "value_placeholder_multi": "Verdi (skill flere verdier med komma)",
       "regex_placeholder": "Regulært uttrykk, f.eks. ^Cron|mailman",

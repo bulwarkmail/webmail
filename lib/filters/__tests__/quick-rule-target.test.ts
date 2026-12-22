@@ -119,8 +119,8 @@ describe('List-Id of list rows', () => {
       id,
       'header:List-Id:asText': null,
       'header:List-Id': null,
-      'header:X-Spam-Status:asText': id === 'bypassed' ? 'No, reason=card-exists' : 'No, score=-0.5',
-      'header:X-Spam-Status': null,
+      // The relay's own verdict stands below the server's.
+      'header:X-Spam-Status:all': id === 'bypassed' ? [' No, reason=card-exists', ' No, score=-0.1'] : [' No, score=-0.5'],
     }));
     const target = { key: 'k-spam-bypass', accountId: 'd', client: { getEmailFields } } as unknown as QuickRuleTarget;
     const rows = [

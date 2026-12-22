@@ -3341,6 +3341,7 @@
       "actions": "Dejanja",
       "remove_condition": "Odstrani pogoj",
       "include_spam": "Premakni tudi sporočila, označena kot neželena",
+      "include_spam_hint": "Filter neželene pošte je označil nekatera od ujemajočih se sporočil. Brez te možnosti pravilo takšna sporočila preskoči.",
       "attachment_type_placeholder": "npr. pdf, doc, jpg",
       "value_placeholder_multi": "Vrednost (več jih ločite z vejicami)",
       "regex_placeholder": "Regularni izraz, npr. ^Cron|mailman",

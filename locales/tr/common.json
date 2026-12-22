@@ -3331,6 +3331,7 @@
       "actions": "İşlemler",
       "remove_condition": "Koşulu kaldır",
       "include_spam": "İstenmeyen olarak işaretlenen iletileri de taşı",
+      "include_spam_hint": "İstenmeyen posta filtresi, eşleşen iletilerden bazılarını işaretledi. Bu seçenek açık değilse kural bu iletileri atlar.",
       "attachment_type_placeholder": "örn. pdf, doc, jpg",
       "value_placeholder_multi": "Değer (birden fazla virgülle ayrılır)",
       "regex_placeholder": "Normal ifade, ör. ^Cron|mailman",

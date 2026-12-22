@@ -3334,6 +3334,7 @@
       "actions": "Tegevused",
       "remove_condition": "Eemalda tingimus",
       "include_spam": "Liiguta ka rämpspostiks märgitud kirjad",
+      "include_spam_hint": "Rämpspostifilter märkis osa sobivatest kirjadest. Kui see valik pole sees, jätab reegel sellised kirjad vahele.",
       "attachment_type_placeholder": "nt pdf, doc, jpg",
       "value_placeholder_multi": "Väärtus (mitu, komadega eraldatud)",
       "regex_placeholder": "Regulaaravaldis, nt ^Cron|mailman",

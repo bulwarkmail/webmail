@@ -3330,6 +3330,7 @@
       "actions": "Acties",
       "remove_condition": "Voorwaarde verwijderen",
       "include_spam": "Ook berichten verplaatsen die als spam zijn gemarkeerd",
+      "include_spam_hint": "Het spamfilter heeft enkele van de overeenkomende berichten gemarkeerd. Zonder deze optie slaat de regel zulke berichten over.",
       "attachment_type_placeholder": "bijv. pdf, doc, jpg",
       "value_placeholder_multi": "Waarde (meerdere met komma's gescheiden)",
       "regex_placeholder": "Reguliere expressie, bijv. ^Cron|mailman",

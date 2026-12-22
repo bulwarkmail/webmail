@@ -3342,6 +3342,7 @@
       "actions": "Åtgärder",
       "remove_condition": "Ta bort villkor",
       "include_spam": "Flytta även meddelanden som markerats som skräppost",
+      "include_spam_hint": "Skräppostfiltret har markerat några av de matchande meddelandena. Utan det här alternativet hoppar regeln över sådana meddelanden.",
       "attachment_type_placeholder": "t.ex. pdf, doc, jpg",
       "value_placeholder_multi": "Värde (flera åtskilda med kommatecken)",
       "regex_placeholder": "Reguljärt uttryck, t.ex. ^Cron|mailman",
