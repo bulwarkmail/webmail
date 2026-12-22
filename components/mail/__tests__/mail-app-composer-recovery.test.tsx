@@ -71,6 +71,16 @@ vi.mock('@/hooks/use-popouts-available', () => ({
   useOpenEmailInWindow: () => null,
 }));
 vi.mock('@/lib/popout/open', () => ({ openComposerWindow: () => popout }));
+// "Always write messages in a new window" (the desktop app), off unless a test turns it on.
+const inWindow = vi.hoisted(() => ({ on: false, opened: 0 }));
+vi.mock('@/lib/popout/compose-in-window', () => ({
+  composeInWindowHere: () => inWindow.on,
+  openComposerInWindow: () => {
+    if (!inWindow.on) return false;
+    inWindow.opened += 1;
+    return true;
+  },
+}));
 
 const { MailApp } = await import('../mail-app');
 const inbox = { id: 'inbox', name: 'Inbox', role: 'inbox', totalEmails: 0, unreadEmails: 0 } as Mailbox;
@@ -140,6 +150,7 @@ beforeEach(() => {
   vi.stubGlobal('XMLHttpRequest', class { constructor() { throw new Error('Unexpected XHR'); } });
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   submit.mockClear(); popout.handOver.mockClear(); popout.cancel.mockClear();
+  inWindow.on = false; inWindow.opened = 0;
   resetComposerSessions(); clearRescuedDrafts(); takeReturnedComposer(); takeHandedOffComposeDraft();
   usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
   useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) });
@@ -305,6 +316,19 @@ describe.each([false, true])('composer recovery ownership (Strict Mode: %s)', st
     }
     await act(async () => { await vi.advanceTimersByTimeAsync(discarded.duration! + 1); });
     expect(client.deleteEmail).not.toHaveBeenCalled();
+  });
+  it.each(['default', 'mountain-view'])('a new message written in its own window leaves no Continue draft bar here (%s)', async layout => {
+    useSettingsStore.setState({ interfaceLayout: layout as 'default' });
+    // A composer opened and discarded here first, so the next one mounts at once.
+    await openFresh(strict);
+    fireEvent.click(screen.getByRole('button', { name: 'discard' }));
+    await waitFor(() => expect(screen.queryByTestId('composer-subject')).toBeNull());
+    inWindow.on = true;
+    fireEvent.click(screen.getByText('stub compose'));
+    await waitFor(() => expect(inWindow.opened).toBe(1));
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+    expect(screen.queryByTestId('composer-subject')).toBeNull();
+    expect(screen.queryByTestId('continue-draft-bar')).toBeNull();
   });
   it('intentional rescued-draft adoption and Continue preserve the snapshot', async () => {
     render(strict ? <React.StrictMode><MailApp /></React.StrictMode> : <MailApp />);

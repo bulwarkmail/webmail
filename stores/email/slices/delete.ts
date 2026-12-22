@@ -7,6 +7,7 @@ import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore } from "@/stores/settings-store";
 import { emailHooks } from "@/lib/plugin-hooks";
+import { noteDraftsDeleted } from "@/lib/compose/deleted-drafts";
 import { emailInMailbox } from "@/lib/move-targets";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { ruleKeys } from "@/stores/email/row-where";
@@ -227,6 +228,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         };
       });
       void emailHooks.onAfterEmailDelete.emit({ emailIds: [...new Set(succeededRows.map(e => e.id))], permanent: false });
+      noteDraftsDeleted({ ids: [...new Set(succeededRows.map(e => e.id))] });
     }
     if (firstError !== null) {
       const description = (firstError as JmapError).jmapDescription;
@@ -319,6 +321,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
             error: refusal ?? TRASH_MISSING,
           });
           void emailHooks.onAfterEmailDelete.emit({ emailIds: [...deletedIds], permanent: false });
+          noteDraftsDeleted({ ids: [...deletedIds] });
           return false;
         }
 
@@ -339,7 +342,10 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
           isLoading: false,
           ...(notFound.length > 0 ? { error: NOT_IN_LIST } : {}),
         });
-        if (deletedIds.size > 0) void emailHooks.onAfterEmailDelete.emit({ emailIds: [...deletedIds], permanent: false });
+        if (deletedIds.size > 0) {
+          void emailHooks.onAfterEmailDelete.emit({ emailIds: [...deletedIds], permanent: false });
+          noteDraftsDeleted({ ids: [...deletedIds] });
+        }
       } catch (error) {
         setHere({
           error: error instanceof Error ? error.message : "Failed to delete emails",
@@ -407,6 +413,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
             return { ...withoutRows(state, matches), ...counterPatch };
           });
           void emailHooks.onAfterEmailDelete.emit({ emailIds: [emailId], permanent: false });
+          noteDraftsDeleted({ ids: [emailId] });
           return true;
         }
 
@@ -423,6 +430,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
           // After marking read in the same request, the email arrives in trash as read.
           setHere((state) => deletedRowPatch(state, target, trashMailbox.id, isUnread && !alsoMarkRead, isUnread));
           void emailHooks.onAfterEmailDelete.emit({ emailIds: [emailId], permanent: false });
+          noteDraftsDeleted({ ids: [emailId] });
           return true;
         }
 
@@ -430,6 +438,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         await effectiveClient.deleteEmail(emailId, accountId);
         setHere((state) => deletedRowPatch(state, target, null, false, isUnread));
         void emailHooks.onAfterEmailDelete.emit({ emailIds: [emailId], permanent: true });
+        noteDraftsDeleted({ ids: [emailId] });
       } catch (error) {
         setHere({
           error: error instanceof Error ? error.message : "Failed to delete email"
