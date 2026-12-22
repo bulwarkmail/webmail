@@ -1844,6 +1844,8 @@
   },
   "settings": {
     "title": "Ustawienia",
+    "move_item_top": "Przenieś {name} na początek",
+    "move_item_bottom": "Przenieś {name} na koniec",
     "org_locked": "Ustawione przez Twoją organizację",
     "back_to_mail": "Powrót do poczty",
     "back_to_settings": "Wróć do ustawień",

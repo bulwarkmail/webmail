@@ -1839,6 +1839,8 @@
   },
   "settings": {
     "title": "الإعدادات",
+    "move_item_top": "نقل {name} إلى البداية",
+    "move_item_bottom": "نقل {name} إلى النهاية",
     "org_locked": "حدّدته مؤسستك",
     "back_to_mail": "العودة إلى البريد",
     "back_to_settings": "العودة إلى الإعدادات",

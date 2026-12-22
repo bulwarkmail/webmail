@@ -1843,6 +1843,8 @@
   },
   "settings": {
     "title": "設定",
+    "move_item_top": "將 {name} 移至頂端",
+    "move_item_bottom": "將 {name} 移至底端",
     "org_locked": "由您的組織設定",
     "back_to_mail": "回到郵件",
     "back_to_settings": "返回設定",

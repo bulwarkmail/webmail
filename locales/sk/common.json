@@ -1843,6 +1843,8 @@
   },
   "settings": {
     "title": "Nastavenia",
+    "move_item_top": "Posunúť {name} úplne nahor",
+    "move_item_bottom": "Posunúť {name} úplne nadol",
     "org_locked": "Nastavené vašou organizáciou",
     "back_to_mail": "Späť na poštu",
     "back_to_settings": "Späť do nastavení",

@@ -1850,6 +1850,8 @@
   },
   "settings": {
     "title": "Configuración",
+    "move_item_top": "Subir {name} al principio",
+    "move_item_bottom": "Bajar {name} al final",
     "org_locked": "Establecido por tu organización",
     "back_to_mail": "Volver al correo",
     "back_to_settings": "Volver a los ajustes",

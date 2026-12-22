@@ -1848,6 +1848,8 @@
   },
   "settings": {
     "title": "Nastavitve",
+    "move_item_top": "Premakni {name} na vrh",
+    "move_item_bottom": "Premakni {name} na dno",
     "org_locked": "Nastavila vaša organizacija",
     "back_to_mail": "Nazaj na pošto",
     "back_to_settings": "Nazaj na nastavitve",

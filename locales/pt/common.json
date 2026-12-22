@@ -1847,6 +1847,8 @@
   },
   "settings": {
     "title": "Configurações",
+    "move_item_top": "Mover {name} para o topo",
+    "move_item_bottom": "Mover {name} para o fim",
     "org_locked": "Definido pela sua organização",
     "back_to_mail": "Voltar para e-mails",
     "back_to_settings": "Voltar às configurações",

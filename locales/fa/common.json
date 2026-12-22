@@ -1838,6 +1838,8 @@
   },
   "settings": {
     "title": "تنظیمات",
+    "move_item_top": "انتقال {name} به ابتدا",
+    "move_item_bottom": "انتقال {name} به انتها",
     "org_locked": "تعیین‌شده توسط سازمان شما",
     "back_to_mail": "بازگشت به ایمیل",
     "back_to_settings": "بازگشت به تنظیمات",

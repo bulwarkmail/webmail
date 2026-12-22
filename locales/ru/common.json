@@ -1847,6 +1847,8 @@
   },
   "settings": {
     "title": "Настройки",
+    "move_item_top": "Переместить «{name}» в начало",
+    "move_item_bottom": "Переместить «{name}» в конец",
     "org_locked": "Задано вашей организацией",
     "back_to_mail": "Вернуться к почте",
     "back_to_settings": "Назад к настройкам",

@@ -1843,6 +1843,8 @@
   },
   "settings": {
     "title": "设置",
+    "move_item_top": "将 {name} 移到顶部",
+    "move_item_bottom": "将 {name} 移到底部",
     "org_locked": "由您的组织设置",
     "back_to_mail": "返回邮件",
     "back_to_settings": "返回设置",

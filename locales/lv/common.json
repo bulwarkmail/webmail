@@ -1843,6 +1843,8 @@
   },
   "settings": {
     "title": "Iestatījumi",
+    "move_item_top": "Pārvietot {name} uz sākumu",
+    "move_item_bottom": "Pārvietot {name} uz beigām",
     "org_locked": "Iestatījusi jūsu organizācija",
     "back_to_mail": "Atgriezties pie pasta",
     "back_to_settings": "Atpakaļ uz iestatījumiem",

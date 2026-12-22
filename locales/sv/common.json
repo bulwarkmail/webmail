@@ -1849,6 +1849,8 @@
   },
   "settings": {
     "title": "Inställningar",
+    "move_item_top": "Flytta {name} överst",
+    "move_item_bottom": "Flytta {name} underst",
     "org_locked": "Ange av din organisation",
     "back_to_mail": "Tillbaka till e-posten",
     "back_to_settings": "Tillbaka till inställningarna",

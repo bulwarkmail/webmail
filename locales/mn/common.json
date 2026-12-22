@@ -1839,6 +1839,8 @@
   },
   "settings": {
     "title": "Тохиргоо",
+    "move_item_top": "{name}-г хамгийн дээр зөөх",
+    "move_item_bottom": "{name}-г хамгийн доор зөөх",
     "org_locked": "Таны байгууллага тохируулсан",
     "back_to_mail": "Мэйл рүү буцах",
     "back_to_settings": "Тохиргоо руу буцах",

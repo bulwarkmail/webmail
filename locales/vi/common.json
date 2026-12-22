@@ -1846,6 +1846,8 @@
   },
   "settings": {
     "title": "Cài đặt",
+    "move_item_top": "Di chuyển {name} lên đầu",
+    "move_item_bottom": "Di chuyển {name} xuống cuối",
     "org_locked": "Do tổ chức của bạn đặt",
     "back_to_mail": "Quay lại thư",
     "back_to_settings": "Quay lại cài đặt",

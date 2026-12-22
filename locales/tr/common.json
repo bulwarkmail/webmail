@@ -1845,6 +1845,8 @@
   },
   "settings": {
     "title": "Ayarlar",
+    "move_item_top": "{name} öğesini en üste taşı",
+    "move_item_bottom": "{name} öğesini en alta taşı",
     "org_locked": "Kuruluşunuz tarafından ayarlandı",
     "back_to_mail": "Postaya Dön",
     "back_to_settings": "Ayarlara dön",
