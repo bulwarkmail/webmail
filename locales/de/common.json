@@ -10778,7 +10778,7 @@
       "action_device_wipe_cancel": "Gerätelöschung abgebrochen",
       "action_device_forget": "Gerät vergessen",
       "export_failed": "Das Protokoll konnte nicht exportiert werden",
-      "search_placeholder": "Ereignisse, IP-Adressen oder Korrelations-IDs suchen",
+      "search_placeholder": "Ereignis, IP oder Korrelations-ID suchen",
       "search_label": "Protokoll durchsuchen",
       "filter_admin_placeholder": "Admin-Name oder Anmeldemethode",
       "filter_admin": "Nach Admin filtern",
