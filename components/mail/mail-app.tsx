@@ -724,7 +724,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const { replyHandlersRef, openEmailInWindow } = useMailShortcuts({
     activeEmails, activeView, archiveActionEnabled, client, composerRequestCloseRef, confirmDialog,
     cursorOnly, deepLinkPane, disableThreading, interfaceLayout, isAuthenticated, isEmbedded,
-    isMobile, isScheduledView, isUnifiedView, mailboxes, mvShell, openFailure,
+    isMobile, isScheduledView, isUnifiedView, mailboxes, viewMailboxes, mvShell, openFailure,
     openMoveDialogFor, paneConversationView, searchFilters, searchQuery, selectedEmail, selectedEmailKeys,
     selectedMailbox, selectedRowEmails, setActiveView, setCursorOnly, setMobileSearchOpen, setOpenFailure,
     setShowShortcutsModal, setSidebarOpen, showComposer, showCrossStarred, sidebarOpen, stepFrom,
@@ -854,7 +854,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
     // Mailbox view
     let mailboxLine: string | null = null;
-    const mailbox = selectedMailbox ? mailboxes.find(mb => mb.id === selectedMailbox) : undefined;
+    const mailbox = selectedMailbox ? viewMailboxes.find(mb => mb.id === selectedMailbox) : undefined;
     if (mailbox) {
       const mailboxName = localizeMailboxName(mailbox.role, mailbox.name, (k) => t(`sidebar.mailboxes.${k}`));
       // The open account's own Inbox also counts the other accounts' (mail-6).
@@ -871,13 +871,13 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const inDesktopApp = !!getDesktopBridge()?.windows;
     return mailTitleContext({ composer, subject, mailbox: mailboxLine }, { showSubject: subjectInTabTitle, desktopWindow: inDesktopApp })
       ?? (inDesktopApp ? t('sidebar.mail') : null);
-  }, [showComposer, composerMode, selectedEmail, selectedMailbox, mailboxes, t, subjectInTabTitle, otherAccountsUnread, isUnifiedView, badgeInTitle]);
+  }, [showComposer, composerMode, selectedEmail, selectedMailbox, viewMailboxes, t, subjectInTabTitle, otherAccountsUnread, isUnifiedView, badgeInTitle]);
   useDocumentTitle(titleContext);
   // The Window menu names this window by its folder, never by the open message (desktop-p2-5).
   const windowView = useMemo(() => {
-    const mailbox = selectedMailbox ? mailboxes.find(mb => mb.id === selectedMailbox) : undefined;
+    const mailbox = selectedMailbox ? viewMailboxes.find(mb => mb.id === selectedMailbox) : undefined;
     return mailbox ? localizeMailboxName(mailbox.role, mailbox.name, (k) => t(`sidebar.mailboxes.${k}`)) : t('sidebar.mail');
-  }, [selectedMailbox, mailboxes, t]);
+  }, [selectedMailbox, viewMailboxes, t]);
   useDesktopWindowName(windowView, { withAccount: true });
 
   // When this page is rendered inside the Pro shell as the Mail tab body,
@@ -1142,7 +1142,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
   // The phone conversation's Report spam / Not spam, as in the list: not on
   // your own outgoing mail.
-  const conversationRole = mailboxes.find(m => m.id === selectedMailbox)?.role ?? (isUnifiedView ? (unifiedRole ?? undefined) : undefined);
+  const conversationRole = viewMailboxes.find(m => m.id === selectedMailbox)?.role ?? (isUnifiedView ? (unifiedRole ?? undefined) : undefined);
   const conversationInJunk = conversationRole === 'junk';
   const conversationSpamApplicable = !['sent', 'drafts', 'scheduled'].includes(conversationRole || '');
   // Emptying is offered where it is the usual thing to do: Spam and Trash.
@@ -1157,7 +1157,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   };
   const folderMenuMarkRead = useCallback(() => folderMenuLatest.current.markRead(), []);
   // "Mark folder as read" is greyed out with nothing unread in the open folder.
-  const selectedFolderHasUnread = mailboxes.find((m) => m.id === selectedMailbox)?.unreadEmails !== 0;
+  const selectedFolderHasUnread = viewMailboxes.find((m) => m.id === selectedMailbox)?.unreadEmails !== 0;
   const folderMenuMarkAllRead = useCallback(() => folderMenuLatest.current.markAllRead(), []);
   const folderMenuEmpty = useCallback(() => folderMenuLatest.current.empty(), []);
 
@@ -1722,7 +1722,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const currentMailboxName = isScheduledView
     ? t('sidebar.scheduled')
     : (() => {
-        const mb = mailboxes.find(m => m.id === selectedMailbox);
+        const mb = viewMailboxes.find(m => m.id === selectedMailbox);
         if (mb) return localizeMailboxName(mb.role, mb.name, (k) => t(`sidebar.mailboxes.${k}`));
         // The merged folders and the views across accounts, named as the sidebar
         // names them: under "All accounts" (the account menu's choice, as the
@@ -2274,7 +2274,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                 handleDiscardDraft, handleDownloadConversationAttachment, handleEditDraft, handleForward,
                 handleForwardAsAttachment, handleMarkAsSpam, handleSpamRow, handleUndoSpamRow, handleMobileBack, handleMoveToMailbox,
                 handleReply, handleReplyAll, handleSetTag, handleTogglePinned, handleUndoSpam,
-                isLoadingConversation, isUnifiedView, mailboxes, markAsRead, markReadWithUndo,
+                isLoadingConversation, isUnifiedView, mailboxes: viewMailboxes, markAsRead, markReadWithUndo,
                 reportDraftOpenFailure, selectedMailbox, setConversationEmails, tComposeUx, toastUpdateFailure,
                 toggleStarWithUndo, unifiedRole,
               })
@@ -2291,7 +2291,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                   handleNavigateNext, handleNavigatePrev, handleQuickReply, handleReply, handleReplyAll,
                   handleSaveQuickReplyDraft, handleSetTag, handleTogglePinned, handleToggleStar,
                   handleUndoSpam, isEmbedded, isLoadingEmail, isMobile, isScheduledView, isUnifiedView,
-                  leaveIfOpen, listQueryTotal, mailboxes, markAsRead, moveUnavailableHint, mvConversation,
+                  leaveIfOpen, listQueryTotal, mailboxes: viewMailboxes, markAsRead, moveUnavailableHint, mvConversation,
                   mvConversationLoading, mvInlineReply, mvShell, openEmailCanLeaveFolder, openEmailInWindow,
                   openFailure, paneConversationView, readerConversationView, readerMove, removeFromFolder,
                   reopenAfterUndo, replyDraft, reportDraftOpenFailure, reportEditAsNewFailure,
