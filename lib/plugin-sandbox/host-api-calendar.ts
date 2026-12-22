@@ -13,7 +13,7 @@ import type {
 } from '../plugin-types';
 import type {
   Calendar, CalendarEvent, CalendarEventAlert, CalendarLink, CalendarParticipant, CalendarRecurrenceRule,
-  CalendarRelation, CalendarTask, ContactCard,
+  CalendarRelation, CalendarTask,
 } from '../jmap/types';
 import type { IJMAPClient } from '../jmap/client-interface';
 import type { ApiMethods } from './api-method';
@@ -21,7 +21,9 @@ import { useCalendarStore } from '@/stores/calendar-store';
 import { useTaskStore } from '@/stores/task-store';
 import { useIdentityStore } from '@/stores/identity-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { useAccountStore } from '@/stores/account-store';
 import { useContactStore } from '@/stores/contact-store';
+import { resolveBirthdayLogin } from '@/lib/birthday-address-books';
 import {
   BIRTHDAY_CALENDAR_ID,
   createBirthdayCalendar,
@@ -246,16 +248,20 @@ async function birthdayCalendarName(): Promise<string> {
   return 'Birthdays';
 }
 
-async function ensureContacts(client: IJMAPClient): Promise<ContactCard[]> {
+async function ensureBirthdayContacts(client: IJMAPClient) {
   const store = useContactStore.getState();
-  if (!store.contactsLoaded && store.contacts.length === 0 && client?.supportsContacts?.()) {
-    try {
-      await store.fetchContacts(client);
-    } catch {
-      // Ignore network errors; proceed with current contacts
+  if (client?.supportsContacts?.()) {
+    const tasks: Promise<unknown>[] = [];
+    if (!store.contactsLoaded && store.contacts.length === 0) {
+      tasks.push(store.fetchContacts(client).catch(() => {}));
     }
+    if (store.addressBooks.length === 0) {
+      tasks.push(store.fetchAddressBooks(client).catch(() => {}));
+    }
+    if (tasks.length > 0) await Promise.all(tasks);
   }
-  return useContactStore.getState().contacts;
+  const next = useContactStore.getState();
+  return { contacts: next.contacts, addressBooks: next.addressBooks };
 }
 
 export async function doCalendarListCalendars(plugin?: InstalledPlugin): Promise<CalendarView[]> {
@@ -306,15 +312,20 @@ export async function doCalendarGetEvents(options: unknown, plugin?: InstalledPl
     .filter((e) => !calendarIds || Object.keys(e.calendarIds || {}).some((id) => e.calendarIds[id] && calendarIds.has(id)));
 
   const canReadContacts = plugin ? pluginHasPermission(plugin, 'contacts:read') : false;
-  const { showBirthdayCalendar } = useSettingsStore.getState();
+  const { showBirthdayCalendar, birthdayAddressBooks } = useSettingsStore.getState();
   if (showBirthdayCalendar && canReadContacts && (!calendarIds || calendarIds.has(BIRTHDAY_CALENDAR_ID))) {
-    const contacts = await ensureContacts(client);
+    const { contacts, addressBooks } = await ensureBirthdayContacts(client);
+    const activeLogin = resolveBirthdayLogin(useAccountStore.getState().activeAccountId, client);
     // A birthday lasts its whole day. Keep the ones whose day overlaps the
     // range the way the server does for regular events: the day ends after
     // `from` and starts before `to`, so `to` itself is excluded.
     const rangeStart = parseISO(start);
     const rangeEnd = parseISO(end);
-    const birthdays = generateBirthdayEvents(contacts, subDays(rangeStart, 1).toISOString(), end)
+    const birthdays = generateBirthdayEvents(contacts, subDays(rangeStart, 1).toISOString(), end, {
+      addressBooks,
+      choices: birthdayAddressBooks,
+      activeLogin,
+    })
       .filter((b) => {
         const dayStart = parseISO(b.start);
         return dayStart < rangeEnd && addDays(dayStart, 1) > rangeStart;
@@ -361,13 +372,18 @@ export async function doCalendarGetEvent(id: unknown, plugin?: InstalledPlugin):
   const eventId = readId(id, method);
   if (eventId.startsWith('birthday-')) {
     const canReadContacts = plugin ? pluginHasPermission(plugin, 'contacts:read') : false;
-    const { showBirthdayCalendar } = useSettingsStore.getState();
+    const { showBirthdayCalendar, birthdayAddressBooks } = useSettingsStore.getState();
     if (!showBirthdayCalendar || !canReadContacts) return null;
     const client = sessionClient(method);
-    const contacts = await ensureContacts(client);
+    const { contacts, addressBooks } = await ensureBirthdayContacts(client);
+    const activeLogin = resolveBirthdayLogin(useAccountStore.getState().activeAccountId, client);
     const match = eventId.match(/^birthday-(.+)-(\d{4})$/);
     const year = match ? parseInt(match[2], 10) : new Date().getFullYear();
-    const birthdays = generateBirthdayEvents(contacts, `${year}-01-01T00:00:00`, `${year}-12-31T23:59:59`);
+    const birthdays = generateBirthdayEvents(contacts, `${year}-01-01T00:00:00`, `${year}-12-31T23:59:59`, {
+      addressBooks,
+      choices: birthdayAddressBooks,
+      activeLogin,
+    });
     const found = birthdays.find((b) => b.id === eventId);
     return found ? eventToView(found) : null;
   }

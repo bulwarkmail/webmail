@@ -5553,7 +5553,9 @@
       "organizer_identity_desc": "Kalenderadressen som brukes som arrangør når du inviterer folk til hendelser.",
       "organizer_identity_failed": "Kunne ikke endre arrangøradressen",
       "show_birthday_calendar": "Fødselsdager fra kontakter",
-      "show_birthday_calendar_desc": "Vis en virtuell kalender med bursdager fra kontaktene dine"
+      "show_birthday_calendar_desc": "Vis en virtuell kalender med bursdager fra kontaktene dine",
+      "birthday_address_books": "Adressebøker for bursdager",
+      "birthday_address_books_desc": "Velg hvilke adressebøker som viser bursdager i bursdagskalenderen"
     },
     "days": {
       "monday": "mandag",

@@ -5560,7 +5560,9 @@
       "organizer_identity_desc": "L'adresse d'agenda utilisée comme organisateur lorsque vous invitez des personnes à des événements.",
       "organizer_identity_failed": "Impossible de modifier l'adresse de l'organisateur",
       "show_birthday_calendar": "Calendrier des anniversaires",
-      "show_birthday_calendar_desc": "Afficher un calendrier virtuel avec les anniversaires de vos contacts"
+      "show_birthday_calendar_desc": "Afficher un calendrier virtuel avec les anniversaires de vos contacts",
+      "birthday_address_books": "Carnets d'adresses d'anniversaires",
+      "birthday_address_books_desc": "Choisissez les carnets d'adresses qui affichent les anniversaires dans le calendrier des anniversaires"
     },
     "days": {
       "monday": "Lundi",

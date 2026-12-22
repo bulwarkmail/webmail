@@ -5556,7 +5556,9 @@
       "organizer_identity_desc": "Adres kalendarza używany jako organizator, gdy zapraszasz osoby na wydarzenia.",
       "organizer_identity_failed": "Nie udało się zmienić adresu organizatora",
       "show_birthday_calendar": "Kalendarz urodzin kontaktów",
-      "show_birthday_calendar_desc": "Pokaż wirtualny kalendarz z urodzinami z kontaktów"
+      "show_birthday_calendar_desc": "Pokaż wirtualny kalendarz z urodzinami z kontaktów",
+      "birthday_address_books": "Książki adresowe urodzin",
+      "birthday_address_books_desc": "Wybierz, które książki adresowe wyświetlają urodziny w kalendarzu urodzin"
     },
     "days": {
       "monday": "Poniedziałek",

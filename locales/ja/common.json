@@ -5556,7 +5556,9 @@
       "organizer_identity_desc": "イベントに人を招待する際に主催者として使用するカレンダーアドレスです。",
       "organizer_identity_failed": "主催者アドレスを変更できませんでした",
       "show_birthday_calendar": "誕生日カレンダー",
-      "show_birthday_calendar_desc": "連絡先の誕生日を表示する仮想カレンダーを表示します"
+      "show_birthday_calendar_desc": "連絡先の誕生日を表示する仮想カレンダーを表示します",
+      "birthday_address_books": "誕生日のアドレス帳",
+      "birthday_address_books_desc": "誕生日カレンダーに表示するアドレス帳を選択します"
     },
     "days": {
       "monday": "月曜日",

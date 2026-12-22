@@ -5552,7 +5552,9 @@
       "organizer_identity_desc": "A szervezőként használt naptárcím, amikor embereket hívsz meg eseményekre.",
       "organizer_identity_failed": "Nem sikerült módosítani a szervező címét",
       "show_birthday_calendar": "Névjegy születésnap naptár",
-      "show_birthday_calendar_desc": "Virtuális naptár mutatása a névjegyeid születésnapjaival"
+      "show_birthday_calendar_desc": "Virtuális naptár mutatása a névjegyeid születésnapjaival",
+      "birthday_address_books": "Születésnapi címjegyzékek",
+      "birthday_address_books_desc": "Válassza ki, mely címjegyzékek jelenítsenek meg születésnapokat a születésnapi naptárban"
     },
     "days": {
       "monday": "Hétfő",

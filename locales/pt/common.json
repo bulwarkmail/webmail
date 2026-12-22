@@ -5559,7 +5559,9 @@
       "organizer_identity_desc": "O endereço de calendário usado como organizador quando você convida pessoas para eventos.",
       "organizer_identity_failed": "Não foi possível alterar o endereço do organizador",
       "show_birthday_calendar": "Calendário de aniversários dos contatos",
-      "show_birthday_calendar_desc": "Mostrar um calendário virtual com os aniversários dos seus contatos"
+      "show_birthday_calendar_desc": "Mostrar um calendário virtual com os aniversários dos seus contatos",
+      "birthday_address_books": "Catálogos de endereços de aniversários",
+      "birthday_address_books_desc": "Escolha quais catálogos de endereços mostram aniversários no calendário de aniversários"
     },
     "days": {
       "monday": "Segunda-feira",

@@ -249,6 +249,7 @@ describe('settings store notifications', () => {
       {
         "notices": [
           [
+            "birthdayAddressBooks",
             "calendarVisibility",
             "customUnifiedFolders",
             "explicitSettings",

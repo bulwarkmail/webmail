@@ -5553,7 +5553,9 @@
       "organizer_identity_desc": "Kalendriaadress, mida kasutatakse korraldajana, kui kutsud inimesi sündmustele.",
       "organizer_identity_failed": "Korraldaja aadressi muutmine ebaõnnestus",
       "show_birthday_calendar": "Kontaktide sünnipäevakalender",
-      "show_birthday_calendar_desc": "Kuva virtuaalne kalender sinu kontaktide sünnipäevadega"
+      "show_birthday_calendar_desc": "Kuva virtuaalne kalender sinu kontaktide sünnipäevadega",
+      "birthday_address_books": "Sünnipäevade aadressiraamatud",
+      "birthday_address_books_desc": "Valige, millised aadressiraamatud näitavad sünnipäevi sünnipäevakalendris"
     },
     "days": {
       "monday": "Esmaspäev",

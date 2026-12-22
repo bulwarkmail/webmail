@@ -5557,7 +5557,9 @@
       "organizer_identity_desc": "Die Kalenderadresse, die als Organisator verwendet wird, wenn Sie Personen zu Terminen einladen.",
       "organizer_identity_failed": "Organisatoradresse konnte nicht geändert werden",
       "show_birthday_calendar": "Geburtstags-Kalender",
-      "show_birthday_calendar_desc": "Zeigt einen virtuellen Kalender mit Geburtstagen aus Ihren Kontakten"
+      "show_birthday_calendar_desc": "Zeigt einen virtuellen Kalender mit Geburtstagen aus Ihren Kontakten",
+      "birthday_address_books": "Adressbücher für Geburtstage",
+      "birthday_address_books_desc": "Wählen Sie aus, welche Adressbücher Geburtstage im Geburtstagskalender anzeigen"
     },
     "days": {
       "monday": "Montag",

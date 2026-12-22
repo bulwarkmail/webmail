@@ -140,8 +140,8 @@ export const useSettingsStore = create<SettingsState>()(
           applyInterfaceLayout(value as InterfaceLayout, get().density);
         }
 
-        // Notify calendar plugins (e.g. calendar-agenda) when the virtual birthday calendar is toggled or recolored
-        if (key === 'showBirthdayCalendar' || key === 'birthdayCalendarColor') {
+        // Notify calendar plugins (e.g. calendar-agenda) when the virtual birthday calendar is toggled, recolored, or filtered
+        if (key === 'showBirthdayCalendar' || key === 'birthdayCalendarColor' || key === 'birthdayAddressBooks') {
           void calendarHooks.onCalendarChange.emit({
             calendarId: BIRTHDAY_CALENDAR_ID,
             change: key === 'showBirthdayCalendar' && !value ? 'removed' : 'updated',

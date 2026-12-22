@@ -5562,7 +5562,9 @@
       "organizer_identity_desc": "La dirección de calendario usada como organizador al invitar a personas a eventos.",
       "organizer_identity_failed": "No se pudo cambiar la dirección del organizador",
       "show_birthday_calendar": "Calendario de cumpleaños",
-      "show_birthday_calendar_desc": "Mostrar un calendario virtual con los cumpleaños de tus contactos"
+      "show_birthday_calendar_desc": "Mostrar un calendario virtual con los cumpleaños de tus contactos",
+      "birthday_address_books": "Libretas de direcciones de cumpleaños",
+      "birthday_address_books_desc": "Elige qué libretas de direcciones muestran cumpleaños en el calendario de cumpleaños"
     },
     "days": {
       "monday": "Lunes",

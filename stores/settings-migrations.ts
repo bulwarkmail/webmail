@@ -1,6 +1,7 @@
 import { isDensity } from '@/lib/density';
 import { normalizeNotificationMutes } from '@/lib/notification-mutes';
 import { sanitizeVisibilityChoices } from '@/lib/calendar-visibility';
+import { sanitizeBirthdayAddressBookChoices } from '@/lib/birthday-address-books';
 import { DEFAULT_EVENT_LENGTH, isEventLength } from '@/lib/calendar-event-length';
 import { isMapsProvider } from '@/lib/event-links';
 import { sanitizeSortLevels } from '@/lib/message-list-order';
@@ -270,6 +271,7 @@ export function normalizeStoredSettings(state: SettingsState): void {
   state.favoriteFolderNames = sanitizeFavoriteFolderNames(state.favoriteFolderNames);
   state.calendarVisibility = sanitizeVisibilityChoices(state.calendarVisibility);
   state.customUnifiedFolders = sanitizeCustomFolders(state.customUnifiedFolders);
+  state.birthdayAddressBooks = sanitizeBirthdayAddressBookChoices(state.birthdayAddressBooks);
   state.savedSearches = sanitizeSavedSearches(state.savedSearches);
   if (!isPlainRecord(state.unifiedExcludedSharedAccounts)) {
     state.unifiedExcludedSharedAccounts = {};

@@ -5558,7 +5558,9 @@
       "organizer_identity_desc": "L'indirizzo del calendario usato come organizzatore quando inviti persone agli eventi.",
       "organizer_identity_failed": "Impossibile cambiare l'indirizzo dell'organizzatore",
       "show_birthday_calendar": "Calendario compleanni",
-      "show_birthday_calendar_desc": "Mostra un calendario virtuale con i compleanni dei tuoi contatti"
+      "show_birthday_calendar_desc": "Mostra un calendario virtuale con i compleanni dei tuoi contatti",
+      "birthday_address_books": "Rubriche dei compleanni",
+      "birthday_address_books_desc": "Scegli quali rubriche mostrano i compleanni nel calendario dei compleanni"
     },
     "days": {
       "monday": "Lunedì",

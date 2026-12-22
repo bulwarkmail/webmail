@@ -5555,7 +5555,9 @@
       "organizer_identity_desc": "Adresa kalendára použitá ako organizátor, keď pozývate ľudí na udalosti.",
       "organizer_identity_failed": "Nepodarilo sa zmeniť adresu organizátora",
       "show_birthday_calendar": "Kalendár narodenín",
-      "show_birthday_calendar_desc": "Zobrazovať virtuálny kalendár s narodeninami z vašich kontaktov"
+      "show_birthday_calendar_desc": "Zobrazovať virtuálny kalendár s narodeninami z vašich kontaktov",
+      "birthday_address_books": "Adresáre narodenín",
+      "birthday_address_books_desc": "Vyberte, z ktorých adresárov sa majú zobrazovať narodeniny v kalendári narodenín"
     },
     "days": {
       "monday": "Pondelok",

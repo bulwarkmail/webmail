@@ -5554,7 +5554,9 @@
       "organizer_identity_desc": "Kalendāra adrese, ko izmanto kā organizatoru, uzaicinot cilvēkus uz notikumiem.",
       "organizer_identity_failed": "Neizdevās mainīt organizatora adresi",
       "show_birthday_calendar": "Kontaktu dzimšanas dienu kalendārs",
-      "show_birthday_calendar_desc": "Rādīt virtuālu kalendāru ar kontaktu dzimšanas dienām"
+      "show_birthday_calendar_desc": "Rādīt virtuālu kalendāru ar kontaktu dzimšanas dienām",
+      "birthday_address_books": "Dzimšanas dienu adrešu grāmatas",
+      "birthday_address_books_desc": "Izvēlieties, kuras adrešu grāmatas rāda dzimšanas dienas dzimšanas dienu kalendārā"
     },
     "days": {
       "monday": "Pirmdiena",

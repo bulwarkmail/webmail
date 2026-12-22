@@ -5554,7 +5554,9 @@
       "organizer_identity_desc": "이벤트에 사람들을 초대할 때 주최자로 사용되는 캘린더 주소입니다.",
       "organizer_identity_failed": "주최자 주소를 변경하지 못했습니다",
       "show_birthday_calendar": "연락처 생일 캘린더",
-      "show_birthday_calendar_desc": "연락처에 등록된 생일을 가상 캘린더로 보여줘요"
+      "show_birthday_calendar_desc": "연락처에 등록된 생일을 가상 캘린더로 보여줘요",
+      "birthday_address_books": "생일 주소록",
+      "birthday_address_books_desc": "생일 캘린더에 표시할 주소록을 선택하세요"
     },
     "days": {
       "monday": "월요일",

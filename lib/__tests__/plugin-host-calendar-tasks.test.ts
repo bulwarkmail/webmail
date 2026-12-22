@@ -312,6 +312,75 @@ describe('api.calendar', () => {
       title: 'New', calendarId: BIRTHDAY_CALENDAR_ID, start: '2026-05-15T10:00', end: '2026-05-15T11:00',
     })).rejects.toThrow(/no calendar with id "__birthday-calendar__"/);
   });
+
+  it('includes birthdays from every address book without a choice, subscribed or not', async () => {
+    useSettingsStore.setState({ showBirthdayCalendar: true });
+    useContactStore.setState({
+      addressBooks: [
+        { id: 'ab-main', name: 'Contacts', isSubscribed: true } as never,
+        { id: 'ab-arch', name: 'Archive', isSubscribed: false } as never,
+      ],
+      contacts: [
+        {
+          id: 'c-main',
+          addressBookIds: { 'ab-main': true },
+          name: { full: 'Alice Main' },
+          anniversaries: { b1: { kind: 'birth', date: '1990-05-15' } },
+        } as never,
+        {
+          id: 'c-arch',
+          addressBookIds: { 'ab-arch': true },
+          name: { full: 'Bob Archive' },
+          anniversaries: { b1: { kind: 'birth', date: '1988-05-16' } },
+        } as never,
+      ],
+    });
+
+    const events = await call(READ_WITH_CONTACTS, 'calendar.getEvents', {
+      from: '2026-05-01', to: '2026-06-01',
+    }) as { id: string; calendarId: string }[];
+    expect(events.filter((e) => e.calendarId === BIRTHDAY_CALENDAR_ID).map((e) => e.id))
+      .toEqual(['birthday-c-main-b1-2026', 'birthday-c-arch-b1-2026']);
+
+    const archiveEvent = await call(READ_WITH_CONTACTS, 'calendar.getEvent', 'birthday-c-arch-b1-2026');
+    expect(archiveEvent).not.toBeNull();
+  });
+
+  it('respects explicit birthdayAddressBooks choices in getEvents and getEvent', async () => {
+    useSettingsStore.setState({
+      showBirthdayCalendar: true,
+      birthdayAddressBooks: { 'acc-1': { 'ab-main': false, 'ab-arch': true } },
+    } as never);
+    useContactStore.setState({
+      addressBooks: [
+        { id: 'ab-main', name: 'Contacts', isSubscribed: true, localAccountId: 'acc-1' } as never,
+        { id: 'ab-arch', name: 'Archive', isSubscribed: false, localAccountId: 'acc-1' } as never,
+      ],
+      contacts: [
+        {
+          id: 'c-main',
+          addressBookIds: { 'ab-main': true },
+          name: { full: 'Alice Main' },
+          anniversaries: { b1: { kind: 'birth', date: '1990-05-15' } },
+        } as never,
+        {
+          id: 'c-arch',
+          addressBookIds: { 'ab-arch': true },
+          name: { full: 'Bob Archive' },
+          anniversaries: { b1: { kind: 'birth', date: '1988-05-16' } },
+        } as never,
+      ],
+    });
+
+    const events = await call(READ_WITH_CONTACTS, 'calendar.getEvents', {
+      from: '2026-05-01', to: '2026-06-01',
+    }) as { id: string; calendarId: string }[];
+    expect(events.filter((e) => e.calendarId === BIRTHDAY_CALENDAR_ID).map((e) => e.id))
+      .toEqual(['birthday-c-arch-b1-2026']);
+
+    const archiveEvent = await call(READ_WITH_CONTACTS, 'calendar.getEvent', 'birthday-c-arch-b1-2026');
+    expect(archiveEvent).toEqual(expect.objectContaining({ id: 'birthday-c-arch-b1-2026' }));
+  });
 });
 
 describe('api.tasks', () => {

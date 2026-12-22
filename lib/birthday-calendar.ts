@@ -1,8 +1,42 @@
-import type { ContactCard, CalendarEvent, Calendar, PartialDate, Timestamp } from '@/lib/jmap/types';
+import type { AddressBook, ContactCard, CalendarEvent, Calendar, PartialDate, Timestamp } from '@/lib/jmap/types';
 import { getContactDisplayName } from '@/stores/contact-store';
+import { isAddressBookIncludedInBirthdays, type BirthdayAddressBookChoices } from '@/lib/birthday-address-books';
 import { eachYearOfInterval, parseISO } from 'date-fns';
 import { BIRTHDAY_CALENDAR_ID, BIRTHDAY_CALENDAR_COLOR } from './birthday-calendar-id';
 export { BIRTHDAY_CALENDAR_ID, BIRTHDAY_CALENDAR_COLOR };
+
+export interface BirthdayEventOptions {
+  addressBooks?: AddressBook[];
+  choices?: BirthdayAddressBookChoices;
+  activeLogin?: string | null;
+}
+
+/**
+ * Keep contacts that belong to at least one included address book.
+ * Contacts with no `addressBookIds` or when `addressBooks` is empty are kept.
+ */
+export function filterBirthdayContacts(
+  contacts: ContactCard[],
+  addressBooks?: AddressBook[],
+  choices?: BirthdayAddressBookChoices,
+  activeLogin?: string | null,
+): ContactCard[] {
+  if (!addressBooks || addressBooks.length === 0) return contacts;
+  const excludedIds = new Set<string>();
+  for (const book of addressBooks) {
+    if (!isAddressBookIncludedInBirthdays(book, choices, activeLogin)) {
+      excludedIds.add(book.id);
+    }
+  }
+  if (excludedIds.size === 0) return contacts;
+  return contacts.filter((contact) => {
+    const activeBookIds = Object.entries(contact.addressBookIds ?? {})
+      .filter(([, member]) => member)
+      .map(([id]) => id);
+    if (activeBookIds.length === 0) return true;
+    return activeBookIds.some((id) => !excludedIds.has(id));
+  });
+}
 
 /**
  * Virtual calendar object for the contact birthday calendar.
@@ -104,6 +138,7 @@ export function generateBirthdayEvents(
   contacts: ContactCard[],
   rangeStart: string,
   rangeEnd: string,
+  options?: BirthdayEventOptions,
 ): CalendarEvent[] {
   const events: CalendarEvent[] = [];
   const start = parseISO(rangeStart);
@@ -113,6 +148,10 @@ export function generateBirthdayEvents(
     return events;
   }
 
+  const eligibleContacts = options?.addressBooks
+    ? filterBirthdayContacts(contacts, options.addressBooks, options.choices, options.activeLogin)
+    : contacts;
+
   const years = eachYearOfInterval({ start, end });
   // Also include the end date's year if not already covered
   const endYear = end.getFullYear();
@@ -120,7 +159,7 @@ export function generateBirthdayEvents(
     years.push(new Date(endYear, 0, 1));
   }
 
-  for (const contact of contacts) {
+  for (const contact of eligibleContacts) {
     if (!contact.anniversaries) continue;
 
     for (const [key, anniversary] of Object.entries(contact.anniversaries)) {
