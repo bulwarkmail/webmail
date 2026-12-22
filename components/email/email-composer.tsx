@@ -3915,7 +3915,7 @@ export function EmailComposer({
     </button>
   );
 
-  // What ends the header row: the window buttons, Close last. With the right
+  // The window buttons, before Discard and Send in the header row. With the right
   // panel open they end its head instead, at the far end of the composer.
   const windowTools = (
     <>
@@ -4617,8 +4617,8 @@ export function EmailComposer({
         <ComposerHeaderPluginActions composerId={pluginComposerId} />
         {rightPanelToggle}
         {offlineLabel}
-        {discardControl}
         {!rightPanelOpen && windowTools}
+        {discardControl}
         {sendControl}
         {!rightPanelOpen && !closeBesideControls && composerCloseButton}
         </div>
