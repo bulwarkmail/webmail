@@ -6502,6 +6502,7 @@
     "paste_count": "{count, plural, one {Kleebi 1 üksus} other {Kleebi # üksust}}",
     "sort_by": "Sorteeri",
     "view_mode": "Paigutus",
+    "show_hidden_files": "Näita peidetud faile",
     "clear_search": "Tühjenda otsing",
     "no_results_for": "Selles kaustas pole midagi, mis vastaks päringule „{query}”",
     "download_count": "{count, plural, one {Laadi alla 1 fail} other {Laadi alla # faili}}",

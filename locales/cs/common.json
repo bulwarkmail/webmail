@@ -6180,6 +6180,7 @@
     "paste_count": "{count, plural, one {Vložit 1 položku} few {Vložit # položky} many {Vložit # položky} other {Vložit # položek}}",
     "sort_by": "Seřadit podle",
     "view_mode": "Zobrazení",
+    "show_hidden_files": "Zobrazovat skryté soubory",
     "clear_search": "Vymazat hledání",
     "no_results_for": "V této složce nic neodpovídá „{query}“",
     "download_count": "{count, plural, one {Stáhnout 1 soubor} few {Stáhnout # soubory} many {Stáhnout # souboru} other {Stáhnout # souborů}}",

@@ -6500,6 +6500,7 @@
     "paste_count": "{count, plural, one {1 зүйл наах} other {# зүйл наах}}",
     "sort_by": "Эрэмбэлэх",
     "view_mode": "Харагдац",
+    "show_hidden_files": "Нуугдсан файлуудыг харуулах",
     "clear_search": "Хайлтыг арилгах",
     "no_results_for": "Энэ хавтсанд \"{query}\"-д тохирох зүйл алга",
     "download_count": "{count, plural, one {1 файл татах} other {# файл татах}}",

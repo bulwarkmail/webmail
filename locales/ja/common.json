@@ -6180,6 +6180,7 @@
     "paste_count": "{count, plural, other {#件のアイテムを貼り付け}}",
     "sort_by": "並べ替え",
     "view_mode": "レイアウト",
+    "show_hidden_files": "隠しファイルを表示",
     "clear_search": "検索をクリア",
     "no_results_for": "このフォルダーには「{query}」に一致するアイテムがありません",
     "download_count": "{count, plural, other {#件のファイルをダウンロード}}",

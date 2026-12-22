@@ -6500,6 +6500,7 @@
     "paste_count": "{count, plural, zero {لصق 0 عنصر} one {لصق عنصر واحد} two {لصق عنصرين} few {لصق # عناصر} many {لصق # عنصرًا} other {لصق # عنصر}}",
     "sort_by": "ترتيب حسب",
     "view_mode": "طريقة العرض",
+    "show_hidden_files": "إظهار الملفات المخفية",
     "clear_search": "مسح البحث",
     "no_results_for": "لا شيء في هذا المجلد يطابق \"{query}\"",
     "download_count": "{count, plural, zero {تنزيل 0 ملف} one {تنزيل ملف واحد} two {تنزيل ملفين} few {تنزيل # ملفات} many {تنزيل # ملفًا} other {تنزيل # ملف}}",

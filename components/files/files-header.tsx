@@ -246,7 +246,7 @@ export function FilesHeader({
               <button
                 type="button"
                 onClick={onNavigateAccountRoot}
-                className="px-1.5 py-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted truncate max-w-48"
+                className="px-1.5 py-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted truncate max-w-[12rem]"
               >
                 {accountLabel}
               </button>

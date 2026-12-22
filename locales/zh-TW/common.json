@@ -6504,6 +6504,7 @@
     "paste_count": "{count, plural, other {貼上 # 個項目}}",
     "sort_by": "排序方式",
     "view_mode": "版面配置",
+    "show_hidden_files": "顯示隱藏檔案",
     "clear_search": "清除搜尋",
     "no_results_for": "此資料夾中沒有符合「{query}」的項目",
     "download_count": "{count, plural, other {下載 # 個檔案}}",

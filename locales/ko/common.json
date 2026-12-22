@@ -6178,6 +6178,7 @@
     "paste_count": "{count, plural, other {#개 항목 붙여넣기}}",
     "sort_by": "정렬 기준",
     "view_mode": "레이아웃",
+    "show_hidden_files": "숨긴 파일 표시",
     "clear_search": "검색 지우기",
     "no_results_for": "이 폴더에 \"{query}\"와(과) 일치하는 항목이 없어요",
     "download_count": "{count, plural, other {#개 파일 다운로드}}",

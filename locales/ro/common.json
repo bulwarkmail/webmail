@@ -6505,6 +6505,7 @@
     "paste_count": "{count, plural, one {Lipește 1 element} few {Lipește # elemente} other {Lipește # de elemente}}",
     "sort_by": "Sortează după",
     "view_mode": "Aspect",
+    "show_hidden_files": "Afișează fișierele ascunse",
     "clear_search": "Golește căutarea",
     "no_results_for": "Nimic din acest folder nu corespunde cu „{query}”",
     "download_count": "{count, plural, one {Descarcă 1 fișier} few {Descarcă # fișiere} other {Descarcă # de fișiere}}",

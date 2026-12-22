@@ -6509,6 +6509,7 @@
     "paste_count": "{count, plural, one {Prilepi 1 element} two {Prilepi # elementa} few {Prilepi # elemente} other {Prilepi # elementov}}",
     "sort_by": "Razvrsti po",
     "view_mode": "Postavitev",
+    "show_hidden_files": "Pokaži skrite datoteke",
     "clear_search": "Počisti iskanje",
     "no_results_for": "Nič v tej mapi ne ustreza »{query}«",
     "download_count": "{count, plural, one {Prenesi 1 datoteko} two {Prenesi # datoteki} few {Prenesi # datoteke} other {Prenesi # datotek}}",

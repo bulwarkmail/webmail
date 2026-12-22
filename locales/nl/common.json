@@ -6180,6 +6180,7 @@
     "paste_count": "{count, plural, one {1 item plakken} other {# items plakken}}",
     "sort_by": "Sorteren op",
     "view_mode": "Indeling",
+    "show_hidden_files": "Verborgen bestanden tonen",
     "clear_search": "Zoekopdracht wissen",
     "no_results_for": "Niets in deze map komt overeen met \"{query}\"",
     "download_count": "{count, plural, one {1 bestand downloaden} other {# bestanden downloaden}}",

@@ -6184,6 +6184,7 @@
     "paste_count": "{count, plural, one {Coller 1 élément} other {Coller # éléments}}",
     "sort_by": "Trier par",
     "view_mode": "Affichage",
+    "show_hidden_files": "Afficher les fichiers cachés",
     "clear_search": "Effacer la recherche",
     "no_results_for": "Aucun élément de ce dossier ne correspond à \"{query}\"",
     "download_count": "{count, plural, one {Télécharger 1 fichier} other {Télécharger # fichiers}}",

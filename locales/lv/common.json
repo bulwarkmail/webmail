@@ -6179,6 +6179,7 @@
     "paste_count": "{count, plural, zero {Ielīmēt # elementus} one {Ielīmēt # elementu} other {Ielīmēt # elementus}}",
     "sort_by": "Kārtot pēc",
     "view_mode": "Izkārtojums",
+    "show_hidden_files": "Rādīt slēptos failus",
     "clear_search": "Notīrīt meklēšanu",
     "no_results_for": "Šajā mapē nekas neatbilst «{query}»",
     "download_count": "{count, plural, zero {Lejupielādēt # failus} one {Lejupielādēt # failu} other {Lejupielādēt # failus}}",

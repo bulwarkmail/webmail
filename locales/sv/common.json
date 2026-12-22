@@ -6510,6 +6510,7 @@
     "paste_count": "{count, plural, one {Klistra in 1 objekt} other {Klistra in # objekt}}",
     "sort_by": "Sortera efter",
     "view_mode": "Layout",
+    "show_hidden_files": "Visa dolda filer",
     "clear_search": "Rensa sökningen",
     "no_results_for": "Inget i den här mappen matchar ”{query}”",
     "download_count": "{count, plural, one {Ladda ner 1 fil} other {Ladda ner # filer}}",

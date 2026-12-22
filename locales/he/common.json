@@ -6034,6 +6034,7 @@
     "paste_count": "{count, plural, one {הדבק פריט אחד} two {הדבק שני פריטים} other {הדבק # פריטים}}",
     "sort_by": "מיין לפי",
     "view_mode": "פריסה",
+    "show_hidden_files": "הצג קבצים מוסתרים",
     "clear_search": "נקה חיפוש",
     "no_results_for": "אין בתיקייה זו פריטים שתואמים ל-\"{query}\"",
     "download_count": "{count, plural, one {הורד קובץ אחד} two {הורד שני קבצים} other {הורד # קבצים}}",

@@ -6179,6 +6179,7 @@
     "paste_count": "{count, plural, other {粘贴 # 个项目}}",
     "sort_by": "排序方式",
     "view_mode": "布局",
+    "show_hidden_files": "显示隐藏文件",
     "clear_search": "清除搜索",
     "no_results_for": "此文件夹中没有与“{query}”匹配的内容",
     "download_count": "{count, plural, other {下载 # 个文件}}",

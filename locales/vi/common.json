@@ -6507,6 +6507,7 @@
     "paste_count": "{count, plural, one {Dán 1 mục} other {Dán # mục}}",
     "sort_by": "Sắp xếp theo",
     "view_mode": "Bố cục",
+    "show_hidden_files": "Hiển thị các tệp ẩn",
     "clear_search": "Xóa tìm kiếm",
     "no_results_for": "Không có gì trong thư mục này khớp với \"{query}\"",
     "download_count": "{count, plural, one {Tải xuống 1 tệp} other {Tải # tệp xuống}}",

@@ -6507,6 +6507,7 @@
     "paste_count": "Επικόλληση {count, plural, one {1 στοιχείου} other {# στοιχείων}}",
     "sort_by": "Ταξινόμηση κατά",
     "view_mode": "Διάταξη",
+    "show_hidden_files": "Εμφάνιση κρυφών αρχείων",
     "clear_search": "Εκκαθάριση αναζήτησης",
     "no_results_for": "Τίποτα σε αυτόν τον φάκελο δεν ταιριάζει με το \"{query}\"",
     "download_count": "Λήψη {count, plural, one {1 αρχείου} other {# αρχείων}}",

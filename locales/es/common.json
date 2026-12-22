@@ -6186,6 +6186,7 @@
     "paste_count": "{count, plural, one {Pegar 1 elemento} other {Pegar # elementos}}",
     "sort_by": "Ordenar por",
     "view_mode": "Vista",
+    "show_hidden_files": "Mostrar archivos ocultos",
     "clear_search": "Borrar búsqueda",
     "no_results_for": "Nada en esta carpeta coincide con \"{query}\"",
     "download_count": "{count, plural, one {Descargar 1 archivo} other {Descargar # archivos}}",
