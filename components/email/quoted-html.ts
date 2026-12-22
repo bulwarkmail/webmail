@@ -67,7 +67,7 @@ const QUOTE_ISLAND_CONTAINMENT_STYLE = "position:relative;overflow:hidden;contai
 const QUOTE_DARK_ATTR = "data-quote-dark";
 const QUOTE_DARK_CSS =
   `[${QUOTE_DARK_ATTR}]{color:#1a1a1a;color-scheme:light;filter:invert(1) hue-rotate(180deg);}` +
-  `[${QUOTE_DARK_ATTR}] :is(img,video,picture,canvas,svg){filter:invert(1) hue-rotate(180deg);}`;
+  `[${QUOTE_DARK_ATTR}] :is(img,video,canvas,svg){filter:invert(1) hue-rotate(180deg);}`;
 
 /** In a dark theme, unless the composer is a light page or the browser picks every colour. */
 function quoteShowsDark(host: HTMLElement): boolean {

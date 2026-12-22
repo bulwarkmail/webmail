@@ -46,6 +46,8 @@ describe('the quoted original in a dark theme', () => {
     const { page, css } = quotePage();
     expect(page.hasAttribute('data-quote-dark')).toBe(true);
     expect(css).toContain('[data-quote-dark]{color:#1a1a1a;color-scheme:light;filter:invert(1) hue-rotate(180deg);}');
+    // A <picture> around an <img> would turn its image back a second time.
+    expect(css).not.toMatch(/data-quote-dark\] [^{]*picture/);
   });
 
   it('is left as it is in a light theme', () => {
