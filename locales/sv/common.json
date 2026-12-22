@@ -9157,6 +9157,8 @@
       "trusted_servers": "Betrodda e-postservrar",
       "trusted_servers_description": "Värdnamn, avgränsade med kommatecken, vars avsändarkontroller (rubriken {header}) Bulwark får visa utöver din Stalwarts egna: en annan JMAP-server, Gmail eller en IMAP-server bakom legacy-proxy ({host}) eller en filtrerande gateway framför Stalwart. Vart och ett måste exakt matcha namnet som servern skriver i början av rubriken.",
       "trusted_servers_note": "Resultaten från en listad server räknas bara när de är de senaste i meddelandet och ingen server utanför listan har hanterat meddelandet efter dem, så att en avsändare inte kan skriva in dem själv. E-post från en importerad fil får aldrig något resultat. För en gateway får Stalwart inte lägga till egna resultat till det som gatewayen vidarebefordrar, annars hamnar de först: i Stalwarts inställningar under SMTP DATA Stage, under Add Headers, sätter du {header} till false för gatewayens adresser (<code>{field}</code>) och låter det vara på för alla andra, eller låter bara gatewayen nå port 25.",
+      "spam_headers": "Visa skräppostpoängen från Stalwart",
+      "spam_headers_description": "Visar skräppostpoängen och AI-bedömningen i meddelandets detaljer, lästa från de rubriker som din Stalwart lägger till i varje meddelande. Den som har ett konto på samma server kan förfalska de här rubrikerna.",
       "log_format": "Format",
       "log_level": "Nivå",
       "enabled": "Aktiverad",

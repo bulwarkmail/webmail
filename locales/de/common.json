@@ -9153,6 +9153,8 @@
       "trusted_servers": "Vertrauenswürdige Mailserver",
       "trusted_servers_description": "Hostnamen, durch Kommas getrennt, deren Absenderprüfungen (der Header {header}) Bulwark neben denen Ihres Stalwart anzeigen darf: ein anderer JMAP-Server, Gmail oder ein IMAP-Server hinter legacy-proxy ({host}) oder ein filterndes Gateway vor Stalwart. Jeder muss genau dem Namen entsprechen, den der Server an den Anfang dieses Headers schreibt.",
       "trusted_servers_note": "Die Ergebnisse eines aufgeführten Servers zählen nur, wenn sie die neuesten in der Nachricht sind und kein Server außerhalb der Liste die Nachricht danach bearbeitet hat, damit ein Absender sie nicht selbst hineinschreiben kann. Mails aus einer importierten Datei bekommen nie ein Ergebnis. Bei einem Gateway darf Stalwart dem, was das Gateway weiterleitet, keine eigenen Ergebnisse hinzufügen, sonst stehen diese vorn: Setzen Sie in den Stalwart-Einstellungen unter SMTP DATA Stage bei Add Headers {header} für die Adressen des Gateways (<code>{field}</code>) auf false, und lassen Sie es für alle anderen an oder lassen Sie nur das Gateway Port 25 erreichen.",
+      "spam_headers": "Spam-Bewertung von Stalwart anzeigen",
+      "spam_headers_description": "Zeigt in den Nachrichtendetails die Spam-Bewertung und das KI-Ergebnis aus den Headern, die Ihr Stalwart jeder Nachricht hinzufügt. Wer ein Konto auf demselben Server hat, kann diese Header fälschen.",
       "log_format": "Format",
       "log_level": "Stufe",
       "enabled": "Aktiviert",

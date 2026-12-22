@@ -581,6 +581,9 @@ export const CONFIG_ENV_MAP: Record<string, { envVar?: string; fileEnvVar?: stri
   // JMAP servers, mailboxes behind legacy-proxy, a filtering gateway. Exact
   // match, no wildcards. Empty = only the receiving Stalwart's (#1740).
   trustedAuthservIds: { envVar: 'TRUSTED_AUTHSERV_IDS', type: 'string', defaultValue: '' },
+  // Show the spam score and AI verdict from the headers Stalwart writes below
+  // its own Received line. Off: a user of the same server can forge them (#2260).
+  stalwartSpamHeaders: { envVar: 'STALWART_SPAM_HEADERS', type: 'boolean', defaultValue: false },
   // WOPI document editing (#425). `wopiClientUrl` is the editor's base URL
   // (Collabora Online / OnlyOffice / EuroOffice, ...); discovery is fetched
   // from `<url>/hosting/discovery` unless the URL already carries a path.

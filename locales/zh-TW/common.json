@@ -9151,6 +9151,8 @@
       "trusted_servers": "信任的郵件伺服器",
       "trusted_servers_description": "以逗號分隔的主機名稱。除了您的 Stalwart 本身的結果外，Bulwark 還可以顯示這些伺服器的寄件者檢查結果（{header} 標頭）：另一台 JMAP 伺服器、legacy-proxy 後方的 Gmail 或 IMAP 伺服器（{host}），或 Stalwart 前方的過濾閘道。每個名稱都必須與伺服器在該標頭開頭寫入的名稱完全相符。",
       "trusted_servers_note": "清單中伺服器的結果只有在它們是郵件中最新的結果，且之後沒有清單外的伺服器處理過該郵件時才有效，因此寄件者無法自行寫入這些結果。來自匯入檔案的郵件永遠不會得到判定。使用閘道時，Stalwart 不得在閘道轉送的郵件中加入自己的結果，否則這些結果會排在前面：在 Stalwart 的 SMTP DATA Stage 設定中，於 Add Headers 下將閘道位址（<code>{field}</code>）的 {header} 設為 false，並對其他所有位址保持開啟，或者只允許閘道連線至 25 連接埠。",
+      "spam_headers": "顯示 Stalwart 的垃圾郵件評分",
+      "spam_headers_description": "在郵件詳細資料中顯示垃圾郵件評分和 AI 判定，資料來自您的 Stalwart 加入每封郵件的標頭。在同一伺服器上擁有帳戶的人可以偽造這些標頭。",
       "log_format": "格式",
       "log_level": "層級",
       "enabled": "已啟用",

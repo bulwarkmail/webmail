@@ -9151,6 +9151,8 @@
       "trusted_servers": "Dôveryhodné poštové servery",
       "trusted_servers_description": "Názvy hostiteľov oddelené čiarkami, ktorých kontroly odosielateľa (hlavička {header}) môže Bulwark zobraziť popri kontrolách vášho Stalwartu: iný server JMAP, Gmail alebo server IMAP za legacy-proxy ({host}) alebo filtračná brána pred Stalwartom. Každý musí presne zodpovedať názvu, ktorý server zapisuje na začiatok tejto hlavičky.",
       "trusted_servers_note": "Výsledky servera zo zoznamu sa počítajú len vtedy, keď sú v správe najnovšie a žiadny server mimo zoznamu správu po nich nespracoval, aby ich odosielateľ nemohol vpísať sám. Pošta z importovaného súboru nikdy nedostane verdikt. Pri bráne nesmie Stalwart pridávať vlastné výsledky k tomu, čo brána odovzdáva, inak budú na začiatku: v nastaveniach Stalwartu v SMTP DATA Stage pod Add Headers nastavte {header} na false pre adresy brány (<code>{field}</code>) a pre všetkých ostatných ho ponechajte zapnuté, alebo k portu 25 pustite len bránu.",
+      "spam_headers": "Zobrazovať spamové skóre Stalwartu",
+      "spam_headers_description": "Zobrazí v podrobnostiach správy spamové skóre a výsledok AI z hlavičiek, ktoré váš Stalwart pridáva ku každej správe. Kto má účet na tom istom serveri, môže tieto hlavičky sfalšovať.",
       "log_format": "Formát",
       "log_level": "Úroveň",
       "enabled": "Zapnuté",

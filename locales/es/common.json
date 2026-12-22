@@ -9158,6 +9158,8 @@
       "trusted_servers": "Servidores de correo de confianza",
       "trusted_servers_description": "Nombres de host, separados por comas, cuyas comprobaciones de remitente (el encabezado {header}) puede mostrar Bulwark además de las de tu Stalwart: otro servidor JMAP, Gmail o un servidor IMAP detrás de legacy-proxy ({host}), o una pasarela de filtrado delante de Stalwart. Cada uno debe coincidir exactamente con el nombre que el servidor escribe al principio de ese encabezado.",
       "trusted_servers_note": "Los resultados de un servidor de la lista solo cuentan cuando son los más recientes del mensaje y ningún servidor fuera de la lista ha procesado el mensaje después, para que un remitente no pueda escribirlos él mismo. El correo de un archivo importado nunca obtiene un veredicto. En el caso de una pasarela, Stalwart no debe añadir sus propios resultados a lo que la pasarela reenvía, o esos irán primero: en los ajustes SMTP DATA Stage de Stalwart, en Add Headers, pon {header} en false para las direcciones de la pasarela (<code>{field}</code>), y déjalo activado para todos los demás o deja que solo la pasarela llegue al puerto 25.",
+      "spam_headers": "Mostrar la puntuación de spam de Stalwart",
+      "spam_headers_description": "Muestra en los detalles del mensaje la puntuación de spam y el resultado de la IA, leídos de los encabezados que tu Stalwart añade a cada mensaje. Quien tenga una cuenta en el mismo servidor puede falsificar estos encabezados.",
       "log_format": "Formato",
       "log_level": "Nivel",
       "enabled": "Habilitado",

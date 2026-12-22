@@ -9151,6 +9151,8 @@
       "trusted_servers": "Uzticamie pasta serveri",
       "trusted_servers_description": "Ar komatiem atdalīti resursdatoru nosaukumi, kuru sūtītāja pārbaudes (galvene {header}) Bulwark drīkst rādīt līdzās jūsu Stalwart pārbaudēm: cits JMAP serveris, Gmail vai IMAP serveris aiz legacy-proxy ({host}), vai filtrējoša vārteja pirms Stalwart. Katram nosaukumam precīzi jāsakrīt ar nosaukumu, ko serveris raksta šīs galvenes sākumā.",
       "trusted_servers_note": "Saraksta servera rezultāti tiek ņemti vērā tikai tad, ja tie ziņojumā ir jaunākie un pēc tiem ziņojumu nav apstrādājis neviens serveris ārpus saraksta, lai sūtītājs tos nevarētu ierakstīt pats. Pasts no importēta faila nekad nesaņem vērtējumu. Vārtejas gadījumā Stalwart nedrīkst pievienot savus rezultātus tam, ko vārteja pārsūta, citādi tie būs pirmie: Stalwart iestatījumos SMTP DATA Stage sadaļā Add Headers iestatiet {header} uz false vārtejas adresēm (<code>{field}</code>) un atstājiet ieslēgtu visiem pārējiem vai ļaujiet piekļūt portam 25 tikai vārtejai.",
+      "spam_headers": "Rādīt Stalwart surogātpasta vērtējumu",
+      "spam_headers_description": "Ziņojuma detaļās rāda surogātpasta vērtējumu un MI rezultātu no galvenēm, ko jūsu Stalwart pievieno katram ziņojumam. Persona, kurai ir konts tajā pašā serverī, var šīs galvenes viltot.",
       "log_format": "Formāts",
       "log_level": "Līmenis",
       "enabled": "Ieslēgts",

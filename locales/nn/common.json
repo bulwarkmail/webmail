@@ -9150,6 +9150,8 @@
       "trusted_servers": "Klarerte e-posttenarar",
       "trusted_servers_description": "Vertsnamn, skilde med komma, der Bulwark kan vise avsendarkontrollane (hovudet {header}) i tillegg til dei frå din eigen Stalwart: ein annan JMAP-tenar, Gmail eller ein IMAP-tenar bak legacy-proxy ({host}), eller ein filtrerande gateway framfor Stalwart. Kvart namn må samsvare nøyaktig med namnet tenaren skriv i starten av dette hovudet.",
       "trusted_servers_note": "Resultata frå ein oppført tenar tel berre når dei er dei nyaste i meldinga og ingen tenar utanfor lista har handsama meldinga etter dei, slik at ein avsendar ikkje kan skrive dei inn sjølv. E-post frå ei importert fil får aldri noko resultat. For ein gateway må ikkje Stalwart leggje til eigne resultat i det gatewayen vidaresender, elles kjem dei først: I innstillingane til Stalwart under SMTP DATA Stage, under Add Headers, set du {header} til false for adressene til gatewayen (<code>{field}</code>), og lèt det stå på for alle andre, eller lèt berre gatewayen nå port 25.",
+      "spam_headers": "Vis søppelpostpoenga frå Stalwart",
+      "spam_headers_description": "Viser søppelpostpoenga og KI-vurderinga i meldingsdetaljane, henta frå hovuda din Stalwart legg til i kvar melding. Ein person med konto på same tenaren kan forfalske desse hovuda.",
       "log_format": "Format",
       "log_level": "Nivå",
       "enabled": "Slått på",

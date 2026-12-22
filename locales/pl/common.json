@@ -9152,6 +9152,8 @@
       "trusted_servers": "Zaufane serwery poczty",
       "trusted_servers_description": "Nazwy hostów oddzielone przecinkami, których weryfikacje nadawcy (nagłówek {header}) Bulwark może pokazywać obok weryfikacji Twojego serwera Stalwart: inny serwer JMAP, Gmail lub serwer IMAP za legacy-proxy ({host}) albo bramka filtrująca przed Stalwart. Każda nazwa musi dokładnie odpowiadać nazwie, którą serwer zapisuje na początku tego nagłówka.",
       "trusted_servers_note": "Wyniki serwera z listy liczą się tylko wtedy, gdy są w wiadomości najnowsze i żaden serwer spoza listy nie obsługiwał wiadomości po nich, aby nadawca nie mógł ich sam wpisać. Poczta z importowanego pliku nigdy nie dostaje werdyktu. W przypadku bramki Stalwart nie może dodawać własnych wyników do tego, co przekazuje bramka, bo wtedy to one byłyby na początku: w ustawieniach Stalwart w SMTP DATA Stage, w sekcji Add Headers, ustaw {header} na false dla adresów bramki (<code>{field}</code>) i pozostaw włączone dla wszystkich pozostałych albo pozwól łączyć się z portem 25 tylko bramce.",
+      "spam_headers": "Pokazuj ocenę spamu ze Stalwart",
+      "spam_headers_description": "Pokazuje w szczegółach wiadomości ocenę spamu i wynik AI z nagłówków, które Twój serwer Stalwart dodaje do każdej wiadomości. Osoba z kontem na tym samym serwerze może sfałszować te nagłówki.",
       "log_format": "Format",
       "log_level": "Poziom",
       "enabled": "Włączone",

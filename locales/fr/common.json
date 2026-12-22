@@ -9156,6 +9156,8 @@
       "trusted_servers": "Serveurs de messagerie de confiance",
       "trusted_servers_description": "Noms d'hôte, séparés par des virgules, dont Bulwark peut afficher les vérifications d'expéditeur (l'en-tête {header}) en plus de celles de votre Stalwart : un autre serveur JMAP, Gmail ou un serveur IMAP derrière legacy-proxy ({host}), ou une passerelle de filtrage devant Stalwart. Chacun doit correspondre exactement au nom que le serveur écrit au début de cet en-tête.",
       "trusted_servers_note": "Les résultats d'un serveur de la liste ne comptent que s'ils sont les plus récents du message et qu'aucun serveur hors de la liste n'a traité le message après eux, pour qu'un expéditeur ne puisse pas les écrire lui-même. Le courrier issu d'un fichier importé n'obtient jamais de verdict. Pour une passerelle, Stalwart ne doit pas ajouter ses propres résultats à ce que la passerelle relaie, sinon ceux-ci passent en premier : dans les paramètres SMTP DATA Stage de Stalwart, sous Add Headers, mettez {header} à false pour les adresses de la passerelle (<code>{field}</code>), et laissez-le activé pour tous les autres ou ne laissez que la passerelle joindre le port 25.",
+      "spam_headers": "Afficher le score de spam de Stalwart",
+      "spam_headers_description": "Affiche dans les détails du message le score de spam et le résultat de l'IA, lus dans les en-têtes que votre Stalwart ajoute à chaque message. Une personne ayant un compte sur le même serveur peut falsifier ces en-têtes.",
       "log_format": "Format",
       "log_level": "Niveau",
       "enabled": "Activé",

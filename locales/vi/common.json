@@ -9154,6 +9154,8 @@
       "trusted_servers": "Máy chủ thư đáng tin cậy",
       "trusted_servers_description": "Tên máy chủ, phân tách bằng dấu phẩy, mà Bulwark có thể hiển thị kết quả kiểm tra người gửi (tiêu đề {header}) của chúng bên cạnh kết quả của chính Stalwart của bạn: một máy chủ JMAP khác, Gmail hoặc một máy chủ IMAP phía sau legacy-proxy ({host}), hoặc một cổng lọc thư đặt trước Stalwart. Mỗi tên phải khớp chính xác với tên mà máy chủ ghi ở đầu tiêu đề đó.",
       "trusted_servers_note": "Kết quả của một máy chủ trong danh sách chỉ được tính khi đó là kết quả mới nhất trong thư và không có máy chủ nào ngoài danh sách xử lý thư sau đó, để người gửi không thể tự ghi vào. Thư từ tệp được nhập không bao giờ có đánh giá. Với cổng lọc thư, Stalwart không được thêm kết quả của chính nó vào những gì cổng lọc chuyển tiếp, nếu không các kết quả đó sẽ đứng trước: trong cài đặt SMTP DATA Stage của Stalwart, mục Add Headers, đặt {header} thành false cho các địa chỉ của cổng lọc (<code>{field}</code>), và giữ bật cho mọi người khác hoặc chỉ cho phép cổng lọc truy cập cổng 25.",
+      "spam_headers": "Hiển thị điểm thư rác của Stalwart",
+      "spam_headers_description": "Hiển thị điểm thư rác và kết quả AI trong chi tiết thư, đọc từ các tiêu đề mà Stalwart của bạn thêm vào mỗi thư. Người có tài khoản trên cùng máy chủ có thể giả mạo các tiêu đề này.",
       "log_format": "Định dạng",
       "log_level": "Mức",
       "enabled": "Đã bật",

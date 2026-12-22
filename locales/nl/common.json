@@ -9152,6 +9152,8 @@
       "trusted_servers": "Vertrouwde mailservers",
       "trusted_servers_description": "Hostnamen, gescheiden door komma's, waarvan Bulwark de afzendercontroles (de header {header}) mag tonen naast die van je eigen Stalwart: een andere JMAP-server, Gmail of een IMAP-server achter legacy-proxy ({host}), of een filterende gateway vóór Stalwart. Elke naam moet exact overeenkomen met de naam die de server aan het begin van die header schrijft.",
       "trusted_servers_note": "De resultaten van een server in de lijst tellen alleen als ze de nieuwste in het bericht zijn en geen server buiten de lijst het bericht daarna heeft verwerkt, zodat een afzender ze niet zelf kan invullen. Mail uit een geïmporteerd bestand krijgt nooit een oordeel. Bij een gateway mag Stalwart geen eigen resultaten toevoegen aan wat de gateway doorstuurt, anders komen die eerst: zet in de instellingen SMTP DATA Stage van Stalwart, onder Add Headers, {header} op false voor de adressen van de gateway (<code>{field}</code>) en laat het aan voor alle anderen, of laat alleen de gateway poort 25 bereiken.",
+      "spam_headers": "Spamscore van Stalwart tonen",
+      "spam_headers_description": "Toont in de berichtdetails de spamscore en het AI-oordeel uit de headers die je Stalwart aan elk bericht toevoegt. Iemand met een account op dezelfde server kan deze headers vervalsen.",
       "log_format": "Opmaak",
       "log_level": "Niveau",
       "enabled": "Ingeschakeld",

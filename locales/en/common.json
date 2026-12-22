@@ -9154,6 +9154,8 @@
       "trusted_servers": "Trusted mail servers",
       "trusted_servers_description": "Hostnames, separated by commas, whose sender checks (the {header} header) Bulwark may show besides your Stalwart's own: another JMAP server, Gmail or an IMAP server behind legacy-proxy ({host}), or a filtering gateway in front of Stalwart. Each must match the name the server writes at the start of that header exactly.",
       "trusted_servers_note": "A listed server's results only count when they are the newest in the message and no server outside the list handled the message after them, so a sender can't write them in. Mail from an imported file never gets a verdict. For a gateway, Stalwart must not add its own results to what the gateway relays, or those come first: in Stalwart's SMTP DATA Stage settings, under Add Headers, make {header} false for the gateway's addresses (<code>{field}</code>), and keep it on for everyone else or let only the gateway reach port 25.",
+      "spam_headers": "Show Stalwart's spam score",
+      "spam_headers_description": "Shows the spam score and the AI verdict in the message details, read from the headers your Stalwart adds to each message. Someone with an account on the same server can forge these headers.",
       "log_format": "Format",
       "log_level": "Level",
       "enabled": "Enabled",

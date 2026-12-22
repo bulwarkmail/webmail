@@ -9152,6 +9152,8 @@
       "trusted_servers": "Servere de e-mail de încredere",
       "trusted_servers_description": "Nume de gazdă, separate prin virgule, ale căror verificări ale expeditorului (antetul {header}) Bulwark le poate afișa pe lângă cele ale propriului Stalwart: un alt server JMAP, Gmail sau un server IMAP din spatele legacy-proxy ({host}) ori un gateway de filtrare din fața Stalwart. Fiecare trebuie să corespundă exact numelui pe care serverul îl scrie la începutul acelui antet.",
       "trusted_servers_note": "Rezultatele unui server din listă contează doar când sunt cele mai noi din mesaj și niciun server din afara listei nu a procesat mesajul după ele, astfel încât un expeditor să nu le poată scrie singur. E-mailurile dintr-un fișier importat nu primesc niciodată un verdict. Pentru un gateway, Stalwart nu trebuie să adauge propriile rezultate la ce transmite gateway-ul, altfel acestea ar apărea primele: în setările SMTP DATA Stage din Stalwart, la Add Headers, setați {header} la false pentru adresele gateway-ului (<code>{field}</code>) și lăsați-l activ pentru toți ceilalți sau permiteți doar gateway-ului să ajungă la portul 25.",
+      "spam_headers": "Afișează scorul de spam al Stalwart",
+      "spam_headers_description": "Afișează în detaliile mesajului scorul de spam și rezultatul AI, citite din antetele pe care Stalwart le adaugă fiecărui mesaj. Cineva cu un cont pe același server poate falsifica aceste antete.",
       "log_format": "Format",
       "log_level": "Nivel",
       "enabled": "Activat",

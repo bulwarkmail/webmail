@@ -123,6 +123,7 @@ export function applyLiteConfig(raw: unknown, defaults?: { jmapServerUrl?: strin
     noThirdPartyTraffic: parseNoThirdPartyValue(input.noThirdPartyTraffic),
     // A list or a comma-separated string, as TRUSTED_AUTHSERV_IDS takes it.
     trustedAuthservIds: parseTrustedAuthservIds(input.trustedAuthservIds),
+    stalwartSpamHeaders: bool(input.stalwartSpamHeaders, false),
     oauthRevokeOnSignOut: bool(input.oauthRevokeOnSignOut, true),
     ...LITE_FORCED_FLAGS,
   };

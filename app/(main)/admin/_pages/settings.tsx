@@ -128,6 +128,7 @@ export function SettingsPage() {
           <ConfigNote>
             {t.rich('trusted_servers_note', { header: 'Authentication-Results', field: 'remote_ip', code })}
           </ConfigNote>
+          <ConfigToggleItem label={t('spam_headers')} description={t('spam_headers_description')} configKey="stalwartSpamHeaders" value={currentValue('stalwartSpamHeaders') as boolean} source={config.stalwartSpamHeaders?.source} onChange={handleChange} onRevert={handleRevert} />
         </SettingsSection>
 
         <SettingsSection id="logging" title={nav.section('settings', 'logging')}>

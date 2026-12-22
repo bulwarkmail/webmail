@@ -9152,6 +9152,8 @@
       "trusted_servers": "Servidors de correu de confiança",
       "trusted_servers_description": "Noms d'amfitrió, separats per comes, les comprovacions de remitent dels quals (la capçalera {header}) Bulwark pot mostrar a més de les del vostre Stalwart: un altre servidor JMAP, Gmail o un servidor IMAP darrere de legacy-proxy ({host}), o una passarel·la de filtratge davant de Stalwart. Cadascun ha de coincidir exactament amb el nom que el servidor escriu al principi d'aquesta capçalera.",
       "trusted_servers_note": "Els resultats d'un servidor de la llista només compten quan són els més recents del missatge i cap servidor de fora de la llista no ha tractat el missatge després, perquè un remitent no els pugui escriure ell mateix. El correu d'un fitxer importat no rep mai cap veredicte. Amb una passarel·la, Stalwart no ha d'afegir els seus propis resultats al que reenvia la passarel·la; si no, aquests quedarien primer: a la configuració SMTP DATA Stage de Stalwart, a Add Headers, poseu {header} a false per a les adreces de la passarel·la (<code>{field}</code>) i deixeu-ho activat per a tots els altres, o permeteu que només la passarel·la arribi al port 25.",
+      "spam_headers": "Mostra la puntuació de correu brossa de Stalwart",
+      "spam_headers_description": "Mostra als detalls del missatge la puntuació de correu brossa i el resultat de la IA, llegits de les capçaleres que el vostre Stalwart afegeix a cada missatge. Qui tingui un compte al mateix servidor pot falsificar aquestes capçaleres.",
       "log_format": "Format",
       "log_level": "Nivell",
       "enabled": "Activat",

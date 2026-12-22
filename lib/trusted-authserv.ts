@@ -59,3 +59,18 @@ export function setTrustedAuthservIds(value: unknown): void {
 export function trustedAuthservIds(): readonly string[] {
   return trusted;
 }
+
+let spamBlockTrusted = false;
+
+/**
+ * Whether the spam headers Stalwart writes below its own Received line count
+ * (STALWART_SPAM_HEADERS). Off unless the admin turns it on: a user of the
+ * same server can forge them (lib/email-headers.ts inStalwartSpamBlock, #2260).
+ */
+export function setStalwartSpamHeaders(value: unknown): void {
+  spamBlockTrusted = value === true;
+}
+
+export function stalwartSpamHeaders(): boolean {
+  return spamBlockTrusted;
+}

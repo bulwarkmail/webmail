@@ -9154,6 +9154,8 @@
       "trusted_servers": "Server di posta attendibili",
       "trusted_servers_description": "Nomi host, separati da virgole, di cui Bulwark può mostrare i controlli sul mittente (l'intestazione {header}) oltre a quelli del tuo Stalwart: un altro server JMAP, Gmail o un server IMAP dietro legacy-proxy ({host}), oppure un gateway di filtraggio davanti a Stalwart. Ognuno deve corrispondere esattamente al nome che il server scrive all'inizio di quell'intestazione.",
       "trusted_servers_note": "I risultati di un server dell'elenco contano solo se sono i più recenti del messaggio e nessun server esterno all'elenco ha gestito il messaggio dopo di essi, così un mittente non può scriverli da sé. La posta da un file importato non riceve mai un verdetto. Per un gateway, Stalwart non deve aggiungere i propri risultati a ciò che il gateway inoltra, altrimenti questi vengono prima: nelle impostazioni SMTP DATA Stage di Stalwart, in Add Headers, imposta {header} su false per gli indirizzi del gateway (<code>{field}</code>) e lascialo attivo per tutti gli altri, oppure lascia raggiungere la porta 25 solo al gateway.",
+      "spam_headers": "Mostra il punteggio spam di Stalwart",
+      "spam_headers_description": "Mostra nei dettagli del messaggio il punteggio spam e il risultato dell'IA, letti dalle intestazioni che il tuo Stalwart aggiunge a ogni messaggio. Chi ha un account sullo stesso server può falsificare queste intestazioni.",
       "log_format": "Formato",
       "log_level": "Livello",
       "enabled": "Abilitato",

@@ -9153,6 +9153,8 @@
       "trusted_servers": "Güvenilir posta sunucuları",
       "trusted_servers_description": "Bulwark’ın, Stalwart’ınızın kendi denetimlerinin yanı sıra gönderen denetimlerini ({header} başlığı) gösterebileceği, virgülle ayrılmış ana bilgisayar adları: başka bir JMAP sunucusu, Gmail veya legacy-proxy ({host}) arkasındaki bir IMAP sunucusu ya da Stalwart’ın önündeki filtreleyen bir ağ geçidi. Her biri, sunucunun bu başlığın başına yazdığı adla tam olarak eşleşmelidir.",
       "trusted_servers_note": "Listelenen bir sunucunun sonuçları yalnızca iletideki en yeni sonuçlarsa ve listede olmayan hiçbir sunucu iletiyi onlardan sonra işlemediyse sayılır; böylece gönderen bunları kendisi yazamaz. İçe aktarılan bir dosyadan gelen postalar için hiçbir zaman karar verilmez. Ağ geçidi kullanılıyorsa Stalwart, ağ geçidinin aktardıklarına kendi sonuçlarını eklememelidir, aksi takdirde bunlar önce gelir: Stalwart’ın SMTP DATA Stage ayarlarında, Add Headers altında, ağ geçidinin adresleri için (<code>{field}</code>) {header} değerini false yapın ve diğer herkes için açık bırakın ya da 25 numaralı bağlantı noktasına yalnızca ağ geçidinin ulaşmasına izin verin.",
+      "spam_headers": "Stalwart’ın spam puanını göster",
+      "spam_headers_description": "Stalwart’ınızın her iletiye eklediği başlıklardan okunan spam puanını ve yapay zekâ sonucunu ileti ayrıntılarında gösterir. Aynı sunucuda hesabı olan biri bu başlıkları taklit edebilir.",
       "log_format": "Biçim",
       "log_level": "Düzey",
       "enabled": "Etkin",

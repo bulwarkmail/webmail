@@ -96,5 +96,6 @@ export const SERVER_STATE_ALLOWLIST: AllowedState[] = [
   { site: 'lib/third-party-mode.ts#listeners', class: 'per-process', why: 'browser-side state; the server only uses its parse helpers' },
   { site: 'lib/third-party-mode.ts#lastMode', class: 'per-process', why: 'browser-side state, read from localStorage; the server only uses its parse helpers' },
   { site: 'lib/trusted-authserv.ts#trusted', class: 'per-process', why: 'browser-side copy of /api/config; the server only uses its parse helpers' },
+  { site: 'lib/trusted-authserv.ts#spamBlockTrusted', class: 'per-process', why: 'browser-side copy of /api/config; the server never sets or reads it' },
   { site: 'lib/wopi/files.ts#blobUrlCache', class: 'cache', why: 'JMAP blob URL templates per server, 5 min' },
 ];

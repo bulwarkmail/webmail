@@ -1,7 +1,7 @@
 import { AuthenticationResults } from './jmap/types';
 import { parseUnsubscribeMailto, parseUnsubscribeUrls } from './validation';
 import { toAsciiDomain } from './idn';
-import { trustedAuthservIds } from './trusted-authserv';
+import { stalwartSpamHeaders, trustedAuthservIds } from './trusted-authserv';
 
 type SpfResult = 'pass' | 'fail' | 'softfail' | 'neutral' | 'none' | 'temperror' | 'permerror';
 type SpfEntry = NonNullable<NonNullable<AuthenticationResults['spf']>['all']>[number];
@@ -411,13 +411,14 @@ function inStalwartSpamBlock(headers: readonly { name: string; value: string }[]
  * message's topmost Received line, and that Received line must be the
  * receiving server's own receipt from outside (Stalwart or a server in
  * TRUSTED_AUTHSERV_IDS, not an authenticated submission), or in the block
- * Stalwart writes right below that line (inStalwartSpamBlock, #2260). Takes
- * the headers in message order.
+ * Stalwart writes right below that line, when the admin lets that block count
+ * (inStalwartSpamBlock, #2260). Takes the headers in message order.
  */
 export function spamHeaderOnReceipt(
   headers: readonly { name: string; value: string }[],
   headerName: string,
   trusted: readonly string[] = trustedAuthservIds(),
+  blockCounts: boolean = stalwartSpamHeaders(),
 ): string | undefined {
   const target = headerName.toLowerCase();
   const index = headers.findIndex((header) => header?.name?.toLowerCase() === target);
@@ -427,7 +428,7 @@ export function spamHeaderOnReceipt(
   if (!receipt) return undefined;
   const written = index < receivedIndex
     ? receivingServerReceipt(receipt, new Set(trusted))
-    : inStalwartSpamBlock(headers, receivedIndex, index);
+    : blockCounts && inStalwartSpamBlock(headers, receivedIndex, index);
   return written ? headers[index].value || undefined : undefined;
 }
 

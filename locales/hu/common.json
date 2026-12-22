@@ -9148,6 +9148,8 @@
       "trusted_servers": "Megbízható levelezőszerverek",
       "trusted_servers_description": "Vesszővel elválasztott gépnevek, amelyek feladó-ellenőrzéseit (a {header} fejlécet) a Bulwark az Ön Stalwartjának saját ellenőrzései mellett megjelenítheti: egy másik JMAP-szerver, a Gmail vagy egy legacy-proxy mögötti IMAP-szerver ({host}), illetve egy szűrő átjáró a Stalwart előtt. Mindegyiknek pontosan egyeznie kell azzal a névvel, amelyet a szerver a fejléc elejére ír.",
       "trusted_servers_note": "Egy felsorolt szerver eredményei csak akkor számítanak, ha ezek a legújabbak az üzenetben, és utánuk listán kívüli szerver nem kezelte az üzenetet, így a feladó nem írhatja bele őket maga. Az importált fájlból származó levelek sosem kapnak minősítést. Átjáró esetén a Stalwart nem fűzheti hozzá a saját eredményeit ahhoz, amit az átjáró továbbít, különben azok kerülnek előre: a Stalwart SMTP DATA Stage beállításainál, az Add Headers alatt állítsa a {header} értékét false-ra az átjáró címeire (<code>{field}</code>), és hagyja bekapcsolva mindenki másnak, vagy csak az átjáró érhesse el a 25-ös portot.",
+      "spam_headers": "A Stalwart spampontszámának megjelenítése",
+      "spam_headers_description": "Az üzenet részleteiben megjeleníti a spampontszámot és az MI eredményét azokból a fejlécekből, amelyeket az Ön Stalwartja minden üzenethez hozzáad. Akinek fiókja van ugyanazon a szerveren, meghamisíthatja ezeket a fejléceket.",
       "log_format": "Formátum",
       "log_level": "Szint",
       "enabled": "Bekapcsolva",

@@ -9149,6 +9149,8 @@
       "trusted_servers": "Betroede mailservere",
       "trusted_servers_description": "Kommaseparerede værtsnavne, hvis afsendertjek (headeren {header}) Bulwark må vise ud over din egen Stalwarts: en anden JMAP-server, Gmail eller en IMAP-server bag legacy-proxy ({host}) eller en filtrerende gateway foran Stalwart. Hvert navn skal svare nøjagtigt til det navn, serveren skriver i starten af headeren.",
       "trusted_servers_note": "Resultaterne fra en server på listen tæller kun, når de er de nyeste i beskeden, og ingen server uden for listen har behandlet beskeden efter dem, så en afsender ikke selv kan skrive dem ind. Mail fra en importeret fil får aldrig en vurdering. Ved en gateway må Stalwart ikke tilføje sine egne resultater til det, gatewayen videresender, ellers kommer de først: I Stalwarts indstillinger for SMTP DATA Stage skal du under Add Headers sætte {header} til false for gatewayens adresser (<code>{field}</code>) og lade den være slået til for alle andre eller kun lade gatewayen nå port 25.",
+      "spam_headers": "Vis Stalwarts spamscore",
+      "spam_headers_description": "Viser spamscoren og AI-vurderingen i meddelelsens detaljer ud fra de headere, som din Stalwart tilføjer til hver meddelelse. En person med en konto på samme server kan forfalske disse headere.",
       "log_format": "Format",
       "log_level": "Niveau",
       "enabled": "Aktiveret",

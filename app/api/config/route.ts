@@ -122,6 +122,7 @@ export async function GET(request: NextRequest) {
       accountManagementLabel: configManager.get<string>('accountManagementLabel', ''),
       // Whose Authentication-Results the sender check acts on (lib/trusted-authserv.ts).
       trustedAuthservIds: parseTrustedAuthservIds(configManager.get<string>('trustedAuthservIds', '')),
+      stalwartSpamHeaders: configManager.get<boolean>('stalwartSpamHeaders', false),
       // Where the browser loads privileged plugin frames from (lib/plugin-sandbox/frame-origin.ts).
       pluginFrameSubdomain: parsePluginFrameLabel(configManager.get<string>('pluginFrameSubdomain', '')),
       // Browser-side switches of lib/outgoing-hosts.ts read this (#903).

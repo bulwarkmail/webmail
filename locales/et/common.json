@@ -9149,6 +9149,8 @@
       "trusted_servers": "Usaldusväärsed meiliserverid",
       "trusted_servers_description": "Komadega eraldatud hostinimed, mille saatjakontrolle (päis {header}) võib Bulwark näidata lisaks sinu Stalwarti omadele: teine JMAP-server, Gmail või IMAP-server legacy-proxy taga ({host}) või filtreeriv lüüs Stalwarti ees. Iga nimi peab täpselt vastama nimele, mille server selle päise algusesse kirjutab.",
       "trusted_servers_note": "Loetletud serveri tulemused loevad ainult siis, kui need on kirjas uusimad ja ükski loendist väljaspool olev server pole kirja pärast neid töödelnud, et saatja ei saaks neid ise sisse kirjutada. Imporditud failist pärit kirjad ei saa kunagi tulemust. Lüüsi puhul ei tohi Stalwart lisada lüüsi edastatavale oma tulemusi, muidu on need eespool: määra Stalwarti seadetes SMTP DATA Stage jaotises Add Headers lüüsi aadresside (<code>{field}</code>) jaoks {header} väärtuseks false ning jäta see kõigile teistele sisse või lase ainult lüüsil jõuda pordini 25.",
+      "spam_headers": "Näita Stalwarti rämpspostiskoori",
+      "spam_headers_description": "Näitab kirja üksikasjades rämpspostiskoori ja tehisaru hinnangut päistest, mille sinu Stalwart igale kirjale lisab. Kellel on samas serveris konto, saab neid päiseid võltsida.",
       "log_format": "Vorming",
       "log_level": "Tase",
       "enabled": "Lubatud",

@@ -9156,6 +9156,8 @@
       "trusted_servers": "Zaupanja vredni poštni strežniki",
       "trusted_servers_description": "Z vejicami ločena imena gostiteljev, katerih preverjanja pošiljatelja (glava {header}) lahko Bulwark prikaže poleg preverjanj vašega Stalwarta: drug strežnik JMAP, Gmail ali strežnik IMAP prek legacy-proxy ({host}) ali filtrirni prehod pred Stalwartom. Vsako se mora natančno ujemati z imenom, ki ga strežnik zapiše na začetek te glave.",
       "trusted_servers_note": "Rezultati strežnika s seznama štejejo le, ko so v sporočilu najnovejši in noben strežnik zunaj seznama sporočila po njih ni obdelal, da jih pošiljatelj ne more vpisati sam. Pošta iz uvožene datoteke nikoli ne dobi razsodbe. Pri prehodu Stalwart ne sme dodajati lastnih rezultatov k temu, kar prehod posreduje, sicer bodo ti na začetku: v nastavitvah Stalwarta v SMTP DATA Stage pod Add Headers nastavite {header} na false za naslove prehoda (<code>{field}</code>) in ga za vse druge pustite vklopljenega ali pa do vrat 25 dovolite dostop samo prehodu.",
+      "spam_headers": "Prikaži oceno neželene pošte strežnika Stalwart",
+      "spam_headers_description": "V podrobnostih sporočila prikaže oceno neželene pošte in rezultat UI iz glav, ki jih vaš Stalwart doda vsakemu sporočilu. Kdor ima račun na istem strežniku, lahko te glave ponaredi.",
       "log_format": "Oblika",
       "log_level": "Raven",
       "enabled": "Vklopljeno",
