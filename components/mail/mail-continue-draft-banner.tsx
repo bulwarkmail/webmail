@@ -16,6 +16,16 @@ export interface ContinueDraftBannerProps {
   tComposeUx: ReturnType<typeof useTranslations<"compose_ux">>;
 }
 
+/**
+ * Whether there is something to continue: a saved draft, or text the server
+ * doesn't have yet. A composer closed untouched leaves neither.
+ */
+export function hasDraftToContinue(draft: ComposerDraftData): boolean {
+  if (draft.draftId || draft.unsaved) return true;
+  if (draft.unedited) return false;
+  return [draft.to, draft.cc, draft.bcc, draft.subject, draft.body].some((field) => !!field?.trim());
+}
+
 /** The banner of a minimised draft over the reading pane: continue it, or delete it. */
 export function renderContinueDraftBanner({
   dockedReply, handleDiscardDraft, pendingDraft, revealComposer, setPendingDraft, t, tComposeUx,
@@ -23,8 +33,10 @@ export function renderContinueDraftBanner({
   return (
     <>
       {/* Pending draft banner */}
-      {pendingDraft && !dockedReply && (
-        <div className="flex items-center bg-primary/10 border-b border-primary/20" data-testid="continue-draft-bar">
+      {pendingDraft && !dockedReply && hasDraftToContinue(pendingDraft) && (
+        // A row of its own at the top of the window, beside the window's
+        // controls in the desktop app: they get room, so the bin stays clear of them.
+        <div className="flex items-center bg-primary/10 border-b border-primary/20" data-testid="continue-draft-bar" data-window-top-row="">
           <button
             onClick={() => {
               revealComposer();

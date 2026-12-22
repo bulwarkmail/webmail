@@ -5,6 +5,7 @@ import type { ComposerDraftData } from "@/components/email/email-composer";
 import type { EmailWriteSource } from "@/stores/email/types";
 import type { ComposePrefill } from "@/lib/plugin-compose-gate";
 import type { QuoteHeader } from "@/lib/plugin-types";
+import { draftWasDeleted, onDraftsDeleted } from "@/lib/compose/deleted-drafts";
 
 export type ComposerMode = 'compose' | 'reply' | 'replyAll' | 'forward';
 
@@ -43,6 +44,17 @@ export function useComposerSession(isMobile: boolean, setActiveView: (view: 'lis
   const [resumedReplySession, setResumedReplySession] = useState<number | null>(null);
   const showComposerRef = useRef(showComposer);
   showComposerRef.current = showComposer;
+  // The "Continue draft" bar's draft deleted another way (the list, a pop-out's
+  // bin, the bin of a composer since replaced): the bar goes. Text the server
+  // never had stays, as a draft to come. An open composer's draft is its own.
+  useEffect(() => onDraftsDeleted((deleted) => {
+    if (showComposerRef.current) return;
+    setPendingDraft((current) => {
+      if (!current || !draftWasDeleted(deleted, current)) return current;
+      if (!current.unsaved) return null;
+      return { ...current, draftId: null, draftAccountId: undefined, draftLocalAccountId: undefined };
+    });
+  }), []);
   // "Always write messages in a new window": the next composer opens here all the same
   // (it came back from its window, or opens to save before a sign-out), and the session
   // of the one that does.
