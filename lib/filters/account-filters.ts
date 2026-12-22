@@ -103,8 +103,10 @@ export function supportsInclude(capabilities: SieveCapabilities | null): boolean
 /**
  * The vacation script the filters script includes when it is written: the
  * active one it takes over from; else the one it includes now, so a save of
- * the rules leaves the auto-reply as it is; else the server's own (see
- * findServerVacationScript).
+ * the rules leaves the auto-reply as it is, unless the server has its own
+ * under another name (Stalwart's move to 1.x renames "vacation" to
+ * "managed", and an include of the old name finds nothing); else the
+ * server's own (see findServerVacationScript).
  */
 export function vacationScriptToInclude(
   scripts: readonly SieveScript[],
@@ -112,8 +114,12 @@ export function vacationScriptToInclude(
 ): string {
   const active = scripts.find(s => s.isActive && isServerVacationScript(s.name));
   if (active) return active.name;
-  if (parsed?.includeVacation) return parsed.vacationScriptName ?? VACATION_SCRIPT_NAME;
-  return findServerVacationScript(scripts)?.name ?? VACATION_SCRIPT_NAME;
+  const server = findServerVacationScript(scripts);
+  if (parsed?.includeVacation) {
+    const named = parsed.vacationScriptName ?? VACATION_SCRIPT_NAME;
+    if (!server || scripts.some(s => s.name === named)) return named;
+  }
+  return server?.name ?? VACATION_SCRIPT_NAME;
 }
 
 /**
