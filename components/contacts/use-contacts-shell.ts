@@ -15,6 +15,7 @@ import { useEmailStore } from "@/stores/email-store";
 import { useContactStore } from "@/stores/contact-store";
 import { useState, useEffect, useRef, useCallback } from "react";
 import type { ContactCategory } from "@/components/contacts/contacts-sidebar";
+import type { ContactCreatePrefill } from "@/components/contacts/contact-form";
 import type { ContactCard, AddressBook } from "@/lib/jmap/types";
 import { isAppShortcutBlocked } from "@/lib/keyboard";
 import { directoryKey } from "@/components/contacts/directory-browser";
@@ -124,7 +125,7 @@ export function useContactsShell({ linkSegments: routeSegments }: ContactsAppPro
   const [creatingAddressBook, setCreatingAddressBook] = useState(false);
   const [sharingAddressBookId, setSharingAddressBookId] = useState<string | null>(null);
   const [defaultBookIdForCreate, setDefaultBookIdForCreate] = useState<string | undefined>(undefined);
-  const [createPrefill, setCreatePrefill] = useState<{ email?: string; name?: string } | undefined>(undefined);
+  const [createPrefill, setCreatePrefill] = useState<ContactCreatePrefill | undefined>(undefined);
   const [returnToEmail, setReturnToEmail] = useState(false);
   const [renamingKeyword, setRenamingKeyword] = useState<string | null>(null);
   // "Move to…": the contacts waiting for an address book to be picked.

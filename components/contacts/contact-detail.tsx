@@ -33,6 +33,8 @@ interface ContactDetailProps {
   onAddToGroup?: () => void;
   /** "Merge with…" in the ⋮. */
   onMergeWith?: () => void;
+  /** "Copy to new contact" in the ⋮. */
+  onCopyToNew?: () => void;
   /** Move to another address book; undefined where there is none to move to. */
   onMoveTo?: () => void;
   /** Compose an email to this contact in the app (no OS mailto handoff). */
@@ -91,7 +93,7 @@ function getCompletedYears(dateInput: AnniversaryDate): number | null {
 }
 
 
-export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMergeWith, onMoveTo, onCompose, onPrint, onOpenContact, onOpenGroup, onRemoveRelated, isMobile, className, readOnly = false }: ContactDetailProps) {
+export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMergeWith, onCopyToNew, onMoveTo, onCompose, onPrint, onOpenContact, onOpenGroup, onRemoveRelated, isMobile, className, readOnly = false }: ContactDetailProps) {
   // Related contacts are stored by uid and shown by name (#1578).
   const loadedContacts = useContactStore((s) => s.contacts);
   // Until the list is in, a uid no loaded card has may still be a contact.
@@ -239,6 +241,7 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
                 onDelete={onDelete}
                 onAddToGroup={onAddToGroup}
                 onMergeWith={onMergeWith}
+                onCopyToNew={onCopyToNew}
                 onMoveTo={onMoveTo}
               />
             )}

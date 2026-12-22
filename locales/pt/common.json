@@ -5119,6 +5119,7 @@
       "delete": "Excluir",
       "call": "Ligar",
       "duplicate": "Duplicar",
+      "copy_to_new": "Copiar para novo contato",
       "print": "Imprimir"
     },
     "filters": {

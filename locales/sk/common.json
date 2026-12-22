@@ -5117,6 +5117,7 @@
       "delete": "Zmazať",
       "call": "Zavolať",
       "duplicate": "Duplikovať",
+      "copy_to_new": "Kopírovať do nového kontaktu",
       "print": "Vytlačiť"
     },
     "filters": {

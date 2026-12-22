@@ -26,7 +26,7 @@ import type { ContactsShell } from "./use-contacts-shell";
 
 type ContactsRightPanelProps =
   Pick<ContactsCategories, "canMoveContacts" | "handleMoveContacts" | "handleSelectCategory" | "isContactReadOnly"> &
-  Pick<ContactsContactActions, "duplicateGroups" | "handleAddContactToGroup" | "handleCancel" | "handleDelete" | "handleEdit" | "handleMergeCards" | "handleRemoveRelated" | "handleSaveEdit" | "handleSaveNew" | "handleSelectContact"> &
+  Pick<ContactsContactActions, "duplicateGroups" | "handleAddContactToGroup" | "handleCancel" | "handleCopyToNew" | "handleDelete" | "handleEdit" | "handleMergeCards" | "handleRemoveRelated" | "handleSaveEdit" | "handleSaveNew" | "handleSelectContact"> &
   Pick<ContactsData, "allKeywords" | "allOrganizations" | "groups" | "individuals" | "selectedContact" | "selectedGroup" | "selectedGroupMembers"> &
   Pick<ContactsEditorGuard, "guard" | "setEditorDirty"> &
   Pick<ContactsGroupActions, "handleAddDirectoryEntryToContacts" | "handleBulkAddToGroupConfirm" | "handleComposeContact" | "handleComposeDirectory" | "handleComposeGroupFromSidebar" | "handleCreateGroupFromSelection" | "handleDeleteGroup" | "handleEditGroup" | "handleRemoveGroupMember" | "handleSaveGroup"> &
@@ -76,6 +76,7 @@ export function ContactsRightPanel({
   handleEdit,
   handleEditGroup,
   handleMergeCards,
+  handleCopyToNew,
   handleMoveContacts,
   handleRemoveGroupMember,
   handleRemoveRelated,
@@ -149,7 +150,8 @@ export function ContactsRightPanel({
   }
   switch (view) {
     case "create":
-      return <ContactForm addressBooks={addressBooks} allKeywords={allKeywords} allOrganizations={allOrganizations} defaultAddressBookId={defaultBookIdForCreate} prefill={createPrefill} onSave={handleSaveNew} onCancel={guard(handleCancel)} onDirtyChange={setEditorDirty} />;
+      // A new copy while the form is open starts it again from that card.
+      return <ContactForm key={createPrefill?.copyOf?.id} addressBooks={addressBooks} allKeywords={allKeywords} allOrganizations={allOrganizations} defaultAddressBookId={defaultBookIdForCreate} prefill={createPrefill} onSave={handleSaveNew} onCancel={guard(handleCancel)} onDirtyChange={setEditorDirty} />;
 
     case "edit":
       if (!selectedContact) return null;
@@ -293,6 +295,7 @@ export function ContactsRightPanel({
               ? () => setMergePickFor(selectedContact)
               : undefined
           }
+          onCopyToNew={selectedContact ? guard(() => handleCopyToNew(selectedContact)) : undefined}
           onMoveTo={selectedContact && canMoveContacts ? () => handleMoveContacts([selectedContact.id]) : undefined}
           onPrint={selectedContact && !printOff ? () => { void printContact(selectedContact); } : undefined}
           onOpenContact={handleSelectContact}

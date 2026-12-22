@@ -5116,6 +5116,7 @@
       "delete": "Verwijderen",
       "call": "Bellen",
       "duplicate": "Dupliceren",
+      "copy_to_new": "Kopiëren naar nieuw contact",
       "print": "Afdrukken"
     },
     "filters": {

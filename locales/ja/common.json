@@ -5116,6 +5116,7 @@
       "delete": "削除",
       "call": "電話する",
       "duplicate": "複製",
+      "copy_to_new": "新しい連絡先にコピー",
       "print": "印刷"
     },
     "filters": {

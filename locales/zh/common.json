@@ -5115,6 +5115,7 @@
       "delete": "删除",
       "call": "拨打电话",
       "duplicate": "复制",
+      "copy_to_new": "复制为新联系人",
       "print": "打印"
     },
     "filters": {

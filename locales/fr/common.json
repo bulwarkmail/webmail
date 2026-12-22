@@ -5120,6 +5120,7 @@
       "delete": "Supprimer",
       "call": "Appeler",
       "duplicate": "Dupliquer",
+      "copy_to_new": "Copier dans un nouveau contact",
       "print": "Imprimer"
     },
     "filters": {

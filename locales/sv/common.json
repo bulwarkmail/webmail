@@ -5123,6 +5123,7 @@
       "delete": "Ta bort",
       "call": "Ring",
       "duplicate": "Duplicera",
+      "copy_to_new": "Kopiera till ny kontakt",
       "print": "Skriv ut"
     },
     "filters": {

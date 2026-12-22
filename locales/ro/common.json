@@ -5118,6 +5118,7 @@
       "delete": "Șterge",
       "call": "Apel",
       "duplicate": "Duplicare",
+      "copy_to_new": "Copiază într-un contact nou",
       "print": "Imprimare"
     },
     "filters": {
