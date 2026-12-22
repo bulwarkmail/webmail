@@ -10,8 +10,8 @@
  * Plain module state, no React: it runs before the app has hydrated.
  */
 
-/** How long a navigation runs before the bar shows. */
-export const SHOW_DELAY_MS = 150;
+/** How long a navigation runs before the bar shows, as long as the mail list waits with its skeleton. */
+export const SHOW_DELAY_MS = 300;
 /** When the bar goes away anyway: a navigation that fails or lands on the same page never finishes. */
 export const GIVE_UP_MS = 10_000;
 
@@ -26,16 +26,26 @@ function setShown(next: boolean): void {
   for (const listener of listeners) listener();
 }
 
+/** The pathname of the page on screen; null until the first one has drawn. */
+let drawnPath: string | null = null;
+
 /**
- * Whether `href` opens the page the window is on. Search and hash changes
- * are updates within the page, and the pathname the bar waits for would not
- * change. `href` comes without the deployment's base path when the router
- * pushes and with it on Back and Forward.
+ * Whether `href` opens the page on screen. Search and hash changes are
+ * updates within the page, and the pathname the bar waits for would not
+ * change. The address bar can't tell: on Back and Forward it already has the
+ * new address. `href` comes without the deployment's base path when the
+ * router pushes and with it on Back and Forward.
  */
 function isCurrentPage(href: string): boolean {
   const target = new URL(href, window.location.href).pathname;
-  const current = window.location.pathname;
+  const current = drawnPath ?? window.location.pathname;
   return target === current || `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}${target}` === current;
+}
+
+/** The page at the current address has drawn: the navigation to it is over. */
+export function pageDrawn(): void {
+  drawnPath = window.location.pathname;
+  finishNavigationProgress();
 }
 
 export function startNavigationProgress(href: string): void {

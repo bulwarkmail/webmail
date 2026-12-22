@@ -4,8 +4,8 @@ import { useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
-  finishNavigationProgress,
   isNavigationProgressShown,
+  pageDrawn,
   subscribeNavigationProgress,
 } from "@/lib/navigation-progress";
 
@@ -21,7 +21,7 @@ export function NavigationProgress() {
   const t = useTranslations("common");
 
   useEffect(() => {
-    finishNavigationProgress();
+    pageDrawn();
   }, [pathname]);
 
   if (!shown) return null;

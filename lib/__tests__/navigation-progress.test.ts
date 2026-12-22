@@ -4,6 +4,7 @@ import {
   SHOW_DELAY_MS,
   finishNavigationProgress,
   isNavigationProgressShown,
+  pageDrawn,
   startNavigationProgress,
   subscribeNavigationProgress,
 } from '../navigation-progress';
@@ -13,6 +14,7 @@ describe('navigation progress', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     window.history.replaceState(null, '', '/en/mail');
+    pageDrawn();
   });
 
   afterEach(() => {
@@ -42,7 +44,8 @@ describe('navigation progress', () => {
     expect(isNavigationProgressShown()).toBe(false);
   });
 
-  it('accepts the full URL that Back and Forward pass', () => {
+  it('shows for Back and Forward, whose address is in the address bar before the page has drawn', () => {
+    window.history.replaceState(null, '', '/en/calendar');
     startNavigationProgress(`${window.location.origin}/en/calendar`);
     vi.advanceTimersByTime(SHOW_DELAY_MS);
     expect(isNavigationProgressShown()).toBe(true);
