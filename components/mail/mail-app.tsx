@@ -28,7 +28,7 @@ import { nextSendTime, scheduledShownTotal, withoutHeldSend } from "@/lib/held-s
 import { resumeHeldAnswers } from "@/lib/outgoing/held-answers";
 
 import { MobileHeader } from "@/components/layout/mobile-header";
-import { ThreadGroup, Email, Mailbox, UNIFIED_MAILBOX_IDS, UNIFIED_ROLE_BY_ID, CROSS_VIEW_BY_ID } from "@/lib/jmap/types";
+import { ThreadGroup, Email, Mailbox, UNIFIED_MAILBOX_IDS, UNIFIED_ROLE_BY_ID, crossViewForId, customViewName, isCustomView } from "@/lib/jmap/types";
 import { useAccountStore } from "@/stores/account-store";
 import { useShallow } from "zustand/react/shallow";
 import { usePolicyStore } from "@/stores/policy-store";
@@ -1732,7 +1732,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
           return t(`sidebar.mailboxes.${unified === 'junk' ? 'spam' : unified}`);
         }
         if (unified) return t(`sidebar.unified_${unified}`);
-        const cross = CROSS_VIEW_BY_ID[selectedMailbox];
+        const cross = crossViewForId(selectedMailbox);
+        if (cross && isCustomView(cross)) return customViewName(cross);
         if (cross) return t(cross === 'all' ? 'sidebar.unified_all_mail' : `sidebar.unified_all_${cross}`);
         return t('sidebar.mailboxes.inbox');
       })();

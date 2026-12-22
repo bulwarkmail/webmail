@@ -298,7 +298,13 @@ function SidebarImpl({
   // needs the admin gate + user toggle (`crossAccountActive`, which already
   // implies 2+ connected accounts), otherwise a merged group inbox or one of
   // the cross views must exist. A bare "2+ accounts" left an empty header. (#843)
-  const anyCrossViewEnabled = showCrossUnread || showCrossStarred || showCrossAll;
+  const unifiedDefinitions = useSettingsStore(s => s.customUnifiedFolders);
+  const allowCustom = usePolicyStore(s => s.isFeatureEnabled('crossAllViewEnabled'));
+  const customNames = enableUnifiedMailbox && allowCustom
+    ? [...new Set(accounts.filter(a => a.isConnected && (crossAccountActive || a.id === activeAccountId))
+        .flatMap(a => unifiedDefinitions?.[a.id]?.map(f => f.name) ?? []))].sort()
+    : [];
+  const anyCrossViewEnabled = showCrossUnread || showCrossStarred || showCrossAll || customNames.length > 0;
   const showUnified =
     (multiAccountMode || enableUnifiedMailbox) &&
     (crossAccountActive || (includeGroupInUnified && hasGroupInboxes) || anyCrossViewEnabled);
@@ -968,6 +974,7 @@ function SidebarImpl({
             onUnifiedContextMenu={handleUnifiedMailboxContextMenu}
             showCrossUnread={showCrossUnread}
             showCrossStarred={showCrossStarred}
+            customNames={customNames}
             showCrossAll={showCrossAll}
             crossUnreadCount={crossUnreadCount}
           />
@@ -995,6 +1002,7 @@ function SidebarImpl({
             onUnifiedContextMenu={handleUnifiedMailboxContextMenu}
             showCrossUnread={showCrossUnread}
             showCrossStarred={showCrossStarred}
+            customNames={customNames}
             showCrossAll={showCrossAll}
             crossUnreadCount={crossUnreadCount}
           />

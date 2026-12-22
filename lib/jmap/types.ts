@@ -631,9 +631,31 @@ export const CROSS_UNREAD = '__cross_unread__';
 export const CROSS_STARRED = '__cross_starred__';
 export const CROSS_ALL = '__cross_all__';
 
-export type CrossView = 'unread' | 'starred' | 'all';
+type StandardCrossView = 'unread' | 'starred' | 'all';
+export type CustomView = `__custom_unified__${string}`;
+export type CrossView = StandardCrossView | CustomView;
 
-export const CROSS_VIEW_IDS: Record<CrossView, string> = {
+export function customViewId(name: string): CustomView {
+  return `__custom_unified__${name}`;
+}
+
+export function isCustomView(id: string): id is CustomView {
+  return id.startsWith('__custom_unified__') && id.length > '__custom_unified__'.length;
+}
+
+export function customViewName(view: CustomView): string {
+  return view.slice('__custom_unified__'.length);
+}
+
+export function crossViewId(view: CrossView): string {
+  return isCustomView(view) ? view : CROSS_VIEW_IDS[view];
+}
+
+export function crossViewForId(id: string): CrossView | undefined {
+  return isCustomView(id) ? id : Object.hasOwn(CROSS_VIEW_BY_ID, id) ? CROSS_VIEW_BY_ID[id] : undefined;
+}
+
+export const CROSS_VIEW_IDS: Record<StandardCrossView, string> = {
   unread: CROSS_UNREAD,
   starred: CROSS_STARRED,
   all: CROSS_ALL,
@@ -644,7 +666,7 @@ export const CROSS_VIEW_BY_ID: Record<string, CrossView> = Object.fromEntries(
 ) as Record<string, CrossView>;
 
 export function isCrossViewId(id: string): boolean {
-  return id in CROSS_VIEW_BY_ID;
+  return crossViewForId(id) !== undefined;
 }
 
 /**

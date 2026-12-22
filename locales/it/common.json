@@ -2064,6 +2064,16 @@
         "label": "Tutti gli account: Speciali",
         "description": "Mostra una voce nella sezione Tutti gli account che elenca la posta speciale di tutti gli account, in tutte le cartelle tranne posta indesiderata, inviata, archivio, cestino e bozze."
       },
+      "custom_folders": {
+        "title": "Cartelle unificate personalizzate",
+        "hint": "Seleziona le cartelle di questo account. Per unirle ad altre, usa lo stesso nome negli altri account e attiva la vista tra account. Le email restano dove sono.",
+        "name": "Nome della vista",
+        "add": "Nuova vista",
+        "duplicate": "Nome già in uso",
+        "save": "Salva",
+        "cancel": "Annulla",
+        "remove": "Rimuovi da questo account"
+      },
       "cross_all": {
         "label": "Tutti gli account: Tutta la posta",
         "description": "Mostra una voce nella sezione Tutti gli account che elenca tutta la posta di tutti gli account, in tutte le cartelle tranne posta indesiderata, inviata, archivio, cestino e bozze."

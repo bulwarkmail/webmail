@@ -4,7 +4,7 @@ import type React from "react";
 import { useTranslations } from "next-intl";
 import { Folder, Mail, Stack2, Star } from "@/components/icons";
 import { standardRoleIcon } from "@/components/icons/mailbox-role-icon";
-import { UNIFIED_MAILBOX_IDS, CROSS_VIEW_IDS } from "@/lib/jmap/types";
+import { customViewId, UNIFIED_MAILBOX_IDS, CROSS_VIEW_IDS } from "@/lib/jmap/types";
 import type { UnifiedMailboxRole } from "@/lib/jmap/types";
 import { unifiedRoleMailboxIds, type UnifiedAccountClient, type UnifiedMailboxCounts } from "@/lib/unified-mailbox";
 import { commonFolderCountMode, type FolderCountMode } from "@/lib/folder-counts";
@@ -26,7 +26,7 @@ const ALL_ACCOUNTS_ORDER: UnifiedMailboxRole[] = ['inbox', 'drafts', 'sent', 'ar
 export function SidebarUnifiedSection({
   testId, plain = false, label, expanded, onToggle, isCollapsed, first, progress, counts, selectedMailbox, selectedKeyword, colorful,
   folderCountModes, unifiedScope, onMailboxSelect, onUnifiedContextMenu, showCrossUnread, showCrossStarred,
-  showCrossAll, crossUnreadCount,
+  customNames = [], showCrossAll, crossUnreadCount,
 }: {
   /** The wrapper's data-testid. */
   testId?: string;
@@ -50,6 +50,7 @@ export function SidebarUnifiedSection({
   onUnifiedContextMenu: (e: React.MouseEvent, count: UnifiedMailboxCounts) => void;
   showCrossUnread: boolean;
   showCrossStarred: boolean;
+  customNames?: string[];
   showCrossAll: boolean;
   crossUnreadCount: number | undefined;
 }) {
@@ -104,6 +105,7 @@ export function SidebarUnifiedSection({
           {[
             { show: showCrossUnread, id: CROSS_VIEW_IDS.unread, Icon: Mail, label: t('unified_all_unread'), unread: crossUnreadCount },
             { show: showCrossStarred, id: CROSS_VIEW_IDS.starred, Icon: Star, label: t('unified_all_starred'), unread: undefined as number | undefined },
+            ...customNames.map(name => ({ show: true, id: customViewId(name), Icon: Folder, label: name, unread: undefined })),
             { show: showCrossAll, id: CROSS_VIEW_IDS.all, Icon: Stack2, label: t('unified_all_mail'), unread: crossUnreadCount },
           ].map(({ show, id, Icon, label: rowLabel, unread }) => {
             if (!show) return null;
