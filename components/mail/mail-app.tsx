@@ -2061,8 +2061,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
           <section
             ref={listPaneRef}
             aria-labelledby={listHeadingId}
-            // Collapsed to no width under the reading pane: Tab must not walk
-            // through its toolbar and rows, which nobody can see.
+            // Invisible under the reading pane: Tab must not walk through its
+            // toolbar and rows, which nobody can see.
             inert={shouldCollapseListPane}
             className={cn(
               "relative flex flex-col bg-background min-w-0",
@@ -2082,8 +2082,11 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
               isHorizontalMailLayout && (shouldHideHorizontalViewerPane ? "desk:flex-1" : "desk:flex-shrink-0"),
               isHorizontalMailLayout && !shouldHideHorizontalViewerPane && "desk:shadow-[0_8px_12px_-6px_rgba(0,0,0,0.18)] dark:desk:shadow-[0_8px_14px_-6px_rgba(0,0,0,0.55)]",
               !isHorizontalMailLayout && "desk:shadow-sm",
-              !isResizing && "transition-all duration-200 ease-out",
-              shouldCollapseListPane && "desk:w-0 desk:opacity-0 desk:overflow-hidden desk:border-e-0",
+              !isResizing && !isFocusedMailLayout && "transition-all duration-200 ease-out",
+              // The focused layout shows the list or the message. Behind the
+              // message the list keeps its size: squeezed to no width it lost
+              // its scroll position and measured every row anew (#2259).
+              shouldCollapseListPane && "desk:absolute desk:inset-0 desk:invisible desk:border-e-0",
               fullscreenReading && "hidden"
             )}
             style={
