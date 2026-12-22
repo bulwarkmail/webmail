@@ -7565,6 +7565,22 @@
         "title": "Videresende din post",
         "body": "Videresende beskeder fra din konto med vedhæftninger uden at åbne editoren. Du bliver spurgt før første videresendelse til hver adresse."
       },
+      "media_microphone": {
+        "title": "Brug din mikrofon",
+        "body": "Lytte og optage via din mikrofon i sine egne paneler, for eksempel til opkald eller diktering. Din browser spørger også."
+      },
+      "media_camera": {
+        "title": "Brug dit kamera",
+        "body": "Se og optage via dit kamera i sine egne paneler, for eksempel til videoopkald. Din browser spørger også."
+      },
+      "media_screen": {
+        "title": "Del din skærm",
+        "body": "Se og optage en skærm, et vindue eller en fane, du vælger. Din browser spørger hver gang, hvad der skal deles."
+      },
+      "ui_fullscreen": {
+        "title": "Fyld hele skærmen",
+        "body": "Vise sine egne paneler i fuld skærm, for eksempel en video. Tryk på Escape for at gå tilbage."
+      },
       "ui_notices": {
         "title": "Vise meddelelser",
         "body": "Vise sit eget lille panel nederst på skærmen, hvor appens beskeder vises, for eksempel ved et indgående opkald. Det blokerer ikke siden, du kan skrive videre og lukke det. Hver meddelelse nævner plugin'et."
@@ -9061,6 +9077,8 @@
   },
   "plugin_page": {
     "open": "Åbn {name}",
+    "allowed_heading": "Det har du tilladt",
+    "allowed_hint": "Din administrator kan ikke beslutte dette for dig. En ændring genstarter plugin’et.",
     "details": "Detaljer",
     "version": "Version",
     "made_by": "Fra {author}",

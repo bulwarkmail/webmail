@@ -7572,6 +7572,22 @@
         "title": "Transférer vos e-mails",
         "body": "Transférer des messages de votre compte avec leurs pièces jointes, sans ouvrir l'éditeur. Vous êtes consulté avant le premier transfert vers chaque adresse."
       },
+      "media_microphone": {
+        "title": "Utiliser votre microphone",
+        "body": "Écouter et enregistrer avec votre microphone dans ses propres panneaux, par exemple pour des appels ou la dictée. Votre navigateur pose aussi la question."
+      },
+      "media_camera": {
+        "title": "Utiliser votre caméra",
+        "body": "Voir et enregistrer avec votre caméra dans ses propres panneaux, par exemple pour des appels vidéo. Votre navigateur pose aussi la question."
+      },
+      "media_screen": {
+        "title": "Partager votre écran",
+        "body": "Voir et enregistrer un écran, une fenêtre ou un onglet que vous choisissez. Votre navigateur demande à chaque fois quoi partager."
+      },
+      "ui_fullscreen": {
+        "title": "Occuper tout l’écran",
+        "body": "Afficher ses propres panneaux en plein écran, par exemple une vidéo. Appuyez sur Échap pour revenir."
+      },
       "ui_notices": {
         "title": "Afficher des avis",
         "body": "Afficher un petit panneau en bas de l'écran, là où apparaissent les messages de l'application, par exemple pour un appel entrant. Il ne bloque pas la page, vous pouvez continuer à taper et le fermer. Chacun indique le nom du plugin."
@@ -9068,6 +9084,8 @@
   },
   "plugin_page": {
     "open": "Ouvrir {name}",
+    "allowed_heading": "Ce que vous avez autorisé",
+    "allowed_hint": "Votre administrateur ne peut pas en décider pour vous. Une modification redémarre le plugin.",
     "details": "Détails",
     "version": "Version",
     "made_by": "Par {author}",

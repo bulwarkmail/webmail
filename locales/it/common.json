@@ -7570,6 +7570,22 @@
         "title": "Inoltrare la tua posta",
         "body": "Inoltrare messaggi dal tuo account con i loro allegati, senza aprire l'editor. Ti viene chiesto prima del primo inoltro a ciascun indirizzo."
       },
+      "media_microphone": {
+        "title": "Usare il microfono",
+        "body": "Ascoltare e registrare con il microfono nei propri riquadri, ad esempio per chiamate o dettatura. Lo chiede anche il browser."
+      },
+      "media_camera": {
+        "title": "Usare la fotocamera",
+        "body": "Vedere e registrare con la fotocamera nei propri riquadri, ad esempio per videochiamate. Lo chiede anche il browser."
+      },
+      "media_screen": {
+        "title": "Condividere lo schermo",
+        "body": "Vedere e registrare uno schermo, una finestra o una scheda scelti da te. Il browser chiede ogni volta che cosa condividere."
+      },
+      "ui_fullscreen": {
+        "title": "Occupare tutto lo schermo",
+        "body": "Mostrare i propri riquadri a schermo intero, ad esempio un video. Premi Esc per tornare indietro."
+      },
       "ui_notices": {
         "title": "Mostrare avvisi",
         "body": "Mostrare un piccolo pannello proprio in basso sullo schermo, dove compaiono i messaggi dell'app, ad esempio per una chiamata in arrivo. Non blocca la pagina, puoi continuare a scrivere e chiuderlo. Ognuno indica il nome del plugin."
@@ -9066,6 +9082,8 @@
   },
   "plugin_page": {
     "open": "Apri {name}",
+    "allowed_heading": "Che cosa hai consentito",
+    "allowed_hint": "Il tuo amministratore non può deciderlo al posto tuo. Una modifica riavvia il plugin.",
     "details": "Dettagli",
     "version": "Versione",
     "made_by": "Di {author}",

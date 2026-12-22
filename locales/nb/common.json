@@ -7565,6 +7565,22 @@
         "title": "Videresende e-posten din",
         "body": "Videresende meldinger fra kontoen din med vedlegg, uten å åpne redigeringsvinduet. Du blir spurt før første videresending til hver adresse."
       },
+      "media_microphone": {
+        "title": "Bruk mikrofonen din",
+        "body": "Lytte og ta opp gjennom mikrofonen din i egne paneler, for eksempel til samtaler eller diktering. Nettleseren spør også."
+      },
+      "media_camera": {
+        "title": "Bruk kameraet ditt",
+        "body": "Se og ta opp gjennom kameraet ditt i egne paneler, for eksempel til videosamtaler. Nettleseren spør også."
+      },
+      "media_screen": {
+        "title": "Del skjermen din",
+        "body": "Se og ta opp en skjerm, et vindu eller en fane du velger. Nettleseren spør hver gang hva som skal deles."
+      },
+      "ui_fullscreen": {
+        "title": "Fyll hele skjermen",
+        "body": "Vise egne paneler i fullskjerm, for eksempel en video. Trykk på Escape for å gå tilbake."
+      },
       "ui_notices": {
         "title": "Vise egne varselpaneler",
         "body": "Vise et eget lite panel nederst på skjermen, der appens meldinger vises, for eksempel ved en innkommende samtale. Det blokkerer ikke siden, du kan skrive videre og lukke det. Hvert varsel navngir programtillegget."
@@ -9061,6 +9077,8 @@
   },
   "plugin_page": {
     "open": "Åpne {name}",
+    "allowed_heading": "Dette har du tillatt",
+    "allowed_hint": "Administratoren kan ikke bestemme dette for deg. En endring starter utvidelsen på nytt.",
     "details": "Detaljer",
     "version": "Versjon",
     "made_by": "Fra {author}",

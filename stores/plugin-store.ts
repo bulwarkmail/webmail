@@ -20,7 +20,8 @@ import { removeAllPluginHooks } from '@/lib/plugin-hooks';
 import { pluginStartWait } from '@/lib/plugin-sandbox/start-gate';
 import { keepLocales } from '@/lib/plugin-sandbox/plugin-locales';
 import { requestConsent } from '@/lib/plugin-sandbox/consent';
-import { keystoreCouldReach } from '@/lib/plugin-sandbox/host-api-keystore';
+import { askedOfUser } from '@/lib/plugin-sandbox/frame-features';
+import { ALWAYS_ASK_USER, userGrantsKey } from '@/lib/plugin-sandbox/permissions';
 import type { ValidatedPluginManifest } from '@/lib/extension-package';
 import { sha256Hex } from '@/lib/plugin-sandbox/bundle-integrity';
 import { checkManagedShape, downloadManagedBundle, type ShapeCheck, type UncheckedState } from '@/lib/plugin-sandbox/bundle-fetch';
@@ -51,6 +52,8 @@ import { markPluginStart } from '@/lib/plugin-sandbox/perf-marks';
 import { STARTS_AT_ONCE, byNoticesLately, startNeed, startPlugins } from '@/lib/plugin-sandbox/start-order';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { displayName } from '@/lib/plugin-sandbox/plugin-display';
+
+type SetPluginStore = (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void;
 
 let pluginInitializationPromise: Promise<void> | null = null;
 // Plugins being turned on or off because another device did (#1327): not a change made here.
@@ -107,6 +110,12 @@ interface PluginStoreState {
   enablePlugin: (id: string) => Promise<void>;
   disablePlugin: (id: string) => void;
   updatePluginSettings: (id: string, settings: Record<string, unknown>) => void;
+  /**
+   * The user changes what they allowed a plugin of the admin's to use of
+   * their own device (askedOfUser). Allowing asks in the consent dialog; a
+   * running plugin starts again either way, so open frames lose or get it.
+   */
+  setUserPermission: (id: string, permission: Permission, allowed: boolean) => Promise<void>;
 
   // Runtime (called by plugin loader)
   setPluginStatus: (id: string, status: PluginStatus, error?: string) => void;
@@ -437,8 +446,8 @@ export const usePluginStore = create<PluginStoreState>()(
         // Per-user consent gate: prompt for any permission the user has not
         // explicitly approved yet. Managed plugins (admin-pushed) skip this -
         // the admin has already approved them at install time - but for what
-        // an admin can't approve for someone else (askManagedKeystore).
-        await askManagedKeystore(plugin, set);
+        // an admin can't approve for someone else (askManagedPermissions).
+        await askManagedPermissions(plugin, set);
         const implicit = new Set<string>(IMPLICIT_PERMISSIONS);
         const granted = new Set<string>(plugin.grantedPermissions ?? []);
         const missing = (plugin.permissions ?? [])
@@ -509,6 +518,13 @@ export const usePluginStore = create<PluginStoreState>()(
         stampPluginSettings(id, settingsWithoutSecrets(updated.settingsSchema, updated.settings));
         // The subscription at the end of this file passes it on to the
         // running plugin.
+      },
+
+      setUserPermission: async (id: string, permission: Permission, allowed: boolean) => {
+        const plugin = get().plugins.find(p => p.id === id);
+        if (!plugin || !askedOfUser(plugin).includes(permission)) return;
+        if (allowed && !(await requestConsent(plugin.id, displayName(plugin), [permission]))) return;
+        recordAnswer(id, [permission], allowed, set);
       },
 
       setPluginStatus: (id: string, status: PluginStatus, error?: string) => {
@@ -646,14 +662,10 @@ export const usePluginStore = create<PluginStoreState>()(
           }
 
           // After the start, which doesn't wait for anyone to answer. A plugin runs without
-          // the keystore until then, and starts again to see what it was given.
+          // what it asks for until then, and starts again with what it was
+          // given (the subscription at the end of this file).
           for (const plugin of get().plugins.filter(p => p.managed && p.enabled && p.status !== 'error')) {
-            void askManagedKeystore(plugin, set).then((granted) => {
-              const latest = get().plugins.find(p => p.id === plugin.id);
-              if (!granted || !latest?.enabled) return;
-              deactivatePlugin(plugin.id);
-              return loadPlugin(latest);
-            }).catch(() => {});
+            void askManagedPermissions(plugin, set).catch(() => {});
           }
         })();
 
@@ -788,24 +800,28 @@ function forgetPreferencesOf(id: string): void {
 }
 
 /**
- * An admin's install doesn't cover the certificates on this person's computer, so they're
- * asked for that alone, also when an update adds it. Runs with or without it, as with any
- * optional permission. Says whether this added a grant.
+ * An admin's install doesn't cover what is on this person's own device (their certificates,
+ * microphone, camera and screen), so they're asked for that alone, in one question, also when
+ * an update adds something. The plugin runs with or without it, as with any optional permission.
  */
-async function askManagedKeystore(
-  plugin: InstalledPlugin,
-  set: (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void,
-): Promise<boolean> {
-  if (!plugin.managed || !plugin.permissions?.includes('keystore') || !keystoreCouldReach(plugin)) return false;
-  if (plugin.grantedPermissions?.includes('keystore') || plugin.declinedPermissions?.includes('keystore')) return false;
-  const accepted = await requestConsent(plugin.id, displayName(plugin), ['keystore' as Permission]);
-  const field = accepted ? 'grantedPermissions' : 'declinedPermissions';
-  set(state => ({
-    plugins: state.plugins.map(p => (p.id === plugin.id ? { ...p, [field]: [...new Set([...(p[field] ?? []), 'keystore'])] } : p)),
-  }));
-  return accepted;
+async function askManagedPermissions(plugin: InstalledPlugin, set: SetPluginStore): Promise<void> {
+  const answered = new Set([...(plugin.grantedPermissions ?? []), ...(plugin.declinedPermissions ?? [])]);
+  const missing = askedOfUser(plugin).filter((perm) => !answered.has(perm));
+  if (missing.length === 0) return;
+  recordAnswer(plugin.id, missing, await requestConsent(plugin.id, displayName(plugin), missing), set);
 }
 
+/** Keeps the user's answer about these permissions: allowed or declined, never both. */
+function recordAnswer(id: string, permissions: readonly string[], allowed: boolean, set: SetPluginStore): void {
+  const without = (list: string[] | undefined) => (list ?? []).filter((perm) => !permissions.includes(perm));
+  set(state => ({
+    plugins: state.plugins.map(p => (p.id === id ? {
+      ...p,
+      grantedPermissions: [...without(p.grantedPermissions), ...(allowed ? permissions : [])],
+      declinedPermissions: [...without(p.declinedPermissions), ...(allowed ? [] : permissions)],
+    } : p)),
+  }));
+}
 
 // ─── Server Plugin Sync ──────────────────────────────────────
 
@@ -1497,6 +1513,47 @@ usePluginStore.subscribe((state, prev) => {
     runtime?.forEachInstance(plugin.id, (instance) => instance.setSettings(next));
   }
 });
+
+/**
+ * A frame gets the microphone, camera and screen when it is created, and
+ * keeps them. So whenever a running plugin's grants change, for whatever
+ * reason (Settings, a sign-out, another tab), its frames are closed at once,
+ * and it starts again with what it may use now.
+ */
+usePluginStore.subscribe((state, prev) => {
+  if (state.plugins === prev.plugins || !runtime) return;
+  const changed = state.plugins.filter((plugin) => {
+    const before = prev.plugins.find((p) => p.id === plugin.id);
+    return before && before !== plugin && before.enabled && plugin.enabled && userGrantsKey(before) !== userGrantsKey(plugin);
+  }).map((plugin) => plugin.id);
+  for (const id of changed) {
+    deactivatePlugin(id);
+    // Also those of a start that isn't done yet.
+    runtime.forEachInstance(id, (instance) => instance.destroy());
+    const latest = usePluginStore.getState().plugins.find((p) => p.id === id);
+    if (latest?.enabled && latest.status !== 'error') void loadPlugin(latest).catch(() => {});
+  }
+});
+
+// Another tab of this browser: a permission taken back there is taken back
+// here too, or this tab's frames would keep it, and its next write would put
+// the grant back. Only ever takes away; a new grant starts with the next load.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== 'plugin-storage' || !event.newValue?.includes('"declinedPermissions"')) return;
+    let stored: InstalledPlugin[];
+    try {
+      stored = (JSON.parse(event.newValue) as { state?: { plugins?: InstalledPlugin[] } }).state?.plugins ?? [];
+    } catch {
+      return;
+    }
+    for (const { id, declinedPermissions } of stored) {
+      const plugin = usePluginStore.getState().plugins.find((p) => p.id === id);
+      const takenBack = (declinedPermissions ?? []).filter((perm) => ALWAYS_ASK_USER.has(perm) && plugin?.grantedPermissions?.includes(perm));
+      if (takenBack.length > 0) recordAnswer(id, takenBack, false, usePluginStore.setState);
+    }
+  });
+}
 
 // A plugin the user installed runs on that user's consent and settings. Once
 // everyone has signed out, the next person at this browser must be asked

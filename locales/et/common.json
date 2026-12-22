@@ -7593,6 +7593,22 @@
         "title": "Sinu kirjade edasisaatmine",
         "body": "Saadab sinu konto kirju koos manustega edasi ilma koostajat avamata. Enne esimest edasisaatmist igale aadressile küsitakse sinult luba."
       },
+      "media_microphone": {
+        "title": "Kasuta mikrofoni",
+        "body": "Kuulata ja salvestada sinu mikrofoni kaudu oma paneelidel, näiteks kõnede või dikteerimise jaoks. Ka brauser küsib luba."
+      },
+      "media_camera": {
+        "title": "Kasuta kaamerat",
+        "body": "Näha ja salvestada sinu kaamera pilti oma paneelidel, näiteks videokõnede jaoks. Ka brauser küsib luba."
+      },
+      "media_screen": {
+        "title": "Jaga ekraani",
+        "body": "Näha ja salvestada sinu valitud ekraani, akent või vahekaarti. Brauser küsib iga kord, mida jagada."
+      },
+      "ui_fullscreen": {
+        "title": "Täida kogu ekraan",
+        "body": "Näidata oma paneele täisekraanil, näiteks videot. Tagasi saad klahviga Escape."
+      },
       "ui_notices": {
         "title": "Teadete kuvamine",
         "body": "Kuvada ekraani allservas oma väike paneel, kus ilmuvad ka rakenduse teated, näiteks sissetuleva kõne korral. See ei blokeeri lehte, saate edasi kirjutada ja selle sulgeda. Igaüks nimetab pistikprogrammi."
@@ -9061,6 +9077,8 @@
   },
   "plugin_page": {
     "open": "Ava {name}",
+    "allowed_heading": "Mida oled lubanud",
+    "allowed_hint": "Administraator ei saa seda sinu eest otsustada. Muudatus taaskäivitab pistikprogrammi.",
     "details": "Üksikasjad",
     "version": "Versioon",
     "made_by": "Autor: {author}",

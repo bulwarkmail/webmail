@@ -4,6 +4,7 @@ import { routing } from "./i18n/routing";
 import { localeFromAcceptLanguage } from "./i18n/locale-matcher";
 import { isSameOriginRequest } from "./lib/security/same-origin";
 import { getEnabledPluginFrameOrigins } from "./lib/admin/csp-frame-origins";
+import { getEnabledPluginMedia } from "./lib/admin/plugin-media-policy";
 import {
   inlineAppFrameOrigins,
   parseAppFrameOrigins,
@@ -609,9 +610,21 @@ export async function proxy(request: NextRequest) {
   // (its policy entry's `allow`) is named here, as no frame's `allow` can
   // widen this header; a frame gets a feature only while this document has it
   // too, so `self` comes with it.
+  // The same while an enabled privileged plugin declares one (#2274): its
+  // frames load from here, or from the plugin origin, whose own documents then
+  // need `self` too. Never in the untrusted sandbox document, nor in the
+  // desktop app, which leaves these permissions out.
+  const pluginMedia = !IS_DESKTOP_BUILD
+    && configManager.getPolicy().features?.pluginsEnabled === true
+    && (!isSandboxPath || isPrivilegedSandboxPath(pathname))
+    ? await getEnabledPluginMedia()
+    : { camera: false, microphone: false };
   const mediaAllowlist = (feature: "camera" | "microphone") => {
-    const origins = [...new Set(managedAppLists.flatMap((apps) => managedAppOriginsWith(apps, feature)))];
-    return origins.length > 0 ? ["self", ...origins.map((origin) => `"${origin}"`)].join(" ") : "";
+    const origins = [...new Set([
+      ...(pluginMedia[feature] && privilegedFrameOrigin ? [privilegedFrameOrigin] : []),
+      ...managedAppLists.flatMap((apps) => managedAppOriginsWith(apps, feature)),
+    ])];
+    return pluginMedia[feature] || origins.length > 0 ? ["self", ...origins.map((origin) => `"${origin}"`)].join(" ") : "";
   };
   response.headers.set(
     "Permissions-Policy",

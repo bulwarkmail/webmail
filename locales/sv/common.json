@@ -7601,6 +7601,22 @@
         "title": "Vidarebefordra din e-post",
         "body": "Vidarebefordra meddelanden från ditt konto med deras bilagor, utan att öppna skrivfönstret. Du får en fråga före den första vidarebefordran till varje adress."
       },
+      "media_microphone": {
+        "title": "Använd din mikrofon",
+        "body": "Lyssna och spela in via din mikrofon i egna paneler, till exempel för samtal eller diktering. Webbläsaren frågar också."
+      },
+      "media_camera": {
+        "title": "Använd din kamera",
+        "body": "Se och spela in via din kamera i egna paneler, till exempel för videosamtal. Webbläsaren frågar också."
+      },
+      "media_screen": {
+        "title": "Dela din skärm",
+        "body": "Se och spela in en skärm, ett fönster eller en flik som du väljer. Webbläsaren frågar varje gång vad som ska delas."
+      },
+      "ui_fullscreen": {
+        "title": "Fyll hela skärmen",
+        "body": "Visa egna paneler i helskärm, till exempel en video. Tryck på Escape för att gå tillbaka."
+      },
       "ui_notices": {
         "title": "Visa notispaneler",
         "body": "Visa en liten egen panel längst ner på skärmen, där appens meddelanden visas, till exempel för ett inkommande samtal. Den blockerar inte sidan, du kan fortsätta skriva och du kan stänga den. Varje panel anger vilket insticksprogram det gäller."
@@ -9069,6 +9085,8 @@
   },
   "plugin_page": {
     "open": "Öppna {name}",
+    "allowed_heading": "Det här har du tillåtit",
+    "allowed_hint": "Administratören kan inte bestämma detta åt dig. En ändring startar om tillägget.",
     "details": "Detaljer",
     "version": "Version",
     "made_by": "Från {author}",

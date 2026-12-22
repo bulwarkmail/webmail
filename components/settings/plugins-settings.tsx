@@ -23,6 +23,8 @@ import { OrgLockedNote } from './org-locked-note';
 import { lookup } from '@/lib/plugin-sandbox/plugin-i18n';
 import { displayDescription, displayName } from '@/lib/plugin-sandbox/plugin-display';
 import { localesOf } from '@/lib/plugin-sandbox/plugin-locales';
+import { askedOfUser } from '@/lib/plugin-sandbox/frame-features';
+import { permissionKey } from '@/lib/plugin-sandbox/permission-text';
 import { offersForSlot, subscribe as subscribeToRegistry } from '@/lib/plugin-sandbox/registry';
 import { forgetCredentials, listConnectedAccounts, subscribeConnectedAccounts, type ConnectedAccount } from '@/lib/plugin-sandbox/connect-dialog';
 import { forwardApprovals, revokeForwardApproval } from '@/lib/plugin-sandbox/forward-approvals';
@@ -353,6 +355,8 @@ export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
         <ConnectedAccounts pluginId={plugin.id} />
       )}
 
+      <UserPermissions plugin={plugin} />
+
       {plugin.permissions.includes('email:forward') && <ForwardApprovals pluginId={plugin.id} />}
 
       <details className="group/details" data-testid="plugin-details">
@@ -490,6 +494,35 @@ function ConnectedAccounts({ pluginId }: { pluginId: string }) {
                 {busy === account.credentialId && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                 {t('disconnect')}
               </Button>
+            </SettingItem>
+          );
+        })}
+      </div>
+    </SettingsSection>
+  );
+}
+
+// ─── What the user decides for an admin's plugin ─────────────
+
+/** Certificates, microphone, camera and screen: the user's own answer for a plugin the admin installed, and the way to change it. */
+function UserPermissions({ plugin }: { plugin: InstalledPlugin }) {
+  const t = useTranslations('plugin_page');
+  const tPermission = useTranslations('plugins.permissions');
+  const setUserPermission = usePluginStore((s) => s.setUserPermission);
+  const asked = askedOfUser(plugin);
+  if (asked.length === 0) return null;
+  return (
+    <SettingsSection id="allowed" title={t('allowed_heading')} description={t('allowed_hint')}>
+      <div>
+        {asked.map((permission) => {
+          const title = tPermission(`${permissionKey(permission)}.title`);
+          return (
+            <SettingItem key={permission} label={title}>
+              <ToggleSwitch
+                checked={(plugin.grantedPermissions ?? []).includes(permission)}
+                onChange={(on) => void setUserPermission(plugin.id, permission, on)}
+                ariaLabel={title}
+              />
             </SettingItem>
           );
         })}

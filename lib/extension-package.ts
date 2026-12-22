@@ -10,6 +10,7 @@ import { checkCredentials } from './plugin-secrets/credentials';
 import JSZip from 'jszip';
 import {
   ALL_PERMISSIONS,
+  MEDIA_PERMISSIONS,
   ALLOWED_PLUGIN_FILES,
   DEPRECATED_PERMISSIONS,
   MAX_PLUGIN_SIZE,
@@ -437,6 +438,7 @@ export function checkPluginManifest(m: Record<string, unknown>, opts: { appVersi
   // A string here used to slip past every check and then match by substring
   // ("crypto:full email:send" granted both).
   let permissions: string[] = [];
+  let required: string[] = [];
   if (m.permissions !== undefined) {
     if (!Array.isArray(m.permissions) || m.permissions.some((p) => typeof p !== 'string')) {
       errors.push('"permissions" must be a list of strings');
@@ -449,6 +451,7 @@ export function checkPluginManifest(m: Record<string, unknown>, opts: { appVersi
       }
       const unknown = permissions.filter((p) => !KNOWN_PERMISSIONS.has(p));
       if (unknown.length > 0) errors.push(`Unknown permissions: ${unknown.join(', ')} (this Bulwark version does not offer them)`);
+      required = permissions;
     }
   }
   // Permissions a plugin uses when the webmail offers them: the ones this
@@ -471,6 +474,15 @@ export function checkPluginManifest(m: Record<string, unknown>, opts: { appVersi
   if (tier !== 'privileged' && permissions.includes('keystore')) {
     warnings.push('Left out the "keystore" permission: it needs the privileged tier');
     permissions = permissions.filter((p) => p !== 'keystore');
+  }
+  // The microphone, camera and screen need that tier too. A plugin that can't
+  // do its job without them is refused; an optional one is left out.
+  if (tier !== 'privileged') {
+    for (const perm of MEDIA_PERMISSIONS.filter((p) => permissions.includes(p))) {
+      if (required.includes(perm)) errors.push(`The "${perm}" permission needs the privileged tier`);
+      else warnings.push(`Left out the "${perm}" permission: it needs the privileged tier`);
+      permissions = permissions.filter((p) => p !== perm);
+    }
   }
   if (tier === 'privileged' && !permissions.includes('crypto:full')) {
     errors.push('A privileged plugin must request the "crypto:full" permission');

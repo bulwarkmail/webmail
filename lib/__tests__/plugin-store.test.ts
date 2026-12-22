@@ -49,9 +49,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/browser-navigation', () => ({
   apiFetch: (...args: unknown[]) => mocks.apiFetch(...args),
 }));
-const bridge = vi.hoisted(() => ({ setSettings: vi.fn() }));
+const bridge = vi.hoisted(() => ({ setSettings: vi.fn(), destroy: vi.fn() }));
 vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({
-  forEachInstance: (_id: string, fn: (i: { setSettings: typeof bridge.setSettings }) => void) => fn({ setSettings: bridge.setSettings }),
+  forEachInstance: (_id: string, fn: (i: typeof bridge) => void) => fn(bridge),
   snapshotRegionalSettings: vi.fn((locale: string) => ({
     locale,
     dateLocale: locale,
@@ -1002,6 +1002,98 @@ describe('a plugin an admin installed, and the certificates on this computer', (
     expect(plugin.grantedPermissions ?? []).toEqual([]);
     expect(plugin.declinedPermissions ?? []).toEqual([]);
     expect(plugin.managed).toBe(true);
+  });
+});
+
+// #2274: like the keystore, but in a browser, never in the desktop app.
+describe("a plugin an admin installed, and this person's microphone, camera and screen", () => {
+  const MEDIA = ['media:microphone', 'media:camera'];
+  const local = (overrides: Partial<InstalledPlugin> = {}) => mockPlugin({
+    id: 'calls', name: 'Calls', tier: 'privileged', managed: true, enabled: true, status: 'running', permissions: ['crypto:full', ...MEDIA], ...overrides,
+  });
+  const record = () => usePluginStore.getState().plugins[0];
+  const answer = (yes: boolean) => {
+    const seen: string[][] = [];
+    const stop = subscribeConsent(() => {
+      const request = consentHead();
+      if (!request) return;
+      seen.push(request.permissions);
+      queueMicrotask(() => resolveConsent(yes));
+    });
+    return { seen, stop };
+  };
+  const loads = async () => vi.mocked((await import('@/lib/plugin-loader')).loadPlugin);
+
+  beforeEach(() => localStorage.clear());
+  afterEach(() => { delete (window as { bulwarkDesktop?: unknown }).bulwarkDesktop; });
+
+  it('asks in one question, and not in the desktop app', async () => {
+    usePluginStore.setState({ plugins: [local({ enabled: false, status: 'installed' })] });
+    const yes = answer(true);
+    await usePluginStore.getState().enablePlugin('calls');
+    yes.stop();
+    expect(yes.seen).toEqual([MEDIA]);
+    expect(record().grantedPermissions).toEqual(MEDIA);
+
+    (window as { bulwarkDesktop?: unknown }).bulwarkDesktop = { version: 1 };
+    usePluginStore.setState({ plugins: [local({ enabled: false, status: 'installed' })] });
+    const desktop = answer(true);
+    await usePluginStore.getState().enablePlugin('calls');
+    desktop.stop();
+    expect(desktop.seen).toEqual([]);
+    expect(record()).toMatchObject({ enabled: true });
+    expect(record().grantedPermissions ?? []).toEqual([]);
+  });
+
+  it('closes the open frames at once when one is taken back, and starts it again without', async () => {
+    const loadPlugin = await loads();
+    // The runtime is there once a plugin has started.
+    usePluginStore.setState({ plugins: [local({ enabled: false })] });
+    const { stop } = answer(true);
+    await usePluginStore.getState().enablePlugin('calls');
+    stop();
+    vi.clearAllMocks();
+
+    await usePluginStore.getState().setUserPermission('calls', 'media:microphone', false);
+    expect(bridge.destroy).toHaveBeenCalledTimes(1);
+    expect(deactivatePlugin).toHaveBeenCalledWith('calls');
+    expect(record()).toMatchObject({ grantedPermissions: ['media:camera'], declinedPermissions: ['media:microphone'] });
+    await vi.waitFor(() => expect(loadPlugin).toHaveBeenCalledTimes(1));
+    expect(loadPlugin.mock.lastCall![0].grantedPermissions).toEqual(['media:camera']);
+  });
+
+  it('asks before giving one, and a no changes nothing', async () => {
+    usePluginStore.setState({ plugins: [local({ declinedPermissions: MEDIA })] });
+    const no = answer(false);
+    await usePluginStore.getState().setUserPermission('calls', 'media:camera', true);
+    no.stop();
+    expect(no.seen).toEqual([['media:camera']]);
+    expect(record().grantedPermissions ?? []).toEqual([]);
+    const yes = answer(true);
+    await usePluginStore.getState().setUserPermission('calls', 'media:camera', true);
+    yes.stop();
+    expect(record()).toMatchObject({ grantedPermissions: ['media:camera'], declinedPermissions: ['media:microphone'] });
+  });
+
+  it('gives nothing the user is not asked about', async () => {
+    usePluginStore.setState({ plugins: [local()] });
+    const { seen, stop } = answer(true);
+    await usePluginStore.getState().setUserPermission('calls', 'media:screen', true);
+    await usePluginStore.getState().setUserPermission('calls', 'email:read', true);
+    stop();
+    expect(seen).toEqual([]);
+    expect(record().grantedPermissions ?? []).toEqual([]);
+  });
+
+  it('takes back what another tab took back, and takes no grant from there', () => {
+    const inOtherTab = (plugin: InstalledPlugin) => window.dispatchEvent(new StorageEvent('storage', {
+      key: 'plugin-storage', newValue: JSON.stringify({ state: { plugins: [plugin] }, version: 0 }),
+    }));
+    usePluginStore.setState({ plugins: [local({ grantedPermissions: MEDIA })] });
+    inOtherTab(local({ grantedPermissions: ['media:camera'], declinedPermissions: ['media:microphone'] }));
+    expect(record()).toMatchObject({ grantedPermissions: ['media:camera'], declinedPermissions: ['media:microphone'] });
+    inOtherTab(local({ grantedPermissions: MEDIA, declinedPermissions: [] }));
+    expect(record().grantedPermissions).toEqual(['media:camera']);
   });
 });
 

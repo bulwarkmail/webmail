@@ -37,6 +37,22 @@ const LOCAL_PERMISSION_TEXT: Record<string, { title: string; body: string }> = {
     title: 'Use certificates on this computer',
     body: 'Ask to sign and decrypt messages with certificates on this computer or a smart card. The app asks each user first. The plugin never gets the private key, but while they allow it, it can sign in their name and read what it decrypts.',
   },
+  'media:microphone': {
+    title: 'Use the microphone',
+    body: 'Listen and record through the microphone in its own panels. The app asks each user first, and the browser asks as well.',
+  },
+  'media:camera': {
+    title: 'Use the camera',
+    body: 'See and record through the camera in its own panels. The app asks each user first, and the browser asks as well.',
+  },
+  'media:screen': {
+    title: 'Share the screen',
+    body: 'See and record a screen, a window or a tab. The app asks each user first, and they pick in the browser what to share each time.',
+  },
+  'ui:fullscreen': {
+    title: 'Fill the screen',
+    body: 'Show its own panels full screen, for example a video. Escape goes back.',
+  },
 };
 
 /** A version row as the detail page renders it. */

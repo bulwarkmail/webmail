@@ -7567,6 +7567,22 @@
         "title": "Preposielať vašu poštu",
         "body": "Preposiela správy z vášho účtu aj s prílohami bez otvorenia editora. Pred prvým preposlaním na každú adresu sa vás opýta."
       },
+      "media_microphone": {
+        "title": "Používať mikrofón",
+        "body": "Počúvať a nahrávať cez váš mikrofón vo vlastných paneloch, napríklad pri hovoroch alebo diktovaní. Opýta sa aj prehliadač."
+      },
+      "media_camera": {
+        "title": "Používať kameru",
+        "body": "Sledovať a nahrávať cez vašu kameru vo vlastných paneloch, napríklad pri videohovoroch. Opýta sa aj prehliadač."
+      },
+      "media_screen": {
+        "title": "Zdieľať obrazovku",
+        "body": "Vidieť a nahrávať obrazovku, okno alebo kartu, ktorú vyberiete. Prehliadač sa zakaždým opýta, čo zdieľať."
+      },
+      "ui_fullscreen": {
+        "title": "Vyplniť celú obrazovku",
+        "body": "Zobrazovať vlastné panely na celú obrazovku, napríklad video. Klávesom Escape sa vrátite späť."
+      },
       "ui_notices": {
         "title": "Zobrazovať vlastné panely upozornení",
         "body": "Zobraziť vlastný malý panel dole na obrazovke, kde sa zobrazujú správy aplikácie, napríklad pri prichádzajúcom hovore. Neblokuje stránku, môžete ďalej písať a môžete ho zavrieť. Každé upozornenie uvádza názov doplnku."
@@ -9063,6 +9079,8 @@
   },
   "plugin_page": {
     "open": "Otvoriť {name}",
+    "allowed_heading": "Čo ste povolili",
+    "allowed_hint": "Správca o tom nemôže rozhodnúť za vás. Zmena doplnok reštartuje.",
     "details": "Podrobnosti",
     "version": "Verzia",
     "made_by": "Od {author}",

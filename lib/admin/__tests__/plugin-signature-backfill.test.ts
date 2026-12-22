@@ -390,13 +390,14 @@ describe('what a refused plugin was signed as', () => {
 describe('the permissions signed together', () => {
   const TOGETHER = [
     'app:lifecycle', 'ui:observe', 'ui:toolbar', 'ui:app-top-banner', 'ui:email-banner', 'ui:email-footer',
-    'ui:contact-cryptokeys', 'ui:email-details', 'ui:download-file', 'ui:notices', 'ui:composer-toolbar', 'ui:composer-sidebar',
+    'ui:contact-cryptokeys', 'ui:email-details', 'ui:download-file', 'ui:notices', 'ui:fullscreen', 'ui:composer-toolbar', 'ui:composer-sidebar',
     'ui:sidebar-widget', 'ui:settings-section', 'ui:context-menu', 'ui:navigation-rail', 'ui:calendar-action', 'ui:message-list',
     'ui:contacts', 'ui:tasks', 'ui:files', 'ui:commands', 'ui:app-page', 'ui:side-panel',
   ];
   // Beyond the *:read names: what else hands the plugin the user's data, or writes into it
   // (compose:open puts text into the open draft).
-  const DATA = ['email:blob-read', 'compose:read', 'compose:check', 'auth:observe', 'ui:notifications', 'ui:keyboard', 'ui:message-list-tabs', 'compose:open'];
+  const DATA = ['email:blob-read', 'compose:read', 'compose:check', 'auth:observe', 'ui:notifications', 'ui:keyboard', 'ui:message-list-tabs', 'compose:open',
+    'media:microphone', 'media:camera', 'media:screen'];
 
   it.each(ALL_PERMISSIONS.filter((p) => p.endsWith(':read') || DATA.includes(p)))('signs a plugin with %s alone', async (permission) => {
     expect((await modules()).backfill.signsTogether(permission)).toBe(false);

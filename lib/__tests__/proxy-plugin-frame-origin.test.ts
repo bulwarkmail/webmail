@@ -6,7 +6,7 @@
  * and its assets, and nothing else; the webmail's own origin stops serving
  * that document; and the two name each other in their CSPs.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const adminConfig = vi.hoisted(() => ({} as Record<string, unknown>));
@@ -20,6 +20,8 @@ vi.mock('@/lib/admin/config-manager', () => ({
 }));
 vi.mock('@/lib/setup/state', () => ({ detectSetupState: vi.fn(() => 'configured') }));
 vi.mock('@/lib/admin/csp-frame-origins', () => ({ getEnabledPluginFrameOrigins: vi.fn(async () => []) }));
+const media = vi.hoisted(() => ({ camera: false, microphone: false }));
+vi.mock('@/lib/admin/plugin-media-policy', () => ({ getEnabledPluginMedia: vi.fn(async () => media) }));
 vi.mock('next-intl/middleware', async () => {
   const { NextResponse } = await import('next/server');
   return { default: () => () => NextResponse.next() };
@@ -167,5 +169,34 @@ describe('a host origin the client sent', () => {
     const response = await load(PLUGINS, '/plugin-sandbox-privileged', { headers: { 'x-plugin-host-origin': 'https://attacker.example' } });
 
     expect(response.headers.get(HOST_ORIGIN)).toBe(`http://${MAIL}`);
+  });
+});
+
+// #2274: open only while an enabled privileged plugin declares it (plugin-media-policy.test.ts).
+describe('the camera and microphone in the Permissions-Policy header', () => {
+  const header = async (host: string, path: string, dest?: string) => (await load(host, path, { dest })).headers.get('permissions-policy');
+  const CLOSED = 'camera=(), microphone=(), geolocation=(), payment=()';
+
+  beforeEach(() => { media.microphone = true; });
+  afterEach(() => { media.microphone = false; });
+
+  it('open for what a plugin declares: the page, the plugin origin and the frame\'s own document there', async () => {
+    expect(await header(MAIL, '/en/mail', 'document')).toBe(`camera=(), microphone=(self "http://${PLUGINS}"), geolocation=(), payment=()`);
+    expect(await header(PLUGINS, '/plugin-sandbox-privileged')).toBe('camera=(), microphone=(self), geolocation=(), payment=()');
+  });
+
+  it('open for the page\'s own origin without a plugin origin', async () => {
+    adminConfig.pluginFrameSubdomain = '';
+    expect(await header(MAIL, '/en/mail', 'document')).toBe('camera=(), microphone=(self), geolocation=(), payment=()');
+    expect(await header(MAIL, '/plugin-sandbox-privileged')).toBe('camera=(), microphone=(self), geolocation=(), payment=()');
+  });
+
+  it('stay closed in the untrusted sandbox document, with plugins off, and without a declaring plugin', async () => {
+    expect(await header(MAIL, '/plugin-sandbox')).toBe(CLOSED);
+    policy.features.pluginsEnabled = false;
+    expect(await header(MAIL, '/en/mail', 'document')).toBe(CLOSED);
+    policy.features.pluginsEnabled = true;
+    media.microphone = false;
+    expect(await header(MAIL, '/en/mail', 'document')).toBe(CLOSED);
   });
 });

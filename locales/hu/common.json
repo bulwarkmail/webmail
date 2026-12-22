@@ -7564,6 +7564,22 @@
         "title": "Leveleid továbbítása",
         "body": "Üzeneteket továbbít a fiókodból a mellékleteikkel együtt, a szerkesztő megnyitása nélkül. Minden címre az első továbbítás előtt megkérdez."
       },
+      "media_microphone": {
+        "title": "A mikrofon használata",
+        "body": "Hallgatás és felvétel a mikrofonjával a saját paneljein, például hívásokhoz vagy diktáláshoz. A böngésző is megkérdezi."
+      },
+      "media_camera": {
+        "title": "A kamera használata",
+        "body": "Kép nézése és felvétele a kamerájával a saját paneljein, például videohívásokhoz. A böngésző is megkérdezi."
+      },
+      "media_screen": {
+        "title": "A képernyő megosztása",
+        "body": "Az Ön által kiválasztott képernyő, ablak vagy lap megtekintése és felvétele. A böngésző minden alkalommal megkérdezi, mit oszt meg."
+      },
+      "ui_fullscreen": {
+        "title": "A teljes képernyő kitöltése",
+        "body": "Saját paneljeinek megjelenítése teljes képernyőn, például egy videóé. Az Escape billentyűvel léphet vissza."
+      },
       "ui_notices": {
         "title": "Saját értesítőpanelek megjelenítése",
         "body": "Saját kis panel megjelenítése a képernyő alján, ahol az alkalmazás üzenetei is megjelennek, például bejövő hívásnál. Nem zárolja az oldalt, tovább gépelhet és bezárhatja. Mindegyik megnevezi a bővítményt."
@@ -9060,6 +9076,8 @@
   },
   "plugin_page": {
     "open": "{name} megnyitása",
+    "allowed_heading": "Amit engedélyezett",
+    "allowed_hint": "Erről a rendszergazda nem dönthet Ön helyett. A módosítás újraindítja a bővítményt.",
     "details": "Részletek",
     "version": "Verzió",
     "made_by": "Készítő: {author}",

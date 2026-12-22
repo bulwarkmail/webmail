@@ -32,6 +32,9 @@ function post(source: Window | null, data: unknown) {
   postFrom(source, 'null', data);
 }
 
+/** The microphone, camera, screen and full screen turned off by name: plugin-frame-features.test.ts. */
+const FEATURES_OFF = "microphone 'none'; camera 'none'; display-capture 'none'; fullscreen 'none'";
+
 const instances: Array<{ destroy(): void }> = [];
 afterEach(() => {
   for (const i of instances.splice(0)) i.destroy();
@@ -259,7 +262,7 @@ describe('plugin frame permissions', () => {
   it('may write to the clipboard and use forms, nothing more', () => {
     const inst = createBackgroundInstance({ plugin: plugin(), code: '', locale: 'en', tier: 'untrusted' });
     try {
-      expect(inst.iframe.getAttribute('allow')).toBe('clipboard-write');
+      expect(inst.iframe.getAttribute('allow')).toBe(`clipboard-write; ${FEATURES_OFF}`);
       expect(inst.iframe.getAttribute('sandbox')?.split(' ').sort()).toEqual(
         process.env.NODE_ENV === 'development' ? ['allow-same-origin', 'allow-scripts'] : ['allow-forms', 'allow-scripts'],
       );
@@ -516,7 +519,7 @@ describe('a privileged frame on the plugin origin', () => {
 
     expect(inst.iframe.src).toBe(`${PLUGIN_ORIGIN}/plugin-sandbox-privileged`);
     expect(inst.iframe.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin');
-    expect(inst.iframe.getAttribute('allow')).toBe('clipboard-write; publickey-credentials-get; publickey-credentials-create');
+    expect(inst.iframe.getAttribute('allow')).toBe(`clipboard-write; publickey-credentials-get; publickey-credentials-create; ${FEATURES_OFF}`);
   });
 
   it('answers the frame posting from the plugin origin', async () => {
@@ -555,7 +558,7 @@ describe('a privileged frame on the plugin origin', () => {
     const inst = await privilegedFrame('');
 
     expect(inst.iframe.getAttribute('src')).toBe('/plugin-sandbox-privileged');
-    expect(inst.iframe.getAttribute('allow')).toBe('clipboard-write');
+    expect(inst.iframe.getAttribute('allow')).toBe(`clipboard-write; ${FEATURES_OFF}`);
     postFrom(inst.iframe.contentWindow, window.location.origin, { type: 'api-request', id: '1', method: 'storage.keys', args: [] });
     await new Promise((r) => setTimeout(r, 0));
     expect(dispatchApiCall).toHaveBeenCalledTimes(1);
@@ -568,7 +571,7 @@ describe('a privileged frame on the plugin origin', () => {
     instances.push(inst);
 
     expect(inst.iframe.getAttribute('src')).toBe('/plugin-sandbox');
-    expect(inst.iframe.getAttribute('allow')).toBe('clipboard-write');
+    expect(inst.iframe.getAttribute('allow')).toBe(`clipboard-write; ${FEATURES_OFF}`);
   });
 });
 

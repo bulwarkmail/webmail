@@ -7568,6 +7568,22 @@
         "title": "Przekazywanie Twojej poczty",
         "body": "Przekazuje wiadomości z Twojego konta razem z załącznikami, bez otwierania edytora. Przed pierwszym przekazaniem na każdy adres zostaniesz zapytany."
       },
+      "media_microphone": {
+        "title": "Używanie mikrofonu",
+        "body": "Słuchanie i nagrywanie przez mikrofon we własnych panelach, na przykład podczas rozmów lub dyktowania. Przeglądarka też zapyta."
+      },
+      "media_camera": {
+        "title": "Używanie kamery",
+        "body": "Podgląd i nagrywanie obrazu z kamery we własnych panelach, na przykład podczas rozmów wideo. Przeglądarka też zapyta."
+      },
+      "media_screen": {
+        "title": "Udostępnianie ekranu",
+        "body": "Podgląd i nagrywanie wybranego ekranu, okna lub karty. Przeglądarka za każdym razem pyta, co udostępnić."
+      },
+      "ui_fullscreen": {
+        "title": "Wypełnianie całego ekranu",
+        "body": "Pokazywanie własnych paneli na pełnym ekranie, na przykład filmu. Klawisz Escape przywraca poprzedni widok."
+      },
       "ui_notices": {
         "title": "Wyświetlać własne panele powiadomień",
         "body": "Wyświetlać własny mały panel u dołu ekranu, tam gdzie pojawiają się komunikaty aplikacji, na przykład przy połączeniu przychodzącym. Nie blokuje strony, możesz dalej pisać i możesz go zamknąć. Każde podaje nazwę wtyczki."
@@ -9064,6 +9080,8 @@
   },
   "plugin_page": {
     "open": "Otwórz {name}",
+    "allowed_heading": "Na co pozwalasz",
+    "allowed_hint": "Administrator nie może zdecydować o tym za Ciebie. Zmiana uruchamia wtyczkę ponownie.",
     "details": "Szczegóły",
     "version": "Wersja",
     "made_by": "Autor: {author}",

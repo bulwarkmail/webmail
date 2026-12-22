@@ -7568,6 +7568,22 @@
         "title": "Redirecționarea mesajelor dvs.",
         "body": "Redirecționează mesaje din contul dvs. împreună cu atașamentele, fără a deschide editorul. Sunteți întrebat înainte de prima redirecționare către fiecare adresă."
       },
+      "media_microphone": {
+        "title": "Folosește microfonul",
+        "body": "Ascultă și înregistrează prin microfonul tău în propriile panouri, de exemplu pentru apeluri sau dictare. Întreabă și browserul."
+      },
+      "media_camera": {
+        "title": "Folosește camera",
+        "body": "Vede și înregistrează prin camera ta în propriile panouri, de exemplu pentru apeluri video. Întreabă și browserul."
+      },
+      "media_screen": {
+        "title": "Partajează ecranul",
+        "body": "Vede și înregistrează un ecran, o fereastră sau o filă pe care o alegi. Browserul întreabă de fiecare dată ce partajezi."
+      },
+      "ui_fullscreen": {
+        "title": "Ocupă tot ecranul",
+        "body": "Afișează propriile panouri pe tot ecranul, de exemplu un videoclip. Apasă Escape pentru a reveni."
+      },
       "ui_notices": {
         "title": "Afișare panouri de notificare",
         "body": "Afișează un mic panou propriu în partea de jos a ecranului, unde apar mesajele aplicației, de exemplu pentru un apel primit. Nu blochează pagina, puteți continua să scrieți și îl puteți închide. Fiecare numește pluginul."
@@ -9064,6 +9080,8 @@
   },
   "plugin_page": {
     "open": "Deschideți {name}",
+    "allowed_heading": "Ce ai permis",
+    "allowed_hint": "Administratorul nu poate decide asta în locul tău. O modificare repornește pluginul.",
     "details": "Detalii",
     "version": "Versiune",
     "made_by": "De la {author}",
