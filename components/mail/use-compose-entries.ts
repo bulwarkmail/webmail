@@ -572,6 +572,10 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
       setComposerQuoteHeader(null);
     }
     await withComposeGate(mode, { source, ...(text ? { body: text } : {}) }, () => {
+      // The composer answers the open message. Another one opened since, or the
+      // reader closed this one because its body didn't come: it goes back first.
+      const open = useEmailStore.getState().selectedEmail;
+      if (source && (!open || emailKeyFor(open) !== emailKeyFor(source))) selectEmail(source);
       openFreshComposer(mode, { draftText: text });
     });
   };

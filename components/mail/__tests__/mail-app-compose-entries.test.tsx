@@ -357,7 +357,20 @@ describe('a Reply whose message is slow to arrive or never does', () => {
   it('opens the reply from the row when the fetch fails', async () => {
     const reply = await start(() => Promise.reject(new Error('offline')));
     await act(async () => { await reply('m2'); });
-    await waitFor(() => expect(seen.composer?.sourceEmailId).toBe('m2'), { timeout: 5000 });
+    await waitFor(() => expect(seen.composer?.sourceEmailId).toBe('m2'), { timeout: 4000 });
+    expect((seen.composer?.replyTo as ReplyTo)?.subject).toBe('Subject m2');
+  });
+
+  it('answers its message when another one is opened while a plugin is asked', async () => {
+    const asked = Promise.withResolvers<void>();
+    const reply = await start((id) => Promise.resolve(message(id, 20)));
+    emailHooks.onBeforeCompose.register('slow', (async () => { await asked.promise; }) as never);
+    let first!: Promise<void>;
+    await act(async () => { first = reply('m2'); await Promise.resolve(); });
+    await waitFor(() => expect(useEmailStore.getState().selectedEmail?.id).toBe('m2'));
+    act(() => { useEmailStore.getState().selectEmail(message('m1', 30)); });
+    await act(async () => { asked.resolve(); await first; });
+    await waitFor(() => expect(seen.composer?.sourceEmailId).toBe('m2'), { timeout: 4000 });
   });
 
   it('answers the message pressed last, whichever arrives first', async () => {
