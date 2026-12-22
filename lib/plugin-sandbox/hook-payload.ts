@@ -7,6 +7,7 @@ import { cleanOutgoingKeywords } from '../outgoing/outgoing-keywords';
 import { pluginHasPermission } from './permissions';
 import { isPlainRecord } from './host-api-input';
 import { originInHttpOrigins } from './http-origins';
+import { cleanPluginSubject } from './host-api-composer';
 
 /** onBeforeEmailSend without the text of attachments, for a plugin that may not read files. */
 function withoutTextExcerpts(email: OutgoingEmail): OutgoingEmail {
@@ -23,9 +24,31 @@ function withoutTextExcerpts(email: OutgoingEmail): OutgoingEmail {
 
 export function hookArgsFor(plugin: InstalledPlugin, hookName: string, args: unknown[]): unknown[] {
   if (hookName === 'onBeforeEmailSend' && !pluginHasPermission(plugin, 'email:blob-read') && args[0]) {
-    return [withoutTextExcerpts(args[0] as OutgoingEmail), ...args.slice(1)];
+    args = [withoutTextExcerpts(args[0] as OutgoingEmail), ...args.slice(1)];
+  }
+  // Only a plugin that may change the draft's subject may replace it at send.
+  if (hookName === 'onBeforeEmailSend' && !pluginHasPermission(plugin, 'compose:write') && isPlainRecord(args[0]) && 'canReplaceSubject' in args[0]) {
+    const { canReplaceSubject: _omit, ...email } = args[0];
+    void _omit;
+    args = [email, ...args.slice(1)];
   }
   return args;
+}
+
+/**
+ * A send check's `{ subject }`, cleaned as api.composer.setSubject cleans
+ * one; one that isn't a valid subject stops the send. Where the send didn't
+ * offer it, or the plugin lacks compose:write, it is left out and the
+ * message goes with its own subject, as on a host without the offer.
+ */
+function subjectAnswerFor(plugin: InstalledPlugin, args: unknown[], result: unknown): unknown {
+  if (!isPlainRecord(result) || !('subject' in result)) return result;
+  const offered = isPlainRecord(args[0]) && args[0].canReplaceSubject === true;
+  if (!offered || !pluginHasPermission(plugin, 'compose:write')) {
+    console.warn(`[plugin:${plugin.id}] onBeforeEmailSend: this send does not take a subject (see canReplaceSubject); left as it was`);
+    return undefined;
+  }
+  return { subject: cleanPluginSubject('onBeforeEmailSend', result.subject) };
 }
 
 /**
@@ -59,6 +82,7 @@ function avatarAnswerFor(plugin: InstalledPlugin, result: unknown): unknown {
  */
 export function hookResultFor(plugin: InstalledPlugin, hookName: string, args: unknown[], result: unknown): unknown {
   if (hookName === 'onAvatarResolve') return avatarAnswerFor(plugin, result);
+  if (hookName === 'onBeforeEmailSend') return subjectAnswerFor(plugin, args, result);
   if (hookName !== 'onTransformOutgoingEmail' || !isPlainRecord(result) || !isPlainRecord(args[0])) return result;
   const before = args[0] as unknown as OutgoingEmail;
   const next: Record<string, unknown> = { ...result };

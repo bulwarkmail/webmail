@@ -1434,6 +1434,16 @@ export interface OutgoingEmail {
    * are dropped, as are invalid ones. At most 10. Starts as an empty list.
    */
   keywords?: string[];
+  /**
+   * Bulwark 1.25 and later, onBeforeEmailSend from the composer, plugins
+   * with `compose:write` only: the check may return `{ subject }` to send
+   * this message with that subject (one header line of plain text, as
+   * api.composer.setSubject takes), for example after the user confirmed a
+   * prefix. The draft keeps its subject; the checks after it, the label and
+   * the delivery get the new one. Without this flag, ask the user to send
+   * again instead.
+   */
+  canReplaceSubject?: boolean;
 }
 /**
  * Passed to onBeforeDraftAutoSave handlers as a transform value.

@@ -41,6 +41,20 @@ export async function runPluginSendCheck(build: () => OutgoingEmail | Promise<Ou
   return emailHooks.onBeforeEmailSend.interceptOutcomeTogether(await build());
 }
 
+/**
+ * As runPluginSendCheck, for a send whose subject a check may replace (the
+ * composer): the message says so (canReplaceSubject), and a check that
+ * returns `{ subject }` sends it with that subject, which the checks after
+ * it get. `subject` is the subject to send, when a check ran.
+ */
+export async function runPluginSendCheckWithSubject(
+  build: () => OutgoingEmail | Promise<OutgoingEmail>,
+): Promise<{ outcome: PluginSendCheckOutcome; subject?: string }> {
+  let email: OutgoingEmail | undefined;
+  const outcome = await runPluginSendCheck(async () => (email = { ...await build(), canReplaceSubject: true }));
+  return { outcome, subject: email?.subject };
+}
+
 /** The message key in the `send_guards` namespace for a held send, or null. */
 export function sendGuardMessageKey(outcome: PluginSendCheckOutcome): 'not_running' | 'stopped_working' | null {
   if (outcome === 'guard-loading') return 'not_running';

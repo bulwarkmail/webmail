@@ -12,7 +12,7 @@ import { classifyOutgoing, labelsPolicyFor, resolveLabel, type OriginalMessage }
 import { beginLabelTakeover, endLabelTakeover, encryptedSubmissionCompleted, rejectedEncryption } from '@/lib/outgoing/classification-raw';
 import { beginComposeTakeover, endComposeTakeover } from '@/lib/outgoing/compose-takeover';
 import { cleanOutgoingKeywords } from '@/lib/outgoing/outgoing-keywords';
-import { recipientsChanged, runPluginSendCheck, sendGuardMessageKey, type PluginSendCheckOutcome } from '@/lib/outgoing/plugin-send-check';
+import { recipientsChanged, runPluginSendCheck, runPluginSendCheckWithSubject, sendGuardMessageKey, type PluginSendCheckOutcome } from '@/lib/outgoing/plugin-send-check';
 import { externalRecipientsFor, inspectAttachments } from '@/lib/outgoing/send-check-payload';
 import { checkProtection } from '@/lib/outgoing/data-protection';
 import type { ComposerAttachment } from './composer-attachments';
@@ -206,15 +206,19 @@ async function tryTakeover(
  * was submitted. */
 export async function prepareComposerDelivery(input: Delivery) {
   const {
-    context, recipients: recipientsAtCheck, subject, identity: currentIdentity,
+    context, recipients: recipientsAtCheck, identity: currentIdentity,
     accountId: composingAccountId, labelOriginal, inlineAttachments,
   } = input;
-  const sendCheck = await runPluginSendCheck(() => buildCheck(input, recipientsAtCheck));
+  const { outcome: sendCheck, subject: checkedSubject } = await runPluginSendCheckWithSubject(() => buildCheck(input, recipientsAtCheck));
   if (sendCheck !== 'allowed') {
     debug.log('email', `Send stopped by an onBeforeEmailSend plugin handler (${sendCheck})`);
     reportGuard(sendCheck, input);
     return;
   }
+  // A check may replace the subject for this send only (#2107): the checks,
+  // the label, a crypto plugin and the delivery below take it.
+  const subject = checkedSubject ?? input.subject;
+  input = { ...input, subject };
   const sealed = lastStage(context, input.finalized.html, input.finalized.text);
   // The label as it stands now, from the policy of the sending account.
   const labelPolicy = labelsPolicyFor({ email: currentIdentity?.email, accountId: composingAccountId });
