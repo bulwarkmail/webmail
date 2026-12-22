@@ -5,12 +5,13 @@ import { useTranslations } from 'next-intl';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useEffectiveMailLayout } from '@/hooks/use-effective-mail-layout';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import type { ArchiveMode, HoverAction, MvInboxType, SwipeAction } from '@/stores/settings-state';
+import type { ArchiveMode, MvInboxType, SwipeAction } from '@/stores/settings-state';
 import { ALL_HOVER_ACTIONS } from '@/stores/settings-state';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { cn } from '@/lib/cn';
 import { SettingsSection, SettingItem, Select, ToggleSwitch, RadioGroup } from './settings-section';
+import { HoverActionOrder } from './hover-action-order';
 import { MessageListOrderSettings } from './message-list-order-settings';
 import { OrgLockedNote } from './org-locked-note';
 import { PrivacyLinkRow } from './privacy-settings';
@@ -305,7 +306,7 @@ export function MessageListSettings() {
                   type="button"
                   onClick={() => {
                     const newActions = isEnabled
-                      ? hoverActions.filter((a: HoverAction) => a !== action.id)
+                      ? hoverActions.filter((a) => a !== action.id)
                       : [...hoverActions, action.id];
                     updateSetting('hoverActions', newActions);
                   }}
@@ -323,6 +324,7 @@ export function MessageListSettings() {
               );
             })}
           </div>
+          <HoverActionOrder archiveActionEnabled={archiveActionEnabled} locked={hoverActionsLocked} />
         </div>
         )}
 

@@ -11,10 +11,12 @@ import { create } from 'zustand';
 import type { Email } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { useAuthStore } from '@/stores/auth-store';
+import { useAccountStore } from '@/stores/account-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useEmailStore } from '@/stores/email-store';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { confirmGroups, useConfirmedGroups } from '@/lib/plugin-sandbox/account-kind';
+import { anyTeamMailboxOn } from '@/lib/team-mailboxes/host-flag';
 import { teamFor, type TeamRef } from '@/lib/team-mailboxes/team';
 import { registerSelf } from '@/lib/team-mailboxes/names';
 import { noteKeyFor, type NoteEntry } from '@/lib/team-mailboxes/note-format';
@@ -112,6 +114,36 @@ export function useUnifiedHasTeam(enabled: boolean): boolean {
       (account) => account.isShared && !!teamFor(account.client, account.clientAccountId, account.jmapAccountId, rawPolicy),
     );
   }, [enabled, unifiedScope, rawPolicy, groupsRevision]);
+}
+
+/**
+ * Whether a signed-in login has a team mailbox with the feature on. Any of
+ * them counts, not only the active one: its settings order the hover
+ * buttons of every row on screen, also of another login's folders browsed
+ * from here and of the cross-account Unified Inbox. The settings place the
+ * team buttons only where they can show (#2136).
+ */
+export function useAnyLoginHasTeam(): boolean {
+  // Follow what the answer reads: the logins, the policy, the server's group answers.
+  const client = useAuthStore((s) => s.client);
+  useAuthStore((s) => s.activeAccountId);
+  const logins = useAuthStore((s) => s.connectedAccountsRevision);
+  // A login whose session ran out leaves the list without that revision.
+  useAccountStore((s) => s.accounts);
+  const rawPolicy = usePolicyStore((s) => s.rawPolicy);
+  useConfirmedGroups((s) => s.revision);
+  useEffect(() => {
+    for (const each of [client, ...useAuthStore.getState().getAllConnectedClients().values()]) {
+      if (each && !useConfirmedGroups.getState().groups.get(each)) void confirmGroups(each);
+    }
+  }, [client, logins]);
+  if (anyTeamMailboxOn()) return true;
+  for (const [loginId, each] of useAuthStore.getState().getAllConnectedClients()) {
+    for (const accountId of useConfirmedGroups.getState().groups.get(each) ?? []) {
+      if (teamFor(each, loginId, accountId, rawPolicy)) return true;
+    }
+  }
+  return false;
 }
 
 export function useTeamState(key: string | null | undefined): TeamState | undefined {

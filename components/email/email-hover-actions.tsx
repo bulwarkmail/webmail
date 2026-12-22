@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { Email } from "@/lib/jmap/types";
 import { useSettingsStore } from "@/stores/settings-store";
-import type { HoverAction } from "@/stores/settings-state";
+import type { HoverAction, HoverEntry } from "@/stores/settings-state";
 import { cn } from "@/lib/cn";
 import { flagColorOf, flagStarClass, type FlagColor } from "@/lib/flag-colors";
 import { Trash2, Star, Mail, MailOpen, Archive, Inbox, Tag, ShieldAlert, ShieldCheck } from "@/components/icons";
@@ -18,9 +18,10 @@ import { ContextMenu } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useEmailTagScope } from "@/hooks/use-account-tags";
 import { getEmailTagIds } from "@/lib/thread-utils";
-import { PluginActions, useMessageActionTarget, usePluginActions, useRowActionTarget } from "@/components/plugins/plugin-actions";
+import { PluginActions, primaryFirst, useMessageActionTarget, usePluginActions, useRowActionTarget } from "@/components/plugins/plugin-actions";
 import { usePluginRowBadges } from "@/components/email/plugin-row-badges";
 import { TEAM_ACTION_KEYS, useTeamActions, useTeamAssignPopover } from "@/components/team-mailboxes/team-actions";
+import { TEAM_HOVER_ENTRY, hoverBarOrder, isHoverAction, pluginActionKey, pluginHoverEntry } from "@/lib/hover-actions";
 
 interface EmailHoverActionsProps {
   email: Email;
@@ -98,20 +99,31 @@ const ACTION_CONFIG: Record<HoverAction, {
   },
 };
 
+/** The icon an action shows on the row, for the settings that order them. */
+export function hoverActionIcon(action: HoverAction): typeof Trash2 {
+  return ACTION_CONFIG[action].icon;
+}
+
 /** The quick actions as shipped, before the user reorders them. */
 const DEFAULT_HOVER_ACTIONS: readonly HoverAction[] = ['delete', 'star', 'markRead', 'archive'];
 /** Gmail's row actions, in Gmail's order. */
 const MOUNTAIN_VIEW_HOVER_ACTIONS: readonly HoverAction[] = ['archive', 'delete', 'markRead'];
 
 /**
- * The actions a Mountain View row shows on hover: Gmail's set while the user
- * has not chosen their own, and never the star, which the row already leads
- * with.
+ * The buttons a Mountain View row shows on hover: Gmail's set while the user
+ * has not chosen their own actions, and never the star, which the row
+ * already leads with. Gmail's take the places of the app's own, so the team
+ * and plugin buttons placed among them keep theirs (#2136).
  */
-export function mountainViewHoverActions(configured: readonly HoverAction[]): HoverAction[] {
-  const isDefault = configured.length === DEFAULT_HOVER_ACTIONS.length
-    && configured.every((action, i) => action === DEFAULT_HOVER_ACTIONS[i]);
-  return (isDefault ? MOUNTAIN_VIEW_HOVER_ACTIONS : configured).filter((action) => action !== 'star');
+export function mountainViewHoverActions(configured: readonly HoverEntry[]): HoverEntry[] {
+  const own = configured.filter(isHoverAction);
+  const isDefault = own.length === DEFAULT_HOVER_ACTIONS.length
+    && own.every((action, i) => action === DEFAULT_HOVER_ACTIONS[i]);
+  const gmail = [...MOUNTAIN_VIEW_HOVER_ACTIONS];
+  const entries = isDefault
+    ? configured.flatMap((entry) => (isHoverAction(entry) ? gmail.splice(0, 1) : [entry]))
+    : configured;
+  return entries.filter((entry) => entry !== 'star');
 }
 
 const CORNER_CLASSES = {
@@ -127,8 +139,9 @@ const CORNER_CLASSES = {
 const STRIP_INSET = "var(--focus-ring-width, 2px)";
 
 /**
- * How many plugin buttons a row's hover shows: more would cover the row's
- * sender and subject. The row's menu lists them all.
+ * How many plugin buttons a row's hover shows, the first in the user's order
+ * (#2136): more would cover the row's sender and subject. The row's menu
+ * lists them all.
  */
 export const ROW_HOVER_PLUGIN_MAX = 2;
 
@@ -208,15 +221,17 @@ export function EmailHoverActions({
   // of the browsed login's (mailboxesInView), as Archive itself decides.
   const archiveMovesToInbox = useEmailStore((state) => !!archiveInboxTarget(mailboxesInView(state), state.selectedMailbox));
   const isMobile = useIsMobile();
-  // Buttons plugins add to the row (message-row-actions), after the app's own.
+  // Buttons plugins add to the row (message-row-actions), where the user put
+  // them among the app's own (#2136), else after them.
   // The row's badges too, for actions shown by a plugin's badge (hasBadge).
   const pluginTarget = useRowActionTarget(useMessageActionTarget(email), usePluginRowBadges(email));
-  const pluginActionCount = usePluginActions("message-row-actions", {
+  const pluginActions = usePluginActions("message-row-actions", {
     mailboxRole, accountKind: pluginTarget.accountKind, keywords: pluginTarget.keywords, badges: pluginTarget.badges,
-  }).length;
+  });
   const pluginContext = useMemo(() => ({ emailId: email.id }), [email.id]);
   // Team mailboxes: Assign to me, Assign to…, Unassign, Mark done / Reopen, always
-  // there in a team mailbox's rows (no setting), after the configured buttons.
+  // there in a team mailbox's rows (no setting), where the user put them
+  // (#2136), else after the configured buttons.
   const teamEntries = useTeamActions(email);
   const assignPopover = useTeamAssignPopover(email);
 
@@ -234,7 +249,11 @@ export function EmailHoverActions({
   const hoverBackgroundClassName = backgroundClassName;
 
   if (isMobile) return null;
-  if (hoverActions.length === 0 && pluginActionCount === 0 && teamEntries.length === 0) return null;
+  const entries = hoverBarOrder(hoverActions, [
+    ...(teamEntries.length > 0 ? [TEAM_HOVER_ENTRY] : []),
+    ...primaryFirst(pluginActions).map((action) => pluginHoverEntry(`${action.pluginId}:${action.id}`)),
+  ]);
+  if (entries.length === 0) return null;
 
   const handleAction = (e: React.MouseEvent, action: HoverAction) => {
     e.stopPropagation();
@@ -268,7 +287,7 @@ export function EmailHoverActions({
     }
   };
 
-  const actionButtons = hoverActions.map((actionId) => {
+  const appButton = (actionId: HoverAction) => {
     const config = ACTION_CONFIG[actionId];
     if (!config) return null;
     if (actionId === "spam" && !spamApplicable) return null;
@@ -324,9 +343,8 @@ export function EmailHoverActions({
         />
       </button>
     );
-  });
-  if (teamEntries.length > 0) {
-    actionButtons.push(
+  };
+  const teamButtons = () => (
       // Like the plugin buttons: in a narrow row the row's menu has them.
       <div key="team-actions" className="hidden @[20rem]/mail-row:flex flex-nowrap gap-0.5" data-team-hover-actions="">
         {teamEntries.map((entry) => {
@@ -363,29 +381,34 @@ export function EmailHoverActions({
             </button>
           );
         })}
-      </div>,
-    );
-  }
-  if (pluginActionCount > 0) {
-    actionButtons.push(
-      // In a narrow list the row's menu has these: all of them in a row would
-      // lie over the avatar, where a click meant to select hits Delete. In a
-      // wide one the first few, and the row's menu has them all.
-      <div key="plugin-actions" className="hidden @[20rem]/mail-row:flex">
+      </div>
+  );
+  // The plugin buttons: the first ROW_HOVER_PLUGIN_MAX in the order. In a
+  // narrow list the row's menu has these: all of them in a row would lie over
+  // the avatar, where a click meant to select hits Delete. In a wide one the
+  // first few, and the row's menu has them all.
+  let pluginButtons = 0;
+  const actionButtons = entries.map((entry) => {
+    if (entry === TEAM_HOVER_ENTRY) return teamButtons();
+    const key = pluginActionKey(entry);
+    if (key === null) return isHoverAction(entry) ? appButton(entry) : null;
+    pluginButtons += 1;
+    if (pluginButtons > ROW_HOVER_PLUGIN_MAX) return null;
+    return (
+      <div key={entry} className="hidden @[20rem]/mail-row:flex">
         <PluginActions
           surface="message-row-actions"
           context={pluginContext}
           target={pluginTarget}
           mailboxRole={mailboxRole}
           compact
-          max={ROW_HOVER_PLUGIN_MAX}
-          className="gap-0.5"
+          only={new Set([key])}
           buttonClassName={mountainView ? "h-auto p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10" : "h-auto p-1.5 rounded-md hover:bg-black/5 dark:hover:bg-white/10"}
           iconClassName={mountainView ? "w-5 h-5" : undefined}
         />
-      </div>,
+      </div>
     );
-  }
+  });
 
   const tagPicker = onSetTag ? (
     <ContextMenu

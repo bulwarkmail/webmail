@@ -9,4 +9,9 @@ describe('mountainViewHoverActions', () => {
   it("keeps the user's own choice, minus the star the row already has", () => {
     expect(mountainViewHoverActions(['star', 'tag', 'delete'])).toEqual(['tag', 'delete']);
   });
+
+  it("puts Gmail's in the places of the app's own, around the team and plugin buttons (#2136)", () => {
+    expect(mountainViewHoverActions(['team', 'delete', 'plugin:p:later', 'star', 'markRead', 'archive']))
+      .toEqual(['team', 'archive', 'plugin:p:later', 'delete', 'markRead']);
+  });
 });

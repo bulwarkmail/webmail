@@ -19,6 +19,7 @@ import { settingsHooks } from '../../plugin-hooks';
 import { noThirdPartyTraffic } from '../../third-party-mode';
 import { toastDurationAtLeast } from '../../accessibility-settings';
 import { detectBrowserLocale } from '@/i18n/detect-locale';
+import { settingForPlugins, settingFromPlugin } from '@/lib/hover-actions';
 import { getByPath, settingsTabLabelKey } from '../../settings-search';
 import {
   DENIED_SETTINGS, PAGE_GATES, SETTINGS_SCHEMA, isAllowedSettingValue, settingValueLabelKey,
@@ -44,7 +45,7 @@ export function currentSettingValue(entry: SettingSchemaEntry): SettingValue | n
     case 'theme': value = (useThemeStore.getState() as unknown as { theme?: unknown }).theme; break;
     case 'locale': value = useLocaleStore.getState().locale; break;
     case 'calendar': value = useCalendarStore.getState().viewMode; break;
-    default: value = (useSettingsStore.getState() as unknown as Record<string, unknown>)[entry.key];
+    default: value = settingForPlugins(entry.key, (useSettingsStore.getState() as unknown as Record<string, unknown>)[entry.key]);
   }
   if (Array.isArray(value)) return [...value] as SettingValue;
   return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? value : null;
@@ -213,7 +214,10 @@ function write(entry: SettingSchemaEntry, value: unknown): void {
     case 'theme': useThemeStore.getState().setTheme(value as 'light' | 'dark' | 'system'); return;
     case 'locale': useLocaleStore.getState().setLocale(value as string); return;
     case 'calendar': useCalendarStore.getState().setViewMode(value as never); return;
-    default: useSettingsStore.getState().updateSetting(entry.key as never, value as never);
+    default: {
+      const state = useSettingsStore.getState();
+      state.updateSetting(entry.key as never, settingFromPlugin(entry.key, value, (state as unknown as Record<string, unknown>)[entry.key]) as never);
+    }
   }
 }
 

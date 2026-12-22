@@ -240,6 +240,24 @@ describe('message-row-actions', () => {
     expect(screen.getByRole('button', { name: 'Later' })).toBeInTheDocument();
   });
 
+  it('puts the plugin buttons where the user placed them, the first two in that order (#2136)', () => {
+    act(() => setPluginActions('p', 'P', 'message-row-actions', [
+      { id: 'a', label: 'Alpha' }, { id: 'b', label: 'Beta' }, { id: 'c', label: 'Gamma' },
+    ]));
+    // The place of a plugin that is off leaves no gap.
+    useSettingsStore.setState({ hoverActions: ['plugin:gone:x', 'plugin:p:c', 'delete', 'star'] } as never);
+    render(row(mail('a')));
+    fireEvent.pointerEnter(screen.getByTestId('email-list-item'));
+
+    const gamma = screen.getByRole('button', { name: 'Gamma' });
+    const del = screen.getByTestId('hover-action-delete');
+    expect(gamma.compareDocumentPosition(del) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Then the first one not placed; the third has no room (the row menu lists it).
+    const alpha = screen.getByRole('button', { name: 'Alpha' });
+    expect(screen.getByTestId('hover-action-star').compareDocumentPosition(alpha) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Beta' })).toBeNull();
+  });
+
   it('honours the folder roles the plugin asked for', () => {
     act(() => setPluginActions('p', 'P', 'message-row-actions', [{ id: 'later', label: 'Later', mailboxRoles: ['sent'] }]));
     render(row(mail('a')));

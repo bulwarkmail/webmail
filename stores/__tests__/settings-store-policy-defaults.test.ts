@@ -130,6 +130,16 @@ describe('admin policy defaults (#1248)', () => {
     warn.mockRestore();
   });
 
+  it('presets where the team and plugin buttons go, as the setting keeps them (#2136)', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    loadPolicy({ defaults: { hoverActions: ['delete', 'plugin:snooze'] } });
+    expect(settings().hoverActions).toEqual(['delete', 'star', 'markRead', 'archive']);
+    warn.mockRestore();
+    const order = ['delete', 'star', 'markRead', 'plugin:snooze:snooze', 'archive', 'team'];
+    loadPolicy({ defaults: { hoverActions: order } });
+    expect(settings().hoverActions).toEqual(order);
+  });
+
   it('puts the built-in hover actions back when the preset goes', () => {
     loadPolicy({ defaults: { hoverActions: ['spam'] } });
     expect(settings().hoverActions).toEqual(['spam']);

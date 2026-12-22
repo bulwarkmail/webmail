@@ -143,3 +143,26 @@ describe('api.app.setSettings', () => {
     expect(useSettingsStore.getState().timeFormat).toBe('12h');
   });
 });
+
+describe('the places of the team and plugin hover buttons (#2136)', () => {
+  it("are not a plugin's to see, and stay through its change and its undo", async () => {
+    useSettingsStore.setState({ hoverActions: ['plugin:p:later', 'delete', 'team'] } as never);
+    const read = await call(ASSISTANT, 'app.getSettings') as Record<string, unknown>;
+    expect(read.hoverActions).toEqual(['delete']);
+
+    const result = await call(ASSISTANT, 'app.setSettings', { hoverActions: ['star', 'delete'] }) as Change;
+    expect(result.applied).toEqual({ hoverActions: { old: ['delete'], new: ['star', 'delete'] } });
+    expect(useSettingsStore.getState().hoverActions).toEqual(['plugin:p:later', 'star', 'delete', 'team']);
+
+    const undone = await call(ASSISTANT, 'app.undoSettings', result.undoToken) as { restored: string[] };
+    expect(undone.restored).toEqual(['hoverActions']);
+    expect(useSettingsStore.getState().hoverActions).toEqual(['plugin:p:later', 'delete', 'team']);
+  });
+
+  it('are not a plugin\'s to set', async () => {
+    useSettingsStore.setState({ hoverActions: ['delete'] } as never);
+    const result = await call(ASSISTANT, 'app.setSettings', { hoverActions: ['plugin:assistant:x', 'delete'] }) as Change;
+    expect(result.refused).toEqual({ hoverActions: 'bad_value' });
+    expect(useSettingsStore.getState().hoverActions).toEqual(['delete']);
+  });
+});

@@ -16,7 +16,8 @@ import {
 } from './settings-state';
 import type { KeywordDefinition } from './settings-keywords';
 import { migrateSettings, normalizeStoredSettings } from './settings-migrations';
-import { adminPolicyPatch, adminPolicyReleasePatch, emailKeywordsChosenPatch } from './settings-policy';
+import { adminPolicyPatch, adminPolicyReleasePatch, emailKeywordsChosenPatch, sameSettingValue } from './settings-policy';
+import { settingForPlugins } from '@/lib/hover-actions';
 import { ACCESSIBILITY_DOM_KEYS, applyAccessibility, applyDensity, applyInterfaceLayout } from './settings-dom';
 import { createSettingsSyncActions, startSettingsSync, withUnstampedWrites } from './settings-sync';
 import { createSettingsBlobActions } from './settings-blob';
@@ -53,19 +54,36 @@ function stopsSendingText(key: string, value: unknown, previous: unknown): boole
  * onBeforeSettingChange first (false keeps the old value), applies it, then
  * tells onSettingChange. With no interceptor registered the change applies
  * synchronously, so inputs bound to the store keep behaving as before.
+ * Plugins get it as changeForPlugins shows it.
  */
 function changePreference(key: string, value: unknown, previous: unknown, apply: () => void): void {
+  const seen = changeForPlugins(key, value, previous);
+  if (!seen) {
+    apply();
+    return;
+  }
   const commit = () => {
     apply();
-    void settingsHooks.onSettingChange.emit({ key, value, previous });
+    void settingsHooks.onSettingChange.emit({ key, ...seen });
   };
   if (settingsHooks.onBeforeSettingChange.size === 0 || stopsSendingText(key, value, previous)) {
     commit();
     return;
   }
-  void settingsHooks.onBeforeSettingChange.intercept({ key, value, previous }).then((allowed) => {
+  void settingsHooks.onBeforeSettingChange.intercept({ key, ...seen }).then((allowed) => {
     if (allowed) commit();
   });
+}
+
+/**
+ * A change as the setting hooks give it to plugins: the values as
+ * settingForPlugins shows them, or null for a change they can't see, a move
+ * of the hover bar's team and plugin buttons (#2136).
+ */
+function changeForPlugins(key: string, value: unknown, previous: unknown): { value: unknown; previous: unknown } | null {
+  const seen = settingForPlugins(key, value);
+  const seenBefore = settingForPlugins(key, previous);
+  return seen !== value && sameSettingValue(seen, seenBefore) ? null : { value: seen, previous: seenBefore };
 }
 
 /** The address a trusted sender is kept as: from "Name <email>" the email, in lowercase. */
@@ -187,9 +205,8 @@ export const useSettingsStore = create<SettingsState>()(
         applyVisualSettings();
         const after = get() as unknown as Record<string, unknown>;
         for (const key of own) {
-          if (after[key] !== previous[key]) {
-            void settingsHooks.onSettingChange.emit({ key, value: after[key], previous: previous[key] });
-          }
+          const seen = after[key] !== previous[key] ? changeForPlugins(key, after[key], previous[key]) : null;
+          if (seen) void settingsHooks.onSettingChange.emit({ key, ...seen });
         }
       },
 
