@@ -130,7 +130,12 @@ export async function buildPluginSandbox({ outdir = DEFAULT_OUTDIR, clean = true
     minify: true,
     legalComments: 'none',
     jsx: 'automatic',
-    define: { 'process.env.NODE_ENV': '"production"' },
+    // The frames on the plugin origin check their key against the build's pin
+    // (lib/plugin-sandbox/pinned-signing-keys.ts); there is no `process` there.
+    define: {
+      'process.env.NODE_ENV': '"production"',
+      'process.env.NEXT_PUBLIC_PLUGIN_SIGNING_KEYS': JSON.stringify(process.env.NEXT_PUBLIC_PLUGIN_SIGNING_KEYS ?? ''),
+    },
     alias: { '@': root },
     loader: { '.css': 'empty' },
     metafile: true,

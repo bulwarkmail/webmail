@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { describe, it, expect, afterAll } from 'vitest';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { describe, it, expect, afterAll, vi } from 'vitest';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -72,5 +72,23 @@ describe('plugin sandbox build', () => {
     expect(typeof renderer.ReactDOM.createRoot).toBe('function');
     expect(typeof renderer.pluginUiKit.Button).toBe('object');
     expect(renderer.SlotPropsContext).toBeDefined();
+  }, 120_000);
+
+  // A frame on the plugin origin checks its key against the pin
+  // (frame-bundle-check.ts), and has no `process` to read it from.
+  it('inlines the pinned signing keys, so no frame reads process.env', async () => {
+    const outdir = await mkdtemp(path.join(tmpdir(), 'plugin-sandbox-'));
+    dirs.push(outdir);
+    const pin = Buffer.alloc(32, 9).toString('base64');
+    vi.stubEnv('NEXT_PUBLIC_PLUGIN_SIGNING_KEYS', pin);
+    try {
+      await buildPluginSandbox({ outdir });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    const files = (await readdir(outdir)).filter((f) => f.endsWith('.js'));
+    const code = (await Promise.all(files.map((f) => readFile(path.join(outdir, f), 'utf8')))).join('\n');
+    expect(code).not.toContain('process.env.NEXT_PUBLIC_PLUGIN_SIGNING_KEYS');
+    expect(code).toContain(JSON.stringify(pin));
   }, 120_000);
 });

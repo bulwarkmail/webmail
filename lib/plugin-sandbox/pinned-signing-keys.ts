@@ -81,8 +81,15 @@ let parsed: PinnedSigningKeys | null = null;
 
 /** The pinned keys of this build, or `null` when it pins none. */
 export function pinnedSigningKeys(): PinnedSigningKeys | null {
-  // Read on every call (Next inlines the value at build time; tests stub it).
-  const value = process.env.NEXT_PUBLIC_PLUGIN_SIGNING_KEYS;
+  // Read on every call: Next and the sandbox build (scripts/build-plugin-sandbox.mjs)
+  // inline the value at build time, and tests stub it. A bundle that inlines
+  // nothing has no `process` in the browser and pins nothing.
+  let value: string | undefined;
+  try {
+    value = process.env.NEXT_PUBLIC_PLUGIN_SIGNING_KEYS;
+  } catch {
+    value = undefined;
+  }
   if (value !== parsedFrom) {
     parsedFrom = value;
     parsed = parsePinnedSigningKeys(value);
