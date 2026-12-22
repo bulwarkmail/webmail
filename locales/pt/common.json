@@ -2065,6 +2065,16 @@
         "label": "Com estrela",
         "description": "Mostrar uma entrada Com estrela na Caixa de correio unificada, listando os e-mails sinalizados/com estrela das pastas selecionadas."
       },
+      "custom_folders": {
+        "title": "Pastas unificadas personalizadas",
+        "hint": "Escolha pastas desta conta. Para combiná-las, use o mesmo nome de visualização nas outras contas e ative o acesso entre contas. As mensagens permanecem nas pastas originais.",
+        "name": "Nome da visualização",
+        "add": "Nova visualização",
+        "duplicate": "Nome já em uso",
+        "save": "Salvar",
+        "cancel": "Cancelar",
+        "remove": "Remover desta conta"
+      },
       "cross_all": {
         "label": "Todos os e-mails",
         "description": "Mostrar uma entrada Todos os e-mails na Caixa de correio unificada, listando todos os e-mails das pastas selecionadas."

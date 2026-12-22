@@ -2064,6 +2064,16 @@
         "label": "Všetky účty: S hviezdičkou",
         "description": "Zobraziť položku v sekcii Všetky účty so zoznamom pošty s hviezdičkou zo všetkých účtov."
       },
+      "custom_folders": {
+        "title": "Vlastné zjednotené priečinky",
+        "hint": "Vyberte priečinky tohto účtu. Na zlúčenie použite v ďalších účtoch rovnaký názov zobrazenia a povoľte prístup medzi účtami. Správy zostanú v pôvodných priečinkoch.",
+        "name": "Názov zobrazenia",
+        "add": "Nové zobrazenie",
+        "duplicate": "Názov sa už používa",
+        "save": "Uložiť",
+        "cancel": "Zrušiť",
+        "remove": "Odstrániť z tohto účtu"
+      },
       "cross_all": {
         "label": "Všetky účty: Všetka pošta",
         "description": "Zobraziť položku v sekcii Všetky účty so všetkou poštou zo všetkých účtov."

@@ -2062,6 +2062,16 @@
         "label": "Tärniga",
         "description": "Kuva ühendatud postkastis kirje Tärniga, mis loetleb valitud kaustade märgistatud/tärniga kirjad."
       },
+      "custom_folders": {
+        "title": "Kohandatud ühendkaustad",
+        "hint": "Vali selle konto kaustad. Nende ühendamiseks kasuta teistel kontodel sama vaate nime ja luba kontodevaheline juurdepääs. Kirjad jäävad algsetesse kaustadesse.",
+        "name": "Vaate nimi",
+        "add": "Uus vaade",
+        "duplicate": "Nimi on juba kasutusel",
+        "save": "Salvesta",
+        "cancel": "Loobu",
+        "remove": "Eemalda sellelt kontolt"
+      },
       "cross_all": {
         "label": "Kõik kirjad",
         "description": "Kuva ühendatud postkastis kirje Kõik kirjad, mis loetleb kõik valitud kaustade kirjad."

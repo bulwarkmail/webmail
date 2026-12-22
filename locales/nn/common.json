@@ -2063,6 +2063,16 @@
         "label": "Stjernemerkte",
         "description": "Vis ei oppføring for Stjernemerkte i den samla postkassen, med flagga eller stjernemerkt e-post i dei valde mappene."
       },
+      "custom_folders": {
+        "title": "Eigendefinerte samlemapper",
+        "hint": "Vel mapper frå denne kontoen. Bruk same namn på visinga i andre kontoar og slå på tilgang på tvers av kontoar for å samle dei. Meldingane blir verande i dei opphavlege mappene.",
+        "name": "Namn på vising",
+        "add": "Ny vising",
+        "duplicate": "Namnet er alt i bruk",
+        "save": "Lagre",
+        "cancel": "Avbryt",
+        "remove": "Fjern frå denne kontoen"
+      },
       "cross_all": {
         "label": "All e-post",
         "description": "Vis ei oppføring for All e-post i den samla postkassen, med all e-post i dei valde mappene."

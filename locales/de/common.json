@@ -2063,6 +2063,16 @@
         "label": "Alle Konten: Markiert",
         "description": "Zeigt in der Sektion „All accounts“ einen Eintrag mit markierten Mails über alle Konten, über alle Ordner außer Junk, Gesendet, Archiv, Papierkorb und Entwürfe."
       },
+      "custom_folders": {
+        "title": "Eigene zusammengeführte Ordner",
+        "hint": "Wähle Ordner dieses Kontos aus. Verwende in anderen Konten denselben Namen für die Ansicht und aktiviere den kontenübergreifenden Zugriff, um die Ordner zusammenzuführen. Die Nachrichten bleiben in ihren ursprünglichen Ordnern.",
+        "name": "Name der Ansicht",
+        "add": "Neue Ansicht",
+        "duplicate": "Name bereits vergeben",
+        "save": "Speichern",
+        "cancel": "Abbrechen",
+        "remove": "Aus diesem Konto entfernen"
+      },
       "cross_all": {
         "label": "Alle Konten: Alle Mails",
         "description": "Zeigt in der Sektion „All accounts“ einen Eintrag mit allen Mails über alle Konten, über alle Ordner außer Junk, Gesendet, Archiv, Papierkorb und Entwürfe."

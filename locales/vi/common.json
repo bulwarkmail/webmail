@@ -2067,6 +2067,16 @@
         "label": "Được gắn sao",
         "description": "Hiển thị mục Được gắn sao trong Hộp thư hợp nhất, liệt kê thư được đánh dấu/gắn sao ở các thư mục đã chọn."
       },
+      "custom_folders": {
+        "title": "Thư mục hợp nhất tùy chỉnh",
+        "hint": "Chọn thư mục từ tài khoản này. Để hợp nhất, hãy dùng cùng tên chế độ xem trong các tài khoản khác và bật quyền truy cập giữa các tài khoản. Thư vẫn nằm trong thư mục ban đầu.",
+        "name": "Tên chế độ xem",
+        "add": "Chế độ xem mới",
+        "duplicate": "Tên đã được dùng",
+        "save": "Lưu",
+        "cancel": "Hủy",
+        "remove": "Gỡ khỏi tài khoản này"
+      },
       "cross_all": {
         "label": "Tất cả thư",
         "description": "Hiển thị mục Tất cả thư trong Hộp thư hợp nhất, liệt kê mọi thư ở các thư mục đã chọn."

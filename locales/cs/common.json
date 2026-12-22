@@ -2062,6 +2062,16 @@
         "label": "Všechny účty: S hvězdičkou",
         "description": "Zobrazí v sekci Všechny účty položku s poštou s hvězdičkou ze všech účtů, napříč všemi složkami kromě spamu, odeslané, archivu, koše a konceptů."
       },
+      "custom_folders": {
+        "title": "Vlastní sjednocené složky",
+        "hint": "Vyberte složky tohoto účtu. Pro sloučení použijte u dalších účtů stejný název zobrazení a povolte přístup mezi účty. Zprávy zůstanou v původních složkách.",
+        "name": "Název zobrazení",
+        "add": "Nové zobrazení",
+        "duplicate": "Název se již používá",
+        "save": "Uložit",
+        "cancel": "Zrušit",
+        "remove": "Odebrat z tohoto účtu"
+      },
       "cross_all": {
         "label": "Všechny účty: Veškerá pošta",
         "description": "Zobrazí v sekci Všechny účty položku s veškerou poštou ze všech účtů, napříč všemi složkami kromě spamu, odeslané, archivu, koše a konceptů."
