@@ -14,6 +14,7 @@ import { EMPTY_SIGNATURE_DETAILS, type SignatureDetails } from '@/lib/org-signat
 import { ACCESSIBILITY_DEFAULTS, type AccessibilitySettings, type FontSize } from '@/lib/accessibility-settings';
 import { DEFAULT_SUB_ADDRESS_DELIMITER } from '@/lib/sub-addressing';
 import type { SavedSearch } from '@/lib/jmap/search-utils';
+import type { CustomFolders } from '@/lib/custom-unified';
 import { DEFAULT_KEYWORDS, DEV_KEYWORDS, type KeywordDefinition } from './settings-keywords';
 
 // The settings: their types, the state shape and the built-in defaults.
@@ -445,7 +446,7 @@ export interface SettingsState extends AccessibilitySettings {
   // Per-account folder selection narrowing the unified All mail / Unread /
   // Starred lists, keyed by AccountEntry.id. A missing entry = "not configured"
   // -> defaults to inbox + custom folders; an explicit [] = "no own folders".
-  customUnifiedFolders: import("@/lib/custom-unified").CustomFolders;
+  customUnifiedFolders: CustomFolders;
   allMailFolderIds: Record<string, string[]>;
 
   // Per-account default sender identity, keyed by AccountEntry.id -> JMAP

@@ -4,6 +4,7 @@ import './settings-search.css';
 import { ReactNode, createContext, isValidElement, useContext, useEffect, useId, useState, useCallback, useMemo, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { OrgLockedNote } from './org-locked-note';
+import { Check } from '@/components/icons';
 import { cn } from '@/lib/cn';
 import { Button, TOUCH_HIT_AREA } from '@/components/ui/button';
 import { TermInfo, type GlossaryId } from '@/components/ui/term';
@@ -426,6 +427,36 @@ export function ToggleSwitch({ checked, onChange, disabled, ariaLabel, testId }:
           checked ? 'bg-background ltr:translate-x-6 rtl:-translate-x-6' : 'bg-muted-foreground ltr:translate-x-1 rtl:-translate-x-1'
         )}
       />
+    </button>
+  );
+}
+
+interface CheckboxRowProps {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  /** Between the box and the text: the folder's icon. */
+  icon?: ReactNode;
+  children: ReactNode;
+}
+
+/** One line of a list to pick several from: folders, shared mailboxes. */
+export function CheckboxRow({ checked, onChange, icon, children }: CheckboxRowProps) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="w-full flex items-center gap-2.5 py-1.5 px-2 rounded-md hover:bg-muted/50 text-start"
+    >
+      <span className={cn(
+        "flex items-center justify-center w-4 h-4 rounded border flex-shrink-0 transition-colors",
+        checked ? "bg-primary border-primary text-primary-foreground" : "border-border"
+      )}>
+        {checked && <Check className="w-3 h-3" />}
+      </span>
+      {icon}
+      <span className="text-sm text-foreground truncate">{children}</span>
     </button>
   );
 }

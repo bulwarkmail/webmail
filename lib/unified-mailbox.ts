@@ -8,6 +8,7 @@ import { andFilters, textConditions, textFilter } from '@/lib/jmap/search-utils'
 import { NOTE_KEYWORD } from '@/lib/team-mailboxes/hidden-folders';
 import { compareEmails, type SortLevel } from '@/lib/message-list-order';
 import { errorMessage } from '@/lib/error-message';
+import type { CustomFolder } from '@/lib/custom-unified';
 
 export interface UnifiedAccountClient {
   // Display reference (avatar color / label). For personal entries this is the
@@ -41,7 +42,7 @@ export interface UnifiedAccountClient {
   // configurable and leave this undefined. When undefined, getCrossIncludedMailboxes
   // falls back to the role-exclusion default (inbox + custom folders).
   crossIncludedMailboxIds?: string[];
-  customFolders?: import('./custom-unified').CustomFolder[];
+  customFolders?: CustomFolder[];
 }
 
 export interface UnifiedFetchResult {

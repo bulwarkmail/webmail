@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
 import { useAccountStore } from '@/stores/account-store';
@@ -147,13 +147,15 @@ it('creates, edits and removes only the active login’s custom folder selection
   render(<MultipleAccountsSection />);
   fireEvent.click(screen.getByText('add'));
   fireEvent.change(screen.getByRole('textbox', { name: 'name' }), { target: { value: ' Invoices ' } });
-  fireEvent.click(screen.getByLabelText('Work'));
+  const picker = within(screen.getByTestId('custom-folder-list'));
+  fireEvent.click(picker.getByRole('checkbox', { name: 'Work' }));
   fireEvent.click(screen.getByText('save'));
   expect(useSettingsStore.getState().customUnifiedFolders).toEqual({ a: [{ name: 'Invoices', mailboxIds: ['work'] }], b });
-  fireEvent.click(screen.getByText('Invoices (1)'));
-  fireEvent.click(screen.getByLabelText('mailboxes.sent'));
+  fireEvent.click(screen.getByRole('button', { name: 'edit Invoices' }));
+  fireEvent.click(within(screen.getByTestId('custom-folder-list')).getByRole('checkbox', { name: 'mailboxes.sent' }));
   fireEvent.click(screen.getByText('save'));
-  fireEvent.click(screen.getByText('Invoices (2)'));
+  expect(screen.getByText('mailboxes.sent, Work')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'edit Invoices' }));
   fireEvent.click(screen.getByText('remove'));
   expect(useSettingsStore.getState().customUnifiedFolders).toEqual({ a: [], b });
 });
