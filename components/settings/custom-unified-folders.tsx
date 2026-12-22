@@ -1,5 +1,6 @@
 "use client";
 
+import { validCustomFolderName } from "@/lib/custom-unified";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -70,7 +71,7 @@ export function CustomUnifiedFolders({ accountId, mailboxes }: { accountId: stri
             ))}
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={button} disabled={!trimmed || duplicate || !ids.length}
+            <button type="button" className={button} disabled={!validCustomFolderName(trimmed) || duplicate || !ids.length}
               onClick={() => save(false)}>{t("save")}</button>
             <button type="button" className={button} onClick={() => setEditing(null)}>{t("cancel")}</button>
             {editing && <button type="button" className={button} onClick={() => save(true)}>{t("remove")}</button>}

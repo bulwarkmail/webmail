@@ -137,7 +137,7 @@ export function invalidateUnifiedMailboxes(client?: object): void {
  * the admin feature) the scope is the active login, so another login's mail
  * never lands in this one's Unified Inbox (#1964).
  */
-export function unifiedScopeOptions(): { includeGroup: boolean; scopeToClientAccountId?: string } {
+export function unifiedScopeOptions(): { includeGroup: boolean; scopeToClientAccountId?: string | null } {
   const settings = useSettingsStore.getState();
   const crossAccount = settings.unifiedCrossAccount
     && usePolicyStore.getState().isFeatureEnabled('unifiedCrossAccountEnabled');
@@ -145,7 +145,7 @@ export function unifiedScopeOptions(): { includeGroup: boolean; scopeToClientAcc
     includeGroup: settings.includeGroupInUnified,
     scopeToClientAccountId: crossAccount
       ? undefined
-      : (useAccountStore.getState().activeAccountId ?? undefined),
+      : (useAccountStore.getState().activeAccountId ?? null),
   };
 }
 
@@ -191,11 +191,14 @@ function resolveCrossIncludedMailboxIds(accountId: string, ownMailboxes: Mailbox
  * is kept only once - see `dedupeUnifiedAccounts`.
  */
 export async function buildUnifiedAccountClients(
-  opts: { includeGroup?: boolean; scopeToClientAccountId?: string } = {},
+  opts: { includeGroup?: boolean; scopeToClientAccountId?: string | null } = {},
 ): Promise<UnifiedAccountClient[]> {
   const { includeGroup = false, scopeToClientAccountId } = opts;
+  // undefined explicitly spans all logins. During sign-out the selected
+  // login can be null while other clients are still connected.
+  if (scopeToClientAccountId === null) return [];
   const authAccounts = useAccountStore.getState().accounts.filter(
-    (a) => a.isConnected && (!scopeToClientAccountId || a.id === scopeToClientAccountId),
+    (a) => a.isConnected && (scopeToClientAccountId === undefined || a.id === scopeToClientAccountId),
   );
   const allClients = useAuthStore.getState().getAllConnectedClients();
   const built: UnifiedAccountClient[] = [];

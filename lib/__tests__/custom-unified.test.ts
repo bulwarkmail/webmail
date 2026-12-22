@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { crossViewForId, customViewId, isCrossViewId } from '../jmap/types';
-import { sanitizeCustomFolders } from '../custom-unified';
+import { buildMailPath, mailDeepLinkPath } from '../deep-links';
+import { sanitizeCustomFolders, validCustomFolderName } from '../custom-unified';
 import { fetchCrossViewEmails, searchCrossViewEmails, advancedSearchCrossViewEmails, type UnifiedAccountClient } from '../unified-mailbox';
 
 it('restricts browse, pagination and both searches to the named selection of each login', async () => {
@@ -36,4 +37,20 @@ it('restricts browse, pagination and both searches to the named selection of eac
 it('rejects malformed entries and deduplicates selected ids', () => {
   expect(sanitizeCustomFolders({ a: [null, {}, { name: ' A ', mailboxIds: ['1', '1', 42] }] }))
     .toEqual({ a: [{ name: 'A', mailboxIds: ['1'] }] });
+});
+
+it.each(['', '  ', 'a'.repeat(81), 'a\nb', 'bad\ud800', '\udc00bad'])('rejects invalid names in the editor and imports (%j)', name => {
+  expect(validCustomFolderName(name)).toBe(false);
+  expect(sanitizeCustomFolders({ a: [{ name, mailboxIds: ['m'] }] })).toEqual({ a: [] });
+});
+
+it('keeps Unicode labels intact and out of shared and browser URLs', () => {
+  const name = 'Café / riservato ?# 📨';
+  const folder = { name, mailboxIds: ['m'] };
+  expect(validCustomFolderName(name)).toBe(true);
+  expect(sanitizeCustomFolders({ a: [folder] })).toEqual({ a: [folder] });
+  const mailboxId = customViewId(name);
+  expect(buildMailPath({ mailboxId, emailId: null, threadId: null })).toBe('/mail');
+  expect(mailDeepLinkPath({ kind: 'folder', ref: mailboxId })).toBe('/mail');
+  expect(buildMailPath({ mailboxId, emailId: 'message', threadId: null })).toBe('/mail/message/message');
 });

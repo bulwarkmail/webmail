@@ -25,6 +25,7 @@ import {
   UNIFIED_ROLE_BY_ID,
   CROSS_VIEW_IDS,
   CROSS_VIEW_BY_ID,
+  isCustomView,
   type Mailbox,
 } from '@/lib/jmap/types';
 import type { CalendarViewMode } from '@/stores/calendar/types';
@@ -274,6 +275,8 @@ export function buildMailPath(state: MailLinkState, mailboxes: Mailbox[] = []): 
   };
   if (state.threadId) return `/mail/thread/${encodeSegment(state.threadId)}${query(false)}`;
   if (state.emailId) return `/mail/message/${encodeSegment(state.emailId)}${query(!!state.fullscreen)}`;
+  // Custom view ids contain a private label, not a shareable folder id.
+  if (state.mailboxId && isCustomView(state.mailboxId)) return '/mail';
   if (state.mailboxId) {
     const params = new URLSearchParams();
     if (state.loginId) params.set('account', state.loginId);
@@ -286,6 +289,7 @@ export function buildMailPath(state: MailLinkState, mailboxes: Mailbox[] = []): 
 }
 
 export function mailDeepLinkPath(link: MailDeepLink): string {
+  if (link.kind === 'folder' && isCustomView(link.ref)) return '/mail';
   const params = new URLSearchParams();
   if ('accountId' in link && link.accountId) params.set('account', link.accountId);
   if (link.slot !== undefined) params.set('slot', String(link.slot));
