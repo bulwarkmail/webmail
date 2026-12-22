@@ -2,7 +2,7 @@ import { sanitizeEmailHtml } from "@/lib/email-sanitization";
 import { withoutAppOriginResources } from "@/lib/email-external-resources";
 import { textToHtmlLines } from "@/lib/html-escape";
 import { htmlToPlainText } from "@/lib/html-to-text";
-import { rewriteCidImagesForEditor } from "@/lib/email-composer-utils";
+import { plainTextToComposerBody, rewriteCidImagesForEditor } from "@/lib/email-composer-utils";
 import { appendPlainTextSignature, getPlainTextSignature, plainTextBodyHasSignature } from "@/lib/signature-utils";
 import { wantsSignatureSeparator } from "@/lib/signature-delimiter";
 import type { QuoteHeader } from "@/lib/plugin-types";
@@ -77,7 +77,9 @@ export function buildInitialBody({
     return `${prefix}${signatureBlock}\n\n${quoteHeader.text}\n${quoted}`;
   }
 
-  const prefix = draftText ? `<p>${textToHtmlLines(draftText)}</p>` : "";
+  // A plugin's reply text (compose.reply) keeps its shape: a blank line starts
+  // a new paragraph, a single one a line break (#2228).
+  const prefix = draftText ? plainTextToComposerBody(draftText) : "";
   // Compose mode: ignore any leftover replyTo and embed the signature
   // directly into the body so the user can edit/delete it. The leading
   // empty paragraph gives the cursor a place to land above the signature.

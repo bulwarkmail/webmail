@@ -142,6 +142,9 @@ export function renderMailComposer({
             suppressComposerStateSaveSessionRef.current = null;
             return;
           }
+          // Closed before anything was written, by a window taking the message
+          // over ("Always write messages in a new window"): nothing to continue.
+          if (data.unedited && !data.draftId && !showComposerRef.current) return;
           // The window widened into Pro's width, which takes this page over:
           // the draft goes on in a compose tab.
           if (!isEmbedded && useSettingsStore.getState().proInterface && window.matchMedia(atLeast(PHONE_BELOW)).matches) {

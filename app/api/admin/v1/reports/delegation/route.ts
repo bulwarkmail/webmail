@@ -39,6 +39,8 @@ export async function GET(request: Request) {
       schedule: a.window ? describeWindow(a.window) : null,
       permissions: delegatedPermissions.filter(p => rolePermissions(policy, a.role).includes(p)),
       expires: a.expires ?? null, expired: a.expires !== undefined && a.expires <= now,
+      // For the page, which names built-in roles and schedules in the admin's language.
+      ...(!format && { roleId: a.role, window: a.window ?? null }),
     }));
     const report = { generated: now, total: assignments.length, rows };
     const body = format === 'csv'

@@ -142,6 +142,12 @@ export type MailDeepLink =
     kind: 'message'; id: string; accountId?: string; slot?: number; fullscreen?: boolean; ownerAccountId?: string; reply?: boolean;
     /** A team note in the message's conversation to show (a mention's notification). */
     note?: string;
+    /**
+     * The folder this message was open in. The Mail tab names it in its
+     * address, so a reload restores the message beside the list instead of
+     * opening it as an email tab (#2239). A message permalink has none.
+     */
+    folderRef?: string;
   }
   | { kind: 'thread'; id: string; accountId?: string; slot?: number; ownerAccountId?: string };
 
@@ -227,6 +233,24 @@ export function resolveFolderRef(ref: string, mailboxes: Mailbox[] = [], ownerAc
   return decoded || null;
 }
 
+/**
+ * The folder a message link names beside its message (`folderRef`), or null:
+ * none named, or one that isn't in `mailboxes`. A folder of the account the
+ * message is in, or a view over several accounts, which belongs to none.
+ */
+export function messageLinkFolder(link: MailDeepLink, mailboxes: Mailbox[], ownAccountId?: string): string | null {
+  if (link.kind !== 'message' || !link.folderRef) return null;
+  const owner = link.ownerAccountId === ownAccountId ? undefined : link.ownerAccountId;
+  const id = resolveFolderRef(link.folderRef, mailboxes, owner)
+    ?? (Object.hasOwn(VIRTUAL_FOLDER_ALIASES, link.folderRef) ? VIRTUAL_FOLDER_ALIASES[link.folderRef] : null);
+  return id && (isVirtualFolder(id) || mailboxes.some((m) => m.id === id)) ? id : null;
+}
+
+/** Whether a folder id is a view over several folders or accounts, not a folder on the server. */
+export function isVirtualFolder(mailboxId: string): boolean {
+  return Object.hasOwn(VIRTUAL_ALIAS_BY_ID, mailboxId);
+}
+
 /** The parts of the mail list's state that decide what a folder link shows. */
 export interface OpenFolderView {
   selectedMailbox: string;
@@ -294,6 +318,7 @@ export function mailDeepLinkPath(link: MailDeepLink): string {
     if (link.fullscreen) params.set('view', 'fullscreen');
     if (link.reply) params.set('reply', '1');
     if (link.note) params.set('note', link.note);
+    if (link.folderRef) params.set('folder', link.folderRef);
   }
   const query = params.toString();
   const segment = link.kind === 'folder' ? link.ref : link.id;
@@ -316,8 +341,8 @@ export function mailLinkFromLocation(pathname: string, search: string): MailDeep
 /**
  * The folder a page opened on `link` shows while the link is still being
  * applied, so the list never shows another folder first: the folder a folder
- * link names, the inbox of the account a message or conversation link is in
- * (`?owner=`, else the login's own). Null when the link names another login
+ * link names or a message link names beside its message, else the inbox of the
+ * account a message or conversation link is in (`?owner=`, else the login's own). Null when the link names another login
  * (it switches to that login first), a virtual view, or nothing in
  * `mailboxes`: the caller's own default stands then.
  */
@@ -327,6 +352,8 @@ export function linkStartFolder(
   activeLogin: string | null | undefined,
 ): string | null {
   if (!link || !isLinkInLogin(link, activeLogin)) return null;
+  const beside = messageLinkFolder(link, mailboxes);
+  if (beside) return isVirtualFolder(beside) ? null : beside;
   const id = resolveFolderRef(link.kind === 'folder' ? link.ref : 'inbox', mailboxes, link.ownerAccountId);
   return id && mailboxes.some((m) => m.id === id) ? id : null;
 }
@@ -368,12 +395,15 @@ export function parseMailPath(
   const reply = search?.get('reply') === '1' || undefined;
   // `?note=<id>`, a mention's notification: the conversation opens at that note.
   const note = search?.get('note') || undefined;
+  // `?folder=<ref>`: the message was open in the Mail tab of that folder, not
+  // in a message tab of its own (mailTabPath, #2239).
+  const folderRef = search?.get('folder') || undefined;
   const [kind, value] = segments;
 
   if (kind && value) {
     const id = decodeSegment(value);
     if (id) {
-      if (kind === 'message') return { kind: 'message', id, accountId, slot, fullscreen, ownerAccountId, ...(reply ? { reply } : {}), ...(note ? { note } : {}) };
+      if (kind === 'message') return { kind: 'message', id, accountId, slot, fullscreen, ownerAccountId, ...(folderRef ? { folderRef } : {}), ...(reply ? { reply } : {}), ...(note ? { note } : {}) };
       if (kind === 'thread') return { kind: 'thread', id, accountId, slot, ownerAccountId };
       if (kind === 'folder') return { kind: 'folder', ref: id, accountId, slot, ownerAccountId };
     }

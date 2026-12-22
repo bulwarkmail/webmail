@@ -2,6 +2,17 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAdminUnsavedStore } from '@/stores/admin-unsaved-store';
 
+// Admin texts come from the catalog (admin.*): render them in English.
+vi.mock('next-intl', async () => {
+  const { createTranslator } = await import('use-intl/core');
+  const messages = (await import('@/locales/en/common.json')).default;
+  return {
+    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
+    useLocale: () => 'en',
+    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
+  };
+});
+
 // The page of one installed plugin or theme in the admin dashboard.
 
 const calls: Array<{ url: string; method: string; body: Record<string, unknown> }> = [];
@@ -162,8 +173,7 @@ describe('what users get from an installed plugin', () => {
   it('names permissions in words, not only by id', async () => {
     serve({});
     render(<ExtensionDetailPage kind="plugin" id="send-checks" />);
-    // The next-intl mock returns the key.
-    expect(await screen.findByText('email_send.title')).toBeTruthy();
+    expect(await screen.findByText('Change mail before it is sent')).toBeTruthy();
   });
 });
 
@@ -247,7 +257,7 @@ it('keeps saved required secrets blank through edits and replacement', async () 
   }];
   routes['/api/admin/plugins/test/config'] = { token: '********' };
   render(<ExtensionDetailPage kind="plugin" id="test" />);
-  const token = await screen.findByPlaceholderText('secret_stored');
+  const token = await screen.findByPlaceholderText('Saved. Type to replace');
   await waitFor(() => expect(token).toHaveValue(''));
   fireEvent.change(screen.getByLabelText('Site'), { target: { value: 'example.org' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -257,5 +267,5 @@ it('keeps saved required secrets blank through edits and replacement', async () 
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(token).toHaveValue(''));
   expect(saves().at(-1)?.body).toEqual({ key: 'token', value: 'replacement' });
-  expect(token).toHaveAttribute('placeholder', 'secret_stored');
+  expect(token).toHaveAttribute('placeholder', 'Saved. Type to replace');
 });

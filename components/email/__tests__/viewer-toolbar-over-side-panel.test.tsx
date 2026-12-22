@@ -134,12 +134,24 @@ describe('the reader toolbar and the plugin side panel', () => {
     expect(mounts['email-detail-sidebar']).toBe(1);
   });
 
-  it('offers no second Compose in the empty reading pane: the sidebar has one (settings-p3-19)', () => {
-    // As the mail view used to hand it over.
-    const legacy = { onCompose: vi.fn() } as object;
-    render(<EmailViewer email={null} isLoading={false} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" onDelete={() => {}} {...legacy} />);
+  it('offers Compose in the empty reading pane when the host hands it over', () => {
+    const onCompose = vi.fn();
+    const { rerender } = render(<EmailViewer email={null} isLoading={false} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" onDelete={() => {}} onCompose={onCompose} />);
     expect(screen.getByText('no_conversation_selected')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /compose/ })).toBeNull();
+    const compose = screen.getByRole('button', { name: 'compose' });
+    expect(compose.getAttribute('type')).toBe('button');
+    expect(compose.getAttribute('title')).toBe('compose_hint');
+    fireEvent.click(compose);
+    expect(onCompose).toHaveBeenCalledTimes(1);
+    rerender(<EmailViewer email={null} isLoading={false} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" onDelete={() => {}} />);
+    expect(screen.getByText('no_conversation_selected')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'compose' })).toBeNull();
+  });
+
+  it('offers no Compose in place of a selection\'s actions', () => {
+    render(<EmailViewer email={null} isLoading={false} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" onCompose={vi.fn()} emptyPaneContent={<p>selection actions</p>} />);
+    expect(screen.getByText('selection actions')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'compose' })).toBeNull();
   });
 
   it('folds and unfolds the side panel from the toolbar', () => {

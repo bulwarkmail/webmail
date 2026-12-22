@@ -160,6 +160,7 @@ export const ADMIN_PAGES: readonly AdminPageDef[] = [
     keywords: 'security external warning label recipients domains session timeout idle sign out third party traffic privacy',
     sections: [
       { id: 'external', keywords: 'external sender label recipient warning organisation domains contacts' },
+      { id: 'data-protection', keywords: 'dlp data loss prevention leak sensitive iban payment card attachment phrase block confirm classification' },
       { id: 'phishing', keywords: 'phishing report spam abuse security desk arf forward' },
       { id: 'sessions', keywords: 'idle timeout maximum length sign out warning' },
       { id: 'third-party', keywords: 'telemetry favicon relay directory outgoing hosts privacy gdpr' },

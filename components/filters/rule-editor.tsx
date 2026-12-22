@@ -34,6 +34,7 @@ import {
   formatSize,
   keepActionOrder,
   parseSize,
+  unfoldStopAction,
   type Checklist,
   type ChecklistKey,
   type SizeUnit,
@@ -191,6 +192,11 @@ function isOn(state: Checklist, key: ChecklistKey): boolean {
   return typeof value === "boolean" ? value : value.on;
 }
 
+function startsComplete(rule: FilterRule): boolean {
+  const folded = foldStopAction(rule.actions, rule.stopProcessing);
+  return checklistProblem(checklistFromActions(folded.actions), folded.stopOnly) === null;
+}
+
 function withAction(state: Checklist, key: ChecklistKey, on: boolean): Checklist {
   switch (key) {
     case "markRead": case "star": case "keep": case "discard":
@@ -237,7 +243,7 @@ export function RuleEditor({
   // A new rule starts from what should happen; one that is there, or one
   // handed in with its actions complete, opens as it is.
   const [step, setStep] = useState<"pick" | "edit">(() => isEdit
-    || (!!initialRule && checklistProblem(checklistFromActions(foldStopAction(initialRule.actions, initialRule.stopProcessing).actions)) === null)
+    || (!!initialRule && startsComplete(initialRule))
     ? "edit" : "pick");
   const [name, setName] = useState(start?.name && !isAutomaticRuleName(start.name) ? start.name : "");
   const [matchType, setMatchType] = useState<"all" | "any">(start?.matchType || "all");
@@ -256,8 +262,9 @@ export function RuleEditor({
   const [periodOn, setPeriodOn] = useState(hadPeriod);
   const [periodStart, setPeriodStart] = useState(toPeriodInput(start?.activeFrom));
   const [periodEnd, setPeriodEnd] = useState(toPeriodInput(start?.activeUntil));
-  // Rarely changed: open when the rule already uses one of them.
-  const [moreOpen, setMoreOpen] = useState(hadPeriod || !(start?.enabled ?? true));
+  // Rarely changed: open when the rule already uses one of them. A rule
+  // that only stops has its one action there.
+  const [moreOpen, setMoreOpen] = useState(hadPeriod || !(start?.enabled ?? true) || folded.stopOnly);
   const periodStartRef = useRef<HTMLInputElement>(null);
   const periodEndRef = useRef<HTMLInputElement>(null);
   const firstValueRef = useRef<HTMLInputElement>(null);
@@ -366,7 +373,8 @@ export function RuleEditor({
   const [halfFilledPeriod, setHalfFilledPeriod] = useState(false);
   const activeFrom = periodOn ? fromPeriodInput(periodStart, start?.activeFrom) : undefined;
   const activeUntil = periodOn ? fromPeriodInput(periodEnd, start?.activeUntil) : undefined;
-  const problem = checklistProblem(resolvedChecklist);
+  const stopOnly = folded.stopOnly && stopProcessing;
+  const problem = checklistProblem(resolvedChecklist, stopOnly);
 
   const withJunk = includesJunk({ actions, includeSpam: includeSpam && filing });
   const [preview, setPreview] = useState<{ key: string; result: RulePreview | null } | null>(null);
@@ -478,7 +486,7 @@ export function RuleEditor({
       enabled,
       matchType,
       conditions: validConditions,
-      actions,
+      actions: unfoldStopAction(actions, stopOnly),
       stopProcessing,
       includeSpam: includeSpam && filing ? true : undefined,
       activeFrom: activeFrom ?? undefined,

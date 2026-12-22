@@ -18,6 +18,17 @@ vi.mock('next/link', () => ({ default: ({ children }: { children: React.ReactNod
 
 import { BrandingPage } from '../_pages/branding';
 
+// Admin texts come from the catalog (admin.*): render them in English.
+vi.mock('next-intl', async () => {
+  const { createTranslator } = await import('use-intl/core');
+  const messages = (await import('@/locales/en/common.json')).default;
+  return {
+    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
+    useLocale: () => 'en',
+    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
+  };
+});
+
 afterEach(() => {
   useAdminUnsavedStore.setState({ dirty: {}, pendingLeave: null, pendingScope: null });
 });

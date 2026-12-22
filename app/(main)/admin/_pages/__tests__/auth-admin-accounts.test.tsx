@@ -111,7 +111,7 @@ describe('the additional admin accounts list', () => {
   it('cannot add an account while no mail server is configured', async () => {
     setConfig({ jmapServerUrl: '' });
     await renderSection();
-    expect(screen.getByText('Configure a mail server first (Settings > JMAP servers).')).toBeTruthy();
+    expect(screen.getByText('Configure a mail server first (Server > JMAP servers).')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Add account' }) as HTMLButtonElement).disabled).toBe(true);
   });
 

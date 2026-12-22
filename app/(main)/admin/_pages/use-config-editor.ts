@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { apiFetch } from '@/lib/browser-navigation';
 import { withEdit } from '@/lib/admin/edits';
 import { useAdminFeedback } from '@/components/admin/feedback';
@@ -26,6 +27,8 @@ export function useConfigEditor({ savedText, revertedText }: { savedText: string
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const setMessage = useAdminFeedback();
+  const t = useTranslations('admin.common');
+  const loadFailed = t('load_failed');
 
   // Only the first load shows the skeleton: swapping the page out after a
   // save would throw away the scroll position.
@@ -35,10 +38,10 @@ export function useConfigEditor({ savedText, revertedText }: { savedText: string
       if (!res.ok) throw new Error();
       setConfig(await res.json());
     } catch {
-      setMessage({ type: 'error', text: 'Could not load the settings' });
+      setMessage({ type: 'error', text: loadFailed });
     }
     setLoading(false);
-  }, [setMessage]);
+  }, [setMessage, loadFailed]);
 
   useEffect(() => {
     void reload();
@@ -76,10 +79,10 @@ export function useConfigEditor({ savedText, revertedText }: { savedText: string
         await reload();
       } else {
         const data = await res.json().catch(() => ({}));
-        setMessage({ type: 'error', text: data.error || 'Failed to save' });
+        setMessage({ type: 'error', text: data.error || t('save_failed') });
       }
     } catch {
-      setMessage({ type: 'error', text: 'Failed to save' });
+      setMessage({ type: 'error', text: t('save_failed') });
     } finally {
       setSaving(false);
     }
@@ -94,7 +97,7 @@ export function useConfigEditor({ savedText, revertedText }: { savedText: string
         body: JSON.stringify({ key }),
       });
     } catch {
-      setMessage({ type: 'error', text: 'Failed to save' });
+      setMessage({ type: 'error', text: t('save_failed') });
       return;
     }
     if (res.ok) {

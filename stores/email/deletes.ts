@@ -7,6 +7,7 @@ import { DEFAULT_SEARCH_FILTERS, isFilterEmpty } from "@/lib/jmap/search-utils";
 import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
 import { useSettingsStore } from "@/stores/settings-store";
 import { emailHooks } from "@/lib/plugin-hooks";
+import { noteDraftsDeleted } from "@/lib/compose/deleted-drafts";
 import { emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { currentStoreEpoch } from "@/lib/store-epoch";
@@ -427,7 +428,10 @@ export async function permanentlyDeleteSelection(passedClient: IJMAPClient, keys
     set(state => applyBatchMailboxCounterUpdate(state, counterRows, (mb, group) => countOut(mb, group, knownMessages(state))));
   }
   reconcileList(true);
-  if (confirmed.length > 0) void emailHooks.onAfterEmailDelete.emit({ emailIds: [...new Set(confirmed.map(e => e.id))], permanent: true });
+  if (confirmed.length > 0) {
+    void emailHooks.onAfterEmailDelete.emit({ emailIds: [...new Set(confirmed.map(e => e.id))], permanent: true });
+    noteDraftsDeleted({ ids: [...new Set(confirmed.map(e => e.id))] });
+  }
 
   await refreshDeletedOwners(groups, epoch, failures);
   // Only refill a fully deleted page. A partial page must keep its unresolved

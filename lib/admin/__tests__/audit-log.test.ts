@@ -12,6 +12,9 @@ const log = vi.hoisted(() => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn(), de
 vi.mock('@/lib/logger', () => ({ logger: log }));
 
 import { auditLog, readAuditLog } from '../audit';
+import type { Translate } from '../audit-format';
+import { createTranslator } from 'use-intl/core';
+import de from '@/locales/de/common.json';
 import { getStore, setStoreForTests } from '@/lib/shared-store';
 import { resetLocalStoreForTests } from '@/lib/shared-store/local';
 import { separateFakeStore } from './shared-store-fake';
@@ -105,6 +108,17 @@ describe('audit log on one instance', () => {
     expect(changes.entries.map((e) => (e.detail as { n: number }).n)).toEqual([3, 1]);
     const second = await readAuditLog(2, 2);
     expect(second.entries.map((e) => e.action)).toEqual(['config.update', 'admin.login_failed']);
+  });
+
+  it('finds a plugin denial by the words its line shows, in the admin language too', async () => {
+    await auditLog('plugin.approval', { pluginId: 'p', bundleHash: 'h', decision: 'approved' }, '203.0.113.1');
+    await auditLog('plugin.approval', { pluginId: 'p', bundleHash: 'h', decision: 'denied' }, '203.0.113.1');
+    const tDe = createTranslator({ locale: 'de', messages: de, namespace: 'admin.logs' }) as unknown as Translate;
+    const decisions = async (q: string, words?: Translate) =>
+      (await readAuditLog(1, 50, { q }, words)).entries.map((e) => e.detail.decision);
+    expect(await decisions('plugin denied')).toEqual(['denied']);
+    expect(await decisions('plugin abgelehnt', tDe)).toEqual(['denied']);
+    expect(await decisions('plugin approved')).toEqual(['approved']);
   });
 });
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Info, Upload } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { SettingItem, SettingsSection, ToggleSwitch } from '@/components/settings/settings-section';
@@ -45,8 +46,6 @@ function useInstalledPlugin(): InstalledPlugin | null {
   return plugin;
 }
 
-const onOff = (v: boolean) => (v ? 'on' : 'off');
-
 /**
  * Organisation > Security > External mail: the "External" sender label,
  * the confirm before sending outside, which domains are internal, and the
@@ -54,6 +53,9 @@ const onOff = (v: boolean) => (v ? 'on' : 'off');
  */
 export function ExternalMailSection({ draft }: { draft: OrgPolicyDraft }) {
   const nav = useAdminNavText();
+  const t = useTranslations('admin.org.external_mail');
+  const tOrg = useTranslations('admin.org');
+  const onOff = (v: boolean) => tOrg(v ? 'value_on' : 'value_off');
   const senderLabel = draft.orgValue('externalMail', 'senderLabel');
   const recipientWarning = draft.orgValue('externalMail', 'recipientWarning');
   const domains = draft.orgValue('externalMail', 'domains');
@@ -98,11 +100,11 @@ export function ExternalMailSection({ draft }: { draft: OrgPolicyDraft }) {
       draft.setMessage({
         type: 'success',
         text: added.length > 0
-          ? `Added ${added.length} ${added.length === 1 ? 'domain' : 'domains'} from the plugin. Save to apply them.`
-          : fromPlugin.length > 0 ? 'The list already has every domain the plugin had.' : 'The plugin has no safe domains set.',
+          ? t('import_added', { count: added.length })
+          : fromPlugin.length > 0 ? t('import_nothing_new') : t('import_none'),
       });
     } catch {
-      draft.setMessage({ type: 'error', text: 'Could not read the plugin settings' });
+      draft.setMessage({ type: 'error', text: t('import_failed') });
     } finally {
       setImporting(false);
     }
@@ -114,23 +116,23 @@ export function ExternalMailSection({ draft }: { draft: OrgPolicyDraft }) {
     <SettingsSection
       id="external"
       title={nav.section('org-security', 'external')}
-      description="Label mail from senders outside the organisation and confirm before sending outside it. Both are off until you turn them on."
+      description={t('description')}
     >
-      <SettingItem label="Label external senders" description="Shows an “External” chip next to the sender of mail from outside the organisation.">
+      <SettingItem label={t('sender_label')} description={t('sender_label_description')}>
         <div className="flex flex-col items-start gap-1 sm:items-end">
           <ToggleSwitch checked={senderLabel.value} onChange={(v) => draft.setOrgValue('externalMail', 'senderLabel', v)} testId="org-external-sender-label" />
           <InheritNote draft={draft} own={senderLabel.own} everyone={onOff(senderLabel.everyone)} onReset={() => draft.clearOrgValue('externalMail', 'senderLabel')} />
         </div>
       </SettingItem>
 
-      <SettingItem label="Confirm external recipients" description="Before a message goes out, lists the recipients outside the organisation and asks “Send anyway” or “Back”. Quick replies too.">
+      <SettingItem label={t('recipient_warning')} description={t('recipient_warning_description')}>
         <div className="flex flex-col items-start gap-1 sm:items-end">
           <ToggleSwitch checked={recipientWarning.value} onChange={(v) => draft.setOrgValue('externalMail', 'recipientWarning', v)} testId="org-external-recipient-warning" />
           <InheritNote draft={draft} own={recipientWarning.own} everyone={onOff(recipientWarning.everyone)} onReset={() => draft.clearOrgValue('externalMail', 'recipientWarning')} />
         </div>
       </SettingItem>
 
-      <SettingItem label="Trust contacts" description="Recipients in the user's contacts are sent to without asking.">
+      <SettingItem label={t('trust_contacts')} description={t('trust_contacts_description')}>
         <div className="flex flex-col items-start gap-1 sm:items-end">
           <ToggleSwitch checked={trustContacts.value} onChange={(v) => draft.setOrgValue('externalMail', 'trustContacts', v)} testId="org-external-trust-contacts" />
           <InheritNote draft={draft} own={trustContacts.own} everyone={onOff(trustContacts.everyone)} onReset={() => draft.clearOrgValue('externalMail', 'trustContacts')} />
@@ -138,9 +140,9 @@ export function ExternalMailSection({ draft }: { draft: OrgPolicyDraft }) {
       </SettingItem>
 
       <div className="space-y-2 py-3">
-        <label htmlFor="org-external-domains" className="text-sm font-medium text-foreground">More organisation domains</label>
+        <label htmlFor="org-external-domains" className="text-sm font-medium text-foreground">{t('domains')}</label>
         <p className="text-xs text-muted-foreground">
-          Your users&apos; own domains always count as internal. Add partner or sister-company domains here, one per line or separated by commas. A domain covers its subdomains: example.com also covers eu.example.com.
+          {t('domains_help', { example: 'example.com', subdomain: 'eu.example.com' })}
         </p>
         <textarea
           id="org-external-domains"
@@ -155,18 +157,18 @@ export function ExternalMailSection({ draft }: { draft: OrgPolicyDraft }) {
         />
         {rejected.length > 0 && (
           <p className="text-xs text-destructive" role="status" data-testid="org-external-domains-rejected">
-            Left out, not a domain: {rejected.join(', ')}
+            {t('domains_rejected', { list: rejected.join(', ') })}
           </p>
         )}
         <InheritNote
           draft={draft}
           own={domains.own}
-          everyone={domains.everyone.length ? domains.everyone.map(toUnicodeDomain).join(', ') : 'none'}
+          everyone={domains.everyone.length ? domains.everyone.map(toUnicodeDomain).join(', ') : tOrg('value_none')}
           onReset={() => draft.clearOrgValue('externalMail', 'domains')}
         />
         {plugin && (
           <Button type="button" variant="outline" size="sm" onClick={() => void importFromPlugin()} disabled={importing} className="gap-1.5" data-testid="org-external-import-plugin">
-            <Upload className="h-4 w-4" /> Import from the plugin
+            <Upload className="h-4 w-4" /> {t('import')}
           </Button>
         )}
       </div>
@@ -176,14 +178,14 @@ export function ExternalMailSection({ draft }: { draft: OrgPolicyDraft }) {
           <Info className="mt-0.5 h-4 w-4 flex-shrink-0 text-muted-foreground" />
           <div className="min-w-0 space-y-1">
             <p className="font-medium text-foreground">
-              {outdated ? 'Update or remove the External Mail Warning plugin' : 'You can remove the External Mail Warning plugin'}
+              {outdated ? t('plugin_outdated_title') : t('plugin_title')}
             </p>
             <p className="text-muted-foreground">
               {outdated
-                ? `Version ${plugin.version || 'unknown'} is installed. For each switch that is on, Bulwark skips the matching part of the plugin (its send confirm, or its banner and new-mail toast) so nobody is warned twice; version ${PLUGIN_STEPS_BACK_FROM} and later step back by themselves.`
-                : 'It turns off its own send confirm, banner and toast for each switch that is on here.'}{' '}
-              &ldquo;Import from the plugin&rdquo; copies its safe domains into the list above.{' '}
-              <AdminLink href={`/admin/plugins/${EXTERNAL_MAIL_WARNING_PLUGIN_ID}`} className="underline underline-offset-2 hover:text-foreground">Open the plugin</AdminLink>
+                ? t('plugin_outdated', { version: plugin.version || t('version_unknown'), stepsBackFrom: PLUGIN_STEPS_BACK_FROM })
+                : t('plugin_hands_over')}{' '}
+              {t('plugin_import_note')}{' '}
+              <AdminLink href={`/admin/plugins/${EXTERNAL_MAIL_WARNING_PLUGIN_ID}`} className="underline underline-offset-2 hover:text-foreground">{t('open_plugin')}</AdminLink>
             </p>
           </div>
         </div>

@@ -5,6 +5,17 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { JmapServersSection } from '../_pages/_jmap-servers-section';
 import type { JmapServerEntry } from '@/lib/admin/jmap-servers';
 
+// Admin texts come from the catalog (admin.*): render them in English.
+vi.mock('next-intl', async () => {
+  const { createTranslator } = await import('use-intl/core');
+  const messages = (await import('@/locales/en/common.json')).default;
+  return {
+    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
+    useLocale: () => 'en',
+    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
+  };
+});
+
 // Each entry of the admin's server list has a switch for whether its
 // superusers may open the admin dashboard without the admin password. It is
 // off unless the admin turns it on, and its text is in every language.

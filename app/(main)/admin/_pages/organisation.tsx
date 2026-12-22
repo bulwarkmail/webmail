@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import { ArrowDown, ArrowUp, Plus, X } from '@/components/icons';
 import { SettingsSection } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
@@ -37,6 +38,7 @@ function ListField({ label, value, placeholder, valid, onCommit }: {
   valid: (item: string) => boolean;
   onCommit: (items: string[]) => void;
 }) {
+  const t = useTranslations('admin.organisation');
   const [text, setText] = useState<string | null>(null);
   const shown = text ?? value.join(', ');
   const invalid = splitList(shown).filter((item) => !valid(item));
@@ -58,13 +60,14 @@ function ListField({ label, value, placeholder, valid, onCommit }: {
         }}
       />
       {invalid.length > 0 && (
-        <span className="mt-1 block text-xs text-destructive">Not valid, ignored when saved: {invalid.join(', ')}</span>
+        <span className="mt-1 block text-xs text-destructive">{t('invalid', { list: invalid.join(', ') })}</span>
       )}
     </label>
   );
 }
 
 function ScopeCard({ draft, scope, index, count }: { draft: OrgPolicyDraft; scope: PolicyScope; index: number; count: number }) {
+  const t = useTranslations('admin.organisation');
   const move = (delta: number) => draft.update((p) => {
     const list = p.scopes ?? [];
     const [item] = list.splice(index, 1);
@@ -78,7 +81,7 @@ function ScopeCard({ draft, scope, index, count }: { draft: OrgPolicyDraft; scop
     <div className="rounded-md border border-border bg-muted/30 p-3 space-y-3" data-testid={`org-scope-${scope.id}`}>
       <div className="flex flex-wrap items-end gap-3">
         <label className="block min-w-[10rem] flex-1">
-          <span className={fieldLabelClass}>Name</span>
+          <span className={fieldLabelClass}>{t('name')}</span>
           <input
             type="text"
             value={scope.label}
@@ -87,15 +90,15 @@ function ScopeCard({ draft, scope, index, count }: { draft: OrgPolicyDraft; scop
           />
         </label>
         <div className="flex items-center gap-1">
-          <button type="button" onClick={() => move(-1)} disabled={index === 0} aria-label="Move up" title="Move up"
+          <button type="button" onClick={() => move(-1)} disabled={index === 0} aria-label={t('move_up')} title={t('move_up')}
             className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-30">
             <ArrowUp className="h-3.5 w-3.5" />
           </button>
-          <button type="button" onClick={() => move(1)} disabled={index === count - 1} aria-label="Move down" title="Move down"
+          <button type="button" onClick={() => move(1)} disabled={index === count - 1} aria-label={t('move_down')} title={t('move_down')}
             className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-30">
             <ArrowDown className="h-3.5 w-3.5" />
           </button>
-          <button type="button" aria-label="Remove" title="Remove"
+          <button type="button" aria-label={t('remove')} title={t('remove')}
             onClick={() => draft.update((p) => { p.scopes = (p.scopes ?? []).filter((s) => s.id !== scope.id); })}
             className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-destructive">
             <X className="h-3.5 w-3.5" />
@@ -104,14 +107,14 @@ function ScopeCard({ draft, scope, index, count }: { draft: OrgPolicyDraft; scop
       </div>
       <div className="flex flex-col gap-3 sm:flex-row">
         <ListField
-          label="Domains"
+          label={t('domains')}
           value={scope.match.domains ?? []}
           placeholder="example.com, *.example.com"
           valid={(d) => DOMAIN_RE.test(d)}
           onCommit={(domains) => draft.updateScope(scope.id, (s) => { s.match = { ...s.match, domains }; })}
         />
         <ListField
-          label="Groups"
+          label={t('groups')}
           value={scope.match.groups ?? []}
           placeholder="sales@example.com"
           valid={(g) => GROUP_RE.test(g)}
@@ -119,17 +122,18 @@ function ScopeCard({ draft, scope, index, count }: { draft: OrgPolicyDraft; scop
         />
       </div>
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        <Badge tone="muted">{overrides === 0 ? 'No settings of its own yet' : `${overrides} setting${overrides === 1 ? '' : 's'} of its own`}</Badge>
+        <Badge tone="muted">{t('own_settings', { count: overrides })}</Badge>
         <button type="button" className="underline-offset-2 hover:underline" onClick={() => draft.setScopeId(scope.id)}>
-          {draft.scopeId === scope.id ? 'Selected on the Organisation pages' : 'Edit its settings on the Organisation pages'}
+          {t(draft.scopeId === scope.id ? 'selected' : 'edit_settings')}
         </button>
       </div>
     </div>
   );
 }
 
-function sourceLabel(source: string, scopes: PolicyScope[]): string {
-  if (source === 'global') return 'Everyone';
+/** Who set a value: a scope's name, or `everyone` (admin.org.everyone) for the global policy. */
+function sourceLabel(source: string, scopes: PolicyScope[], everyone: string): string {
+  if (source === 'global') return everyone;
   return scopes.find((s) => s.id === source)?.label ?? source;
 }
 
@@ -141,13 +145,18 @@ function valueAt(policy: Record<string, unknown>, path: string): unknown {
   return value;
 }
 
-function formatValue(value: unknown): string {
-  if (typeof value === 'string') return value.length > 60 ? `${value.slice(0, 60)}…` : value || '(empty)';
+/** A value for the table; `empty` (admin.organisation.empty) stands for an empty text. */
+function formatValue(value: unknown, empty: string): string {
+  if (typeof value === 'string') return value.length > 60 ? `${value.slice(0, 60)}…` : value || empty;
   const json = JSON.stringify(value);
   return json && json.length > 80 ? `${json.slice(0, 80)}…` : String(json);
 }
 
 function EffectivePolicy({ draft }: { draft: OrgPolicyDraft }) {
+  const t = useTranslations('admin.organisation');
+  const tOrg = useTranslations('admin.org');
+  const locale = useLocale();
+  const everyone = tOrg('everyone');
   const [email, setEmail] = useState('');
   const [groupsText, setGroupsText] = useState('');
   const subject = email.includes('@') ? { email: email.trim().toLowerCase(), groups: splitList(groupsText) } : null;
@@ -163,12 +172,12 @@ function EffectivePolicy({ draft }: { draft: OrgPolicyDraft }) {
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row">
         <label className="block min-w-0 flex-1">
-          <span className={fieldLabelClass}>User address</span>
+          <span className={fieldLabelClass}>{t('user_address')}</span>
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="anna@example.com"
             className={cn(inputClass, 'w-full')} spellCheck={false} autoComplete="off" />
         </label>
         <label className="block min-w-0 flex-1">
-          <span className={fieldLabelClass}>Groups the user is a member of</span>
+          <span className={fieldLabelClass}>{t('user_groups')}</span>
           <input type="text" value={groupsText} onChange={(e) => setGroupsText(e.target.value)} placeholder="sales@example.com"
             className={cn(inputClass, 'w-full')} spellCheck={false} autoComplete="off" />
         </label>
@@ -177,27 +186,27 @@ function EffectivePolicy({ draft }: { draft: OrgPolicyDraft }) {
         <div className="space-y-3" data-testid="org-effective-policy">
           <p className="text-sm text-foreground">
             {resolved.matched.length === 0
-              ? 'No domain or group applies; this user gets Everyone\'s settings.'
-              : `Applies, in this order: Everyone, ${resolved.matched.map((id) => sourceLabel(id, draft.scopes)).join(', ')}.`}
+              ? t('no_match')
+              : t('applies_in_order', { names: new Intl.ListFormat(locale, { type: 'unit' }).format(resolved.matched.map((id) => sourceLabel(id, draft.scopes, everyone))) })}
           </p>
           {rows.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Everything is at Bulwark&apos;s defaults.</p>
+            <p className="text-sm text-muted-foreground">{t('all_defaults')}</p>
           ) : (
             <div className="overflow-x-auto rounded-md border border-border">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 text-xs text-muted-foreground">
                   <tr>
-                    <th className="px-3 py-2 text-start font-medium">Setting</th>
-                    <th className="px-3 py-2 text-start font-medium">Value</th>
-                    <th className="px-3 py-2 text-start font-medium">Set by</th>
+                    <th className="px-3 py-2 text-start font-medium">{t('col_setting')}</th>
+                    <th className="px-3 py-2 text-start font-medium">{t('col_value')}</th>
+                    <th className="px-3 py-2 text-start font-medium">{t('col_source')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map(([path, source]) => (
                     <tr key={path} className="border-t border-border">
                       <td className="px-3 py-1.5 font-mono text-xs break-all">{path}</td>
-                      <td className="px-3 py-1.5 font-mono text-xs break-all"><div className="min-w-[5ch]">{formatValue(valueAt(resolved.policy as unknown as Record<string, unknown>, path))}</div></td>
-                      <td className="px-3 py-1.5 text-xs">{sourceLabel(source, draft.scopes)}</td>
+                      <td className="px-3 py-1.5 font-mono text-xs break-all"><div className="min-w-[5ch]">{formatValue(valueAt(resolved.policy as unknown as Record<string, unknown>, path), t('empty'))}</div></td>
+                      <td className="px-3 py-1.5 text-xs">{sourceLabel(source, draft.scopes, everyone)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -205,7 +214,7 @@ function EffectivePolicy({ draft }: { draft: OrgPolicyDraft }) {
             </div>
           )}
           <p className="text-xs text-muted-foreground">
-            Bulwark can only see groups that have a mailbox: a user counts as a member when the group&apos;s account is in their session.
+            {t('groups_note')}
           </p>
         </div>
       )}
@@ -214,13 +223,15 @@ function EffectivePolicy({ draft }: { draft: OrgPolicyDraft }) {
 }
 
 export function OrganisationPage() {
+  const t = useTranslations('admin.organisation');
+  const tOrg = useTranslations('admin.org');
   const nav = useAdminNavText();
   const draft = useOrgPolicyDraft('organisation');
   const addScope = (kind: 'domain' | 'group') => draft.update((p) => {
     const id = newScopeId(p.scopes ?? []);
     p.scopes = [...(p.scopes ?? []), {
       id,
-      label: kind === 'domain' ? 'New domain' : 'New group',
+      label: t(kind === 'domain' ? 'new_domain' : 'new_group'),
       match: {},
       policy: {},
     }];
@@ -230,18 +241,18 @@ export function OrganisationPage() {
       <SettingsSection
         id="scopes"
         title={nav.section('organisation', 'scopes')}
-        description="Each entry gives the users of some domains or the members of some groups their own settings. Pick one at the top of the other Organisation pages to change its settings; everything it doesn't change comes from Everyone. When several apply, domains come first, then groups, each in the order of this list, and the later one wins."
+        description={t('scopes_description')}
       >
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => addScope('domain')}>
-            <Plus className="h-3.5 w-3.5" /> Add domains
+            <Plus className="h-3.5 w-3.5" /> {t('add_domains')}
           </Button>
           <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => addScope('group')}>
-            <Plus className="h-3.5 w-3.5" /> Add groups
+            <Plus className="h-3.5 w-3.5" /> {t('add_groups')}
           </Button>
         </div>
         {draft.scopes.length === 0 ? (
-          <p className="text-sm text-muted-foreground">None yet: every user gets Everyone&apos;s settings.</p>
+          <p className="text-sm text-muted-foreground">{t('none_yet')}</p>
         ) : (
           <div className="space-y-3">
             {draft.scopes.map((scope, index) => (
@@ -251,7 +262,7 @@ export function OrganisationPage() {
         )}
         {draft.scopeId !== EVERYONE && draft.scope && (
           <p className="text-xs text-muted-foreground">
-            Selected for editing: {draft.scope.label} ({scopeMatchSummary(draft.scope)}).
+            {t('selected_for_editing', { label: draft.scope.label, summary: scopeMatchSummary(draft.scope, tOrg('matches_nobody')) })}
           </p>
         )}
       </SettingsSection>
@@ -259,7 +270,7 @@ export function OrganisationPage() {
       <SettingsSection
         id="effective"
         title={nav.section('organisation', 'effective')}
-        description="What a given user gets, and which entry set each value. Uses the settings on this page, saved or not."
+        description={t('effective_description')}
       >
         <EffectivePolicy draft={draft} />
       </SettingsSection>

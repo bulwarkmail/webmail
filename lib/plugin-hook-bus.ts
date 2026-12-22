@@ -196,10 +196,15 @@ export class HookBus<T extends (...args: any[]) => any> {
    * @param opts.interceptTimeoutMs For intercepts nobody waits on a user for
    *   (a reminder about to be shown): the per-handler budget of `intercept`
    *   instead of the long one for confirmation dialogs.
+   * @param opts.answer For intercepts whose handlers may also change the
+   *   action (onBeforeEmailSend's `{ subject }`): turns an answer other than
+   *   false into changes made to the first argument, which the caller and
+   *   the handlers after it see; undefined ignores it, a throw fails it.
    */
   constructor(
     private readonly timeoutMs: number = DEFAULT_TIMEOUT_MS,
-    private readonly opts: { failClosed?: boolean; onChange?: () => void; interceptTimeoutMs?: number; silentVeto?: boolean } = {},
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    private readonly opts: { failClosed?: boolean; onChange?: () => void; interceptTimeoutMs?: number; silentVeto?: boolean; answer?: (result: unknown, value: any) => object | undefined } = {},
   ) {}
 
   private setHandlers(next: HookEntry<T>[]): void {
@@ -283,6 +288,16 @@ export class HookBus<T extends (...args: any[]) => any> {
     return (await this.interceptOutcome(...args)) === 'allowed';
   }
 
+  /** Applies a handler's answer to the first argument (opts.answer); true when it changed it. */
+  private takeAnswer(result: unknown, value: unknown): boolean {
+    const change = this.opts.answer?.(result, value);
+    if (change === undefined || typeof value !== 'object' || value === null) return false;
+    const target = value as Record<string, unknown>;
+    if (Object.entries(change).every(([key, next]) => target[key] === next)) return false;
+    Object.assign(target, change);
+    return true;
+  }
+
   /**
    * Like `intercept`, but says why an operation was stopped: `vetoed` when a
    * handler said no (it is expected to have told the user), `failed` when a
@@ -298,6 +313,7 @@ export class HookBus<T extends (...args: any[]) => any> {
           if (!this.opts.silentVeto) vetoNotifier?.(pluginId);
           return 'vetoed';
         }
+        this.takeAnswer(result, args[0]);
       } catch (err) {
         pluginErrorTracker.record(pluginId, err);
         if (this.opts.failClosed) return 'failed';
@@ -317,22 +333,40 @@ export class HookBus<T extends (...args: any[]) => any> {
   async interceptOutcomeTogether(...args: Parameters<T>): Promise<'allowed' | 'vetoed' | 'failed'> {
     const active = this.handlers.filter(({ pluginId }) => !pluginErrorTracker.isDisabled(pluginId));
     if (!confirmGatherer || active.length < 2) return this.interceptOutcome(...args);
+    const first = await this.runTogether(active, args, false);
+    if (first.outcome !== 'allowed' || !first.changedBy) return first.outcome;
+    // The others were asked about the message before a handler changed it
+    // (opts.answer): they are asked again about the one that goes.
+    return (await this.runTogether(active.filter((entry) => entry !== first.changedBy), args, true)).outcome;
+  }
+
+  /** One round of interceptOutcomeTogether; `changed`: an earlier round changed the first argument, so no handler may change it again. */
+  private async runTogether(active: HookEntry<T>[], args: Parameters<T>, changed: boolean): Promise<{ outcome: 'allowed' | 'vetoed' | 'failed'; changedBy: HookEntry<T> | null }> {
+    const gatherer = confirmGatherer;
+    if (!gatherer) return { outcome: await this.interceptOutcome(...args), changedBy: null };
     const state: { outcome: 'allowed' | 'vetoed' | 'failed'; vetoedBy: string | null } = { outcome: 'allowed', vetoedBy: null };
     let running = active.length;
+    let changedBy: HookEntry<T> | null = null;
     const budget = this.opts.interceptTimeoutMs ?? Math.max(this.timeoutMs, INTERCEPT_TIMEOUT_MS);
     // Called once a confirm is held and when a handler ends: both after `gathering` is set.
     const check = () => {
       if (state.outcome !== 'allowed') gathering.cancel();
       else if (gathering.waiting() > 0 && gathering.waiting() >= running) gathering.flush();
     };
-    const gathering = confirmGatherer(active.map(({ pluginId }) => pluginId), () => queueMicrotask(check));
+    const gathering = gatherer(active.map(({ pluginId }) => pluginId), () => queueMicrotask(check));
     try {
-      await Promise.all(active.map(async ({ pluginId, handler }) => {
+      await Promise.all(active.map(async (entry) => {
+        const { pluginId, handler } = entry;
         try {
           const result = await withTimeout(pluginId, handler(...args), budget);
           if (result === false && state.outcome === 'allowed') {
             state.outcome = 'vetoed';
             state.vetoedBy = pluginId;
+          }
+          // Run together, a second change was made without seeing the first.
+          if (result !== false && this.takeAnswer(result, args[0])) {
+            if ((changed || changedBy) && state.outcome === 'allowed') state.outcome = 'failed';
+            changedBy = entry;
           }
         } catch (err) {
           pluginErrorTracker.record(pluginId, err);
@@ -346,7 +380,7 @@ export class HookBus<T extends (...args: any[]) => any> {
       gathering.end();
     }
     if (state.outcome === 'vetoed' && state.vetoedBy && !this.opts.silentVeto) vetoNotifier?.(state.vetoedBy);
-    return state.outcome;
+    return { outcome: state.outcome, changedBy };
   }
 
   /**

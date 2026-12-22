@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import {
   ArrowUpCircle,
   Download,
@@ -36,6 +37,7 @@ import { AdminButtonLink } from '@/components/admin/button-link';
 import { Badge } from '@/components/admin/badge';
 import { ScreenshotGallery } from '@/components/admin/screenshot-gallery';
 import { useAdminFeedback } from '@/components/admin/feedback';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { installVersion, rollbackVersion, withdrawnNote } from './marketplace';
 import { offerToTurnOnPlugins, turnOnNote, type TurnOnOutcome } from './turn-on-plugins';
 import { pluginTypeLabel } from './plugin-type-label';
@@ -135,19 +137,23 @@ function fits(v: { minAppVersion: string | null; maxAppVersion: string | null })
 const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : '');
 const fmtSize = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${(bytes / 1024).toFixed(1)} KB`);
 
-const BACK = { href: adminPath('marketplace'), label: 'Marketplace' };
-
 const thClass = 'px-4 py-2 text-start text-xs font-medium text-muted-foreground';
 const tdClass = 'px-4 py-2 align-top';
 const smallButtonClass = 'h-8 gap-1 text-xs';
 
 export function MarketplaceDetailPage({ slug }: { slug: string }) {
+  const nav = useAdminNavText();
+  const t = useTranslations('admin.marketplace');
+  const tExtension = useTranslations('admin.extension');
+  const tOrg = useTranslations('admin.org');
+  const back = { href: adminPath('marketplace'), label: nav.page('marketplace') };
   const { dialogProps: confirmProps, confirm } = useConfirmDialog();
   const pageRef = useRef<HTMLDivElement>(null);
 
   const [data, setData] = useState<PreviewData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // The server's own words, or which failure to put in words when shown.
+  const [error, setError] = useState<{ text: string } | 'preview' | 'connect' | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [uninstalling, setUninstalling] = useState(false);
   const setMessage = useAdminFeedback();
@@ -175,13 +181,13 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
       const res = await apiFetch(`/api/admin/marketplace/${encodeURIComponent(slug)}${query}`);
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        if (current()) setError(body.error || 'Failed to load preview');
+        if (current()) setError(body.error ? { text: body.error } : 'preview');
         return;
       }
       const preview = await res.json();
       if (current()) setData(preview);
     } catch {
-      if (current()) setError('Failed to connect to extension directory');
+      if (current()) setError('connect');
     } finally {
       if (current()) setLoading(false);
     }
@@ -219,20 +225,20 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
           frameOrigins: Array.isArray(manifest.frameOrigins) ? manifest.frameOrigins.filter((o): o is string => typeof o === 'string') : [],
         }
       : undefined;
-    const result = await installVersion({ slug: data.extension.slug, version, type: data.extension.type }, confirm, { shown });
+    const result = await installVersion({ slug: data.extension.slug, version, type: data.extension.type }, confirm, tExtension, { shown });
     setBusy(null);
     if (!result.ok) {
       setMessage({ type: 'error', text: result.error });
       return;
     }
-    const warnings = result.warnings.length ? ` (${result.warnings.length} warning${result.warnings.length === 1 ? '' : 's'})` : '';
-    const signed = result.signature === 'verified' ? ', signed by the directory' : '';
-    const outcome: TurnOnOutcome = !isUpdate && data.extension.type === 'plugin' ? await offerToTurnOnPlugins(confirm) : 'already-on';
+    const warnings = result.warnings.length;
+    const signed = result.signature === 'verified' ? 'yes' : 'no';
+    const outcome: TurnOnOutcome = !isUpdate && data.extension.type === 'plugin' ? await offerToTurnOnPlugins(confirm, tExtension) : 'already-on';
     setMessage({
       type: 'success',
       text: isUpdate
-        ? `"${data.extension.name}" is now v${version}${signed}${warnings}`
-        : `"${data.extension.name}" installed (v${version})${signed}${warnings}.${turnOnNote(outcome)}`,
+        ? t('update_done_now', { name: data.extension.name, version, signed, warnings })
+        : t('install_done', { name: data.extension.name, version, signed, warnings }) + turnOnNote(outcome, tExtension),
     });
     fetchPreview(selected ?? null);
   }
@@ -241,18 +247,18 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
     if (!data) return;
     const withdrawn = data.history.find((h) => h.version === version)?.withdrawn;
     const ok = await confirm({
-      title: `Roll back to v${version}?`,
-      message: `"${data.extension.name}" v${version} replaces v${data.installedVersion}. The copy kept on this server is used; the directory is not asked.${withdrawnNote(version, withdrawn)}`,
-      confirmText: 'Roll back',
-      cancelText: 'Cancel',
+      title: tExtension('rollback_title', { version }),
+      message: t('rollback_message', { name: data.extension.name, version, installed: data.installedVersion ?? '' })
+        + withdrawnNote(version, withdrawn, tExtension),
+      confirmText: tExtension('roll_back'),
     });
     if (!ok) return;
     setBusy(`rollback:${version}`);
     setMessage(null);
     try {
-      const result = await rollbackVersion({ kind: data.extension.type, id: data.extension.slug, name: data.extension.name, version }, confirm);
+      const result = await rollbackVersion({ kind: data.extension.type, id: data.extension.slug, name: data.extension.name, version }, confirm, tExtension);
       if (result.ok) {
-        setMessage({ type: 'success', text: `"${data.extension.name}" rolled back to v${version}` });
+        setMessage({ type: 'success', text: tExtension('rolled_back', { name: data.extension.name, version }) });
         fetchPreview(selected ?? null);
       } else {
         setMessage({ type: 'error', text: result.error });
@@ -265,10 +271,9 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
   async function handleUninstall() {
     if (!data) return;
     const ok = await confirm({
-      title: `Remove "${data.extension.name}"?`,
-      message: 'The versions kept on this server are removed too. This cannot be undone.',
-      confirmText: 'Remove',
-      cancelText: 'Cancel',
+      title: tExtension('remove_title', { name: data.extension.name }),
+      message: t('uninstall_message'),
+      confirmText: tExtension('remove'),
       variant: 'destructive',
     });
     if (!ok) return;
@@ -286,13 +291,13 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
       });
       const body = await res.json().catch(() => ({}));
       if (res.ok) {
-        setMessage({ type: 'success', text: `"${data.extension.name}" removed` });
+        setMessage({ type: 'success', text: t('removed', { name: data.extension.name }) });
         fetchPreview(selected ?? null);
       } else {
-        setMessage({ type: 'error', text: body.error || 'Uninstall failed' });
+        setMessage({ type: 'error', text: body.error || t('uninstall_failed') });
       }
     } catch {
-      setMessage({ type: 'error', text: 'Uninstall failed - network error' });
+      setMessage({ type: 'error', text: t('uninstall_network_error') });
     } finally {
       setUninstalling(false);
     }
@@ -301,21 +306,24 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
   if (loading && !data) {
     return (
       <div>
-        <AdminPageHeader back={BACK} title={<span className="text-muted-foreground">Loading</span>} />
+        <AdminPageHeader back={back} title={<span className="text-muted-foreground">{tOrg('loading')}</span>} />
         <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
-          <Loader2 className="me-2 h-4 w-4 animate-spin" /> Loading
+          <Loader2 className="me-2 h-4 w-4 animate-spin" /> {tOrg('loading')}
         </div>
       </div>
     );
   }
 
   if (error || !data) {
+    const errorText = error === 'preview'
+      ? t('preview_failed')
+      : error === 'connect' ? t('connect_failed') : error?.text;
     return (
       <div>
         <AdminPageHeader
-          back={BACK}
-          title={error ? 'Could not load the extension' : 'Extension not found'}
-          description={error ?? <>Nothing in the directory is listed under <code className="font-mono text-xs">{slug}</code>.</>}
+          back={back}
+          title={error ? t('load_failed') : t('not_found')}
+          description={errorText ?? t.rich('not_found_description', { slug, code: (chunks) => <code className="font-mono text-xs">{chunks}</code> })}
         />
       </div>
     );
@@ -344,9 +352,9 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
   const changeRows = !preview ? []
     : comparing ? versionsBetween(ext.versions, data.installedVersion!, preview.version, data.channel)
       : ext.versions.filter((v) => v.version === preview.version);
-  const changesTitle = !comparing ? `Changelog of v${preview?.version}`
-    : previewDirection > 0 ? `What's new since v${data.installedVersion}`
-      : `What going back to v${preview!.version} undoes`;
+  const changesTitle = !comparing ? t('changes_of', { version: preview?.version ?? '' })
+    : previewDirection > 0 ? t('changes_since', { version: data.installedVersion ?? '' })
+      : t('changes_undone', { version: preview!.version });
   const suspended = ext.status === 'suspended';
   const historyVersions = new Set(data.history.map((h) => h.version));
   const canInstallPreview = !!preview && !bundle.error && previewFits && !suspended && bundle.signature?.status !== 'invalid';
@@ -355,21 +363,21 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
   const extraHistory = data.history.filter((h) => !ext.versions.some((v) => v.version === h.version));
 
   const installLabel = !preview
-    ? 'Install'
+    ? tExtension('install')
     : previewIsInstalled
-      ? `Reinstall v${preview.version}`
+      ? t('reinstall_version', { version: preview.version })
       : !data.installed
-        ? `Install v${preview.version}`
+        ? t('install_version', { version: preview.version })
         : previewDirection > 0
-          ? `Update to v${preview.version}`
-          : `Install v${preview.version} (older)`;
+          ? t('update_to_version', { version: preview.version })
+          : t('install_older_version', { version: preview.version });
 
   const updateAvailable = data.installed && !!ext.latest && !!data.installedVersion && compareVersions(ext.latest.version, data.installedVersion) > 0;
 
   return (
     <div ref={pageRef}>
       <AdminPageHeader
-        back={BACK}
+        back={back}
         leading={(
           <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted text-muted-foreground">
             {ext.iconUrl ? (
@@ -386,24 +394,24 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
             <span className="min-w-0 break-words">{ext.name}</span>
             {ext.featured && <Star className="h-4 w-4 shrink-0 fill-warning text-warning" />}
             {data.installed && (
-              <Badge tone="success" icon={<Check className="h-3 w-3" />}>Installed v{data.installedVersion}</Badge>
+              <Badge tone="success" icon={<Check className="h-3 w-3" />}>{t('installed_version', { version: data.installedVersion ?? '' })}</Badge>
             )}
             {updateAvailable && (
-              <button type="button" onClick={() => pick(ext.latest!.version)} title={`Preview v${ext.latest!.version}`} className="rounded hover:underline">
-                <Badge tone="info" icon={<ArrowUpCircle className="h-3 w-3" />}>v{ext.latest!.version} available</Badge>
+              <button type="button" onClick={() => pick(ext.latest!.version)} title={t('preview_version', { version: ext.latest!.version })} className="rounded hover:underline">
+                <Badge tone="info" icon={<ArrowUpCircle className="h-3 w-3" />}>{t('version_available', { version: ext.latest!.version })}</Badge>
               </button>
             )}
-            {ext.deprecated && <Badge>Deprecated</Badge>}
-            {suspended && <Badge tone="danger" icon={<Ban className="h-3 w-3" />}>Suspended</Badge>}
+            {ext.deprecated && <Badge>{t('deprecated')}</Badge>}
+            {suspended && <Badge tone="danger" icon={<Ban className="h-3 w-3" />}>{t('suspended')}</Badge>}
           </span>
         )}
         description={(
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Badge tone={isPlugin ? 'info' : 'accent'}>{isPlugin ? pluginTypeLabel(ext.pluginType) : 'Theme'}</Badge>
+            <Badge tone={isPlugin ? 'info' : 'accent'}>{isPlugin ? pluginTypeLabel(ext.pluginType, tExtension) : tExtension('type_theme')}</Badge>
             {ext.author && (
               <span className="inline-flex items-center gap-1">
-                by {ext.author.displayName}
-                {ext.author.verified && <RosetteDiscountCheck className="h-3.5 w-3.5" aria-label="verified author" />}
+                {tExtension('by_author', { author: ext.author.displayName })}
+                {ext.author.verified && <RosetteDiscountCheck className="h-3.5 w-3.5" aria-label={t('verified_author')} />}
               </span>
             )}
             {ext.license && <span>{ext.license}</span>}
@@ -412,7 +420,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
               {ext.totalDownloads.toLocaleString()}
             </span>
             {ext.rating.count > 0 && (
-              <span className="inline-flex items-center gap-1" title={`${ext.rating.average} out of 5 from ${ext.rating.count} rating${ext.rating.count === 1 ? '' : 's'}`}>
+              <span className="inline-flex items-center gap-1" title={t('rating', { average: ext.rating.average, count: ext.rating.count })}>
                 <Star className="h-3 w-3 fill-current" />
                 {ext.rating.average.toFixed(1)} ({ext.rating.count})
               </span>
@@ -429,8 +437,11 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
                 onClick={() => handleInstall(preview.version)}
                 disabled={!!busy || !canInstallPreview}
                 title={!previewFits
-                  ? `v${preview.version} needs Bulwark ${preview.minAppVersion ?? 'any'}${preview.maxAppVersion ? ` to ${preview.maxAppVersion}` : ' or later'}. You are running v${CURRENT_APP_VERSION}.`
-                  : preview.yanked ? 'This version was withdrawn by its publisher; you will be asked to confirm.' : undefined}
+                  ? [
+                    t('needs_button', { version: preview.version, min: preview.minAppVersion ?? 'none', max: preview.maxAppVersion ?? 'none' }),
+                    t('running', { version: CURRENT_APP_VERSION }),
+                  ].join(' ')
+                  : preview.yanked ? t('withdrawn_confirm_title') : undefined}
               >
                 {busy === `install:${preview.version}` ? <Loader2 className="h-4 w-4 animate-spin" /> : previewDirection > 0 ? <ArrowUpCircle className="h-4 w-4" /> : <Download className="h-4 w-4" />}
                 {installLabel}
@@ -440,17 +451,17 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
               <>
                 <AdminButtonLink href={isPlugin ? adminPath('plugins', ext.slug) : adminPath('themes', ext.slug)}>
                   <SettingsIcon className="h-4 w-4" />
-                  Manage
+                  {t('manage')}
                 </AdminButtonLink>
                 <Button variant="outline" size="sm" className="gap-1.5 text-destructive hover:text-destructive" onClick={handleUninstall} disabled={uninstalling}>
                   {uninstalling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                  Uninstall
+                  {t('uninstall')}
                 </Button>
               </>
             )}
-            <AdminButtonLink external href={ext.directoryUrl} target="_blank" rel="noopener noreferrer" title="Open this extension's page in the directory">
+            <AdminButtonLink external href={ext.directoryUrl} target="_blank" rel="noopener noreferrer" title={t('open_in_directory_title')}>
               <ExternalLink className="h-4 w-4" />
-              Directory
+              {t('directory')}
             </AdminButtonLink>
           </>
         )}
@@ -471,64 +482,81 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
 
       <div className="mb-6 space-y-3 empty:hidden">
         {data.requestedVersionMissing && (
-          <Notice tone="warning" title={`The link asked for v${data.requestedVersionMissing}, which the directory no longer offers`}>
-            Showing v{preview?.version} instead.
+          <Notice tone="warning" title={t('requested_missing', { version: data.requestedVersionMissing })}>
+            {t('showing_instead', { version: preview?.version ?? '' })}
           </Notice>
         )}
         {suspended && (
-          <Notice tone="danger" title="This extension was suspended by the directory">
-            It cannot be installed. {data.installed ? 'Consider removing it.' : ''}
+          <Notice tone="danger" title={t('suspended_title')}>
+            {t('suspended_body')}{data.installed ? ` ${t('consider_removing')}` : ''}
           </Notice>
         )}
         {ext.deprecated && (
-          <Notice tone="info" title="This extension is deprecated">
-            {ext.deprecated.message || 'Its publisher no longer maintains it.'}
-            {ext.deprecated.replacement && <> Use <AdminLink href={adminPath('marketplace', ext.deprecated.replacement)} className="underline">{ext.deprecated.replacement}</AdminLink> instead.</>}
+          <Notice tone="info" title={t('deprecated_title')}>
+            {ext.deprecated.message || t('deprecated_no_message')}
+            {ext.deprecated.replacement && (
+              <>
+                {' '}
+                {t.rich('use_instead', {
+                  name: ext.deprecated.replacement,
+                  link: (chunks) => <AdminLink href={adminPath('marketplace', ext.deprecated!.replacement!)} className="underline">{chunks}</AdminLink>,
+                })}
+              </>
+            )}
           </Notice>
         )}
         {ext.advisories.filter((a) => !a.withdrawn).map((a) => (
-          <Notice key={a.id} tone="danger" title={`Security advisory ${a.id} (${a.severity})`}>
-            {a.summary} Affects {a.affected}{a.fixedIn ? `; fixed in v${a.fixedIn}` : '; no fixed version yet'}.
+          <Notice key={a.id} tone="danger" title={t('advisory_title', { id: a.id, severity: a.severity })}>
+            {a.summary} {t('advisory_affects', { affected: a.affected, fixed: a.fixedIn || 'none' })}
             {installedRow && data.installedVersion && a.fixedIn && compareVersions(data.installedVersion, a.fixedIn) < 0 && (
-              <> <b>Your installed v{data.installedVersion} is affected.</b></>
+              <> <b>{t('advisory_installed_affected', { version: data.installedVersion })}</b></>
             )}
           </Notice>
         ))}
         {installedRow?.yanked && (
-          <Notice tone="warning" title={`The installed v${installedRow.version} was withdrawn by its publisher`}>
-            {installedRow.yanked.reason || 'No reason was given.'} Pick another version below.
+          <Notice tone="warning" title={t('installed_withdrawn_title', { version: installedRow.version })}>
+            {installedRow.yanked.reason || t('no_reason')} {t('pick_another')}
           </Notice>
         )}
         {preview?.yanked && !previewIsInstalled && (
-          <Notice tone="warning" title={`v${preview.version} was withdrawn by its publisher`}>
-            {preview.yanked.reason || 'No reason was given.'} It can still be installed, but you will be asked to confirm.
+          <Notice tone="warning" title={t('preview_withdrawn_title', { version: preview.version })}>
+            {preview.yanked.reason || t('no_reason')} {t('withdrawn_can_install')}
           </Notice>
         )}
         {preview && !previewFits && (
-          <Notice tone="warning" title={preview.maxAppVersion && compareVersions(CURRENT_APP_VERSION, preview.maxAppVersion) > 0 ? 'This version is for an older Bulwark' : 'Update Bulwark to install this version'}>
-            v{preview.version} needs Bulwark {preview.minAppVersion ?? 'any version'}{preview.maxAppVersion ? ` up to ${preview.maxAppVersion}` : ' or later'}. You are running v{CURRENT_APP_VERSION}.
+          <Notice tone="warning" title={preview.maxAppVersion && compareVersions(CURRENT_APP_VERSION, preview.maxAppVersion) > 0 ? t('for_older_bulwark') : t('update_bulwark')}>
+            {t('needs_notice', { version: preview.version, min: preview.minAppVersion ?? 'none', max: preview.maxAppVersion ?? 'none' })}
+            {' '}{t('running', { version: CURRENT_APP_VERSION })}
             {!preview.yanked && ext.latest && ext.latest.version !== preview.version && (
-              <> <button type="button" className="underline" onClick={() => pick(ext.latest!.version)}>v{ext.latest.version}</button> runs here.</>
+              <>
+                {' '}
+                {t.rich('runs_here', {
+                  version: ext.latest.version,
+                  button: (chunks) => <button type="button" className="underline" onClick={() => pick(ext.latest!.version)}>{chunks}</button>,
+                })}
+              </>
             )}
           </Notice>
         )}
         {!ext.latest && !preview && (
-          <Notice tone="warning" title="No version runs on this Bulwark">
-            {ext.newestVersion ? `The newest, v${ext.newestVersion}, needs Bulwark ${ext.newestMinAppVersion ?? 'a newer version'}.` : 'Nothing has been published yet.'}
+          <Notice tone="warning" title={t('no_version_title')}>
+            {ext.newestVersion
+              ? t('newest_needs', { version: ext.newestVersion, min: ext.newestMinAppVersion ?? 'none' })
+              : t('nothing_published')}
           </Notice>
         )}
         {bundle.error && (
-          <Notice tone="warning" title="Could not preview bundle">{bundle.error}</Notice>
+          <Notice tone="warning" title={t('bundle_error_title')}>{bundle.error}</Notice>
         )}
         {bundle.signature?.status === 'invalid' && (
-          <Notice tone="danger" title="The directory's signature on this bundle does not check out">
-            {bundle.signature.reason}. It will not be installed.
+          <Notice tone="danger" title={t('signature_invalid_title')}>
+            {t('signature_invalid_body', { reason: bundle.signature.reason ?? '' })}
           </Notice>
         )}
       </div>
 
       <div className="space-y-10">
-        <SettingsSection id="about" title="About">
+        <SettingsSection id="about" title={t('about')}>
           <div className="space-y-3">
             <p className="text-sm text-foreground">{ext.description}</p>
             {ext.longDescription && ext.longDescription !== ext.description && (
@@ -540,16 +568,16 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
               </div>
             )}
             <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3 text-xs text-muted-foreground">
-              {preview && <span>Previewing v{preview.version}{preview.channel === 'beta' ? ' (beta)' : ''}</span>}
-              {bundle.size > 0 && <span>Bundle: {fmtSize(bundle.size)}</span>}
+              {preview && <span>{t('previewing', { version: preview.version, beta: preview.channel === 'beta' ? 'yes' : 'no' })}</span>}
+              {bundle.size > 0 && <span>{t('bundle_size', { size: fmtSize(bundle.size) })}</span>}
               {bundle.signature?.status === 'verified' && (
-                <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400" title={`Signed by the directory, key ${bundle.signature.keyId}`}>
-                  <RosetteDiscountCheck className="h-3 w-3" /> Signed by the directory
+                <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400" title={t('signed_key_title', { key: bundle.signature.keyId ?? '' })}>
+                  <RosetteDiscountCheck className="h-3 w-3" /> {t('signed')}
                 </span>
               )}
               {bundle.signature?.status === 'unsigned' && (
-                <span className="inline-flex items-center gap-1" title="No directory root key is configured, so the signature is not checked">
-                  <Info className="h-3 w-3" /> Signature not checked
+                <span className="inline-flex items-center gap-1" title={t('unsigned_title')}>
+                  <Info className="h-3 w-3" /> {t('unsigned')}
                 </span>
               )}
               {ext.source.repo && (
@@ -568,7 +596,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
         </SettingsSection>
 
         {ext.screenshots.length > 0 && (
-          <SettingsSection id="screenshots" title="Screenshots">
+          <SettingsSection id="screenshots" title={t('screenshots')}>
             <ScreenshotGallery images={ext.screenshots} name={ext.name} />
           </SettingsSection>
         )}
@@ -581,20 +609,20 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
 
         <SettingsSection
           id="versions"
-          title="Versions"
-          description="Every published version. Versions this server still has a copy of can be put back without the directory."
+          title={tExtension('versions')}
+          description={t('versions_description')}
         >
           {/* relative: the header's sr-only text is absolute, and only a positioned scroller clips it. Left free, it widens a phone's layout viewport and every dialog goes with it. */}
           <div className="relative overflow-x-auto rounded-lg border border-border">
             <table className="w-full min-w-[40rem] text-sm">
               <thead>
                 <tr className="border-b border-border">
-                  <th className={thClass}>Version</th>
-                  <th className={thClass}>Released</th>
-                  <th className={thClass}>Needs Bulwark</th>
-                  <th className={thClass}>Size</th>
-                  <th className={thClass}>Status</th>
-                  <th className={cn(thClass, 'text-end')}><span className="sr-only">Actions</span></th>
+                  <th className={thClass}>{t('col_version')}</th>
+                  <th className={thClass}>{t('col_released')}</th>
+                  <th className={thClass}>{t('col_needs')}</th>
+                  <th className={thClass}>{t('col_size')}</th>
+                  <th className={thClass}>{t('col_status')}</th>
+                  <th className={cn(thClass, 'text-end')}><span className="sr-only">{t('col_actions')}</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -609,41 +637,43 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
                       <td className={tdClass}>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <code className="font-mono text-xs text-foreground">v{v.version}</code>
-                          {v.channel === 'beta' && <Badge tone="info">beta</Badge>}
-                          {v.signed && <RosetteDiscountCheck className="h-3 w-3 text-muted-foreground" aria-label="signed" />}
+                          {v.channel === 'beta' && <Badge tone="info">{t('beta')}</Badge>}
+                          {v.signed && <RosetteDiscountCheck className="h-3 w-3 text-muted-foreground" aria-label={t('signed_aria')} />}
                           <ChangelogBadges flags={v.notes ?? undefined} />
                         </div>
                         {v.changelog && (
                           <details className="mt-1 max-w-md">
-                            <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">Changelog</summary>
+                            <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">{tExtension('changelog')}</summary>
                             <ChangelogNotes markdown={v.changelog} className="mt-1.5" />
                           </details>
                         )}
                       </td>
                       <td className={cn(tdClass, 'whitespace-nowrap text-xs text-muted-foreground')}>{fmtDate(v.publishedAt)}</td>
                       <td className={cn(tdClass, 'whitespace-nowrap text-xs text-muted-foreground')}>
-                        {v.minAppVersion ?? 'any'}{v.maxAppVersion ? ` to ${v.maxAppVersion}` : v.minAppVersion ? '+' : ''}
+                        {v.maxAppVersion
+                          ? t('needs_range', { min: v.minAppVersion ?? 'none', max: v.maxAppVersion })
+                          : v.minAppVersion ? t('needs_min', { min: v.minAppVersion }) : t('needs_any')}
                       </td>
                       <td className={cn(tdClass, 'whitespace-nowrap text-xs text-muted-foreground')}>{fmtSize(v.size)}</td>
                       <td className={cn(tdClass, 'text-xs')}>
                         <div className="flex flex-col items-start gap-1">
-                          {isInstalled && <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400"><Check className="h-3 w-3" /> Installed</span>}
-                          {v.yanked && <span className="inline-flex items-center gap-1 text-amber-800 dark:text-amber-300" title={v.yanked.reason ?? undefined}><Ban className="h-3 w-3" /> Withdrawn</span>}
-                          {!runs && <span className="text-muted-foreground">Not for v{CURRENT_APP_VERSION}</span>}
-                          {kept && !isInstalled && <span className="inline-flex items-center gap-1 text-muted-foreground"><RotateCcw className="h-3 w-3" /> Kept here</span>}
+                          {isInstalled && <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400"><Check className="h-3 w-3" /> {t('installed')}</span>}
+                          {v.yanked && <span className="inline-flex items-center gap-1 text-amber-800 dark:text-amber-300" title={v.yanked.reason ?? undefined}><Ban className="h-3 w-3" /> {t('withdrawn')}</span>}
+                          {!runs && <span className="text-muted-foreground">{t('not_for_version', { version: CURRENT_APP_VERSION })}</span>}
+                          {kept && !isInstalled && <span className="inline-flex items-center gap-1 text-muted-foreground"><RotateCcw className="h-3 w-3" /> {t('kept_here')}</span>}
                         </div>
                       </td>
                       <td className={tdClass}>
                         <div className="flex flex-wrap items-center justify-end gap-1.5">
                           {!isPreview && (
-                            <Button variant="ghost" size="sm" className={cn(smallButtonClass, 'text-muted-foreground hover:text-foreground')} onClick={() => pick(v.version)} title="Preview this version">
-                              <Eye className="h-3 w-3" /> Preview
+                            <Button variant="ghost" size="sm" className={cn(smallButtonClass, 'text-muted-foreground hover:text-foreground')} onClick={() => pick(v.version)} title={t('preview_this')}>
+                              <Eye className="h-3 w-3" /> {t('preview')}
                             </Button>
                           )}
                           {kept && !isInstalled && data.installed && (
                             <Button variant="outline" size="sm" className={smallButtonClass} onClick={() => handleRollback(v.version)} disabled={!!busy}>
                               {busy === `rollback:${v.version}` ? <Loader2 className="h-3 w-3 animate-spin" /> : <RotateCcw className="h-3 w-3" />}
-                              Roll back
+                              {tExtension('roll_back')}
                             </Button>
                           )}
                           {!isInstalled && !kept && runs && !suspended && (
@@ -653,10 +683,10 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
                               className={smallButtonClass}
                               onClick={() => handleInstall(v.version)}
                               disabled={!!busy}
-                              title={v.yanked ? 'Withdrawn; you will be asked to confirm' : undefined}
+                              title={v.yanked ? t('withdrawn_confirm') : undefined}
                             >
                               {busy === key ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
-                              {v.yanked ? 'Install anyway' : 'Install'}
+                              {v.yanked ? t('install_anyway') : tExtension('install')}
                             </Button>
                           )}
                         </div>
@@ -668,20 +698,20 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
                   <tr key={`kept-${h.version}`}>
                     <td className={tdClass}>
                       <code className="font-mono text-xs text-foreground">v{h.version}</code>
-                      <p className="mt-0.5 text-xs text-muted-foreground">No longer in the directory</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">{t('no_longer_listed')}</p>
                     </td>
-                    <td className={cn(tdClass, 'whitespace-nowrap text-xs text-muted-foreground')}>replaced {fmtDate(h.savedAt)}</td>
+                    <td className={cn(tdClass, 'whitespace-nowrap text-xs text-muted-foreground')}>{t('replaced_on', { date: fmtDate(h.savedAt) })}</td>
                     <td className={cn(tdClass, 'text-xs text-muted-foreground')}>–</td>
                     <td className={cn(tdClass, 'text-xs text-muted-foreground')}>–</td>
                     <td className={cn(tdClass, 'text-xs')}>
-                      <span className="inline-flex items-center gap-1 text-muted-foreground"><RotateCcw className="h-3 w-3" /> Kept here</span>
+                      <span className="inline-flex items-center gap-1 text-muted-foreground"><RotateCcw className="h-3 w-3" /> {t('kept_here')}</span>
                     </td>
                     <td className={tdClass}>
                       <div className="flex justify-end">
                         {data.installed && (
                           <Button variant="outline" size="sm" className={smallButtonClass} onClick={() => handleRollback(h.version)} disabled={!!busy}>
                             {busy === `rollback:${h.version}` ? <Loader2 className="h-3 w-3 animate-spin" /> : <RotateCcw className="h-3 w-3" />}
-                            Roll back
+                            {tExtension('roll_back')}
                           </Button>
                         )}
                       </div>
@@ -689,7 +719,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
                   </tr>
                 ))}
                 {ext.versions.length === 0 && extraHistory.length === 0 && (
-                  <tr><td colSpan={6} className="px-4 py-6 text-center text-sm text-muted-foreground">No versions published.</td></tr>
+                  <tr><td colSpan={6} className="px-4 py-6 text-center text-sm text-muted-foreground">{t('no_versions')}</td></tr>
                 )}
               </tbody>
             </table>
@@ -697,14 +727,14 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
         </SettingsSection>
 
         {!isPlugin && ext.themePreviews.length > 0 && (
-          <SettingsSection id="theme-preview" title="Theme preview">
+          <SettingsSection id="theme-preview" title={t('theme_preview')}>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {ext.themePreviews.map(preview => (
                 preview.url
                   ? (
                     <figure key={preview.variant} className="overflow-hidden rounded-md border border-border">
-                      <img src={preview.url} alt={`${ext.name} in ${preview.variant} mode`} className="block w-full bg-muted" loading="lazy" />
-                      <figcaption className="border-t border-border bg-muted/30 px-3 py-2 text-xs font-medium capitalize text-muted-foreground">{preview.variant}</figcaption>
+                      <img src={preview.url} alt={t('theme_preview_alt', { name: ext.name, variant: preview.variant })} className="block w-full bg-muted" loading="lazy" />
+                      <figcaption className="border-t border-border bg-muted/30 px-3 py-2 text-xs font-medium capitalize text-muted-foreground">{t('variant', { variant: preview.variant })}</figcaption>
                     </figure>
                   )
                   : <ThemeColorSwatch key={preview.variant} preview={preview} />
@@ -716,10 +746,12 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
         {isPlugin && (
           <SettingsSection
             id="permissions"
-            title="Permissions"
+            title={tExtension('permissions')}
             description={manifestPerms.length === 0
-              ? 'This plugin requests no permissions.'
-              : `What ${ext.name}${preview ? ` ${preview.version}` : ''} may do in each user's mailbox.`}
+              ? t('permissions_none')
+              : preview
+                ? t('permissions_description_version', { name: ext.name, version: preview.version })
+                : t('permissions_description', { name: ext.name })}
           >
             {manifestPerms.length > 0 && (
               <ul className="space-y-1.5">
@@ -741,7 +773,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
                         <div className="flex flex-wrap items-center gap-2">
                           {text && <span className="font-medium">{text.title}</span>}
                           <code className="font-mono text-xs opacity-80">{perm}</code>
-                          {addedPermissions.has(perm) && <Badge tone="warning">New in this version</Badge>}
+                          {addedPermissions.has(perm) && <Badge tone="warning">{t('new_in_version')}</Badge>}
                         </div>
                         {text?.body && <p className="mt-0.5 text-xs opacity-90">{text.body}</p>}
                       </div>
@@ -752,9 +784,9 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
             )}
             {frameOrigins.length > 0 && (
               <div className="border-t border-border pt-3">
-                <h4 className="text-xs font-medium text-foreground">Iframe origins</h4>
+                <h4 className="text-xs font-medium text-foreground">{t('iframe_origins')}</h4>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  The plugin will be allowed to embed content from these origins.
+                  {t('iframe_origins_description')}
                 </p>
                 <ul className="mt-2 space-y-1">
                   {frameOrigins.map(origin => (
@@ -769,7 +801,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
         )}
 
         {isPlugin && settingsSchema && Object.keys(settingsSchema).length > 0 && (
-          <SettingsSection id="user-settings" title="User settings" description="Settings users will be able to configure after install.">
+          <SettingsSection id="user-settings" title={t('user_settings')} description={t('user_settings_description')}>
             <ul className="divide-y divide-border">
               {Object.entries(settingsSchema).map(([key, field]) => (
                 <li key={key} className="py-2">
@@ -788,7 +820,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
         )}
 
         {bundle.manifest && (
-          <SettingsSection id="manifest" title="Manifest">
+          <SettingsSection id="manifest" title={t('manifest')}>
             <div className="rounded-lg border border-border">
               <button
                 type="button"
@@ -812,7 +844,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
         )}
 
         {bundle.source && (
-          <SettingsSection id="source" title="Source">
+          <SettingsSection id="source" title={t('source_code')}>
             <div className="rounded-lg border border-border">
               <button
                 type="button"
@@ -823,7 +855,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
                 <span className="flex items-center gap-2">
                   <FileCode className="h-4 w-4 text-muted-foreground" />
                   <span className="text-sm font-medium text-foreground">{bundle.source.name}</span>
-                  {bundle.source.truncated && <Badge tone="warning">truncated</Badge>}
+                  {bundle.source.truncated && <Badge tone="warning">{t('truncated')}</Badge>}
                 </span>
                 {showSource ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
               </button>
@@ -860,6 +892,7 @@ function Notice({ tone, title, children }: { tone: 'info' | 'warning' | 'danger'
 }
 
 function ThemeColorSwatch({ preview }: { preview: { variant: 'light' | 'dark'; colors: Record<string, string> | null } }) {
+  const t = useTranslations('admin.marketplace');
   const colors = preview.colors || {};
   const bg = colors.background || (preview.variant === 'dark' ? '#0f0f10' : '#ffffff');
   const fg = colors.foreground || (preview.variant === 'dark' ? '#fafafa' : '#0a0a0a');
@@ -870,15 +903,15 @@ function ThemeColorSwatch({ preview }: { preview: { variant: 'light' | 'dark'; c
   return (
     <div className="rounded-md border border-border overflow-hidden">
       <div className="px-3 py-2 text-xs font-medium text-muted-foreground bg-muted/30 border-b border-border capitalize">
-        {preview.variant}
+        {t('variant', { variant: preview.variant })}
       </div>
       <div className="p-3 space-y-2" style={{ background: bg, color: fg }}>
         <div className="flex items-center gap-2">
           <span className="inline-block w-6 h-6 rounded" style={{ background: accent }} />
-          <span className="text-sm font-medium" style={{ color: fg }}>Sample text</span>
+          <span className="text-sm font-medium" style={{ color: fg }}>{t('sample_text')}</span>
         </div>
         <div className="rounded p-2 text-xs" style={{ background: muted, border: `1px solid ${border}` }}>
-          <span style={{ color: fg }}>Card surface</span>
+          <span style={{ color: fg }}>{t('card_surface')}</span>
         </div>
         <div className="flex flex-wrap gap-1">
           {Object.entries(colors).slice(0, 6).map(([key, value]) => (

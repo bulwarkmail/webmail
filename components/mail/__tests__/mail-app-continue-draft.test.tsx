@@ -9,13 +9,21 @@ import { usePluginStore } from '@/stores/plugin-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
+import { CONTROLS_ATTRIBUTE, ROW_RIGHT_ATTRIBUTE, markWindowRows } from '@/lib/window-controls-overlay';
 
 // The "Continue draft" bar and clicking another message while writing: the
 // bar's X is its own button and deletes the saved draft, with Undo; another
 // message closes the composer the way its X does (it keeps the draft).
 
 const device = vi.hoisted(() => ({ current: { isMobile: false, isTablet: false, isDesktop: true } }));
-const stub = vi.hoisted(() => ({ requestClose: null as null | ((afterClose?: () => void) => void), offered: false }));
+const PARKED = { subject: 'Parked', draftId: 'draft-7', draftAccountId: 'acc', mode: 'compose' };
+const stub = vi.hoisted(() => ({
+  requestClose: null as null | ((afterClose?: () => void) => void),
+  offered: false,
+  // What the composer hands over as it unmounts.
+  saved: {} as Record<string, unknown>,
+  initialData: undefined as Record<string, unknown> | null | undefined,
+}));
 
 vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
 vi.mock('@/components/layout/sidebar', () => ({
@@ -26,10 +34,12 @@ vi.mock('@/components/layout/sidebar', () => ({
 vi.mock('@/components/email/email-composer', async () => {
   const { useEffect } = await import('react');
   return {
-    EmailComposer: ({ onSaveState, requestCloseRef }: {
+    EmailComposer: ({ initialData, onSaveState, requestCloseRef }: {
+      initialData?: Record<string, unknown> | null;
       onSaveState: (data: Record<string, unknown>) => void;
       requestCloseRef?: { current: unknown };
     }) => {
+      stub.initialData = initialData;
       useEffect(() => {
         if (requestCloseRef && stub.requestClose) {
           requestCloseRef.current = stub.requestClose;
@@ -37,7 +47,7 @@ vi.mock('@/components/email/email-composer', async () => {
         }
         return () => {
           if (requestCloseRef) requestCloseRef.current = null;
-          onSaveState({ subject: 'Parked', draftId: 'draft-7', draftAccountId: 'acc', mode: 'compose' });
+          onSaveState(stub.saved);
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, []);
@@ -81,21 +91,28 @@ vi.mock('@/components/email/email-list', () => ({
 const { MailApp } = await import('../mail-app');
 
 const inbox = { id: 'inbox', name: 'Inbox', role: 'inbox', totalEmails: 0, unreadEmails: 0 } as Mailbox;
+const drafts = { id: 'drafts', name: 'Drafts', role: 'drafts', totalEmails: 1, unreadEmails: 0 } as Mailbox;
+const trash = { id: 'trash', name: 'Trash', role: 'trash', totalEmails: 0, unreadEmails: 0 } as Mailbox;
 let deleteEmail: ReturnType<typeof vi.fn>;
+let moveToTrash: ReturnType<typeof vi.fn>;
+let client: Record<string, unknown>;
 
 beforeEach(() => {
   device.current = { isMobile: false, isTablet: false, isDesktop: true };
   stub.requestClose = null;
   stub.offered = false;
+  stub.saved = { ...PARKED };
+  stub.initialData = undefined;
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
   useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) });
   deleteEmail = vi.fn().mockResolvedValue(undefined);
-  const client = {
+  moveToTrash = vi.fn().mockResolvedValue(undefined);
+  client = {
     getAccountId: () => 'acc', getUsername: () => 'a@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
-    deleteEmail,
+    deleteEmail, moveToTrash,
     getEmail: vi.fn().mockResolvedValue(null),
   };
   useAuthStore.setState({
@@ -182,5 +199,68 @@ describe('another message clicked while writing', () => {
     // Still there until it has saved and closes itself; no bar.
     expect(screen.getByText('stub composer')).toBeInTheDocument();
     expect(screen.queryByText('email_composer.continue_draft')).toBeNull();
+  });
+});
+
+describe('the Continue draft bar once its draft is gone', () => {
+  // The parked draft as a row of the Drafts list, deleted there as its Delete does.
+  async function deleteFromList(id: string) {
+    act(() => useEmailStore.setState({
+      mailboxes: [inbox, drafts, trash], selectedMailbox: 'drafts',
+      emails: [{ id, threadId: `t-${id}`, subject: 'Parked', mailboxIds: { drafts: true }, keywords: { $draft: true, $seen: true } }],
+    } as never));
+    await act(async () => { await useEmailStore.getState().deleteEmail(client as never, id); });
+  }
+
+  it('goes when its draft is deleted from the list', async () => {
+    await parkDraft();
+    await deleteFromList('draft-7');
+    expect(moveToTrash.mock.calls[0].slice(0, 2)).toEqual(['draft-7', 'trash']);
+    expect(screen.queryByTestId('continue-draft-bar')).toBeNull();
+  });
+
+  it('stays when another message is deleted', async () => {
+    await parkDraft();
+    await deleteFromList('draft-8');
+    expect(screen.getByTestId('continue-draft-bar')).toBeInTheDocument();
+  });
+
+  it('stays for text the server never had, which goes on as a new draft', async () => {
+    stub.saved = { ...PARKED, body: 'Not saved yet', unsaved: true };
+    await parkDraft();
+    await deleteFromList('draft-7');
+    fireEvent.click(screen.getByRole('button', { name: /continue_draft/ }));
+    await screen.findByText('stub composer');
+    expect(stub.initialData).toMatchObject({ body: 'Not saved yet', unsaved: true, draftId: null });
+  });
+
+  it('is not left by a composer that closed with nothing written', async () => {
+    stub.saved = { subject: '', body: '', to: '', cc: '', bcc: '', draftId: null, mode: 'compose', unedited: true };
+    render(<MailApp />);
+    fireEvent.click(screen.getByText('stub compose'));
+    await screen.findByText('stub composer');
+    fireEvent.click(screen.getByText('stub other mail'));
+    await waitFor(() => expect(screen.queryByText('stub composer')).toBeNull());
+    expect(screen.queryByTestId('continue-draft-bar')).toBeNull();
+  });
+});
+
+describe('the Continue draft bar beside the window controls', () => {
+  afterEach(() => document.documentElement.removeAttribute(CONTROLS_ATTRIBUTE));
+
+  it('is a top row that leaves the window controls their room', async () => {
+    await parkDraft();
+    const bar = screen.getByTestId('continue-draft-bar');
+    expect(bar).toHaveAttribute('data-window-top-row');
+    // The desktop app: the reading pane runs to the top of the window, and its
+    // minimise, maximise and close take the last 138 pixels of the top row.
+    document.documentElement.setAttribute(CONTROLS_ATTRIBUTE, '');
+    const width = window.innerWidth;
+    vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue({
+      top: 0, bottom: 41, left: 400, right: width, width: width - 400, height: 41, x: 400, y: 0, toJSON: () => ({}),
+    });
+    markWindowRows({ x: 0, y: 0, width: width - 138, height: 32 });
+    // app/globals.css pads a row so marked by the controls' width: the bin sits left of them.
+    expect(bar).toHaveAttribute(ROW_RIGHT_ATTRIBUTE);
   });
 });

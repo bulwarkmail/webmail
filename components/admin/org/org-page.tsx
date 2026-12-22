@@ -9,6 +9,7 @@ import { AdminLink } from '@/components/admin/admin-link';
 import { SectionNav, SettingItem } from '@/components/settings/settings-section';
 import type { AdminPageId } from '@/lib/admin/admin-nav';
 import { useAdminPageHeader } from '@/components/admin/admin-nav-text';
+import { useSettingText } from '@/components/admin/policy/setting-text';
 import type { RestrictionKeyDef } from '@/lib/admin/restriction-keys';
 import type { PolicyScope } from '@/lib/admin/policy-scopes';
 import { cn } from '@/lib/cn';
@@ -19,8 +20,8 @@ export const chipClass = (selected: boolean) => cn(
   selected ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground hover:bg-accent hover:text-accent-foreground',
 );
 
-/** "example.com, sales@example.com": what a scope matches, for labels. `nobody` is said for a scope that matches nothing. */
-export function scopeMatchSummary(scope: PolicyScope, nobody = 'matches nobody yet'): string {
+/** "example.com, sales@example.com": what a scope matches, for labels. `nobody` is said for a scope that matches nothing (admin.org.matches_nobody). */
+export function scopeMatchSummary(scope: PolicyScope, nobody: string): string {
   const parts = [...(scope.match.domains ?? []), ...(scope.match.groups ?? [])];
   return parts.length > 0 ? parts.join(', ') : nobody;
 }
@@ -111,14 +112,15 @@ export function InheritNote({ draft, own, everyone, onReset }: {
  */
 export function RestrictionRow({ draft, def }: { draft: OrgPolicyDraft; def: RestrictionKeyDef }) {
   const t = useTranslations('admin.org');
+  const text = useSettingText();
   const { value, own, everyone } = draft.restriction(def.key);
   const current = value ?? {};
   const modes = def.modes ?? ['locked', 'hidden'];
   const set = (patch: Partial<typeof current>) => draft.setRestriction(def.key, { ...current, ...patch });
   const describe = (r: typeof current | undefined) =>
-    r?.hidden ? t('restriction_hidden') : r?.locked ? t('restriction_locked') : r?.allowedValues?.length ? t('restriction_limited', { values: r.allowedValues.join(', ') }) : t('restriction_free');
+    r?.hidden ? t('restriction_hidden') : r?.locked ? t('restriction_locked') : r?.allowedValues?.length ? t('restriction_limited', { values: r.allowedValues.map((v) => text.value(def.key, v)).join(', ') }) : t('restriction_free');
   return (
-    <SettingItem label={def.label} description={def.description}>
+    <SettingItem label={text.name(def)} description={text.description(def)}>
       <div className="flex flex-col items-start gap-1 sm:items-end">
         <div className="flex flex-wrap items-center gap-3">
           {modes.includes('locked') && (
@@ -148,7 +150,7 @@ export function RestrictionRow({ draft, def }: { draft: OrgPolicyDraft; def: Res
                     set({ allowedValues: next.length === def.allowedValues!.length ? undefined : next });
                   }}
                 />
-                {option}
+                {text.value(def.key, option)}
               </label>
             );
           })}

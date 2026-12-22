@@ -47,17 +47,25 @@ export function forwardAddresses(text: string): string[] {
 /**
  * A rule saved with the old "Stop processing" action opens with that action
  * folded into the checkbox, so it keeps working and can be saved again. What
- * came after the stop never ran, so it goes; a rule that did nothing before
- * it keeps the message in the inbox, as it did.
+ * came after the stop never ran, so it goes. A rule that did nothing before
+ * it opens with no action and stays a plain stop (`stopOnly`). Keep in its
+ * place would write fileinto "INBOX", which takes a message the spam filter
+ * put in Junk back to the inbox; a stop leaves it in Junk.
  */
 export function foldStopAction(actions: FilterAction[], stopProcessing: boolean): {
   actions: FilterAction[];
   stopProcessing: boolean;
+  stopOnly: boolean;
 } {
   const stopAt = actions.findIndex((a) => a.type === 'stop');
-  if (stopAt === -1) return { actions, stopProcessing };
+  if (stopAt === -1) return { actions, stopProcessing, stopOnly: false };
   const before = actions.slice(0, stopAt);
-  return { actions: before.length > 0 ? before : [{ type: 'keep' }], stopProcessing: true };
+  return { actions: before, stopProcessing: true, stopOnly: before.length === 0 };
+}
+
+/** The actions to save: a stop-only rule still stopping, with nothing added, keeps its stop. */
+export function unfoldStopAction(actions: FilterAction[], stopOnly: boolean): FilterAction[] {
+  return stopOnly && actions.length === 0 ? [{ type: 'stop' }] : actions;
 }
 
 export function checklistFromActions(actions: FilterAction[]): Checklist {
@@ -201,7 +209,8 @@ export function blockedActions(state: Checklist): Set<ChecklistKey> {
   return blocked;
 }
 
-export function checklistProblem(state: Checklist): ChecklistProblem | null {
+/** `stopOnly`: the rule opened as a plain stop and still stops, so it needs no other action. */
+export function checklistProblem(state: Checklist, stopOnly = false): ChecklistProblem | null {
   const removes = state.discard || state.reject.on;
   if ((removes && FILING.some((key) => isOn(state, key))) || (state.discard && state.reject.on)) return 'conflict';
   if (state.tag.on && state.tag.ids.length === 0) return 'tag';
@@ -212,7 +221,7 @@ export function checklistProblem(state: Checklist): ChecklistProblem | null {
     if (addresses.length === 0 || !addresses.every((a) => ADDRESS.test(a))) return 'forward';
   }
   if (state.reject.on && !state.reject.message.trim()) return 'reject';
-  if (checklistToActions(state).length === 0) return 'none';
+  if (checklistToActions(state).length === 0 && !stopOnly) return 'none';
   return null;
 }
 

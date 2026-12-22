@@ -48,7 +48,8 @@ describe('Greek messages', () => {
   });
 
   it('preserves HTML tags and their attributes', () => {
-    const tags = (text: string) => text.match(/<[^>]+>/g) ?? [];
+    // '<' and '>' quoted for ICU are literal text, such as a host written as <sender domain>, not tags.
+    const tags = (text: string) => text.replace(/'[<>]'/g, '').match(/<[^>]+>/g) ?? [];
     const failures = translated.filter(([key, value]) =>
       JSON.stringify(tags(value)) !== JSON.stringify(tags(english.get(key)!)),
     ).map(([key]) => key);

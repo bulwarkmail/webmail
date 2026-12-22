@@ -23,6 +23,7 @@ export const FIRST_SCREEN_MESSAGES: readonly string[] = [
   'offlineWipe', 'session_limits',
   // The keys the first screen draws from the big ones.
   'calendar.notifications.alert_title',
+  'email_viewer.compose', 'email_viewer.compose_hint',
   'email_viewer.frame_title_from', 'email_viewer.no_conversation_description', 'email_viewer.no_conversation_selected',
   'email_viewer.no_subject', 'email_viewer.quick_reply_placeholder', 'email_viewer.unknown_sender', 'email_viewer.unread',
   'mail_import.menu_import',

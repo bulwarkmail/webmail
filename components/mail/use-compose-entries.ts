@@ -526,31 +526,56 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
   // A reply with no text of its own opens the reply draft saved for the
   // message instead (compose-p2-6), without asking plugins again, as any
   // draft opened again.
+  //
+  // Reading the message and asking plugins take time. Only the newest press
+  // goes on, and none once another composer has opened meanwhile.
+  const replyRunRef = useRef(0);
   const openReplyComposer = async (mode: ReplyMode, email: Email | null, draftText?: unknown) => {
     const composerWasOpen = showComposer;
+    const run = ++replyRunRef.current;
     const openBefore = useEmailStore.getState().selectedEmail;
     const isOpenMessage = !!email && !!openBefore && emailKeyFor(openBefore) === emailKeyFor(email);
     await closeOpenComposer();
+    const session = composerSessionRef.current;
     // Only a string is text to start with: a click event handed on by a
     // button skipped the reply draft (compose-p3-3).
     const text = typeof draftText === 'string' && draftText ? draftText : undefined;
     if (mode !== 'forward' && !text && await resumeReplyDraft(email, composerWasOpen || !isOpenMessage, mode)) return;
     let source = email;
+    const overtaken = () => run !== replyRunRef.current || session !== composerSessionRef.current;
     if (email) {
       const hooks = REPLY_HOOKS[mode];
-      source = await hooks.enrich(email);
+      // A list row, or a message whose body hasn't arrived yet, has no Reply-To,
+      // body or attachments (the list fetches few properties). Built from it, a
+      // reply to a self-sent message with an outside Reply-To (a web form's mail)
+      // goes back to its To, and quotes the cut preview: fetch it in full first.
+      let full = email;
+      if (!email.bodyValues) {
+        const { client: sourceClient, accountId } = resolveEmailBlobContext(email, client);
+        const fetched = await sourceClient?.getEmail(email.id, accountId).catch(() => null);
+        if (overtaken()) return;
+        // "Continue draft" shows its composer in the same session: it saves first.
+        await closeOpenComposer();
+        if (fetched) full = { ...email, ...fetched };
+      }
+      source = await hooks.enrich(full);
       const ok = await hooks.ask({
         originalEmailId: email.id,
         originalEmail: emailToReadView(email),
         mode: hooks.pluginMode,
       });
-      if (!ok) return;
+      if (!ok || overtaken()) return;
       selectEmail(source);
       await prepareComposerQuoteHeader(source, mode);
+      if (overtaken()) return;
     } else {
       setComposerQuoteHeader(null);
     }
     await withComposeGate(mode, { source, ...(text ? { body: text } : {}) }, () => {
+      // The composer answers the open message. Another one opened since, or the
+      // reader closed this one because its body didn't come: it goes back first.
+      const open = useEmailStore.getState().selectedEmail;
+      if (source && (!open || emailKeyFor(open) !== emailKeyFor(source))) selectEmail(source);
       openFreshComposer(mode, { draftText: text });
     });
   };

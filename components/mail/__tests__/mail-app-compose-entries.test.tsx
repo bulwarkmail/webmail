@@ -243,6 +243,21 @@ describe.each([
   });
 });
 
+describe("the empty reading pane's Compose", () => {
+  it('opens a new message, as the sidebar does', async () => {
+    useEmailStore.setState({ selectedEmail: null } as never);
+    render(<MailApp />);
+    const props = await viewer();
+    expect(props.email).toBeNull();
+    act(() => { (props.onCompose as () => void)(); });
+    const node = await composer();
+    expect(node.dataset.mode).toBe('compose');
+    expect(seen.composer?.initialData).toBeNull();
+    expect(seen.composer?.initialDraftText).toBe('');
+    expect(node.dataset.docked).toBe('false');
+  });
+});
+
 describe("a list row's Reply, Reply all and Forward", () => {
   it.each([
     ['onReply', 'reply'],
@@ -258,6 +273,127 @@ describe("a list row's Reply, Reply all and Forward", () => {
     expect(node.dataset.mode).toBe(mode);
     expect(useEmailStore.getState().selectedEmail?.id).toBe('m2');
     expect((seen.composer?.replyTo as ReplyTo)?.subject).toBe('Subject m2');
+  });
+});
+
+describe('a Reply, Reply all or Forward started before the message is open in full', () => {
+  type Quoted = { replyToAddresses?: unknown; body?: string };
+  // A web form's mail: sent from one of the user's own addresses, with the
+  // visitor in Reply-To. The list row has neither the Reply-To nor the body.
+  const row = (): Email => {
+    const { bodyValues: _body, ...rest } = {
+      ...message('m2', 20),
+      from: [{ name: 'Form', email: 'me@example.org' }],
+      to: [{ name: 'Me', email: 'me@example.org' }],
+      preview: 'Hello, I would like to book a cour',
+    } as Email;
+    return rest as Email;
+  };
+  const full = (): Email => ({
+    ...row(),
+    replyTo: [{ name: 'Visitor', email: 'visitor@example.net' }],
+    textBody: [{ partId: '1', type: 'text/plain' }],
+    bodyValues: { 1: { value: 'Hello, I would like to book a course for three people.' } },
+  } as unknown as Email);
+
+  it.each([
+    ['onReply', 'reply'],
+    ['onReplyAll', 'replyAll'],
+    ['onForward', 'forward'],
+  ])('%s builds it from the message fetched in full, with its Reply-To and whole body', async (handler) => {
+    const client = useAuthStore.getState().client as unknown as Record<string, unknown>;
+    const getEmail = vi.fn(async (_id: string) => full());
+    client.getEmail = getEmail;
+    useEmailStore.setState({ emails: [message('m1', 30), row()] } as never);
+    render(<MailApp />);
+    await viewer();
+    const m2 = useEmailStore.getState().emails[1];
+    await act(async () => { await (seen.list![handler] as (e: Email) => Promise<void>)(m2); });
+    await composer();
+    await waitFor(() => expect(seen.composer?.sourceEmailId).toBe('m2'));
+    expect(getEmail.mock.calls.map(([id]) => id)).toContain('m2');
+    const quoted = seen.composer?.replyTo as Quoted;
+    expect(quoted.replyToAddresses).toEqual([{ name: 'Visitor', email: 'visitor@example.net' }]);
+    expect(quoted.body).toContain('three people');
+  });
+
+  it("doesn't fetch the message open in the reader again", async () => {
+    const client = useAuthStore.getState().client as unknown as Record<string, unknown>;
+    const getEmail = vi.fn(async (id: string) => message(id, 30));
+    client.getEmail = getEmail;
+    render(<MailApp />);
+    const props = await viewer();
+    await act(async () => { await (props.onReply as () => Promise<void>)(); });
+    await composer();
+    expect(getEmail.mock.calls.map(([id]) => id)).not.toContain('m1');
+  });
+
+  it("still opens the reply when the message can't be fetched", async () => {
+    const client = useAuthStore.getState().client as unknown as Record<string, unknown>;
+    client.getEmail = vi.fn(async () => null);
+    useEmailStore.setState({ emails: [message('m1', 30), row()] } as never);
+    render(<MailApp />);
+    await viewer();
+    const m2 = useEmailStore.getState().emails[1];
+    await act(async () => { await (seen.list!.onReply as (e: Email) => Promise<void>)(m2); });
+    const node = await composer();
+    expect(node.dataset.mode).toBe('reply');
+  });
+});
+
+describe('a Reply whose message is slow to arrive or never does', () => {
+  const row = (id: string, minute: number): Email => {
+    const { bodyValues: _body, ...rest } = message(id, minute) as Email;
+    return rest as Email;
+  };
+  const start = async (getEmail: (id: string) => Promise<Email | null>) => {
+    (useAuthStore.getState().client as unknown as Record<string, unknown>).getEmail = vi.fn(getEmail);
+    useEmailStore.setState({ emails: [message('m1', 30), row('m2', 20), row('m3', 10)] } as never);
+    render(<MailApp />);
+    await viewer();
+    return (id: string) => (seen.list!.onReply as (e: Email) => Promise<void>)(useEmailStore.getState().emails.find((e) => e.id === id)!);
+  };
+
+  it('opens the reply from the row when the fetch fails', async () => {
+    const reply = await start(() => Promise.reject(new Error('offline')));
+    await act(async () => { await reply('m2'); });
+    await waitFor(() => expect(seen.composer?.sourceEmailId).toBe('m2'), { timeout: 4000 });
+    expect((seen.composer?.replyTo as ReplyTo)?.subject).toBe('Subject m2');
+  });
+
+  it('answers its message when another one is opened while a plugin is asked', async () => {
+    const asked = Promise.withResolvers<void>();
+    const reply = await start((id) => Promise.resolve(message(id, 20)));
+    emailHooks.onBeforeCompose.register('slow', (async () => { await asked.promise; }) as never);
+    let first!: Promise<void>;
+    await act(async () => { first = reply('m2'); await Promise.resolve(); });
+    await waitFor(() => expect(useEmailStore.getState().selectedEmail?.id).toBe('m2'));
+    act(() => { useEmailStore.getState().selectEmail(message('m1', 30)); });
+    await act(async () => { asked.resolve(); await first; });
+    await waitFor(() => expect(seen.composer?.sourceEmailId).toBe('m2'), { timeout: 4000 });
+  });
+
+  it('answers the message pressed last, whichever arrives first', async () => {
+    const slow = Promise.withResolvers<Email>();
+    const reply = await start((id) => (id === 'm2' ? slow.promise : Promise.resolve(message(id, 10))));
+    let first!: Promise<void>;
+    await act(async () => { first = reply('m2'); await reply('m3'); });
+    await waitFor(() => expect(seen.composer?.sourceEmailId).toBe('m3'), { timeout: 5000 });
+    await act(async () => { slow.resolve(message('m2', 20)); await first; });
+    expect(seen.composer?.sourceEmailId).toBe('m3');
+    expect(useEmailStore.getState().selectedEmail?.id).toBe('m3');
+  });
+
+  it('leaves a message begun meanwhile open', async () => {
+    const slow = Promise.withResolvers<Email>();
+    const reply = await start(() => slow.promise);
+    let first!: Promise<void>;
+    await act(async () => { first = reply('m2'); });
+    fireEvent.click(screen.getByRole('button', { name: 'stub compose' }));
+    const node = await composer();
+    await act(async () => { slow.resolve(message('m2', 20)); await first; });
+    expect(node.dataset.mode).toBe('compose');
+    expect(useEmailStore.getState().selectedEmail?.id).toBe('m1');
   });
 });
 

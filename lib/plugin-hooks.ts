@@ -68,6 +68,16 @@ export function isExternalAttachmentResult(value: unknown): value is ExternalAtt
     && (candidate.fileId === undefined || typeof candidate.fileId === 'string');
 }
 
+/**
+ * A send check's `{ subject }` where the message offers it; cleaned, and
+ * kept to plugins with compose:write, in plugin-sandbox/hook-payload.ts.
+ */
+function subjectAnswer(result: unknown, email: { canReplaceSubject?: boolean } | undefined): { subject: string } | undefined {
+  if (email?.canReplaceSubject !== true || typeof result !== 'object' || result === null) return undefined;
+  const { subject } = result as { subject?: unknown };
+  return typeof subject === 'string' ? { subject } : undefined;
+}
+
 // ─── All Hook Buses (one per hook across all 20 domains) ─────
 
 // §7.1 Email Hooks
@@ -89,8 +99,10 @@ export const emailHooks = {
   onComposerOpen: new HookBus(),
   onComposerClose: new HookBus(),
   // Fails closed with the long send budget: a guard that asks the user and
-  // gets no answer must not let the mail go out behind its dialog.
-  onBeforeEmailSend: new HookBus(COMPOSE_SEND_TIMEOUT_MS, { failClosed: true }),
+  // gets no answer must not let the mail go out behind its dialog. Where the
+  // message offers it (canReplaceSubject), a handler's `{ subject }` replaces
+  // its subject for this send (#2107).
+  onBeforeEmailSend: new HookBus(COMPOSE_SEND_TIMEOUT_MS, { failClosed: true, answer: subjectAnswer }),
   onAfterEmailSend: new HookBus(),
   // Transform hook - fires before the draft is auto-saved to the server.
   // Receive fields passed to client.createDraft and may mutate fields in place.

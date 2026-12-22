@@ -1,4 +1,4 @@
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, act, waitFor } from '@testing-library/react';
 import { fireEvent } from '@testing-library/dom';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
@@ -340,6 +340,69 @@ describe('Tab out of the recipient fields (#1801)', () => {
     await flush();
     expect(screen.getByText('someone@example.org')).toBeInTheDocument();
     expect(document.activeElement).toBe(body());
+  });
+
+  /** Types a search and waits for the debounced lookup to highlight a row. */
+  const search = async (input: HTMLInputElement, text: string) => {
+    input.focus();
+    type(input, text);
+    await waitFor(() => expect(screen.getAllByRole('option')[0]).toHaveAttribute('aria-selected', 'true'));
+  };
+
+  it('stays in To after Tab takes a suggestion, then goes to the subject', async () => {
+    render(<EmailComposer initialData={EMPTY_DATA} />);
+    const to = toInput();
+    await search(to, 'userc');
+    const event = fireEvent.keyDown(to, { key: 'Tab' });
+    await flush();
+    expect(event).toBe(false); // the browser does not move the focus either
+    expect(screen.getByTitle('User C <userc@example.org>')).toBeInTheDocument();
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(to);
+
+    fireEvent.keyDown(to, { key: 'Tab' });
+    await flush();
+    expect(document.activeElement).toBe(subjectInput());
+  });
+
+  it('stays in To after Tab takes a suggestion with a filled subject, then goes to the body', async () => {
+    render(<EmailComposer initialData={{ ...EMPTY_DATA, subject: 'Re: Plans' }} />);
+    const to = toInput();
+    await search(to, 'userc');
+    fireEvent.keyDown(to, { key: 'Tab' });
+    await flush();
+    expect(screen.getByTitle('User C <userc@example.org>')).toBeInTheDocument();
+    expect(document.activeElement).toBe(to);
+
+    fireEvent.keyDown(to, { key: 'Tab' });
+    await flush();
+    expect(document.activeElement).toBe(body());
+  });
+
+  it('stays in Cc after Tab takes a suggestion, then goes to Bcc', async () => {
+    render(<EmailComposer initialData={{ ...EMPTY_DATA, subject: 'Re: Plans' }} />);
+    const cc = screen.getByPlaceholderText('cc_placeholder') as HTMLInputElement;
+    const bcc = screen.getByPlaceholderText('bcc_placeholder') as HTMLInputElement;
+    await search(cc, 'userc');
+    fireEvent.keyDown(cc, { key: 'Tab' });
+    await flush();
+    expect(screen.getByTitle('User C <userc@example.org>')).toBeInTheDocument();
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(cc);
+
+    fireEvent.keyDown(cc, { key: 'Tab' });
+    await flush();
+    expect(document.activeElement).toBe(bcc);
+  });
+
+  it('stays in Bcc after Tab takes a suggestion', async () => {
+    render(<EmailComposer initialData={{ ...EMPTY_DATA, subject: 'Re: Plans' }} />);
+    const bcc = screen.getByPlaceholderText('bcc_placeholder') as HTMLInputElement;
+    await search(bcc, 'userc');
+    fireEvent.keyDown(bcc, { key: 'Tab' });
+    await flush();
+    expect(screen.getByTitle('User C <userc@example.org>')).toBeInTheDocument();
+    expect(document.activeElement).toBe(bcc);
   });
 
   it('leaves Shift+Tab to the browser after adding a typed address', async () => {

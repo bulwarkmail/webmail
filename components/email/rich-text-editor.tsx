@@ -7,7 +7,7 @@ import { useEditor, useEditorState, EditorContent, type Editor } from "@tiptap/r
 import type { SuggestionProps } from "@tiptap/suggestion";
 import StarterKit from "@tiptap/starter-kit";
 import Paragraph from "@tiptap/extension-paragraph";
-import Heading from "@tiptap/extension-heading";
+import Heading, { type Level } from "@tiptap/extension-heading";
 import Underline from "@tiptap/extension-underline";
 import Link from "@tiptap/extension-link";
 import TextAlign from "@tiptap/extension-text-align";
@@ -35,12 +35,13 @@ import { QuotedHtml, restoreCaretAfterContentSync, serializeEditorContent } from
 import { keepLoadedParagraphSpacing, paragraphStyleWithoutSpacing, trailingParagraphBreakRule } from "@/components/email/paragraph-breaks";
 import { SignatureBlock } from "@/components/email/signature-block";
 import { styledBlockAttributes } from "@/components/email/styled-block-attributes";
+import { StyledLists } from "@/components/email/styled-lists";
 import { RecipientMention, RecipientMentionList, type RecipientMentionListHandle } from "@/components/email/recipient-mention";
 import { MentionChipCard, setMentionRecipients } from "@/components/email/mention-chip";
 import { mentionSuggestions, type MentionCandidate, type MentionContact } from "@/lib/recipient-mentions";
 import { cn } from "@/lib/cn";
 import { useOutsidePress } from "@/hooks/use-dismiss";
-import { getMarkRange } from "@tiptap/core";
+import { getMarkRange, textblockTypeInputRule } from "@tiptap/core";
 import { LinkDialog, withLinkScheme } from "@/components/email/link-dialog";
 import { ImageUrlDialog } from "@/components/email/image-url-dialog";
 import { ImageAltDialog } from "@/components/email/image-alt-dialog";
@@ -118,12 +119,31 @@ const StyledParagraph = Paragraph.extend({
   },
 });
 
+// The levels the toolbar, its shortcuts and Markdown typing create.
+const COMPOSED_HEADING_LEVELS: Level[] = [1, 2];
+
+// Every level parses, so a draft or pasted text with an <h3> keeps it and its
+// style instead of turning into a paragraph. Typing still makes only the levels
+// the toolbar offers.
 const StyledHeading = Heading.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
       ...styledBlockAttributes,
     };
+  },
+  addKeyboardShortcuts() {
+    return Object.fromEntries(COMPOSED_HEADING_LEVELS.map((level) => [
+      `Mod-Alt-${level}`,
+      () => this.editor.commands.toggleHeading({ level }),
+    ]));
+  },
+  addInputRules() {
+    return COMPOSED_HEADING_LEVELS.map((level) => textblockTypeInputRule({
+      find: new RegExp(`^(#{1,${level}})\\s$`),
+      type: this.type,
+      getAttributes: { level },
+    }));
   },
 });
 
@@ -448,7 +468,8 @@ export function RichTextEditor({
         underline: false,
       }),
       StyledParagraph,
-      StyledHeading.configure({ levels: [1, 2] }),
+      StyledHeading.configure({ levels: [1, 2, 3, 4, 5, 6] }),
+      StyledLists,
       Underline,
       Link.configure({
         openOnClick: false,

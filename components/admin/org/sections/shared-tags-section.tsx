@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { SettingsSection } from '@/components/settings/settings-section';
 import { restrictionKeysForPage } from '@/lib/admin/restriction-keys';
 import { RestrictionRow } from '../org-page';
@@ -12,12 +13,13 @@ import { useAdminNavText } from '@/components/admin/admin-nav-text';
  * thing to set here is who may change them.
  */
 export function SharedTagsSection({ draft }: { draft: OrgPolicyDraft }) {
+  const t = useTranslations('admin.org.shared_tags');
   const nav = useAdminNavText();
   return (
     <SettingsSection
       id="shared-tags"
       title={nav.section('org-sharing', 'shared-tags')}
-      description="Members of a group mailbox see the same tag names and colors on its mail; members who may change the mailbox can edit them."
+      description={t('description')}
     >
       <div data-testid="org-shared-tags-section">
         {restrictionKeysForPage('org-sharing')

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { inputClass } from '@/components/admin/config-items';
@@ -17,13 +18,16 @@ interface Listing {
 
 type RecordView = { item: DiscoveryCase; version: string };
 const endpoint = '/api/admin/v1/cases';
-const operationNames: Record<string, string> = {
-  create: 'Opened case', note: 'Added note', member: 'Added member', custodian: 'Added custodian',
-  removeMember: 'Removed member', removeCustodian: 'Removed custodian', request: 'Drafted request',
-  transfer: 'Transferred ownership', withdraw: 'Withdrew draft', close: 'Closed case',
+const OPERATION_KEYS: Record<string, string> = {
+  create: 'op_create', note: 'op_note', member: 'op_member', custodian: 'op_custodian',
+  removeMember: 'op_remove_member', removeCustodian: 'op_remove_custodian', request: 'op_request',
+  transfer: 'op_transfer', withdraw: 'op_withdraw', close: 'op_close',
 };
+/** A preservation request's target type, as stored (user, case, group, domain). */
+const SCOPE_KEYS: Record<string, string> = { user: 'scope_user', case: 'scope_case', group: 'scope_group', domain: 'scope_domain' };
 
 export function DiscoveryCases() {
+  const t = useTranslations('admin.org.discovery');
   const [listing, setListing] = useState<Listing>();
   const [current, setCurrent] = useState<RecordView>();
   const [error, setError] = useState('');
@@ -32,15 +36,16 @@ export function DiscoveryCases() {
   const [confirmation, setConfirmation] = useState<{ action: string; value: string }>();
   const [revision, setRevision] = useState(0);
   const [after, setAfter] = useState('');
+  const loadCasesFailed = t('load_cases_failed');
   useEffect(() => {
     let stale = false;
     apiFetch(endpoint + (after ? '?after=' + after : '')).then(async response => {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       if (!stale) { setListing(data); setError(''); }
-    }).catch(cause => { if (!stale) setError(cause.message || 'Could not load cases.'); });
+    }).catch(cause => { if (!stale) setError(cause.message || loadCasesFailed); });
     return () => { stale = true; };
-  }, [revision, after]);
+  }, [revision, after, loadCasesFailed]);
 
   const reset = () => {
     setCurrent(undefined);
@@ -68,102 +73,103 @@ export function DiscoveryCases() {
       setCurrent(data);
       setScope('user');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load case.');
+      setError(cause instanceof Error ? cause.message : t('load_case_failed'));
     } finally { setBusy(false); }
   }
-  const alert = error && <p role="alert">{error} <Button size="sm" type="button" onClick={reset}>Reload cases</Button></p>;
+  const alert = error && <p role="alert">{error} <Button size="sm" type="button" onClick={reset}>{t('reload')}</Button></p>;
   if (!listing?.enabled) return alert || null;
   const item = current?.item;
   const owner = item?.owner === listing.identity.account;
   const editable = !listing.readOnly && !item?.closed;
   const pending = item?.requests.some(r => r.state === 'draft');
+  const withdrawMessage = (target?: string) => target ? t('withdraw_message', { target }) : t('withdraw_message_all');
   const add = (action: 'member' | 'custodian' | 'note') => {
-    const title = action === 'member' ? 'Member username' : action === 'custodian' ? 'Custodian address' : 'Case note';
+    const title = action === 'member' ? t('member_field') : action === 'custodian' ? t('custodian_field') : t('note_field');
     return <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
       event.preventDefault();
       void load(item?.id, { action, value: new FormData(event.currentTarget).get('value') });
     }}>
       <label className="min-w-0 flex-1">{title}<input required name="value" className={inputClass} maxLength={action === 'note' ? 1000 : 256} /></label>
-      <Button type="submit" size="sm" variant="outline">Add {action}</Button>
+      <Button type="submit" size="sm" variant="outline">{action === 'member' ? t('add_member') : action === 'custodian' ? t('add_custodian') : t('add_note')}</Button>
     </form>;
   };
   return (
     <details className="rounded-md border border-border p-3 text-sm">
-      <summary className="cursor-pointer font-semibold">Discovery cases</summary>
-      <p className="my-3 font-medium">Preservation unavailable. These records do not place a legal hold, stop deletion or search mailboxes. Arrange preservation separately with the archive operator.</p>
+      <summary className="cursor-pointer font-semibold">{t('title')}</summary>
+      <p className="my-3 font-medium">{t('preservation')}</p>
       <p className="break-all">{listing.identity.account} · {listing.identity.issuer}</p>
       {alert}
-      {busy && <p role="status">Loading case…</p>}
+      {busy && <p role="status">{t('loading')}</p>}
       <fieldset disabled={busy} className="mt-3 min-w-0 space-y-3">
         {!item ? <>
           {!listing.readOnly && <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
             event.preventDefault();
             void load(undefined, { action: 'create', title: new FormData(event.currentTarget).get('title') });
           }}>
-            <label className="min-w-0 flex-1">Case title<input required maxLength={160} name="title" className={inputClass} /></label>
-            <Button type="submit">Create case</Button>
+            <label className="min-w-0 flex-1">{t('case_title')}<input required maxLength={160} name="title" className={inputClass} /></label>
+            <Button type="submit">{t('create')}</Button>
           </form>}
-          {!listing.rows.length && <p>No cases are visible to this account.</p>}
+          {!listing.rows.length && <p>{t('no_cases')}</p>}
           <ul>{listing.rows.map(row => <li key={row.id}><button type="button" className="break-words py-2 text-start underline"
-            onClick={() => load(row.id)}>{row.title} · {row.closed ? 'Closed' : 'Open'}</button></li>)}</ul>
-          {after && <Button variant="outline" type="button" onClick={() => { setListing(undefined); setAfter(''); }}>First page</Button>}
-          {listing.next && <Button variant="outline" type="button" onClick={() => { setListing(undefined); setAfter(listing.next!); }}>Next page</Button>}
+            onClick={() => load(row.id)}>{row.title} · {row.closed ? t('closed') : t('open')}</button></li>)}</ul>
+          {after && <Button variant="outline" type="button" onClick={() => { setListing(undefined); setAfter(''); }}>{t('first_page')}</Button>}
+          {listing.next && <Button variant="outline" type="button" onClick={() => { setListing(undefined); setAfter(listing.next!); }}>{t('next_page')}</Button>}
         </> : <div key={current?.version} className="space-y-4 break-words">
-          <Button type="button" variant="outline" onClick={reset}>Back to cases</Button>
-          <h3 className="font-semibold">{item.title} · {item.closed ? 'Closed' : 'Open'}</h3>
-          <p>Owner · {item.owner}</p>
+          <Button type="button" variant="outline" onClick={reset}>{t('back')}</Button>
+          <h3 className="font-semibold">{item.title} · {item.closed ? t('closed') : t('open')}</h3>
+          <p>{t('owner')} · {item.owner}</p>
           {(['member', 'custodian'] as const).map(kind => <section key={kind} className="space-y-2">
-            <h4 className="font-medium">{kind === 'member' ? 'Members' : 'Custodians'}</h4>
-            {kind === 'member' && <p>Members need a full administrator sign-in on this server. They can read this case and add notes.</p>}
+            <h4 className="font-medium">{kind === 'member' ? t('members') : t('custodians')}</h4>
+            {kind === 'member' && <p>{t('members_note')}</p>}
             {(kind === 'member' ? item.members : item.custodians).map(value => <div key={value} className="flex flex-wrap justify-between gap-2">
               {value}
               {kind === 'member' && editable && owner && <Button type="button" size="sm" variant="outline"
-                onClick={() => setConfirmation({ action: 'transfer', value })}>Transfer ownership</Button>}
+                onClick={() => setConfirmation({ action: 'transfer', value })}>{t('transfer')}</Button>}
               {!listing.readOnly && (editable || kind === 'member') && owner && <Button type="button" size="sm" variant="outline"
-                onClick={() => setConfirmation({ action: kind === 'member' ? 'removeMember' : 'removeCustodian', value })}>Remove {kind}</Button>}
+                onClick={() => setConfirmation({ action: kind === 'member' ? 'removeMember' : 'removeCustodian', value })}>{kind === 'member' ? t('remove_member') : t('remove_custodian')}</Button>}
             </div>)}
             {editable && owner && add(kind)}
           </section>)}
-          <h4 className="font-medium">Preservation requests</h4>
-          {!item.requests.length && <p>No requests drafted.</p>}
+          <h4 className="font-medium">{t('requests')}</h4>
+          {!item.requests.length && <p>{t('no_requests')}</p>}
           {item.requests.map(r => <div key={r.id}>
-            <p>{r.state === 'draft' ? 'Draft only' : 'Withdrawn'} · {r.scope} {r.target} · {r.from || 'Any start'} – {r.through || 'Any end'}</p>
+            <p>{r.state === 'draft' ? t('draft_only') : t('withdrawn')} · {SCOPE_KEYS[r.scope] ? t(SCOPE_KEYS[r.scope]) : r.scope} {r.target} · {r.from || t('any_start')} - {r.through || t('any_end')}</p>
             {editable && owner && r.state === 'draft' && <Button type="button" variant="outline" size="sm"
-              onClick={() => setConfirmation({ action: 'withdraw', value: r.id })}>Withdraw draft</Button>}
+              onClick={() => setConfirmation({ action: 'withdraw', value: r.id })}>{t('withdraw_draft')}</Button>}
           </div>)}
           {editable && owner && <form className="grid gap-3 sm:grid-cols-2" onSubmit={event => {
             event.preventDefault();
             void load(item.id, { action: 'request', scope, ...Object.fromEntries(new FormData(event.currentTarget)) });
           }}>
-            <label>Target type<select className={inputClass} value={scope} onChange={event => setScope(event.target.value)}>
-              <option value="user">Custodian</option><option value="case">All case custodians</option>
-              <option value="group">Group</option><option value="domain">Domain</option>
+            <label>{t('target_type')}<select className={inputClass} value={scope} onChange={event => setScope(event.target.value)}>
+              <option value="user">{t('custodian')}</option><option value="case">{t('all_custodians')}</option>
+              <option value="group">{t('group')}</option><option value="domain">{t('domain')}</option>
             </select></label>
-            {scope === 'user' && <label>Custodian<select required name="value" className={inputClass}>
+            {scope === 'user' && <label>{t('custodian')}<select required name="value" className={inputClass}>
               {item.custodians.map(value => <option key={value}>{value}</option>)}
             </select></label>}
-            {(scope === 'group' || scope === 'domain') && <label>Target<input name="value" maxLength={256} required className={inputClass} /></label>}
-            <label>From<input type="date" name="from" className={inputClass} /></label>
-            <label>Through<input type="date" name="through" className={inputClass} /></label>
+            {(scope === 'group' || scope === 'domain') && <label>{t('target')}<input name="value" maxLength={256} required className={inputClass} /></label>}
+            <label>{t('from')}<input type="date" name="from" className={inputClass} /></label>
+            <label>{t('through')}<input type="date" name="through" className={inputClass} /></label>
             {['user', 'case'].includes(scope) && !item.custodians.length
-              ? <p>Add a custodian before drafting this request.</p> : <Button type="submit">Save request draft</Button>}
+              ? <p>{t('custodian_first')}</p> : <Button type="submit">{t('save_request')}</Button>}
           </form>}
-          <h4 className="font-medium">Case history</h4>
+          <h4 className="font-medium">{t('history')}</h4>
           {editable && add('note')}
           <ol className="max-h-64 divide-y overflow-y-auto" tabIndex={0}>{[...item.history].reverse().map((entry, i) => <li key={i} className="py-2">
-            {new Date(entry.time).toLocaleString()} · {entry.actor} · {operationNames[entry.action]} · {entry.detail}
+            {new Date(entry.time).toLocaleString()} · {entry.actor} · {OPERATION_KEYS[entry.action] ? t(OPERATION_KEYS[entry.action]) : null} · {entry.detail}
           </li>)}</ol>
-          {editable && owner && (pending ? <p>Withdraw open drafts before closing this case.</p> :
-            <Button variant="outline" type="button" onClick={() => setConfirmation({ action: 'close', value: item.title })}>Close case</Button>)}
+          {editable && owner && (pending ? <p>{t('withdraw_first')}</p> :
+            <Button variant="outline" type="button" onClick={() => setConfirmation({ action: 'close', value: item.title })}>{t('close')}</Button>)}
         </div>}
       </fieldset>
-      <ConfirmDialog isOpen={!!confirmation} title={confirmation?.action === 'close' ? 'Close case?' :
-        confirmation?.action === 'transfer' ? 'Transfer ownership and leave this case?' :
-        confirmation?.action === 'withdraw' ? 'Withdraw request draft?' : 'Remove from case?'}
-        message={confirmation?.action === 'close' ? 'After closure you can only remove members. Continue?' :
-          confirmation?.action === 'transfer' ? 'You will lose access. The new owner will be ' + confirmation.value :
-          confirmation?.action === 'withdraw' ? 'Withdraw this draft for ' + (item?.requests.find(r => r.id === confirmation.value)?.target || 'all custodians') + '? External holds are unaffected.' :
-          'Confirm this change to the case record. It does not change any server-side hold. ' + (confirmation?.value ?? '')}
+      <ConfirmDialog isOpen={!!confirmation} title={confirmation?.action === 'close' ? t('close_title') :
+        confirmation?.action === 'transfer' ? t('transfer_title') :
+        confirmation?.action === 'withdraw' ? t('withdraw_title') : t('remove_title')}
+        message={confirmation?.action === 'close' ? t('close_message') :
+          confirmation?.action === 'transfer' ? t('transfer_message', { owner: confirmation.value }) :
+          confirmation?.action === 'withdraw' ? withdrawMessage(item?.requests.find(r => r.id === confirmation.value)?.target) :
+          t('remove_message', { value: confirmation?.value ?? '' })}
         onClose={() => setConfirmation(undefined)} onConfirm={() => { if (confirmation) void load(item?.id, confirmation); }} />
     </details>
   );

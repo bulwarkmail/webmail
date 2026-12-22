@@ -10,6 +10,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { toast } from "@/stores/toast-store";
 import { discardWithUndo, openKeptDraft, showDraftSavedToast } from "@/lib/compose/draft-close-toast";
+import { noteDraftsDeleted } from "@/lib/compose/deleted-drafts";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { keepDiscarded, notifyDiscarded, reopenDiscarded, trashDiscardedDraft } from "@/lib/popout/discarded-undo";
 import { newPopoutId, openPopoutChannel, type PopoutChannel, type PopoutMessage, type PopoutSentNotice, type RescuedDraft, type SharedAccountSession } from "@/lib/popout/channel";
@@ -241,7 +242,10 @@ export function PopoutHost() {
                 toast.error(tr("email_composer.discard_signed_out"));
                 return;
               }
-              void login.deleteEmail(draftId, accountId).catch((error: unknown) => console.error("Failed to discard draft:", error));
+              void login.deleteEmail(draftId, accountId).then(
+                () => noteDraftsDeleted({ ids: [draftId], accountId, localAccountId }),
+                (error: unknown) => console.error("Failed to discard draft:", error),
+              );
             };
             const labels = {
               saved: tr("email_composer.draft_saved"),
@@ -264,6 +268,7 @@ export function PopoutHost() {
               void (async () => {
                 // A saved draft goes to Trash, where its attachments stay for Undo (lib/popout/discarded-undo.ts).
                 const trashed = draftId && await trashDiscardedDraft(login, { draftId, accountId }) ? { draftId, accountId } : undefined;
+                if (draftId) noteDraftsDeleted({ ids: [draftId], accountId, localAccountId });
                 const token = keepDiscarded(restore, login, trashed);
                 const shown = await notifyDiscarded(token, restore.initialData?.subject ?? "", labels);
                 // No word from the OS: the Undo has to be here, or the text is gone unsaid.

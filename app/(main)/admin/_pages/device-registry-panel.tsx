@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Trash2, X } from '@/components/icons';
 import { AdminList, AdminListRow } from '@/components/admin/list';
 import { Badge } from '@/components/admin/badge';
@@ -19,6 +20,14 @@ type Pending =
   | { kind: 'user'; userKey: string; user: string; count: number }
   | { kind: 'forget'; device: DeviceView };
 
+type Translate = (key: string, values?: Record<string, string | number>) => string;
+
+/** What went wrong, worded when it is shown (admin.org.device_registry). */
+interface PanelError {
+  key: 'load_failed' | 'action_failed';
+  detail: string;
+}
+
 function when(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString() : '';
 }
@@ -30,12 +39,15 @@ function when(iso: string | null): string {
  */
 export function DeviceRegistryPanel() {
   const nav = useAdminNavText();
+  const t = useTranslations('admin.org.device_registry');
+  const tCommon = useTranslations('common');
+  const tCalendar = useTranslations('calendar');
   const [devices, setDevices] = useState<DeviceView[] | null>(null);
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<PanelError | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
 
@@ -57,7 +69,7 @@ export function DeviceRegistryPanel() {
       setTotal(data.total);
       setError(null);
     } catch (e) {
-      if (current()) setError(`Could not load the devices (${(e as Error).message})`);
+      if (current()) setError({ key: 'load_failed', detail: (e as Error).message });
     }
   }, [offset, search, beginLoad]);
 
@@ -74,7 +86,7 @@ export function DeviceRegistryPanel() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       await load();
     } catch (e) {
-      setError(`That didn't work (${(e as Error).message})`);
+      setError({ key: 'action_failed', detail: (e as Error).message });
     } finally {
       setBusy(null);
     }
@@ -107,7 +119,7 @@ export function DeviceRegistryPanel() {
     <SettingsSection
       id="registered"
       title={nav.section('org-devices', 'registered')}
-      description="Browsers with offline mode on and desktop apps. A wipe deletes the mail, keys and files kept on the device and signs the account out the next time the device reaches this instance. A device that was signed out or had its browser data cleared has nothing left, and can't confirm: its row keeps saying the wipe is waiting."
+      description={t('description')}
     >
       <form
         className="flex flex-wrap items-center gap-2 pb-3"
@@ -117,17 +129,17 @@ export function DeviceRegistryPanel() {
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search by user"
-          aria-label="Search by user"
+          placeholder={t('search_placeholder')}
+          aria-label={t('search_placeholder')}
           className="h-8 min-w-48 flex-1 rounded-md border border-input bg-background px-2 text-sm"
           data-testid="devices-search"
         />
-        <Button type="submit" variant="outline" size="sm" className="h-8 text-xs">Search</Button>
+        <Button type="submit" variant="outline" size="sm" className="h-8 text-xs">{tCommon('search')}</Button>
       </form>
-      {error && <p className="pb-3 text-sm text-destructive" role="alert">{error}</p>}
+      {error && <p className="pb-3 text-sm text-destructive" role="alert">{t(error.key, { error: error.detail })}</p>}
       {devices !== null && devices.length === 0 && (
         <p className="py-3 text-sm text-muted-foreground" data-testid="devices-empty">
-          {search ? 'No device matches that search.' : 'No device has registered yet.'}
+          {search ? t('empty_search') : t('empty')}
         </p>
       )}
       <div className="space-y-4">
@@ -150,7 +162,7 @@ export function DeviceRegistryPanel() {
                     onClick={() => setPending({ kind: 'user', userKey: group.userKey, user: group.user, count: wipeable.length })}
                     data-testid="devices-wipe-user"
                   >
-                    <Trash2 className="h-3.5 w-3.5" /> Wipe all {wipeable.length} devices
+                    <Trash2 className="h-3.5 w-3.5" /> {t('wipe_all', { count: wipeable.length })}
                   </Button>
                 )}
               </div>
@@ -159,18 +171,22 @@ export function DeviceRegistryPanel() {
                   <AdminListRow
                     key={device.id}
                     data-testid="device-row"
-                    title={device.platform || 'Unknown device'}
+                    title={device.platform || t('unknown_device')}
                     titleExtra={device.wipe
-                      ? <Badge tone="warning">Wipe waiting</Badge>
+                      ? <Badge tone="warning">{t('wipe_waiting')}</Badge>
                       : device.wipedAt
-                        ? <Badge tone="muted">Wiped</Badge>
+                        ? <Badge tone="muted">{t('wiped')}</Badge>
                         : null}
                     description={device.wipe
-                      ? `Asked ${when(device.wipe.requestedAt)}. Happens the next time this device connects.`
+                      ? t('wipe_asked', { when: when(device.wipe.requestedAt) })
                       : device.wipedAt
-                        ? `Wiped ${when(device.wipedAt)}${device.wipeReason && device.wipeReason !== 'admin' ? ` (${wipeReasonLabel(device.wipeReason)})` : ''}`
+                        ? device.wipeReason && device.wipeReason !== 'admin'
+                          ? t('wiped_at_reason', { when: when(device.wipedAt), reason: wipeReasonLabel(t, device.wipeReason) })
+                          : t('wiped_at', { when: when(device.wipedAt) })
                         : undefined}
-                    meta={`${device.appVersion ? `Version ${device.appVersion} · ` : ''}Last seen ${when(device.lastSeen)} · First seen ${when(device.firstSeen)}`}
+                    meta={device.appVersion
+                      ? t('meta_version', { version: device.appVersion, lastSeen: when(device.lastSeen), firstSeen: when(device.firstSeen) })
+                      : t('meta', { lastSeen: when(device.lastSeen), firstSeen: when(device.firstSeen) })}
                     control={(
                       <div className="flex flex-wrap items-center justify-end gap-2">
                         {!device.wipe && !device.wipedAt && (
@@ -183,7 +199,7 @@ export function DeviceRegistryPanel() {
                             onClick={() => setPending({ kind: 'device', device })}
                             data-testid="device-wipe"
                           >
-                            <Trash2 className="h-3.5 w-3.5" /> Wipe
+                            <Trash2 className="h-3.5 w-3.5" /> {t('wipe')}
                           </Button>
                         )}
                         {device.wipe && (
@@ -196,7 +212,7 @@ export function DeviceRegistryPanel() {
                             onClick={() => { void act(device.id, { action: 'cancel', id: device.id }); }}
                             data-testid="device-cancel"
                           >
-                            <X className="h-3.5 w-3.5" /> Take back
+                            <X className="h-3.5 w-3.5" /> {t('take_back')}
                           </Button>
                         )}
                         <Button
@@ -208,7 +224,7 @@ export function DeviceRegistryPanel() {
                           onClick={() => setPending({ kind: 'forget', device })}
                           data-testid="device-forget"
                         >
-                          Forget
+                          {t('forget')}
                         </Button>
                       </div>
                     )}
@@ -221,10 +237,10 @@ export function DeviceRegistryPanel() {
       </div>
       {total > PAGE_SIZE && (
         <div className="flex items-center justify-between gap-2 pt-3 text-xs text-muted-foreground">
-          <span>{offset + 1} to {Math.min(offset + PAGE_SIZE, total)} of {total}</span>
+          <span>{t('range', { from: offset + 1, to: Math.min(offset + PAGE_SIZE, total), total })}</span>
           <span className="flex gap-2">
-            <Button type="button" variant="outline" size="sm" className="h-8 text-xs" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>Previous</Button>
-            <Button type="button" variant="outline" size="sm" className="h-8 text-xs" disabled={offset + PAGE_SIZE >= total} onClick={() => setOffset(offset + PAGE_SIZE)}>Next</Button>
+            <Button type="button" variant="outline" size="sm" className="h-8 text-xs" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>{tCalendar('nav_prev')}</Button>
+            <Button type="button" variant="outline" size="sm" className="h-8 text-xs" disabled={offset + PAGE_SIZE >= total} onClick={() => setOffset(offset + PAGE_SIZE)}>{tCalendar('nav_next')}</Button>
           </span>
         </div>
       )}
@@ -232,30 +248,36 @@ export function DeviceRegistryPanel() {
         isOpen={pending !== null}
         onClose={() => setPending(null)}
         onConfirm={confirmPending}
-        title={pending?.kind === 'forget' ? 'Forget this device?' : 'Wipe this data?'}
-        message={confirmMessage(pending)}
-        confirmText={pending?.kind === 'forget' ? 'Forget' : 'Wipe'}
+        title={pending?.kind === 'forget' ? t('forget_title') : t('wipe_title')}
+        message={confirmMessage(t, pending)}
+        confirmText={pending?.kind === 'forget' ? t('forget') : t('wipe')}
         variant="destructive"
       />
     </SettingsSection>
   );
 }
 
-function wipeReasonLabel(reason: NonNullable<DeviceView['wipeReason']>): string {
+function wipeReasonLabel(t: Translate, reason: NonNullable<DeviceView['wipeReason']>): string {
   switch (reason) {
-    case 'user': return 'by the user';
-    case 'rejected': return 'the server refused the login';
-    case 'session': return 'the session limit ran out';
+    case 'user': return t('reason_user');
+    case 'rejected': return t('reason_rejected');
+    case 'session': return t('reason_session');
     default: return reason;
   }
 }
 
-function confirmMessage(pending: Pending | null): string {
+function confirmMessage(t: Translate, pending: Pending | null): string {
   if (!pending) return '';
-  const consequences = 'Mail, keys and files kept on it are deleted and the account is signed out the next time it connects. Mail that was waiting to be sent is lost. S/MIME and OpenPGP keys imported in that browser or app go for every account there, because they are not kept per account: anyone using them has to import them again. Keys in the OS certificate store stay. The mail on the server is not touched.';
-  if (pending.kind === 'device') return `${pending.device.platform || 'This device'} of ${pending.device.user}. ${consequences}`;
-  if (pending.kind === 'user') return `All ${pending.count} devices of ${pending.user}. ${consequences}`;
-  return pending.device.wipe
-    ? `The wipe waiting for ${pending.device.platform || 'this device'} of ${pending.device.user} is dropped with its row. The device will not be told.`
-    : `${pending.device.platform || 'This device'} of ${pending.device.user} leaves this list. It comes back as a new row if it registers again.`;
+  const consequences = t('consequences');
+  if (pending.kind === 'user') return t('confirm_user', { count: pending.count, user: pending.user, consequences });
+  const { platform, user } = pending.device;
+  if (pending.kind === 'device') {
+    return platform
+      ? t('confirm_device', { device: platform, user, consequences })
+      : t('confirm_this_device', { user, consequences });
+  }
+  if (pending.device.wipe) {
+    return platform ? t('forget_waiting_named', { device: platform, user }) : t('forget_waiting_unnamed', { user });
+  }
+  return platform ? t('forget_named', { device: platform, user }) : t('forget_unnamed', { user });
 }

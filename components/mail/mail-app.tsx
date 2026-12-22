@@ -2284,7 +2284,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                   activeAccountId, activeEmails, announceRescheduled, archiveActionEnabled,
                   cancelScheduledForEdit, client, composerNode, currentMailboxName, cursorOnly, deepLinkPane,
                   discardReplyDraft, discardingDraftIds, dockedReply, emptyPaneBesideList, fullscreenReading,
-                  handleArchive, handleCancelScheduledSend, handleDelete, handleDeleteConversation, handleMoveConversation,
+                  handleArchive, handleCancelScheduledSend, handleCompose, handleDelete, handleDeleteConversation, handleMoveConversation,
                   deleteReaderConversationEmail, handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect, handleForward,
                   handleForwardAsAttachment, handleLoadConversationEmail, handleMarkAsSpam, handleSpamRow, handleUndoSpamRow,
                   handleMarkConversationEmailRead, handleMobileBack, handleMoveToMailbox, handleMvPopOut,

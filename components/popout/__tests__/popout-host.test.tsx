@@ -5,6 +5,7 @@ import { setLockedHere } from '@/lib/app-lock/state';
 import { announceMovedToMainWindow, openPopoutChannel, requestWindowSession, watchMainWindow, askRescuedDraftId, type PopoutMessage, type PopoutMovedNotice, type RescuedDraft } from '@/lib/popout/channel';
 import { clearUndoHistory, undoHistory, undoLatest } from '@/lib/undo-history';
 import { takeRescuedDraft } from '@/lib/popout/rescued-drafts';
+import { onDraftsDeleted, type DeletedDrafts } from '@/lib/compose/deleted-drafts';
 import { takeReturnedComposer } from '@/lib/popout/return-to-main';
 import { createSessionOpener, credentialFingerprint } from '@/lib/popout/sealed';
 import { useAccountStore } from '@/stores/account-store';
@@ -436,6 +437,8 @@ describe('PopoutHost', () => {
 
   // compose-p2-10: the window's bin.
   it('says a pop-out discarded its draft, with Undo', async () => {
+    const deleted: DeletedDrafts[] = [];
+    const stop = onDraftsDeleted((event) => deleted.push(event));
     render(<PopoutHost />);
     await settle();
     popout.post({ type: 'draft-kept', requestId: 'k2', notice: { draftId: 'd1', localAccountId: 'alice', discarded: true } });
@@ -448,6 +451,10 @@ describe('PopoutHost', () => {
     expect(client.deleteEmail).not.toHaveBeenCalled();
     await act(async () => { window.dispatchEvent(new Event('pagehide')); });
     expect(client.deleteEmail).toHaveBeenCalledWith('d1', undefined);
+    // The "Continue draft" bar here hears of it, so it doesn't stand for a draft that is gone.
+    await settle();
+    expect(deleted).toEqual([{ ids: ['d1'], accountId: undefined, localAccountId: 'alice' }]);
+    stop();
   });
 
   // desktop-p3-1: quick compose is used with this window in the tray, where its toast goes unseen.

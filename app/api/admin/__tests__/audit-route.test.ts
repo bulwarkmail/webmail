@@ -16,6 +16,7 @@ vi.mock('@/lib/admin/session', () => ({
   getClientIP: () => '192.0.2.1',
 }));
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn() } }));
+vi.mock('next-intl', async () => ({ createTranslator: (await import('use-intl/core')).createTranslator }));
 
 let dir: string;
 const get = (query: string) => GET(new NextRequest('http://localhost/api/admin/audit?' + query));
@@ -56,8 +57,16 @@ describe('admin audit investigation', () => {
     expect((await (await get('limit=5000')).json()).limit).toBe(200);
   });
 
+  it('also finds entries by the names the page shows in the admin\'s language', async () => {
+    // The page shows config.update as "Einstellungen geändert" in German.
+    expect((await (await get('q=einstellungen')).json()).total).toBe(0);
+    expect((await (await get('q=einstellungen&lang=de')).json()).total).toBe(1);
+    expect((await (await get('q=settings%20changed&lang=de')).json()).total).toBe(1);
+    expect((await (await get('q=passwort&lang=de')).json()).total).toBe(0);
+  });
+
   it.each(['format=xml', 'outcome=maybe', 'from=2026-02-30', 'to=bad', 'from=2026-03-01&to=2026-02-28',
-    'q=' + 'x'.repeat(257), 'page=NaN', 'limit=0', 'action=a&action=b'])('rejects invalid filters %s', async query => {
+    'q=' + 'x'.repeat(257), 'page=NaN', 'limit=0', 'action=a&action=b', 'lang=xx', 'lang=de&lang=fr'])('rejects invalid filters %s', async query => {
     expect((await get(query)).status).toBe(400);
   });
 

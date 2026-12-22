@@ -23,7 +23,8 @@ import { GET, POST } from '@/app/api/admin/updater/route';
 import { GET as getLog } from '@/app/api/admin/updater/log/route';
 import { isAgentPresent, readRunLog, readStatus } from '../files';
 import { parseStatus, validateSettingsInput } from '../validate';
-import { updaterCodeText } from '../codes';
+import { UPDATER_CODE_TEXT, updaterCodeKey } from '../codes';
+import en from '@/locales/en/common.json';
 
 const settings = {
   channel: 'stable', window: { start: '02:00', end: '05:00' }, timezone: 'local',
@@ -196,11 +197,19 @@ describe('/api/admin/updater', () => {
 });
 
 describe('error codes', () => {
-  it('explains known codes and shows unknown ones as they are', () => {
-    expect(updaterCodeText('disk-full')).toMatch(/disk space/);
-    expect(updaterCodeText('config-unreadable')).toMatch(/could not read the admin configuration/);
-    expect(updaterCodeText('new-code')).toBe('new-code');
-    expect(updaterCodeText('constructor')).toBe('constructor');
-    expect(updaterCodeText(null)).toBeNull();
+  it('names the catalog sentence of known codes and none for unknown ones, which show as they are', () => {
+    expect(updaterCodeKey('disk-full')).toBe('codes.disk_full');
+    expect(updaterCodeKey('config-unreadable')).toBe('codes.config_unreadable');
+    expect(updaterCodeKey('new-code')).toBeNull();
+    expect(updaterCodeKey('constructor')).toBeNull();
+    expect(updaterCodeKey(null)).toBeNull();
+  });
+
+  it('has each sentence in the admin catalog, the same in English, for the updates page (#2078)', () => {
+    const codes: Record<string, string> = en.admin.updater.codes;
+    for (const [code, text] of Object.entries(UPDATER_CODE_TEXT)) {
+      expect(codes[updaterCodeKey(code)!.replace(/^codes\./, '')], code).toBe(text);
+    }
+    expect(Object.keys(codes)).toHaveLength(Object.keys(UPDATER_CODE_TEXT).length);
   });
 });

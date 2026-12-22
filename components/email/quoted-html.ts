@@ -57,6 +57,25 @@ const QUOTE_BAR_STYLE =
 // with a positioned, clipping box confines painting to the quote's own box.
 const QUOTE_ISLAND_CONTAINMENT_STYLE = "position:relative;overflow:hidden;contain:paint;";
 
+// Editor-only: the quoted original in a dark theme. It keeps the sender's
+// colours, made for a white page (Outlook writes `color: rgb(0, 0, 0)` on every
+// line), and the reader's dark pass does not run here: the quote is what the
+// reply sends, so nothing may be written into it. It is drawn as on a white
+// page and inverted instead, hue kept; pictures are inverted back. Text
+// without a colour of its own gets the white page's dark default first, or
+// the inversion would turn the composer's light text dark.
+const QUOTE_DARK_ATTR = "data-quote-dark";
+const QUOTE_DARK_CSS =
+  `[${QUOTE_DARK_ATTR}]{color:#1a1a1a;color-scheme:light;filter:invert(1) hue-rotate(180deg);}` +
+  `[${QUOTE_DARK_ATTR}] :is(img,video,canvas,svg){filter:invert(1) hue-rotate(180deg);}`;
+
+/** In a dark theme, unless the composer is a light page or the browser picks every colour. */
+function quoteShowsDark(host: HTMLElement): boolean {
+  if (!document.documentElement.classList.contains("dark")) return false;
+  if (host.closest("[data-light-paper]")) return false;
+  return !(typeof window.matchMedia === "function" && window.matchMedia("(forced-colors: active)").matches);
+}
+
 /**
  * QuotedHtml — an atomic block node that carries the *verbatim* HTML of a
  * quoted/forwarded original email. The HTML is stored in the `html` attribute
@@ -185,6 +204,24 @@ export const QuotedHtml = TiptapNode.create({
       inner.contentEditable = "true";
       inner.style.cssText = "outline:none;";
 
+      // Dark theme: see QUOTE_DARK_CSS. The attribute is on the editable
+      // wrapper, which readBack never serialises. The theme changes on the
+      // root's class, "Always show emails in light mode" on the writing
+      // area's data-light-paper; the writing area is only there once
+      // ProseMirror has put the quote in the page.
+      const darkSheet = document.createElement("style");
+      darkSheet.textContent = QUOTE_DARK_CSS;
+      const applyDark = () => inner.toggleAttribute(QUOTE_DARK_ATTR, quoteShowsDark(dom));
+      const darkObserver = new MutationObserver(applyDark);
+      darkObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+      applyDark();
+      let darkFrame = requestAnimationFrame(function watchWriting() {
+        const writing = dom.closest("[data-composer-writing]");
+        if (writing) darkObserver.observe(writing, { attributes: true, attributeFilter: ["data-light-paper"] });
+        applyDark();
+        if (!dom.isConnected) darkFrame = requestAnimationFrame(watchWriting);
+      });
+
       // The quote renders in the app document, where the viewer's iframe
       // CSP does not reach: unless the quoted message may load remote
       // content, its images and backgrounds are parked so opening a reply
@@ -227,6 +264,7 @@ export const QuotedHtml = TiptapNode.create({
       const stopWatchingPolicy = [usePolicyStore, useAuthStore, useAccountSubjects].map((store) => store.subscribe(applyNoSave));
       shadow.appendChild(inner);
       shadow.appendChild(noSave);
+      shadow.appendChild(darkSheet);
       // Parked pictures are hidden, as the viewer hides blocked ones.
       if (parks) {
         const parkedPictures = document.createElement("style");
@@ -294,6 +332,8 @@ export const QuotedHtml = TiptapNode.create({
         destroy: () => {
           cancelAnimationFrame(frame);
           inner.removeEventListener("input", syncBack);
+          cancelAnimationFrame(darkFrame);
+          darkObserver.disconnect();
           for (const stop of stopWatchingPolicy) stop();
         },
       };
