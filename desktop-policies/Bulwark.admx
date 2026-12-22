@@ -205,6 +205,16 @@
       <list id="KeystoreAllowedOrigins_Value" valuePrefix=""/>
     </elements>
   </policy>
+  <policy name="KeystoreUnwrapGrant" class="Both" displayName="$(string.KeystoreUnwrapGrant)" explainText="$(string.KeystoreUnwrapGrant_Explain)" presentation="$(presentation.KeystoreUnwrapGrant)" key="Software\Policies\Bulwark\Desktop">
+    <parentCategory ref="Bulwark_Desktop_signIn"/>
+    <supportedOn ref="SUPPORTED_Bulwark_Desktop"/>
+    <elements>
+      <enum id="KeystoreUnwrapGrant_Value" valueName="KeystoreUnwrapGrant" required="true">
+        <item displayName="$(string.KeystoreUnwrapGrant_15m)"><value><string>15m</string></value></item>
+        <item displayName="$(string.KeystoreUnwrapGrant_always)"><value><string>always</string></value></item>
+      </enum>
+    </elements>
+  </policy>
   <policy name="BrowserSignIn" class="Both" displayName="$(string.BrowserSignIn)" explainText="$(string.BrowserSignIn_Explain)" key="Software\Policies\Bulwark\Desktop" valueName="BrowserSignIn">
     <parentCategory ref="Bulwark_Desktop_signIn"/>
     <supportedOn ref="SUPPORTED_Bulwark_Desktop"/>

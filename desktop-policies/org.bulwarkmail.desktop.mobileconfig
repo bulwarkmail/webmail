@@ -67,6 +67,8 @@
       <array>
         <string>https://mail.example.com</string>
       </array>
+      <key>KeystoreUnwrapGrant</key>
+      <string>15m</string>
       <key>BrowserSignIn</key>
       <true/>
       <key>OpenWithEnabled</key>

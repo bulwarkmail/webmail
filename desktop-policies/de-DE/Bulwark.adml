@@ -63,6 +63,10 @@
       <string id="KeystoreEnabled_Explain">Wenn deaktiviert, kann nichts in der App mit den Zertifikaten und Smartcards im Speicher des Betriebssystems signieren oder entschlüsseln, und niemand wird gefragt. Das hat Vorrang vor der Liste der Websites unten. Es gilt auch, wenn Plugins ausgeschaltet sind. Importierte Schlüssel sind nicht betroffen.</string>
       <string id="KeystoreAllowedOrigins">Websites, die den Zertifikatspeicher des Systems verwenden dürfen</string>
       <string id="KeystoreAllowedOrigins_Explain">Die Bulwark-Server, nach https-Adresse, deren Plugins mit den Zertifikaten im Speicher des Betriebssystems signieren und entschlüsseln dürfen, ohne dass der Benutzer für jede Website gefragt wird. Eine pro Zeile.</string>
+      <string id="KeystoreUnwrapGrant">Gültigkeitsdauer der Erlaubnis zum Entschlüsseln von E-Mails</string>
+      <string id="KeystoreUnwrapGrant_Explain">Die Erlaubnis erlischt standardmäßig nach 15 Minuten ohne Nutzung. Mit „Immer zulassen“ können Benutzer einer Website erlauben, E-Mails mit einem bestimmten Zertifikat auch nach einer Bildschirmsperre oder einem Neustart zu entschlüsseln. Unter „Datenschutz und Sicherheit“ können sie die Erlaubnis zurücknehmen. Vor dem Signieren fragt die App weiterhin jedes Mal.</string>
+      <string id="KeystoreUnwrapGrant_15m">Für 15 Minuten zulassen</string>
+      <string id="KeystoreUnwrapGrant_always">Immer zulassen</string>
       <string id="BrowserSignIn">Anmeldung über den Browser anbieten</string>
       <string id="BrowserSignIn_Explain">Wenn aktiviert oder nicht konfiguriert, bietet die Anmeldeseite „Mit Ihrem Browser anmelden“ an, damit Benutzer dort ihren Passwort-Manager, Passkeys und Ihr Single Sign-on verwenden können. Wenn deaktiviert, fehlt die Schaltfläche und die App lehnt den Vorgang ab. Das Formular in der App bleibt, sofern der Server nicht nur OAuth erlaubt.</string>
       <string id="WipeOfflineData">Auf dem Gerät behaltene E-Mails löschen</string>
@@ -99,6 +103,7 @@
       <presentation id="AuthNegotiateDelegateAllowlist"><textBox refId="AuthNegotiateDelegateAllowlist_Value"><label>Server</label></textBox></presentation>
       <presentation id="AutoSelectCertificateForUrls"><listBox refId="AutoSelectCertificateForUrls_Value">Regeln</listBox></presentation>
       <presentation id="KeystoreAllowedOrigins"><listBox refId="KeystoreAllowedOrigins_Value">Adressen</listBox></presentation>
+      <presentation id="KeystoreUnwrapGrant"><dropdownList refId="KeystoreUnwrapGrant_Value" noSort="true" defaultItem="0">Gültigkeitsdauer der Erlaubnis zum Entschlüsseln von E-Mails</dropdownList></presentation>
       <presentation id="WipeOfflineData"><textBox refId="WipeOfflineData_Value"><label>Löschcode</label></textBox></presentation>
       <presentation id="DeveloperToolsAvailability"><decimalTextBox refId="DeveloperToolsAvailability_Value" defaultValue="2">Wert (0, 1 oder 2)</decimalTextBox></presentation>
       <presentation id="FilesDriveLetter"><textBox refId="FilesDriveLetter_Value"><label>Laufwerksbuchstabe</label></textBox></presentation>

@@ -80,6 +80,7 @@ export interface PolicyValues {
   AutoSelectCertificateForUrls: CertificateRule[];
   KeystoreEnabled: boolean;
   KeystoreAllowedOrigins: string[];
+  KeystoreUnwrapGrant: '15m' | 'always';
   BrowserSignIn: boolean;
   WipeOfflineData: string | null;
   OpenWithEnabled: boolean;
@@ -447,6 +448,23 @@ export const POLICY_SCHEMA: Record<PolicyKey, PolicyDefinition> = {
     description: {
       en: 'The Bulwark servers, by https address, whose plugins may sign and decrypt with the certificates in the operating system\'s store, without the user being asked for each site. One per line.',
       de: 'Die Bulwark-Server, nach https-Adresse, deren Plugins mit den Zertifikaten im Speicher des Betriebssystems signieren und entschlüsseln dürfen, ohne dass der Benutzer für jede Website gefragt wird. Eine pro Zeile.',
+    },
+  },
+  KeystoreUnwrapGrant: {
+    category: 'signIn',
+    forcedOnly: true,
+    type: 'enum',
+    default: '15m',
+    onInvalid: '15m',
+    sample: '15m',
+    values: [
+      { value: '15m', title: { en: 'Allow for 15 minutes', de: 'Für 15 Minuten zulassen' } },
+      { value: 'always', title: { en: 'Always allow', de: 'Immer zulassen' } },
+    ],
+    title: { en: 'How long to remember permission to decrypt mail', de: 'Gültigkeitsdauer der Erlaubnis zum Entschlüsseln von E-Mails' },
+    description: {
+      en: 'By default, permission expires after 15 minutes of inactivity. With Always allow, users can let a site decrypt mail with a particular certificate across screen locks and restarts. They can take back permission in Privacy & security. Signing still asks every time.',
+      de: 'Die Erlaubnis erlischt standardmäßig nach 15 Minuten ohne Nutzung. Mit „Immer zulassen“ können Benutzer einer Website erlauben, E-Mails mit einem bestimmten Zertifikat auch nach einer Bildschirmsperre oder einem Neustart zu entschlüsseln. Unter „Datenschutz und Sicherheit“ können sie die Erlaubnis zurücknehmen. Vor dem Signieren fragt die App weiterhin jedes Mal.',
     },
   },
   BrowserSignIn: {
@@ -1091,6 +1109,7 @@ export const POLICY_CONSUMERS: Record<PolicyKey, PolicyConsumer> = {
   AutoSelectCertificateForUrls: { repo: 'shell', file: 'src/main/features/client-certificates.ts' },
   KeystoreEnabled: { repo: 'shell', file: 'src/main/features/policies.ts' },
   KeystoreAllowedOrigins: { repo: 'shell', file: 'src/main/features/policies.ts' },
+  KeystoreUnwrapGrant: { repo: 'shell', file: 'src/main/features/policies.ts' },
   BrowserSignIn: { repo: 'shell', file: 'src/main/features/browser-sign-in.ts' },
   OpenWithEnabled: { repo: 'shell', file: 'src/main/features/os-default-app.ts' },
   DeveloperToolsAvailability: { repo: 'shell', file: 'src/main/features/dev-tools.ts' },
