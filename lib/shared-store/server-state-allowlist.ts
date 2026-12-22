@@ -36,6 +36,7 @@ export const SERVER_STATE_ALLOWLIST: AllowedState[] = [
   { site: 'app/api/dev-jmap/_mock/protocol.ts#stateCounter', class: 'per-process', why: 'dev mock JMAP server' },
   { site: 'app/api/dev-jmap/_mock/contacts.ts#samplePhotos', class: 'per-process', why: 'dev mock JMAP server' },
   { site: 'app/api/dev-jmap/_mock/files.ts#uploadedBlobs', class: 'per-process', why: 'dev mock JMAP server' },
+  { site: 'lib/admin/login-server.ts#reported', class: 'per-process', why: 'which DOMAIN_BRANDING entries with an unusable sign-in server were logged, once per process' },
   { site: 'lib/admin/plugin-signature-backfill.ts#pendingRetry', class: 'per-process', why: 'the wait of this process before the start pass tries once more, so it can be ended' },
   { site: 'lib/oauth/slot-renewal.ts#redemptions', class: 'per-process', why: 'refresh token redemptions in flight or just done, 60 s, so a retry of this process gets the same tokens' },
   { site: 'lib/oauth/slot-renewal.ts#signedOut', class: 'per-process', why: 'refresh tokens this process signed out, 10 min, so its own renewing push preview does not write them back' },

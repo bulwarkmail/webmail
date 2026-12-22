@@ -7574,6 +7574,22 @@
         "title": "Reenviar tu correo",
         "body": "Reenviar mensajes de tu cuenta con sus adjuntos, sin abrir el editor. Se te pregunta antes del primer reenvío a cada dirección."
       },
+      "media_microphone": {
+        "title": "Usar tu micrófono",
+        "body": "Escuchar y grabar con tu micrófono en sus propios paneles, por ejemplo para llamadas o dictado. Tu navegador también pregunta."
+      },
+      "media_camera": {
+        "title": "Usar tu cámara",
+        "body": "Ver y grabar con tu cámara en sus propios paneles, por ejemplo para videollamadas. Tu navegador también pregunta."
+      },
+      "media_screen": {
+        "title": "Compartir tu pantalla",
+        "body": "Ver y grabar una pantalla, una ventana o una pestaña que elijas. Tu navegador pregunta cada vez qué compartir."
+      },
+      "ui_fullscreen": {
+        "title": "Ocupar toda la pantalla",
+        "body": "Mostrar sus propios paneles a pantalla completa, por ejemplo un vídeo. Pulsa Escape para volver."
+      },
       "ui_notices": {
         "title": "Mostrar avisos",
         "body": "Mostrar un pequeño panel propio en la parte inferior de la pantalla, donde aparecen los mensajes de la aplicación, por ejemplo para una llamada entrante. No bloquea la página, puede seguir escribiendo y cerrarlo. Cada uno indica el nombre del plugin."
@@ -9070,6 +9086,8 @@
   },
   "plugin_page": {
     "open": "Abrir {name}",
+    "allowed_heading": "Lo que has permitido",
+    "allowed_hint": "Tu administrador no puede decidir esto por ti. Un cambio reinicia el plugin.",
     "details": "Detalles",
     "version": "Versión",
     "made_by": "De {author}",
@@ -10504,6 +10522,10 @@
       "fonts_set_env": "Definido por {variable} en el entorno. Guardar aquí lo reemplaza.",
       "login_title": "Página de inicio de sesión",
       "login_description": "El diseño de la página de inicio de sesión y la imagen que hay detrás. Los fondos pueden ser JPEG, PNG, WebP o SVG de hasta 5 MB; sin una imagen para el modo oscuro, el modo oscuro usa la del modo claro.",
+      "login_server": "Servidor de inicio de sesión",
+      "login_server_description": "La página de inicio de sesión de este dominio solo ofrece este servidor. Con «Solo OAuth» y «SSO automático» activados, va directamente al proveedor de identidad de ese servidor.",
+      "login_server_any": "Dejar que los usuarios elijan",
+      "login_server_missing": "{id} (no está en la lista de servidores)",
       "layout": "Diseño",
       "layout_description": "«Centrado» coloca el formulario en una tarjeta sobre el fondo. «Dividido» lo coloca en un panel lateral y deja que el fondo ocupe el resto de la pantalla, en pantallas de 1024 px de ancho o más; está pensado para usarse con una imagen de fondo.",
       "layout_inherit": "Igual que el predeterminado",

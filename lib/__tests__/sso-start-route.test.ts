@@ -112,6 +112,38 @@ describe('sso start route', () => {
     expect(getRequiredConfig).toHaveBeenCalledWith('server-b');
   });
 
+  describe('on a host bound to a server (#2273)', () => {
+    beforeEach(() => {
+      configValues.jmapServers = [
+        { id: 'org1', label: 'Org 1', url: 'https://jmap.org1.example' },
+        { id: 'org2', label: 'Org 2', url: 'https://jmap.org2.example' },
+      ];
+      configValues.domainBranding = [{ host: 'mail.example.com', loginServerId: 'org2' }];
+    });
+    afterEach(() => {
+      delete configValues.jmapServers;
+      delete configValues.domainBranding;
+    });
+
+    it.each([['none', {}], ['another one', { server_id: 'org1' }]])('signs in to that server when the request names %s', async (_, named) => {
+      const { status, body } = await callRoute({ redirect_uri: 'https://mail.example.com/en/auth/callback', ...named });
+      expect(status).toBe(200);
+      expect(getRequiredConfig).toHaveBeenCalledWith('org2');
+      expect(encrypted.last).toMatchObject({ server_id: 'org2' });
+      expect(new URL(body.authorize_url).searchParams.get('redirect_uri')).toBe('https://mail.example.com/en/auth/callback');
+    });
+
+    it('sends nobody back to another host', async () => {
+      expect((await callRoute({ redirect_uri: 'https://mail.org1.example/en/auth/callback' })).status).toBe(400);
+    });
+
+    it('keeps a step-up with the account\'s own server', async () => {
+      cookieValues.set('jmap_rt_server_1', 'org1');
+      await callRoute({ redirect_uri: 'https://mail.example.com/en/auth/callback', purpose: 'reauth', slot: 1 });
+      expect(getRequiredConfig).toHaveBeenCalledWith('org1');
+    });
+  });
+
   it('ignores the slot cookie for a regular login', async () => {
     cookieValues.set('jmap_rt_server_0', 'server-b');
     await callRoute({ redirect_uri: 'https://mail.example.com/auth/callback' });

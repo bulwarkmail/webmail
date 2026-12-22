@@ -21,6 +21,11 @@ const root = path.resolve(__dirname, '../..');
 const OTHER_GATES: Record<string, { file: string; call: string }> = {
   'ui:keyboard': { file: 'lib/plugin-sandbox/loader.ts', call: "pluginHasPermission(plugin, 'ui:keyboard')" },
   'compose:check': { file: 'lib/plugin-sandbox/host-api-checker.ts', call: "pluginHasPermission(plugin, 'compose:check')" },
+  // The `allow` of the plugin's frames.
+  'media:microphone': { file: 'lib/plugin-sandbox/frame-features.ts', call: "['media:microphone', 'microphone'" },
+  'media:camera': { file: 'lib/plugin-sandbox/frame-features.ts', call: "['media:camera', 'camera'" },
+  'media:screen': { file: 'lib/plugin-sandbox/frame-features.ts', call: "['media:screen', 'display-capture'" },
+  'ui:fullscreen': { file: 'lib/plugin-sandbox/frame-features.ts', call: "['ui:fullscreen', 'fullscreen'" },
 };
 
 /**

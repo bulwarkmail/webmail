@@ -5,6 +5,7 @@ import { auditLog } from '@/lib/admin/audit';
 import { CONFIG_ENV_MAP, SENSITIVE_CONFIG_KEYS } from '@/lib/admin/types';
 import { parseJmapServers, redactJmapServersForAdmin, withStoredClientSecrets } from '@/lib/admin/jmap-servers';
 import { parseDomainBranding } from '@/lib/admin/domain-branding';
+import { boundServerProblem, loginServerProblem } from '@/lib/admin/login-server';
 import { ADMIN_ACCOUNTS_INVALID_MESSAGE, configuredServerUrls, sanitizeAdminAccounts } from '@/lib/admin/admin-accounts';
 import { ADMIN_GROUP_MAX_LENGTH, ADMIN_GROUPS_INVALID_MESSAGE, sanitizeAdminGroups } from '@/lib/admin/admin-groups';
 import { wayInProblem } from '@/lib/admin/sign-in-options';
@@ -266,7 +267,18 @@ export async function PATCH(request: NextRequest) {
           error: 'One or more domainBranding entries are invalid (each needs a unique, valid host).',
         }, { status: 400 });
       }
+      const problem = loginServerProblem(incoming, parseJmapServers(
+        'jmapServers' in updates ? updates.jmapServers : configManager.get<unknown>('jmapServers', []),
+      ));
+      if (problem) return NextResponse.json({ error: problem }, { status: 400 });
       updates.domainBranding = sanitized;
+    } else if ('jmapServers' in updates) {
+      const problem = boundServerProblem(
+        configManager.get<unknown>('domainBranding', []),
+        parseJmapServers(configManager.get<unknown>('jmapServers', [])),
+        parseJmapServers(updates.jmapServers),
+      );
+      if (problem) return NextResponse.json({ error: problem }, { status: 400 });
     }
 
     // Theme fonts: a font the server would leave out is an error here, so the

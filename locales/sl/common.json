@@ -7600,6 +7600,22 @@
         "title": "Posredovanje vaše pošte",
         "body": "Posreduje sporočila iz vašega računa skupaj s priponkami, ne da bi odprl urejevalnik. Pred prvim posredovanjem na posamezen naslov ste vprašani."
       },
+      "media_microphone": {
+        "title": "Uporaba mikrofona",
+        "body": "Poslušanje in snemanje prek vašega mikrofona v lastnih podoknih, na primer za klice ali narekovanje. Vpraša tudi brskalnik."
+      },
+      "media_camera": {
+        "title": "Uporaba kamere",
+        "body": "Gledanje in snemanje prek vaše kamere v lastnih podoknih, na primer za videoklice. Vpraša tudi brskalnik."
+      },
+      "media_screen": {
+        "title": "Deljenje zaslona",
+        "body": "Ogled in snemanje zaslona, okna ali zavihka, ki ga izberete. Brskalnik vsakič vpraša, kaj želite deliti."
+      },
+      "ui_fullscreen": {
+        "title": "Prikaz čez cel zaslon",
+        "body": "Prikaz lastnih podoken čez cel zaslon, na primer videa. S tipko Escape se vrnete nazaj."
+      },
       "ui_notices": {
         "title": "Prikaz plošč z obvestili",
         "body": "Prikaže svojo majhno ploščo na dnu zaslona, kjer se pojavljajo sporočila aplikacije, na primer za dohodni klic. Ne blokira strani, lahko tipkate naprej in jo zaprete. Vsaka navaja ime vtičnika."
@@ -9068,6 +9084,8 @@
   },
   "plugin_page": {
     "open": "Odpri {name}",
+    "allowed_heading": "Kaj ste dovolili",
+    "allowed_hint": "Skrbnik o tem ne more odločati namesto vas. Sprememba znova zažene vtičnik.",
     "details": "Podrobnosti",
     "version": "Različica",
     "made_by": "Avtor: {author}",
@@ -10502,6 +10520,10 @@
       "fonts_set_env": "Nastavljeno s spremenljivko {variable} v okolju. Shranjevanje tukaj jo nadomesti.",
       "login_title": "Stran za prijavo",
       "login_description": "Postavitev strani za prijavo in slika za njo. Ozadja so lahko JPEG, PNG, WebP ali SVG do 5 MB; brez slike za temni način temni način uporabi svetlo.",
+      "login_server": "Strežnik za prijavo",
+      "login_server_description": "Stran za prijavo te domene ponuja samo ta strežnik. Če sta vklopljena »Samo OAuth« in »Samodejni SSO«, gre neposredno k ponudniku identitete tega strežnika.",
+      "login_server_any": "Uporabniki naj izberejo",
+      "login_server_missing": "{id} (ni na seznamu strežnikov)",
       "layout": "Postavitev",
       "layout_description": "»Na sredini« postavi obrazec na kartico nad ozadjem. »Razdeljeno« ga postavi v ploščo ob strani, ozadje pa zapolni preostanek zaslona, na zaslonih s širino od 1024 px; namenjeno je uporabi s sliko ozadja.",
       "layout_inherit": "Kot privzeto",

@@ -1,14 +1,14 @@
 import type { InstalledPlugin, Permission, SlotName } from '../plugin-types';
-import { IMPLICIT_PERMISSIONS } from '../plugin-types';
+import { IMPLICIT_PERMISSIONS, MEDIA_PERMISSIONS } from '../plugin-types';
 import { hookSpec } from '../plugin-hook-catalog';
 import { slotSpec } from '../plugin-slot-catalog';
 
 /**
- * What an admin's install doesn't settle. These reach things on the user's own computer that
+ * What an admin's install doesn't settle. These reach things on the user's own computer (certificates, microphone, camera, screen) that
  * the admin has no say over, so the user is asked even for a plugin the admin put there, and
  * also when an update adds one to it.
  */
-export const ALWAYS_ASK_USER: ReadonlySet<string> = new Set(['keystore']);
+export const ALWAYS_ASK_USER: ReadonlySet<string> = new Set(['keystore', ...MEDIA_PERMISSIONS]);
 
 /**
  * Permissions a released plugin needs but whose manifest predates them. The
@@ -41,6 +41,11 @@ export function pluginHasPermission(plugin: InstalledPlugin, perm: Permission): 
   // has explicitly granted it via the consent dialog.
   if (plugin.managed && !ALWAYS_ASK_USER.has(perm)) return true;
   return (plugin.grantedPermissions ?? []).includes(perm);
+}
+
+/** Which of the ALWAYS_ASK_USER permissions the plugin holds now, as one string to compare. */
+export function userGrantsKey(plugin: InstalledPlugin): string {
+  return [...ALWAYS_ASK_USER].filter((perm) => pluginHasPermission(plugin, perm as Permission)).join(' ');
 }
 
 // ─── Hooks ────────────────────────────────────────────────────

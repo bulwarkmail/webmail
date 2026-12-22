@@ -341,6 +341,7 @@ const SIGNING_TOGETHER: Record<Permission, 'together' | 'alone'> = {
   'ui:email-details': 'together',
   'ui:download-file': 'together',
   'ui:notices': 'together',
+  'ui:fullscreen': 'together',
   'ui:composer-toolbar': 'together',
   'ui:composer-sidebar': 'together',
   'ui:sidebar-widget': 'together',
@@ -417,6 +418,10 @@ const SIGNING_TOGETHER: Record<Permission, 'together' | 'alone'> = {
   // The privileged tier.
   'crypto:full': 'alone',
   'keystore': 'alone',
+  // Hears, sees or records the user and their screen.
+  'media:microphone': 'alone',
+  'media:camera': 'alone',
+  'media:screen': 'alone',
 };
 
 /**

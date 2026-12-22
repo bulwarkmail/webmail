@@ -7568,6 +7568,22 @@
         "title": "Je e-mail doorsturen",
         "body": "Berichten uit je account met hun bijlagen doorsturen, zonder de editor te openen. Voor de eerste keer doorsturen naar een adres wordt het je gevraagd."
       },
+      "media_microphone": {
+        "title": "Je microfoon gebruiken",
+        "body": "Meeluisteren en opnemen via je microfoon in eigen panelen, bijvoorbeeld voor gesprekken of dicteren. Je browser vraagt het ook."
+      },
+      "media_camera": {
+        "title": "Je camera gebruiken",
+        "body": "Meekijken en opnemen via je camera in eigen panelen, bijvoorbeeld voor videogesprekken. Je browser vraagt het ook."
+      },
+      "media_screen": {
+        "title": "Je scherm delen",
+        "body": "Een scherm, venster of tabblad dat je kiest zien en opnemen. Je browser vraagt elke keer wat je deelt."
+      },
+      "ui_fullscreen": {
+        "title": "Het hele scherm vullen",
+        "body": "Eigen panelen op volledig scherm tonen, bijvoorbeeld een video. Druk op Escape om terug te gaan."
+      },
       "ui_notices": {
         "title": "Eigen meldingsvensters tonen",
         "body": "Een klein eigen paneel onderaan het scherm tonen, waar ook de berichten van de app verschijnen, bijvoorbeeld bij een inkomend gesprek. Het blokkeert de pagina niet, u kunt verder typen en het sluiten. Elke melding noemt de plug-in."
@@ -9064,6 +9080,8 @@
   },
   "plugin_page": {
     "open": "{name} openen",
+    "allowed_heading": "Wat je hebt toegestaan",
+    "allowed_hint": "Je beheerder kan dit niet voor je beslissen. Een wijziging start de plug-in opnieuw.",
     "details": "Details",
     "version": "Versie",
     "made_by": "Door {author}",
@@ -10498,6 +10516,10 @@
       "fonts_set_env": "Ingesteld door {variable} in de omgeving. Opslaan hier vervangt die waarde.",
       "login_title": "Aanmeldpagina",
       "login_description": "De indeling van de aanmeldpagina en de afbeelding erachter. Achtergronden kunnen JPEG, PNG, WebP of SVG tot 5 MB zijn; zonder afbeelding voor de donkere modus gebruikt de donkere modus die van de lichte modus.",
+      "login_server": "Aanmeldserver",
+      "login_server_description": "De aanmeldpagina van dit domein biedt alleen deze server aan. Met \"Alleen OAuth\" en \"Automatische SSO\" ingeschakeld gaat de pagina direct naar de identiteitsprovider van die server.",
+      "login_server_any": "Gebruikers laten kiezen",
+      "login_server_missing": "{id} (niet in de serverlijst)",
       "layout": "Indeling",
       "layout_description": "\"Gecentreerd\" zet het formulier in een kaart boven de achtergrond. \"Gesplitst\" zet het in een paneel aan de zijkant en laat de achtergrond de rest van het scherm vullen, op schermen van 1024 px en breder; bedoeld voor gebruik met een achtergrondafbeelding.",
       "layout_inherit": "Zelfde als standaard",

@@ -1058,6 +1058,17 @@ export interface HostFeaturesView extends AssistantHostFeatures {
    */
   keystore?: boolean;
   /**
+   * What this plugin's frames may use (#2274): `media:microphone`,
+   * `media:camera`, `media:screen` (getDisplayMedia) and `ui:fullscreen`.
+   * True once the permission is there and, for the media ones, the user said
+   * yes; the browser may still ask, and refuse. Absent otherwise, also in the
+   * desktop app, which refuses all four to frames.
+   */
+  microphone?: boolean;
+  camera?: boolean;
+  screenCapture?: boolean;
+  fullscreen?: boolean;
+  /**
    * onRenderEmailBody may return `blockExternalContent: true` to keep external content
    * off for that body, whatever the settings and trusted senders allow. Per plugin, for
    * those with `email:render-takeover`. Absent on webmails that ignore the field.
@@ -1763,6 +1774,8 @@ export interface PluginI18n {
 
 // ─── Permission Reference ────────────────────────────────────
 
+export const MEDIA_PERMISSIONS = ['media:microphone', 'media:camera', 'media:screen'] as const;
+
 export const ALL_PERMISSIONS = [
   'email:read', 'email:write', 'email:send',
   // ─── Privileged-tier capabilities (require tier: 'privileged') ───
@@ -1775,6 +1788,10 @@ export const ALL_PERMISSIONS = [
   // app. Declare it in optionalPermissions: as a plain permission it would be an
   // install error on a webmail that doesn't know it. Privileged tier only.
   'keystore',
+  // The microphone, the camera and screen sharing in the plugin's own frames
+  // (lib/plugin-sandbox/frame-features.ts). Privileged tier only, and the
+  // user is asked even for a plugin an admin installed.
+  ...MEDIA_PERMISSIONS,
   // Submit a fully-formed raw RFC822 message via JMAP (used after a plugin
   // signs/encrypts an outgoing message itself).
   'email:raw-send',
@@ -1839,6 +1856,8 @@ export const ALL_PERMISSIONS = [
   // Show one of the plugin's frames in the toasts' stack, for something to
   // notice while working, such as a call (api.ui.showNotice).
   'ui:notices',
+  // Show one of the plugin's frames full screen (Element.requestFullscreen).
+  'ui:fullscreen',
   // See every web link the user opens, with its text, and stop it or open
   // another address instead (onBeforeExternalLink).
   'links:check',
@@ -1867,6 +1886,9 @@ export type Permission = (typeof ALL_PERMISSIONS)[number];
  * install.
  */
 export const DEPRECATED_PERMISSIONS: readonly string[] = ['smime:read'];
+
+/** Permissions an untrusted plugin never gets. */
+export const PRIVILEGED_ONLY_PERMISSIONS: ReadonlySet<string> = new Set(['keystore', ...MEDIA_PERMISSIONS]);
 
 /** Permissions always granted regardless of manifest */
 export const IMPLICIT_PERMISSIONS: Permission[] = ['ui:observe', 'app:lifecycle'];

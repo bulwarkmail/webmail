@@ -313,6 +313,8 @@ export async function POST(request: NextRequest) {
       expires_in: tokens.expires_in,
       signed_in_at: signedInAt,
       remember,
+      // The server these tokens are for, which needn't be the global one (#2273).
+      server_url: getRequiredConfig(pendingServerId).serverUrl,
     });
   } catch (error) {
     // Clean up pending cookie on any error

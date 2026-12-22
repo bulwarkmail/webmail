@@ -7571,6 +7571,22 @@
         "title": "Encaminhar seus e-mails",
         "body": "Encaminhar mensagens da sua conta com os anexos, sem abrir o editor. Você é consultado antes do primeiro encaminhamento para cada endereço."
       },
+      "media_microphone": {
+        "title": "Usar seu microfone",
+        "body": "Ouvir e gravar pelo seu microfone nos próprios painéis, por exemplo para chamadas ou ditado. Seu navegador também pergunta."
+      },
+      "media_camera": {
+        "title": "Usar sua câmera",
+        "body": "Ver e gravar pela sua câmera nos próprios painéis, por exemplo para chamadas de vídeo. Seu navegador também pergunta."
+      },
+      "media_screen": {
+        "title": "Compartilhar sua tela",
+        "body": "Ver e gravar uma tela, uma janela ou uma aba que você escolher. Seu navegador pergunta sempre o que compartilhar."
+      },
+      "ui_fullscreen": {
+        "title": "Ocupar a tela inteira",
+        "body": "Mostrar os próprios painéis em tela cheia, por exemplo um vídeo. Pressione Esc para voltar."
+      },
       "ui_notices": {
         "title": "Mostrar avisos",
         "body": "Mostrar um pequeno painel próprio na parte inferior do ecrã, onde aparecem as mensagens da aplicação, por exemplo para uma chamada recebida. Não bloqueia a página, pode continuar a escrever e fechá-lo. Cada um indica o nome do plugin."
@@ -9067,6 +9083,8 @@
   },
   "plugin_page": {
     "open": "Abrir {name}",
+    "allowed_heading": "O que você permitiu",
+    "allowed_hint": "Seu administrador não pode decidir isso por você. Uma alteração reinicia o plugin.",
     "details": "Detalhes",
     "version": "Versão",
     "made_by": "De {author}",
@@ -10501,6 +10519,10 @@
       "fonts_set_env": "Definido por {variable} no ambiente. Salvar aqui substitui esse valor.",
       "login_title": "Página de login",
       "login_description": "O layout da página de login e a imagem atrás dela. Os planos de fundo podem ser JPEG, PNG, WebP ou SVG de até 5 MB; sem uma imagem para o modo escuro, o modo escuro usa a do modo claro.",
+      "login_server": "Servidor de login",
+      "login_server_description": "A página de login deste domínio oferece apenas este servidor. Com \"Somente OAuth\" e \"SSO automático\" ativados, vai direto para o provedor de identidade desse servidor.",
+      "login_server_any": "Deixar os usuários escolherem",
+      "login_server_missing": "{id} (não está na lista de servidores)",
       "layout": "Layout",
       "layout_description": "“Centralizado” coloca o formulário em um cartão sobre o plano de fundo. “Dividido” o coloca em um painel lateral e deixa o plano de fundo preencher o resto da tela, em telas com 1024 px de largura ou mais; foi pensado para uso com uma imagem de fundo.",
       "layout_inherit": "Igual ao padrão",

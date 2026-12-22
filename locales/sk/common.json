@@ -7567,6 +7567,22 @@
         "title": "Preposielať vašu poštu",
         "body": "Preposiela správy z vášho účtu aj s prílohami bez otvorenia editora. Pred prvým preposlaním na každú adresu sa vás opýta."
       },
+      "media_microphone": {
+        "title": "Používať mikrofón",
+        "body": "Počúvať a nahrávať cez váš mikrofón vo vlastných paneloch, napríklad pri hovoroch alebo diktovaní. Opýta sa aj prehliadač."
+      },
+      "media_camera": {
+        "title": "Používať kameru",
+        "body": "Sledovať a nahrávať cez vašu kameru vo vlastných paneloch, napríklad pri videohovoroch. Opýta sa aj prehliadač."
+      },
+      "media_screen": {
+        "title": "Zdieľať obrazovku",
+        "body": "Vidieť a nahrávať obrazovku, okno alebo kartu, ktorú vyberiete. Prehliadač sa zakaždým opýta, čo zdieľať."
+      },
+      "ui_fullscreen": {
+        "title": "Vyplniť celú obrazovku",
+        "body": "Zobrazovať vlastné panely na celú obrazovku, napríklad video. Klávesom Escape sa vrátite späť."
+      },
       "ui_notices": {
         "title": "Zobrazovať vlastné panely upozornení",
         "body": "Zobraziť vlastný malý panel dole na obrazovke, kde sa zobrazujú správy aplikácie, napríklad pri prichádzajúcom hovore. Neblokuje stránku, môžete ďalej písať a môžete ho zavrieť. Každé upozornenie uvádza názov doplnku."
@@ -9063,6 +9079,8 @@
   },
   "plugin_page": {
     "open": "Otvoriť {name}",
+    "allowed_heading": "Čo ste povolili",
+    "allowed_hint": "Správca o tom nemôže rozhodnúť za vás. Zmena doplnok reštartuje.",
     "details": "Podrobnosti",
     "version": "Verzia",
     "made_by": "Od {author}",
@@ -10497,6 +10515,10 @@
       "fonts_set_env": "Nastavené premennou {variable} v prostredí. Uložením tu ju nahradíte.",
       "login_title": "Prihlasovacia stránka",
       "login_description": "Rozloženie prihlasovacej stránky a obrázok za ňou. Pozadia môžu byť JPEG, PNG, WebP alebo SVG do 5 MB; bez obrázka pre tmavý režim použije tmavý režim ten svetlý.",
+      "login_server": "Prihlasovací server",
+      "login_server_description": "Prihlasovacia stránka tejto domény ponúka len tento server. Pri zapnutom „Len OAuth“ a „Automatické SSO“ prejde rovno k poskytovateľovi identity tohto servera.",
+      "login_server_any": "Nechať používateľov vybrať",
+      "login_server_missing": "{id} (nie je v zozname serverov)",
       "layout": "Rozloženie",
       "layout_description": "„Na stred“ umiestni formulár do karty nad pozadím. „Rozdelené“ ho umiestni do panela na okraji a pozadie nechá vyplniť zvyšok obrazovky, na obrazovkách so šírkou od 1024 px; je určené na použitie s obrázkom na pozadí.",
       "layout_inherit": "Ako predvolené",

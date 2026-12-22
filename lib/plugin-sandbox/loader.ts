@@ -28,7 +28,7 @@ import { register as registerActive, deregister as deregisterActive, all as allA
 import { cancelForPlugin, gatherConfirms, hasDialogFor, whenNoDialogFor } from './host-dialog';
 import { registerShortcuts } from './shortcuts';
 import { watchMailAccounts } from './mail-accounts-events';
-import { mayOfferSlot, mayReceiveHookCall, mayRegisterHook, pluginHasPermission, slotPropsFor } from './permissions';
+import { mayOfferSlot, mayReceiveHookCall, mayRegisterHook, pluginHasPermission, slotPropsFor, userGrantsKey } from './permissions';
 import { clampSlotHeight, isFillableSlot, isInlineSlot } from './slot-layout';
 import { forgetSlotHeights } from './slot-heights';
 import { forgetShouldShow } from './should-show-memory';
@@ -263,6 +263,10 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
 const loading = new Map<string, Promise<void>>();
 /** Turned off while starting: a start that timed out doesn't try again. */
 const startsCancelled = new Set<string>();
+/** What each start still running may use of the user's device, as its plugin record said (userGrantsKey). */
+const startingWith = new Map<string, string>();
+/** Plugins to start once the cancelled start before is done; turning one off takes it out. */
+const startAfter = new Map<string, InstalledPlugin>();
 
 /**
  * Start a plugin. Calling it again for a plugin that is running or still
@@ -275,6 +279,16 @@ export function loadSandboxedPlugin(plugin: InstalledPlugin): Promise<void> {
   // while it is still starting.
   const pending = loading.get(plugin.id);
   if (pending) {
+    // The user changed what it may use while it was starting: that start
+    // goes on to its end and is dropped, then it starts with the new grants.
+    if (startsCancelled.has(plugin.id) && startingWith.get(plugin.id) !== userGrantsKey(plugin)) {
+      startAfter.set(plugin.id, plugin);
+      return pending.catch(() => {}).then(() => {
+        const next = startAfter.get(plugin.id);
+        startAfter.delete(plugin.id);
+        return next && loadSandboxedPlugin(next);
+      });
+    }
     startsCancelled.delete(plugin.id);
     return pending;
   }
@@ -282,8 +296,10 @@ export function loadSandboxedPlugin(plugin: InstalledPlugin): Promise<void> {
   if (existing && !existing.failed) return Promise.resolve();
   // Failed last time: its slots only said so. Start it again.
   if (existing) deregisterActive(plugin.id);
+  startingWith.set(plugin.id, userGrantsKey(plugin));
   const run = startSandboxedPlugin(plugin).finally(() => {
     loading.delete(plugin.id);
+    startingWith.delete(plugin.id);
     startsCancelled.delete(plugin.id);
   });
   loading.set(plugin.id, run);
@@ -356,6 +372,11 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
     const codeSignatures = tier === 'privileged' && privilegedFramePlace().kind === 'separate'
       ? await fetchFrameSignatures(plugin.id, plugin.bundleHash)
       : undefined;
+    // Turned off before it had a frame: none is made.
+    if (startsCancelled.has(plugin.id)) {
+      stopCancelledStart(plugin.id, null);
+      return;
+    }
     background = createBackgroundInstance({
       plugin,
       code,
@@ -665,6 +686,7 @@ export async function runUninstallHook(pluginId: string, reason: 'user' | 'admin
 
 export function unloadSandboxedPlugin(pluginId: string): void {
   if (loading.has(pluginId)) startsCancelled.add(pluginId);
+  startAfter.delete(pluginId);
   const entry = deregisterActive(pluginId);
   if (!entry) return;
   for (const d of entry.hookDisposables) {

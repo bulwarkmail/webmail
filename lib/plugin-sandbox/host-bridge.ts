@@ -21,6 +21,7 @@ import { snapshotHostFeatures, watchHostFeatures } from './host-features';
 import { watchPluginStorage } from './storage-events';
 import { assistantFeatures } from './assistant';
 import { keystoreFeature } from './host-api-keystore';
+import { frameFeatureFlags, frameFeaturePolicy } from './frame-features';
 import { effectiveSettings } from '../plugin-settings';
 import { clampSlotHeight, clampSlotWidth, isInlineSlot, MAX_INLINE_SLOT_WIDTH } from './slot-layout';
 import { resolveDateLocale } from '../date-format';
@@ -464,9 +465,13 @@ export class SandboxInstance {
     // stays off. A privileged frame on the plugin origin is cross-origin to
     // the page, so WebAuthn (unlocking a key with a passkey) has to be passed
     // down by name; on the webmail's own origin the frame has it anyway.
-    this.iframe.setAttribute('allow', this.separateOrigin
-      ? 'clipboard-write; publickey-credentials-get; publickey-credentials-create'
-      : 'clipboard-write');
+    // The microphone, camera, screen and full screen go by this plugin's own
+    // permissions (frame-features.ts).
+    this.iframe.setAttribute('allow', [
+      'clipboard-write',
+      ...(this.separateOrigin ? ['publickey-credentials-get', 'publickey-credentials-create'] : []),
+      ...frameFeaturePolicy(plugin),
+    ].join('; '));
     this.iframe.title = `plugin-${plugin.id}-${initPayload.mode}`;
     // Which plugin and slot, for tests and tools: a slot frame's title is its
     // name for screen readers, set by the page in the user's language.
@@ -926,7 +931,7 @@ export class SandboxInstance {
   /** Push what api.host.features says now; before init it goes into the init payload. */
   /** The flags of api.host.features that depend on this plugin. */
   ownHostFeatures(): Partial<HostFeaturesView> {
-    return { ...assistantFeatures(this.plugin), ...keystoreFeature(this.plugin) };
+    return { ...assistantFeatures(this.plugin), ...keystoreFeature(this.plugin), ...frameFeatureFlags(this.plugin) };
   }
 
   setHostFeatures(features: HostFeaturesView): void {

@@ -7598,6 +7598,22 @@
         "title": "Forward your mail",
         "body": "Forward messages from your account with their attachments, without opening the composer. You are asked before the first forward to each address."
       },
+      "media_microphone": {
+        "title": "Use your microphone",
+        "body": "Listen and record through your microphone in its own panels, for example for calls or dictation. Your browser asks as well."
+      },
+      "media_camera": {
+        "title": "Use your camera",
+        "body": "See and record through your camera in its own panels, for example for video calls. Your browser asks as well."
+      },
+      "media_screen": {
+        "title": "Share your screen",
+        "body": "See and record a screen, a window or a tab that you pick. Your browser asks each time what to share."
+      },
+      "ui_fullscreen": {
+        "title": "Fill the screen",
+        "body": "Show its own panels full screen, for example a video. Press Escape to go back."
+      },
       "ui_notices": {
         "title": "Show notice panels",
         "body": "Show a small panel of its own at the bottom of the screen, where the app's messages appear, for example for an incoming call. It doesn't block the page, you can keep typing, and you can close it. Each one names the plugin."
@@ -9066,6 +9082,8 @@
   },
   "plugin_page": {
     "open": "Open {name}",
+    "allowed_heading": "What you allowed",
+    "allowed_hint": "Your administrator can’t decide this for you. A change restarts the plugin.",
     "details": "Details",
     "version": "Version",
     "made_by": "Made by {author}",
@@ -10500,6 +10518,10 @@
       "fonts_set_env": "Set by {variable} in the environment. Saving here replaces it.",
       "login_title": "Login page",
       "login_description": "The layout of the sign-in page and the picture behind it. Backgrounds can be JPEG, PNG, WebP or SVG up to 5 MB; without a dark-mode picture, dark mode uses the light one.",
+      "login_server": "Sign-in server",
+      "login_server_description": "The login page of this domain offers this server only. With \"OAuth only\" and \"Auto SSO\" turned on, it goes straight to that server’s identity provider.",
+      "login_server_any": "Let people choose",
+      "login_server_missing": "{id} (not in the server list)",
       "layout": "Layout",
       "layout_description": "Centered puts the form in a card over the background. Split puts it in a panel at the side and lets the background fill the rest of the screen, on screens 1024 px and wider; it is meant for use with a background picture.",
       "layout_inherit": "Same as default",

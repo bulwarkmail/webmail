@@ -7568,6 +7568,22 @@
         "title": "Reenviar el vostre correu",
         "body": "Reenviar missatges del vostre compte amb els adjunts, sense obrir l'editor. Se us pregunta abans del primer reenviament a cada adreça."
       },
+      "media_microphone": {
+        "title": "Utilitzar el teu micròfon",
+        "body": "Escoltar i enregistrar amb el teu micròfon als seus propis panells, per exemple per a trucades o dictat. El navegador també ho demana."
+      },
+      "media_camera": {
+        "title": "Utilitzar la teva càmera",
+        "body": "Veure i enregistrar amb la teva càmera als seus propis panells, per exemple per a videotrucades. El navegador també ho demana."
+      },
+      "media_screen": {
+        "title": "Compartir la teva pantalla",
+        "body": "Veure i enregistrar una pantalla, una finestra o una pestanya que triïs. El navegador pregunta cada vegada què vols compartir."
+      },
+      "ui_fullscreen": {
+        "title": "Ocupar tota la pantalla",
+        "body": "Mostrar els seus propis panells a pantalla completa, per exemple un vídeo. Prem Escapada per tornar."
+      },
       "ui_notices": {
         "title": "Mostrar avisos",
         "body": "Mostrar un petit tauler propi a la part inferior de la pantalla, on apareixen els missatges de l'aplicació, per exemple per a una trucada entrant. No bloqueja la pàgina, podeu continuar escrivint i tancar-lo. Cadascun indica el nom del connector."
@@ -9064,6 +9080,8 @@
   },
   "plugin_page": {
     "open": "Obre {name}",
+    "allowed_heading": "Què has permès",
+    "allowed_hint": "L’administrador no ho pot decidir per tu. Un canvi reinicia el connector.",
     "details": "Detalls",
     "version": "Versió",
     "made_by": "De {author}",
@@ -10498,6 +10516,10 @@
       "fonts_set_env": "Definit per {variable} a l'entorn. Si deseu aquí, el substituïu.",
       "login_title": "Pàgina d'inici de sessió",
       "login_description": "La disposició de la pàgina d'inici de sessió i la imatge del fons. Els fons poden ser JPEG, PNG, WebP o SVG de fins a 5 MB; sense una imatge per al mode fosc, el mode fosc fa servir la del mode clar.",
+      "login_server": "Servidor d’inici de sessió",
+      "login_server_description": "La pàgina d’inici de sessió d’aquest domini només ofereix aquest servidor. Amb «Només OAuth» i «SSO automàtic» activats, va directament al proveïdor d’identitat d’aquest servidor.",
+      "login_server_any": "Deixa que els usuaris triïn",
+      "login_server_missing": "{id} (no és a la llista de servidors)",
       "layout": "Disposició",
       "layout_description": "«Centrada» posa el formulari en una targeta sobre el fons. «Dividida» el posa en un tauler al costat i deixa que el fons ompli la resta de la pantalla, en pantalles de 1024 px d'amplada o més; està pensada per fer-la servir amb una imatge de fons.",
       "layout_inherit": "Igual que per defecte",

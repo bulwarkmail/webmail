@@ -97,6 +97,11 @@ export interface DomainBrandingEntry {
   easyReadUrl?: string;
   signLanguageUrl?: string;
   palette?: BrandPalette;
+  /**
+   * The id of the JMAP_SERVERS entry this host signs in to; its sign-in page
+   * offers no other (lib/admin/login-server.ts, #2273).
+   */
+  loginServerId?: string;
 }
 
 // Accepts plain hostnames (foo, foo.bar, foo.bar.baz) and one-level wildcards
@@ -189,6 +194,9 @@ export function parseDomainBranding(raw: unknown): DomainBrandingEntry[] {
     }
     const palette = parsePalette(rec.palette);
     if (palette) entry.palette = palette;
+    // Kept even when no server has this id: login-server.ts reports it.
+    const loginServerId = typeof rec.loginServerId === 'string' ? rec.loginServerId.trim() : '';
+    if (loginServerId) entry.loginServerId = loginServerId;
     out.push(entry);
   }
   return out;

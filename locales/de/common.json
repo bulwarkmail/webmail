@@ -7569,6 +7569,22 @@
         "title": "E-Mails weiterleiten",
         "body": "Nachrichten aus Ihrem Konto samt Anhängen weiterleiten, ohne den Editor zu öffnen. Vor der ersten Weiterleitung an eine Adresse werden Sie gefragt."
       },
+      "media_microphone": {
+        "title": "Ihr Mikrofon verwenden",
+        "body": "In den eigenen Bereichen über Ihr Mikrofon mithören und aufnehmen, etwa für Anrufe oder Diktate. Ihr Browser fragt ebenfalls nach."
+      },
+      "media_camera": {
+        "title": "Ihre Kamera verwenden",
+        "body": "In den eigenen Bereichen über Ihre Kamera sehen und aufnehmen, etwa für Videoanrufe. Ihr Browser fragt ebenfalls nach."
+      },
+      "media_screen": {
+        "title": "Ihren Bildschirm teilen",
+        "body": "Einen Bildschirm, ein Fenster oder einen Tab, den Sie auswählen, sehen und aufnehmen. Ihr Browser fragt jedes Mal, was geteilt wird."
+      },
+      "ui_fullscreen": {
+        "title": "Den ganzen Bildschirm füllen",
+        "body": "Eigene Bereiche im Vollbild zeigen, etwa ein Video. Mit Escape geht es zurück."
+      },
       "ui_notices": {
         "title": "Eigene Hinweisfelder anzeigen",
         "body": "Ein kleines eigenes Feld unten am Bildschirm zeigen, wo auch die Meldungen der App erscheinen, etwa bei einem eingehenden Anruf. Es sperrt die Seite nicht, Sie können weitertippen und es schließen. Jeder Hinweis nennt das Plugin."
@@ -9065,6 +9081,8 @@
   },
   "plugin_page": {
     "open": "{name} öffnen",
+    "allowed_heading": "Was Sie erlaubt haben",
+    "allowed_hint": "Ihr Administrator kann das nicht für Sie entscheiden. Eine Änderung startet das Plugin neu.",
     "details": "Details",
     "version": "Version",
     "made_by": "Von {author}",
@@ -10499,6 +10517,10 @@
       "fonts_set_env": "Durch {variable} in der Umgebung gesetzt. Speichern hier ersetzt den Wert.",
       "login_title": "Anmeldeseite",
       "login_description": "Das Layout der Anmeldeseite und das Bild dahinter. Hintergründe können JPEG, PNG, WebP oder SVG bis 5 MB sein; ohne Bild für den dunklen Modus verwendet der dunkle Modus das helle.",
+      "login_server": "Anmeldeserver",
+      "login_server_description": "Die Anmeldeseite dieser Domain bietet nur diesen Server an. Sind „Nur OAuth“ und „Automatisches SSO“ eingeschaltet, geht es direkt zum Identitätsanbieter dieses Servers.",
+      "login_server_any": "Benutzer wählen lassen",
+      "login_server_missing": "{id} (nicht in der Serverliste)",
       "layout": "Layout",
       "layout_description": "„Zentriert“ setzt das Formular in eine Karte über dem Hintergrund. „Geteilt“ setzt es in eine Leiste am Rand und lässt den Hintergrund den restlichen Bildschirm füllen, auf Bildschirmen ab 1024 px Breite; gedacht für die Verwendung mit einem Hintergrundbild.",
       "layout_inherit": "Wie Standard",

@@ -7570,6 +7570,22 @@
         "title": "Inoltrare la tua posta",
         "body": "Inoltrare messaggi dal tuo account con i loro allegati, senza aprire l'editor. Ti viene chiesto prima del primo inoltro a ciascun indirizzo."
       },
+      "media_microphone": {
+        "title": "Usare il microfono",
+        "body": "Ascoltare e registrare con il microfono nei propri riquadri, ad esempio per chiamate o dettatura. Lo chiede anche il browser."
+      },
+      "media_camera": {
+        "title": "Usare la fotocamera",
+        "body": "Vedere e registrare con la fotocamera nei propri riquadri, ad esempio per videochiamate. Lo chiede anche il browser."
+      },
+      "media_screen": {
+        "title": "Condividere lo schermo",
+        "body": "Vedere e registrare uno schermo, una finestra o una scheda scelti da te. Il browser chiede ogni volta che cosa condividere."
+      },
+      "ui_fullscreen": {
+        "title": "Occupare tutto lo schermo",
+        "body": "Mostrare i propri riquadri a schermo intero, ad esempio un video. Premi Esc per tornare indietro."
+      },
       "ui_notices": {
         "title": "Mostrare avvisi",
         "body": "Mostrare un piccolo pannello proprio in basso sullo schermo, dove compaiono i messaggi dell'app, ad esempio per una chiamata in arrivo. Non blocca la pagina, puoi continuare a scrivere e chiuderlo. Ognuno indica il nome del plugin."
@@ -9066,6 +9082,8 @@
   },
   "plugin_page": {
     "open": "Apri {name}",
+    "allowed_heading": "Che cosa hai consentito",
+    "allowed_hint": "Il tuo amministratore non può deciderlo al posto tuo. Una modifica riavvia il plugin.",
     "details": "Dettagli",
     "version": "Versione",
     "made_by": "Di {author}",
@@ -10500,6 +10518,10 @@
       "fonts_set_env": "Impostato da {variable} nell'ambiente. Salvando qui lo sostituisci.",
       "login_title": "Pagina di accesso",
       "login_description": "Il layout della pagina di accesso e l'immagine dietro di essa. Gli sfondi possono essere JPEG, PNG, WebP o SVG fino a 5 MB; senza un'immagine per la modalità scura, la modalità scura usa quella chiara.",
+      "login_server": "Server di accesso",
+      "login_server_description": "La pagina di accesso di questo dominio propone solo questo server. Con \"Solo OAuth\" e \"SSO automatico\" attivi, porta direttamente al provider di identità di quel server.",
+      "login_server_any": "Lascia scegliere agli utenti",
+      "login_server_missing": "{id} (non è nell’elenco dei server)",
       "layout": "Layout",
       "layout_description": "«Centrato» mette il modulo in una scheda sopra lo sfondo. «Diviso» lo mette in un pannello laterale e lascia che lo sfondo riempia il resto dello schermo, sugli schermi larghi almeno 1024 px; è pensato per l'uso con un'immagine di sfondo.",
       "layout_inherit": "Come il predefinito",

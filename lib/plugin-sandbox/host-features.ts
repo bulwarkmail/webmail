@@ -14,6 +14,7 @@ import { noThirdPartyTraffic, subscribeThirdPartyMode } from '@/lib/third-party-
 import type { HostFeaturesView, InstalledPlugin } from '../plugin-types';
 import { assistantFeatures } from './assistant';
 import { keystoreFeature } from './host-api-keystore';
+import { frameFeatureFlags } from './frame-features';
 import { pluginHasPermission } from './permissions';
 import { useConfirmedGroups } from './account-kind';
 import { anyTeamMailboxOn } from '@/lib/team-mailboxes/host-flag';
@@ -27,6 +28,8 @@ export function snapshotHostFeatures(plugin?: InstalledPlugin): HostFeaturesView
     // The AI assistant's host APIs this webmail offers (lib/plugin-sandbox/assistant).
     ...assistantFeatures(plugin),
     ...keystoreFeature(plugin),
+    // The microphone, camera, screen and full screen in the plugin's frames.
+    ...frameFeatureFlags(plugin),
     ...(plugin && pluginHasPermission(plugin, 'email:render-takeover') ? { blockExternalContent: true } : {}),
     // Bulwark's own notes and assignment in team mailboxes (organisation.teamMailboxes).
     teamMailboxes: anyTeamMailboxOn(),

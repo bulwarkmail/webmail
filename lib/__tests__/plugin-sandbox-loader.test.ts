@@ -331,6 +331,40 @@ describe('a plugin turned off during its first start, with no remembered slots',
     expect(getActive('managed-plugin')).toBeDefined();
     expect(lastStatus()).toMatchObject({ id: 'managed-plugin', status: 'running' });
   });
+
+  // #2274: its frame has the microphone it was created with.
+  it('starts over, not on, when the user took a permission back while it was starting', async () => {
+    const { bg, finish } = startingFrame();
+    const calls = { permissions: ['media:microphone'] };
+    const load = loadSandboxedPlugin(plugin({ ...calls, grantedPermissions: ['media:microphone'] }));
+    await started();
+
+    unloadSandboxedPlugin('managed-plugin');
+    const again = loadSandboxedPlugin(plugin(calls));
+    finish(INFO);
+    await Promise.all([load, again]);
+
+    expect(bg.destroy).toHaveBeenCalled();
+    expect(mocks.createBackgroundInstance).toHaveBeenCalledTimes(2);
+    const [{ plugin: restarted }] = mocks.createBackgroundInstance.mock.lastCall as [{ plugin: InstalledPlugin }];
+    expect(restarted.grantedPermissions).toBeUndefined();
+  });
+
+  it('stays off when it is turned off again before it could start over', async () => {
+    const { finish } = startingFrame();
+    const calls = { permissions: ['media:microphone'] };
+    const load = loadSandboxedPlugin(plugin({ ...calls, grantedPermissions: ['media:microphone'] }));
+    await started();
+
+    unloadSandboxedPlugin('managed-plugin');
+    const again = loadSandboxedPlugin(plugin(calls));
+    unloadSandboxedPlugin('managed-plugin');
+    finish(INFO);
+    await Promise.all([load, again]);
+
+    expect(mocks.createBackgroundInstance).toHaveBeenCalledTimes(1);
+    expect(getActive('managed-plugin')).toBeUndefined();
+  });
 });
 
 describe('loadSandboxedPlugin bundle sourcing', () => {

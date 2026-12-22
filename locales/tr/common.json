@@ -7569,6 +7569,22 @@
         "title": "Postanızı iletme",
         "body": "Hesabınızdaki iletileri ekleriyle birlikte, düzenleyiciyi açmadan iletir. Her adrese ilk iletmeden önce size sorulur."
       },
+      "media_microphone": {
+        "title": "Mikrofonunuzu kullan",
+        "body": "Kendi panellerinde mikrofonunuzdan dinler ve kaydeder, örneğin aramalar veya dikte için. Tarayıcınız da sorar."
+      },
+      "media_camera": {
+        "title": "Kameranızı kullan",
+        "body": "Kendi panellerinde kameranızdan görür ve kaydeder, örneğin görüntülü aramalar için. Tarayıcınız da sorar."
+      },
+      "media_screen": {
+        "title": "Ekranınızı paylaş",
+        "body": "Seçtiğiniz bir ekranı, pencereyi veya sekmeyi görür ve kaydeder. Tarayıcınız neyin paylaşılacağını her seferinde sorar."
+      },
+      "ui_fullscreen": {
+        "title": "Ekranın tamamını kapla",
+        "body": "Kendi panellerini tam ekran gösterir, örneğin bir videoyu. Geri dönmek için Escape tuşuna basın."
+      },
       "ui_notices": {
         "title": "Bildirim panelleri göster",
         "body": "Ekranın altında, uygulamanın mesajlarının göründüğü yerde kendine ait küçük bir panel gösterir; örneğin gelen bir arama için. Sayfayı engellemez, yazmaya devam edebilir ve kapatabilirsiniz. Her biri eklentinin adını belirtir."
@@ -9065,6 +9081,8 @@
   },
   "plugin_page": {
     "open": "{name} aç",
+    "allowed_heading": "İzin verdikleriniz",
+    "allowed_hint": "Yöneticiniz buna sizin yerinize karar veremez. Bir değişiklik eklentiyi yeniden başlatır.",
     "details": "Ayrıntılar",
     "version": "Sürüm",
     "made_by": "Geliştiren: {author}",
@@ -10499,6 +10517,10 @@
       "fonts_set_env": "Ortamda {variable} tarafından ayarlandı. Burada kaydetmek onun yerine geçer.",
       "login_title": "Oturum açma sayfası",
       "login_description": "Oturum açma sayfasının düzeni ve arkasındaki resim. Arka planlar en fazla 5 MB boyutunda JPEG, PNG, WebP veya SVG olabilir; koyu mod için resim yoksa koyu mod açık modun resmini kullanır.",
+      "login_server": "Oturum açma sunucusu",
+      "login_server_description": "Bu alan adının oturum açma sayfası yalnızca bu sunucuyu sunar. \"Yalnızca OAuth\" ve \"Otomatik SSO\" açıksa doğrudan o sunucunun kimlik sağlayıcısına gider.",
+      "login_server_any": "Kullanıcılar seçsin",
+      "login_server_missing": "{id} (sunucu listesinde yok)",
       "layout": "Düzen",
       "layout_description": "“Ortalanmış”, formu arka planın üzerindeki bir kartın içine yerleştirir. “Bölünmüş”, formu yandaki bir panele yerleştirir ve 1024 px ve daha geniş ekranlarda arka planın ekranın geri kalanını doldurmasını sağlar; bir arka plan resmiyle kullanılmak üzere tasarlanmıştır.",
       "layout_inherit": "Varsayılanla aynı",

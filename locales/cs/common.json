@@ -7568,6 +7568,22 @@
         "title": "Přeposílat vaši poštu",
         "body": "Přeposílá zprávy z vašeho účtu i s přílohami, aniž by otevřel editor. Před prvním přeposláním na každou adresu se vás zeptá."
       },
+      "media_microphone": {
+        "title": "Používat mikrofon",
+        "body": "Poslouchat a nahrávat přes váš mikrofon ve vlastních panelech, například při hovorech nebo diktování. Zeptá se i prohlížeč."
+      },
+      "media_camera": {
+        "title": "Používat kameru",
+        "body": "Sledovat a nahrávat přes vaši kameru ve vlastních panelech, například při videohovorech. Zeptá se i prohlížeč."
+      },
+      "media_screen": {
+        "title": "Sdílet obrazovku",
+        "body": "Vidět a nahrávat obrazovku, okno nebo kartu, kterou vyberete. Prohlížeč se pokaždé zeptá, co sdílet."
+      },
+      "ui_fullscreen": {
+        "title": "Vyplnit celou obrazovku",
+        "body": "Zobrazovat vlastní panely na celou obrazovku, například video. Klávesou Escape se vrátíte zpět."
+      },
       "ui_notices": {
         "title": "Zobrazovat upozornění",
         "body": "Zobrazit vlastní malý panel dole na obrazovce, kde se objevují zprávy aplikace, například při příchozím hovoru. Neblokuje stránku, můžete dál psát a můžete ho zavřít. Každé upozornění uvádí název pluginu."
@@ -9064,6 +9080,8 @@
   },
   "plugin_page": {
     "open": "Otevřít {name}",
+    "allowed_heading": "Co jste povolili",
+    "allowed_hint": "Správce o tom nemůže rozhodnout za vás. Změna plugin restartuje.",
     "details": "Podrobnosti",
     "version": "Verze",
     "made_by": "Od {author}",
@@ -10498,6 +10516,10 @@
       "fonts_set_env": "Nastaveno proměnnou {variable} v prostředí. Uložení zde ji nahradí.",
       "login_title": "Přihlašovací stránka",
       "login_description": "Rozvržení přihlašovací stránky a obrázek za ní. Pozadí mohou být JPEG, PNG, WebP nebo SVG do 5 MB; bez obrázku pro tmavý režim použije tmavý režim ten světlý.",
+      "login_server": "Přihlašovací server",
+      "login_server_description": "Přihlašovací stránka této domény nabízí jen tento server. Při zapnutém „Jen OAuth“ a „Automatické SSO“ přejde rovnou k poskytovateli identity tohoto serveru.",
+      "login_server_any": "Nechat uživatele vybrat",
+      "login_server_missing": "{id} (není v seznamu serverů)",
       "layout": "Rozvržení",
       "layout_description": "„Na střed“ umístí formulář do karty nad pozadím. „Rozdělené“ ho umístí do panelu na okraji a pozadí nechá vyplnit zbytek obrazovky, na obrazovkách od šířky 1024 px; je určené pro použití s obrázkem na pozadí.",
       "layout_inherit": "Jako výchozí",

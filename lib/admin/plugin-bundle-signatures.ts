@@ -294,14 +294,31 @@ function verifiedStatements(): Set<string> {
  * Reads the signature file, not the bundle. True on a server without the
  * hybrid key: the Ed25519 signature covers the code only.
  */
-export async function frameOriginsSigned(plugin: SignedPlugin & { bundleHash?: string }): Promise<boolean> {
+export function frameOriginsSigned(plugin: SignedPlugin & { bundleHash?: string }): Promise<boolean> {
+  return statementCovers(plugin, (statement) => sameList(statement.frameOrigins, plugin.frameOrigins));
+}
+
+/** The same for the tier and permissions, which decide on the camera and microphone in the page's header. */
+export function permissionsSigned(plugin: SignedPlugin & { bundleHash?: string }): Promise<boolean> {
+  return statementCovers(plugin, (statement) => statement.tier === (plugin.tier ?? null) && sameList(statement.permissions, plugin.permissions));
+}
+
+/** Whether a signed list and the registry's name the same entries. */
+function sameList(signed: readonly string[], listed: unknown): boolean {
+  return JSON.stringify([...signed].sort()) === JSON.stringify([...new Set(stringList(listed))].sort());
+}
+
+async function statementCovers(
+  plugin: SignedPlugin & { bundleHash?: string },
+  covers: (statement: NonNullable<ReturnType<typeof parseStatement>>) => boolean,
+): Promise<boolean> {
   if (entryDamage(plugin)) return false;
   const { hasHybridKey, verifyStatementHybrid } = await signing();
   if (!(await hasHybridKey())) return true;
   const stored = await readHybridSignature(plugin.id);
   const statement = parseStatement(stored?.statement);
   if (!stored || !statement || statement.id !== plugin.id || statement.version !== plugin.version || statement.bundleHash !== plugin.bundleHash) return false;
-  if (JSON.stringify(statement.frameOrigins) !== JSON.stringify([...new Set(stringList(plugin.frameOrigins))].sort())) return false;
+  if (!covers(statement)) return false;
   const verified = verifiedStatements();
   const key = `${stored.statement}
 ${stored.signature}`;

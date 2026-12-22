@@ -162,3 +162,34 @@ describe('saving trusted mail servers', () => {
     expect((await patch({ trustedAuthservIds: ['mx.google.com'] })).status).toBe(400);
   });
 });
+
+describe('the server a domain signs in to (#2273)', () => {
+  const ORG1 = { id: 'org1', label: 'Org 1', url: 'https://jmap.org1.example' };
+  const ORG2 = { id: 'org2', label: 'Org 2', url: 'https://jmap.org2.example' };
+  const BRIDGE = { id: 'bridge', label: 'Bridge', url: 'https://bridge.example', extraAccountOnly: true };
+  const bound = (loginServerId: unknown) => ({ host: 'mail.org1.example', loginServerId });
+
+  beforeEach(async () => {
+    writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ jmapServers: [ORG1, ORG2, BRIDGE], domainBranding: [bound('org1')] }));
+    await configManager.load();
+  });
+
+  it('is saved when the list has it, also with a list sent along', async () => {
+    expect((await patch({ domainBranding: [bound('org2')] })).status).toBe(200);
+    expect(configManager.get('domainBranding')).toEqual([bound('org2')]);
+    expect((await patch({ domainBranding: [bound('org3')], jmapServers: [{ ...ORG2, id: 'org3' }] })).status).toBe(200);
+  });
+
+  it.each([['unknown', 'org9'], ['an extra account only', 'bridge'], ['not an id', 7]])('is refused when it is %s', async (_, id) => {
+    const res = await patch({ domainBranding: [bound(id)] });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain('mail.org1.example');
+    expect(configManager.get('domainBranding')).toEqual([bound('org1')]);
+  });
+
+  it('keeps its server in the list, while others can go', async () => {
+    expect((await patch({ jmapServers: [ORG2] })).status).toBe(400);
+    expect((await patch({ jmapServers: [{ ...ORG1, extraAccountOnly: true }] })).status).toBe(400);
+    expect((await patch({ jmapServers: [ORG1] })).status).toBe(200);
+  });
+});

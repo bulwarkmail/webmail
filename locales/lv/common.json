@@ -7567,6 +7567,22 @@
         "title": "Pārsūtīt jūsu pastu",
         "body": "Pārsūtīt vēstules no jūsu konta kopā ar pielikumiem, neatverot redaktoru. Pirms pirmās pārsūtīšanas uz katru adresi jums tiek jautāts."
       },
+      "media_microphone": {
+        "title": "Izmantot mikrofonu",
+        "body": "Klausīties un ierakstīt ar jūsu mikrofonu savos paneļos, piemēram, zvaniem vai diktēšanai. Atļauju prasa arī pārlūks."
+      },
+      "media_camera": {
+        "title": "Izmantot kameru",
+        "body": "Skatīt un ierakstīt ar jūsu kameru savos paneļos, piemēram, videozvaniem. Atļauju prasa arī pārlūks."
+      },
+      "media_screen": {
+        "title": "Kopīgot ekrānu",
+        "body": "Skatīt un ierakstīt ekrānu, logu vai cilni, ko izvēlaties. Pārlūks katru reizi jautā, ko kopīgot."
+      },
+      "ui_fullscreen": {
+        "title": "Aizpildīt visu ekrānu",
+        "body": "Rādīt savus paneļus pilnekrānā, piemēram, video. Lai atgrieztos, nospiediet Escape."
+      },
       "ui_notices": {
         "title": "Rādīt paziņojumu paneļus",
         "body": "Rādīt savu nelielu paneli ekrāna apakšā, kur parādās lietotnes ziņojumi, piemēram, ienākoša zvana gadījumā. Tas nebloķē lapu, varat turpināt rakstīt un to aizvērt. Katrā ir norādīts spraudņa nosaukums."
@@ -9063,6 +9079,8 @@
   },
   "plugin_page": {
     "open": "Atvērt {name}",
+    "allowed_heading": "Ko esat atļāvis",
+    "allowed_hint": "Administrators to nevar izlemt jūsu vietā. Izmaiņas restartē spraudni.",
     "details": "Sīkāka informācija",
     "version": "Versija",
     "made_by": "Autors: {author}",
@@ -10497,6 +10515,10 @@
       "fonts_set_env": "Iestatīts ar mainīgo {variable} vidē. Saglabājot šeit, tas tiek aizstāts.",
       "login_title": "Pieteikšanās lapa",
       "login_description": "Pieteikšanās lapas izkārtojums un attēls aiz tās. Fons var būt JPEG, PNG, WebP vai SVG līdz 5 MB; ja nav tumšā režīma attēla, tumšajā režīmā tiek izmantots gaišais.",
+      "login_server": "Pierakstīšanās serveris",
+      "login_server_description": "Šī domēna pierakstīšanās lapa piedāvā tikai šo serveri. Ja ir ieslēgts “Tikai OAuth” un “Automātiska SSO”, tā uzreiz pāriet pie šī servera identitātes nodrošinātāja.",
+      "login_server_any": "Ļaut lietotājiem izvēlēties",
+      "login_server_missing": "{id} (nav serveru sarakstā)",
       "layout": "Izkārtojums",
       "layout_description": "“Centrēts” novieto formu kartītē virs fona. “Sadalīts” novieto to panelī sānā un ļauj fonam aizpildīt pārējo ekrānu ekrānos, kuru platums ir 1024 px un vairāk; tas paredzēts lietošanai ar fona attēlu.",
       "layout_inherit": "Tāpat kā noklusējumā",

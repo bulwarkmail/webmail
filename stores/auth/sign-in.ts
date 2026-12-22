@@ -443,9 +443,10 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         }
 
         // `remember` is what the login page chose when the flow started.
-        const { access_token, expires_in, remember } = await ssoRes.json();
+        const { access_token, expires_in, remember, server_url } = await ssoRes.json();
 
-        const ssoServerUrl = config.jmapServerUrl;
+        // The server the sign-in was for: with a server list it isn't the global one.
+        const ssoServerUrl = typeof server_url === 'string' && server_url ? server_url : config.jmapServerUrl;
 
         if (!ssoServerUrl) {
           throw new Error('Server URL not configured');

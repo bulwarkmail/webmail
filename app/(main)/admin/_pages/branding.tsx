@@ -16,6 +16,7 @@ import {
   type BrandingOverrideKey,
   type DomainBrandingEntry,
 } from '@/lib/admin/domain-branding';
+import { parseJmapServers } from '@/lib/admin/jmap-servers';
 import { SettingsSection, SettingItem, SectionNav } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
 import { AdminPageHeader } from '@/components/admin/page-header';
@@ -127,7 +128,7 @@ function parsePaletteKey(key: string): { mode: PaletteMode; token: BrandPaletteT
   return { mode: m[1] as PaletteMode, token: m[2] as BrandPaletteToken };
 }
 
-/** A field's saved value in a domain's entry, palette fields included. */
+/** A field's saved value in a domain's entry, palette fields and the sign-in server included. */
 function entryValue(entry: DomainBrandingEntry | null, key: string): string | undefined {
   const p = parsePaletteKey(key);
   if (p) return entry?.palette?.[p.mode]?.[p.token];
@@ -180,6 +181,13 @@ export function BrandingPage() {
 
   const domainEntries = useMemo<DomainBrandingEntry[]>(
     () => parseDomainBranding(config['domainBranding']?.value),
+    [config],
+  );
+
+  // What a domain can sign in to (`loginServerId`). An id the list no longer
+  // has stays in the menu, so it is seen and can be changed.
+  const loginServers = useMemo(
+    () => parseJmapServers(config['jmapServers']?.value).filter((s) => !s.extraAccountOnly),
     [config],
   );
 
@@ -270,7 +278,7 @@ export function BrandingPage() {
         else delete palette[p.mode][p.token];
         continue;
       }
-      if (!(BRANDING_OVERRIDE_KEYS as readonly string[]).includes(key)) continue;
+      if (key !== 'loginServerId' && !(BRANDING_OVERRIDE_KEYS as readonly string[]).includes(key)) continue;
       if (typeof value === 'string' && value.length > 0) {
         writable[key] = value;
       } else {
@@ -734,6 +742,26 @@ export function BrandingPage() {
           title={t('login_title')}
           description={t('login_description')}
         >
+          {selectedHost && (loginServers.length > 0 || currentValue('loginServerId')) && (
+            <SettingItem label={t('login_server')} description={t('login_server_description')}>
+              <div className="flex w-full items-center gap-1.5 sm:w-auto">
+                {overrideBadge('loginServerId')}
+                <select
+                  value={currentValue('loginServerId')}
+                  onChange={(e) => handleChange('loginServerId', e.target.value)}
+                  aria-label={t('login_server')}
+                  className={cn(inputClass, 'w-full min-w-0 cursor-pointer pe-8 sm:w-72')}
+                >
+                  <option value="">{t('login_server_any')}</option>
+                  {currentValue('loginServerId') && !loginServers.some((s) => s.id === currentValue('loginServerId')) && (
+                    <option value={currentValue('loginServerId')}>{t('login_server_missing', { id: currentValue('loginServerId') })}</option>
+                  )}
+                  {loginServers.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                </select>
+                {isOverriddenInScope('loginServerId') && <RevertButton onClick={() => handleRevert('loginServerId')} />}
+              </div>
+            </SettingItem>
+          )}
           <SettingItem label={t('layout')} description={t('layout_description')}>
             <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
               {overrideBadge('loginLayout')}
