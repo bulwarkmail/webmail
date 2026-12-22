@@ -16,6 +16,7 @@ import { toast } from "@/stores/toast-store";
 import { apiFetch } from "@/lib/browser-navigation";
 import { explainServerAuthError } from "@/lib/server-auth-status";
 import { reconcileIcsUtcTimes } from "@/lib/ics-utc-times";
+import { resolveTimeZone } from "@/lib/timezone-core";
 import { IS_LITE } from "@/lib/lite";
 import { isOfflineNow } from "@/lib/offline/state";
 import { eventTargets, preferredTarget } from "@/lib/calendar-targets";
@@ -53,6 +54,8 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
   const tForm = useTranslations("calendar.form");
   const importEvents = useCalendarStore((s) => s.importEvents);
   const timeFormat = useSettingsStore((s) => s.timeFormat);
+  // A single event given in UTC is imported in the zone the user sees.
+  const userZone = resolveTimeZone(useSettingsStore((s) => s.timeZone));
 
   const [step, setStep] = useState<ImportStep>("select");
   const [parsedEvents, setParsedEvents] = useState<Partial<CalendarEvent>[]>([]);
@@ -113,7 +116,7 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
       const text = typeof file.text === "function" ? await file.text().catch(() => "") : "";
       const uploaded = await client.uploadBlob(blob);
       const accountId = client.getCalendarsAccountId();
-      const events = reconcileIcsUtcTimes(await client.parseCalendarEvents(accountId, uploaded.blobId), text);
+      const events = reconcileIcsUtcTimes(await client.parseCalendarEvents(accountId, uploaded.blobId), text, userZone);
 
       if (events.length === 0) {
         setError(t("no_events"));
@@ -134,7 +137,7 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
     } finally {
       setIsParsing(false);
     }
-  }, [client, validateFile, t, tLaunch]);
+  }, [client, validateFile, t, tLaunch, userZone]);
 
   const initialFileRead = useRef(false);
   useEffect(() => {
@@ -204,7 +207,7 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
       const file = new File([text], "calendar.ics", { type: "text/calendar" });
       const uploaded = await client.uploadBlob(file);
       const accountId = client.getCalendarsAccountId();
-      const events = reconcileIcsUtcTimes(await client.parseCalendarEvents(accountId, uploaded.blobId), text);
+      const events = reconcileIcsUtcTimes(await client.parseCalendarEvents(accountId, uploaded.blobId), text, userZone);
 
       if (events.length === 0) {
         setError(t("no_events"));
@@ -222,7 +225,7 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
       setIsFetchingUrl(false);
       setIsParsing(false);
     }
-  }, [urlInput, client, t]);
+  }, [urlInput, client, t, userZone]);
 
   const toggleEvent = useCallback((index: number) => {
     setSelectedIndices((prev) => {
