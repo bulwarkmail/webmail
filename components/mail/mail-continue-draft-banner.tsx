@@ -34,7 +34,9 @@ export function renderContinueDraftBanner({
     <>
       {/* Pending draft banner */}
       {pendingDraft && !dockedReply && hasDraftToContinue(pendingDraft) && (
-        <div className="flex items-center bg-primary/10 border-b border-primary/20" data-testid="continue-draft-bar">
+        // A row of its own at the top of the window, beside the window's
+        // controls in the desktop app: they get room, so the bin stays clear of them.
+        <div className="flex items-center bg-primary/10 border-b border-primary/20" data-testid="continue-draft-bar" data-window-top-row="">
           <button
             onClick={() => {
               revealComposer();

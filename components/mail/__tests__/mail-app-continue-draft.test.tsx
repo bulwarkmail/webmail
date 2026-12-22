@@ -9,6 +9,7 @@ import { usePluginStore } from '@/stores/plugin-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
+import { CONTROLS_ATTRIBUTE, ROW_RIGHT_ATTRIBUTE, markWindowRows } from '@/lib/window-controls-overlay';
 
 // The "Continue draft" bar and clicking another message while writing: the
 // bar's X is its own button and deletes the saved draft, with Undo; another
@@ -241,5 +242,25 @@ describe('the Continue draft bar once its draft is gone', () => {
     fireEvent.click(screen.getByText('stub other mail'));
     await waitFor(() => expect(screen.queryByText('stub composer')).toBeNull());
     expect(screen.queryByTestId('continue-draft-bar')).toBeNull();
+  });
+});
+
+describe('the Continue draft bar beside the window controls', () => {
+  afterEach(() => document.documentElement.removeAttribute(CONTROLS_ATTRIBUTE));
+
+  it('is a top row that leaves the window controls their room', async () => {
+    await parkDraft();
+    const bar = screen.getByTestId('continue-draft-bar');
+    expect(bar).toHaveAttribute('data-window-top-row');
+    // The desktop app: the reading pane runs to the top of the window, and its
+    // minimise, maximise and close take the last 138 pixels of the top row.
+    document.documentElement.setAttribute(CONTROLS_ATTRIBUTE, '');
+    const width = window.innerWidth;
+    vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue({
+      top: 0, bottom: 41, left: 400, right: width, width: width - 400, height: 41, x: 400, y: 0, toJSON: () => ({}),
+    });
+    markWindowRows({ x: 0, y: 0, width: width - 138, height: 32 });
+    // app/globals.css pads a row so marked by the controls' width: the bin sits left of them.
+    expect(bar).toHaveAttribute(ROW_RIGHT_ATTRIBUTE);
   });
 });
