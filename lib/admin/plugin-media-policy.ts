@@ -48,7 +48,7 @@ export async function getEnabledPluginMedia(): Promise<PluginMedia> {
   const c = cache();
   if (Date.now() - c.at < CACHE_TTL_MS) return c.media;
   const generation = c.generation;
-  let media = NONE;
+  let media: PluginMedia;
   try {
     const found = { ...NONE };
     for (const plugin of await listedPlugins()) {
