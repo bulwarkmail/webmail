@@ -1,6 +1,6 @@
 import type { StoreApi } from "zustand";
 import type { Mailbox } from "@/lib/jmap/types";
-import { isInLinkAccount, isLinkInLogin, linkStartFolder, mailLinkFromLocation, type MailDeepLink } from "@/lib/deep-links";
+import { isInLinkAccount, isLinkInLogin, linkStartFolder, mailLinkFromLocation, messageLinkFolder, type MailDeepLink } from "@/lib/deep-links";
 import { sanitizeSortLevels } from "@/lib/message-list-order";
 import { withoutHiddenFolders } from "@/lib/team-mailboxes/hidden-folders";
 import { isAppLockOn } from "@/lib/app-lock/state";
@@ -99,8 +99,8 @@ export function bootEmailSnapshot(store: StoreApi<EmailStore>): void {
         // be Trash from a session that ended in a unified view. A folder link
         // opens the folder it names. A message or conversation link opens the
         // snapshot's folder when it has rows and is in the link's account
-        // (reloading an open message, the folder it was opened from), else
-        // the inbox of the link's account. Everything else starts in the
+        // (reloading an open message, the folder it was opened from), unless
+        // the link names its folder, else the inbox of the link's account. Everything else starts in the
         // account's own inbox. Rows cached for another folder are dropped, so
         // the list never shows one folder's mail and then swaps to the linked
         // one.
@@ -109,6 +109,7 @@ export function bootEmailSnapshot(store: StoreApi<EmailStore>): void {
         const savedFolder = snapMailboxes.find(m => m.id === snapMailbox);
         const keepsSavedFolder = (link?.kind === 'message' || link?.kind === 'thread')
           && isLinkInLogin(link, snap.account)
+          && !messageLinkFolder(link, snapMailboxes)
           && !!savedFolder
           && isInLinkAccount(savedFolder, link.ownerAccountId)
           && Array.isArray(snap.emails) && snap.emails.length > 0;

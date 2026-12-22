@@ -4,7 +4,7 @@ import { MV_CONVERSATION_WAIT_MS } from "@/components/mail/use-reader-conversati
 import { useRef, useEffect } from "react";
 import { Email, Mailbox, type ThreadGroup } from "@/lib/jmap/types";
 import { useEmailStore } from "@/stores/email-store";
-import { type MailDeepLink, resolveFolderRef, isFolderLinkOpen, parseMailPath } from "@/lib/deep-links";
+import { type MailDeepLink, messageLinkFolder, resolveFolderRef, isFolderLinkOpen, parseMailPath } from "@/lib/deep-links";
 import { useAccountStore, waitForConnectedAccount } from "@/stores/account-store";
 import { severalLogins } from "@/lib/sole-login";
 import { toast } from "@/stores/toast-store";
@@ -60,6 +60,10 @@ export function useMailDeepLinks({
   showPhoneConversation, switchAccount, t, later,
 }: MailDeepLinksInput) {
   const { handleMailboxSelect, loadMvConversation, withLoadedBodies } = later;
+  // The page's newest, for a link that switched logins on the way: the one of
+  // the render it started in still reads through the login before.
+  const selectFolderRef = useRef(handleMailboxSelect);
+  selectFolderRef.current = handleMailboxSelect;
   // Deep links (#733). Applies `/mail/folder|message|thread/<id>` - and the
   // legacy `?email=<id>` the push service worker used to emit - once the JMAP
   // session and the mailbox list are up. Runs at most once per mount: after
@@ -90,6 +94,17 @@ export function useMailDeepLinks({
     selectMailbox(mailbox.id);
     selectEmail(email);
     void fetchEmails(activeClient, mailbox.id);
+  };
+  /** Whether the list shows this plain folder already. */
+  const isFolderShown = (mailboxId: string) => {
+    const state = useEmailStore.getState();
+    return isFolderLinkOpen(mailboxId, {
+      selectedMailbox: state.selectedMailbox,
+      isUnifiedView: state.isUnifiedView,
+      isScheduledView: state.isScheduledView,
+      selectedKeyword: state.selectedKeyword,
+      hasSearch: !!state.searchQuery || !isFilterEmpty(state.searchFilters),
+    });
   };
   const applyMailDeepLink = async (link: MailDeepLink, opts?: { onLoad?: boolean; replyText?: string; fromAddress?: boolean }) => {
     // The folder list before an account switch, if one happened: until the
@@ -143,7 +158,6 @@ export function useMailDeepLinks({
       const mailboxes = switchedFrom
         ? await freshMailboxes(switchedFrom)
         : useEmailStore.getState().mailboxes;
-      const state = useEmailStore.getState();
       const mailboxId = resolveFolderRef(
         link.ref,
         mailboxes,
@@ -156,16 +170,8 @@ export function useMailDeepLinks({
       // Reloading the page lands here with the folder the boot fetch has just
       // loaded; selecting it again re-fetched it under the loading overlay,
       // so the list flashed right after it appeared.
-      if (opts?.onLoad && !switchesAccount && isFolderLinkOpen(mailboxId, {
-        selectedMailbox: state.selectedMailbox,
-        isUnifiedView: state.isUnifiedView,
-        isScheduledView: state.isScheduledView,
-        selectedKeyword: state.selectedKeyword,
-        hasSearch: !!state.searchQuery || !isFilterEmpty(state.searchFilters),
-      })) {
-        return;
-      }
-      await handleMailboxSelect(mailboxId);
+      if (opts?.onLoad && !switchesAccount && isFolderShown(mailboxId)) return;
+      await selectFolderRef.current(mailboxId);
       return;
     }
 
@@ -194,6 +200,16 @@ export function useMailDeepLinks({
         });
         return;
       }
+      // The folder the message was open in goes first, with its list loading:
+      // selecting a folder closes the open message.
+      const folder = link.folderRef
+        ? messageLinkFolder(
+          link,
+          switchedFrom ? await freshMailboxes(switchedFrom) : useEmailStore.getState().mailboxes,
+          activeClient.getAccountId(),
+        )
+        : null;
+      if (folder && !isFolderShown(folder)) void selectFolderRef.current(folder);
       setLoadingEmail(true);
       try {
         // With the conversation in the reader, the message waits for it, as on
@@ -228,7 +244,7 @@ export function useMailDeepLinks({
           }
           useEmailStore.setState({ selectedEmail: email });
         }
-        showInOwningFolder(activeClient, email, owner);
+        if (!folder) showInOwningFolder(activeClient, email, owner);
         // A mention's notification: the conversation shows that note.
         if (link.note) requestNoteFocus(email.id, link.note);
         if (link.fullscreen && !isMobile) {

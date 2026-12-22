@@ -176,6 +176,29 @@ describe('an address of the Mail tab, naming the folder and the message open bes
     expect(tabsOf(ID)).toEqual([]);
     expect(useEmailStore.getState().selectedEmail?.id).toBe(ID);
   });
+
+  it('shows the folder it names, not the first one the message is filed in', async () => {
+    const work = mailbox('w', undefined, 'cf');
+    useEmailStore.setState({ mailboxes: [...folders, work] } as never);
+    getEmail.mockResolvedValue({ ...own, mailboxIds: { a: true, w: true } });
+    await openAddress(['message', ID], '?account=login-a&folder=w');
+    expect(useEmailStore.getState().selectedMailbox).toBe('w');
+    expect(useEmailStore.getState().selectedEmail?.id).toBe(ID);
+  });
+
+  it('shows the unified view it names, for a message of a shared account too', async () => {
+    await openAddress(['message', ID], '?account=login-a&owner=ce&folder=unified-inbox');
+    expect(useEmailStore.getState().selectedMailbox).toBe('__unified_inbox__');
+    expect(useEmailStore.getState().isUnifiedView).toBe(true);
+    expect(useEmailStore.getState().selectedEmail?.id).toBe(ID);
+  });
+
+  it("shows the message's own folder when the one it names is gone", async () => {
+    useEmailStore.setState({ selectedMailbox: 'elsewhere' } as never);
+    await openAddress(['message', ID], '?account=login-a&folder=gone');
+    expect(useEmailStore.getState().selectedMailbox).toBe('a');
+    expect(useEmailStore.getState().selectedEmail?.id).toBe(ID);
+  });
 });
 
 describe('an address without a login in the Pro shell, with one login', () => {

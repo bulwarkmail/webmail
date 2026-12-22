@@ -233,6 +233,24 @@ export function resolveFolderRef(ref: string, mailboxes: Mailbox[] = [], ownerAc
   return decoded || null;
 }
 
+/**
+ * The folder a message link names beside its message (`folderRef`), or null:
+ * none named, or one that isn't in `mailboxes`. A folder of the account the
+ * message is in, or a view over several accounts, which belongs to none.
+ */
+export function messageLinkFolder(link: MailDeepLink, mailboxes: Mailbox[], ownAccountId?: string): string | null {
+  if (link.kind !== 'message' || !link.folderRef) return null;
+  const owner = link.ownerAccountId === ownAccountId ? undefined : link.ownerAccountId;
+  const id = resolveFolderRef(link.folderRef, mailboxes, owner)
+    ?? (Object.hasOwn(VIRTUAL_FOLDER_ALIASES, link.folderRef) ? VIRTUAL_FOLDER_ALIASES[link.folderRef] : null);
+  return id && (isVirtualFolder(id) || mailboxes.some((m) => m.id === id)) ? id : null;
+}
+
+/** Whether a folder id is a view over several folders or accounts, not a folder on the server. */
+export function isVirtualFolder(mailboxId: string): boolean {
+  return Object.hasOwn(VIRTUAL_ALIAS_BY_ID, mailboxId);
+}
+
 /** The parts of the mail list's state that decide what a folder link shows. */
 export interface OpenFolderView {
   selectedMailbox: string;
@@ -300,6 +318,7 @@ export function mailDeepLinkPath(link: MailDeepLink): string {
     if (link.fullscreen) params.set('view', 'fullscreen');
     if (link.reply) params.set('reply', '1');
     if (link.note) params.set('note', link.note);
+    if (link.folderRef) params.set('folder', link.folderRef);
   }
   const query = params.toString();
   const segment = link.kind === 'folder' ? link.ref : link.id;
@@ -322,8 +341,8 @@ export function mailLinkFromLocation(pathname: string, search: string): MailDeep
 /**
  * The folder a page opened on `link` shows while the link is still being
  * applied, so the list never shows another folder first: the folder a folder
- * link names, the inbox of the account a message or conversation link is in
- * (`?owner=`, else the login's own). Null when the link names another login
+ * link names or a message link names beside its message, else the inbox of the
+ * account a message or conversation link is in (`?owner=`, else the login's own). Null when the link names another login
  * (it switches to that login first), a virtual view, or nothing in
  * `mailboxes`: the caller's own default stands then.
  */
@@ -333,6 +352,8 @@ export function linkStartFolder(
   activeLogin: string | null | undefined,
 ): string | null {
   if (!link || !isLinkInLogin(link, activeLogin)) return null;
+  const beside = messageLinkFolder(link, mailboxes);
+  if (beside) return isVirtualFolder(beside) ? null : beside;
   const id = resolveFolderRef(link.kind === 'folder' ? link.ref : 'inbox', mailboxes, link.ownerAccountId);
   return id && mailboxes.some((m) => m.id === id) ? id : null;
 }
