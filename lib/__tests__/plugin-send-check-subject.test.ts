@@ -52,6 +52,26 @@ describe('a composer send check that replaces the subject', () => {
     expect((await runPluginSendCheckWithSubject(() => email)).outcome).toBe('failed');
   });
 
+  // Run together (one dialog for several confirms), the other checks had
+  // already been asked about the old subject when the new one came in.
+  it('asks the checks run together again about the new subject', async () => {
+    setConfirmGatherer(gatherConfirms);
+    const seen: string[] = [];
+    emailHooks.onBeforeEmailSend.register('prefix', async (message: OutgoingEmail) => (message.subject.startsWith('[EXTERNAL] ') ? undefined : { subject: `[EXTERNAL] ${message.subject}` }));
+    emailHooks.onBeforeEmailSend.register('policy', async (message: OutgoingEmail) => { seen.push(message.subject); return !message.subject.startsWith('['); });
+    expect((await runPluginSendCheckWithSubject(() => email)).outcome).toBe('vetoed');
+    expect(seen).toEqual(['Offer', '[EXTERNAL] Offer']);
+  });
+
+  it('sends the new subject once the checks run together allowed it too', async () => {
+    setConfirmGatherer(gatherConfirms);
+    const seen: string[] = [];
+    emailHooks.onBeforeEmailSend.register('prefix', async () => ({ subject: '[EXTERNAL] Offer' }));
+    emailHooks.onBeforeEmailSend.register('policy', async (message: OutgoingEmail) => { seen.push(message.subject); return undefined; });
+    expect(await runPluginSendCheckWithSubject(() => email)).toEqual({ outcome: 'allowed', subject: '[EXTERNAL] Offer' });
+    expect(seen).toEqual(['Offer', '[EXTERNAL] Offer']);
+  });
+
   it('is not offered where the send keeps its subject (quick reply, plugin forward)', async () => {
     const check = vi.fn(() => undefined);
     emailHooks.onBeforeEmailSend.register('prefix', check);
