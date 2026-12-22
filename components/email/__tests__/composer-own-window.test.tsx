@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextIntlClientProvider } from 'next-intl';
 import { EmailComposer, type ComposerDraftData, type ComposerPopOut } from '../email-composer';
@@ -128,6 +128,17 @@ describe('"Move to the main window" in quick compose', () => {
     const svg = screen.getByTestId('composer-back-to-main').querySelector('svg');
     expect(svg?.getAttribute('class')).toContain('tabler-icon-window-minimize');
     expect(svg?.getAttribute('class')).not.toMatch(/tabler-icon-minimize\b/);
+  });
+
+  it('sits before Discard in the header, with Discard right before Send', () => {
+    mount({ popOut: vi.fn(() => target()), popOutToMainLabel: 'Move to the main window' });
+    const header = within(document.querySelector<HTMLElement>('[data-composer-header]')!);
+    const toMain = header.getByTestId('composer-back-to-main');
+    const discard = header.getByTestId('composer-discard');
+    const send = header.getByTestId('composer-send');
+    expect(toMain.compareDocumentPosition(discard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(discard.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(discard.nextElementSibling).toBe(send);
   });
 });
 
