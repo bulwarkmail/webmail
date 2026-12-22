@@ -1109,7 +1109,7 @@ export function EmailComposer({
   const sendArrowButtonRef = useRef<HTMLElement | null>(null);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>(() => {
     if (initialData?.tags !== undefined) return initialData.tags;
-    if (replyTo) {
+    if (replyTo && mode !== 'compose') {
       if (replyTo.tags) return replyTo.tags;
       if (replyTo.keywords) return getEmailTagIds(replyTo.keywords);
     }
