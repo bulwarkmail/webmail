@@ -250,6 +250,7 @@ describe('settings store notifications', () => {
         "notices": [
           [
             "calendarVisibility",
+            "customUnifiedFolders",
             "explicitSettings",
             "favoriteFolderNames",
             "favoriteFolders",
