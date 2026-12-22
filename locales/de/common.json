@@ -2065,7 +2065,7 @@
       },
       "custom_folders": {
         "title": "Eigene zusammengeführte Ordner",
-        "hint": "Wähle Ordner dieses Kontos aus. Verwende in anderen Konten denselben Namen für die Ansicht und aktiviere den kontenübergreifenden Zugriff, um die Ordner zusammenzuführen. Die Nachrichten bleiben in ihren ursprünglichen Ordnern.",
+        "hint": "Wählen Sie Ordner dieses Kontos aus. Um Ordner aus mehreren Konten zusammenzuführen, verwenden Sie in jedem Konto denselben Namen für die Ansicht und aktivieren Sie den kontenübergreifenden Zugriff. Die Nachrichten bleiben in ihren ursprünglichen Ordnern.",
         "name": "Name der Ansicht",
         "add": "Neue Ansicht",
         "duplicate": "Name bereits vergeben",
