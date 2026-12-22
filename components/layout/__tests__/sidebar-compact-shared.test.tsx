@@ -206,12 +206,11 @@ describe('Sidebar compact shared mailboxes (#1342)', () => {
     expect(screen.getByText('mark_folder_tree_read')).toBeTruthy();
   });
 
-  it('keeps the shared mailboxes behind More in Mountain View', () => {
+  it('shows the shared mailboxes without opening More in Mountain View (#2275)', () => {
     useSettingsStore.setState({ interfaceLayout: 'mountain-view' } as never);
     render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" mvShell />);
 
-    expect(compactRows()).toHaveLength(0);
-    fireEvent.click(screen.getByText('show_more'));
+    expect(screen.getByText('show_more')).toBeInTheDocument();
     expect(compactRows()).toHaveLength(2);
   });
 });
