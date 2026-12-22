@@ -92,8 +92,13 @@ function isLoopbackHost(hostname: string): boolean {
  * Unset means none is sent: the provider then shows its own signed-out page,
  * which works without registering anything. A value the provider does not
  * have on file makes most of them refuse the whole logout request.
+ *
+ * `boundHost` is the request's host when that host signs in to a server of its
+ * own (lib/admin/login-server.ts, #2273): the one configured page is then only
+ * used on its own host, or signing out would lead to another organisation's
+ * sign-in page, at a provider that doesn't know the address.
  */
-export function getPostLogoutRedirectUri(): string | undefined {
+export function getPostLogoutRedirectUri(boundHost?: string | null): string | undefined {
   const raw = configManager.get<string>('oauthPostLogoutRedirectUri', '')?.trim();
   if (!raw) return undefined;
   try {
@@ -103,6 +108,7 @@ export function getPostLogoutRedirectUri(): string | undefined {
       logger.warn('Ignoring OAUTH_POST_LOGOUT_REDIRECT_URI: must be an https URL without credentials or fragment');
       return undefined;
     }
+    if (boundHost && url.hostname !== boundHost) return undefined;
     // Sent verbatim: providers compare it with the registered value exactly,
     // and URL normalization could add a trailing slash the admin did not register.
     return raw;

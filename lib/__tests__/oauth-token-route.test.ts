@@ -79,11 +79,12 @@ beforeEach(async () => {
   (await import('@/lib/oauth/slot-renewal')).resetRedemptionsForTests();
 });
 
+let requestHost: string | null = null;
 function mockRequest(params: Record<string, string> = {}, method = 'PUT', body?: unknown): unknown {
   return {
     method,
     // The app sends its bodies as JSON.
-    headers: { get: (name: string) => (body !== undefined && name.toLowerCase() === 'content-type' ? 'application/json' : null) },
+    headers: { get: (name: string) => (body !== undefined && name.toLowerCase() === 'content-type' ? 'application/json' : name.toLowerCase() === 'host' ? requestHost : null) },
     nextUrl: { searchParams: { get: (k: string) => params[k] ?? null }, basePath: '' },
     json: async () => body,
   };
@@ -620,6 +621,21 @@ describe('oauth token route - sign-out (#905)', () => {
     const { body } = await callRoute('DELETE', { slot: '0', end_session: 'true' });
 
     expect(endSessionParams(body.end_session_url).get('tenant')).toBe('mail');
+  });
+
+  // #2273: with one page configured for every host, signing out on another
+  // organisation's host led to the first one's sign-in page.
+  it.each([['mail.example.com', true], ['mail.org2.example', false]])('on a host bound to a server (%s) returns only to a page on that host', async (host, sent) => {
+    seedSlot(0);
+    configValues.oauthPostLogoutRedirectUri = 'https://mail.example.com/en/login';
+    configValues.jmapServers = [{ id: 'org2', label: 'Org 2', url: 'https://jmap.org2.example' }];
+    configValues.domainBranding = [{ host, loginServerId: 'org2' }];
+    requestHost = host;
+
+    const { body } = await callRoute('DELETE', { slot: '0', end_session: 'true' });
+    requestHost = null;
+
+    expect(endSessionParams(body.end_session_url).has('post_logout_redirect_uri')).toBe(sent);
   });
 
   it('sends the configured post-logout redirect verbatim', async () => {

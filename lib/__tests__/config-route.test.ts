@@ -37,7 +37,7 @@ const MANAGED_ENV = [
   'LOGIN_IMPRINT_URL', 'LOGIN_PRIVACY_POLICY_URL', 'LOGIN_WEBSITE_URL', 'DOMAIN_BRANDING',
   'JMAP_SERVERS', 'JMAP_SERVER_AUTO_PICK_BY_DOMAIN', 'SOURCE_CODE_URL', 'LOGIN_SHOW_REMEMBER_ME', 'BROWSER_SESSION_SIGN_IN',
   'ACCESSIBILITY_STATEMENT_URL', 'ACCESSIBILITY_FEEDBACK_URL', 'HELP_URL', 'EASY_READ_URL', 'SIGN_LANGUAGE_URL',
-  'LOGIN_USERNAME_PLACEHOLDER', 'TRUSTED_AUTHSERV_IDS', 'LOGIN_FORGOT_PASSWORD_URL',
+  'LOGIN_USERNAME_PLACEHOLDER', 'TRUSTED_AUTHSERV_IDS', 'OAUTH_RESOURCE', 'LOGIN_FORGOT_PASSWORD_URL',
 ] as const;
 
 describe('config API route', () => {
@@ -120,6 +120,54 @@ describe('config API route', () => {
 
     vi.stubEnv('JMAP_SERVER_AUTO_PICK_BY_DOMAIN', 'true');
     expect((await getConfig()).jmapServers[0].domains).toEqual(['acme.example']);
+  });
+
+  describe('a host bound to one server (#2273)', () => {
+    const ORG1 = { id: 'org1', label: 'Org 1', url: 'https://jmap.org1.example', oauth: { clientId: 'one', issuerUrl: 'https://auth.org1.example' } };
+    const ORG2 = { id: 'org2', label: 'Org 2', url: 'https://jmap.org2.example', oauth: { issuerUrl: 'https://auth.org2.example', clientSecret: 'shh' } };
+    const BRIDGE = { id: 'bridge', label: 'Bridge', url: 'https://bridge.example', extraAccountOnly: true };
+
+    beforeEach(() => {
+      vi.stubEnv('JMAP_SERVER_URL', 'https://jmap.org1.example');
+      vi.stubEnv('OAUTH_CLIENT_ID', 'global');
+      vi.stubEnv('OAUTH_ISSUER_URL', 'https://auth.org1.example');
+      vi.stubEnv('JMAP_SERVERS', JSON.stringify([ORG1, ORG2, BRIDGE]));
+      vi.stubEnv('DOMAIN_BRANDING', JSON.stringify([
+        { host: 'mail.org1.example', loginServerId: 'org1' },
+        { host: '*.org2.example', loginServerId: 'org2' },
+        { host: 'mail.gone.example', loginServerId: 'gone' },
+        { host: 'mail.bridge.example', loginServerId: 'bridge' },
+        { host: 'mail.plain.example', loginCompanyName: 'Plain' },
+      ]));
+    });
+
+    const ids = (config: { jmapServers: { id: string }[] }) => config.jmapServers.map((s) => s.id);
+
+    it('gets that server only, and no trace of the others', async () => {
+      const config = await getConfig({ host: 'mail.org2.example' });
+      expect(ids(config)).toEqual(['org2']);
+      expect(config).toMatchObject({ jmapServerUrl: ORG2.url, oauthIssuerUrl: 'https://auth.org2.example', oauthClientId: 'global' });
+      expect(JSON.stringify(config)).not.toMatch(/org1|bridge|shh/);
+    });
+
+    it('is told by the host the proxy forwards, not the one behind it', async () => {
+      expect(ids(await getConfig({ host: 'webmail:3000', 'x-forwarded-host': 'mail.org1.example' }))).toEqual(['org1']);
+    });
+
+    it.each(['mail.plain.example', 'elsewhere.example'])('leaves %s with every server, as without the setting', async (host) => {
+      const config = await getConfig({ host });
+      expect(ids(config)).toEqual(['org1', 'org2', 'bridge']);
+      expect(config).toMatchObject({ jmapServerUrl: 'https://jmap.org1.example', oauthIssuerUrl: 'https://auth.org1.example' });
+    });
+
+    it.each([['gone', 'mail.gone.example'], ['bridge', 'mail.bridge.example']])('ignores a binding to "%s" and logs it once', async (loginServerId, host) => {
+      const { logger } = await import('@/lib/logger');
+      vi.mocked(logger.warn).mockClear();
+      expect(ids(await getConfig({ host }))).toEqual(['org1', 'org2', 'bridge']);
+      await getConfig({ host });
+      expect(vi.mocked(logger.warn).mock.calls.filter(([, details]) => (details as { host?: string })?.host === host))
+        .toEqual([[expect.stringContaining('DOMAIN_BRANDING'), { host, loginServerId }]]);
+    });
   });
 
   it('hands the trusted mail servers to the browser as a list of hostnames', async () => {

@@ -35,10 +35,12 @@ import { useEmailStore } from '@/stores/email-store';
 
 const SERVER = 'https://mail.example.com';
 let remember = true;
+let ssoServer: string | undefined;
 
 beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
+  ssoServer = undefined;
   useAccountStore.setState({ accounts: [], activeAccountId: null, defaultAccountId: null });
   useAuthStore.setState({ isAuthenticated: false, client: null, activeAccountId: null, rememberMe: false });
   vi.spyOn(nav, 'replaceWindowLocation').mockImplementation(() => {});
@@ -47,7 +49,7 @@ beforeEach(() => {
     const url = String(input);
     if (url === '/api/auth/verify') return new Response(JSON.stringify({ result: 'ok' }), { status: 200 });
     if (url.startsWith('/api/auth/token') || url === '/api/auth/sso/complete') {
-      return new Response(JSON.stringify({ access_token: 'b@example.com', expires_in: 3600, remember }), { status: 200 });
+      return new Response(JSON.stringify({ access_token: 'b@example.com', expires_in: 3600, remember, server_url: ssoServer }), { status: 200 });
     }
     if (url.includes('/api/config')) return new Response(JSON.stringify(createConfig()), { status: 200 });
     return new Response('{}', { status: 200 });
@@ -73,4 +75,12 @@ it.each(Object.entries(SIGN_IN))('takes "Remember me" from the account signed in
   const accountId = useAuthStore.getState().activeAccountId!;
   expect(useAccountStore.getState().getAccountById(accountId)?.rememberMe).toBe(false);
   expect(useAuthStore.getState().rememberMe).toBe(false);
+});
+
+// #2273: the token went to the global server, whichever one the sign-in was for.
+it('connects a server-side SSO sign-in to the server it was for', async () => {
+  ssoServer = 'https://jmap.org2.example';
+  expect(await SIGN_IN['server-side SSO'](true)).toBe(true);
+  const accountId = useAuthStore.getState().activeAccountId!;
+  expect(useAccountStore.getState().getAccountById(accountId)?.serverUrl).toBe('https://jmap.org2.example');
 });

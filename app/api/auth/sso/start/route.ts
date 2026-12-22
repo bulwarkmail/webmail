@@ -11,6 +11,7 @@ import { withProviderDataScopes } from '@/lib/oauth/scopes';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
 import { configManager } from '@/lib/admin/config-manager';
+import { loginServerOfHost } from '@/lib/admin/login-server';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { rejectNonJsonBody } from '@/app/api/auth/json-request';
 import { desktopHandoffTarget, isMobileCodeChallenge, mobileHandoffTarget } from '@/lib/auth/mobile-handoff';
@@ -129,6 +130,12 @@ export async function POST(request: NextRequest) {
     const reauthSlot =
       typeof rawSlot === 'number' && Number.isInteger(rawSlot) && rawSlot >= 0 && rawSlot < MAX_ACCOUNT_SLOTS ? rawSlot : 0;
     let serverId = typeof bodyServerId === 'string' && bodyServerId ? bodyServerId : null;
+    // A host bound to a server (#2273) signs in there, whatever the request
+    // names. A step-up stays with the account's own server.
+    if (!isReauth) {
+      await configManager.ensureLoaded();
+      serverId = loginServerOfHost(request)?.id ?? serverId;
+    }
     if (!serverId && isReauth) {
       // The server that issued the slot's refresh token, as its sealed stamp
       // says (lib/oauth/slot-renewal.ts). Cookies that disagree with it name

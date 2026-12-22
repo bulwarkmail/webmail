@@ -16,6 +16,9 @@ import {
   defaultClientOptions,
   DEFAULT_CLIENT_ID,
 } from '@/lib/oauth/token-exchange';
+import { configManager } from '@/lib/admin/config-manager';
+import { pickRequestHost } from '@/lib/admin/domain-branding';
+import { loginServerOfHost } from '@/lib/admin/login-server';
 import { signInIssuerRule } from '@/lib/oauth/sign-in-servers';
 import { callbackIssuerAccepted, type OAuthMetadata } from '@/lib/oauth/discovery';
 import { answerFields, loggableError } from '@/lib/oauth/answer-summary';
@@ -105,7 +108,7 @@ async function revokeRefreshToken(token: string, serverId: string | null, metada
  * Stalwart, and for a logout page shared with other apps, which must keep
  * working once the provider starts advertising its own.
  */
-function endSessionUrlFor(metadata: OAuthMetadata | null, serverId: string | null, idToken: string | undefined, upstream: CustomUpstream | null): string | null {
+function endSessionUrlFor(metadata: OAuthMetadata | null, serverId: string | null, idToken: string | undefined, upstream: CustomUpstream | null, boundHost: string | null): string | null {
   if (!isEndSessionEnabled()) return null;
   let clientId: string;
   let configuredEndpoint: string | undefined;
@@ -120,7 +123,7 @@ function endSessionUrlFor(metadata: OAuthMetadata | null, serverId: string | nul
     endpoint,
     clientId,
     idToken,
-    postLogoutRedirectUri: getPostLogoutRedirectUri(),
+    postLogoutRedirectUri: getPostLogoutRedirectUri(boundHost),
   });
 }
 
@@ -368,13 +371,15 @@ export async function PUT(request: NextRequest) {
 /**
  * Revoke a slot's refresh token and clear its token cookies. With
  * `endSession`, also returns the URL that ends the provider's session, or null
- * when there is no usable logout URL.
+ * when there is no usable logout URL. `boundHost` is the request's host when
+ * it signs in to a server of its own (lib/admin/login-server.ts).
  */
 async function signOutSlot(
   cookieStore: CookieStore,
   slot: number,
   basePath: string | undefined,
   endSession: boolean,
+  boundHost: string | null = null,
 ): Promise<string | null> {
   const cookieName = refreshTokenCookieName(slot);
   const refreshToken = cookieStore.get(cookieName)?.value;
@@ -400,7 +405,7 @@ async function signOutSlot(
       return null;
     });
     if (tokenToRevoke) await revokeRefreshToken(tokenToRevoke, serverId, metadata, upstream);
-    if (endSession) endSessionUrl = endSessionUrlFor(metadata, serverId, idToken, upstream);
+    if (endSession) endSessionUrl = endSessionUrlFor(metadata, serverId, idToken, upstream, boundHost);
   }
 
   // Cleared whether or not revocation worked: the browser must not be able
@@ -425,6 +430,8 @@ export async function DELETE(request: NextRequest) {
     const params = request.nextUrl.searchParams;
     const basePath = request.nextUrl.basePath;
     const cookieStore = await cookies();
+    await configManager.ensureLoaded();
+    const boundHost = loginServerOfHost(request) ? pickRequestHost(request) : null;
 
     if (params.get('all') === 'true') {
       // One top-level navigation can end only one provider session, so the
@@ -432,13 +439,13 @@ export async function DELETE(request: NextRequest) {
       const endSessionSlot = parseSlot(params.get('end_session_slot'));
       const slots = Array.from({ length: MAX_ACCOUNT_SLOTS }, (_, i) => i);
       const urls = await Promise.all(
-        slots.map((i) => signOutSlot(cookieStore, i, basePath, i === endSessionSlot)),
+        slots.map((i) => signOutSlot(cookieStore, i, basePath, i === endSessionSlot, boundHost)),
       );
       const endSessionUrl = endSessionSlot === null ? null : urls[endSessionSlot];
       return NextResponse.json({ ok: true, ...(endSessionUrl && { end_session_url: endSessionUrl }) });
     }
 
-    const endSessionUrl = await signOutSlot(cookieStore, getSlot(request), basePath, params.get('end_session') === 'true');
+    const endSessionUrl = await signOutSlot(cookieStore, getSlot(request), basePath, params.get('end_session') === 'true', boundHost);
     return NextResponse.json({ ok: true, ...(endSessionUrl && { end_session_url: endSessionUrl }) });
   } catch (error) {
     return internalServerError('Token revocation error', error);
