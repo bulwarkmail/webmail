@@ -2068,6 +2068,16 @@
         "label": "Tous les comptes : Favoris",
         "description": "Affiche une entrée dans la section Tous les comptes répertoriant les messages favoris de tous les comptes, couvrant tous les dossiers sauf indésirables, envoyés, archives, corbeille et brouillons."
       },
+      "custom_folders": {
+        "title": "Dossiers unifiés personnalisés",
+        "hint": "Choisissez les dossiers de ce compte. Pour les regrouper, utilisez le même nom de vue dans les autres comptes et activez l’accès entre comptes. Les messages restent dans leurs dossiers d’origine.",
+        "name": "Nom de la vue",
+        "add": "Nouvelle vue",
+        "duplicate": "Ce nom est déjà utilisé",
+        "save": "Enregistrer",
+        "cancel": "Annuler",
+        "remove": "Retirer de ce compte"
+      },
       "cross_all": {
         "label": "Tous les comptes : Tout le courrier",
         "description": "Affiche une entrée dans la section Tous les comptes répertoriant tout le courrier de tous les comptes, couvrant tous les dossiers sauf indésirables, envoyés, archives, corbeille et brouillons."

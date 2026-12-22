@@ -2064,6 +2064,16 @@
         "label": "Alle accounts: Met ster",
         "description": "Toont een item in de sectie Alle accounts met e-mail met ster van alle accounts, in alle mappen behalve ongewenst, verzonden, archief, prullenbak en concepten."
       },
+      "custom_folders": {
+        "title": "Aangepaste gecombineerde mappen",
+        "hint": "Kies mappen van dit account. Gebruik voor andere accounts dezelfde weergavenaam en schakel toegang tussen accounts in om de mappen te combineren. Berichten blijven in hun oorspronkelijke mappen.",
+        "name": "Naam van weergave",
+        "add": "Nieuwe weergave",
+        "duplicate": "Naam is al in gebruik",
+        "save": "Opslaan",
+        "cancel": "Annuleren",
+        "remove": "Uit dit account verwijderen"
+      },
       "cross_all": {
         "label": "Alle accounts: Alle e-mail",
         "description": "Toont een item in de sectie Alle accounts met alle e-mail van alle accounts, in alle mappen behalve ongewenst, verzonden, archief, prullenbak en concepten."

@@ -140,3 +140,20 @@ describe('unified view settings visibility', () => {
     for (const [, label] of views) expect(screen.getByRole('switch', { name: label })).toBeInTheDocument();
   });
 });
+
+it('creates, edits and removes only the active login’s custom folder selection', () => {
+  const b = [{ name: 'Invoices', mailboxIds: ['other'] }];
+  useSettingsStore.setState({ customUnifiedFolders: { b } });
+  render(<MultipleAccountsSection />);
+  fireEvent.click(screen.getByText('add'));
+  fireEvent.change(screen.getByRole('textbox', { name: 'name' }), { target: { value: ' Invoices ' } });
+  fireEvent.click(screen.getByLabelText('Work'));
+  fireEvent.click(screen.getByText('save'));
+  expect(useSettingsStore.getState().customUnifiedFolders).toEqual({ a: [{ name: 'Invoices', mailboxIds: ['work'] }], b });
+  fireEvent.click(screen.getByText('Invoices (1)'));
+  fireEvent.click(screen.getByLabelText('mailboxes.sent'));
+  fireEvent.click(screen.getByText('save'));
+  fireEvent.click(screen.getByText('Invoices (2)'));
+  fireEvent.click(screen.getByText('remove'));
+  expect(useSettingsStore.getState().customUnifiedFolders).toEqual({ a: [], b });
+});

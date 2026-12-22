@@ -2065,6 +2065,16 @@
         "label": "Tüm hesaplar: Yıldızlı",
         "description": "Tüm hesaplar bölümünde, tüm hesaplardaki yıldızlı postaları listeleyen bir giriş gösterir; önemsiz, gönderilmiş, arşiv, çöp ve taslaklar dışındaki tüm klasörleri kapsar."
       },
+      "custom_folders": {
+        "title": "Özel birleşik klasörler",
+        "hint": "Bu hesaptan klasör seçin. Klasörleri birleştirmek için diğer hesaplarda aynı görünüm adını kullanın ve hesaplar arası erişimi etkinleştirin. İletiler asıl klasörlerinde kalır.",
+        "name": "Görünüm adı",
+        "add": "Yeni görünüm",
+        "duplicate": "Bu ad zaten kullanılıyor",
+        "save": "Kaydet",
+        "cancel": "İptal",
+        "remove": "Bu hesaptan kaldır"
+      },
       "cross_all": {
         "label": "Tüm hesaplar: Tüm postalar",
         "description": "Tüm hesaplar bölümünde, tüm hesaplardaki tüm postaları listeleyen bir giriş gösterir; önemsiz, gönderilmiş, arşiv, çöp ve taslaklar dışındaki tüm klasörleri kapsar."

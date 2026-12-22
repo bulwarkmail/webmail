@@ -2071,6 +2071,16 @@
         "label": "Z zvezdico",
         "description": "V združenem poštnem predalu pokaži vnos Z zvezdico s pošto, označeno z zastavico ali zvezdico, iz izbranih map."
       },
+      "custom_folders": {
+        "title": "Poenotene mape po meri",
+        "hint": "Izberite mape iz tega računa. Če jih želite združiti, uporabite enako ime pogleda v drugih računih in omogočite dostop med računi. Sporočila ostanejo v prvotnih mapah.",
+        "name": "Ime pogleda",
+        "add": "Nov pogled",
+        "duplicate": "Ime je že v uporabi",
+        "save": "Shrani",
+        "cancel": "Prekliči",
+        "remove": "Odstrani iz tega računa"
+      },
       "cross_all": {
         "label": "Vsa pošta",
         "description": "V združenem poštnem predalu pokaži vnos Vsa pošta z vso pošto iz izbranih map."

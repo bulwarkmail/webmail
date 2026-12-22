@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { CROSS_VIEW_IDS, UNIFIED_MAILBOX_IDS, type Mailbox } from '@/lib/jmap/types';
+import { customViewId, CROSS_VIEW_IDS, UNIFIED_MAILBOX_IDS, type Mailbox } from '@/lib/jmap/types';
 
 // "All accounts" is a choice of the account menu, not a block of rows above
 // the account's folders: while one of its folders is open the sidebar lists
@@ -58,12 +58,23 @@ describe('All accounts in the folder sidebar', () => {
     } as never);
     useEmailStore.setState({ unifiedScope: scope() } as never);
     // The admin lets the merged folders span accounts.
-    usePolicyStore.setState({ demoFeatureOverrides: { unifiedCrossAccountEnabled: true } } as never);
+    usePolicyStore.setState({ demoFeatureOverrides: { unifiedCrossAccountEnabled: true, crossAllViewEnabled: true } } as never);
   });
   afterEach(() => {
     useAccountStore.setState({ accounts: [] } as never);
-    useSettingsStore.setState({ unifiedCrossAccount: false, enableUnifiedMailbox: false } as never);
+    useSettingsStore.setState({ customUnifiedFolders: {}, unifiedCrossAccount: false, enableUnifiedMailbox: false } as never);
     usePolicyStore.setState({ demoFeatureOverrides: {} } as never);
+  });
+
+  it('combines matching names into one selected row across connected accounts', () => {
+    useSettingsStore.setState({ customUnifiedFolders: {
+      a: [{ name: 'Invoices', mailboxIds: ['projects'] }],
+      b: [{ name: 'Invoices', mailboxIds: ['work'] }],
+      c: [{ name: 'Offline', mailboxIds: ['other'] }],
+    } });
+    render(<Sidebar mailboxes={own} selectedMailbox={customViewId('Invoices')} crossAccountActive />);
+    expect(screen.getAllByText('Invoices')).toHaveLength(1);
+    expect(screen.queryByText('Offline')).toBeNull();
   });
 
   it('shows only the account folders while an account is open, with no block of merged rows above them', () => {

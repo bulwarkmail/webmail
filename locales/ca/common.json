@@ -2067,6 +2067,16 @@
         "label": "Destacats",
         "description": "Mostra una entrada de Destacats a la bústia unificada amb el correu destacat de les carpetes seleccionades."
       },
+      "custom_folders": {
+        "title": "Carpetes unificades personalitzades",
+        "hint": "Tria carpetes d’aquest compte. Per combinar-les, fes servir el mateix nom de vista en altres comptes i activa l’accés entre comptes. Els missatges es queden a les carpetes originals.",
+        "name": "Nom de la vista",
+        "add": "Vista nova",
+        "duplicate": "Aquest nom ja s’utilitza",
+        "save": "Desa",
+        "cancel": "Cancel·la",
+        "remove": "Elimina d’aquest compte"
+      },
       "cross_all": {
         "label": "Tot el correu",
         "description": "Mostra una entrada de Tot el correu a la bústia unificada amb tot el correu de les carpetes seleccionades."

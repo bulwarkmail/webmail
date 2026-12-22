@@ -2064,6 +2064,16 @@
         "label": "Alle konti: Med stjerne",
         "description": "Viser en post i sektionen Alle konti med post med stjerne fra alle konti, på tværs af alle mapper undtagen spam, sendt, arkiv, papirkurv og kladder."
       },
+      "custom_folders": {
+        "title": "Brugerdefinerede samlede mapper",
+        "hint": "Vælg mapper fra denne konto. Brug samme visningsnavn på andre konti, og slå adgang på tværs af konti til for at samle dem. Beskederne bliver i deres oprindelige mapper.",
+        "name": "Navn på visning",
+        "add": "Ny visning",
+        "duplicate": "Navnet er allerede i brug",
+        "save": "Gem",
+        "cancel": "Annuller",
+        "remove": "Fjern fra denne konto"
+      },
       "cross_all": {
         "label": "Alle konti: Al post",
         "description": "Viser en post i sektionen Alle konti med al post fra alle konti, på tværs af alle mapper undtagen spam, sendt, arkiv, papirkurv og kladder."

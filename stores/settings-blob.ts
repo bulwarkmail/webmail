@@ -16,6 +16,7 @@ import { isValidSubAddressDelimiter } from '@/lib/sub-addressing';
 import { SETTINGS_STAMPS_FIELD, localChangeWins, readStamps } from '@/lib/settings-sync-stamps';
 import { PLUGIN_SYNC_FIELD } from '@/lib/plugin-sync';
 import { exportPluginSync, importPluginSync } from '@/lib/plugin-sandbox/synced-prefs';
+import { sanitizeCustomFolders } from "@/lib/custom-unified";
 import { sanitizeSavedSearches } from '@/lib/jmap/search-utils';
 import { syncedThemePick, useThemeStore } from './theme-store';
 import { useLocaleStore } from './locale-store';
@@ -74,6 +75,7 @@ function importedValue(key: string, value: unknown): unknown {
   if (key === 'writingLanguage' && !isWritingLanguage(value)) return SKIP;
   if ((key === 'hiddenSharedMailAccounts' || key === 'sharedMailAccountOrder' || key === 'unifiedExcludedSharedAccounts' || key === 'replyOnlyIdentities' || key === 'signatureSources') && !isPlainRecord(value)) return SKIP;
   if (key === 'calendarVisibility') return isPlainRecord(value) ? sanitizeVisibilityChoices(value) : SKIP;
+  if (key === 'customUnifiedFolders') return sanitizeCustomFolders(value);
   if (key === 'savedSearches') return sanitizeSavedSearches(value);
   if (key === 'favoriteFolders') return isPlainRecord(value) ? sanitizeFavoriteFolders(value) : SKIP;
   if (key === 'favoriteFolderNames') return isPlainRecord(value) ? sanitizeFavoriteFolderNames(value) : SKIP;
@@ -248,6 +250,9 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       folderIcons: state.folderIcons,
       folderCountModes: state.folderCountModes,
       // Search text can be private. Only the sync target's entry goes to its server.
+      customUnifiedFolders: accountId
+        ? { [accountId]: state.customUnifiedFolders?.[accountId] ?? [] }
+        : state.customUnifiedFolders,
       savedSearches: accountId
         ? { [accountId]: state.savedSearches[accountId] ?? [] }
         : state.savedSearches,

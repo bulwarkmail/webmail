@@ -30,7 +30,7 @@ vi.mock('@/lib/unified-mailbox', async (importActual) => {
 });
 
 import { useEmailStore } from '../email-store';
-import { invalidateUnifiedMailboxes } from '@/stores/email/account-clients';
+import { buildUnifiedAccountClients, unifiedScopeOptions, invalidateUnifiedMailboxes } from '@/stores/email/account-clients';
 import { useAccountStore } from '../account-store';
 import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '../settings-store';
@@ -102,6 +102,18 @@ describe('Unified Inbox account scope (#1964)', () => {
     connect('b');
     allowCrossAccount(false);
     openUnifiedInbox();
+  });
+
+  it.each([false, true])('reads no login without an active account when the admin gate is %s', async (gate) => {
+    allowCrossAccount(gate);
+    useSettingsStore.setState({ unifiedCrossAccount: !gate });
+    useAccountStore.setState({ activeAccountId: null });
+
+    expect(await buildUnifiedAccountClients(unifiedScopeOptions())).toEqual([]);
+    for (const client of Object.values(clients)) {
+      expect(client.getMailboxes).not.toHaveBeenCalled();
+      expect(client.getAllMailboxes).not.toHaveBeenCalled();
+    }
   });
 
   it('re-fetching the selected Unified Inbox (as an account switch does) reads only the active login', async () => {

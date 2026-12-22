@@ -1,7 +1,7 @@
 import { useAuthStore } from "@/stores/auth-store";
 import { emailState } from "@/stores/email/store-handle";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
-import { CROSS_VIEW_IDS, UNIFIED_MAILBOX_IDS } from "@/lib/jmap/types";
+import { crossViewId, UNIFIED_MAILBOX_IDS } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 
 export interface ReloadListOptions {
@@ -26,7 +26,7 @@ export function reloadCurrentEmailList(client: IJMAPClient, opts?: ReloadListOpt
       void next.searchEmails(client, next.searchQuery);
     } else if (next.isUnifiedView && (next.unifiedRole || next.crossView)) {
       const virtualId = next.selectedMailbox
-        || (next.unifiedRole ? UNIFIED_MAILBOX_IDS[next.unifiedRole] : CROSS_VIEW_IDS[next.crossView!]);
+        || (next.unifiedRole ? UNIFIED_MAILBOX_IDS[next.unifiedRole] : crossViewId(next.crossView!));
       void next.fetchEmails(client, virtualId, fetchOpts);
     } else {
       void next.fetchEmails(client, next.selectedMailbox || undefined, fetchOpts);

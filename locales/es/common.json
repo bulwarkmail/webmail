@@ -2070,6 +2070,16 @@
         "label": "Todas las cuentas: Destacado",
         "description": "Muestra una entrada en la sección Todas las cuentas con el correo destacado de todas las cuentas, abarcando todas las carpetas excepto spam, enviados, archivo, papelera y borradores."
       },
+      "custom_folders": {
+        "title": "Carpetas unificadas personalizadas",
+        "hint": "Elige carpetas de esta cuenta. Para combinarlas, usa el mismo nombre de vista en otras cuentas y activa el acceso entre cuentas. Los mensajes permanecen en sus carpetas originales.",
+        "name": "Nombre de la vista",
+        "add": "Nueva vista",
+        "duplicate": "El nombre ya está en uso",
+        "save": "Guardar",
+        "cancel": "Cancelar",
+        "remove": "Quitar de esta cuenta"
+      },
       "cross_all": {
         "label": "Todas las cuentas: Todo el correo",
         "description": "Muestra una entrada en la sección Todas las cuentas con todo el correo de todas las cuentas, abarcando todas las carpetas excepto spam, enviados, archivo, papelera y borradores."

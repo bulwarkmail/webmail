@@ -2072,6 +2072,16 @@
         "label": "Stjärnmärkt",
         "description": "Visa en Stjärnmärkt-post i den enhetliga brevlådan som listar stjärnmärkt e-post i de valda mapparna."
       },
+      "custom_folders": {
+        "title": "Anpassade samlade mappar",
+        "hint": "Välj mappar från det här kontot. Använd samma vynamn i andra konton och aktivera åtkomst mellan konton för att samla mapparna. Meddelandena ligger kvar i sina ursprungliga mappar.",
+        "name": "Vyns namn",
+        "add": "Ny vy",
+        "duplicate": "Namnet används redan",
+        "save": "Spara",
+        "cancel": "Avbryt",
+        "remove": "Ta bort från det här kontot"
+      },
       "cross_all": {
         "label": "All e-post",
         "description": "Visa en All e-post-post i den enhetliga brevlådan som listar all e-post i de valda mapparna."

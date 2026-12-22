@@ -133,7 +133,7 @@ export const DEVICE_LOCAL_SETTING_KEYS = new Set<string>(['proInterface']);
  * Maps keyed by account id. Every account's server copy carries one, and a
  * server load takes only the loading account's entry.
  */
-export const PER_ACCOUNT_MAP_KEYS = new Set<string>(['preferredIdentityIds', 'signatureSources', 'replyOnlyIdentities', 'allMailFolderIds', 'hiddenSharedMailAccounts', 'sharedMailAccountOrder', 'unifiedExcludedSharedAccounts', 'calendarVisibility', 'savedSearches', 'favoriteFolders', 'favoriteFolderNames']);
+export const PER_ACCOUNT_MAP_KEYS = new Set<string>(['preferredIdentityIds', 'signatureSources', 'replyOnlyIdentities', 'customUnifiedFolders', 'allMailFolderIds', 'hiddenSharedMailAccounts', 'sharedMailAccountOrder', 'unifiedExcludedSharedAccounts', 'calendarVisibility', 'savedSearches', 'favoriteFolders', 'favoriteFolderNames']);
 
 /** A map of plugin id → boolean, whatever came in (sync, import, storage). */
 export function booleanRecord(value: unknown): Record<string, boolean> {
@@ -445,6 +445,7 @@ export interface SettingsState extends AccessibilitySettings {
   // Per-account folder selection narrowing the unified All mail / Unread /
   // Starred lists, keyed by AccountEntry.id. A missing entry = "not configured"
   // -> defaults to inbox + custom folders; an explicit [] = "no own folders".
+  customUnifiedFolders: import("@/lib/custom-unified").CustomFolders;
   allMailFolderIds: Record<string, string[]>;
 
   // Per-account default sender identity, keyed by AccountEntry.id -> JMAP
@@ -836,6 +837,7 @@ export const DEFAULT_SETTINGS = {
   includeGroupInUnified: true,
   unifiedCrossAccount: true,
 
+  customUnifiedFolders: {},
   allMailFolderIds: {} as Record<string, string[]>,
   preferredIdentityIds: {} as Record<string, string>,
   signatureSources: {} as Record<string, Record<string, string>>,

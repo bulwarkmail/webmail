@@ -2,7 +2,7 @@
 
 import { useShallow } from "zustand/react/shallow";
 import { useTranslations } from "next-intl";
-import { isUnifiedMailboxId, UNIFIED_ROLE_BY_ID, CROSS_VIEW_BY_ID, isCrossViewId } from "@/lib/jmap/types";
+import { isUnifiedMailboxId, UNIFIED_ROLE_BY_ID, crossViewForId, isCrossViewId } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { UnifiedAccountClient } from "@/lib/unified-mailbox";
 import { isFilterEmpty, isPluginMessageList, type SearchFilters } from "@/lib/jmap/search-utils";
@@ -186,7 +186,7 @@ export function useMailboxNavigation({
 
     if (isCrossViewId(mailboxId)) {
       setScheduledView(false);
-      const view = CROSS_VIEW_BY_ID[mailboxId];
+      const view = crossViewForId(mailboxId);
       if (!view) return;
 
       selectMailbox(mailboxId);

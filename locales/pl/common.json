@@ -2064,6 +2064,16 @@
         "label": "Wszystkie konta: Oznaczone gwiazdką",
         "description": "Pokazuje pozycję w sekcji Wszystkie konta z pocztą oznaczoną gwiazdką ze wszystkich kont, obejmującą wszystkie foldery oprócz spamu, wysłanych, archiwum, kosza i roboczych."
       },
+      "custom_folders": {
+        "title": "Własne foldery zbiorcze",
+        "hint": "Wybierz foldery z tego konta. Aby je połączyć, użyj tej samej nazwy widoku na innych kontach i włącz dostęp między kontami. Wiadomości pozostaną w pierwotnych folderach.",
+        "name": "Nazwa widoku",
+        "add": "Nowy widok",
+        "duplicate": "Ta nazwa jest już używana",
+        "save": "Zapisz",
+        "cancel": "Anuluj",
+        "remove": "Usuń z tego konta"
+      },
       "cross_all": {
         "label": "Wszystkie konta: Cała poczta",
         "description": "Pokazuje pozycję w sekcji Wszystkie konta z całą pocztą ze wszystkich kont, obejmującą wszystkie foldery oprócz spamu, wysłanych, archiwum, kosza i roboczych."

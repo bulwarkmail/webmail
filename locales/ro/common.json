@@ -2067,6 +2067,16 @@
         "label": "Toate conturile: Cu stea",
         "description": "Afișează în secțiunea Toate conturile o intrare cu poșta cu stea din toate conturile, în toate folderele cu excepția spam, trimise, arhivă, coș și ciorne."
       },
+      "custom_folders": {
+        "title": "Dosare unificate personalizate",
+        "hint": "Alege dosare din acest cont. Pentru a le combina, folosește același nume de vizualizare în celelalte conturi și activează accesul între conturi. Mesajele rămân în dosarele inițiale.",
+        "name": "Numele vizualizării",
+        "add": "Vizualizare nouă",
+        "duplicate": "Numele este deja folosit",
+        "save": "Salvează",
+        "cancel": "Anulează",
+        "remove": "Elimină din acest cont"
+      },
       "cross_all": {
         "label": "Toate conturile: Toată poșta",
         "description": "Afișează în secțiunea Toate conturile o intrare cu toată poșta din toate conturile, în toate folderele cu excepția spam, trimise, arhivă, coș și ciorne."

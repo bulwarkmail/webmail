@@ -1,5 +1,6 @@
 "use client";
 
+import { CustomUnifiedFolders } from './custom-unified-folders';
 import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { Check, Folder } from '@/components/icons';
@@ -362,6 +363,10 @@ export function MultipleAccountsSection() {
           </SettingItem>
         )
       ))}
+
+      {enableUnifiedMailbox && activeAccountId && isFeatureEnabled('crossAllViewEnabled') && (
+        <CustomUnifiedFolders key={activeAccountId} accountId={activeAccountId} mailboxes={ownMailboxes} />
+      )}
 
       {enableUnifiedMailbox && anyCrossAllowed && anyCrossEnabled && (
         <div className="ms-4 border-s-2 border-border ps-3 space-y-2 py-2">
