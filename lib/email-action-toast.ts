@@ -10,6 +10,7 @@ import { recordUndo } from "@/lib/undo-history";
 import { confirmUndone, showUndoCard, UNDO_TOAST_DURATION, UNDO_TOAST_GROUP } from "@/lib/undo-deck";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
 import { emailKeyFor, KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY } from "@/lib/thread-utils";
+import { STAR_KEYWORDS } from "@/lib/flag-colors";
 import { announce } from "@/lib/announce";
 import { stripSubjectPrefixes } from "@/lib/subject-prefix";
 import { currentStoreEpoch } from "@/lib/store-epoch";
@@ -241,7 +242,7 @@ export async function setSelectionStarredWithUndo(
   words: { success: string; error: string; labels: UndoLabels },
   keys?: Set<string>,
 ): Promise<void> {
-  const points = keywordRestorePoints(selectedFor(keys), ["$flagged"], { $flagged: starred });
+  const points = keywordRestorePoints(selectedFor(keys), [...STAR_KEYWORDS], { $flagged: starred });
   await runBatchEmailAction(() => (keys ? useEmailStore.getState().batchSetStarred(client, starred, keys) : useEmailStore.getState().batchSetStarred(client, starred)), {
     success: words.success,
     error: words.error,

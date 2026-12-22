@@ -5984,6 +5984,16 @@
     "images_dropped": "{count, plural, other {Không tải được # hình ảnh nên đã bỏ qua.}}",
     "too_large_to_sync": "Mẫu này lớn hơn 8 KB mà máy chủ lưu giữ trên mỗi mẫu, nên nó sẽ chỉ nằm trong trình duyệt này."
   },
+  "flag_colors": {
+    "menu": "Màu dấu sao",
+    "red": "Đỏ",
+    "orange": "Cam",
+    "yellow": "Vàng",
+    "green": "Xanh lá cây",
+    "blue": "Xanh dương",
+    "purple": "Màu tím",
+    "gray": "Màu xám"
+  },
   "free_busy_share": {
     "button": "Chia sẻ lịch rảnh/bận của tôi với {group}",
     "already": "Lịch rảnh/bận của bạn đã được chia sẻ với {group}",

@@ -30,6 +30,7 @@ import { buildReplySubject, buildForwardSubject } from "@/lib/subject-prefix";
 import { getQuoteBodies } from "@/lib/email-composer-utils";
 import { buildForwardAsAttachmentPayload } from "@/lib/forward-as-attachment";
 import { KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY, emailKeyFor } from "@/lib/thread-utils";
+import { withStar } from "@/lib/flag-colors";
 import { emailInMailbox } from "@/lib/move-targets";
 import { archiveInboxTarget } from "@/lib/archive-inbox";
 import { cn } from "@/lib/cn";
@@ -565,10 +566,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       // moved on to another one meanwhile).
       setEmail((prev) => prev && prev.id === email.id ? {
         ...prev,
-        keywords: {
-          ...prev.keywords,
-          $flagged: !prev.keywords?.$flagged,
-        },
+        keywords: withStar(prev.keywords, !prev.keywords?.$flagged),
       } : prev);
     } catch (err) {
       console.error('Toggle star failed:', err);

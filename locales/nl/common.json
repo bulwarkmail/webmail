@@ -6640,6 +6640,16 @@
     "images_dropped": "{count, plural, one {Eén afbeelding kon niet worden geladen en is weggelaten.} other {# afbeeldingen konden niet worden geladen en zijn weggelaten.}}",
     "too_large_to_sync": "Dit sjabloon is groter dan de 8 KB die de server per sjabloon bewaart en blijft daarom alleen in deze browser."
   },
+  "flag_colors": {
+    "menu": "Sterkleur",
+    "red": "Rood",
+    "orange": "Oranje",
+    "yellow": "Geel",
+    "green": "Groen",
+    "blue": "Blauw",
+    "purple": "Paars",
+    "gray": "Grijs"
+  },
   "free_busy_share": {
     "button": "Mijn vrij/bezet delen met {group}",
     "already": "Je vrij/bezet is gedeeld met {group}",

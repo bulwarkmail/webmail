@@ -5981,6 +5981,16 @@
     "images_dropped": "{count, plural, one {Jeden obrázok sa nepodarilo načítať a bol vynechaný.} few {# obrázky sa nepodarilo načítať a boli vynechané.} other {# obrázkov sa nepodarilo načítať a boli vynechané.}}",
     "too_large_to_sync": "Táto šablóna je väčšia ako 8 KB, ktoré server ukladá na jednu šablónu, takže zostane iba v tomto prehliadači."
   },
+  "flag_colors": {
+    "menu": "Farba hviezdičky",
+    "red": "Červená",
+    "orange": "Oranžová",
+    "yellow": "Žltá",
+    "green": "Zelená",
+    "blue": "Modrá",
+    "purple": "Fialová",
+    "gray": "Sivá"
+  },
   "free_busy_share": {
     "button": "Zdieľať môj voľný čas so skupinou {group}",
     "already": "Váš voľný čas je zdieľaný so skupinou {group}",

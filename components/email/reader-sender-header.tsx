@@ -10,6 +10,7 @@ import type { extractListHeaders } from "@/lib/email-headers";
 import { Avatar } from "@/components/ui/avatar";
 import { BrandVerifiedBadge } from "@/components/email/brand-verified-badge";
 import { cn } from "@/lib/cn";
+import { flagColorOf, flagStarClass } from "@/lib/flag-colors";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { formatDate, formatDateTime } from "@/lib/date-format";
 import { emailListDate } from "@/lib/email-date";
@@ -230,7 +231,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
                           aria-label={isStarred ? t('unstar') : t('star')}
                           aria-pressed={!!isStarred}
                         >
-                          <Star className={cn("w-5 h-5", isStarred && "fill-amber-400 text-amber-400")} />
+                          <Star className={cn("w-5 h-5", isStarred && flagStarClass(flagColorOf(email.keywords)))} />
                         </button>)}
                         {!isDraft && !isScheduled && senderLineButton(reply)}
                         {!isDraft && !isScheduled && onReplyAll && senderLineButton(replyAll)}

@@ -1195,7 +1195,7 @@ describe('plugin organize hooks', () => {
       expect(useEmailStore.getState().emails.every((e) => e.keywords.$flagged)).toBe(true);
 
       await useEmailStore.getState().batchSetStarred(client, false);
-      expect(client.batchUpdateKeywords).toHaveBeenLastCalledWith(['a', 'b', 'c'], { 'keywords/$flagged': null }, undefined);
+      expect(client.batchUpdateKeywords).toHaveBeenLastCalledWith(['a', 'b', 'c'], expect.objectContaining({ 'keywords/$flagged': null }), undefined);
       expect(useEmailStore.getState().emails.some((e) => e.keywords.$flagged)).toBe(false);
     });
 

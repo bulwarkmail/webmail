@@ -6639,6 +6639,16 @@
     "images_dropped": "{count, plural, one {# attēlu neizdevās ielādēt, un tas tika izlaists.} other {# attēlus neizdevās ielādēt, un tie tika izlaisti.}}",
     "too_large_to_sync": "Šī veidne ir lielāka par 8 KB, ko serveris glabā vienai veidnei, tāpēc tā paliks tikai šajā pārlūkā."
   },
+  "flag_colors": {
+    "menu": "Zvaigznītes krāsa",
+    "red": "Sarkana",
+    "orange": "Oranža",
+    "yellow": "Dzeltena",
+    "green": "Zaļa",
+    "blue": "Zila",
+    "purple": "Violeta",
+    "gray": "Pelēka"
+  },
   "free_busy_share": {
     "button": "Kopīgot manu brīvs/aizņemts ar {group}",
     "already": "Jūsu brīvs/aizņemts ir kopīgots ar {group}",

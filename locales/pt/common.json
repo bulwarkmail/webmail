@@ -6643,6 +6643,16 @@
     "images_dropped": "{count, plural, one {Não foi possível carregar uma imagem, que foi deixada de fora.} other {Não foi possível carregar # imagens, que foram deixadas de fora.}}",
     "too_large_to_sync": "Este modelo ultrapassa os 8 KB que o servidor armazena por modelo, por isso fica só neste navegador."
   },
+  "flag_colors": {
+    "menu": "Cor da estrela",
+    "red": "Vermelho",
+    "orange": "Laranja",
+    "yellow": "Amarelo",
+    "green": "Verde",
+    "blue": "Azul",
+    "purple": "Roxo",
+    "gray": "Cinza"
+  },
   "free_busy_share": {
     "button": "Compartilhar minha disponibilidade com {group}",
     "already": "Sua disponibilidade está compartilhada com {group}",

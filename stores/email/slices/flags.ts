@@ -10,6 +10,7 @@ import { emailKeyFor, KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY } from "@/lib/thread
 import { useAuthStore } from "@/stores/auth-store";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { KEYWORD_FLAGGED, KEYWORD_SEEN, keywordPointer } from "@/lib/jmap/patch-pointer";
+import { STAR_KEYWORDS, starPatch, withStar } from "@/lib/flag-colors";
 import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, applyTagCountReadDelta, knownMessages, readCounts } from "@/stores/email/counters";
 import { refillAfterKeywordChange } from "@/stores/email/folder-list";
 import { retainingCrossView, updateRetainedForView } from "@/stores/email/retained-rows";
@@ -188,6 +189,17 @@ function readRowPatch(state: EmailStore, target: (email: Email) => boolean, emai
   };
 }
 
+/** A retag that stars or unstars (withStar). */
+function restar(starred: boolean): (keywords: Record<string, boolean> | undefined) => Record<string, boolean> {
+  return (keywords) => withStar(keywords, starred);
+}
+
+/** The thread cache with the messages `target` matches starred or unstarred, as restar. */
+function withCachedStar(cache: Map<string, Email[]>, target: (email: Email) => boolean, starred: boolean): Map<string, Email[]> {
+  const keywords = starred ? [KEYWORD_FLAGGED] : STAR_KEYWORDS;
+  return keywords.reduce((next, keyword) => withCachedKeyword(next, target, keyword, starred), cache);
+}
+
 export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'markAsRead' | 'toggleStar' | 'markEmailKeyword' | 'setEmailKeywords' | 'patchEmailKeywords' | 'setEmailKeywordsLocal' | 'batchMarkAsRead' | 'batchSetTag' | 'batchSetStarred'> {
   return {
     markAsRead: async (client, emailId, read, emailKey, source): Promise<boolean> => {
@@ -279,9 +291,9 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         setHere((state) => {
           const target = context ? context.matcherFor(state) : isTarget;
           return {
-            ...withRowKeywords(state, target, setKeyword(KEYWORD_FLAGGED, !isFlagged)),
+            ...withRowKeywords(state, target, restar(!isFlagged)),
             // An unfolded conversation's messages show their own star (#1985).
-            threadEmailsCache: withCachedKeyword(state.threadEmailsCache, target, KEYWORD_FLAGGED, !isFlagged),
+            threadEmailsCache: withCachedStar(state.threadEmailsCache, target, !isFlagged),
             // In the starred cross view, un-starring drops the mail out of the
             // hasKeyword:$flagged filter. Retain the row so it stays visible until the
             // view is re-opened; re-starring makes it match again, so drop retention.
@@ -489,6 +501,11 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         else delete next[key];
       }
       get().setEmailKeywordsLocal(emailId, next, emailKey, source);
+      // An unfolded conversation's messages show their own keywords too, such as a star's color.
+      set((state) => {
+        const target = context ? context.matcherFor(state) : isTarget;
+        return { threadEmailsCache: keys.reduce((cache, key) => withCachedKeyword(cache, target, key, changes[key]), state.threadEmailsCache) };
+      });
       void emailHooks.onEmailKeywordChange.emit({ emailIds: [emailId], ...keywordChangeLists(changes) });
       refillAfterKeywordChange(get, client, keys.filter(k => !!previous[k] !== !!changes[k]));
       return true;
@@ -668,19 +685,13 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
           const hookAccountId = accountId && accountId !== actionClient.getAccountId() ? accountId : undefined;
           const payload = { emailIds: group.map(e => e.id), starred, ...(hookAccountId ? { accountId: hookAccountId } : {}) };
           if (emailHooks.onBeforeEmailStarToggle.size > 0 && !(await emailHooks.onBeforeEmailStarToggle.intercept(payload))) return [];
-          await actionClient.batchUpdateKeywords(payload.emailIds, { [keywordPointer(KEYWORD_FLAGGED)]: starred ? true : null }, accountId);
+          await actionClient.batchUpdateKeywords(payload.emailIds, starPatch(starred), accountId);
           void emailHooks.onEmailStarToggle.emit(payload);
           return group;
         }),
       );
       const settled = await Promise.allSettled(writes);
       const written = new Set(settled.flatMap(result => result.status === 'fulfilled' ? result.value.map(emailKeyFor) : []));
-      const restar = (keywords: Record<string, boolean> | undefined) => {
-        const next = { ...keywords };
-        if (starred) next[KEYWORD_FLAGGED] = true;
-        else delete next[KEYWORD_FLAGGED];
-        return next;
-      };
       setHere((state) => {
         let retained = state.retainedInViewIds;
         // In the starred cross view an un-starred row stays until the view is opened again.
@@ -690,9 +701,9 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
           }
         }
         return {
-          ...withRowKeywords(state, (e) => written.has(emailKeyFor(e)), restar),
+          ...withRowKeywords(state, (e) => written.has(emailKeyFor(e)), restar(starred)),
           // An unfolded conversation's messages show their own star (#1985).
-          threadEmailsCache: withCachedKeyword(state.threadEmailsCache, (e) => written.has(emailKeyFor(e)), KEYWORD_FLAGGED, starred),
+          threadEmailsCache: withCachedStar(state.threadEmailsCache, (e) => written.has(emailKeyFor(e)), starred),
           retainedInViewIds: retained,
         };
       });
