@@ -647,7 +647,7 @@ export function FilterSettings() {
                 : () => openEditor(rule);
               const body = (
                 <>
-                  {!unnamed && <span className="block text-sm font-medium text-foreground truncate" dir="auto">{rule.name}</span>}
+                  {!unnamed && <span className="block text-sm font-medium text-foreground truncate"><bdi>{rule.name}</bdi></span>}
                   {summarised
                     ? <RuleSummary rule={rule} primary={unnamed} />
                     : <span className="block text-sm text-muted-foreground">{t("script_rule")}</span>}

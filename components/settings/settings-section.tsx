@@ -451,7 +451,7 @@ export function CheckboxRow({ checked, onChange, icon, children }: CheckboxRowPr
     >
       <span className={cn(
         "flex items-center justify-center w-4 h-4 rounded border flex-shrink-0 transition-colors",
-        checked ? "bg-primary border-primary text-primary-foreground" : "border-border"
+        checked ? "bg-primary border-primary text-primary-foreground" : "border-muted-foreground/50 bg-background"
       )}>
         {checked && <Check className="w-3 h-3" />}
       </span>

@@ -281,6 +281,16 @@ describe('Composer Tags menu', () => {
     expect(workRow).toHaveAttribute('aria-checked', 'true');
   });
 
+  it('starts a new message without the tags of the message open beside it', () => {
+    render(
+      <EmailComposer
+        mode="compose"
+        replyTo={{ from: [{ email: 'bob@example.com' }], subject: 'Project', body: 'Hi', keywords: { '$label:work': true } }}
+      />
+    );
+    expect(screen.getByTestId('composer-tags-menu')).not.toHaveTextContent('1');
+  });
+
   it('saves the draft with selected tag keywords', async () => {
     const createDraft = vi.fn().mockResolvedValue('draft-99');
     useAuthStore.setState({

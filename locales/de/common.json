@@ -2059,11 +2059,11 @@
       },
       "cross_unread": {
         "label": "Alle Konten: Ungelesen",
-        "description": "Zeigt in der Sektion „All accounts“ einen Eintrag mit ungelesenen Mails über alle Konten und Ordner außer Junk, Gesendet, Archiv, Papierkorb und Entwürfe."
+        "description": "Zeigt in der Sektion „Alle Konten“ einen Eintrag mit ungelesenen Mails über alle Konten und Ordner außer Junk, Gesendet, Archiv, Papierkorb und Entwürfe."
       },
       "cross_starred": {
         "label": "Alle Konten: Markiert",
-        "description": "Zeigt in der Sektion „All accounts“ einen Eintrag mit markierten Mails über alle Konten, über alle Ordner außer Junk, Gesendet, Archiv, Papierkorb und Entwürfe."
+        "description": "Zeigt in der Sektion „Alle Konten“ einen Eintrag mit markierten Mails über alle Konten, über alle Ordner außer Junk, Gesendet, Archiv, Papierkorb und Entwürfe."
       },
       "custom_folders": {
         "title": "Eigene zusammengeführte Ordner",
@@ -2077,7 +2077,7 @@
       },
       "cross_all": {
         "label": "Alle Konten: Alle Mails",
-        "description": "Zeigt in der Sektion „All accounts“ einen Eintrag mit allen Mails über alle Konten, über alle Ordner außer Junk, Gesendet, Archiv, Papierkorb und Entwürfe."
+        "description": "Zeigt in der Sektion „Alle Konten“ einen Eintrag mit allen Mails über alle Konten, über alle Ordner außer Junk, Gesendet, Archiv, Papierkorb und Entwürfe."
       },
       "sections": {
         "text": "Text & Animation",
@@ -10778,7 +10778,7 @@
       "action_device_wipe_cancel": "Gerätelöschung abgebrochen",
       "action_device_forget": "Gerät vergessen",
       "export_failed": "Das Protokoll konnte nicht exportiert werden",
-      "search_placeholder": "Ereignisse, IP-Adressen oder Korrelations-IDs suchen",
+      "search_placeholder": "Ereignis, IP oder Korrelations-ID suchen",
       "search_label": "Protokoll durchsuchen",
       "filter_admin_placeholder": "Admin-Name oder Anmeldemethode",
       "filter_admin": "Nach Admin filtern",
