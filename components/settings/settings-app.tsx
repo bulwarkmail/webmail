@@ -399,6 +399,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   const multiAccount = useAccountStore((s) => s.accounts.length > 0);
   const messagePopouts = usePopoutsAvailable('message');
   const calendarShown = (client?.supportsCalendars?.() ?? false) && isFeatureEnabled('calendarEnabled');
+  const requireTlsOffered = client?.supportsSubmissionExtension?.('REQUIRETLS') ?? false;
   const { tabSearchHaystacks, tabSubResults } = useMemo(() => {
     const haystacks: Partial<Record<Tab, string>> = {};
     const subs: Partial<Record<Tab, SubResult[]>> = {};
@@ -418,6 +419,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       if (entry.when === 'browser') return !desktop;
       if (entry.when === 'messagePopouts') return messagePopouts && !desktop;
       if (entry.when === 'calendar') return calendarShown;
+      if (entry.when === 'requireTls') return requireTlsOffered;
       return true;
     };
     for (const tabId of Object.keys(tabSearchEntries) as Tab[]) {
@@ -486,7 +488,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       ];
     }
     return { tabSearchHaystacks: haystacks, tabSubResults: subs };
-  }, [messages, installedPlugins, installedThemes, sidebarAppsList, archiveActionEnabled, appName, touchScreen, mountainViewLayout, multiAccount, messagePopouts, calendarShown, locale]);
+  }, [messages, installedPlugins, installedThemes, sidebarAppsList, archiveActionEnabled, appName, touchScreen, mountainViewLayout, multiAccount, messagePopouts, calendarShown, requireTlsOffered, locale]);
 
   // Sidebar resize state
   const sidebarPane = usePaneWidth('settings-sidebar-width', { initial: 256, min: 180, max: 400 });

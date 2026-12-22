@@ -2337,6 +2337,10 @@
         "label": "Küsi vaikimisi kohaletoimetamise teadet",
         "description": "Lülitab kohaletoimetamise teate sisse iga kirja jaoks, mille kirjutad, kui su meiliserver seda pakub."
       },
+      "require_tls": {
+        "label": "Nõua vaikimisi turvalist kohaletoimetamist",
+        "description": "Lülitab valiku „Toimeta kohale ainult turvalise ühenduse kaudu“ sisse iga kirja jaoks, mille kirjutad. Kiri tuleb tagasi, kui server ei saa TLS-i kasutada."
+      },
       "read_receipt_response": {
         "label": "Vastamine lugemiskinnituse päringutele",
         "description": "Mida teha, kui saabuv kiri küsib lugemiskinnitust.",
@@ -4323,12 +4327,12 @@
   "context_menu": {
     "reply": "Vasta",
     "reply_all": "Vasta kõigile",
+    "reply_with_attachments": "Vasta koos manustega",
+    "reply_all_with_attachments": "Vasta kõigile koos manustega",
     "forward": "Edasta",
     "mark_read": "Märgi loetuks",
     "mark_unread": "Märgi lugemata",
     "star": "Tähista",
-    "reply_with_attachments": "Vasta koos manustega",
-    "reply_all_with_attachments": "Vasta kõigile koos manustega",
     "unstar": "Eemalda tähistus",
     "pin": "Kinnita",
     "unpin": "Eemalda kinnitus",

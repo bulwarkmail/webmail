@@ -2336,6 +2336,10 @@
         "label": "默认请求投递通知",
         "description": "为你撰写的每封邮件开启投递通知（需邮件服务器支持）。"
       },
+      "require_tls": {
+        "label": "默认要求安全投递",
+        "description": "为你撰写的每封邮件开启“仅通过安全连接投递”。如果服务器无法使用 TLS，邮件会被退回。"
+      },
       "read_receipt_response": {
         "label": "响应已读回执请求",
         "description": "当收到的邮件请求已读回执时的处理方式。",
@@ -4325,12 +4329,12 @@
   "context_menu": {
     "reply": "回复",
     "reply_all": "全部回复",
+    "reply_with_attachments": "回复并附上附件",
+    "reply_all_with_attachments": "全部回复并附上附件",
     "forward": "转发",
     "mark_read": "标记为已读",
     "mark_unread": "标记为未读",
     "star": "加星标",
-    "reply_with_attachments": "回复并附上附件",
-    "reply_all_with_attachments": "全部回复并附上附件",
     "unstar": "取消星标",
     "pin": "固定",
     "unpin": "取消固定",

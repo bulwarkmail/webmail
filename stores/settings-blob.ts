@@ -171,6 +171,7 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       signatureDetails: state.signatureDetails,
       requestReadReceiptDefault: state.requestReadReceiptDefault,
       requestDsnDefault: state.requestDsnDefault,
+      requireTlsDefault: state.requireTlsDefault,
       archiveAfterReply: state.archiveAfterReply,
       readReceiptResponse: state.readReceiptResponse,
       sessionTimeout: state.sessionTimeout,

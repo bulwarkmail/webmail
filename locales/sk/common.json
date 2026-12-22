@@ -2341,6 +2341,10 @@
         "label": "Predvolene žiadať oznámenie o doručení",
         "description": "Zapne oznámenie o doručení pri každej správe, ktorú napíšete, ak ho váš poštový server ponúka."
       },
+      "require_tls": {
+        "label": "Predvolene vyžadovať zabezpečené doručenie",
+        "description": "Zapne „Doručiť len cez zabezpečené spojenie“ pri každej správe, ktorú napíšete. Správa sa vráti, ak server nemôže použiť TLS."
+      },
       "read_receipt_response": {
         "label": "Reagovať na žiadosti o potvrdenie o prečítaní",
         "description": "Čo robiť, keď prichádzajúca správa žiada o potvrdenie o prečítaní.",
@@ -4325,12 +4329,12 @@
   "context_menu": {
     "reply": "Odpovedať",
     "reply_all": "Odpovedať všetkým",
+    "reply_with_attachments": "Odpovedať s prílohami",
+    "reply_all_with_attachments": "Odpovedať všetkým s prílohami",
     "forward": "Preposlať",
     "mark_read": "Označiť ako prečítané",
     "mark_unread": "Označiť ako neprečítané",
     "star": "Hviezdička",
-    "reply_with_attachments": "Odpovedať s prílohami",
-    "reply_all_with_attachments": "Odpovedať všetkým s prílohami",
     "unstar": "Odstrániť hviezdičku",
     "pin": "Pripnúť",
     "unpin": "Odopnúť",

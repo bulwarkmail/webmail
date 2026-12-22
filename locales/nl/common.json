@@ -2337,6 +2337,10 @@
         "label": "Standaard om bezorgmelding vragen",
         "description": "Zet de bezorgmelding aan voor elk bericht dat je schrijft, als je mailserver die aanbiedt."
       },
+      "require_tls": {
+        "label": "Standaard beveiligde bezorging vereisen",
+        "description": "Zet ‘Alleen via een beveiligde verbinding bezorgen’ aan voor elk bericht dat je schrijft. Het bericht komt terug als een server geen TLS kan gebruiken."
+      },
       "read_receipt_response": {
         "label": "Reageren op verzoeken om leesbevestiging",
         "description": "Wat te doen wanneer een inkomend bericht om een leesbevestiging vraagt.",
@@ -4326,12 +4330,12 @@
   "context_menu": {
     "reply": "Beantwoorden",
     "reply_all": "Allen beantwoorden",
+    "reply_with_attachments": "Beantwoorden met bijlagen",
+    "reply_all_with_attachments": "Allen beantwoorden met bijlagen",
     "forward": "Doorsturen",
     "mark_read": "Markeren als gelezen",
     "mark_unread": "Markeren als ongelezen",
     "star": "Ster toevoegen",
-    "reply_with_attachments": "Beantwoorden met bijlagen",
-    "reply_all_with_attachments": "Allen beantwoorden met bijlagen",
     "unstar": "Ster verwijderen",
     "pin": "Vastmaken",
     "unpin": "Losmaken",

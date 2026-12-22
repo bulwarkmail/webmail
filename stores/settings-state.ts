@@ -307,6 +307,7 @@ export interface SettingsState extends AccessibilitySettings {
   signatureDetails: SignatureDetails; // Titles around the name, job title, department, phone, mobile for the organisation signature (lib/org-signature.ts)
   requestReadReceiptDefault: boolean; // Pre-check "request read receipt" in the composer
   requestDsnDefault: boolean; // Pre-check "delivery notification" in the composer where the server takes DSN (#1883)
+  requireTlsDefault: boolean; // Deliver every message over TLS only (REQUIRETLS), where the server takes it (#2265)
   archiveAfterReply: boolean; // Archive an Inbox message once a reply to it or a forward of it is sent
   readReceiptResponse: ReadReceiptResponse; // How to respond to incoming read-receipt requests
 
@@ -754,6 +755,7 @@ export const DEFAULT_SETTINGS = {
   signatureDetails: EMPTY_SIGNATURE_DETAILS,
   requestReadReceiptDefault: false,
   requestDsnDefault: false,
+  requireTlsDefault: false,
   archiveAfterReply: false,
   readReceiptResponse: 'ask' as ReadReceiptResponse,
 

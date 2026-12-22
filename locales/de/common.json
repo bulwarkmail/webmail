@@ -2338,6 +2338,10 @@
         "label": "Zustellbenachrichtigung standardmäßig anfordern",
         "description": "Schaltet die Zustellbenachrichtigung für jede Nachricht ein, die Sie schreiben, sofern Ihr Mailserver sie anbietet."
       },
+      "require_tls": {
+        "label": "Sichere Zustellung standardmäßig verlangen",
+        "description": "Schaltet „Nur über eine sichere Verbindung zustellen“ für jede Nachricht ein, die Sie schreiben. Die Nachricht kommt zurück, wenn ein Server kein TLS nutzen kann."
+      },
       "read_receipt_response": {
         "label": "Auf Lesebestätigungs-Anfragen reagieren",
         "description": "Verhalten, wenn eine eingehende Nachricht um eine Lesebestätigung bittet.",
@@ -4327,12 +4331,12 @@
   "context_menu": {
     "reply": "Antworten",
     "reply_all": "Allen antworten",
+    "reply_with_attachments": "Mit Anhängen antworten",
+    "reply_all_with_attachments": "Allen mit Anhängen antworten",
     "forward": "Weiterleiten",
     "mark_read": "Als gelesen markieren",
     "mark_unread": "Als ungelesen markieren",
     "star": "Stern hinzufügen",
-    "reply_with_attachments": "Mit Anhängen antworten",
-    "reply_all_with_attachments": "Allen mit Anhängen antworten",
     "unstar": "Stern entfernen",
     "pin": "Anheften",
     "unpin": "Lösen",

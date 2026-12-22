@@ -2342,6 +2342,10 @@
         "label": "Mặc định yêu cầu thông báo phát thư",
         "description": "Bật thông báo phát thư cho mọi thư bạn viết, nếu máy chủ thư của bạn hỗ trợ."
       },
+      "require_tls": {
+        "label": "Mặc định yêu cầu gửi an toàn",
+        "description": "Bật “Chỉ gửi qua kết nối an toàn” cho mọi thư bạn viết. Thư sẽ bị trả lại nếu máy chủ không dùng được TLS."
+      },
       "read_receipt_response": {
         "label": "Phản hồi yêu cầu xác nhận đã đọc",
         "description": "Cách xử lý khi thư đến yêu cầu xác nhận đã đọc.",
@@ -4328,12 +4332,12 @@
   "context_menu": {
     "reply": "Trả lời",
     "reply_all": "Trả lời tất cả",
+    "reply_with_attachments": "Trả lời kèm tệp đính kèm",
+    "reply_all_with_attachments": "Trả lời tất cả kèm tệp đính kèm",
     "forward": "Chuyển tiếp",
     "mark_read": "Đánh dấu là đã đọc",
     "mark_unread": "Đánh dấu là chưa đọc",
     "star": "Gắn dấu sao",
-    "reply_with_attachments": "Trả lời kèm tệp đính kèm",
-    "reply_all_with_attachments": "Trả lời tất cả kèm tệp đính kèm",
     "unstar": "Bỏ dấu sao",
     "pin": "Ghim",
     "unpin": "Bỏ ghim",

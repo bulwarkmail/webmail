@@ -57,7 +57,9 @@ export type SettingsSearchCondition =
   /** Messages can open in a window of their own (an installed app), outside the desktop app, which has its own switch. */
   | 'messagePopouts'
   /** The account has a calendar and the admin has not turned the calendar off. */
-  | 'calendar';
+  | 'calendar'
+  /** The mail server takes REQUIRETLS (delivery over secure connections only). */
+  | 'requireTls';
 
 export interface SettingsSearchEntry {
   /**
@@ -320,6 +322,7 @@ export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
     { label: 'settings.email_behavior.empty_subject_warning.label' },
     { label: 'settings.email_behavior.placeholder_warning.label' },
     { label: 'settings.email_behavior.archive_after_reply.label' },
+    { label: 'settings.email_behavior.require_tls.label', advanced: true, when: 'requireTls' },
     { label: 'settings.templates.title' },
     { label: 'settings.templates.export_import', advanced: true },
   ],

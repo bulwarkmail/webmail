@@ -2339,6 +2339,10 @@
         "label": "Richiedi notifiche di consegna per impostazione predefinita",
         "description": "Attiva la notifica di consegna per ogni messaggio che scrivi, se il tuo server di posta la offre."
       },
+      "require_tls": {
+        "label": "Richiedi la consegna sicura per impostazione predefinita",
+        "description": "Attiva «Consegna solo tramite una connessione sicura» per ogni messaggio che scrivi. Il messaggio viene respinto se un server non può usare TLS."
+      },
       "read_receipt_response": {
         "label": "Rispondi alle richieste di conferma di lettura",
         "description": "Cosa fare quando un messaggio in arrivo richiede una conferma di lettura.",
@@ -4328,12 +4332,12 @@
   "context_menu": {
     "reply": "Rispondi",
     "reply_all": "Rispondi a tutti",
+    "reply_with_attachments": "Rispondi con gli allegati",
+    "reply_all_with_attachments": "Rispondi a tutti con gli allegati",
     "forward": "Inoltra",
     "mark_read": "Segna come letto",
     "mark_unread": "Segna come non letto",
     "star": "Aggiungi stella",
-    "reply_with_attachments": "Rispondi con gli allegati",
-    "reply_all_with_attachments": "Rispondi a tutti con gli allegati",
     "unstar": "Rimuovi stella",
     "pin": "Fissa",
     "unpin": "Non fissare più",

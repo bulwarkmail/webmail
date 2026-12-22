@@ -2337,6 +2337,10 @@
         "label": "Be om leveringsvarsel som standard",
         "description": "Slår på leveringsvarsel for hver melding du skriver, der e-postserveren din tilbyr det."
       },
+      "require_tls": {
+        "label": "Krev sikker levering som standard",
+        "description": "Slår på «Lever bare over en sikker tilkobling» for hver melding du skriver. Meldingen sendes i retur hvis en server ikke kan bruke TLS."
+      },
       "read_receipt_response": {
         "label": "Svar på forespørsler om lesebekreftelse",
         "description": "Velg hva som skal skje når en innkommende melding ber om lesebekreftelse.",
@@ -4323,12 +4327,12 @@
   "context_menu": {
     "reply": "Svar",
     "reply_all": "Svar alle",
+    "reply_with_attachments": "Svar med vedlegg",
+    "reply_all_with_attachments": "Svar alle med vedlegg",
     "forward": "Videresend",
     "mark_read": "Merk som lest",
     "mark_unread": "Merk som ulest",
     "star": "Stjernemerk",
-    "reply_with_attachments": "Svar med vedlegg",
-    "reply_all_with_attachments": "Svar alle med vedlegg",
     "unstar": "Fjern stjerne",
     "pin": "Fest",
     "unpin": "Løsne",

@@ -2343,6 +2343,10 @@
         "label": "Solicitar notificaciones de entrega de forma predeterminada",
         "description": "Activa la notificación de entrega en cada mensaje que escribas, si tu servidor de correo la ofrece."
       },
+      "require_tls": {
+        "label": "Exigir entrega segura de forma predeterminada",
+        "description": "Activa «Entregar solo por una conexión segura» en cada mensaje que escribas. El mensaje se devuelve si un servidor no puede usar TLS."
+      },
       "read_receipt_response": {
         "label": "Responder a las solicitudes de confirmación de lectura",
         "description": "Qué hacer cuando un mensaje entrante solicita una confirmación de lectura.",
@@ -4332,12 +4336,12 @@
   "context_menu": {
     "reply": "Responder",
     "reply_all": "Responder a Todos",
+    "reply_with_attachments": "Responder con archivos adjuntos",
+    "reply_all_with_attachments": "Responder a todos con archivos adjuntos",
     "forward": "Reenviar",
     "mark_read": "Marcar como Leído",
     "mark_unread": "Marcar como No Leído",
     "star": "Destacar",
-    "reply_with_attachments": "Responder con archivos adjuntos",
-    "reply_all_with_attachments": "Responder a todos con archivos adjuntos",
     "unstar": "Quitar Destacado",
     "pin": "Anclar",
     "unpin": "Desanclar",

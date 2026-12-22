@@ -2340,6 +2340,10 @@
         "label": "Solicitați notificări de livrare în mod implicit",
         "description": "Activează notificarea de livrare pentru fiecare mesaj pe care îl scrieți, dacă serverul dvs. de e-mail o oferă."
       },
+      "require_tls": {
+        "label": "Solicitați livrare sigură în mod implicit",
+        "description": "Activează „Livrează doar printr-o conexiune sigură” pentru fiecare mesaj pe care îl scrieți. Mesajul este returnat dacă un server nu poate folosi TLS."
+      },
       "read_receipt_response": {
         "label": "Răspundeți la solicitările de confirmare de citire",
         "description": "Ce trebuie făcut atunci când un mesaj primit solicită o confirmare de citire.",
@@ -4326,12 +4330,12 @@
   "context_menu": {
     "reply": "Răspunde",
     "reply_all": "Răspunde tuturor",
+    "reply_with_attachments": "Răspunde cu anexe",
+    "reply_all_with_attachments": "Răspunde tuturor cu anexe",
     "forward": "Redirecționează",
     "mark_read": "Marcați ca citit",
     "mark_unread": "Marcați ca necitit",
     "star": "Stea",
-    "reply_with_attachments": "Răspunde cu anexe",
-    "reply_all_with_attachments": "Răspunde tuturor cu anexe",
     "unstar": "Anulează marcarea cu stea",
     "pin": "Fixează",
     "unpin": "Anulează fixarea",

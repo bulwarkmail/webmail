@@ -2336,6 +2336,10 @@
         "label": "Pēc noklusējuma pieprasīt piegādes paziņojumus",
         "description": "Ieslēdz piegādes paziņojumu katrai jūsu rakstītajai vēstulei, ja jūsu pasta serveris to piedāvā."
       },
+      "require_tls": {
+        "label": "Pēc noklusējuma pieprasīt drošu piegādi",
+        "description": "Ieslēdz “Piegādāt tikai pa drošu savienojumu” katrai jūsu rakstītajai vēstulei. Vēstule tiek atgriezta, ja serveris nevar izmantot TLS."
+      },
       "read_receipt_response": {
         "label": "Atbildēt uz lasīšanas apstiprinājuma pieprasījumiem",
         "description": "Ko darīt, kad ienākošs ziņojums pieprasa lasīšanas apstiprinājumu.",
@@ -4325,12 +4329,12 @@
   "context_menu": {
     "reply": "Atbildēt",
     "reply_all": "Atbildēt visiem",
+    "reply_with_attachments": "Atbildēt ar pielikumiem",
+    "reply_all_with_attachments": "Atbildēt visiem ar pielikumiem",
     "forward": "Pārsūtīt",
     "mark_read": "Atzīmēt kā izlasītu",
     "mark_unread": "Atzīmēt kā nelasītu",
     "star": "Pievienot zvaigznīti",
-    "reply_with_attachments": "Atbildēt ar pielikumiem",
-    "reply_all_with_attachments": "Atbildēt visiem ar pielikumiem",
     "unstar": "Noņemt zvaigznīti",
     "pin": "Piespraust",
     "unpin": "Atspraust",

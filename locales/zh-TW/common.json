@@ -2339,6 +2339,10 @@
         "label": "預設請求投遞通知",
         "description": "為你撰寫的每封郵件開啟投遞通知（需郵件伺服器支援）。"
       },
+      "require_tls": {
+        "label": "預設要求安全投遞",
+        "description": "為你撰寫的每封郵件開啟「僅透過安全連線投遞」。如果伺服器無法使用 TLS，郵件會被退回。"
+      },
       "read_receipt_response": {
         "label": "回應已讀回執請求",
         "description": "當收到的郵件請求已讀回執時的處理方式。",
@@ -4325,12 +4329,12 @@
   "context_menu": {
     "reply": "回覆",
     "reply_all": "全部回覆",
+    "reply_with_attachments": "回覆並附上附件",
+    "reply_all_with_attachments": "全部回覆並附上附件",
     "forward": "轉寄",
     "mark_read": "標示為已讀",
     "mark_unread": "標示為未讀",
     "star": "加上星號",
-    "reply_with_attachments": "回覆並附上附件",
-    "reply_all_with_attachments": "全部回覆並附上附件",
     "unstar": "移除星號",
     "pin": "固定",
     "unpin": "取消固定",

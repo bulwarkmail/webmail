@@ -2345,6 +2345,10 @@
         "label": "Begär leveransavisering som standard",
         "description": "Slår på leveransavisering för varje meddelande du skriver, om din e-postserver erbjuder det."
       },
+      "require_tls": {
+        "label": "Kräv säker leverans som standard",
+        "description": "Slår på ”Leverera endast över en säker anslutning” för varje meddelande du skriver. Meddelandet studsar om en server inte kan använda TLS."
+      },
       "read_receipt_response": {
         "label": "Svara på läskvittoförfrågningar",
         "description": "Vad som ska hända när ett inkommande meddelande begär ett läskvitto.",
@@ -4331,12 +4335,12 @@
   "context_menu": {
     "reply": "Svara",
     "reply_all": "Svara alla",
+    "reply_with_attachments": "Svara med bilagor",
+    "reply_all_with_attachments": "Svara alla med bilagor",
     "forward": "Vidarebefordra",
     "mark_read": "Markera som läst",
     "mark_unread": "Markera som oläst",
     "star": "Stjärnmärk",
-    "reply_with_attachments": "Svara med bilagor",
-    "reply_all_with_attachments": "Svara alla med bilagor",
     "unstar": "Ta bort stjärnmärkning",
     "pin": "Fäst",
     "unpin": "Lossa",

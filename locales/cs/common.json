@@ -2337,6 +2337,10 @@
         "label": "Standardně vyžadovat oznámení o doručení",
         "description": "Zapne oznámení o doručení u každé zprávy, kterou napíšete, pokud ho váš poštovní server nabízí."
       },
+      "require_tls": {
+        "label": "Standardně vyžadovat zabezpečené doručení",
+        "description": "Zapne „Doručit jen přes zabezpečené spojení“ u každé zprávy, kterou napíšete. Zpráva se vrátí, pokud server nemůže použít TLS."
+      },
       "read_receipt_response": {
         "label": "Reagovat na žádosti o potvrzení o přečtení",
         "description": "Co dělat, když příchozí zpráva žádá o potvrzení o přečtení.",
@@ -4326,12 +4330,12 @@
   "context_menu": {
     "reply": "Odpovědět",
     "reply_all": "Odpovědět všem",
+    "reply_with_attachments": "Odpovědět s přílohami",
+    "reply_all_with_attachments": "Odpovědět všem s přílohami",
     "forward": "Přeposlat",
     "mark_read": "Označit jako přečtené",
     "mark_unread": "Označit jako nepřečtené",
     "star": "Označit hvězdičkou",
-    "reply_with_attachments": "Odpovědět s přílohami",
-    "reply_all_with_attachments": "Odpovědět všem s přílohami",
     "unstar": "Odebrat hvězdičku",
     "pin": "Připnout",
     "unpin": "Odepnout",

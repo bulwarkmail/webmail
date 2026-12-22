@@ -2344,6 +2344,10 @@
         "label": "Privzeto zahtevaj obvestila o dostavi",
         "description": "Za vsako sporočilo, ki ga napišete, vklopi Obvestilo o dostavi, če ga vaš poštni strežnik ponuja."
       },
+      "require_tls": {
+        "label": "Privzeto zahtevaj varno dostavo",
+        "description": "Za vsako sporočilo, ki ga napišete, vklopi »Dostavi samo prek varne povezave«. Sporočilo se vrne, če strežnik ne more uporabiti TLS."
+      },
       "read_receipt_response": {
         "label": "Odziv na zahteve za potrdilo o branju",
         "description": "Kaj storiti, ko dohodno sporočilo zahteva potrdilo o branju.",
@@ -4330,12 +4334,12 @@
   "context_menu": {
     "reply": "Odgovori",
     "reply_all": "Odgovori vsem",
+    "reply_with_attachments": "Odgovori s priponkami",
+    "reply_all_with_attachments": "Odgovori vsem s priponkami",
     "forward": "Posreduj",
     "mark_read": "Označi kot prebrano",
     "mark_unread": "Označi kot neprebrano",
     "star": "Označi z zvezdico",
-    "reply_with_attachments": "Odgovori s priponkami",
-    "reply_all_with_attachments": "Odgovori vsem s priponkami",
     "unstar": "Odstrani zvezdico",
     "pin": "Pripni",
     "unpin": "Odpni",

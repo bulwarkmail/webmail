@@ -2336,6 +2336,10 @@
         "label": "Kézbesítési értesítés kérése alapértelmezés szerint",
         "description": "Bekapcsolja a kézbesítési értesítést minden megírt üzenetnél, ha a levelezőszervere támogatja."
       },
+      "require_tls": {
+        "label": "Biztonságos kézbesítés megkövetelése alapértelmezés szerint",
+        "description": "Bekapcsolja a(z) „Kézbesítés csak biztonságos kapcsolaton át” beállítást minden megírt üzenetnél. Az üzenet visszapattan, ha egy szerver nem tud TLS-t használni."
+      },
       "read_receipt_response": {
         "label": "Válasz az olvasási visszaigazolásokra",
         "description": "Mi történjen, ha egy beérkező üzenet olvasási visszaigazolást kér.",
@@ -4322,12 +4326,12 @@
   "context_menu": {
     "reply": "Válasz",
     "reply_all": "Válasz mindenkinek",
+    "reply_with_attachments": "Válasz mellékletekkel",
+    "reply_all_with_attachments": "Válasz mindenkinek mellékletekkel",
     "forward": "Továbbítás",
     "mark_read": "Olvasottnak jelölés",
     "mark_unread": "Olvasatlannak jelölés",
     "star": "Csillagozás",
-    "reply_with_attachments": "Válasz mellékletekkel",
-    "reply_all_with_attachments": "Válasz mindenkinek mellékletekkel",
     "unstar": "Csillagozás megszüntetése",
     "pin": "Rögzítés",
     "unpin": "Rögzítés feloldása",

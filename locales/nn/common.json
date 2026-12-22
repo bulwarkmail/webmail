@@ -2338,6 +2338,10 @@
         "label": "Be om leveringsvarsel som standard",
         "description": "Slår på leveringsvarsel for kvar melding du skriv, der e-posttenaren din tilbyr det."
       },
+      "require_tls": {
+        "label": "Krev sikker levering som standard",
+        "description": "Slår på «Berre levere over ei sikker tilkopling» for kvar melding du skriv. Meldinga vert avvist dersom ein tenar ikkje kan bruke TLS."
+      },
       "read_receipt_response": {
         "label": "Svar på førespurnader om lesekvittering",
         "description": "Kva som skal skje når ei innkomande melding ber om lesekvittering.",
@@ -4324,12 +4328,12 @@
   "context_menu": {
     "reply": "Svar",
     "reply_all": "Svar alle",
+    "reply_with_attachments": "Svar med vedlegg",
+    "reply_all_with_attachments": "Svar alle med vedlegg",
     "forward": "Vidaresend",
     "mark_read": "Merk som lesen",
     "mark_unread": "Merk som ulesen",
     "star": "Stjernemerk",
-    "reply_with_attachments": "Svar med vedlegg",
-    "reply_all_with_attachments": "Svar alle med vedlegg",
     "unstar": "Fjern stjerne",
     "pin": "Fest",
     "unpin": "Løys",

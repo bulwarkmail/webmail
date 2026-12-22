@@ -2337,6 +2337,10 @@
         "label": "Domyślnie żądaj powiadomień o doręczeniu",
         "description": "Włącza powiadomienie o doręczeniu dla każdej pisanej wiadomości, jeśli Twój serwer poczty to obsługuje."
       },
+      "require_tls": {
+        "label": "Domyślnie wymagaj bezpiecznego doręczenia",
+        "description": "Włącza „Doręczaj tylko przez bezpieczne połączenie” dla każdej pisanej wiadomości. Wiadomość zostanie zwrócona, jeśli serwer nie może użyć TLS."
+      },
       "read_receipt_response": {
         "label": "Odpowiadaj na żądania potwierdzenia przeczytania",
         "description": "Co zrobić, gdy przychodząca wiadomość prosi o potwierdzenie przeczytania.",
@@ -4326,12 +4330,12 @@
   "context_menu": {
     "reply": "Odpowiedz",
     "reply_all": "Odpowiedz wszystkim",
+    "reply_with_attachments": "Odpowiedz z załącznikami",
+    "reply_all_with_attachments": "Odpowiedz wszystkim z załącznikami",
     "forward": "Prześlij dalej",
     "mark_read": "Oznacz jako przeczytane",
     "mark_unread": "Oznacz jako nieprzeczytane",
     "star": "Oznacz gwiazdką",
-    "reply_with_attachments": "Odpowiedz z załącznikami",
-    "reply_all_with_attachments": "Odpowiedz wszystkim z załącznikami",
     "unstar": "Usuń gwiazdkę",
     "pin": "Przypnij",
     "unpin": "Odepnij",

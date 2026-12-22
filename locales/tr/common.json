@@ -2338,6 +2338,10 @@
         "label": "Varsayılan olarak teslim bildirimi iste",
         "description": "Posta sunucunuz destekliyorsa yazdığınız her iletide teslim bildirimini açar."
       },
+      "require_tls": {
+        "label": "Varsayılan olarak güvenli teslim iste",
+        "description": "Yazdığınız her iletide “Yalnızca güvenli bağlantı üzerinden teslim et” seçeneğini açar. Bir sunucu TLS kullanamazsa ileti geri döner."
+      },
       "read_receipt_response": {
         "label": "Okundu bilgisi isteklerine yanıt ver",
         "description": "Gelen bir ileti okundu bilgisi istediğinde ne yapılacağı.",
@@ -4327,12 +4331,12 @@
   "context_menu": {
     "reply": "Yanıtla",
     "reply_all": "Tümünü Yanıtla",
+    "reply_with_attachments": "Eklerle yanıtla",
+    "reply_all_with_attachments": "Tümünü eklerle yanıtla",
     "forward": "İlet",
     "mark_read": "Okundu Olarak İşaretle",
     "mark_unread": "Okunmadı Olarak İşaretle",
     "star": "Yıldız Ekle",
-    "reply_with_attachments": "Eklerle yanıtla",
-    "reply_all_with_attachments": "Tümünü eklerle yanıtla",
     "unstar": "Yıldızı Kaldır",
     "pin": "Sabitle",
     "unpin": "Sabitlemeyi kaldır",

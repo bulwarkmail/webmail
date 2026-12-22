@@ -325,6 +325,7 @@ const ENTRIES: SettingSchemaEntry[] = [
     { type: 'words', max: 50, maxLength: 40, lowercase: true }),
   bool('emptySubjectWarningEnabled', 'composing', `${EB}empty_subject_warning.label`),
   bool('placeholderWarningEnabled', 'composing', `${EB}placeholder_warning.label`),
+  bool('requireTlsDefault', 'composing', `${EB}require_tls.label`),
   bool('requestReadReceiptDefault', 'privacy', `${EB}request_read_receipt.label`),
   bool('requestDsnDefault', 'privacy', `${EB}request_dsn.label`),
   bool('archiveAfterReply', 'composing', `${EB}archive_after_reply.label`, { gate: 'archiveActionEnabled' }),

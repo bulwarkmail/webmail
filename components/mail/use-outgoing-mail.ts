@@ -846,6 +846,8 @@ export function useOutgoingMail({
       // Every step ran, so offline mode may keep the reply in its outbox (#523).
       {
         ...(labelled.labelHeaders ? { labelHeaders: labelled.labelHeaders } : {}),
+        // It has no options of its own: "Require secure delivery by default" holds.
+        ...(settings.requireTlsDefault && client.supportsSubmissionExtension?.('REQUIRETLS') ? { requireTls: true } : {}),
         outbox: true,
         answers: quickAnswer,
       },

@@ -2337,6 +2337,10 @@
         "label": "Anmod om leveringsbesked som standard",
         "description": "Slår leveringsbesked til for hver besked, du skriver, hvis din mailserver tilbyder det."
       },
+      "require_tls": {
+        "label": "Kræv sikker levering som standard",
+        "description": "Slår “Lever kun via en sikker forbindelse” til for hver besked, du skriver. Beskeden sendes retur, hvis en server ikke kan bruge TLS."
+      },
       "read_receipt_response": {
         "label": "Svar på anmodninger om læsekvittering",
         "description": "Hvad der skal ske, når en indgående besked beder om en læsekvittering.",
@@ -4323,12 +4327,12 @@
   "context_menu": {
     "reply": "Svar",
     "reply_all": "Svar alle",
+    "reply_with_attachments": "Svar med vedhæftninger",
+    "reply_all_with_attachments": "Svar alle med vedhæftninger",
     "forward": "Videresend",
     "mark_read": "Markér som læst",
     "mark_unread": "Markér som ulæst",
     "star": "Stjernemarkér",
-    "reply_with_attachments": "Svar med vedhæftninger",
-    "reply_all_with_attachments": "Svar alle med vedhæftninger",
     "unstar": "Fjern stjerne",
     "pin": "Fastgør",
     "unpin": "Frigør",

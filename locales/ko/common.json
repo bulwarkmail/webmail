@@ -2335,6 +2335,10 @@
         "label": "기본적으로 배달 알림 요청",
         "description": "메일 서버가 지원하는 경우 작성하는 모든 메시지에 배달 알림을 켭니다."
       },
+      "require_tls": {
+        "label": "기본적으로 보안 배달 요구",
+        "description": "작성하는 모든 메시지에 '보안 연결로만 배달'을(를) 켭니다. 서버가 TLS를 사용할 수 없으면 메시지가 반송됩니다."
+      },
       "read_receipt_response": {
         "label": "읽음 확인 요청에 응답",
         "description": "수신 메시지가 읽음 확인을 요청할 때의 동작.",
@@ -4324,12 +4328,12 @@
   "context_menu": {
     "reply": "답장",
     "reply_all": "전체 답장",
+    "reply_with_attachments": "첨부파일과 함께 답장",
+    "reply_all_with_attachments": "첨부파일과 함께 전체 답장",
     "forward": "전달",
     "mark_read": "읽은 상태로 표시",
     "mark_unread": "읽지 않은 상태로 표시",
     "star": "별표 달기",
-    "reply_with_attachments": "첨부파일과 함께 답장",
-    "reply_all_with_attachments": "첨부파일과 함께 전체 답장",
     "unstar": "별표 해제",
     "pin": "고정",
     "unpin": "고정 해제",
