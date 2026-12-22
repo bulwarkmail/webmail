@@ -1,6 +1,12 @@
 #!/bin/sh
 # Typecheck the project (incremental, a few seconds warm) and lint only the
 # staged files. The full lint and typecheck run in CI for every push and PR.
-npx tsc --noEmit || exit 1
+# Without a warm cache the typecheck needs more than Node's default heap; the
+# size is the one CI uses. A heap size already in NODE_OPTIONS stays.
+case "${NODE_OPTIONS:-}" in
+  *max-old-space-size*|*max_old_space_size*) typecheck_options=$NODE_OPTIONS ;;
+  *) typecheck_options="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=6144" ;;
+esac
+NODE_OPTIONS=$typecheck_options npx tsc --noEmit || exit 1
 files=$(git diff --cached --name-only --diff-filter=ACM -- '*.ts' '*.tsx' '*.js' '*.mjs')
 [ -z "$files" ] || echo "$files" | xargs npx eslint --no-warn-ignored
