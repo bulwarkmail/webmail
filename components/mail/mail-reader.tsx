@@ -103,6 +103,7 @@ export interface MailReaderProps {
   fullscreenReading: boolean;
   handleArchive: (emailToArchive?: Email | null) => Promise<void>;
   handleCancelScheduledSend: (email: Email) => Promise<void>;
+  handleCompose: (onOpen?: () => void) => Promise<void>;
   handleDelete: (emailToDelete?: Email | null) => Promise<void>;
   handleDeleteConversation: (members: Email[], leave: () => void, reopen?: (() => void) | undefined) => Promise<void>;
   deleteReaderConversationEmail: (email: Email, source: EmailBlobContext) => void;
@@ -181,7 +182,7 @@ export interface MailReaderProps {
 export function renderMailReader({
   activeAccountId, activeEmails, announceRescheduled, archiveActionEnabled, cancelScheduledForEdit, client,
   composerNode, currentMailboxName, cursorOnly, deepLinkPane, discardReplyDraft, discardingDraftIds,
-  dockedReply, emptyPaneBesideList, fullscreenReading, handleArchive, handleCancelScheduledSend, handleDelete,
+  dockedReply, emptyPaneBesideList, fullscreenReading, handleArchive, handleCancelScheduledSend, handleCompose, handleDelete,
   handleDeleteConversation, deleteReaderConversationEmail, handleMoveConversation, handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect,
   handleForward, handleForwardAsAttachment, handleLoadConversationEmail, handleMarkAsSpam,
   handleSpamRow, handleUndoSpamRow,
@@ -308,6 +309,7 @@ export function renderMailReader({
         onOpenInWindow={!isEmbedded && !isMobile && openEmailInWindow && selectedEmail ? () => openEmailInWindow(selectedEmail) : undefined}
         isFullscreen={fullscreenReading}
         onEditDraft={handleEditDraft}
+        onCompose={() => void handleCompose()}
         onEditAsNew={selectedEmail ? () => { void handleEditAsNew(selectedEmail).catch(reportEditAsNewFailure); } : undefined}
         onCancelScheduledForEdit={async () => {
           if (!client || !selectedEmail) return;

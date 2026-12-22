@@ -3,7 +3,8 @@
 import type { ReactNode } from "react";
 import type { useTranslations } from "next-intl";
 import { withBasePath } from "@/lib/browser-navigation";
-import { Hand, Keyboard, Mail, Play, Star } from "@/components/icons";
+import { Button } from "@/components/ui/button";
+import { Hand, Keyboard, Mail, PenSquare, Play, Star } from "@/components/icons";
 
 type Translate = ReturnType<typeof useTranslations>;
 
@@ -68,12 +69,14 @@ export function renderDemoWelcome({ tDemoWelcome, tWelcome, resolvedTheme, start
  * silent void here read as "broken" in a split pane - the empty reading pane
  * should always say what it is and offer a way forward.
  */
-export function renderEmptyReader({ t, emptyPaneContent, emptyPaneFooter }: {
+export function renderEmptyReader({ t, emptyPaneContent, emptyPaneFooter, onCompose }: {
   t: Translate;
   /** In place of "No conversation selected" (a selection's actions). */
   emptyPaneContent?: ReactNode;
   /** Under the text (the first-run tips). */
   emptyPaneFooter?: ReactNode;
+  /** Opens a new message, as the sidebar's Compose does. */
+  onCompose?: () => void;
 }) {
   return (
     <div className="relative flex-1 min-w-0 flex flex-col overflow-y-auto bg-gradient-to-br from-muted/30 to-muted/50">
@@ -86,7 +89,13 @@ export function renderEmptyReader({ t, emptyPaneContent, emptyPaneFooter }: {
         </div>
         <h2 className="text-xl font-semibold text-foreground mb-2">{t('no_conversation_selected')}</h2>
         <p className="text-muted-foreground">{t('no_conversation_description')}</p>
-        {/* No Compose here: the sidebar's or the round button is right there (settings-p3-19). */}
+        {/* A way forward: a new message, the same as the sidebar's Compose. */}
+        {onCompose && (
+          <Button type="button" className="mt-6 gap-2" title={t('compose_hint')} onClick={onCompose}>
+            <PenSquare className="w-4 h-4" />
+            {t('compose')}
+          </Button>
+        )}
         {emptyPaneFooter}
       </div>
       )}

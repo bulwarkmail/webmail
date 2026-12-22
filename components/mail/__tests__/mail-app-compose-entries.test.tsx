@@ -243,6 +243,21 @@ describe.each([
   });
 });
 
+describe("the empty reading pane's Compose", () => {
+  it('opens a new message, as the sidebar does', async () => {
+    useEmailStore.setState({ selectedEmail: null } as never);
+    render(<MailApp />);
+    const props = await viewer();
+    expect(props.email).toBeNull();
+    act(() => { (props.onCompose as () => void)(); });
+    const node = await composer();
+    expect(node.dataset.mode).toBe('compose');
+    expect(seen.composer?.initialData).toBeNull();
+    expect(seen.composer?.initialDraftText).toBe('');
+    expect(node.dataset.docked).toBe('false');
+  });
+});
+
 describe("a list row's Reply, Reply all and Forward", () => {
   it.each([
     ['onReply', 'reply'],

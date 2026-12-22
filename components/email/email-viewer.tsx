@@ -303,6 +303,8 @@ export interface EmailViewerProps {
   emptyPaneContent?: React.ReactNode;
   /** Shown under the empty reading pane's text (the first-run tips, mail-15). */
   emptyPaneFooter?: React.ReactNode;
+  /** Opens a new message from the empty reading pane's Compose button. */
+  onCompose?: () => void;
   /**
    * Fullscreen reading toggle (standard interface only - Pro email tabs are
    * fullscreen by construction). When set, the toolbar shows a maximize /
@@ -393,6 +395,7 @@ export function EmailViewer({
   onRescheduleScheduled,
   emptyPaneContent,
   emptyPaneFooter,
+  onCompose,
   onToggleFullscreen,
   onOpenInWindow,
   noAutomaticActions = false,
@@ -1536,7 +1539,7 @@ export function EmailViewer({
 
   if (!email) {
     if (isDemoMode) return shell(renderDemoWelcome({ tDemoWelcome, tWelcome, resolvedTheme, startTour }));
-    return shell(renderEmptyReader({ t, emptyPaneContent, emptyPaneFooter }));
+    return shell(renderEmptyReader({ t, emptyPaneContent, emptyPaneFooter, onCompose }));
   }
 
   const sender = pluginSender ?? email.from?.[0];
