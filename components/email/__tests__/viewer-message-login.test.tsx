@@ -161,6 +161,26 @@ describe('the unsubscribe mail of the open message', () => {
     expect(call[5]).toBe('b');
     expect(call[6]).toBe('a@example.org');
   });
+
+  const LIST_MAIL = { to: [{ email: 'devel@lists.example.org' }], headers: { ...UNSUBSCRIBE, 'Delivered-To': 'fedora@example.org' } };
+
+  it('goes out from the alias the list mail was delivered to (desktop#28)', async () => {
+    useAuthStore.setState({ identities: [
+      { id: 'b', email: 'a@example.org', name: 'A', mayDelete: false },
+      { id: 'alias', email: 'fedora@example.org', name: 'A', mayDelete: true },
+    ] as never });
+    render(<EmailViewer email={makeEmail(LIST_MAIL)} mailboxes={mailboxes} selectedMailbox="a" currentMailboxRole="inbox" />);
+    await unsubscribe();
+    expect(active.sendEmail.mock.calls[0].slice(5, 7)).toEqual(['alias', 'fedora@example.org']);
+  });
+
+  it('goes out from the alias of another login, looked up there', async () => {
+    useEmailStore.setState({ viewingAccountId: 'login-b' } as never);
+    other.getIdentities.mockResolvedValue([{ id: 'c', email: 'b@example.org', name: 'B' }, { id: 'd', email: 'fedora@example.org', name: 'B' }]);
+    render(<EmailViewer email={makeEmail(LIST_MAIL)} mailboxes={mailboxes} selectedMailbox="a" currentMailboxRole="inbox" />);
+    await unsubscribe();
+    expect(other.sendEmail.mock.calls[0].slice(5, 7)).toEqual(['d', 'fedora@example.org']);
+  });
 });
 
 describe('the read receipt of a row of another login', () => {
