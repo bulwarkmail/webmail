@@ -9362,5 +9362,12 @@
     "remove_failed": "No s’ha pogut restablir la icona",
     "toast_saved": "Icona del compte compartit desada",
     "toast_removed": "Icona del compte compartit restablerta a les inicials"
+  },
+  "date_field": {
+    "date": "Data",
+    "time": "Hora",
+    "date_of": "{field}: data",
+    "time_of": "{field}: hora",
+    "invalid": "Introduïu una data com {example}."
   }
 }

@@ -9360,5 +9360,12 @@
     "remove_failed": "아이콘 재설정에 실패했습니다",
     "toast_saved": "공유 계정 아이콘이 저장되었습니다",
     "toast_removed": "공유 계정 아이콘이 이니셜로 재설정되었습니다"
+  },
+  "date_field": {
+    "date": "날짜",
+    "time": "시간",
+    "date_of": "{field}: 날짜",
+    "time_of": "{field}: 시간",
+    "invalid": "{example}처럼 날짜를 입력하세요."
   }
 }

@@ -9,6 +9,7 @@ import * as OTPAuth from 'otpauth';
 import { Shield, Smartphone, Lock, Trash2, Plus, Eye, EyeOff, Copy, Check, Loader2, ChevronDown, Unlock, KeyRound, Password } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { DateField } from '@/components/ui/date-field';
 import { SettingsSection, SettingItem, ToggleSwitch, AdvancedOnly } from './settings-section';
 import { useAccountSecurityStore, type AppPasswordInfo, type ApiKeyInfo, type AppCredentialInput } from '@/stores/account-security-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -519,7 +520,7 @@ function CredentialSection({ icon: Icon, i18nNamespace, entries, onCreate, onRem
           {showMoreOptions && (<>
           <div>
             <label htmlFor={labelFor("expires_label")} className="text-xs text-muted-foreground mb-1 block">{t('app_passwords.expires_label')}</label>
-            <Input id={labelFor("expires_label")} type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
+            <DateField id={labelFor("expires_label")} value={expiresAt} onChange={setExpiresAt} />
           </div>
           <div>
             <label htmlFor={labelFor("allowed_ips_label")} className="text-xs text-muted-foreground mb-1 block">{t('app_passwords.allowed_ips_label')}</label>

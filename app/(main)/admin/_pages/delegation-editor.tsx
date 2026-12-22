@@ -13,6 +13,7 @@ import { apiFetch } from '@/lib/browser-navigation';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { inputClass } from '@/components/admin/config-items';
+import { DateTimeField } from '@/components/ui/date-time-field';
 import { builtinRoles, delegatedRoleNames, type AccessPolicy, type Permission } from '@/lib/admin/permissions';
 
 interface Access {
@@ -140,7 +141,7 @@ export function DelegationEditor({ automatic }: { automatic: boolean }) {
             <label>Sign-in server<select className={inputClass} name="issuer">{access.servers.map(server => <option key={server}>{server}</option>)}</select></label>
             <label>Assign to<select name="kind" className={inputClass}><option value="account">Mail account</option><option value="idp">Identity provider group</option></select></label>
             <label>Account or group<input className={inputClass} name="principal" required maxLength={256} /></label>
-            <label>Expires (local time, optional)<input className={inputClass} type="datetime-local" name="expires" value={expiry} onChange={e => setExpiry(e.target.value)} /></label>
+            <div>Expires (local time, optional)<DateTimeField aria-label="Expires (local time, optional)" name="expires" value={expiry} onChange={setExpiry} /></div>
             <AccessHours expiry={expiry} value={hours} change={setHours} />
             <label>Role<select className={inputClass} value={role.id} onChange={event => setRoleId(event.target.value)}>{roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
             <div className="self-end"><Button type="submit" size="sm" disabled={!access.inventory && role.permissions.some(p => p.startsWith('sessions.'))}>Assign role</Button></div>

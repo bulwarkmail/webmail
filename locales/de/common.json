@@ -9363,5 +9363,12 @@
     "remove_failed": "Symbol konnte nicht zurückgesetzt werden",
     "toast_saved": "Symbol für freigegebenes Konto gespeichert",
     "toast_removed": "Symbol für freigegebenes Konto auf Initialen zurückgesetzt"
+  },
+  "date_field": {
+    "date": "Datum",
+    "time": "Uhrzeit",
+    "date_of": "{field}: Datum",
+    "time_of": "{field}: Uhrzeit",
+    "invalid": "Geben Sie ein Datum wie {example} ein."
   }
 }

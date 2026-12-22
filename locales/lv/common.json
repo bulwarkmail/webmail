@@ -9361,5 +9361,12 @@
     "remove_failed": "Neizdevās atiestatīt ikonu",
     "toast_saved": "Koplietotā konta ikona saglabāta",
     "toast_removed": "Koplietotā konta ikona atiestatīta uz iniciāļiem"
+  },
+  "date_field": {
+    "date": "Datums",
+    "time": "Laiks",
+    "date_of": "{field}: datums",
+    "time_of": "{field}: laiks",
+    "invalid": "Ievadiet datumu, piemēram, {example}."
   }
 }

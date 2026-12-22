@@ -9364,5 +9364,12 @@
     "remove_failed": "Impossibile ripristinare l’icona",
     "toast_saved": "Icona dell’account condiviso salvata",
     "toast_removed": "Icona dell’account condiviso ripristinata alle iniziali"
+  },
+  "date_field": {
+    "date": "Data",
+    "time": "Ora",
+    "date_of": "{field}: data",
+    "time_of": "{field}: ora",
+    "invalid": "Inserisci una data come {example}."
   }
 }

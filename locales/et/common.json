@@ -9359,5 +9359,12 @@
     "remove_failed": "Ikooni lähtestamine ebaõnnestus",
     "toast_saved": "Jagatud konto ikoon salvestatud",
     "toast_removed": "Jagatud konto ikoon lähtestati initsiaalidele"
+  },
+  "date_field": {
+    "date": "Kuupäev",
+    "time": "Kellaaeg",
+    "date_of": "{field}: kuupäev",
+    "time_of": "{field}: kellaaeg",
+    "invalid": "Sisestage kuupäev kujul {example}."
   }
 }

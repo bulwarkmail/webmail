@@ -9364,5 +9364,12 @@
     "remove_failed": "Failed to reset icon",
     "toast_saved": "Shared account icon saved",
     "toast_removed": "Shared account icon reset to initials"
+  },
+  "date_field": {
+    "date": "Date",
+    "time": "Time",
+    "date_of": "{field}: date",
+    "time_of": "{field}: time",
+    "invalid": "Enter a date like {example}."
   }
 }

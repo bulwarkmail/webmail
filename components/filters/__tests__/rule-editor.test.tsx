@@ -179,10 +179,10 @@ describe('RuleEditor', () => {
 
   it('keeps the rarely changed options under More options, open when the rule uses one', () => {
     const { unmount } = render(<RuleEditor rule={existing()} mailboxes={[]} onSave={() => {}} onClose={() => {}} />);
-    expect(screen.queryByLabelText('Skip this rule')).toBeNull();
+    expect(screen.getByLabelText('Skip this rule')).not.toBeVisible();
     unmount();
     render(<RuleEditor rule={existing({ enabled: false })} mailboxes={[]} onSave={() => {}} onClose={() => {}} />);
-    expect(screen.getByLabelText('Skip this rule')).toBeTruthy();
+    expect(screen.getByLabelText('Skip this rule')).toBeVisible();
   });
 
   it('stops later rules when "Continue to apply other rules" is unticked, and can skip the rule', () => {

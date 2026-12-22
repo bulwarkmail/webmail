@@ -9361,5 +9361,12 @@
     "remove_failed": "איפוס הסמל נכשל",
     "toast_saved": "סמל החשבון המשותף נשמר",
     "toast_removed": "סמל החשבון המשותף אופס לראשי תיבות"
+  },
+  "date_field": {
+    "date": "תאריך",
+    "time": "שעה",
+    "date_of": "{field}: תאריך",
+    "time_of": "{field}: שעה",
+    "invalid": "הזינו תאריך כמו {example}."
   }
 }

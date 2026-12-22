@@ -9362,5 +9362,12 @@
     "remove_failed": "Ikonu se nepodařilo obnovit",
     "toast_saved": "Ikona sdíleného účtu uložena",
     "toast_removed": "Ikona sdíleného účtu obnovena na iniciály"
+  },
+  "date_field": {
+    "date": "Datum",
+    "time": "Čas",
+    "date_of": "{field}: datum",
+    "time_of": "{field}: čas",
+    "invalid": "Zadejte datum ve tvaru {example}."
   }
 }

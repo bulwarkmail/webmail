@@ -9367,5 +9367,12 @@
     "remove_failed": "Det gick inte att återställa ikonen",
     "toast_saved": "Ikon för delat konto sparad",
     "toast_removed": "Ikon för delat konto återställd till initialer"
+  },
+  "date_field": {
+    "date": "Datum",
+    "time": "Tid",
+    "date_of": "{field}: datum",
+    "time_of": "{field}: tid",
+    "invalid": "Ange ett datum som {example}."
   }
 }

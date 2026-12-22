@@ -13,6 +13,7 @@ import {
 import { announcementParts } from '@/lib/org-announcement';
 import { routing } from '@/i18n/routing';
 import { cn } from '@/lib/cn';
+import { DateTimeField } from '@/components/ui/date-time-field';
 import { generateUUID } from '@/lib/uuid';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
@@ -256,26 +257,22 @@ export function AnnouncementSection({ draft }: { draft: OrgPolicyDraft }) {
                 <p className="mt-1 text-xs text-muted-foreground">{SEVERITY[announcement.severity]?.hint}</p>
               </div>
               <div>
-                <label htmlFor={`${id}-start`} className={labelClass}>Show from</label>
-                <input
+                <span className={labelClass}>Show from</span>
+                <DateTimeField
                   id={`${id}-start`}
-                  type="datetime-local"
-                  data-testid="org-announcement-start"
-                  className={inputClass}
+                  aria-label="Show from"
                   value={toLocalInput(startsAt)}
-                  onChange={(e) => set({ startsAt: fromLocalInput(e.target.value) })}
+                  onChange={(value) => set({ startsAt: fromLocalInput(value) })}
                 />
                 <p className="mt-1 text-xs text-muted-foreground">Empty: right away.</p>
               </div>
               <div>
-                <label htmlFor={`${id}-end`} className={labelClass}>Show until</label>
-                <input
+                <span className={labelClass}>Show until</span>
+                <DateTimeField
                   id={`${id}-end`}
-                  type="datetime-local"
-                  data-testid="org-announcement-end"
-                  className={inputClass}
+                  aria-label="Show until"
                   value={toLocalInput(endsAt)}
-                  onChange={(e) => set({ endsAt: fromLocalInput(e.target.value) })}
+                  onChange={(value) => set({ endsAt: fromLocalInput(value) })}
                 />
                 <p className="mt-1 text-xs text-muted-foreground">Empty: until you remove it.</p>
               </div>

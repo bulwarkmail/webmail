@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { type AccessWindow, evaluateWindow, validWindow, weekdays } from '@/lib/admin/access-window';
 import { inputClass } from '@/components/admin/config-items';
+import { DateTimeField } from '@/components/ui/date-time-field';
 
 function minutes(value: string) {
   const [hours, mins] = value.split(':').map(Number);
@@ -54,8 +55,8 @@ export function AccessHours({ value, change, expiry }: {
           change({...value,end:e.target.checked ? 1440 : previousEnd ?? Math.min(value.start + 60, 1439)});
         }} />End at midnight (24:00 UTC)</label>
       {!valid && <p role="alert">Select at least one day and two different times.</p>}
-      <label className="block">Simulate sign-in time (UTC)<input type="datetime-local" className={inputClass}
-        value={when} onChange={e=>setWhen(e.target.value)} /></label>
+      <div className="block">Simulate sign-in time (UTC)<DateTimeField aria-label="Simulate sign-in time (UTC)"
+        value={when} onChange={setWhen} /></div>
       <p role="status">{assessment && (expiry && Date.parse(when + 'Z') >= Date.parse(expiry) ? 'The assignment would already have expired.' :
         !assessment.allowed ? 'Outside hours. This assignment would be denied.' :
         assessment.outside ? 'Outside hours. Report only would allow this assignment. Repeated audit entries are limited.' :

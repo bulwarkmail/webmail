@@ -9359,5 +9359,12 @@
     "remove_failed": "Kunne ikke tilbakestille ikon",
     "toast_saved": "Ikon for delt konto lagret",
     "toast_removed": "Ikon for delt konto tilbakestilt til initialer"
+  },
+  "date_field": {
+    "date": "Dato",
+    "time": "Klokkeslett",
+    "date_of": "{field}: dato",
+    "time_of": "{field}: klokkeslett",
+    "invalid": "Skriv inn en dato som {example}."
   }
 }
