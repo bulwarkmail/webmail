@@ -146,6 +146,19 @@ describe('DateField: dates in the app setting, whatever the browser or OS langua
     height.mockRestore();
   });
 
+  it('opens above a field at the bottom of a form that scrolls, where the calendar would be cut off', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.hasAttribute('data-scroller')) return new DOMRect(0, 0, 200, 500);
+      return this.className.includes('relative') ? new DOMRect(0, 400, 200, 36) : new DOMRect(0, 0, 0, 0);
+    });
+    render(<div data-scroller="" style={{ overflowY: 'auto' }}><Harness initial="2026-11-05" /></div>);
+    fireEvent.click(screen.getByRole('button', { name: 'due_pick' }));
+    expect(screen.getByRole('dialog')).toHaveClass('bottom-full');
+    rect.mockRestore();
+    height.mockRestore();
+  });
+
   it('sends the date in a plain form as yyyy-MM-dd', () => {
     useSettingsStore.setState({ dateLocale: 'en-GB' });
     render(

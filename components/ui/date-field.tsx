@@ -21,10 +21,14 @@ function opensAbove(field: HTMLElement, panel: HTMLElement): boolean {
   const { top, bottom } = field.getBoundingClientRect();
   const needed = panel.offsetHeight + 8;
   let ceiling = 0;
+  let floor = view.innerHeight;
   for (let box = field.parentElement; box; box = box.parentElement) {
-    if (view.getComputedStyle(box).overflowY !== "visible") ceiling = Math.max(ceiling, box.getBoundingClientRect().top);
+    if (view.getComputedStyle(box).overflowY === "visible") continue;
+    const edges = box.getBoundingClientRect();
+    ceiling = Math.max(ceiling, edges.top);
+    floor = Math.min(floor, edges.bottom);
   }
-  return bottom + needed > view.innerHeight && top - needed >= ceiling;
+  return bottom + needed > floor && top - needed >= ceiling;
 }
 
 export function useDateText() {
