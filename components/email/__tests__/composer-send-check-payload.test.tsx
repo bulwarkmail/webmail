@@ -20,7 +20,7 @@ const signaturePlugin = vi.hoisted(() => ({ on: false }));
 // Send plugins: a footer added by onTransformOutgoingEmail, and a crypto
 // plugin taking the send over (onComposeSend).
 // What a send check plugin (onBeforeEmailSend) was handed.
-const sendChecks = vi.hoisted(() => ({ seen: [] as unknown[], size: 1, answers: [] as string[], uploads: [] as unknown[] }));
+const sendChecks = vi.hoisted(() => ({ seen: [] as unknown[], size: 1, answers: [] as string[], uploads: [] as unknown[], reply: undefined as unknown }));
 const sendPlugins = vi.hoisted(() => ({
   footer: false,
   addBcc: '' as string,
@@ -206,7 +206,12 @@ vi.mock('@/lib/plugin-hooks', () => ({
       get size() { return sendChecks.size; },
       intercept: async () => true,
       interceptOutcome: async (email: unknown) => { sendChecks.seen.push(email); return sendChecks.answers.shift() ?? 'allowed'; },
-      interceptOutcomeTogether: async (email: unknown) => { sendChecks.seen.push(email); return sendChecks.answers.shift() ?? 'allowed'; },
+      interceptOutcomeTogether: async (email: { canReplaceSubject?: boolean }) => {
+        sendChecks.seen.push({ ...email });
+        // The bus applies a check's { subject } to the message it was handed.
+        if (email.canReplaceSubject && sendChecks.reply) Object.assign(email, sendChecks.reply);
+        return sendChecks.answers.shift() ?? 'allowed';
+      },
     },
     onBeforeAttachmentUpload: {
       size: 1,
@@ -326,6 +331,42 @@ describe('composer: what a send check plugin gets', () => {
     fireEvent.click(screen.getAllByTestId('composer-send')[0]);
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
     expect((sendChecks.seen[0] as OutgoingEmail).externalRecipients).toEqual(['mallory@evil.test']);
+  });
+});
+
+// A check that asked the user to confirm a subject prefix could only change
+// the draft, after the composer had taken the subject to send (#2107).
+describe('composer: a send check that replaces the subject', () => {
+  beforeEach(() => {
+    sendChecks.seen = [];
+    sendChecks.answers = [];
+    setPolicy([]);
+  });
+  afterEach(() => {
+    sendChecks.reply = undefined;
+    sendPlugins.addBcc = '';
+    vi.clearAllMocks();
+  });
+
+  it('is offered it, and the message goes with the new subject', async () => {
+    sendChecks.reply = { subject: '[EXTERNAL] Re: Invoice' };
+    const onSend = vi.fn();
+    render(<EmailComposer initialData={DRAFT} onSend={onSend} />);
+    fireEvent.click(screen.getAllByTestId('composer-send')[0]);
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+    expect((sendChecks.seen[0] as OutgoingEmail).canReplaceSubject).toBe(true);
+    expect(onSend.mock.calls[0][0].subject).toBe('[EXTERNAL] Re: Invoice');
+  });
+
+  it('is asked again with the new subject when a plugin changes the recipients', async () => {
+    sendPlugins.addBcc = 'archive@outside.test';
+    sendChecks.reply = { subject: '[EXTERNAL] Re: Invoice' };
+    const onSend = vi.fn();
+    render(<EmailComposer initialData={DRAFT} onSend={onSend} />);
+    fireEvent.click(screen.getAllByTestId('composer-send')[0]);
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+    expect(sendChecks.seen).toHaveLength(2);
+    expect((sendChecks.seen[1] as OutgoingEmail).subject).toBe('[EXTERNAL] Re: Invoice');
   });
 });
 

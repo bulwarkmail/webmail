@@ -196,10 +196,15 @@ export class HookBus<T extends (...args: any[]) => any> {
    * @param opts.interceptTimeoutMs For intercepts nobody waits on a user for
    *   (a reminder about to be shown): the per-handler budget of `intercept`
    *   instead of the long one for confirmation dialogs.
+   * @param opts.answer For intercepts whose handlers may also change the
+   *   action (onBeforeEmailSend's `{ subject }`): turns an answer other than
+   *   false into changes made to the first argument, which the caller and
+   *   the handlers after it see; undefined ignores it, a throw fails it.
    */
   constructor(
     private readonly timeoutMs: number = DEFAULT_TIMEOUT_MS,
-    private readonly opts: { failClosed?: boolean; onChange?: () => void; interceptTimeoutMs?: number; silentVeto?: boolean } = {},
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    private readonly opts: { failClosed?: boolean; onChange?: () => void; interceptTimeoutMs?: number; silentVeto?: boolean; answer?: (result: unknown, value: any) => object | undefined } = {},
   ) {}
 
   private setHandlers(next: HookEntry<T>[]): void {
@@ -283,6 +288,14 @@ export class HookBus<T extends (...args: any[]) => any> {
     return (await this.interceptOutcome(...args)) === 'allowed';
   }
 
+  /** Applies a handler's answer to the first argument (opts.answer); true when it changed it. */
+  private takeAnswer(result: unknown, value: unknown): boolean {
+    const change = this.opts.answer?.(result, value);
+    if (change === undefined || typeof value !== 'object' || value === null) return false;
+    Object.assign(value, change);
+    return true;
+  }
+
   /**
    * Like `intercept`, but says why an operation was stopped: `vetoed` when a
    * handler said no (it is expected to have told the user), `failed` when a
@@ -298,6 +311,7 @@ export class HookBus<T extends (...args: any[]) => any> {
           if (!this.opts.silentVeto) vetoNotifier?.(pluginId);
           return 'vetoed';
         }
+        this.takeAnswer(result, args[0]);
       } catch (err) {
         pluginErrorTracker.record(pluginId, err);
         if (this.opts.failClosed) return 'failed';
@@ -319,6 +333,7 @@ export class HookBus<T extends (...args: any[]) => any> {
     if (!confirmGatherer || active.length < 2) return this.interceptOutcome(...args);
     const state: { outcome: 'allowed' | 'vetoed' | 'failed'; vetoedBy: string | null } = { outcome: 'allowed', vetoedBy: null };
     let running = active.length;
+    let answered = false;
     const budget = this.opts.interceptTimeoutMs ?? Math.max(this.timeoutMs, INTERCEPT_TIMEOUT_MS);
     // Called once a confirm is held and when a handler ends: both after `gathering` is set.
     const check = () => {
@@ -333,6 +348,11 @@ export class HookBus<T extends (...args: any[]) => any> {
           if (result === false && state.outcome === 'allowed') {
             state.outcome = 'vetoed';
             state.vetoedBy = pluginId;
+          }
+          // Run together, a second change was made without seeing the first.
+          if (result !== false && this.takeAnswer(result, args[0])) {
+            if (answered && state.outcome === 'allowed') state.outcome = 'failed';
+            answered = true;
           }
         } catch (err) {
           pluginErrorTracker.record(pluginId, err);
