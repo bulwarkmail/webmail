@@ -2067,6 +2067,16 @@
         "label": "Toate conturile: Cu stea",
         "description": "Afișează în secțiunea Toate conturile o intrare cu poșta cu stea din toate conturile, în toate folderele cu excepția spam, trimise, arhivă, coș și ciorne."
       },
+      "custom_folders": {
+        "title": "Dosare unificate personalizate",
+        "hint": "Alege dosare din acest cont. Pentru a le combina, folosește același nume de vizualizare în celelalte conturi și activează accesul între conturi. Mesajele rămân în dosarele inițiale.",
+        "name": "Numele vizualizării",
+        "add": "Vizualizare nouă",
+        "duplicate": "Numele este deja folosit",
+        "save": "Salvează",
+        "cancel": "Anulează",
+        "remove": "Elimină din acest cont"
+      },
       "cross_all": {
         "label": "Toate conturile: Toată poșta",
         "description": "Afișează în secțiunea Toate conturile o intrare cu toată poșta din toate conturile, în toate folderele cu excepția spam, trimise, arhivă, coș și ciorne."
@@ -2329,6 +2339,10 @@
       "request_dsn": {
         "label": "Solicitați notificări de livrare în mod implicit",
         "description": "Activează notificarea de livrare pentru fiecare mesaj pe care îl scrieți, dacă serverul dvs. de e-mail o oferă."
+      },
+      "require_tls": {
+        "label": "Solicitați livrare sigură în mod implicit",
+        "description": "Activează „Livrează doar printr-o conexiune sigură” pentru fiecare mesaj pe care îl scrieți. Mesajul este returnat dacă un server nu poate folosi TLS."
       },
       "read_receipt_response": {
         "label": "Răspundeți la solicitările de confirmare de citire",
@@ -4316,6 +4330,8 @@
   "context_menu": {
     "reply": "Răspunde",
     "reply_all": "Răspunde tuturor",
+    "reply_with_attachments": "Răspunde cu anexe",
+    "reply_all_with_attachments": "Răspunde tuturor cu anexe",
     "forward": "Redirecționează",
     "mark_read": "Marcați ca citit",
     "mark_unread": "Marcați ca necitit",

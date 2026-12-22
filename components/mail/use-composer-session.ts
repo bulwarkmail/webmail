@@ -21,6 +21,8 @@ export function useComposerSession(isMobile: boolean, setActiveView: (view: 'lis
   const [showComposer, setShowComposer] = useState(false);
   const [composerMode, setComposerMode] = useState<ComposerMode>('compose');
   const [composerDraftText, setComposerDraftText] = useState("");
+  // Reply with attachments: the reply starts with the original's files.
+  const [composerAttachOriginals, setComposerAttachOriginals] = useState(false);
   const [pendingDraft, setPendingDraft] = useState<ComposerDraftData | null>(null);
   const [composerSessionId, setComposerSessionId] = useState(0);
   // Mountain View draws the composer in a window, a card or the reading pane
@@ -114,10 +116,11 @@ export function useComposerSession(isMobile: boolean, setActiveView: (view: 'lis
    * text means none: a new message or a forward after a reply that started
    * with text began with that text too.
    */
-  const openFreshComposer = useCallback((mode: ComposerMode, start: { draft?: ComposerDraftData; draftText?: string } = {}) => {
+  const openFreshComposer = useCallback((mode: ComposerMode, start: { draft?: ComposerDraftData; draftText?: string; attachOriginals?: boolean } = {}) => {
     startFreshComposerSession();
     if (start.draft) setPendingDraft(start.draft);
     setComposerDraftText(start.draftText ?? '');
+    setComposerAttachOriginals(!!start.attachOriginals);
     revealComposer(mode);
   }, [startFreshComposerSession, revealComposer]);
 
@@ -126,6 +129,7 @@ export function useComposerSession(isMobile: boolean, setActiveView: (view: 'lis
     setShowComposer(false);
     setComposerMode('compose');
     setComposerDraftText('');
+    setComposerAttachOriginals(false);
     setPendingDraft(null);
     setComposerPrefill(null);
     setComposerInitialFiles(null);
@@ -136,6 +140,7 @@ export function useComposerSession(isMobile: boolean, setActiveView: (view: 'lis
     showComposer, setShowComposer,
     composerMode, setComposerMode,
     composerDraftText, setComposerDraftText,
+    composerAttachOriginals, setComposerAttachOriginals,
     pendingDraft, setPendingDraft,
     composerSessionId, setComposerSessionId, composerSessionRef,
     composerRemount, setComposerRemount, composerRemountRef,

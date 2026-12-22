@@ -54,6 +54,7 @@ export function ReaderMoreMenu({ menu, options, label, mailboxes, moveHeading, s
       currentMailboxRole={options.currentMailboxRole}
       onReply={options.onReply}
       onReplyAll={options.onReplyAll}
+      onReplyWithAttachments={options.onReplyWithAttachments}
       onForward={options.onForward}
       onForwardAsAttachment={options.onForwardAsAttachment}
       onEditDraft={options.onEditDraft}

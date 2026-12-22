@@ -2065,6 +2065,16 @@
         "label": "Stjernemerkte",
         "description": "Vis ei oppføring for Stjernemerkte i den samla postkassen, med flagga eller stjernemerkt e-post i dei valde mappene."
       },
+      "custom_folders": {
+        "title": "Eigendefinerte samlemapper",
+        "hint": "Vel mapper frå denne kontoen. Bruk same namn på visinga i andre kontoar og slå på tilgang på tvers av kontoar for å samle dei. Meldingane blir verande i dei opphavlege mappene.",
+        "name": "Namn på vising",
+        "add": "Ny vising",
+        "duplicate": "Namnet er alt i bruk",
+        "save": "Lagre",
+        "cancel": "Avbryt",
+        "remove": "Fjern frå denne kontoen"
+      },
       "cross_all": {
         "label": "All e-post",
         "description": "Vis ei oppføring for All e-post i den samla postkassen, med all e-post i dei valde mappene."
@@ -2327,6 +2337,10 @@
       "request_dsn": {
         "label": "Be om leveringsvarsel som standard",
         "description": "Slår på leveringsvarsel for kvar melding du skriv, der e-posttenaren din tilbyr det."
+      },
+      "require_tls": {
+        "label": "Krev sikker levering som standard",
+        "description": "Slår på «Berre levere over ei sikker tilkopling» for kvar melding du skriv. Meldinga vert avvist dersom ein tenar ikkje kan bruke TLS."
       },
       "read_receipt_response": {
         "label": "Svar på førespurnader om lesekvittering",
@@ -4314,6 +4328,8 @@
   "context_menu": {
     "reply": "Svar",
     "reply_all": "Svar alle",
+    "reply_with_attachments": "Svar med vedlegg",
+    "reply_all_with_attachments": "Svar alle med vedlegg",
     "forward": "Vidaresend",
     "mark_read": "Merk som lesen",
     "mark_unread": "Merk som ulesen",

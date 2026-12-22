@@ -110,7 +110,10 @@ const PAGES: Page[] = [
   },
   {
     name: 'Composing',
-    setup: () => useSettingsStore.setState({ recipientMentionsEnabled: true, attachmentReminderEnabled: true }),
+    setup: () => {
+      useSettingsStore.setState({ recipientMentionsEnabled: true, attachmentReminderEnabled: true });
+      useAuthStore.setState({ client: { hasDelayedSend: () => true, supportsSubmissionExtension: (name: string) => name === 'REQUIRETLS' } } as never);
+    },
     view: () => <ComposingSettings />,
     rows: {
       'recipient_mentions.label': 'recipientMentionsEnabled',
@@ -128,6 +131,7 @@ const PAGES: Page[] = [
       'attachment_reminder.keywords_label': 'attachmentReminderKeywords',
       'empty_subject_warning.label': 'emptySubjectWarningEnabled',
       'placeholder_warning.label': 'placeholderWarningEnabled',
+      'require_tls.label': 'requireTlsDefault',
       'archive_after_reply.label': 'archiveAfterReply',
     },
   },
@@ -407,6 +411,16 @@ describe.each(SHARED_ROWS)('$label with only $key restricted', ({ page, label, k
     setPolicy([], [key]);
     view(page);
     expect(screen.queryByText(label)).toBeNull();
+  });
+});
+
+describe('Require secure delivery by default (#2265)', () => {
+  it('is left out where the mail server has no REQUIRETLS', () => {
+    setPolicy();
+    useAuthStore.setState({ client: { hasDelayedSend: () => true, supportsSubmissionExtension: () => false } } as never);
+    render(<ComposingSettings />);
+    expect(screen.queryByText('placeholder_warning.label')).not.toBeNull();
+    expect(screen.queryByText('require_tls.label')).toBeNull();
   });
 });
 

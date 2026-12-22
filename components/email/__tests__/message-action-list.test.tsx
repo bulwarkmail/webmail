@@ -29,6 +29,7 @@ const { EmailContextMenu } = await import('../email-context-menu');
 const { usePrintRequestStore, requestPrint } = await import('@/hooks/use-message-file-actions');
 const { emailKeyFor } = await import('@/lib/thread-utils');
 const { useMessageActionList } = await import('../message-actions');
+const { useIdentityStore } = await import('@/stores/identity-store');
 const { useCalendarStore } = await import('@/stores/calendar-store');
 const { usePolicyStore } = await import('@/stores/policy-store');
 const { useSaveAsTemplateStore } = await import('@/stores/save-as-template-store');
@@ -475,5 +476,44 @@ describe('Save as template', () => {
   it('is not offered where the admin hid personal templates', () => {
     usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, restrictions: { personalTemplates: { hidden: true } } } });
     expect(entryOf(email)).toBeUndefined();
+  });
+});
+
+// #2264: a reply that takes the message's files along.
+describe('Reply with attachments', () => {
+  const file = { blobId: 'f1', name: 'offer.pdf', type: 'application/pdf', size: 10, disposition: 'attachment' };
+  const logo = { blobId: 'l1', name: 'logo.png', type: 'image/png', size: 10, disposition: 'inline', cid: 'logo' };
+  const keys = (over: object, onReplyWithAttachments: ((all: boolean) => void) | undefined = vi.fn()) => {
+    const { result } = renderHook(() => useMessageActionList({ email: { ...email, ...over } as Email, onReplyWithAttachments }));
+    return result.current.flatMap((entry) => (entry.kind === 'item' && entry.key.endsWith('with_attachments') ? [entry] : []));
+  };
+
+  it('offers both on a message with a file and more people on it, and says which one ran', () => {
+    const run = vi.fn();
+    const entries = keys({ attachments: [logo, file], cc: [{ email: 'carol@example.com' }] }, run);
+    expect(entries.map((entry) => entry.key)).toEqual(['reply_with_attachments', 'reply_all_with_attachments']);
+    entries.forEach((entry) => entry.run());
+    expect(run.mock.calls).toEqual([[false], [true]]);
+  });
+
+  it('leaves out Reply all where it would reach nobody else', () => {
+    useIdentityStore.setState({ identities: [{ id: 'i1', email: 'bob@example.com', name: 'Bob' }] } as never);
+    expect(keys({ attachments: [file] }).map((entry) => entry.key)).toEqual(['reply_with_attachments']);
+    useIdentityStore.setState({ identities: [] } as never);
+  });
+
+  it('needs a file: pictures of the text, a draft or no attachment offer nothing', () => {
+    expect(keys({})).toEqual([]);
+    expect(keys({ attachments: [logo], hasAttachment: true })).toEqual([]);
+    expect(keys({
+      attachments: [{ ...logo, type: 'application/octet-stream', disposition: null }],
+      htmlBody: [{ partId: '1', type: 'text/html' }], bodyValues: { '1': { value: '<img src="cid:logo">' } },
+    })).toEqual([]);
+    expect(keys({ attachments: [file], keywords: { $draft: true } })).toEqual([]);
+  });
+
+  it("goes by the server's flag on a list row whose parts aren't loaded", () => {
+    expect(keys({ attachments: undefined, hasAttachment: true })).not.toEqual([]);
+    expect(keys({ attachments: undefined, hasAttachment: false })).toEqual([]);
   });
 });

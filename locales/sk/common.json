@@ -2066,6 +2066,16 @@
         "label": "Všetky účty: S hviezdičkou",
         "description": "Zobraziť položku v sekcii Všetky účty so zoznamom pošty s hviezdičkou zo všetkých účtov."
       },
+      "custom_folders": {
+        "title": "Vlastné zjednotené priečinky",
+        "hint": "Vyberte priečinky tohto účtu. Na zlúčenie použite v ďalších účtoch rovnaký názov zobrazenia a povoľte prístup medzi účtami. Správy zostanú v pôvodných priečinkoch.",
+        "name": "Názov zobrazenia",
+        "add": "Nové zobrazenie",
+        "duplicate": "Názov sa už používa",
+        "save": "Uložiť",
+        "cancel": "Zrušiť",
+        "remove": "Odstrániť z tohto účtu"
+      },
       "cross_all": {
         "label": "Všetky účty: Všetka pošta",
         "description": "Zobraziť položku v sekcii Všetky účty so všetkou poštou zo všetkých účtov."
@@ -2330,6 +2340,10 @@
       "request_dsn": {
         "label": "Predvolene žiadať oznámenie o doručení",
         "description": "Zapne oznámenie o doručení pri každej správe, ktorú napíšete, ak ho váš poštový server ponúka."
+      },
+      "require_tls": {
+        "label": "Predvolene vyžadovať zabezpečené doručenie",
+        "description": "Zapne „Doručiť len cez zabezpečené spojenie“ pri každej správe, ktorú napíšete. Správa sa vráti, ak server nemôže použiť TLS."
       },
       "read_receipt_response": {
         "label": "Reagovať na žiadosti o potvrdenie o prečítaní",
@@ -4315,6 +4329,8 @@
   "context_menu": {
     "reply": "Odpovedať",
     "reply_all": "Odpovedať všetkým",
+    "reply_with_attachments": "Odpovedať s prílohami",
+    "reply_all_with_attachments": "Odpovedať všetkým s prílohami",
     "forward": "Preposlať",
     "mark_read": "Označiť ako prečítané",
     "mark_unread": "Označiť ako neprečítané",

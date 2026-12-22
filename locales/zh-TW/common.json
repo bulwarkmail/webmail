@@ -2066,6 +2066,16 @@
         "label": "已加星號",
         "description": "在整合信箱顯示「已加星號」項目，列出所選信件匣中已加星號的郵件。"
       },
+      "custom_folders": {
+        "title": "自訂整合資料夾",
+        "hint": "選擇此帳號中的資料夾。如要合併顯示，請在其他帳號中使用相同的檢視名稱，並啟用跨帳號存取。郵件仍會保留在原本的資料夾中。",
+        "name": "檢視名稱",
+        "add": "新增檢視",
+        "duplicate": "名稱已被使用",
+        "save": "儲存",
+        "cancel": "取消",
+        "remove": "從此帳號移除"
+      },
       "cross_all": {
         "label": "所有郵件",
         "description": "在整合信箱顯示「所有郵件」項目，列出所選信件匣中的所有郵件。"
@@ -2328,6 +2338,10 @@
       "request_dsn": {
         "label": "預設請求投遞通知",
         "description": "為你撰寫的每封郵件開啟投遞通知（需郵件伺服器支援）。"
+      },
+      "require_tls": {
+        "label": "預設要求安全投遞",
+        "description": "為你撰寫的每封郵件開啟「僅透過安全連線投遞」。如果伺服器無法使用 TLS，郵件會被退回。"
       },
       "read_receipt_response": {
         "label": "回應已讀回執請求",
@@ -4315,6 +4329,8 @@
   "context_menu": {
     "reply": "回覆",
     "reply_all": "全部回覆",
+    "reply_with_attachments": "回覆並附上附件",
+    "reply_all_with_attachments": "全部回覆並附上附件",
     "forward": "轉寄",
     "mark_read": "標示為已讀",
     "mark_unread": "標示為未讀",

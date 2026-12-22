@@ -2064,6 +2064,16 @@
         "label": "Alle accounts: Met ster",
         "description": "Toont een item in de sectie Alle accounts met e-mail met ster van alle accounts, in alle mappen behalve ongewenst, verzonden, archief, prullenbak en concepten."
       },
+      "custom_folders": {
+        "title": "Aangepaste gecombineerde mappen",
+        "hint": "Kies mappen van dit account. Gebruik voor andere accounts dezelfde weergavenaam en schakel toegang tussen accounts in om de mappen te combineren. Berichten blijven in hun oorspronkelijke mappen.",
+        "name": "Naam van weergave",
+        "add": "Nieuwe weergave",
+        "duplicate": "Naam is al in gebruik",
+        "save": "Opslaan",
+        "cancel": "Annuleren",
+        "remove": "Uit dit account verwijderen"
+      },
       "cross_all": {
         "label": "Alle accounts: Alle e-mail",
         "description": "Toont een item in de sectie Alle accounts met alle e-mail van alle accounts, in alle mappen behalve ongewenst, verzonden, archief, prullenbak en concepten."
@@ -2326,6 +2336,10 @@
       "request_dsn": {
         "label": "Standaard om bezorgmelding vragen",
         "description": "Zet de bezorgmelding aan voor elk bericht dat je schrijft, als je mailserver die aanbiedt."
+      },
+      "require_tls": {
+        "label": "Standaard beveiligde bezorging vereisen",
+        "description": "Zet ‘Alleen via een beveiligde verbinding bezorgen’ aan voor elk bericht dat je schrijft. Het bericht komt terug als een server geen TLS kan gebruiken."
       },
       "read_receipt_response": {
         "label": "Reageren op verzoeken om leesbevestiging",
@@ -4316,6 +4330,8 @@
   "context_menu": {
     "reply": "Beantwoorden",
     "reply_all": "Allen beantwoorden",
+    "reply_with_attachments": "Beantwoorden met bijlagen",
+    "reply_all_with_attachments": "Allen beantwoorden met bijlagen",
     "forward": "Doorsturen",
     "mark_read": "Markeren als gelezen",
     "mark_unread": "Markeren als ongelezen",

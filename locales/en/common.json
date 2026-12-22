@@ -2069,6 +2069,16 @@
         "label": "Starred",
         "description": "Show a Starred entry in the Unified Mailbox listing flagged/starred mail across the selected folders."
       },
+      "custom_folders": {
+        "title": "Custom unified folders",
+        "hint": "Choose folders from this account. To combine them, use the same view name in other accounts and enable cross-account access. Messages stay in their original folders.",
+        "name": "View name",
+        "add": "New view",
+        "duplicate": "Name already in use",
+        "save": "Save",
+        "cancel": "Cancel",
+        "remove": "Remove from this account"
+      },
       "cross_all": {
         "label": "All mail",
         "description": "Show an All mail entry in the Unified Mailbox listing all mail across the selected folders."
@@ -2331,6 +2341,10 @@
       "request_dsn": {
         "label": "Request delivery notifications by default",
         "description": "Turn on Delivery notification for every message you write, where your mail server offers it."
+      },
+      "require_tls": {
+        "label": "Require secure delivery by default",
+        "description": "Turn on “Only deliver over a secure connection” for every message you write. A message bounces if a server can't use TLS."
       },
       "read_receipt_response": {
         "label": "Respond to read-receipt requests",
@@ -4318,6 +4332,8 @@
   "context_menu": {
     "reply": "Reply",
     "reply_all": "Reply all",
+    "reply_with_attachments": "Reply with attachments",
+    "reply_all_with_attachments": "Reply all with attachments",
     "forward": "Forward",
     "mark_read": "Mark as read",
     "mark_unread": "Mark as unread",

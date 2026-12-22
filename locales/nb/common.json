@@ -2064,6 +2064,16 @@
         "label": "Stjernemerket",
         "description": "Vis Stjernemerket i den samlede postkassen, med stjernemerket e-post fra de valgte mappene."
       },
+      "custom_folders": {
+        "title": "Egendefinerte samlemapper",
+        "hint": "Velg mapper fra denne kontoen. Bruk samme navn på visningen i andre kontoer og slå på tilgang på tvers av kontoer for å samle dem. Meldingene blir i de opprinnelige mappene.",
+        "name": "Navn på visning",
+        "add": "Ny visning",
+        "duplicate": "Navnet er allerede i bruk",
+        "save": "Lagre",
+        "cancel": "Avbryt",
+        "remove": "Fjern fra denne kontoen"
+      },
       "cross_all": {
         "label": "All e-post",
         "description": "Vis All e-post i den samlede postkassen, med all e-post fra de valgte mappene."
@@ -2326,6 +2336,10 @@
       "request_dsn": {
         "label": "Be om leveringsvarsel som standard",
         "description": "Slår på leveringsvarsel for hver melding du skriver, der e-postserveren din tilbyr det."
+      },
+      "require_tls": {
+        "label": "Krev sikker levering som standard",
+        "description": "Slår på «Lever bare over en sikker tilkobling» for hver melding du skriver. Meldingen sendes i retur hvis en server ikke kan bruke TLS."
       },
       "read_receipt_response": {
         "label": "Svar på forespørsler om lesebekreftelse",
@@ -4313,6 +4327,8 @@
   "context_menu": {
     "reply": "Svar",
     "reply_all": "Svar alle",
+    "reply_with_attachments": "Svar med vedlegg",
+    "reply_all_with_attachments": "Svar alle med vedlegg",
     "forward": "Videresend",
     "mark_read": "Merk som lest",
     "mark_unread": "Merk som ulest",

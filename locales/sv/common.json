@@ -2072,6 +2072,16 @@
         "label": "Stjärnmärkt",
         "description": "Visa en Stjärnmärkt-post i den enhetliga brevlådan som listar stjärnmärkt e-post i de valda mapparna."
       },
+      "custom_folders": {
+        "title": "Anpassade samlade mappar",
+        "hint": "Välj mappar från det här kontot. Använd samma vynamn i andra konton och aktivera åtkomst mellan konton för att samla mapparna. Meddelandena ligger kvar i sina ursprungliga mappar.",
+        "name": "Vyns namn",
+        "add": "Ny vy",
+        "duplicate": "Namnet används redan",
+        "save": "Spara",
+        "cancel": "Avbryt",
+        "remove": "Ta bort från det här kontot"
+      },
       "cross_all": {
         "label": "All e-post",
         "description": "Visa en All e-post-post i den enhetliga brevlådan som listar all e-post i de valda mapparna."
@@ -2334,6 +2344,10 @@
       "request_dsn": {
         "label": "Begär leveransavisering som standard",
         "description": "Slår på leveransavisering för varje meddelande du skriver, om din e-postserver erbjuder det."
+      },
+      "require_tls": {
+        "label": "Kräv säker leverans som standard",
+        "description": "Slår på ”Leverera endast över en säker anslutning” för varje meddelande du skriver. Meddelandet studsar om en server inte kan använda TLS."
       },
       "read_receipt_response": {
         "label": "Svara på läskvittoförfrågningar",
@@ -4321,6 +4335,8 @@
   "context_menu": {
     "reply": "Svara",
     "reply_all": "Svara alla",
+    "reply_with_attachments": "Svara med bilagor",
+    "reply_all_with_attachments": "Svara alla med bilagor",
     "forward": "Vidarebefordra",
     "mark_read": "Markera som läst",
     "mark_unread": "Markera som oläst",

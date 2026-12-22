@@ -38,6 +38,7 @@ export interface ConversationActions {
   /** Every message of the conversation the list holds, to a folder the user picks, in the ⋮ menu. */
   onMoveConversation?: () => void;
   onMoveToMailbox?: (mailboxId: string) => void;
+  onReplyWithAttachments?: (all: boolean) => void;
   onForwardAsAttachment?: () => void;
   onMarkAsRead?: (read: boolean) => void;
   onToggleStar?: () => void;
@@ -136,6 +137,7 @@ export function ConversationHeaderActions({ email, actions }: { email: Email; ac
           mailboxes={mailboxes}
           selectedMailbox={selectedMailbox}
           currentMailboxRole={actions.currentMailboxRole}
+          onReplyWithAttachments={actions.onReplyWithAttachments}
           onForwardAsAttachment={actions.onForwardAsAttachment}
           onDeleteConversation={actions.onDeleteConversation}
           onMoveConversation={actions.onMoveConversation}

@@ -2067,6 +2067,16 @@
         "label": "Destacats",
         "description": "Mostra una entrada de Destacats a la bústia unificada amb el correu destacat de les carpetes seleccionades."
       },
+      "custom_folders": {
+        "title": "Carpetes unificades personalitzades",
+        "hint": "Tria carpetes d’aquest compte. Per combinar-les, fes servir el mateix nom de vista en altres comptes i activa l’accés entre comptes. Els missatges es queden a les carpetes originals.",
+        "name": "Nom de la vista",
+        "add": "Vista nova",
+        "duplicate": "Aquest nom ja s’utilitza",
+        "save": "Desa",
+        "cancel": "Cancel·la",
+        "remove": "Elimina d’aquest compte"
+      },
       "cross_all": {
         "label": "Tot el correu",
         "description": "Mostra una entrada de Tot el correu a la bústia unificada amb tot el correu de les carpetes seleccionades."
@@ -2329,6 +2339,10 @@
       "request_dsn": {
         "label": "Sol·licita notificacions de lliurament per defecte",
         "description": "Activa la notificació de lliurament a cada missatge que escriviu, si el vostre servidor de correu l'ofereix."
+      },
+      "require_tls": {
+        "label": "Exigeix el lliurament segur per defecte",
+        "description": "Activa «Lliura només per una connexió segura» a cada missatge que escriviu. El missatge es retorna si un servidor no pot fer servir TLS."
       },
       "read_receipt_response": {
         "label": "Respon a les sol·licituds de confirmació de lectura",
@@ -4316,6 +4330,8 @@
   "context_menu": {
     "reply": "Respon",
     "reply_all": "Respon a tots",
+    "reply_with_attachments": "Respon amb els fitxers adjunts",
+    "reply_all_with_attachments": "Respon a tots amb els fitxers adjunts",
     "forward": "Reenvia",
     "mark_read": "Marca com a llegit",
     "mark_unread": "Marca com a no llegit",

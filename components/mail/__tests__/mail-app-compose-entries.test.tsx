@@ -206,6 +206,17 @@ describe.each([
     expect(shownPane()).toBe(isMobile ? 'viewer' : 'list');
   });
 
+  it('opens a reply that takes the attachments along, and the next one without them (#2264)', async () => {
+    render(<MailApp />);
+    const props = await openReader();
+    await act(async () => { await (props.onReplyWithAttachments as (all: boolean) => Promise<void>)(true); });
+    expect((await composer()).dataset.mode).toBe('replyAll');
+    expect(seen.composer?.replyTo).toEqual(expect.objectContaining({ attachOriginals: true, sourceClientAccountId: 'login' }));
+    await act(async () => { await (props.onReply as () => Promise<void>)(); });
+    await waitFor(() => expect(seen.composer?.mode).toBe('reply'));
+    expect(seen.composer?.replyTo).not.toHaveProperty('attachOriginals');
+  });
+
   it('opens a forward', async () => {
     render(<MailApp />);
     const props = await openReader();

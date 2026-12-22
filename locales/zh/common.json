@@ -2063,6 +2063,16 @@
         "label": "所有账户：加星标",
         "description": "在“所有账户”部分显示一个条目，列出所有账户的加星标邮件，涵盖除垃圾邮件、已发送、归档、废纸篓和草稿之外的所有文件夹。"
       },
+      "custom_folders": {
+        "title": "自定义统一文件夹",
+        "hint": "选择此账户中的文件夹。要合并显示，请在其他账户中使用相同的视图名称，并启用跨账户访问。邮件仍保留在原文件夹中。",
+        "name": "视图名称",
+        "add": "新建视图",
+        "duplicate": "名称已被使用",
+        "save": "保存",
+        "cancel": "取消",
+        "remove": "从此账户移除"
+      },
       "cross_all": {
         "label": "所有账户：全部邮件",
         "description": "在“所有账户”部分显示一个条目，列出所有账户的全部邮件，涵盖除垃圾邮件、已发送、归档、废纸篓和草稿之外的所有文件夹。"
@@ -2325,6 +2335,10 @@
       "request_dsn": {
         "label": "默认请求投递通知",
         "description": "为你撰写的每封邮件开启投递通知（需邮件服务器支持）。"
+      },
+      "require_tls": {
+        "label": "默认要求安全投递",
+        "description": "为你撰写的每封邮件开启“仅通过安全连接投递”。如果服务器无法使用 TLS，邮件会被退回。"
       },
       "read_receipt_response": {
         "label": "响应已读回执请求",
@@ -4315,6 +4329,8 @@
   "context_menu": {
     "reply": "回复",
     "reply_all": "全部回复",
+    "reply_with_attachments": "回复并附上附件",
+    "reply_all_with_attachments": "全部回复并附上附件",
     "forward": "转发",
     "mark_read": "标记为已读",
     "mark_unread": "标记为未读",

@@ -105,6 +105,7 @@ vi.mock('@/stores/settings-store', () => {
     signatureSeparatorEnabled: false,
     requestReadReceiptDefault: false,
     addTrustedSender: () => {},
+    isSenderTrusted: () => false,
     trustedSendersAddressBook: null,
     updateSetting: () => {},
   };
@@ -588,5 +589,62 @@ describe('forwarding a message held by another account', () => {
     expect(activeClient.createDraft.mock.calls[0][8]).toEqual([
       { ...SCAN, blobId: 'blob-copied' }, SCAN,
     ]);
+  });
+
+  // #2264: Reply with attachments takes the files over as a forward does.
+  describe('a reply', () => {
+    const LOGO = { blobId: 'blob-logo', name: 'logo.png', type: 'application/octet-stream', size: 3, cid: '<logo>' };
+    const reply = async (attachOriginals: boolean) => {
+      multi.allIdentities = [ACTIVE_IDENTITY];
+      const clients = mockClients();
+      render(
+        <EmailComposer
+          mode="reply"
+          replyTo={{
+            from: [{ email: 'ann@example.org' }], subject: 'Scans', htmlBody: '<img src="cid:logo">',
+            sourceClientAccountId: 'acct-src', sourceAccountId: 'group', attachments: [LOGO, SCAN], attachOriginals,
+          }}
+          onClose={vi.fn()}
+        />,
+      );
+      fireEvent.change(screen.getByDisplayValue(/Scans/), { target: { value: 'Re: Scans, signed' } });
+      await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
+      return clients;
+    };
+
+    it('with attachments copies the files from the shared mailbox that holds them, not the pictures of the quote', async () => {
+      const { activeClient, sourceClient } = await reply(true);
+      expect(sourceClient.fetchBlobArrayBuffer.mock.calls.map((call) => call[0])).toEqual(['blob-src']);
+      expect(sourceClient.fetchBlobArrayBuffer.mock.calls[0][3]).toBe('group');
+      expect(activeClient.createDraft.mock.calls[0][8]).toEqual([
+        { blobId: 'blob-copied', name: 'scan.pdf', type: 'application/pdf', size: 5 },
+      ]);
+    });
+
+    it('takes no files along otherwise', async () => {
+      const { activeClient, sourceClient } = await reply(false);
+      expect(sourceClient.fetchBlobArrayBuffer).not.toHaveBeenCalled();
+      expect(activeClient.createDraft.mock.calls[0][8] ?? []).toEqual([]);
+    });
+  });
+
+  it('keeps the files out once the user removed them, also after a remount', async () => {
+    multi.allIdentities = [ACTIVE_IDENTITY];
+    const { activeClient } = mockClients();
+    render(
+      <EmailComposer
+        mode="forward"
+        replyTo={{ subject: 'Scans', accountId: 'acct-src', attachments: [SCAN] }}
+        initialData={{
+          to: '', cc: '', bcc: '', subject: 'Scans', body: '',
+          showCc: false, showBcc: false, selectedIdentityId: null, subAddressTag: '',
+          mode: 'forward', draftId: null, attachments: [],
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByDisplayValue(/Scans/), { target: { value: 'No scans' } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
+    expect(activeClient.createDraft.mock.calls[0][8] ?? []).toEqual([]);
   });
 });

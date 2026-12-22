@@ -298,7 +298,13 @@ function SidebarImpl({
   // needs the admin gate + user toggle (`crossAccountActive`, which already
   // implies 2+ connected accounts), otherwise a merged group inbox or one of
   // the cross views must exist. A bare "2+ accounts" left an empty header. (#843)
-  const anyCrossViewEnabled = showCrossUnread || showCrossStarred || showCrossAll;
+  const unifiedDefinitions = useSettingsStore(s => s.customUnifiedFolders);
+  const allowCustom = usePolicyStore(s => s.isFeatureEnabled('crossAllViewEnabled'));
+  const customNames = enableUnifiedMailbox && allowCustom
+    ? [...new Set(accounts.filter(a => a.isConnected && (crossAccountActive || a.id === activeAccountId))
+        .flatMap(a => unifiedDefinitions?.[a.id]?.map(f => f.name) ?? []))].sort()
+    : [];
+  const anyCrossViewEnabled = showCrossUnread || showCrossStarred || showCrossAll || customNames.length > 0;
   const showUnified =
     (multiAccountMode || enableUnifiedMailbox) &&
     (crossAccountActive || (includeGroupInUnified && hasGroupInboxes) || anyCrossViewEnabled);
@@ -425,10 +431,11 @@ function SidebarImpl({
   const favoritesHeadingId = useId();
 
   // Mountain View's navigation is one flat list of the few places mail
-  // actually goes, with everything else - the folders you made, the shared
-  // ones, the labels - behind a single "More". The "Folders" and "Tags"
-  // headings say the same thing the icons already do, so the first heading
-  // goes and the rest move below the expander. The collapsed rail is left as
+  // actually goes, with the other system folders behind a single "More". The
+  // folders you made and the tags follow under "Labels", then the shared
+  // mailboxes, always in view: hidden behind "More" they looked missing
+  // (#2275). The "Folders" and "Tags" headings say the same thing the icons
+  // already do, so they go. The collapsed rail is left as
   // it is: it shows icons only, and hiding half of them behind a word would
   // leave a control with no room to put it.
   const mvFlat = mvShell && !isCollapsed;
@@ -451,9 +458,6 @@ function SidebarImpl({
   // which is what they are to someone coming from Gmail.
   const moreTree = secondaryTree.filter((node) => !!node.role);
   const labelTree = secondaryTree.filter((node) => !node.role);
-  // Everything under "More" is hidden together, so one flag covers the extra
-  // folders, the shared accounts and the labels.
-  const showSecondary = !mvFlat || moreExpanded;
 
   // With nesting off every tag is its own root, so the same rows render through
   // one path whether or not the ids describe a hierarchy.
@@ -511,8 +515,11 @@ function SidebarImpl({
 
   // The Tags section. It follows the shared mailboxes unless the admin policy
   // lists it above them, so a long list of shared mailboxes does not push the
-  // tags out of sight. Without tags to show it is left out altogether.
-  const renderTags = () => (showSecondary || mvFlat) && emailKeywords.length > 0 ? (
+  // tags out of sight. Mountain View's flat list has them without a heading
+  // under "Labels", so there they always come first. Without tags to show it
+  // is left out altogether.
+  const tagsFirst = tagsAboveShared || mvFlat;
+  const renderTags = () => emailKeywords.length > 0 ? (
     <SidebarTagsSection
       mvFlat={mvFlat}
       label={t("tags")}
@@ -968,6 +975,7 @@ function SidebarImpl({
             onUnifiedContextMenu={handleUnifiedMailboxContextMenu}
             showCrossUnread={showCrossUnread}
             showCrossStarred={showCrossStarred}
+            customNames={customNames}
             showCrossAll={showCrossAll}
             crossUnreadCount={crossUnreadCount}
           />
@@ -995,6 +1003,7 @@ function SidebarImpl({
             onUnifiedContextMenu={handleUnifiedMailboxContextMenu}
             showCrossUnread={showCrossUnread}
             showCrossStarred={showCrossStarred}
+            customNames={customNames}
             showCrossAll={showCrossAll}
             crossUnreadCount={crossUnreadCount}
           />
@@ -1129,16 +1138,16 @@ function SidebarImpl({
           </div>
         )}
 
-        {tagsAboveShared && !allAccountsView && renderTags()}
+        {tagsFirst && !allAccountsView && renderTags()}
 
-        {!useMultiAccount && !allAccountsView && showSecondary && renderSharedSection(sharedSection, sharedAccounts, {
+        {!useMultiAccount && !allAccountsView && renderSharedSection(sharedSection, sharedAccounts, {
           expanded: sharedExpanded,
           onToggle: toggleShared,
           selected: selectedKeyword ? "" : selectedMailbox,
           onSelect: onMailboxSelect,
         })}
 
-        {!tagsAboveShared && !allAccountsView && renderTags()}
+        {!tagsFirst && !allAccountsView && renderTags()}
 
         {!!savedSearches?.length && (
           <section aria-label={tSaved("title")}>

@@ -127,6 +127,7 @@ export interface MailReaderProps {
   handleQuickReply: (body: string, extra?: { composerId?: string; identityId?: string; quickReplyKey?: string }) => Promise<boolean>;
   handleReply: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
   handleReplyAll: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
+  handleReplyWithAttachments: (all: boolean, email?: Email | null) => Promise<void>;
   handleSaveQuickReplyDraft: (body: string, extra?: { identityId?: string; email?: Email; login?: string }) => Promise<string | void>;
   handleSetTag: (emailId: string, tagId: string | null, emailKey?: string | undefined, conversation?: Email[] | undefined) => Promise<void>;
   handleTogglePinned: (emailToPin: Email) => Promise<void>;
@@ -187,7 +188,7 @@ export function renderMailReader({
   handleForward, handleForwardAsAttachment, handleLoadConversationEmail, handleMarkAsSpam,
   handleSpamRow, handleUndoSpamRow,
   handleMarkConversationEmailRead, handleMobileBack, handleMoveToMailbox, handleMvPopOut, handleNavigateNext,
-  handleNavigatePrev, handleQuickReply, handleReply, handleReplyAll, handleSaveQuickReplyDraft, handleSetTag,
+  handleNavigatePrev, handleQuickReply, handleReply, handleReplyAll, handleReplyWithAttachments, handleSaveQuickReplyDraft, handleSetTag,
   handleTogglePinned, handleToggleStar, handleUndoSpam, isEmbedded, isLoadingEmail, isMobile, isScheduledView,
   isUnifiedView, leaveIfOpen, listQueryTotal, mailboxes, markAsRead, moveUnavailableHint, mvConversation,
   mvConversationLoading, mvInlineReply, mvShell, openEmailCanLeaveFolder, openEmailInWindow, openFailure,
@@ -208,6 +209,7 @@ export function renderMailReader({
         onReplyAll={handleReplyAll}
         // Some of its buttons hand on their click event.
         onForward={() => handleForward()}
+        onReplyWithAttachments={(all) => void handleReplyWithAttachments(all)}
         onForwardAsAttachment={handleForwardAsAttachment}
         onDelete={() => handleDelete()}
         onDeleteConversation={selectedEmail && selectedRowEmails.length > 1 ? () => {

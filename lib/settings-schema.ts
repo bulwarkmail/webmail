@@ -325,6 +325,7 @@ const ENTRIES: SettingSchemaEntry[] = [
     { type: 'words', max: 50, maxLength: 40, lowercase: true }),
   bool('emptySubjectWarningEnabled', 'composing', `${EB}empty_subject_warning.label`),
   bool('placeholderWarningEnabled', 'composing', `${EB}placeholder_warning.label`),
+  bool('requireTlsDefault', 'composing', `${EB}require_tls.label`),
   bool('requestReadReceiptDefault', 'privacy', `${EB}request_read_receipt.label`),
   bool('requestDsnDefault', 'privacy', `${EB}request_dsn.label`),
   bool('archiveAfterReply', 'composing', `${EB}archive_after_reply.label`, { gate: 'archiveActionEnabled' }),
@@ -470,7 +471,7 @@ export const DENIED_SETTINGS: readonly string[] = [
   // A browser voice id the model can't know.
   'readAloudVoice',
   // Maps and lists keyed by server ids.
-  'allMailFolderIds', 'hiddenSharedMailAccounts', 'sharedMailAccountOrder', 'unifiedExcludedSharedAccounts', 'notificationMutes', 'hiddenCompanyCalendars', 'sharedCalendarColors', 'sharedCollectionDefaults', 'calendarVisibility',
+  'customUnifiedFolders', 'allMailFolderIds', 'hiddenSharedMailAccounts', 'sharedMailAccountOrder', 'unifiedExcludedSharedAccounts', 'notificationMutes', 'hiddenCompanyCalendars', 'sharedCalendarColors', 'sharedCollectionDefaults', 'calendarVisibility',
   'folderIcons', 'folderCountModes', 'favoriteFolders', 'favoriteFolderNames', 'preferredIdentityIds', 'signatureSources', 'replyOnlyIdentities',
   // Saved search criteria can contain private text and belong to their account.
   'savedSearches',

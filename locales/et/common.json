@@ -2064,6 +2064,16 @@
         "label": "Tärniga",
         "description": "Kuva ühendatud postkastis kirje Tärniga, mis loetleb valitud kaustade märgistatud/tärniga kirjad."
       },
+      "custom_folders": {
+        "title": "Kohandatud ühendkaustad",
+        "hint": "Vali selle konto kaustad. Nende ühendamiseks kasuta teistel kontodel sama vaate nime ja luba kontodevaheline juurdepääs. Kirjad jäävad algsetesse kaustadesse.",
+        "name": "Vaate nimi",
+        "add": "Uus vaade",
+        "duplicate": "Nimi on juba kasutusel",
+        "save": "Salvesta",
+        "cancel": "Loobu",
+        "remove": "Eemalda sellelt kontolt"
+      },
       "cross_all": {
         "label": "Kõik kirjad",
         "description": "Kuva ühendatud postkastis kirje Kõik kirjad, mis loetleb kõik valitud kaustade kirjad."
@@ -2326,6 +2336,10 @@
       "request_dsn": {
         "label": "Küsi vaikimisi kohaletoimetamise teadet",
         "description": "Lülitab kohaletoimetamise teate sisse iga kirja jaoks, mille kirjutad, kui su meiliserver seda pakub."
+      },
+      "require_tls": {
+        "label": "Nõua vaikimisi turvalist kohaletoimetamist",
+        "description": "Lülitab valiku „Toimeta kohale ainult turvalise ühenduse kaudu“ sisse iga kirja jaoks, mille kirjutad. Kiri tuleb tagasi, kui server ei saa TLS-i kasutada."
       },
       "read_receipt_response": {
         "label": "Vastamine lugemiskinnituse päringutele",
@@ -4313,6 +4327,8 @@
   "context_menu": {
     "reply": "Vasta",
     "reply_all": "Vasta kõigile",
+    "reply_with_attachments": "Vasta koos manustega",
+    "reply_all_with_attachments": "Vasta kõigile koos manustega",
     "forward": "Edasta",
     "mark_read": "Märgi loetuks",
     "mark_unread": "Märgi lugemata",

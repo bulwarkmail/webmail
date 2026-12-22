@@ -51,6 +51,7 @@ export interface PhoneConversationProps {
   handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined) => Promise<void>;
   handleReply: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
   handleReplyAll: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
+  handleReplyWithAttachments: (all: boolean, email?: Email | null) => Promise<void>;
   handleSetTag: (emailId: string, tagId: string | null, emailKey?: string | undefined, conversation?: Email[] | undefined) => Promise<void>;
   handleTogglePinned: (emailToPin: Email) => Promise<void>;
   handleUndoSpam: (emailToRestore?: Email | null) => Promise<void>;
@@ -74,7 +75,7 @@ export function renderPhoneConversation({
   conversationInJunk, conversationRole, conversationSpamApplicable, conversationThread, disableThreading,
   handleArchive, handleDelete, handleDeleteConversation, handleDeleteConversationMessage, handleMoveConversation, handleDiscardDraft,
   handleDownloadConversationAttachment, handleEditDraft, handleForward, handleForwardAsAttachment,
-  handleMarkAsSpam, handleSpamRow, handleUndoSpamRow, handleMobileBack, handleMoveToMailbox, handleReply, handleReplyAll, handleSetTag,
+  handleMarkAsSpam, handleSpamRow, handleUndoSpamRow, handleMobileBack, handleMoveToMailbox, handleReply, handleReplyAll, handleReplyWithAttachments, handleSetTag,
   handleTogglePinned, handleUndoSpam, isLoadingConversation, isUnifiedView, mailboxes, markAsRead,
   markReadWithUndo, reportDraftOpenFailure, selectedMailbox, setConversationEmails, tComposeUx,
   toastUpdateFailure, toggleStarWithUndo, unifiedRole,
@@ -159,6 +160,7 @@ export function renderPhoneConversation({
           onMoveToMailbox: offered.unavailable
             ? undefined
             : (mailboxId: string) => leaving(() => handleMoveToMailbox(target.id, mailboxId, emailKeyFor(target)))(),
+          onReplyWithAttachments: (all: boolean) => void handleReplyWithAttachments(all, target),
           onForwardAsAttachment: () => void handleForwardAsAttachment(target),
           onMarkAsRead: client ? (read: boolean) => {
             const run = () => markReadWithUndo(target, read).catch(toastUpdateFailure);

@@ -196,7 +196,7 @@ import { composeTextStyle, composeTextStyleCss } from "@/components/email/font-s
 import { buildMentionCandidates, type MentionCandidate } from "@/lib/recipient-mentions";
 import { describeRecipientChanges, type RecipientChange, type RecipientFields } from "@/lib/recipient-announcements";
 import { announce as announceStatus } from "@/lib/announce";
-import { normalizeCid } from "@/lib/attachment-visibility";
+import { collectReferencedCids, normalizeCid } from "@/lib/attachment-visibility";
 import { RichTextEditor } from "@/components/email/rich-text-editor";
 import { useProofreading } from "@/components/email/proofreading/use-proofreading";
 import { IssuePopup } from "@/components/email/proofreading/issue-popup";
@@ -501,6 +501,8 @@ export interface EmailComposerProps {
     // sourceAccountId: login holding this part, when it differs per part
     // (a batch forward across accounts); otherwise the original's login.
     attachments?: Array<{ blobId: string; name?: string; type: string; size: number; cid?: string; disposition?: string; sourceAccountId?: string }>;
+    /** Reply with attachments: the reply starts with the original's files, as a forward does. */
+    attachOriginals?: boolean;
     // Threading: parent's Message-ID and References, used to set RFC 5322
     // In-Reply-To and References on outgoing replies. See #234.
     messageId?: string;
@@ -675,6 +677,7 @@ export function EmailComposer({
   const signatureSeparatorEnabled = useSettingsStore((state) => state.signatureSeparatorEnabled);
   const requestReadReceiptDefault = useSettingsStore((state) => state.requestReadReceiptDefault);
   const requestDsnDefault = useSettingsStore((state) => state.requestDsnDefault);
+  const requireTlsDefault = useSettingsStore((state) => state.requireTlsDefault);
   // A draft belongs to the account the composer was opened in. Switching
   // accounts with the composer open must not move it: its saves would land in
   // the other account, and replacing the previous save would delete that
@@ -983,7 +986,8 @@ export function EmailComposer({
   // SMTP submission options, offered only when the server advertises the
   // extension (RFC 8621 §1.3 submissionExtensions).
   const [requestDsn, setRequestDsn] = useState(initialData?.requestDsn ?? requestDsnDefault);
-  const [requireTls, setRequireTls] = useState(initialData?.requireTls ?? false);
+  // Unset until the user switches it for this message: the setting decides.
+  const [requireTlsChoice, setRequireTls] = useState(initialData?.requireTls);
   // "File in folder": only a folder the host still offers counts.
   const [fileInPick, setFileInMailboxId] = useState<string | null>(initialData?.fileInMailboxId ?? null);
   const fileInFolder = fileInPick ? fileTargets?.find((m) => m.id === fileInPick) : undefined;
@@ -1012,11 +1016,15 @@ export function EmailComposer({
     return { login, owner: loginClient?.getAccountId?.() };
   };
   const [attachments, setAttachments] = useState<ComposerAttachment[]>(() => {
-    if (initialData?.attachments?.length) return attachmentsFromDraft(initialData.attachments);
-    if (mode === 'forward' && replyTo?.attachments?.length) {
+    // An empty list is one the user emptied: a remount doesn't bring the original's files back.
+    if (initialData?.attachments) return attachmentsFromDraft(initialData.attachments);
+    if ((mode === 'forward' || replyTo?.attachOriginals) && replyTo?.attachments?.length) {
       const { login, owner } = quotedPartsSource();
+      const embeddedCids = collectInlineImageCids(body);
+      // A reply's quote leaves its pictures out in plain text; they are no files to send back.
+      if (mode !== 'forward') collectReferencedCids(replyTo.htmlBody).forEach((cid) => embeddedCids.add(cid));
       return attachmentsFromForward(replyTo.attachments, {
-        embeddedCids: collectInlineImageCids(body),
+        embeddedCids,
         login,
         owner,
         phishingMarked: !!replyTo.phishingMarked,
@@ -1166,6 +1174,10 @@ export function EmailComposer({
   // to one that doesn't (#1883).
   const dsnOffered = !!composerClient?.supportsSubmissionExtension?.('DSN');
   const sendDsn = requestDsn && dsnOffered;
+  // The same for "Require secure delivery by default" (#2265). What the user
+  // picked for this message stays, whatever account it leaves from.
+  const tlsOffered = !!composerClient?.supportsSubmissionExtension?.('REQUIRETLS');
+  const requireTls = requireTlsChoice ?? (!!requireTlsDefault && tlsOffered);
   // The From address belongs to a login that is not connected.
   const fromLoginGone = !!identityLogin && !composerClient;
   // The signed-in account the message goes out from, whose domain and group
@@ -1972,7 +1984,7 @@ export function EmailComposer({
     ...(uneditedRef.current ? { unedited: true } : {}),
     requestReadReceipt,
     requestDsn,
-    requireTls,
+    requireTls: requireTlsChoice,
     ...(fileInMailboxId ? { fileInMailboxId } : {}),
     // A re-opened reply draft has no original to work the thread out from:
     // its In-Reply-To and References travel with it.
@@ -4407,8 +4419,8 @@ export function EmailComposer({
                   plain={{ checked: plainTextMode, toggle: togglePlainTextMode }}
                   receipt={{ checked: requestReadReceipt, toggle: () => setRequestReadReceipt(v => !v) }}
                   dsn={dsnOffered ? { checked: requestDsn, toggle: () => setRequestDsn(v => !v) } : undefined}
-                  tls={composerClient?.supportsSubmissionExtension?.('REQUIRETLS') && (showAdvancedSettings || requireTls)
-                    ? { checked: requireTls, toggle: () => setRequireTls(v => !v) } : undefined}
+                  tls={tlsOffered && (showAdvancedSettings || requireTlsDefault || requireTls)
+                    ? { checked: requireTls, toggle: () => setRequireTls(!requireTls) } : undefined}
                 />
                 {/* Encrypting is a crypto plugin's job (S/MIME, PGP). Without
                     one, say where to get it rather than offer nothing. */}

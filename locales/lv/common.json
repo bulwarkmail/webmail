@@ -2063,6 +2063,16 @@
         "label": "Visi konti: Ar zvaigzni",
         "description": "Rāda ierakstu sadaļā “Visi konti”, kas uzskaita ar zvaigzni atzīmētās vēstules no visiem kontiem, aptverot visas mapes, izņemot mēstules, nosūtītās, arhīvu, miskasti un melnrakstus."
       },
+      "custom_folders": {
+        "title": "Pielāgotas apvienotās mapes",
+        "hint": "Izvēlieties šī konta mapes. Lai tās apvienotu, citos kontos izmantojiet to pašu skata nosaukumu un iespējojiet piekļuvi starp kontiem. Vēstules paliek sākotnējās mapēs.",
+        "name": "Skata nosaukums",
+        "add": "Jauns skats",
+        "duplicate": "Nosaukums jau tiek izmantots",
+        "save": "Saglabāt",
+        "cancel": "Atcelt",
+        "remove": "Noņemt no šī konta"
+      },
       "cross_all": {
         "label": "Visi konti: Visas vēstules",
         "description": "Rāda ierakstu sadaļā “Visi konti”, kas uzskaita visas vēstules no visiem kontiem, aptverot visas mapes, izņemot mēstules, nosūtītās, arhīvu, miskasti un melnrakstus."
@@ -2325,6 +2335,10 @@
       "request_dsn": {
         "label": "Pēc noklusējuma pieprasīt piegādes paziņojumus",
         "description": "Ieslēdz piegādes paziņojumu katrai jūsu rakstītajai vēstulei, ja jūsu pasta serveris to piedāvā."
+      },
+      "require_tls": {
+        "label": "Pēc noklusējuma pieprasīt drošu piegādi",
+        "description": "Ieslēdz “Piegādāt tikai pa drošu savienojumu” katrai jūsu rakstītajai vēstulei. Vēstule tiek atgriezta, ja serveris nevar izmantot TLS."
       },
       "read_receipt_response": {
         "label": "Atbildēt uz lasīšanas apstiprinājuma pieprasījumiem",
@@ -4315,6 +4329,8 @@
   "context_menu": {
     "reply": "Atbildēt",
     "reply_all": "Atbildēt visiem",
+    "reply_with_attachments": "Atbildēt ar pielikumiem",
+    "reply_all_with_attachments": "Atbildēt visiem ar pielikumiem",
     "forward": "Pārsūtīt",
     "mark_read": "Atzīmēt kā izlasītu",
     "mark_unread": "Atzīmēt kā nelasītu",

@@ -2071,6 +2071,16 @@
         "label": "Z zvezdico",
         "description": "V združenem poštnem predalu pokaži vnos Z zvezdico s pošto, označeno z zastavico ali zvezdico, iz izbranih map."
       },
+      "custom_folders": {
+        "title": "Poenotene mape po meri",
+        "hint": "Izberite mape iz tega računa. Če jih želite združiti, uporabite enako ime pogleda v drugih računih in omogočite dostop med računi. Sporočila ostanejo v prvotnih mapah.",
+        "name": "Ime pogleda",
+        "add": "Nov pogled",
+        "duplicate": "Ime je že v uporabi",
+        "save": "Shrani",
+        "cancel": "Prekliči",
+        "remove": "Odstrani iz tega računa"
+      },
       "cross_all": {
         "label": "Vsa pošta",
         "description": "V združenem poštnem predalu pokaži vnos Vsa pošta z vso pošto iz izbranih map."
@@ -2333,6 +2343,10 @@
       "request_dsn": {
         "label": "Privzeto zahtevaj obvestila o dostavi",
         "description": "Za vsako sporočilo, ki ga napišete, vklopi Obvestilo o dostavi, če ga vaš poštni strežnik ponuja."
+      },
+      "require_tls": {
+        "label": "Privzeto zahtevaj varno dostavo",
+        "description": "Za vsako sporočilo, ki ga napišete, vklopi »Dostavi samo prek varne povezave«. Sporočilo se vrne, če strežnik ne more uporabiti TLS."
       },
       "read_receipt_response": {
         "label": "Odziv na zahteve za potrdilo o branju",
@@ -4320,6 +4334,8 @@
   "context_menu": {
     "reply": "Odgovori",
     "reply_all": "Odgovori vsem",
+    "reply_with_attachments": "Odgovori s priponkami",
+    "reply_all_with_attachments": "Odgovori vsem s priponkami",
     "forward": "Posreduj",
     "mark_read": "Označi kot prebrano",
     "mark_unread": "Označi kot neprebrano",

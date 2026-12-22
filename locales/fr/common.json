@@ -2068,6 +2068,16 @@
         "label": "Tous les comptes : Favoris",
         "description": "Affiche une entrée dans la section Tous les comptes répertoriant les messages favoris de tous les comptes, couvrant tous les dossiers sauf indésirables, envoyés, archives, corbeille et brouillons."
       },
+      "custom_folders": {
+        "title": "Dossiers unifiés personnalisés",
+        "hint": "Choisissez les dossiers de ce compte. Pour les regrouper, utilisez le même nom de vue dans les autres comptes et activez l’accès entre comptes. Les messages restent dans leurs dossiers d’origine.",
+        "name": "Nom de la vue",
+        "add": "Nouvelle vue",
+        "duplicate": "Ce nom est déjà utilisé",
+        "save": "Enregistrer",
+        "cancel": "Annuler",
+        "remove": "Retirer de ce compte"
+      },
       "cross_all": {
         "label": "Tous les comptes : Tout le courrier",
         "description": "Affiche une entrée dans la section Tous les comptes répertoriant tout le courrier de tous les comptes, couvrant tous les dossiers sauf indésirables, envoyés, archives, corbeille et brouillons."
@@ -2330,6 +2340,10 @@
       "request_dsn": {
         "label": "Demander une notification de remise par défaut",
         "description": "Active la notification de remise pour chaque message que vous écrivez, si votre serveur de messagerie la propose."
+      },
+      "require_tls": {
+        "label": "Exiger une remise sécurisée par défaut",
+        "description": "Active « Livrer uniquement par une connexion sécurisée » pour chaque message que vous écrivez. Le message est renvoyé si un serveur ne peut pas utiliser TLS."
       },
       "read_receipt_response": {
         "label": "Répondre aux demandes d''accusé de lecture",
@@ -4320,6 +4334,8 @@
   "context_menu": {
     "reply": "Répondre",
     "reply_all": "Répondre à tous",
+    "reply_with_attachments": "Répondre avec les pièces jointes",
+    "reply_all_with_attachments": "Répondre à tous avec les pièces jointes",
     "forward": "Transférer",
     "mark_read": "Marquer comme lu",
     "mark_unread": "Marquer comme non lu",

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
 import { useAccountStore } from '@/stores/account-store';
@@ -139,4 +139,23 @@ describe('unified view settings visibility', () => {
     expect(screen.getByRole('switch', { name: 'unified_mailbox.cross_account.label' })).toBeInTheDocument();
     for (const [, label] of views) expect(screen.getByRole('switch', { name: label })).toBeInTheDocument();
   });
+});
+
+it('creates, edits and removes only the active login’s custom folder selection', () => {
+  const b = [{ name: 'Invoices', mailboxIds: ['other'] }];
+  useSettingsStore.setState({ customUnifiedFolders: { b } });
+  render(<MultipleAccountsSection />);
+  fireEvent.click(screen.getByText('add'));
+  fireEvent.change(screen.getByRole('textbox', { name: 'name' }), { target: { value: ' Invoices ' } });
+  const picker = within(screen.getByTestId('custom-folder-list'));
+  fireEvent.click(picker.getByRole('checkbox', { name: 'Work' }));
+  fireEvent.click(screen.getByText('save'));
+  expect(useSettingsStore.getState().customUnifiedFolders).toEqual({ a: [{ name: 'Invoices', mailboxIds: ['work'] }], b });
+  fireEvent.click(screen.getByRole('button', { name: 'edit Invoices' }));
+  fireEvent.click(within(screen.getByTestId('custom-folder-list')).getByRole('checkbox', { name: 'mailboxes.sent' }));
+  fireEvent.click(screen.getByText('save'));
+  expect(screen.getByText('mailboxes.sent, Work')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'edit Invoices' }));
+  fireEvent.click(screen.getByText('remove'));
+  expect(useSettingsStore.getState().customUnifiedFolders).toEqual({ a: [], b });
 });

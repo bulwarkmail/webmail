@@ -56,10 +56,12 @@ export function ComposingSettings() {
     signatureReplyForwardEnabled,
     signatureSeparatorEnabled,
     archiveAfterReply,
+    requireTlsDefault,
     updateSetting,
   } = useSettingsStore();
   const { client } = useAuthStore();
   const delayedSendSupported = client?.hasDelayedSend() ?? false;
+  const requireTlsSupported = client?.supportsSubmissionExtension?.('REQUIRETLS') ?? false;
   // Catch-all matching only rewrites From, which the admin can switch off.
   const customFromEnabled = usePolicyStore((s) => s.isFeatureEnabled('customFromEnabled'));
   const archiveActionEnabled = usePolicyStore((s) => s.isFeatureEnabled('archiveActionEnabled'));
@@ -339,6 +341,16 @@ export function ComposingSettings() {
               onChange={(checked) => updateSetting('archiveAfterReply', checked)}
             />
           </SettingItem>
+        )}
+
+        {/* Advanced, as its switch in the composer. */}
+        {requireTlsSupported && !isSettingHidden('requireTlsDefault') && (
+        <SettingItem advanced label={t('require_tls.label')} description={t('require_tls.description')} locked={isSettingLocked('requireTlsDefault')}>
+          <ToggleSwitch
+            checked={requireTlsDefault}
+            onChange={(checked) => updateSetting('requireTlsDefault', checked)}
+          />
+        </SettingItem>
         )}
 
         <PrivacyLinkRow topic="receipts" />

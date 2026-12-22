@@ -214,15 +214,15 @@ const sendButton = () => screen.getAllByTestId('composer-send')[0] as HTMLButton
 async function send(onSend: ReturnType<typeof vi.fn>) {
   fireEvent.click(sendButton());
   await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
-  return onSend.mock.calls[0][0] as { requestDsn?: boolean };
+  return onSend.mock.calls[0][0] as { requestDsn?: boolean; requireTls?: boolean };
 }
 
-function mockClient(dsn: boolean) {
+function mockClient(offered: boolean, extension = 'DSN') {
   useAuthStore.setState({
     client: {
       hasDelayedSend: () => false,
       getMaxDelayedSend: () => 0,
-      supportsSubmissionExtension: (name: string) => dsn && name === 'DSN',
+      supportsSubmissionExtension: (name: string) => offered && name === extension,
     } as never,
     activeAccountId: 'acct-A' as never,
   });
@@ -281,5 +281,55 @@ describe('delivery notification default (#1883)', () => {
     const onSend = vi.fn();
     render(<EmailComposer initialData={{ ...DRAFT, requestDsn: false }} onSend={onSend} />);
     expect((await send(onSend)).requestDsn).toBeUndefined();
+  });
+});
+
+describe('secure delivery default (#2265)', () => {
+  const tlsToggle = () => {
+    fireEvent.click(screen.getByTestId('composer-options-menu'));
+    return screen.queryByTestId('composer-require-tls-toggle');
+  };
+  afterEach(() => {
+    useAuthStore.setState({ client: null, activeAccountId: null });
+    useSettingsStore.setState({ requireTlsDefault: false } as never);
+    vi.clearAllMocks();
+  });
+
+  it('requires it for a message when the setting is on, and can be switched off and on again for one', async () => {
+    mockClient(true, 'REQUIRETLS');
+    useSettingsStore.setState({ requireTlsDefault: true } as never);
+    const onSend = vi.fn();
+    render(<EmailComposer initialData={DRAFT} onSend={onSend} />);
+    const toggle = tlsToggle()!;
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(toggle);
+    // Still there to switch back on, also without the Advanced switch.
+    expect(screen.getByTestId('composer-require-tls-toggle')).toHaveAttribute('aria-checked', 'false');
+    expect((await send(onSend)).requireTls).toBeUndefined();
+  });
+
+  it('sends with it, untouched', async () => {
+    mockClient(true, 'REQUIRETLS');
+    useSettingsStore.setState({ requireTlsDefault: true } as never);
+    const onSend = vi.fn();
+    render(<EmailComposer initialData={DRAFT} onSend={onSend} />);
+    expect((await send(onSend)).requireTls).toBe(true);
+  });
+
+  it('asks nothing of a server that does not offer it', async () => {
+    mockClient(false, 'REQUIRETLS');
+    useSettingsStore.setState({ requireTlsDefault: true } as never);
+    const onSend = vi.fn();
+    render(<EmailComposer initialData={DRAFT} onSend={onSend} />);
+    expect(tlsToggle()).toBeNull();
+    expect((await send(onSend)).requireTls).toBeUndefined();
+  });
+
+  it('keeps what was switched for a message over the default', async () => {
+    mockClient(true, 'REQUIRETLS');
+    useSettingsStore.setState({ requireTlsDefault: true } as never);
+    const onSend = vi.fn();
+    render(<EmailComposer initialData={{ ...DRAFT, requireTls: false }} onSend={onSend} />);
+    expect((await send(onSend)).requireTls).toBeUndefined();
   });
 });

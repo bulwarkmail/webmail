@@ -2070,6 +2070,16 @@
         "label": "Todas las cuentas: Destacado",
         "description": "Muestra una entrada en la sección Todas las cuentas con el correo destacado de todas las cuentas, abarcando todas las carpetas excepto spam, enviados, archivo, papelera y borradores."
       },
+      "custom_folders": {
+        "title": "Carpetas unificadas personalizadas",
+        "hint": "Elige carpetas de esta cuenta. Para combinarlas, usa el mismo nombre de vista en otras cuentas y activa el acceso entre cuentas. Los mensajes permanecen en sus carpetas originales.",
+        "name": "Nombre de la vista",
+        "add": "Nueva vista",
+        "duplicate": "El nombre ya está en uso",
+        "save": "Guardar",
+        "cancel": "Cancelar",
+        "remove": "Quitar de esta cuenta"
+      },
       "cross_all": {
         "label": "Todas las cuentas: Todo el correo",
         "description": "Muestra una entrada en la sección Todas las cuentas con todo el correo de todas las cuentas, abarcando todas las carpetas excepto spam, enviados, archivo, papelera y borradores."
@@ -2332,6 +2342,10 @@
       "request_dsn": {
         "label": "Solicitar notificaciones de entrega de forma predeterminada",
         "description": "Activa la notificación de entrega en cada mensaje que escribas, si tu servidor de correo la ofrece."
+      },
+      "require_tls": {
+        "label": "Exigir entrega segura de forma predeterminada",
+        "description": "Activa «Entregar solo por una conexión segura» en cada mensaje que escribas. El mensaje se devuelve si un servidor no puede usar TLS."
       },
       "read_receipt_response": {
         "label": "Responder a las solicitudes de confirmación de lectura",
@@ -4322,6 +4336,8 @@
   "context_menu": {
     "reply": "Responder",
     "reply_all": "Responder a Todos",
+    "reply_with_attachments": "Responder con archivos adjuntos",
+    "reply_all_with_attachments": "Responder a todos con archivos adjuntos",
     "forward": "Reenviar",
     "mark_read": "Marcar como Leído",
     "mark_unread": "Marcar como No Leído",

@@ -111,11 +111,11 @@ export function PopoutSavedMessage({ blobId, name, accountId, openCompose, onImp
   }, [identities, openCompose, t]);
 
   // No sourceEmailId: there is no stored message to mark answered or forwarded.
-  const reply = useCallback((mode: "reply" | "replyAll", draftText?: string) => {
+  const reply = useCallback((mode: "reply" | "replyAll", draftText?: string, attachOriginals = false) => {
     if (!email) return;
     compose({
       mode,
-      replyTo: buildReplyContext(email, writeSource),
+      replyTo: { ...buildReplyContext(email, writeSource), ...(attachOriginals ? { attachOriginals: true } : {}) },
       initialDraftText: draftText,
       title: buildReplySubject(email.subject || t("email_composer.new_message"), t("email_composer.prefix.reply")),
     }, email, draftText);
@@ -184,6 +184,7 @@ export function PopoutSavedMessage({ blobId, name, accountId, openCompose, onImp
           blobSource={blobSource}
           onReply={(draftText) => reply("reply", draftText)}
           onReplyAll={() => reply("replyAll")}
+          onReplyWithAttachments={(all) => reply(all ? "replyAll" : "reply", undefined, true)}
           onForward={forward}
           onQuickReply={async (body) => reply("reply", body)}
           onDownloadAttachment={(attachmentBlobId, attachmentName, type) => {

@@ -2063,6 +2063,16 @@
         "label": "Összes fiók: Csillagozott",
         "description": "Megjelenít egy bejegyzést az Összes fiók szakaszban, amely az összes fiók csillagozott leveleit listázza, a levélszemét, elküldött, archívum, kuka és piszkozatok mappák kivételével minden mappára kiterjedően."
       },
+      "custom_folders": {
+        "title": "Egyéni egyesített mappák",
+        "hint": "Válasszon mappákat ebből a fiókból. Az egyesítéshez használja ugyanazt a nézetnevet a többi fiókban is, és engedélyezze a fiókok közötti hozzáférést. Az üzenetek az eredeti mappájukban maradnak.",
+        "name": "Nézet neve",
+        "add": "Új nézet",
+        "duplicate": "A név már foglalt",
+        "save": "Mentés",
+        "cancel": "Mégse",
+        "remove": "Eltávolítás ebből a fiókból"
+      },
       "cross_all": {
         "label": "Összes fiók: Összes levél",
         "description": "Megjelenít egy bejegyzést az Összes fiók szakaszban, amely az összes fiók összes levelét listázza, a levélszemét, elküldött, archívum, kuka és piszkozatok mappák kivételével minden mappára kiterjedően."
@@ -2325,6 +2335,10 @@
       "request_dsn": {
         "label": "Kézbesítési értesítés kérése alapértelmezés szerint",
         "description": "Bekapcsolja a kézbesítési értesítést minden megírt üzenetnél, ha a levelezőszervere támogatja."
+      },
+      "require_tls": {
+        "label": "Biztonságos kézbesítés megkövetelése alapértelmezés szerint",
+        "description": "Bekapcsolja a(z) „Kézbesítés csak biztonságos kapcsolaton át” beállítást minden megírt üzenetnél. Az üzenet visszapattan, ha egy szerver nem tud TLS-t használni."
       },
       "read_receipt_response": {
         "label": "Válasz az olvasási visszaigazolásokra",
@@ -4312,6 +4326,8 @@
   "context_menu": {
     "reply": "Válasz",
     "reply_all": "Válasz mindenkinek",
+    "reply_with_attachments": "Válasz mellékletekkel",
+    "reply_all_with_attachments": "Válasz mindenkinek mellékletekkel",
     "forward": "Továbbítás",
     "mark_read": "Olvasottnak jelölés",
     "mark_unread": "Olvasatlannak jelölés",

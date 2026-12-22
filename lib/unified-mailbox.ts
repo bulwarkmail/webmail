@@ -1,4 +1,5 @@
 import { KEYWORD_FLAGGED, KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
+import { customViewName, isCustomView } from "@/lib/jmap/types";
 import type { Email, Mailbox, UnifiedMailboxRole, CrossView } from '@/lib/jmap/types';
 import { CROSS_EXCLUDED_ROLES } from '@/lib/jmap/types';
 import type { IJMAPClient, SearchEmailsResult, SearchRequestOptions } from '@/lib/jmap/client-interface';
@@ -7,6 +8,7 @@ import { andFilters, textConditions, textFilter } from '@/lib/jmap/search-utils'
 import { NOTE_KEYWORD } from '@/lib/team-mailboxes/hidden-folders';
 import { compareEmails, type SortLevel } from '@/lib/message-list-order';
 import { errorMessage } from '@/lib/error-message';
+import type { CustomFolder } from '@/lib/custom-unified';
 
 export interface UnifiedAccountClient {
   // Display reference (avatar color / label). For personal entries this is the
@@ -40,6 +42,7 @@ export interface UnifiedAccountClient {
   // configurable and leave this undefined. When undefined, getCrossIncludedMailboxes
   // falls back to the role-exclusion default (inbox + custom folders).
   crossIncludedMailboxIds?: string[];
+  customFolders?: CustomFolder[];
 }
 
 export interface UnifiedFetchResult {
@@ -453,7 +456,7 @@ export function buildCrossFilter(
   const inAny: Record<string, unknown> = jmapMailboxIds.length === 1
     ? { inMailbox: jmapMailboxIds[0] }
     : { operator: 'OR', conditions: jmapMailboxIds.map((id) => ({ inMailbox: id })) };
-  if (view === 'all') return inAny;
+  if (view === 'all' || isCustomView(view)) return inAny;
   const keyword = view === 'unread' ? { notKeyword: KEYWORD_SEEN } : { hasKeyword: KEYWORD_FLAGGED };
   return { operator: 'AND', conditions: [inAny, keyword] };
 }
@@ -472,6 +475,7 @@ export function getCrossUnreadTotal(accounts: UnifiedAccountClient[]): number {
 }
 
 async function fanOutCrossQuery(
+  view: CrossView,
   accounts: UnifiedAccountClient[],
   run: (
     account: UnifiedAccountClient,
@@ -480,7 +484,17 @@ async function fanOutCrossQuery(
   ) => Promise<{ emails: Email[]; total: number; hasMore: boolean } | null>,
 ): Promise<UnifiedFetchResult> {
   return fanOutPages(accounts, async (account) => {
-    const included = getCrossIncludedMailboxes(account);
+    // Never fall back to All mail if this login has no matching definition.
+    let included: Mailbox[];
+    if (isCustomView(view)) {
+      if (account.isShared) return null;
+      const folder = account.customFolders?.find(f => f.name === customViewName(view));
+      if (!folder) return null;
+      const selected = new Set(folder.mailboxIds);
+      included = account.mailboxes.filter(m => !m.isShared && selected.has(m.id));
+    } else {
+      included = getCrossIncludedMailboxes(account);
+    }
     if (included.length === 0) return null;
     const jmapAccountId = account.isShared ? account.accountId : undefined;
     return run(account, jmapAccountId, included.map((m) => jmapMailboxIdOf(account, m)));
@@ -498,7 +512,7 @@ export async function fetchCrossViewEmails(
   position: FanOutPosition,
   extraFilterFor?: UnifiedExtraFilterFor,
 ): Promise<UnifiedFetchResult> {
-  return fanOutCrossQuery(accounts, (account, jmapAccountId, ids) => {
+  return fanOutCrossQuery(view, accounts, (account, jmapAccountId, ids) => {
     const extraFilter = extraFilterFor?.(account);
     if (extraFilter === false) return Promise.resolve(null);
     const membership = buildCrossFilter(view, ids);
@@ -530,7 +544,7 @@ export async function searchCrossViewEmails(
   if (view === 'all') {
     return searchAcrossAccounts(accounts, query, limit, position, { excludeTrashAndJunk: true });
   }
-  return fanOutCrossQuery(accounts, (account, jmapAccountId, ids) =>
+  return fanOutCrossQuery(view, accounts, (account, jmapAccountId, ids) =>
     account.client.advancedSearchEmails(
       { operator: 'AND', conditions: [buildCrossFilter(view, ids), ...textConditions(query)] },
       jmapAccountId,
@@ -558,7 +572,7 @@ export async function advancedSearchCrossViewEmails(
   if (view === 'all' && hasExtra) {
     return advancedSearchAcrossAccounts(accounts, extraFilter, limit, position, { excludeTrashAndJunk: true });
   }
-  return fanOutCrossQuery(accounts, (account, jmapAccountId, ids) => {
+  return fanOutCrossQuery(view, accounts, (account, jmapAccountId, ids) => {
     const membership = buildCrossFilter(view, ids);
     const filter = hasExtra
       ? { operator: 'AND', conditions: [membership, extraFilter] }

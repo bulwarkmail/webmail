@@ -133,6 +133,15 @@ describe('compose actions of a Pro message view', () => {
     expect(composeFrom(action).accountId).toBe('login-a');
   });
 
+  it('Reply with attachments of a shared folder says where the files are', async () => {
+    await open({ clientAccountId: 'login-b', accountId: 'jmap-team' });
+    (viewerProps.current!.onReplyWithAttachments as (all: boolean) => void)(true);
+    expect(openComposeTab.mock.calls[0][0]).toMatchObject({
+      mode: 'replyAll',
+      replyTo: { attachOriginals: true, sourceClientAccountId: 'login-b', sourceAccountId: 'jmap-team' },
+    });
+  });
+
   it('keeps naming the login the message was read in after the active account changes', async () => {
     // A message of b isn't foreign while b is active, so it carries no stamp.
     auth.state.activeAccountId = 'login-b';

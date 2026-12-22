@@ -1,7 +1,7 @@
 import React, { Suspense, lazy } from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Mailbox } from '@/lib/jmap/types';
+import { customViewId, UNIFIED_INBOX, type Mailbox } from '@/lib/jmap/types';
 import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -222,4 +222,23 @@ describe('the address of an open message in the standard layout', () => {
     await open();
     expect((window.history.state as { __mailNav?: { login?: string; emailKey?: string } }).__mailNav).toMatchObject({ emailId: ID, emailKey: ID, login: 'login-a' });
   });
+});
+
+it('restores the virtual scope before fetching and drops rows from the previous folder', async () => {
+  const view = customViewId('Invoices');
+  const seen: unknown[] = [];
+  act(() => {
+    useEmailStore.setState({
+      emails: [own] as never,
+      fetchEmails: async () => {
+        const { crossView, unifiedRole, emails } = useEmailStore.getState();
+        seen.push([crossView, unifiedRole, emails.length]);
+      },
+    });
+  });
+  await mount();
+  await goTo({ mailboxId: view, login: 'login-a' });
+  await goTo({ mailboxId: UNIFIED_INBOX, login: 'login-a' });
+  expect(seen).toContainEqual([view, null, 0]);
+  expect(seen).toContainEqual([null, 'inbox', 0]);
 });

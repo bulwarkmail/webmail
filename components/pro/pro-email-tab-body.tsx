@@ -180,6 +180,14 @@ export function buildReplyContext(email: Email, source: EmailWriteSource): ProRe
   };
 }
 
+/** Where the parts live a forward or a reply with attachments takes over. */
+function partsSource(target: Email, source: EmailWriteSource) {
+  return {
+    sourceAccountId: target.sourceAccountId ?? source.accountId,
+    sourceClientAccountId: replyLogin(target, source),
+  };
+}
+
 /**
  * Self-sufficient single-message view for Pro surfaces. Fetches the email on
  * mount via `email-store.fetchEmailContent`, so it doesn't depend on what the
@@ -399,6 +407,17 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     replyAllToMessage(email);
   }, [email, replyAllToMessage]);
 
+  const handleReplyWithAttachments = useCallback((all: boolean) => {
+    if (!email) return;
+    openComposeTab({
+      mode: all ? 'replyAll' : 'reply',
+      replyTo: { ...buildReplyContext(email, writeSource), ...partsSource(email, writeSource), attachOriginals: true },
+      sourceEmailId: email.id,
+      sourceEmailSource: writeSource,
+      title: buildReplySubject(email.subject || t('email_composer.new_message'), t('email_composer.prefix.reply')),
+    }, { source: email });
+  }, [email, openComposeTab, t, writeSource]);
+
   // A message window reads the message in its conversation (mail-p2-5).
   const disableThreading = useSettingsStore((s) => s.disableThreading);
   const showConversationInReader = useSettingsStore((s) => s.showConversationInReader);
@@ -410,8 +429,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       mode: 'forward',
       replyTo: {
         ...buildReplyContext(target, writeSource),
-        sourceAccountId: target.sourceAccountId ?? writeSource.accountId,
-        sourceClientAccountId: replyLogin(target, writeSource),
+        ...partsSource(target, writeSource),
       },
       sourceEmailId: target.id,
       sourceEmailSource: writeSource,
@@ -836,6 +854,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
           onReply={handleReply}
           onReplyAll={handleReplyAll}
           onForward={handleForward}
+          onReplyWithAttachments={handleReplyWithAttachments}
           onForwardAsAttachment={handleForwardAsAttachment}
           onDelete={handleDelete}
           onArchive={archiveActionEnabled ? handleArchive : undefined}

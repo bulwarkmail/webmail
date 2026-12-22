@@ -14,6 +14,7 @@ import { EMPTY_SIGNATURE_DETAILS, type SignatureDetails } from '@/lib/org-signat
 import { ACCESSIBILITY_DEFAULTS, type AccessibilitySettings, type FontSize } from '@/lib/accessibility-settings';
 import { DEFAULT_SUB_ADDRESS_DELIMITER } from '@/lib/sub-addressing';
 import type { SavedSearch } from '@/lib/jmap/search-utils';
+import type { CustomFolders } from '@/lib/custom-unified';
 import { DEFAULT_KEYWORDS, DEV_KEYWORDS, type KeywordDefinition } from './settings-keywords';
 
 // The settings: their types, the state shape and the built-in defaults.
@@ -133,7 +134,7 @@ export const DEVICE_LOCAL_SETTING_KEYS = new Set<string>(['proInterface']);
  * Maps keyed by account id. Every account's server copy carries one, and a
  * server load takes only the loading account's entry.
  */
-export const PER_ACCOUNT_MAP_KEYS = new Set<string>(['preferredIdentityIds', 'signatureSources', 'replyOnlyIdentities', 'allMailFolderIds', 'hiddenSharedMailAccounts', 'sharedMailAccountOrder', 'unifiedExcludedSharedAccounts', 'calendarVisibility', 'savedSearches', 'favoriteFolders', 'favoriteFolderNames']);
+export const PER_ACCOUNT_MAP_KEYS = new Set<string>(['preferredIdentityIds', 'signatureSources', 'replyOnlyIdentities', 'customUnifiedFolders', 'allMailFolderIds', 'hiddenSharedMailAccounts', 'sharedMailAccountOrder', 'unifiedExcludedSharedAccounts', 'calendarVisibility', 'savedSearches', 'favoriteFolders', 'favoriteFolderNames']);
 
 /** A map of plugin id → boolean, whatever came in (sync, import, storage). */
 export function booleanRecord(value: unknown): Record<string, boolean> {
@@ -306,6 +307,7 @@ export interface SettingsState extends AccessibilitySettings {
   signatureDetails: SignatureDetails; // Titles around the name, job title, department, phone, mobile for the organisation signature (lib/org-signature.ts)
   requestReadReceiptDefault: boolean; // Pre-check "request read receipt" in the composer
   requestDsnDefault: boolean; // Pre-check "delivery notification" in the composer where the server takes DSN (#1883)
+  requireTlsDefault: boolean; // Deliver every message over TLS only (REQUIRETLS), where the server takes it (#2265)
   archiveAfterReply: boolean; // Archive an Inbox message once a reply to it or a forward of it is sent
   readReceiptResponse: ReadReceiptResponse; // How to respond to incoming read-receipt requests
 
@@ -445,6 +447,7 @@ export interface SettingsState extends AccessibilitySettings {
   // Per-account folder selection narrowing the unified All mail / Unread /
   // Starred lists, keyed by AccountEntry.id. A missing entry = "not configured"
   // -> defaults to inbox + custom folders; an explicit [] = "no own folders".
+  customUnifiedFolders: CustomFolders;
   allMailFolderIds: Record<string, string[]>;
 
   // Per-account default sender identity, keyed by AccountEntry.id -> JMAP
@@ -752,6 +755,7 @@ export const DEFAULT_SETTINGS = {
   signatureDetails: EMPTY_SIGNATURE_DETAILS,
   requestReadReceiptDefault: false,
   requestDsnDefault: false,
+  requireTlsDefault: false,
   archiveAfterReply: false,
   readReceiptResponse: 'ask' as ReadReceiptResponse,
 
@@ -836,6 +840,7 @@ export const DEFAULT_SETTINGS = {
   includeGroupInUnified: true,
   unifiedCrossAccount: true,
 
+  customUnifiedFolders: {},
   allMailFolderIds: {} as Record<string, string[]>,
   preferredIdentityIds: {} as Record<string, string>,
   signatureSources: {} as Record<string, Record<string, string>>,

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { isCustomView } from "@/lib/jmap/types";
+import { generateUUID } from "@/lib/uuid";
 
 export interface NavSnapshot {
   mailboxId: string | null;
@@ -24,6 +26,7 @@ export interface NavSnapshot {
 
 interface StoredNavState extends NavSnapshot {
   navId: number;
+  privateViewKey?: string;
 }
 
 interface UseBrowserNavigationOptions extends NavSnapshot {
@@ -56,6 +59,27 @@ function snapshotsEqual(
     (a.login ?? null) === (b.login ?? null) &&
     (a.emailKey ?? null) === (b.emailKey ?? null)
   );
+}
+
+// Keep custom labels out of the browser's persisted history.state too.
+function storeSnapshot(snapshot: NavSnapshot, views: Map<string, string>): StoredNavState {
+  const stored: StoredNavState = { ...snapshot, navId: ++navIdCounter };
+  if (snapshot.mailboxId && isCustomView(snapshot.mailboxId)) {
+    // Reuse one key per view even when navigating many messages.
+    const key = views.get(snapshot.mailboxId) ?? generateUUID();
+    views.set(snapshot.mailboxId, key);
+    stored.privateViewKey = key;
+    stored.mailboxId = null;
+  }
+  return stored;
+}
+
+function restoreSnapshot(stored: StoredNavState | undefined, views: Map<string, string>) {
+  if (!stored?.privateViewKey) return stored;
+  for (const [mailboxId, key] of views) {
+    if (key === stored.privateViewKey) return { ...stored, mailboxId };
+  }
+  return undefined;
 }
 
 function readStoredState(): StoredNavState | undefined {
@@ -99,6 +123,7 @@ export function useBrowserNavigation({
   const restoreRef = useRef(onRestore);
   const buildUrlRef = useRef(buildUrl);
   const initializedRef = useRef(false);
+  const privateViews = useRef(new Map<string, string>());
 
   // Always keep the latest restore callback in a ref so the popstate
   // listener never sees a stale closure.
@@ -113,7 +138,7 @@ export function useBrowserNavigation({
 
     const handlePop = (event: PopStateEvent) => {
       const raw = event.state as Record<string, unknown> | null;
-      const state = raw ? (raw[STATE_KEY] as StoredNavState | undefined) : undefined;
+      const state = restoreSnapshot(raw?.[STATE_KEY] as StoredNavState | undefined, privateViews.current);
       if (!state) return;
 
       // Hold the "applying pop" flag for the entire restore - including any
@@ -172,10 +197,10 @@ export function useBrowserNavigation({
       ...(emailKey !== undefined ? { emailKey } : {}),
     };
 
-    const existing = readStoredState();
+    const existing = restoreSnapshot(readStoredState(), privateViews.current);
     if (snapshotsEqual(existing, snapshot)) return;
 
-    const stored: StoredNavState = { ...snapshot, navId: ++navIdCounter };
+    const stored = storeSnapshot(snapshot, privateViews.current);
     const baseState = (window.history.state ?? {}) as Record<string, unknown>;
     const newState = { ...baseState, [STATE_KEY]: stored };
     // `history.pushState(state, "", undefined)` keeps the current URL, which is
@@ -199,10 +224,7 @@ export function useBrowserNavigation({
           ...(login !== undefined ? { login } : {}),
           ...(emailKey !== undefined ? { emailKey: null } : {}),
         };
-        const listStored: StoredNavState = {
-          ...listSnapshot,
-          navId: ++navIdCounter,
-        };
+        const listStored = storeSnapshot(listSnapshot, privateViews.current);
         const baseState = (window.history.state ?? {}) as Record<
           string,
           unknown
