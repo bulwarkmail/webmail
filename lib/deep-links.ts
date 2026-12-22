@@ -142,6 +142,12 @@ export type MailDeepLink =
     kind: 'message'; id: string; accountId?: string; slot?: number; fullscreen?: boolean; ownerAccountId?: string; reply?: boolean;
     /** A team note in the message's conversation to show (a mention's notification). */
     note?: string;
+    /**
+     * The folder this message was open in. The Mail tab names it in its
+     * address, so a reload restores the message beside the list instead of
+     * opening it as an email tab (#2239). A message permalink has none.
+     */
+    folderRef?: string;
   }
   | { kind: 'thread'; id: string; accountId?: string; slot?: number; ownerAccountId?: string };
 
@@ -368,12 +374,15 @@ export function parseMailPath(
   const reply = search?.get('reply') === '1' || undefined;
   // `?note=<id>`, a mention's notification: the conversation opens at that note.
   const note = search?.get('note') || undefined;
+  // `?folder=<ref>`: the message was open in the Mail tab of that folder, not
+  // in a message tab of its own (mailTabPath, #2239).
+  const folderRef = search?.get('folder') || undefined;
   const [kind, value] = segments;
 
   if (kind && value) {
     const id = decodeSegment(value);
     if (id) {
-      if (kind === 'message') return { kind: 'message', id, accountId, slot, fullscreen, ownerAccountId, ...(reply ? { reply } : {}), ...(note ? { note } : {}) };
+      if (kind === 'message') return { kind: 'message', id, accountId, slot, fullscreen, ownerAccountId, ...(folderRef ? { folderRef } : {}), ...(reply ? { reply } : {}), ...(note ? { note } : {}) };
       if (kind === 'thread') return { kind: 'thread', id, accountId, slot, ownerAccountId };
       if (kind === 'folder') return { kind: 'folder', ref: id, accountId, slot, ownerAccountId };
     }

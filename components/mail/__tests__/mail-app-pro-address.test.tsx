@@ -161,6 +161,23 @@ describe('an address of the Pro shell that reaches its mail surface, while two l
   });
 });
 
+describe('an address of the Mail tab, naming the folder and the message open beside it', () => {
+  beforeEach(() => {
+    useAccountStore.setState({ accounts: [entry('login-a')] });
+    useProTabStore.setState({ tabs: useProTabStore.getState().tabs.filter((tab) => tab.emailData?.emailId !== ID) });
+  });
+  afterEach(() => useAccountStore.setState({ accounts: originalAccounts }));
+
+  // The Mail tab writes its folder and open message into the address. A
+  // reload of it is the Mail tab's view state, not a message permalink: the
+  // message belongs in the reader beside the list (#2239).
+  it('restores the message in the Mail tab instead of opening it as an email tab', async () => {
+    await openAddress(['message', ID], '?account=login-a&folder=a');
+    expect(tabsOf(ID)).toEqual([]);
+    expect(useEmailStore.getState().selectedEmail?.id).toBe(ID);
+  });
+});
+
 describe('an address without a login in the Pro shell, with one login', () => {
   beforeEach(() => {
     useAccountStore.setState({ accounts: [{ id: 'login-a', label: 'a', email: 'a@example.org', username: 'a@example.org', serverUrl: 'https://mail.example', isConnected: true } as never] });

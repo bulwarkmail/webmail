@@ -172,7 +172,10 @@ export function useMailDeepLinks({
     if (link.kind === 'message') {
       // In the Pro shell a message permalink opens as its own fullscreen
       // email tab - the tab body fetches the message and retitles itself.
-      if (isEmbedded) {
+      // An address that names a folder is the Mail tab's own view state
+      // instead (a reload of it, mailTabPath): the message is restored in
+      // the reader beside the list, as in the standard layout (#2239).
+      if (isEmbedded && !link.folderRef) {
         // Through the active login, from the account the link names (#1351),
         // else the login's own: the tab names the login, or it reads the id
         // through the mail list, which may hold another account's message
