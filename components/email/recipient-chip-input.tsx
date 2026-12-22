@@ -374,11 +374,12 @@ export function RecipientChipInput({
       }
       // Enter and Tab take the highlighted suggestion; only a complete
       // address with no matching suggestion is added as typed, so "user" +
-      // Enter no longer becomes a recipient called "user".
+      // Enter no longer becomes a recipient called "user". Taking a suggestion
+      // keeps the focus here so another recipient can be added; the next Tab
+      // moves on.
       if ((e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey)) && highlightIndex >= 0) {
         e.preventDefault();
         onInsertAutocomplete(autocompleteResults[highlightIndex], field);
-        if (e.key === 'Tab' && onTab) setTimeout(() => onTab(), 0);
         return;
       }
     }
