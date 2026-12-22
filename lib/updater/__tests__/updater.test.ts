@@ -198,6 +198,7 @@ describe('/api/admin/updater', () => {
 describe('error codes', () => {
   it('explains known codes and shows unknown ones as they are', () => {
     expect(updaterCodeText('disk-full')).toMatch(/disk space/);
+    expect(updaterCodeText('config-unreadable')).toMatch(/could not read the admin configuration/);
     expect(updaterCodeText('new-code')).toBe('new-code');
     expect(updaterCodeText('constructor')).toBe('constructor');
     expect(updaterCodeText(null)).toBeNull();

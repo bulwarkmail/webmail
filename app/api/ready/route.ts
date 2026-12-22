@@ -7,7 +7,9 @@ export const dynamic = 'force-dynamic';
  * Readiness probe (#1066), separate from the liveness probe /api/health.
  *
  * 200 when this instance can serve: with local files, once the admin boot
- * (config, admin password, session secret) finished; with a shared store,
+ * (config, admin password, session secret) finished, which it never does
+ * while an admin config file can't be read (`config-unreadable`, which the
+ * host update agent in deploy/agent rolls back on); with a shared store,
  * once boot finished and the store answered a ping within a second. 503
  * otherwise, with the reason in `state`. Mail server reachability is not
  * part of it: a Stalwart outage must not hold up an update or a rollout

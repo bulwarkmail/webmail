@@ -19,6 +19,7 @@ const (
 
 	// Runs (last.reason) and CLI errors.
 	NotReady                 Code = "not-ready"                  // the new container did not answer /api/ready with 200 for 10 s within 3 minutes
+	ConfigUnreadable         Code = "config-unreadable"          // the new container said on /api/ready that it can't read the admin config
 	DiedAfterSwitch          Code = "died-after-switch"          // the new container stopped or stopped being ready within 5 minutes after the switch
 	StartFailed              Code = "start-failed"               // Docker could not create or start the container
 	PullFailed               Code = "pull-failed"                // the image could not be resolved or pulled from the registry
@@ -59,6 +60,7 @@ var All = []struct {
 	{RateLimited, "too many requests: more than 6 update, rollback, restart or reboot requests in an hour, or more than one check a minute"},
 	{NotInstalled, "there is no running webmail to act on yet"},
 	{NotReady, "the new container did not stay ready for 10 seconds within 3 minutes"},
+	{ConfigUnreadable, "the new version could not read the admin configuration in the data volumes"},
 	{DiedAfterSwitch, "the new container stopped or stopped being ready within 5 minutes after the switch"},
 	{StartFailed, "Docker could not create or start the container"},
 	{PullFailed, "the image could not be resolved or pulled from the registry"},
@@ -83,6 +85,16 @@ var All = []struct {
 	{HeartbeatMissing, "the new agent wrote no heartbeat within 2 minutes, the old one is back"},
 	{RebootFailed, "the reboot command failed"},
 	{Internal, "an unexpected error, the run log has the details"},
+}
+
+// Meaning is a code's text in All, or "" for one that isn't there.
+func Meaning(c Code) string {
+	for _, e := range All {
+		if e.Code == c {
+			return e.Meaning
+		}
+	}
+	return ""
 }
 
 // Error is an error that carries a code.

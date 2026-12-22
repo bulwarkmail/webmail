@@ -6,6 +6,7 @@
  */
 export const UPDATER_CODE_TEXT: Record<string, string> = {
   'not-ready': 'The new version did not become ready in time, so the previous one keeps running. Check the log, then try again.',
+  'config-unreadable': 'The new version could not read the admin configuration, so the previous one keeps running. The log names the file and what is wrong with it.',
   'pull-failed': 'The new image could not be downloaded. Check that the host reaches the registry and try again.',
   'attestation-failed': 'The downloaded image failed the signature check, so it was not installed. Don\'t install it by hand; check the log and tell the Bulwark maintainers.',
   'backup-failed': 'The backup before the update failed, so nothing was changed. Check the log and the free space on the host.',

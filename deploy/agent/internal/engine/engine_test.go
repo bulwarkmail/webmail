@@ -120,6 +120,25 @@ func TestUpdateNotReadyRollsBackWithoutRestore(t *testing.T) {
 	}
 }
 
+// A webmail that says it can't read the admin config is rolled back at once,
+// not after the whole ready timeout.
+func TestUpdateConfigUnreadableRollsBackAtOnce(t *testing.T) {
+	r := installed(t)
+	r.docker.images[dBroken] = behaviour{state: "config-unreadable"}
+	before := r.clock.Now()
+	run := r.update("1.24.1")
+	if run.Result != control.ResultRolledBack || run.Reason == nil || *run.Reason != codes.ConfigUnreadable {
+		t.Fatalf("%+v", run)
+	}
+	r.assertLive("1.23.0")
+	if d := r.clock.Now().Sub(before); d >= r.e.Cfg.ReadyTimeout {
+		t.Fatalf("waited %s", d)
+	}
+	if r.docker.imports != 0 || !skipped(r, "1.24.1") {
+		t.Fatalf("restores %d, skipped %v", r.docker.imports, r.e.State.Get().Skipped)
+	}
+}
+
 func TestUpdateNotReadyAfterWritingRestoresData(t *testing.T) {
 	r := installed(t)
 	backupAt := r.clock.Now()

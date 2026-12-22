@@ -1,5 +1,7 @@
 import { readFileSync } from "fs";
 import { configManager } from "./lib/admin/config-manager";
+import { waitForReadableAdminConfig } from "./lib/admin/config-readable";
+import { IS_DESKTOP_BUILD } from "./lib/desktop/flag";
 import { initAdminPassword } from "./lib/admin/password";
 import { detectSetupState } from "./lib/setup/state";
 import { ensureSetupToken } from "./lib/setup/token";
@@ -38,6 +40,8 @@ const shared = sharedStoreUrl() !== null;
 if (!shared) setLocalBootState("starting");
 
 async function loadAdmin(): Promise<void> {
+  // The desktop app has no admin who could repair the files.
+  if (!IS_DESKTOP_BUILD) await waitForReadableAdminConfig();
   await configManager.load();
   await initAdminPassword();
 }

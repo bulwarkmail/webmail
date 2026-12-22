@@ -236,8 +236,19 @@ func BuildID(ctx context.Context, hc *http.Client, base string) (string, error) 
 	return v.BuildID, nil
 }
 
+// StateConfigUnreadable is /api/ready's state while the webmail can't read
+// its admin configuration.
+const StateConfigUnreadable = "config-unreadable"
+
 // Ready reports whether the webmail on port answers /api/ready with 200.
 func Ready(ctx context.Context, hc *http.Client, port int) bool {
+	ok, _ := Readiness(ctx, hc, port)
+	return ok
+}
+
+// Readiness is Ready with the state the webmail gives when it isn't ready,
+// "" when it gives none or doesn't answer.
+func Readiness(ctx context.Context, hc *http.Client, port int) (bool, string) {
 	if hc == nil {
 		hc = http.DefaultClient
 	}
@@ -245,13 +256,22 @@ func Ready(ctx context.Context, hc *http.Client, port int) bool {
 	defer cancel()
 	req, err := http.NewRequestWithContext(rctx, http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d/api/ready", port), nil)
 	if err != nil {
-		return false
+		return false, ""
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
-		return false
+		return false, ""
 	}
-	io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-	resp.Body.Close()
-	return resp.StatusCode == http.StatusOK
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	if resp.StatusCode == http.StatusOK {
+		return true, ""
+	}
+	var v struct {
+		State string `json:"state"`
+	}
+	if json.Unmarshal(body, &v) != nil {
+		return false, ""
+	}
+	return false, v.State
 }

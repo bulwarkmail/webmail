@@ -1257,6 +1257,9 @@ func (r *run) firstWebmail(ctx context.Context) error {
 		reason := "failed"
 		if run.Reason != nil {
 			reason = string(*run.Reason)
+			if m := codes.Meaning(*run.Reason); m != "" {
+				reason += " (" + m + ")"
+			}
 		}
 		how := "`sudo bulwark logs --run " + id + "` has the whole log. " + rerun
 		if r.adopt != nil {

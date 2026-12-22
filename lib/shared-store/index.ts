@@ -29,8 +29,10 @@ interface StoreGlobals {
  * store (see boot.ts); it won't serve until an admin resolves it.
  * refused: the configured store address is refused (storeRefusal); it never
  * connects and won't serve until the address or the switch changes.
+ * config-unreadable: an admin config file exists but can't be read; it won't
+ * serve until it can (lib/admin/config-readable.ts), also in local mode.
  */
-export type BootState = 'starting' | 'ready' | 'store-lost' | 'blocked' | 'refused';
+export type BootState = 'starting' | 'ready' | 'store-lost' | 'blocked' | 'refused' | 'config-unreadable';
 
 /** Why a store address is refused: it has no password, or it isn't a URL. */
 export type StoreRefusal = 'no-password' | 'invalid-url';

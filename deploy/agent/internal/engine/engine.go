@@ -60,14 +60,17 @@ func (RealClock) Sleep(ctx context.Context, d time.Duration) error {
 
 // Prober talks to a webmail container directly.
 type Prober interface {
-	Ready(ctx context.Context, port int) bool
+	// Ready is false with the state /api/ready gives, "" when it gives none.
+	Ready(ctx context.Context, port int) (ok bool, state string)
 	BuildID(ctx context.Context, port int) (string, error)
 }
 
 // HTTPProber is the real prober.
 type HTTPProber struct{ HTTP *http.Client }
 
-func (p HTTPProber) Ready(ctx context.Context, port int) bool { return proxy.Ready(ctx, p.HTTP, port) }
+func (p HTTPProber) Ready(ctx context.Context, port int) (bool, string) {
+	return proxy.Readiness(ctx, p.HTTP, port)
+}
 func (p HTTPProber) BuildID(ctx context.Context, port int) (string, error) {
 	return proxy.BuildID(ctx, p.HTTP, fmt.Sprintf("http://127.0.0.1:%d", port))
 }
@@ -468,8 +471,8 @@ func (e *Engine) stopOld(ctx context.Context, j *state.Journal, rl *runlog.Log) 
 }
 
 // waitReady polls /api/ready until it has answered 200 for ReadyStable,
-// for at most ReadyTimeout. A container that exits or restarts fails at
-// once.
+// for at most ReadyTimeout. A container that exits, restarts or says that it
+// can't read the admin config fails at once.
 func (e *Engine) waitReady(ctx context.Context, name string, port int, rl *runlog.Log) error {
 	start := e.Clock.Now()
 	var okSince time.Time
@@ -484,7 +487,11 @@ func (e *Engine) waitReady(ctx context.Context, name string, port int, rl *runlo
 			}
 		}
 		now := e.Clock.Now()
-		if e.Probe.Ready(ctx, port) {
+		ready, webmail := e.Probe.Ready(ctx, port)
+		if webmail == proxy.StateConfigUnreadable {
+			return codes.Wrap(codes.ConfigUnreadable, fmt.Errorf("%s can't read the admin configuration", name))
+		}
+		if ready {
 			if okSince.IsZero() {
 				okSince = now
 				rl.Printf("%s is ready, checking that it stays ready", name)
@@ -531,7 +538,7 @@ func (e *Engine) watch(ctx context.Context, name string, port int, switchedAt ti
 			return codes.Wrap(codes.DiedAfterSwitch, fmt.Errorf("%s stopped or restarted (%s)", name, c.Status))
 		}
 		now := e.Clock.Now()
-		if e.Probe.Ready(ctx, port) {
+		if ready, _ := e.Probe.Ready(ctx, port); ready {
 			badSince = time.Time{}
 		} else if badSince.IsZero() {
 			badSince = now
@@ -1003,7 +1010,10 @@ func (e *Engine) recoverSwap(ctx context.Context, j *state.Journal, run control.
 	}
 	name, port := Container(j.To.Slot), Port(j.To.Slot)
 	c, err := e.Docker.Inspect(ctx, name)
-	up := err == nil && c.Exists && c.Running && c.Labels[docker.LabelDigest] == j.To.Digest && e.Probe.Ready(ctx, port)
+	up := err == nil && c.Exists && c.Running && c.Labels[docker.LabelDigest] == j.To.Digest
+	if up {
+		up, _ = e.Probe.Ready(ctx, port)
+	}
 	live := e.Proxy.Port() == port
 	if !up {
 		if live || idx > stepIndex(state.StepSwitch) {

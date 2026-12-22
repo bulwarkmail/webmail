@@ -39,6 +39,7 @@ function cache(): CacheState {
 }
 
 async function checkConfig(): Promise<CheckResult> {
+  if (bootState() === 'config-unreadable') return 'fail';
   try {
     await configManager.ensureLoaded();
     return 'ok';

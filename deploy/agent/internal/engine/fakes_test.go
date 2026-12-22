@@ -42,6 +42,7 @@ func (c *fakeClock) Sleep(ctx context.Context, d time.Duration) error {
 // behaviour of an image, by digest.
 type behaviour struct {
 	readyAfter time.Duration // 0: never ready
+	state      string        // what /api/ready says while it isn't ready
 	dieAfter   time.Duration // 0: never dies
 	write      string        // written into the data volume on start
 }
@@ -249,13 +250,16 @@ func (p fakeProber) container(port int) *fakeContainer {
 	return c
 }
 
-func (p fakeProber) Ready(ctx context.Context, port int) bool {
+func (p fakeProber) Ready(ctx context.Context, port int) (bool, string) {
 	c := p.container(port)
 	if c == nil || !c.Running {
-		return false
+		return false, ""
 	}
 	b := p.d.images[c.digest]
-	return b.readyAfter > 0 && p.d.clock.Now().Sub(c.started) >= b.readyAfter
+	if b.readyAfter > 0 && p.d.clock.Now().Sub(c.started) >= b.readyAfter {
+		return true, ""
+	}
+	return false, b.state
 }
 
 func (p fakeProber) BuildID(ctx context.Context, port int) (string, error) {

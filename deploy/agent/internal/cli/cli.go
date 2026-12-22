@@ -48,6 +48,7 @@ import (
 const usage = `Usage: bulwark <command> [--json]
 
   status                          what runs, what is available, the last run
+  check                           ask the version server now, then show the status
   update [--version X] [--force]  install the newest release now (or X)
   rollback [--restore-data]       go back to the previous version
   restart                         start the webmail again without dropping requests
@@ -268,7 +269,7 @@ func explain(c codes.Code, err error) string {
 		return msg + "\nFree some space (`docker system prune`, `bulwark backup prune`) and try again."
 	case codes.VersionServerUnreachable:
 		return msg + "\nCheck this machine's internet connection and DNS, then run `bulwark update` again."
-	case codes.NotReady, codes.DiedAfterSwitch:
+	case codes.NotReady, codes.ConfigUnreadable, codes.DiedAfterSwitch:
 		return msg + "\nThe previous version is running again. `bulwark logs` shows what happened."
 	case codes.AttestationFailed:
 		return msg + "\nThe image's signature does not match a Bulwark release; it was not installed."
@@ -517,6 +518,9 @@ func statusText(s control.Status, now time.Time) string {
 	}
 	if s.Last != nil {
 		fmt.Fprintf(&b, "Last run: %s\n", runLine(*s.Last))
+		if r := s.Last.Reason; r != nil && codes.Meaning(*r) != "" {
+			fmt.Fprintf(&b, "Why: %s (bulwark logs --run %s)\n", codes.Meaning(*r), s.Last.ID)
+		}
 	}
 	if len(s.Skipped) > 0 {
 		fmt.Fprintf(&b, "Skipped: %s (bulwark update --version X --force retries one)\n", strings.Join(s.Skipped, ", "))

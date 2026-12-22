@@ -1,11 +1,41 @@
 package proxy
 
 import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
 )
+
+func TestReadiness(t *testing.T) {
+	for _, c := range []struct {
+		status int
+		body   string
+		ok     bool
+		state  string
+	}{
+		{200, `{"ready":true,"store":"local"}`, true, ""},
+		{503, `{"ready":false,"store":"local","state":"config-unreadable"}`, false, StateConfigUnreadable},
+		{502, "<html>bad gateway</html>", false, ""},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(c.status)
+			fmt.Fprint(w, c.body)
+		}))
+		var port int
+		if _, err := fmt.Sscanf(srv.URL, "http://127.0.0.1:%d", &port); err != nil {
+			t.Fatal(err)
+		}
+		if ok, state := Readiness(context.Background(), nil, port); ok != c.ok || state != c.state {
+			t.Errorf("%d %s: got %v %q", c.status, c.body, ok, state)
+		}
+		srv.Close()
+	}
+}
 
 func TestMainCaddyfileACMECA(t *testing.T) {
 	const ca = "https://acme-staging-v02.api.letsencrypt.org/directory"
