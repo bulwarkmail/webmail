@@ -6,7 +6,7 @@
 // plugin never has to fall back to the sandbox-blocked `window.prompt`.
 
 import type { AnchorRect, PopoverSide } from './dialog-anchor';
-import { noteAnswer, takeAnswer } from './confirm-memory';
+import { answerNoter, takeAnswer } from './confirm-memory';
 
 export type DialogKind = 'confirm' | 'alert' | 'prompt' | 'custom';
 
@@ -437,8 +437,9 @@ export function subscribe(listener: () => void): () => void {
 export function awaitDialog(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> {
   if (req.kind !== 'confirm') return awaitHostQuestion(req);
   if (takeAnswer(req)) return Promise.resolve(true);
+  const note = answerNoter(req);
   const answer = hold(req) ?? awaitHostQuestion(req);
-  void answer.then((yes) => { if (yes) noteAnswer(req, true); }, () => {});
+  void answer.then((yes) => { if (yes) note(true); }, () => {});
   return answer;
 }
 
@@ -459,9 +460,10 @@ export function awaitHostQuestion(req: Omit<DialogRequest, 'id' | 'resolve'>): P
 export function awaitChoice(req: Omit<DialogRequest, 'id' | 'resolve'> & { checkbox: { label: string; checked: boolean } }): Promise<DialogChoice> {
   const given = req.kind === 'confirm' ? takeAnswer(req) : null;
   if (given) return Promise.resolve(given.answer as DialogChoice);
+  const note = answerNoter(req);
   return new Promise<DialogChoice>((answered) => {
     const resolve = (choice: DialogChoice) => {
-      if (choice.confirmed && req.kind === 'confirm') noteAnswer(req, choice);
+      if (choice.confirmed && req.kind === 'confirm') note(choice);
       answered(choice);
     };
     enqueueDialog({
