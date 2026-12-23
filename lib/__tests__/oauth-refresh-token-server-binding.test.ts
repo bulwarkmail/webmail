@@ -21,6 +21,7 @@ vi.mock('@/lib/telemetry/login-tracker', () => ({ recordLogin: () => {} }));
 vi.mock('@/lib/security/url-guard', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/security/url-guard')>()),
   isPublicHttpUrl: async () => true,
+  fetchPublicUrl: (url: string, init: RequestInit) => fetch(url, init),
 }));
 // The sign-in itself is not under test: the typed server accepts the password and code.
 vi.mock('@/lib/auth/stalwart-password-login', () => ({

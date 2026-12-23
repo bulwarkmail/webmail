@@ -22,6 +22,7 @@ import { loginServerOfHost } from '@/lib/admin/login-server';
 import { signInIssuerRule } from '@/lib/oauth/sign-in-servers';
 import { callbackIssuerAccepted, type OAuthMetadata } from '@/lib/oauth/discovery';
 import { answerFields, loggableError } from '@/lib/oauth/answer-summary';
+import { fetchProviderEndpoint } from '@/lib/oauth/provider-fetch';
 import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import {
   buildEndSessionUrl,
@@ -84,15 +85,16 @@ async function revokeRefreshToken(token: string, serverId: string | null, metada
   }, serverId, await defaultClientOptions(serverId, upstream).catch(() => ({ fallbackClientId: DEFAULT_CLIENT_ID })));
 
   try {
+    const { discoveryUrl } = getRequiredConfig(serverId, upstream ? { upstream } : { fallbackClientId: DEFAULT_CLIENT_ID });
     // Never follow a redirect with the refresh token and client secret in
     // the body: the endpoint was validated, its redirect target was not.
-    const revocationResponse = await observeUpstream('oauth', () => fetch(revocationEndpoint, {
+    const revocationResponse = await observeUpstream('oauth', () => fetchProviderEndpoint(revocationEndpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: params.toString(),
       signal: AbortSignal.timeout(REVOCATION_TIMEOUT_MS),
       redirect: 'error',
-    }));
+    }, { discoveryUrl, upstream }));
     if (!revocationResponse.ok) {
       logger.warn('Token revocation returned error', { status: revocationResponse.status });
     }

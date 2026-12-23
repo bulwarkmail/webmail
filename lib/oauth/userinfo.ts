@@ -1,6 +1,7 @@
 import { logger } from '@/lib/logger';
 import { observeUpstream } from '@/lib/metrics/upstream';
 import { fetchDiscoveryDocument } from '@/lib/oauth/discovery';
+import { fetchProviderEndpoint } from '@/lib/oauth/provider-fetch';
 import { discoverSignIn, getDiscoveryValidator, getRequiredConfig } from '@/lib/oauth/token-exchange';
 
 /*
@@ -103,12 +104,12 @@ export async function fetchUserinfo(
 
   try {
     // No redirect is followed: it would hand the token to a host discovery did not name.
-    const response = await observeUpstream('oauth', () => fetch(endpoint, {
+    const response = await observeUpstream('oauth', () => fetchProviderEndpoint(endpoint, {
       method: 'GET',
       headers: { Authorization: authHeader, Accept: 'application/json' },
       redirect: 'error',
       signal: AbortSignal.timeout(USERINFO_TIMEOUT_MS),
-    }));
+    }, { discoveryUrl: getRequiredConfig(serverId).discoveryUrl }));
     if (!response.ok) {
       logger.debug('Userinfo: refused', { status: response.status });
       return null;

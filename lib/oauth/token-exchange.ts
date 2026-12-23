@@ -11,6 +11,7 @@ import { stalwartDefaultClientId } from '@/lib/auth/stalwart-password-login';
 import { getOauthResource } from '@/lib/oauth/tokens';
 import type { CustomUpstream } from '@/lib/oauth/custom-upstream';
 import { answerFields, oauthErrorCode } from '@/lib/oauth/answer-summary';
+import { discoveryFetch, fetchProviderEndpoint, httpOrigin } from '@/lib/oauth/provider-fetch';
 
 // Fallback OAuth client id used when no client is configured. The password+TOTP
 // login route mints tokens against the mail server's built-in OAuth with this
@@ -36,17 +37,6 @@ export interface ClientConfigOptions {
   upstream?: CustomUpstream | null;
 }
 
-function httpOrigin(url: string): string | null {
-  try {
-    const u = new URL(url);
-    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
-    if (u.username || u.password) return null;
-    return u.origin;
-  } catch {
-    return null;
-  }
-}
-
 // SSRF guard for OAuth discovery. `discoveryUrl` comes from admin config (the
 // issuer or the JMAP server, see getRequiredConfig), and discovery has already
 // connected to it, so endpoints on that same origin are trusted the way the
@@ -57,6 +47,8 @@ function httpOrigin(url: string): string | null {
 // or revocation request at another internal host. When
 // `oauthAllowPrivateEndpoints` is set, the admin opts out of the guard
 // entirely, for IdPs that advertise endpoints on other internal hosts.
+// The request to an endpoint applies the same rule again when it connects
+// (lib/oauth/provider-fetch.ts).
 export function getDiscoveryValidator(discoveryUrl: string): EndpointValidator | undefined {
   const allowPrivate = configManager.get<boolean>('oauthAllowPrivateEndpoints', false);
   if (allowPrivate) return undefined;
@@ -154,7 +146,7 @@ export function hasClientSecret(serverId?: string | null): boolean {
  */
 export async function getTokenEndpoint(serverId?: string | null, options?: ClientConfigOptions, issuerRule?: IssuerRule): Promise<string> {
   const { discoveryUrl } = getRequiredConfig(serverId, options);
-  const metadata = await discoverOAuth(discoveryUrl, { validateEndpoint: getDiscoveryValidator(discoveryUrl), issuerRule });
+  const metadata = await discoverOAuth(discoveryUrl, { validateEndpoint: getDiscoveryValidator(discoveryUrl), request: discoveryFetch(options?.upstream), issuerRule });
   if (!metadata?.token_endpoint) {
     throw new Error('OAuth token endpoint not found');
   }
@@ -163,7 +155,7 @@ export async function getTokenEndpoint(serverId?: string | null, options?: Clien
 
 export async function getMetadata(serverId?: string | null, options?: ClientConfigOptions, issuerRule?: IssuerRule): Promise<OAuthMetadata | null> {
   const { discoveryUrl } = getRequiredConfig(serverId, options);
-  return discoverOAuth(discoveryUrl, { validateEndpoint: getDiscoveryValidator(discoveryUrl), issuerRule });
+  return discoverOAuth(discoveryUrl, { validateEndpoint: getDiscoveryValidator(discoveryUrl), request: discoveryFetch(options?.upstream), issuerRule });
 }
 
 /** A configured server's metadata under the sign-in rule, or why there is none (lib/oauth/discovery.ts). */
@@ -221,12 +213,13 @@ export async function exchangeCodeForTokens(
   // The body carries the code, the PKCE verifier and the client secret. The
   // endpoint was validated; a redirect would re-send all of it to a host
   // that was not, so none is followed.
-  const tokenResponse = await observeUpstream('oauth', () => fetch(tokenEndpoint, {
+  const { discoveryUrl } = getRequiredConfig(serverId, options);
+  const tokenResponse = await observeUpstream('oauth', () => fetchProviderEndpoint(tokenEndpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: params.toString(),
     redirect: 'error',
-  }));
+  }, { discoveryUrl, upstream: options?.upstream }));
 
   if (!tokenResponse.ok) {
     // The OAuth error code only: the body can repeat what was sent.
