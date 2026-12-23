@@ -76,8 +76,11 @@ export function safeDownloadName(name: unknown): string {
     // eslint-disable-next-line no-control-regex -- removing control characters is the point
     .replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
     .replace(/[\\/:*?"<>|]/g, '_')
-    .replace(/^[.\s]+|[.\s]+$/g, '')
-    .slice(0, 120);
+    .replace(/^[.\s]+/, '')
+    .slice(0, 120)
+    // After the cut, which can end on a dot. Windows leaves these off the end
+    // of a saved name, so what stands before them is the real extension.
+    .replace(/[.\s]+$/, '');
   return cleaned || 'download';
 }
 
