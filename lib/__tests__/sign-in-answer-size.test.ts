@@ -79,12 +79,12 @@ describe('an answer without end', () => {
       const { fetchPublicUrl } = await import('@/lib/security/url-guard');
       expect(await discoverMailServer('a@own.example', { fetch: fetchPublicUrl, resolveSrv: async () => [] })).toBeNull();
     }],
-    ['the session document that checks a sign-in', 5, async () => {
+    ['the session document that checks a sign-in', 0.5, async () => {
       answer = () => endless();
       const { verifyJmapAuth } = await import('@/lib/auth/verify-jmap-auth');
       await expect(verifyJmapAuth('https://own.example', 'Basic YTpi', { trusted: false })).rejects.toMatchObject({ status: 502 });
     }],
-    ['the identities that name a token\'s account', 5, async () => {
+    ['the identities that name a token\'s account', 0.5, async () => {
       answer = (url) => (url.includes('/.well-known/')
         ? json({ apiUrl: 'https://own.example/jmap/', accounts: { a: {} }, username: 'x', primaryAccounts: { 'urn:ietf:params:jmap:mail': 'a' } })
         : endless());
@@ -106,6 +106,18 @@ describe('an answer without end', () => {
       answer = () => endless();
       const { discoverOAuth } = await import('@/lib/oauth/discovery');
       expect(await discoverOAuth('https://own.example')).toBeNull();
+    }],
+    ['a discovery document of a server the user typed', 2, async () => {
+      answer = () => endless();
+      const { discoverOAuth } = await import('@/lib/oauth/discovery');
+      const { discoveryFetch } = await import('@/lib/oauth/provider-fetch');
+      expect(await discoverOAuth('https://own.example', { request: discoveryFetch({ trusted: false }) })).toBeNull();
+    }],
+    ['the session document of a later request', 1, async () => {
+      // Two addresses for the document.
+      answer = () => endless();
+      const { fetchJmapSession } = await import('@/lib/stalwart/jmap-api');
+      expect(await fetchJmapSession('https://own.example', 'Basic YTpi', { trusted: false })).toBeNull();
     }],
     ['the tokens of a renewal', 1, async () => {
       answer = discoveryThen(() => endless());
@@ -168,6 +180,12 @@ describe('a session document', () => {
 
   it('of an account with many shared mailboxes is read', async () => {
     await expect(verify(4 * MB)).resolves.toMatch(/^http:\/\/127\.0\.0\.1:/);
+  });
+
+  it('of a server the user typed is read when it is no larger than usual', async () => {
+    answer = () => json(session(400 * 1024));
+    const { verifyJmapAuth } = await import('@/lib/auth/verify-jmap-auth');
+    await expect(verifyJmapAuth('https://own.example', 'Basic YTpi', { trusted: false })).resolves.toBe('https://own.example');
   });
 
   it('counts by its unpacked size', async () => {

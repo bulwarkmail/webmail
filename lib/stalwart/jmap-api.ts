@@ -19,7 +19,7 @@
 
 import { desktopRedirectRefused } from '@/lib/desktop/server-redirect';
 import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
-import { UPSTREAM_JSON_MAX_BYTES, readJsonCapped } from '@/lib/security/capped-body';
+import { readJsonCapped, sessionDocumentMaxBytes } from '@/lib/security/capped-body';
 import { forwardedClientHeaders } from '@/lib/auth/client-address';
 
 const MAX_REDIRECTS = 3;
@@ -123,7 +123,7 @@ export async function fetchJmapSession(
       }, options.trusted);
       if (!res.ok) continue;
       // An oversized session throws here, and the next candidate is tried.
-      const session = await readJsonCapped<JmapSessionDocument>(res, UPSTREAM_JSON_MAX_BYTES);
+      const session = await readJsonCapped<JmapSessionDocument>(res, sessionDocumentMaxBytes(options.trusted));
       if (session && typeof session === 'object' && session.primaryAccounts) {
         return session;
       }

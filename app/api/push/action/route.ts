@@ -7,7 +7,7 @@ import { resolvePolicy } from '@/lib/admin/policy-scopes';
 import { strictDeviceSubject } from '@/lib/admin/server-device-policy';
 import { forwardedClientHeaders, loginClientAddress } from '@/lib/auth/client-address';
 import { loginFingerprint } from '@/lib/pwa-notify/login-fingerprint';
-import { UPSTREAM_JSON_MAX_BYTES, UpstreamBodyTooLargeError, readBodyCapped, readJsonCapped } from '@/lib/security/capped-body';
+import { UPSTREAM_JSON_MAX_BYTES, UpstreamBodyTooLargeError, readBodyCapped, readJsonCapped, sessionDocumentMaxBytes } from '@/lib/security/capped-body';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { DisallowedUrlError } from '@/lib/security/url-guard';
 import type { StalwartAuthContext } from '@/lib/stalwart/auth-context';
@@ -196,7 +196,7 @@ export async function POST(request: NextRequest) {
     // An expired token (only a page refreshes it), or a password changed since.
     if (sessionRes.status === 401 || sessionRes.status === 403) return fail(401, 'Not authenticated');
     if (!sessionRes.ok) return fail(502, 'JMAP session failed');
-    const session = (await readJsonCapped(sessionRes, UPSTREAM_JSON_MAX_BYTES)) as {
+    const session = (await readJsonCapped(sessionRes, sessionDocumentMaxBytes(trusted))) as {
       apiUrl?: string;
       primaryAccounts?: Record<string, string>;
       accounts?: Record<string, { accountCapabilities?: Record<string, { mayCreateTopLevelMailbox?: boolean }> }>;
