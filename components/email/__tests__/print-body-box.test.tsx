@@ -27,6 +27,19 @@ describe('the body of a printout', () => {
   });
 });
 
+describe('a body that is wider than anything readable', () => {
+  // A least width beats a greatest one, and the right side would run off the paper.
+  it('lets go of the least width a layout asks for, in both printouts', () => {
+    const write = vi.fn();
+    const win = { document: { write, close: () => {}, images: [], querySelectorAll: () => [], fonts: { ready: Promise.resolve() } }, addEventListener: () => {}, focus: () => {}, print: () => {}, close: () => {} };
+    printMessageInWindow([fields], { externalBlocked: true, openedWindow: win as never, labels: { from: 'From', to: 'To', cc: 'Cc', date: 'Date', attachments: 'Attachments' } });
+    render(<MessagePrint fields={fields} />);
+    const copy = document.querySelector('[data-message-print-body]')!.shadowRoot!.querySelector('style')!.textContent!;
+    expect(write.mock.calls[0][0]).toMatch(/\.body\[data-print-squeeze\] \* \{ min-width: 0 !important; max-width: 100% !important;/);
+    expect(copy).toMatch(/:host\(\[data-print-squeeze\]\) \* \{ min-width: 0 !important; max-width: 100% !important;/);
+  });
+});
+
 describe('a body that is fitted to the sheet', () => {
   /** A body whose content reaches `right` pixels from its left edge, and `before` pixels in front of it. */
   function body(html: string, right: number, before = 0): HTMLElement {

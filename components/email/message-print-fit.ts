@@ -23,7 +23,7 @@ export const PRINT_SQUEEZE_ATTR = "data-print-squeeze";
 export const PRINT_BODY_BOX = "display: flow-root; position: relative; transform: translate(0); overflow-x: visible; overflow-y: clip; overflow-wrap: break-word;";
 
 /** For everything in a body with PRINT_SQUEEZE_ATTR. */
-export const PRINT_SQUEEZED = "max-width: 100% !important; overflow-wrap: anywhere !important; text-wrap-mode: wrap !important;";
+export const PRINT_SQUEEZED = "min-width: 0 !important; max-width: 100% !important; overflow-wrap: anywhere !important; text-wrap-mode: wrap !important;";
 
 /**
  * Lets the long words in `content` break without a say in how wide the table
