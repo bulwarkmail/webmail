@@ -5,6 +5,8 @@ import { parseHtmlSafely } from '../email-text';
 import { sanitizeEmailBodyForIframe, sanitizeEmailHtml } from '../email-sanitization';
 import { groupNativeReplyQuote } from '../quote-collapse';
 import { getQuoteBodies } from '../email-composer-utils';
+import { readStructuredMailDetailed } from '../structured-mail';
+import { rewriteInlineImages } from '@/components/email/composer-blobs';
 
 const DEEP = 3000;
 const nest = (open: string, inside = '', close = '') => open.repeat(DEEP) + inside + close.repeat(DEEP);
@@ -52,6 +54,9 @@ describe('CSS nesting in mail HTML', () => {
     'a style attribute without quotes': `<p style=${nest('@media(a){')}>Hello</p>`,
     'a style attribute without quotes after a space': `<p style= ${nest('b(/*)*/')}>Hello</p>`,
     'a style attribute after a value that opens a comment': `<p title="x=/*"style=${nest('b(')}>Hello</p>`,
+    'a style attribute without quotes after other tags in the same run': `<p a=<q/b=<q/c=<q/d=<q/style=${nest('b(')}>Hello</p>`,
+    'a style attribute after a quote closed inside a run': `<p title="<q/a="style='${nest('b(')}'>Hello</p>`,
+    'a sheet after a comment that is an attribute': `<p title="<!--">Hello</p><style>${nest('a{')}</style><p>--></p>`,
     'a media attribute': `<style media="${nest('(', 'width', ')')}"></style><p>Hello</p>`,
   };
 
@@ -97,8 +102,56 @@ describe('CSS nesting in mail HTML', () => {
       `<p title="${'(a) '.repeat(300)}" style="box-shadow:${'1px 1px rgba(0,0,0,.1),'.repeat(200)}">${'{(['.repeat(500)}</p>`,
       `<a href=https://x.example/?q=${'(a)'.repeat(200)}>x</a>`,
       `<svg><g/></svg><style>${rules}</style>`,
+      `<svg><g/></svg><style><!--\n${rules}\n--></style><p>x</p>`,
+      // One line, with a selector that has no quotes.
+      `<style>[class*=col]{width:100%!important}${rules}.x:after{content:""}</style><p>x</p>`,
     ];
     for (const html of mails) expect(boundNesting(html)).toBe(html);
+  });
+
+  describe('text', () => {
+    const items = Array.from({ length: 120 }, (_, i) => `{"id":${i},"ok":[true]}`).join(',');
+    const json = `{"next":"https://api.example/v1/items?page=2","items":[${items}]}`;
+    const text = (html: string) => new DOMParser().parseFromString(html, 'text/html').body.textContent;
+
+    it('stays as written in a mail that is read, however many brackets it has', () => {
+      const code = Array.from({ length: 150 }, (_, i) => `if(a[${i}]=='x'){b(c={d:'}'});}//it's{`).join('');
+      for (const body of [json, code, json.replaceAll('"', "'"), `x="${'{(['.repeat(200)}`]) {
+        const html = `<p>${body}</p><a href="x">y</a>`;
+        expect(boundNesting(html)).toBe(html);
+        expect(text(sanitizeEmailHtml(html))).toBe(`${body}y`);
+      }
+    });
+
+    it('stays as written in a mail that is sent', () => {
+      expect(text(rewriteInlineImages(`<p>${json}</p>`, []).html)).toBe(json);
+    });
+
+    it('stays as written beside a style tag that is only named in a comment', () => {
+      const lines = Array.from({ length: 200 }, () => "{ it's }").join('\n');
+      const html = `<!-- <style> goes here --><pre>${lines}</pre>`;
+      expect(text(boundNesting(html))).toBe(lines);
+      expect(text(boundNesting(`<svg></svg>${html}<p>x</p>`))).toBe(`${lines}x`);
+    });
+
+    it('leaves the data of an order readable', () => {
+      const data = JSON.stringify({
+        '@context': 'http://schema.org', '@type': 'Order', orderNumber: '7', merchant: { '@type': 'Organization', name: 'Shop' },
+        url: 'https://shop.example/o?id=7', orderStatus: 'http://schema.org/OrderProcessing',
+        acceptedOffer: Array.from({ length: 60 }, (_, i) => ({ '@type': 'Offer', price: '1', priceCurrency: 'EUR', itemOffered: { '@type': 'Product', name: `Item${i}` } })),
+      });
+      const html = `<html><head><script type="application/ld+json">${data}</script></head><body><p>x</p></body></html>`;
+      expect(readStructuredMailDetailed(html, { mailDate: new Date(), parseHtml: parseHtmlSafely } as never).cards).toHaveLength(1);
+    });
+  });
+
+  it('answers in time however tags, names and values overlap', () => {
+    const start = performance.now();
+    for (const unit of ['<q/r=', '<a', '<a ', '="', '<a x="', "<a x='\"", '<a/b="<c d=\'', '{<q/r=']) {
+      const html = `<p ${unit.repeat(100_000)}${nest('a{')}`;
+      expect(boundNesting(html)).toHaveLength(html.length);
+    }
+    expect(performance.now() - start).toBeLessThan(5000);
   });
 
   it('holds for everything that parses a mail', () => {
