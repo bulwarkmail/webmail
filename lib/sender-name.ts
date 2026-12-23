@@ -15,7 +15,8 @@ const AT = /[@\uff20\ufe6b]/;
 const BRACKETED = /[<([][^<>()[\]]*[@\uff20\ufe6b][^<>()[\]]*[>)\]]?/g;
 const SEPARATORS = /([\s<>()[\]{}"'\u201c\u201d\u2018\u2019,;|]+)/;
 
-const same = (a: string, b: string) => toAsciiEmail(a).toLowerCase() === toAsciiEmail(b).toLowerCase();
+/** Whether both are one address, whatever the letter case and the spelling of the domain. */
+export const sameAddress = (a: string, b: string) => toAsciiEmail(a).toLowerCase() === toAsciiEmail(b).toLowerCase();
 
 /** Whether a word is an address: something, an at sign, and a domain with a dot. */
 function isAddress(word: string): boolean {
@@ -39,7 +40,7 @@ export function shownSenderName(name: string | null | undefined, email: string |
   let foreign = false;
   const kept = words.map((word) => {
     if (!isAddress(word)) return word;
-    if (email && same(word, email)) {
+    if (email && sameAddress(word, email)) {
       ownWord = true;
       return word;
     }
