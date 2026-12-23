@@ -572,6 +572,25 @@ describe('draft threads', () => {
       } as never);
     }
 
+    it.each(['finish', 'switch', 'fail', 'delta'])('shows rows before a legacy proxy draft lookup: %s', async mode => {
+      const client = makeClient();
+      const pending = Promise.withResolvers<Record<string, string>>();
+      vi.spyOn(client, 'hasCapability').mockImplementation(cap => cap === 'urn:bulwark:params:jmap:sieve');
+      const read = vi.spyOn(client, 'getDraftThreads').mockReturnValue(pending.promise);
+      connect(client);
+      await useEmailStore.getState().fetchEmails(client, 'inbox');
+      expect(useEmailStore.getState().isLoading).toBe(false);
+      expect(useEmailStore.getState().emails[0].id).toBe('e1');
+      expect(read).toHaveBeenCalledOnce();
+      if (mode === 'switch') useEmailStore.getState().selectMailbox('sent');
+      if (mode === 'delta') useEmailStore.setState({ draftThreads: new Map([['new', 't2']]) });
+      if (mode === 'fail') pending.reject(new Error('draft lookup failed'));
+      else pending.resolve({ d1: 't1' });
+      await pending.promise.catch(() => {});
+      expect(Object.fromEntries(useEmailStore.getState().draftThreads)).toEqual(
+        mode === 'delta' ? { new: 't2' } : mode === 'finish' ? { d1: 't1' } : {});
+    });
+
     it('stores the drafts the page brought', async () => {
       const client = makeClient({ d1: 't1' });
       connect(client);

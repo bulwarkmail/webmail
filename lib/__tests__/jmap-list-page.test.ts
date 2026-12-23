@@ -141,6 +141,19 @@ describe('draft conversations', () => {
       return c;
     }
 
+    it('keeps the legacy proxy folder page independent of the account-wide draft scan', async () => {
+      const c = await client(['Email/get', { list: [] }, 'draftThreads']);
+      (c as unknown as { capabilities: Record<string, unknown> }).capabilities['urn:bulwark:params:jmap:sieve'] = {};
+      await c.getEmails('inbox', undefined, 25, 0);
+      expect(sent.find(calls => calls[0][2] === '0')!.map(call => call[2])).toEqual(['0', '1', '2']);
+      await Promise.all([c.getDraftThreads(), c.getDraftThreads('acct-1'), c.getDraftThreads('other')]);
+      const scans = sent.filter(calls => calls[0][2] === 'draftIds');
+      expect(scans.map(calls => calls[0][1].accountId)).toEqual(['acct-1', 'other']);
+      expect(scans[0].map(call => call[2])).toEqual(['draftIds', 'draftThreads', 'draftTrash']);
+      await c.getDraftThreads();
+      expect(sent.filter(calls => calls[0][2] === 'draftIds')).toHaveLength(3);
+    });
+
     it('reads the drafts and their conversations in the same request as the page', async () => {
       const c = await client(['Email/get', { list: [{ id: 'd1', threadId: 't1' }, { id: 'd2', threadId: 't9' }] }, 'draftThreads']);
 

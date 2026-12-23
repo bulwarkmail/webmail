@@ -1,5 +1,15 @@
+import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Email } from '@/lib/jmap/types';
 import { stripMessageIdBrackets } from '@/lib/email-threading';
+
+/**
+ * The IMAP backend of Bulwark's legacy-proxy advertises this private
+ * capability alongside the standard ones. Its account-wide $draft query
+ * may have to SELECT and SEARCH every folder before a page can render.
+ */
+export function deferDraftThreads(client: IJMAPClient): boolean {
+  return client.hasCapability?.('urn:bulwark:params:jmap:sieve') === true;
+}
 
 /**
  * A reply saved as a draft, found from the message it answers (compose-p2-6).

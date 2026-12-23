@@ -248,6 +248,14 @@ export function threadCountsPatch(
   return { threadEmailCounts: merged };
 }
 
+/** Load optional row markers without holding up the list or overwriting a newer delta. */
+export function loadDraftThreads(client: IJMAPClient, accountId: string | undefined, isCurrentView: () => boolean, set: StoreSet, get: StoreGet): void {
+  const previous = get().draftThreads;
+  void client.getDraftThreads(accountId).then(drafts => {
+    if (drafts && isCurrentView() && get().draftThreads === previous) set(draftThreadsPatch(drafts));
+  }).catch(() => { /* Keep the page and any known markers. */ });
+}
+
 /** The drafts' conversations a page brought along (#1798); nothing when it brought none. */
 export function draftThreadsPatch(
   draftThreads: Record<string, string> | undefined,
