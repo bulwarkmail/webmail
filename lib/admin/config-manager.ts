@@ -433,11 +433,11 @@ class ConfigManager {
       });
     }
     // Start from what is on disk, so a save here doesn't undo a change another
-    // replica saved a moment ago. Same before every write below.
+    // replica saved a moment ago, and take the change over only once it is
+    // written. Same for every write below.
     await this.lockedWrite('config.json', async (lock) => {
       await this.reloadIfChanged();
-      Object.assign(this.adminConfig, updates);
-      await this.writeJsonFile('config.json', this.adminConfig, lock);
+      await this.saveConfig({ ...this.adminConfig, ...updates }, lock);
       this.applyLoggerSettings();
     });
   }
@@ -465,8 +465,7 @@ class ConfigManager {
       await this.reloadIfChanged();
       stored = change(ConfigManager.resolve(this.adminConfig, key, defaultValue));
       if (stored === undefined) return undefined;
-      this.adminConfig[key] = stored;
-      await this.writeJsonFile('config.json', this.adminConfig, lock);
+      await this.saveConfig({ ...this.adminConfig, [key]: stored }, lock);
       this.applyLoggerSettings();
       return stored;
     });
@@ -484,8 +483,9 @@ class ConfigManager {
     }
     await this.lockedWrite('config.json', async (lock) => {
       await this.reloadIfChanged();
-      delete this.adminConfig[key];
-      await this.writeJsonFile('config.json', this.adminConfig, lock);
+      const next = { ...this.adminConfig };
+      delete next[key];
+      await this.saveConfig(next, lock);
       this.applyLoggerSettings();
     });
   }
@@ -512,8 +512,7 @@ class ConfigManager {
     }
     await this.lockedWrite('config.json', async (lock) => {
       await this.reloadIfChanged();
-      this.adminConfig.setupComplete = true;
-      await this.writeJsonFile('config.json', this.adminConfig, lock);
+      await this.saveConfig({ ...this.adminConfig, setupComplete: true }, lock);
     });
   }
 
@@ -564,8 +563,7 @@ class ConfigManager {
         await this.reloadIfChanged();
         if (options.ifVersion !== this.getPolicyVersion()) throw new PolicyConflictError();
       }
-      this.policyCache = ConfigManager.completePolicy(policy);
-      await this.writeJsonFile('policy.json', this.policyCache as unknown as Record<string, unknown>, lock);
+      await this.savePolicy(ConfigManager.completePolicy(policy), lock);
       return this.getPolicyVersion();
     });
   }
@@ -583,8 +581,7 @@ class ConfigManager {
       await this.reloadIfChanged();
       const next = change(this.policyCache);
       if (next === undefined) return;
-      this.policyCache = ConfigManager.completePolicy(next);
-      await this.writeJsonFile('policy.json', this.policyCache as unknown as Record<string, unknown>, lock);
+      await this.savePolicy(ConfigManager.completePolicy(next), lock);
     });
   }
 
@@ -744,6 +741,16 @@ class ConfigManager {
       await lock.check();
       return task(lock);
     });
+  }
+
+  private async saveConfig(next: Record<string, unknown>, lock: HeldLock): Promise<void> {
+    await this.writeJsonFile('config.json', next, lock);
+    this.adminConfig = next;
+  }
+
+  private async savePolicy(next: SettingsPolicy, lock: HeldLock): Promise<void> {
+    await this.writeJsonFile('policy.json', next as unknown as Record<string, unknown>, lock);
+    this.policyCache = next;
   }
 
   private async writeJsonFile(filename: WatchedFile, data: Record<string, unknown>, lock: HeldLock): Promise<void> {
