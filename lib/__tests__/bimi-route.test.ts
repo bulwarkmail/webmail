@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { NextRequest } from 'next/server';
+import sharp from 'sharp';
 import type { BimiIndicator } from '@/lib/bimi/lookup';
 
 const resolve = vi.hoisted(() => vi.fn(async (_domain: string): Promise<BimiIndicator | null> => null));
@@ -83,7 +84,21 @@ describe('/api/bimi', () => {
     const res = await get('domain=brand.org');
     expect(res.headers.get('x-bulwark-bimi')).toBe('missing');
     expect(res.headers.get('cache-control')).toBe('no-store');
-    expect((await get('domain=brand.org&format=json')).headers.get('cache-control')).toBe('no-store');
+    const json = await get('domain=brand.org&format=json');
+    expect(json.headers.get('cache-control')).toBe('no-store');
+    expect(await json.json()).toEqual({ status: 'none', notNow: true });
+  });
+
+  it('tells "not now" from "no logo" by the size of the picture, to the mail view only', async () => {
+    const size = async (site?: string | null) => {
+      const { width, height } = await sharp(Buffer.from(await (await get('domain=brand.org', site)).arrayBuffer())).metadata();
+      return [width, height];
+    };
+    expect(await size()).toEqual([1, 1]);
+    lookup.deferred = true;
+    expect(await size()).toEqual([1, 2]);
+    session.signedIn = false;
+    expect(await size(null)).toEqual([1, 1]);
   });
 
   it('refuses a request without a session before any lookup, uncached', async () => {

@@ -3,13 +3,14 @@ import { configManager } from '@/lib/admin/config-manager';
 import { isNoThirdPartyTrafficOn, thirdPartyRefusal } from '@/lib/admin/third-party-mode';
 import { bimiResolver, normalizeBimiDomain, type BimiAnswer, type BimiIndicator } from '@/lib/bimi/lookup';
 import type { BimiInfo } from '@/lib/bimi/types';
-import { lookupLease, NO_STORE, senderIconAccess } from '@/lib/sender-icon-access';
+import { lookupLease, NO_STORE, NOT_NOW_PNG, senderIconAccess } from '@/lib/sender-icon-access';
 
 /**
  * BIMI sender logos. GET ?domain=<From domain> answers the logo as a PNG, or
  * the same 1x1 transparent PNG /api/favicon sends when there is none (the
- * avatar falls through on naturalWidth <= 1). With &format=json it answers
- * what backs the logo, for the verified badge in the message view.
+ * avatar falls through on naturalWidth <= 1), or NOT_NOW_PNG when it couldn't
+ * be looked up now. With &format=json it answers what backs the logo, for the
+ * verified badge in the message view.
  *
  * Ask only for messages that passed DMARC for that domain (see
  * brandIndicatorDomain in lib/email-headers.ts): the logo says who the domain
@@ -49,8 +50,8 @@ async function requireCertificate(): Promise<boolean> {
   return configManager.get<boolean>('bimiRequireCertificate', false) === true;
 }
 
-function info(indicator: BimiIndicator | null): BimiInfo {
-  if (!indicator) return { status: 'none' };
+function info(indicator: BimiIndicator | null, deferred: boolean): BimiInfo {
+  if (!indicator) return deferred ? { status: 'none', notNow: true } : { status: 'none' };
   const { status, markType, organization, issuer, domain } = indicator;
   return { status, markType, organization, issuer, domain };
 }
@@ -89,12 +90,14 @@ export async function GET(request: NextRequest) {
   const cacheControl = (maxAge: number) => (answer.deferred ? NO_STORE['Cache-Control'] : `private, max-age=${maxAge}`);
 
   if (asJson) {
-    return NextResponse.json(info(indicator), {
+    return NextResponse.json(info(indicator, answer.deferred), {
       headers: { 'Cache-Control': cacheControl(indicator ? LOGO_MAX_AGE : MISSING_MAX_AGE) },
     });
   }
   if (!indicator) {
-    return new NextResponse(new Uint8Array(TRANSPARENT_PNG), {
+    // The app knows the 1x1 placeholder only.
+    const placeholder = answer.deferred && !access.caller.sessionless ? NOT_NOW_PNG : TRANSPARENT_PNG;
+    return new NextResponse(new Uint8Array(placeholder), {
       headers: { ...IMAGE_HEADERS, 'Cache-Control': cacheControl(MISSING_MAX_AGE), 'X-Bulwark-Bimi': 'missing' },
     });
   }

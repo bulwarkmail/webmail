@@ -39,7 +39,11 @@ export function brandQuery(domain: string, reach: BrandReach): string {
   return `domain=${encodeURIComponent(domain)}${flag}`;
 }
 
-/** What a "no logo" answer is remembered under. Without a lookup of the domain itself it says nothing about that. */
+/**
+ * What a logo that didn't come is remembered under: each question has its own,
+ * and only an answer about the domain itself counts for the others too.
+ */
 export function failedBrandKey(domain: string, reach: BrandReach): string {
-  return reach === 'domain' || reach === 'exact' ? domain : `org:${domain}`;
+  if (reach === 'domain' || reach === 'exact') return domain;
+  return reach === 'known' ? `known:${domain}` : `org:${domain}`;
 }

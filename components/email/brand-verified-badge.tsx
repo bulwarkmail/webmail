@@ -16,15 +16,18 @@ import type { BimiInfo } from '@/lib/bimi/types';
 
 // One request per question (brandQuery) and tab; the answer is the same for every message.
 const infoByQuery = new Map<string, Promise<BimiInfo>>();
+const NOT_NOW: BimiInfo = { status: 'none', notNow: true };
 
 function fetchInfo(query: string): Promise<BimiInfo> {
   let pending = infoByQuery.get(query);
   if (!pending) {
     pending = fetch(withBasePath(`/api/bimi?${query}&format=json`))
-      .then((response) => (response.ok ? (response.json() as Promise<BimiInfo>) : { status: 'none' as const }))
-      .catch(() => {
-        infoByQuery.delete(query);
-        return { status: 'none' as const };
+      .then((response) => (response.ok ? (response.json() as Promise<BimiInfo>) : NOT_NOW))
+      .catch(() => NOT_NOW)
+      .then((info) => {
+        // No answer about the domain: the next message asks again.
+        if (info.status === 'none' && info.notNow) infoByQuery.delete(query);
+        return info;
       });
     infoByQuery.set(query, pending);
   }

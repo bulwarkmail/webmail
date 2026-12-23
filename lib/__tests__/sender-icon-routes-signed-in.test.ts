@@ -170,6 +170,9 @@ describe('/api/favicon for a signed-in user', () => {
     const res = await favicon(as('/api/favicon?domain=over.example'));
     expect(res.headers.get('x-bulwark-favicon')).toBe('missing');
     expect(res.headers.get('cache-control')).toBe('no-store');
+    // "Not now", not "no icon": the placeholder is 1 wide and 2 high.
+    const bytes = Buffer.from(await res.arrayBuffer());
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1, 2]);
     expect(upstream).toHaveBeenCalledTimes(LOOKUPS_PER_MINUTE);
     // A cached icon is still served.
     expect((await favicon(as('/api/favicon?domain=f0.example'))).headers.get('cache-control')).toBe('private, max-age=1209600');

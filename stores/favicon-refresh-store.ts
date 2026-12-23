@@ -3,13 +3,16 @@ import { persist } from 'zustand/middleware';
 import { remembered } from '@/lib/remembered';
 
 const WEEK_MS = 7 * 86_400_000;
+/** The server counts lookups by the minute (lib/sender-icon-access.ts): after one there is room again. */
+const NOT_NOW_MS = 60_000;
 
 /**
  * Domains whose sender icon answered "no icon" (the 1x1 placeholder of
  * /api/favicon and /api/bimi), kept for a week so a reload asks only for
  * icons that exist and draws the initials at once for the rest. Scope
  * 'favicon' or 'bimi', id the domain. A load that failed for another reason
- * (offline, an error status) is kept for this tab only.
+ * (offline, an error status) is kept for this tab only, and "not now" (the 1x2
+ * placeholder: the server was busy) for a minute.
  */
 export const failedSenderIcons = remembered<true>({
   key: 'bulwark-failed-sender-icons-v1',
@@ -18,20 +21,23 @@ export const failedSenderIcons = remembered<true>({
   parse: (raw) => (raw === true ? true : undefined),
 });
 
+/** Why a sender icon didn't show: the server said there is none, or not now, or the load failed. */
+export type NoIconReason = 'none' | 'not-now' | 'failed';
+
 export interface FailedDomains {
   has: (domain: string) => boolean;
-  /** `remember`: the server said there is no icon, so later visits skip it too. */
-  add: (domain: string, remember?: boolean) => void;
+  add: (domain: string, reason: NoIconReason) => void;
   clear: () => void;
 }
 
 function failedDomains(scope: 'favicon' | 'bimi'): FailedDomains {
-  const thisTab = new Set<string>();
+  // Until when (ms) this tab doesn't ask for them.
+  const thisTab = new Map<string, number>();
   return {
-    has: (domain) => thisTab.has(domain) || failedSenderIcons.get(scope, domain) === true,
-    add: (domain, remember = false) => {
-      thisTab.add(domain);
-      if (remember) failedSenderIcons.set(scope, domain, true);
+    has: (domain) => (thisTab.get(domain) ?? 0) > Date.now() || failedSenderIcons.get(scope, domain) === true,
+    add: (domain, reason) => {
+      thisTab.set(domain, reason === 'not-now' ? Date.now() + NOT_NOW_MS : Infinity);
+      if (reason === 'none') failedSenderIcons.set(scope, domain, true);
     },
     clear: () => thisTab.clear(),
   };

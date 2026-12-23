@@ -49,4 +49,16 @@ describe('the verified badge for a domain below an organisational one', () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(screen.queryByRole('button')).toBeNull();
   });
+
+  it('asks again for the next message when there was no answer', async () => {
+    const busy = ask('domain=busy.brand.example');
+    answers[busy] = { status: 'none', notNow: true };
+    const view = render(<BrandVerifiedBadge domain="busy.brand.example" />);
+    await waitFor(() => expect(requests).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    view.unmount();
+    answers[busy] = { status: 'verified', domain: 'brand.example' };
+    render(<BrandVerifiedBadge domain="busy.brand.example" />);
+    expect(await screen.findByRole('button')).toBeTruthy();
+  });
 });
