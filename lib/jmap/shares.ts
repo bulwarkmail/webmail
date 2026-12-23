@@ -85,11 +85,13 @@ export class ShareSteps {
     rights: unknown,
     using: string[],
     failure: string,
+    along: readonly string[] = [],
   ): Promise<void> {
+    const change = { [`shareWith/${principalId}`]: rights };
     const response = await sendBatch(this.c.transport, [
       call(method, {
         accountId,
-        update: { [id]: { [`shareWith/${principalId}`]: rights } },
+        update: Object.fromEntries([id, ...along].map((item) => [item, change])),
       }),
     ], using);
 
@@ -102,6 +104,8 @@ export class ShareSteps {
     if (!result?.updated || !(id in result.updated)) {
       throw new Error("Server did not confirm the share update");
     }
+    const refusedAlong = along.map((item) => result.notUpdated?.[item]).find((error) => error && error.type !== "notFound");
+    if (refusedAlong) throw new Error(refusedAlong.description || failure);
   }
   /**
    * Add, update, or remove a principal's rights on an address book.
@@ -147,17 +151,21 @@ export class ShareSteps {
   /**
    * Grants (`rights`) or revokes (`null`) a principal's access to a folder
    * via a `shareWith/{principalId}` patch, like the calendar / address book
-   * variants.
+   * variants. `along`: folders of the account that get the same change in the
+   * same request (a team's notes go with its Inbox). One that is gone is
+   * skipped; one the server refuses to change fails like the folder itself,
+   * so nobody keeps an access the caller believes is taken.
    */
   async setMailboxShare(
     mailboxId: string,
     principalId: string,
     rights: MailboxRights | null,
     accountId?: string,
+    along: readonly string[] = [],
   ): Promise<void> {
     await this.setShareWith(
       "Mailbox/set", accountId || this.c.accountId, mailboxId, principalId, rights,
-      usingCapabilities(MAIL_CAPABILITY, MAIL_SHARE_CAPABILITY), "Failed to update folder share",
+      usingCapabilities(MAIL_CAPABILITY, MAIL_SHARE_CAPABILITY), "Failed to update folder share", along,
     );
   }
   /** Replaces a folder's whole `shareWith`. */

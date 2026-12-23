@@ -138,6 +138,7 @@ const ASYNC_DEFAULTS: { [K in AsyncKey]: (() => Awaited<ReturnType<IJMAPClient[K
   createSieveScript: undefined,
   createTeamNote: undefined,
   createTeamNotesFolder: undefined,
+  trimTeamNotesSharing: undefined,
   deactivateSieveScript: undefined,
   deleteAddressBook: undefined,
   deleteCalendar: undefined,
