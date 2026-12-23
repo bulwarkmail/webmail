@@ -339,7 +339,7 @@ export async function persistSession(slot: number, session: RememberedSession, r
   if (IS_LITE) {
     // Only reached for a password when the server has no token login: keep
     // the credentials with this tab so a reload does not sign the user out.
-    saveLiteBasicSession(slot, session);
+    await saveLiteBasicSession(slot, session);
     return;
   }
   // A slot being signed out must not get its cookie back; sign-out waits for
@@ -452,7 +452,7 @@ export async function fetchSlotSession(slot?: number): Promise<Response> {
     return apiFetch(slot === undefined ? '/api/auth/session' : `/api/auth/session?slot=${slot}`, { method: 'PUT' })
       .then((res) => noteSessionAnswer(res, slot ?? 0));
   }
-  const stored = readLiteBasicSession(slot ?? 0);
+  const stored = await readLiteBasicSession(slot ?? 0);
   return stored ? jsonResponse(stored) : jsonResponse({ error: 'no_session' }, 401);
 }
 

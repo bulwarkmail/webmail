@@ -431,7 +431,7 @@ function unseal(sealed: string): Promise<string | null> {
 function forgetKeyIfUnused(): void {
   if (!canSeal()) return;
   void inKeyQueue(async () => {
-    if (slotsWithRecords(REFRESH_KEY_PREFIX).length > 0 || slotsWithRecords(ACCESS_KEY_PREFIX).length > 0) return;
+    if ([REFRESH_KEY_PREFIX, ACCESS_KEY_PREFIX, BASIC_KEY_PREFIX].some((prefix) => slotsWithRecords(prefix).length > 0)) return;
     await new Promise<void>((resolve) => {
       try {
         const request = indexedDB.deleteDatabase(KEY_DB_NAME);
@@ -716,18 +716,59 @@ async function adoptStoredAccessToken(slot: number): Promise<{ accessToken: stri
   return usableAccessToken(value);
 }
 
+/** A Basic session as stored: its password or token sealed, or plain where this browser can't seal. */
+interface SealedBasicSession {
+  id: string;
+  sealed: string | null;
+}
+
+function hasPlainCredential(entry: Partial<StoredBasicSession>): entry is StoredBasicSession {
+  return typeof entry.password === 'string' || typeof entry.token === 'string';
+}
+
 /**
  * Basic-auth fallback for servers without token login, and access-token
  * logins: the credentials stay with this tab (sessionStorage) so a reload
- * does not end the session.
+ * does not end the session, sealed with the tokens' key. Resolves once they
+ * are stored; a sign-out meanwhile leaves nothing behind.
  */
-export function saveLiteBasicSession(slot: number, entry: StoredBasicSession): void {
-  writeJson(storage('session'), `${BASIC_KEY_PREFIX}${slot}`, { ...entry, serverUrl: withoutTrailingSlashes(entry.serverUrl) });
+export async function saveLiteBasicSession(slot: number, entry: StoredBasicSession): Promise<void> {
+  const store = storage('session');
+  const key = `${BASIC_KEY_PREFIX}${slot}`;
+  const { password, token, ...rest } = entry;
+  const fields = { ...rest, serverUrl: withoutTrailingSlashes(entry.serverUrl) };
+  const plain = { ...fields, ...(token !== undefined ? { token } : { password }) };
+  const id = newRecordId();
+  if (!canSeal() || !writeJson(store, key, { ...fields, id, sealed: null })) {
+    writeJson(store, key, plain);
+    return;
+  }
+  const sealed = await seal(JSON.stringify(token !== undefined ? { token } : { password }));
+  if (readJson<Partial<SealedBasicSession>>(store, key)?.id !== id) return;
+  // Without a seal the tab keeps it plain: the next reload has nothing else to sign in with.
+  writeJson(store, key, sealed ? { ...fields, id, sealed } : plain);
 }
 
-export function readLiteBasicSession(slot: number): StoredBasicSession | null {
-  const entry = readJson<StoredBasicSession>(storage('session'), `${BASIC_KEY_PREFIX}${slot}`);
-  return entry && (typeof entry.password === 'string' || typeof entry.token === 'string') ? entry : null;
+export async function readLiteBasicSession(slot: number): Promise<StoredBasicSession | null> {
+  const stored = () => readJson<Partial<StoredBasicSession> & Partial<SealedBasicSession>>(storage('session'), `${BASIC_KEY_PREFIX}${slot}`);
+  let entry = stored();
+  // Still being sealed: a little while, as for the tokens.
+  for (let attempt = 0; entry?.id && entry.sealed === null && attempt < SEAL_WAIT_ATTEMPTS; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, SEAL_WAIT_MS));
+    entry = stored();
+  }
+  if (!entry) return null;
+  if (hasPlainCredential(entry)) {
+    // From before sealing: the session goes on, and its copy here is sealed.
+    void saveLiteBasicSession(slot, entry);
+    return entry;
+  }
+  if (typeof entry.sealed !== 'string') return null;
+  const text = await unseal(entry.sealed);
+  if (!text) return null;
+  const { id: _id, sealed: _sealed, ...fields } = entry;
+  const session = { ...fields, ...JSON.parse(text) } as Partial<StoredBasicSession>;
+  return hasPlainCredential(session) ? session : null;
 }
 
 export function clearLiteBasicSession(slot: number): void {
@@ -735,8 +776,9 @@ export function clearLiteBasicSession(slot: number): void {
 }
 
 export function clearLiteSlot(slot: number): void {
-  clearLiteRefreshToken(slot);
   clearLiteBasicSession(slot);
+  // Last: it lets go of the key once no slot needs it.
+  clearLiteRefreshToken(slot);
 }
 
 // ---------------------------------------------------------------------------
