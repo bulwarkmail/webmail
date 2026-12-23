@@ -26,20 +26,37 @@ export type NoIconReason = 'none' | 'not-now' | 'failed';
 
 export interface FailedDomains {
   has: (domain: string) => boolean;
+  /** Whether the server said there is no icon: `has` for that reason alone. */
+  none: (domain: string) => boolean;
   add: (domain: string, reason: NoIconReason) => void;
   clear: () => void;
+  /** Calls back when what `none` says may have changed. */
+  subscribe: (listener: () => void) => () => void;
 }
 
 function failedDomains(scope: 'favicon' | 'bimi'): FailedDomains {
   // Until when (ms) this tab doesn't ask for them.
   const thisTab = new Map<string, number>();
+  const listeners = new Set<() => void>();
+  const changed = () => { for (const listener of [...listeners]) listener(); };
+  const none = (domain: string) => failedSenderIcons.get(scope, domain) === true;
   return {
-    has: (domain) => (thisTab.get(domain) ?? 0) > Date.now() || failedSenderIcons.get(scope, domain) === true,
+    has: (domain) => (thisTab.get(domain) ?? 0) > Date.now() || none(domain),
+    none,
     add: (domain, reason) => {
       thisTab.set(domain, reason === 'not-now' ? Date.now() + NOT_NOW_MS : Infinity);
-      if (reason === 'none') failedSenderIcons.set(scope, domain, true);
+      if (reason !== 'none' || none(domain)) return;
+      failedSenderIcons.set(scope, domain, true);
+      changed();
     },
-    clear: () => thisTab.clear(),
+    clear: () => {
+      thisTab.clear();
+      changed();
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
   };
 }
 
@@ -102,9 +119,9 @@ export const useFaviconRefreshStore = create<FaviconRefreshState>()(
     (set) => ({
       refreshedAt: 0,
       refresh: () => {
+        failedSenderIcons.clear();
         failedFaviconDomains.clear();
         failedBrandDomains.clear();
-        failedSenderIcons.clear();
         brandLogosSeen.clear();
         set({ refreshedAt: Date.now() });
       },

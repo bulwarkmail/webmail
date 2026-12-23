@@ -9,8 +9,9 @@ import { IS_LITE } from '@/lib/lite';
 import { withBasePath } from '@/lib/browser-navigation';
 import { senderFaviconsAllowed } from '@/lib/outgoing-hosts';
 import { useNoThirdPartyTraffic } from '@/hooks/use-third-party-mode';
-import { useBrandReach } from '@/hooks/use-brand-reach';
+import { useBrandLogoMissing, useBrandReach } from '@/hooks/use-brand-reach';
 import { brandQuery } from '@/lib/brand-lookup';
+import { brandLogosSeen, failedBrandDomains, useFaviconRefreshStore } from '@/stores/favicon-refresh-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import type { BimiInfo } from '@/lib/bimi/types';
 
@@ -40,7 +41,9 @@ function fetchInfo(query: string): Promise<BimiInfo> {
  * in DNS gets none: anyone can do that for a lookalike domain.
  *
  * `domain` comes from brandIndicatorDomain (the message passed DMARC for it),
- * `exact` says it may be looked up itself, as in Avatar's `brandExact`.
+ * `exact` says it may be looked up itself, as in Avatar's `brandExact`. Once
+ * the domain itself is known to have no logo, from here or from an avatar, none
+ * of its messages gets the check mark for its organisational domain's.
  * A tap opens a line naming who the logo is verified for and by whom. That
  * line floats on the page, because the badge sits inside the sender line,
  * which clips anything below its one row.
@@ -50,8 +53,11 @@ export function BrandVerifiedBadge({ domain, exact = false, className }: { domai
   const senderFavicons = useSettingsStore((s) => s.senderFavicons);
   useNoThirdPartyTraffic();
   const reach = useBrandReach(domain, exact);
-  const query = domain ? brandQuery(domain, reach) : '';
-  const enabled = !!domain && !IS_LITE && senderFavicons && senderFaviconsAllowed();
+  // As the avatar's request: a refresh of the sender icons asks anew.
+  const refreshedAt = useFaviconRefreshStore((s) => s.refreshedAt);
+  const query = domain ? `${brandQuery(domain, reach)}${refreshedAt ? `&v=${refreshedAt}` : ''}` : '';
+  const missing = useBrandLogoMissing(domain, reach);
+  const enabled = !!domain && !missing && !IS_LITE && senderFavicons && senderFaviconsAllowed();
   const [info, setInfo] = useState<{ domain: string; info: BimiInfo } | null>(null);
   // Where the open line goes, from the badge's place on screen; null is closed.
   const [placement, setPlacement] = useState<CSSProperties | null>(null);
@@ -78,10 +84,13 @@ export function BrandVerifiedBadge({ domain, exact = false, className }: { domai
     if (!enabled || !domain) return;
     let cancelled = false;
     void fetchInfo(query).then((result) => {
+      // What the domain itself answered goes for its other messages too, as an avatar's answer does.
+      if (reach === 'exact' && result.status !== 'none') brandLogosSeen.add(domain);
+      if ((reach === 'exact' || reach === 'domain') && result.status === 'none' && !result.notNow) failedBrandDomains.add(domain, 'none');
       if (!cancelled) setInfo({ domain, info: result });
     });
     return () => { cancelled = true; };
-  }, [enabled, domain, query]);
+  }, [enabled, domain, query, reach]);
 
   useEffect(() => {
     if (!open) return;

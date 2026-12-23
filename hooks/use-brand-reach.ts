@@ -1,8 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { belowOrganisation, brandReach, type BrandReach } from "@/lib/brand-lookup";
-import { brandLogosSeen } from "@/stores/favicon-refresh-store";
+import { belowOrganisation, brandReach, failedBrandKey, type BrandReach } from "@/lib/brand-lookup";
+import { brandLogosSeen, failedBrandDomains } from "@/stores/favicon-refresh-store";
 
 const NOTHING = () => () => {};
 
@@ -15,4 +15,13 @@ export function useBrandReach(domain: string | undefined, mayLoad: boolean): Bra
     () => false,
   );
   return domain === undefined ? 'organisation' : brandReach(domain, mayLoad, seen);
+}
+
+/** Whether the server said there is no logo: for the domain itself, or to the question `reach` stands for. */
+export function useBrandLogoMissing(domain: string | undefined, reach: BrandReach): boolean {
+  return useSyncExternalStore(
+    domain === undefined ? NOTHING : failedBrandDomains.subscribe,
+    () => domain !== undefined && (failedBrandDomains.none(domain) || failedBrandDomains.none(failedBrandKey(domain, reach))),
+    () => false,
+  );
 }
