@@ -64,6 +64,8 @@ export const GET = noStore(async function GET(request: NextRequest) {
       httpOrigins: p.httpOrigins,
       // Surface so clients can enforce api.http.post path allowlists.
       apiPostPaths: p.apiPostPaths,
+      // Which outside pages the plugin's own frames may embed.
+      frameOrigins: p.frameOrigins,
       // Which credentials the plugin may use through the proxy; no secrets.
       credentials: p.credentials,
       // Per-user settings schema, captured from the manifest at upload/load

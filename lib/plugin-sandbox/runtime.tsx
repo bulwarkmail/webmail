@@ -34,6 +34,7 @@ import { initFloatingDropdownBridge, dispatchFloatingDropdownEvent, dispatchFloa
 import { interpolate, lookup, textDirection, type LocaleTables } from './plugin-i18n';
 import { isFillableSlot, isInlineSlot, MAX_INLINE_SLOT_WIDTH, maxSlotHeight } from './slot-layout';
 import { frameEscapeListener } from './frame-escape';
+import { closeFrameNetwork } from './frame-network';
 import { blockMediaSaving, NO_SAVE_MEDIA_IMPORTANT_CSS } from '../device-frame';
 import type {
   AppInfoView, AppSettingsView, HostFeaturesView, SettingsSearchResult, CalendarEventInput, CalendarEventView, CalendarView, ComposeInput, DraftInput, EmailForwardInput, EmailForwardResult, EmailReadView,
@@ -1824,6 +1825,7 @@ function evaluateBundle(code: string, api: ReturnType<typeof buildPluginApi> | n
 
 async function bootBackground(payload: BackgroundInit): Promise<void> {
   const api = buildPluginApi(payload.manifest);
+  if (payload.tier !== 'privileged') closeFrameNetwork(payload.manifest.frameOrigins);
   const exports = evaluateBundle(payload.code, api);
   pluginExports = exports;
 
@@ -1893,6 +1895,7 @@ async function bootSlot(payload: SlotInit): Promise<void> {
   const renderer = await loadRenderer();
   const { SlotPropsContext } = renderer;
   const api = buildPluginApi(payload.manifest);
+  if (payload.tier !== 'privileged') closeFrameNetwork(payload.manifest.frameOrigins);
   const exports = evaluateBundle(payload.code, api, renderer);
   pluginExports = exports;
   slotName = payload.slot;

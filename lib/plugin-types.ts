@@ -386,6 +386,8 @@ export interface InstalledPlugin {
    * via `api.http.post()`. Carried over from the manifest at install time.
    */
   apiPostPaths?: string[];
+  /** The outside pages its frames may embed (an admin's plugin only). */
+  frameOrigins?: string[];
   /**
    * Permissions the user has explicitly granted. Populated by the in-app
    * consent dialog the first time the plugin is enabled. The host API gate
