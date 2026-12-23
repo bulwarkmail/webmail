@@ -1,4 +1,5 @@
 import { sanitizeEmailHtml } from './email-sanitization';
+import { parseHtmlSafely } from './email-text';
 import { escapeHtml } from './html-escape';
 import type { EmailTemplate, TemplateSender } from './template-types';
 import { BUILT_IN_PLACEHOLDERS } from './template-types';
@@ -98,7 +99,7 @@ export function getPlaceholderDefaults(template: EmailTemplate): Map<string, str
   const collect = (text: string, html: boolean) => {
     for (const [, name, value] of text.matchAll(placeholderRegex(html))) {
       if (value === undefined || defaults.has(name)) continue;
-      defaults.set(name, html ? new DOMParser().parseFromString(value, 'text/html').body.textContent ?? '' : value);
+      defaults.set(name, html ? parseHtmlSafely(value).body.textContent ?? '' : value);
     }
   };
   collect(template.subject, false);
@@ -129,7 +130,7 @@ const SIGNATURE_END_SELECTOR = '[data-signature-block="end"]';
 // message content, so splice the template above the signature range instead
 // of overwriting the whole body.
 export function spliceTemplateAboveSignature(prevHtml: string, templateHtml: string): string {
-  const doc = new DOMParser().parseFromString(prevHtml, 'text/html');
+  const doc = parseHtmlSafely(prevHtml);
   const startEl = doc.querySelector(SIGNATURE_START_SELECTOR);
   if (!startEl) return templateHtml;
   const endEl = doc.querySelector(SIGNATURE_END_SELECTOR);
@@ -153,7 +154,7 @@ export function spliceTemplateAboveSignature(prevHtml: string, templateHtml: str
 export function composeBodyHasUserContent(prevHtml: string): boolean {
   if (!prevHtml.trim()) return false;
 
-  const doc = new DOMParser().parseFromString(prevHtml, 'text/html');
+  const doc = parseHtmlSafely(prevHtml);
   const startEl = doc.querySelector(SIGNATURE_START_SELECTOR);
   if (startEl) {
     // Drop the signature range [start … end] inclusive, mirroring the
@@ -201,7 +202,7 @@ export async function embedTemplateImages(
   upload: (file: File) => Promise<{ cid: string } | null>,
 ): Promise<string> {
   if (!/<img\b[^>]*\bsrc\s*=\s*["']?\s*data:image\//i.test(html)) return html;
-  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+  const doc = parseHtmlSafely(`<body>${html}</body>`);
   const images = Array.from(doc.querySelectorAll('img[src]'))
     .map((img) => ({ img, src: img.getAttribute('src')!.trim() }))
     .filter(({ src }) => DATA_IMAGE.test(src));

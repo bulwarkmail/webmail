@@ -10,6 +10,7 @@
 import { extractUserAuthoredText } from '@/lib/email-composer-utils';
 import { isPlainQuoteLine } from '@/lib/compose/plain-quote';
 import { sanitizeSignatureHtml } from '@/lib/email-sanitization';
+import { parseHtmlSafely } from '@/lib/email-text';
 import { htmlToPlainText } from '@/lib/html-to-text';
 import { getPlainTextSignature } from '@/lib/signature-utils';
 import { SIGNATURE_BLOCK_MARKER } from '@/components/email/signature-markers';
@@ -54,7 +55,7 @@ export function textLinesOf(filled: FilledSignature): string[] {
 }
 
 function parse(html: string): Document {
-  return new DOMParser().parseFromString(`<!doctype html><html><body>${html}</body></html>`, 'text/html');
+  return parseHtmlSafely(`<!doctype html><html><body>${html}</body></html>`);
 }
 
 /**

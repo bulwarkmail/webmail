@@ -305,6 +305,28 @@ function preprocessed(css: string): string {
 }
 
 /**
+ * Whether the CSS nests blocks and brackets of any kind more than `limit`
+ * levels deep, as the browser's parser goes into them: only the bracket that
+ * matches the open one closes it, and none counts in a string, a comment or
+ * an unquoted url().
+ */
+export function cssNestsDeeperThan(css: string, limit: number): boolean {
+  const s = preprocessed(css);
+  const closers: number[] = [];
+  let i = 0;
+  while (i < s.length) {
+    const t = nextToken(s, i);
+    i = t.end;
+    if (t.type === 'function' || t.type === 'open') {
+      if (closers.push(closerOf(s, t)) > limit) return true;
+    } else if (t.type === 'close' && closers[closers.length - 1] === s.charCodeAt(t.start)) {
+      closers.pop();
+    }
+  }
+  return false;
+}
+
+/**
  * The declarations of a style attribute, split where the browser splits
  * them (CSS Syntax 3, consume a list of declarations): at a `;` outside
  * brackets, and after an at-rule's `{}` block, which ends the at-rule so

@@ -5,6 +5,7 @@ import { blockAppOriginResourcesOnNode, blockExternalResourcesOnNode, collapseBl
 import { restrictPolicyCssOnNode } from './email-policy-css';
 import { DEVICE_ACCOUNT_ATTR } from './device-frame';
 import { dropStyleDeclarations, type DeclarationScan } from './style-declarations';
+import { boundNesting } from './html-nesting';
 import { browserUrlInput } from './browser-url';
 
 /**
@@ -84,7 +85,8 @@ function restrictScriptInStyle(node: Element): void {
  * Sanitize with `afterAttributes` run on every element once DOMPurify has
  * cleaned its attributes, after the style check every sanitizer shares.
  * DOMPurify's hooks are global, so they are removed again before anything
- * else can sanitize.
+ * else can sanitize. DOMPurify parses first, so CSS nested too deep for the
+ * browser is taken out before (lib/html-nesting.ts).
  */
 function sanitizeWithHook(html: string, config: Config, afterAttributes?: (node: Element) => void): string {
   DOMPurify.addHook('afterSanitizeAttributes', (node) => {
@@ -92,7 +94,7 @@ function sanitizeWithHook(html: string, config: Config, afterAttributes?: (node:
     afterAttributes?.(node);
   });
   try {
-    return DOMPurify.sanitize(html, config);
+    return DOMPurify.sanitize(boundNesting(html), config);
   } finally {
     DOMPurify.removeAllHooks();
   }

@@ -1,0 +1,204 @@
+import { cssNestsDeeperThan } from './style-declarations';
+
+/**
+ * Browsers read nested CSS and nested <template>s by recursion, and some of
+ * them end the page when it goes thousands of levels deep, already while HTML
+ * is only parsed. So the depth is judged on the raw text, before any parser
+ * gets it: in every <style> and every attribute, counting blocks and brackets
+ * of every kind. Other elements need no limit, the HTML parser has its own.
+ */
+
+/** Levels of `{`, `(` and `[` kept. Mail, newsletters and Office's own CSS stay below ten. */
+export const MAX_CSS_NESTING = 100;
+
+/** A character that opens a level, or the character reference of one. */
+const OPENER = /[{([]|&(?=#|l(?:brac|cub|par|sqb))/g;
+const STYLE_START = /<style(?=[\s/>])/gi;
+const STYLE_END = /<\/style(?=[\s/>])/gi;
+/** Inside SVG and MathML a <style> is read like any element: tags and comments in it are no CSS. */
+const FOREIGN = /<(?:svg|math)/i;
+
+/** More templates than this in one mail, nested or not, become plain elements. Mail has none. */
+const MAX_TEMPLATES = 100;
+const TEMPLATE_START = /<template(?=[\s/>])/gi;
+
+const SPACE = /[\t\n\f\r ]/;
+
+/** The named references that matter to the CSS tokenizer; numeric ones are decoded as they are. */
+const REFERENCES: Record<string, string> = {
+  quot: '"', QUOT: '"', apos: "'", amp: '&', AMP: '&', lt: '<', LT: '<', gt: '>', GT: '>',
+  lpar: '(', rpar: ')', lsqb: '[', lbrack: '[', rsqb: ']', rbrack: ']', lcub: '{', lbrace: '{', rcub: '}', rbrace: '}',
+  ast: '*', midast: '*', sol: '/', bsol: '\\', num: '#', commat: '@', NewLine: '\n', Tab: '\t',
+};
+
+function reference(name: string): string | null {
+  return Object.prototype.hasOwnProperty.call(REFERENCES, name) ? REFERENCES[name] : null;
+}
+
+function decodeReferences(text: string, inAttribute: boolean): string {
+  if (!text.includes('&')) return text;
+  return text.replace(/&(?:#(?:x([0-9a-f]+)|([0-9]+));?|([a-z]+;?))/gi, (match: string, hex: string | undefined, dec: string | undefined, name: string | undefined, at: number) => {
+    if (hex || dec) {
+      const code = hex ? parseInt(hex, 16) : parseInt(dec!, 10);
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '\ufffd';
+    }
+    const known = name!.endsWith(';') ? reference(name!.slice(0, -1)) : null;
+    if (known !== null) return known;
+    // The old ones are also read without their `;`, in an attribute only when no letter, digit or `=` follows.
+    const bare = /^(?:quot|QUOT|amp|AMP|lt|LT|gt|GT)/.exec(name!)?.[0];
+    if (!bare || (inAttribute && (bare !== name || /[=0-9a-z]/i.test(text[at + match.length] ?? '')))) return match;
+    return reference(bare) + name!.slice(bare.length);
+  });
+}
+
+function hasMoreOpenersThan(text: string, limit: number): boolean {
+  if (text.length <= limit) return false;
+  OPENER.lastIndex = 0;
+  let count = 0;
+  while (OPENER.test(text)) if (++count > limit) return true;
+  return false;
+}
+
+/** Where the start tag whose name ends at `i` ends, and whether it closes itself (`/>`). */
+function endOfTag(html: string, i: number): { end: number; selfClosing: boolean } {
+  while (i < html.length) {
+    const ch = html[i];
+    if (ch === '>') return { end: i + 1, selfClosing: html[i - 1] === '/' };
+    if (ch === '/' || SPACE.test(ch)) {
+      i++;
+      continue;
+    }
+    // An attribute's name (a leading `=` belongs to it), then its value.
+    i++;
+    while (i < html.length && !/[\t\n\f\r />=]/.test(html[i])) i++;
+    while (i < html.length && SPACE.test(html[i])) i++;
+    if (html[i] !== '=') continue;
+    i++;
+    while (i < html.length && SPACE.test(html[i])) i++;
+    const quote = html[i];
+    if (quote === '"' || quote === "'") {
+      const close = html.indexOf(quote, i + 1);
+      i = close < 0 ? html.length : close + 1;
+    } else {
+      while (i < html.length && !/[\t\n\f\r >]/.test(html[i])) i++;
+      // `<style a=b/>`: the slash is the value's.
+      if (html[i] === '>') return { end: i + 1, selfClosing: false };
+    }
+  }
+  return { end: i, selfClosing: false };
+}
+
+interface Edit {
+  start: number;
+  end: number;
+  replace: (text: string) => string;
+}
+
+// Every replacement keeps the length, so what surrounds it is parsed as before.
+const withoutLevels = (text: string) => text.replace(OPENER, ' ');
+const withoutMarkup = (text: string) => text.replace(/<!--|-->|<(?=[a-z/!?])/gi, (match) => ' '.repeat(match.length));
+
+/** What has to change before `html` may be parsed, or null when that takes too long to tell. */
+function findEdits(html: string): Edit[] | null {
+  const edits: Edit[] = [];
+  // Overlapping candidates are read again; mail has a handful at most.
+  let budget = html.length * 8;
+
+  // Whether a `<style` is an element, or text in a comment or an attribute,
+  // is the parser's to say. Each one is judged as if it were.
+  const foreignFrom = html.search(FOREIGN);
+  STYLE_START.lastIndex = 0;
+  for (let match = STYLE_START.exec(html); match; match = STYLE_START.exec(html)) {
+    const { end: start, selfClosing } = endOfTag(html, match.index + match[0].length);
+    STYLE_END.lastIndex = start;
+    const end = STYLE_END.exec(html)?.index ?? html.length;
+    budget -= end - match.index;
+    if (budget < 0) return null;
+    let css = html.slice(start, end);
+    const foreign = foreignFrom >= 0 && foreignFrom < match.index;
+    if (foreign && !selfClosing) {
+      // With its markup gone the sheet reads the same in both kinds of element.
+      const plain = withoutMarkup(css);
+      if (plain !== css) {
+        edits.push({ start, end, replace: withoutMarkup });
+        css = plain;
+      }
+    }
+    if (!hasMoreOpenersThan(css, MAX_CSS_NESTING)) continue;
+    if (cssNestsDeeperThan(css, MAX_CSS_NESTING)
+      || (foreign && cssNestsDeeperThan(decodeReferences(css, false), MAX_CSS_NESTING))) {
+      edits.push({ start, end, replace: withoutLevels });
+    }
+  }
+
+  // Attribute values in quotes, wherever a quote follows a `=`.
+  const quoted = /=[\t\n\f\r ]*(["'])/g;
+  for (let match = quoted.exec(html); match; match = quoted.exec(html)) {
+    const start = quoted.lastIndex;
+    const close = html.indexOf(match[1], start);
+    const end = close < 0 ? html.length : close;
+    if (end - start <= MAX_CSS_NESTING) continue;
+    const value = html.slice(start, end);
+    if (hasMoreOpenersThan(value, MAX_CSS_NESTING) && cssNestsDeeperThan(decodeReferences(value, true), MAX_CSS_NESTING)) {
+      edits.push({ start, end, replace: withoutLevels });
+    }
+  }
+
+  // Values without quotes: a long run without white space. Where in it the
+  // value starts isn't known, so nothing in it may hide a bracket.
+  const run = /[^\t\n\f\r >]+/g;
+  for (let match = run.exec(html); match; match = run.exec(html)) {
+    if (match[0].length <= MAX_CSS_NESTING) continue;
+    let before = match.index - 1;
+    while (before >= 0 && SPACE.test(html[before])) before--;
+    const from = html[before] === '=' ? 0 : match[0].search(/=(?!["'])/);
+    if (from < 0) continue;
+    const value = match[0].slice(from);
+    if (!hasMoreOpenersThan(value, MAX_CSS_NESTING)) continue;
+    if (/["'\\&]|\/\*/.test(value) || cssNestsDeeperThan(value, MAX_CSS_NESTING)) {
+      edits.push({ start: match.index + from, end: match.index + match[0].length, replace: withoutLevels });
+    }
+  }
+  return edits;
+}
+
+function applyEdits(html: string, edits: Edit[]): string {
+  // One after the other: ranges can overlap, and none moves another.
+  const chunks = [...edits].sort((a, b) => a.start - b.start || b.end - a.end);
+  let out = '';
+  let at = 0;
+  for (const edit of chunks) {
+    if (edit.end <= at) continue;
+    const start = Math.max(at, edit.start);
+    out += html.slice(at, start) + edit.replace(html.slice(start, edit.end));
+    at = edit.end;
+  }
+  return out + html.slice(at);
+}
+
+/**
+ * `html` with the brackets taken out of every sheet and attribute that nests
+ * them more than MAX_CSS_NESTING levels deep, so it means nothing any more.
+ * Everything else, and so all other HTML, comes back byte for byte.
+ */
+export function boundNesting(html: string): string {
+  return boundCss(boundTemplates(html));
+}
+
+function boundTemplates(html: string): string {
+  const templates = html.match(TEMPLATE_START);
+  return templates && templates.length > MAX_TEMPLATES ? html.replace(TEMPLATE_START, '<xemplate') : html;
+}
+
+function boundCss(html: string): string {
+  if (!hasMoreOpenersThan(html, MAX_CSS_NESTING)) return html;
+  let out = html;
+  // Taking brackets out can show others that a comment or a string held.
+  for (let round = 0; round < 4; round++) {
+    const edits = findEdits(out);
+    if (!edits) break;
+    if (edits.length === 0) return out;
+    out = applyEdits(out, edits);
+  }
+  return withoutLevels(out);
+}

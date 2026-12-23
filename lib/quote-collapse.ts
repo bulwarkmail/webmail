@@ -23,6 +23,8 @@
  */
 
 import { dotsSvg } from '@/components/icons/markup';
+import { boundNesting } from './html-nesting';
+import { parseHtmlSafely } from './email-text';
 
 // Order matters only for readability - document order decides which marker
 // wins when several are present (querySelector on the comma-joined list).
@@ -65,7 +67,7 @@ export function groupNativeReplyQuote(html: string): string {
 
   // A template keeps the untrusted email inert until it goes through the reader's sanitizer.
   const template = document.createElement('template');
-  template.innerHTML = html;
+  template.innerHTML = boundNesting(html);
   const doc = template.content.ownerDocument;
   const range = doc.createRange();
   for (const quote of template.content.querySelectorAll('[data-reply-quote-start="true"] + div[data-quoted-html]')) {
@@ -470,7 +472,7 @@ function trimTrailingBlank(body: HTMLElement): void {
 export function stripQuotedHtml(html: string): string {
   if (!html || typeof DOMParser === 'undefined') return html;
   // DOMParser documents are inert: nothing in the mail runs or loads.
-  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+  const doc = parseHtmlSafely(`<body>${html}</body>`);
   const quote = findQuote(doc.body);
   if (!quote) return html;
   const heading = quoteHeading(doc.body, quote.marker);
