@@ -152,7 +152,7 @@ jobs:
     needs: build
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       # For scripts/upload-sourcemaps.sh at this commit.
       - name: Checkout
