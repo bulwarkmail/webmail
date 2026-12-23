@@ -14,6 +14,7 @@ import { closeEventStream, openEventStream, OUTSIDE_OFF_MESSAGE } from './event-
 import { proxyAccounts, proxyCancel, proxyConnect, proxyDisconnect, proxyFetch } from './proxy-client';
 import { MAX_PLUGIN_FETCH_BYTES } from './host-api-input';
 import { originInHttpOrigins } from './http-origins';
+import { fetchDeclared } from './declared-fetch';
 
 // ─── http.post (same-origin /api/*) ───────────────────────────
 
@@ -72,10 +73,10 @@ export const WEBMAIL_API_ROUTES: ReadonlySet<string> = new Set([
   'webdav', 'wkd-lookup', 'wopi',
 ]);
 
-/**
 /** The webmail's routes a plugin may POST to when it lists them. */
 const PLUGIN_POST_OPEN_ROUTES: ReadonlySet<string> = new Set(PLUGIN_TRANSLATE_ROUTE_OPEN ? ['translate'] : []);
 
+/**
  * Checked on the path the router will see: decoded once and with repeated
  * slashes collapsed, so `/api/%61dmin/...` cannot pass for something else.
  */
@@ -301,26 +302,13 @@ async function doHttpFetch(plugin: InstalledPlugin, rawUrl: string, init?: Plugi
       safeHeaders[k] = v;
     }
   }
-  const res = await fetch(url.toString(), {
+  const res = await fetchDeclared(allowlist, url, {
     method: init?.method ?? 'GET',
     headers: safeHeaders,
     body: (init?.body ?? undefined) as BodyInit | undefined,
     credentials: 'omit',
     mode: 'cors',
-    redirect: 'follow',
   });
-  // fetch() can't stop at a cross-origin redirect and still tell us where it
-  // was going, so it follows, and the plugin only gets the answer if the
-  // last hop is still allowlisted. The request carries the webmail origin,
-  // so a host that trusts that origin in CORS would otherwise answer it.
-  if (res.url) {
-    let finalUrl: URL | null = null;
-    try { finalUrl = new URL(res.url); } catch { /* opaque */ }
-    if (!finalUrl || !originInHttpOrigins(finalUrl, allowlist)) {
-      void res.body?.cancel().catch(() => {});
-      throw new Error(`Request was redirected to ${finalUrl?.origin ?? 'an unknown origin'}, which is not in plugin httpOrigins allowlist`);
-    }
-  }
   // Sandboxed plugin can't hold a Response object across the boundary, so
   // we read the body once and return it as text + arrayBuffer (base64).
   const headers: Record<string, string> = {};
@@ -345,7 +333,7 @@ export const NETWORK_METHODS: ApiMethods = {
     permission: 'http:fetch',
     run: (plugin, args, context) => {
       const { url, allowlist } = outsideTarget(plugin, args[0]);
-      openEventStream(plugin.id, url, (to) => originInHttpOrigins(to, allowlist), args[1], context?.eventSink ?? null);
+      openEventStream(plugin.id, (init) => fetchDeclared(allowlist, url, init), args[1], context?.eventSink ?? null);
     },
   },
   'http.closeEventStream': { permission: 'http:fetch', run: (plugin, args) => { closeEventStream(plugin.id, args[0]); } },
