@@ -6570,6 +6570,7 @@
     "more_actions": "Fleire handlingar for {name}",
     "paste_here": "Lim inn i denne mappa",
     "paste_count": "{count, plural, one {Lim inn 1 element} other {Lim inn # element}}",
+    "paste_other_account": "Klipt ut eller kopiert i {account}. Filer kan ikkje limast inn i ein annan konto.",
     "sort_by": "Sorter etter",
     "view_mode": "Oppsett",
     "show_hidden_files": "Vis gøymde filer",

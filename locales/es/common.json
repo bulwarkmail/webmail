@@ -6220,6 +6220,7 @@
     "more_actions": "Más acciones para {name}",
     "paste_here": "Pegar en esta carpeta",
     "paste_count": "{count, plural, one {Pegar 1 elemento} other {Pegar # elementos}}",
+    "paste_other_account": "Cortado o copiado en {account}. Los archivos no se pueden pegar en otra cuenta.",
     "sort_by": "Ordenar por",
     "view_mode": "Vista",
     "show_hidden_files": "Mostrar archivos ocultos",

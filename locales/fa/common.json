@@ -6566,6 +6566,7 @@
     "more_actions": "عملیات بیشتر برای {name}",
     "paste_here": "چسباندن در این پوشه",
     "paste_count": "{count, plural, one {چسباندن ۱ مورد} other {چسباندن # مورد}}",
+    "paste_other_account": "در {account} بریده یا کپی شده است. فایل‌ها را نمی‌توان در حساب دیگری جای‌گذاری کرد.",
     "sort_by": "مرتب‌سازی بر اساس",
     "view_mode": "نما",
     "show_hidden_files": "نمایش فایل‌های مخفی",

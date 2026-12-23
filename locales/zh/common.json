@@ -6213,6 +6213,7 @@
     "more_actions": "{name} 的更多操作",
     "paste_here": "粘贴到此文件夹",
     "paste_count": "{count, plural, other {粘贴 # 个项目}}",
+    "paste_other_account": "已在 {account} 中剪切或复制。文件无法粘贴到其他账户。",
     "sort_by": "排序方式",
     "view_mode": "布局",
     "show_hidden_files": "显示隐藏文件",

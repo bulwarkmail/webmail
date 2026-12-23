@@ -6214,6 +6214,7 @@
     "more_actions": "{name}のその他の操作",
     "paste_here": "このフォルダーに貼り付け",
     "paste_count": "{count, plural, other {#件のアイテムを貼り付け}}",
+    "paste_other_account": "{account} で切り取りまたはコピーしたものです。ファイルを別のアカウントに貼り付けることはできません。",
     "sort_by": "並べ替え",
     "view_mode": "レイアウト",
     "show_hidden_files": "隠しファイルを表示",

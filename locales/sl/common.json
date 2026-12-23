@@ -6576,6 +6576,7 @@
     "more_actions": "Več dejanj za {name}",
     "paste_here": "Prilepi v to mapo",
     "paste_count": "{count, plural, one {Prilepi 1 element} two {Prilepi # elementa} few {Prilepi # elemente} other {Prilepi # elementov}}",
+    "paste_other_account": "Izrezano ali kopirano v računu {account}. Datotek ni mogoče prilepiti v drug račun.",
     "sort_by": "Razvrsti po",
     "view_mode": "Postavitev",
     "show_hidden_files": "Pokaži skrite datoteke",

@@ -6571,6 +6571,7 @@
     "more_actions": "{name} 的更多動作",
     "paste_here": "貼到此資料夾",
     "paste_count": "{count, plural, other {貼上 # 個項目}}",
+    "paste_other_account": "已在 {account} 中剪下或複製。檔案無法貼到其他帳號。",
     "sort_by": "排序方式",
     "view_mode": "版面配置",
     "show_hidden_files": "顯示隱藏檔案",

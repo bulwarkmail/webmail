@@ -6569,6 +6569,7 @@
     "more_actions": "Rohkem toiminguid: {name}",
     "paste_here": "Kleebi sellesse kausta",
     "paste_count": "{count, plural, one {Kleebi 1 üksus} other {Kleebi # üksust}}",
+    "paste_other_account": "Lõigatud või kopeeritud kontol {account}. Faile ei saa teisele kontole kleepida.",
     "sort_by": "Sorteeri",
     "view_mode": "Paigutus",
     "show_hidden_files": "Näita peidetud faile",

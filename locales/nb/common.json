@@ -6569,6 +6569,7 @@
     "more_actions": "Flere handlinger for {name}",
     "paste_here": "Lim inn i denne mappen",
     "paste_count": "{count, plural, one {Lim inn 1 element} other {Lim inn # elementer}}",
+    "paste_other_account": "Klippet ut eller kopiert i {account}. Filer kan ikke limes inn i en annen konto.",
     "sort_by": "Sorter etter",
     "view_mode": "Oppsett",
     "show_hidden_files": "Vis skjulte filer",

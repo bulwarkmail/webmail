@@ -119,7 +119,13 @@ export function useFilesLinks(shell: FilesShell) {
   // race - the warm one following the deep link while the cold one, a tick
   // later, listed the root on top of it.
   const storeClient = useFileStore(s => s.client);
+  // In the Pro shell each account picked starts its files anew.
+  const startedClientRef = useRef(storeClient);
   useEffect(() => {
+    if (isEmbedded && startedClientRef.current !== storeClient) {
+      startedClientRef.current = storeClient;
+      filesBootstrapRef.current = false;
+    }
     if (filesBootstrapRef.current) return;
     if (!storeClient) return;
     filesBootstrapRef.current = true;
@@ -143,7 +149,7 @@ export function useFilesLinks(shell: FilesShell) {
       if (link && !link.shared && link.path !== '/') await navigateByPath(link.path);
       else if (firstCheck) await navigate(null);
     })();
-  }, [storeClient, supportsFiles, checkSupport, migrateLegacyFlatNodes, navigate, navigateByPath, takeFilesLink, filesBootstrapRef]);
+  }, [storeClient, supportsFiles, checkSupport, migrateLegacyFlatNodes, navigate, navigateByPath, takeFilesLink, filesBootstrapRef, isEmbedded]);
 
   // The preview waits for the folder listing: the modal is keyed by file name
   // and can only render once the file is in `resources` - found by the id a

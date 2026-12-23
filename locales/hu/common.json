@@ -6568,6 +6568,7 @@
     "more_actions": "További műveletek: {name}",
     "paste_here": "Beillesztés ebbe a mappába",
     "paste_count": "{count, plural, one {1 elem beillesztése} other {# elem beillesztése}}",
+    "paste_other_account": "Kivágva vagy másolva itt: {account}. A fájlok nem illeszthetők be másik fiókba.",
     "sort_by": "Rendezés",
     "view_mode": "Elrendezés",
     "show_hidden_files": "Rejtett fájlok mutatása",

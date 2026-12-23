@@ -6214,6 +6214,7 @@
     "more_actions": "Więcej działań dla {name}",
     "paste_here": "Wklej do tego folderu",
     "paste_count": "{count, plural, one {Wklej 1 element} few {Wklej # elementy} many {Wklej # elementów} other {Wklej # elementu}}",
+    "paste_other_account": "Wycięto lub skopiowano na koncie {account}. Plików nie można wkleić na innym koncie.",
     "sort_by": "Sortuj według",
     "view_mode": "Układ",
     "show_hidden_files": "Pokazuj ukryte pliki",

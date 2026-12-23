@@ -38,6 +38,8 @@ const SIGNED_OUT_STORAGE_KEYS = [
   'search-history-storage',
   'files-favorites',
   'files-recent-files',
+  'files-favorites-by-login',
+  'files-recent-files-by-login',
   // Files on this computer's Recent activity (lib/files-sync/activity-store.ts): file names.
   'bulwark-files-activity',
   'files-last-parent-id',

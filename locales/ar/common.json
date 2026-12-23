@@ -6567,6 +6567,7 @@
     "more_actions": "إجراءات أخرى لـ {name}",
     "paste_here": "لصق في هذا المجلد",
     "paste_count": "{count, plural, zero {لصق 0 عنصر} one {لصق عنصر واحد} two {لصق عنصرين} few {لصق # عناصر} many {لصق # عنصرًا} other {لصق # عنصر}}",
+    "paste_other_account": "تم القص أو النسخ في {account}. لا يمكن لصق الملفات في حساب آخر.",
     "sort_by": "ترتيب حسب",
     "view_mode": "طريقة العرض",
     "show_hidden_files": "إظهار الملفات المخفية",

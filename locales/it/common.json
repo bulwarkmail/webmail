@@ -6216,6 +6216,7 @@
     "more_actions": "Altre azioni per {name}",
     "paste_here": "Incolla in questa cartella",
     "paste_count": "{count, plural, one {Incolla 1 elemento} other {Incolla # elementi}}",
+    "paste_other_account": "Tagliato o copiato in {account}. I file non si possono incollare in un altro account.",
     "sort_by": "Ordina per",
     "view_mode": "Visualizzazione",
     "show_hidden_files": "Mostra file nascosti",

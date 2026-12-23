@@ -6214,6 +6214,7 @@
     "more_actions": "Další akce pro {name}",
     "paste_here": "Vložit do této složky",
     "paste_count": "{count, plural, one {Vložit 1 položku} few {Vložit # položky} many {Vložit # položky} other {Vložit # položek}}",
+    "paste_other_account": "Vyjmuto nebo zkopírováno v účtu {account}. Soubory nelze vložit do jiného účtu.",
     "sort_by": "Seřadit podle",
     "view_mode": "Zobrazení",
     "show_hidden_files": "Zobrazovat skryté soubory",

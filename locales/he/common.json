@@ -6068,6 +6068,7 @@
     "more_actions": "פעולות נוספות עבור {name}",
     "paste_here": "הדבק בתיקייה זו",
     "paste_count": "{count, plural, one {הדבק פריט אחד} two {הדבק שני פריטים} other {הדבק # פריטים}}",
+    "paste_other_account": "נגזר או הועתק ב-{account}. אי אפשר להדביק קבצים בחשבון אחר.",
     "sort_by": "מיין לפי",
     "view_mode": "פריסה",
     "show_hidden_files": "הצג קבצים מוסתרים",

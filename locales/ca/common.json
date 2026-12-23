@@ -6572,6 +6572,7 @@
     "more_actions": "Més accions per a {name}",
     "paste_here": "Enganxa en aquesta carpeta",
     "paste_count": "{count, plural, one {Enganxa 1 element} other {Enganxa # elements}}",
+    "paste_other_account": "Retallat o copiat a {account}. Els fitxers no es poden enganxar en un altre compte.",
     "sort_by": "Ordena per",
     "view_mode": "Visualització",
     "show_hidden_files": "Mostra els fitxers ocults",

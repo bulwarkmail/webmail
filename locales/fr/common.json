@@ -6218,6 +6218,7 @@
     "more_actions": "Plus d'actions pour {name}",
     "paste_here": "Coller dans ce dossier",
     "paste_count": "{count, plural, one {Coller 1 élément} other {Coller # éléments}}",
+    "paste_other_account": "Coupé ou copié dans {account}. Les fichiers ne peuvent pas être collés dans un autre compte.",
     "sort_by": "Trier par",
     "view_mode": "Affichage",
     "show_hidden_files": "Afficher les fichiers cachés",

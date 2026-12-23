@@ -6572,6 +6572,7 @@
     "more_actions": "Mai multe acțiuni pentru {name}",
     "paste_here": "Lipește în acest folder",
     "paste_count": "{count, plural, one {Lipește 1 element} few {Lipește # elemente} other {Lipește # de elemente}}",
+    "paste_other_account": "Decupat sau copiat în {account}. Fișierele nu pot fi lipite în alt cont.",
     "sort_by": "Sortează după",
     "view_mode": "Aspect",
     "show_hidden_files": "Afișează fișierele ascunse",

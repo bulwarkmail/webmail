@@ -6217,6 +6217,7 @@
     "more_actions": "Mais ações para {name}",
     "paste_here": "Colar nesta pasta",
     "paste_count": "{count, plural, one {Colar 1 item} other {Colar # itens}}",
+    "paste_other_account": "Recortado ou copiado em {account}. Não é possível colar arquivos em outra conta.",
     "sort_by": "Ordenar por",
     "view_mode": "Layout",
     "show_hidden_files": "Mostrar arquivos ocultos",

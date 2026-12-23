@@ -3122,6 +3122,7 @@
     "parent_directory": "โฟลเดอร์ระดับบน",
     "paste": "วาง",
     "paste_count": "{count, plural, other {วาง # รายการ}}",
+    "paste_other_account": "ตัดหรือคัดลอกใน {account} ไม่สามารถวางไฟล์ในบัญชีอื่นได้",
     "paste_error": "วางไม่สำเร็จ",
     "paste_here": "วางลงในโฟลเดอร์นี้",
     "paste_success": "วางเรียบร้อยแล้ว",

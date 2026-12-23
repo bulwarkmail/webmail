@@ -6574,6 +6574,7 @@
     "more_actions": "More actions for {name}",
     "paste_here": "Paste into this folder",
     "paste_count": "{count, plural, one {Paste 1 item} other {Paste # items}}",
+    "paste_other_account": "Cut or copied in {account}. Files can't be pasted into another account.",
     "sort_by": "Sort by",
     "view_mode": "Layout",
     "show_hidden_files": "Show hidden files",

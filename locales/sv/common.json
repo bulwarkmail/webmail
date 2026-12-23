@@ -6577,6 +6577,7 @@
     "more_actions": "Fler åtgärder för {name}",
     "paste_here": "Klistra in i den här mappen",
     "paste_count": "{count, plural, one {Klistra in 1 objekt} other {Klistra in # objekt}}",
+    "paste_other_account": "Klippt eller kopierat i {account}. Filer kan inte klistras in i ett annat konto.",
     "sort_by": "Sortera efter",
     "view_mode": "Layout",
     "show_hidden_files": "Visa dolda filer",

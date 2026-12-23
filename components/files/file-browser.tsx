@@ -83,6 +83,8 @@ interface FileBrowserProps {
   selectedResources: Set<string>;
   uploadProgress: { name: string; loaded: number; total: number; current: number; totalFiles: number } | null;
   clipboard: ClipboardState | null;
+  /** Why what was cut or copied can't be pasted here (it is another login's). */
+  pasteBlocked?: string;
   onNavigate: (path: string, resourceId?: string | null) => void;
   onCreateFolder: (name: string) => Promise<void>;
   /** What the app itself does with a file: "Import into contacts…" and the like (pim-p2-7). */
@@ -201,6 +203,7 @@ export function FileBrowser({
   selectedResources,
   uploadProgress,
   clipboard,
+  pasteBlocked,
   onNavigate,
   onCreateFolder,
   onUploadFiles,
@@ -821,6 +824,11 @@ export function FileBrowser({
         void onPaste();
         return;
       }
+      if (mod && e.key.toLowerCase() === "v" && pasteBlocked) {
+        e.preventDefault();
+        toast.info(pasteBlocked);
+        return;
+      }
       if (e.key === "Escape") {
         // The folder drawer is the innermost layer; it closes itself (R8).
         if (narrowSidebarOpen) return;
@@ -887,7 +895,7 @@ export function FileBrowser({
   }, [
     showNewFolder, showNewTextFile, renameTarget, renameFolder, shareTargetId, moveTarget, accountPickerMode, selectedList, singleSelected, inTrash,
     showDetails, isNarrow, toggleDetails, narrowSidebarOpen,
-    selectAllVisible, onCopy, onCut, onPaste, clipboard, searchQuery, onClearSelection, deleteNames, openResource,
+    selectAllVisible, onCopy, onCut, onPaste, clipboard, pasteBlocked, searchQuery, onClearSelection, deleteNames, openResource,
     focusedName, onToggleSelect, currentPath, navigateUp, viewMode, gridColumns, moveFocus, displayResources,
   ]);
 
@@ -1530,10 +1538,10 @@ export function FileBrowser({
         {menuData?.kind === "empty" && (
           <>
             {canCreate && newItems}
-            {clipboard && canCreate && (
+            {(clipboard || pasteBlocked) && canCreate && (
               <>
                 <ContextMenuSeparator />
-                <ContextMenuItem icon={Clipboard} label={t("paste")} shortcut={formatShortcutCombo("Mod + V")} onClick={() => { closeMenu(); void onPaste(); }} />
+                <ContextMenuItem icon={Clipboard} label={t("paste")} disabled={!clipboard} hint={clipboard ? undefined : pasteBlocked} shortcut={formatShortcutCombo("Mod + V")} onClick={() => { closeMenu(); void onPaste(); }} />
               </>
             )}
             <ContextMenuSeparator />

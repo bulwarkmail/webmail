@@ -6212,6 +6212,7 @@
     "more_actions": "{name} 추가 작업",
     "paste_here": "이 폴더에 붙여넣기",
     "paste_count": "{count, plural, other {#개 항목 붙여넣기}}",
+    "paste_other_account": "{account}에서 잘라내거나 복사한 항목입니다. 파일을 다른 계정에 붙여넣을 수 없습니다.",
     "sort_by": "정렬 기준",
     "view_mode": "레이아웃",
     "show_hidden_files": "숨긴 파일 표시",

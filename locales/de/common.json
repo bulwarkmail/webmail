@@ -6215,6 +6215,7 @@
     "more_actions": "Weitere Aktionen für {name}",
     "paste_here": "In diesen Ordner einfügen",
     "paste_count": "{count, plural, one {1 Element einfügen} other {# Elemente einfügen}}",
+    "paste_other_account": "In {account} ausgeschnitten oder kopiert. Dateien lassen sich nicht in ein anderes Konto einfügen.",
     "sort_by": "Sortieren nach",
     "view_mode": "Ansicht",
     "show_hidden_files": "Versteckte Dateien anzeigen",

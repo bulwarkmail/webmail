@@ -6571,6 +6571,7 @@
     "more_actions": "Ďalšie akcie pre {name}",
     "paste_here": "Vložiť do tohto priečinka",
     "paste_count": "{count, plural, one {Vložiť 1 položku} few {Vložiť # položky} many {Vložiť # položky} other {Vložiť # položiek}}",
+    "paste_other_account": "Vystrihnuté alebo skopírované v účte {account}. Súbory sa nedajú prilepiť do iného účtu.",
     "sort_by": "Zoradiť podľa",
     "view_mode": "Zobrazenie",
     "show_hidden_files": "Zobrazovať skryté súbory",

@@ -624,7 +624,7 @@ describe('file-store "Shared with me"', () => {
     expect(await refusal(store.uploadFiles([new File(['x'], 'a.txt')]))).toBe('forbidden');
     expect(await refusal(store.uploadFolder([new File(['x'], 'a.txt')]))).toBe('forbidden');
     expect(await refusal(store.duplicateResource('notes.txt'))).toBe('forbidden');
-    useFileStore.setState({ clipboard: { mode: 'copy', ids: ['owner:plan'], names: ['plan.pdf'], serverNames: ['plan.pdf'], sourceParentId: null, sourcePath: '/', files: [] } });
+    useFileStore.setState({ clipboard: { login: useFileStore.getState().currentAccountId, mode: 'copy', ids: ['owner:plan'], names: ['plan.pdf'], serverNames: ['plan.pdf'], sourceParentId: null, sourcePath: '/', files: [] } });
     expect(await refusal(useFileStore.getState().pasteResources())).toBe('forbidden');
     expect(client._nodes()).toEqual([]);
   });
@@ -1094,13 +1094,14 @@ describe('file-store actions by id', () => {
 
   it('shows a recent file under its new name after a rename, and drops it once deleted', async () => {
     const client = makeMockClient([file('r', 'report.txt', null), file('o', 'other.txt', null)]);
-    useFileStore.getState().initClient(client);
+    useFileStore.getState().initClient(client, 'acc');
     await useFileStore.getState().navigate(null);
     useFileStore.getState().addRecentFile('report.txt', 'r');
     useFileStore.getState().addRecentFile('other.txt', 'o');
     await useFileStore.getState().renameResource('report.txt', 'final report.txt');
     expect(useFileStore.getState().recentFiles.map(r => [r.id, r.name])).toEqual([['o', 'other.txt'], ['r', 'final report.txt']]);
-    expect(JSON.parse(localStorage.getItem('files-recent-files') ?? '[]').map((r: { name: string }) => r.name)).toContain('final report.txt');
+    const kept = JSON.parse(localStorage.getItem('files-recent-files-by-login') ?? '{}') as Record<string, { name: string }[]>;
+    expect(kept.acc.map((r) => r.name)).toContain('final report.txt');
     await useFileStore.getState().deleteResource('other.txt');
     expect(useFileStore.getState().recentFiles.map(r => r.id)).toEqual(['r']);
   });

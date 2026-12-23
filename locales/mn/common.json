@@ -6567,6 +6567,7 @@
     "more_actions": "{name}-д зориулсан бусад үйлдэл",
     "paste_here": "Энэ хавтсанд наах",
     "paste_count": "{count, plural, one {1 зүйл наах} other {# зүйл наах}}",
+    "paste_other_account": "{account} дотор таслах эсвэл хуулсан. Файлыг өөр бүртгэлд буулгах боломжгүй.",
     "sort_by": "Эрэмбэлэх",
     "view_mode": "Харагдац",
     "show_hidden_files": "Нуугдсан файлуудыг харуулах",

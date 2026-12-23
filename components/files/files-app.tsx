@@ -29,10 +29,10 @@ import type { FilesAppProps } from "./use-files-shell";
 
 export function FilesApp(props: FilesAppProps = {}) {
   const page = useFilesPage(props);
-  const { accounts, cancelUpload, clearSelection, clipboard, closeAppsModal, closeInlineApp, confirmDialogProps, copyResources, currentPath, cutResources, editFile, error, favorites, filesEnabled, getFileContent, getImageUrl, handleInlineApp, handleManageApps, infoFile, inlineApp, isAuthenticated, isEmbedded, isLoading, isMobile, isOfficeEditable, isPushConnected, logout, migrationProgress, mvShell, previewFile, previewImage, quota, recentFiles, refresh, removeRecentFile, resources, selectedResources, setEditFile, setInfoFile, setPreviewFile, setPreviewImage, setSelection, showAppsModal, skeleton, supportsFiles, t, tShell, tSidebar, toggleFavorite, toggleSelect, uploadProgress, wopiStatus } = page.shell;
+  const { accounts, cancelUpload, clearSelection, closeAppsModal, closeInlineApp, confirmDialogProps, copyResources, currentPath, cutResources, editFile, error, favorites, filesEnabled, getFileContent, getImageUrl, handleInlineApp, handleManageApps, infoFile, inlineApp, isAuthenticated, isEmbedded, isLoading, isMobile, isOfficeEditable, isPushConnected, logout, migrationProgress, mvShell, previewFile, previewImage, quota, recentFiles, refresh, removeRecentFile, resources, selectedResources, setEditFile, setInfoFile, setPreviewFile, setPreviewImage, setSelection, showAppsModal, skeleton, supportsFiles, t, tShell, tSidebar, toggleFavorite, toggleSelect, uploadProgress, wopiStatus } = page.shell;
   const { refreshIndicator, storeClient } = page.links;
   const { conflictQuestion, handleCreateFolder, handleNavigate, handleUploadFiles, handleUploadFolder } = page.uploads;
-  const { canOpenInApp, handleBatchDelete, handleBatchDownload, handleCreateFile, handleDelete, handleDownload, handleDownloadToFolder, handleDownloadZip, handleDuplicate, handleEmptyTrash, handleMoveNode, handleMoveTo, handleOpenInApp, handlePaste, handlePreviewFile, handlePreviewImage, handleRename, handleRestore, handleShowFileInfo } = page.actions;
+  const { canOpenInApp, handleBatchDelete, handleBatchDownload, handleCreateFile, handleDelete, handleDownload, handleDownloadToFolder, handleDownloadZip, handleDuplicate, handleEmptyTrash, handleMoveNode, handleMoveTo, handleOpenInApp, handlePaste, handlePreviewFile, handlePreviewImage, handleRename, handleRestore, handleShowFileInfo, ownClipboard, pasteBlocked } = page.actions;
   const { appActionFor, filesDownloadsOff, handleDeleteNode, handleDownloadNode, handleOpenRecent, handleRenameNode, handleRevealNode, importEml, setImportEml } = page.nodeActions;
   const { accountFolders, canTakeDrops, currentAccountLabel, currentFilesAccountId, dropRootRef, dropUploadRef, filesAccountId, handleSelectAccount, handleShare, handleShared, isAccountPicker, previewNeighbours, previewedView, sharingEnabled } = page.sharing;
   if (!isAuthenticated) {
@@ -110,7 +110,8 @@ export function FilesApp(props: FilesAppProps = {}) {
                   error={error}
                   selectedResources={selectedResources}
                   uploadProgress={uploadProgress}
-                  clipboard={clipboard}
+                  clipboard={ownClipboard}
+                  pasteBlocked={pasteBlocked}
                   onNavigate={handleNavigate}
                   onCreateFolder={handleCreateFolder}
                   onUploadFiles={handleUploadFiles}

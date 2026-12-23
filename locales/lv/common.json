@@ -6213,6 +6213,7 @@
     "more_actions": "Citas darbības: {name}",
     "paste_here": "Ielīmēt šajā mapē",
     "paste_count": "{count, plural, zero {Ielīmēt # elementus} one {Ielīmēt # elementu} other {Ielīmēt # elementus}}",
+    "paste_other_account": "Izgriezts vai kopēts kontā {account}. Failus nevar ielīmēt citā kontā.",
     "sort_by": "Kārtot pēc",
     "view_mode": "Izkārtojums",
     "show_hidden_files": "Rādīt slēptos failus",

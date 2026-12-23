@@ -6574,6 +6574,7 @@
     "more_actions": "Hành động khác dành cho {name}",
     "paste_here": "Dán vào thư mục này",
     "paste_count": "{count, plural, one {Dán 1 mục} other {Dán # mục}}",
+    "paste_other_account": "Đã cắt hoặc sao chép trong {account}. Không thể dán tệp vào tài khoản khác.",
     "sort_by": "Sắp xếp theo",
     "view_mode": "Bố cục",
     "show_hidden_files": "Hiển thị các tệp ẩn",

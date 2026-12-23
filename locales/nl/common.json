@@ -6214,6 +6214,7 @@
     "more_actions": "Meer acties voor {name}",
     "paste_here": "In deze map plakken",
     "paste_count": "{count, plural, one {1 item plakken} other {# items plakken}}",
+    "paste_other_account": "Geknipt of gekopieerd in {account}. Bestanden kunnen niet in een ander account worden geplakt.",
     "sort_by": "Sorteren op",
     "view_mode": "Indeling",
     "show_hidden_files": "Verborgen bestanden tonen",

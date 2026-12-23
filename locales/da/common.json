@@ -6569,6 +6569,7 @@
     "more_actions": "Flere handlinger for {name}",
     "paste_here": "Sæt ind i denne mappe",
     "paste_count": "{count, plural, one {Sæt 1 element ind} other {Sæt # elementer ind}}",
+    "paste_other_account": "Klippet eller kopieret i {account}. Filer kan ikke indsættes i en anden konto.",
     "sort_by": "Sortér efter",
     "view_mode": "Visning",
     "show_hidden_files": "Vis skjulte filer",

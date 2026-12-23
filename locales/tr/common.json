@@ -6573,6 +6573,7 @@
     "more_actions": "Diğer işlemler: {name}",
     "paste_here": "Bu klasöre yapıştır",
     "paste_count": "{count, plural, one {1 ögeyi yapıştır} other {# ögeyi yapıştır}}",
+    "paste_other_account": "{account} hesabında kesildi veya kopyalandı. Dosyalar başka bir hesaba yapıştırılamaz.",
     "sort_by": "Sırala",
     "view_mode": "Görünüm",
     "show_hidden_files": "Gizli Dosyaları Göster",
