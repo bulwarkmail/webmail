@@ -10754,6 +10754,7 @@
       "action_branding_delete": "Fichier d'image de marque retiré",
       "action_plugin_install": "Plugin installé",
       "action_plugin_update": "Plugin mis à jour",
+      "action_plugin_config": "Paramètres du plugin modifiés",
       "action_plugin_rollback": "Plugin ramené à une version antérieure",
       "action_plugin_sign_as_installed": "Plugins signés tels qu'installés",
       "action_plugin_delete": "Plugin supprimé",

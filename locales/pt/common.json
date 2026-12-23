@@ -10753,6 +10753,7 @@
       "action_branding_delete": "Arquivo de identidade visual removido",
       "action_plugin_install": "Plugin instalado",
       "action_plugin_update": "Plugin atualizado",
+      "action_plugin_config": "Configurações do plugin alteradas",
       "action_plugin_rollback": "Plugin revertido para uma versão anterior",
       "action_plugin_sign_as_installed": "Plugins assinados como estão instalados",
       "action_plugin_delete": "Plugin removido",

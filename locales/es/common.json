@@ -10756,6 +10756,7 @@
       "action_branding_delete": "Archivo de marca quitado",
       "action_plugin_install": "Complemento instalado",
       "action_plugin_update": "Complemento actualizado",
+      "action_plugin_config": "Ajustes del complemento modificados",
       "action_plugin_rollback": "Complemento revertido a una versión anterior",
       "action_plugin_sign_as_installed": "Complementos firmados tal como están instalados",
       "action_plugin_delete": "Complemento eliminado",

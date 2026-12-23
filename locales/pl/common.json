@@ -10750,6 +10750,7 @@
       "action_branding_delete": "Usunięto plik identyfikacji wizualnej",
       "action_plugin_install": "Zainstalowano wtyczkę",
       "action_plugin_update": "Zaktualizowano wtyczkę",
+      "action_plugin_config": "Zmieniono ustawienia wtyczki",
       "action_plugin_rollback": "Przywrócono poprzednią wersję wtyczki",
       "action_plugin_sign_as_installed": "Podpisano wtyczki jako zainstalowane",
       "action_plugin_delete": "Usunięto wtyczkę",

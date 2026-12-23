@@ -10747,6 +10747,7 @@
       "action_branding_delete": "Merkevarefil fjernet",
       "action_plugin_install": "Programtillegg installert",
       "action_plugin_update": "Programtillegg oppdatert",
+      "action_plugin_config": "Innstillinger for programtillegg endret",
       "action_plugin_rollback": "Programtillegg tilbakestilt til forrige versjon",
       "action_plugin_sign_as_installed": "Programtillegg signert som installert",
       "action_plugin_delete": "Programtillegg fjernet",

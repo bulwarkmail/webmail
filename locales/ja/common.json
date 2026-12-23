@@ -10750,6 +10750,7 @@
       "action_branding_delete": "ブランディングのファイルを削除",
       "action_plugin_install": "プラグインをインストール",
       "action_plugin_update": "プラグインを更新",
+      "action_plugin_config": "プラグインの設定を変更",
       "action_plugin_rollback": "プラグインを以前のバージョンに戻す",
       "action_plugin_sign_as_installed": "プラグインをインストール済みの状態で署名",
       "action_plugin_delete": "プラグインを削除",

@@ -92,6 +92,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'branding_delete': 'Branding file removed',
   'plugin.install': 'Plugin installed',
   'plugin.update': 'Plugin updated',
+  'plugin.config': 'Plugin settings changed',
   'plugin.rollback': 'Plugin rolled back',
   'plugin.sign-as-installed': 'Plugins signed as installed',
   'plugin.delete': 'Plugin removed',

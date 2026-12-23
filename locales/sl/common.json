@@ -10754,6 +10754,7 @@
       "action_branding_delete": "Datoteka blagovne znamke odstranjena",
       "action_plugin_install": "Vtičnik nameščen",
       "action_plugin_update": "Vtičnik posodobljen",
+      "action_plugin_config": "Nastavitve vtičnika spremenjene",
       "action_plugin_rollback": "Vtičnik povrnjen na prejšnjo različico",
       "action_plugin_sign_as_installed": "Vtičniki podpisani kot nameščeni",
       "action_plugin_delete": "Vtičnik odstranjen",

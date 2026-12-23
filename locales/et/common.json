@@ -10747,6 +10747,7 @@
       "action_branding_delete": "Kujundusfail eemaldatud",
       "action_plugin_install": "Pistikprogramm paigaldatud",
       "action_plugin_update": "Pistikprogramm uuendatud",
+      "action_plugin_config": "Pistikprogrammi seaded muudetud",
       "action_plugin_rollback": "Pistikprogramm taastatud eelmisele versioonile",
       "action_plugin_sign_as_installed": "Pistikprogrammid allkirjastatud paigaldatuna",
       "action_plugin_delete": "Pistikprogramm eemaldatud",

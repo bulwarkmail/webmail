@@ -10752,6 +10752,7 @@
       "action_branding_delete": "File di personalizzazione rimosso",
       "action_plugin_install": "Plugin installato",
       "action_plugin_update": "Plugin aggiornato",
+      "action_plugin_config": "Impostazioni del plugin modificate",
       "action_plugin_rollback": "Plugin riportato a una versione precedente",
       "action_plugin_sign_as_installed": "Plugin firmati così come installati",
       "action_plugin_delete": "Plugin rimosso",

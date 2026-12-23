@@ -10748,6 +10748,7 @@
       "action_branding_delete": "브랜딩 파일 제거됨",
       "action_plugin_install": "플러그인 설치됨",
       "action_plugin_update": "플러그인 업데이트됨",
+      "action_plugin_config": "플러그인 설정 변경됨",
       "action_plugin_rollback": "플러그인을 이전 버전으로 되돌림",
       "action_plugin_sign_as_installed": "설치된 상태로 플러그인 서명됨",
       "action_plugin_delete": "플러그인 제거됨",

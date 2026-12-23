@@ -10749,6 +10749,7 @@
       "action_branding_delete": "已移除品牌檔案",
       "action_plugin_install": "已安裝外掛程式",
       "action_plugin_update": "已更新外掛程式",
+      "action_plugin_config": "已變更外掛程式設定",
       "action_plugin_rollback": "已將外掛程式回復為先前版本",
       "action_plugin_sign_as_installed": "已依安裝時的狀態簽署外掛程式",
       "action_plugin_delete": "已移除外掛程式",

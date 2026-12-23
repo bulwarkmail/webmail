@@ -10745,6 +10745,7 @@
       "action_branding_delete": "Брэндийн файлыг устгасан",
       "action_plugin_install": "Залгаас суулгасан",
       "action_plugin_update": "Залгаасыг шинэчилсэн",
+      "action_plugin_config": "Залгаасын тохиргоог өөрчилсөн",
       "action_plugin_rollback": "Залгаасыг буцаасан",
       "action_plugin_sign_as_installed": "Залгаасуудад суулгасан байдлаар нь гарын үсэг зурсан",
       "action_plugin_delete": "Залгаасыг устгасан",

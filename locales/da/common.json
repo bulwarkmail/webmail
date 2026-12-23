@@ -10747,6 +10747,7 @@
       "action_branding_delete": "Branding-fil fjernet",
       "action_plugin_install": "Plugin installeret",
       "action_plugin_update": "Plugin opdateret",
+      "action_plugin_config": "Indstillinger for plugin ændret",
       "action_plugin_rollback": "Plugin rullet tilbage",
       "action_plugin_sign_as_installed": "Plugins signeret som installeret",
       "action_plugin_delete": "Plugin fjernet",

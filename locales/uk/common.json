@@ -10752,6 +10752,7 @@
       "action_branding_delete": "Файл оформлення видалено",
       "action_plugin_install": "Плагін встановлено",
       "action_plugin_update": "Плагін оновлено",
+      "action_plugin_config": "Налаштування плагіна змінено",
       "action_plugin_rollback": "Плагін відкочено",
       "action_plugin_sign_as_installed": "Плагіни підписано у встановленому вигляді",
       "action_plugin_delete": "Плагін видалено",

@@ -10755,6 +10755,7 @@
       "action_branding_delete": "Varumärkesfil borttagen",
       "action_plugin_install": "Insticksprogram installerat",
       "action_plugin_update": "Insticksprogram uppdaterat",
+      "action_plugin_config": "Inställningar för insticksprogram ändrade",
       "action_plugin_rollback": "Insticksprogram återställt till föregående version",
       "action_plugin_sign_as_installed": "Insticksprogram signerade som installerade",
       "action_plugin_delete": "Insticksprogram borttaget",

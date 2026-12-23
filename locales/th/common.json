@@ -10748,6 +10748,7 @@
       "action_branding_delete": "นำไฟล์แบรนด์ออกแล้ว",
       "action_plugin_install": "ติดตั้งปลั๊กอินแล้ว",
       "action_plugin_update": "อัปเดตปลั๊กอินแล้ว",
+      "action_plugin_config": "เปลี่ยนการตั้งค่าปลั๊กอินแล้ว",
       "action_plugin_rollback": "ย้อนปลั๊กอินกลับเป็นเวอร์ชันก่อนหน้าแล้ว",
       "action_plugin_sign_as_installed": "ลงนามปลั๊กอินตามที่ติดตั้งไว้แล้ว",
       "action_plugin_delete": "นำปลั๊กอินออกแล้ว",

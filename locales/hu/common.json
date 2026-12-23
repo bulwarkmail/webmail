@@ -10746,6 +10746,7 @@
       "action_branding_delete": "Arculati fájl eltávolítva",
       "action_plugin_install": "Bővítmény telepítve",
       "action_plugin_update": "Bővítmény frissítve",
+      "action_plugin_config": "Bővítmény beállításai módosítva",
       "action_plugin_rollback": "Bővítmény visszaállítva korábbi verzióra",
       "action_plugin_sign_as_installed": "Bővítmények aláírva telepítettként",
       "action_plugin_delete": "Bővítmény eltávolítva",

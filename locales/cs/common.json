@@ -10750,6 +10750,7 @@
       "action_branding_delete": "Soubor vzhledu značky odebrán",
       "action_plugin_install": "Plugin nainstalován",
       "action_plugin_update": "Plugin aktualizován",
+      "action_plugin_config": "Nastavení pluginu změněno",
       "action_plugin_rollback": "Plugin vrácen na předchozí verzi",
       "action_plugin_sign_as_installed": "Pluginy podepsány jako nainstalované",
       "action_plugin_delete": "Plugin odstraněn",

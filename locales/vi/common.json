@@ -10752,6 +10752,7 @@
       "action_branding_delete": "Đã xóa tệp thương hiệu",
       "action_plugin_install": "Đã cài đặt plugin",
       "action_plugin_update": "Đã cập nhật plugin",
+      "action_plugin_config": "Đã thay đổi cài đặt plugin",
       "action_plugin_rollback": "Đã khôi phục plugin về phiên bản trước",
       "action_plugin_sign_as_installed": "Đã ký các plugin theo trạng thái đã cài đặt",
       "action_plugin_delete": "Đã gỡ bỏ plugin",

@@ -10749,6 +10749,7 @@
       "action_branding_delete": "Súbor vizuálnej identity odstránený",
       "action_plugin_install": "Doplnok nainštalovaný",
       "action_plugin_update": "Doplnok aktualizovaný",
+      "action_plugin_config": "Nastavenia doplnku zmenené",
       "action_plugin_rollback": "Doplnok vrátený na predchádzajúcu verziu",
       "action_plugin_sign_as_installed": "Doplnky podpísané ako nainštalované",
       "action_plugin_delete": "Doplnok odstránený",

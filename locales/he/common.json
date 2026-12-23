@@ -10749,6 +10749,7 @@
       "action_branding_delete": "קובץ מיתוג הוסר",
       "action_plugin_install": "תוסף הותקן",
       "action_plugin_update": "תוסף עודכן",
+      "action_plugin_config": "הגדרות תוסף שונו",
       "action_plugin_rollback": "תוסף הוחזר לגרסה קודמת",
       "action_plugin_sign_as_installed": "התוספים נחתמו כפי שהם מותקנים",
       "action_plugin_delete": "תוסף הוסר",

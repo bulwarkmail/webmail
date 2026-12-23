@@ -10750,6 +10750,7 @@
       "action_branding_delete": "Fișier de identitate vizuală eliminat",
       "action_plugin_install": "Plugin instalat",
       "action_plugin_update": "Plugin actualizat",
+      "action_plugin_config": "Setările pluginului modificate",
       "action_plugin_rollback": "Plugin revenit la o versiune anterioară",
       "action_plugin_sign_as_installed": "Pluginuri semnate așa cum sunt instalate",
       "action_plugin_delete": "Plugin eliminat",

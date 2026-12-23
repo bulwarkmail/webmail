@@ -10749,6 +10749,7 @@
       "action_branding_delete": "已移除品牌文件",
       "action_plugin_install": "已安装插件",
       "action_plugin_update": "已更新插件",
+      "action_plugin_config": "已更改插件设置",
       "action_plugin_rollback": "已将插件回滚到早期版本",
       "action_plugin_sign_as_installed": "已按安装时的状态为插件签名",
       "action_plugin_delete": "已移除插件",

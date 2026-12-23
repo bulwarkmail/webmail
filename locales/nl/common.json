@@ -10750,6 +10750,7 @@
       "action_branding_delete": "Huisstijlbestand verwijderd",
       "action_plugin_install": "Plug-in geïnstalleerd",
       "action_plugin_update": "Plug-in bijgewerkt",
+      "action_plugin_config": "Plug-in-instellingen gewijzigd",
       "action_plugin_rollback": "Plug-in teruggezet naar een eerdere versie",
       "action_plugin_sign_as_installed": "Plug-ins ondertekend zoals geïnstalleerd",
       "action_plugin_delete": "Plug-in verwijderd",

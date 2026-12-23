@@ -10751,6 +10751,7 @@
       "action_branding_delete": "Branding-Datei entfernt",
       "action_plugin_install": "Plugin installiert",
       "action_plugin_update": "Plugin aktualisiert",
+      "action_plugin_config": "Plugin-Einstellungen geändert",
       "action_plugin_rollback": "Plugin auf eine frühere Version zurückgesetzt",
       "action_plugin_sign_as_installed": "Plugins als installiert signiert",
       "action_plugin_delete": "Plugin entfernt",

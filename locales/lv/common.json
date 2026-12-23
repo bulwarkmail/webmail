@@ -10749,6 +10749,7 @@
       "action_branding_delete": "Zīmola fails noņemts",
       "action_plugin_install": "Spraudnis instalēts",
       "action_plugin_update": "Spraudnis atjaunināts",
+      "action_plugin_config": "Spraudņa iestatījumi mainīti",
       "action_plugin_rollback": "Spraudnis atjaunots uz iepriekšējo versiju",
       "action_plugin_sign_as_installed": "Spraudņi parakstīti instalētajā veidā",
       "action_plugin_delete": "Spraudnis noņemts",

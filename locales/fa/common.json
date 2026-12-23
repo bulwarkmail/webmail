@@ -10744,6 +10744,7 @@
       "action_branding_delete": "فایل هویت بصری حذف شد",
       "action_plugin_install": "افزونه نصب شد",
       "action_plugin_update": "افزونه به‌روزرسانی شد",
+      "action_plugin_config": "تنظیمات افزونه تغییر کرد",
       "action_plugin_rollback": "افزونه به نسخهٔ قبلی بازگردانده شد",
       "action_plugin_sign_as_installed": "افزونه‌ها به همان شکل نصب‌شده امضا شدند",
       "action_plugin_delete": "افزونه حذف شد",

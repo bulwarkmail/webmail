@@ -10752,6 +10752,7 @@
       "action_branding_delete": "Αφαίρεση αρχείου επωνυμίας",
       "action_plugin_install": "Εγκατάσταση πρόσθετου",
       "action_plugin_update": "Ενημέρωση πρόσθετου",
+      "action_plugin_config": "Αλλαγή ρυθμίσεων πρόσθετου",
       "action_plugin_rollback": "Επαναφορά πρόσθετου σε προηγούμενη έκδοση",
       "action_plugin_sign_as_installed": "Υπογραφή πρόσθετων ως εγκατεστημένων",
       "action_plugin_delete": "Αφαίρεση πρόσθετου",

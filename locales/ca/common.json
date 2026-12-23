@@ -10750,6 +10750,7 @@
       "action_branding_delete": "Fitxer de marca eliminat",
       "action_plugin_install": "Connector instal·lat",
       "action_plugin_update": "Connector actualitzat",
+      "action_plugin_config": "Configuració del connector canviada",
       "action_plugin_rollback": "Connector restaurat a una versió anterior",
       "action_plugin_sign_as_installed": "Connectors signats tal com estan instal·lats",
       "action_plugin_delete": "Connector eliminat",

@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getPlugin } from '@/lib/admin/plugin-registry';
 import { getDevPlugin } from '@/lib/admin/plugin-dev';
 import { getPluginConfig, setPluginConfig, deletePluginConfigKey } from '@/lib/admin/plugin-config';
-import { requireAdminAuth } from '@/lib/admin/session';
+import { getClientIP, requireAdminAuth } from '@/lib/admin/session';
+import { auditLog } from '@/lib/admin/audit';
 import { getStalwartCredentials } from '@/lib/stalwart/credentials';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
@@ -138,6 +139,8 @@ export async function PUT(
     // when a later version declares the key differently.
     const kind = isOrdinarySetting(declaration) ? 'plain' : 'secret';
     await setPluginConfig(id, body.key, body.value, kind);
+    // The setting's name only: any value may be a secret, or name one.
+    await auditLog('plugin.config', { id, setting: body.key }, getClientIP(request));
     return NextResponse.json({ ok: true });
   } catch (error) {
     const readOnly = configReadOnlyResponse(error);
@@ -172,7 +175,9 @@ export async function DELETE(
       return NextResponse.json({ error: 'key is required' }, { status: 400 });
     }
 
-    await deletePluginConfigKey(id, body.key);
+    if (await deletePluginConfigKey(id, body.key)) {
+      await auditLog('plugin.config', { id, setting: body.key, removed: true }, getClientIP(request));
+    }
     return NextResponse.json({ ok: true });
   } catch (error) {
     const readOnly = configReadOnlyResponse(error);

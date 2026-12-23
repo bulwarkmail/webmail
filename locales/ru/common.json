@@ -10753,6 +10753,7 @@
       "action_branding_delete": "Файл брендинга удалён",
       "action_plugin_install": "Плагин установлен",
       "action_plugin_update": "Плагин обновлён",
+      "action_plugin_config": "Настройки плагина изменены",
       "action_plugin_rollback": "Плагин откачен",
       "action_plugin_sign_as_installed": "Плагины подписаны в установленном виде",
       "action_plugin_delete": "Плагин удалён",

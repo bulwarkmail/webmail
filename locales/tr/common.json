@@ -10751,6 +10751,7 @@
       "action_branding_delete": "Marka dosyası kaldırıldı",
       "action_plugin_install": "Eklenti yüklendi",
       "action_plugin_update": "Eklenti güncellendi",
+      "action_plugin_config": "Eklenti ayarları değiştirildi",
       "action_plugin_rollback": "Eklenti önceki bir sürüme geri döndürüldü",
       "action_plugin_sign_as_installed": "Eklentiler yüklü olarak imzalandı",
       "action_plugin_delete": "Eklenti kaldırıldı",

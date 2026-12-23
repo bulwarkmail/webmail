@@ -10745,6 +10745,7 @@
       "action_branding_delete": "أُزيل ملف للهوية البصرية",
       "action_plugin_install": "ثُبّتت إضافة",
       "action_plugin_update": "حُدّثت إضافة",
+      "action_plugin_config": "تغيّرت إعدادات إضافة",
       "action_plugin_rollback": "أُعيدت إضافة إلى إصدار سابق",
       "action_plugin_sign_as_installed": "وُقّعت الإضافات كما هي مثبّتة",
       "action_plugin_delete": "أُزيلت إضافة",
