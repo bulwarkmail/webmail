@@ -8,6 +8,7 @@ import { discoveryBase, signInIssuerRule } from '@/lib/oauth/sign-in-servers';
 import { loggableError } from '@/lib/oauth/answer-summary';
 import { resolveCustomUpstream, type CustomUpstream } from '@/lib/oauth/custom-upstream';
 import { discoveryFetch, fetchProviderEndpoint } from '@/lib/oauth/provider-fetch';
+import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped } from '@/lib/security/capped-body';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { readJsonBody } from '@/lib/api/json-body';
 import { invalidJsonBody } from '@/lib/api/responses';
@@ -52,7 +53,7 @@ async function postRegistration(upstream: CustomUpstream, endpoint: string, redi
 }
 
 async function clientIdOf(response: Response): Promise<string | null> {
-  const body = (await response.json().catch(() => null)) as { client_id?: unknown } | null;
+  const body = await readJsonCapped<{ client_id?: unknown } | null>(response, OAUTH_ANSWER_MAX_BYTES).catch(() => null);
   return typeof body?.client_id === 'string' && body.client_id ? body.client_id : null;
 }
 
@@ -60,7 +61,7 @@ async function registerClient(upstream: CustomUpstream, endpoint: string, scope:
   try {
     const response = await postRegistration(upstream, endpoint, REGISTERED_REDIRECT, scope);
     if (response.ok) return { clientId: (await clientIdOf(response)) ?? FALLBACK_CLIENT_ID, useScheme: false };
-    const refusal = (await response.json().catch(() => null)) as { error?: unknown } | null;
+    const refusal = await readJsonCapped<{ error?: unknown } | null>(response, OAUTH_ANSWER_MAX_BYTES).catch(() => null);
     if (refusal?.error === 'invalid_redirect_uri') {
       const second = await postRegistration(upstream, endpoint, SCHEME_REDIRECT, scope);
       const clientId = second.ok ? await clientIdOf(second) : null;

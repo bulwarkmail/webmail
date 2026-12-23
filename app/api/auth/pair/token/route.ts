@@ -4,6 +4,7 @@ import { loggableError } from '@/lib/oauth/answer-summary';
 import { openPhoneRefreshToken, sealPhoneRefreshToken, type SealedRefresh } from '@/lib/auth/pair-bundle';
 import { DEFAULT_CLIENT_ID, getClientSecret, getRequiredConfig, getTokenEndpoint } from '@/lib/oauth/token-exchange';
 import { fetchProviderEndpoint, type ProviderRequestInit } from '@/lib/oauth/provider-fetch';
+import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped } from '@/lib/security/capped-body';
 import { isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
 import { fetchPublicUrl } from '@/lib/security/url-guard';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
@@ -155,7 +156,7 @@ export async function POST(request: NextRequest) {
 
   let tokens: { access_token?: unknown; refresh_token?: unknown; expires_in?: unknown; token_type?: unknown };
   try {
-    tokens = await upstream.json();
+    tokens = await readJsonCapped(upstream, OAUTH_ANSWER_MAX_BYTES);
   } catch {
     return oauthError('temporarily_unavailable', 503);
   }
