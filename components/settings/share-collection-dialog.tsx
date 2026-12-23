@@ -215,7 +215,7 @@ export function ShareCollectionDialog({
                           <option value={preset} disabled>{t(`preset.${preset}`)}</option>
                         )}
                       </select>
-                      <ChevronDown className="w-3 h-3 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground" />
+                      <ChevronDown className="w-3 h-3 absolute end-2 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground" />
                     </div>
                     <button
                       onClick={() => handleRemove(principalId)}
