@@ -18,6 +18,7 @@
  */
 
 import { desktopRedirectRefused } from '@/lib/desktop/server-redirect';
+import { serverSideJmapUrl } from '@/lib/stalwart/internal-url';
 import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
 import { UPSTREAM_JSON_MAX_BYTES, readJsonCapped } from '@/lib/security/capped-body';
 import { forwardedClientHeaders } from '@/lib/auth/client-address';
@@ -45,14 +46,31 @@ export interface JmapSessionDocument {
   accounts?: Record<string, unknown>;
 }
 
-/**
- * Redirects are followed only towards the same host (path/trailing-slash
- * fixes) or an https upgrade of the same hostname. Anything else would leak
- * the Authorization header to a third party.
- */
-export function sameServerRedirect(from: URL, to: URL): boolean {
+function sameHostOrUpgrade(from: URL, to: URL): boolean {
   if (to.host === from.host && to.protocol === from.protocol) return true;
   return to.protocol === 'https:' && to.hostname === from.hostname;
+}
+
+/**
+ * Whether a credential may follow a mail server's redirect: only towards the
+ * same host (path/trailing-slash fixes) or an https upgrade of the same
+ * hostname. Anything else would hand the Authorization header to a third
+ * party. A server reached at its internal address (serverSideJmapUrl) may
+ * name that one, which the request just went to.
+ */
+export function sameServerRedirect(from: URL, to: URL): boolean {
+  return sameHostOrUpgrade(from, to) || sameHostOrUpgrade(new URL(serverSideJmapUrl(from.href)), to);
+}
+
+/**
+ * Whether a session request takes its credential along a redirect. The
+ * sign-in check (lib/auth/verify-jmap-auth.ts) and the check of a stored
+ * login (credential-liveness.ts) both go by this, so a login that was let in
+ * stays confirmed wherever its server redirects. For a server the user typed,
+ * each hop's address is checked on top.
+ */
+export function sessionRedirectAllowed(from: URL, to: URL, trusted: boolean): boolean {
+  return !desktopRedirectRefused(from, to, trusted);
 }
 
 export class JmapRedirectError extends Error {

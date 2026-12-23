@@ -1,10 +1,9 @@
 import { createHash } from 'node:crypto';
 import { forwardedClientHeaders } from '@/lib/auth/client-address';
 import { isBasicAuthHeader } from '@/lib/auth/password-sign-in';
-import { desktopRedirectRefused } from '@/lib/desktop/server-redirect';
 import { errorMessage } from '@/lib/error-message';
 import { logger } from '@/lib/logger';
-import { sameServerRedirect } from '@/lib/stalwart/jmap-api';
+import { sessionRedirectAllowed } from '@/lib/stalwart/jmap-api';
 import { isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
 import { acquireStoredCredential, isStoredCredentialRefused, storedCredentialRefusedLately, storedCredentialWorkedLately } from '@/lib/stalwart/stored-credential-budget';
 import { fetchJmapServerWithin } from '@/lib/stalwart/timed-fetch';
@@ -204,7 +203,7 @@ async function ask(serverUrl: string, authHeader: string, clientIp: string | und
       await response.body?.cancel().catch(() => {});
       const location = response.status >= 300 && response.status < 400 ? response.headers.get('location') : null;
       const next = location ? new URL(location, url) : null;
-      if (next && sameServerRedirect(url, next) && !desktopRedirectRefused(url, next, trusted)) {
+      if (next && sessionRedirectAllowed(url, next, trusted)) {
         url = next;
         continue;
       }

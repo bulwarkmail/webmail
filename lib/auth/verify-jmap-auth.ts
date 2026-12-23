@@ -7,9 +7,8 @@ import {
 import { reportedAddress } from '@/lib/auth/account-address';
 import { forwardedClientHeaders } from '@/lib/auth/client-address';
 import { observeUpstream } from '@/lib/metrics/upstream';
-import { desktopRedirectRefused } from '@/lib/desktop/server-redirect';
 import { serverSideJmapUrl } from '@/lib/stalwart/internal-url';
-import { rebaseApiUrl } from '@/lib/stalwart/jmap-api';
+import { rebaseApiUrl, sessionRedirectAllowed } from '@/lib/stalwart/jmap-api';
 
 const VERIFY_TIMEOUT_MS = 10000;
 const MAX_REDIRECTS = 3;
@@ -467,11 +466,11 @@ async function fetchVerifiedSession(
         if (!location) {
           throw new JmapAuthVerificationError('Failed to verify JMAP session', 502);
         }
-        const next = new URL(location, currentUrl).toString();
-        if (desktopRedirectRefused(currentUrl, next, options.trusted === true)) {
+        const next = new URL(location, currentUrl);
+        if (!sessionRedirectAllowed(new URL(currentUrl), next, options.trusted === true)) {
           throw new JmapAuthVerificationError('The mail server redirected to a server that has not been approved', 502);
         }
-        currentUrl = next;
+        currentUrl = next.toString();
         continue;
       }
       break;
