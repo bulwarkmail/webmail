@@ -1,6 +1,7 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { useIdentityStore } from '@/stores/identity-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { settingsLoadTurn } from '@/stores/settings-sync';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { fetchPrincipalDisplayName } from '@/lib/stalwart/principal';
 import { fetchConfig } from '@/hooks/use-config';
@@ -149,9 +150,15 @@ export function resumeSettingsSync(
   /** Identities still loading alongside: the preferred one can only be applied to them once they are in. */
   identitiesLoaded?: Promise<void>,
 ): void {
+  // By the time an answer is here another account may be on screen, whose own
+  // resume loads and syncs its settings.
+  const isActive = () => useAccountStore.getState().activeAccountId === account.id;
   fetchConfig().then(config => {
-    if (!config.settingsSyncEnabled) return;
-    useSettingsStore.getState().loadFromServer(account.username, account.serverUrl).finally(() => {
+    if (!config.settingsSyncEnabled || !isActive()) return;
+    const load = useSettingsStore.getState().loadFromServer(account.username, account.serverUrl);
+    const turn = settingsLoadTurn();
+    load.finally(() => {
+      if (turn !== settingsLoadTurn() || !isActive()) return;
       useSettingsStore.getState().enableSync(account.username, account.serverUrl);
       if (identitiesLoaded) void identitiesLoaded.then(() => applyPreferredIdentity(set, account.id));
       else applyPreferredIdentity(set, account.id);
