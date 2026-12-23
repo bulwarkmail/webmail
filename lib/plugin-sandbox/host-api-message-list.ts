@@ -7,6 +7,7 @@ import { useEmailStore } from '@/stores/email-store';
 import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 import { DEFAULT_SEARCH_FILTERS, isFilterEmpty, normalizePluginFilter, type PluginListedEmail } from '../jmap/search-utils';
 import { readId, readObject, requireClient } from './host-api-input';
+import { assertMayRegisterTabs, tabCountsFor, tabsFor } from './tab-access';
 import { displayName } from './plugin-display';
 
 // ─── Message-list category tabs ───────────────────────────────
@@ -140,6 +141,7 @@ export const MESSAGE_LIST_METHODS: ApiMethods = {
     permission: 'ui:message-list-tabs',
     rate: { kind: 'tabs-set', max: 120 },
     run: (plugin, args) => {
+      assertMayRegisterTabs(plugin, args[0] as MessageListTabsConfig);
       // validateTabsConfig (inside registerTabs) throws a developer-readable
       // error that surfaces as the api.tabs.set rejection in the sandbox.
       useMessageListTabsStore.getState().registerTabs(plugin.id, args[0] as MessageListTabsConfig);
@@ -148,15 +150,18 @@ export const MESSAGE_LIST_METHODS: ApiMethods = {
   'tabs.clear': { permission: 'ui:message-list-tabs', run: (plugin) => { useMessageListTabsStore.getState().clearTabs(plugin.id); } },
   'tabs.getState': {
     permission: 'ui:message-list-tabs',
-    run: () => {
+    run: (plugin) => {
       const { tabs, activeTabId, tabCounts } = useMessageListTabsStore.getState();
-      return { tabs, activeTabId, tabCounts };
+      return { tabs: tabsFor(plugin, tabs), activeTabId, tabCounts: tabCountsFor(plugin, tabCounts, tabs) };
     },
   },
   'tabs.refreshCounts': {
     permission: 'ui:message-list-tabs',
     rate: { kind: 'tabs-counts', max: TAB_COUNT_REFRESHES_PER_MINUTE },
-    run: () => doTabsRefreshCounts(),
+    run: async (plugin) => {
+      const counts = await doTabsRefreshCounts();
+      return tabCountsFor(plugin, counts, useMessageListTabsStore.getState().tabs);
+    },
   },
   // categorize rewrites message keywords, so it needs the write permission
   // (a tabs-only plugin can still render tabs without it).

@@ -2,12 +2,14 @@
 // the same value; a part that needs a permission beyond the hook's own is
 // cut here, per plugin, before it crosses into the sandbox.
 
-import type { InstalledPlugin, OutgoingEmail } from '../plugin-types';
+import type { InstalledPlugin, MessageListTab, OutgoingEmail } from '../plugin-types';
 import { cleanOutgoingKeywords } from '../outgoing/outgoing-keywords';
 import { pluginHasPermission } from './permissions';
 import { isPlainRecord } from './host-api-input';
 import { originInHttpOrigins } from './http-origins';
 import { cleanPluginSubject } from './host-api-composer';
+import { tabCountsFor, tabsFor } from './tab-access';
+import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 
 /** onBeforeEmailSend without the text of attachments, for a plugin that may not read files. */
 function withoutTextExcerpts(email: OutgoingEmail): OutgoingEmail {
@@ -31,6 +33,12 @@ export function hookArgsFor(plugin: InstalledPlugin, hookName: string, args: unk
     const { canReplaceSubject: _omit, ...email } = args[0];
     void _omit;
     args = [email, ...args.slice(1)];
+  }
+  if (hookName === 'onTabsChange' && Array.isArray(args[0])) {
+    args = [tabsFor(plugin, args[0] as MessageListTab[]), ...args.slice(1)];
+  }
+  if (hookName === 'onTabCountsRefresh' && isPlainRecord(args[0])) {
+    args = [tabCountsFor(plugin, args[0] as Record<string, number>, useMessageListTabsStore.getState().tabs), ...args.slice(1)];
   }
   return args;
 }
