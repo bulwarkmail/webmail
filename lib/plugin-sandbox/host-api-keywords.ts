@@ -82,9 +82,10 @@ function assertPluginKeywords(value: unknown): Record<string, true> {
  * or not; one the message doesn't have can't be added this way either.
  */
 async function withProtectedKeywords(client: IJMAPClient, emailId: string, keywords: Record<string, true>, accountId: string | undefined): Promise<Record<string, true>> {
-  const email = await client.getEmail(emailId, accountId, { throwOnError: true });
+  const [email] = await client.getEmailFields([emailId], ['keywords'], accountId);
   if (!email) throw new Error('jmap.setKeywords: message not found');
-  const kept = Object.keys(email.keywords ?? {}).filter((keyword) => email.keywords[keyword] && PROTECTED_KEYWORDS.has(keyword.toLowerCase()));
+  const current = (email.keywords ?? {}) as Record<string, boolean>;
+  const kept = Object.keys(current).filter((keyword) => current[keyword] && PROTECTED_KEYWORDS.has(keyword.toLowerCase()));
   const present = new Set(kept.map((keyword) => keyword.toLowerCase()));
   const own = Object.keys(keywords).filter((keyword) => !present.has(keyword.toLowerCase()));
   return Object.fromEntries([...kept, ...own.map(assertMailKeyword)].map((keyword) => [keyword, true as const]));

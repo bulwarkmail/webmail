@@ -477,8 +477,8 @@ describe('native keyword extension API', () => {
     const setKeyword = vi.fn();
     const removeKeyword = vi.fn();
     const updateEmailKeywords = vi.fn();
-    const getEmail = vi.fn().mockResolvedValue({ id: 'email-1', keywords: { $seen: true, $phishing: true, '$label:old': true } });
-    useAuthStore.setState({ client: { setKeyword, removeKeyword, updateEmailKeywords, getEmail } as never });
+    const getEmailFields = vi.fn().mockResolvedValue([{ id: 'email-1', keywords: { $seen: true, $phishing: true, '$label:old': true } }]);
+    useAuthStore.setState({ client: { setKeyword, removeKeyword, updateEmailKeywords, getEmailFields } as never });
     const writer = plugin({ permissions: ['email:write'], grantedPermissions: ['email:write'] });
 
     for (const method of ['jmap.setKeyword', 'jmap.removeKeyword', 'email.setKeyword', 'email.removeKeyword']) {
@@ -494,7 +494,8 @@ describe('native keyword extension API', () => {
     expect(updateEmailKeywords).not.toHaveBeenCalled();
     // ... nor drop one; the rest is the plugin's, as is a map read from the message and written back.
     await dispatchApiCall(writer, 'jmap.setKeywords', ['email-1', { $seen: true, '$label:new': true }, 'team']);
-    expect(getEmail).toHaveBeenCalledWith('email-1', 'team', { throwOnError: true });
+    // The marks alone are read, not the message.
+    expect(getEmailFields).toHaveBeenCalledWith(['email-1'], ['keywords'], 'team');
     expect(updateEmailKeywords).toHaveBeenLastCalledWith('email-1', { $phishing: true, $seen: true, '$label:new': true }, 'team');
     await dispatchApiCall(writer, 'jmap.setKeywords', ['email-1', { $PHISHING: true }]);
     expect(updateEmailKeywords).toHaveBeenLastCalledWith('email-1', { $phishing: true }, undefined);
