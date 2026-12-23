@@ -968,6 +968,7 @@ export function ConversationEmailBody({
       isHtml: emailContent.isHtml,
       attachments: visibleAttachments,
       invitation: invitationPrint,
+      remoteProxyBase,
       timeFormat: printTimeFormat,
       noSubject: t('email_viewer.no_subject'),
       unknownSender: t('email_viewer.unknown_sender'),

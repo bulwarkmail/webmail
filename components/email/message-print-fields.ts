@@ -19,14 +19,19 @@ export interface MessagePrintSource {
   attachments: ReadonlyArray<{ name?: string | null; type?: string | null; size?: number | null }>;
   invitation?: InvitationPrint | null;
   timeFormat: '12h' | '24h';
+  /** The proxy's folder the body's remote pictures were written to (sanitizeEmailBodyForIframe). */
+  remoteProxyBase?: string | null;
   /** The reader's words for a message without a subject or a sender. */
   noSubject: string;
   unknownSender: string;
 }
 
-/** A printout has no iframe isolation. Drop style sheets and app-host resources. */
-export function messagePrintHtml(sanitizedBody: string): string {
-  return withoutAppOriginResources(sanitizeEmailHtml(sanitizedBody));
+/**
+ * A printout has no iframe isolation. Drop style sheets and app-host
+ * resources, but not the remote pictures that load through this server.
+ */
+export function messagePrintHtml(sanitizedBody: string, remoteProxyBase: string | null = null): string {
+  return withoutAppOriginResources(sanitizeEmailHtml(sanitizedBody), undefined, remoteProxyBase);
 }
 
 /**
@@ -50,7 +55,7 @@ export function buildMessagePrintFields(source: MessagePrintSource): MessagePrin
     attachments: source.attachments
       .map((a) => `${getAttachmentDisplayName(a.name ?? undefined, a.type ?? undefined)} (${formatFileSize(a.size ?? 0)})`)
       .join(', '),
-    bodyHtml: plain ? source.html.replace(/<details>/g, '<details open>') : messagePrintHtml(source.html),
+    bodyHtml: plain ? source.html.replace(/<details>/g, '<details open>') : messagePrintHtml(source.html, source.remoteProxyBase),
     plain,
     invitation: source.invitation ?? null,
   };

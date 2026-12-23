@@ -1340,6 +1340,7 @@ export function EmailViewer({
     isHtml: effectiveEmailContent.isHtml,
     attachments: effectiveAttachments,
     invitation: invitationPrint,
+    remoteProxyBase,
     ...printFieldOptions(),
   });
 
