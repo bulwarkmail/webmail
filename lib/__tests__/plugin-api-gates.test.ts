@@ -499,6 +499,18 @@ describe('native keyword extension API', () => {
     expect(updateEmailKeywords).toHaveBeenLastCalledWith('email-1', { $phishing: true }, undefined);
   });
 
+  it('imports into the folders of the account it names', async () => {
+    const importRawEmail = vi.fn().mockResolvedValue('email-9');
+    const getMailboxes = vi.fn(async (accountId?: string) => [{ id: accountId === 'team' ? 'team-inbox' : 'my-inbox', role: 'inbox' }]);
+    useAuthStore.setState({ client: { importRawEmail, getMailboxes } as never });
+    const importer = plugin({ permissions: ['email:raw-send'], grantedPermissions: ['email:raw-send'] });
+
+    await dispatchApiCall(importer, 'jmap.importRaw', [new Uint8Array([1]), ['inbox'], { accountId: 'team' }], { privileged: true });
+    expect(importRawEmail).toHaveBeenLastCalledWith(expect.any(Blob), { 'team-inbox': true }, undefined, 'team');
+    await dispatchApiCall(importer, 'jmap.importRaw', [new Uint8Array([1]), ['inbox']], { privileged: true });
+    expect(importRawEmail).toHaveBeenLastCalledWith(expect.any(Blob), { 'my-inbox': true }, undefined, undefined);
+  });
+
   it('leaves the attachment keywords out of a plugin import', async () => {
     // Stalwart 1.0 adds the right one itself and keeps whatever else the
     // import names, so a stray `$hasattachment` would stick.

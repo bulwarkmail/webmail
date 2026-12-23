@@ -221,7 +221,8 @@ async function doJmapImportRaw(
 ): Promise<string> {
   const client = sessionClient('jmap.importRaw');
   const mailboxIds: Record<string, boolean> = {};
-  const mailboxes = await client.getMailboxes();
+  // The folders of the account the message goes into: ids repeat across accounts.
+  const mailboxes = await client.getMailboxes(opts?.accountId);
   for (const role of mailboxRoles) {
     const mailbox = mailboxes.find(mb => mb.role === role);
     if (!mailbox) {
