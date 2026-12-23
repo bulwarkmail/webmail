@@ -6,14 +6,12 @@ import type { OutgoingEmail } from '@/lib/plugin-types';
 import { emailHooks } from '@/lib/plugin-hooks';
 import { KEYWORD_PREFIX } from '@/lib/thread-utils';
 import { inlineSignatureImages } from '@/lib/data-images';
-import { isNetworkFailure } from '@/lib/jmap/core/interceptor';
-import { SendNotStartedError } from '@/lib/jmap/offline-hooks';
 import { debug } from '@/lib/debug';
 import { toast } from '@/stores/toast-store';
 import { finalizeOutgoing, type OutgoingContext, type OutgoingBodies } from '@/lib/outgoing/send-pipeline';
 import { classifyOutgoing, labelsPolicyFor, resolveLabel, type OriginalMessage } from '@/lib/outgoing/classification';
 import { beginLabelTakeover, endLabelTakeover, encryptedSubmissionCompleted, rejectedEncryption } from '@/lib/outgoing/classification-raw';
-import { beginComposeTakeover, endComposeTakeover } from '@/lib/outgoing/compose-takeover';
+import { beginComposeTakeover, endComposeTakeover, newTakeoverImageId } from '@/lib/outgoing/compose-takeover';
 import { cleanOutgoingKeywords } from '@/lib/outgoing/outgoing-keywords';
 import { recipientsChanged, runPluginSendCheck, runPluginSendCheckWithSubject, sendGuardMessageKey, type PluginSendCheckOutcome } from '@/lib/outgoing/plugin-send-check';
 import { externalRecipientsFor, inspectAttachments } from '@/lib/outgoing/send-check-payload';
@@ -120,20 +118,6 @@ function copyRecipients({ to, cc, bcc }: Recipients) {
   return { to: [...to], cc: [...cc], bcc: [...bcc] };
 }
 
-// The client's sendEmail makes parts of signature images; a crypto plugin
-// submits without it, so it gets them made already.
-async function forTakeover(client: Delivery['client'], sealed: OutgoingBodies) {
-  if (!sealed.html || !emailHooks.onComposeSend.size) return { ...sealed, parts: [] };
-  try {
-    return { text: sealed.text, ...await inlineSignatureImages(sealed.html, async (file) => {
-      if (!client) throw new SendNotStartedError();
-      return client.uploadBlob(file);
-    }) };
-  } catch (error) {
-    throw isNetworkFailure(error) ? new SendNotStartedError(error) : error;
-  }
-}
-
 // Crypto plugins build and submit their own MIME. Never fall back to a
 // plaintext submission when the plugin aborts or fails (#1207).
 async function tryTakeover(
@@ -141,7 +125,7 @@ async function tryTakeover(
   labelPolicy: ReturnType<typeof labelsPolicyFor>,
   sendLabel: ReturnType<typeof resolveLabel>,
   takeoverLabelled: ReturnType<typeof classifyOutgoing>,
-  sealed: Awaited<ReturnType<typeof forTakeover>>,
+  sealed: OutgoingBodies,
   effectiveDelayedUntil: string | undefined,
 ) {
   const {
@@ -150,12 +134,24 @@ async function tryTakeover(
   } = input;
   const sentAttachments = input.attachments();
 
+  // The client's sendEmail makes parts of signature images; a plugin that
+  // submits the message does without it. It may also leave the send to the
+  // host, so nothing is uploaded: it reads them from memory.
+  const images = new Map<string, Blob>();
+  const handed = sealed.html && emailHooks.onComposeSend.size
+    ? await inlineSignatureImages(sealed.html, async (file) => {
+      const blobId = newTakeoverImageId();
+      images.set(blobId, file);
+      return { blobId };
+    })
+    : { html: sealed.html, parts: [] };
+
   const labelToken = beginLabelTakeover(labelPolicy, sendLabel, currentIdentity?.id ?? '');
   const composeSendRequest = {
     labelToken: labelToken ?? undefined,
     ...copyRecipients(input.recipients),
     subject: takeoverLabelled.subject,
-    htmlBody: sealed.html || '',
+    htmlBody: handed.html || '',
     textBody: sealed.text,
     identityId: currentIdentity?.id || '',
     fromEmail,
@@ -168,7 +164,7 @@ async function tryTakeover(
     attachments: [
       ...sentAttachments
         .map(a => ({ name: a.name, type: a.type || 'application/octet-stream', size: a.size, blobId: a.blobId, cid: a.cid })),
-      ...[...inlineAttachments, ...sealed.parts].map(a => ({ name: a.name, type: a.type, size: a.size, blobId: a.blobId, cid: a.cid })),
+      ...[...inlineAttachments, ...handed.parts].map(a => ({ name: a.name, type: a.type, size: a.size, blobId: a.blobId, cid: a.cid })),
     ],
   };
   let pluginOutcome: Awaited<ReturnType<typeof emailHooks.onComposeSend.takeOver>>;
@@ -181,12 +177,12 @@ async function tryTakeover(
     priority: priority !== 'normal' ? priority : undefined,
     requestDsn: sendDsn || undefined,
     requireTls: requireTls || undefined,
-  });
+  }, images);
   let encryptedSubmission = false;
   let rejected = false;
   const locks = emailHooks.onComposeSend.size !== 0;
-  if (locks) input.onTakeover?.(true);
   try {
+    if (locks) input.onTakeover?.(true);
     pluginOutcome = await emailHooks.onComposeSend.takeOver(composeSendRequest);
     if (sendLabel?.requireEncryption) {
       encryptedSubmission = encryptedSubmissionCompleted(labelToken);
@@ -255,13 +251,12 @@ export async function prepareComposerDelivery(input: Delivery) {
     confirm: input.confirmProtection,
   }, acknowledged);
   if (!await checkLocalPolicy(recipientsAtCheck, subject, sealed.text)) return;
-  const takeoverBodies = await forTakeover(input.client, sealed);
   // A crypto plugin submits the message itself: only the one checked.
   if (!await input.unchanged()) return 'changed' as const;
 
   // Only after the last confirmation does the Undo window start.
   const delayedUntil = input.sendDelayTime();
-  const outcome = await tryTakeover(input, labelPolicy, sendLabel, takeoverLabelled, takeoverBodies, delayedUntil);
+  const outcome = await tryTakeover(input, labelPolicy, sendLabel, takeoverLabelled, sealed, delayedUntil);
   if (!outcome) return;
   if (outcome === 'handled') return { handled: true as const, delayedUntil };
 
