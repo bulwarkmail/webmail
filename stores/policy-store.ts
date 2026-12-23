@@ -7,7 +7,10 @@ import { applyLitePolicy } from '@/lib/lite-config';
 import { configureErrorReporting } from '@/lib/error-reporting/client';
 import { liteErrorReporting } from '@/lib/error-reporting/lite';
 import { resolvePolicy, type PolicySource, type PolicySubject } from '@/lib/admin/policy-scopes';
-import { DEFAULT_ORGANISATION_POLICY, type OrganisationPolicy } from '@/lib/admin/organisation-policy';
+import { ALL_DEVICE_LIMITS, DEFAULT_ORGANISATION_POLICY, sanitizeOrganisationPolicy, type OrganisationPolicy } from '@/lib/admin/organisation-policy';
+import { isDesktopApp } from '@/lib/desktop/bridge';
+import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
+import { isPopoutWindow } from '@/lib/popout/window-role';
 
 interface PolicyState {
   /**
@@ -57,11 +60,22 @@ interface PolicyState {
   /**
    * Where `rawPolicy` came from: the server, the copy of the last fetched
    * policy kept in this browser (the fetch failed), or the built-in
-   * defaults (nothing was ever fetched). A loaded server policy is never
-   * replaced by the copy or the defaults, so a network blip can't lift the
-   * organisation's locks.
+   * defaults (nothing was ever fetched; see `missing` for a page somebody is
+   * signed in to). A loaded server policy is never replaced by the copy or
+   * the defaults, so a network blip can't lift the organisation's locks.
    */
   source: 'none' | 'server' | 'cache' | 'fallback';
+  /**
+   * Signed in without the organisation's policy: the server didn't answer
+   * and this browser keeps no copy. Until one loads, `policy` has every
+   * device switch on (ALL_DEVICE_LIMITS) and remote content stays blocked
+   * (hooks/use-third-party-mode.ts). Reading and sending go on, nothing kept
+   * on the device is deleted, and the page asks again with a growing pause.
+   * Always false in the desktop app, in pop-out windows and in the demo.
+   */
+  missing: boolean;
+  /** Whether somebody is signed in on this page (the demo doesn't count); the auth store says so. */
+  setSignedIn: (signedIn: boolean) => void;
   /**
    * The server answered with the public subset (not signed in yet); the
    * full policy is fetched again once a session exists.
@@ -226,6 +240,111 @@ function persistedActiveLogin(): string | null {
   }
 }
 
+/**
+ * No answer for this long counts as none. Until then nothing changes on
+ * screen: a slow first load must not take buttons away and put them back.
+ */
+export const POLICY_ANSWER_WAIT_MS = 10_000;
+/** The pause before a page without a policy asks again, doubled after each try. */
+const ASK_AGAIN_MS = 5_000;
+const ASK_AGAIN_MAX_MS = 5 * 60_000;
+
+/** What setSignedIn was told last; null before the auth store has said anything. */
+let signedInHere: boolean | null = null;
+let answerTimer: ReturnType<typeof setTimeout> | null = null;
+let askTimer: ReturnType<typeof setTimeout> | null = null;
+let askPause = ASK_AGAIN_MS;
+/** The policy the strict values went over, for a page that signs out without ever getting one. */
+let beforeMissing: SettingsPolicy | null = null;
+
+const signedIn = () => signedInHere ?? persistedSignedIn();
+
+/** Whether this page holds to the strict values when it can't get a policy (see `missing`). */
+function strictWithoutPolicy(): boolean {
+  return signedIn() && !IS_DESKTOP_BUILD && !isDesktopApp() && !isPopoutWindow();
+}
+
+function withAllDeviceLimits(policy: SettingsPolicy): SettingsPolicy {
+  return { ...policy, organisation: sanitizeOrganisationPolicy({ ...policy.organisation, devices: ALL_DEVICE_LIMITS }) };
+}
+
+function stopWaiting(): void {
+  if (answerTimer) clearTimeout(answerTimer);
+  answerTimer = null;
+}
+
+function stopAsking(): void {
+  if (askTimer) clearTimeout(askTimer);
+  askTimer = null;
+  askPause = ASK_AGAIN_MS;
+  if (typeof window !== 'undefined') window.removeEventListener('online', askNow);
+}
+
+/** Back on the network: no reason to sit out the pause. */
+function askNow(): void {
+  stopAsking();
+  void usePolicyStore.getState().fetchPolicy();
+}
+
+/** Counts from the first unanswered fetch: another one on top doesn't start it over. */
+function waitForAnswer(): void {
+  if (answerTimer || !strictWithoutPolicy()) return;
+  answerTimer = setTimeout(() => {
+    answerTimer = null;
+    if (strictWithoutPolicy()) settleWithoutServer();
+  }, POLICY_ANSWER_WAIT_MS);
+}
+
+function askAgain(): void {
+  if (askTimer) return;
+  window.addEventListener('online', askNow);
+  askTimer = setTimeout(() => {
+    askTimer = null;
+    askPause = Math.min(askPause * 2, ASK_AGAIN_MAX_MS);
+    if (usePolicyStore.getState().missing) void usePolicyStore.getState().fetchPolicy();
+  }, askPause);
+}
+
+/**
+ * The fetch failed, or no answer came in time: keep a policy the server
+ * already gave, else the last one this browser saw. With neither, a page
+ * somebody is signed in to takes the strict values, any other the defaults.
+ */
+function settleWithoutServer(): void {
+  const { source, partial, remembered, missing, rawPolicy, subject } = usePolicyStore.getState();
+  const strict = strictWithoutPolicy();
+  // The public part from before the sign-in is no policy for a page that is signed in.
+  if (source === 'server' && !(partial && strict)) {
+    usePolicyStore.setState({ loaded: true });
+    return;
+  }
+  const cached = readCachedPolicy();
+  if (cached) {
+    stopAsking();
+    beforeMissing = null;
+    usePolicyStore.setState({
+      ...resolved(IS_LITE ? applyLitePolicy(cached) : (cached as unknown as SettingsPolicy), subject),
+      loaded: true, source: 'cache', partial: false, remembered: false, missing: false,
+    });
+    return;
+  }
+  // The copy is gone from the browser, but it is what this page goes by.
+  if (source === 'cache' || remembered) {
+    usePolicyStore.setState({ loaded: true, source: 'cache', remembered: false });
+    return;
+  }
+  const open = IS_LITE ? applyLitePolicy({}) : rawPolicy;
+  if (!strict) {
+    usePolicyStore.setState({ ...(IS_LITE ? resolved(open, subject) : {}), loaded: true, source: 'fallback' });
+    return;
+  }
+  if (!missing) {
+    beforeMissing = open;
+    usePolicyStore.setState({ ...resolved(withAllDeviceLimits(open), subject), loaded: true, source: 'fallback', missing: true });
+  }
+  askAgain();
+}
+
 const REMEMBERED = rememberedPolicy();
 const INITIAL = resolved(REMEMBERED ?? { ...DEFAULT_POLICY }, null);
 
@@ -238,10 +357,34 @@ export const usePolicyStore = create<PolicyState>()((set, get) => ({
   remembered: REMEMBERED !== null,
   fetching: false,
   source: 'none',
+  missing: false,
   partial: false,
   demoFeatureOverrides: {},
 
   setDemoFeatureOverrides: (overrides) => set({ demoFeatureOverrides: overrides }),
+
+  setSignedIn: (now) => {
+    signedInHere = now;
+    if (!now) {
+      stopWaiting();
+      stopAsking();
+      if (get().missing) set({ ...resolved(beforeMissing ?? { ...DEFAULT_POLICY }, get().subject), missing: false });
+      beforeMissing = null;
+      return;
+    }
+    const { fetching, source, partial } = get();
+    if (fetching) {
+      waitForAnswer();
+    } else if (source === 'fallback' && !partial) {
+      // The sign-in page couldn't get a policy: that says nothing about this login's.
+      void get().fetchPolicy();
+    } else if (source === 'none' && strictWithoutPolicy()) {
+      // The policy is asked for once the config is in (hooks/use-config.ts). Without a config it still has to be.
+      setTimeout(() => {
+        if (get().source === 'none' && !get().fetching && strictWithoutPolicy()) void get().fetchPolicy();
+      }, POLICY_ANSWER_WAIT_MS);
+    }
+  },
 
   fetchPolicy: async () => {
     // A fetch started before signing in may answer after the one started
@@ -255,19 +398,12 @@ export const usePolicyStore = create<PolicyState>()((set, get) => ({
     // for the admin server; missing means defaults, and the gates that need
     // the server stay pinned off either way (lib/lite-config.ts).
     const fallback = IS_LITE ? { policy: applyLitePolicy({}) } : {};
-    // The fetch failed: keep a policy the server already gave, else the last
-    // one this browser saw, else the defaults.
-    const settleWithoutServer = () => {
-      if (get().source === 'server') {
-        set({ loaded: true });
-        return;
-      }
-      const cached = readCachedPolicy();
-      if (cached) {
-        set({ ...resolved(IS_LITE ? applyLitePolicy(cached) : (cached as unknown as SettingsPolicy), get().subject), loaded: true, source: 'cache' });
-      } else {
-        set({ ...(fallback.policy ? resolved(fallback.policy, get().subject) : {}), loaded: true, source: 'fallback' });
-      }
+    waitForAnswer();
+    /** An answer landed: whatever this page did without one is over. */
+    const answered = () => {
+      stopAsking();
+      beforeMissing = null;
+      return { loaded: true, source: 'server' as const, missing: false };
     };
     try {
       // Stalwart serves bundle files as immutable for a year, and the build id
@@ -298,18 +434,19 @@ export const usePolicyStore = create<PolicyState>()((set, get) => ({
         }
         // A signed-in page that got the public part (its cookie wasn't there yet)
         // keeps the whole policy it has: the public part has no caps and no scopes.
-        if (partial && !current.partial && (current.source === 'server' || current.source === 'cache') && persistedSignedIn()) {
+        if (partial && !current.partial && (current.source === 'server' || current.source === 'cache') && signedIn()) {
           set({ loaded: true });
           return;
         }
         lastServerJson = json;
-        set({ ...resolved(IS_LITE ? applyLitePolicy(data) : data, get().subject), loaded: true, source: 'server', partial, scopeDomains });
+        set({ ...resolved(IS_LITE ? applyLitePolicy(data) : data, get().subject), ...answered(), partial, scopeDomains });
         if (!partial) writeCachedPolicy(data);
       } else if (IS_LITE && res.status === 404) {
         // No policy.json: the deployment set nothing, which is an answer.
         if (IS_LITE) configureErrorReporting(null);
-        set({ ...(fallback.policy ? resolved(fallback.policy, get().subject) : {}), loaded: true, source: 'server' });
-        writeCachedPolicy(null);
+        set({ ...(fallback.policy ? resolved(fallback.policy, get().subject) : {}), ...answered() });
+        // Kept like a policy, as one that sets nothing: a later visit that can't ask goes by it.
+        writeCachedPolicy({});
       } else {
         if (IS_LITE) configureErrorReporting(null);
         settleWithoutServer();
@@ -318,7 +455,10 @@ export const usePolicyStore = create<PolicyState>()((set, get) => ({
       if (IS_LITE && request === policyRequest) configureErrorReporting(null);
       if (request === policyRequest) settleWithoutServer();
     } finally {
-      if (request === policyRequest) set({ fetching: false, ...(get().loaded ? { remembered: false } : {}) });
+      if (request === policyRequest) {
+        stopWaiting();
+        set({ fetching: false, ...(get().loaded ? { remembered: false } : {}) });
+      }
       settle();
       if (inFlight === settled) inFlight = null;
     }

@@ -11,7 +11,7 @@ import { EmailComposer } from '../email-composer';
 const offline = vi.hoisted(() => ({ active: false, allowed: true }));
 vi.mock('@/lib/offline/availability', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  offlineActive: () => offline.active,
+  keptCopyUsable: () => offline.active,
   offlineAllowed: () => offline.allowed,
 }));
 

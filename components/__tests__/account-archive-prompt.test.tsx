@@ -28,11 +28,11 @@ const PASSWORD = 'a long backup password';
 beforeEach(async () => {
   localStorage.clear();
   mocks.stored = await encryptArchive(owner, [{ ...owner, label: 'Work', avatarColor: '#2563eb' }, other], PASSWORD);
-  // Only the archive answers; anything else the app asks for (the policy, say) is not there.
+  // Only the archive answers; anything else the app asks for is not there. The policy is in already.
   mocks.apiFetch.mockReset().mockImplementation(async (url: string) => url === '/api/account-archive'
     ? new Response(JSON.stringify({ envelope: mocks.stored }), { status: 200 })
     : new Response('{}', { status: 404 }));
-  usePolicyStore.setState(s => ({ policy: { ...s.policy, features: { ...s.policy.features, accountArchiveEnabled: true } } }));
+  usePolicyStore.setState(s => ({ loaded: true, source: 'server', policy: { ...s.policy, features: { ...s.policy.features, accountArchiveEnabled: true } } }));
   useAuthStore.setState({ ...owner, isAuthenticated: true, isDemoMode: false });
   useAccountStore.setState({ accounts: [account] as never, activeAccountId: account.id, defaultAccountId: account.id });
 });

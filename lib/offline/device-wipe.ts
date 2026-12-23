@@ -838,8 +838,8 @@ export async function finishInterruptedWipes(): Promise<void> {
 // ---- A refused login ----
 
 function policyKnown(): boolean {
-  const { loaded, partial } = usePolicyStore.getState();
-  return loaded && !partial;
+  const { loaded, partial, missing } = usePolicyStore.getState();
+  return loaded && !partial && !missing;
 }
 
 /** A number, for the sign-in page. Unknown stays unknown, and is asked again at the next look. */

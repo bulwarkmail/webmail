@@ -75,6 +75,7 @@ function usePolicyInputs(): void {
   usePolicyStore((s) => s.fetching);
   usePolicyStore((s) => s.loaded);
   usePolicyStore((s) => s.partial);
+  usePolicyStore((s) => s.missing);
   useAccountSubjects((s) => s.subjects);
   useAccountSubjects((s) => s.settled);
   useAuthStore((s) => s.activeAccountId);
@@ -85,10 +86,13 @@ function usePolicyInputs(): void {
  * for the account a message belongs to (the active one when left out): no
  * third-party traffic, or the external content setting locked to "block" in
  * that account's policy. Then neither a one-off load nor a trusted sender
- * lets it through.
+ * lets it through. The same while the policy is missing. That is asked here
+ * and not a lock in the policy, which would write "block" over the setting
+ * the user chose.
  */
 export function remoteContentBlockedByOrg(accountId?: string | null): boolean {
-  return noThirdPartyTraffic() || externalContentLockedToBlock(policyForAccount(usePolicyStore.getState(), accountId));
+  const state = usePolicyStore.getState();
+  return noThirdPartyTraffic() || state.missing || externalContentLockedToBlock(policyForAccount(state, accountId));
 }
 
 /**

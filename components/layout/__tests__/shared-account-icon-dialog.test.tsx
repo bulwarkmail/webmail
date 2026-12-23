@@ -17,7 +17,7 @@ vi.mock('@/hooks/use-tag-drop', () => ({
   useTagDrop: () => ({ dropHandlers: {}, isValidDropTarget: false }),
 }));
 vi.mock('../account-switcher', () => ({ AccountSwitcher: () => null }));
-vi.mock('@/lib/offline/availability', () => ({ offlineAllowed: () => true }));
+vi.mock('@/lib/offline/availability', () => ({ keptCopyUsable: () => true }));
 vi.mock('@/lib/shared-account-avatar', () => ({
   MAX_AVATAR_FILE_BYTES: 10 * 1024 * 1024,
   renderIconSvgToPng: vi.fn(async () => ({ uri: 'data:image/png;base64,ICONPNG', mediaType: 'image/png' })),

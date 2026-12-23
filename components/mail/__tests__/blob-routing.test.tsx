@@ -7,6 +7,7 @@ import { SessionConnection } from '@/lib/jmap/core/session';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
+import { usePolicyStore } from '@/stores/policy-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePluginStore } from '@/stores/plugin-store';
 import { useThemeStore } from '@/stores/theme-store';
@@ -143,6 +144,8 @@ beforeEach(() => {
   URL.revokeObjectURL = vi.fn();
   primary = makeClient('postal12345');
   other = makeClient('other-primary');
+  // The organisation's policy is in: without one a signed-in page downloads nothing.
+  usePolicyStore.setState({ loaded: true, source: 'server' });
   useAuthStore.setState({
     isAuthenticated: true, isLoading: false, client: asClient(primary) as never,
     activeAccountId: 'login-primary', identities: [],

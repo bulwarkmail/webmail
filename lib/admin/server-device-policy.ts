@@ -13,7 +13,7 @@
 
 import { createHash } from 'node:crypto';
 import { configManager } from './config-manager';
-import { DEFAULT_ORGANISATION_POLICY, strictestDevices, type OrganisationPolicy } from './organisation-policy';
+import { ALL_DEVICE_LIMITS, DEFAULT_ORGANISATION_POLICY, strictestDevices, type OrganisationPolicy } from './organisation-policy';
 import { resolvePolicy, type PolicySubject } from './policy-scopes';
 import type { SettingsPolicy } from './types';
 import { reportedAddress } from '@/lib/auth/account-address';
@@ -85,16 +85,8 @@ export function strictestOfAllScopes(policy: SettingsPolicy): ServerDevicePolicy
   return out;
 }
 
-/**
- * Everything on, and each cap as low as it goes: when not even the policy can be
- * read. Except deleting a device's mail, which is no limit on anything the server does.
- */
-export const ALL_DEVICE_LIMITS: ServerDevicePolicy = {
-  ...Object.fromEntries(
-    Object.entries(DEFAULT_ORGANISATION_POLICY.devices).map(([key, off]) => [key, typeof off === 'number' ? 1 : true]),
-  ),
-  wipeOnForcedSignOut: false,
-} as ServerDevicePolicy;
+/** For a gate that can't even read the policy. */
+export { ALL_DEVICE_LIMITS };
 
 /**
  * The device policy that applies to this login. When its session can't be

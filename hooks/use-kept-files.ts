@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getStore } from '@/lib/store/client/api';
-import { offlineActive } from '@/lib/offline/availability';
+import { keptCopyUsable } from '@/lib/offline/availability';
 import { useOfflineStore } from '@/lib/offline/state';
 
 /** A row of the Files area's `files.kept`. */
@@ -23,7 +23,7 @@ export interface KeptFile {
 export function useKeptFiles(account: string | null | undefined) {
   const [files, setFiles] = useState<KeptFile[]>([]);
   const lastSynced = useOfflineStore((s) => (account ? s.lastSyncedAt[account] : undefined));
-  const active = useOfflineStore((s) => !!account && s.enabled.includes(account)) && offlineActive(account);
+  const active = useOfflineStore((s) => !!account && s.enabled.includes(account)) && keptCopyUsable(account);
 
   const read = useCallback(async () => {
     if (!account || !active) {

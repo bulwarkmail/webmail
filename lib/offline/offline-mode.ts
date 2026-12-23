@@ -92,7 +92,7 @@ import {
   type UserChoice,
 } from './state';
 import { effectiveScope, offlineDefaultOn, olderThanCap, platformDefault, userChoiceFor, type EffectiveScope } from './scope';
-import { hasIndexedDb, offlineActive, offlineAllowed, offlineSupported, policyDecided, scopeDecided } from './availability';
+import { hasIndexedDb, keptCopyUsable, offlineActive, offlineAllowed, offlineSupported, policyDecided, scopeDecided } from './availability';
 import { isStandaloneDisplayMode } from '@/lib/standalone-display';
 import { readPersistence, requestPersistence } from './storage-health';
 import { nextProgress } from './sync-progress';
@@ -362,11 +362,11 @@ export function probeServer(serverUrl: string): Promise<boolean> {
 const hooks: OfflineHooks = {
   skipNetwork(client) {
     if (typeof navigator === 'undefined' || navigator.onLine !== false) return false;
-    return offlineActive(accountForClient(client));
+    return keptCopyUsable(accountForClient(client));
   },
   async answer(client, methodCalls, options) {
     const account = accountForClient(client);
-    if (!offlineActive(account) || !account) return null;
+    if (!keptCopyUsable(account) || !account) return null;
     let answered: OfflineResponse | null = null;
     try {
       // A draft whose connection broke may be on the server already.
@@ -386,7 +386,7 @@ const hooks: OfflineHooks = {
   },
   async resolveStandIns(client, ids) {
     const account = accountForClient(client);
-    if (!offlineActive(account) || !account) return {};
+    if (!keptCopyUsable(account) || !account) return {};
     const ask = (call: string) => getStore().area<Record<string, string | null>>(account, call, { ids }).catch(() => ({} as Record<string, string | null>));
     const [drafts, events] = await Promise.all([ask('drafts.resolveStandIns'), ask('calendar.resolveStandIns')]);
     return Object.fromEntries(ids.map((id) => [id, events[id] ?? drafts[id] ?? null]));
@@ -401,7 +401,7 @@ const hooks: OfflineHooks = {
   },
   async searchLocal(client, methodCalls) {
     const account = accountForClient(client);
-    if (!offlineActive(account) || !account) return null;
+    if (!keptCopyUsable(account) || !account) return null;
     try {
       return await getStore().answer(account, methodCalls);
     } catch {
@@ -436,7 +436,7 @@ const hooks: OfflineHooks = {
     }
   },
   async serverGone(client, error) {
-    if (!offlineActive(accountForClient(client))) return false;
+    if (!keptCopyUsable(accountForClient(client))) return false;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
     // The proxy answered, so a probe would pass; the server behind it is what's gone.
     if (error instanceof Error && error.name === 'GatewayError') {
@@ -452,7 +452,7 @@ const hooks: OfflineHooks = {
   },
   async blob(client, blobId, jmap) {
     const account = accountForClient(client);
-    if (!account || !offlineActive(account)) return null;
+    if (!account || !keptCopyUsable(account)) return null;
     if (isLocalBlobId(blobId)) return heldFile(account, blobId);
     // An attachment, or a file from the Files area.
     const kept = await getStore().area<KeptBlob | null>(account, 'mail.getBlob', { jmap, blobId }).catch(() => null)
@@ -471,7 +471,7 @@ const hooks: OfflineHooks = {
   },
   async holdUpload(client, file, accountId) {
     const account = accountForClient(client);
-    if (!account || !offlineActive(account)) return null;
+    if (!account || !keptCopyUsable(account)) return null;
     return holdFile(account, file, file.name, accountId);
   },
 };
@@ -567,7 +567,7 @@ function queuedResult(outboxId: number): SendEmailResult {
 const outbox: OutboxHooks = {
   shouldQueue(client) {
     const account = accountForClient(client);
-    if (!account || !offlineActive(account)) return false;
+    if (!account || !keptCopyUsable(account)) return false;
     // A local copy has no way to the server, whatever the probes last said.
     if (client.isOfflineOnly?.()) return true;
     return isOfflineNow(client.getServerUrl()) || (typeof navigator !== 'undefined' && navigator.onLine === false);
@@ -1188,8 +1188,9 @@ export async function wipeEverything(): Promise<void> {
 
 /** The organisation forbids it for an account that has it on: wipe that account. */
 export function enforcePolicy(): void {
-  const { loaded } = usePolicyStore.getState();
-  if (!loaded) return;
+  const { loaded, missing } = usePolicyStore.getState();
+  // With no policy at all nobody has forbidden anything: what's here stays.
+  if (!loaded || missing) return;
   for (const account of useOfflineStore.getState().enabled) {
     if (!policyDecided(account)) continue;
     // What the organisation says, not whether this window can open the store:
@@ -1335,6 +1336,11 @@ function followOtherTabs(event: StorageEvent): void {
 function followPolicy(): void {
   cleanups.push(usePolicyStore.subscribe((state, prev) => {
     if (state.rawPolicy !== prev.rawPolicy || state.loaded !== prev.loaded || state.subject !== prev.subject || state.subjectPending !== prev.subjectPending) enforcePolicy();
+    // Copying stood still without a policy, and the outbox waits for the server's word.
+    if (prev.missing && !state.missing && state.source !== 'fallback') {
+      for (const account of useOfflineStore.getState().enabled) scheduleSync(account, 3_000);
+      scheduleFlushAll(1_000);
+    }
   }));
   cleanups.push(useAccountSubjects.subscribe(() => enforcePolicy()));
   enforcePolicy();
@@ -1549,7 +1555,7 @@ export async function offlineSessionFor(account: string, options: { withFolders?
   const policy = usePolicyStore.getState();
   await withinBootWait(!policy.loaded && !policy.fetching ? policy.fetchPolicy() : whenPolicySettled(BOOT_WAIT_MS));
   // Still nothing to go on: the usual start, which has its own errors.
-  if (!usePolicyStore.getState().loaded || !offlineActive(account)) return null;
+  if (!usePolicyStore.getState().loaded || !keptCopyUsable(account)) return null;
   registerOfflineHooks();
   try {
     // What's in the old database goes on moving behind the start.
