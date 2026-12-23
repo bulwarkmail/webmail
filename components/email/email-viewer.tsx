@@ -1627,7 +1627,7 @@ export function EmailViewer({
     views: readerViews,
     // Team mailboxes: Note opens the field at the end of the conversation.
     ...(teamOfEmail
-      ? { extras: [...(teamNoteAllowed ? [{ kind: 'item' as const, key: 'extra:team_note' as const, icon: StickyNote, label: tTeam('note'), run: () => requestNoteField(email.id) }] : []), ...teamActions] }
+      ? { extras: [...(teamNoteAllowed ? [{ kind: 'item' as const, key: 'extra:team_note' as const, icon: StickyNote, label: tTeam('note'), run: () => requestNoteField(teamOfEmail!.ref.key, email.id) }] : []), ...teamActions] }
       : {}),
   };
 
@@ -1642,7 +1642,7 @@ export function EmailViewer({
     onEditDraft,
     onNavigatePrev,
     onNavigateNext,
-    teamNote: teamNoteAllowed ? () => requestNoteField(email.id) : undefined,
+    teamNote: teamNoteAllowed ? () => requestNoteField(teamOfEmail!.ref.key, email.id) : undefined,
   });
   const toolbarProps: ReaderToolbarProps = {
     t, tActions, tP3, tWindows, email, barActions, withShortcut, toolbarRef, toolbarPosition, liftToolbar, showToolbarLabels,

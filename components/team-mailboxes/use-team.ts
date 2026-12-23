@@ -172,22 +172,23 @@ export function useConversationNotes(team: TeamState | undefined, keys: readonly
 /**
  * The note field to open, asked for from outside the conversation (the row
  * menu's Note, a notification): the conversation opens it when it shows that
- * message.
+ * message of that team (`teamKey`): message ids repeat between accounts.
  */
 interface NoteFieldRequest {
+  teamKey: string | null;
   emailId: string | null;
   /** A note to scroll to (a mention notification). */
   noteId: string | null;
   at: number;
 }
-export const useNoteFieldRequest = create<NoteFieldRequest>()(() => ({ emailId: null, noteId: null, at: 0 }));
+export const useNoteFieldRequest = create<NoteFieldRequest>()(() => ({ teamKey: null, emailId: null, noteId: null, at: 0 }));
 
-export function requestNoteField(emailId: string): void {
-  useNoteFieldRequest.setState({ emailId, noteId: null, at: Date.now() });
+export function requestNoteField(teamKey: string, emailId: string): void {
+  useNoteFieldRequest.setState({ teamKey, emailId, noteId: null, at: Date.now() });
 }
 
-export function requestNoteFocus(emailId: string, noteId: string): void {
-  useNoteFieldRequest.setState({ emailId, noteId, at: Date.now() });
+export function requestNoteFocus(teamKey: string, emailId: string, noteId: string): void {
+  useNoteFieldRequest.setState({ teamKey, emailId, noteId, at: Date.now() });
 }
 
 function subscribeOnline(callback: () => void): () => void {
