@@ -506,7 +506,9 @@ function stripAppOriginCssUrls(css: string, appUrl: (value: string) => boolean):
     // One on the app's origin goes, in every mode.
     if (ref.kind === 'opaque') return dropOpaque(ref);
     if (ref.kind === 'import' && ref.unknownPrelude) return dropImport(ref);
-    if (ref.kind === 'import') return ref.form === 'string' && !isExternalResourceUrl(ref.value) ? dropImport(ref) : null;
+    if (ref.kind === 'import') {
+      return appUrl(ref.value) || (ref.form === 'string' && !isExternalResourceUrl(ref.value)) ? dropImport(ref) : null;
+    }
     if (!appUrl(ref.value)) return null;
     return { ...span, text: ref.kind === 'image' ? `${ref.quote}${ref.quote}` : 'url()' };
   });
