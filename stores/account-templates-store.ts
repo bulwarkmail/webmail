@@ -107,7 +107,7 @@ export function unsentPart(partition: PersonalPartition): PersonalPartition | nu
 
 export const useAccountTemplatesStore = create<AccountTemplatesState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       personal: {},
       browserListOwner: null,
       active: null,
@@ -121,6 +121,8 @@ export const useAccountTemplatesStore = create<AccountTemplatesState>()(
       setTeams: (accountId, teams) => set((state) => ({ teams: { ...state.teams, [accountId]: teams } })),
       forgetServerCopies: (only) => {
         noteLetGo(only);
+        // Nothing was ever kept: storage isn't written for it.
+        if (Object.keys(get().personal).length === 0 && Object.keys(get().teams).length === 0) return;
         set((state) => {
           const personal: Record<string, PersonalPartition> = {};
           for (const [accountId, partition] of Object.entries(state.personal)) {
