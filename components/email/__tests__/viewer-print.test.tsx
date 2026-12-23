@@ -181,6 +181,7 @@ describe('links in the Print window', () => {
         opener: window as Window | null,
         document: {
           write: (html: string) => { written += html; },
+          querySelectorAll: () => [],
           close: () => { popupDoc.documentElement.innerHTML = written; },
         },
         focus: vi.fn(),
@@ -230,6 +231,7 @@ describe('plain text in the Print window', () => {
       opener: window as Window | null,
       document: {
         write: (html: string) => { written += html; },
+        querySelectorAll: () => [],
         close: () => { popupDoc.documentElement.innerHTML = written; },
       },
       focus: vi.fn(),

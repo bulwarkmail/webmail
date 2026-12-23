@@ -108,7 +108,7 @@ const follows = (a: Element, b: Element) => !!(b.compareDocumentPosition(a) & No
 
 function fakePrintWindow() {
   const write = vi.fn();
-  const win = { closed: false, opener: {}, document: { write, close: () => {} }, focus: () => {}, print: () => {}, close: () => {} };
+  const win = { closed: false, opener: {}, document: { write, close: () => {}, querySelectorAll: () => [] }, focus: () => {}, print: () => {}, close: () => {} };
   return { write, win: win as unknown as Window };
 }
 
