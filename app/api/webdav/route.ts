@@ -134,7 +134,7 @@ export async function POST(request: NextRequest) {
       redirect: 'follow',
       // `duplex: 'half'` is required by undici when sending a streaming request body.
       ...(method === 'PUT' ? { duplex: 'half' } : {}),
-    }, creds.trusted);
+    }, creds.trusted, { transfer: method === 'GET' || method === 'PUT' });
 
     // For file downloads (GET), stream the response back
     if (method === 'GET') {

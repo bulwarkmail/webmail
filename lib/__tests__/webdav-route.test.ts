@@ -90,6 +90,7 @@ describe('POST /api/webdav — guards', () => {
 
 describe('POST /api/webdav — proxying', () => {
   it('GET builds the upstream URL, forwards auth, and streams the body back', async () => {
+    fetchSpy.mockResolvedValueOnce(new Response('UPSTREAM-BODY', { status: 207, headers: { 'Content-Type': 'text/plain' } }));
     const res = read(await POST(makeReq({ 'X-WebDAV-Method': 'get', 'X-WebDAV-Path': 'file.txt' })));
     const target = 'https://mail.example.com/dav/file/user%40example.com/file.txt';
     expect(fetchSpy).toHaveBeenCalledWith(
@@ -97,7 +98,7 @@ describe('POST /api/webdav — proxying', () => {
       expect.objectContaining({ method: 'GET', headers: expect.objectContaining({ Authorization: 'Basic abc' }) }),
     );
     expect(res.status).toBe(207);
-    expect(res.body).toBe('UPSTREAM-BODY');
+    expect(await new Response(res.body as ReadableStream).text()).toBe('UPSTREAM-BODY');
     expect(res.headers!.get('Content-Type')).toBe('text/plain');
     expect(res.headers!.get('X-WebDAV-Request-URI')).toBe(target);
   });

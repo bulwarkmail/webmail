@@ -1,5 +1,6 @@
 import { postJmap, fetchJmapSession, rebaseApiUrl, type JmapInvocation } from '@/lib/stalwart/jmap-api';
 import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
+import { uploadDeadline } from '@/lib/stalwart/transfer-deadline';
 import { UPSTREAM_JSON_MAX_BYTES, readJsonCapped } from '@/lib/security/capped-body';
 import { jmapError, type JmapErrorInfo } from '@/lib/jmap/core/errors';
 import { fromDraftFileNode } from '@/lib/jmap/filenode-kind';
@@ -147,7 +148,7 @@ export async function downloadFileBlob(
     method: 'GET',
     headers: { Authorization: ctx.authHeader },
     signal,
-  }, ctx.trusted);
+  }, ctx.trusted, { transfer: true });
 }
 
 /**
@@ -188,6 +189,7 @@ export async function uploadFileBlob(
       'Content-Type': contentType || 'application/octet-stream',
     },
     body,
+    signal: uploadDeadline(body.byteLength),
   }, ctx.trusted);
   if (!response.ok) {
     throw new Error(`Blob upload failed (${response.status})`);
