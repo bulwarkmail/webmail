@@ -76,6 +76,8 @@ Then open `http://localhost:3000`. A setup wizard asks for your Stalwart server 
 
 | Method | Guide |
 | --- | --- |
+| Debian or Ubuntu server, with HTTPS and automatic updates | [Installer](https://bulwarkmail.org/docs/deployment/installer) |
+| VM image or Proxmox VE | [VM image](https://bulwarkmail.org/docs/deployment/installer/vm-image), [Proxmox VE](https://bulwarkmail.org/docs/deployment/installer/proxmox) |
 | Docker Compose | [Compose](https://bulwarkmail.org/docs/deployment/docker/compose) |
 | Behind a reverse proxy or on a sub-path | [Reverse proxy](https://bulwarkmail.org/docs/deployment/docker/reverse-proxy) |
 | From source, without Docker | [Manual install](https://bulwarkmail.org/docs/deployment/manual) |
