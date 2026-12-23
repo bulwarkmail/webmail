@@ -110,10 +110,12 @@ export function useEmailActions({
     const changing = emails.filter((email) => (email.keywords?.$seen ?? false) !== read);
     // A single message already in that state still goes to the store, as before.
     const sent = changing.length > 0 ? changing : emails.slice(0, 1);
+    // Taken now: they name the account on screen, which can be another one later.
+    const before = keywordRestorePoints(sent, ['$seen'], { $seen: read });
     const results = await Promise.all(sent.map((email) => markAsRead(client, email.id, read, emailKeyFor(email))));
-    const done = sent.filter((_, i) => results[i]);
-    if (done.length === 0) return;
-    const points = keywordRestorePoints(done, ['$seen'], { $seen: read });
+    const done = new Set(sent.filter((_, i) => results[i]).map(emailKeyFor));
+    if (done.size === 0) return;
+    const points = before.filter((point) => done.has(point.key));
     recordQuietUndo(
       t(read ? 'notifications.email_marked_read' : 'notifications.email_marked_unread'),
       undoKeywordAction(client, points, undo),
