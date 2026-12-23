@@ -3330,6 +3330,7 @@
       "title": "E-posta Filtreleri",
       "description": "Gelen e-postaları otomatik olarak sıralamak, etiketlemek ve yönetmek için kurallar oluşturun",
       "add_rule": "Kural Ekle",
+      "account_hint": "Kurallar yalnızca seçili hesaba gelen e-postalara uygulanır.",
       "no_rules": "Filtre kuralı yok",
       "no_rules_description": "Gelen e-postalarınızı otomatik düzenlemek için kurallar oluşturun",
       "vacation_active": "Tatil Yanıtlayıcı etkin",

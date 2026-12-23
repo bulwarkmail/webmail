@@ -280,6 +280,25 @@ export async function writeFiltersScript(
   return { scriptId: id, content: transformed };
 }
 
+/**
+ * Remove the account's filters script. An active script cannot be destroyed
+ * (RFC 9661), so it is switched off first, and back on when the server then
+ * refuses to delete it. Another active script (the vacation's) stays on.
+ */
+export async function deleteFiltersScript(client: IJMAPClient, accountId: string, scriptId: string): Promise<void> {
+  await assertFiltersSaveAllowed([]);
+  const wasActive = (await client.getSieveScripts(accountId)).some(s => s.id === scriptId && s.isActive);
+  if (wasActive) await client.deactivateSieveScript(accountId);
+  try {
+    await client.deleteSieveScript(scriptId, accountId);
+  } catch (error) {
+    if (wasActive) await client.activateSieveScript(scriptId, accountId);
+    throw error;
+  }
+  void filterHooks.onFiltersSave.emit({ accountId });
+  void filterHooks.onSieveScriptChange.emit({ accountId, script: '' });
+}
+
 /** What a write replaced, so it can be put back exactly. */
 export interface FiltersChange {
   accountId: string;

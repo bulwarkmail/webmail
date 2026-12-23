@@ -3332,6 +3332,7 @@
       "title": "Filtros de e-mail",
       "description": "Crie regras para classificar, adicionar etiquetas e gerenciar automaticamente os e-mails recebidos",
       "add_rule": "Nova regra",
+      "account_hint": "As regras só se aplicam aos e-mails que chegam à conta selecionada.",
       "no_rules": "Nenhuma regra de filtro",
       "vacation_active": "A resposta automática de férias está ativada",
       "vacation_active_description": "A resposta automática de férias está ativada para mensagens recebidas",

@@ -3336,6 +3336,7 @@
       "title": "Filtre de e-mail",
       "description": "Creați reguli pentru a sorta, eticheta și gestiona automat e-mailurile primite",
       "add_rule": "Adăugați regulă",
+      "account_hint": "Regulile se aplică doar e-mailurilor care sosesc în contul selectat.",
       "no_rules": "Fără reguli de filtrare",
       "no_rules_description": "Creați reguli pentru a vă organiza automat e-mailurile primite",
       "vacation_active": "Răspunsul automat de vacanță este activ",

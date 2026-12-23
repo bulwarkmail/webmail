@@ -3338,6 +3338,7 @@
       "title": "Email filters",
       "description": "Create rules to automatically sort, label, and manage incoming emails",
       "add_rule": "New rule",
+      "account_hint": "Rules only run on mail that arrives in the selected account.",
       "no_rules": "No filter rules",
       "no_rules_description": "Create rules to automatically organize your incoming emails",
       "vacation_active": "Out of office is on",

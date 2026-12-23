@@ -3329,6 +3329,7 @@
       "title": "E-mailfilters",
       "description": "Maak regels om inkomende e-mails automatisch te sorteren, labelen en beheren",
       "add_rule": "Regel toevoegen",
+      "account_hint": "Regels gelden alleen voor e-mail die in het geselecteerde account binnenkomt.",
       "no_rules": "Geen filterregels",
       "vacation_active": "Afwezigheidsantwoord is actief",
       "vacation_active_description": "Automatisch antwoord is ingeschakeld voor inkomende berichten",

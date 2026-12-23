@@ -3333,6 +3333,7 @@
       "title": "E-postfiltre",
       "description": "Lag regler for automatisk å sortere, merke og administrere innkommende e-poster",
       "add_rule": "Legg til regel",
+      "account_hint": "Regler gjelder bare for e-post som kommer til den valgte kontoen.",
       "no_rules": "Ingen filterregler",
       "no_rules_description": "Lag regler for automatisk å organisere innkommende e-poster",
       "vacation_active": "Feriesvar er aktivt",

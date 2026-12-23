@@ -3333,6 +3333,7 @@
       "title": "E-posti filtrid",
       "description": "Loo reegleid sisenevate kirjade automaatseks sortimiseks, sildistamiseks ja haldamiseks",
       "add_rule": "Lisa reegel",
+      "account_hint": "Reeglid kehtivad ainult valitud kontole saabuvatele kirjadele.",
       "no_rules": "Filtrireegleid pole",
       "no_rules_description": "Loo reegleid sisenevate kirjade automaatseks korraldamiseks",
       "vacation_active": "Äraolekuteade on aktiivne",

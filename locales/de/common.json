@@ -3330,6 +3330,7 @@
       "title": "E-Mail-Filter",
       "description": "Erstellen Sie Regeln, um eingehende E-Mails automatisch zu sortieren, zu kennzeichnen und zu verwalten",
       "add_rule": "Regel hinzufügen",
+      "account_hint": "Regeln gelten nur für E-Mails, die im ausgewählten Konto eingehen.",
       "no_rules": "Keine Filterregeln",
       "vacation_active": "Abwesenheitsnotiz ist aktiv",
       "vacation_active_description": "Automatische Antwort ist für eingehende Nachrichten aktiviert",
