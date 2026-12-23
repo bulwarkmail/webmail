@@ -482,8 +482,10 @@ describe('Avatar', () => {
       });
 
       it('asks the same for an organisational domain either way', () => {
-        const { container } = render(<Avatar name="Brand" email="news@brand.org" brandDomain="brand.org" brandExact />);
-        expect(src(container)).toBe('/api/bimi?domain=brand.org');
+        for (const domain of ['brand.org', 'brand.com.bd', 'brand.uk.com']) {
+          const { container } = render(<Avatar name="Brand" email={`news@${domain}`} brandDomain={domain} brandExact />);
+          expect(src(container)).toBe(`/api/bimi?domain=${domain}`);
+        }
       });
     });
 

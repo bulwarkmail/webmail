@@ -1,7 +1,7 @@
 import { resolveTxt } from 'node:dns/promises';
 import type { X509Certificate } from 'node:crypto';
 import { fetchPublicUrl } from '@/lib/security/url-guard';
-import { getRootDomain, organizationalDomain } from '@/lib/root-domain';
+import { organizationalDomain, registrableDomain } from '@/lib/public-suffixes';
 import { logger } from '@/lib/logger';
 import { validateMarkCertificate, type MarkType } from './certificate';
 import { dmarcAllowsBimi, pickBimiRecord, pickDmarcRecord } from './records';
@@ -386,7 +386,7 @@ export function createBimiResolver(overrides: Partial<BimiResolverDeps> = {}) {
 
   async function lookup(domain: string, sessionless: boolean): Promise<{ indicator: BimiIndicator | null; ttl: number }> {
     const none = { indicator: null, ttl: NEGATIVE_TTL_MS };
-    const organizational = getRootDomain(domain);
+    const organizational = registrableDomain(domain);
     const isSubdomain = organizational !== domain;
 
     const [authorDmarc, orgDmarc] = await Promise.all([

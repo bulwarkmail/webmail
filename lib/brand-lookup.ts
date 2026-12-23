@@ -1,4 +1,4 @@
-import { organizationalDomain } from '@/lib/root-domain';
+import { getRootDomain, isBelowUnlistedSuffix } from '@/lib/root-domain';
 
 /**
  * How a message's brand logo is asked for at /api/bimi. A lookup of the From
@@ -15,9 +15,16 @@ import { organizationalDomain } from '@/lib/root-domain';
  */
 export type BrandReach = 'domain' | 'exact' | 'known' | 'organisation';
 
-/** Whether a From domain is, as far as can be told, below an organisational domain. */
+/**
+ * Whether a From domain may be below an organisational domain. The browser goes
+ * by the short list of suffixes, so it also says so of a domain that is one
+ * itself; the server knows better and answers for it. It never takes a domain
+ * for an organisational one that the server doesn't: that one's own logo would
+ * never be asked for.
+ */
 export function belowOrganisation(domain: string): boolean {
-  return organizationalDomain(domain) !== domain;
+  const root = getRootDomain(domain);
+  return root !== domain || isBelowUnlistedSuffix(root);
 }
 
 export function brandReach(domain: string, mayLoad: boolean, seen: boolean): BrandReach {

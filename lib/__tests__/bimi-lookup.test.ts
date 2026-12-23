@@ -184,6 +184,15 @@ describe('BIMI resolver', () => {
       expect(await other.resolver.resolve('news.brand.org')).toBeNull();
     });
 
+    it('takes a domain right below a public suffix for the organisational one, in any country', async () => {
+      for (const domain of ['brand.com.bd', 'brand.co.zw', 'brand.uk.com', 'brand.oslo.no', 'brand.co.ck']) {
+        const { resolver, resolveTxt } = setup({ [`_dmarc.${domain}`]: ['v=DMARC1; p=reject'], [`default._bimi.${domain}`]: ['v=BIMI1; l=https://cdn.brand.org/logo.svg'] }, urls);
+        expect((await resolver.resolve(domain))?.domain).toBe(domain);
+        expect((await resolver.resolve(`news.${domain}`))?.domain).toBe(domain);
+        expect(asked(resolveTxt)).toEqual([`_dmarc.${domain}`, `default._bimi.${domain}`]);
+      }
+    });
+
     it('asks nothing where it can\'t be told who holds the domain, until the name may be asked', async () => {
       const { resolver, resolveTxt } = setup({ '_dmarc.shop.soc.uk': ['v=DMARC1; p=reject'], 'default._bimi.shop.soc.uk': ['v=BIMI1; l=https://cdn.brand.org/logo.svg'] }, urls);
       expect(await resolver.resolve('shop.soc.uk')).toBeNull();

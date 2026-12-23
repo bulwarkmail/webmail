@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isNoThirdPartyTrafficOn, thirdPartyRefusal } from '@/lib/admin/third-party-mode';
-import { getRootDomain } from '@/lib/root-domain';
+import { registrableDomain } from '@/lib/public-suffixes';
 import { readBodyCapped } from '@/lib/security/capped-body';
 import { lookupLease, NO_STORE, senderIconAccess } from '@/lib/sender-icon-access';
 
@@ -101,7 +101,7 @@ export async function GET(request: NextRequest) {
   }
 
   // Resolve to root domain so subdomains share the same favicon lookup
-  const normalizedDomain = getRootDomain(domain.toLowerCase());
+  const normalizedDomain = registrableDomain(domain.toLowerCase());
   const refreshAfter = parseRefreshAfter(request.nextUrl.searchParams.get('v'));
 
   // Check negative cache (domains known to have no favicon)
