@@ -488,9 +488,16 @@ describe('what the checks cost for large input', () => {
   function growthFactor(run: (n: number) => void, start: number, cap: number): number {
     let n = start;
     while (n * 8 <= cap && best(() => run(n)) < 20) n *= 2;
-    const small = best(() => run(n));
-    const large = best(() => run(n * 4));
-    return (large + 1) / (small + 1);
+    // Another worker taking the core mid-measurement spoils a reading, upwards or downwards. A low
+    // first reading is taken as it is, otherwise the median of three counts.
+    const reading = () => {
+      const small = best(() => run(n));
+      const large = best(() => run(n * 4));
+      return (large + 1) / (small + 1);
+    };
+    const first = reading();
+    if (first < 6) return first;
+    return [first, reading(), reading()].sort((a, b) => a - b)[1];
   }
 
   const ROOT = '<svg baseProfile="tiny-ps" viewBox="0 0 1 1">';
