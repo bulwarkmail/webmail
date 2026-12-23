@@ -332,7 +332,7 @@ export async function mailLoginStillAdmin(payload: AdminSessionPayload, request?
   if (configManager.get<boolean>('allowCustomJmapEndpoint', false)) return false;
 
   const cookieStore = await cookies();
-  const creds = await stalwartCredentialsOfSlot(cookieStore, payload.slot);
+  const creds = await stalwartCredentialsOfSlot(cookieStore, payload.slot, request);
   if (!creds || !creds.trusted) return false;
   if (payload.server && payload.server !== normalizeUrl(creds.serverUrl)) return false;
   if (await isSupportSession(cookies, creds)) return false;

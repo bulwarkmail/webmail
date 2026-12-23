@@ -138,7 +138,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
       // no recorded time counts from when the limits were first enforced, as
       // its context does.
       signedInAt: creds.signedInAt ?? await limitsEnforcedSince(),
-      address: await policyAddress(creds),
+      address: await policyAddress(creds, request),
     };
     const wopiSrc = `${hostBase}/api/wopi/files/${wopiDocumentId(tokenPayload)}`;
     const { token, expiresAt } = mintWopiToken(tokenPayload);

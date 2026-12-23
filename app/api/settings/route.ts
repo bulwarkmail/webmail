@@ -120,7 +120,7 @@ async function verifyIdentity(request: NextRequest, username: string, serverUrl:
     // The context cookie first: it is the one that knows the account name,
     // and every sign-in path that writes the session cookie writes it too.
     // Neither counts once its session is past the maximum session length.
-    const ctx = await readCurrentStalwartAuthContext(cookieStore, slot);
+    const ctx = await readCurrentStalwartAuthContext(cookieStore, slot, request);
     if (ctx && ctx.username === username && withoutTrailingSlashes(ctx.serverUrl) === normalizedServerUrl) {
       const liveness = await slotLoginLiveness(request, cookieStore, slot, ctx);
       if (liveness === 'valid') return { accountName: ctx.accountName ?? username, login: ctx };
@@ -137,7 +137,7 @@ async function verifyIdentity(request: NextRequest, username: string, serverUrl:
       const session = decryptSession(token);
       if (session && session.username === username && withoutTrailingSlashes(session.serverUrl) === normalizedServerUrl) {
         if ('token' in session && session.token && !username.includes('@')) continue;
-        if (await rememberedSessionPastMaxAge(session)) continue;
+        if (await rememberedSessionPastMaxAge(session, request)) continue;
         const login = { ...session, authHeader: sessionAuthHeader(session) };
         const liveness = await slotLoginLiveness(request, cookieStore, slot, login);
         if (liveness === 'valid') return { accountName: username, login };
@@ -161,7 +161,7 @@ async function saveLimit(request: NextRequest): Promise<number> {
   const cookieStore = await cookies();
   let largest = 0;
   for (let slot = 0; slot < MAX_ACCOUNT_SLOTS; slot++) {
-    const context = await readCurrentStalwartAuthContext(cookieStore, slot);
+    const context = await readCurrentStalwartAuthContext(cookieStore, slot, request);
     const token = cookieStore.get(sessionCookieName(slot))?.value;
     const logins = [context, token ? decryptSession(token) : null].filter((login) => login !== null);
     for (const login of logins) {
@@ -251,7 +251,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     const everyones = configManager.getPolicy();
     // A login at a server the user typed gets no scopes (signedInIdentity), so none lock its settings.
     const scoped = !!everyones.scopes?.length && await isTrustedJmapServerUrl(identity.login.serverUrl);
-    const email = scoped ? await policyAddress(identity.login) : '';
+    const email = scoped ? await policyAddress(identity.login, request) : '';
     const policy = resolvePolicy(everyones, { email, groups: [] }).policy;
     const filteredSettings = { ...settings };
     for (const key of Object.keys(filteredSettings)) {

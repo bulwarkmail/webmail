@@ -101,7 +101,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Issuer mismatch' }, { status: 400 });
     }
 
-    const context = await readCurrentStalwartAuthContext(cookieStore, slot);
+    const context = await readCurrentStalwartAuthContext(cookieStore, slot, request);
     if (!context) {
       return NextResponse.json({ error: 'not_signed_in' }, { status: 401 });
     }

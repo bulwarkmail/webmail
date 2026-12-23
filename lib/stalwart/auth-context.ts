@@ -96,15 +96,17 @@ export function readStalwartAuthContextFromStore(
  * outlived the organisation's maximum session length. A context past the
  * maximum is cleared, and the office editors that session opened stop
  * working with it. Every route that acts with the stored credential reads it
- * through this; without a maximum it is the plain read.
+ * through this; without a maximum it is the plain read. `request` is the
+ * browser's, for policyAddress.
  */
 export async function readCurrentStalwartAuthContext(
   cookieStore: CookieStore,
   slot: number,
+  request?: Request,
 ): Promise<StalwartAuthContext | null> {
   const context = readStalwartAuthContextFromStore(cookieStore, slot);
   if (!context) return null;
-  const maxHours = await maxSessionHoursOf(context);
+  const maxHours = await maxSessionHoursOf(context, request);
   if (!maxHours) return context;
   const signedInAt = context.signedInAt ?? await limitsEnforcedSince();
   if (!isPastMaxAge(signedInAt, maxHours)) return context;
@@ -119,8 +121,8 @@ export async function readCurrentStalwartAuthContext(
  * signed-in identity. One without a sign-in time counts from
  * limitsEnforcedSince(), as its restore does.
  */
-export async function rememberedSessionPastMaxAge(session: SessionCredentials): Promise<boolean> {
-  const maxHours = await maxSessionHoursOf({ ...session, authHeader: sessionAuthHeader(session) });
+export async function rememberedSessionPastMaxAge(session: SessionCredentials, request?: Request): Promise<boolean> {
+  const maxHours = await maxSessionHoursOf({ ...session, authHeader: sessionAuthHeader(session) }, request);
   if (!maxHours) return false;
   return isPastMaxAge(session.signedInAt ?? await limitsEnforcedSince(), maxHours);
 }

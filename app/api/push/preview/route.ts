@@ -263,11 +263,11 @@ async function openSession(
 // keys it by account id), so the label is only whoever registered last. Whatever
 // doesn't fit answers 'ambiguous' rather than guess: a wrong guess previews another
 // login's mail and opens it there.
-async function resolveTargetForAccount(accountId: string, login: string | null, forwarded: Record<string, string>, basePath: string | undefined): Promise<ResolvedTarget | 'ambiguous' | null> {
+async function resolveTargetForAccount(request: Request, accountId: string, login: string | null, forwarded: Record<string, string>, basePath: string | undefined): Promise<ResolvedTarget | 'ambiguous' | null> {
   const cookieStore = await cookies();
   const contexts: { slot: number; ctx: StalwartAuthContext }[] = [];
   for (let slot = 0; slot < MAX_ACCOUNT_SLOTS; slot++) {
-    const ctx = await readPushAuthContext(cookieStore, slot);
+    const ctx = await readPushAuthContext(cookieStore, slot, request);
     if (ctx) contexts.push({ slot, ctx });
   }
   // Renewing writes a slot's rotated tokens into this answer. Every expired
@@ -378,7 +378,7 @@ export async function GET(request: NextRequest) {
     let target: ResolvedTarget | null = null;
     let authHeader: string;
     if (requestedAccountId) {
-      const resolved = await resolveTargetForAccount(requestedAccountId, request.nextUrl.searchParams.get('login'), forwarded, basePath);
+      const resolved = await resolveTargetForAccount(request, requestedAccountId, request.nextUrl.searchParams.get('login'), forwarded, basePath);
       if (!resolved) {
         return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
       }

@@ -29,6 +29,8 @@ const basic = (user: string) => `Basic ${Buffer.from(`${user}:pw`).toString('bas
 let reported = 'john@a.test';
 let down = false;
 let sessionRequests = 0;
+/** The client each session request named. */
+let clients: (string | null)[] = [];
 let dir: string;
 const saved: Record<string, string | undefined> = {};
 
@@ -60,12 +62,14 @@ beforeEach(() => {
   reported = 'john@a.test';
   down = false;
   sessionRequests = 0;
+  clients = [];
   vi.stubGlobal('fetch', vi.fn(async (_input: unknown, init?: RequestInit) => {
     if (down) throw new TypeError('fetch failed');
     if (init?.method === 'POST') {
       return Response.json({ methodResponses: [['Identity/get', { list: [{ email: 'john@a.test' }, { email: 'john@b.test' }] }, '0']] });
     }
     sessionRequests++;
+    clients.push(new Headers(init?.headers).get('x-forwarded-for'));
     return Response.json({
       username: reported, apiUrl: `${MAIL}/jmap/`, capabilities: {},
       primaryAccounts: { 'urn:ietf:params:jmap:mail': 'm' }, accounts: { m: { name: reported, isPersonal: true } },
@@ -156,6 +160,28 @@ describe('a sign-in from before the address was kept', () => {
     expect(sessionRequests).toBe(1);
     later(2);
     expect(await credentials()).toBeNull();
+  });
+
+  it('has the question name the browser it came from', async () => {
+    const from = { 'x-forwarded-for': '203.0.113.7' };
+    const { setStalwartAuthContext } = await import('@/lib/stalwart/auth-context');
+    const { encryptSession } = await import('@/lib/auth/crypto');
+    const context = (user: string) => setStalwartAuthContext(0, { serverUrl: MAIL, username: user, authHeader: basic(user) });
+    const remembered = (user: string) => { h.jar.set('jmap_session', encryptSession(MAIL, user, 'pw', Date.now(), user, true)); };
+    const ways: [string, () => Promise<unknown>][] = [
+      ['policy', async () => { await context('policy'); return (await import('@/app/api/admin/policy/route')).GET(request('/api/admin/policy', 'GET', undefined, from)); }],
+      ['restore', async () => { remembered('restore'); return (await import('@/app/api/auth/session/route')).GET(request('/api/auth/session?slot=0', 'GET', undefined, from)); }],
+      ['settings', async () => {
+        await context('settings');
+        return (await import('@/app/api/settings/route')).GET(request('/api/settings', 'GET', undefined, { ...from, 'x-settings-username': 'settings', 'x-settings-server': MAIL }));
+      }],
+    ];
+    for (const [name, ask] of ways) {
+      h.jar.clear();
+      clients = [];
+      await ask();
+      expect([name, clients]).toEqual([name, ['203.0.113.7']]);
+    }
   });
 
   it('goes by its login name while the mail server cannot be asked', async () => {

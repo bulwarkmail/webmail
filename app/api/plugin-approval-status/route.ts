@@ -49,7 +49,7 @@ async function resolveUsername(request: NextRequest): Promise<string | null> {
     // The context first: a token sign-in may have claimed a bare name, and
     // only the context knows the account it resolved to. Neither counts once
     // its session is past the maximum session length.
-    const ctx = await readCurrentStalwartAuthContext(cookieStore, slot);
+    const ctx = await readCurrentStalwartAuthContext(cookieStore, slot, request);
     if (ctx?.username && !(await refused(slot, ctx))) return ctx.accountName ?? ctx.username;
     // The remembered session: the account the sign-in resolved, sealed in
     // it. A token login with a bare name and no account names nobody: two
@@ -57,7 +57,7 @@ async function resolveUsername(request: NextRequest): Promise<string | null> {
     const token = cookieStore.get(sessionCookieName(slot))?.value;
     if (token) {
       const sess = decryptSession(token);
-      if (!sess?.username || await rememberedSessionPastMaxAge(sess)) continue;
+      if (!sess?.username || await rememberedSessionPastMaxAge(sess, request)) continue;
       if (await refused(slot, { serverUrl: sess.serverUrl, authHeader: sessionAuthHeader(sess) })) continue;
       if (sess.accountName) return sess.accountName;
       if (sess.token !== undefined && !sess.username.includes('@')) continue;

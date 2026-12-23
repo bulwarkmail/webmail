@@ -69,8 +69,9 @@ function getCandidateSlots(request: NextRequest): number[] {
 export async function stalwartCredentialsOfSlot(
   cookieStore: Awaited<ReturnType<typeof cookies>>,
   slot: number,
+  request?: Request,
 ): Promise<StalwartCredentials | null> {
-  const context = await readCurrentStalwartAuthContext(cookieStore, slot);
+  const context = await readCurrentStalwartAuthContext(cookieStore, slot, request);
   if (!context) return null;
 
   const serverUrl = context.serverUrl.replace(/\/+$/, '');
@@ -90,7 +91,7 @@ export async function getStalwartCredentials(request: NextRequest): Promise<Stal
   const cookieStore = await cookies();
 
   for (const slot of getCandidateSlots(request)) {
-    const credentials = await stalwartCredentialsOfSlot(cookieStore, slot);
+    const credentials = await stalwartCredentialsOfSlot(cookieStore, slot, request);
     if (credentials) return credentials;
   }
 
@@ -136,7 +137,7 @@ export async function getLiveStalwartCredentials(
 ): Promise<LiveStalwartCredentials | null> {
   const cookieStore = await cookies();
   for (const slot of getCandidateSlots(request)) {
-    const credentials = await stalwartCredentialsOfSlot(cookieStore, slot);
+    const credentials = await stalwartCredentialsOfSlot(cookieStore, slot, request);
     if (!credentials) continue;
     const liveness = await slotLoginLiveness(request, cookieStore, slot, credentials, checks);
     if (liveness !== 'refused') return { ...credentials, confirmed: liveness === 'valid' };

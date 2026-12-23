@@ -100,9 +100,10 @@ async function checkSessionAge(
   cookieStore: Awaited<ReturnType<typeof cookies>>,
   slot: number,
   credentials: SessionCredentials,
+  request: NextRequest,
 ): Promise<{ signedInAt: number } | { maxHours: number }> {
   const signedInAt = credentials.signedInAt ?? await limitsEnforcedSince();
-  const maxHours = await maxSessionHoursOf({ ...credentials, authHeader: sessionAuthHeader(credentials) });
+  const maxHours = await maxSessionHoursOf({ ...credentials, authHeader: sessionAuthHeader(credentials) }, request);
   if (isPastMaxAge(signedInAt, maxHours)) {
     await revokeWopiTokens(cookieStore, slot, [{ username: credentials.username, signedInAt }]);
     cookieStore.delete(sessionCookieName(slot));
@@ -359,7 +360,7 @@ export const GET = noStore(async function GET(request: NextRequest) {
     if ('error' in remembered) return remembered.error;
     const { slot, cookieStore, credentials } = remembered;
 
-    const age = await checkSessionAge(cookieStore, slot, credentials);
+    const age = await checkSessionAge(cookieStore, slot, credentials, request);
     if ('maxHours' in age) return sessionTooOld(age.maxHours);
 
     restoreContext(cookieStore, slot, credentials);
@@ -401,7 +402,7 @@ export const PUT = noStore(async function PUT(request: NextRequest) {
     const refusedByDevice = devicePolicyServerRefusal(credentials.serverUrl);
     if (refusedByDevice) return refusedByDevice;
 
-    const age = await checkSessionAge(cookieStore, slot, credentials);
+    const age = await checkSessionAge(cookieStore, slot, credentials, request);
     if ('maxHours' in age) return sessionTooOld(age.maxHours);
 
     restoreContext(cookieStore, slot, credentials);

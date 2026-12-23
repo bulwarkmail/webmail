@@ -94,11 +94,11 @@ function emailSetOutcome(set: Record<string, unknown> | undefined, emailId: stri
 }
 
 /** The signed-in logins this browser's cookies name as `login`: the notification's own, or none. */
-async function loginsNamed(login: string): Promise<StalwartAuthContext[]> {
+async function loginsNamed(request: Request, login: string): Promise<StalwartAuthContext[]> {
   const cookieStore = await cookies();
   const found: StalwartAuthContext[] = [];
   for (let slot = 0; slot < MAX_ACCOUNT_SLOTS; slot++) {
-    const ctx = await readPushAuthContext(cookieStore, slot);
+    const ctx = await readPushAuthContext(cookieStore, slot, request);
     if (ctx && (await loginFingerprint(ctx.serverUrl, ctx.username)) === login) found.push(ctx);
   }
   return found;
@@ -182,7 +182,7 @@ export async function POST(request: NextRequest) {
     const body = await readActionRequest(request);
     if (!body) return fail(400, 'Invalid request');
 
-    const logins = await loginsNamed(body.login);
+    const logins = await loginsNamed(request, body.login);
     if (logins.length === 0) return fail(401, 'Not authenticated');
     if (logins.length > 1) return fail(409, 'Login is in more than one cookie slot');
     const ctx = logins[0];

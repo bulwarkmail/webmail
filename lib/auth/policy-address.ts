@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { loginClientAddress } from '@/lib/auth/client-address';
 import { maxSessionHoursFor, someDomainLimitsSessions } from '@/lib/auth/session-age';
 import { fetchJmapSessionIdentity, JmapAuthVerificationError } from '@/lib/auth/verify-jmap-auth';
 import { noteCredentialWorked } from '@/lib/stalwart/credential-liveness';
@@ -40,12 +41,13 @@ function cache(): Map<string, Lookup> {
 const loginName = (login: Pick<StoredLogin, 'username' | 'accountName'>) =>
   (login.accountName ?? login.username).split('%', 1)[0].trim().toLowerCase();
 
-async function askServer(login: StoredLogin): Promise<string> {
+async function askServer(login: StoredLogin, request: Request | undefined): Promise<string> {
   const pass = await acquireStoredCredential(login.authHeader);
   if (!pass) return '';
   try {
     const { address } = await fetchJmapSessionIdentity(login.serverUrl, login.authHeader, {
       trusted: await isTrustedJmapServerUrl(login.serverUrl),
+      clientIp: request && loginClientAddress(request, login.serverUrl),
     });
     pass.answered(200);
     noteCredentialWorked(login.serverUrl, login.authHeader);
@@ -63,15 +65,18 @@ async function askServer(login: StoredLogin): Promise<string> {
  * hold it yet has the server asked, about once an hour per credential, so it
  * needs no new sign-in. Where the server reports no address with a domain,
  * or can't be asked, it is the login name.
+ *
+ * `request` is the one from the browser this is for, so the question names
+ * its address to the mail server (lib/auth/client-address.ts).
  */
-export async function policyAddress(login: StoredLogin): Promise<string> {
+export async function policyAddress(login: StoredLogin, request?: Request): Promise<string> {
   if (login.address !== undefined) return login.address || loginName(login);
   const key = createHash('sha256').update(`${login.serverUrl.replace(/\/+$/, '')}\n${login.authHeader}`).digest('base64url');
   const entries = cache();
   const now = Date.now();
   let entry = entries.get(key);
   if (!entry || entry.until <= now) {
-    const fresh: Lookup = { address: askServer(login), until: now + FOUND_MS };
+    const fresh: Lookup = { address: askServer(login, request), until: now + FOUND_MS };
     entries.delete(key);
     if (entries.size >= MAX_CACHED) {
       const oldest = entries.keys().next().value;
@@ -85,8 +90,8 @@ export async function policyAddress(login: StoredLogin): Promise<string> {
 }
 
 /** The maximum session length (hours, 0 = none) for a stored sign-in. */
-export async function maxSessionHoursOf(login: StoredLogin): Promise<number> {
-  return maxSessionHoursFor(await someDomainLimitsSessions() ? await policyAddress(login) : loginName(login));
+export async function maxSessionHoursOf(login: StoredLogin, request?: Request): Promise<number> {
+  return maxSessionHoursFor(await someDomainLimitsSessions() ? await policyAddress(login, request) : loginName(login));
 }
 
 export function resetPolicyAddressesForTests(): void {

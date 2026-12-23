@@ -34,7 +34,7 @@ export async function canSeeInstanceDetails(request: NextRequest): Promise<boole
   for (let slot = 0; slot < MAX_ACCOUNT_SLOTS; slot++) {
     const session = jar.get(sessionCookieName(slot))?.value;
     const remembered = session ? decryptSession(session) : null;
-    if (!remembered || await rememberedSessionPastMaxAge(remembered)) continue;
+    if (!remembered || await rememberedSessionPastMaxAge(remembered, request)) continue;
     const login = { serverUrl: remembered.serverUrl, authHeader: sessionAuthHeader(remembered) };
     if ((await slotLoginLiveness(request, jar, slot, login, checks)) !== 'refused') return true;
   }
@@ -62,13 +62,13 @@ export async function signedInIdentity(request?: NextRequest): Promise<{ admin: 
     await isTrustedJmapServerUrl(login.serverUrl) && (await slotLoginLiveness(request, jar, slot, login, checks)) !== 'refused';
   const addresses = new Set<string>();
   for (let slot = 0; slot < MAX_ACCOUNT_SLOTS; slot++) {
-    const context = await readCurrentStalwartAuthContext(jar, slot);
-    if (context && await counts(slot, context)) addresses.add(await policyAddress(context));
+    const context = await readCurrentStalwartAuthContext(jar, slot, request);
+    if (context && await counts(slot, context)) addresses.add(await policyAddress(context, request));
     const session = jar.get(sessionCookieName(slot))?.value;
     const remembered = session ? decryptSession(session) : null;
-    if (!remembered || await rememberedSessionPastMaxAge(remembered)) continue;
+    if (!remembered || await rememberedSessionPastMaxAge(remembered, request)) continue;
     const login = { ...remembered, authHeader: sessionAuthHeader(remembered) };
-    if (await counts(slot, login)) addresses.add(await policyAddress(login));
+    if (await counts(slot, login)) addresses.add(await policyAddress(login, request));
   }
   return { admin: false, addresses: [...addresses].map((a) => a.trim().toLowerCase()).filter(Boolean) };
 }

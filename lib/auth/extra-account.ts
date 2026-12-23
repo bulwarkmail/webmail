@@ -96,7 +96,7 @@ export function extraAccountOnlyServer(serverUrl: string, servers: JmapServerEnt
 export async function primarySignIn(request: Request, servers: JmapServerEntry[]): Promise<{ serverUrl: string; account: string } | null> {
   const cookieStore = await cookies();
   for (let slot = 0; slot < MAX_ACCOUNT_SLOTS; slot++) {
-    const context = await readCurrentStalwartAuthContext(cookieStore, slot);
+    const context = await readCurrentStalwartAuthContext(cookieStore, slot, request);
     if (!context) continue;
     if (extraAccountOnlyServer(context.serverUrl, servers)) continue;
     if (!(await isTrustedJmapServerUrl(context.serverUrl))) continue;
@@ -125,7 +125,7 @@ export async function primarySignIn(request: Request, servers: JmapServerEntry[]
  * its sign-in context is for the same login, or (for a provider's token) the
  * sealed stamp of its refresh token names this server.
  */
-async function slotRenews(entry: JmapServerEntry, servers: JmapServerEntry[], slot: number, username: string, authHeader: string): Promise<boolean> {
+async function slotRenews(request: Request, entry: JmapServerEntry, servers: JmapServerEntry[], slot: number, username: string, authHeader: string): Promise<boolean> {
   const cookieStore = await cookies();
   const isEntry = (url: string | undefined) => findServerByUrl(servers, url)?.id === entry.id;
 
@@ -133,7 +133,7 @@ async function slotRenews(entry: JmapServerEntry, servers: JmapServerEntry[], sl
   const session = sealed ? decryptSession(sealed) : null;
   if (session && isEntry(session.serverUrl) && sessionAuthHeader(session) === authHeader) return true;
 
-  const context = await readCurrentStalwartAuthContext(cookieStore, slot);
+  const context = await readCurrentStalwartAuthContext(cookieStore, slot, request);
   if (context && isEntry(context.serverUrl) && context.username.trim().toLowerCase() === username.trim().toLowerCase()) return true;
 
   if (!/^Bearer\s/i.test(authHeader)) return false;
@@ -180,7 +180,7 @@ export async function checkExtraAccountSignIn(
   const servers = parseJmapServers(configManager.get<unknown>('jmapServers', []));
   const entry = extraAccountOnlyServer(serverUrl, servers);
   if (!entry) return { ok: true, headers: {} };
-  if (options.renewing && (await slotRenews(entry, servers, options.renewing.slot, username, options.renewing.authHeader))) {
+  if (options.renewing && (await slotRenews(request, entry, servers, options.renewing.slot, username, options.renewing.authHeader))) {
     return { ok: true, headers: {} };
   }
   const primary = await primarySignIn(request, servers);
