@@ -6,7 +6,7 @@ import { matchAdminGroup, readAdminGroups, readAdminGroupsClaim } from '@/lib/ad
 import { configManager } from '@/lib/admin/config-manager';
 import { enabled as delegationEnabled, getDelegation, readAccess, type Delegation } from '@/lib/admin/delegation';
 import { grantsAdminAccess, normalizeUrl } from '@/lib/admin/jmap-servers';
-import { providerGroups } from '@/lib/admin/provider-groups';
+import { holdsProviderToken, providerGroups } from '@/lib/admin/provider-groups';
 import { getStalwartAdminAccessMode, type StalwartAdminAccessMode } from '@/lib/admin/stalwart-admin-access';
 import type { AdminSessionPayload, AdminSignInRoute } from '@/lib/admin/types';
 import { forwardedClientHeaders, loginClientAddress } from '@/lib/auth/client-address';
@@ -364,6 +364,8 @@ export async function mailLoginStillAdmin(payload: AdminSessionPayload, request?
     if (payload.via === undefined || payload.via === 'superuser') return true;
   }
   if (groups.length === 0) return false;
+  // The login in the slot is no longer one the provider signed in.
+  if (name && !(await holdsProviderToken(creds))) return false;
   const reported = name ? await withinSessionWait(providerGroups(creds, claim), null) : null;
   if (reported) return matchAdminGroup(groups, reported) !== undefined;
   return payload.via === 'group' && (payload.group === undefined || groups.includes(payload.group));

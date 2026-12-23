@@ -18,6 +18,9 @@ vi.mock('next/server', () => ({
   },
 }));
 
+// The slot's cookies: none. The mail server is the provider here unless a test says otherwise.
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
+
 vi.mock('@/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), debug: vi.fn(), info: vi.fn() },
 }));
@@ -135,6 +138,7 @@ describe('admin auth route - admin groups', () => {
     state.config = {
       jmapServerUrl: MAIL,
       jmapServers: [{ id: 'other', label: 'Other', url: OTHER }],
+      oauthClientId: 'webmail',
       adminGroups: ['mail-admins'],
     };
     state.adminPasswordConfigured = false;

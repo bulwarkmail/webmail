@@ -127,6 +127,7 @@ export async function POST(request: NextRequest) {
         signedInAt: parked.signed_in_at,
         refreshToken,
         serverId: parked.server_id,
+        ...(parked.password_login ? { passwordLogin: true } : {}),
         ...(upstream ? { customServer: upstream.serverUrl } : {}),
       }, options);
     }

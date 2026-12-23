@@ -278,6 +278,7 @@ async function storeAndRespond(
       signedInAt,
       refreshToken: tokens.refresh_token,
       serverId,
+      passwordLogin: true,
       ...(upstream ? { customServer: upstream.serverUrl } : {}),
     }, options);
   }

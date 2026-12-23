@@ -220,6 +220,7 @@ export async function POST(request: NextRequest) {
 
     if (!isMobileFlow) {
       writeProviderSignInCookies(cookieStore, slot, {
+        accessToken: tokens.access_token,
         refreshToken: tokens.refresh_token,
         idToken: tokens.id_token,
         serverId: pendingServerId,

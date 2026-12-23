@@ -201,6 +201,14 @@ export async function POST(request: NextRequest) {
         serverId,
         ...(customUpstream ? { customServer: customUpstream.serverUrl } : {}),
       }, options);
+    } else {
+      writeSignInStamp(cookieStore, slot, {
+        signedInAt,
+        refreshToken: tokens.access_token,
+        idToken: tokens.id_token,
+        serverId,
+        ...(customUpstream ? { customServer: customUpstream.serverUrl } : {}),
+      }, getSignInCookieOptions(remember));
     }
     const cachedAccessToken = cacheAccessToken(cookieStore, slot, tokens.access_token, tokens.expires_in || 3600, [tokens.refresh_token, serverId], remember);
     storeIdToken(cookieStore, slot, tokens.id_token, request.nextUrl.basePath, [tokens.refresh_token, cachedAccessToken, serverId], remember);

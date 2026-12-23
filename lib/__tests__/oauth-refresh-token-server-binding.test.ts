@@ -310,7 +310,7 @@ describe('a refresh token only goes to the server that issued it', () => {
     expect(stored.status).toBe(200);
     const { readSignInStamp } = await import('@/lib/auth/session-age');
     const store = await (await import('next/headers')).cookies();
-    expect(readSignInStamp(store as never, 0, 'RT-OWN-SERVER')).toMatchObject({ account: 'me@own.example', customServer: 'https://own.example' });
+    expect(readSignInStamp(store as never, 0, 'RT-OWN-SERVER')).toMatchObject({ account: 'me@own.example', customServer: 'https://own.example', passwordLogin: true });
 
     received = [];
     expect((await renew()).status).toBe(200);

@@ -130,6 +130,7 @@ export async function POST(request: NextRequest) {
         account: accountName,
         ...(stamp.remember !== undefined ? { remember: stamp.remember } : {}),
         ...(stamp.serverId !== undefined ? { serverId: stamp.serverId } : {}),
+        ...(stamp.passwordLogin ? { passwordLogin: true } : {}),
         ...(stamp.customServer ? { customServer: stamp.customServer } : {}),
       });
     }

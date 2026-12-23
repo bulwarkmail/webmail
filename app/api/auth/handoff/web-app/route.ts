@@ -60,6 +60,7 @@ export async function POST(request: NextRequest) {
     const extraAccount = await checkExtraAccountSignIn(request, signIn.server_url, '');
     if (!extraAccount.ok) return extraAccount.response;
     writeProviderSignInCookies(await cookies(), slot, {
+      accessToken: signIn.access_token,
       refreshToken: signIn.refresh_token,
       idToken: signIn.id_token,
       serverId: signIn.server_id,

@@ -134,7 +134,7 @@ export async function mailLogin(jar: Map<string, string>, slot: number, username
 export async function providerLogin(jar: Map<string, string>, slot: number, username: string, accessToken: string): Promise<void> {
   const { writeProviderSignInCookies } = await import('@/lib/oauth/provider-sign-in-cookies');
   writeProviderSignInCookies(cookieJar(jar) as never, slot, {
-    refreshToken: `refresh-${accessToken}`, idToken: undefined, serverId: null, signedInAt: Date.now(), remember: true,
+    accessToken, refreshToken: `refresh-${accessToken}`, idToken: undefined, serverId: null, signedInAt: Date.now(), remember: true,
   }, '');
   await mailLogin(jar, slot, username, `Bearer ${accessToken}`);
 }
