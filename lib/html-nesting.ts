@@ -18,6 +18,8 @@ const OPENER = /[{([]|&(?=#|l(?:brac|cub|par|sqb))/g;
 const STYLE_START = /<style(?=[\t\n\f\r />])/gi;
 const STYLE_END = /<\/style(?=[\t\n\f\r />])/gi;
 const TAG_START = /<[a-z]/gi;
+/** A tag, a comment or a declaration starts. */
+const MARKUP = /<[a-z/!?]/gi;
 /** Inside SVG and MathML a <style> is read like any element: tags and comments in it are no CSS. */
 const FOREIGN = /<(?:svg|math)/i;
 
@@ -26,9 +28,19 @@ const MAX_TEMPLATES = 100;
 const TEMPLATE_START = /<template(?=[\t\n\f\r />])/gi;
 
 /** As many tags inside one value without quotes are read one by one; mail has none. */
-const MAX_BARE_READINGS = 4;
+const MAX_BARE_READINGS = 3;
 
-const SPACE = /[\t\n\f\r ]/;
+/**
+ * As many style tags that end at the same end tag are judged one by one, and
+ * as many beside them that stand in comments. Mail has one or two of each.
+ */
+const MAX_SHEET_READINGS = 3;
+const MAX_COMMENT_READINGS = 1;
+
+const TAB = 0x09, LF = 0x0a, FF = 0x0c, CR = 0x0d, SPACE = 0x20, SLASH = 0x2f, EQUALS = 0x3d, GT = 0x3e;
+
+/** The HTML parser's white space; everything else past it is part of a name or a value. */
+const isSpace = (code: number) => code === SPACE || code === LF || code === TAB || code === CR || code === FF;
 
 /** The named references that matter to the CSS tokenizer; numeric ones are decoded as they are. */
 const REFERENCES: Record<string, string> = {
@@ -37,37 +49,51 @@ const REFERENCES: Record<string, string> = {
   ast: '*', midast: '*', sol: '/', bsol: '\\', num: '#', commat: '@', NewLine: '\n', Tab: '\t',
 };
 
-function reference(name: string): string | null {
-  return Object.prototype.hasOwnProperty.call(REFERENCES, name) ? REFERENCES[name] : null;
-}
+/** Any of them, a number, or one of the old ones, which are also read without their `;`. */
+const REFERENCE = new RegExp(`&(?:#(?:[xX]([0-9a-fA-F]+)|([0-9]+));?|(${Object.keys(REFERENCES).join('|')});|(quot|QUOT|amp|AMP|lt|LT|gt|GT))`, 'g');
 
 function decodeReferences(text: string, inAttribute: boolean): string {
   if (!text.includes('&')) return text;
-  return text.replace(/&(?:#(?:x([0-9a-f]+)|([0-9]+));?|([a-z]+;?))/gi, (match: string, hex: string | undefined, dec: string | undefined, name: string | undefined, at: number) => {
-    if (hex || dec) {
-      const code = hex ? parseInt(hex, 16) : parseInt(dec!, 10);
-      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '\ufffd';
-    }
-    const known = name!.endsWith(';') ? reference(name!.slice(0, -1)) : null;
-    if (known !== null) return known;
-    // The old ones are also read without their `;`, in an attribute only when no letter, digit or `=` follows.
-    const bare = /^(?:quot|QUOT|amp|AMP|lt|LT|gt|GT)/.exec(name!)?.[0];
-    if (!bare || (inAttribute && (bare !== name || /[=0-9a-z]/i.test(text[at + match.length] ?? '')))) return match;
-    return reference(bare) + name!.slice(bare.length);
+  return text.replace(REFERENCE, (match: string, hex: string | undefined, dec: string | undefined, name: string | undefined, bare: string | undefined, at: number) => {
+    if (name) return REFERENCES[name];
+    // In an attribute only when no letter, digit or `=` follows.
+    if (bare) return inAttribute && /[=0-9a-z]/i.test(text[at + match.length] ?? '') ? match : REFERENCES[bare];
+    const code = hex ? parseInt(hex, 16) : parseInt(dec!, 10);
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '\ufffd';
   });
 }
 
-function hasMoreOpenersThan(text: string, limit: number): boolean {
-  if (text.length <= limit) return false;
-  OPENER.lastIndex = 0;
-  let count = 0;
-  while (OPENER.test(text)) if (++count > limit) return true;
-  return false;
+/** Where the levels open: the places OPENER finds, by a loop that keeps up with a text full of them. */
+function openerPlaces(text: string): number[] {
+  const places: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code === 0x7b || code === 0x28 || code === 0x5b) places.push(i);
+    else if (code === 0x26 && /^&(?:#|l(?:brac|cub|par|sqb))/.test(text.slice(i, i + 6))) places.push(i);
+  }
+  return places;
 }
 
 /** Where a value without quotes that starts at `i` ends. */
 function endOfBareValue(html: string, i: number): number {
-  while (i < html.length && !/[\t\n\f\r >]/.test(html[i])) i++;
+  for (; i < html.length; i++) {
+    const code = html.charCodeAt(i);
+    if (code === GT || isSpace(code)) break;
+  }
+  return i;
+}
+
+/** Where the tag name `i` is in ends. */
+function endOfTagName(html: string, i: number): number {
+  for (; i < html.length; i++) {
+    const code = html.charCodeAt(i);
+    if (code === GT || code === SLASH || isSpace(code)) break;
+  }
+  return i;
+}
+
+function skipSpace(html: string, i: number): number {
+  while (i < html.length && isSpace(html.charCodeAt(i))) i++;
   return i;
 }
 
@@ -80,35 +106,40 @@ interface TagReader {
   bare: (start: number) => number;
 }
 
-/** Where the start tag whose name ends at `i` ends, read as the parser does, and whether it closes itself (`/>`). */
-function readTag(html: string, i: number, reader?: TagReader): { end: number; selfClosing: boolean } {
+/**
+ * Where the start tag whose name ends at `i` ends, read as the parser does:
+ * negative when it closes itself (`/>`), 0 when the reader stopped it.
+ */
+function readTag(html: string, i: number, reader: TagReader): number {
   while (i < html.length) {
-    if (reader && !reader.enter(i)) break;
-    const ch = html[i];
-    if (ch === '>') return { end: i + 1, selfClosing: html[i - 1] === '/' };
-    if (ch === '/' || SPACE.test(ch)) {
+    if (!reader.enter(i)) return 0;
+    const code = html.charCodeAt(i);
+    if (code === GT) return html.charCodeAt(i - 1) === SLASH ? -(i + 1) : i + 1;
+    if (code === SLASH || isSpace(code)) {
       i++;
       continue;
     }
     // An attribute's name (a leading `=` belongs to it), then its value.
     i++;
-    while (i < html.length && !/[\t\n\f\r />=]/.test(html[i])) i++;
-    while (i < html.length && SPACE.test(html[i])) i++;
-    if (html[i] !== '=') continue;
-    i++;
-    while (i < html.length && SPACE.test(html[i])) i++;
+    for (; i < html.length; i++) {
+      const next = html.charCodeAt(i);
+      if (next === EQUALS || next === GT || next === SLASH || isSpace(next)) break;
+    }
+    i = skipSpace(html, i);
+    if (html.charCodeAt(i) !== EQUALS) continue;
+    i = skipSpace(html, i + 1);
     const quote = html[i];
     if (quote === '"' || quote === "'") {
       const close = html.indexOf(quote, i + 1);
-      reader?.quoted(i + 1, close < 0 ? html.length : close);
+      reader.quoted(i + 1, close < 0 ? html.length : close);
       i = close < 0 ? html.length : close + 1;
     } else {
-      i = reader ? reader.bare(i) : endOfBareValue(html, i);
+      i = reader.bare(i);
       // `<style a=b/>`: the slash is the value's.
-      if (html[i] === '>') return { end: i + 1, selfClosing: false };
+      if (html.charCodeAt(i) === GT) return i + 1;
     }
   }
-  return { end: i, selfClosing: false };
+  return html.length;
 }
 
 interface Edit {
@@ -119,7 +150,8 @@ interface Edit {
 
 // Every replacement keeps the length, so what surrounds it is parsed as before.
 const withoutLevels = (text: string) => text.replace(OPENER, ' ');
-const withoutMarkup = (text: string) => text.replace(/<!--|-->|<(?=[a-z/!?])/gi, (match) => ' '.repeat(match.length));
+const withoutMarkup = (text: string) => text.replace(/<!--/g, '    ').replace(/-->/g, '   ').replace(/<(?=[a-z/!?])/gi, ' ');
+const withoutBoth = (text: string) => withoutLevels(withoutMarkup(text));
 const withoutStyleName = (text: string) => text.replace(/^<s/i, '<x');
 
 /**
@@ -141,81 +173,94 @@ function withoutWholeComments(css: string): string | null {
   return /<[a-z/!?]/i.test(out) ? null : out;
 }
 
-/** The tag at `at` stands in a comment (or what looks like one) that closes before `end`. */
-function leavesComment(html: string, at: number, end: number): boolean {
-  const open = html.lastIndexOf('<!--', at);
-  if (open < 0) return false;
-  const close = html.indexOf('-->', open + 2);
-  return close > at && close < end;
+/**
+ * Says of places asked for in rising order where the comment (or what looks
+ * like one) that each stands in closes; Infinity for a place in none. The
+ * comments are found on the way, so all the answers together read the text once.
+ */
+function commentReader(html: string): (at: number) => number {
+  let open = -1;
+  let nextOpen = html.indexOf('<!--');
+  let close = -1;
+  return (at) => {
+    while (nextOpen >= 0 && nextOpen <= at) {
+      open = nextOpen;
+      nextOpen = html.indexOf('<!--', open + 1);
+    }
+    if (open < 0) return Infinity;
+    if (close < open + 2) {
+      close = html.indexOf('-->', open + 2);
+      if (close < 0) close = Infinity;
+    }
+    return close > at ? close : Infinity;
+  };
 }
 
-/** What has to change before `html` may be parsed, or null when that takes too long to tell. */
-function findEdits(html: string): Edit[] | null {
-  const edits: Edit[] = [];
-  // Overlapping candidates are read again; mail has a handful at most.
-  let budget = html.length * 8;
+function placesOf(html: string, pattern: RegExp): number[] {
+  const places: number[] = [];
+  pattern.lastIndex = 0;
+  for (let match = pattern.exec(html); match; match = pattern.exec(html)) places.push(match.index);
+  return places;
+}
 
-  // Whether a `<style` is an element, or text in a comment or an attribute,
-  // is the parser's to say. Each one is judged as if it were.
-  const foreignFrom = html.search(FOREIGN);
-  STYLE_START.lastIndex = 0;
-  for (let match = STYLE_START.exec(html); match; match = STYLE_START.exec(html)) {
-    const { end: start, selfClosing } = readTag(html, match.index + match[0].length);
-    STYLE_END.lastIndex = start;
-    const end = STYLE_END.exec(html)?.index ?? html.length;
-    budget -= end - match.index;
-    if (budget < 0) return null;
-    let css = html.slice(start, end);
-    // From a tag in a comment to the next end tag lies the mail's own text:
-    // there the tag loses its name, and the text stays as it is.
-    const unnamed = (): Edit | null => (leavesComment(html, match.index, end)
-      ? { start: match.index, end: start, replace: withoutStyleName }
-      : null);
-    const foreign = foreignFrom >= 0 && foreignFrom < match.index;
-    let foreignCss = css;
-    if (foreign && !selfClosing) {
-      const plain = withoutWholeComments(css);
-      if (plain === null) {
-        const edit = unnamed();
-        // With its markup gone the sheet reads the same in both kinds of element.
-        edits.push(edit ?? { start, end, replace: withoutMarkup });
-        if (edit) continue;
-        css = withoutMarkup(css);
-      }
-      foreignCss = plain ?? css;
+/** How many of `places`, which are in order, lie from `start` on and before `end`. */
+function countBetween(places: number[], start: number, end: number): number {
+  const before = (at: number) => {
+    let low = 0;
+    let high = places.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (places[middle] < at) low = middle + 1;
+      else high = middle;
     }
-    if (!hasMoreOpenersThan(css, MAX_CSS_NESTING)) continue;
-    if (cssNestsDeeperThan(css, MAX_CSS_NESTING)
-      || (foreign && cssNestsDeeperThan(decodeReferences(foreignCss, false), MAX_CSS_NESTING))) {
-      edits.push(unnamed() ?? { start, end, replace: withoutLevels });
-    }
-  }
+    return low;
+  };
+  return before(end) - before(start);
+}
+
+/** A `<style` tag at `at`, whose text runs from `start` to `end`. */
+interface Sheet {
+  at: number;
+  start: number;
+  end: number;
+  selfClosing: boolean;
+  /** Where the comment the tag stands in closes. */
+  commentEnd: number;
+}
+
+/** What has to change before `html` may be parsed. Its cost grows in step with the text, however it is written. */
+function findEdits(html: string): Edit[] {
+  const edits: Edit[] = [];
+  const openers = openerPlaces(html);
+  if (openers.length <= MAX_CSS_NESTING) return edits;
+  const mayNest = (start: number, end: number) => countBetween(openers, start, end) > MAX_CSS_NESTING;
 
   // Attribute values, in everything that can be a start tag. A tag in a comment
   // or a script is read the same way, its values begin where the parser would
   // begin them. Readings that meet between two attributes go on as one.
-  const entered = new Uint8Array(html.length);
+  const entered = new Uint32Array(html.length);
+  const tagEnds: number[] = [];
   const judge = (start: number, end: number) => {
-    if (end - start <= MAX_CSS_NESTING) return;
-    budget -= end - start;
-    const value = html.slice(start, end);
-    if (hasMoreOpenersThan(value, MAX_CSS_NESTING) && cssNestsDeeperThan(decodeReferences(value, true), MAX_CSS_NESTING)) {
+    if (!mayNest(start, end)) return;
+    if (cssNestsDeeperThan(decodeReferences(html.slice(start, end), true), MAX_CSS_NESTING)) {
       edits.push({ start, end, replace: withoutLevels });
     }
   };
   // The last run a value without quotes was read in: from the first value to their common end.
   let run = { start: 0, end: 0, readings: 0 };
+  let metAt = 0;
   const reader: TagReader = {
     enter: (at) => {
+      metAt = at;
       if (entered[at]) return false;
-      entered[at] = 1;
+      entered[at] = tagEnds.length + 1;
       return true;
     },
     quoted: judge,
     bare: (start) => {
       if (start < run.start || start >= run.end) run = { start, end: endOfBareValue(html, start), readings: 0 };
       if (++run.readings < MAX_BARE_READINGS) judge(start, run.end);
-      else if (run.readings === MAX_BARE_READINGS && hasMoreOpenersThan(html.slice(run.start, run.end), MAX_CSS_NESTING)) {
+      else if (run.readings === MAX_BARE_READINGS && mayNest(run.start, run.end)) {
         edits.push({ start: run.start, end: run.end, replace: withoutLevels });
       }
       return run.end;
@@ -226,10 +271,82 @@ function findEdits(html: string): Edit[] | null {
   for (let match = TAG_START.exec(html); match; match = TAG_START.exec(html)) {
     // A tag that starts in another one's name ends its name at the same place.
     if (match.index < nameEnd) continue;
-    nameEnd = match.index + 2;
-    while (nameEnd < html.length && !/[\t\n\f\r />]/.test(html[nameEnd])) nameEnd++;
-    readTag(html, nameEnd, reader);
-    if (budget < 0) return null;
+    nameEnd = endOfTagName(html, match.index + 2);
+    // One that meets an earlier reading ends where that one did.
+    tagEnds.push(readTag(html, nameEnd, reader) || tagEnds[entered[metAt] - 1]);
+  }
+
+  // Whether a `<style` is an element, or text in a comment or an attribute,
+  // is the parser's to say. Each one is judged as if it were.
+  const sheets: Sheet[] = [];
+  const commentEnd = commentReader(html);
+  STYLE_START.lastIndex = 0;
+  for (let match = STYLE_START.exec(html); match; match = STYLE_START.exec(html)) {
+    const tagEnd = tagEnds[entered[match.index + match[0].length] - 1];
+    sheets.push({ at: match.index, start: Math.abs(tagEnd), end: html.length, selfClosing: tagEnd < 0, commentEnd: commentEnd(match.index) });
+  }
+  if (sheets.length === 0) return edits;
+  sheets.sort((a, b) => a.start - b.start);
+  STYLE_END.lastIndex = 0;
+  let endTag = STYLE_END.exec(html);
+  for (const sheet of sheets) {
+    while (endTag && endTag.index < sheet.start) endTag = STYLE_END.exec(html);
+    if (!endTag) break;
+    sheet.end = endTag.index;
+  }
+
+  const foreignFrom = html.search(FOREIGN);
+  const markup = foreignFrom < 0 ? null : placesOf(html, MARKUP);
+  // From a tag in a comment to the next end tag lies the mail's own text:
+  // there the tag loses its name, and the text stays as it is.
+  const unname = (sheet: Sheet) => edits.push({ start: sheet.at, end: sheet.start, replace: withoutStyleName });
+  // Sheets with the same end lie in each other. What is taken out of one is
+  // out of all that start after it.
+  let end = -1;
+  let readings = 0;
+  let commentReadings = 0;
+  let done = false;
+  for (const sheet of sheets) {
+    if (sheet.end !== end) {
+      end = sheet.end;
+      readings = commentReadings = 0;
+      done = false;
+    }
+    const { start } = sheet;
+    const inComment = sheet.commentEnd < end;
+    if (done && !inComment) continue;
+    const foreign = markup !== null && foreignFrom < sheet.at;
+    const hasMarkup = foreign && !sheet.selfClosing && countBetween(markup, start, end) > 0;
+    const nests = mayNest(start, end);
+    if (!hasMarkup && !nests) continue;
+    if (inComment && ++commentReadings > MAX_COMMENT_READINGS) {
+      unname(sheet);
+      continue;
+    }
+    let css = html.slice(start, end);
+    let foreignCss = css;
+    let replace: Edit['replace'] | null = null;
+    if (hasMarkup) {
+      const plain = withoutWholeComments(css);
+      if (plain === null) {
+        // With its markup gone the sheet reads the same in both kinds of element.
+        replace = withoutMarkup;
+        css = withoutMarkup(css);
+      }
+      foreignCss = plain ?? css;
+    }
+    if (nests && ((!inComment && ++readings > MAX_SHEET_READINGS)
+      || cssNestsDeeperThan(css, MAX_CSS_NESTING)
+      || (foreign && cssNestsDeeperThan(decodeReferences(foreignCss, false), MAX_CSS_NESTING)))) {
+      replace = replace ? withoutBoth : withoutLevels;
+    }
+    if (!replace) continue;
+    if (inComment) {
+      unname(sheet);
+    } else {
+      edits.push({ start, end, replace });
+      done = true;
+    }
   }
   return edits;
 }
@@ -264,16 +381,14 @@ function boundTemplates(html: string): string {
 }
 
 function boundCss(html: string): string {
-  if (!hasMoreOpenersThan(html, MAX_CSS_NESTING)) return html;
   let out = html;
   // Taking brackets out can show others that a comment or a string held.
-  for (let round = 0; round < 4; round++) {
+  for (let round = 0; round < 2; round++) {
     const edits = findEdits(out);
-    if (!edits) break;
     if (edits.length === 0) return out;
     out = applyEdits(out, edits);
   }
-  return withoutLevels(out);
+  return findEdits(out).length === 0 ? out : withoutLevels(out);
 }
 
 /** Whether `html` names a tag `name` anywhere, by the characters that end a tag's name in the HTML parser. */

@@ -174,6 +174,34 @@ describe('CSS nesting in mail HTML', () => {
     expect(performance.now() - start).toBeLessThan(5000);
   });
 
+  it.each([
+    ['sheets with tags in a picture', '<svg>', '<style><a></style>'],
+    ['sheets in comments that stay open', '<svg>', '<!--<style><a></style>'],
+    ['comments that end between sheets', '<svg><!--', '--><style><a></style>'],
+    ['sheets with sections in a picture', '<svg>', '<style><![CDATA[</style>'],
+    ['sheets that nest too deep', '<svg>', `<style>${'a{'.repeat(110)}</style>`],
+    ['pictures', '', '<svg><style>'],
+    ['sheets that stay open', '', '<style>{}'],
+    ['style tags that hold each other', '', '<style a=\'"<style b="'],
+    ['templates', '', '<template><style>{'],
+    ['end tags', '<svg><style>', '</style\u00a0</'],
+    ['comments', '<svg><style>', '<!--'],
+    ['addresses', '<style>', 'url('],
+  ])('answers in step with the length for many %s', (_name, before, unit) => {
+    const html = `${before}${unit.repeat(1_000_000 / unit.length)}${nest('a{')}`;
+    const start = performance.now();
+    expect(boundNesting(html)).toHaveLength(html.length);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
+  it('keeps a sheet that nothing is wrong with beside ones that are only named', () => {
+    const sheetText = '.a{color:rgb(1,2,3)}'.repeat(200);
+    const html = `${'<!-- a <style> tag goes here -->'.repeat(6)}<svg><g/></svg><style type="text/css"><!--\n${sheetText}\n--></style><p>x</p>`;
+    const doc = new DOMParser().parseFromString(boundNesting(html), 'text/html');
+    expect(doc.querySelector('style')!.textContent).toContain(sheetText);
+    expect(doc.body.lastChild!.textContent).toBe('x');
+  });
+
   it('holds for everything that parses a mail', () => {
     const html = sheet(nest('a{'));
     expect(parseHtmlSafely(html).querySelector('style')!.textContent).not.toContain('{');
