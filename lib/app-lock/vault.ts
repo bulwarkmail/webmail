@@ -84,7 +84,7 @@ const SEALED = 'sealed';
  * an X-Wing row there; it never opens this database. Its wipe deletes this one with every database
  * it doesn't know, which is what a wipe should do.
  */
-const XWING_DB = `${VAULT_DB}-xwing`;
+export const XWING_DB = `${VAULT_DB}-xwing`;
 const XWING_ROWS = 'rows';
 const VAULT_ID = 'vault';
 const ATTEMPTS_ID = 'attempts';
@@ -1157,27 +1157,27 @@ export async function xwingRowsLeft(): Promise<boolean> {
   return (await rowsIn('xwing')).some((row) => isKnownSealFormat(row.sealed));
 }
 
-/** The localStorage keys that wait sealed for an unlock. */
-export async function sealedLocalKeys(): Promise<Set<string>> {
-  if (!(await vaultExists())) return new Set();
-  const rows = [...(await rowsIn('legacy')), ...(await rowsIn('xwing'))];
-  return new Set(rows.map((row) => row.local).filter((key): key is string => !!key));
-}
-
 export async function countSealed(): Promise<number> {
   if (!(await vaultExists())) return 0;
   return (await rowsIn('legacy')).length + (await rowsIn('xwing')).length;
 }
 
-/** A wipe: sealed text can't be told apart by account, and a device told to remove it keeps none. */
-export async function clearSealed(): Promise<void> {
+/**
+ * A wipe: a device told to remove an account keeps none of its text, and most sealed text can't be
+ * told apart by account. `keep`: the rows, by the name they were sealed under (none for a draft),
+ * that are known to be another account's.
+ */
+export async function clearSealed(keep: (name: string | undefined) => boolean = () => false): Promise<void> {
   if (!(await vaultExists())) return;
   const clear = async () => {
     // First the stamp: a lock-time seal that read the vault before it drops its row after it.
     await updateVault((current) => ({ ...current, wipe: bytesToBase64(randomBytes(9)) }));
-    await inRows('legacy', 'readwrite', (store) => store.clear());
+    const clearRows = async (which: RowStore) => {
+      await deleteRows(which, (await rowsIn(which)).filter((row) => !keep(row.local)).map((row) => row.id!));
+    };
+    await clearRows('legacy');
     // The wipe may have deleted the X-Wing database already; clearing it would make it again.
-    if (typeof indexedDB.databases !== 'function' || (await indexedDB.databases()).some((db) => db.name === XWING_DB)) await clearXWingRows();
+    if (typeof indexedDB.databases !== 'function' || (await indexedDB.databases()).some((db) => db.name === XWING_DB)) await clearRows('xwing');
   };
   // A wipe always gets through, as a sign-out does.
   await withVaultLock(clear).catch(async (error: unknown) => {

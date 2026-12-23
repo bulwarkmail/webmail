@@ -51,7 +51,8 @@ import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { shellControls } from '@/lib/app-lock/shell';
 import { forgetAppLockAtSignOut } from '@/lib/app-lock/sign-out';
 import { isAppLockedNow, readAppLockFile } from '@/lib/app-lock/state';
-import { clearSealed, VAULT_DB } from '@/lib/app-lock/vault';
+import { ownerOfRow } from '@/lib/app-lock/own-work';
+import { clearSealed, VAULT_DB, XWING_DB } from '@/lib/app-lock/vault';
 import { clearRescuedDrafts } from '@/lib/popout/rescued-drafts';
 import { isPopoutWindow } from '@/lib/popout/window-role';
 import { PUSH_STATE_CACHE } from '@/lib/push-preferences';
@@ -119,8 +120,7 @@ const WIPE_LOCK = 'bulwark-device-wipe';
 
 /**
  * The webmail's own databases a wipe handles one by one. Any other on this origin is deleted whole
- * by deletePluginDatabases: those privileged plugins made, and the app lock's X-Wing rows
- * (`bulwark-app-lock-xwing`, lib/app-lock/vault.ts), which a wipe takes with everything else.
+ * by deletePluginDatabases: those privileged plugins made.
  */
 const APP_DATABASES = new Set([
   'bulwark-store',
@@ -130,6 +130,8 @@ const APP_DATABASES = new Set([
   'bulwark-offline',
   // The other accounts' way in: it goes when no account is left, see `forgetLockIfNobodyLeft`.
   VAULT_DB,
+  // Its sealed rows: the ones known to be another account's stay (clearSealed).
+  XWING_DB,
 ]);
 /** Deleted by name too, for browsers without `indexedDB.databases()`. */
 const KNOWN_PLUGIN_DATABASES = ['smime-plugin-store', 'bulwark-openpgp', 'smime-capability-probe', 'openpgp-capability-probe'];
@@ -182,8 +184,7 @@ function deleteDatabase(name: string): Promise<boolean> {
 }
 
 /**
- * Every database not in APP_DATABASES: plugin-owned ones, and the app lock's X-Wing rows (sealed
- * text can't be told apart by account either). S/MIME and OpenPGP keys aren't kept per account, so a
+ * Every database not in APP_DATABASES: plugin-owned ones. S/MIME and OpenPGP keys aren't kept per account, so a
  * wipe of one account takes everyone's: keeping them would leave a wiped user's
  * private key behind. They're encrypted and come back from the user's own backup.
  * One a running frame holds open stays on the list, and the wipe isn't reported
@@ -307,6 +308,8 @@ async function scrubAccount(account: string): Promise<boolean> {
   clearPluginStorageForAccount(account);
   forgetLoginLeftovers(account);
   await forgetTemplates(account).catch(() => {});
+  // The same, sealed by a lock.
+  await clearSealed((row) => ownerOfRow(row) !== account).catch(() => {});
   return complete;
 }
 
@@ -445,7 +448,8 @@ async function scrubShared(account: string | null, leaving?: LeavingLogin, nobod
   clearHandoffs();
   clearSessionHandoffs();
   clearRescuedDrafts();
-  await clearSealed().catch(() => {});
+  // Sealed like what scrubAccount leaves the others: their templates, starred folders and plugin values.
+  await clearSealed((row) => !nobodyStays && ownerOfRow(row) !== null && ownerOfRow(row) !== account).catch(() => {});
   const { useNotificationCenterStore } = await import('@/stores/notification-center-store');
   useNotificationCenterStore.getState().clear();
   await closeShownNotifications().catch(() => {});
