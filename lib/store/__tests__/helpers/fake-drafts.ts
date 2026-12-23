@@ -3,7 +3,8 @@
  * downloads and a send. Follows Stalwart: every new message gets new part ids,
  * and a part's id dies with its message, so a create naming one gets
  * `blobNotFound`. An upload's id stays usable. Two creates with one Message-ID
- * are both accepted, and each create makes a new message.
+ * are both accepted, and each create makes a new message. Email/import of a
+ * message's raw blob (a sent message filed again) copies it into its thread.
  */
 
 import { TransportError, type JmapResponse, type MethodCall } from '../../engine/transport';
@@ -101,6 +102,26 @@ export class FakeJmapDrafts extends FakeJmapMail {
     return { id, blobId: `raw-${id}`, threadId: `t-${id}`, size };
   }
 
+  private importSet(args: Record<string, unknown>): Record<string, unknown> {
+    const created: Record<string, unknown> = {};
+    const notCreated: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries((args.emails ?? {}) as Record<string, { blobId: string; mailboxIds: Record<string, boolean>; keywords?: Record<string, boolean> }>)) {
+      const source = [...this.emails.values()].find((email) => email.blobId === entry.blobId);
+      if (!source) {
+        notCreated[key] = { type: 'blobNotFound' };
+        continue;
+      }
+      const copy = this.addEmail({ ...source, id: `srv${this.nextCreated++}`, mailboxIds: entry.mailboxIds, keywords: entry.keywords ?? {} });
+      created[key] = { id: copy.id, blobId: copy.blobId, threadId: copy.threadId, size: copy.size };
+      this.log.push(`import ${copy.id}`);
+    }
+    return {
+      accountId: args.accountId,
+      ...(Object.keys(created).length > 0 ? { created } : {}),
+      ...(Object.keys(notCreated).length > 0 ? { notCreated } : {}),
+    };
+  }
+
   private submissionSet(args: Record<string, unknown>): Record<string, unknown> {
     const created: Record<string, unknown> = {};
     const notCreated: Record<string, unknown> = {};
@@ -132,6 +153,7 @@ export class FakeJmapDrafts extends FakeJmapMail {
 
   protected override handle(name: string, args: Record<string, unknown>): Record<string, unknown> {
     if (name === 'EmailSubmission/set') return this.submissionSet(args);
+    if (name === 'Email/import') return this.importSet(args);
     if (name !== 'Email/set') return super.handle(name, args);
     const created: Record<string, unknown> = {};
     const notCreated: Record<string, unknown> = {};

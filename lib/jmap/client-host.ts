@@ -45,6 +45,8 @@ export interface ClientHost {
   setShareWith(method: SetMethod, accountId: string, id: string, principalId: string, rights: unknown, using: string[], failure: string): Promise<void>;
   /** Keeps folders out of the folder tree (a team mailbox's notes folder). */
   hideFolders(accountId: string, ids: readonly string[]): void;
+  /** Files the Sent copy of a message sent at once and drops its record (SubmissionSteps.fileImmediateSend). */
+  fileImmediateSend(submissionId: string | undefined, emailId: string, accountId: string, submissionAccountId?: string): Promise<string>;
   /** Shared hold limit learned from a rejected submission across capability/domain views. */
   learnedMaxDelayedSend: number | null;
   /** Accounts whose server refused ContactCard media blobId at runtime. */

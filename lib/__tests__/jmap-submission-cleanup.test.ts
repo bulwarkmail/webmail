@@ -87,12 +87,29 @@ interface FakeOptions {
    * offline mode does (no request leaves), or an HTTP 429 with this Retry-After.
    */
   refuseRequest?: (calls: MethodCall[]) => 'offline' | { status: 429; retryAfter: string } | undefined;
+  /**
+   * Encryption at rest with encryptOnAppend: what is imported without $draft
+   * is stored encrypted, as a larger message under a blob of its own. A
+   * draft, or a message moved to Sent, stays as it is.
+   */
+  encryptOnAppend?: boolean;
+  /** Refuse Email/import with this error. */
+  importError?: SetError;
 }
 
 function fakeStalwart(options: FakeOptions = {}) {
   const version = options.version ?? '1.0';
   const submissions = new Map<string, FakeSubmission>();
-  const emails = new Map<string, { accountId: string; mailboxIds: Record<string, boolean>; recipients?: string[] }>();
+  const emails = new Map<string, {
+    accountId: string;
+    mailboxIds: Record<string, boolean>;
+    recipients?: string[];
+    keywords?: Record<string, boolean>;
+    blobId?: string;
+    size?: number;
+    messageId?: string[];
+    threadId?: string;
+  }>();
   const requests: MethodCall[][] = [];
   let next = 1;
 
@@ -115,6 +132,21 @@ function fakeStalwart(options: FakeOptions = {}) {
     return submission;
   }
 
+  /** An Email/set update: a mailboxIds replacement and keyword pointers. */
+  function patch(id: string, update: Record<string, unknown>) {
+    const email = emails.get(id);
+    if (!email) return;
+    for (const [key, value] of Object.entries(update)) {
+      if (key === 'mailboxIds') email.mailboxIds = value as Record<string, boolean>;
+      else if (key.startsWith('keywords/')) {
+        const keywords = { ...email.keywords };
+        if (value === null) delete keywords[key.slice('keywords/'.length)];
+        else keywords[key.slice('keywords/'.length)] = value as boolean;
+        email.keywords = keywords;
+      }
+    }
+  }
+
   function matches(s: FakeSubmission, filter: Record<string, unknown> | undefined): boolean {
     if (!filter) return true;
     if (filter.operator === 'OR') return (filter.conditions as Array<Record<string, unknown>>).some((c) => matches(s, c));
@@ -133,7 +165,9 @@ function fakeStalwart(options: FakeOptions = {}) {
     if (ref) {
       const source = earlier.find(([, , id]) => id === ref.resultOf);
       if (!source || source[0] === 'error') return [['error', { type: 'invalidResultReference' }, callId]];
-      args.ids = source[1][ref.path.replace(/^\//, '')];
+      args.ids = ref.path === '/list/*/emailIds'
+        ? (source[1].list as Array<{ emailIds: string[] }>).flatMap((thread) => thread.emailIds)
+        : source[1][ref.path.replace(/^\//, '')];
     }
     const accountId = args.accountId as string;
 
@@ -146,37 +180,66 @@ function fakeStalwart(options: FakeOptions = {}) {
       case 'Identity/get':
         return [[name, { accountId, list: [{ id: 'identity-1', email: 'user@example.com', mayDelete: false }] }, callId]];
       case 'Email/get':
-        return [[name, { accountId, list: ((args.ids as string[] | undefined) ?? []).map((id) => ({
-          id, threadId: 'thread-1', mailboxIds: { 'mb-drafts': true }, keywords: {}, to: [{ email: 'bob@example.net' }], subject: 'Subject',
+        return [[name, { accountId, list: ((args.ids as string[] | undefined) ?? []).map((id) => {
+          const stored = emails.get(id);
+          return {
+            id, threadId: stored?.threadId ?? 'thread-1', mailboxIds: stored?.mailboxIds ?? { 'mb-drafts': true }, keywords: stored?.keywords ?? {},
+            to: [{ email: 'bob@example.net' }], subject: 'Subject',
+            ...(stored ? { blobId: stored.blobId, size: stored.size, messageId: stored.messageId } : {}),
+          };
+        }), notFound: [] }, callId]];
+      case 'Thread/get':
+        return [[name, { accountId, list: (args.ids as string[]).map((threadId) => ({
+          id: threadId, emailIds: [...emails.entries()].filter(([, email]) => email.threadId === threadId).map(([id]) => id),
         })), notFound: [] }, callId]];
       case 'Email/import': {
-        const created: Record<string, { id: string }> = {};
-        for (const [key, value] of Object.entries(args.emails as Record<string, { mailboxIds: Record<string, boolean> }>)) {
+        const created: Record<string, { id: string; blobId: string; threadId: string; size: number }> = {};
+        const notCreated: Record<string, SetError> = {};
+        for (const [key, value] of Object.entries(args.emails as Record<string, { blobId?: string; mailboxIds: Record<string, boolean>; keywords?: Record<string, boolean> }>)) {
+          if (options.importError || !value.blobId) {
+            notCreated[key] = options.importError ?? { type: 'blobNotFound' };
+            continue;
+          }
           const id = newId('imported');
-          emails.set(id, { accountId, mailboxIds: value.mailboxIds });
-          created[key] = { id };
+          const source = [...emails.values()].find((email) => email.blobId === value.blobId);
+          const messageId = source?.messageId ?? [`${value.blobId}@example.com`];
+          const threadId = [...emails.values()].find((email) => email.messageId?.[0] === messageId[0])?.threadId ?? `thread-${id}`;
+          const encrypted = options.encryptOnAppend && !value.keywords?.$draft && !value.blobId.startsWith('encrypted-');
+          const blobId = encrypted ? `encrypted-${id}` : value.blobId;
+          const size = (source?.size ?? 100) + (encrypted ? 900 : 0);
+          emails.set(id, { accountId, mailboxIds: value.mailboxIds, keywords: value.keywords, blobId, size, messageId, threadId });
+          created[key] = { id, blobId, threadId, size };
         }
-        return [[name, { accountId, created }, callId]];
+        return [[name, {
+          accountId,
+          ...(Object.keys(created).length ? { created } : {}),
+          ...(Object.keys(notCreated).length ? { notCreated } : {}),
+        }, callId]];
       }
       case 'Email/set': {
         const result: Record<string, unknown> = { accountId };
         if (args.create) {
-          const created: Record<string, { id: string }> = {};
+          const created: Record<string, { id: string; blobId: string; threadId: string; size: number }> = {};
           const notCreated: Record<string, SetError> = {};
-          for (const [key, value] of Object.entries(args.create as Record<string, { mailboxIds: Record<string, boolean>; to?: Array<{ email: string }>; cc?: Array<{ email: string }>; bcc?: Array<{ email: string }> }>)) {
+          for (const [key, value] of Object.entries(args.create as Record<string, { mailboxIds: Record<string, boolean>; keywords?: Record<string, boolean>; messageId?: string[]; to?: Array<{ email: string }>; cc?: Array<{ email: string }>; bcc?: Array<{ email: string }> }>)) {
             if (options.emailCreateError) {
               notCreated[key] = options.emailCreateError;
               continue;
             }
             const id = newId('email');
             const recipients = [...(value.to ?? []), ...(value.cc ?? []), ...(value.bcc ?? [])].map((a) => a.email);
-            emails.set(id, { accountId, mailboxIds: value.mailboxIds, recipients });
-            created[key] = { id };
+            const email = {
+              accountId, mailboxIds: value.mailboxIds, recipients, keywords: value.keywords,
+              blobId: `blob-${id}`, size: 100, messageId: value.messageId ?? [`${id}@example.com`], threadId: `thread-${id}`,
+            };
+            emails.set(id, email);
+            created[key] = { id, blobId: email.blobId, threadId: email.threadId, size: email.size };
           }
           if (Object.keys(created).length) result.created = created;
           if (Object.keys(notCreated).length) result.notCreated = notCreated;
         }
         if (args.update) {
+          for (const [id, update] of Object.entries(args.update as Record<string, Record<string, unknown>>)) patch(id, update);
           result.updated = Object.fromEntries(Object.keys(args.update as object).map((id) => [id, null]));
         }
         if (args.destroy) {
@@ -267,7 +330,9 @@ function fakeStalwart(options: FakeOptions = {}) {
         if (Object.keys(created).length && (args.onSuccessUpdateEmail || args.onSuccessDestroyEmail)) {
           const implicit: Record<string, unknown> = { accountId };
           if (args.onSuccessUpdateEmail) {
-            implicit.updated = Object.fromEntries(Object.keys(args.onSuccessUpdateEmail as object)
+            const updates = args.onSuccessUpdateEmail as Record<string, Record<string, unknown>>;
+            for (const [ref, update] of Object.entries(updates)) patch(successEmails[ref.slice(1)] ?? ref, update);
+            implicit.updated = Object.fromEntries(Object.keys(updates)
               .map((ref) => [successEmails[ref.slice(1)] ?? ref, null]));
           }
           if (args.onSuccessDestroyEmail) {
@@ -440,16 +505,22 @@ describe('destroying the record of an immediate send', () => {
     expect(server.submissions.size).toBe(0);
   });
 
-  it('rides along with the old-draft cleanup on Stalwart 1.0', async () => {
+  it('goes once the old draft went and the Sent copy is filed on Stalwart 1.0', async () => {
     const server = fakeStalwart({ version: '1.0' });
 
     const result = await send(createClient(), { draftId: 'draft-old-1' });
 
-    const cleanup = server.requests.at(-1)!;
-    expect(cleanup).toEqual([
-      ['Email/set', { accountId: 'account-1', destroy: ['draft-old-1'] }, '0'],
-      ['EmailSubmission/set', { accountId: 'account-1', destroy: [result.emailSubmissionId] }, '1'],
+    const methods = server.requests.map((request) => request.map(([name]) => name).join(' + '));
+    expect(methods.slice(-6)).toEqual([
+      'Email/set',
+      'Email/get + Mailbox/get',
+      'Email/import',
+      'Thread/get + Email/get',
+      'Email/set',
+      'EmailSubmission/set',
     ]);
+    expect(server.requests.at(-6)).toEqual([['Email/set', { accountId: 'account-1', destroy: ['draft-old-1'] }, '0']]);
+    expect(server.requests.at(-1)).toEqual([['EmailSubmission/set', { accountId: 'account-1', destroy: [result.emailSubmissionId] }, '0']]);
     expect(result.filingError).toBeUndefined();
   });
 
@@ -620,7 +691,7 @@ describe('pruneEmailSubmissions', () => {
     expect(queries.map((q) => q.accountId)).toEqual(['account-1', 'shared-1']);
     expect(queries[0].filter).toEqual({ operator: 'OR', conditions: [{ before: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/) }, { undoStatus: 'canceled' }] });
     expect(queries[0].calculateTotal).toBe(true);
-    expect(server.calls('EmailSubmission/get')[0].properties).toEqual(['id', 'sendAt', 'undoStatus']);
+    expect(server.calls('EmailSubmission/get')[0].properties).toEqual(['id', 'emailId', 'sendAt', 'undoStatus']);
   });
 
   it('decides from EmailSubmission/get, not from what the query returns (0.16.12)', async () => {
@@ -686,7 +757,9 @@ describe('overQuota on EmailSubmission/set create', () => {
     const methods = server.requests.map((r) => r.map(([name, args]) => (
       name === 'EmailSubmission/set' ? `${name} ${Object.keys(args).find((k) => ['create', 'destroy', 'update'].includes(k))}` : name
     )).join(' + '));
-    // Each create carries the get of its delivery status.
+    // Each create carries the get of its delivery status. The messages of
+    // the records that go are filed in Sent first, and so is the one sent,
+    // once the old draft went.
     expect(methods).toEqual([
       'Mailbox/get',
       'Identity/get',
@@ -694,9 +767,16 @@ describe('overQuota on EmailSubmission/set create', () => {
       'EmailSubmission/query + EmailSubmission/get',
       'EmailSubmission/changes',
       'EmailSubmission/get',
+      'Email/get + Mailbox/get',
+      'Email/import',
       'EmailSubmission/set destroy',
       'EmailSubmission/set create + EmailSubmission/get',
-      'Email/set + EmailSubmission/set destroy',
+      'Email/set',
+      'Email/get + Mailbox/get',
+      'Email/import',
+      'Thread/get + Email/get',
+      'Email/set',
+      'EmailSubmission/set destroy',
     ]);
     expect(server.calls('EmailSubmission/changes')[0]).toEqual({ accountId: 'account-1', sinceState: 'n' });
     // The retry submits the Drafts copy the first attempt created.
@@ -1404,9 +1484,9 @@ describe('recipients the server refuses', () => {
 
     expect(result.rejectedRecipients).toEqual([{ email: 'nobody@example.net', smtpReply: RELAY_DENIED }]);
     expect(result.filingError).toBeUndefined();
-    // Sent as usual: the draft goes, the message stays in Sent.
-    expect(server.calls('Email/set').flatMap((args) => (args.destroy as string[] | undefined) ?? [])).toEqual(['draft-old-1']);
-    expect(server.emails.size).toBe(1);
+    // Sent as usual: the draft goes, the message is filed in Sent.
+    expect(server.calls('Email/set').flatMap((args) => (args.destroy as string[] | undefined) ?? [])).toContain('draft-old-1');
+    expect([...server.emails.values()].map((email) => email.mailboxIds)).toEqual([{ 'mb-sent': true }]);
   });
 
   it('reads the delivery status in the send request, before the record is destroyed, on Stalwart 1.0', async () => {
@@ -1527,5 +1607,202 @@ describe('shared accounts that refuse the submission prune', () => {
     await client.pruneEmailSubmissions({ force: true });
 
     expect(server.calls('EmailSubmission/query').map((q) => q.accountId)).toEqual(['account-1', 'team', 'account-1', 'team']);
+  });
+});
+
+/**
+ * Stalwart's encryption at rest (encryptOnAppend) leaves a message marked
+ * $draft as it is, and one only moved to Sent too. The submission takes the
+ * unencrypted draft and moves it to Sent, so the recipients can read it
+ * (#188) and it never stays a draft; once it went, it is imported into Sent
+ * once more, stored encrypted, and one copy stays.
+ */
+describe('the Sent copy under encryption at rest', () => {
+  const sentCopies = (server: ReturnType<typeof fakeStalwart>) => [...server.emails.entries()]
+    .filter(([, email]) => email.mailboxIds['mb-sent']);
+  const sentMessage = (server: ReturnType<typeof fakeStalwart>, id: string, more: { blobId?: string; size?: number } = {}) => {
+    server.emails.set(id, {
+      accountId: 'account-1', mailboxIds: { 'mb-sent': true }, keywords: { $seen: true },
+      blobId: `blob-${id}`, size: 100, messageId: ['moved@example.com'], threadId: 'thread-moved', ...more,
+    });
+  };
+
+  it('moves a message sent at once to Sent with the submission, then files the encrypted copy in its place on Stalwart 1.0', async () => {
+    const server = fakeStalwart({ version: '1.0', encryptOnAppend: true });
+
+    const result = await send(createClient(), { draftId: 'draft-old-1' });
+
+    const creates = server.calls('EmailSubmission/set').filter((args) => args.create);
+    expect(creates).toHaveLength(1);
+    expect(creates[0].onSuccessUpdateEmail).toEqual({ '#1': { mailboxIds: { 'mb-sent': true }, 'keywords/$draft': null } });
+    // Sent holds one copy, the encrypted import, and the send reports it.
+    expect(sentCopies(server).map(([id, email]) => [id, email.blobId])).toEqual([[result.emailId, `encrypted-${result.emailId}`]]);
+    expect(server.emails.size).toBe(1);
+    expect(result.filingError).toBeUndefined();
+    expect(server.submissions.size).toBe(0);
+  });
+
+  it('leaves no draft and keeps the record when the page closes before the import, for the next prune to file it, on Stalwart 1.0', async () => {
+    let pageOpen = false;
+    const server = fakeStalwart({
+      version: '1.0',
+      encryptOnAppend: true,
+      // The page closed once the submission returned: its filing never reaches the server.
+      dropConnection: (calls) => (!pageOpen && calls.some(([name]) => name === 'Mailbox/get') && calls.some(([name]) => name === 'Email/get') ? 'before' : undefined),
+    });
+    server.emails.set('draft-old-1', { accountId: 'account-1', mailboxIds: { 'mb-drafts': true }, keywords: { $draft: true } });
+
+    const result = await send(createClient(), { draftId: 'draft-old-1' });
+
+    // In Sent, and no draft left of it, so nothing can send it a second time.
+    expect(server.emails.get(result.emailId!)).toMatchObject({ mailboxIds: { 'mb-sent': true }, keywords: { $seen: true } });
+    expect([...server.emails.values()].filter((email) => email.keywords?.$draft)).toEqual([]);
+    expect(server.submissions.has(result.emailSubmissionId!)).toBe(true);
+
+    // Delivered, and the next page prunes a while later.
+    pageOpen = true;
+    Object.assign(server.submissions.get(result.emailSubmissionId!)!, { queued: false, sendAt: utcDate(Date.now() - HOUR) });
+    await createClient().pruneEmailSubmissions({ force: true });
+
+    expect(server.emails.has(result.emailId!)).toBe(false);
+    expect(sentCopies(server).map(([, email]) => email.blobId)).toEqual([expect.stringMatching(/^encrypted-/)]);
+    expect(server.calls('EmailSubmission/set').filter((args) => args.create)).toHaveLength(1);
+    expect(server.submissions.size).toBe(0);
+  });
+
+  it('files a message once when two tabs prune at the same moment on Stalwart 1.0', async () => {
+    const server = fakeStalwart({ version: '1.0', encryptOnAppend: true });
+    sentMessage(server, 'moved');
+    server.add({ accountId: 'account-1', id: 'sent', emailId: 'moved', sendAt: utcDate(Date.now() - HOUR) });
+
+    await Promise.all([createClient(), createClient()].map((tab) => tab.pruneEmailSubmissions({ force: true })));
+
+    // Both imported it, and both kept the same copy.
+    expect(server.calls('Email/import')).toHaveLength(2);
+    expect(sentCopies(server).map(([, email]) => email.blobId)).toEqual([expect.stringMatching(/^encrypted-/)]);
+    expect(server.submissions.size).toBe(0);
+  });
+
+  it('drops the copy a page imported before it closed, at the next prune, on Stalwart 1.0', async () => {
+    const server = fakeStalwart({ version: '1.0', encryptOnAppend: true });
+    sentMessage(server, 'moved');
+    sentMessage(server, 'left', { blobId: 'encrypted-left', size: 1000 });
+    server.add({ accountId: 'account-1', id: 'sent', emailId: 'moved', sendAt: utcDate(Date.now() - HOUR) });
+
+    await createClient().pruneEmailSubmissions({ force: true });
+
+    expect(server.emails.has('moved')).toBe(false);
+    expect(sentCopies(server).map(([, email]) => email.blobId)).toEqual([expect.stringMatching(/^encrypted-/)]);
+    expect(server.submissions.size).toBe(0);
+  });
+
+  it('files a send held for Undo once it went, and nothing for one undone, on Stalwart 1.0', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+    const server = fakeStalwart({ version: '1.0', encryptOnAppend: true });
+    const client = createClient();
+
+    const undone = await send(client, { delayedUntil: undoDelayUntil(5) });
+    await client.cancelEmailSubmission(undone.emailSubmissionId!, 'account-1');
+    const result = await send(client, { delayedUntil: undoDelayUntil(5) });
+
+    // While held it is the message Undo puts back in Drafts: moved, not imported.
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(server.calls('Email/import')).toEqual([]);
+
+    server.submissions.get(result.emailSubmissionId!)!.queued = false;
+    await vi.advanceTimersByTimeAsync(80_000);
+
+    // One import: the released send's. The undone one stays as Undo left it.
+    expect(server.calls('Email/import')).toHaveLength(1);
+    expect(server.emails.has(undone.emailId!)).toBe(true);
+    expect(server.emails.has(result.emailId!)).toBe(false);
+    expect(sentCopies(server).filter(([id]) => id !== undone.emailId).map(([, email]) => email.blobId)).toEqual([expect.stringMatching(/^encrypted-/)]);
+    expect(server.submissions.size).toBe(0);
+  });
+
+  it('keeps the original of a released send when the server stored the import unchanged on Stalwart 1.0', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+    const server = fakeStalwart({ version: '1.0' });
+
+    const result = await send(createClient(), { delayedUntil: undoDelayUntil(5) });
+    server.submissions.get(result.emailSubmissionId!)!.queued = false;
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(server.calls('Email/import')).toHaveLength(1);
+    expect(sentCopies(server).map(([id]) => id)).toEqual([result.emailId]);
+  });
+
+  it('files a scheduled send that went out at the next prune on Stalwart 1.0', async () => {
+    const server = fakeStalwart({ version: '1.0', encryptOnAppend: true });
+    const client = createClient();
+    const result = await send(client, { delayedUntil: new Date(Date.now() + 2 * HOUR).toISOString() });
+    const record = server.submissions.get(result.emailSubmissionId!)!;
+    record.queued = false;
+    record.sendAt = utcDate(Date.now() - HOUR);
+
+    await client.pruneEmailSubmissions({ force: true });
+
+    expect(server.emails.has(result.emailId!)).toBe(false);
+    expect(sentCopies(server).map(([, email]) => email.blobId)).toEqual([expect.stringMatching(/^encrypted-/)]);
+    expect(server.submissions.size).toBe(0);
+  });
+
+  it('files a sent message its move left a draft, and leaves pending and canceled sends alone, when pruning on Stalwart 1.0', async () => {
+    const server = fakeStalwart({ version: '1.0', encryptOnAppend: true });
+    server.emails.set('lost', { accountId: 'account-1', mailboxIds: { 'mb-drafts': true }, keywords: { $seen: true, $draft: true }, blobId: 'blob-lost', size: 100 });
+    server.emails.set('held', { accountId: 'account-1', mailboxIds: { 'mb-sent': true }, keywords: { $seen: true }, blobId: 'blob-held', size: 100 });
+    server.emails.set('undone', { accountId: 'account-1', mailboxIds: { 'mb-drafts': true }, keywords: { $seen: true, $draft: true }, blobId: 'blob-undone', size: 100 });
+    server.add({ accountId: 'account-1', id: 'sent', emailId: 'lost', sendAt: utcDate(Date.now() - HOUR) });
+    server.add({ accountId: 'account-1', id: 'retrying', emailId: 'held', sendAt: utcDate(Date.now() - HOUR), queued: true });
+    server.add({ accountId: 'account-1', id: 'canceled', emailId: 'undone', sendAt: utcDate(Date.now() + HOUR), canceled: true });
+
+    await createClient().pruneEmailSubmissions({ force: true });
+
+    expect(server.calls('Email/import')).toEqual([{
+      accountId: 'account-1',
+      emails: { sent0: { blobId: 'blob-lost', mailboxIds: { 'mb-sent': true }, keywords: { $seen: true }, receivedAt: undefined } },
+    }]);
+    expect(server.emails.has('lost')).toBe(false);
+    expect([...server.emails.keys()].sort()).toEqual(['held', 'imported-1', 'undone']);
+    expect([...server.submissions.keys()]).toEqual(['retrying']);
+  });
+
+  it('moves a raw message sent at once to Sent with the submission, then files the encrypted copy on Stalwart 1.0', async () => {
+    const server = fakeStalwart({ version: '1.0', encryptOnAppend: true });
+    const client = createClient();
+    vi.spyOn(client, 'uploadBlob').mockResolvedValue({ blobId: 'blob-raw', size: 10, type: 'message/rfc822' });
+
+    const result = await client.sendRawEmail(new Blob(['raw']), 'identity-1', 'mb-sent', 'mb-drafts');
+
+    expect(server.calls('EmailSubmission/set').find((args) => args.create)?.onSuccessUpdateEmail).toBeDefined();
+    expect(server.calls('Email/import').at(-1)).toEqual({
+      accountId: 'account-1',
+      emails: { sent0: { blobId: 'blob-raw', mailboxIds: { 'mb-sent': true }, keywords: { $seen: true }, receivedAt: undefined } },
+    });
+    expect(sentCopies(server).map(([id, email]) => [id, email.blobId])).toEqual([[result.emailId, `encrypted-${result.emailId}`]]);
+    expect(server.emails.size).toBe(1);
+    expect(server.submissions.size).toBe(0);
+  });
+
+  it('submits a read receipt from Drafts, then files its encrypted copy in Sent on Stalwart 1.0', async () => {
+    const server = fakeStalwart({ version: '1.0', encryptOnAppend: true });
+    const client = createClient();
+    vi.spyOn(client, 'uploadBlob').mockResolvedValue({ blobId: 'blob-mdn', size: 10, type: 'message/rfc822' });
+    vi.spyOn(client, 'getMailboxes').mockResolvedValue([
+      { id: 'mb-drafts', name: 'Drafts', role: 'drafts' },
+      { id: 'mb-sent', name: 'Sent', role: 'sent' },
+    ] as never);
+
+    await client.sendReadReceipt({ to: 'sender@example.net', fromEmail: 'user@example.com', identityId: 'identity-1', originalMessageId: 'orig@example.net' });
+
+    const imports = server.calls('Email/import').map((args) => Object.values(args.emails as Record<string, { mailboxIds: Record<string, boolean>; keywords: Record<string, boolean> }>)[0]);
+    expect(imports).toEqual([
+      expect.objectContaining({ mailboxIds: { 'mb-drafts': true }, keywords: { $seen: true, $draft: true } }),
+      expect.objectContaining({ mailboxIds: { 'mb-sent': true }, keywords: { $seen: true } }),
+    ]);
+    expect(server.calls('EmailSubmission/set').find((args) => args.create)?.onSuccessUpdateEmail).toBeDefined();
+    expect(sentCopies(server).map(([, email]) => email.blobId)).toEqual([expect.stringMatching(/^encrypted-/)]);
+    expect(server.emails.size).toBe(1);
+    expect(server.submissions.size).toBe(0);
   });
 });

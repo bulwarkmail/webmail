@@ -107,7 +107,7 @@ export class ImipSteps {
   }
   /**
    * Sends an iMIP message (RFC 6047): a text part and the iCalendar object,
-   * saved in Drafts and filed in Sent once submitted.
+   * saved in Drafts and filed in Sent once submitted, as sendEmail does.
    */
   async #sendImipMessage(message: {
     kind: 'reply' | 'invitation' | 'cancellation';
@@ -148,13 +148,14 @@ export class ImipSteps {
       },
     };
 
+    const submissionAccountId = this.c.api.submissionAccountFor();
     const methodCalls = [
       call("Email/set", {
         accountId: this.c.accountId,
         create: { [message.emailId]: emailCreate },
       }),
       call("EmailSubmission/set", {
-        accountId: this.c.api.submissionAccountFor(),
+        accountId: submissionAccountId,
         create: { "sub-1": { emailId: `#${message.emailId}`, identityId: message.identityId } },
         onSuccessUpdateEmail: {
           "#sub-1": {
@@ -191,7 +192,11 @@ export class ImipSteps {
       }
     }
     const submission = response.methodResponses?.find(([name, , id]) => name === 'EmailSubmission/set' && id === '1');
-    if (submission?.[0] !== 'EmailSubmission/set' || !submission[1].created?.['sub-1']?.id) throw new SendUnconfirmedError();
+    const submissionId = submission?.[0] === 'EmailSubmission/set' ? submission[1].created?.['sub-1']?.id : undefined;
+    if (!submissionId) throw new SendUnconfirmedError();
+    const created = response.methodResponses?.find(([name, , id]) => name === 'Email/set' && id === '0');
+    const createdId = created?.[0] === 'Email/set' ? created[1].created?.[message.emailId]?.id : undefined;
+    if (createdId) await this.c.fileImmediateSend(submissionId, createdId, this.c.accountId, submissionAccountId);
   }
   /**
    * Send an iMIP (RFC 6047) REQUEST email to all participants of a calendar event.
