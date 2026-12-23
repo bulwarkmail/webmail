@@ -714,7 +714,8 @@ export function parseAuthenticationResults(headers: string | readonly string[]):
     results.spf = {
       result: primary.result,
       domain: primary.domain,
-      ...(spfResults.length > 1 ? { all: spfResults } : {}),
+      // A lone HELO check is kept with its identity: it is no result for the envelope.
+      ...(spfResults.length > 1 || primary.identity === 'helo' ? { all: spfResults } : {}),
     };
   }
 

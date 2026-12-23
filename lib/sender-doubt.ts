@@ -24,11 +24,15 @@ export function senderInDoubt(email: CheckedEmail): boolean {
  *
  * - Failed: DMARC, SPF (`fail`) without any DKIM pass, and with nothing passing
  *   at all a DKIM signature or SPF (`softfail`).
+ * - Also failed: nothing passes, and the From domain's DMARC policy is to refuse
+ *   or quarantine such mail. Stalwart before 1.0 writes `dmarc=none` then, with
+ *   the policy next to it (`policy.dmarc=reject`); from 1.0 on it is a `fail`.
+ *   `policy.dmarc=none` says nothing, it stands there without any record too.
  * - Also failed: nothing passes, and the envelope names another domain than From,
- *   or none. A server looks at the From domain's DMARC policy only once SPF or
- *   DKIM passes (Stalwart), so its `dmarc=none` doesn't say there is none.
+ *   or none.
  * - Not failed: a pass for another domain while DMARC has nothing against it, and
- *   SPF and DKIM without a result (`none`, `neutral`, an error) for the From domain.
+ *   SPF and DKIM without a result (`none`, `neutral`, an error) for a From domain
+ *   without such a policy.
  */
 export function senderCheckFailed(email: CheckedEmail): boolean {
   if (isImportedMessage(email)) return false;
@@ -40,6 +44,7 @@ export function senderCheckFailed(email: CheckedEmail): boolean {
   const dkim = auth.dkim?.all ?? (auth.dkim ? [auth.dkim] : []);
   const envelope = envelopeAlignment(auth, from);
   if (envelope.result === 'pass' || dkim.some((entry) => entry.result === 'pass')) return false;
+  if (/^(?:quarantine|reject)$/i.test(auth.dmarc?.policy ?? '')) return true;
   return envelope.result === 'softfail' || dkim.some((entry) => entry.result === 'fail') || !envelope.aligned;
 }
 
