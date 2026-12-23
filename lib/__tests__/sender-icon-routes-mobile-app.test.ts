@@ -106,14 +106,14 @@ describe('/api/bimi for the mobile app, without a session', () => {
     const slow = Array.from({ length: SESSIONLESS_RUNNING_PER_CALLER }, (_, i) => bimi(get(`/api/bimi?domain=slowapp${i}.example`, ios('192.0.2.30'))));
     await vi.waitFor(() => expect(held).toHaveLength(SESSIONLESS_RUNNING_PER_CALLER));
 
-    const waiting = await bimi(get('/api/bimi?domain=waiting.example', ios('192.0.2.30')));
-    expect(waiting.headers.get('cache-control')).toBe('no-store');
+    const waiting = bimi(get('/api/bimi?domain=waiting.example', ios('192.0.2.30')));
+    await new Promise((resolve) => setTimeout(resolve, 50));
     expect(lookedUp('waiting.example')).toBe(false);
 
+    // Once they are done, the next one runs.
     for (const release of held) release();
     await Promise.all(slow);
-    // Once they are done, the next one runs.
-    await bimi(get('/api/bimi?domain=waiting.example', ios('192.0.2.30')));
+    expect((await waiting).headers.get('cache-control')).toBe('private, max-age=3600');
     expect(lookedUp('waiting.example')).toBe(true);
   });
 });

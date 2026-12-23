@@ -34,16 +34,18 @@ export const LOOKUPS_PER_MINUTE = 60;
 /**
  * The same for a client without a session (the mobile app), per client
  * address. Keeps one app, or several behind one address, from using up the
- * minute of all the others below.
+ * minute of all the others below. Such a client isn't told what others
+ * looked up (SESSIONLESS_CACHE_MAX in lib/bimi/lookup.ts), so this has to
+ * fit the senders of a list or two.
  */
-export const SESSIONLESS_LOOKUPS_PER_MINUTE = 30;
+export const SESSIONLESS_LOOKUPS_PER_MINUTE = 60;
 /**
  * Uncached lookups all clients without a session may start per minute,
  * whatever addresses they come from. Protects the DNS servers and logo
  * hosts this server would otherwise ask on a stranger's behalf without
  * bound, and its own outbound connections.
  */
-export const SESSIONLESS_LOOKUPS_PER_MINUTE_TOTAL = 60;
+export const SESSIONLESS_LOOKUPS_PER_MINUTE_TOTAL = 120;
 /**
  * Lookups one caller may have running at once, per route: well below what
  * the routes run in all (64), so one caller can't take every slot.

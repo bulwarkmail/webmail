@@ -72,12 +72,23 @@ export const SESSIONLESS_MAX_IN_FLIGHT = 4;
  */
 export const SESSIONLESS_MAX_DRAWINGS = 1;
 /**
- * Answers kept for the names only sessionless callers asked about. Protects
- * the cache of CACHE_MAX answers that signed-in lookups fill: sessionless
- * callers read it and never write it, so they can't push an entry out of
- * it or replace one.
+ * Answers kept for sessionless callers. Each is for the caller that asked
+ * (one client address) and nobody else: from an answer that comes at once,
+ * or may be kept while others are "not now", a stranger would see which
+ * domains someone here got mail from. Sessionless callers don't read the
+ * answers of signed-in lookups for the same reason, and don't write them, so
+ * they can't push an entry out or replace one.
  */
-export const SESSIONLESS_CACHE_MAX = 200;
+export const SESSIONLESS_CACHE_MAX = 1000;
+/**
+ * A sessionless lookup waits this long for one of the
+ * SESSIONLESS_MAX_IN_FLIGHT places. The app asks for the logos of a whole
+ * list at once and doesn't ask again for one it was told is missing.
+ */
+const SESSIONLESS_WAIT_MS = 8_000;
+/** Lookups of one sessionless caller, and of all of them, that wait at once. */
+const SESSIONLESS_MAX_WAITING_PER_CALLER = 40;
+const SESSIONLESS_MAX_WAITING = 160;
 
 const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 
@@ -153,12 +164,48 @@ function drawingSlots(max: number, sessionlessMax: number, waitMs: number) {
   };
 }
 
+/**
+ * Places for `max` holders at once. The others wait in turn for up to
+ * `waitMs`, at most `maxWaitingPerOwner` of one owner and `maxWaiting` in
+ * all. Resolves with the function that gives the place back, or null.
+ */
+function places(max: number, waitMs: number, maxWaitingPerOwner: number, maxWaiting: number) {
+  let running = 0;
+  const waiting: Array<{ owner: string; take: (release: () => void) => void }> = [];
+  const hold = () => {
+    running++;
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      running--;
+      waiting.shift()?.take(hold());
+    };
+  };
+  return {
+    async acquire(owner: string): Promise<(() => void) | null> {
+      if (running < max) return hold();
+      if (waitMs <= 0 || waiting.length >= maxWaiting || waiting.filter((w) => w.owner === owner).length >= maxWaitingPerOwner) return null;
+      return new Promise((resolve) => {
+        const entry = { owner, take: (release: () => void) => { clearTimeout(timer); resolve(release); } };
+        const timer = setTimeout(() => {
+          waiting.splice(waiting.indexOf(entry), 1);
+          resolve(null);
+        }, waitMs);
+        waiting.push(entry);
+      });
+    },
+  };
+}
+
 export interface BimiResolverDeps {
   resolveTxt: (name: string) => Promise<string[][]>;
   /** GET a URL with a byte ceiling; null on 4xx/5xx, throws on network failure. */
   fetchBytes: (url: string, maxBytes: number, allowHttp: boolean) => Promise<Uint8Array | null>;
   roots: () => readonly X509Certificate[];
   now: () => number;
+  /** How long a sessionless lookup waits for a place. */
+  sessionlessWaitMs: number;
 }
 
 async function readCapped(body: ReadableStream<Uint8Array> | null, maxBytes: number): Promise<Uint8Array | null> {
@@ -224,6 +271,7 @@ const defaultDeps: BimiResolverDeps = {
   fetchBytes: defaultFetchBytes,
   roots: bimiRoots,
   now: () => Date.now(),
+  sessionlessWaitMs: SESSIONLESS_WAIT_MS,
 };
 
 interface CacheEntry {
@@ -246,11 +294,12 @@ export function createBimiResolver(overrides: Partial<BimiResolverDeps> = {}) {
   const cache = new Map<string, CacheEntry>();
   const crlCache = new Map<string, { bytes: Uint8Array | null; expiresAt: number }>();
   const inFlight = new Map<string, Promise<BimiAnswer>>();
-  // The same two for the lookups that callers without a session started.
+  // The same two for the lookups that callers without a session started, by caller and domain.
   const sessionlessCache = new Map<string, CacheEntry>();
   const sessionlessInFlight = new Map<string, Promise<BimiAnswer>>();
-  // Lookups of each kind that wait to hear whether their caller may start them.
-  const asking = { signedIn: 0, sessionless: 0 };
+  const sessionlessPlaces = places(SESSIONLESS_MAX_IN_FLIGHT, deps.sessionlessWaitMs, SESSIONLESS_MAX_WAITING_PER_CALLER, SESSIONLESS_MAX_WAITING);
+  // Signed-in lookups that wait to hear whether their caller may start them.
+  let asking = 0;
   // Drawing is the expensive step; only a few run at once, whatever the
   // number of lookups waiting for one.
   const drawing = drawingSlots(MAX_DRAWINGS, SESSIONLESS_MAX_DRAWINGS, DRAW_SLOT_WAIT_MS);
@@ -264,15 +313,11 @@ export function createBimiResolver(overrides: Partial<BimiResolverDeps> = {}) {
     logger.warn('BIMI logos are not shown: the process that draws them does not start', { domain, reason });
   }
 
-  function remember(domain: string, indicator: BimiIndicator | null, ttl: number, sessionless: boolean) {
-    const into = sessionless ? sessionlessCache : cache;
-    const max = sessionless ? SESSIONLESS_CACHE_MAX : CACHE_MAX;
-    into.delete(domain);
+  function remember(into: Map<string, CacheEntry>, max: number, key: string, indicator: BimiIndicator | null, ttl: number) {
+    into.delete(key);
     // Map keeps insertion order: the first key is the oldest.
     while (into.size >= max) into.delete(into.keys().next().value!);
-    into.set(domain, { indicator, expiresAt: deps.now() + ttl });
-    // From now on the answer of the signed-in lookup is the one to serve.
-    if (!sessionless) sessionlessCache.delete(domain);
+    into.set(key, { indicator, expiresAt: deps.now() + ttl });
   }
 
   async function txt(name: string): Promise<string[]> {
@@ -397,57 +442,39 @@ export function createBimiResolver(overrides: Partial<BimiResolverDeps> = {}) {
    * `mayStart` (asked only then) agrees; otherwise the answer is what the
    * cache had, `deferred`, and worth asking for again later.
    *
-   * A `sessionless` caller is answered from what signed-in lookups cached
-   * or have under way, and otherwise from the pool of its kind: at most
-   * SESSIONLESS_MAX_IN_FLIGHT lookups, a cache of their own, one drawing
-   * slot. A signed-in caller reads and waits for nothing in that pool.
+   * `sessionless` names a caller without a session. It is answered from a
+   * pool of its kind: SESSIONLESS_MAX_IN_FLIGHT lookups at once, for which it
+   * waits a little, and one drawing slot. It reads and joins only what it
+   * asked for itself. A signed-in caller waits for nothing in that pool.
+   * `finished` runs before a lookup gives its place to the next.
    */
-  async function answer(rawDomain: string, mayStart?: () => Promise<boolean>, sessionless = false): Promise<BimiAnswer> {
+  async function answer(
+    rawDomain: string,
+    mayStart?: () => Promise<boolean>,
+    sessionless: string | false = false,
+    finished?: () => Promise<void>,
+  ): Promise<BimiAnswer> {
     const domain = normalizeBimiDomain(rawDomain);
     if (!domain) return { indicator: null, deferred: false };
-    const fresh = (): CacheEntry | undefined => {
-      const now = deps.now();
-      const entry = cache.get(domain);
-      if (entry && entry.expiresAt > now) return entry;
-      const own = sessionless ? sessionlessCache.get(domain) : undefined;
-      return own && own.expiresAt > now ? own : undefined;
+    const own = sessionless !== false;
+    const kept = own ? sessionlessCache : cache;
+    const pool = own ? sessionlessInFlight : inFlight;
+    const key = own ? `${sessionless}\n${domain}` : domain;
+    const known = (): Promise<BimiAnswer> | BimiAnswer | undefined => {
+      const entry = kept.get(key);
+      if (entry && entry.expiresAt > deps.now()) return { indicator: entry.indicator, deferred: false };
+      return pool.get(key);
     };
-    const underWay = () => inFlight.get(domain) ?? (sessionless ? sessionlessInFlight.get(domain) : undefined);
-    const kind = sessionless ? 'sessionless' : 'signedIn';
-    const pool = sessionless ? sessionlessInFlight : inFlight;
-    const poolMax = sessionless ? SESSIONLESS_MAX_IN_FLIGHT : MAX_IN_FLIGHT;
 
-    const cached = fresh();
-    if (cached) return { indicator: cached.indicator, deferred: false };
-    const stale = (sessionless ? sessionlessCache.get(domain) : undefined) ?? cache.get(domain);
-    const deferred = { indicator: stale?.indicator ?? null, deferred: true };
-    const joined = underWay();
-    if (joined) return joined;
-    // A lookup that is asking `mayStart` keeps its place among the running
-    // ones meanwhile, so a caller is only asked (and its budget only
-    // charged) for a lookup that has room to run.
-    if (pool.size + asking[kind] >= poolMax) return deferred;
-    if (mayStart) {
-      asking[kind]++;
-      let allowed: boolean;
-      try {
-        allowed = await mayStart();
-      } finally {
-        asking[kind]--;
-      }
-      if (!allowed) return deferred;
-    }
-    // Another caller may have looked it up or started it meanwhile.
-    const done = fresh();
-    if (done) return { indicator: done.indicator, deferred: false };
-    const pending = underWay();
-    if (pending) return pending;
-    if (pool.size >= poolMax) return deferred;
+    const now = known();
+    if (now) return now;
+    const stale = kept.get(key)?.indicator ?? null;
+    const deferred = { indicator: stale, deferred: true };
 
-    const run = (async (): Promise<BimiAnswer> => {
+    const run = async (): Promise<BimiAnswer> => {
       try {
-        const { indicator, ttl } = await lookup(domain, sessionless);
-        remember(domain, indicator, ttl, sessionless);
+        const { indicator, ttl } = await lookup(domain, own);
+        remember(kept, own ? SESSIONLESS_CACHE_MAX : CACHE_MAX, key, indicator, ttl);
         return { indicator, deferred: false };
       } catch (err) {
         // The server was busy: nothing is remembered, and the answer is "not now".
@@ -458,15 +485,52 @@ export function createBimiResolver(overrides: Partial<BimiResolverDeps> = {}) {
         if (err instanceof TemporaryError) logger.debug('BIMI lookup failed, retrying later', { domain, error: err.message });
         else logger.warn('BIMI lookup failed', { domain, error: (err as Error).message });
         // Keep showing what we had; otherwise ask again after a short pause.
-        const fallback = stale?.indicator ?? null;
-        remember(domain, fallback, ERROR_TTL_MS, sessionless);
-        return { indicator: fallback, deferred: false };
+        remember(kept, own ? SESSIONLESS_CACHE_MAX : CACHE_MAX, key, stale, ERROR_TTL_MS);
+        return { indicator: stale, deferred: false };
       } finally {
-        pool.delete(domain);
+        pool.delete(key);
       }
-    })();
-    pool.set(domain, run);
-    return run;
+    };
+    const start = () => {
+      const running = run();
+      pool.set(key, running);
+      return running;
+    };
+
+    if (own) {
+      const leave = await sessionlessPlaces.acquire(sessionless);
+      if (!leave) return deferred;
+      try {
+        // The same caller may have looked it up or started it meanwhile.
+        const meanwhile = known();
+        if (meanwhile) return await meanwhile;
+        if (mayStart && !(await mayStart())) return deferred;
+        return await (known() ?? start());
+      } finally {
+        await finished?.();
+        leave();
+      }
+    }
+
+    // A lookup that is asking `mayStart` keeps its place among the running
+    // ones meanwhile, so a caller is only asked (and its budget only
+    // charged) for a lookup that has room to run.
+    if (inFlight.size + asking >= MAX_IN_FLIGHT) return deferred;
+    if (mayStart) {
+      asking++;
+      let allowed: boolean;
+      try {
+        allowed = await mayStart();
+      } finally {
+        asking--;
+      }
+      if (!allowed) return deferred;
+      // Another caller may have looked it up or started it meanwhile.
+      const meanwhile = known();
+      if (meanwhile) return meanwhile;
+      if (inFlight.size >= MAX_IN_FLIGHT) return deferred;
+    }
+    return start();
   }
 
   /** The indicator for a From domain, or null. */
