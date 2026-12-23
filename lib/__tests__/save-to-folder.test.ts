@@ -185,8 +185,8 @@ describe('the helpers', () => {
 
   it('leaves no path in a name of a zip', () => {
     const name = createUniqueNamer();
-    expect(['../../../AppData/Roaming/x.cmd', '/etc/cron.d/x', '..\\..\\y.cmd', '..', 'C:\\x.cmd', 'a/x', 'Report 2026 (final).pdf'].map(name))
-      .toEqual(['x.cmd', 'x', 'y.cmd', 'attachment', 'x (1).cmd', 'x (1)', 'Report 2026 (final).pdf']);
+    expect(['../../../AppData/Roaming/x.cmd', '/etc/cron.d/x', '..\\..\\y.cmd', '..', 'C:\\x.cmd', 'a/x', 'Report 1/2.pdf', 'Report 2/2.pdf', 'Report 2026 (final).pdf'].map(name))
+      .toEqual(['x.cmd', 'x', 'y.cmd', 'attachment', 'x (1).cmd', 'a_x', 'Report 1_2.pdf', 'Report 2_2.pdf', 'Report 2026 (final).pdf']);
   });
 });
 

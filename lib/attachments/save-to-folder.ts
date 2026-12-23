@@ -103,7 +103,9 @@ function truncateName(name: string): string {
  * special. Renamed, so the attachment is still saved.
  */
 function safeFileName(raw: string, fallback: string): string {
-  const leaf = raw.split(/[\\/]/).pop() ?? '';
+  // A whole path ("C:\\Users\\…", "../x") gives its last part. In a name like "Report 1/2.pdf" the slash is a character.
+  const isPath = /^(?:[\\/]|[a-z]:[\\/])|(?:^|[\\/])\.\.(?:[\\/]|$)/i.test(raw);
+  const leaf = isPath ? raw.split(/[\\/]/).pop() ?? '' : raw.replace(/[\\/]/g, '_');
   // eslint-disable-next-line no-control-regex
   const cleaned = leaf.replace(/[<>:"|?*\x00-\x1f]/g, '_').replace(/[. ]+$/, '').trim();
   if (!cleaned || cleaned === '.' || cleaned === '..') return fallback;
