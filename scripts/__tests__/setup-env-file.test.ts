@@ -314,6 +314,12 @@ describe('setup.sh docker run command', SLOW, () => {
     expect(out).toContain('  -p 127.0.0.1:8080:3000 \\\n');
     expect(out).toContain('write -p 8080:3000');
   });
+
+  it('keeps the port inside the container and the data outside it', () => {
+    const { out } = run(['docker_run', '8080']);
+    expect(out).toContain('-e HOSTNAME=0.0.0.0 -e PORT=3000');
+    expect(out).toContain('-v bulwark-data:/app/data');
+  });
 });
 
 describe('setup.sh Node.js check', SLOW, () => {

@@ -1352,6 +1352,7 @@ ensure_repo() {
 }
 
 # The docker run command, publishing the port the way docker-compose.yml does.
+# HOSTNAME and PORT in .env.local are the host's; the container keeps its own.
 show_docker_run() {
     echo -e "  ${BOLD}To run the container:${RESET}"
     echo ""
@@ -1359,6 +1360,8 @@ show_docker_run() {
     echo -e "    ${CYAN}  --name bulwark-webmail \\\\${RESET}"
     echo -e "    ${CYAN}  -p 127.0.0.1:${CFG_PORT}:3000 \\\\${RESET}"
     echo -e "    ${CYAN}  --env-file .env.local \\\\${RESET}"
+    echo -e "    ${CYAN}  -e HOSTNAME=0.0.0.0 -e PORT=3000 \\\\${RESET}"
+    echo -e "    ${CYAN}  -v bulwark-data:/app/data \\\\${RESET}"
     echo -e "    ${CYAN}  --restart unless-stopped \\\\${RESET}"
     echo -e "    ${CYAN}  ghcr.io/bulwarkmail/webmail:latest${RESET}"
     echo ""
