@@ -4,7 +4,7 @@ import { EventDateTime } from "./event-date-time";
 import type { useTranslations } from "next-intl";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import { Users, Clock, MapPin, Video, Repeat, Bell, AlignLeft, Lock } from "@/components/icons";
-import { findMeetingLink, locationAction, mapsUrl, primaryLocationName } from "@/lib/event-links";
+import { findMeetingLink, meetingLinkText, locationAction, mapsUrl, primaryLocationName } from "@/lib/event-links";
 import { ParticipantStatusBadge } from "./rsvp-buttons";
 import type { CalendarEvent } from "@/lib/jmap/types";
 import { formatEventAlertsLabel } from "./alert-list-editor";
@@ -72,7 +72,7 @@ export function EventSummaryContent({ form, event }: { form: EventForm; event: C
           <div className="flex items-start gap-2.5">
             <Video className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
             <a href={virtualLoc} target="_blank" rel="noreferrer" onClick={gateLinkClick} onAuxClick={gateLinkClick} className="text-sm text-primary hover:underline truncate" title={virtualLoc}>
-              {(() => { try { return new URL(virtualLoc).hostname; } catch { return virtualLoc; } })()}
+              {meetingLinkText(virtualLoc)}
             </a>
           </div>
         )}

@@ -1252,7 +1252,8 @@
     "encryption_required": "このラベルには暗号化が必要です。作成画面で S/MIME または OpenPGP による暗号化を有効にしてください。",
     "quick_reply_needs_label": "この返信には機密区分が必要です。ここで選択してから送信してください。",
     "forward_needs_label": "機密区分の指定が必要です。メール作成画面から転送してください。",
-    "received_hint": "送信者のメールプログラムが設定したものです。機密区分は誰でも設定できるため、何の証明にもなりません。"
+    "received_hint": "送信者のメールプログラムが設定したものです。機密区分は誰でも設定できるため、何の証明にもなりません。",
+    "received_claim": "送信者が設定した機密区分: {name}"
   },
   "email_composer": {
     "select_from_directory": "ディレクトリから選択",
@@ -1764,6 +1765,9 @@
     "download_blocked": "組織がダウンロードを無効にしています。",
     "export_blocked": "組織がメールのエクスポートを無効にしています。",
     "print_blocked": "組織により印刷は無効になっています。"
+  },
+  "policy_load": {
+    "missing": "組織の設定を読み込めませんでした。読み込まれるまで、ダウンロード、エクスポート、印刷は無効です。"
   },
   "third_party": {
     "push_needs_relay": "プッシュ通知には組織が運用するプッシュリレーが必要ですが、設定されていません。アプリを開いている間は、新着メールが引き続き表示されます。",
@@ -6213,6 +6217,7 @@
     "more_actions": "{name}のその他の操作",
     "paste_here": "このフォルダーに貼り付け",
     "paste_count": "{count, plural, other {#件のアイテムを貼り付け}}",
+    "paste_other_account": "{account} で切り取りまたはコピーしたものです。ファイルを別のアカウントに貼り付けることはできません。",
     "sort_by": "並べ替え",
     "view_mode": "レイアウト",
     "show_hidden_files": "隠しファイルを表示",
@@ -6849,6 +6854,29 @@
       "custom": "カスタム"
     },
     "access_for": "{name} のアクセス権"
+  },
+  "share_notes": {
+    "mailbox": {
+      "read": "メールを読む、既読にする、フラグを付ける。",
+      "readWrite": "さらに、メールの追加、移動、削除。",
+      "manager": "さらに、サブフォルダーの作成、フォルダーの名前変更、削除、共有、およびフォルダー名義での送信。"
+    },
+    "calendar": {
+      "freeBusy": "予定が入っている時間だけ見え、内容は見えません。",
+      "read": "予定を見る。",
+      "readWrite": "さらに、予定の追加、変更、削除と招待への返答。",
+      "manager": "さらに、カレンダーの削除と共有。"
+    },
+    "addressBook": {
+      "read": "連絡先を見る。",
+      "readWrite": "さらに、連絡先の追加、変更、削除。",
+      "manager": "さらに、アドレス帳の削除と共有。"
+    },
+    "file": {
+      "read": "開く、ダウンロードする。",
+      "readWrite": "さらに、追加、変更、名前変更、削除。共有したフォルダーやファイル自体も対象です。",
+      "manager": "さらに、ほかの人との共有。"
+    }
   },
   "delegates": {
     "tab": "共有",
@@ -8290,7 +8318,7 @@
     "pin_hint_policy": "組織が {count, plural, other {# 文字}}以上を必須にしています。英字も使えます。",
     "pin_obvious": "この PIN は推測されやすすぎます。繰り返し、連番、よくある組み合わせは避けてください。",
     "pin_mismatch": "2 つの PIN が一致しません。",
-    "pin_recovery": "忘れた場合は、このデバイスのデータを削除してサインインし直すしかありません。サーバー上のメールは残ります。このデバイスで送信待ちのメッセージは失われます。",
+    "pin_recovery": "忘れた場合は、このデバイスのデータを削除してサインインし直すしかありません。サーバー上のメールは残ります。このデバイスで送信待ちのメッセージは失われます。このデバイスにしかないテンプレートとプラグインのデータも失われます。",
     "save": "保存",
     "cancel": "キャンセル",
     "save_failed": "うまくいきませんでした。もう一度お試しください。",
@@ -8327,7 +8355,7 @@
     "blocked_later": "試行回数が多すぎます。後でもう一度お試しください。",
     "forgot": "PIN を忘れましたか?",
     "forgot_title": "ローカルデータを削除してサインアウトしますか?",
-    "forgot_body": "忘れた PIN は復元できません。このデバイスに保存されたメールを削除し、すべてのアカウントをサインアウトして、サインインし直せるようにします。サーバー上のメールは残ります。このデバイスで送信待ちのメッセージは失われます。",
+    "forgot_body": "忘れた PIN は復元できません。このデバイスに保存されたメールを削除し、すべてのアカウントをサインアウトして、サインインし直せるようにします。サーバー上のメールは残ります。このデバイスで送信待ちのメッセージは失われます。このデバイスにしかないテンプレートとプラグインのデータも失われます。",
     "forgot_provider": "組織のログインページからサインインした場合、そのログインはそちらで開いたままです。次回ここでサインインするときは、可能であればそのページに新しいログインを求めます。",
     "forgot_confirm": "削除してサインアウト",
     "unlock_in_main": "メインウィンドウでロックを解除してください。",
@@ -9657,7 +9685,7 @@
       "feature_external_content": "外部コンテンツの選択",
       "feature_external_content_description": "メッセージ内でウェブ上の画像やその他のコンテンツを読み込むかどうかを、ユーザーが選べるようにします。",
       "feature_remote_content_proxy": "このサーバー経由の外部画像",
-      "feature_remote_content_proxy_description": "ユーザーが外部コンテンツを読み込むと、このサーバーが画像を取得して転送します。そのため送信者には、閲覧者の IP アドレスやブラウザー、各閲覧者がメールを開いた時刻ではなく、このサーバーが見えます。外部コンテンツを読み込むかどうかは、引き続きユーザーが決めます。通過するのは画像だけです（PNG、JPEG、GIF、WebP、AVIF、BMP、ICO、各 10 MB まで）。外部のフォント、動画、音声、SVG 画像は読み込まれません。添付されたメッセージや HTML ファイル内の画像も読み込まれません。{secret} が必要です。Bulwark Lite では使えません。",
+      "feature_remote_content_proxy_description": "ユーザーが外部コンテンツを読み込むと、このサーバーが画像を取得して転送します。そのため送信者には、閲覧者の IP アドレスやブラウザーではなく、このサーバーが見えます。メールが開かれたことと、その時刻は引き続き送信者に伝わります。外部コンテンツを読み込むかどうかは、引き続きユーザーが決めます。通過するのは画像だけです（PNG、JPEG、GIF、WebP、AVIF、BMP、ICO、各 10 MB まで）。外部のフォント、動画、音声、SVG 画像は読み込まれません。添付されたメッセージや HTML ファイル内の画像も読み込まれません。{secret} が必要です。Bulwark Lite では使えません。",
       "feature_debug_mode": "デバッグモード",
       "feature_debug_mode_description": "問題を報告するときに、ユーザーが追加のログ出力をオンにできるようにします。",
       "feature_folder_icons": "フォルダーアイコン",
@@ -10007,6 +10035,7 @@
       "state_update": "v{version} が利用可能",
       "attention_session_secret": "SESSION_SECRET が設定されていないか、既定値のままです。セッションは安全ではありません。",
       "attention_admin_password": "ADMIN_PASSWORD がまだ環境変数に設定されています。ハッシュは安全に保存されているので、削除してください。",
+      "attention_node": "このサーバーは Node.js {version} で動作しています。このバージョンには重大なセキュリティ上の欠陥があり、外部からのリクエストでサーバーが停止したり、コードを実行されたりするおそれがあります。Node.js を 26.15.1 以降に更新するか Node.js 24 を使用し、Bulwark を再起動してください。",
       "licence_attention": "ライセンス: {parts}。機能は何も停止されません。",
       "licence_expired": "期限切れ",
       "licence_ends_in": "{count, plural, other {あと # 日で終了}}",
@@ -10726,6 +10755,7 @@
       "action_admin_login_failed": "サインインに失敗",
       "action_admin_login_blocked": "サインインをブロック",
       "action_admin_change_password": "パスワードを変更",
+      "action_admin_change_password_failed": "パスワードの変更に失敗",
       "action_admin_oauth_setup": "Stalwart との OAuth を設定",
       "action_case_list": "案件の一覧を表示",
       "action_case_view": "案件の記録を表示",
@@ -10749,6 +10779,7 @@
       "action_branding_delete": "ブランディングのファイルを削除",
       "action_plugin_install": "プラグインをインストール",
       "action_plugin_update": "プラグインを更新",
+      "action_plugin_config": "プラグインの設定を変更",
       "action_plugin_rollback": "プラグインを以前のバージョンに戻す",
       "action_plugin_sign_as_installed": "プラグインをインストール済みの状態で署名",
       "action_plugin_delete": "プラグインを削除",
@@ -10968,6 +10999,7 @@
         "died_after_switch": "新しいバージョンが稼働後すぐに停止したため、以前のバージョンが再び動作しています。ログを確認してください。このバージョンは自動では再試行されません。",
         "start_failed": "Docker が新しいバージョンを起動できなかったため、以前のバージョンが引き続き動作しています。ログとホストの Docker サービスを確認してください。",
         "attestation_unavailable": "新しいイメージの署名を取得できなかったため、インストールしませんでした。ホストが ghcr.io と github.com に到達できることを確認してください。次回の実行で再試行します。",
+        "older_build": "提供されたベータ版ビルドは実行中のものより古いため、インストールされませんでした。それでもインストールするには、ホストで bulwark update --version を --force 付きで実行してください。",
         "restore_failed": "バックアップを書き戻せませんでした。再試行する前に、ログとホストの空き容量を確認してください。",
         "proxy_failed": "Caddy が新しいバージョンに切り替わらなかったため、以前のバージョンが引き続き動作しています。ホストで systemctl status caddy を確認してください。",
         "skipped": "このバージョンは以前に失敗しているため、自動では再試行されません。再試行するには、ホストで bulwark update --version を --force 付きで実行してください。",

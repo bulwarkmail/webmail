@@ -3,6 +3,8 @@
 import { Node as TiptapNode, mergeAttributes, type Editor } from "@tiptap/core";
 import { Plugin, Selection, TextSelection } from "@tiptap/pm/state";
 import { DOMParser as ProseMirrorDOMParser } from "@tiptap/pm/model";
+import { CONTAINED_HTML_CSS } from "@/lib/contained-html";
+import { withoutAppOriginResources } from "@/lib/email-external-resources";
 import { sanitizeComposerIslandHtml } from "@/lib/email-sanitization";
 import { parseHtmlSafely } from "@/lib/email-text";
 
@@ -13,6 +15,15 @@ import { SIGNATURE_BLOCK_MARKER } from "./signature-markers";
 // signature-markers.ts, so the send path and the reader can use them without
 // loading the editor (Tiptap and ProseMirror).
 export { SIGNATURE_BLOCK_MARKER, SIGNATURE_RANGE_MARKER, buildSignatureBlock, containsEmbeddedSignature } from "./signature-markers";
+
+/** Whether an address on the webmail's host is a page or a file rather than the app's API, however its path is written. */
+function isOutsideApi(url: URL): boolean {
+  try {
+    return !/\/api(?:\/|$)/i.test(decodeURIComponent(url.pathname));
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Force every link in the rendered signature to open in a new tab.
@@ -83,7 +94,9 @@ export const SignatureBlock = TiptapNode.create({
         // atom, ProseMirror does NOT descend into the children, so the rich
         // signature markup never hits (and is never mangled by) the schema.
         // Sanitized here, since a re-opened draft hands it in unsanitized.
-        parseHTML: (el) => sanitizeComposerIslandHtml(el.innerHTML),
+        // A logo may be on the webmail's own host; the app's API is not where
+        // one comes from, and asking it would be with the user's session.
+        parseHTML: (el) => withoutAppOriginResources(sanitizeComposerIslandHtml(el.innerHTML), undefined, isOutsideApi),
         // The real content round-trips via the custom serializer
         // (serializeEditorContent); renderHTML below only needs the wrapper.
         renderHTML: () => ({}),
@@ -135,6 +148,7 @@ export const SignatureBlock = TiptapNode.create({
       const dom = document.createElement("div");
       dom.setAttribute(SIGNATURE_BLOCK_MARKER, "");
       dom.className = "signature-block-island";
+      dom.style.cssText = CONTAINED_HTML_CSS;
       if (this.options.editHint) {
         dom.title = this.options.editHint;
       }

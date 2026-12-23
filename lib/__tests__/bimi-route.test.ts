@@ -4,16 +4,17 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { NextRequest } from 'next/server';
+import sharp from 'sharp';
 import type { BimiIndicator } from '@/lib/bimi/lookup';
 
 const resolve = vi.hoisted(() => vi.fn(async (_domain: string): Promise<BimiIndicator | null> => null));
 // `deferred`: the resolver could not start a lookup now (busy, or the user's budget is spent).
-const lookup = vi.hoisted(() => ({ deferred: false }));
+const lookup = vi.hoisted(() => ({ deferred: false, reach: undefined as unknown }));
 vi.mock('@/lib/bimi/lookup', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/bimi/lookup')>()),
   bimiResolver: () => ({
     resolve,
-    answer: async (domain: string) => (lookup.deferred ? { indicator: null, deferred: true } : { indicator: await resolve(domain), deferred: false }),
+    answer: async (domain: string, _mayStart: unknown, _sessionless: unknown, _finished: unknown, reach: unknown) => (lookup.reach = reach, lookup.deferred ? { indicator: null, deferred: true } : { indicator: await resolve(domain), deferred: false }),
     clear: () => {},
   }),
 }));
@@ -83,7 +84,21 @@ describe('/api/bimi', () => {
     const res = await get('domain=brand.org');
     expect(res.headers.get('x-bulwark-bimi')).toBe('missing');
     expect(res.headers.get('cache-control')).toBe('no-store');
-    expect((await get('domain=brand.org&format=json')).headers.get('cache-control')).toBe('no-store');
+    const json = await get('domain=brand.org&format=json');
+    expect(json.headers.get('cache-control')).toBe('no-store');
+    expect(await json.json()).toEqual({ status: 'none', notNow: true });
+  });
+
+  it('tells "not now" from "no logo" by the size of the picture, to the mail view only', async () => {
+    const size = async (site?: string | null) => {
+      const { width, height } = await sharp(Buffer.from(await (await get('domain=brand.org', site)).arrayBuffer())).metadata();
+      return [width, height];
+    };
+    expect(await size()).toEqual([1, 1]);
+    lookup.deferred = true;
+    expect(await size()).toEqual([1, 2]);
+    session.signedIn = false;
+    expect(await size(null)).toEqual([1, 1]);
   });
 
   it('refuses a request without a session before any lookup, uncached', async () => {
@@ -139,6 +154,17 @@ describe('/api/bimi', () => {
     expect(await res.json()).toEqual({
       status: 'verified', markType: 'verified', organization: 'Brand Ltd', issuer: 'DigiCert, Inc.',
     });
+    resolve.mockResolvedValue({ ...verified, domain: 'brand.org', coversSubdomains: true });
+    expect(await (await get('domain=news.brand.org&format=json')).json()).toEqual({
+      status: 'verified', markType: 'verified', organization: 'Brand Ltd', issuer: 'DigiCert, Inc.', domain: 'brand.org',
+    });
+  });
+
+  it('lets the From domain itself be looked up only when the request says so', async () => {
+    for (const [query, exact] of [['', false], ['&known=1', false], ['&exact=0', false], ['&exact=1', true]] as const) {
+      await get(`domain=news.brand.org${query}`);
+      expect(lookup.reach).toMatchObject({ exact });
+    }
   });
 
   it('refuses a missing or local domain without a lookup', async () => {

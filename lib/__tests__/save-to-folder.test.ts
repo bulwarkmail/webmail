@@ -182,6 +182,12 @@ describe('the helpers', () => {
     const name = createUniqueNamer();
     expect(['a.txt', 'a.txt', 'a.txt', '', ''].map(name)).toEqual(['a.txt', 'a (1).txt', 'a (2).txt', 'attachment', 'attachment (1)']);
   });
+
+  it('leaves no path in a name of a zip', () => {
+    const name = createUniqueNamer();
+    expect(['../../../AppData/Roaming/x.cmd', '/etc/cron.d/x', '..\\..\\y.cmd', '..', 'C:\\x.cmd', 'a/x', 'Report 1/2.pdf', 'Report 2/2.pdf', 'Report 2026 (final).pdf'].map(name))
+      .toEqual(['x.cmd', 'x', 'y.cmd', 'attachment', 'x (1).cmd', 'a_x', 'Report 1_2.pdf', 'Report 2_2.pdf', 'Report 2026 (final).pdf']);
+  });
 });
 
 // #1810: a folder from Files, saved as folders and files instead of a zip.

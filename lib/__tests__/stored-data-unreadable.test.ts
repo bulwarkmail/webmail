@@ -50,6 +50,8 @@ const SERVER = 'https://mail.example.org';
 const USER = 'alice@example.org';
 vi.mock('@/lib/stalwart/credentials', () => ({
   getStalwartCredentials: async () => ({ username: USER, accountName: USER, serverUrl: SERVER, authHeader: 'x' }),
+  getLiveStalwartCredentials: async () => ({ username: USER, accountName: USER, serverUrl: SERVER, authHeader: 'x', confirmed: true }),
+  slotLoginLiveness: async () => 'valid',
 }));
 vi.mock('@/lib/plugin-secrets/known-plugins', () => ({
   declaringPlugin: async () => ({ name: 'Nextcloud', spec: { scope: 'user', label: 'Nextcloud', inject: { type: 'basic' } } }),

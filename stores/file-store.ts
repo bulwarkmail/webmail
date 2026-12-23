@@ -2,6 +2,7 @@ import { getOfflineHooks } from '@/lib/jmap/offline-hooks';
 import { type OfflineClientRef } from '@/lib/jmap/offline-hooks';
 import { create } from 'zustand';
 import { registerAccountStore } from '@/lib/account-state-manager';
+import { onSealedStorageBack } from '@/lib/app-lock/sealed-stores';
 import { setFileSupportProbe } from '@/lib/file-support-probe';
 import type { FileNodeListings, IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FileNode, FileNodeRights } from '@/lib/jmap/types';
@@ -22,6 +23,8 @@ import {
 import { buildZip, planZip, saveBlob, type ZipProgress } from '@/lib/files-zip';
 import { saveFilesToFolder, type FolderHandle, type FolderSaveResult } from '@/lib/attachments/save-to-folder';
 import { downloadAllowed } from '@/lib/download-guard';
+import { keepFavorites, keepRecentFiles, readFileLists, takeOldLists, type RecentFile } from '@/lib/files-login-lists';
+import { onAccountRemoved, useAccountStore } from '@/stores/account-store';
 import {
   findUploadConflicts, type UploadConflict, type UploadConflictChoice, type UploadConflictResolver,
 } from '@/lib/files-upload-conflicts';
@@ -91,6 +94,8 @@ async function uploadTarget(
 }
 
 interface ClipboardState {
+  /** The login the items were picked in: their ids name other files in another one. */
+  login: string | null;
   mode: 'cut' | 'copy';
   ids: string[];
   names: string[];
@@ -107,7 +112,10 @@ interface ClipboardState {
   files: FileResourceView[];
 }
 
-interface UndoAction {
+export interface UndoAction {
+  /** The login it was done in, and its client: an undo goes there, whichever login is on screen. */
+  login: string | null;
+  client: IJMAPClient;
   type: 'rename' | 'move';
   entries: { id: string; from: Partial<Pick<FileNode, 'name' | 'parentId'>>; to: Partial<Pick<FileNode, 'name' | 'parentId'>> }[];
   sourceParentId: string | null;
@@ -132,8 +140,9 @@ interface FileState {
   currentAccountId: string | null;
   clipboard: ClipboardState | null;
   uploadAbortController: AbortController | null;
+  /** The starred folders and recent files of the login being browsed. */
   favorites: string[];
-  recentFiles: { name: string; id: string; timestamp: number }[];
+  recentFiles: RecentFile[];
   lastAction: UndoAction | null;
   /** Top-level FileNodes shared with the user by other principals ("Shared with me"). */
   sharedRoots: FileResource[];
@@ -205,6 +214,7 @@ interface FileState {
   moveNode: (id: string, targetId: string | null) => Promise<boolean>;
   cutResources: (names: string[]) => void;
   copyResources: (names: string[]) => void;
+  /** False when a plugin stopped it, or when the items were picked in another login. */
   pasteResources: () => Promise<boolean>;
   selectResource: (name: string | null) => void;
   toggleSelect: (name: string) => void;
@@ -237,7 +247,8 @@ interface FileState {
   /** Download a file by id, wherever it lives. */
   downloadNode: (id: string) => Promise<void>;
   removeRecentFile: (id: string) => void;
-  undoLastAction: () => Promise<void>;
+  /** Takes back `action`, or the last one. False when there was nothing (left) to take back. */
+  undoLastAction: (action?: UndoAction) => Promise<boolean>;
   /** Add, update (rights), or remove (rights=null) a principal's share on a node. */
   shareResource: (id: string, principalId: string, rights: FileNodeRights | null) => Promise<void>;
   /** Load the top-level nodes shared with the user by other principals. */
@@ -866,13 +877,100 @@ async function reportMoves(items: FileResource[], toPath: string, moveOne: (r: F
   }
 }
 
-const FAVORITES_KEY = 'files-favorites';
-const RECENT_FILES_KEY = 'files-recent-files';
+const RECENT_LIMIT = 20;
 
-/** Keeps a list (starred folders, recent files) on this device; blocked storage keeps it for the session only. */
-function keepOnDevice(key: string, list: unknown[]): void {
-  try { localStorage.setItem(key, JSON.stringify(list)); } catch { /* ignore */ }
+/** Changes `login`'s starred folders, on this device and on screen while its files are. */
+function updateFavorites(login: string | null, change: (favorites: string[]) => string[]): void {
+  const state = useFileStore.getState();
+  const onScreen = state.currentAccountId === login;
+  const next = change(onScreen || login === null ? state.favorites : readFileLists(login).favorites);
+  if (onScreen) useFileStore.setState({ favorites: next });
+  if (login !== null) keepFavorites(login, next);
 }
+
+/** Changes `login`'s recent files, on this device and on screen while its files are. */
+function updateRecentFiles(login: string | null, change: (recentFiles: RecentFile[]) => RecentFile[]): void {
+  const state = useFileStore.getState();
+  const onScreen = state.currentAccountId === login;
+  const next = change(onScreen || login === null ? state.recentFiles : readFileLists(login).recentFiles);
+  if (onScreen) useFileStore.setState({ recentFiles: next });
+  if (login !== null) keepRecentFiles(login, next);
+}
+
+/**
+ * Takes over what an older version kept in one list for every login: all of
+ * it with one login, else what this login's own files hold.
+ */
+function adoptOldLists(login: string, client: IJMAPClient, nodes: FileNode[]): void {
+  const only = useAccountStore.getState().accounts.length <= 1;
+  const names = new Map(nodes.map((n) => [n.id, n.name]));
+  const shares = sharedFileAccountIds(client);
+  const taken = takeOldLists({
+    favorite: (path) => only || resolvePathToId(nodes, path) !== undefined,
+    recent: ({ id, name }) => only || (isCrossAccountId(id)
+      ? !!shares?.has(splitScopedId(id)?.accountId ?? '')
+      : names.get(id) === name),
+  });
+  if (!taken) return;
+  if (taken.favorites.length > 0) updateFavorites(login, (list) => [...new Set([...list, ...taken.favorites])]);
+  if (taken.recentFiles.length > 0) {
+    updateRecentFiles(login, (list) => [...list, ...taken.recentFiles.filter((r) => !list.some((kept) => kept.id === r.id))]
+      .sort((a, b) => b.timestamp - a.timestamp)
+      .slice(0, RECENT_LIMIT));
+  }
+}
+
+// Changes with the login whose files are browsed. Ids repeat between logins,
+// so what answers after a switch must not reach the files on screen by then.
+let driveTurn = 0;
+
+/** Whether the login browsed when this was called still is the one on screen. */
+function watchDrive(): () => boolean {
+  const turn = driveTurn;
+  return () => turn === driveTurn;
+}
+
+// Listings by the order they were asked for, and the newest one shown.
+let listingTurn = 0;
+let listingShown = 0;
+
+/** Nothing listed, open or selected. */
+function emptyDrive(): Partial<FileState> {
+  return {
+    supportsFiles: null,
+    pathStack: [{ id: null, name: '' }],
+    currentPath: '/',
+    currentParentId: null,
+    resources: [],
+    allFolders: [],
+    sharedRoots: [],
+    trashCount: 0,
+    hasListed: false,
+    selectedResources: new Set<string>(),
+    favorites: [],
+    recentFiles: [],
+    error: null,
+    isLoading: false,
+  };
+}
+
+/**
+ * An upload starting: its progress and its Cancel are the ones on screen until
+ * it ends or another upload starts.
+ */
+function showUpload(): { signal: AbortSignal; show: (progress: UploadProgress) => void; end: () => void } {
+  const controller = new AbortController();
+  useFileStore.setState({ uploadAbortController: controller });
+  const isShown = () => useFileStore.getState().uploadAbortController === controller;
+  return {
+    signal: controller.signal,
+    show: (uploadProgress) => { if (isShown()) useFileStore.setState({ uploadProgress }); },
+    end: () => { if (isShown()) useFileStore.setState({ uploadProgress: null, uploadAbortController: null }); },
+  };
+}
+
+// Actions an undo has started on: a second click has nothing to take back.
+const undoneActions = new WeakSet<UndoAction>();
 
 /** What plugins are told about a listed node, by id. */
 function nodeView(allFolders: FileResource[], resources: FileResource[], id: string): FileResourceView {
@@ -887,19 +985,19 @@ function nodeView(allFolders: FileResource[], resources: FileResource[], id: str
  * when it stood in the folder. `before` is the state the action started from.
  */
 async function leaveRemovedNode(
-  before: Pick<FileState, 'favorites' | 'recentFiles' | 'pathStack' | 'navigate' | 'refresh'>,
+  before: Pick<FileState, 'currentAccountId' | 'pathStack' | 'navigate' | 'refresh'>,
+  here: () => boolean,
   id: string,
   path: string | null,
   extra: Partial<FileState> = {},
 ): Promise<void> {
-  const { favorites, recentFiles, pathStack, navigate, refresh } = before;
-  const nextFavorites = path ? favorites.filter(f => !isUnder(f, path)) : favorites;
+  const { currentAccountId: login, pathStack, navigate, refresh } = before;
+  if (path) updateFavorites(login, (list) => list.filter(f => !isUnder(f, path)));
   // Recent files only know their own id; drop the one removed, the rest are
   // pruned by the next listing.
-  const nextRecent = recentFiles.filter(r => r.id !== id);
-  useFileStore.setState({ favorites: nextFavorites, recentFiles: nextRecent, ...extra });
-  keepOnDevice(FAVORITES_KEY, nextFavorites);
-  keepOnDevice(RECENT_FILES_KEY, nextRecent);
+  updateRecentFiles(login, (list) => list.filter(r => r.id !== id));
+  useFileStore.setState(extra);
+  if (!here()) return;
 
   // Standing in the removed folder or below it: step out to its parent.
   const idx = pathStack.findIndex(s => s.id === id);
@@ -932,18 +1030,27 @@ export const useFileStore = create<FileState>((set, get) => ({
   allFolders: [],
   hasListed: false,
   trashCount: 0,
-  favorites: (() => {
-    try { return JSON.parse(localStorage.getItem(FAVORITES_KEY) || '[]'); } catch { return []; }
-  })(),
-  recentFiles: (() => {
-    try { return JSON.parse(localStorage.getItem(RECENT_FILES_KEY) || '[]'); } catch { return []; }
-  })(),
+  // Read when a login's files are opened (initClient).
+  favorites: [],
+  recentFiles: [],
 
   initClient: (client: IJMAPClient, accountId?: string | null) => {
-    const before = get().client as (IJMAPClient & { isOfflineOnly?: () => boolean }) | null;
-    const patch: Partial<FileState> = { client };
-    if (accountId !== undefined) patch.currentAccountId = accountId;
-    set(patch);
+    const { client: attached, currentAccountId } = get();
+    const before = attached as (IJMAPClient & { isOfflineOnly?: () => boolean }) | null;
+    const login = accountId === undefined ? currentAccountId : accountId;
+    const sameDrive = before !== null && login === currentAccountId && (login !== null || before === client);
+    if (sameDrive) {
+      set({ client });
+    } else {
+      driveTurn += 1;
+      set({
+        // Another login's files go with it.
+        ...(before ? emptyDrive() : {}),
+        client,
+        currentAccountId: login,
+        ...(login !== null ? readFileLists(login) : {}),
+      });
+    }
     // A start from the local copy: the real client just took over, and what's
     // listed is what the device had, or the error of asking it.
     const offlineBefore = before !== client && before?.isOfflineOnly?.();
@@ -953,20 +1060,8 @@ export const useFileStore = create<FileState>((set, get) => ({
 
   clearClient: () => {
     setFileSupportProbe(null);
-    set({
-      client: null,
-      currentAccountId: null,
-      supportsFiles: null,
-      pathStack: [{ id: null, name: '' }],
-      currentPath: '/',
-      currentParentId: null,
-      resources: [],
-      allFolders: [],
-      hasListed: false,
-      selectedResources: new Set<string>(),
-      error: null,
-      isLoading: false,
-    });
+    driveTurn += 1;
+    set({ ...emptyDrive(), client: null, currentAccountId: null });
   },
 
   checkSupport: async () => {
@@ -977,7 +1072,10 @@ export const useFileStore = create<FileState>((set, get) => ({
       return false;
     }
     // First check capability, then probe with a real request
+    const here = watchDrive();
     const supported = await client.probeFileNodeSupport();
+    // Another login's files are open by now; its own check says what it has.
+    if (!here()) return false;
     if (!supported) {
       console.warn('[Files] JMAP FileNode not supported. Available capabilities:', Object.keys(client.getCapabilities()));
     }
@@ -993,8 +1091,12 @@ export const useFileStore = create<FileState>((set, get) => ({
   },
 
   navigate: async (parentId: string | null, name?: string) => {
-    const { client, pathStack, currentParentId: previousParentId, hasListed, allFolders: knownFolders } = get();
+    const { client, currentAccountId: login, pathStack, currentParentId: previousParentId, hasListed, allFolders: knownFolders } = get();
     if (!client) return;
+    const turn = ++listingTurn;
+    const here = watchDrive();
+    // An answer for a login or folder that is no longer open is not shown.
+    const isOpen = () => here() && get().currentParentId === parentId;
     // A refresh lists the same folder again; plugins only hear about a new one.
     const opensFolder = !hasListed || parentId !== previousParentId;
 
@@ -1041,6 +1143,13 @@ export const useFileStore = create<FileState>((set, get) => ({
       const listing = isCrossAccountId(parentId)
         ? await listAcrossAccounts(client)
         : { nodes: await client.listAllFileNodes(), answered: new Set<string>() };
+      if (!isOpen()) return;
+      if (turn < listingShown) {
+        // A newer listing of this folder is on screen already.
+        if (opensFolder) void fileHooks.onFileNavigate.emit({ path: get().currentPath });
+        return;
+      }
+      listingShown = turn;
       const allNodes = listing.nodes;
       const owner = sharedFilesOwner(parentId);
       // The trash and what is in it stay out of every listing but its own.
@@ -1068,8 +1177,7 @@ export const useFileStore = create<FileState>((set, get) => ({
 
       // The folder list was stale or empty (first visit, a link): set the
       // trail again from the fresh one, unless another folder opened since.
-      if (parentId !== null && !isCrossAccountId(parentId) && !isTrashLocation(parentId)
-        && sharedFilesOwner(parentId) === null && get().currentParentId === parentId) {
+      if (parentId !== null && !isCrossAccountId(parentId) && !isTrashLocation(parentId) && sharedFilesOwner(parentId) === null) {
         const fresh = ancestorStack(allNodes.filter(n => isFolder(n)), parentId, trash?.id);
         if (fresh && !sameStack(fresh, get().pathStack)) {
           newPath = buildPathFromStack(fresh);
@@ -1077,6 +1185,8 @@ export const useFileStore = create<FileState>((set, get) => ({
           try { localStorage.setItem('files-path-stack', JSON.stringify(fresh)); } catch { /* ignore */ }
         }
       }
+
+      if (login !== null && !isCrossAccountId(parentId)) adoptOldLists(login, client, allNodes);
 
       // Prune recent files whose backing node no longer exists on the server
       // or is in the trash, and show each under its name now: a rename, here
@@ -1096,13 +1206,12 @@ export const useFileStore = create<FileState>((set, get) => ({
       const prunedRecent = recentFiles.filter(r => !listed(r.id) || names.has(r.id))
         .map(r => (!names.has(r.id) || names.get(r.id) === r.name ? r : { ...r, name: names.get(r.id) ?? r.name }));
       if (prunedRecent.length !== recentFiles.length || prunedRecent.some((r, i) => r !== recentFiles[i])) {
-        keepOnDevice(RECENT_FILES_KEY, prunedRecent);
-        set({ resources, allFolders, trashCount: trashed.length, recentFiles: prunedRecent, isLoading: false, hasListed: true });
-      } else {
-        set({ resources, allFolders, trashCount: trashed.length, isLoading: false, hasListed: true });
+        updateRecentFiles(login, () => prunedRecent);
       }
+      set({ resources, allFolders, trashCount: trashed.length, isLoading: false, hasListed: true });
       if (opensFolder) void fileHooks.onFileNavigate.emit({ path: newPath });
     } catch (error) {
+      if (!isOpen() || turn < listingShown) return;
       set({
         error: error instanceof Error ? error.message : 'Failed to list directory',
         hasListed: true,
@@ -1141,10 +1250,11 @@ export const useFileStore = create<FileState>((set, get) => ({
     // and recent paths outside the current breadcrumb stack).
     const { client } = get();
     if (client) {
+      const here = watchDrive();
       try {
         const allNodes = await client.listAllFileNodes();
         const id = resolvePathToId(allNodes, path);
-        if (id !== undefined) {
+        if (id !== undefined && here()) {
           await navigate(id, segments[segments.length - 1]);
         }
       } catch { /* ignore */ }
@@ -1180,15 +1290,14 @@ export const useFileStore = create<FileState>((set, get) => ({
     assertCanAddTo(currentParentId);
     if (!(await fileHooks.onBeforeFileUpload.intercept({ name: file.name, size: file.size, type: file.type, path: currentPath }))) return;
 
-    const abortController = new AbortController();
-    set({ uploadAbortController: abortController });
+    const progress = showUpload();
     try {
       const upload = await uploadBlobShowingProgress(client, file, { name: file.name, current: 1, totalFiles: 1 },
-        abortController.signal, (uploadProgress) => set({ uploadProgress }));
-      if (abortController.signal.aborted) return;
+        progress.signal, progress.show);
+      if (progress.signal.aborted) return;
       await fileUploadedBlob(client, file, file.name, upload, currentParentId, undefined, currentPath);
     } finally {
-      set({ uploadProgress: null, uploadAbortController: null });
+      progress.end();
     }
   },
 
@@ -1218,12 +1327,11 @@ export const useFileStore = create<FileState>((set, get) => ({
     if (kept.length < files.length) report.skipped = files.length - kept.length;
     if (kept.length === 0) return report;
 
-    const abortController = new AbortController();
-    set({ uploadAbortController: abortController });
+    const progress = showUpload();
     const existingNames = new Set(resources.map(r => r.name));
 
     for (let i = 0; i < kept.length; i++) {
-      if (abortController.signal.aborted) break;
+      if (progress.signal.aborted) break;
       const file = kept[i];
       // New content for the node that is there: same id, same shares.
       const replaceId = choices.get(file.name) === 'replace' ? replaceIds.get(file.name) : undefined;
@@ -1231,8 +1339,8 @@ export const useFileStore = create<FileState>((set, get) => ({
       existingNames.add(uniqueName);
       try {
         const upload = await uploadBlobShowingProgress(client, file, { name: file.name, current: i + 1, totalFiles: kept.length },
-          abortController.signal, (uploadProgress) => set({ uploadProgress }));
-        if (abortController.signal.aborted) break;
+          progress.signal, progress.show);
+        if (progress.signal.aborted) break;
         await fileUploadedBlob(client, file, uniqueName, upload, currentParentId, replaceId, currentPath);
         report.uploaded++;
       } catch (err) {
@@ -1240,9 +1348,9 @@ export const useFileStore = create<FileState>((set, get) => ({
         report.failed.push({ name: file.name, error: err });
       }
     }
-    set({ uploadProgress: null, uploadAbortController: null });
+    progress.end();
     await get().refresh();
-    report.canceled = abortController.signal.aborted;
+    report.canceled = progress.signal.aborted;
     return report;
   },
 
@@ -1280,15 +1388,14 @@ export const useFileStore = create<FileState>((set, get) => ({
       .filter(r => !r.isSymlink && choices.get(r.serverName ?? r.name) === 'replace')
       .map(r => [`${r.isDirectory ? 'folder' : 'file'}:${r.serverName ?? r.name}`, r.id]));
 
-    const abortController = new AbortController();
-    set({ uploadAbortController: abortController });
+    const progress = showUpload();
     const folders = new UploadFolders(client, currentParentId, currentPath, replacing);
     await folders.measureDepth();
-    await folders.create(folderPathsOf(kept), abortController.signal);
+    await folders.create(folderPathsOf(kept), progress.signal);
 
     // Upload files into their containing folder.
     for (let i = 0; i < kept.length; i++) {
-      if (abortController.signal.aborted) break;
+      if (progress.signal.aborted) break;
       const file = kept[i];
       const relativePath = relativePathOf(file);
       const dirPath = dirOf(relativePath);
@@ -1299,8 +1406,8 @@ export const useFileStore = create<FileState>((set, get) => ({
       }
       try {
         const upload = await uploadBlobShowingProgress(client, file, { name: relativePath, current: i + 1, totalFiles: kept.length },
-          abortController.signal, (uploadProgress) => set({ uploadProgress }));
-        if (abortController.signal.aborted) break;
+          progress.signal, progress.show);
+        if (progress.signal.aborted) break;
         const replaceId = await folders.fileToReplace(dirPath, file.name, folder.id);
         await fileUploadedBlob(client, file, file.name, upload, folder.id, replaceId, joinPath(currentPath, dirPath));
         report.uploaded++;
@@ -1309,14 +1416,14 @@ export const useFileStore = create<FileState>((set, get) => ({
         report.failed.push({ name: relativePath, error: err });
       }
     }
-    set({ uploadProgress: null, uploadAbortController: null });
+    progress.end();
     await get().refresh();
-    report.canceled = abortController.signal.aborted;
+    report.canceled = progress.signal.aborted;
     return report;
   },
 
   deleteResource: async (name: string) => {
-    const { client, resources, recentFiles, currentPath, refresh } = get();
+    const { client, currentAccountId: login, resources, currentPath, refresh } = get();
     if (!client) return false;
 
     const resource = resources.find(r => r.name === name);
@@ -1329,16 +1436,15 @@ export const useFileStore = create<FileState>((set, get) => ({
     const result = await client.destroyFileNodes([resource.id]);
     const deleted = destroyedViews(files, result);
     if (deleted.length > 0) void fileHooks.onAfterFileDelete.emit({ files: deleted });
-    const nextRecentFiles = recentFiles.filter(r => r.id !== resource.id);
-    set({ recentFiles: nextRecentFiles });
-    keepOnDevice(RECENT_FILES_KEY, nextRecentFiles);
+    updateRecentFiles(login, (list) => list.filter(r => r.id !== resource.id));
     await refresh();
     return true;
   },
 
   deleteResources: async (names: string[]) => {
-    const { client, resources, recentFiles, currentPath, refresh } = get();
+    const { client, currentAccountId: login, resources, currentPath, refresh } = get();
     if (!client) return false;
+    const here = watchDrive();
 
     const idsToDelete: string[] = [];
     const files: FileResourceView[] = [];
@@ -1358,16 +1464,14 @@ export const useFileStore = create<FileState>((set, get) => ({
     const deleted = destroyedViews(files, result);
     if (deleted.length > 0) void fileHooks.onAfterFileDelete.emit({ files: deleted });
     const deletedIdSet = new Set(idsToDelete);
-    const nextRecentFiles = recentFiles.filter(r => !deletedIdSet.has(r.id));
-    set({ selectedResources: new Set() });
-    set({ recentFiles: nextRecentFiles });
-    keepOnDevice(RECENT_FILES_KEY, nextRecentFiles);
+    if (here()) set({ selectedResources: new Set() });
+    updateRecentFiles(login, (list) => list.filter(r => !deletedIdSet.has(r.id)));
     await refresh();
     return true;
   },
 
   renameResource: async (oldName: string, newName: string) => {
-    const { client, resources, currentPath, refresh } = get();
+    const { client, currentAccountId: login, resources, currentPath, refresh } = get();
     if (!client) return false;
 
     const resource = resources.find(r => r.name === oldName);
@@ -1381,6 +1485,8 @@ export const useFileStore = create<FileState>((set, get) => ({
 
     set({
       lastAction: {
+        login,
+        client,
         type: 'rename',
         entries: [{ id: resource.id, from: { name: oldName }, to: { name: newName } }],
         sourceParentId: null,
@@ -1504,8 +1610,9 @@ export const useFileStore = create<FileState>((set, get) => ({
   },
 
   moveToFolder: async (names: string[], targetFolder: string) => {
-    const { client, resources, currentPath, refresh } = get();
+    const { client, currentAccountId: login, resources, currentPath, refresh } = get();
     if (!client) return false;
+    const here = watchDrive();
 
     const targetResource = resources.find(r => r.name === targetFolder && r.isDirectory);
     if (!targetResource) return false;
@@ -1522,16 +1629,17 @@ export const useFileStore = create<FileState>((set, get) => ({
       entries.push({ id: resource.id, from: { parentId: resource.parentId }, to: { parentId: targetResource.id } });
     });
     set({
-      selectedResources: new Set(),
-      lastAction: { type: 'move', entries, sourceParentId: null },
+      ...(here() ? { selectedResources: new Set<string>() } : {}),
+      lastAction: { login, client, type: 'move', entries, sourceParentId: null },
     });
     await refresh();
     return true;
   },
 
   moveToParent: async (names: string[]) => {
-    const { client, resources, pathStack, currentPath, refresh } = get();
+    const { client, currentAccountId: login, resources, pathStack, currentPath, refresh } = get();
     if (!client || pathStack.length <= 1) return false;
+    const here = watchDrive();
 
     // Move into the grandparent of the current folder's contents, i.e. the
     // entry one level up in the breadcrumb stack.
@@ -1549,17 +1657,18 @@ export const useFileStore = create<FileState>((set, get) => ({
       entries.push({ id: resource.id, from: { parentId: resource.parentId }, to: { parentId: newParentId } });
     });
     set({
-      selectedResources: new Set(),
-      lastAction: { type: 'move', entries, sourceParentId: null },
+      ...(here() ? { selectedResources: new Set<string>() } : {}),
+      lastAction: { login, client, type: 'move', entries, sourceParentId: null },
     });
     await refresh();
     return true;
   },
 
   moveToFolderId: async (names: string[], targetId: string | null) => {
-    const { client, resources, currentParentId, currentPath, allFolders, refresh } = get();
+    const { client, currentAccountId: login, resources, currentParentId, currentPath, allFolders, refresh } = get();
     if (!client || targetId === currentParentId) return false;
     assertCanAddTo(targetId);
+    const here = watchDrive();
 
     // A folder must not move into itself or anything below it.
     const parentOf = new Map(allFolders.map(f => [f.id, f.parentId ?? null]));
@@ -1582,15 +1691,15 @@ export const useFileStore = create<FileState>((set, get) => ({
       entries.push({ id: resource.id, from: { parentId: resource.parentId }, to: { parentId: targetId } });
     });
     set({
-      selectedResources: new Set(),
-      lastAction: entries.length > 0 ? { type: 'move', entries, sourceParentId: null } : get().lastAction,
+      ...(here() ? { selectedResources: new Set<string>() } : {}),
+      lastAction: entries.length > 0 ? { login, client, type: 'move', entries, sourceParentId: null } : get().lastAction,
     });
     await refresh();
     return true;
   },
 
   moveNode: async (id: string, targetId: string | null) => {
-    const { client, allFolders, resources, refresh } = get();
+    const { client, currentAccountId: login, allFolders, resources, refresh } = get();
     if (!client) return false;
     assertCanAddTo(targetId);
     // A folder must not move into itself or anything below it.
@@ -1606,18 +1715,19 @@ export const useFileStore = create<FileState>((set, get) => ({
     if (!(await fileHooks.onBeforeFileMove.intercept({ files: [view], toPath }))) return false;
     await client.updateFileNode(id, { parentId: targetId });
     void fileHooks.onFileMove.emit({ files: [view], toPath });
-    set({ lastAction: { type: 'move', entries: [{ id, from: { parentId: from }, to: { parentId: targetId } }], sourceParentId: null } });
+    set({ lastAction: { login, client, type: 'move', entries: [{ id, from: { parentId: from }, to: { parentId: targetId } }], sourceParentId: null } });
     await refresh();
     return true;
   },
 
   cutResources: (names: string[]) => {
-    const { currentPath, currentParentId, resources } = get();
+    const { currentAccountId, currentPath, currentParentId, resources } = get();
     const picked = names
       .map(n => resources.find(r => r.name === n))
       .filter((r): r is FileResource => !!r);
     set({
       clipboard: {
+        login: currentAccountId,
         mode: 'cut',
         ids: picked.map(r => r.id),
         names: picked.map(r => r.name),
@@ -1631,7 +1741,7 @@ export const useFileStore = create<FileState>((set, get) => ({
   },
 
   copyResources: (names: string[]) => {
-    const { currentPath, currentParentId, resources } = get();
+    const { currentAccountId, currentPath, currentParentId, resources } = get();
     // A symlink has nothing to copy (see copyFileNode), so it stays behind.
     const picked = names
       .map(n => resources.find(r => r.name === n))
@@ -1644,6 +1754,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     }
     set({
       clipboard: {
+        login: currentAccountId,
         mode: 'copy',
         ids: picked.map(r => r.id),
         names: picked.map(r => r.name),
@@ -1656,8 +1767,8 @@ export const useFileStore = create<FileState>((set, get) => ({
   },
 
   pasteResources: async () => {
-    const { client, currentParentId, currentPath, clipboard, refresh } = get();
-    if (!client || !clipboard) return false;
+    const { client, currentAccountId: login, currentParentId, currentPath, clipboard, refresh } = get();
+    if (!client || !clipboard || clipboard.login !== login) return false;
     assertCanAddTo(currentParentId);
 
     const viewOf = (id: string) => clipboard.files?.find(f => f.id === id);
@@ -1697,8 +1808,9 @@ export const useFileStore = create<FileState>((set, get) => ({
 
     if (clipboard.mode === 'cut') {
       set({
-        clipboard: null,
-        lastAction: { type: 'move', entries, sourceParentId: null },
+        // Something else may have been cut or copied meanwhile.
+        ...(get().clipboard === clipboard ? { clipboard: null } : {}),
+        lastAction: { login, client, type: 'move', entries, sourceParentId: null },
       });
     }
     await refresh();
@@ -1759,29 +1871,25 @@ export const useFileStore = create<FileState>((set, get) => ({
   },
 
   toggleFavorite: (path: string) => {
-    const { favorites, allFolders } = get();
+    const { favorites, allFolders, currentAccountId: login } = get();
     const favorite = !favorites.includes(path);
-    const next = favorite ? [...favorites, path] : favorites.filter(f => f !== path);
-    set({ favorites: next });
-    keepOnDevice(FAVORITES_KEY, next);
+    updateFavorites(login, (list) => (favorite ? [...list, path] : list.filter(f => f !== path)));
     if (fileHooks.onFileFavoriteToggle.size > 0) {
       void fileHooks.onFileFavoriteToggle.emit({ file: favoriteFolderView(allFolders, path), favorite });
     }
   },
 
   addRecentFile: (name: string, id: string) => {
-    const { recentFiles, client } = get();
+    const { client, currentAccountId: login } = get();
     if (client && id) getOfflineHooks()?.fileOpened?.(client as OfflineClientRef, client.getFilesAccountId(), id);
     const entry = { name, id, timestamp: Date.now() };
-    const filtered = recentFiles.filter(r => r.id !== id);
-    const next = [entry, ...filtered].slice(0, 20);
-    set({ recentFiles: next });
-    keepOnDevice(RECENT_FILES_KEY, next);
+    updateRecentFiles(login, (list) => [entry, ...list.filter(r => r.id !== id)].slice(0, RECENT_LIMIT));
   },
 
   revealNode: async (id: string) => {
     const { client, navigate } = get();
     if (!client) return null;
+    const here = watchDrive();
     let nodes: FileNode[];
     try {
       nodes = isCrossAccountId(id)
@@ -1792,7 +1900,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     }
     const byId = new Map(nodes.map(n => [n.id, n]));
     const node = byId.get(id);
-    if (!node) return null;
+    if (!node || !here()) return null;
 
     // Rebuild the breadcrumb trail so navigate() lands on the right path.
     const stack: { id: string | null; name: string }[] = [];
@@ -1805,13 +1913,15 @@ export const useFileStore = create<FileState>((set, get) => ({
     set({ pathStack: stack });
     const parentEntry = stack[stack.length - 1];
     await navigate(parentEntry.id, parentEntry.name);
+    if (!here()) return null;
     set({ selectedResources: new Set([node.name]) });
     return node.name;
   },
 
   renameNode: async (id: string, newName: string) => {
-    const { client, allFolders, resources, favorites, refresh } = get();
+    const { client, currentAccountId: login, allFolders, resources, favorites, refresh } = get();
     if (!client) return false;
+    const here = watchDrive();
     const node = allFolders.find(f => f.id === id);
     const oldPath = folderPath(allFolders, id);
     const file = nodeView(allFolders, resources, id);
@@ -1821,20 +1931,18 @@ export const useFileStore = create<FileState>((set, get) => ({
     // Starred folders are kept by path: follow the rename.
     if (oldPath) {
       const newPath = oldPath.slice(0, oldPath.lastIndexOf('/') + 1) + newName;
-      const next = favorites.map(f => (isUnder(f, oldPath) ? newPath + f.slice(oldPath.length) : f));
-      if (next.some((f, i) => f !== favorites[i])) {
-        set({ favorites: next });
-        keepOnDevice(FAVORITES_KEY, next);
+      if (favorites.some(f => isUnder(f, oldPath))) {
+        updateFavorites(login, (list) => list.map(f => (isUnder(f, oldPath) ? newPath + f.slice(oldPath.length) : f)));
       }
     }
     set({
       lastAction: node
-        ? { type: 'rename', entries: [{ id, from: { name: node.name }, to: { name: newName } }], sourceParentId: null }
+        ? { login, client, type: 'rename', entries: [{ id, from: { name: node.name }, to: { name: newName } }], sourceParentId: null }
         : get().lastAction,
     });
     // A renamed ancestor changes the path on screen; rebuild it from the ids.
     const { pathStack } = get();
-    if (pathStack.some(s => s.id === id)) {
+    if (here() && pathStack.some(s => s.id === id)) {
       set({ pathStack: pathStack.map(s => (s.id === id ? { ...s, name: newName } : s)) });
       set({ currentPath: buildPathFromStack(get().pathStack) });
     }
@@ -1846,19 +1954,21 @@ export const useFileStore = create<FileState>((set, get) => ({
     const before = get();
     const { client, allFolders, resources } = before;
     if (!client) return false;
+    const here = watchDrive();
     const path = folderPath(allFolders, id);
     const files = [nodeView(allFolders, resources, id)];
     if (!(await fileHooks.onBeforeFileDelete.intercept({ files }))) return false;
     const result = await client.destroyFileNodes([id]);
     const deleted = destroyedViews(files, result);
     if (deleted.length > 0) void fileHooks.onAfterFileDelete.emit({ files: deleted });
-    await leaveRemovedNode(before, id, path);
+    await leaveRemovedNode(before, here, id, path);
     return true;
   },
 
   trashResources: async (names: string[]) => {
-    const { client, resources, currentParentId, currentPath, recentFiles, favorites, refresh } = get();
+    const { client, currentAccountId: login, resources, currentParentId, currentPath, refresh } = get();
     if (!client) return 0;
+    const here = watchDrive();
     const items = names
       .map(name => resources.find(r => r.name === name))
       .filter((r): r is FileResource => !!r);
@@ -1882,29 +1992,28 @@ export const useFileStore = create<FileState>((set, get) => ({
 
     // Like a delete: recent files and stars of what went drop off.
     const gonePaths = trashed.filter(r => r.isDirectory).map(r => joinPath(currentPath, r.name));
-    const nextFavorites = favorites.filter(f => !gonePaths.some(path => isUnder(f, path)));
-    const nextRecent = recentFiles.filter(r => !moved.has(r.id));
+    updateFavorites(login, (list) => list.filter(f => !gonePaths.some(path => isUnder(f, path))));
+    updateRecentFiles(login, (list) => list.filter(r => !moved.has(r.id)));
     set({
-      favorites: nextFavorites,
-      recentFiles: nextRecent,
-      selectedResources: new Set(),
+      ...(here() ? { selectedResources: new Set<string>() } : {}),
       lastAction: {
+        login,
+        client,
         type: 'move',
         entries: trashed.map(r => ({ id: r.id, from: { parentId: r.parentId ?? null }, to: { parentId: batch.id } })),
         sourceParentId: currentParentId,
         trashBatchId: batch.id,
       },
     });
-    keepOnDevice(FAVORITES_KEY, nextFavorites);
-    keepOnDevice(RECENT_FILES_KEY, nextRecent);
     await refresh();
     return trashed.length;
   },
 
   trashNode: async (id: string) => {
     const before = get();
-    const { client, allFolders, resources } = before;
+    const { client, currentAccountId: login, allFolders, resources } = before;
     if (!client) return false;
+    const here = watchDrive();
     const nodes = await client.listAllFileNodes();
     const node = nodes.find(n => n.id === id);
     if (!node) return false;
@@ -1921,8 +2030,10 @@ export const useFileStore = create<FileState>((set, get) => ({
       throw err;
     }
     void fileHooks.onAfterFileDelete.emit({ files });
-    await leaveRemovedNode(before, id, path, {
+    await leaveRemovedNode(before, here, id, path, {
       lastAction: {
+        login,
+        client,
         type: 'move',
         entries: [{ id, from: { parentId: node.parentId ?? null }, to: { parentId: batch.id } }],
         sourceParentId: node.parentId ?? null,
@@ -1935,6 +2046,7 @@ export const useFileStore = create<FileState>((set, get) => ({
   restoreResources: async (names: string[]) => {
     const { client, resources, refresh } = get();
     if (!client) return 0;
+    const here = watchDrive();
     const items = names
       .map(name => resources.find(r => r.name === name && r.trash))
       .filter((r): r is FileResource => !!r);
@@ -1978,7 +2090,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     }
     for (const [toPath, files] of byTarget) void fileHooks.onFileMove.emit({ files, toPath });
     await removeEmptyTrashBatches(client, items.filter(r => restored.has(r.id)));
-    set({ selectedResources: new Set() });
+    if (here()) set({ selectedResources: new Set() });
     await refresh();
     return restored.size;
   },
@@ -1986,6 +2098,7 @@ export const useFileStore = create<FileState>((set, get) => ({
   purgeResources: async (names: string[]) => {
     const { client, resources, refresh } = get();
     if (!client) return 0;
+    const here = watchDrive();
     const items = names
       .map(name => resources.find(r => r.name === name && r.trash))
       .filter((r): r is FileResource => !!r);
@@ -1994,7 +2107,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     const result = await client.destroyFileNodes(items.map(r => r.id));
     const destroyed = new Set(result.destroyed);
     await removeEmptyTrashBatches(client, items.filter(r => destroyed.has(r.id)));
-    set({ selectedResources: new Set() });
+    if (here()) set({ selectedResources: new Set() });
     await refresh();
     return items.filter(r => destroyed.has(r.id)).length;
   },
@@ -2002,10 +2115,11 @@ export const useFileStore = create<FileState>((set, get) => ({
   emptyTrash: async () => {
     const { client, refresh } = get();
     if (!client) return;
+    const here = watchDrive();
     const trash = findTrashFolder(await client.listAllFileNodes());
     // The folder goes with everything in it; the next delete makes a new one.
     if (trash) await client.destroyFileNodes([trash.id]);
-    set({ selectedResources: new Set() });
+    if (here()) set({ selectedResources: new Set() });
     await refresh();
   },
 
@@ -2023,28 +2137,36 @@ export const useFileStore = create<FileState>((set, get) => ({
   },
 
   removeRecentFile: (id: string) => {
-    const next = get().recentFiles.filter(r => r.id !== id);
-    set({ recentFiles: next });
-    keepOnDevice(RECENT_FILES_KEY, next);
+    updateRecentFiles(get().currentAccountId, (list) => list.filter(r => r.id !== id));
   },
 
-  undoLastAction: async () => {
-    const { client, lastAction, refresh } = get();
-    if (!client || !lastAction) return;
+  undoLastAction: async (action?: UndoAction) => {
+    const undone = action ?? get().lastAction;
+    if (!undone || undoneActions.has(undone)) return false;
+    // Where it was done: this login's client by now, or the one of the login it was done in.
+    const { client: current, currentAccountId } = get();
+    const client = current && currentAccountId === undone.login ? current : undone.client;
 
-    for (const entry of lastAction.entries) {
-      await client.updateFileNode(entry.id, entry.from);
+    undoneActions.add(undone);
+    try {
+      for (const entry of undone.entries) {
+        await client.updateFileNode(entry.id, entry.from);
+      }
+      // A delete's folder in the trash is empty again.
+      if (undone.trashBatchId) await client.destroyFileNodes([undone.trashBatchId]);
+    } catch (error) {
+      undoneActions.delete(undone);
+      throw error;
     }
-    // A delete's folder in the trash is empty again.
-    if (lastAction.trashBatchId) await client.destroyFileNodes([lastAction.trashBatchId]);
-    set({ lastAction: null });
+    if (get().lastAction === undone) set({ lastAction: null });
     void fileHooks.onFileUndo.emit({
       action: {
-        type: lastAction.type,
-        entries: lastAction.entries.map(e => ({ id: e.id, from: { ...e.from }, to: { ...e.to } })),
+        type: undone.type,
+        entries: undone.entries.map(e => ({ id: e.id, from: { ...e.from }, to: { ...e.to } })),
       },
     });
-    await refresh();
+    if (get().currentAccountId === undone.login) await get().refresh();
+    return true;
   },
 
   shareResource: async (id: string, principalId: string, rights: FileNodeRights | null) => {
@@ -2065,24 +2187,27 @@ export const useFileStore = create<FileState>((set, get) => ({
       set({ sharedRoots: [] });
       return;
     }
+    const here = watchDrive();
     try {
       const roots = sharedRootsOf(await client.listAllFileNodesAcrossAccounts());
-      set({ sharedRoots: sortResources(roots.map(nodeToResource)) });
+      if (here()) set({ sharedRoots: sortResources(roots.map(nodeToResource)) });
     } catch (error) {
       console.error('[Files] Failed to load shared roots:', error);
-      set({ sharedRoots: [] });
+      if (here()) set({ sharedRoots: [] });
     }
   },
 
   openSharedNode: async (id: string, sharedFilesName: (ownerName: string) => string) => {
     const { client, navigate } = get();
     if (!client) return false;
+    const here = watchDrive();
     let nodes: FileNode[];
     try {
       nodes = await client.listAllFileNodesAcrossAccounts();
     } catch {
       return false;
     }
+    if (!here()) return false;
     const place = findSharedPlace(nodes, id);
     if (!place) return false;
     const trail = place.trail.map(step => ({ id: step.id, name: step.name ?? sharedFilesName(place.ownerName) }));
@@ -2108,4 +2233,17 @@ useFileStore.subscribe((state, prev) => {
 
 registerAccountStore('file', {
   clear: () => useFileStore.getState().clearClient(),
+});
+
+onSealedStorageBack(() => {
+  const { currentAccountId } = useFileStore.getState();
+  if (currentAccountId !== null) useFileStore.setState(readFileLists(currentAccountId));
+});
+
+// What was cut, copied or done in a login that is gone can't be pasted or
+// taken back any more.
+onAccountRemoved((accountId) => {
+  const { clipboard, lastAction } = useFileStore.getState();
+  if (clipboard?.login === accountId) useFileStore.setState({ clipboard: null });
+  if (lastAction?.login === accountId) useFileStore.setState({ lastAction: null });
 });

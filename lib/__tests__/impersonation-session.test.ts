@@ -81,9 +81,11 @@ function stalwartFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Re
   return Promise.resolve(Response.json({ methodResponses: [['x:AppPassword/set', { destroyed: method[1].destroy }, '0']] }));
 }
 
-async function impersonate(mailbox = 'alice@example.org') {
+async function impersonate(mailbox = 'alice@example.org', basePath = '') {
   const { GET } = await import('@/app/api/auth/impersonate/route');
-  return GET(new NextRequest(`https://webmail.example/api/auth/impersonate?token=${mintJwt(mailbox)}`));
+  return GET(new NextRequest(`https://webmail.example${basePath}/api/auth/impersonate?token=${mintJwt(mailbox)}`, {
+    nextConfig: { basePath },
+  }));
 }
 
 async function readSession() {
@@ -203,6 +205,11 @@ describe('impersonation handoff', () => {
     const res = await impersonate();
     expect(res.headers.get('location')).toBe('/?impersonated=1');
     expect(jar.get('jmap_impersonated')).toBe('1');
+  });
+
+  it('sends the browser to the webmail under its mount path', async () => {
+    const res = await impersonate('alice@example.org', '/webmail');
+    expect(res.headers.get('location')).toBe('/webmail/?impersonated=1');
   });
 
   it('tells the browser the handoff session is an impersonation, which the username no longer shows', async () => {

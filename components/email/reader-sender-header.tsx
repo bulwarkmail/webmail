@@ -8,6 +8,7 @@ import type { ResolvedSender } from "@/lib/plugin-sandbox/sender-resolve";
 import type { EmailBlobContext } from "@/stores/email/types";
 import type { extractListHeaders } from "@/lib/email-headers";
 import { Avatar } from "@/components/ui/avatar";
+import { breakableAddress } from "@/components/ui/breakable-address";
 import { BrandVerifiedBadge } from "@/components/email/brand-verified-badge";
 import { cn } from "@/lib/cn";
 import { flagColorOf, flagStarClass } from "@/lib/flag-colors";
@@ -40,6 +41,8 @@ export interface ReaderSenderHeaderProps {
   senderVerification: unknown;
   senderVerificationLabel: string | undefined;
   brandDomain: string | undefined;
+  /** The message's remote content may load, so `brandDomain` itself may be looked up. */
+  brandExact: boolean;
   identities: Identity[];
   timeFormat: '12h' | '24h';
   currentUserEmail?: string;
@@ -101,7 +104,7 @@ function senderLineButton({ icon: Icon, label, title, run }: ReaderBarAction) {
  */
 export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode {
   const {
-    t, email, sender, shownSenderTitle, senderVerification, senderVerificationLabel, brandDomain, identities, timeFormat,
+    t, email, sender, shownSenderTitle, senderVerification, senderVerificationLabel, brandDomain, brandExact, identities, timeFormat,
     currentUserEmail, viewContact, barActions, onReplyAll, onForward, onToggleStar, isStarred, isDraft, isScheduled,
     savedFile, mvViewer, mvMobileViewer, inConversation, conversationPane, mvOpenIndex, mvBefore, mvAfter, setMvOpenFolded,
     showFullHeaders, setShowFullHeaders, listHeaders, shouldShowUnsubBanner, handleSendMailtoUnsubscribe,
@@ -128,6 +131,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
         className="shadow-sm w-10 h-10 group-hover:ring-2 group-hover:ring-primary/30 transition-all"
         senderWarning={senderVerification ? senderVerificationLabel : undefined}
         brandDomain={brandDomain}
+        brandExact={brandExact}
       />
     </button>
   );
@@ -183,13 +187,13 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
               <div>
                 <div className="min-w-0">
                   {/* In a conversation one line, as the other messages'
-                      headers: the address shows only when it fits whole
-                      (mail-p3-13), and the date and actions stay at its end. */}
-                  <div className={cn("flex items-center gap-2", mvViewer || inConversation ? "min-w-0 [&>*:not([data-sender-line])]:shrink-0" : "flex-wrap")}>
+                      headers: the address beside the name, and the date and
+                      actions at its end. */}
+                  <div className={cn("flex items-center gap-2", mvViewer || inConversation ? "flex-wrap min-w-0 [&>*:not([data-sender-line])]:shrink-0" : "flex-wrap")}>
                     {sender?.email && (mvViewer || inConversation) ? (
                       <SenderNameLine
                         name={sender.name || sender.email}
-                        address={sender.name ? sender.email : null}
+                        address={sender.email}
                         nameNode={(
                           <RecipientPopover
                             name={sender.name}
@@ -201,7 +205,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
                         addressNode={inConversation && sender.name
                           ? <AddressText name={sender.name} email={sender.email} onViewContact={viewContact} />
                           : undefined}
-                        badge={<BrandVerifiedBadge domain={brandDomain} />}
+                        badge={<BrandVerifiedBadge domain={brandDomain} exact={brandExact} />}
                       />
                     ) : sender?.email ? (
                       <>
@@ -211,7 +215,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
                           onViewContact={viewContact}
                           className="font-semibold text-start"
                         />
-                        <BrandVerifiedBadge domain={brandDomain} />
+                        <BrandVerifiedBadge domain={brandDomain} exact={brandExact} />
                       </>
                     ) : (
                       <span className="font-semibold text-foreground">{t('unknown_sender')}</span>
@@ -249,8 +253,8 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
                     )}
                   </div>
                   {/* Email address under name (on the name's line under Mountain View and in a conversation) */}
-                  {!mvViewer && !inConversation && sender?.email && sender?.name && (
-                    <div className="text-sm text-muted-foreground mt-0.5 truncate"><AddressText name={sender.name} email={sender.email} onViewContact={viewContact} /></div>
+                  {!mvViewer && !inConversation && sender?.email && sender?.name && sender.name !== sender.email && (
+                    <div className="text-sm text-muted-foreground mt-0.5 break-words"><AddressText name={sender.name} email={sender.email} onViewContact={viewContact} /></div>
                   )}
                 </div>
               </div>
@@ -290,7 +294,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
                 ) : (
                   <span className="text-sm font-semibold text-foreground">{t('unknown_sender')}</span>
                 )}
-                <BrandVerifiedBadge domain={brandDomain} />
+                <BrandVerifiedBadge domain={brandDomain} exact={brandExact} />
                 {chips}
               </div>
               {/* The time today, the weekday this week, the date before:
@@ -317,9 +321,9 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
               )}
             </div>
             {/* The address under the name, so a familiar name on a stranger's
-                address stands out; Mountain View keeps it in the details. */}
-            {!mvMobileViewer && sender?.email && sender?.name && (
-              <div className="text-xs text-muted-foreground mt-0.5 truncate" data-mobile-sender-address="">{sender.email}</div>
+                address stands out. */}
+            {sender?.email && sender?.name && sender.name !== sender.email && (
+              <div className="text-xs text-muted-foreground mt-0.5 break-words" data-mobile-sender-address="">{breakableAddress(sender.email)}</div>
             )}
             {/* To and CC: a line each, never wrapped, with the full list
                 behind the chevron. */}

@@ -153,7 +153,7 @@ export function accountSwitchActions(set: AuthSet, get: AuthGet): Pick<AuthState
         set({ ...signedInState(prevAccount, prevClient), error });
         // Only a switch that had to restore its target comes back here, and
         // that one switched the settings sync off before it went out.
-        resumeSettingsSync(set, prevAccount);
+        void resumeSettingsSync(set, prevAccount);
         return true;
       };
       // Restored from the account list backup and never signed in here:
@@ -261,7 +261,7 @@ export function accountSwitchActions(set: AuthSet, get: AuthGet): Pick<AuthState
       void syncAccountDisplayName(accountId, targetClient, get().primaryIdentity?.name);
 
       // Sync settings
-      resumeSettingsSync(set, targetAccount);
+      void resumeSettingsSync(set, targetAccount);
     },
   };
 }

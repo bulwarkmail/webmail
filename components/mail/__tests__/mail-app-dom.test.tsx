@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePluginStore } from '@/stores/plugin-store';
+import { usePolicyStore } from '@/stores/policy-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
 import { useUIStore } from '@/stores/ui-store';
@@ -99,6 +100,8 @@ beforeEach(() => {
     getMailboxes: async () => folders,
     getEmail: async (id: string) => [...inbox, ...trash].find((email) => email.id === id) ?? null,
   });
+  // The organisation's policy is in: without one a signed-in page says so in a line at the top.
+  usePolicyStore.setState({ loaded: true, source: 'server' });
   useAuthStore.setState({
     isAuthenticated: true, isLoading: false, client: client as never, activeAccountId: 'login-a', identities: [],
     getClientForAccount: (id: string) => (id === 'login-a' ? client : undefined) as never,

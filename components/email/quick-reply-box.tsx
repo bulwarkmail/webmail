@@ -1,10 +1,12 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { Loader2, Maximize2, Send } from "@/components/icons";
+import { BreakableAddress } from "@/components/ui/breakable-address";
+import { useOwnDomainAddress } from "@/hooks/use-own-domain-address";
 import { toUnicodeEmail } from "@/lib/idn";
 import { cn } from "@/lib/cn";
 import type { useQuickReply } from "@/hooks/use-quick-reply";
@@ -23,6 +25,34 @@ interface QuickReplyBoxProps {
    * but is not drawn and cannot be reached, and offers plugins no composer.
    */
   held?: boolean;
+}
+
+/** Names shown before the rest is a count. */
+const SHOWN_RECIPIENTS = 3;
+
+/** "To: Ben Carter <ben@…>", for a reply that doesn't go to the message's sender alone. */
+function QuickReplyTo({ people }: { people: ReturnType<typeof useQuickReply>['to'] }) {
+  const t = useTranslations('email_viewer');
+  const formatAddress = useOwnDomainAddress();
+  const [all, setAll] = useState(false);
+  const shown = all ? people : people.slice(0, SHOWN_RECIPIENTS);
+  return (
+    <div className="text-xs text-muted-foreground break-words" data-testid="quick-reply-to">
+      {t('recipient_to_prefix')}{' '}
+      {shown.map((person, index) => (
+        <Fragment key={index}>
+          {index > 0 && ', '}
+          {person.name && person.name !== person.email && <><bdi>{person.name}</bdi>{' '}</>}
+          <bdi>&lt;<BreakableAddress text={formatAddress(person.email)} />&gt;</bdi>
+        </Fragment>
+      ))}
+      {shown.length < people.length && (
+        <button type="button" className="ms-1 underline hover:text-foreground" onClick={() => setAll(true)}>
+          {t('more_count', { count: people.length - shown.length })}
+        </button>
+      )}
+    </div>
+  );
 }
 
 /** The quick reply box docked under the open message. */
@@ -47,6 +77,7 @@ export function QuickReplyBox({ quickReply, account, onOpenFullEditor, above, he
           />
         </div>
         <div className="flex-1 min-w-0 space-y-3">
+            {quickReply.to.length > 0 && <QuickReplyTo key={quickReply.key} people={quickReply.to} />}
             <textarea
               ref={quickReply.inputRef}
               value={quickReply.text}

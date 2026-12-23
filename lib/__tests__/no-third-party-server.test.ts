@@ -13,12 +13,12 @@ import { NextRequest } from 'next/server';
 vi.hoisted(() => { process.env.NEXT_PUBLIC_APP_VERSION = '1.18.0'; });
 
 vi.mock('@/lib/stalwart/credentials', () => ({
-  getStalwartCredentials: vi.fn(async () => ({ serverUrl: 'https://mail.example.com', authHeader: 'Basic x', username: 'u' })),
+  getLiveStalwartCredentials: vi.fn(async () => ({ serverUrl: 'https://mail.example.com', authHeader: 'Basic x', username: 'u', confirmed: true })),
 }));
 vi.mock('@/lib/security/same-origin', () => ({ rejectCrossOriginRequest: () => null }));
 vi.mock('@/lib/auth/instance-details', () => ({ canSeeInstanceDetails: vi.fn(async () => true) }));
 vi.mock('@/lib/admin/session', () => ({
-  requireAdminAuth: vi.fn(async () => ({ session: { sub: 'admin' } })),
+  requireAdminAuth: vi.fn(async () => ({ payload: { role: 'admin' } })),
   getClientIP: () => '127.0.0.1',
 }));
 vi.mock('@/lib/admin/audit', () => ({ auditLog: vi.fn(async () => {}) }));

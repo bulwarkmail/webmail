@@ -4,6 +4,7 @@ import { getClientIP } from '@/lib/admin/session';
 import { confirmDeviceWipe, DEVICE_ID_RE, DEVICE_SECRET_RE, dropDevice } from '@/lib/devices/registry';
 import type { DeviceView } from '@/lib/devices/types';
 import { AUDIT_DEVICE_WIPE_CONFIRM, WIPE_REASONS, type WipeReason } from '@/lib/devices/types';
+import { addressLimitKey } from '@/lib/security/ip-ranges';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getStore } from '@/lib/shared-store';
 import { isStoreUnavailable } from '@/lib/stored-data-errors';
@@ -27,7 +28,7 @@ export async function POST(request: NextRequest) {
   if (crossOrigin) return crossOrigin;
 
   const limit = await getStore().counters.reserve([
-    { key: `device-checkin:${getClientIP(request)}`, max: PER_MINUTE, windowMs: 60_000 },
+    { key: `device-checkin:${addressLimitKey(getClientIP(request))}`, max: PER_MINUTE, windowMs: 60_000 },
   ]).catch(() => ({ ok: true }));
   if (!limit.ok) return NextResponse.json({ error: 'rate limited' }, { status: 429, headers: NO_STORE });
 

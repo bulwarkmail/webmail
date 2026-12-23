@@ -33,7 +33,7 @@ vi.mock('@/lib/admin/plugin-config', () => ({
 }));
 vi.mock('@/lib/plugin-secrets/vault', () => ({ getUserCredential: vi.fn(async () => null) }));
 vi.mock('@/lib/stalwart/credentials', () => ({
-  getStalwartCredentials: vi.fn(async () => ({ accountName: 'alice@example.org', serverUrl: 'https://mail.example.org' })),
+  getLiveStalwartCredentials: vi.fn(async () => ({ accountName: 'alice@example.org', serverUrl: 'https://mail.example.org' })),
 }));
 vi.mock('@/lib/admin/plugin-dev', () => ({ getDevPlugin: vi.fn(async () => null) }));
 

@@ -57,7 +57,8 @@ export function planZip(nodes: FileNode[], ids: string[]): ZipPlan {
     const kind = fileNodeKind(node);
     // A symlink (Stalwart 1.0) has no content to pack.
     if (kind === 'symlink') return;
-    const path = unique(prefix + node.name.replace(/[\\/]/g, '_'));
+    // One part of a path each: no separators, and no ".." that leads out of the folder.
+    const path = unique(prefix + node.name.replace(/[\\/]/g, '_').replace(/^\.{0,2}$/, '_'));
     if (kind === 'directory') {
       const children = byParent.get(node.id) ?? [];
       if (children.length === 0) plan.emptyFolders.push(path);

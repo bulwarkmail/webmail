@@ -17,11 +17,13 @@ import { insecureCookieHint, verificationFailureBody } from '@/lib/auth/verifica
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { LOGIN_BUDGET_RETRY_AFTER_SECONDS, reserveLoginAttempt } from '@/lib/auth/verify-budget';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
+import { noteCredentialWorked } from '@/lib/stalwart/credential-liveness';
 import { recordStoredCredentialStatus } from '@/lib/stalwart/stored-credential-budget';
 import { devicePolicyServerRefusal } from '@/lib/desktop/server-policy';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
+import { noStore } from '@/lib/api/no-store';
 
 function getSlot(request: NextRequest, bodySlot: unknown): number {
   const fromBody = accountSlotFromBody(bodySlot);
@@ -34,7 +36,7 @@ function getSlot(request: NextRequest, bodySlot: unknown): number {
   return Number.isNaN(slot) || slot < 0 || slot >= MAX_ACCOUNT_SLOTS ? 0 : slot;
 }
 
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   // CSRF gate (GHSA-qvr9-m8cq-7wvg): cookies written here are SameSite=Lax,
   // so a cross-site top-level POST would otherwise reach this handler.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -74,7 +76,7 @@ export async function POST(request: NextRequest) {
     // Only as an extra account (#1687): a new sign-in needs a sign-in to
     // another server here, and its password check carries the login grant.
     // Renewing the slot's own sign-in to that server needs neither.
-    const extraAccount = await checkExtraAccountSignIn(upstreamUrl, username, {
+    const extraAccount = await checkExtraAccountSignIn(request, upstreamUrl, username, {
       withGrant: isBasicAuthHeader(authHeader),
       renewing: { slot, authHeader },
     });
@@ -99,8 +101,9 @@ export async function POST(request: NextRequest) {
     }
     let normalizedServerUrl: string;
     let accountName: string;
+    let address: string;
     try {
-      ({ serverUrl: normalizedServerUrl, accountName } = await resolveJmapIdentity(upstreamUrl, authHeader, username, {
+      ({ serverUrl: normalizedServerUrl, accountName, address } = await resolveJmapIdentity(upstreamUrl, authHeader, username, {
         trusted: upstreamTrusted,
         clientIp,
         extraHeaders: extraAccount.headers,
@@ -114,22 +117,26 @@ export async function POST(request: NextRequest) {
     await refund();
     // Just signed in: an older refusal of this credential no longer applies.
     await recordStoredCredentialStatus(authHeader, 200);
+    noteCredentialWorked(normalizedServerUrl, authHeader);
 
     // A token sign-in's stamp (lib/auth/session-age.ts) knows no account:
     // the token routes never see one. The first verified account names it,
-    // so the maximum session length of its domain applies on renewal. The
+    // so the maximum session length of its domain applies on renewal; a
+    // configured server's later word replaces a name that was only typed. The
     // rest of the stamp stays as it is, the server that issued the token
     // included (lib/oauth/slot-renewal.ts).
     const cookieStore = await cookies();
     const refreshToken = cookieStore.get(refreshTokenCookieName(slot))?.value;
     const stamp = refreshToken ? readSignInStamp(cookieStore, slot, refreshToken) : null;
-    if (refreshToken && stamp && !stamp.account) {
+    const account = address || accountName;
+    if (refreshToken && stamp && (!stamp.account || (upstreamTrusted && stamp.account !== account))) {
       writeSignInStamp(cookieStore, slot, {
         signedInAt: stamp.signedInAt,
         refreshToken,
-        account: accountName,
+        account,
         ...(stamp.remember !== undefined ? { remember: stamp.remember } : {}),
         ...(stamp.serverId !== undefined ? { serverId: stamp.serverId } : {}),
+        ...(stamp.passwordLogin ? { passwordLogin: true } : {}),
         ...(stamp.customServer ? { customServer: stamp.customServer } : {}),
       });
     }
@@ -139,6 +146,7 @@ export async function POST(request: NextRequest) {
       username,
       authHeader,
       ...(accountName !== username ? { accountName } : {}),
+      address,
     });
 
     void recordLogin(username, normalizedServerUrl);
@@ -158,4 +166,4 @@ export async function POST(request: NextRequest) {
 
     return internalServerError('Failed to store Stalwart auth context', error);
   }
-}
+});

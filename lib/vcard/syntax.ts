@@ -117,11 +117,15 @@ export function joinQpSoftBreaks(lines: string[]): string[] {
   let i = 0;
   while (i < lines.length) {
     let line = lines[i];
-    if (/;ENCODING=QUOTED-PRINTABLE/i.test(line)) {
+    if (/;ENCODING=QUOTED-PRINTABLE/i.test(line) && line.endsWith("=")) {
+      // Joined once at the end: a photo can run over many thousand lines.
+      const pieces: string[] = [];
       while (line.endsWith("=") && i + 1 < lines.length) {
+        pieces.push(line.slice(0, -1));
         i++;
-        line = line.slice(0, -1) + lines[i];
+        line = lines[i];
       }
+      line = pieces.join("") + line;
     }
     result.push(line);
     i++;
@@ -167,7 +171,13 @@ export function encodeValue(val: string): string {
     .replace(/\\/g, "\\\\")
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,")
-    .replace(/\n/g, "\\n");
+    .replace(/\r\n|[\r\n\u0085\u2028\u2029]/g, "\\n");
+}
+
+// A parameter's value as written into a line: quoted and RFC 6868 encoded
+// when it holds a character that would end it.
+export function paramValue(val: string): string {
+  return /[:;,"^\n]/.test(val) ? `"${encodeParamValue(val)}"` : val;
 }
 
 export function parseParams(paramStr: string): Record<string, string> {
@@ -209,13 +219,21 @@ function utf8Length(char: string): number {
   return 4;
 }
 
+// What ends a line for some reader, and the other characters a line can't hold; TAB stays.
+// eslint-disable-next-line no-control-regex
+const NOT_IN_A_LINE = /[\x00-\x08\x0a-\x1f\x7f\u0085\u2028\u2029]/g;
+
+// One content line, whatever its value holds: a number, an address or a URI
+// from a card is written as it came, and a line break in it would start a
+// property, or a whole card, of its own.
+//
 // RFC 6350 §3.2: lines SHOULD be folded at 75 octets, and a fold must not
 // split a multi-octet UTF-8 character. A continuation starts with one space.
 export function foldLine(line: string): string {
   const out: string[] = [];
   let current = "";
   let octets = 0;
-  for (const char of line) {
+  for (const char of line.replace(NOT_IN_A_LINE, "")) {
     const size = utf8Length(char);
     const limit = out.length === 0 ? 75 : 74;
     if (octets + size > limit) {

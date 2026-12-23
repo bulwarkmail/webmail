@@ -6,6 +6,7 @@
 // plugin never has to fall back to the sandbox-blocked `window.prompt`.
 
 import type { AnchorRect, PopoverSide } from './dialog-anchor';
+import { answerNoter, takeAnswer } from './confirm-memory';
 
 export type DialogKind = 'confirm' | 'alert' | 'prompt' | 'custom';
 
@@ -390,7 +391,12 @@ export function gatherConfirms(pluginIds: readonly string[], onHeld: () => void)
   };
 }
 
-/** Held instead of shown when it is a plain confirm of a plugin in the running gathering. */
+/**
+ * Held instead of shown when it is a plain confirm a plugin of the running
+ * gathering asks. A question of the host's own never is: its answer can last
+ * (an address the plugin may forward to from then on), and the gathered
+ * dialog's one button answers "send this message".
+ */
 function hold(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> | null {
   const g = gathering;
   if (!g || req.kind !== 'confirm' || !g.pluginIds.has(req.pluginId) || req.checkbox || req.link) return null;
@@ -429,8 +435,16 @@ export function subscribe(listener: () => void): () => void {
  * call into a boolean Promise the plugin-side `await` can land on.
  */
 export function awaitDialog(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> {
-  const held = hold(req);
-  if (held) return held;
+  if (req.kind !== 'confirm') return awaitHostQuestion(req);
+  if (takeAnswer(req)) return Promise.resolve(true);
+  const note = answerNoter(req);
+  const answer = hold(req) ?? awaitHostQuestion(req);
+  void answer.then((yes) => { if (yes) note(true); }, () => {});
+  return answer;
+}
+
+/** A question the host itself asks on behalf of a plugin: always a dialog of its own. */
+export function awaitHostQuestion(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     enqueueDialog({ ...req, resolve: (r) => resolve(r === true) });
   });
@@ -444,7 +458,14 @@ export function awaitDialog(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise
  * not confirmed, the box as it was set up.
  */
 export function awaitChoice(req: Omit<DialogRequest, 'id' | 'resolve'> & { checkbox: { label: string; checked: boolean } }): Promise<DialogChoice> {
-  return new Promise<DialogChoice>((resolve) => {
+  const given = req.kind === 'confirm' ? takeAnswer(req) : null;
+  if (given) return Promise.resolve(given.answer as DialogChoice);
+  const note = answerNoter(req);
+  return new Promise<DialogChoice>((answered) => {
+    const resolve = (choice: DialogChoice) => {
+      if (choice.confirmed && req.kind === 'confirm') note(choice);
+      answered(choice);
+    };
     enqueueDialog({
       ...req,
       resolve: (r) => {

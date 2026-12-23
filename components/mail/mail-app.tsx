@@ -7,6 +7,7 @@ import { MvComposeWindow } from "@/components/email/mv-compose-window";
 import { usePinnedPerSession } from "@/hooks/use-pinned-per-session";
 import { useConfig } from "@/hooks/use-config";
 import { productName } from "@/lib/product-name";
+import { displayText } from "@/lib/bidi";
 import { MessageListTabs, useMessageListPanelProps } from "@/components/email/message-list-tabs";
 import type { ComposerDraftData } from "@/components/email/email-composer";
 import { ReplyDock, type DockedMessage } from "@/components/mail/reply-dock";
@@ -90,6 +91,7 @@ import { useIsEmbedded } from "@/hooks/use-is-embedded";
 import { takeHandedOffComposeDraft, useProTabStore } from "@/stores/pro-tab-store";
 import { useProMultiAccountMailboxes } from "@/hooks/use-pro-multi-account-mailboxes";
 import { phishingMarkedNow } from "@/hooks/use-phishing-report";
+import { senderCheckFailed } from "@/lib/sender-doubt";
 import { labelSourceHeaders } from "@/lib/outgoing/classification";
 import { openMailImport } from "@/stores/mail-transfer-store";
 import { deliveryAddresses, resolveComposeAccountEmail, resolveSharedMailboxEmail } from "@/lib/reply-identity";
@@ -850,7 +852,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       : null;
 
     // Reading email
-    const subject = selectedEmail ? selectedEmail.subject || t('email_viewer.no_subject') : null;
+    const subject = selectedEmail ? displayText(selectedEmail.subject) || t('email_viewer.no_subject') : null;
 
     // Mailbox view
     let mailboxLine: string | null = null;
@@ -904,6 +906,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       deliveredTo: deliveryAddresses(selectedEmail.headers),
       subject: selectedEmail.subject,
       phishingMarked: phishingMarkedNow(selectedEmail),
+      senderCheckFailed: senderCheckFailed(selectedEmail),
       ...getQuoteBodies(selectedEmail),
       receivedAt: selectedEmail.receivedAt,
       // The login that holds the message, so the reply defaults to that
@@ -1315,6 +1318,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     sharedMailboxEmail: resolveSharedMailboxEmail(viewMailboxes, { selectedMailbox, email: composerSourceEmail }),
     subject: composerSourceEmail.subject,
     phishingMarked: phishingMarkedNow(composerSourceEmail),
+    senderCheckFailed: senderCheckFailed(composerSourceEmail),
     ...getQuoteBodies(composerSourceEmail),
     receivedAt: composerSourceEmail.receivedAt,
     // The login that holds the message, so the reply

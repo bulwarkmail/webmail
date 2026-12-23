@@ -58,9 +58,9 @@ async function mountRuntime() {
 const delivered = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 describe('plugin sandbox runtime activity reports', () => {
-  it('listens for the input the host window counts, and not for focus', async () => {
+  it('listens for the input the host window counts, and for what tells a script\'s focus from the user\'s', async () => {
     const { added } = await mountRuntime();
-    expect([...added.keys()].sort()).toEqual(['keydown', 'pointerdown', 'pointermove', 'touchstart', 'wheel']);
+    expect([...added.keys()].sort()).toEqual(['click', 'focus', 'keydown', 'pointerdown', 'pointermove', 'touchstart', 'wheel']);
   });
 
   it('reports trusted input to the host through the port', async () => {
@@ -105,12 +105,24 @@ describe('plugin sandbox runtime activity reports', () => {
     expect(reports.mock.calls.map(([ev]) => (ev as MessageEvent).data)).toEqual([null, 'acted', 'acted']);
   });
 
-  it('does not report input a script dispatched, or focus', async () => {
+  it('goes by what the user did, not by what an event says it was', async () => {
+    const { added, reports } = await mountRuntime();
+    // A page may redefine Event.prototype.type; a moved mouse is still a moved mouse.
+    added.get('pointermove')?.({ type: 'pointerdown', isTrusted: true } as unknown as Event);
+    await delivered();
+    expect(reports.mock.calls.map(([ev]) => (ev as MessageEvent).data)).toEqual([null]);
+    // And a key press stays one.
+    added.get('keydown')?.({ type: 'pointermove', isTrusted: true } as unknown as Event);
+    await delivered();
+    expect(reports.mock.calls.map(([ev]) => (ev as MessageEvent).data)).toEqual([null, 'acted']);
+  });
+
+  it('does not report input a script dispatched, and a focus only as the script\'s', async () => {
     const { reports } = await mountRuntime();
     fireEvent.keyDown(window, { key: 'a' });
     fireEvent.pointerDown(document.body);
     fireEvent.focus(window);
     await delivered();
-    expect(reports).not.toHaveBeenCalled();
+    expect(reports.mock.calls.map(([ev]) => (ev as MessageEvent).data)).toEqual(['script-focus']);
   });
 });

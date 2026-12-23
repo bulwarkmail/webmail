@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { FileText, FileSpreadsheet, FileImage, FileVideo, FileAudio, FileArchive, File as FileIcon } from "@/components/icons";
 import { cn } from "@/lib/cn";
-import { stripBidiControls } from "@/lib/bidi";
+import { shownFileName } from "@/lib/attachment-name";
 import { isReportPart } from "@/lib/attachment-visibility";
 import type { Attachment, Email } from "@/lib/jmap/types";
 import type { LoadListAttachments } from "@/lib/list-attachments";
@@ -102,7 +102,7 @@ export function AttachmentChips({ attachments, onOpen, max = 2, leading, variant
             // The row itself opens the message; a chip must not do both.
             onClick={(e) => { e.stopPropagation(); onOpen(a); }}
             onDoubleClick={(e) => e.stopPropagation()}
-            title={stripBidiControls(a.name ?? "")}
+            title={shownFileName(a.name ?? "")}
             className={mv
               ? cn(MV_CHIP_BOX_CLASS, "max-w-[14rem] bg-transparent text-foreground hover:bg-muted")
               : cn(CHIP_BOX_CLASS, "max-w-[12rem] bg-background/60 text-foreground hover:bg-muted hover:text-foreground")}
@@ -114,7 +114,7 @@ export function AttachmentChips({ attachments, onOpen, max = 2, leading, variant
             ) : (
               <Icon className={cn(CHIP_ICON_CLASS, iconClass)} />
             )}
-            <span className="truncate">{shortName(stripBidiControls(a.name ?? ""))}</span>
+            <span className="truncate">{shortName(shownFileName(a.name ?? ""))}</span>
           </button>
         );
       })}

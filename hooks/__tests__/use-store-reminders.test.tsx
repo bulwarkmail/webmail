@@ -16,6 +16,7 @@ import { setStoreBackend } from '@/lib/store/client/api';
 import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarNotificationStore } from '@/stores/calendar-notification-store';
 import { useCalendarStore } from '@/stores/calendar-store';
+import { usePolicyStore } from '@/stores/policy-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useToastStore } from '@/stores/toast-store';
 
@@ -89,6 +90,8 @@ beforeEach(() => {
   useMissedReminders.getState().close();
   useCalendarNotificationStore.getState().clearAll();
   useOfflineStore.setState({ enabled: [ACCOUNT] });
+  // The organisation's policy is in: without one a notification keeps the event's title to itself.
+  usePolicyStore.setState({ loaded: true, source: 'server' });
   useAuthStore.setState({ isAuthenticated: true, client: null, activeAccountId: ACCOUNT });
   useCalendarStore.setState({ events: [], calendars: [] });
   useSettingsStore.setState({

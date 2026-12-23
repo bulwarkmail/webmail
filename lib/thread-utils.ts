@@ -1,4 +1,5 @@
 import type { Email, ThreadGroup } from "./jmap/types";
+import { shownSenderName } from "./sender-name";
 import { compareEmails, hasTextLevels, type HeldKeywords, type SortLevel } from "./message-list-order";
 
 /**
@@ -198,6 +199,11 @@ export function sortThreadGroups(
   );
 }
 
+/** Someone in a conversation as its row names them: the name as shown, else the address before its @. */
+export function participantName(person: { name?: string | null; email: string }): string {
+  return shownSenderName(person.name, person.email) || person.email.split('@')[0];
+}
+
 /**
  * Extracts unique participant names from a list of emails.
  * Includes both senders and recipients, limited to avoid UI overflow.
@@ -210,7 +216,7 @@ export function getThreadParticipants(emails: Email[], maxNames: number = 4): st
     // Add sender
     if (email.from && email.from.length > 0) {
       const sender = email.from[0];
-      const senderName = sender.name || sender.email.split('@')[0];
+      const senderName = participantName(sender);
       const key = sender.email.toLowerCase();
 
       if (!seen.has(key)) {

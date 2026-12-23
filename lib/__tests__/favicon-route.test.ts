@@ -30,6 +30,13 @@ describe('favicon route', () => {
     expect(res.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox");
   });
 
+  it('asks for the icon of the domain below the public suffix, not of the suffix', async () => {
+    for (const [host, domain] of [['news.brand.com.bd', 'brand.com.bd'], ['brand.oslo.no', 'brand.oslo.no']]) {
+      await favicon(host, new Response(new Uint8Array(64), { headers: { 'content-type': 'image/png' } }));
+      expect(vi.mocked(fetch).mock.calls[0][0]).toBe(`https://icons.duckduckgo.com/ip3/${domain}.ico`);
+    }
+  });
+
   it.each(['image/svg+xml', 'text/html; charset=utf-8'])('does not pass %s through', async (type) => {
     const res = await favicon('example.com', new Response('<svg><script>alert(1)</script></svg>'.padEnd(64), { headers: { 'content-type': type } }));
     expect(res.headers.get('content-type')).toBe('image/png');

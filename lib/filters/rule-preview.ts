@@ -1,6 +1,7 @@
 import type { FilterCondition, FilterRule } from '@/lib/jmap/sieve-types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { EmailAddress, Mailbox } from '@/lib/jmap/types';
+import { shownSenderName } from '@/lib/sender-name';
 import { isPeriodBoundary } from '@/lib/sieve/period';
 import { isSpamBypassedStatus } from './quick-rules';
 import { retroProperties, ruleMatches, toRetroMessage } from './retroactive';
@@ -249,7 +250,7 @@ export async function findRuleMatches(
 
 function senderLabel(from: unknown): string {
   const first = (Array.isArray(from) ? from[0] : null) as EmailAddress | null;
-  return first?.name?.trim() || first?.email || '';
+  return shownSenderName(first?.name, first?.email) || first?.email || '';
 }
 
 export async function previewRule(target: RulePreviewTarget, rule: FilterRule, options: MatchOptions = {}): Promise<RulePreview | null> {

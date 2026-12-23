@@ -277,6 +277,19 @@ describe('categorizeEmails', () => {
     expect(batchUpdateKeywords).not.toHaveBeenCalledWith(expect.anything(), expect.anything(), 'login-1');
   });
 
+  it('refuses an id that two accounts in the open list share, and writes nothing', async () => {
+    useEmailStore.setState({ emails: [email('m1'), email('m1', 'shared'), email('m3', 'shared')] });
+    const batchUpdateKeywords = vi.fn().mockResolvedValue(undefined);
+    const client = loginClient({ batchUpdateKeywords });
+
+    await expect(useMessageListTabsStore.getState().categorizeEmails(client, ['m3', 'm1'], 'promotions'))
+      .rejects.toThrow(/"m1" names messages of several accounts/);
+    expect(batchUpdateKeywords).not.toHaveBeenCalled();
+    // The others in the same list still move.
+    await expect(useMessageListTabsStore.getState().categorizeEmails(client, ['m3'], 'promotions')).resolves.toBe(true);
+    expect(batchUpdateKeywords).toHaveBeenCalledWith(['m3'], PATCH, 'shared');
+  });
+
   it('writes to the group account whose inbox is open in the shared section', async () => {
     // Those messages carry no source stamps: the open folder names the
     // account. An unrouted write lands in the login's own account.

@@ -13,12 +13,20 @@ import { exportSharedData } from "./lib/shared-store/export";
 import { logger, isJsonLogFormat } from "./lib/logger";
 import { installBodyBudget } from "./lib/security/request-body-budget";
 import { errorMessage } from "./lib/error-message";
+import { unsafeNodeVersion } from "./lib/node-version";
 
 const pkg = JSON.parse(
   readFileSync(`${process.cwd()}/package.json`, "utf-8")
 );
 const current: string = pkg.version ?? "0.0.0";
 logger.info(`Bulwark Webmail v${current}`, { version: current });
+const unsafeNode = unsafeNodeVersion();
+if (unsafeNode) {
+  logger.error(
+    `Node.js ${unsafeNode} has a serious security hole (CVE-2026-143945): a request from outside can crash this server or run code on it. ` +
+    "Update Node.js to 26.15.1 or later, or use Node.js 24, and restart Bulwark.",
+  );
+}
 
 // Prometheus metrics, only with METRICS_TOKEN(_FILE): count every request
 // from the first one on. https://bulwarkmail.org/docs/deployment/monitoring#metrics

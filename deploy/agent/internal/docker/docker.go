@@ -65,6 +65,9 @@ type API interface {
 	Inspect(ctx context.Context, name string) (Container, error)
 	Pull(ctx context.Context, ref string) error
 	Run(ctx context.Context, spec RunSpec) error
+	// Create makes a container of a local image that is not started, to copy
+	// the image's files out with CopyFrom.
+	Create(ctx context.Context, name, image string) error
 	Start(ctx context.Context, name string) error
 	Stop(ctx context.Context, name string, timeout time.Duration) error
 	Remove(ctx context.Context, name string) error
@@ -97,21 +100,21 @@ func (c *CLI) cmd(ctx context.Context, args ...string) *exec.Cmd {
 	return cmd
 }
 
+// limited keeps the first max bytes and drops the rest. The buffer is not
+// embedded: its ReadFrom would go around the limit.
 type limited struct {
-	bytes.Buffer
+	buf bytes.Buffer
 	max int
 }
 
 func (l *limited) Write(p []byte) (int, error) {
-	if room := l.max - l.Len(); room > 0 {
-		if len(p) > room {
-			l.Buffer.Write(p[:room])
-		} else {
-			l.Buffer.Write(p)
-		}
+	if room := l.max - l.buf.Len(); room > 0 {
+		l.buf.Write(p[:min(room, len(p))])
 	}
 	return len(p), nil
 }
+
+func (l *limited) String() string { return l.buf.String() }
 
 func (c *CLI) run(ctx context.Context, stdin io.Reader, stdout io.Writer, args ...string) (string, error) {
 	cmd := c.cmd(ctx, args...)
@@ -134,6 +137,10 @@ func (c *CLI) run(ctx context.Context, stdin io.Reader, stdout io.Writer, args .
 	return out.String(), nil
 }
 
+// pidsLimit bounds the processes and threads of a webmail container, far
+// above the few dozen it uses, so a runaway one can't take the host's.
+const pidsLimit = 2048
+
 // RunArgs builds `docker run` arguments for spec.
 func RunArgs(spec RunSpec) []string {
 	args := []string{"run", "--detach",
@@ -142,6 +149,7 @@ func RunArgs(spec RunSpec) []string {
 		"--publish", fmt.Sprintf("127.0.0.1:%d:3000", spec.HostPort),
 		"--security-opt", "no-new-privileges",
 		"--cap-drop", "ALL",
+		"--pids-limit", strconv.Itoa(pidsLimit),
 		"--log-opt", "max-size=10m", "--log-opt", "max-file=3",
 		// The same check as docker-compose.yml.
 		"--health-cmd", "wget --no-verbose --tries=1 --spider http://127.0.0.1:3000/api/health",
@@ -185,6 +193,17 @@ func (c *CLI) Run(ctx context.Context, spec RunSpec) error {
 	return nil
 }
 
+// CreateArgs builds `docker create` arguments for a container that only
+// holds an image's files.
+func CreateArgs(name, image string) []string {
+	return []string{"create", "--name", name, "--network", "none", "--pull", "never", "--label", LabelManaged + "=1", image}
+}
+
+func (c *CLI) Create(ctx context.Context, name, image string) error {
+	_, err := c.run(ctx, nil, nil, CreateArgs(name, image)...)
+	return err
+}
+
 type inspectJSON struct {
 	Name  string
 	State struct {
@@ -201,8 +220,8 @@ type inspectJSON struct {
 
 func (c *CLI) Inspect(ctx context.Context, name string) (Container, error) {
 	cmd := c.cmd(ctx, "container", "inspect", name)
-	var out, errb bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &errb
+	out, errb := &limited{max: 4 << 20}, &limited{max: 64 << 10}
+	cmd.Stdout, cmd.Stderr = out, errb
 	if err := cmd.Run(); err != nil {
 		if strings.Contains(strings.ToLower(errb.String()), "no such") {
 			return Container{Name: name}, nil
@@ -210,7 +229,7 @@ func (c *CLI) Inspect(ctx context.Context, name string) (Container, error) {
 		return Container{}, codes.Wrap(codes.DockerFailed, fmt.Errorf("docker inspect: %s", strings.TrimSpace(errb.String())))
 	}
 	var list []inspectJSON
-	if err := json.Unmarshal(out.Bytes(), &list); err != nil || len(list) != 1 {
+	if err := json.Unmarshal(out.buf.Bytes(), &list); err != nil || len(list) != 1 {
 		return Container{}, codes.Wrap(codes.DockerFailed, errors.New("docker inspect: unexpected output"))
 	}
 	j := list[0]

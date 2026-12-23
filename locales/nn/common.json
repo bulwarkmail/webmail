@@ -1252,7 +1252,8 @@
     "encryption_required": "Denne etiketten krev kryptering. Slå på S/MIME eller OpenPGP i skrivevindauget.",
     "quick_reply_needs_label": "Dette svaret treng ein klassifiseringsmerkelapp. Vel ein her, og send deretter.",
     "forward_needs_label": "Ein klassifiseringsmerkelapp er påkravd. Vidaresend meldinga frå skrivevindauget.",
-    "received_hint": "Sett av e-postprogrammet til avsendaren. Kven som helst kan setje ein merkelapp, så han bevisar ingenting."
+    "received_hint": "Sett av e-postprogrammet til avsendaren. Kven som helst kan setje ein merkelapp, så han bevisar ingenting.",
+    "received_claim": "Merkelapp frå avsendaren: {name}"
   },
   "email_composer": {
     "select_from_directory": "Vel frå katalogen",
@@ -1762,6 +1763,9 @@
     "download_blocked": "Organisasjonen din har slått av nedlastingar.",
     "export_blocked": "Organisasjonen din har slått av eksport av e-post.",
     "print_blocked": "Utskrift er slått av av organisasjonen din."
+  },
+  "policy_load": {
+    "missing": "Innstillingane til organisasjonen din kunne ikkje lastast inn. Nedlasting, eksport og utskrift er slått av til dei er lasta inn."
   },
   "third_party": {
     "push_needs_relay": "Pushvarsel krev eit push-relé som organisasjonen din driftar, og det er ikkje sett opp noko. Ny e-post vert framleis vist så lenge appen er open.",
@@ -6189,6 +6193,29 @@
     },
     "access_for": "Tilgang for {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Lese e-post, merkje han som lesen og flagge han.",
+      "readWrite": "Òg leggje til, flytte og slette e-post.",
+      "manager": "Òg opprette undermapper, gje nytt namn til, slette og dele mappa og sende på vegner av henne."
+    },
+    "calendar": {
+      "freeBusy": "Sjå når du er oppteken, men ikkje med kva.",
+      "read": "Sjå hendingar.",
+      "readWrite": "Òg leggje til, endre og slette hendingar og svare på invitasjonar.",
+      "manager": "Òg slette og dele kalenderen."
+    },
+    "addressBook": {
+      "read": "Sjå kontaktar.",
+      "readWrite": "Òg leggje til, endre og slette kontaktar.",
+      "manager": "Òg slette og dele adresseboka."
+    },
+    "file": {
+      "read": "Opne og laste ned.",
+      "readWrite": "Òg leggje til, endre, gje nytt namn og slette, òg sjølve den delte mappa eller fila.",
+      "manager": "Òg dele med andre."
+    }
+  },
   "delegates": {
     "tab": "Deling",
     "title": "Stadfortredarar",
@@ -6546,6 +6573,7 @@
     "more_actions": "Fleire handlingar for {name}",
     "paste_here": "Lim inn i denne mappa",
     "paste_count": "{count, plural, one {Lim inn 1 element} other {Lim inn # element}}",
+    "paste_other_account": "Klipt ut eller kopiert i {account}. Filer kan ikkje limast inn i ein annan konto.",
     "sort_by": "Sorter etter",
     "view_mode": "Oppsett",
     "show_hidden_files": "Vis gøymde filer",
@@ -8288,7 +8316,7 @@
     "pin_hint_policy": "Organisasjonen din krev minst {count, plural, one {# teikn} other {# teikn}}. Bokstavar fungerer òg.",
     "pin_obvious": "Den PIN-koden er altfor lett å gjette. Unngå repetisjonar, rekkjer og vanlege val.",
     "pin_mismatch": "Dei to PIN-ane er ikkje like.",
-    "pin_recovery": "Dersom du gløymer det, er det einaste valet å fjerne data på denne eininga og logge inn på nytt. E-posten på tenaren vert ståande. Meldingar som ventar på å verte sende på denne eininga, vert borte.",
+    "pin_recovery": "Dersom du gløymer det, er det einaste valet å fjerne data på denne eininga og logge inn på nytt. E-posten på tenaren vert ståande. Meldingar som ventar på å verte sende på denne eininga, vert borte. Malar og data frå programtillegg som berre finst på denne eininga, vert òg borte.",
     "save": "Lagre",
     "cancel": "Avbryt",
     "save_failed": "Det fungerte ikkje. Prøv på nytt.",
@@ -8325,7 +8353,7 @@
     "blocked_later": "For mange forsøk. Prøv igjen seinare.",
     "forgot": "Gløymt PIN-koden?",
     "forgot_title": "Fjern lokale data og logg ut?",
-    "forgot_body": "Ein gløymd PIN kan ikkje hentast. Dette fjernar e-posten som er lagra på denne eininga og loggar ut alle kontoar, slik at du kan logge inn att. E-posten din på tenaren vert ståande. Meldingar som framleis ventar på å verte sende frå denne eininga, vert borte.",
+    "forgot_body": "Ein gløymd PIN kan ikkje hentast. Dette fjernar e-posten som er lagra på denne eininga og loggar ut alle kontoar, slik at du kan logge inn att. E-posten din på tenaren vert ståande. Meldingar som framleis ventar på å verte sende frå denne eininga, vert borte. Malar og data frå programtillegg som berre finst på denne eininga, vert òg borte.",
     "forgot_provider": "Viss du logga inn via innloggingssida til organisasjonen din, vert den innlogginga ståande open der. Neste innlogging her spør den sida om ny innlogging, der det er tillate.",
     "forgot_confirm": "Fjern og logg ut",
     "unlock_in_main": "Lås opp i hovudvindauget.",
@@ -9655,7 +9683,7 @@
       "feature_external_content": "Val av eksternt innhald",
       "feature_external_content_description": "La brukarane velje om bilete og anna innhald frå nettet skal lastast inn i meldingar.",
       "feature_remote_content_proxy": "Eksterne bilete via denne tenaren",
-      "feature_remote_content_proxy_description": "Når ein brukar lastar inn eksternt innhald, hentar denne tenaren bileta og sender dei vidare, slik at avsendarar ser denne tenaren i staden for IP-adressa og nettlesaren til lesaren og tidspunktet kvar lesar opnar meldinga. Om eksternt innhald vert lasta inn, avgjer framleis brukaren. Berre bilete slepp gjennom (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, opptil 10 MB kvar); eksterne skrifttypar, videoar, lydar og SVG-bilete held seg blokkerte. Bilete i vedlagde meldingar og HTML-filer held seg òg blokkerte. Krev {secret}; ikkje i Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Når ein brukar lastar inn eksternt innhald, hentar denne tenaren bileta og sender dei vidare, slik at avsendarar ser denne tenaren i staden for IP-adressa og nettlesaren til lesaren. Dei ser framleis at meldinga vart opna, og når. Om eksternt innhald vert lasta inn, avgjer framleis brukaren. Berre bilete slepp gjennom (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, opptil 10 MB kvar); eksterne skrifttypar, videoar, lydar og SVG-bilete held seg blokkerte. Bilete i vedlagde meldingar og HTML-filer held seg òg blokkerte. Krev {secret}; ikkje i Bulwark Lite.",
       "feature_debug_mode": "Feilsøkingsmodus",
       "feature_debug_mode_description": "La brukarane slå på ekstra logging når dei rapporterer eit problem.",
       "feature_folder_icons": "Mappeikon",
@@ -10005,6 +10033,7 @@
       "state_update": "v{version} er tilgjengeleg",
       "attention_session_secret": "SESSION_SECRET er ikkje sett eller brukar ein standardverdi. Øktene er ikkje trygge.",
       "attention_admin_password": "ADMIN_PASSWORD er framleis sett i miljøvariablane. Fjern han no som hashen er trygt lagra.",
+      "attention_node": "Denne tenaren køyrer Node.js {version}, som har eit alvorleg tryggleikshol: Ein førespurnad utanfrå kan få han til å krasje eller køyre kode på han. Oppdater Node.js til 26.15.1 eller nyare, eller bruk Node.js 24, og start Bulwark på nytt.",
       "licence_attention": "Lisens: {parts}. Ingenting blir slått av.",
       "licence_expired": "utgått",
       "licence_ends_in": "{count, plural, one {går ut om # dag} other {går ut om # dagar}}",
@@ -10724,6 +10753,7 @@
       "action_admin_login_failed": "Innlogginga mislukkast",
       "action_admin_login_blocked": "Innlogging blokkert",
       "action_admin_change_password": "Passord endra",
+      "action_admin_change_password_failed": "Endring av passord mislukkast",
       "action_admin_oauth_setup": "OAuth sett opp med Stalwart",
       "action_case_list": "Sakskatalog vist",
       "action_case_view": "Sak vist",
@@ -10747,6 +10777,7 @@
       "action_branding_delete": "Merkevarefil fjerna",
       "action_plugin_install": "Programtillegg installert",
       "action_plugin_update": "Programtillegg oppdatert",
+      "action_plugin_config": "Innstillingar for programtillegg endra",
       "action_plugin_rollback": "Programtillegg tilbakestilt til førre versjon",
       "action_plugin_sign_as_installed": "Programtillegg signerte som installerte",
       "action_plugin_delete": "Programtillegg fjerna",
@@ -10966,6 +10997,7 @@
         "died_after_switch": "Den nye versjonen stoppa kort etter at han vart teken i bruk, så den førre køyrer att. Sjå i loggen; denne versjonen vert ikkje prøvd att av seg sjølv.",
         "start_failed": "Docker kunne ikkje starte den nye versjonen, så den førre køyrer vidare. Sjå i loggen og sjekk Docker-tenesta på verten.",
         "attestation_unavailable": "Signaturen til det nye biletet kunne ikkje hentast, så det vart ikkje installert. Sjekk at verten når ghcr.io og github.com; neste køyring prøver igjen.",
+        "older_build": "Betaversjonen som vert tilboden, er eldre enn den som køyrer, så han vart ikkje installert. Køyr bulwark update --version med --force på verten for å installere han likevel.",
         "restore_failed": "Ein tryggingskopi kunne ikkje skrivast tilbake. Sjå i loggen og sjekk ledig plass på verten før du prøver igjen.",
         "proxy_failed": "Caddy bytte ikkje til den nye versjonen, så den førre køyrer vidare. Sjekk systemctl status caddy på verten.",
         "skipped": "Denne versjonen har feila før og vert ikkje prøvd att av seg sjølv. Køyr bulwark update --version med --force på verten for å prøve igjen.",

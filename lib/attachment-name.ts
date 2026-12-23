@@ -1,4 +1,4 @@
-import { stripBidiControls } from "@/lib/bidi";
+import { BLANK_RUN, displayText, stripBidiControls } from "@/lib/bidi";
 
 const MIME_TYPE_LABELS: Record<string, string> = {
   'application/pdf': 'Document.pdf',
@@ -40,11 +40,30 @@ export function unnamedAttachmentName(mimeType?: string | null): string {
   return 'Attachment';
 }
 
+/**
+ * A file name as shown: without directional controls, which would show
+ * `report‮fdp.exe` as `reportexe.pdf`, without characters nobody can see,
+ * and with a run of blanks as one space, which would push the extension out
+ * of sight. The download name is cleaned separately.
+ */
+export function shownFileName(name: string): string {
+  return displayText(stripBidiControls(name)).replace(BLANK_RUN, ' ');
+}
+
 export function getAttachmentDisplayName(name: string | null | undefined, mimeType?: string | null): string {
-  // Without directional overrides, which would show `report‮fdp.exe`
-  // as `reportexe.pdf` (the download name is cleaned separately).
-  if (name) return stripBidiControls(name);
+  if (name) return shownFileName(name);
   return unnamedAttachmentName(mimeType);
+}
+
+/**
+ * Splits a file name so the extension can stay visible while the rest is
+ * cut short: "prototype-v3.png" → ["prototype-v3", ".png"]. Names without a
+ * short extension come back whole.
+ */
+export function splitFileName(name: string): [stem: string, ext: string] {
+  const dot = name.lastIndexOf(".");
+  if (dot <= 0 || name.length - dot > 8) return [name, ""];
+  return [name.slice(0, dot), name.slice(dot)];
 }
 
 /**

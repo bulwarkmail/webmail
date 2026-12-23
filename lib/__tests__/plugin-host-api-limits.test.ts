@@ -54,6 +54,9 @@ describe('ui.downloadFile', () => {
     ['page.html', 'text/plain'],
     ['report.txt', 'text/html'],
     ['logo.svg', 'image/svg+xml'],
+    // Cut to 120 characters, the name would end on ".exe." and Windows saves it as ".exe".
+    [`${'a'.repeat(115)}.exe.pdf`, 'application/pdf'],
+    [`${'a'.repeat(114)}.exe .pdf`, 'application/pdf'],
   ])('refuses %s (%s)', async (filename, contentType) => {
     await expect(dispatchApiCall(p, 'ui.downloadFile', [{ content: 'x', filename, contentType }]))
       .rejects.toThrow(/can't be downloaded/);
@@ -80,6 +83,8 @@ describe('ui.downloadFile', () => {
     expect(safeDownloadName('../../etc/passwd')).toBe('_.._etc_passwd');
     expect(safeDownloadName('invoice‮fdp.exe')).toBe('invoicefdp.exe');
     expect(safeDownloadName('')).toBe('download');
+    expect(safeDownloadName(' report.pdf. ')).toBe('report.pdf');
+    expect(safeDownloadName('....')).toBe('download');
   });
 });
 

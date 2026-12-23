@@ -27,6 +27,14 @@ export interface BookingPage {
   requests: AppointmentRequest[];
 }
 
+/**
+ * Requests one page takes while they wait for the organizer. Each blocks its
+ * time, on the organizer's other pages too, and anyone with the link can make
+ * one, so a page never has all of its (up to 50) times taken by requests
+ * nobody has looked at.
+ */
+const MAX_OPEN_REQUESTS = 20;
+
 type Input = Record<string, unknown>;
 const minute = 60000;
 const bounded = (n: unknown, min: number, max: number): n is number =>
@@ -113,9 +121,11 @@ export async function operateBooking(owner: string, input: Input, guestKey: stri
         if (row) row.start = start;
         else {
           if (typeof input.email !== 'string' || !isValidEmail(input.email)) throw new SchedulingError(400);
-          const email = input.email.toLowerCase();
-          if (pages.some(p => p.requests.some(r => r.status === 'pending' && r.start > now && r.email.toLowerCase() === email))) {
-            throw new SchedulingError(409);
+          // Addresses aren't verified, so one that has a request open already
+          // is taken like any other: refusing it would tell whoever has the
+          // link who asked for an appointment, and let them keep someone out.
+          if (page.requests.filter(r => r.status === 'pending' && r.start > now).length >= MAX_OPEN_REQUESTS) {
+            throw new SchedulingError(429);
           }
           page.requests.push({ id: receipt, email: input.email, start, status: 'pending' });
         }

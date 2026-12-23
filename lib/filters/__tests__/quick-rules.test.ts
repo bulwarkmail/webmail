@@ -169,6 +169,27 @@ describe('collectSenders', () => {
   });
 });
 
+describe('senders a rule can name', () => {
+  const addresses = (...list: string[]) => collectSenders(list.map((address) => from(address)), own).map((sender) => sender.email);
+
+  it('are addresses, plain, tagged, quoted or international', () => {
+    const real = ['anna+news@acme.com', "o'neil@acme.com", 'jörg@bücher.example', '"anna b"@acme.com', 'root@localhost', 'a@[192.0.2.1]', 'bounce=x=y.org@list.example'];
+    expect(addresses(...real)).toEqual(real);
+  });
+
+  it('are nothing else a From line holds', () => {
+    expect(addresses(
+      'x@evil.example\\\\', 'x@evil.example\\', ']{keep;}#@evil.example', 'a"b@acme.com', '"a\\"b"@acme.com', 'a b@acme.com',
+      'a@acme.com;keep', 'a@b@acme.com', '@acme.com', 'a@', 'a@acme.com\nb',
+    )).toEqual([]);
+  });
+
+  it('leave out a list id with a backslash', () => {
+    expect(extractListId('News <news.example.org>')).toBe('news.example.org');
+    expect(extractListId('News <news.example.org\\>')).toBeNull();
+  });
+});
+
 describe('sharedDomain', () => {
   it('finds the one domain all senders share', () => {
     expect(sharedDomain(collectSenders([from('anna@acme.com'), from('Bob@ACME.com')], own))).toBe('acme.com');

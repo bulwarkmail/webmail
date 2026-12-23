@@ -13,6 +13,7 @@ import {
 } from '@/lib/structured-mail';
 import { getStructuredMailTrust, structuredHtmlPart } from '@/lib/structured-mail/trust';
 import { useStructuredMailEnabled } from '@/lib/structured-mail-gate';
+import { parseHtmlSafely } from '@/lib/email-text';
 import { useAuthStore } from '@/stores/auth-store';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { type EmailBlobContext } from '@/stores/email/types';
@@ -59,7 +60,7 @@ export function useStructuredMail(email: Email | null | undefined, blobSource?: 
 
   const { cards: markup, hadBookingMarkup } = useMemo(() => {
     if (!trusted || !email || !html) return { cards: [] as StructuredCard[], hadBookingMarkup: false };
-    return readStructuredMailDetailed(html, { mailDate: mailDateOf(email) });
+    return readStructuredMailDetailed(html, { mailDate: mailDateOf(email), parseHtml: parseHtmlSafely });
     // email.id and the HTML identify the input; the rest of the object may change identity freely.
   }, [trusted, email?.id, html]); // eslint-disable-line react-hooks/exhaustive-deps
   const askSources = !hadBookingMarkup && !htmlPending;

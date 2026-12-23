@@ -1252,7 +1252,8 @@
     "encryption_required": "Šai etiķetei nepieciešama šifrēšana. Rakstot vēstuli, ieslēdziet S/MIME vai OpenPGP šifrēšanu.",
     "quick_reply_needs_label": "Šai atbildei vajadzīga klasifikācija. Izvēlieties to šeit un tad sūtiet.",
     "forward_needs_label": "Klasifikācija ir obligāta. Pārsūtiet vēstuli no redaktora.",
-    "received_hint": "To iestatīja sūtītāja pasta programma. Klasifikāciju var iestatīt ikviens, tāpēc tā neko nepierāda."
+    "received_hint": "To iestatīja sūtītāja pasta programma. Klasifikāciju var iestatīt ikviens, tāpēc tā neko nepierāda.",
+    "received_claim": "Sūtītāja klasifikācija: {name}"
   },
   "email_composer": {
     "select_from_directory": "Izvēlēties no kataloga",
@@ -1763,6 +1764,9 @@
     "download_blocked": "Jūsu organizācija izslēdza lejupielādes.",
     "export_blocked": "Jūsu organizācija izslēdza pasta eksportēšanu.",
     "print_blocked": "Jūsu organizācija ir izslēgusi drukāšanu."
+  },
+  "policy_load": {
+    "missing": "Jūsu organizācijas iestatījumus neizdevās ielādēt. Kamēr tie nav ielādēti, lejupielāde, eksportēšana un drukāšana ir izslēgta."
   },
   "third_party": {
     "push_needs_relay": "Push paziņojumiem vajadzīgs jūsu organizācijas uzturēts push relejs, un neviens nav iestatīts. Jauns pasts joprojām tiek rādīts, kamēr lietotne ir atvērta.",
@@ -6212,6 +6216,7 @@
     "more_actions": "Citas darbības: {name}",
     "paste_here": "Ielīmēt šajā mapē",
     "paste_count": "{count, plural, zero {Ielīmēt # elementus} one {Ielīmēt # elementu} other {Ielīmēt # elementus}}",
+    "paste_other_account": "Izgriezts vai kopēts kontā {account}. Failus nevar ielīmēt citā kontā.",
     "sort_by": "Kārtot pēc",
     "view_mode": "Izkārtojums",
     "show_hidden_files": "Rādīt slēptos failus",
@@ -6848,6 +6853,29 @@
       "custom": "Pielāgots"
     },
     "access_for": "Piekļuve: {name}"
+  },
+  "share_notes": {
+    "mailbox": {
+      "read": "Lasīt vēstules, atzīmēt tās kā izlasītas un ar karodziņu.",
+      "readWrite": "Arī pievienot, pārvietot un dzēst vēstules.",
+      "manager": "Arī izveidot apakšmapes, pārdēvēt, dzēst un kopīgot mapi un sūtīt tās vārdā."
+    },
+    "calendar": {
+      "freeBusy": "Redzēt, kad esat aizņemts, bet ne ar ko.",
+      "read": "Redzēt notikumus.",
+      "readWrite": "Arī pievienot, mainīt un dzēst notikumus un atbildēt uz ielūgumiem.",
+      "manager": "Arī dzēst un kopīgot kalendāru."
+    },
+    "addressBook": {
+      "read": "Redzēt kontaktus.",
+      "readWrite": "Arī pievienot, mainīt un dzēst kontaktus.",
+      "manager": "Arī dzēst un kopīgot adrešu grāmatu."
+    },
+    "file": {
+      "read": "Atvērt un lejupielādēt.",
+      "readWrite": "Arī pievienot, mainīt, pārdēvēt un dzēst, tostarp pašu kopīgoto mapi vai failu.",
+      "manager": "Arī kopīgot ar citiem."
+    }
   },
   "delegates": {
     "tab": "Kopīgošana",
@@ -8289,7 +8317,7 @@
     "pin_hint_policy": "Jūsu organizācija pieprasa vismaz {count, plural, zero {# rakstzīmes} one {# rakstzīmi} other {# rakstzīmes}}. Der arī burti.",
     "pin_obvious": "Šo PIN ir pārāk viegli uzminēt. Izvairieties no atkārtojumiem, secībām un biežām izvēlēm.",
     "pin_mismatch": "Abi PIN kodi nesakrīt.",
-    "pin_recovery": "Ja to aizmirsīsit, vienīgā iespēja ir noņemt datus šajā ierīcē un pieteikties vēlreiz. Jūsu e-pasts serverī paliek. Ziņojumi, kas šajā ierīcē vēl gaida sūtīšanu, tiek zaudēti.",
+    "pin_recovery": "Ja to aizmirsīsit, vienīgā iespēja ir noņemt datus šajā ierīcē un pieteikties vēlreiz. Jūsu e-pasts serverī paliek. Ziņojumi, kas šajā ierīcē vēl gaida sūtīšanu, tiek zaudēti. Tiek zaudētas arī veidnes un spraudņu dati, kas ir tikai šajā ierīcē.",
     "save": "Saglabāt",
     "cancel": "Atcelt",
     "save_failed": "Tas neizdevās. Mēģiniet vēlreiz.",
@@ -8326,7 +8354,7 @@
     "blocked_later": "Pārāk daudz mēģinājumu. Mēģiniet vēlāk.",
     "forgot": "Aizmirsāt PIN kodu?",
     "forgot_title": "Vai noņemt vietējos datus un izrakstīties?",
-    "forgot_body": "Aizmirstu PIN kodu nevar atgūt. Tas noņem šajā ierīcē glabāto e-pastu un izraksta visus kontus, lai varētu pieteikties vēlreiz. Jūsu e-pasts serverī paliek. Ziņojumi, kas šajā ierīcē vēl gaida sūtīšanu, tiek zaudēti.",
+    "forgot_body": "Aizmirstu PIN kodu nevar atgūt. Tas noņem šajā ierīcē glabāto e-pastu un izraksta visus kontus, lai varētu pieteikties vēlreiz. Jūsu e-pasts serverī paliek. Ziņojumi, kas šajā ierīcē vēl gaida sūtīšanu, tiek zaudēti. Tiek zaudētas arī veidnes un spraudņu dati, kas ir tikai šajā ierīcē.",
     "forgot_provider": "Ja pieteicāties, izmantojot savas organizācijas pieteikšanās lapu, šī pieteikšanās tur paliek atvērta. Nākamā pieteikšanās šeit prasīs šai lapai jaunu pieteikšanos, ja tas ir atļauts.",
     "forgot_confirm": "Noņemt un izrakstīties",
     "unlock_in_main": "Atbloķējiet galvenajā logā.",
@@ -9656,7 +9684,7 @@
       "feature_external_content": "Ārējā satura izvēle",
       "feature_external_content_description": "Lietotāji var izvēlēties, vai vēstulēs tiek ielādēti attēli un cits saturs no tīmekļa.",
       "feature_remote_content_proxy": "Ārējie attēli caur šo serveri",
-      "feature_remote_content_proxy_description": "Kad lietotājs ielādē ārējo saturu, šis serveris iegūst attēlus un nodod tos tālāk, tāpēc sūtītāji redz šo serveri, nevis lasītāja IP adresi, pārlūku un brīdi, kad katrs lasītājs atver vēstuli. Vai ārējais saturs tiek ielādēts, joprojām izlemj lietotājs. Cauri tiek laisti tikai attēli (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, katrs līdz 10 MB); ārējie fonti, video, skaņas un SVG attēli paliek izslēgti. Arī attēli pievienotajās vēstulēs un HTML failos paliek izslēgti. Nepieciešams {secret}; nav pieejams Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Kad lietotājs ielādē ārējo saturu, šis serveris iegūst attēlus un nodod tos tālāk, tāpēc sūtītāji redz šo serveri, nevis lasītāja IP adresi un pārlūku. To, ka vēstule ir atvērta un kad, viņi joprojām redz. Vai ārējais saturs tiek ielādēts, joprojām izlemj lietotājs. Cauri tiek laisti tikai attēli (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, katrs līdz 10 MB); ārējie fonti, video, skaņas un SVG attēli paliek izslēgti. Arī attēli pievienotajās vēstulēs un HTML failos paliek izslēgti. Nepieciešams {secret}; nav pieejams Bulwark Lite.",
       "feature_debug_mode": "Atkļūdošanas režīms",
       "feature_debug_mode_description": "Lietotāji var ieslēgt papildu žurnālēšanu, kad ziņo par problēmu.",
       "feature_folder_icons": "Mapju ikonas",
@@ -10006,6 +10034,7 @@
       "state_update": "Pieejama v{version}",
       "attention_session_secret": "SESSION_SECRET nav iestatīts vai izmanto noklusējuma vērtību. Sesijas nav drošas.",
       "attention_admin_password": "ADMIN_PASSWORD joprojām ir iestatīts vides mainīgajos. Noņemiet to, jo jaucējvērtība tagad ir droši saglabāta.",
+      "attention_node": "Šis serveris darbojas ar Node.js {version}, kurā ir nopietna drošības nepilnība: pieprasījums no ārpuses var to avarēt vai palaist tajā kodu. Atjauniniet Node.js uz 26.15.1 vai jaunāku versiju vai izmantojiet Node.js 24 un restartējiet Bulwark.",
       "licence_attention": "Licence: {parts}. Nekas netiek izslēgts.",
       "licence_expired": "beigusies",
       "licence_ends_in": "{count, plural, zero {beidzas pēc # dienām} one {beidzas pēc # dienas} other {beidzas pēc # dienām}}",
@@ -10725,6 +10754,7 @@
       "action_admin_login_failed": "Pieteikšanās neizdevās",
       "action_admin_login_blocked": "Pieteikšanās bloķēta",
       "action_admin_change_password": "Parole mainīta",
+      "action_admin_change_password_failed": "Paroles maiņa neizdevās",
       "action_admin_oauth_setup": "OAuth iestatīts ar Stalwart",
       "action_case_list": "Skatīts lietu saraksts",
       "action_case_view": "Skatīts lietas ieraksts",
@@ -10748,6 +10778,7 @@
       "action_branding_delete": "Zīmola fails noņemts",
       "action_plugin_install": "Spraudnis instalēts",
       "action_plugin_update": "Spraudnis atjaunināts",
+      "action_plugin_config": "Spraudņa iestatījumi mainīti",
       "action_plugin_rollback": "Spraudnis atjaunots uz iepriekšējo versiju",
       "action_plugin_sign_as_installed": "Spraudņi parakstīti instalētajā veidā",
       "action_plugin_delete": "Spraudnis noņemts",
@@ -10967,6 +10998,7 @@
         "died_after_switch": "Jaunā versija apstājās drīz pēc palaišanas, tāpēc atkal darbojas iepriekšējā. Pārbaudiet žurnālu; šī versija netiks automātiski mēģināta vēlreiz.",
         "start_failed": "Docker nevarēja palaist jauno versiju, tāpēc turpina darboties iepriekšējā. Pārbaudiet žurnālu un Docker pakalpojumu resursdatorā.",
         "attestation_unavailable": "Jaunā attēla parakstu neizdevās iegūt, tāpēc tas netika instalēts. Pārbaudiet, vai resursdators sasniedz ghcr.io un github.com; nākamā palaišana mēģinās vēlreiz.",
+        "older_build": "Piedāvātais beta būvējums ir vecāks par to, kas darbojas, tāpēc tas netika instalēts. Lai to tomēr instalētu, palaidiet resursdatorā bulwark update --version ar --force.",
         "restore_failed": "Rezerves kopiju neizdevās ierakstīt atpakaļ. Pirms mēģināt vēlreiz, pārbaudiet žurnālu un brīvo vietu resursdatorā.",
         "proxy_failed": "Caddy nepārslēdzās uz jauno versiju, tāpēc turpina darboties iepriekšējā. Pārbaudiet resursdatorā systemctl status caddy.",
         "skipped": "Šī versija jau iepriekš neizdevās un netiks automātiski mēģināta vēlreiz. Lai mēģinātu vēlreiz, palaidiet resursdatorā bulwark update --version ar --force.",

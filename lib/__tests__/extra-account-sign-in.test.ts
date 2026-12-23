@@ -127,6 +127,67 @@ describe('login pre-check for a server that is only an extra account (#1687)', (
   });
 });
 
+describe('checking the main sign-in with the password its cookie holds', () => {
+  const basic = (password: string) => `Basic ${Buffer.from(`bob@family.test:${password}`).toString('base64')}`;
+  const main = (slot: number, password: string) => contexts.set(slot, { serverUrl: MAIN, username: 'bob@family.test', authHeader: basic(password) });
+  const signIn = () => verify({ serverUrl: PROXY, username: 'bob@gmx.test', password: 'pw' });
+  const askedMain = () => fetched().filter((c) => c.url.startsWith(MAIN));
+  let works: Set<string>;
+
+  beforeEach(async () => {
+    (await import('@/lib/stalwart/stored-credential-budget')).resetStoredCredentialBudgetForTests();
+    works = new Set();
+    fetchSpy.mockImplementation(async (url, init) => {
+      if (!String(url).startsWith(MAIN)) return session('bob@gmx.test');
+      return works.has((init?.headers as Record<string, string>).Authorization) ? session('bob@family.test') : new Response('', { status: 401 });
+    });
+  });
+
+  it('sends each password the main server refused once, however often a sign-in is tried', async () => {
+    main(0, 'old-1');
+    main(1, 'old-2');
+    for (let i = 0; i < 20; i++) expect((await signIn()).status).toBe(403);
+    expect(askedMain()).toHaveLength(2);
+  });
+
+  it('still finds the sign-in that works behind a slot whose password is stale', async () => {
+    main(0, 'old');
+    main(1, 'good');
+    works.add(basic('good'));
+    for (let i = 0; i < 3; i++) expect((await signIn()).status).toBe(200);
+  });
+
+  it('counts a password that was refused before once a sign-in with it worked', async () => {
+    main(0, 'pw');
+    expect((await signIn()).status).toBe(403);
+    works.add(basic('pw'));
+    const { recordStoredCredentialStatus } = await import('@/lib/stalwart/stored-credential-budget');
+    await recordStoredCredentialStatus(basic('pw'), 200);
+    expect((await signIn()).status).toBe(200);
+  });
+
+  it('does not count a main server that is out of reach, and asks it again', async () => {
+    main(0, 'good');
+    fetchSpy.mockImplementation(async (url) => {
+      if (String(url).startsWith(MAIN)) throw new TypeError('fetch failed');
+      return session('bob@gmx.test');
+    });
+    expect((await signIn()).body).toEqual({ error: 'primary_sign_in_required' });
+    fetchSpy.mockImplementation(async (url) => session(String(url).startsWith(MAIN) ? 'bob@family.test' : 'bob@gmx.test'));
+    expect((await signIn()).status).toBe(200);
+  });
+
+  it('names the client to the main server', async () => {
+    main(0, 'good');
+    works.add(basic('good'));
+    const { POST } = await import('@/app/api/auth/verify/route');
+    const request = mockRequest({ serverUrl: PROXY, username: 'bob@gmx.test', password: 'pw' }) as { headers: { get: (name: string) => string | null } };
+    request.headers.get = (name) => (name === 'x-forwarded-for' ? '198.51.100.7' : null);
+    await POST(request as unknown as Parameters<typeof POST>[0]);
+    expect(askedMain().map((c) => c.headers['X-Forwarded-For'])).toEqual(['198.51.100.7']);
+  });
+});
+
 describe('server list', () => {
   it('tells the browser which entries are only an extra account', async () => {
     const { parseJmapServers, redactJmapServers } = await import('@/lib/admin/jmap-servers');

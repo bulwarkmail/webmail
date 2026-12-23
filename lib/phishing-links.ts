@@ -6,6 +6,8 @@
  * sanitised body, before it goes into the reader's frame.
  */
 
+import { parseHtmlSafely } from '@/lib/email-text';
+import { namesTag } from '@/lib/html-nesting';
 import type { Email } from '@/lib/jmap/types';
 import { PHISHING_KEYWORD } from '@/lib/phishing-report';
 
@@ -26,7 +28,7 @@ export interface LinksOffText {
 export function turnOffLinks(html: string, text: LinksOffText): string {
   if (!html || typeof DOMParser === 'undefined') return html;
   if (!/<(a|area)\b/i.test(html)) return html;
-  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const doc = parseHtmlSafely(html);
   const links = doc.querySelectorAll('a, area');
   if (links.length === 0) return html;
   links.forEach((link) => {
@@ -46,5 +48,5 @@ export function turnOffLinks(html: string, text: LinksOffText): string {
     }
   });
   // A full document keeps its <head> (styles); a fragment stays a fragment.
-  return /<html[\s>]/i.test(html) ? doc.documentElement.outerHTML : doc.body.innerHTML;
+  return namesTag(html, 'html') ? doc.documentElement.outerHTML : doc.body.innerHTML;
 }

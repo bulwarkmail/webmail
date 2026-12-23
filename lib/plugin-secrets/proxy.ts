@@ -9,12 +9,15 @@ import { getPlugin } from '@/lib/admin/plugin-registry';
 import { getPluginConfig } from '@/lib/admin/plugin-config';
 import { logger } from '@/lib/logger';
 import { DisallowedUrlError, fetchPublicUrl } from '@/lib/security/url-guard';
+import { createHeldBodyBudget, HELD_BODIES_RETRY_AFTER_S, type HeldBody } from '@/lib/security/held-bodies';
 import { observeUpstream } from '@/lib/metrics/upstream';
 import { authHeaderFor, credentialOrigin, privateProxyOrigins, type CredentialInject, type CredentialSpec } from './credentials';
 import { getUserCredential, setUserCredentialSecret, userKey, type VaultUser } from './vault';
 import { declaredUserCredential } from './known-plugins';
 import { declarationOf, settingForServer } from './sealed';
+import { maskFor, type SecretMask } from './mask';
 import { isStoredDataUnavailable } from '@/lib/stored-data-errors';
+import { PASSED_THROUGH_HEADERS } from '@/lib/api/passed-through';
 import { credentialAllowedInMode } from '@/lib/outgoing-hosts';
 
 /** Largest request body the proxy forwards (one upload chunk). */
@@ -27,6 +30,11 @@ export const MAX_CAPTURE_BYTES = 1024 * 1024;
 export const PROXY_RATE_LIMIT = 300;
 /** Requests one user may have running at once. */
 export const PROXY_MAX_CONCURRENT = 8;
+/**
+ * Uploads held until their service has them: one of the largest per user, two
+ * in all. The official plugins send pieces of 10 MB, one after the other.
+ */
+const uploadBudget = createHeldBodyBudget(() => ({ bytesPerOwner: MAX_PROXY_REQUEST_BYTES, bytesInAll: 2 * MAX_PROXY_REQUEST_BYTES }));
 const PROXY_TIMEOUT_MS = 10 * 60 * 1000;
 const MAX_REDIRECTS = 3;
 
@@ -299,10 +307,11 @@ async function send(
   });
 }
 
-function responseHeaders(upstream: Response): Headers {
+function responseHeaders(upstream: Response, mask: SecretMask | null): Headers {
   const out = new Headers();
   upstream.headers.forEach((value, rawName) => {
     const name = rawName.toLowerCase();
+    if (mask?.isIn(value)) return;
     if (PASS_RESPONSE_HEADERS.has(name) || PASS_RESPONSE_PREFIXES.some((p) => name.startsWith(p))) out.set(name, value);
   });
   // fetch has already decoded a compressed body, so its length is unknown.
@@ -310,8 +319,19 @@ function responseHeaders(upstream: Response): Headers {
     const length = upstream.headers.get('content-length');
     if (length) out.set('content-length', length);
   }
+  // The type stays what the service said, since plugins read it; this keeps an answer that is a page from acting as one.
+  for (const [name, value] of Object.entries(PASSED_THROUGH_HEADERS)) out.set(name, value);
   out.set('cache-control', 'no-store');
   return out;
+}
+
+function jsonObject(text: string): Record<string, unknown> | null {
+  try {
+    const json: unknown = JSON.parse(text);
+    return json && typeof json === 'object' && !Array.isArray(json) ? json as Record<string, unknown> : null;
+  } catch {
+    return null;
+  }
 }
 
 function redact(body: Record<string, unknown>, capture: CaptureSpec): Record<string, unknown> {
@@ -369,6 +389,8 @@ export async function proxyRequest(input: ProxyInput): Promise<Response> {
 
   const timeout = AbortSignal.timeout(PROXY_TIMEOUT_MS);
   const signal = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout;
+  const mask = maskFor(credential.secret, credential.username);
+  const held = uploadBudget.take(who);
 
   try {
     const headers = forwardHeaders(input.headers, credential);
@@ -377,7 +399,7 @@ export async function proxyRequest(input: ProxyInput): Promise<Response> {
     // "No file was submitted". proxy.ts doesn't run for /api/plugin-proxy,
     // so this is the only copy, and the only limit.
     let body = input.body && method !== 'GET' && method !== 'HEAD'
-      ? await readBody(input.body, MAX_PROXY_REQUEST_BYTES)
+      ? await readBody(input.body, MAX_PROXY_REQUEST_BYTES, held)
       : null;
     sent = body?.byteLength ?? 0;
     let currentUrl = target.toString();
@@ -403,40 +425,44 @@ export async function proxyRequest(input: ProxyInput): Promise<Response> {
       currentUrl = next.toString();
       upstream = null;
     }
+    body = null;
+    held?.release();
     if (!upstream) throw new ProxyError('Too many redirects', 502, 'too_many_redirects');
 
     if (input.capture) {
-      const text = await readCapped(upstream, MAX_CAPTURE_BYTES);
-      let json: unknown;
-      try { json = JSON.parse(text); } catch { json = null; }
+      const answer = await readCapped(upstream, MAX_CAPTURE_BYTES);
+      // The secret is stored as the service sent it. The plugin can read the
+      // rest of the answer and the stored username, so those are masked.
+      const record = upstream.ok ? jsonObject(answer) : null;
+      const shown = record && (mask ? jsonObject(mask.text(answer)) : record);
       const out = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
-      if (upstream.ok && json && typeof json === 'object' && !Array.isArray(json)) {
-        const record = json as Record<string, unknown>;
+      if (record && shown) {
         const secret = record[input.capture.secret];
-        const username = input.capture.username ? record[input.capture.username] : undefined;
+        const username = input.capture.username ? shown[input.capture.username] : undefined;
         if (typeof secret === 'string' && secret
           && await setUserCredentialSecret(input.user, input.pluginId, input.credentialId, secret, typeof username === 'string' ? username : undefined)) {
-          audit(upstream.status, text.length, 'captured');
-          return new Response(JSON.stringify({ ...redact(record, input.capture), captured: true }), { status: upstream.status, headers: out });
+          audit(upstream.status, answer.length, 'captured');
+          return new Response(JSON.stringify({ ...redact(shown, input.capture), captured: true }), { status: upstream.status, headers: out });
         }
-        audit(upstream.status, text.length);
-        return new Response(JSON.stringify({ ...redact(record, input.capture), captured: false }), { status: upstream.status, headers: out });
+        audit(upstream.status, answer.length);
+        return new Response(JSON.stringify({ ...redact(shown, input.capture), captured: false }), { status: upstream.status, headers: out });
       }
-      audit(upstream.status, text.length);
+      audit(upstream.status, answer.length);
       // Never hand back a body that might hold the secret in another shape.
       return new Response(JSON.stringify({ captured: false }), { status: upstream.status, headers: out });
     }
 
     const status = upstream.status;
-    const outHeaders = responseHeaders(upstream);
+    const outHeaders = responseHeaders(upstream, mask);
     // Where a redirect on the same server ended up (CalDAV discovery needs it).
-    if (currentUrl !== target.toString()) outHeaders.set('x-bulwark-url', currentUrl);
+    if (currentUrl !== target.toString()) outHeaders.set('x-bulwark-url', mask ? mask.text(currentUrl) : currentUrl);
     if (!upstream.body) {
       audit(status, 0);
       release();
       return new Response(null, { status, headers: outHeaders });
     }
-    const stream = upstream.body.pipeThrough(countingStream(MAX_PROXY_RESPONSE_BYTES, (received, over) => {
+    const answerBody = mask ? upstream.body.pipeThrough(mask.stream()) : upstream.body;
+    const stream = answerBody.pipeThrough(countingStream(MAX_PROXY_RESPONSE_BYTES, (received, over) => {
       audit(status, received, over ? 'response too large' : undefined);
       release();
     }));
@@ -445,6 +471,7 @@ export async function proxyRequest(input: ProxyInput): Promise<Response> {
     return new Response(stream, { status, headers: outHeaders });
   } catch (error) {
     release();
+    held?.release();
     if (error instanceof ProxyError) {
       audit(error.status, 0, error.code);
       throw error;
@@ -470,7 +497,7 @@ export async function proxyRequest(input: ProxyInput): Promise<Response> {
   }
 }
 
-async function readBody(stream: ReadableStream<Uint8Array>, limit: number): Promise<Uint8Array> {
+async function readBody(stream: ReadableStream<Uint8Array>, limit: number, held: HeldBody | null): Promise<Uint8Array> {
   const reader = stream.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -481,6 +508,10 @@ async function readBody(stream: ReadableStream<Uint8Array>, limit: number): Prom
     if (total > limit) {
       await reader.cancel().catch(() => {});
       throw new ProxyError('Body too large', 413, 'too_large');
+    }
+    if (held && !held.grow(value.byteLength)) {
+      await reader.cancel().catch(() => {});
+      throw Object.assign(new ProxyError('Too many large uploads at once', 503, 'rate_limited'), { retryAfter: HELD_BODIES_RETRY_AFTER_S });
     }
     chunks.push(value);
   }

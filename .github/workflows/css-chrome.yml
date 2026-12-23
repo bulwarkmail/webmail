@@ -21,6 +21,7 @@ on:
       - lib/email-sanitization.ts
       - lib/email-text.ts
       - lib/html-escape.ts
+      - lib/html-nesting.ts
       - lib/remote-content-proxy.ts
       - lib/style-declarations.ts
       - lib/trim-end.ts
@@ -42,6 +43,7 @@ on:
       - lib/email-sanitization.ts
       - lib/email-text.ts
       - lib/html-escape.ts
+      - lib/html-nesting.ts
       - lib/remote-content-proxy.ts
       - lib/style-declarations.ts
       - lib/trim-end.ts

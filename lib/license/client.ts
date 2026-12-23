@@ -1,4 +1,5 @@
 import { logger } from '@/lib/logger';
+import { readTextCapped, UpstreamBodyTooLargeError } from '@/lib/security/capped-body';
 import { bwl1Cutoff, trustedKeyIds } from './key';
 import { licenseServerUrl } from './state';
 import type { LicenseNotice, LicenseReport } from './types';
@@ -46,8 +47,13 @@ async function post(path: string, body: unknown): Promise<PostResult> {
       redirect: 'error',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    const text = await res.text();
-    if (text.length > MAX_RESPONSE_BYTES) return { ok: false, status: res.status, error: 'answer too large' };
+    let text: string;
+    try {
+      text = await readTextCapped(res, MAX_RESPONSE_BYTES);
+    } catch (error) {
+      if (!(error instanceof UpstreamBodyTooLargeError)) throw error;
+      return { ok: false, status: res.status, error: 'answer too large' };
+    }
     let data: unknown = null;
     try {
       data = text ? JSON.parse(text) : null;

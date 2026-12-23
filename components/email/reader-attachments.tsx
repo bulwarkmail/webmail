@@ -8,7 +8,7 @@ import { ContextMenu, ContextMenuItem } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { isDesktopApp } from "@/lib/desktop/bridge";
 import { IconButton } from "@/components/ui/icon-button";
-import { getAttachmentDisplayName } from "@/lib/attachment-name";
+import { getAttachmentDisplayName, splitFileName } from "@/lib/attachment-name";
 import { cn } from "@/lib/cn";
 import { formatFileSize } from "@/lib/file-size";
 import { noMediaSavingProps } from "@/lib/device-frame";
@@ -34,16 +34,7 @@ export interface AttachmentDragProps {
   onCopyAsFile?: () => Promise<boolean>;
 }
 
-/**
- * Splits a file name so the extension can stay visible while the rest is
- * cut short: "prototype-v3.png" → ["prototype-v3", ".png"]. Names without a
- * short extension come back whole.
- */
-export function splitFileName(name: string): [stem: string, ext: string] {
-  const dot = name.lastIndexOf(".");
-  if (dot <= 0 || name.length - dot > 8) return [name, ""];
-  return [name.slice(0, dot), name.slice(dot)];
-}
+export { splitFileName };
 
 const HOVER_ACTIONS = cn(
   "flex max-w-0 items-center overflow-hidden opacity-0 transition-opacity",

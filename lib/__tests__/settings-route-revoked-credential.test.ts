@@ -50,6 +50,8 @@ const SAME_ORIGIN = { 'sec-fetch-site': 'same-origin', 'content-type': 'applicat
 
 /** App passwords the mail server takes right now. */
 const valid = new Set<string>();
+/** Authorization headers of access tokens it takes. */
+const validTokens = new Set<string>();
 let serverDown = false;
 let fetchSpy: ReturnType<typeof vi.spyOn>;
 
@@ -87,15 +89,18 @@ async function write(settings: Record<string, unknown>) {
 beforeEach(async () => {
   store.clear();
   valid.clear();
+  validTokens.clear();
   serverDown = false;
   process.env.SETTINGS_SYNC_ENABLED = 'true';
   const { resetStoredCredentialBudgetForTests } = await import('@/lib/stalwart/stored-credential-budget');
   resetStoredCredentialBudgetForTests();
+  const { resetCredentialLivenessForTests } = await import('@/lib/stalwart/credential-liveness');
+  resetCredentialLivenessForTests();
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     if (serverDown) throw new TypeError('fetch failed');
     expect(String(input)).toBe(`${SERVER}/.well-known/jmap`);
     const auth = new Headers(init?.headers).get('authorization') ?? '';
-    const ok = [...valid].some((pass) => basic(pass) === auth);
+    const ok = validTokens.has(auth) || [...valid].some((pass) => basic(pass) === auth);
     return new Response(ok ? '{}' : '', { status: ok ? 200 : 401 });
   });
 });
@@ -132,9 +137,15 @@ describe('settings sync with a stored app password (GHSA-pgpj-r2xr-985r)', () =>
     expect((await read()).status).toBe(503);
   });
 
-  it('does not ask the mail server about a Bearer context', async () => {
+  it('holds an access token to the same check, once per window', async () => {
+    validTokens.add('Bearer tok');
     await signIn('Bearer tok');
     expect((await write({ theme: 'light' })).status).toBe(200);
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect((await read()).status).toBe(200);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    await signIn('Bearer revoked');
+    expect((await read()).status).toBe(403);
+    expect((await write({ theme: 'dark' })).status).toBe(403);
+    expect(store.get(`${USER}|${SERVER}`)).toEqual({ theme: 'light' });
   });
 });

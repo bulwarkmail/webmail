@@ -270,6 +270,12 @@ describe('deliveryAddresses', () => {
     })).toEqual(['github@primary.com', 'harry@gmail.com', 'alias@primary.com', 'list@lists.example.org']);
   });
 
+  it('finds an address between other words and signs', () => {
+    expect(deliveryAddresses({ 'Delivered-To': 'mailto:ann+news@primary.com;' })).toEqual(['ann+news@primary.com']);
+    expect(deliveryAddresses({ 'Delivered-To': 'x@,bob@primary.com.' })).toEqual(['bob@primary.com']);
+    expect(deliveryAddresses({ 'Delivered-To': '"Ann" < ann@primary.com >' })).toEqual(['ann@primary.com']);
+  });
+
   it('returns nothing when there are no headers or no address in them', () => {
     expect(deliveryAddresses(undefined)).toEqual([]);
     expect(deliveryAddresses({ 'Delivered-To': 'nobody' })).toEqual([]);

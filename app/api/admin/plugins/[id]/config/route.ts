@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getPlugin } from '@/lib/admin/plugin-registry';
 import { getDevPlugin } from '@/lib/admin/plugin-dev';
 import { getPluginConfig, setPluginConfig, deletePluginConfigKey } from '@/lib/admin/plugin-config';
-import { requireAdminAuth } from '@/lib/admin/session';
-import { getStalwartCredentials } from '@/lib/stalwart/credentials';
+import { getClientIP, requireAdminAuth } from '@/lib/admin/session';
+import { auditLog } from '@/lib/admin/audit';
+import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
 import { SECRET_MASK, adminSettings, declarationOf, isOrdinarySetting, ordinarySettings } from '@/lib/plugin-secrets/sealed';
@@ -11,6 +12,7 @@ import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 import { notAuthenticated } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 import { credentialOriginProblem } from '@/lib/plugin-secrets/credentials';
+import { noStore } from '@/lib/api/no-store';
 
 /** Resolve a plugin from the persisted registry first, then PLUGIN_DEV_DIR. */
 async function resolvePlugin(id: string) {
@@ -32,7 +34,7 @@ async function resolvePlugin(id: string) {
  * - Anonymous callers are rejected so unauthenticated visitors cannot
  *   enumerate plugin secrets.
  */
-export async function GET(
+export const GET = noStore(async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -51,7 +53,7 @@ export async function GET(
     const isAdmin = !publicOnly && !('error' in adminAuth);
 
     if (!isAdmin) {
-      const creds = await getStalwartCredentials(request);
+      const creds = await getLiveStalwartCredentials(request);
       if (!creds) return notAuthenticated();
     }
 
@@ -77,7 +79,7 @@ export async function GET(
     if (unavailable) return unavailable;
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
-}
+});
 
 /**
  * PUT /api/admin/plugins/[id]/config - Set a config key
@@ -85,7 +87,7 @@ export async function GET(
  * Body: { key: string, value: unknown }
  * Requires admin authentication (checked via admin session).
  */
-export async function PUT(
+export const PUT = noStore(async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -138,20 +140,22 @@ export async function PUT(
     // when a later version declares the key differently.
     const kind = isOrdinarySetting(declaration) ? 'plain' : 'secret';
     await setPluginConfig(id, body.key, body.value, kind);
+    // The setting's name only: any value may be a secret, or name one.
+    await auditLog('plugin.config', { id, setting: body.key }, getClientIP(request));
     return NextResponse.json({ ok: true });
   } catch (error) {
     const readOnly = configReadOnlyResponse(error);
     if (readOnly) return readOnly;
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
-}
+});
 
 /**
  * DELETE /api/admin/plugins/[id]/config - Delete a config key
  *
  * Body: { key: string }
  */
-export async function DELETE(
+export const DELETE = noStore(async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -172,11 +176,13 @@ export async function DELETE(
       return NextResponse.json({ error: 'key is required' }, { status: 400 });
     }
 
-    await deletePluginConfigKey(id, body.key);
+    if (await deletePluginConfigKey(id, body.key)) {
+      await auditLog('plugin.config', { id, setting: body.key, removed: true }, getClientIP(request));
+    }
     return NextResponse.json({ ok: true });
   } catch (error) {
     const readOnly = configReadOnlyResponse(error);
     if (readOnly) return readOnly;
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
-}
+});

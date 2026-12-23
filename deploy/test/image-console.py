@@ -182,6 +182,13 @@ def checks(con, run, ssh_port):
     if "10.0.2.15/24" not in out.stdout or "Gateway=10.0.2.2" not in out.stdout:
         raise SystemExit(f"FAILED: static address: {out.stdout}")
     print("ok    SSH with the key as admin; the static address is in place")
+    issue = subprocess.run(["ssh", "-i", os.path.join(run, "key"), "-p", str(ssh_port), "-o", "StrictHostKeyChecking=no",
+                            "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=10",
+                            "admin@127.0.0.1", "stat -c %a /etc/issue.d/bulwark.issue; cat /etc/issue.d/bulwark.issue 2>/dev/null; true"],
+                           capture_output=True, text=True, timeout=t(60))
+    if issue.stdout.strip() != "600":
+        raise SystemExit(f"FAILED: a user without root rights reads the setup link: {issue.stdout} {issue.stderr}")
+    print("ok    only root reads the banner with the setup link")
     # Caddy can't get a certificate in a guest; ask the webmail behind it.
     web = subprocess.run(["ssh", "-i", os.path.join(run, "key"), "-p", str(ssh_port), "-o", "StrictHostKeyChecking=no",
                           "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=10",

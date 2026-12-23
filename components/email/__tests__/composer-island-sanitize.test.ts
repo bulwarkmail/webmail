@@ -61,4 +61,32 @@ describe('composer islands sanitize what they parse', () => {
     expect(out).toContain('data-signature-block="start"');
     expect(out).toContain('data-signature-block="end"');
   });
+
+  it('keeps what they position inside their own boxes, and out of the message', () => {
+    editor = mount(`<div data-quoted-html><p>Q</p></div><div ${SIGNATURE_BLOCK_MARKER}><p>S</p></div>`);
+    for (const selector of ['.quoted-html-island', '.signature-block-island']) {
+      const { style } = editor.view.dom.querySelector(selector) as HTMLElement;
+      expect([style.position, style.overflow, style.contain], selector).toEqual(['relative', 'hidden', 'paint']);
+    }
+    expect(serializeEditorContent(editor as unknown as ReactEditor)).not.toMatch(/contain:|overflow/);
+  });
+
+  it('asks the webmail itself for nothing', () => {
+    const { origin } = window.location;
+    const body = `<img src="/api/a"><img src="${origin}/api/b"><img src="/webmail/%61pi/c"><p style="background:url(../api/d)">Text</p>`;
+    editor = mount(`<div data-quoted-html>${body}</div><div ${SIGNATURE_BLOCK_MARKER}>${body}</div>`);
+    for (const selector of ['.quoted-html-island', '.signature-block-island']) {
+      expect(islandHtml(editor, selector), selector).not.toMatch(/api\/[a-d]|%61pi/);
+      expect(islandHtml(editor, selector), selector).toContain('Text');
+    }
+  });
+
+  it('keeps a signature\'s logo on the webmail\'s own host, and every picture from elsewhere', () => {
+    const { origin } = window.location;
+    editor = mount(`<div ${SIGNATURE_BLOCK_MARKER}><img src="${origin}/files/logo.png"><img src="https://cdn.example/b.png"></div>`
+      + '<div data-quoted-html><img src="https://cdn.example/a.png"><img src="cid:logo"></div>');
+    const out = serializeEditorContent(editor as unknown as ReactEditor);
+    expect(out).toContain(`${origin}/files/logo.png`);
+    for (const address of ['https://cdn.example/a.png', 'https://cdn.example/b.png', 'cid:logo']) expect(out).toContain(address);
+  });
 });

@@ -95,7 +95,7 @@ export async function POST(request: NextRequest) {
     await auditLog(
       'setup.finish',
       { lockConfig, jmapServerUrl: jmapUrl },
-      request.headers.get('x-forwarded-for') ?? 'unknown',
+      getClientIP(request),
       // The setup wizard's own token, before any admin session exists.
       null,
     );

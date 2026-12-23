@@ -51,6 +51,37 @@ const target = { emailId: 'mail-1', key: 'orig-1@client.example', threadId: 't1'
 beforeEach(() => resetTeamMailboxStore());
 afterEach(() => resetTeamMailboxStore());
 
+describe('who the notes are shared with', () => {
+  function teamWith(rights: { mayShare?: boolean }) {
+    const server = new FakeTeamServer();
+    server.addNotesFolder();
+    for (const folder of server.folders) folder.rights = { ...folder.rights, ...rights };
+    const trimTeamNotesSharing = vi.fn(async () => {});
+    return { server, client: Object.assign(server.client(), { trimTeamNotesSharing }), trimTeamNotesSharing };
+  }
+
+  it('is checked against the Inbox once when a member who may share opens the team mailbox', async () => {
+    const { server, client, trimTeamNotesSharing } = teamWith({ mayShare: true });
+    await ensureTeamLoaded(ref, client);
+    await ensureTeamLoaded(ref, client);
+    server.touchMail('mail-9');
+    await applyChanges(ref.key);
+    expect(trimTeamNotesSharing.mock.calls).toEqual([[GROUP, 'inbox', ['notes']]]);
+  });
+
+  it('is left alone for someone who may not share, and a failed check keeps the notes', async () => {
+    const reader = teamWith({});
+    await ensureTeamLoaded(ref, reader.client);
+    expect(reader.trimTeamNotesSharing).not.toHaveBeenCalled();
+    resetTeamMailboxStore();
+
+    const { client, trimTeamNotesSharing } = teamWith({ mayShare: true });
+    trimTeamNotesSharing.mockRejectedValue(new Error('offline'));
+    await ensureTeamLoaded(ref, client);
+    expect(team().status).toBe('ready');
+  });
+});
+
 describe('loading a team', () => {
   it('indexes the notes of the last 90 days without their text, and knows who writes', async () => {
     const server = new FakeTeamServer();

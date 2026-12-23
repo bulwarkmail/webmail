@@ -10,6 +10,7 @@
  * source reports it (the team notes store, or a watcher that runs from sign-in).
  */
 
+import { displayText } from '@/lib/bidi';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { contentHiddenFor, type MailNotificationContext } from '@/lib/desktop/mail-notifications';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -17,6 +18,7 @@ import { isAccountMuted } from '@/lib/notification-mutes';
 import { playNotificationSound } from '@/lib/notification-sound';
 import { isPopoutWindow } from '@/lib/popout/window-role';
 import { loginFingerprint } from '@/lib/pwa-notify/login-fingerprint';
+import { shownSenderName } from '@/lib/sender-name';
 import { isOwnNote, type NoteEntry } from '@/lib/team-mailboxes/note-format';
 import type { TeamRef } from '@/lib/team-mailboxes/team';
 import { useAccountStore } from '@/stores/account-store';
@@ -77,8 +79,8 @@ export async function notifyDesktopMention(ref: TeamRef, client: IJMAPClient, no
 
   const entry = useAccountStore.getState().accounts.find((account) => account.id === ref.loginId);
   const hidden = contentHiddenFor(entry?.id ?? null);
-  const name = note.author.name || note.author.email;
-  const subject = note.subject?.trim() ?? '';
+  const name = shownSenderName(note.author.name, note.author.email) || note.author.email;
+  const subject = displayText(note.subject).trim();
   const context: MailNotificationContext = {
     accountId: ref.accountId,
     threadId: note.threadId ?? undefined,

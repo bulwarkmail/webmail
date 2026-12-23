@@ -23,7 +23,8 @@ const configDir = await vi.hoisted(async () => {
 let readOnly = false;
 
 vi.mock('@/lib/admin/session', () => ({
-  requireAdminAuth: async () => ({ payload: { role: 'admin' } }),
+  requireAdminAuth: async () => ({ payload: { role: 'admin', sid: 's1' } }),
+  getAdminDeviceId: async () => null,
   getClientIP: () => '127.0.0.1',
 }));
 vi.mock('@/lib/admin/audit', () => ({ auditLog: async () => {} }));

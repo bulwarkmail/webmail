@@ -11,7 +11,7 @@ import type { AccountEntry } from "@/stores/account-store";
 import { useSwipeActions } from "@/hooks/use-swipe-actions";
 import { usePluginSender } from "@/hooks/use-plugin-sender";
 import { useSenderWarning } from "@/hooks/use-sender-warning";
-import { useBrandDomain } from "@/hooks/use-brand-domain";
+import { useBrandLogo } from "@/hooks/use-brand-domain";
 
 /**
  * What a list row (a message's or a conversation's) and a conversation's
@@ -238,7 +238,7 @@ export function useRowPeople(email: Email, role: string | undefined, showAvatars
   const showRecipient = role === 'sent' || role === 'drafts';
   const pluginSender = usePluginSender(showRecipient ? null : email);
   const senderWarning = useSenderWarning(showRecipient ? undefined : email);
-  const brandDomain = useBrandDomain(showRecipient || pluginSender ? undefined : email);
+  const { brandDomain, brandExact } = useBrandLogo(showRecipient || pluginSender ? undefined : email);
   const hideJunkAvatarImages = role === 'junk' && !showAvatarsInJunk;
-  return { showRecipient, pluginSender, senderWarning, brandDomain, hideJunkAvatarImages };
+  return { showRecipient, pluginSender, senderWarning, brandDomain, brandExact, hideJunkAvatarImages };
 }

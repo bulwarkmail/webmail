@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import sharp from 'sharp';
 import { configManager } from '@/lib/admin/config-manager';
 import { fetchBrandingAsset } from '@/lib/admin/branding-asset';
-import { renderCache } from '@/lib/admin/render-cache';
+import { RecentlyFailedError, renderCache } from '@/lib/admin/render-cache';
 import {
   matchDomainBranding,
   parseDomainBranding,
@@ -25,6 +25,8 @@ function hexColor(value: string | undefined): string | null {
 // render instead of serving stale bytes forever. Capped, and dropped on a
 // branding change.
 const cache = renderCache('pwa-icon');
+/** A bundled picture standing in for one that can't be read: asked for again soon. */
+const FALLBACK_CACHE = 'public, max-age=300';
 
 export async function GET(
   req: NextRequest,
@@ -44,6 +46,7 @@ export async function GET(
     parseDomainBranding(configManager.get<unknown>('domainBranding', [])),
   );
   const sources = configManager.getAllWithSources();
+  const bundledIcon = size === APPLE_TOUCH_SIZE ? '/apple-touch-icon.png' : `/icon-${size}x${size}.png`;
   const iconUrl =
     domainOverrides.pwaIconUrl ||
     domainOverrides.faviconUrl ||
@@ -53,7 +56,7 @@ export async function GET(
     // icon (custom if configured, else the bundled default). This lets callers
     // that can't run the custom-vs-default check themselves - notably the
     // service worker's notifications - use a single stable URL.
-    (size === APPLE_TOUCH_SIZE ? '/apple-touch-icon.png' : `/icon-${size}x${size}.png`);
+    bundledIcon;
 
   // iOS draws transparent pixels of a home screen icon as black, so the
   // apple-touch-icon is flattened onto the PWA background colour. The admin
@@ -72,14 +75,8 @@ export async function GET(
     Vary: 'Host, X-Forwarded-Host',
   };
 
-  const cacheKey = `${size}|${iconUrl}|${background}`;
-
-  try {
-    if (cache.has(cacheKey)) {
-      return new NextResponse(cache.get(cacheKey)!, { headers: pngHeaders });
-    }
-
-    const sourceBuffer = await fetchBrandingAsset(iconUrl, 'PWA icon');
+  const render = (url: string) => cache.render(`${size}|${url}|${background}`, async () => {
+    const sourceBuffer = await fetchBrandingAsset(url, 'PWA icon');
     let resized = await sharp(sourceBuffer)
       .resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
       .png()
@@ -90,12 +87,20 @@ export async function GET(
 
     const ab = new ArrayBuffer(resized.byteLength);
     new Uint8Array(ab).set(resized);
-    const blob = new Blob([ab], { type: 'image/png' });
-    cache.set(cacheKey, blob);
+    return new Blob([ab], { type: 'image/png' });
+  });
 
-    return new NextResponse(blob, { headers: pngHeaders });
+  try {
+    return new NextResponse(await render(iconUrl), { headers: pngHeaders });
   } catch (err) {
-    console.error('Failed to generate PWA icon:', err);
+    if (!(err instanceof RecentlyFailedError)) console.error('Failed to generate PWA icon:', err);
+    if (iconUrl !== bundledIcon) {
+      try {
+        return new NextResponse(await render(bundledIcon), { headers: { ...pngHeaders, 'Cache-Control': FALLBACK_CACHE } });
+      } catch {
+        // Not even the bundled icon: the error below.
+      }
+    }
     return new NextResponse('Failed to generate icon', { status: 500 });
   }
 }

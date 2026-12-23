@@ -9,6 +9,7 @@ import { debug } from "@/lib/debug";
 import { jmapError, type JmapErrorInfo } from "./core/errors";
 import type { ClientHost } from "./client-host";
 import { answerAt } from "./core/calls";
+import { MAIL_CAPABILITY, MAIL_SHARE_CAPABILITY, usingCapabilities } from "./core/protocol";
 
 export class TeamNoteSteps {
   constructor(private readonly c: ClientHost) {}
@@ -109,5 +110,43 @@ export class TeamNoteSteps {
       });
     }
     return id;
+  }
+  /**
+   * Takes back what the notes folders give someone that the Inbox doesn't: a
+   * person who lost the Inbox, or a right on it, keeps no more on the notes.
+   * It never gives anything. One request, and a second one when something
+   * goes. Only for a user who may share these folders: others get no sharing
+   * to compare from the server.
+   */
+  async trimTeamNotesSharing(accountId: string, inboxId: string, folderIds: readonly string[]): Promise<void> {
+    if (folderIds.length === 0) return;
+    const using = usingCapabilities(MAIL_CAPABILITY, MAIL_SHARE_CAPABILITY);
+    const { list } = await invoke(this.c.transport,
+      call("Mailbox/get", { accountId, ids: [inboxId, ...folderIds], properties: ["id", "shareWith"] }),
+      { onError: 'throw', message: "Failed to load folder sharing", jmap: true }, using, { networkOnly: true },
+    ) as { list?: Array<{ id: string; shareWith?: Record<string, MailboxRights> | null }> };
+    const inbox = list?.find((folder) => folder.id === inboxId)?.shareWith;
+    // Not told: nothing to compare with. `null` is nobody.
+    if (inbox === undefined) return;
+    const given = new Map(Object.entries(inbox ?? {}));
+
+    const update: Record<string, Record<string, unknown>> = {};
+    for (const folder of list ?? []) {
+      if (!folderIds.includes(folder.id)) continue;
+      for (const [principalId, rights] of Object.entries(folder.shareWith ?? {})) {
+        const onInbox = given.get(principalId);
+        const kept = Object.fromEntries(Object.entries(rights)
+          .map(([right, on]) => [right, on && onInbox?.[right as keyof MailboxRights] === true]));
+        if (Object.entries(rights).every(([right, on]) => kept[right] === on)) continue;
+        (update[folder.id] ??= {})[`shareWith/${principalId}`] = Object.values(kept).some(Boolean) ? kept : null;
+      }
+    }
+    if (Object.keys(update).length === 0) return;
+    const result = await invoke(this.c.transport,
+      call("Mailbox/set", { accountId, update }),
+      { onError: 'throw', message: "Failed to update folder share", jmap: true }, using, { networkOnly: true },
+    );
+    const [refused] = Object.values(result.notUpdated ?? {});
+    if (refused) throw jmapError("Failed to update folder share", refused);
   }
 }

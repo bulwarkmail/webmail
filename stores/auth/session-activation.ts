@@ -353,6 +353,6 @@ export async function activateSession(
   if (token) {
     scheduleRefresh(token.expiresIn, () => get().refreshAccessToken({ accountId }), accountId);
   }
-  resumeSettingsSync(set, { id: accountId, username, serverUrl });
+  void resumeSettingsSync(set, { id: accountId, username, serverUrl });
   notifySignedIn(get());
 }

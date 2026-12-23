@@ -159,17 +159,12 @@ const nextConfig: NextConfig = {
             {
               // The plugin sandbox document's script and stylesheet
               // (scripts/build-plugin-sandbox.mjs): module scripts, so the
-              // opaque-origin frames fetch them in CORS mode. Content-hashed.
+              // opaque-origin frames fetch them in CORS mode. Content-hashed;
+              // proxy.ts lets the ones that exist be cached for long
+              // (lib/versioned-assets.ts), as it does the store's engine: a
+              // rule here would also cover the "not found" of one that doesn't.
               source: "/plugin-sandbox-assets/:path*",
-              headers: [
-                { key: "Access-Control-Allow-Origin", value: "*" },
-                { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
-              ],
-            },
-            {
-              // The local store's database engine, in a folder named after its version.
-              source: "/sqlite3mc/:path*",
-              headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+              headers: [{ key: "Access-Control-Allow-Origin", value: "*" }],
             },
             // The upload routes proxy.ts's matcher leaves out, with the
             // headers it sets on every other API response.

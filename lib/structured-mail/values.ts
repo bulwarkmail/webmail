@@ -76,29 +76,31 @@ function enumToken(value: unknown): string | undefined {
   return s.split(/[/#:]/).filter(Boolean).pop();
 }
 
-const RESERVATION_STATUS: Record<string, ReservationStatus> = {
-  confirmed: 'confirmed', cancelled: 'cancelled', canceled: 'cancelled', pending: 'pending', hold: 'hold',
-};
+const RESERVATION_STATUS = new Map<string, ReservationStatus>([
+  ['confirmed', 'confirmed'], ['cancelled', 'cancelled'], ['canceled', 'cancelled'], ['pending', 'pending'], ['hold', 'hold'],
+]);
 
 /** ReservationConfirmed / Confirmed, full URL (http/https) or token. The first value that maps wins. */
 export function reservationStatus(value: unknown): ReservationStatus | undefined {
   for (const v of all(value)) {
     const token = enumToken(isObj(v) ? v['@id'] ?? v.name : v)?.toLowerCase().replace(/^reservation/, '');
-    if (token && RESERVATION_STATUS[token]) return RESERVATION_STATUS[token];
+    const status = token && RESERVATION_STATUS.get(token);
+    if (status) return status;
   }
   return undefined;
 }
 
-const ORDER_STATUS: Record<string, OrderStatus> = {
-  paymentdue: 'payment_due', processing: 'processing', problem: 'problem', intransit: 'in_transit',
-  pickupavailable: 'pickup_available', returned: 'returned', delivered: 'delivered',
-  cancelled: 'cancelled', canceled: 'cancelled',
-};
+const ORDER_STATUS = new Map<string, OrderStatus>([
+  ['paymentdue', 'payment_due'], ['processing', 'processing'], ['problem', 'problem'], ['intransit', 'in_transit'],
+  ['pickupavailable', 'pickup_available'], ['returned', 'returned'], ['delivered', 'delivered'],
+  ['cancelled', 'cancelled'], ['canceled', 'cancelled'],
+]);
 
 export function orderStatus(value: unknown): OrderStatus | undefined {
   for (const v of all(value)) {
     const token = enumToken(isObj(v) ? v['@id'] ?? v.name : v)?.toLowerCase().replace(/^order(status)?/, '');
-    if (token && ORDER_STATUS[token]) return ORDER_STATUS[token];
+    const status = token && ORDER_STATUS.get(token);
+    if (status) return status;
   }
   return undefined;
 }

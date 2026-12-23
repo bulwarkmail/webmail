@@ -5,7 +5,8 @@ name: "Release: Host agent"
 # provenance bundle <asset>.sigstore.json, SHA256SUMS and install.sh. The
 # agent's self-update downloads these and checks the bundle against this
 # workflow file on refs/tags/<version> (deploy/agent/internal/agent/
-# selfupdate.go); install.sh checks SHA256SUMS.
+# selfupdate.go), and so does install.sh with the GitHub CLI; without it,
+# install.sh checks SHA256SUMS only.
 #
 # Then the machine images with these binaries (images.yml), in the same
 # SHA256SUMS, which deploy/proxmox.sh checks; once they are on the release,
@@ -186,9 +187,41 @@ jobs:
           if-no-files-found: error
           retention-days: ${{ fromJSON(needs.version.outputs.retention) }}
 
+  # The images carry the release's webmail, which docker-publish-releases.yml
+  # builds from the same release event, and they check its provenance. A dry
+  # run carries a release that is already out.
+  webmail:
+    name: Webmail image
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - name: Wait until it is published
+        if: needs.version.outputs.dry-run == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.webmail }}
+        run: |
+          image="ghcr.io/$GITHUB_REPOSITORY:$TAG"
+          deadline=$(( $(date +%s) + 2400 ))
+          until out=$(gh attestation verify "oci://$image" -R "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/docker-publish-releases.yml" \
+            --source-ref "refs/tags/$TAG" 2>&1); do
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "$out"
+              echo "::error::$image is not published with its provenance after 40 minutes. See the run of docker-publish-releases.yml, then re-run the failed jobs."
+              exit 1
+            fi
+            sleep 20
+          done
+          echo "$image is published"
+
   images:
     name: Images
-    needs: [version, build]
+    needs: [version, build, webmail]
     if: needs.version.outputs.images == 'true'
     uses: ./.github/workflows/images.yml
     with:

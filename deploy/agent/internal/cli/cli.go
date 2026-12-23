@@ -41,6 +41,7 @@ import (
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/control"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/engine"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/plain"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/settings"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/state"
 )
@@ -251,7 +252,7 @@ func fail(env Env, o opts, data any, err error) int {
 		writeJSON(env.Stdout, output{Error: &errorOut{Code: code, Message: err.Error()}, Data: data})
 		return status
 	}
-	fmt.Fprintf(env.Stderr, "bulwark: %s\n", explain(code, err))
+	fmt.Fprintf(env.Stderr, "bulwark: %s\n", plain.Lines(explain(code, err)))
 	return status
 }
 
@@ -273,6 +274,8 @@ func explain(c codes.Code, err error) string {
 		return msg + "\nThe previous version is running again. `bulwark logs` shows what happened."
 	case codes.AttestationFailed:
 		return msg + "\nThe image's signature does not match a Bulwark release; it was not installed."
+	case codes.OlderBuild:
+		return msg + "\n`bulwark update --version X --force` installs it anyway."
 	case codes.Busy:
 		return msg
 	}
@@ -577,7 +580,7 @@ func logs(env Env, o opts, p layout.Paths) int {
 	if err != nil {
 		return fail(env, o, nil, err)
 	}
-	return done(env, o, map[string]string{"id": id, "log": string(b)}, strings.TrimRight(string(b), "\n"))
+	return done(env, o, map[string]string{"id": id, "log": string(b)}, strings.TrimRight(plain.Lines(string(b)), "\n"))
 }
 
 // follower copies a growing log file to w.

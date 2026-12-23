@@ -10,6 +10,7 @@ import { internalServerError } from '@/lib/api/responses';
 import { getPluginRegistry } from '@/lib/admin/plugin-registry';
 import { listDevPlugins } from '@/lib/admin/plugin-dev';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
+import { noStore } from '@/lib/api/no-store';
 
 /** How many ids a browser may ask about at once. */
 const MAX_KNOWN = 100;
@@ -38,7 +39,7 @@ const MAX_KNOWN = 100;
  * a minute, and every 15 minutes), only while a plugin listens for config
  * changes or the plugin list may be stale (lib/plugin-sandbox/config-events.ts).
  */
-export async function GET(request: NextRequest) {
+export const GET = noStore(async function GET(request: NextRequest) {
   if (!(await canSeeInstanceDetails(request))) {
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
   }
@@ -61,7 +62,7 @@ export async function GET(request: NextRequest) {
     if (unavailable) return unavailable;
     return internalServerError('Plugin revisions error', error);
   }
-}
+});
 
 /** JSON with sorted keys, so the same settings always hash the same. */
 function stableJson(value: unknown): string {

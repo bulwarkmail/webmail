@@ -1,5 +1,10 @@
 /** How vCard types, labels and vendor properties map onto JSContact (RFC 9553) values. */
 
+/** The entry of a table for a word from a file: only its own, not what every object has ("constructor"). */
+function known<T>(table: Record<string, T>, word: string): T | undefined {
+  return Object.hasOwn(table, word) ? table[word] : undefined;
+}
+
 const VCARD_SEX_TO_GENDER: Record<string, string> = {
   M: "masculine",
   F: "feminine",
@@ -17,11 +22,11 @@ const GENDER_TO_VCARD_SEX: Record<string, string> = {
 };
 
 export function vcardSexToGrammaticalGender(sex: string): string {
-  return VCARD_SEX_TO_GENDER[sex.toUpperCase()] || sex.toLowerCase();
+  return known(VCARD_SEX_TO_GENDER, sex.toUpperCase()) || sex.toLowerCase();
 }
 
 export function grammaticalGenderToVcardSex(gender: string): string {
-  return GENDER_TO_VCARD_SEX[gender.toLowerCase()] || "";
+  return known(GENDER_TO_VCARD_SEX, gender.toLowerCase()) || "";
 }
 
 // Non-standard IM / social properties emitted by Outlook, Thunderbird,
@@ -79,7 +84,7 @@ const RELATION_LABELS: Record<string, string> = {
 };
 
 // ContactsContract.CommonDataKinds.Relation type codes.
-export const ANDROID_RELATION_TYPES: Record<string, string> = {
+const ANDROID_RELATION_TYPES: Record<string, string> = {
   "1": "assistant", "2": "brother", "3": "child", "4": "domestic partner",
   "5": "father", "6": "friend", "7": "manager", "8": "mother", "9": "parent",
   "10": "partner", "11": "referred by", "12": "relative", "13": "sister",
@@ -87,12 +92,22 @@ export const ANDROID_RELATION_TYPES: Record<string, string> = {
 };
 
 // ContactsContract.CommonDataKinds.Event type codes (0 = custom).
-export const ANDROID_EVENT_KINDS: Record<string, "birth" | "wedding" | "other"> = {
+const ANDROID_EVENT_KINDS: Record<string, "birth" | "wedding" | "other"> = {
   "1": "wedding", "2": "other", "3": "birth",
 };
 
 export function relationFromLabel(label: string): string | undefined {
-  return RELATION_LABELS[label.trim().toLowerCase()];
+  return known(RELATION_LABELS, label.trim().toLowerCase());
+}
+
+/** The relation an Android type code stands for. */
+export function androidRelation(code: string | undefined): string | undefined {
+  return relationFromLabel(known(ANDROID_RELATION_TYPES, code ?? "") ?? "");
+}
+
+/** The anniversary an Android event code stands for. */
+export function androidEventKind(code: string | undefined): "birth" | "wedding" | "other" {
+  return known(ANDROID_EVENT_KINDS, code ?? "") ?? "other";
 }
 
 export function anniversaryKindFromLabel(label: string | undefined): "birth" | "wedding" | "other" {
@@ -135,7 +150,7 @@ export function typeToPhoneFeatures(typeStr: string | undefined): Record<string,
   const types = typeStr.toUpperCase().split(",");
   const features: Record<string, boolean> = {};
   for (const t of types) {
-    const feature = TEL_TYPE_TO_PHONE_FEATURE[t];
+    const feature = known(TEL_TYPE_TO_PHONE_FEATURE, t);
     if (feature) features[feature] = true;
   }
   return Object.keys(features).length > 0 ? features : undefined;
@@ -145,7 +160,7 @@ export function phoneFeaturesToTypes(features: Record<string, boolean> | undefin
   const types = new Set<string>();
   for (const [feature, on] of Object.entries(features || {})) {
     if (!on) continue;
-    const type = PHONE_FEATURE_TO_TEL_TYPE[feature.toLowerCase()];
+    const type = known(PHONE_FEATURE_TO_TEL_TYPE, feature.toLowerCase());
     if (type) {
       types.add(type);
     } else if (/^x-[a-z0-9-]+$/i.test(feature)) {

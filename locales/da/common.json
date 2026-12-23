@@ -1252,7 +1252,8 @@
     "encryption_required": "Denne etiket kræver kryptering. Slå S/MIME eller OpenPGP til i skrivevinduet.",
     "quick_reply_needs_label": "Dette svar skal have en klassificering. Vælg en her, og send derefter.",
     "forward_needs_label": "En klassificering er påkrævet. Videresend beskeden fra skrivevinduet.",
-    "received_hint": "Sat af afsenderens mailprogram. Alle kan sætte en klassificering, så den beviser intet."
+    "received_hint": "Sat af afsenderens mailprogram. Alle kan sætte en klassificering, så den beviser intet.",
+    "received_claim": "Afsenderens klassificering: {name}"
   },
   "email_composer": {
     "select_from_directory": "Vælg fra adressefortegnelse",
@@ -1761,6 +1762,9 @@
     "download_blocked": "Din organisation har slået download fra.",
     "export_blocked": "Din organisation har slået eksport af mail fra.",
     "print_blocked": "Din organisation har slået udskrivning fra."
+  },
+  "policy_load": {
+    "missing": "Din organisations indstillinger kunne ikke indlæses. Download, eksport og udskrivning er slået fra, indtil de er indlæst."
   },
   "third_party": {
     "push_needs_relay": "Push-notifikationer kræver et push-relæ, som din organisation driver, og der er ikke sat noget op. Ny mail vises stadig, mens appen er åben.",
@@ -6188,6 +6192,29 @@
     },
     "access_for": "Adgang for {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Læse mails, markere dem som læst og sætte flag.",
+      "readWrite": "Også tilføje, flytte og slette mails.",
+      "manager": "Også oprette undermapper, omdøbe, slette og dele mappen og sende på dens vegne."
+    },
+    "calendar": {
+      "freeBusy": "Se, hvornår du er optaget, men ikke hvorfor.",
+      "read": "Se begivenheder.",
+      "readWrite": "Også tilføje, ændre og slette begivenheder og svare på invitationer.",
+      "manager": "Også slette og dele kalenderen."
+    },
+    "addressBook": {
+      "read": "Se kontakter.",
+      "readWrite": "Også tilføje, ændre og slette kontakter.",
+      "manager": "Også slette og dele adressebogen."
+    },
+    "file": {
+      "read": "Åbne og downloade.",
+      "readWrite": "Også tilføje, ændre, omdøbe og slette, også selve den delte mappe eller fil.",
+      "manager": "Også dele med andre."
+    }
+  },
   "delegates": {
     "tab": "Deling",
     "title": "Stedfortrædere",
@@ -6545,6 +6572,7 @@
     "more_actions": "Flere handlinger for {name}",
     "paste_here": "Sæt ind i denne mappe",
     "paste_count": "{count, plural, one {Sæt 1 element ind} other {Sæt # elementer ind}}",
+    "paste_other_account": "Klippet eller kopieret i {account}. Filer kan ikke indsættes i en anden konto.",
     "sort_by": "Sortér efter",
     "view_mode": "Visning",
     "show_hidden_files": "Vis skjulte filer",
@@ -8287,7 +8315,7 @@
     "pin_hint_policy": "Din organisation kræver mindst {count, plural, one {# tegn} other {# tegn}}. Bogstaver virker også.",
     "pin_obvious": "Den pinkode er for nem at gætte. Undgå gentagelser, rækkefølger og almindelige valg.",
     "pin_mismatch": "De to pinkoder er ikke ens.",
-    "pin_recovery": "Hvis du glemmer den, er eneste udvej at fjerne dataene på denne enhed og logge ind igen. Din mail på serveren bliver. Beskeder, der stadig venter på at blive sendt fra denne enhed, går tabt.",
+    "pin_recovery": "Hvis du glemmer den, er eneste udvej at fjerne dataene på denne enhed og logge ind igen. Din mail på serveren bliver. Beskeder, der stadig venter på at blive sendt fra denne enhed, går tabt. Skabeloner og plugindata, der kun findes på denne enhed, går også tabt.",
     "save": "Gem",
     "cancel": "Annuller",
     "save_failed": "Det virkede ikke. Prøv igen.",
@@ -8324,7 +8352,7 @@
     "blocked_later": "For mange forsøg. Prøv igen senere.",
     "forgot": "Glemt din pinkode?",
     "forgot_title": "Fjern lokale data og log ud?",
-    "forgot_body": "En glemt pinkode kan ikke gendannes. Dette fjerner mail gemt på denne enhed og logger alle konti ud, så du kan logge ind igen. Din mail på serveren bliver. Beskeder, der stadig venter på at blive sendt fra denne enhed, går tabt.",
+    "forgot_body": "En glemt pinkode kan ikke gendannes. Dette fjerner mail gemt på denne enhed og logger alle konti ud, så du kan logge ind igen. Din mail på serveren bliver. Beskeder, der stadig venter på at blive sendt fra denne enhed, går tabt. Skabeloner og plugindata, der kun findes på denne enhed, går også tabt.",
     "forgot_provider": "Hvis du loggede ind via din organisations loginside, forbliver det login åbent dér. Næste login her beder den side om et nyt login, hvor det er muligt.",
     "forgot_confirm": "Fjern og log ud",
     "unlock_in_main": "Lås op i hovedvinduet.",
@@ -9654,7 +9682,7 @@
       "feature_external_content": "Valg af eksternt indhold",
       "feature_external_content_description": "Lad brugerne vælge, om billeder og andet indhold fra nettet indlæses i beskeder.",
       "feature_remote_content_proxy": "Eksterne billeder via denne server",
-      "feature_remote_content_proxy_description": "Når en bruger indlæser eksternt indhold, henter denne server billederne og sender dem videre, så afsendere ser denne server i stedet for læserens IP-adresse, browser og det øjeblik, hver læser åbner mailen. Om eksternt indhold indlæses, bestemmer brugeren stadig selv. Kun billeder kommer igennem (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, op til 10 MB hver); eksterne skrifttyper, videoer, lyde og SVG-billeder forbliver blokeret. Billeder i vedhæftede beskeder og HTML-filer forbliver også blokeret. Kræver {secret}; findes ikke i Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Når en bruger indlæser eksternt indhold, henter denne server billederne og sender dem videre, så afsendere ser denne server i stedet for læserens IP-adresse og browser. De kan stadig se, at mailen er åbnet, og hvornår. Om eksternt indhold indlæses, bestemmer brugeren stadig selv. Kun billeder kommer igennem (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, op til 10 MB hver); eksterne skrifttyper, videoer, lyde og SVG-billeder forbliver blokeret. Billeder i vedhæftede beskeder og HTML-filer forbliver også blokeret. Kræver {secret}; findes ikke i Bulwark Lite.",
       "feature_debug_mode": "Debug-tilstand",
       "feature_debug_mode_description": "Lad brugerne slå ekstra logning til, når de rapporterer et problem.",
       "feature_folder_icons": "Mappeikoner",
@@ -10004,6 +10032,7 @@
       "state_update": "v{version} tilgængelig",
       "attention_session_secret": "SESSION_SECRET er ikke sat eller bruger en standardværdi. Sessionerne er ikke sikre.",
       "attention_admin_password": "ADMIN_PASSWORD er stadig sat i miljøvariablerne. Fjern den, nu hvor hashen er gemt sikkert.",
+      "attention_node": "Denne server kører Node.js {version}, som har et alvorligt sikkerhedshul: En forespørgsel udefra kan få den til at gå ned eller køre kode på den. Opdater Node.js til 26.15.1 eller nyere, eller brug Node.js 24, og genstart Bulwark.",
       "licence_attention": "Licens: {parts}. Intet bliver slået fra.",
       "licence_expired": "udløbet",
       "licence_ends_in": "{count, plural, one {udløber om # dag} other {udløber om # dage}}",
@@ -10723,6 +10752,7 @@
       "action_admin_login_failed": "Login mislykkedes",
       "action_admin_login_blocked": "Login blokeret",
       "action_admin_change_password": "Adgangskode ændret",
+      "action_admin_change_password_failed": "Ændring af adgangskode mislykkedes",
       "action_admin_oauth_setup": "OAuth sat op med Stalwart",
       "action_case_list": "Sagsoversigt vist",
       "action_case_view": "Sagens registrering vist",
@@ -10746,6 +10776,7 @@
       "action_branding_delete": "Branding-fil fjernet",
       "action_plugin_install": "Plugin installeret",
       "action_plugin_update": "Plugin opdateret",
+      "action_plugin_config": "Indstillinger for plugin ændret",
       "action_plugin_rollback": "Plugin rullet tilbage",
       "action_plugin_sign_as_installed": "Plugins signeret som installeret",
       "action_plugin_delete": "Plugin fjernet",
@@ -10965,6 +10996,7 @@
         "died_after_switch": "Den nye version stoppede kort efter at være gået i drift, så den forrige kører igen. Tjek loggen; denne version prøves ikke igen af sig selv.",
         "start_failed": "Docker kunne ikke starte den nye version, så den forrige kører videre. Tjek loggen og Docker-tjenesten på værten.",
         "attestation_unavailable": "Signaturen for det nye image kunne ikke hentes, så det blev ikke installeret. Tjek, at værten kan nå ghcr.io og github.com; næste kørsel prøver igen.",
+        "older_build": "Den tilbudte betaversion er ældre end den, der kører, så den blev ikke installeret. Kør bulwark update --version med --force på værten for at installere den alligevel.",
         "restore_failed": "En sikkerhedskopi kunne ikke skrives tilbage. Tjek loggen og den ledige plads på værten, før du prøver igen.",
         "proxy_failed": "Caddy skiftede ikke til den nye version, så den forrige kører videre. Tjek systemctl status caddy på værten.",
         "skipped": "Denne version er fejlet før og prøves ikke igen af sig selv. Kør bulwark update --version med --force på værten for at prøve igen.",

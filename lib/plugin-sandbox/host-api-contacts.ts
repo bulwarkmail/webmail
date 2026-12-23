@@ -1,6 +1,6 @@
 // api.contact and api.addressbook: the user's address books.
 
-import type { ApiMethods } from './api-method';
+import { WRITE_RATES, type ApiMethods } from './api-method';
 import type { AddressBook, ContactCard } from '../jmap/types';
 import { sessionClient } from './host-api-input';
 
@@ -50,11 +50,11 @@ async function doAddressBookCreate(name: string): Promise<AddressBook> {
 
 export const CONTACT_METHODS: ApiMethods = {
   'contact.get': { permission: 'contacts:read', run: (_plugin, args) => doContactGet(args[0] as string) },
-  'contact.update': { permission: 'contacts:write', run: (_plugin, args) => doContactUpdate(args[0] as string, args[1] as Partial<ContactCard>) },
-  'contact.create': { permission: 'contacts:write', run: (_plugin, args) => doContactCreate(args[0] as ContactCard) },
+  'contact.update': { permission: 'contacts:write', rate: WRITE_RATES.contacts, run: (_plugin, args) => doContactUpdate(args[0] as string, args[1] as Partial<ContactCard>) },
+  'contact.create': { permission: 'contacts:write', rate: WRITE_RATES.contacts, run: (_plugin, args) => doContactCreate(args[0] as ContactCard) },
   'contact.search': { permission: 'contacts:read', run: (_plugin, args) => doContactSearch(args[0] as string) },
   'contact.list': { permission: 'contacts:read', run: (_plugin, args) => doContactList(args[0] as string | undefined) },
-  'contact.delete': { permission: 'contacts:write', run: (_plugin, args) => doContactDelete(args[0] as string) },
+  'contact.delete': { permission: 'contacts:write', rate: WRITE_RATES.contacts, run: (_plugin, args) => doContactDelete(args[0] as string) },
   'addressbook.list': { permission: 'contacts:read', run: () => doAddressBookList() },
-  'addressbook.create': { permission: 'contacts:write', run: (_plugin, args) => doAddressBookCreate(args[0] as string) },
+  'addressbook.create': { permission: 'contacts:write', rate: WRITE_RATES.contacts, run: (_plugin, args) => doAddressBookCreate(args[0] as string) },
 };

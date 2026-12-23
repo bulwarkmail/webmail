@@ -14,6 +14,7 @@
 
 import type { AddressComponent, ContactAddress, ContactCard, NameComponent, PartialDate } from '@/lib/jmap/types';
 import { generateUUID } from '@/lib/uuid';
+import { nextValueKey } from './value-list';
 
 // ─── Reading the file ───────────────────────────────────────────────────────
 
@@ -179,9 +180,9 @@ export function normalizeHeader(header: string): string {
     .trim();
 }
 
-const HEADER_TARGETS: Record<string, CsvTarget> = {};
+const HEADER_TARGETS = new Map<string, CsvTarget>();
 function known(target: CsvTarget, ...headers: string[]) {
-  for (const header of headers) HEADER_TARGETS[header] = target;
+  for (const header of headers) HEADER_TARGETS.set(header, target);
 }
 
 // Names: Outlook (en, de), Google (current, older).
@@ -269,11 +270,14 @@ export function matchColumns(table: CsvTable): CsvColumn[] {
   return table.headers.map((header, index) => {
     const sample = table.rows.map((r) => (r[index] ?? '').trim()).find((v) => v !== '') ?? '';
     const normalized = normalizeHeader(header);
-    const outlookSkip = HEADER_TARGETS[normalized] === 'skip' && googleFile && googleColumn(normalized);
-    if (normalized in HEADER_TARGETS && !outlookSkip) return { index, header, sample, slot: '', target: HEADER_TARGETS[normalized] };
+    const known = HEADER_TARGETS.get(normalized);
+    const outlookSkip = known === 'skip' && googleFile && googleColumn(normalized);
+    if (known && !outlookSkip) return { index, header, sample, slot: '', target: known };
     const google = googleColumn(normalized);
     if (google) {
-      return { index, header, sample, slot: google.slot, family: google.family, target: GOOGLE_FIELDS[google.family][google.field] ?? 'skip' };
+      const fields = GOOGLE_FIELDS[google.family];
+      const target = Object.hasOwn(fields, google.field) ? fields[google.field] : 'skip';
+      return { index, header, sample, slot: google.slot, family: google.family, target };
     }
     return { index, header, sample, slot: '', target: 'skip' };
   });
@@ -283,7 +287,7 @@ export function matchColumns(table: CsvTable): CsvColumn[] {
 
 /** Google's several values in one cell. */
 function splitValues(value: string): string[] {
-  return value.split(/\s*:::\s*/).map((v) => v.trim()).filter(Boolean);
+  return value.split(':::').map((v) => v.trim()).filter(Boolean);
 }
 
 interface ParsedType {
@@ -386,7 +390,8 @@ export function csvToContacts(table: CsvTable, columns: CsvColumn[]): ContactCar
 
     const add = <T>(key: 'emails' | 'phones' | 'onlineServices' | 'notes' | 'nicknames', prefix: string, entry: T) => {
       const map = ((card as unknown as Record<string, Record<string, T>>)[key] ??= {});
-      map[`${prefix}${Object.keys(map).length}`] = entry;
+      const next = nextValueKey(map, prefix);
+      if (next) map[next] = entry;
     };
 
     for (const col of used) {

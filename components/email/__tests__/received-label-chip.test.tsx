@@ -24,12 +24,12 @@ vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect()
 const { EmailViewer } = await import('../email-viewer');
 const { ThreadConversationView } = await import('../thread-conversation-view');
 
-const message = (headers: Record<string, string>) => ({
+const message = (headers: Record<string, string>, overrides: Record<string, unknown> = {}) => ({
   id: 'e1', blobId: 'b1', threadId: 't1', mailboxIds: { inbox: true }, keywords: { $seen: true },
   from: [{ name: 'Bob', email: 'bob@example.org' }], to: [{ email: 'me@example.org' }],
   subject: 'Budget', receivedAt: '2026-01-01T00:00:00Z', preview: 'x', hasAttachment: false, size: 100,
   textBody: [{ partId: '1', type: 'text/plain' }], htmlBody: [], attachments: [], bodyValues: { '1': { value: 'Numbers' } },
-  headers,
+  headers, ...overrides,
 }) as unknown as Email;
 const mailboxes = [{ id: 'inbox', name: 'Inbox', role: 'inbox', parentId: null, myRights: { mayAddItems: true } }] as unknown as Mailbox[];
 
@@ -37,7 +37,7 @@ function useLabels(on: boolean) {
   usePolicyStore.setState({
     policy: {
       ...DEFAULT_POLICY,
-      organisation: { ...DEFAULT_ORGANISATION_POLICY, labels: { ...DEFAULT_ORGANISATION_POLICY.labels, list: on ? LABEL_PRESETS[0].list : [], extraHeader: 'X-Classification' } },
+      organisation: { ...DEFAULT_ORGANISATION_POLICY, externalMail: { ...DEFAULT_ORGANISATION_POLICY.externalMail, domains: ['example.org'] }, labels: { ...DEFAULT_ORGANISATION_POLICY.labels, list: on ? LABEL_PRESETS[0].list : [], extraHeader: 'X-Classification' } },
     },
   });
 }
@@ -76,6 +76,26 @@ describe('the received label chip', () => {
     useLabels(false);
     await viewer(message({ 'SIO-Label': ' marking="CONFIDENTIAL"' }));
     expect(screen.queryByTestId('received-label-chip')).toBeNull();
+  });
+
+  it('says a label is the sender\'s, without the organisation\'s colour, on mail that wasn\'t handed in by its own people', async () => {
+    useLabels(true);
+    const claim = { 'SIO-Label': ' marking="CONFIDENTIAL"' };
+    const passed = { spf: { result: 'pass', domain: 'example.org' }, dkim: { result: 'pass', domain: 'example.org' }, dmarc: { result: 'pass' } };
+    for (const overrides of [
+      { from: [{ name: 'Eve', email: 'eve@other.example' }] },
+      // A colleague's address on mail that came in from outside.
+      { authenticationResults: passed },
+      { authenticationResults: { spf: { result: 'fail' }, dkim: { result: 'none' }, dmarc: { result: 'fail' } } },
+      { authenticationResultsIgnored: true },
+      { keywords: { $seen: true, $imported: true } },
+    ]) {
+      await viewer(message(claim, overrides));
+      const chip = screen.getAllByTestId('received-label-chip')[0];
+      expect(chip.textContent).toBe('received_claim');
+      expect(chip.getAttribute('style') ?? '').not.toContain('background');
+      cleanup();
+    }
   });
 
   it('shows in the conversation view', async () => {

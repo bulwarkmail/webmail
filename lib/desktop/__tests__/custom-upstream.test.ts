@@ -11,6 +11,7 @@ vi.mock('next/server', () => ({
     json: (data: unknown, init?: { status?: number }) => ({
       json: async () => data,
       status: init?.status ?? 200,
+      headers: new Headers(),
     }),
   },
 }));
@@ -41,6 +42,7 @@ const isPublicHttpUrl = vi.hoisted(() => vi.fn(async () => true));
 vi.mock('@/lib/security/url-guard', async (original) => ({
   ...(await original<object>()),
   isPublicHttpUrl,
+  fetchPublicUrl: (url: string, init: RequestInit) => fetch(url, init),
 }));
 
 vi.mock('@/lib/stalwart/auth-context', () => ({

@@ -1252,7 +1252,8 @@
     "encryption_required": "Aquesta etiqueta requereix xifratge. Activa S/MIME o OpenPGP en redactar el missatge.",
     "quick_reply_needs_label": "Aquesta resposta necessita una classificació. Trieu-ne una aquí i després envieu-la.",
     "forward_needs_label": "Cal una classificació. Reenvieu el missatge des del redactor.",
-    "received_hint": "La defineix el programa de correu del remitent. Qualsevol pot definir una classificació, així que no demostra res."
+    "received_hint": "La defineix el programa de correu del remitent. Qualsevol pot definir una classificació, així que no demostra res.",
+    "received_claim": "Classificació del remitent: {name}"
   },
   "email_composer": {
     "select_from_directory": "Selecciona del directori",
@@ -1764,6 +1765,9 @@
     "download_blocked": "La vostra organització ha desactivat les baixades.",
     "export_blocked": "La vostra organització ha desactivat l'exportació del correu.",
     "print_blocked": "La vostra organització ha desactivat la impressió."
+  },
+  "policy_load": {
+    "missing": "No s'ha pogut carregar la configuració de la vostra organització. Fins que es carregui, les baixades, l'exportació i la impressió estan desactivades."
   },
   "third_party": {
     "push_needs_relay": "Les notificacions push necessiten un repetidor push gestionat per la vostra organització, i no n'hi ha cap de configurat. El correu nou es continua mostrant mentre l'aplicació està oberta.",
@@ -6191,6 +6195,29 @@
     },
     "access_for": "Accés per a {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Llegir el correu, marcar-lo com a llegit i destacar-lo.",
+      "readWrite": "També afegir, moure i suprimir correu.",
+      "manager": "També crear subcarpetes, canviar el nom, suprimir i compartir la carpeta, i enviar en nom seu."
+    },
+    "calendar": {
+      "freeBusy": "Veure quan esteu ocupat, no amb què.",
+      "read": "Veure esdeveniments.",
+      "readWrite": "També afegir, modificar i suprimir esdeveniments, i respondre invitacions.",
+      "manager": "També suprimir i compartir el calendari."
+    },
+    "addressBook": {
+      "read": "Veure contactes.",
+      "readWrite": "També afegir, modificar i suprimir contactes.",
+      "manager": "També suprimir i compartir la llibreta d'adreces."
+    },
+    "file": {
+      "read": "Obrir i baixar.",
+      "readWrite": "També afegir, modificar, canviar el nom i suprimir, inclosa la mateixa carpeta o el fitxer compartit.",
+      "manager": "També compartir-ho amb altres persones."
+    }
+  },
   "delegates": {
     "tab": "Compartició",
     "title": "Delegats",
@@ -6548,6 +6575,7 @@
     "more_actions": "Més accions per a {name}",
     "paste_here": "Enganxa en aquesta carpeta",
     "paste_count": "{count, plural, one {Enganxa 1 element} other {Enganxa # elements}}",
+    "paste_other_account": "Retallat o copiat a {account}. Els fitxers no es poden enganxar en un altre compte.",
     "sort_by": "Ordena per",
     "view_mode": "Visualització",
     "show_hidden_files": "Mostra els fitxers ocults",
@@ -8290,7 +8318,7 @@
     "pin_hint_policy": "La vostra organització exigeix almenys {count, plural, one {# caràcter} other {# caràcters}}. També serveixen lletres.",
     "pin_obvious": "Aquest PIN és massa fàcil d'endevinar. Eviteu repeticions, seqüències i opcions habituals.",
     "pin_mismatch": "Els dos PIN no coincideixen.",
-    "pin_recovery": "Si l'oblideu, l'única sortida és eliminar les dades d'aquest dispositiu i tornar a iniciar la sessió. El correu al servidor es manté. Els missatges que encara esperen l'enviament en aquest dispositiu es perden.",
+    "pin_recovery": "Si l'oblideu, l'única sortida és eliminar les dades d'aquest dispositiu i tornar a iniciar la sessió. El correu al servidor es manté. Els missatges que encara esperen l'enviament en aquest dispositiu es perden. També es perden les plantilles i les dades dels connectors que només són en aquest dispositiu.",
     "save": "Desa",
     "cancel": "Cancel·la",
     "save_failed": "No ha funcionat. Torneu-ho a provar.",
@@ -8327,7 +8355,7 @@
     "blocked_later": "Massa intents. Torneu-ho a provar més tard.",
     "forgot": "Heu oblidat el PIN?",
     "forgot_title": "Voleu eliminar les dades locals i tancar la sessió?",
-    "forgot_body": "Un PIN oblidat no es pot recuperar. Això elimina el correu desat en aquest dispositiu i tanca la sessió de tots els comptes, perquè pugueu tornar a entrar. El correu al servidor es manté. Els missatges que encara esperen l'enviament en aquest dispositiu es perden.",
+    "forgot_body": "Un PIN oblidat no es pot recuperar. Això elimina el correu desat en aquest dispositiu i tanca la sessió de tots els comptes, perquè pugueu tornar a entrar. El correu al servidor es manté. Els missatges que encara esperen l'enviament en aquest dispositiu es perden. També es perden les plantilles i les dades dels connectors que només són en aquest dispositiu.",
     "forgot_provider": "Si heu iniciat la sessió a través de la pàgina d'inici de sessió de la vostra organització, aquesta sessió hi continua oberta. El proper inici de sessió aquí demanarà a aquella pàgina una sessió nova, si ho permet.",
     "forgot_confirm": "Elimina i tanca la sessió",
     "unlock_in_main": "Desbloquegeu a la finestra principal.",
@@ -9657,7 +9685,7 @@
       "feature_external_content": "Elecció del contingut extern",
       "feature_external_content_description": "Permet que els usuaris triïn si les imatges i altre contingut del web es carreguen als missatges.",
       "feature_remote_content_proxy": "Imatges externes a través d'aquest servidor",
-      "feature_remote_content_proxy_description": "Quan un usuari carrega contingut extern, aquest servidor obté les imatges i les transmet, de manera que els remitents veuen aquest servidor en lloc de l'adreça IP i el navegador del lector i el moment en què cada lector obre el correu. L'usuari continua decidint si es carrega el contingut extern. Només passen les imatges (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, fins a 10 MB cadascuna); els tipus de lletra, vídeos, sons i imatges SVG externs continuen bloquejats. Les imatges dels missatges adjunts i dels fitxers HTML també continuen bloquejades. Requereix {secret}; no disponible a Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Quan un usuari carrega contingut extern, aquest servidor obté les imatges i les transmet, de manera que els remitents veuen aquest servidor en lloc de l'adreça IP i el navegador del lector. Continuen veient que el correu s'ha obert i quan. L'usuari continua decidint si es carrega el contingut extern. Només passen les imatges (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, fins a 10 MB cadascuna); els tipus de lletra, vídeos, sons i imatges SVG externs continuen bloquejats. Les imatges dels missatges adjunts i dels fitxers HTML també continuen bloquejades. Requereix {secret}; no disponible a Bulwark Lite.",
       "feature_debug_mode": "Mode de depuració",
       "feature_debug_mode_description": "Permet que els usuaris activin registres addicionals quan informen d'un problema.",
       "feature_folder_icons": "Icones de carpeta",
@@ -10007,6 +10035,7 @@
       "state_update": "v{version} disponible",
       "attention_session_secret": "SESSION_SECRET no està definit o fa servir un valor per defecte. Les sessions no són segures.",
       "attention_admin_password": "ADMIN_PASSWORD encara està definit a les variables d'entorn. Suprimiu-lo, el hash ja està desat de manera segura.",
+      "attention_node": "Aquest servidor fa servir Node.js {version}, que té un forat de seguretat greu: una petició de fora el pot fer caure o executar-hi codi. Actualitzeu Node.js a la versió 26.15.1 o posterior, o feu servir Node.js 24, i reinicieu Bulwark.",
       "licence_attention": "Llicència: {parts}. No es desactiva res.",
       "licence_expired": "caducada",
       "licence_ends_in": "{count, plural, one {acaba d'aquí a # dia} other {acaba d'aquí a # dies}}",
@@ -10726,6 +10755,7 @@
       "action_admin_login_failed": "Inici de sessió fallit",
       "action_admin_login_blocked": "Inici de sessió bloquejat",
       "action_admin_change_password": "Contrasenya canviada",
+      "action_admin_change_password_failed": "Canvi de contrasenya fallit",
       "action_admin_oauth_setup": "OAuth configurat amb Stalwart",
       "action_case_list": "Directori de casos consultat",
       "action_case_view": "Registre del cas consultat",
@@ -10749,6 +10779,7 @@
       "action_branding_delete": "Fitxer de marca eliminat",
       "action_plugin_install": "Connector instal·lat",
       "action_plugin_update": "Connector actualitzat",
+      "action_plugin_config": "Configuració del connector canviada",
       "action_plugin_rollback": "Connector restaurat a una versió anterior",
       "action_plugin_sign_as_installed": "Connectors signats tal com estan instal·lats",
       "action_plugin_delete": "Connector eliminat",
@@ -10968,6 +10999,7 @@
         "died_after_switch": "La versió nova s'ha aturat poc després d'entrar en funcionament, així que torna a funcionar l'anterior. Consulteu el registre; aquesta versió no es tornarà a provar sola.",
         "start_failed": "Docker no ha pogut iniciar la versió nova, així que l'anterior continua funcionant. Consulteu el registre i el servei Docker de l'amfitrió.",
         "attestation_unavailable": "No s'ha pogut obtenir la signatura de la imatge nova, així que no s'ha instal·lat. Comproveu que l'amfitrió arriba a ghcr.io i github.com; la propera execució ho tornarà a provar.",
+        "older_build": "La compilació beta que s'ofereix és més antiga que la que s'executa, així que no s'ha instal·lat. Executeu bulwark update --version amb --force a l'amfitrió per instal·lar-la igualment.",
         "restore_failed": "No s'ha pogut tornar a escriure una còpia de seguretat. Consulteu el registre i l'espai lliure de l'amfitrió abans de tornar-ho a provar.",
         "proxy_failed": "Caddy no ha canviat a la versió nova, així que l'anterior continua funcionant. Comproveu systemctl status caddy a l'amfitrió.",
         "skipped": "Aquesta versió ja ha fallat abans i no es tornarà a provar sola. Executeu bulwark update --version amb --force a l'amfitrió per tornar-la a provar.",

@@ -57,9 +57,10 @@ export async function POST(request: NextRequest) {
     const { signIn } = result;
     // These cookies sign this browser in: a server that is only an extra
     // account needs a sign-in to another server here (#1687).
-    const extraAccount = await checkExtraAccountSignIn(signIn.server_url, '');
+    const extraAccount = await checkExtraAccountSignIn(request, signIn.server_url, '');
     if (!extraAccount.ok) return extraAccount.response;
     writeProviderSignInCookies(await cookies(), slot, {
+      accessToken: signIn.access_token,
       refreshToken: signIn.refresh_token,
       idToken: signIn.id_token,
       serverId: signIn.server_id,

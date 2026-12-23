@@ -1252,7 +1252,8 @@
     "encryption_required": "Bu etiket şifreleme gerektirir. İleti yazarken S/MIME veya OpenPGP şifrelemesini etkinleştirin.",
     "quick_reply_needs_label": "Bu yanıt için sınıflandırma gerekiyor. Burada bir tane seçin, sonra gönderin.",
     "forward_needs_label": "Sınıflandırma zorunlu. İletiyi ileti düzenleyiciden iletin.",
-    "received_hint": "Gönderenin posta programı tarafından ayarlandı. Herkes sınıflandırma ayarlayabilir, bu yüzden hiçbir şeyi kanıtlamaz."
+    "received_hint": "Gönderenin posta programı tarafından ayarlandı. Herkes sınıflandırma ayarlayabilir, bu yüzden hiçbir şeyi kanıtlamaz.",
+    "received_claim": "Gönderenin sınıflandırması: {name}"
   },
   "email_composer": {
     "select_from_directory": "Dizinden seç",
@@ -1765,6 +1766,9 @@
     "download_blocked": "Kuruluşunuz indirmeyi kapattı.",
     "export_blocked": "Kuruluşunuz e-postaları dışa aktarmayı kapattı.",
     "print_blocked": "Kuruluşunuz yazdırmayı kapattı."
+  },
+  "policy_load": {
+    "missing": "Kuruluşunuzun ayarları yüklenemedi. Yüklenene kadar indirme, dışa aktarma ve yazdırma kapalıdır."
   },
   "third_party": {
     "push_needs_relay": "Anlık bildirimler için kuruluşunuzun işlettiği bir push rölesi gerekir ve hiçbiri ayarlanmamış. Uygulama açıkken yeni postalar yine de görünür.",
@@ -6192,6 +6196,29 @@
     },
     "access_for": "{name} için erişim"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Postaları okuyabilir, okundu olarak işaretleyebilir ve bayrak ekleyebilir.",
+      "readWrite": "Ayrıca posta ekleyebilir, taşıyabilir ve silebilir.",
+      "manager": "Ayrıca alt klasör oluşturabilir, klasörü yeniden adlandırabilir, silebilir, paylaşabilir ve onun adına gönderebilir."
+    },
+    "calendar": {
+      "freeBusy": "Ne zaman meşgul olduğunuzu görür, nedenini görmez.",
+      "read": "Etkinlikleri görebilir.",
+      "readWrite": "Ayrıca etkinlik ekleyebilir, değiştirebilir, silebilir ve davetleri yanıtlayabilir.",
+      "manager": "Ayrıca takvimi silebilir ve paylaşabilir."
+    },
+    "addressBook": {
+      "read": "Kişileri görebilir.",
+      "readWrite": "Ayrıca kişi ekleyebilir, değiştirebilir ve silebilir.",
+      "manager": "Ayrıca adres defterini silebilir ve paylaşabilir."
+    },
+    "file": {
+      "read": "Açabilir ve indirebilir.",
+      "readWrite": "Ayrıca ekleyebilir, değiştirebilir, yeniden adlandırabilir ve silebilir; paylaşılan klasörün veya dosyanın kendisi de buna dahildir.",
+      "manager": "Ayrıca başkalarıyla paylaşabilir."
+    }
+  },
   "delegates": {
     "tab": "Paylaşım",
     "title": "Vekiller",
@@ -6549,6 +6576,7 @@
     "more_actions": "Diğer işlemler: {name}",
     "paste_here": "Bu klasöre yapıştır",
     "paste_count": "{count, plural, one {1 ögeyi yapıştır} other {# ögeyi yapıştır}}",
+    "paste_other_account": "{account} hesabında kesildi veya kopyalandı. Dosyalar başka bir hesaba yapıştırılamaz.",
     "sort_by": "Sırala",
     "view_mode": "Görünüm",
     "show_hidden_files": "Gizli Dosyaları Göster",
@@ -8291,7 +8319,7 @@
     "pin_hint_policy": "Kuruluşunuz en az {count, plural, one {# karakter} other {# karakter}} istiyor. Harfler de olur.",
     "pin_obvious": "Bu PIN'i tahmin etmek çok kolay. Tekrarlardan, sıralı dizilerden ve yaygın seçimlerden kaçının.",
     "pin_mismatch": "İki PIN aynı değil.",
-    "pin_recovery": "Unutursanız tek çözüm bu cihazdaki verileri kaldırıp yeniden oturum açmaktır. Sunucudaki e-postalarınız kalır. Bu cihazda hâlâ gönderilmeyi bekleyen iletiler kaybolur.",
+    "pin_recovery": "Unutursanız tek çözüm bu cihazdaki verileri kaldırıp yeniden oturum açmaktır. Sunucudaki e-postalarınız kalır. Bu cihazda hâlâ gönderilmeyi bekleyen iletiler kaybolur. Yalnızca bu cihazda bulunan şablonlar ve eklenti verileri de kaybolur.",
     "save": "Kaydet",
     "cancel": "İptal",
     "save_failed": "Olmadı. Yeniden deneyin.",
@@ -8328,7 +8356,7 @@
     "blocked_later": "Çok fazla deneme. Daha sonra yeniden deneyin.",
     "forgot": "PIN'inizi mi unuttunuz?",
     "forgot_title": "Yerel veriler kaldırılıp oturum kapatılsın mı?",
-    "forgot_body": "Unutulan PIN kurtarılamaz. Bu işlem bu cihazda tutulan e-postaları kaldırır ve yeniden oturum açabilmeniz için tüm hesapların oturumunu kapatır. Sunucudaki e-postalarınız kalır. Bu cihazda hâlâ gönderilmeyi bekleyen iletiler kaybolur.",
+    "forgot_body": "Unutulan PIN kurtarılamaz. Bu işlem bu cihazda tutulan e-postaları kaldırır ve yeniden oturum açabilmeniz için tüm hesapların oturumunu kapatır. Sunucudaki e-postalarınız kalır. Bu cihazda hâlâ gönderilmeyi bekleyen iletiler kaybolur. Yalnızca bu cihazda bulunan şablonlar ve eklenti verileri de kaybolur.",
     "forgot_provider": "Kuruluşunuzun giriş sayfasından oturum açtıysanız o oturum orada açık kalır. Buradaki bir sonraki oturum açma, mümkünse o sayfadan yeni bir giriş ister.",
     "forgot_confirm": "Kaldır ve oturumu kapat",
     "unlock_in_main": "Ana pencerede kilidi açın.",
@@ -9658,7 +9686,7 @@
       "feature_external_content": "Harici içerik seçimi",
       "feature_external_content_description": "Kullanıcılar, iletilerde resimlerin ve internetten gelen diğer içeriklerin yüklenip yüklenmeyeceğini seçebilir.",
       "feature_remote_content_proxy": "Harici resimler bu sunucu üzerinden",
-      "feature_remote_content_proxy_description": "Bir kullanıcı harici içeriği yüklediğinde resimleri bu sunucu getirir ve iletir; böylece gönderenler okuyucunun IP adresini, tarayıcısını ve her okuyucunun e-postayı ne zaman açtığını değil, bu sunucuyu görür. Harici içeriğin yüklenip yüklenmeyeceğine yine kullanıcı karar verir. Yalnızca resimler geçer (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, her biri en fazla 10 MB); harici yazı tipleri, videolar, sesler ve SVG resimler kapalı kalır. Ekli iletilerdeki ve HTML dosyalarındaki resimler de kapalı kalır. {secret} gerektirir; Bulwark Lite’ta kullanılamaz.",
+      "feature_remote_content_proxy_description": "Bir kullanıcı harici içeriği yüklediğinde resimleri bu sunucu getirir ve iletir; böylece gönderenler okuyucunun IP adresini ve tarayıcısını değil, bu sunucuyu görür. E-postanın açıldığını ve ne zaman açıldığını yine de görürler. Harici içeriğin yüklenip yüklenmeyeceğine yine kullanıcı karar verir. Yalnızca resimler geçer (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, her biri en fazla 10 MB); harici yazı tipleri, videolar, sesler ve SVG resimler kapalı kalır. Ekli iletilerdeki ve HTML dosyalarındaki resimler de kapalı kalır. {secret} gerektirir; Bulwark Lite’ta kullanılamaz.",
       "feature_debug_mode": "Hata ayıklama modu",
       "feature_debug_mode_description": "Kullanıcılar bir sorun bildirirken ek günlük kaydını açabilir.",
       "feature_folder_icons": "Klasör simgeleri",
@@ -10008,6 +10036,7 @@
       "state_update": "v{version} mevcut",
       "attention_session_secret": "SESSION_SECRET ayarlanmamış veya varsayılan bir değer kullanıyor. Oturumlar güvenli değil.",
       "attention_admin_password": "ADMIN_PASSWORD hâlâ ortam değişkenlerinde ayarlı. Karma artık güvenli şekilde saklandığına göre onu kaldırın.",
+      "attention_node": "Bu sunucu, ciddi bir güvenlik açığı olan Node.js {version} ile çalışıyor: dışarıdan gelen bir istek sunucuyu çökertebilir veya üzerinde kod çalıştırabilir. Node.js sürümünü 26.15.1 veya sonrasına güncelleyin ya da Node.js 24 kullanın, ardından Bulwark uygulamasını yeniden başlatın.",
       "licence_attention": "Lisans: {parts}. Hiçbir şey kapatılmaz.",
       "licence_expired": "süresi doldu",
       "licence_ends_in": "{count, plural, one {# gün içinde bitiyor} other {# gün içinde bitiyor}}",
@@ -10727,6 +10756,7 @@
       "action_admin_login_failed": "Giriş başarısız oldu",
       "action_admin_login_blocked": "Giriş engellendi",
       "action_admin_change_password": "Parola değiştirildi",
+      "action_admin_change_password_failed": "Parola değiştirilemedi",
       "action_admin_oauth_setup": "OAuth, Stalwart ile kuruldu",
       "action_case_list": "Vaka dizini görüntülendi",
       "action_case_view": "Vaka kaydı görüntülendi",
@@ -10750,6 +10780,7 @@
       "action_branding_delete": "Marka dosyası kaldırıldı",
       "action_plugin_install": "Eklenti yüklendi",
       "action_plugin_update": "Eklenti güncellendi",
+      "action_plugin_config": "Eklenti ayarları değiştirildi",
       "action_plugin_rollback": "Eklenti önceki bir sürüme geri döndürüldü",
       "action_plugin_sign_as_installed": "Eklentiler yüklü olarak imzalandı",
       "action_plugin_delete": "Eklenti kaldırıldı",
@@ -10969,6 +11000,7 @@
         "died_after_switch": "Yeni sürüm devreye girdikten kısa süre sonra durdu, bu yüzden önceki sürüm yeniden çalışıyor. Günlüğe bakın; bu sürüm kendiliğinden yeniden denenmez.",
         "start_failed": "Docker yeni sürümü başlatamadı, bu yüzden önceki sürüm çalışmaya devam ediyor. Günlüğü ve sunucudaki Docker hizmetini kontrol edin.",
         "attestation_unavailable": "Yeni imajın imzası alınamadı, bu yüzden yüklenmedi. Sunucunun ghcr.io ve github.com adreslerine ulaşabildiğini kontrol edin; bir sonraki çalıştırma yeniden dener.",
+        "older_build": "Sunulan beta derlemesi çalışandan daha eski olduğu için yüklenmedi. Yine de yüklemek için sunucuda bulwark update --version komutunu --force ile çalıştırın.",
         "restore_failed": "Bir yedek geri yazılamadı. Yeniden denemeden önce günlüğü ve sunucudaki boş alanı kontrol edin.",
         "proxy_failed": "Caddy yeni sürüme geçmedi, bu yüzden önceki sürüm çalışmaya devam ediyor. Sunucuda systemctl status caddy çıktısını kontrol edin.",
         "skipped": "Bu sürüm daha önce başarısız oldu ve kendiliğinden yeniden denenmez. Yeniden denemek için sunucuda bulwark update --version komutunu --force ile çalıştırın.",

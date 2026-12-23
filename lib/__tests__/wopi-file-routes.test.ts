@@ -284,6 +284,28 @@ describe('WOPI PutFile for a Files node', () => {
     expect(setCalls()).toEqual([]);
   });
 
+  it('holds so much of one person\'s documents at once, and takes a save again when that is done', async () => {
+    const { data } = await launchFile({ fileId: 'f1' });
+    const call = editorCall(data);
+    const saveLarge = () => putFile({
+      ...request(`/api/wopi/files/${call.documentId}/contents?${call.token}`, { headers: { 'X-WOPI-Override': 'PUT' } }),
+      body: new Response(new Uint8Array(60 * 1024 * 1024)).body,
+    } as unknown as Parameters<typeof putFile>[0], params(call.documentId));
+    const answer = (fetchJmapServer as Mock).getMockImplementation()!;
+    let store = () => {};
+    const stored = new Promise<void>((resolve) => { store = resolve; });
+    (fetchJmapServer as Mock).mockImplementation(async (...args: unknown[]) => { await stored; return answer(...args); });
+
+    const first = saveLarge();
+    await vi.waitFor(() => expect(uploads()).toHaveLength(1));
+    const second = await saveLarge();
+    expect(second.status).toBe(503);
+    expect(second.headers.get('retry-after')).toBe('30');
+    store();
+    expect((await first).status).toBe(200);
+    expect((await saveLarge()).status).toBe(200);
+  });
+
   it('turns a refused update into a server error', async () => {
     const { data } = await launchFile({ fileId: 'f1' });
     (postJmap as Mock).mockImplementation(async (_url: string, _auth: string, body: string) => {
@@ -331,6 +353,22 @@ describe('WOPI for a node in a shared drive', () => {
     const res = await save(editorCall(data));
     expect(res.status).toBe(403);
     expect(uploads()).toEqual([]);
+  });
+
+  it('is read-only for the open editor as soon as the owner takes the right back', async () => {
+    const { data } = await launchFile({ fileId: 'n5', accountId: OWNER });
+    const call = editorCall(data);
+    const info = async () => (await checkFileInfo(request(`/api/wopi/files/${call.documentId}?${call.token}`), params(call.documentId))).json();
+    expect(await info()).toMatchObject({ UserCanWrite: true });
+
+    drives[OWNER].n5.myRights = { ...ALL_RIGHTS, mayModifyContent: false };
+    expect(await info()).toMatchObject({ UserCanWrite: false, UserCanReview: true, SupportsReviewing: false });
+    expect((await save(call)).status).toBe(403);
+    expect(uploads()).toEqual([]);
+
+    drives[OWNER].n5.myRights = ALL_RIGHTS;
+    expect(await info()).toMatchObject({ UserCanWrite: true });
+    expect((await save(call)).status).toBe(200);
   });
 
   // A share with the content right but not the rename right.

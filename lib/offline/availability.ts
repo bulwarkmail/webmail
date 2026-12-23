@@ -42,6 +42,17 @@ export function offlineActive(account: string | null | undefined): boolean {
   return !!account && useOfflineStore.getState().enabled.includes(account) && offlineAllowed(account);
 }
 
+/**
+ * What this device already keeps for the account may be used: read without a
+ * connection, and the outbox. Wider than offlineActive only while the policy
+ * is missing (stores/policy-store.ts): then nothing more is copied here, but
+ * what's here stays, and mail written offline still waits in the outbox.
+ */
+export function keptCopyUsable(account: string | null | undefined): boolean {
+  if (!account || !useOfflineStore.getState().enabled.includes(account)) return false;
+  return offlineAllowed(account) || (usePolicyStore.getState().missing && offlineSupported());
+}
+
 /** The organisation's word on this account, from the server or the last fetch. Defaults aren't its word. */
 export function scopeDecided(account: string): boolean {
   const { loaded, source, partial } = usePolicyStore.getState();

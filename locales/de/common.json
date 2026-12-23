@@ -1252,7 +1252,8 @@
     "encryption_required": "Diese Einstufung erfordert Verschlüsselung. Aktiviere beim Verfassen S/MIME oder OpenPGP.",
     "quick_reply_needs_label": "Diese Antwort braucht eine Einstufung. Wählen Sie sie hier aus und senden Sie dann.",
     "forward_needs_label": "Eine Einstufung ist vorgeschrieben. Leiten Sie die Nachricht im Editor weiter.",
-    "received_hint": "Vom E-Mail-Programm des Absenders gesetzt. Jeder kann eine Einstufung setzen, sie beweist also nichts."
+    "received_hint": "Vom E-Mail-Programm des Absenders gesetzt. Jeder kann eine Einstufung setzen, sie beweist also nichts.",
+    "received_claim": "Einstufung des Absenders: {name}"
   },
   "email_composer": {
     "select_from_directory": "Aus Verzeichnis auswählen",
@@ -1765,6 +1766,9 @@
     "download_blocked": "Ihre Organisation hat Downloads abgeschaltet.",
     "export_blocked": "Ihre Organisation hat den Export von E-Mails abgeschaltet.",
     "print_blocked": "Drucken ist von Ihrer Organisation abgeschaltet."
+  },
+  "policy_load": {
+    "missing": "Die Einstellungen Ihrer Organisation konnten nicht geladen werden. Solange sind Herunterladen, Exportieren und Drucken abgeschaltet."
   },
   "third_party": {
     "push_needs_relay": "Push-Benachrichtigungen brauchen ein Push-Relay Ihrer Organisation, und es ist keines eingerichtet. Neue E-Mails werden weiterhin angezeigt, solange die App geöffnet ist.",
@@ -6214,6 +6218,7 @@
     "more_actions": "Weitere Aktionen für {name}",
     "paste_here": "In diesen Ordner einfügen",
     "paste_count": "{count, plural, one {1 Element einfügen} other {# Elemente einfügen}}",
+    "paste_other_account": "In {account} ausgeschnitten oder kopiert. Dateien lassen sich nicht in ein anderes Konto einfügen.",
     "sort_by": "Sortieren nach",
     "view_mode": "Ansicht",
     "show_hidden_files": "Versteckte Dateien anzeigen",
@@ -6850,6 +6855,29 @@
       "custom": "Benutzerdefiniert"
     },
     "access_for": "Zugriff für {name}"
+  },
+  "share_notes": {
+    "mailbox": {
+      "read": "E-Mails lesen, als gelesen markieren und kennzeichnen.",
+      "readWrite": "Außerdem E-Mails hinzufügen, verschieben und löschen.",
+      "manager": "Außerdem Unterordner anlegen, den Ordner umbenennen, löschen und teilen und in seinem Namen senden."
+    },
+    "calendar": {
+      "freeBusy": "Sehen, wann Sie beschäftigt sind, aber nicht womit.",
+      "read": "Termine sehen.",
+      "readWrite": "Außerdem Termine hinzufügen, ändern und löschen und Einladungen beantworten.",
+      "manager": "Außerdem den Kalender löschen und teilen."
+    },
+    "addressBook": {
+      "read": "Kontakte sehen.",
+      "readWrite": "Außerdem Kontakte hinzufügen, ändern und löschen.",
+      "manager": "Außerdem das Adressbuch löschen und teilen."
+    },
+    "file": {
+      "read": "Öffnen und herunterladen.",
+      "readWrite": "Außerdem hinzufügen, ändern, umbenennen und löschen, auch den geteilten Ordner oder die Datei selbst.",
+      "manager": "Außerdem mit anderen teilen."
+    }
   },
   "delegates": {
     "tab": "Freigaben",
@@ -8291,7 +8319,7 @@
     "pin_hint_policy": "Ihre Organisation verlangt mindestens {count, plural, one {# Zeichen} other {# Zeichen}}. Buchstaben gehen auch.",
     "pin_obvious": "Diese PIN ist zu leicht zu erraten. Vermeiden Sie Wiederholungen, Zahlenfolgen und gängige Kombinationen.",
     "pin_mismatch": "Die beiden PINs sind nicht gleich.",
-    "pin_recovery": "Wenn Sie sie vergessen, müssen Sie die Daten auf diesem Gerät entfernen und sich neu anmelden. Ihre E-Mails auf dem Server bleiben. Nachrichten, die auf diesem Gerät noch auf den Versand warten, gehen verloren.",
+    "pin_recovery": "Wenn Sie sie vergessen, müssen Sie die Daten auf diesem Gerät entfernen und sich neu anmelden. Ihre E-Mails auf dem Server bleiben. Nachrichten, die auf diesem Gerät noch auf den Versand warten, gehen verloren. Auch Vorlagen und Plugin-Daten, die nur auf diesem Gerät liegen, gehen verloren.",
     "save": "Speichern",
     "cancel": "Abbrechen",
     "save_failed": "Das hat nicht geklappt. Versuchen Sie es noch einmal.",
@@ -8328,7 +8356,7 @@
     "blocked_later": "Zu viele Versuche. Versuchen Sie es später noch einmal.",
     "forgot": "PIN vergessen?",
     "forgot_title": "Lokale Daten entfernen und abmelden?",
-    "forgot_body": "Eine vergessene PIN lässt sich nicht wiederherstellen. Dies entfernt die E-Mails auf diesem Gerät und meldet alle Konten ab, damit Sie sich neu anmelden können. Ihre E-Mails auf dem Server bleiben. Nachrichten, die auf diesem Gerät noch auf den Versand warten, gehen verloren.",
+    "forgot_body": "Eine vergessene PIN lässt sich nicht wiederherstellen. Dies entfernt die E-Mails auf diesem Gerät und meldet alle Konten ab, damit Sie sich neu anmelden können. Ihre E-Mails auf dem Server bleiben. Nachrichten, die auf diesem Gerät noch auf den Versand warten, gehen verloren. Auch Vorlagen und Plugin-Daten, die nur auf diesem Gerät liegen, gehen verloren.",
     "forgot_provider": "Wenn Sie sich über die Anmeldeseite Ihrer Organisation angemeldet haben, bleibt diese Anmeldung dort offen. Die nächste Anmeldung hier fordert auf dieser Seite eine neue Anmeldung an, sofern sie das zulässt.",
     "forgot_confirm": "Entfernen und abmelden",
     "unlock_in_main": "Entsperren Sie im Hauptfenster.",
@@ -9658,7 +9686,7 @@
       "feature_external_content": "Wahl externer Inhalte",
       "feature_external_content_description": "Benutzer können wählen, ob Bilder und andere Inhalte aus dem Web in E-Mails geladen werden.",
       "feature_remote_content_proxy": "Externe Bilder über diesen Server",
-      "feature_remote_content_proxy_description": "Lädt ein Benutzer externe Inhalte, holt dieser Server die Bilder und reicht sie weiter. So sehen Absender diesen Server statt der IP-Adresse und des Browsers des Lesers und des Zeitpunkts, zu dem jeder Leser die E-Mail öffnet. Ob externe Inhalte geladen werden, entscheidet weiterhin der Benutzer. Nur Bilder kommen durch (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, jeweils bis 10 MB); externe Schriften, Videos, Töne und SVG-Bilder bleiben aus. Bilder in angehängten E-Mails und HTML-Dateien bleiben ebenfalls aus. Benötigt {secret}; nicht in Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Lädt ein Benutzer externe Inhalte, holt dieser Server die Bilder und reicht sie weiter. So sehen Absender diesen Server statt der IP-Adresse und des Browsers des Lesers. Dass und wann eine E-Mail geöffnet wurde, sehen sie weiterhin. Ob externe Inhalte geladen werden, entscheidet weiterhin der Benutzer. Nur Bilder kommen durch (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, jeweils bis 10 MB); externe Schriften, Videos, Töne und SVG-Bilder bleiben aus. Bilder in angehängten E-Mails und HTML-Dateien bleiben ebenfalls aus. Benötigt {secret}; nicht in Bulwark Lite.",
       "feature_debug_mode": "Debug-Modus",
       "feature_debug_mode_description": "Benutzer können zusätzliche Protokollierung einschalten, wenn sie ein Problem melden.",
       "feature_folder_icons": "Ordnersymbole",
@@ -10008,6 +10036,7 @@
       "state_update": "v{version} verfügbar",
       "attention_session_secret": "SESSION_SECRET ist nicht gesetzt oder hat einen Standardwert. Sitzungen sind unsicher.",
       "attention_admin_password": "ADMIN_PASSWORD ist noch in den Umgebungsvariablen gesetzt. Entfernen Sie es, der Hash ist inzwischen sicher gespeichert.",
+      "attention_node": "Dieser Server läuft mit Node.js {version}, das eine schwere Sicherheitslücke hat: Eine Anfrage von außen kann ihn zum Absturz bringen oder Code darauf ausführen. Aktualisieren Sie Node.js auf 26.15.1 oder neuer oder verwenden Sie Node.js 24, und starten Sie Bulwark neu.",
       "licence_attention": "Lizenz: {parts}. Es wird nichts abgeschaltet.",
       "licence_expired": "abgelaufen",
       "licence_ends_in": "{count, plural, one {endet in # Tag} other {endet in # Tagen}}",
@@ -10727,6 +10756,7 @@
       "action_admin_login_failed": "Anmeldung fehlgeschlagen",
       "action_admin_login_blocked": "Anmeldung blockiert",
       "action_admin_change_password": "Passwort geändert",
+      "action_admin_change_password_failed": "Passwortänderung fehlgeschlagen",
       "action_admin_oauth_setup": "OAuth mit Stalwart eingerichtet",
       "action_case_list": "Fallverzeichnis angesehen",
       "action_case_view": "Fallakte angesehen",
@@ -10750,6 +10780,7 @@
       "action_branding_delete": "Branding-Datei entfernt",
       "action_plugin_install": "Plugin installiert",
       "action_plugin_update": "Plugin aktualisiert",
+      "action_plugin_config": "Plugin-Einstellungen geändert",
       "action_plugin_rollback": "Plugin auf eine frühere Version zurückgesetzt",
       "action_plugin_sign_as_installed": "Plugins als installiert signiert",
       "action_plugin_delete": "Plugin entfernt",
@@ -10969,6 +11000,7 @@
         "died_after_switch": "Die neue Version hat sich kurz nach dem Umschalten beendet, daher läuft wieder die vorherige. Prüfen Sie das Protokoll; diese Version wird nicht von selbst erneut versucht.",
         "start_failed": "Docker konnte die neue Version nicht starten, daher läuft die vorherige weiter. Prüfen Sie das Protokoll und den Docker-Dienst auf dem Host.",
         "attestation_unavailable": "Die Signatur des neuen Images konnte nicht abgerufen werden, daher wurde es nicht installiert. Prüfen Sie, ob der Host ghcr.io und github.com erreicht; der nächste Lauf versucht es erneut.",
+        "older_build": "Der angebotene Beta-Build ist älter als der laufende und wurde deshalb nicht installiert. Führen Sie auf dem Host bulwark update --version mit --force aus, um ihn trotzdem zu installieren.",
         "restore_failed": "Eine Sicherung konnte nicht zurückgeschrieben werden. Prüfen Sie das Protokoll und den freien Speicherplatz auf dem Host, bevor Sie es erneut versuchen.",
         "proxy_failed": "Caddy hat nicht auf die neue Version umgeschaltet, daher läuft die vorherige weiter. Prüfen Sie auf dem Host systemctl status caddy.",
         "skipped": "Diese Version ist schon einmal gescheitert und wird nicht von selbst erneut versucht. Führen Sie auf dem Host bulwark update --version mit --force aus, um es erneut zu versuchen.",

@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isNoThirdPartyTrafficOn, thirdPartyRefusal } from '@/lib/admin/third-party-mode';
-import { getRootDomain } from '@/lib/root-domain';
+import { registrableDomain } from '@/lib/public-suffixes';
 import { readBodyCapped } from '@/lib/security/capped-body';
-import { lookupLease, NO_STORE, senderIconAccess } from '@/lib/sender-icon-access';
+import { lookupLease, NO_STORE, NOT_NOW_PNG, senderIconAccess } from '@/lib/sender-icon-access';
 
 // In-memory LRU cache: domain -> { data, contentType, fetchedAt }
 const CACHE_MAX_SIZE = 1000;
@@ -101,7 +101,7 @@ export async function GET(request: NextRequest) {
   }
 
   // Resolve to root domain so subdomains share the same favicon lookup
-  const normalizedDomain = getRootDomain(domain.toLowerCase());
+  const normalizedDomain = registrableDomain(domain.toLowerCase());
   const refreshAfter = parseRefreshAfter(request.nextUrl.searchParams.get('v'));
 
   // Check negative cache (domains known to have no favicon)
@@ -123,15 +123,15 @@ export async function GET(request: NextRequest) {
   // instance open one connection per made-up domain name. Over any of them
   // the icon is simply missing for now; the browser asks again later.
   if (upstreamInFlight >= MAX_UPSTREAM_IN_FLIGHT) {
-    return new NextResponse(TRANSPARENT_PNG, { headers: NOT_YET_HEADERS });
+    return new NextResponse(new Uint8Array(NOT_NOW_PNG), { headers: NOT_YET_HEADERS });
   }
   const lease = lookupLease(access.caller, 'favicon');
   if (!(await lease.take())) {
-    return new NextResponse(TRANSPARENT_PNG, { headers: NOT_YET_HEADERS });
+    return new NextResponse(new Uint8Array(NOT_NOW_PNG), { headers: NOT_YET_HEADERS });
   }
   if (upstreamInFlight >= MAX_UPSTREAM_IN_FLIGHT) {
     await lease.release();
-    return new NextResponse(TRANSPARENT_PNG, { headers: NOT_YET_HEADERS });
+    return new NextResponse(new Uint8Array(NOT_NOW_PNG), { headers: NOT_YET_HEADERS });
   }
   upstreamInFlight++;
   try {

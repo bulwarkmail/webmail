@@ -27,6 +27,11 @@ describe('the route address', () => {
     expect(normalizeRemoteUrl('//t.example/a.png')).toBe('https://t.example/a.png');
     expect(normalizeRemoteUrl(' ht\ttps://t.example/a.png#x')).toBe('https://t.example/a.png');
     expect(normalizeRemoteUrl('https:\\\\t.example\\a.png')).toBe('https://t.example/a.png');
+    for (const src of ['https://cdn.example/my logo.png', ' https://cdn.example/a%20b c.png?q=x y ', 'https://cdn.example/a\n b.png']) {
+      expect(normalizeRemoteUrl(src)).toBe(new URL(src).href);
+    }
+    // A space in the scheme leaves the browser with a path on the page's own address.
+    expect(normalizeRemoteUrl('h ttps://t.example/a.png')).toBeNull();
   });
 
   it.each([

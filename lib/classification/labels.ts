@@ -238,7 +238,8 @@ export function parseSioLabelMarking(raw: string | undefined | null): string | n
   if (!raw) return null;
   const value = raw.replace(/\r?\n[ \t]+/g, ' ');
   const params = new Map<string, string>();
-  const re = /([A-Za-z0-9*-]+)\s*=\s*("(?:[^"\\]|\\.)*"|[^;\s]*)/g;
+  // A name is only tried from its first character, so a run is read once.
+  const re = /(?<![A-Za-z0-9*-])([A-Za-z0-9*-]+)\s*=\s*("(?:[^"\\]|\\.)*"|[^;\s]*)/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(value))) {
     let v = m[2];

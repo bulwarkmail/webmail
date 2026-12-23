@@ -46,6 +46,7 @@ import {
 } from './metadata-templates';
 import {
   emptyPartition,
+  templatesLetGo,
   useAccountTemplatesStore,
   type LocalOnlyReason,
   type PersonalPartition,
@@ -99,8 +100,11 @@ export function pendingRound(localAccountId: string): Promise<SyncOutcome> | und
 async function syncRound(localAccountId: string, client: TemplateClient, browserList: () => BrowserList): Promise<SyncOutcome> {
   const accountId = client.getAccountId();
   if (!accountId || !hasMetadata(client, accountId)) return 'unsupported';
+  // Signed out, or wiped, while the round runs: the account's copy stays away.
+  const before = templatesLetGo(localAccountId);
+  const wasLetGo = () => templatesLetGo(localAccountId) !== before;
   const entries = await client.getBulwarkMetadata(accountId);
-  if (!entries) return 'unsupported';
+  if (!entries || wasLetGo()) return 'unsupported';
 
   const server = templatesFromMetadata(entries);
   const marker = markerFromMetadata(entries);
@@ -181,6 +185,7 @@ async function syncRound(localAccountId: string, client: TemplateClient, browser
   // Changes made here while the round ran come after it: plan them again
   // against the server as it is now (nothing is written), and go round
   // again for what that leaves to do.
+  if (wasLetGo()) return 'synced';
   const latest = useAccountTemplatesStore.getState().personal[localAccountId] ?? start;
   const final = planPersonalSync(latest, serverAfter, serverDeleted);
   const serverVersions: Record<string, string> = {};

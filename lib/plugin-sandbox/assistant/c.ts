@@ -9,7 +9,7 @@
 // that can't be read.
 
 import type { InstalledPlugin, Permission, VacationView } from '../../plugin-types';
-import type { ApiMethods } from '../api-method';
+import { WRITE_RATES, type ApiMethods } from '../api-method';
 import { useAuthStore } from '@/stores/auth-store';
 import { useVacationStore } from '@/stores/vacation-store';
 import { doVacationGet, doVacationSet } from '../host-api-settings';
@@ -64,18 +64,18 @@ const settings = () => import('./c.settings');
 
 /** This area's methods, joined into the host's method list. */
 export const METHODS: ApiMethods = {
-  'calendar.respond': { permission: 'calendar:respond', run: async (_plugin, args) => (await calendar()).doCalendarRespond(args[0], args[1]) },
-  'calendar.deleteEvent': { permission: 'calendar:write', run: async (plugin, args) => (await calendar()).doCalendarDeleteWithUndo(plugin.id, args[0]) },
-  'calendar.undoDelete': { permission: 'calendar:write', run: async (plugin, args) => (await calendar()).doCalendarUndoDelete(plugin.id, args[0]) },
+  'calendar.respond': { permission: 'calendar:respond', rate: WRITE_RATES.invitationAnswers, run: async (_plugin, args) => (await calendar()).doCalendarRespond(args[0], args[1]) },
+  'calendar.deleteEvent': { permission: 'calendar:write', rate: WRITE_RATES.calendar, run: async (plugin, args) => (await calendar()).doCalendarDeleteWithUndo(plugin.id, args[0]) },
+  'calendar.undoDelete': { permission: 'calendar:write', rate: WRITE_RATES.calendar, run: async (plugin, args) => (await calendar()).doCalendarUndoDelete(plugin.id, args[0]) },
   'filters.list': { permission: 'filters:read', run: () => doFiltersList() },
-  'filters.create': { permission: 'filters:write', run: (plugin, args) => doFiltersCreate(plugin.id, args[0]) },
+  'filters.create': { permission: 'filters:write', rate: WRITE_RATES.filters, run: (plugin, args) => doFiltersCreate(plugin.id, args[0]) },
   'filters.undo': { permission: 'filters:write', run: (plugin, args) => doFiltersUndo(plugin.id, args[0]) },
   'email.batch': { permission: 'email:write', run: (plugin, args) => doEmailBatch(plugin.id, args[0]) },
   'email.undoBatch': { permission: 'email:write', run: (plugin, args) => doEmailUndoBatch(plugin.id, args[0]) },
   'vacation.get': { permission: 'vacation:read', run: () => doVacationGetWithForward() },
-  'vacation.set': { permission: 'vacation:write', run: (_plugin, args) => doVacationSetGuarded(args[0]) },
+  'vacation.set': { permission: 'vacation:write', rate: WRITE_RATES.vacation, run: (_plugin, args) => doVacationSetGuarded(args[0]) },
   'app.describeSettings': { permission: 'settings:read', run: async (_plugin, args) => (await settings()).doDescribeSettings(args[0]) },
-  'app.setSettings': { permission: 'settings:change', run: async (plugin, args) => (await settings()).doSetSettings(plugin.id, args[0]) },
+  'app.setSettings': { permission: 'settings:change', rate: WRITE_RATES.settings, run: async (plugin, args) => (await settings()).doSetSettings(plugin.id, args[0]) },
   'app.undoSettings': { permission: 'settings:change', run: async (plugin, args) => (await settings()).doUndoSettings(plugin.id, args[0]) },
 };
 

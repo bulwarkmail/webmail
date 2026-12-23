@@ -1,6 +1,8 @@
 import { logger } from '@/lib/logger';
 import { observeUpstream } from '@/lib/metrics/upstream';
 import { fetchDiscoveryDocument } from '@/lib/oauth/discovery';
+import { fetchProviderEndpoint } from '@/lib/oauth/provider-fetch';
+import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped, readTextCapped, UpstreamBodyTooLargeError } from '@/lib/security/capped-body';
 import { discoverSignIn, getDiscoveryValidator, getRequiredConfig } from '@/lib/oauth/token-exchange';
 
 /*
@@ -62,7 +64,7 @@ export async function userinfoEndpoint(serverId?: string | null): Promise<string
 
     const response = await fetchDiscoveryDocument(`${discoveryUrl}/.well-known/openid-configuration`);
     if (!response.ok) return rememberEndpoint(discoveryUrl, null);
-    const document = await response.json() as { issuer?: unknown; userinfo_endpoint?: unknown };
+    const document = await readJsonCapped<{ issuer?: unknown; userinfo_endpoint?: unknown }>(response, OAUTH_ANSWER_MAX_BYTES);
     const endpoint = document.userinfo_endpoint;
     if (typeof endpoint !== 'string' || !endpoint) return rememberEndpoint(discoveryUrl, null);
     if (typeof document.issuer !== 'string' || trimSlashes(document.issuer) !== trimSlashes(signIn.metadata.issuer)) {
@@ -103,12 +105,12 @@ export async function fetchUserinfo(
 
   try {
     // No redirect is followed: it would hand the token to a host discovery did not name.
-    const response = await observeUpstream('oauth', () => fetch(endpoint, {
+    const response = await observeUpstream('oauth', () => fetchProviderEndpoint(endpoint, {
       method: 'GET',
       headers: { Authorization: authHeader, Accept: 'application/json' },
       redirect: 'error',
       signal: AbortSignal.timeout(USERINFO_TIMEOUT_MS),
-    }));
+    }, { discoveryUrl: getRequiredConfig(serverId).discoveryUrl }));
     if (!response.ok) {
       logger.debug('Userinfo: refused', { status: response.status });
       return null;
@@ -118,18 +120,15 @@ export async function fetchUserinfo(
       logger.warn('Userinfo: the answer is not JSON, so it is not read', { contentType: type.slice(0, 80) });
       return null;
     }
-    const text = await response.text();
-    if (text.length > USERINFO_MAX_BYTES) {
-      logger.warn('Userinfo: the answer is too large to read', { length: text.length });
-      return null;
-    }
+    const text = await readTextCapped(response, USERINFO_MAX_BYTES);
     const claims: unknown = JSON.parse(text);
     if (!claims || typeof claims !== 'object' || Array.isArray(claims)) return null;
     const sub = (claims as Record<string, unknown>).sub;
     if (typeof sub !== 'string' || !sub) return null;
     return claims as Record<string, unknown>;
   } catch (error) {
-    logger.debug('Userinfo: request failed', { error: error instanceof Error ? error.message : 'Unknown error' });
+    if (error instanceof UpstreamBodyTooLargeError) logger.warn('Userinfo: the answer is too large to read', { maxBytes: error.maxBytes });
+    else logger.debug('Userinfo: request failed', { error: error instanceof Error ? error.message : 'Unknown error' });
     return null;
   }
 }

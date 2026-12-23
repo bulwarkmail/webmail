@@ -15,6 +15,7 @@ import * as React from 'react';
 import { cn } from '@/lib/cn';
 import { openKitLink } from './floating-dropdown-bridge';
 import { isOpenableHref } from './kit-shared';
+import { inlineTokens } from './markdown-inline';
 
 type Block =
   | { type: 'p'; text: string }
@@ -26,15 +27,30 @@ type Block =
 
 const LIST_ITEM = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
 
+/** Quotes and lists nest this deep; what is deeper shows as text of the last level. */
+const MAX_NESTING = 20;
+
+/** The text of a `# heading` line without its closing #s and the spaces around, or null when it is none. */
+function headingOf(line: string): { level: number; text: string } | null {
+  const open = /^\s{0,3}(#{1,6})\s+(?=\S|$)/.exec(line);
+  if (!open) return null;
+  const rest = line.slice(open[0].length).trimEnd();
+  let end = rest.length;
+  while (end > 0 && rest[end - 1] === '#') end--;
+  const text = rest.slice(0, end).trimEnd();
+  // A line break of its own kind inside: no single line of text.
+  return /[\u2028\u2029]/.test(text) ? null : { level: open[1].length, text };
+}
+
 /** Split the text into blocks. Exported for tests. */
-export function parseBlocks(source: string): Block[] {
+export function parseBlocks(source: string, depth = 0): Block[] {
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
   const blocks: Block[] = [];
   let i = 0;
   while (i < lines.length) {
     const line = lines[i];
     if (!line.trim()) { i++; continue; }
-    const fence = /^\s*(```|~~~)\s*([\w+-]*)\s*$/.exec(line);
+    const fence = /^(```|~~~)\s*([\w+-]*)$/.exec(line.trim());
     if (fence) {
       const body: string[] = [];
       i++;
@@ -43,13 +59,13 @@ export function parseBlocks(source: string): Block[] {
       blocks.push({ type: 'code', text: body.join('\n'), ...(fence[2] ? { lang: fence[2] } : {}) });
       continue;
     }
-    const heading = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
-    if (heading) { blocks.push({ type: 'h', level: heading[1].length, text: heading[2] }); i++; continue; }
+    const heading = headingOf(line);
+    if (heading) { blocks.push({ type: 'h', ...heading }); i++; continue; }
     if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)) { blocks.push({ type: 'hr' }); i++; continue; }
-    if (/^\s*>/.test(line)) {
+    if (depth < MAX_NESTING && /^\s*>/.test(line)) {
       const inner: string[] = [];
       while (i < lines.length && /^\s*>/.test(lines[i])) inner.push(lines[i++].replace(/^\s*>\s?/, ''));
-      blocks.push({ type: 'quote', blocks: parseBlocks(inner.join('\n')) });
+      blocks.push({ type: 'quote', blocks: parseBlocks(inner.join('\n'), depth + 1) });
       continue;
     }
     const first = LIST_ITEM.exec(line);
@@ -75,7 +91,9 @@ export function parseBlocks(source: string): Block[] {
         ordered,
         start: ordered ? parseInt(first[2], 10) || 1 : 1,
         items: items.map((it) => {
-          const nested = it.nested.length ? parseBlocks(it.nested.join('\n')).find((b) => b.type === 'list') : undefined;
+          if (it.nested.length === 0) return { text: it.text };
+          if (depth >= MAX_NESTING) return { text: [it.text, ...it.nested].join('\n') };
+          const nested = parseBlocks(it.nested.join('\n'), depth + 1).find((b) => b.type === 'list');
           return nested ? { text: it.text, children: nested } : { text: it.text };
         }),
       });
@@ -89,8 +107,6 @@ export function parseBlocks(source: string): Block[] {
   return blocks;
 }
 
-// Inline marks, tried in this order at each position.
-const INLINE = /(`+)([\s\S]*?[^`])\1(?!`)|\[([^\]\n]{1,500})\]\(\s*<?([^)\s>]{1,2000})>?(?:\s+"[^"]*")?\s*\)|<(https?:\/\/[^>\s]{1,2000})>|(https?:\/\/[^\s<]{1,2000}[^\s<.,;:!?)\]'"])|(\*\*|(?<!\w)__)(?=\S)([\s\S]*?\S)\7|(~~)(?=\S)([\s\S]*?\S)~~|(\*|(?<!\w)_)(?=\S)([\s\S]*?\S)\11(?![\w*])|(\n)/g;
 
 function KitMdLink({ href, children }: { href: string; children: React.ReactNode }) {
   if (!isOpenableHref(href)) return <>{children}</>;
@@ -110,29 +126,30 @@ function KitMdLink({ href, children }: { href: string; children: React.ReactNode
 
 /** Inline text with its marks as React elements. Exported for tests. */
 export function renderInline(text: string, keyBase = 'i', inLink = false): React.ReactNode[] {
-  const out: React.ReactNode[] = [];
-  let last = 0;
   let n = 0;
-  // One regex object per call: the text inside a mark is read by a nested call.
-  const re = new RegExp(INLINE.source, 'g');
-  for (let m = re.exec(text); m; m = re.exec(text)) {
-    if (m.index > last) out.push(text.slice(last, m.index));
+  return inlineTokens(text).map((token) => {
+    if (token.kind === 'text') return token.text;
     const key = `${keyBase}-${n++}`;
-    if (m[1]) out.push(<code key={key} className="rounded bg-muted px-1 py-0.5 font-mono text-[0.8125rem]">{m[2]}</code>);
-    // No link inside a link: its text keeps only its marks.
-    else if (m[3] !== undefined) out.push(inLink ? <React.Fragment key={key}>{renderInline(m[3], key, true)}</React.Fragment> : <KitMdLink key={key} href={m[4]}>{renderInline(m[3], key, true)}</KitMdLink>);
-    else if (m[5]) out.push(inLink ? m[5] : <KitMdLink key={key} href={m[5]}>{m[5]}</KitMdLink>);
-    else if (m[6]) out.push(inLink ? m[6] : <KitMdLink key={key} href={m[6]}>{m[6]}</KitMdLink>);
-    else if (m[7]) out.push(<strong key={key} className="font-semibold">{renderInline(m[8], key, inLink)}</strong>);
-    else if (m[9]) out.push(<del key={key}>{renderInline(m[10], key, inLink)}</del>);
-    else if (m[11]) out.push(<em key={key}>{renderInline(m[12], key, inLink)}</em>);
-    else if (m[13]) out.push(<br key={key} />);
-    last = re.lastIndex;
-    // A zero-length match would loop; the pattern has none, but stay safe.
-    if (m[0].length === 0) re.lastIndex++;
-  }
-  if (last < text.length) out.push(text.slice(last));
-  return out;
+    switch (token.kind) {
+      case 'code':
+        return <code key={key} className="rounded bg-muted px-1 py-0.5 font-mono text-[0.8125rem]">{token.text}</code>;
+      // No link inside a link: its text keeps only its marks.
+      case 'link':
+        return inLink
+          ? <React.Fragment key={key}>{renderInline(token.text, key, true)}</React.Fragment>
+          : <KitMdLink key={key} href={token.href}>{renderInline(token.text, key, true)}</KitMdLink>;
+      case 'url':
+        return inLink ? token.text : <KitMdLink key={key} href={token.text}>{token.text}</KitMdLink>;
+      case 'bold':
+        return <strong key={key} className="font-semibold">{renderInline(token.text, key, inLink)}</strong>;
+      case 'strike':
+        return <del key={key}>{renderInline(token.text, key, inLink)}</del>;
+      case 'italic':
+        return <em key={key}>{renderInline(token.text, key, inLink)}</em>;
+      default:
+        return <br key={key} />;
+    }
+  });
 }
 
 function BlockView({ block, k }: { block: Block; k: string }) {

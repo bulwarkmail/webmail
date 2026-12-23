@@ -11,6 +11,8 @@ import { toast } from "@/stores/toast-store";
 import { useQuietState } from "@/hooks/use-quiet-state";
 import { cachedIdentitiesForAccount, stripCrossAccountIdentityPrefix } from "@/hooks/use-pro-multi-account-identities";
 import { sendFailureMessage } from "@/lib/send-failure-message";
+import { senderInDoubt } from "@/lib/sender-doubt";
+import { sameAddress } from "@/lib/sender-name";
 
 import { MDN_UNCONFIRMED_KEYWORD } from "@/lib/read-receipt-keywords";
 
@@ -83,8 +85,9 @@ export function useReadReceipt({ email, messageSource, client, identities, curre
     // A header is a line: cap it, and give up an unclosed `<` at the next
     // `<` rather than rescanning to the end once per `<` (sender-controlled).
     const line = raw.slice(0, 1000);
+    // One address, the first: a receipt goes to one person.
     const m = line.match(/<([^<>]+)>/);
-    const addr = (m ? m[1] : line).trim();
+    const addr = m ? m[1].trim() : line.split(/[\s,;]+/).find((word) => word.includes('@')) ?? line.trim();
     return addr || null;
   }, [email?.headers]);
 
@@ -132,10 +135,15 @@ export function useReadReceipt({ email, messageSource, client, identities, curre
     !isDraft &&
     // Another login's identities are read when the receipt is sent.
     (receiptFromActiveLogin ? !!receiptIdentity : !!receiptClient);
-  // "Always send" is the active login's setting. A message of another login
-  // asks instead.
+  // "Always send" answers the sender. A receipt asked for at another address,
+  // or by a sender the server's checks don't back, would tell someone else, so
+  // that is asked, with the address (RFC 8098, 2.1).
+  const senderEmail = email?.from?.[0]?.email;
+  const receiptGoesToSender = !!email && !!senderEmail && !!readReceiptRequestedBy
+    && sameAddress(readReceiptRequestedBy, senderEmail) && !senderInDoubt(email);
+  // It is also the active login's setting. A message of another login asks instead.
   const askForReadReceipt = receiptState === 'unconfirmed' || readReceiptResponse === 'ask'
-    || (readReceiptResponse === 'always' && !receiptFromActiveLogin);
+    || (readReceiptResponse === 'always' && (!receiptFromActiveLogin || !receiptGoesToSender));
 
   const warned = useRef<string | null>(null);
   useEffect(() => {

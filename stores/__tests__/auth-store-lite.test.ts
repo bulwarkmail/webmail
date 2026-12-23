@@ -178,7 +178,7 @@ describe('auth-store in the static Lite build', () => {
     expect(dump).not.toContain('"pw"');
     expect(dump).not.toContain('RT-1');
     expect(dump).not.toContain('AT-1');
-    expect(readLiteBasicSession(0)).toBeNull();
+    expect(await readLiteBasicSession(0)).toBeNull();
   });
 
   it('a TOTP login without "remember me" keeps the refresh token with the tab only', async () => {
@@ -210,7 +210,7 @@ describe('auth-store in the static Lite build', () => {
     expect(sessionStorage.getItem('bulwark-lite:refresh:0')).not.toContain('RT-1');
     expect(readLiteRefreshToken(0)?.refreshToken).toBe('RT-1');
     expect(localStorage.getItem('bulwark-lite:refresh:0')).toBeNull();
-    expect(readLiteBasicSession(0)).toBeNull();
+    expect(await readLiteBasicSession(0)).toBeNull();
   });
 
   it('signs in with an address on an IDN domain as typed, using its ASCII form (#1100)', async () => {
@@ -245,13 +245,13 @@ describe('auth-store in the static Lite build', () => {
     expect(ok).toBe(true);
     expect(calls).toEqual([`POST ${SERVER}/api/auth`]);
     expect(useAuthStore.getState().authMode).toBe('basic');
-    expect(readLiteBasicSession(0)).toEqual({ serverUrl: SERVER, username: 'alice', password: 'pw' });
+    expect(await readLiteBasicSession(0)).toEqual({ serverUrl: SERVER, username: 'alice', password: 'pw' });
     expect(localStorage.getItem('bulwark-lite:basic:0')).toBeNull();
     expect(liteStorageKeys().filter((k) => k.startsWith('bulwark-lite:refresh:'))).toEqual([]);
   });
 
   it('a Basic account without "remember me" is restored from the tab session instead of being evicted', async () => {
-    saveLiteBasicSession(0, { serverUrl: SERVER, username: 'alice', password: 'pw' });
+    await saveLiteBasicSession(0, { serverUrl: SERVER, username: 'alice', password: 'pw' });
     const id = registerAccount('basic');
     useAccountStore.getState().updateAccount(id, { rememberMe: false });
     stalwartFetch();
@@ -314,7 +314,7 @@ describe('auth-store in the static Lite build', () => {
 
     expect(ok).toBe(true);
     expect(useAuthStore.getState().authMode).toBe('basic');
-    expect(readLiteBasicSession(0)).toBeNull();
+    expect(await readLiteBasicSession(0)).toBeNull();
     expect(liteStorageKeys()).toEqual([]);
   });
 
@@ -328,7 +328,7 @@ describe('auth-store in the static Lite build', () => {
     expect(useAuthStore.getState().authMode).toBe('basic');
     expect(connectSpy).toHaveBeenCalledTimes(1);
     expect(readLiteRefreshToken(0)).toBeNull();
-    expect(readLiteBasicSession(0)).toEqual({ serverUrl: SERVER, username: 'alice', password: 'pw' });
+    expect(await readLiteBasicSession(0)).toEqual({ serverUrl: SERVER, username: 'alice', password: 'pw' });
     expect(localStorage.getItem('bulwark-lite:basic:0')).toBeNull();
   });
 
@@ -377,7 +377,7 @@ describe('auth-store in the static Lite build', () => {
   });
 
   it('restores a tab-scoped Basic session from sessionStorage', async () => {
-    saveLiteBasicSession(0, { serverUrl: SERVER, username: 'alice', password: 'pw' });
+    await saveLiteBasicSession(0, { serverUrl: SERVER, username: 'alice', password: 'pw' });
     registerAccount('basic');
     const { calls } = stalwartFetch();
 
@@ -453,7 +453,7 @@ describe('auth-store in the static Lite build', () => {
   it('logoutAll clears every Lite slot', async () => {
     saveLiteRefreshToken(0, { serverUrl: SERVER, username: 'a', refreshToken: 'r0' }, true);
     saveLiteRefreshToken(1, { serverUrl: SERVER, username: 'b', refreshToken: 'r1' }, false);
-    saveLiteBasicSession(2, { serverUrl: SERVER, username: 'c', password: 'p' });
+    await saveLiteBasicSession(2, { serverUrl: SERVER, username: 'c', password: 'p' });
     const { calls } = stalwartFetch();
 
     await useAuthStore.getState().logoutAll();

@@ -8,15 +8,15 @@
  * Who the caller is comes from their own JMAP session, never from the
  * browser. For these gates every non-personal account in the session
  * counts as a group (a mailbox another person shared counts too): more
- * scopes matched means more held back, the safe direction. A session that
- * can't be read counts the login address alone.
+ * scopes matched means more held back, the safe direction.
  */
 
 import { createHash } from 'node:crypto';
 import { configManager } from './config-manager';
-import { DEFAULT_ORGANISATION_POLICY, strictestDevices, type OrganisationPolicy } from './organisation-policy';
+import { ALL_DEVICE_LIMITS, DEFAULT_ORGANISATION_POLICY, strictestDevices, type OrganisationPolicy } from './organisation-policy';
 import { resolvePolicy, type PolicySubject } from './policy-scopes';
 import type { SettingsPolicy } from './types';
+import { reportedAddress } from '@/lib/auth/account-address';
 import { fetchJmapSession } from '@/lib/stalwart/jmap-api';
 
 export type ServerDevicePolicy = OrganisationPolicy['devices'];
@@ -41,9 +41,9 @@ function cache(): Map<string, { at: number; subject: Promise<PolicySubject | nul
 
 /** The subject from the login's session; null when the session couldn't be read. */
 async function readSubject(creds: DeviceCreds): Promise<PolicySubject | null> {
-  const email = (creds.accountName || creds.username || '').trim().toLowerCase();
   const session = await fetchJmapSession(creds.serverUrl, creds.authHeader, { trusted: creds.trusted }).catch(() => null);
   if (!session) return null;
+  const email = reportedAddress(session) || (creds.accountName || creds.username || '').trim().toLowerCase();
   const accounts = (session?.accounts ?? {}) as Record<string, { name?: string; isPersonal?: boolean }>;
   const groups = Object.values(accounts)
     .filter((account) => account?.isPersonal === false && typeof account.name === 'string' && account.name.includes('@'))
@@ -85,16 +85,8 @@ export function strictestOfAllScopes(policy: SettingsPolicy): ServerDevicePolicy
   return out;
 }
 
-/**
- * Everything on, and each cap as low as it goes: when not even the policy can be
- * read. Except deleting a device's mail, which is no limit on anything the server does.
- */
-export const ALL_DEVICE_LIMITS: ServerDevicePolicy = {
-  ...Object.fromEntries(
-    Object.entries(DEFAULT_ORGANISATION_POLICY.devices).map(([key, off]) => [key, typeof off === 'number' ? 1 : true]),
-  ),
-  wipeOnForcedSignOut: false,
-} as ServerDevicePolicy;
+/** For a gate that can't even read the policy. */
+export { ALL_DEVICE_LIMITS };
 
 /**
  * The device policy that applies to this login. When its session can't be

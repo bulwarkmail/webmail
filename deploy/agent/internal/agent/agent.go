@@ -13,17 +13,18 @@ import (
 	"os"
 	"sync"
 	"time"
+	"unicode/utf16"
 
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/backup"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/codes"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/control"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/engine"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/plain"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/runlog"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/semver"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/settings"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/state"
-	"github.com/bulwarkmail/webmail/deploy/agent/internal/verify"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/versionsrv"
 )
 
@@ -66,6 +67,7 @@ type Agent struct {
 	settings     settings.Settings
 	settingsErr  *codes.Code
 	requestErr   *codes.Code
+	requestSeen  uint64 // see lastRequestSeq
 	phase        string
 	resp         *versionsrv.Response
 	respErr      error
@@ -98,7 +100,7 @@ type job struct {
 
 func (a *Agent) logf(format string, args ...any) {
 	if a.Log != nil {
-		a.Log.Printf(format, args...)
+		a.Log.Print(plain.Entry(fmt.Sprintf(format, args...)))
 	}
 }
 
@@ -366,21 +368,12 @@ func (a *Agent) queryChannelLocked() string {
 // Target turns a pick into an engine target.
 func (a *Agent) Target(channel string, p *versionsrv.Pick) engine.Target {
 	if channel == settings.ChannelBeta {
-		return engine.Target{
-			Image: state.Image{Channel: channel, Repo: a.Cfg.BetaImage, Version: p.Version, Commit: p.Commit},
-			Tag:   a.Cfg.BetaImage + ":sha-" + p.Commit[:7],
-			Identity: verify.Identity{Repository: a.Cfg.Repository, Workflow: a.Cfg.BranchWorkflow,
-				Refs: []string{"refs/heads/main"}, Commit: p.Commit},
-			Skip: versionsrv.Key(channel, p.Candidate),
-		}
+		img := state.Image{Channel: channel, Repo: a.Cfg.BetaImage, Version: p.Version, Commit: p.Commit}
+		return engine.Target{Image: img, Tag: img.Repo + ":sha-" + p.Commit[:7],
+			Identity: engine.IdentityOf(a.Cfg, img), Skip: versionsrv.Key(channel, p.Candidate)}
 	}
-	return engine.Target{
-		Image: state.Image{Channel: channel, Repo: a.Cfg.StableImage, Version: p.Version, Commit: p.Commit},
-		Tag:   a.Cfg.StableImage + ":" + p.Version,
-		Identity: verify.Identity{Repository: a.Cfg.Repository, Workflow: a.Cfg.ReleaseWorkflow,
-			Refs: verify.StableRefs(p.Version), Commit: p.Commit},
-		Skip: p.Version,
-	}
+	img := state.Image{Channel: channel, Repo: a.Cfg.StableImage, Version: p.Version, Commit: p.Commit}
+	return engine.Target{Image: img, Tag: img.Repo + ":" + p.Version, Identity: engine.IdentityOf(a.Cfg, img), Skip: p.Version}
 }
 
 // Plan starts an automatic run when one is due: the first install, an
@@ -402,7 +395,7 @@ func (a *Agent) Plan(ctx context.Context) {
 	if st.Current == nil {
 		// Nothing installed yet (fresh setup): install the newest release,
 		// whatever the window and the channel.
-		if firstInstallAt(st, now).After(now) {
+		if retryAt(st, now).After(now) {
 			return
 		}
 		if p := versionsrv.Now(resp, in); p != nil {
@@ -415,7 +408,7 @@ func (a *Agent) Plan(ctx context.Context) {
 	var dueAt *time.Time
 	if s.Channel != settings.ChannelOff {
 		if p := versionsrv.Auto(resp, in, now); p != nil {
-			due, dueAt = p, versionsrv.InstallAt(p, s, now)
+			due, dueAt = p, versionsrv.InstallAt(p, s, retryAt(st, now))
 			if dueAt != nil && !dueAt.After(now) {
 				t := a.Target(channel, p)
 				a.logf("starting the planned update to %s", p.Version)
@@ -437,15 +430,14 @@ func (a *Agent) Plan(ctx context.Context) {
 	}
 }
 
-// firstInstallRetry is how long a failed first install waits before the
-// next try.
-const firstInstallRetry = 10 * time.Minute
+// updateRetry is how long a failed update waits before Plan tries again.
+const updateRetry = 10 * time.Minute
 
-// firstInstallAt is when Plan installs the first webmail: now, or
-// firstInstallRetry after a failed try.
-func firstInstallAt(st state.State, now time.Time) time.Time {
+// retryAt is when Plan may start an update: now, or updateRetry after one
+// that failed.
+func retryAt(st state.State, now time.Time) time.Time {
 	if st.Last != nil && st.Last.Action == control.RunUpdate && st.Last.Result != control.ResultOK {
-		if retry := st.Last.FinishedAt.Add(firstInstallRetry); retry.After(now) {
+		if retry := st.Last.FinishedAt.Add(updateRetry); retry.After(now) {
 			return retry
 		}
 	}
@@ -625,6 +617,7 @@ func (a *Agent) UpdateNowPick(version string, force bool) func(ctx context.Conte
 			}
 		}
 		t := a.Target(channel, p)
+		t.AllowOlder = force
 		return &t, nil
 	}
 }
@@ -648,21 +641,47 @@ func (a *Agent) available(st state.State, s settings.Settings, now time.Time) *c
 		if held == nil {
 			return nil
 		}
-		return &control.Available{Version: held.Version, Severity: held.Severity, Advisory: held.Advisory,
+		return &control.Available{Version: held.Version, Severity: held.Severity, Advisory: advisoryFor(in.Version, held.Advisory),
 			ReleasedAt: held.ReleasedAt, Held: true}
 	}
 	sev := versionsrv.SeverityNormal
 	if p.Security {
 		sev = versionsrv.SeveritySecurity
 	}
-	at := versionsrv.InstallAt(p, s, now)
+	at := versionsrv.InstallAt(p, s, retryAt(st, now))
 	if st.Current == nil {
 		// The first install does not wait for the window (see Plan).
-		t := firstInstallAt(st, now)
+		t := retryAt(st, now)
 		at = &t
 	}
-	return &control.Available{Version: p.Version, Severity: sev, Advisory: p.Advisory, ReleasedAt: p.ReleasedAt,
+	return &control.Available{Version: p.Version, Severity: sev, Advisory: advisoryFor(in.Version, p.Advisory), ReleasedAt: p.ReleasedAt,
 		AutoInstallAt: at}
+}
+
+// The console of webmails up to shortAdvisoryUntil reads no status whose
+// advisory is longer than shortAdvisory UTF-16 units.
+const (
+	shortAdvisoryUntil = "1.25.0"
+	shortAdvisory      = 200
+)
+
+// advisoryFor is the advisory as the running webmail's console takes it.
+func advisoryFor(running string, text *string) *string {
+	if text == nil || running == "" || semver.Less(shortAdvisoryUntil, running) {
+		return text
+	}
+	units := utf16.Encode([]rune(*text))
+	if len(units) <= shortAdvisory {
+		return text
+	}
+	const more = "..."
+	cut := units[:shortAdvisory-len(more)]
+	if u := cut[len(cut)-1]; u >= 0xd800 && u < 0xdc00 {
+		// Not half of a pair.
+		cut = cut[:len(cut)-1]
+	}
+	s := string(utf16.Decode(cut)) + more
+	return &s
 }
 
 // Status builds status.json.
@@ -674,7 +693,7 @@ func (a *Agent) Status() control.Status {
 	out := control.Status{
 		Schema: 1, AgentVersion: a.Version, Dev: a.Cfg.Dev, State: a.phase, Settings: s,
 		SettingsSeq: st.SettingsSeq, SettingsError: a.settingsErr,
-		RequestSeq: st.RequestSeq, RequestError: a.requestErr,
+		RequestSeq: max(st.RequestSeq, a.requestSeen), RequestError: a.requestErr,
 		Last: st.Last, Skipped: append([]string{}, st.Skipped...),
 	}
 	a.mu.Unlock()

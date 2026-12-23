@@ -6,6 +6,7 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { presetRights, type AnyRights, type ShareKind } from '@/lib/jmap/share-rights';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Mailbox } from '@/lib/jmap/types';
+import messages from '@/locales/en/common.json';
 
 // The admin's `sharingRights` without "write": every share dialog offers
 // the read presets only, and a grant that already gives more stays named but
@@ -58,6 +59,28 @@ describe('sharingRights in the share dialogs', () => {
     expect(screen.getByText('org_locked')).toBeInTheDocument();
   });
 
+  it.each([
+    ['mailbox', ['read', 'readWrite', 'manager']],
+    ['calendar', ['freeBusy', 'read', 'readWrite', 'manager']],
+    ['addressBook', ['read', 'readWrite', 'manager']],
+    ['file', ['read', 'readWrite', 'manager']],
+  ] as const)('says what each role allows for a %s in the list of roles, and nowhere else', (kind, roles) => {
+    renderKind(kind, { anna: presetRights(kind, 'read')! });
+    const select = screen.getByRole('combobox');
+    expect(within(select).getAllByRole('option').map((option) => option.getAttribute('label'))).toEqual(roles.map((role) => `preset.${role}: ${kind}.${role}`));
+    expect(select).not.toHaveAttribute('aria-describedby');
+    expect(document.body.textContent).not.toContain(`${kind}.read`);
+  });
+
+  it('shows the role someone has while the list is closed, and explains one that is no longer given out', () => {
+    readOnly();
+    renderKind('file', { anna: presetRights('file', 'readWrite')! });
+    const select = screen.getByRole('combobox');
+    const shown = Array.from(select.previousElementSibling!.children).filter((role) => !role.classList.contains('invisible'));
+    expect(shown.map((role) => role.textContent)).toEqual(['preset.readWrite']);
+    expect(within(select).getAllByRole('option').map((option) => option.getAttribute('label'))).toEqual(['preset.read: file.read', 'preset.readWrite: file.readWrite']);
+  });
+
   it('keeps an existing write grant named but not pickable, and refuses to give write', async () => {
     readOnly();
     const onShare = renderKind('mailbox', { anna: presetRights('mailbox', 'readWrite')! });
@@ -81,5 +104,19 @@ describe('sharingRights in the share dialogs', () => {
     render(<MailboxShareDialog client={mailboxClient} mailbox={{ id: 'a', name: 'Inbox', role: 'inbox' } as Mailbox} onClose={vi.fn()} />);
     const select = await screen.findByRole('combobox');
     expect(offered(select)).toEqual(['read']);
+  });
+});
+
+describe('what the notes say about the rights the roles grant', () => {
+  const notes = messages.share_notes;
+
+  it('names marking and flagging for a mail folder that is read only', () => {
+    expect(presetRights('mailbox', 'read')).toMatchObject({ maySetSeen: true, mayRemoveItems: false });
+    expect(notes.mailbox.read).toMatch(/mark it as read and flag/);
+  });
+
+  it('names deleting the shared folder itself for files with write access', () => {
+    expect(presetRights('file', 'readWrite')).toMatchObject({ mayDelete: true });
+    expect(notes.file.readWrite).toMatch(/delete, including the shared folder/);
   });
 });

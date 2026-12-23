@@ -1,7 +1,8 @@
 import { cookies } from 'next/headers';
 import { configManager } from '@/lib/admin/config-manager';
 import { decryptSession, sessionAuthHeader } from '@/lib/auth/crypto';
-import { isPastMaxAge, limitsEnforcedSince, maxSessionHoursFor } from '@/lib/auth/session-age';
+import { maxSessionHoursOf } from '@/lib/auth/policy-address';
+import { isPastMaxAge, limitsEnforcedSince } from '@/lib/auth/session-age';
 import { sessionCookieName } from '@/lib/auth/session-cookie';
 import { readImpersonationConfig } from '@/lib/impersonation/master-config';
 import { readCurrentStalwartAuthContext, type StalwartAuthContext } from '@/lib/stalwart/auth-context';
@@ -32,8 +33,8 @@ export async function limitsOnlyAPageEnforces(): Promise<boolean> {
  * end the session when it loads. With either set anywhere, a closed browser's
  * notifications stay generic and its buttons open the app.
  */
-export async function readPushAuthContext(cookieStore: CookieStore, slot: number): Promise<StalwartAuthContext | null> {
-  const context = await readCurrentStalwartAuthContext(cookieStore, slot);
+export async function readPushAuthContext(cookieStore: CookieStore, slot: number, request?: Request): Promise<StalwartAuthContext | null> {
+  const context = await readCurrentStalwartAuthContext(cookieStore, slot, request);
   if (context) return context;
   const token = cookieStore.get(sessionCookieName(slot))?.value;
   if (!token) return null;
@@ -46,12 +47,13 @@ export async function readPushAuthContext(cookieStore: CookieStore, slot: number
   const impersonation = readImpersonationConfig();
   if (impersonation && credentials.password === impersonation.masterPassword) return null;
   const signedInAt = credentials.signedInAt ?? await limitsEnforcedSince();
-  const maxHours = await maxSessionHoursFor(credentials.username.split('%', 1)[0]);
+  const maxHours = await maxSessionHoursOf({ ...credentials, authHeader: sessionAuthHeader(credentials) }, request);
   if (isPastMaxAge(signedInAt, maxHours)) return null;
   return {
     serverUrl: credentials.serverUrl,
     username: credentials.username,
     authHeader: sessionAuthHeader(credentials),
     ...(credentials.accountName ? { accountName: credentials.accountName } : {}),
+    ...(credentials.address !== undefined ? { address: credentials.address } : {}),
   };
 }

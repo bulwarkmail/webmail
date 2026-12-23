@@ -34,6 +34,13 @@ describe('folder zip', () => {
     expect(plan.files.map(f => f.path)).toEqual(['x.txt', 'x (1).txt']);
   });
 
+  it('gives every folder and file one part of a path below the zip, whatever it is called', () => {
+    const plan = planZip([
+      dir('up', '..', null), dir('here', '.', 'up'), file('f', '../../x.cmd', 'here'), file('g', '', 'here'), file('h', '...', 'here'), file('i', '..x', 'here'),
+    ], ['up']);
+    expect(plan.files.map((f) => f.path)).toEqual(['_/_/.._.._x.cmd', '_/_/_', '_/_/...', '_/_/..x']);
+  });
+
   it('builds a zip that holds the files', async () => {
     const progress: number[] = [];
     const blob = await buildZip(planZip(DRIVE, ['taxes', 'other']), fetchFile, { onProgress: (p) => progress.push(p.progress) });

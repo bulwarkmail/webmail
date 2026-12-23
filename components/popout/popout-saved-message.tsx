@@ -8,6 +8,7 @@ import { ErrorBoundary, EmailViewerErrorFallback } from "@/components/error";
 import { buildReplyContext } from "@/components/pro/pro-email-tab-body";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useDesktopCommands } from "@/lib/desktop/commands";
+import { displayText } from "@/lib/bidi";
 import { useDesktopWindowName } from "@/lib/desktop/window-name";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { composeOptionsFor, runBeforeCompose, type ComposePrefill } from "@/lib/plugin-compose-gate";
@@ -61,7 +62,7 @@ export function PopoutSavedMessage({ blobId, name, accountId, openCompose, onImp
   const [email, setEmail] = useState<Email | null>(null);
   const [failed, setFailed] = useState(false);
   const subjectInTitle = usePolicyStore((s) => s.loaded && s.isFeatureEnabled("tabTitleSubjectEnabled"));
-  const subject = email?.subject || null;
+  const subject = displayText(email?.subject) || null;
   useDocumentTitle(subjectInTitle ? subject : null);
   useDesktopWindowName(subjectInTitle ? subject : null);
 

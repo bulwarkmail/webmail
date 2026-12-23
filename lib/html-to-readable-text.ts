@@ -8,6 +8,7 @@
  * formatted mail offered is lost.
  */
 
+import { parseHtmlSafely } from './email-text';
 import { trimEndOf } from './trim-end';
 
 const BLOCK = new Set([
@@ -40,7 +41,7 @@ function sameTarget(text: string, href: string): boolean {
 
 export function htmlToReadableText(html: string): string {
   if (!html) return '';
-  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const doc = parseHtmlSafely(html);
   const out: string[] = [];
   // Pending line breaks, so runs of empty blocks collapse to one blank line.
   let pendingBreaks = 0;

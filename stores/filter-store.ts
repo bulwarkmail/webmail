@@ -109,6 +109,24 @@ interface FilterStore {
  */
 let fetchGeneration = 0;
 
+/** Changes when the view is emptied for another login. */
+let loginTurn = 0;
+
+/**
+ * Whether the view still holds the filters it held when this was called: the
+ * same login's, of the same account. What a save has to say after an account
+ * switch is not about the rules on screen any more.
+ */
+export function watchFilters(): () => boolean {
+  const turn = loginTurn;
+  const account = useFilterStore.getState().selectedAccountId;
+  return () => {
+    const now = useFilterStore.getState().selectedAccountId;
+    // An account not named yet is the login's own, which the first load names.
+    return turn === loginTurn && (account === null || now === null || now === account);
+  };
+}
+
 /** What the filter view holds for a parsed script, on load and after a raw save. */
 function stateFromScript(result: ReturnType<typeof parseScript>, vacationActive: boolean) {
   if (result.isOpaque) {
@@ -265,6 +283,14 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
 
   saveFilters: async (client) => {
     set({ isSaving: true, error: null });
+    const turn = loginTurn;
+    const isOnScreen = watchFilters();
+    // The next login's view is empty of this save; another account's of the
+    // same login only stops waiting for it.
+    const setHere = (patch: Partial<FilterStore>) => {
+      if (isOnScreen()) set(patch);
+      else if (turn === loginTurn) set({ isSaving: false });
+    };
     try {
       const {
         isOpaque, rawScript, rules, activeScriptId, vacationSettings, externalRequires, includeVacation,
@@ -296,23 +322,23 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
         });
       }
       const written = await writeFiltersScript(client, selectedAccountId || null, content, activeScriptId);
-      if (!activeScriptId) set({ activeScriptId: written.scriptId });
+      if (!activeScriptId && isOnScreen()) set({ activeScriptId: written.scriptId });
 
       if (isOpaque) {
         // A script saved from the raw editor is read the way a page load
         // reads it: one the builder understands shows its rules again.
         const result = parseScript(written.content);
-        set({ isSaving: false, rawScript: written.content, ...stateFromScript(result, includeVacation) });
+        setHere({ isSaving: false, rawScript: written.content, ...stateFromScript(result, includeVacation) });
       } else {
         // The sections as written now, so the next save keeps these and
         // not the ones this save replaced.
         const pluginSections = parseScript(written.content).pluginSections ?? [];
-        set({ isSaving: false, rawScript: written.content, pluginSections });
+        setHere({ isSaving: false, rawScript: written.content, pluginSections });
       }
       debug.log('filters', 'Filters saved successfully');
     } catch (error) {
       debug.error('Failed to save filters:', error);
-      set({
+      setHere({
         isSaving: false,
         error: error instanceof Error ? error.message : 'Failed to save filters',
       });
@@ -361,6 +387,8 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       return { changed: 0, unhandled: countKeywordUses(filters.content, oldId) };
     }
 
+    // Ids repeat between logins: the view may be another one's by the time this is written.
+    const isOnScreen = watchFilters();
     const { rules, changed } = renameKeywordInRules(filters.parsed.rules, oldId, newId);
     if (changed === 0) return { changed: 0, unhandled: countKeywordUses(filters.content, oldId) };
 
@@ -374,7 +402,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
     debug.log('filters', 'Renamed tag in', changed, 'filter action(s)');
 
     const state = get();
-    if (state.selectedAccountId === accountId && !state.isOpaque) {
+    if (isOnScreen() && state.selectedAccountId === accountId && !state.isOpaque) {
       set({ rules, rawScript: written.content, activeScriptId: written.scriptId });
     }
     return { changed, unhandled };
@@ -458,6 +486,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
 
   clearState: () => {
     fetchGeneration++;
+    loginTurn++;
     set({
       rules: [],
       isLoading: false,

@@ -23,6 +23,12 @@ vi.mock('@/lib/admin/config-manager', () => ({
   },
 }));
 
+// The mail server takes every login here.
+vi.mock('@/lib/stalwart/credential-liveness', async (original) => ({
+  ...(await original<typeof import('@/lib/stalwart/credential-liveness')>()),
+  storedCredentialLiveness: async () => 'valid',
+}));
+
 const jar = new Map<string, string>();
 vi.mock('next/headers', () => ({
   cookies: async () => ({
@@ -35,6 +41,7 @@ vi.mock('next/headers', () => ({
 
 const store = new Map<string, Record<string, unknown>>();
 vi.mock('@/lib/settings-sync', () => ({
+  storedSettingsBytes: async () => 0,
   loadUserSettings: async (username: string, serverUrl: string) => store.get(`${username}|${serverUrl}`) ?? null,
   saveUserSettings: async (username: string, serverUrl: string, settings: Record<string, unknown>) => {
     store.set(`${username}|${serverUrl}`, settings);

@@ -14,14 +14,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
-	"unicode"
 
 	"golang.org/x/sys/unix"
 
@@ -30,8 +30,10 @@ import (
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/control"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/docker"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/plain"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/proxy"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/runlog"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/settings"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/state"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/verify"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/versionsrv"
@@ -78,7 +80,7 @@ func (p HTTPProber) BuildID(ctx context.Context, port int) (string, error) {
 // ImageVerifier resolves and verifies images.
 type ImageVerifier interface {
 	ResolveDigest(ctx context.Context, ref string) (string, error)
-	VerifyImage(ctx context.Context, repo, digest string, id verify.Identity) error
+	ImageProvenance(ctx context.Context, repo, digest string, id verify.Identity) (verify.Provenance, error)
 }
 
 // Disk reports free space.
@@ -107,6 +109,17 @@ type Target struct {
 	// (Image.Digest) was verified when the machine image was built: the
 	// run neither resolves nor verifies nor pulls it, so it works offline.
 	Local bool
+	// AllowOlder installs a beta build that was signed before the running one.
+	AllowOlder bool
+}
+
+// IdentityOf is the signer img's attestation has to name.
+func IdentityOf(cfg layout.Config, img state.Image) verify.Identity {
+	id := verify.Identity{Repository: cfg.Repository, Workflow: cfg.ReleaseWorkflow, Refs: verify.StableRefs(img.Version), Commit: img.Commit}
+	if img.Channel == settings.ChannelBeta {
+		id.Workflow, id.Refs = cfg.BranchWorkflow, []string{"refs/heads/main"}
+	}
+	return id
 }
 
 // Printer takes log lines; *runlog.Log is one.
@@ -357,9 +370,16 @@ func (e *Engine) Update(ctx context.Context, t Target, rl *runlog.Log) control.R
 	if e.Cfg.AllowUnsigned {
 		rl.Printf("WARNING: dev.json allows unsigned images, the attestation is not checked")
 	} else {
-		if err := e.Verifier.VerifyImage(ctx, t.Image.Repo, digest, t.Identity); err != nil {
+		prov, err := e.Verifier.ImageProvenance(ctx, t.Image.Repo, digest, t.Identity)
+		if err == nil {
+			j.To.SignedAt = prov.SignedAt
+			if t.Image.Channel == settings.ChannelBeta && cur != nil && !t.AllowOlder {
+				err = e.checkNotOlder(ctx, cur, prov, rl)
+			}
+		}
+		if err != nil {
 			skip := func(s *state.State) {}
-			if codes.Of(err) == codes.AttestationFailed {
+			if c := codes.Of(err); c == codes.AttestationFailed || c == codes.OlderBuild {
 				skip = func(s *state.State) { s.Skipped = state.AddSkipped(s.Skipped, t.Skip) }
 			}
 			return e.finish(rl, run, control.ResultFailed, err, skip)
@@ -376,6 +396,27 @@ func (e *Engine) Update(ctx context.Context, t Target, rl *runlog.Log) control.R
 	return e.afterPull(ctx, j, run, cur, now, rl)
 }
 
+// checkNotOlder refuses a build that was signed before the running one:
+// beta builds have no order by version, only the version server's. A build
+// of the same commit is fine, as when a release switches to beta.
+func (e *Engine) checkNotOlder(ctx context.Context, cur *state.Deployment, to verify.Provenance, rl *runlog.Log) error {
+	from := verify.Provenance{SignedAt: cur.SignedAt, Commit: cur.Commit}
+	if from.SignedAt.IsZero() || from.Commit == "" {
+		p, err := e.Verifier.ImageProvenance(ctx, cur.Repo, cur.Digest, IdentityOf(e.Cfg, cur.Image))
+		if err == nil {
+			from = p
+		} else if from.SignedAt.IsZero() {
+			rl.Printf("note: could not read when the running %s was signed, so its age is not compared: %v", cur.Version, err)
+			return nil
+		}
+	}
+	if !to.SignedAt.Before(from.SignedAt) || to.Commit != "" && to.Commit == from.Commit {
+		return nil
+	}
+	return codes.Wrap(codes.OlderBuild, fmt.Errorf("signed at %s, before the running build (%s)",
+		to.SignedAt.Format(time.RFC3339), from.SignedAt.Format(time.RFC3339)))
+}
+
 // afterPull backs up the running version's data and swaps to j.To.
 func (e *Engine) afterPull(ctx context.Context, j *state.Journal, run control.Run, cur *state.Deployment, now time.Time, rl *runlog.Log) control.Run {
 	if cur != nil {
@@ -385,7 +426,7 @@ func (e *Engine) afterPull(ctx context.Context, j *state.Journal, run control.Ru
 			return e.finish(rl, run, control.ResultFailed, err, nil)
 		}
 		e.journal(j, state.StepStatic)
-		if err := e.ArchiveStatic(ctx, Container(cur.Slot)); err != nil {
+		if err := e.ArchiveStatic(ctx, cur.Ref()); err != nil {
 			rl.Printf("warning: could not archive the old build's static files: %v", err)
 		} else {
 			rl.Printf("archived the running build's static files")
@@ -557,24 +598,8 @@ func (e *Engine) logTail(ctx context.Context, name string, rl *runlog.Log) {
 	}
 	rl.Printf("last lines of %s:", name)
 	for _, l := range strings.Split(strings.TrimRight(out, "\n"), "\n") {
-		rl.Printf("  | %s", plainLine(l))
+		rl.Printf("  | %s", l)
 	}
-}
-
-// terminalCodes are colour and cursor sequences (CSI and OSC) that a
-// container writes for a terminal; the run log is read on the console page.
-var terminalCodes = regexp.MustCompile(`\x1b(\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\)?)`)
-
-// plainLine drops terminal codes and other control characters from a line
-// of container output, keeping tabs.
-func plainLine(s string) string {
-	s = terminalCodes.ReplaceAllString(s, "")
-	return strings.Map(func(r rune) rune {
-		if r == '\t' || !unicode.IsControl(r) {
-			return r
-		}
-		return -1
-	}, s)
 }
 
 // abort undoes a run whose target never went live: the target container
@@ -655,7 +680,7 @@ func (e *Engine) dataChanged(ctx context.Context, j *state.Journal, rl *runlog.L
 			rl.Printf("  and %d more", len(changed)-changedListMax)
 			break
 		}
-		rl.Printf("  %s", p)
+		rl.Printf("  %s", plain.Name(p))
 	}
 	return true
 }
@@ -1077,9 +1102,11 @@ type printf func(string, ...any)
 
 func (p printf) Printf(f string, a ...any) { p(f, a...) }
 
-// ArchiveStatic copies a container's /app/.next/static into
-// static/<build id>/_next/static and keeps the newest three builds.
-func (e *Engine) ArchiveStatic(ctx context.Context, name string) error {
+// ArchiveStatic copies an image's /app/.next/static into
+// static/<build id>/_next/static, which Caddy serves, and keeps the newest
+// three builds. The files come from a container that never ran, so they are
+// the image's own, and only directories and regular files stay.
+func (e *Engine) ArchiveStatic(ctx context.Context, image string) error {
 	dir := e.Paths.StaticDir()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -1091,16 +1118,21 @@ func (e *Engine) ArchiveStatic(ctx context.Context, name string) error {
 	}
 	defer os.RemoveAll(tmp)
 	os.Chmod(tmp, 0o755)
+	name := layout.ContainerFiles
+	// One an interrupted run left.
+	if err := e.Docker.Remove(ctx, name); err != nil {
+		return err
+	}
+	if err := e.Docker.Create(ctx, name, image); err != nil {
+		return err
+	}
+	defer e.Docker.Remove(context.WithoutCancel(ctx), name)
 	if err := e.Docker.CopyFrom(ctx, name, "/app/.next/BUILD_ID", filepath.Join(tmp, "BUILD_ID")); err != nil {
 		return err
 	}
-	b, err := os.ReadFile(filepath.Join(tmp, "BUILD_ID"))
+	id, err := readBuildID(filepath.Join(tmp, "BUILD_ID"))
 	if err != nil {
 		return err
-	}
-	id := strings.TrimSpace(string(b))
-	if !proxy.ValidBuildID(id) {
-		return fmt.Errorf("build id %q", id)
 	}
 	dst := filepath.Join(dir, id)
 	now := e.Clock.Now()
@@ -1111,6 +1143,9 @@ func (e *Engine) ArchiveStatic(ctx context.Context, name string) error {
 			return err
 		}
 		if err := e.Docker.CopyFrom(ctx, name, "/app/.next/static", filepath.Join(tmp, "_next", "static")); err != nil {
+			return err
+		}
+		if err := onlyFiles(filepath.Join(tmp, "_next", "static")); err != nil {
 			return err
 		}
 		os.Remove(filepath.Join(tmp, "BUILD_ID"))
@@ -1125,6 +1160,50 @@ func (e *Engine) ArchiveStatic(ctx context.Context, name string) error {
 		}
 	}
 	return nil
+}
+
+// readBuildID reads a copied BUILD_ID, which has to be a small regular file.
+func readBuildID(path string) (string, error) {
+	f, err := os.OpenFile(path, os.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	if fi, err := f.Stat(); err != nil {
+		return "", err
+	} else if !fi.Mode().IsRegular() {
+		return "", errors.New("BUILD_ID is not a regular file")
+	}
+	b, err := io.ReadAll(io.LimitReader(f, 1024))
+	if err != nil {
+		return "", err
+	}
+	id := strings.TrimSpace(string(b))
+	if !proxy.ValidBuildID(id) {
+		return "", errors.New("BUILD_ID does not hold a build id")
+	}
+	return id, nil
+}
+
+// onlyFiles removes everything below dir that is neither a directory nor a
+// regular file.
+func onlyFiles(dir string) error {
+	fi, err := os.Lstat(dir)
+	if err != nil {
+		return err
+	}
+	if !fi.IsDir() {
+		return fmt.Errorf("%s is not a directory", filepath.Base(dir))
+	}
+	return filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || d.Type().IsRegular() {
+			return nil
+		}
+		return os.Remove(p)
+	})
 }
 
 // Builds lists the archived builds Caddy serves from, newest first.

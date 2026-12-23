@@ -35,7 +35,7 @@ vi.mock('@/lib/sign-out-cleanup', () => ({
 vi.mock('@/stores/account-store', () => {
   const useAccountStore = (select: (s: { accounts: typeof accounts.list }) => unknown) => select({ accounts: accounts.list });
   useAccountStore.getState = () => ({ accounts: accounts.list });
-  return { useAccountStore };
+  return { useAccountStore, onAccountRemoved: () => () => {} };
 });
 vi.mock('@/stores/auth-store', () => {
   const useAuthStore = (select: (s: { activeAccountId: string | null }) => unknown) => select({ activeAccountId: accounts.active });

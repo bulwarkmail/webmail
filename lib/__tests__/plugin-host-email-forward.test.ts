@@ -8,6 +8,7 @@ import { useEmailStore } from '@/stores/email-store';
 import { useIdentityStore } from '@/stores/identity-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { emailHooks } from '../plugin-hooks';
+import { answerNoter, rememberConfirms, takeAnswer } from '../plugin-sandbox/confirm-memory';
 import { head, resolveHead, resetDialogLimits } from '../plugin-sandbox/host-dialog';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
 import { forwardApprovals, revokeForwardApproval } from '../plugin-sandbox/forward-approvals';
@@ -213,6 +214,24 @@ describe('api.email.forward', () => {
       expect(sendEmail).not.toHaveBeenCalled();
     } finally {
       off.dispose();
+    }
+  });
+
+  it('gets no answer the user gave for a message in the composer', async () => {
+    const question = { pluginId: 'guardrail', kind: 'confirm', title: 'No subject', message: 'Send anyway?' };
+    const composer = rememberConfirms();
+    answerNoter(question)(true);
+    composer.replay();
+    const given: unknown[] = [];
+    const off = emailHooks.onBeforeEmailSend.register('guardrail', () => { given.push(takeAnswer(question)); return false; });
+    try {
+      const pending = call(FORWARDER, 'email.forward', 'E1', { to: ['a@x.example'] });
+      await answerDialog(true);
+      await pending;
+      expect(given).toEqual([null]);
+    } finally {
+      off.dispose();
+      composer.end();
     }
   });
 

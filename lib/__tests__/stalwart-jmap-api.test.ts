@@ -3,12 +3,18 @@ import { postJmap, rebaseApiUrl, fetchJmapSession, JmapRedirectError } from '@/l
 import { endlessResponse } from './helpers/endless-body';
 import { resetStoredCredentialBudgetForTests } from '@/lib/stalwart/stored-credential-budget';
 
+const config = vi.hoisted(() => new Map<string, unknown>());
+vi.mock('@/lib/admin/config-manager', () => ({
+  configManager: { ensureLoaded: async () => {}, get: (key: string, fallback: unknown) => config.get(key) ?? fallback },
+}));
+
 const realFetch = global.fetch;
 const mockedFetch = vi.fn();
 
 beforeEach(() => {
   // A 401 below would keep 'Basic abc' from reaching the mock in later tests.
   resetStoredCredentialBudgetForTests();
+  config.clear();
   mockedFetch.mockReset();
   global.fetch = mockedFetch as unknown as typeof fetch;
 });
@@ -49,6 +55,19 @@ describe('postJmap', () => {
     expect(url.toString()).toBe('https://mail.example.com/jmap/');
     expect(init.method).toBe('POST');
     expect(init.body).toBe('{}');
+  });
+
+  it('follows a redirect a server at an internal address builds from that address', async () => {
+    config.set('jmapServerUrl', 'https://mail.example.com');
+    config.set('jmapInternalServerUrl', 'http://stalwart:8080');
+    mockedFetch
+      .mockResolvedValueOnce(response(308, '', { location: 'http://stalwart:8080/jmap/' }))
+      .mockResolvedValueOnce(response(200))
+      .mockResolvedValueOnce(response(308, '', { location: 'http://elsewhere:8080/jmap/' }));
+
+    expect((await postJmap('https://mail.example.com/jmap', 'Basic abc', '{}')).status).toBe(200);
+    expect(mockedFetch.mock.calls.map(([url]) => String(url))).toEqual(['http://stalwart:8080/jmap', 'http://stalwart:8080/jmap/']);
+    await expect(postJmap('https://mail.example.com/jmap', 'Basic abc', '{}')).rejects.toThrow(JmapRedirectError);
   });
 
   it('follows same-host path redirects (trailing slash normalization)', async () => {

@@ -11,7 +11,7 @@ import path from 'node:path';
 const log = vi.hoisted(() => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }));
 vi.mock('@/lib/logger', () => ({ logger: log }));
 
-import { auditLog, readAuditLog } from '../audit';
+import { AUDIT_LOG_OPTIONS, auditLog, readAuditLines, readAuditLog } from '../audit';
 import type { Translate } from '../audit-format';
 import { createTranslator } from 'use-intl/core';
 import de from '@/locales/de/common.json';
@@ -143,6 +143,33 @@ describe('audit log with a shared store', () => {
     expect((await readAuditLog(1, 100)).total).toBe(60);
     // Nothing in this replica's state dir.
     expect(existsSync(statePath('audit.log'))).toBe(false);
+  });
+
+  it('keeps refused sign-ins apart, so no number of them pushes out what admins did', async () => {
+    await auditLog('config.update', { changes: [{ key: 'appName' }] }, '203.0.113.1');
+    for (let i = 0; i < 30; i++) await auditLog(i % 2 ? 'admin.login_failed' : 'admin.login_blocked', {}, `198.51.100.${i}`, null);
+    await auditLog('admin.login', {}, '203.0.113.1');
+    expect((await sharedLines()).map((line) => JSON.parse(line).action)).toEqual(['config.update', 'admin.login']);
+    expect((await readAuditLog(1, 100)).total).toBe(32);
+    expect((await readAuditLog(1, 5, { action: 'admin.login_failed' })).total).toBe(15);
+  });
+
+  it('shows both in one list by time, with the refused sign-ins older versions wrote among the rest', async () => {
+    const line = (second: number, action: string) => JSON.stringify({ ts: `2026-12-01T10:00:0${second}.000Z`, action, detail: {}, ip: '1' });
+    await getStore().log('audit', AUDIT_LOG_OPTIONS).appendMany([line(1, 'admin.login_failed'), line(3, 'config.update'), line(5, 'admin.logout')]);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      for (const second of [2, 4, 6]) {
+        vi.setSystemTime(new Date(`2026-12-01T10:00:0${second}.000Z`));
+        await auditLog('admin.login_failed', {}, '2', null);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+    const { entries } = await readAuditLog(1, 10);
+    expect(entries.map((e) => [e.ts.slice(17, 19), e.ip])).toEqual([['06', '2'], ['05', '1'], ['04', '2'], ['03', '1'], ['02', '2'], ['01', '1']]);
+    // Going back to one instance takes both along.
+    expect(await readAuditLines()).toHaveLength(6);
   });
 
   it('puts the entry in the server log when the store is down', async () => {

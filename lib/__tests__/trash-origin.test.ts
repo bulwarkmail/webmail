@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
-import { rememberTrashOrigins, restoreTarget, restoreTargetForAll } from '../trash-origin';
+import { useAuthStore } from '@/stores/auth-store';
+import { forgetTrashOrigins, rememberTrashOrigins, restoreTarget, restoreTargetForAll } from '../trash-origin';
 
 const mailboxes = [
   { id: 'inbox', role: 'inbox', myRights: { mayAddItems: true } },
@@ -35,6 +36,36 @@ describe('where Restore puts a message', () => {
 
   it('Trash itself is never noted as where a message came from', () => {
     rememberTrashOrigins([{ id: 'e5', mailboxIds: { trash: true } }], mailboxes);
+    expect(localStorage.getItem('bulwark.trashOrigin.v2')).toBeNull();
+  });
+
+  const folders = [
+    { id: 'inbox', role: 'inbox', accountId: 'me' }, { id: 'f', role: null, accountId: 'me' }, { id: 'trash', role: 'trash', accountId: 'me' },
+    { id: 'team:inbox', role: 'inbox', isShared: true, accountId: 'team' }, { id: 'team:f', role: null, isShared: true, accountId: 'team' },
+    { id: 'team:trash', role: 'trash', isShared: true, accountId: 'team' },
+  ] as unknown as Mailbox[];
+  const inTrash = { id: 'same', mailboxIds: { trash: true } };
+
+  it('a team message doesn\'t decide for an own one with the same id', () => {
+    rememberTrashOrigins([{ id: 'same', mailboxIds: { 'team:f': true } }], folders);
+    expect(restoreTarget(inTrash, folders, 'trash')).toBe('inbox');
+    expect(restoreTarget({ id: 'same', mailboxIds: { 'team:trash': true } }, folders, 'team:trash')).toBe('team:f');
+  });
+
+  it('nor does another login\'s message', () => {
+    useAuthStore.setState({ activeAccountId: 'a@x' });
+    rememberTrashOrigins([{ id: 'same', mailboxIds: { f: true } }], folders);
+    useAuthStore.setState({ activeAccountId: 'b@x' });
+    expect(restoreTarget(inTrash, folders, 'trash')).toBe('inbox');
+    expect(restoreTarget({ ...inTrash, sourceClientAccountId: 'a@x' }, folders, 'trash')).toBe('f');
+    forgetTrashOrigins('a@x');
+    expect(restoreTarget({ ...inTrash, sourceClientAccountId: 'a@x' }, folders, 'trash')).toBe('inbox');
+    useAuthStore.setState({ activeAccountId: null });
+  });
+
+  it('entries of an older version, which name no account, are dropped', () => {
+    localStorage.setItem('bulwark.trashOrigin.v1', JSON.stringify({ same: 'f' }));
+    expect(restoreTarget(inTrash, folders, 'trash')).toBe('inbox');
     expect(localStorage.getItem('bulwark.trashOrigin.v1')).toBeNull();
   });
 });

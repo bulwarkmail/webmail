@@ -1,3 +1,4 @@
+import { parseHtmlSafely } from './email-text';
 import { generateUUID } from './uuid';
 
 const DATA_IMAGE = /^data:(image\/(?:png|jpe?g|gif|webp|bmp|avif));base64,([a-z0-9+/=\s]+)$/i;
@@ -29,7 +30,7 @@ export async function uploadDataImages<T>(
   wanted: (img: Element) => boolean = () => true,
 ): Promise<string> {
   if (!HAS_DATA_IMAGE.test(html)) return html;
-  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+  const doc = parseHtmlSafely(`<body>${html}</body>`);
   const images = Array.from(doc.querySelectorAll('img[src]'))
     .map((img) => ({ img, src: img.getAttribute('src')!.trim() }))
     .filter(({ img, src }) => DATA_IMAGE.test(src) && wanted(img));

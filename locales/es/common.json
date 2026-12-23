@@ -1252,7 +1252,8 @@
     "encryption_required": "Esta etiqueta requiere cifrado. Activa el cifrado S/MIME u OpenPGP al redactar el mensaje.",
     "quick_reply_needs_label": "Esta respuesta necesita una clasificación. Elige una aquí y luego envía.",
     "forward_needs_label": "Se requiere una clasificación. Reenvía el mensaje desde el redactor.",
-    "received_hint": "La pone el programa de correo del remitente. Cualquiera puede poner una clasificación, así que no demuestra nada."
+    "received_hint": "La pone el programa de correo del remitente. Cualquiera puede poner una clasificación, así que no demuestra nada.",
+    "received_claim": "Clasificación del remitente: {name}"
   },
   "email_composer": {
     "select_from_directory": "Seleccionar del directorio",
@@ -1770,6 +1771,9 @@
     "download_blocked": "Su organización ha desactivado las descargas.",
     "export_blocked": "Su organización ha desactivado la exportación del correo.",
     "print_blocked": "Su organización ha desactivado la impresión."
+  },
+  "policy_load": {
+    "missing": "No se ha podido cargar la configuración de su organización. Hasta que se cargue, las descargas, la exportación y la impresión están desactivadas."
   },
   "third_party": {
     "push_needs_relay": "Las notificaciones push necesitan un relay push gestionado por tu organización, y no hay ninguno configurado. El correo nuevo se sigue mostrando mientras la aplicación está abierta.",
@@ -6219,6 +6223,7 @@
     "more_actions": "Más acciones para {name}",
     "paste_here": "Pegar en esta carpeta",
     "paste_count": "{count, plural, one {Pegar 1 elemento} other {Pegar # elementos}}",
+    "paste_other_account": "Cortado o copiado en {account}. Los archivos no se pueden pegar en otra cuenta.",
     "sort_by": "Ordenar por",
     "view_mode": "Vista",
     "show_hidden_files": "Mostrar archivos ocultos",
@@ -6855,6 +6860,29 @@
       "custom": "Personalizado"
     },
     "access_for": "Acceso para {name}"
+  },
+  "share_notes": {
+    "mailbox": {
+      "read": "Leer el correo, marcarlo como leído y destacarlo.",
+      "readWrite": "Además, añadir, mover y eliminar correo.",
+      "manager": "Además, crear subcarpetas, cambiar el nombre, eliminar y compartir la carpeta, y enviar en su nombre."
+    },
+    "calendar": {
+      "freeBusy": "Ver cuándo estás ocupado, no con qué.",
+      "read": "Ver eventos.",
+      "readWrite": "Además, añadir, modificar y eliminar eventos, y responder a invitaciones.",
+      "manager": "Además, eliminar y compartir el calendario."
+    },
+    "addressBook": {
+      "read": "Ver contactos.",
+      "readWrite": "Además, añadir, modificar y eliminar contactos.",
+      "manager": "Además, eliminar y compartir la libreta de direcciones."
+    },
+    "file": {
+      "read": "Abrir y descargar.",
+      "readWrite": "Además, añadir, modificar, cambiar el nombre y eliminar, incluida la propia carpeta o el archivo compartido.",
+      "manager": "Además, compartirlo con otras personas."
+    }
   },
   "delegates": {
     "tab": "Uso compartido",
@@ -8296,7 +8324,7 @@
     "pin_hint_policy": "Su organización exige al menos {count, plural, one {# carácter} other {# caracteres}}. También valen letras.",
     "pin_obvious": "Ese PIN es demasiado fácil de adivinar. Evita repeticiones, secuencias y opciones habituales.",
     "pin_mismatch": "Los dos PIN no coinciden.",
-    "pin_recovery": "Si lo olvida, la única salida es eliminar los datos de este dispositivo y volver a iniciar sesión. Su correo en el servidor se mantiene. Los mensajes que aún esperan envío en este dispositivo se pierden.",
+    "pin_recovery": "Si lo olvida, la única salida es eliminar los datos de este dispositivo y volver a iniciar sesión. Su correo en el servidor se mantiene. Los mensajes que aún esperan envío en este dispositivo se pierden. También se pierden las plantillas y los datos de complementos que solo están en este dispositivo.",
     "save": "Guardar",
     "cancel": "Cancelar",
     "save_failed": "No ha funcionado. Inténtelo de nuevo.",
@@ -8333,7 +8361,7 @@
     "blocked_later": "Demasiados intentos. Inténtelo más tarde.",
     "forgot": "¿Ha olvidado su PIN?",
     "forgot_title": "¿Eliminar los datos locales y cerrar sesión?",
-    "forgot_body": "Un PIN olvidado no se puede recuperar. Esto elimina el correo guardado en este dispositivo y cierra la sesión de todas las cuentas, para que pueda volver a entrar. Su correo en el servidor se mantiene. Los mensajes que aún esperan envío en este dispositivo se pierden.",
+    "forgot_body": "Un PIN olvidado no se puede recuperar. Esto elimina el correo guardado en este dispositivo y cierra la sesión de todas las cuentas, para que pueda volver a entrar. Su correo en el servidor se mantiene. Los mensajes que aún esperan envío en este dispositivo se pierden. También se pierden las plantillas y los datos de complementos que solo están en este dispositivo.",
     "forgot_provider": "Si iniciaste sesión a través de la página de tu organización, esa sesión sigue abierta allí. El próximo inicio de sesión aquí pedirá a esa página uno nuevo, si lo permite.",
     "forgot_confirm": "Eliminar y cerrar sesión",
     "unlock_in_main": "Desbloquee en la ventana principal.",
@@ -9663,7 +9691,7 @@
       "feature_external_content": "Elección del contenido remoto",
       "feature_external_content_description": "Permitir que los usuarios elijan si las imágenes y otros contenidos de la web se cargan en los mensajes.",
       "feature_remote_content_proxy": "Imágenes remotas a través de este servidor",
-      "feature_remote_content_proxy_description": "Cuando un usuario carga contenido remoto, este servidor obtiene las imágenes y las reenvía, de modo que los remitentes ven este servidor en lugar de la dirección IP y el navegador del lector y el momento en que cada lector abre el correo. Cargar o no el contenido remoto sigue dependiendo del usuario. Solo pasan imágenes (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, de hasta 10 MB cada una); las fuentes, los vídeos, los sonidos y las imágenes SVG remotos siguen bloqueados. Las imágenes de los mensajes adjuntos y de los archivos HTML también siguen bloqueadas. Requiere {secret}; no disponible en Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Cuando un usuario carga contenido remoto, este servidor obtiene las imágenes y las reenvía, de modo que los remitentes ven este servidor en lugar de la dirección IP y el navegador del lector. Siguen viendo que el correo se ha abierto y cuándo. Cargar o no el contenido remoto sigue dependiendo del usuario. Solo pasan imágenes (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, de hasta 10 MB cada una); las fuentes, los vídeos, los sonidos y las imágenes SVG remotos siguen bloqueados. Las imágenes de los mensajes adjuntos y de los archivos HTML también siguen bloqueadas. Requiere {secret}; no disponible en Bulwark Lite.",
       "feature_debug_mode": "Modo de depuración",
       "feature_debug_mode_description": "Permitir que los usuarios activen un registro adicional cuando informan de un problema.",
       "feature_folder_icons": "Iconos de carpeta",
@@ -10013,6 +10041,7 @@
       "state_update": "v{version} disponible",
       "attention_session_secret": "SESSION_SECRET no está definido o usa un valor predeterminado. Las sesiones no son seguras.",
       "attention_admin_password": "ADMIN_PASSWORD sigue definido en las variables de entorno. Elimínalo, el hash ya está guardado de forma segura.",
+      "attention_node": "Este servidor usa Node.js {version}, que tiene un fallo de seguridad grave: una petición externa puede bloquearlo o ejecutar código en él. Actualiza Node.js a la versión 26.15.1 o posterior, o usa Node.js 24, y reinicia Bulwark.",
       "licence_attention": "Licencia: {parts}. No se desactiva nada.",
       "licence_expired": "caducada",
       "licence_ends_in": "{count, plural, one {termina en # día} other {termina en # días}}",
@@ -10732,6 +10761,7 @@
       "action_admin_login_failed": "Error de inicio de sesión",
       "action_admin_login_blocked": "Inicio de sesión bloqueado",
       "action_admin_change_password": "Contraseña cambiada",
+      "action_admin_change_password_failed": "Error al cambiar la contraseña",
       "action_admin_oauth_setup": "OAuth configurado con Stalwart",
       "action_case_list": "Lista de casos consultada",
       "action_case_view": "Registro del caso consultado",
@@ -10755,6 +10785,7 @@
       "action_branding_delete": "Archivo de marca quitado",
       "action_plugin_install": "Complemento instalado",
       "action_plugin_update": "Complemento actualizado",
+      "action_plugin_config": "Ajustes del complemento modificados",
       "action_plugin_rollback": "Complemento revertido a una versión anterior",
       "action_plugin_sign_as_installed": "Complementos firmados tal como están instalados",
       "action_plugin_delete": "Complemento eliminado",
@@ -10974,6 +11005,7 @@
         "died_after_switch": "La nueva versión se detuvo poco después de entrar en servicio, así que vuelve a funcionar la anterior. Revisa el registro; esta versión no se volverá a intentar sola.",
         "start_failed": "Docker no pudo iniciar la nueva versión, así que la anterior sigue funcionando. Revisa el registro y el servicio Docker del host.",
         "attestation_unavailable": "No se pudo obtener la firma de la nueva imagen, así que no se instaló. Comprueba que el host llega a ghcr.io y github.com; la próxima ejecución lo volverá a intentar.",
+        "older_build": "La compilación beta ofrecida es más antigua que la que está en marcha, así que no se instaló. Ejecuta bulwark update --version con --force en el host para instalarla de todos modos.",
         "restore_failed": "No se pudo restaurar una copia de seguridad. Revisa el registro y el espacio libre del host antes de volver a intentarlo.",
         "proxy_failed": "Caddy no cambió a la nueva versión, así que la anterior sigue funcionando. Revisa systemctl status caddy en el host.",
         "skipped": "Esta versión ya falló antes y no se volverá a intentar sola. Ejecuta bulwark update --version con --force en el host para reintentarla.",

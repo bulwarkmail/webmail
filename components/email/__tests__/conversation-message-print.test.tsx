@@ -73,7 +73,7 @@ function capturePopup() {
   let written = '';
   const popup = {
     opener: window as Window | null,
-    document: { write: (html: string) => { written += html; }, close: () => {} },
+    document: { write: (html: string) => { written += html; }, close: () => {}, querySelectorAll: () => [] },
     close: vi.fn(),
     focus: vi.fn(),
     print: vi.fn(),

@@ -6,11 +6,16 @@ import { getStalwartCredentials } from '@/lib/stalwart/credentials';
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { JmapRedirectError, fetchJmapSession, postJmap, rebaseApiUrl } from '@/lib/stalwart/jmap-api';
 import { DisallowedUrlError } from '@/lib/security/url-guard';
-import { UpstreamBodyTooLargeError, readTextCapped } from '@/lib/security/capped-body';
+import { UpstreamBodyTooLargeError, readBodyCapped } from '@/lib/security/capped-body';
+import { createHeldBodyBudget, HELD_BODIES_RETRY_AFTER_S, HeldBodiesFullError, mailboxOwner, type HeldBody } from '@/lib/security/held-bodies';
 import { notAuthenticated } from '@/lib/api/responses';
+import { noStore } from '@/lib/api/no-store';
+import { PASSED_THROUGH_HEADERS } from '@/lib/api/passed-through';
 
 /** Large JMAP answers pass through (logs, principal lists); a server streaming without end does not. */
 const MAX_RESPONSE_BYTES = 50 * 1024 * 1024;
+/** Answers held on their way to the browser: one of the largest per mailbox, two in all. */
+const answerBudget = createHeldBodyBudget(() => ({ bytesPerOwner: 64 * 1024 * 1024, bytesInAll: 128 * 1024 * 1024 }));
 
 /**
  * POST /api/account/stalwart/jmap
@@ -24,7 +29,7 @@ const MAX_RESPONSE_BYTES = 50 * 1024 * 1024;
  * passwords, API keys, account settings, etc.) are exposed as JMAP
  * methods under the `x:` namespace on the same endpoint.
  */
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   // CSRF gate (GHSA-9mvj-98f5-9q6g): this handler acts with the caller's
   // session cookie, which SameSite=Lax still sends from a same-site page.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -41,9 +46,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
+  let held: HeldBody | null = null;
   try {
     const creds = await getStalwartCredentials(request);
     if (!creds) return notAuthenticated();
+    held = answerBudget.take(mailboxOwner(creds));
 
     const body = await request.text();
 
@@ -69,12 +76,20 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const responseText = await readTextCapped(response, MAX_RESPONSE_BYTES);
-    return new NextResponse(responseText, {
+    const answer = await readBodyCapped(response, MAX_RESPONSE_BYTES, undefined, held ?? undefined);
+    if (!answer) throw new UpstreamBodyTooLargeError(MAX_RESPONSE_BYTES);
+    return new NextResponse(held?.respond(answer) ?? answer, {
       status: response.status,
-      headers: { 'Content-Type': response.headers.get('Content-Type') || 'application/json' },
+      // JMAP answers are JSON; whatever else comes back (a gateway's error page) is not handed on as what it says it is.
+      headers: { ...PASSED_THROUGH_HEADERS, 'Content-Type': 'application/json' },
     });
   } catch (error) {
+    held?.release();
+    if (error instanceof HeldBodiesFullError) {
+      return NextResponse.json({ error: 'The server is busy with other large answers, try again in a moment' }, {
+        status: 503, headers: { 'Retry-After': String(HELD_BODIES_RETRY_AFTER_S) },
+      });
+    }
     if (error instanceof JmapRedirectError) {
       logger.error('Stalwart JMAP passthrough redirect error', { error: error.message });
       return NextResponse.json({ error: error.message }, { status: 502 });
@@ -106,4 +121,4 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
-}
+});

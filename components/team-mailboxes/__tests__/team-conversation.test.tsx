@@ -176,8 +176,27 @@ describe('the note field', () => {
     render(<Conversation />);
     const field = screen.getByLabelText('field_label');
     expect(document.activeElement).not.toBe(field);
-    act(() => requestNoteField('m1'));
+    // Asked for another team's message with that id: not this one.
+    act(() => requestNoteField('login|h', 'm1'));
+    expect(document.activeElement).not.toBe(field);
+    act(() => requestNoteField(ref.key, 'm1'));
     expect(document.activeElement).toBe(field);
+  });
+
+  it('keeps an unsent note to its team, also where a thread of another team has the same id', () => {
+    seed([]);
+    const { rerender } = render(<Conversation />);
+    const text = () => (screen.getByLabelText('field_label') as HTMLTextAreaElement).value;
+    fireEvent.change(screen.getByLabelText('field_label'), { target: { value: 'for team g only' } });
+    const own = teamContext;
+    const other: TeamRef = { key: 'login|h', loginId: 'login', accountId: 'h', groupAddress: 'tm-other@example.org' };
+    useTeamMailboxStore.setState((s) => ({ teams: { ...s.teams, [other.key]: { ...s.teams[ref.key], ref: other } } }));
+    teamContext = { ref: other, client };
+    rerender(<Conversation messages={[message('x9', '2026-11-20T09:00:00Z')]} />);
+    expect(text()).toBe('');
+    teamContext = own;
+    rerender(<Conversation />);
+    expect(text()).toBe('for team g only');
   });
 
   it('offers the team after @, picks by keyboard, and stores the picked person as a mention', async () => {

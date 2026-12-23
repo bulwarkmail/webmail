@@ -137,7 +137,7 @@ export async function GET(request: NextRequest) {
 
 /**
  * POST /api/admin/marketplace - Install one version of an extension
- * Body: { slug: string, version: string, type: 'plugin' | 'theme', force?: boolean, acceptPermissions?: string[], acceptGrants?: object }
+ * Body: { slug: string, version: string, type: 'plugin' | 'theme', force?: boolean, acceptWithdrawn?: boolean, acceptPermissions?: string[], acceptGrants?: object }
  *
  * The version is looked up on the directory first. A version the publisher
  * withdrew ("yanked") is refused with 409 unless `force` is set - the admin
@@ -168,7 +168,7 @@ export async function POST(request: NextRequest) {
     const ip = getClientIP(request);
     const json = await readJsonBody(request);
     if (json == null) return invalidJsonBody();
-    const { slug, version, type, force, acceptPermissions, acceptGrants } = json;
+    const { slug, version, type, force, acceptWithdrawn, acceptPermissions, acceptGrants } = json;
 
     if (!slug || !version || !type) {
       return NextResponse.json({ error: 'Missing slug, version, or type' }, { status: 400 });
@@ -190,17 +190,16 @@ export async function POST(request: NextRequest) {
     // a directory, or someone in the path to it, that lists an old,
     // vulnerable release as the latest must not have an "update" quietly
     // install it.
-    if (force !== true) {
-      const installed = type === 'theme' ? await getTheme(slug) : await getPlugin(slug);
-      if (installed && EXTENSION_VERSION_RE.test(installed.version) && compareVersions(version, installed.version) < 0) {
-        return NextResponse.json(
-          {
-            error: `Version ${version} is older than the installed ${installed.version}.`,
-            downgrade: { installedVersion: installed.version },
-          },
-          { status: 409 },
-        );
-      }
+    const present = type === 'theme' ? await getTheme(slug) : await getPlugin(slug);
+    const older = !!present && EXTENSION_VERSION_RE.test(present.version) && compareVersions(version, present.version) < 0;
+    if (older && force !== true) {
+      return NextResponse.json(
+        {
+          error: `Version ${version} is older than the installed ${present.version}.`,
+          downgrade: { installedVersion: present.version },
+        },
+        { status: 409 },
+      );
     }
 
     // The slug becomes a file name and the registry key; it must be a plain id.
@@ -233,7 +232,9 @@ export async function POST(request: NextRequest) {
       throw err;
     }
 
-    if (meta.yanked && force !== true) {
+    // For a version that is older as well, `force` answered that question
+    // and says nothing about the withdrawal, which nobody has seen yet.
+    if (meta.yanked && acceptWithdrawn !== true && (older || force !== true)) {
       const reason = meta.yanked.reason ? `: ${meta.yanked.reason}` : '';
       return NextResponse.json(
         {

@@ -132,7 +132,7 @@ import { FilePickerDialog } from "@/components/files/file-picker-dialog";
 import { DirectoryPickerDialog } from "@/components/contacts/directory-picker-dialog";
 import type { DirectoryEntry } from "@/stores/contact-store";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
-import { offlineActive, offlineAllowed } from "@/lib/offline/availability";
+import { keptCopyUsable, offlineAllowed } from "@/lib/offline/availability";
 import { useBrowserOnline } from "@/hooks/use-browser-online";
 import { appPath, buildSettingsPath } from "@/lib/deep-links";
 import type { FileNode, Identity, Mailbox } from "@/lib/jmap/types";
@@ -520,6 +520,8 @@ export interface EmailComposerProps {
     headers?: Record<string, string | string[]>;
     /** The original carries the phishing mark: its forwarded parts stay out of the desktop app's Edit. */
     phishingMarked?: boolean;
+    /** A check speaks against the original's From address (lib/sender-doubt.ts): trust in it doesn't count. */
+    senderCheckFailed?: boolean;
     /** The original's From, when `from` is left out (a forward as attachment): whether its label counts. */
     originalFrom?: { email?: string; name?: string }[];
     /** Keywords on the source email: replies/forwards inherit its tags. */
@@ -863,7 +865,7 @@ export function EmailComposer({
       const from = replyTo?.from?.[0];
       const { externalContentPolicy, isSenderTrusted } = useSettingsStore.getState();
       return !remoteContentHeldBack() && !remoteContentHeldBack(replyTo?.accountId)
-        && (externalContentPolicy === 'allow' || (!!from?.email && isSenderTrusted(from.email)));
+        && (externalContentPolicy === 'allow' || (!!from?.email && !replyTo?.senderCheckFailed && isSenderTrusted(from.email)));
     };
     return buildInitialBody({
       mode,
@@ -4095,7 +4097,7 @@ export function EmailComposer({
   const browserOnline = useBrowserOnline();
   const [offlineSendNotice, setOfflineSendNotice] = useState<'saved' | 'unsaved' | null>(null);
   const sendOrSayOffline = () => {
-    if (typeof navigator !== 'undefined' && navigator.onLine === false && !offlineActive(composingAccountId ?? null)) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false && !keptCopyUsable(composingAccountId ?? null)) {
       const saved = !!draftIdRef.current && changeVersionRef.current === savedVersionRef.current && !saveFailedRef.current;
       setOfflineSendNotice(saved ? 'saved' : 'unsaved');
       announceStatus(tComposeWindows(saved ? 'offline_send_saved' : 'offline_send_unsaved'));
@@ -4115,7 +4117,7 @@ export function EmailComposer({
     void saveDraftRef.current({ auto: true });
   }, [browserOnline, isSendingRef, saveCloseAttemptRef, saveDraftRef, saveFailedRef]);
   // Only asked while offline: it reads the organisation's policy and the store's support.
-  const offlineHint = browserOnline ? '' : tComposeWindows(offlineActive(composingAccountId ?? null) ? 'offline_hint_outbox' : 'offline_hint');
+  const offlineHint = browserOnline ? '' : tComposeWindows(keptCopyUsable(composingAccountId ?? null) ? 'offline_hint_outbox' : 'offline_hint');
 
   // "Edit sender…": From becomes a name and an address to type, starting
   // from the identity's.

@@ -8,7 +8,8 @@
 # Asks for the VM id, storage and bridge (or takes them as flags), and
 # optionally the hostname, the JMAP server and an SSH key for cloud-init.
 # Downloads the qcow2 for the node's architecture and the release's
-# SHA256SUMS, checks the image, creates and starts the VM. Anything it
+# SHA256SUMS, checks the image (with the GitHub CLI installed also its build
+# provenance), creates and starts the VM. Anything it
 # created goes again when a step fails; it never touches an existing VM.
 #
 #   --vmid ID          VM id (default: the next free one)
@@ -32,7 +33,7 @@
 #   --start, --no-start  start the VM when it is created (default: start)
 #   --yes              ask nothing, take the defaults
 #
-# BULWARK_DOWNLOAD_BASE replaces the download location (tests);
+# BULWARK_DOWNLOAD_BASE replaces the download location (tests, mirrors);
 # TMPDIR is where the image is downloaded to (default /var/tmp).
 
 bulwark_proxmox() {
@@ -267,9 +268,12 @@ EOF
 	fi
 
 	# --- download ---------------------------------------------------------
-	local url
+	# Releases come over HTTPS, also after a redirect; another location may
+	# be plain HTTP or a directory.
+	local url proto='=https'
 	if [ -n "${BULWARK_DOWNLOAD_BASE:-}" ]; then
 		url=${BULWARK_DOWNLOAD_BASE%/}
+		proto='=https,http,file'
 	elif [ -n "$version" ]; then
 		url="$base_default/download/$version"
 	else
@@ -282,19 +286,37 @@ EOF
 		die "$(dirname "$work") has $((tmp_free / 1024)) MB free; the download needs about 4 GB" "Free some space there, or run with TMPDIR set to a directory with room."
 	fi
 	say "Downloading the release's SHA256SUMS from $url"
-	curl -fsSL --retry 3 -o "$work/SHA256SUMS" "$url/SHA256SUMS" ||
+	curl -fsSL --proto "$proto" --retry 3 -o "$work/SHA256SUMS" "$url/SHA256SUMS" ||
 		die "could not download $url/SHA256SUMS" "Check the node's internet access$([ -n "$version" ] && printf ' and that release %s exists' "$version")."
 	local asset want
-	asset=$(awk -v a="$arch" '$2 ~ "^\\*?bulwark-webmail-.*-" a "\\.qcow2$" { sub(/^\*/, "", $2); print $2; exit }' "$work/SHA256SUMS")
+	asset=$(awk -v a="$arch" '$2 ~ "^\\*?bulwark-webmail-[0-9A-Za-z.-]*-" a "\\.qcow2$" { sub(/^\*/, "", $2); print $2; exit }' "$work/SHA256SUMS")
 	[ -n "$asset" ] || die "the release has no machine image for $arch" "Releases before the machine images have none; pick a newer one with --version."
 	want=$(awk -v f="$asset" '$2 == f || $2 == "*" f { print $1; exit }' "$work/SHA256SUMS")
 	say "Downloading $asset"
-	curl -fL --retry 3 --progress-bar -o "$work/$asset" "$url/$asset" ||
+	curl -fL --proto "$proto" --retry 3 --progress-bar -o "$work/$asset" "$url/$asset" ||
 		die "could not download $url/$asset" "Check the node's internet access and run the script again."
 	local got
 	got=$(sha256sum "$work/$asset" | cut -d' ' -f1)
 	[ "$got" = "$want" ] || die "the checksum of $asset does not match SHA256SUMS; the download is broken or was changed" "Nothing was created. Run the script again; if it happens again, report it at https://github.com/bulwarkmail/webmail/issues"
-	say "Checked $asset against SHA256SUMS."
+	# SHA256SUMS lies next to the image, so it shows a broken download, not
+	# who built the image. The bundle next to it does: the GitHub CLI checks
+	# that this release's workflow signed it. A gh that can't (too old, or it
+	# doesn't get Sigstore's trust root) fails at the first command, which
+	# doesn't depend on the download.
+	if ! command -v gh >/dev/null 2>&1 || ! gh attestation trusted-root </dev/null >/dev/null 2>&1; then
+		say "Checked $asset against SHA256SUMS only; its signature needs the GitHub CLI (gh)."
+	elif ! curl -fsSL --proto "$proto" --retry 3 -o "$work/bundle.json" "$url/$asset.sigstore.json"; then
+		[ -n "${BULWARK_DOWNLOAD_BASE:-}" ] || die "could not download $url/$asset.sigstore.json, the signature" "Nothing was created. Run the script again."
+		say "Checked $asset against SHA256SUMS only; there is no $asset.sigstore.json at $url."
+	else
+		local ref='tags/v?[0-9][0-9A-Za-z.-]*'
+		[ -z "$version" ] || ref="tags/v?${version//./\\.}"
+		[ -z "${BULWARK_DOWNLOAD_BASE:-}" ] || ref='[^ ]+'
+		gh attestation verify "$work/$asset" --bundle "$work/bundle.json" --repo bulwarkmail/webmail --deny-self-hosted-runners \
+			--cert-identity-regex "^https://github\\.com/bulwarkmail/webmail/\\.github/workflows/images\\.yml@refs/$ref\$" </dev/null >&2 ||
+			die "the signature of $asset is not from Bulwark's release workflow; the file was changed" "Nothing was created. Please report it at https://github.com/bulwarkmail/webmail/security"
+		say "Checked $asset against SHA256SUMS and its signature."
+	fi
 
 	# --- the VM -----------------------------------------------------------
 	local create=(qm create "$vmid" --name "$name" --ostype l26 --cores "$cores" --memory "$memory"

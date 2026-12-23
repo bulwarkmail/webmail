@@ -23,6 +23,8 @@ export interface AdminStatusData {
   themes: number | null;
   licence: Pick<LicenseAdminStatus, 'license' | 'invalid' | 'users' | 'sync'> | null;
   telemetryOn: boolean | null;
+  /** The Node.js version the server runs on, when it is one with a known security hole. */
+  unsafeNode?: string | null;
 }
 
 async function readJson<T>(path: string): Promise<T | null> {
@@ -36,7 +38,7 @@ async function readJson<T>(path: string): Promise<T | null> {
 
 /** Everything the sidebar states and the attention notices are made of, in one go. */
 export async function fetchAdminStatus(): Promise<AdminStatusData> {
-  const [config, policy, plugins, approvals, themes, licence, telemetry] = await Promise.all([
+  const [config, policy, plugins, approvals, themes, licence, telemetry, version] = await Promise.all([
     readJson<Record<string, ConfigEntry>>('/api/admin/config'),
     readJson<{ scopes?: unknown[]; features?: { pluginsEnabled?: boolean } }>('/api/admin/policy'),
     readJson<unknown[]>('/api/admin/plugins'),
@@ -44,6 +46,7 @@ export async function fetchAdminStatus(): Promise<AdminStatusData> {
     readJson<unknown[]>('/api/admin/themes'),
     readJson<LicenseAdminStatus>('/api/admin/license'),
     readJson<{ consent?: string }>('/api/admin/telemetry'),
+    readJson<{ unsafeNode?: string | null }>('/api/admin/version'),
   ]);
   return {
     config,
@@ -54,6 +57,7 @@ export async function fetchAdminStatus(): Promise<AdminStatusData> {
     themes: Array.isArray(themes) ? themes.length : null,
     licence: licence && typeof licence === 'object' && 'users' in licence ? licence : null,
     telemetryOn: telemetry ? telemetry.consent === 'on' : null,
+    unsafeNode: version?.unsafeNode ?? null,
   };
 }
 
@@ -134,6 +138,7 @@ export function adminAttention(data: AdminStatusData | null, t: Translate): Admi
     const adminPassword = data.config.adminPassword;
     if (adminPassword?.value && adminPassword.source === 'env') list.push({ page: 'auth', body: t('attention_admin_password') });
   }
+  if (data.unsafeNode) list.push({ page: 'version', body: t('attention_node', { version: data.unsafeNode }) });
   const licence = licenceAttention(data.licence, t);
   if (licence) list.push({ page: 'license', body: licence });
   return list;
@@ -197,6 +202,7 @@ export function adminPageStates(data: AdminStatusData | null, update: UpdateStat
       states.version = { text: t('state_up_to_date'), tone: 'muted' };
     }
   }
+  if (data?.unsafeNode && states.version?.tone !== 'danger') states.version = { text: `Node.js ${data.unsafeNode}`, tone: 'danger' };
 
   if (data?.licence) {
     const license = data.licence.license;

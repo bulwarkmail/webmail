@@ -34,6 +34,8 @@ import { initFloatingDropdownBridge, dispatchFloatingDropdownEvent, dispatchFloa
 import { interpolate, lookup, textDirection, type LocaleTables } from './plugin-i18n';
 import { isFillableSlot, isInlineSlot, MAX_INLINE_SLOT_WIDTH, maxSlotHeight } from './slot-layout';
 import { frameEscapeListener } from './frame-escape';
+import { watchScriptFocus } from './focus-report';
+import { closeFrameNetwork } from './frame-network';
 import { blockMediaSaving, NO_SAVE_MEDIA_IMPORTANT_CSS } from '../device-frame';
 import type {
   AppInfoView, AppSettingsView, HostFeaturesView, SettingsSearchResult, CalendarEventInput, CalendarEventView, CalendarView, ComposeInput, DraftInput, EmailForwardInput, EmailForwardResult, EmailReadView,
@@ -318,7 +320,9 @@ function sendToHost(msg: SandboxToHost, transfer?: Transferable[]): void {
  * which input in this frame never reaches. Focus doesn't count there and
  * doesn't here: a focused frame left alone would keep the session open.
  */
-const ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel'] as const;
+const ACTIVITY_EVENTS = ['pointermove', 'touchstart', 'wheel'] as const;
+/** A click or a key: the user acted in this frame, which lets the plugin open a full-screen panel on a phone (user-actions.ts). */
+const ACTED_EVENTS = ['pointerdown', 'keydown'] as const;
 
 /**
  * At most one report this often. The idle limit is whole minutes, so a
@@ -327,27 +331,44 @@ const ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 
  */
 export const ACTIVITY_REPORT_MS = 15_000;
 
-let reportActivity: ((what: null | 'acted') => void) | null = null;
+let reportActivity: ((what: null | 'acted' | 'script-focus') => void) | null = null;
 let lastActivityReport = -Infinity;
 let lastActedReport = -Infinity;
-/** A click or a key: the user acted in this frame, which lets the plugin open a full-screen panel on a phone (user-actions.ts). */
-const ACTED_EVENTS = new Set(['pointerdown', 'keydown']);
 /** At most one report of acting this often. */
 export const ACTED_REPORT_MS = 1000;
 
-function onUserInput(event: Event): void {
-  // A plugin can dispatch events, but not trusted ones.
-  if (!event.isTrusted || !reportActivity) return;
-  const at = Date.now();
-  if (ACTED_EVENTS.has(event.type) && at - lastActedReport >= ACTED_REPORT_MS) {
+/**
+ * Reports the user's input until the returned function is called. What an
+ * event was is known from the listener that got it, and the clock is taken
+ * here: the plugin's code, which runs later in the same page, can redefine
+ * what `event.type` and `Date.now` answer. `isTrusted` it can't: that one is
+ * fixed on each event, and false for an event a script dispatches.
+ */
+function reportUserInput(): () => void {
+  const now = Date.now;
+  const onActivity = (event: Event) => {
+    if (!event.isTrusted || !reportActivity) return;
+    const at = now();
+    if (at - lastActivityReport < ACTIVITY_REPORT_MS) return;
+    lastActivityReport = at;
+    reportActivity(null);
+  };
+  const onActed = (event: Event) => {
+    if (!event.isTrusted || !reportActivity) return;
+    const at = now();
+    if (at - lastActedReport < ACTED_REPORT_MS) return;
     lastActedReport = at;
     lastActivityReport = at;
     reportActivity('acted');
-    return;
-  }
-  if (at - lastActivityReport < ACTIVITY_REPORT_MS) return;
-  lastActivityReport = at;
-  reportActivity(null);
+  };
+  const stopWatchingFocus = watchScriptFocus(() => reportActivity?.('script-focus'));
+  for (const event of ACTIVITY_EVENTS) window.addEventListener(event, onActivity, { capture: true, passive: true });
+  for (const event of ACTED_EVENTS) window.addEventListener(event, onActed, { capture: true, passive: true });
+  return () => {
+    stopWatchingFocus();
+    for (const event of ACTIVITY_EVENTS) window.removeEventListener(event, onActivity, { capture: true });
+    for (const event of ACTED_EVENTS) window.removeEventListener(event, onActed, { capture: true });
+  };
 }
 
 /**
@@ -1824,6 +1845,7 @@ function evaluateBundle(code: string, api: ReturnType<typeof buildPluginApi> | n
 
 async function bootBackground(payload: BackgroundInit): Promise<void> {
   const api = buildPluginApi(payload.manifest);
+  if (payload.tier !== 'privileged') closeFrameNetwork(payload.manifest.frameOrigins);
   const exports = evaluateBundle(payload.code, api);
   pluginExports = exports;
 
@@ -1893,6 +1915,7 @@ async function bootSlot(payload: SlotInit): Promise<void> {
   const renderer = await loadRenderer();
   const { SlotPropsContext } = renderer;
   const api = buildPluginApi(payload.manifest);
+  if (payload.tier !== 'privileged') closeFrameNetwork(payload.manifest.frameOrigins);
   const exports = evaluateBundle(payload.code, api, renderer);
   pluginExports = exports;
   slotName = payload.slot;
@@ -2309,7 +2332,7 @@ export function startSandboxRuntime(): () => void {
   // The kit's links open through the host, which checks them.
   initKitLinkOpener((url) => { void callApi('ui.openExternalUrl', [url]).catch(() => {}); });
   window.addEventListener('message', handleHostMessage);
-  for (const event of ACTIVITY_EVENTS) window.addEventListener(event, onUserInput, { capture: true, passive: true });
+  const stopReporting = reportUserInput();
   // Initial ping, targeted at the host origin so it can only land on the
   // page that framed us. Guard at module scope so React strict mode's
   // double-invoke doesn't re-post (and so a re-post can't race with the
@@ -2321,7 +2344,7 @@ export function startSandboxRuntime(): () => void {
   }
   return () => {
     window.removeEventListener('message', handleHostMessage);
-    for (const event of ACTIVITY_EVENTS) window.removeEventListener(event, onUserInput, { capture: true });
+    stopReporting();
   };
 }
 

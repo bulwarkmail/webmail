@@ -14,6 +14,7 @@ import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { requestTabReply } from "@/lib/pwa-notify/tab-reply";
 import { consumePendingReplyText } from "@/lib/pwa-notify/worker-state";
 import { requestNoteFocus } from "@/components/team-mailboxes/use-team";
+import { teamKey } from "@/lib/team-mailboxes/team";
 import { useProTabStore } from "@/stores/pro-tab-store";
 import { type EmailBlobContext } from "@/stores/email/types";
 import { groupEmailsByThread } from "@/lib/thread-utils";
@@ -190,7 +191,7 @@ export function useMailDeepLinks({
         // A notification's Reply: the tab opens its composer once it has the message.
         if (link.reply) requestTabReply(link.id, opts?.replyText ?? await consumePendingReplyText(link.id));
         // A mention's notification: the conversation shows that note.
-        if (link.note) requestNoteFocus(link.id, link.note);
+        if (link.note && link.ownerAccountId) requestNoteFocus(teamKey(loginId ?? '', link.ownerAccountId), link.id, link.note);
         useProTabStore.getState().openEmailTab({
           accountId: link.ownerAccountId ?? '',
           ...(loginId ? { clientAccountId: loginId } : {}),
@@ -246,7 +247,7 @@ export function useMailDeepLinks({
         }
         if (!folder) showInOwningFolder(activeClient, email, owner);
         // A mention's notification: the conversation shows that note.
-        if (link.note) requestNoteFocus(email.id, link.note);
+        if (link.note) requestNoteFocus(teamKey(useAuthStore.getState().activeAccountId ?? '', owner), email.id, link.note);
         if (link.fullscreen && !isMobile) {
           // The owning-folder branch above may have skipped selecting (the
           // folder was already current) - fullscreen needs the message open.

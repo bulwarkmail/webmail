@@ -304,6 +304,102 @@ function preprocessed(css: string): string {
   return css.includes('\u0000') ? css.split('\u0000').join('�') : css;
 }
 
+/** Where consumeString and consumeUrl end, without the value they collect. */
+function endOfString(s: string, i: number): number {
+  const quote = s.charCodeAt(i);
+  let j = i + 1;
+  while (j < s.length) {
+    const code = s.charCodeAt(j);
+    if (code === quote) return j + 1;
+    if (isNewline(code)) return j;
+    if (code !== 0x5c) j++;
+    else if (validEscape(s, j)) j = consumeEscape(s, j)[1];
+    else j += s.charCodeAt(j + 1) === 0x0d && s.charCodeAt(j + 2) === 0x0a ? 3 : 2;
+  }
+  return s.length;
+}
+
+function endOfUrl(s: string, i: number): number {
+  let j = i;
+  while (j < s.length) {
+    const code = s.charCodeAt(j);
+    if (code === 0x29) return j + 1;
+    j = code === 0x5c && validEscape(s, j) ? consumeEscape(s, j)[1] : j + 1;
+  }
+  return s.length;
+}
+
+/**
+ * Where the token at `i` ends when it is a bracket, white space, a name
+ * without escapes or one of the common delimiters; -1 for every other token.
+ * A function's `(` is a token of its own here. The same ends as nextToken's
+ * otherwise.
+ */
+function endOfPlainToken(s: string, i: number): number {
+  const code = s.charCodeAt(i);
+  if (isNameStart(code)) {
+    let j = i + 1;
+    while (j < s.length && isNameChar(s.charCodeAt(j))) j++;
+    const after = s.charCodeAt(j);
+    if (after === 0x5c && validEscape(s, j)) return -1;
+    if (after !== 0x28 || j !== i + 3 || s.slice(i, j).toLowerCase() !== 'url') return j;
+    // As in nextToken: with a quote after its white space it is a function.
+    let k = j + 1;
+    while (k < s.length && isWhitespace(s.charCodeAt(k))) k++;
+    const quote = s.charCodeAt(k);
+    return quote === 0x22 || quote === 0x27 ? j : endOfUrl(s, k);
+  }
+  switch (code) {
+    case 0x28: case 0x29: case 0x5b: case 0x5d: case 0x7b: case 0x7d:
+    case 0x3a: case 0x3b: case 0x2c: case 0x3e: case 0x26: case 0x3d: case 0x2a:
+      return i + 1;
+    case 0x22: case 0x27:
+      return endOfString(s, i);
+    // Not the start of `<!--` or of a comment.
+    case 0x3c:
+      return s.charCodeAt(i + 1) === 0x21 ? -1 : i + 1;
+    case 0x2f:
+      return s.charCodeAt(i + 1) === 0x2a ? -1 : i + 1;
+    default:
+      return isWhitespace(code) ? i + 1 : -1;
+  }
+}
+
+/**
+ * Whether the CSS nests blocks and brackets of any kind more than `limit`
+ * levels deep, as the browser's parser goes into them: only the bracket that
+ * matches the open one closes it, and none counts in a string, a comment or
+ * an unquoted url().
+ */
+export function cssNestsDeeperThan(css: string, limit: number): boolean {
+  const s = preprocessed(css);
+  const closers: number[] = [];
+  let i = 0;
+  while (i < s.length) {
+    // Most tokens are told by a glance and need no token object: this is
+    // asked of whole sheets.
+    const next = endOfPlainToken(s, i);
+    if (next >= 0) {
+      const code = s.charCodeAt(i);
+      if (code === 0x28 || code === 0x5b || code === 0x7b) {
+        if (closers.push(code === 0x28 ? 0x29 : code === 0x5b ? 0x5d : 0x7d) > limit) return true;
+      } else if (closers.length > 0 && closers[closers.length - 1] === code) {
+        closers.pop();
+      }
+      i = next;
+      continue;
+    }
+    const t = nextToken(s, i);
+    i = t.end;
+    if (t.type === 'function' || t.type === 'open') {
+      if (closers.push(closerOf(s, t)) > limit) return true;
+    } else if (t.type === 'close' && closers.length > 0 && closers[closers.length - 1] === s.charCodeAt(t.start)) {
+      closers.pop();
+    }
+  }
+  return false;
+}
+
 /**
  * The declarations of a style attribute, split where the browser splits
  * them (CSS Syntax 3, consume a list of declarations): at a `;` outside
@@ -660,6 +756,29 @@ interface RefFrame {
 
 /** Whether statements stand in a frame: the text itself and `{}` blocks. */
 const startsStatements = (frame: RefFrame) => frame.closer === 0 || frame.closer === 0x7d;
+
+/** A string, an unquoted url() or a comment in CSS, with its value as the browser reads it (none for a comment). */
+interface CssPiece extends CssSpan {
+  type: 'string' | 'url' | 'comment';
+  value: string;
+}
+
+/**
+ * Every string, unquoted url() and comment in a style attribute or a sheet,
+ * as the browser tokenizes `css`. An address in CSS is always one of the
+ * first two, wherever it is handed on to (a custom property, an image
+ * function): nothing puts one together out of pieces.
+ */
+export function cssPieces(css: string): CssPiece[] {
+  const s = preprocessed(css);
+  const out: CssPiece[] = [];
+  for (let i = 0; i < s.length;) {
+    const t = nextToken(s, i);
+    if (t.type === 'string' || t.type === 'url' || t.type === 'comment') out.push({ type: t.type, start: t.start, end: t.end, value: t.value });
+    i = t.end;
+  }
+  return out;
+}
 
 /** Where each at-keyword named `name` (ignoring case, escapes read) is written, as the browser tokenizes `css`. */
 export function atKeywordSpans(css: string, name: string): CssSpan[] {

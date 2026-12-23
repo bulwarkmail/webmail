@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { PrintRoot } from "@/components/print/print-root";
 import type { InvitationPrint } from "@/lib/print/invitation-print";
 import { useActivePrintTheme } from "@/lib/print/active-print-theme";
+import { fitPrintedBody, PRINT_BODY_BOX, PRINT_SQUEEZE_ATTR, PRINT_SQUEEZED } from "./message-print-fit";
 
 export interface MessagePrintFields {
   subject: string;
@@ -23,11 +24,13 @@ export interface MessagePrintFields {
 
 // The reader's image rule: cap only images that set no max-width of their own.
 const BODY_CSS = `
-:host { display: block; font-size: 10.5pt; line-height: 1.5; overflow-wrap: break-word; }
+:host { font-size: 10.5pt; line-height: 1.5; ${PRINT_BODY_BOX} }
+:host([${PRINT_SQUEEZE_ATTR}]) * { ${PRINT_SQUEEZED} }
 img { height: auto !important; }
 img:not([style*="max-width"]) { max-width: 100% !important; }
 img[style*="max-width"] { max-width: 100%; }
 table { max-width: 100%; }
+pre { white-space: pre-wrap; }
 * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .plain { white-space: pre-wrap; word-break: break-word; }
 .plain summary { display: none !important; }
@@ -59,6 +62,7 @@ export function MessagePrint({ fields }: { fields: MessagePrintFields }) {
     if (!host) return;
     const root = host.shadowRoot ?? host.attachShadow({ mode: "open" });
     root.innerHTML = `<style>${BODY_CSS}</style><div dir="auto"${plain ? ' class="plain"' : ""}>${bodyHtml}</div>`;
+    fitPrintedBody(host, root);
   }, [bodyHtml, plain]);
 
   return (

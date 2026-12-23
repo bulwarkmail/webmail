@@ -8,10 +8,12 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { buildUnifiedAccountClients, buildTagViewAccountClients, unifiedScopeOptions } from "@/stores/email/account-clients";
 import { advancedSearchAcrossAccounts } from "@/lib/unified-mailbox";
+import { displayText } from "@/lib/bidi";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { Avatar } from "@/components/ui/avatar";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
+import { shownSenderName } from "@/lib/sender-name";
 import { emailDisplayDate } from "@/lib/email-date";
 import { Section } from "./contact-detail";
 import type { ContactCard, Email, CalendarEvent } from "@/lib/jmap/types";
@@ -72,7 +74,7 @@ function eventInvolvesContact(event: CalendarEvent, addresses: Set<string>): boo
 function getEmailSender(email: Email): { name: string; address: string } {
   const from = email.from?.[0];
   return {
-    name: from?.name?.trim() || from?.email || "",
+    name: shownSenderName(from?.name, from?.email) || from?.email || "",
     address: from?.email || "",
   };
 }
@@ -285,7 +287,7 @@ export function ContactActivity({ contact }: ContactActivityProps) {
                       </span>
                     </div>
                     <div className="text-sm truncate">
-                      {email.subject || t("no_subject")}
+                      {displayText(email.subject) || t("no_subject")}
                     </div>
                     {email.accountId && otherAccountLabels[email.accountId] && (
                       <p className="text-xs text-muted-foreground truncate" data-testid="contact-email-account">

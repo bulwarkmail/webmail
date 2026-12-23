@@ -6,8 +6,11 @@
 #   deploy/test/installer-guest.sh <distro> [scenario]
 #
 #   distro    debian-12, debian-13, ubuntu-22.04, ubuntu-24.04
-#   scenario  basic     --no-caddy install against a fake JMAP server, a
-#                       second run, status, firewall, heartbeat, uninstall
+#   scenario  basic     --no-caddy install against a fake JMAP server, what
+#                       the webmail's user can do through the shared
+#                       directory (numbers out of reach, a request while the
+#                       state can't be written), a second run, status,
+#                       firewall, heartbeat, uninstall
 #             caddy     the same with Caddy serving a hostname (the
 #                       certificate can't be issued in a guest)
 #             adopt     takes over a compose install of release 1.23.0
@@ -26,7 +29,10 @@
 #                       guest that never get ready: one leaves the data
 #                       alone (no restore), one changes it (the backup goes
 #                       back in, a write the old version took meanwhile is
-#                       lost and named in the log)
+#                       lost and named in the log, a file name with terminal
+#                       codes stays one plain line of it)
+#             beta      two builds of main from ghcr.io: the older one is
+#                       refused without --force, a rollback goes back
 #             unreadable-config  an update to a release that runs as
 #                       another user and can't read the admin config: it is
 #                       rolled back with that reason, the old release serves
@@ -57,6 +63,8 @@
 #                 unreadable-config: the webmail image the release is made
 #                 from (default: ghcr.io/bulwarkmail/webmail-beta:latest,
 #                 the newest build of main)
+#   GH_TOKEN      beta: a token for GitHub's API, which lists main's commits
+#                 (without one, 60 requests an hour per address)
 #   WORK          downloads and guests (default /var/tmp/bulwark-installer-test)
 #   SSH_PORT      host port forwarded to the guest's SSH (default: random > 20000)
 #   DIRECT=1      run on this machine instead of a guest (CI runners without
@@ -75,7 +83,7 @@
 # shellcheck disable=SC2016,SC2029
 set -euo pipefail
 
-distro=${1:?usage: installer-guest.sh <distro> [basic|caddy|adopt|preflight|firewall|failed-update|unreadable-config|adopt-update|selfupdate|updates-page]}
+distro=${1:?usage: installer-guest.sh <distro> [basic|caddy|adopt|preflight|firewall|failed-update|unreadable-config|adopt-update|beta|selfupdate|updates-page]}
 scenario=${2:-basic}
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
@@ -261,8 +269,74 @@ common_checks() {
 		check "ufw lets 80 and 443 in" "sudo ufw status | grep -qE '^80/tcp +ALLOW' && sudo ufw status | grep -qE '^443/tcp +ALLOW'"
 	fi
 	check "live-restore is on" "sudo docker info --format '{{.LiveRestoreEnabled}}' | grep -q true"
+	check "the webmail container has a limit on its processes" "sudo docker ps --format '{{.Names}}' | grep -E '^bulwark-webmail-[ab]\$' | xargs sudo docker inspect -f '{{.HostConfig.PidsLimit}}' | grep -qx 2048"
 	check "webmail.env is 0600" "test \"\$(sudo stat -c %a /etc/bulwark/webmail.env)\" = 600"
 	check "the Caddyfile validates" "sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1"
+}
+
+# A file for the agent, written the way the webmail does, by its user.
+from_webmail() {
+	local c
+	c=$(g 'sudo docker ps --format "{{.Names}}" | grep -E "^bulwark-webmail-[ab]$"')
+	printf '%s' "$2" | g "sudo docker exec -i $c sh -c 'cat > /run/bulwark-updater/in/$1'"
+}
+# Python expressions over s, the agent's status.json.
+status_is() {
+	local want=$1 expr=$2 got=""
+	for _ in $(seq 1 "${3:-10}"); do
+		got=$(g "sudo python3 -c 'import json; s=json.load(open(\"/var/lib/bulwark/control/out/status.json\")); print($expr)'" 2>/dev/null) || got="no answer"
+		[ "$got" != "$want" ] || return 0
+		sleep 2
+	done
+	g 'sudo journalctl -u bulwark-agent --no-pager -n 40' >&2 || true
+	die "status: $expr is '$got', want '$want'"
+}
+
+shared_directory() {
+	log "what the webmail's user can do through the shared directory"
+	# <seq> <window start>; the channel stays off, so nothing installs.
+	local json='{"schema":1,"seq":%s,"channel":"off","window":{"start":"%s","end":"05:00"},"timezone":"UTC","securityImmediately":false,"osUpdates":true,"osReboot":false}'
+	local set='s["settings"]["window"]["start"], s["settingsSeq"], s["settingsError"]'
+	local req='s["requestSeq"], s["requestError"]'
+	# shellcheck disable=SC2059
+	settings() { from_webmail settings.json "$(printf "$json" "$1" "$2")"; }
+	restart() { from_webmail request.json "{\"schema\":1,\"seq\":$1,\"at\":\"$(g 'date -u +%Y-%m-%dT%H:%M:%SZ')\",\"action\":\"restart\"}"; }
+
+	settings 1 02:00
+	status_is "02:00 1 None" "$set"
+	settings 18446744073709551615 01:00
+	status_is "02:00 1 invalid-value" "$set"
+	settings 2 03:00
+	status_is "03:00 2 None" "$set"
+	printf 'ok    a number out of reach is refused and does not lock the console out\n' >&2
+
+	# An agent up to 1.25.0 took such a number.
+	g 'sudo systemctl stop bulwark-agent && sudo python3 -c "
+import json
+p = \"/var/lib/bulwark/state.json\"
+s = json.load(open(p))
+s[\"settingsSeq\"] = s[\"requestSeq\"] = 2**64 - 1
+json.dump(s, open(p, \"w\"))" && sudo systemctl start bulwark-agent'
+	check "a setting on the host is taken" 'for i in $(seq 1 60); do sudo bulwark window 04:00-06:00 >/dev/null 2>&1 && exit 0; sleep 1; done; exit 1'
+	settings 1 01:30
+	status_is "01:30 1 None" "$set"
+	printf 'ok    after it the console can change the settings again\n' >&2
+
+	# As with a full disk: the agent can't write its state.
+	local before
+	before=$(g 'sudo docker ps -q --no-trunc --filter name=bulwark-webmail-')
+	g 'sudo chattr +i /var/lib/bulwark'
+	restart 1
+	status_is "1 internal" "$req"
+	sleep 6
+	g 'sudo chattr -i /var/lib/bulwark'
+	sleep 6
+	[ "$(g 'sudo docker ps -q --no-trunc --filter name=bulwark-webmail-')" = "$before" ] || die "a request ran that the agent could not write down"
+	printf 'ok    a request does not run while the agent can not write it down, nor later\n' >&2
+	restart 2
+	status_is "2 None restart ok" 's["requestSeq"], s["requestError"], s["last"]["action"], s["last"]["result"]' 600
+	printf 'ok    the next request runs\n' >&2
+	g 'sudo bulwark window 03:00-05:00 >/dev/null'
 }
 
 rerun_and_uninstall() {
@@ -399,10 +473,14 @@ announce_releases() {
 case "$scenario" in
 basic)
 	log "first run (--no-caddy)"
-	installer --no-caddy --hostname webmail.example.test --jmap-url "$jmap" --channel off --yes | tee "$run/first.log" >&2
+	installer --no-caddy --hostname webmail.example.test --jmap-url "$jmap" --channel off --yes 2>&1 | tee "$run/first.log" >&2
+	grep -q "Checked bulwark-linux-$arch against SHA256SUMS only" "$run/first.log" || die "the installer does not say what it checked"
+	printf 'ok    says that only the checksum was checked\n' >&2
 	grep -q '/setup#token=[0-9a-f]\{64\}' "$run/first.log" || die "no setup link in the output"
 	printf 'ok    printed the setup link\n' >&2
 	check "the setup wizard has the JMAP server filled in" "sudo docker exec bulwark-webmail-a cat /app/data/admin/config.json | grep -q '$jmap'"
+	common_checks local
+	shared_directory
 	common_checks local
 	rerun_and_uninstall bulwark-data . "--no-caddy --jmap-url $jmap --yes" local
 	;;
@@ -489,6 +567,7 @@ EOF
 	push_broken_release 99.0.2 <<'EOF'
 sed -i s/sentinel/migrated/ /app/data/bulwark-test-sentinel
 echo v2 > /app/data/bulwark-test-migrated
+touch "/app/data/$(printf 'bulwark-test\033[2J\n03:00:00 ok')"
 echo migrated the data
 exec sleep 3600
 EOF
@@ -524,6 +603,13 @@ EOF
 		die "99.0.2 did not change the data, or the log does not name what it changed"
 	fi
 	printf 'ok    the log names the file 99.0.2 wrote\n' >&2
+	if ! grep -qF '"/app/data/bulwark-test\x1b[2J\n03:00:00 ok"' "$run/migrates.log" || grep -q "$(printf '\033')" "$run/migrates.log" || grep -q '^03:00:00 ok' "$run/migrates.log"; then
+		cat -v "$run/migrates.log" >&2
+		die "a file name reaches the log with its terminal codes or line breaks"
+	fi
+	printf 'ok    a file name with terminal codes and a line break is quoted\n' >&2
+	grep -q "archived the running build's static files" "$run/migrates.log" || die "the static files were not archived"
+	check "the archive has the build's files and no links, and no container is left of it" "sudo find /var/lib/bulwark/static -name '*.js' | grep -q . && ! sudo find /var/lib/bulwark/static -type l | grep . && ! sudo docker ps -a --format '{{.Names}}' | grep -x bulwark-webmail-files"
 	check "the sentinel is back as it was" "sudo grep -qx sentinel-$$ '$mp/bulwark-test-sentinel'"
 	check "the new version's file is gone" "! sudo test -e '$mp/bulwark-test-migrated'"
 	check "the write taken meanwhile is gone" "! sudo test -e '$mp/bulwark-test-meanwhile'"
@@ -678,6 +764,52 @@ EOF
 	restored_all "$run/rollback.log" || { cat "$run/rollback.log" >&2; die "the log does not show seven restored volumes"; }
 	seven check adopted || { cat "$run/rollback.log" >&2; die "the rollback did not put every volume back"; }
 	printf 'ok    all seven volumes are back as they were before 99.0.1\n' >&2
+	common_checks local
+	;;
+beta)
+	log "first run (--no-caddy)"
+	installer --no-caddy --jmap-url "$jmap" --channel off --yes >&2
+	common_checks local
+	# The two newest builds of main that are in the registry, both signed by
+	# the branch workflow; the version server is the guest's own.
+	auth=()
+	[ -z "${GH_TOKEN:-}" ] || auth=(-H "Authorization: Bearer $GH_TOKEN")
+	commits=$(curl -fsSL --retry 3 "${auth[@]}" "https://api.github.com/repos/bulwarkmail/webmail/commits?sha=main&per_page=60" |
+		python3 -c 'import json,sys; print(" ".join(c["sha"] for c in json.load(sys.stdin)))')
+	newer="" older=""
+	for c in $commits; do
+		g "sudo docker manifest inspect ghcr.io/bulwarkmail/webmail-beta:sha-${c:0:7} >/dev/null 2>&1" || continue
+		if [ -z "$newer" ]; then newer=$c; else
+			older=$c
+			break
+		fi
+	done
+	[ -n "$older" ] || die "found no two beta builds among main's last commits"
+	log "beta builds sha-${newer:0:7} and, before it, sha-${older:0:7}"
+	printf '[{"channel": "beta", "version": "%s", "commit": "%s"}, {"channel": "beta", "version": "%s", "commit": "%s"}]\n' \
+		"$version" "$newer" "$version" "$older" >"$run/candidates.json"
+	gput "$run/candidates.json" /tmp/bw/candidates.json
+	g 'sudo systemd-run --unit bw-fake-version --quiet python3 /tmp/bw/fake-version.py 127.0.0.1 8090 /tmp/bw/candidates.json '"$version"
+	g 'printf "%s\n" "{\"versionServer\": \"http://127.0.0.1:8090\", \"readyStable\": 5, \"watch\": 15}" | sudo tee /etc/bulwark/dev.json >/dev/null &&
+	   sudo chmod 0600 /etc/bulwark/dev.json && sudo systemctl restart bulwark-agent && sleep 5 && sudo bulwark channel beta >/dev/null'
+	current_is() { check "$1 runs" "sudo python3 -c 'import json; d=json.load(open(\"/var/lib/bulwark/state.json\"))[\"current\"]; assert $2, d'"; }
+
+	# --force: right after a release, main's newest build may be older than it.
+	g "sudo bulwark update --version sha-${newer:0:7} --force --json" >"$run/newer.json" || { cat "$run/newer.json" >&2; die "the update to sha-${newer:0:7} failed"; }
+	current_is "sha-${newer:0:7}" "d[\"commit\"]==\"$newer\" and d[\"signedAt\"]"
+
+	g "sudo bulwark update --version sha-${older:0:7} --json" >"$run/older.json" || true
+	python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert not d["ok"] and d["data"]["result"]=="failed" and d["data"]["reason"]=="older-build", d' "$run/older.json" ||
+		{ cat "$run/older.json" >&2; die "the older build was not refused with older-build"; }
+	printf 'ok    the older build is refused: older-build\n' >&2
+	current_is "sha-${newer:0:7}" "d[\"commit\"]==\"$newer\""
+	check "it is skipped, so nothing tries it again" "sudo bulwark status | grep '^Skipped:' | grep -q sha-${older:0:7}"
+
+	g 'sudo bulwark rollback --json' >"$run/rollback.json" || { cat "$run/rollback.json" >&2; die "the rollback failed"; }
+	current_is "$version (stable), after a rollback" "d[\"channel\"]==\"stable\" and d[\"version\"]==\"$version\""
+	g "sudo bulwark update --version sha-${newer:0:7} --force --json" >"$run/again.json" || { cat "$run/again.json" >&2; die "the second update to sha-${newer:0:7} failed"; }
+	g "sudo bulwark update --version sha-${older:0:7} --force --json" >"$run/forced.json" || { cat "$run/forced.json" >&2; die "--force did not install the older build"; }
+	current_is "sha-${older:0:7}, with --force," "d[\"commit\"]==\"$older\""
 	common_checks local
 	;;
 selfupdate)

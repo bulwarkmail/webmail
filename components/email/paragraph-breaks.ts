@@ -1,6 +1,7 @@
 import { SIGNATURE_BLOCK_MARKER, SIGNATURE_RANGE_MARKER } from "@/components/email/signature-markers";
 import { QUOTED_HTML_MARKER } from "@/components/email/quoted-html";
 import { FORWARD_HEADER_ATTRIBUTE, REPLY_QUOTE_START_ATTRIBUTE } from "@/components/email/reply-quote-collapse";
+import { boundNesting } from "@/lib/html-nesting";
 
 /**
  * Empty lines in the composer (#1015).
@@ -90,7 +91,8 @@ export function addParagraphSpacing(root: ParentNode): void {
  */
 const MAIL_PARAGRAPH_MARGIN = "margin:1em 0;";
 
-export function keepLoadedParagraphSpacing(html: string): string {
+export function keepLoadedParagraphSpacing(loaded: string): string {
+  const html = boundNesting(loaded);
   if (!html.includes("<p")) return html;
   // A template is inert: parsed into a live element, the quoted original's
   // remote images (trackers) would load in the app document right here,

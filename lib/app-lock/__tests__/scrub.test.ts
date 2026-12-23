@@ -185,3 +185,106 @@ describe('the restore at an unlock', () => {
     expect(await rows()).toEqual({ p256: 0, xwing: 0 });
   });
 });
+
+describe('what else names people, files and mail', () => {
+  const OWN = {
+    'files-favorites-by-login': '{"a@x":["/Contracts"]}',
+    'account-templates': '{"state":{"personal":{"a@x":{"templates":[{"body":"Dear"}]}}}}',
+    'template-storage': '{"state":{"templates":[{"body":"Hello"}]}}',
+    'calendar-storage': '{"state":{"icalSubscriptions":[{"url":"https://feeds.example/secret"}]}}',
+    'plugin:notes:@a%40x:m1': 'call the lawyer',
+    'plugin:notes:@a%40x:m2': 'second note',
+  };
+  const plant = (values: Record<string, string>) => { for (const [key, value] of Object.entries(values)) localStorage.setItem(key, value); };
+  const held = () => Object.fromEntries(Object.keys(OWN).map((key) => [key, localStorage.getItem(key)]));
+  const none = Object.fromEntries(Object.keys(OWN).map((key) => [key, null]));
+
+  beforeEach(() => plant(OWN));
+
+  it('is out of plain storage while locked, and all back at the unlock', async () => {
+    plant({ 'files-path-stack': '["Contracts"]', 'search-history-storage': 'searches', 'bulwark-files-activity': 'moved files', 'plugin-avatars:a@x': 'senders', 'settings-storage': 'settings' });
+    sessionStorage.setItem('bulwark:pending-event-draft', 'the message');
+    const { scrubBrowserStorage, restoreSealedStorage } = await import('../scrub');
+    await scrubBrowserStorage();
+    expect(Object.keys(localStorage).filter((key) => !key.startsWith('bulwark-app-lock') && !key.includes('app-lock'))).toEqual(['settings-storage']);
+    expect(sessionStorage.length).toBe(0);
+    await restoreSealedStorage(await importLockKey(raw));
+    expect(held()).toEqual(OWN);
+    expect(localStorage.getItem('search-history-storage')).toBe('searches');
+    expect(localStorage.getItem('bulwark-files-activity')).toBe('moved files');
+    // Asked for again by the plugins, and the draft was for the calendar page a moment later.
+    expect(localStorage.getItem('plugin-avatars:a@x')).toBeNull();
+    expect(sessionStorage.getItem('bulwark:pending-event-draft')).toBeNull();
+  });
+
+  it('the user\'s own work isn\'t replaced by what a locked page wrote before it had it back', async () => {
+    const { scrubBrowserStorage, restoreSealedStorage } = await import('../scrub');
+    await scrubBrowserStorage();
+    // A store that found nothing writes its empty start.
+    plant({ 'calendar-storage': '{"state":{"icalSubscriptions":[]}}', 'plugin:notes:@a%40x:m1': '' });
+    await scrubBrowserStorage();
+    expect(held()).toEqual(none);
+    await restoreSealedStorage(await importLockKey(raw));
+    expect(held()).toEqual(OWN);
+  });
+
+  it('nor by what the app wrote before a late restore', async () => {
+    const { scrubBrowserStorage, restoreSealedStorage } = await import('../scrub');
+    await scrubBrowserStorage();
+    plant({ 'template-storage': '{"state":{"templates":[]}}' });
+    await restoreSealedStorage(await importLockKey(raw), () => true, { late: true });
+    expect(held()).toEqual(OWN);
+  });
+
+  it('what a session wrote that started without the sealed rows is kept beside them, over any number of locks', async () => {
+    const { scrubBrowserStorage, restoreSealedStorage } = await import('../scrub');
+    await scrubBrowserStorage();
+    for (const day of ['one', 'two']) {
+      plant({
+        'calendar-storage': JSON.stringify({ state: { icalSubscriptions: [{ url: `https://feeds.example/${day}` }] } }),
+        'files-favorites-by-login': JSON.stringify({ 'a@x': [`/${day}`] }),
+        [`plugin:notes:@a%40x:${day}`]: `note of day ${day}`,
+      });
+      await scrubBrowserStorage();
+      expect(localStorage.getItem(`plugin:notes:@a%40x:${day}`)).toBeNull();
+    }
+    await restoreSealedStorage(await importLockKey(raw));
+    expect(JSON.parse(localStorage.getItem('calendar-storage')!).state.icalSubscriptions.map((sub: { url: string }) => sub.url))
+      .toEqual(['https://feeds.example/two', 'https://feeds.example/one', 'https://feeds.example/secret']);
+    expect(JSON.parse(localStorage.getItem('files-favorites-by-login')!)).toEqual({ 'a@x': ['/two', '/one', '/Contracts'] });
+    expect([localStorage.getItem('plugin:notes:@a%40x:one'), localStorage.getItem('plugin:notes:@a%40x:two')]).toEqual(['note of day one', 'note of day two']);
+    expect(localStorage.getItem('plugin:notes:@a%40x:m1')).toBe('call the lawyer');
+    expect(localStorage.getItem('template-storage')).toBe(OWN['template-storage']);
+  });
+
+  it('a late restore joins the rows with what the open app wrote since', async () => {
+    const { scrubBrowserStorage, restoreSealedStorage } = await import('../scrub');
+    await scrubBrowserStorage();
+    plant({ 'template-storage': '{"state":{"templates":[{"body":"New"}]}}', 'plugin:notes:@a%40x:m1': 'call the notary' });
+    await restoreSealedStorage(await importLockKey(raw), () => true, { late: true });
+    expect(JSON.parse(localStorage.getItem('template-storage')!).state.templates).toEqual([{ body: 'New' }, { body: 'Hello' }]);
+    expect(localStorage.getItem('plugin:notes:@a%40x:m1')).toBe('call the notary');
+    expect(localStorage.getItem('plugin:notes:@a%40x:m2')).toBe('second note');
+  });
+
+  it('the user\'s own work stays when it can\'t be sealed: it may be in no other place', async () => {
+    const vault = await import('../vault');
+    const seal = vi.spyOn(vault, 'sealLocal').mockRejectedValue(new Error('the database is full'));
+    const { scrubBrowserStorage } = await import('../scrub');
+    await scrubBrowserStorage();
+    expect(held()).toEqual(OWN);
+    expect(localStorage.getItem('contact-storage')).toBeNull();
+    seal.mockRestore();
+  });
+
+  it('a store that loaded while locked reads its values again', async () => {
+    const { scrubBrowserStorage, restoreSealedStorage, reloadSealedStores } = await import('../scrub');
+    plant({ 'search-history-storage': JSON.stringify({ state: { recentSearches: ['divorce lawyer'] }, version: 0 }) });
+    await scrubBrowserStorage();
+    const { useSearchHistoryStore } = await import('@/stores/search-history-store');
+    expect(useSearchHistoryStore.getState().recentSearches).toEqual([]);
+    await restoreSealedStorage(await importLockKey(raw));
+    await reloadSealedStores();
+    expect(useSearchHistoryStore.getState().recentSearches).toEqual(['divorce lawyer']);
+  });
+});

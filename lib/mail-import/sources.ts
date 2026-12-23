@@ -354,15 +354,25 @@ export async function* zipSource(file: File, options: SourceOptions): ItemSource
       yield isResumed(options, i) ? { kind: "skipped", index: i, reason: "resumed" } : { kind: "skipped", index: i, reason: "other", label: emlLabel(entry.name) };
     } else if (isMbox(entry.name)) {
       const before = doneBytes;
+      let damaged = false;
       const chunks = (async function* () {
         let seen = 0;
         for await (const chunk of streamZipEntry(file, entry)) {
           seen += chunk.length;
+          // More than the archive says it holds: nothing behind this is read.
+          if (entry.method !== 0 && seen > entry.size) {
+            damaged = true;
+            return;
+          }
           options.onProgress?.((before + entry.compressedSize * Math.min(1, seen / Math.max(1, entry.size))) / totalBytes);
           yield chunk;
         }
       })();
       yield* mboxFromChunks(chunks, zipFolder(entry.name, true), options, index, (next) => { index = next; });
+      if (damaged) {
+        const i = index++;
+        yield isResumed(options, i) ? { kind: "skipped", index: i, reason: "resumed" } : { kind: "skipped", index: i, reason: "other", label: emlLabel(entry.name) };
+      }
     } else if (isEml(entry.name)) {
       const i = index++;
       if (isResumed(options, i)) {
@@ -372,7 +382,7 @@ export async function* zipSource(file: File, options: SourceOptions): ItemSource
       } else {
         let bytes: Uint8Array;
         try {
-          bytes = await readZipEntry(file, entry);
+          bytes = await readZipEntry(file, entry, options.maxMessageBytes);
         } catch {
           // Encrypted, or damaged: left out and named in the summary.
           yield { kind: "skipped", index: i, reason: "other", label: emlLabel(entry.name) };

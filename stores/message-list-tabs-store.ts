@@ -19,6 +19,7 @@ import { keywordPointer } from '@/lib/jmap/patch-pointer';
 import { jmapErrorFailedIds } from '@/lib/jmap/core/errors';
 import { SERVER_SET_KEYWORDS } from '@/lib/jmap/server-keywords';
 import { normalizePluginFilter } from '@/lib/jmap/search-utils';
+import { emailKeyFor } from '@/lib/thread-utils';
 import { resolveKeywordActionContext } from '@/stores/email/routing';
 import { emailState, setEmailState } from '@/stores/email/store-handle';
 
@@ -274,6 +275,12 @@ export const useMessageListTabsStore = create<MessageListTabsStore>()((set, get)
     if (!keywordAdded && keywordsRemoved.length === 0) return false;
 
     const mail = emailState();
+    // A list over several accounts can hold two messages with one id, and an
+    // id is all a caller names here: never guess whose is meant.
+    for (const id of emailIds) {
+      const rows = new Set(mail.emails.filter((e) => e.id === id).map(emailKeyFor));
+      if (rows.size > 1) throw new Error(`tabs.categorize: "${id}" names messages of several accounts in the open list; open one of their folders first`);
+    }
     const affected = mail.emails.filter((e) => emailIds.includes(e.id));
     const senders = [...new Set(
       affected.flatMap((e) => (e.from ?? []).map((f) => f.email?.toLowerCase()).filter((x): x is string => !!x)),

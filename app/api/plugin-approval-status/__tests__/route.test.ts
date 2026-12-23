@@ -7,10 +7,16 @@ import JSZip from 'jszip';
 
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('@/lib/stalwart/auth-context', () => ({
-  readCurrentStalwartAuthContext: async (_store: unknown, slot: number) => (slot === 0 ? { username: currentUser } : null),
+  readCurrentStalwartAuthContext: async (_store: unknown, slot: number) => (slot === 0 ? { username: currentUser, serverUrl: 'https://mail.example.org', authHeader: 'Basic x' } : null),
   rememberedSessionPastMaxAge: async () => false,
 }));
 vi.mock('@/lib/security/same-origin', () => ({ rejectCrossOriginRequest: () => null }));
+
+// The mail server takes every login here.
+vi.mock('@/lib/stalwart/credential-liveness', async (original) => ({
+  ...(await original<typeof import('@/lib/stalwart/credential-liveness')>()),
+  storedCredentialLiveness: async () => 'valid',
+}));
 
 let features: Record<string, boolean> = {};
 vi.mock('@/lib/admin/config-manager', () => ({

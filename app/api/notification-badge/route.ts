@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import sharp from 'sharp';
 import { configManager } from '@/lib/admin/config-manager';
 import { fetchBrandingAsset } from '@/lib/admin/branding-asset';
-import { renderCache } from '@/lib/admin/render-cache';
+import { RecentlyFailedError, renderCache } from '@/lib/admin/render-cache';
 import {
   matchDomainBranding,
   parseDomainBranding,
@@ -23,6 +23,8 @@ const SIZE = 96;
 const DEFAULT_BADGE = '/notification-badge-96x96.png';
 
 const cache = renderCache('notification-badge');
+/** A bundled picture standing in for one that can't be read: asked for again soon. */
+const FALLBACK_CACHE = 'public, max-age=300';
 
 export async function GET(req: NextRequest) {
   await configManager.ensureLoaded();
@@ -42,17 +44,13 @@ export async function GET(req: NextRequest) {
     Vary: 'Host, X-Forwarded-Host',
   };
 
-  const render = async (url: string): Promise<Blob> => {
-    const cached = cache.get(url);
-    if (cached) return cached;
+  const render = (url: string) => cache.render(url, async () => {
     const png = await sharp(await fetchBrandingAsset(url, 'notification badge'))
       .resize(SIZE, SIZE, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
       .png()
       .toBuffer();
-    const blob = new Blob([new Uint8Array(png)], { type: 'image/png' });
-    cache.set(url, blob);
-    return blob;
-  };
+    return new Blob([new Uint8Array(png)], { type: 'image/png' });
+  });
 
   try {
     return new NextResponse(await render(configured || DEFAULT_BADGE), { headers });
@@ -62,9 +60,9 @@ export async function GET(req: NextRequest) {
       return new NextResponse('Failed to render the badge', { status: 500 });
     }
     // A broken custom badge still gets a usable mark in the status bar.
-    console.error('Failed to render the custom notification badge, using the default:', err);
+    if (!(err instanceof RecentlyFailedError)) console.error('Failed to render the custom notification badge, using the default:', err);
     try {
-      return new NextResponse(await render(DEFAULT_BADGE), { headers });
+      return new NextResponse(await render(DEFAULT_BADGE), { headers: { ...headers, 'Cache-Control': FALLBACK_CACHE } });
     } catch {
       return new NextResponse('Failed to render the badge', { status: 500 });
     }

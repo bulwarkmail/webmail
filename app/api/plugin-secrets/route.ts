@@ -5,7 +5,7 @@ import { IMPERSONATION_GRANT_COOKIE, openImpersonationGrant } from '@/lib/impers
 import { logger } from '@/lib/logger';
 import { loggableError } from '@/lib/oauth/answer-summary';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
-import { getStalwartCredentials, type StalwartCredentials } from '@/lib/stalwart/credentials';
+import { getLiveStalwartCredentials, getStalwartCredentials, type StalwartCredentials } from '@/lib/stalwart/credentials';
 import { CREDENTIAL_ID_RE, checkInject, credentialOrigin, type UserCredentialSpec } from '@/lib/plugin-secrets/credentials';
 import { appPasswordDescription, checkAppPasswordPermissions } from '@/lib/plugin-secrets/app-password-permissions';
 import { makePluginAppPassword, revokePluginAppPassword } from '@/lib/plugin-secrets/app-password';
@@ -26,6 +26,7 @@ import { clearWipeProof, hasWipeProof, setWipeProof } from '@/lib/plugin-secrets
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 import { notAuthenticated } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
+import { noStore } from '@/lib/api/no-store';
 
 const MAX_SECRET_LENGTH = 4096;
 const NO_STORE = { 'cache-control': 'no-store' };
@@ -35,12 +36,16 @@ interface CurrentUser {
   creds: StalwartCredentials;
 }
 
-async function currentUser(request: NextRequest): Promise<CurrentUser | NextResponse> {
+/**
+ * The login the request acts for. `disconnecting`: also one the mail server
+ * refuses, so what a closed account left here can still be removed.
+ */
+async function currentUser(request: NextRequest, { disconnecting = false } = {}): Promise<CurrentUser | NextResponse> {
   await configManager.ensureLoaded();
   if (!configManager.getPolicy().features.pluginsEnabled) {
     return NextResponse.json({ error: 'Plugins are turned off' }, { status: 403 });
   }
-  const creds = await getStalwartCredentials(request);
+  const creds = disconnecting ? await getStalwartCredentials(request) : await getLiveStalwartCredentials(request);
   if (!creds) return notAuthenticated();
   return { user: { username: creds.accountName, serverUrl: creds.serverUrl }, creds };
 }
@@ -50,7 +55,7 @@ function appPasswordsOn(): boolean {
 }
 
 /** GET /api/plugin-secrets[?plugin=<id>] - the user's connected accounts, without secrets. */
-export async function GET(request: NextRequest) {
+export const GET = noStore(async function GET(request: NextRequest) {
   const current = await currentUser(request);
   if (current instanceof NextResponse) return current;
   const { user } = current;
@@ -75,7 +80,7 @@ export async function GET(request: NextRequest) {
   const answer = NextResponse.json({ credentials, admin, adminOrigins }, { headers: NO_STORE });
   if (IS_DESKTOP_BUILD && credentials.length > 0) setWipeProof(answer, user);
   return answer;
-}
+});
 
 /**
  * POST /api/plugin-secrets - connect an account for a plugin.
@@ -91,7 +96,7 @@ export async function GET(request: NextRequest) {
  * itself, with only the permissions that manifest lists. `permissions` are
  * the ones the dialog showed; they must be the manifest's.
  */
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
   const current = await currentUser(request);
@@ -143,7 +148,7 @@ export async function POST(request: NextRequest) {
   const answer = NextResponse.json({ ok: true }, { headers: NO_STORE });
   if (IS_DESKTOP_BUILD) setWipeProof(answer, user);
   return answer;
-}
+});
 
 /**
  * Make an app password on the mail server the user is signed in to, with
@@ -217,7 +222,7 @@ async function connectAppPassword(current: CurrentUser, pluginId: string, creden
 }
 
 /** DELETE /api/plugin-secrets?plugin=<id>[&credential=<id>] - disconnect. */
-export async function DELETE(request: NextRequest) {
+export const DELETE = noStore(async function DELETE(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
   // An account dropped earlier, in the desktop app: no session cookie left, so it
@@ -239,7 +244,7 @@ export async function DELETE(request: NextRequest) {
       throw error;
     }
   }
-  const current = await currentUser(request);
+  const current = await currentUser(request, { disconnecting: true });
   if (current instanceof NextResponse) return current;
   const { user, creds } = current;
   // A wipe in the desktop app, where this server and its files are on the device.
@@ -277,7 +282,7 @@ export async function DELETE(request: NextRequest) {
     }
   }
   return NextResponse.json({ ok: true }, { headers: NO_STORE });
-}
+});
 
 /** Whether the credential's app password is made with exactly the permissions `shown`. */
 function listsExactly(spec: UserCredentialSpec, shown: string[]): boolean {

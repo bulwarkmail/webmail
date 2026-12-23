@@ -104,7 +104,7 @@ describe('conversation headers', () => {
       expect(container.querySelector('.sm\\:block .whitespace-nowrap')).toBeNull();
     });
 
-    it('never cuts a sender address: it shows whole beside the name or not at all (mail-p3-13)', () => {
+    it('never cuts or hides a sender address: the name gives way, or the line wraps (mail-p3-13)', () => {
       const open = withBody(mail(3, { from: [{ name: 'DSO usability audit mail (throwaway)', email: 'dso-ux-mail@example.org' }] }), 'Newest');
       const older = withBody(mail(2, { keywords: {}, from: [{ name: 'Sam Ortega', email: 'sam.ortega@example.com' }] }), 'Older');
       const { container } = render(
@@ -117,12 +117,10 @@ describe('conversation headers', () => {
       for (const line of lines) {
         const address = line.querySelector<HTMLElement>('[data-sender-address]')!;
         expect(address).not.toBeNull();
-        // Whole or wrapped onto the clipped second line, never "example.or…".
+        // Never "example.or…", and never on a second line that is clipped.
         expect(address.className).not.toMatch(/truncate|text-ellipsis/);
-        expect(address.className).toMatch(/whitespace-nowrap/);
         expect(line.className).toMatch(/flex-wrap/);
-        expect(line.className).toMatch(/overflow-hidden/);
-        expect(line.className).toMatch(/\bh-5\b/);
+        expect(line.className).not.toMatch(/overflow-hidden|\bh-5\b/);
         expect(line.getAttribute('title')).toMatch(/<.+@.+>/);
       }
       expect(lines[0].textContent).toContain('<sam.ortega@example.com>');

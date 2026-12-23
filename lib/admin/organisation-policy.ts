@@ -670,6 +670,17 @@ export function strictestDevices(
   return out as OrganisationPolicy['devices'];
 }
 
+/**
+ * Everything on, and each cap as low as it goes: when not even the policy can be
+ * read. Except deleting a device's mail: a policy that isn't there never asks for that.
+ */
+export const ALL_DEVICE_LIMITS: OrganisationPolicy['devices'] = {
+  ...Object.fromEntries(
+    Object.entries(DEFAULT_ORGANISATION_POLICY.devices).map(([key, off]) => [key, typeof off === 'number' ? 1 : true]),
+  ),
+  wipeOnForcedSignOut: false,
+} as OrganisationPolicy['devices'];
+
 /** Arrays that add up across scopes by id instead of replacing. */
 const ADDITIVE_LISTS: Record<string, string> = { templates: 'library', vacationTemplates: 'library', calendars: 'feeds' };
 

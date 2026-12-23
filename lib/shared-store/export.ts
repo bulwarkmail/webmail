@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import { logger } from '@/lib/logger';
 import { ensureStateDir, getStatePath, isConfigReadOnly } from '@/lib/admin/paths';
 import { ADMIN_CONFIG_COLLECTION, ADMIN_STATE_COLLECTION, adminConfigOptions, adminStateOptions } from '@/lib/admin/admin-store';
-import { AUDIT_LOG_OPTIONS } from '@/lib/admin/audit';
+import { AUDIT_LOG_OPTIONS, readAuditLines } from '@/lib/admin/audit';
 import { GENERATED_SECRET_FILE, SHARED_SECRET_KEY } from '@/lib/auth/session-secret';
 import { SESSION_LIMITS_COLLECTION, sessionLimitsLayout } from '@/lib/auth/session-age';
 import { WOPI_COLLECTION, wopiRevocationsLayout } from '@/lib/wopi/revocation';
@@ -62,7 +62,7 @@ export function exportCollection(name: string, options: CollectionOptions): Expo
 const auditStep: ExportStep = {
   name: 'audit',
   async run() {
-    const lines = await getStore().log('audit', AUDIT_LOG_OPTIONS).readAll();
+    const lines = await readAuditLines();
     const local = localLog('audit', AUDIT_LOG_OPTIONS);
     await local.clear();
     await local.appendMany(lines);

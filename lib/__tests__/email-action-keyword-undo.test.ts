@@ -143,8 +143,9 @@ describe('setConversationTagsWithUndo', () => {
     expect(undoHistory()).toHaveLength(1);
     undoLatest();
     await vi.waitFor(() => expect(patchEmailKeywords).toHaveBeenCalledTimes(2));
-    expect(patchEmailKeywords).toHaveBeenCalledWith(client, 'a', { '$label:work': true, '$color:work': false }, 'a');
-    expect(patchEmailKeywords).toHaveBeenCalledWith(client, 'b', { '$label:work': false, '$color:work': true }, 'b');
+    const source = { clientAccountId: useAuthStore.getState().activeAccountId, accountId: undefined };
+    expect(patchEmailKeywords).toHaveBeenCalledWith(client, 'a', { '$label:work': true, '$color:work': false }, 'a', source);
+    expect(patchEmailKeywords).toHaveBeenCalledWith(client, 'b', { '$label:work': false, '$color:work': true }, 'b', source);
   });
 
   it('writes each message to its own account in a merged view', async () => {

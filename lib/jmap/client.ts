@@ -201,6 +201,7 @@ const SHARE_METHODS: readonly (keyof AsyncMethods<ShareSteps> & string)[] = [
 ];
 const TEAM_NOTE_METHODS: readonly (keyof AsyncMethods<TeamNoteSteps> & string)[] = [
   'queryTeamNotes', 'getTeamNotes', 'createTeamNote', 'destroyTeamNote', 'createTeamNotesFolder',
+  'trimTeamNotesSharing',
 ];
 const FILE_METHODS: readonly (keyof AsyncMethods<FileSteps> & string)[] = [
   'getFileNodes', 'listFileNodes', 'listAllFileNodes',

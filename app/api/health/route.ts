@@ -73,7 +73,7 @@ export async function GET(request: NextRequest) {
 
     if (detailed) {
       response.uptime = process.uptime();
-      response.version = process.env.npm_package_version || '0.1.0';
+      response.version = process.env.NEXT_PUBLIC_APP_VERSION || '0.0.0';
       response.memory = {
         heapUsed: memUsage.heapUsed,
         heapTotal: memUsage.heapTotal,

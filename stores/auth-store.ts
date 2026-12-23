@@ -98,10 +98,19 @@ export const useAuthStore = create<AuthState>()(
 // shared registry - see [[stores/client-registry]] for rationale.
 setClientLookup((accountId) => useAuthStore.getState().getClientForAccount(accountId));
 
+// A page somebody is signed in to holds to the strict device rules when it can't
+// get the organisation's policy; the sign-in page and the demo don't.
+const underAPolicy = (state: AuthState) => state.isAuthenticated && !state.isDemoMode;
+if (underAPolicy(useAuthStore.getState())) usePolicyStore.getState().setSignedIn(true);
+
 // Before signing in, the server only hands out the public part of the admin
 // policy; fetch the rest once a session exists.
 useAuthStore.subscribe((state, prev) => {
+  if (underAPolicy(state) !== underAPolicy(prev)) usePolicyStore.getState().setSignedIn(underAPolicy(state));
   if (state.isAuthenticated && !prev.isAuthenticated) void usePolicyStore.getState().refreshIfPartial();
+  if (underAPolicy(state) && prev.activeAccountId && state.activeAccountId && state.activeAccountId !== prev.activeAccountId) {
+    usePolicyStore.getState().keepCopyFor(state.activeAccountId);
+  }
 });
 
 // Domain and group scopes follow the active account. setPolicySubject skips

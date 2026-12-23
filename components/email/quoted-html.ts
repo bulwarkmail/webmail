@@ -8,7 +8,8 @@ import type { Editor } from "@tiptap/react";
 import { addParagraphSpacing, addTrailingParagraphBreaks } from "@/components/email/paragraph-breaks";
 import { buildSignatureBlock } from "@/components/email/signature-markers";
 import { sanitizeComposerIslandHtml } from "@/lib/email-sanitization";
-import { PARKED_PICTURE_CSS, parkRemoteResources, restoreRemoteResources } from "@/lib/email-external-resources";
+import { CONTAINED_HTML_CSS } from "@/lib/contained-html";
+import { PARKED_PICTURE_CSS, parkRemoteResources, restoreRemoteResources, withoutAppOriginResources } from "@/lib/email-external-resources";
 import { useSettingsStore } from "@/stores/settings-store";
 import { remoteContentHeldBackAnywhere } from "@/hooks/use-third-party-mode";
 import { remoteContentProxyBaseNow } from "@/hooks/use-remote-content-proxy";
@@ -49,13 +50,6 @@ export function restoreCaretAfterContentSync(editor: Editor, caret: number): voi
 // Reusable style for the quote bar when quoting email text (like in a reply).
 const QUOTE_BAR_STYLE =
   "border-left:2px solid #c5c5c5;padding-left:12px;margin-top:8px;";
-
-// Editor-only, never serialized into the sent mail: the quoted original is a
-// sender's HTML rendered in the app document (the shadow root isolates its
-// styles, not its layout), so a `position:fixed` element in it would cover
-// the composer and the app with whatever the sender drew. `contain:paint`
-// with a positioned, clipping box confines painting to the quote's own box.
-const QUOTE_ISLAND_CONTAINMENT_STYLE = "position:relative;overflow:hidden;contain:paint;";
 
 // Editor-only: the quoted original in a dark theme. It keeps the sender's
 // colours, made for a white page (Outlook writes `color: rgb(0, 0, 0)` on every
@@ -115,7 +109,9 @@ export const QuotedHtml = TiptapNode.create({
         // an atom, ProseMirror does NOT descend into the children, so they
         // never hit the schema - nor its attribute allowlist, so sanitize
         // here: a re-opened draft hands this wrapper in unsanitized.
-        parseHTML: (el) => sanitizeComposerIslandHtml(el.innerHTML),
+        // Like a new reply's quote it loads nothing from the webmail itself,
+        // where a picture's address would be a request with the user's session.
+        parseHTML: (el) => withoutAppOriginResources(sanitizeComposerIslandHtml(el.innerHTML)),
         // Not rendered as an attribute - the real content round-trips via the
         // custom serializer. renderHTML below only needs the wrapper.
         renderHTML: () => ({}),
@@ -188,7 +184,9 @@ export const QuotedHtml = TiptapNode.create({
       dom.className = "quoted-html-island";
       const updateQuoteStyle = (showBorder: boolean) => {
         dom.style.cssText = (showBorder ? QUOTE_BAR_STYLE : "margin-top:8px;")
-          + QUOTE_ISLAND_CONTAINMENT_STYLE;
+          // Editor-only, never serialized into the sent mail. The shadow root
+          // isolates the sender's styles, not their layout.
+          + CONTAINED_HTML_CSS;
       };
       updateQuoteStyle(node.attrs.showQuoteBorder !== false);
 

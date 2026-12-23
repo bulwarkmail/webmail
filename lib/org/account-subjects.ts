@@ -10,7 +10,7 @@
 
 import { create } from 'zustand';
 import type { PolicySubject } from '@/lib/admin/policy-scopes';
-import { policySubjectForClient } from '@/lib/admin/policy-subject';
+import { policyAddressOfClient, policySubjectForClient } from '@/lib/admin/policy-subject';
 import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
 
@@ -71,7 +71,7 @@ export function subjectForAccount(accountId: string | null | undefined): PolicyS
   const known = useAccountSubjects.getState().subjects[accountId];
   resolveSubject(accountId, client as unknown as NonNullable<SubjectSource>);
   if (known) return known;
-  const email = typeof client.getUsername === 'function' ? client.getUsername()?.trim().toLowerCase() : '';
+  const email = policyAddressOfClient(client);
   return email ? { email, groups: [] } : policySubject;
 }
 
