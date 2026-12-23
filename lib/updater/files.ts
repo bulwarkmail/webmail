@@ -160,9 +160,31 @@ async function writtenSeq(name: 'settings.json' | 'request.json'): Promise<numbe
   }
 }
 
+/** How far above the last seq it took the agent accepts the next one. */
+const MAX_SEQ_STEP = 1000;
+
+/** The agent's number can't be followed by another one, so it takes nothing more from the webmail. */
+export class UpdaterSeqError extends Error {
+  constructor() {
+    super('The updater takes no more changes from the webmail until its counter starts again. Run sudo bulwark channel stable (or the channel you use) on the host, then try again.');
+    this.name = 'UpdaterSeqError';
+  }
+}
+
+/**
+ * The seq for the next file. One in the folder that is further ahead than the
+ * agent accepts was never taken and doesn't count.
+ */
+async function nextSeq(name: 'settings.json' | 'request.json', taken: number): Promise<number> {
+  const written = await writtenSeq(name);
+  const seq = (written > taken && written < taken + MAX_SEQ_STEP ? written : taken) + 1;
+  if (!Number.isSafeInteger(seq)) throw new UpdaterSeqError();
+  return seq;
+}
+
 /** Hands new settings to the agent; returns the seq it will report once it took them. */
 export async function writeSettings(settings: UpdaterSettings, status: UpdaterStatus): Promise<number> {
-  const seq = Math.max(status.settingsSeq, await writtenSeq('settings.json')) + 1;
+  const seq = await nextSeq('settings.json', status.settingsSeq);
   await writeInFile('settings.json', {
     schema: 1,
     seq,
@@ -178,7 +200,7 @@ export async function writeSettings(settings: UpdaterSettings, status: UpdaterSt
 
 /** Asks the agent to do `action`; returns the seq it will report once it took the request. */
 export async function writeRequest(action: UpdaterAction, status: UpdaterStatus, now = new Date()): Promise<number> {
-  const seq = Math.max(status.requestSeq, await writtenSeq('request.json')) + 1;
+  const seq = await nextSeq('request.json', status.requestSeq);
   await writeInFile('request.json', {
     schema: 1,
     seq,

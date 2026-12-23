@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -309,5 +310,28 @@ func TestFirstBootNote(t *testing.T) {
 	}
 	if n := firstBootNote(p, done.Add(time.Minute)); n != nil {
 		t.Fatalf("still shown after a successful check: %+v", n)
+	}
+}
+
+// The console of 1.25.0 reads no status with an advisory above 200
+// characters, and it is the one that shows the update to the next version.
+func TestAdvisoryFitsTheRunningConsole(t *testing.T) {
+	a, c := newAgent(t)
+	long := strings.Repeat("a", 196) + "\U0001f512" + strings.Repeat("b", 100)
+	a.resp = &versionsrv.Response{Channel: "stable", Candidates: []versionsrv.Candidate{cand("1.99.0", "security", c.t)}}
+	a.resp.Candidates[0].Advisory = &long
+	for running, want := range map[string]string{
+		"1.25.0": strings.Repeat("a", 196) + "...",
+		"1.25.1": long,
+	} {
+		a.State.Update(func(s *state.State) { s.Current.Version = running })
+		if got := *a.Status().Available.Advisory; got != want {
+			t.Fatalf("webmail %s: advisory %q, want %q", running, got, want)
+		}
+	}
+	a.resp.Candidates[0].Held = true
+	a.State.Update(func(s *state.State) { s.Current.Version = "1.25.0" })
+	if got := *a.Status().Available.Advisory; len(got) > 200 {
+		t.Fatalf("a held version's advisory has %d characters", len(got))
 	}
 }

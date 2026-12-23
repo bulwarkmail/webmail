@@ -13,6 +13,7 @@ import (
 	"os"
 	"sync"
 	"time"
+	"unicode/utf16"
 
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/backup"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/codes"
@@ -648,7 +649,7 @@ func (a *Agent) available(st state.State, s settings.Settings, now time.Time) *c
 		if held == nil {
 			return nil
 		}
-		return &control.Available{Version: held.Version, Severity: held.Severity, Advisory: held.Advisory,
+		return &control.Available{Version: held.Version, Severity: held.Severity, Advisory: advisoryFor(in.Version, held.Advisory),
 			ReleasedAt: held.ReleasedAt, Held: true}
 	}
 	sev := versionsrv.SeverityNormal
@@ -661,8 +662,34 @@ func (a *Agent) available(st state.State, s settings.Settings, now time.Time) *c
 		t := firstInstallAt(st, now)
 		at = &t
 	}
-	return &control.Available{Version: p.Version, Severity: sev, Advisory: p.Advisory, ReleasedAt: p.ReleasedAt,
+	return &control.Available{Version: p.Version, Severity: sev, Advisory: advisoryFor(in.Version, p.Advisory), ReleasedAt: p.ReleasedAt,
 		AutoInstallAt: at}
+}
+
+// The console of webmails up to shortAdvisoryUntil reads no status whose
+// advisory is longer than shortAdvisory UTF-16 units.
+const (
+	shortAdvisoryUntil = "1.25.0"
+	shortAdvisory      = 200
+)
+
+// advisoryFor is the advisory as the running webmail's console takes it.
+func advisoryFor(running string, text *string) *string {
+	if text == nil || running == "" || semver.Less(shortAdvisoryUntil, running) {
+		return text
+	}
+	units := utf16.Encode([]rune(*text))
+	if len(units) <= shortAdvisory {
+		return text
+	}
+	const more = "..."
+	cut := units[:shortAdvisory-len(more)]
+	if u := cut[len(cut)-1]; u >= 0xd800 && u < 0xdc00 {
+		// Not half of a pair.
+		cut = cut[:len(cut)-1]
+	}
+	s := string(utf16.Decode(cut)) + more
+	return &s
 }
 
 // Status builds status.json.

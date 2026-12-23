@@ -6,7 +6,7 @@ import { logger } from '@/lib/logger';
 import { readJsonBody } from '@/lib/api/json-body';
 import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { errorMessage } from '@/lib/error-message';
-import { readOverview, readStatus, isAgentPresent, writeRequest, writeSettings } from '@/lib/updater/files';
+import { readOverview, readStatus, isAgentPresent, UpdaterSeqError, writeRequest, writeSettings } from '@/lib/updater/files';
 import { isUpdaterAction, validateSettingsInput } from '@/lib/updater/validate';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
@@ -74,6 +74,9 @@ export async function POST(request: NextRequest) {
     await auditLog(`updater.${body.action}`, { version: status.current.version, available: status.available?.version ?? null, seq }, ip);
     return NextResponse.json({ ok: true, seq }, { headers: NO_STORE });
   } catch (err) {
+    if (err instanceof UpdaterSeqError) {
+      return NextResponse.json({ error: err.message }, { status: 409, headers: NO_STORE });
+    }
     logger.error('updater admin POST error', { error: errorMessage(err) });
     const unavailable = storedDataUnavailableResponse(err, NO_STORE);
     if (unavailable) return unavailable;
