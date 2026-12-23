@@ -538,6 +538,39 @@ describe('views spanning every account across an account switch', () => {
     expect(s.sendDelaySeconds).toBe(30);
   });
 
+  it.each(['empty', 'older', 'configured'] as const)('keeps custom views from another login when switching to a login with %s settings', async (kind) => {
+    const a = 'a@example.com@mail-a.example.com';
+    const b = 'b@example.com@mail-b.example.com';
+    const invoices = [{ name: 'Invoices', mailboxIds: ['receipts'] }];
+    const bills = [{ name: 'Invoices', mailboxIds: ['bills'] }];
+    useAccountStore.setState({ accounts: [{ id: a }, { id: b }] as never });
+    localStorage.setItem('settings-sync-owner', a);
+    useSettingsStore.setState({ customUnifiedFolders: { [a]: invoices, removed: bills } });
+    if (kind === 'empty') apiFetch.mockResolvedValue(Response.json({ settings: null }));
+    else serverAnswers(kind === 'older' ? STORED : { customUnifiedFolders: { [a]: [], [b]: bills } });
+
+    await useSettingsStore.getState().loadFromServer('b@example.com', 'https://mail-b.example.com');
+
+    expect(useSettingsStore.getState().customUnifiedFolders).toEqual({
+      [a]: invoices, ...(kind === 'configured' ? { [b]: bills } : {}),
+    });
+  });
+
+  it('exports only the current login’s custom views and clears them on sign-out', () => {
+    const a = 'a@example.com@mail-a.example.com';
+    const invoices = [{ name: 'Invoices', mailboxIds: ['receipts'] }];
+    useSettingsStore.getState().enableSync('a@example.com', 'https://mail-a.example.com');
+    try {
+      useSettingsStore.setState({ customUnifiedFolders: { [a]: invoices, b: invoices } });
+      const copy = JSON.parse(useSettingsStore.getState().exportSettings({ forSync: true }));
+      expect(copy.customUnifiedFolders).toEqual({ [a]: invoices });
+    } finally {
+      useSettingsStore.getState().disableSync();
+      useSettingsStore.getState().forgetSyncedSettings();
+    }
+    expect(useSettingsStore.getState().customUnifiedFolders).toEqual({});
+  });
+
   it('takes them from the server on a device\'s first login', async () => {
     useAccountStore.setState({ accounts: [{ id: 'a' }] as never });
     serverAnswers(STORED);
