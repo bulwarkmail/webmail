@@ -68,8 +68,8 @@ export const PLUGIN_TRANSLATE_ROUTE_OPEN: boolean = true;
 export const WEBMAIL_API_ROUTES: ReadonlySet<string> = new Set([
   'account', 'account-archive', 'admin', 'auth', 'bimi', 'booking-pages', 'caldav', 'config', 'connector', 'dev-jmap',
   'devices', 'errors', 'favicon', 'fetch-ical', 'health', 'meeting-polls', 'metrics', 'notification-badge', 'offline',
-  'og-image', 'plugin-approval-status', 'plugin-proxy', 'plugin-secrets', 'plugin-signing-pubkey', 'plugins', 'push',
-  'pwa-icon', 'pwa-screenshot', 'ready', 'remote-content', 'settings', 'setup', 'system', 'translate', 'version',
+  'og-image', 'plugin-approval-status', 'plugin-proxy', 'plugin-secrets', 'plugin-signing-pubkey', 'plugins', 'policy',
+  'push', 'pwa-icon', 'pwa-screenshot', 'ready', 'remote-content', 'settings', 'setup', 'system', 'translate', 'version',
   'webdav', 'wkd-lookup', 'wopi',
 ]);
 
