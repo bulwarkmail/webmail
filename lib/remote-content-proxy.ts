@@ -1,4 +1,5 @@
 import { base64UrlToBytes, bytesToBase64Url } from '@/lib/base64url';
+import { browserUrlInput } from '@/lib/browser-url';
 /**
  * Remote content through this server (#1021).
  *
@@ -11,7 +12,7 @@ import { base64UrlToBytes, bytesToBase64Url } from '@/lib/base64url';
  * changes where it is fetched from.
  *
  * Shared by the sanitizer (lib/email-external-resources.ts), the viewers and the
- * route (app/api/remote-content/[token]/route.ts), so it has no imports.
+ * route (app/api/remote-content/[token]/route.ts), so it imports no server code.
  */
 
 /** The route's path below the base path, with the trailing slash the token follows. */
@@ -31,14 +32,13 @@ function fromBase64Url(token: string): Uint8Array | null {
 
 /**
  * The absolute http(s) address a resource reference in a message stands for,
- * the way a browser reads it: C0 controls and spaces dropped, `\` as `/`,
- * `//host` as https. Null for anything else (data:, cid:, relative paths) or
+ * the way a browser reads it: blanks at the ends and line breaks dropped, a
+ * space inside as `%20`, `\` as `/`, `//host` as https. Null for anything else (data:, cid:, relative paths) or
  * an address too long to carry.
  */
 export function normalizeRemoteUrl(value: string | null | undefined): string | null {
   if (!value) return null;
-  // eslint-disable-next-line no-control-regex
-  let raw = value.replace(/[\u0000-\u0020]+/g, '').replace(/\\/g, '/');
+  let raw = browserUrlInput(value).replace(/\\/g, '/');
   if (raw.startsWith('//')) raw = `https:${raw}`;
   if (!/^https?:/i.test(raw)) return null;
   let url: URL;
