@@ -325,6 +325,15 @@ function responseHeaders(upstream: Response, mask: SecretMask | null): Headers {
   return out;
 }
 
+function jsonObject(text: string): Record<string, unknown> | null {
+  try {
+    const json: unknown = JSON.parse(text);
+    return json && typeof json === 'object' && !Array.isArray(json) ? json as Record<string, unknown> : null;
+  } catch {
+    return null;
+  }
+}
+
 function redact(body: Record<string, unknown>, capture: CaptureSpec): Record<string, unknown> {
   const out = { ...body };
   delete out[capture.secret];
@@ -422,23 +431,23 @@ export async function proxyRequest(input: ProxyInput): Promise<Response> {
 
     if (input.capture) {
       const answer = await readCapped(upstream, MAX_CAPTURE_BYTES);
-      const text = mask ? mask.text(answer) : answer;
-      let json: unknown;
-      try { json = JSON.parse(text); } catch { json = null; }
+      // The secret is stored as the service sent it. The plugin can read the
+      // rest of the answer and the stored username, so those are masked.
+      const record = upstream.ok ? jsonObject(answer) : null;
+      const shown = record && (mask ? jsonObject(mask.text(answer)) : record);
       const out = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
-      if (upstream.ok && json && typeof json === 'object' && !Array.isArray(json)) {
-        const record = json as Record<string, unknown>;
+      if (record && shown) {
         const secret = record[input.capture.secret];
-        const username = input.capture.username ? record[input.capture.username] : undefined;
+        const username = input.capture.username ? shown[input.capture.username] : undefined;
         if (typeof secret === 'string' && secret
           && await setUserCredentialSecret(input.user, input.pluginId, input.credentialId, secret, typeof username === 'string' ? username : undefined)) {
-          audit(upstream.status, text.length, 'captured');
-          return new Response(JSON.stringify({ ...redact(record, input.capture), captured: true }), { status: upstream.status, headers: out });
+          audit(upstream.status, answer.length, 'captured');
+          return new Response(JSON.stringify({ ...redact(shown, input.capture), captured: true }), { status: upstream.status, headers: out });
         }
-        audit(upstream.status, text.length);
-        return new Response(JSON.stringify({ ...redact(record, input.capture), captured: false }), { status: upstream.status, headers: out });
+        audit(upstream.status, answer.length);
+        return new Response(JSON.stringify({ ...redact(shown, input.capture), captured: false }), { status: upstream.status, headers: out });
       }
-      audit(upstream.status, text.length);
+      audit(upstream.status, answer.length);
       // Never hand back a body that might hold the secret in another shape.
       return new Response(JSON.stringify({ captured: false }), { status: upstream.status, headers: out });
     }

@@ -64,6 +64,11 @@ beforeAll(async () => {
         res.writeHead(200, { 'content-type': 'application/json' });
         return res.end(JSON.stringify({ server: origin, loginName: 'alice', appPassword: 'app-pw-123' }));
       }
+      if (req.url === '/login/again') {
+        // The token it already gave out, and what it was sent.
+        res.writeHead(200, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify({ sentAs: req.headers.authorization, token: 'app-pw-123', note: 'keep app-pw-123' }));
+      }
       if (req.url === '/echo') {
         // A service that repeats what it was sent, in pieces.
         res.writeHead(200, { 'content-type': 'text/plain', 'x-request-id': `for ${req.headers.authorization}`, 'x-oc-trace': 'fine' });
@@ -339,6 +344,23 @@ describe('proxy', () => {
     expect(body).toEqual({ server: origin, captured: true });
     const stored = await getUserCredential(USER, 'nextcloud', 'cloud');
     expect(stored).toMatchObject({ secret: 'app-pw-123', username: 'alice' });
+  });
+
+  it('stores a captured secret as it came when it is the one already stored, and shows the plugin none of it', async () => {
+    await connect('app-pw-123');
+
+    const res = await call({ method: 'POST', url: `${origin}/login/again`, capture: { secret: 'token' } });
+
+    expect(await res.json()).toEqual({ sentAs: expect.stringMatching(/^Basic \*+$/), note: 'keep **********', captured: true });
+    expect(await getUserCredential(USER, 'nextcloud', 'cloud')).toMatchObject({ secret: 'app-pw-123', username: 'alice' });
+  });
+
+  it('keeps the stored secret out of a captured user name, which the plugin can read', async () => {
+    await connect('app-pw-123');
+
+    await call({ method: 'POST', url: `${origin}/login/again`, capture: { secret: 'token', username: 'note' } });
+
+    expect(await getUserCredential(USER, 'nextcloud', 'cloud')).toMatchObject({ secret: 'app-pw-123', username: 'keep **********' });
   });
 
   it('keeps an app password the server made from being replaced by a captured one', async () => {
