@@ -65,21 +65,22 @@ describe('the notice about pictures held back', () => {
     }
   });
 
-  it('offers only trust under "block" where the sender can be trusted, and one load where not', () => {
+  it('offers no load under "block" for a sender the user doesn\'t trust', () => {
     useSettingsStore.setState({ externalContentPolicy: 'block', trustedSenders: [] });
     readerLoads(mail({ authenticationResults: passed }));
     expect(offered()).toEqual([TRUST]);
     cleanup();
     readerLoads(mail({ authenticationResults: throughService }));
-    expect(offered()).toEqual([LOAD]);
+    expect(offered()).toEqual([]);
   });
 
-  it('is the same in a conversation: one load counts under "block" too, also for an attached message\'s body', () => {
+  it('is the same in a conversation, and one load never covers an attached message\'s body under "block"', () => {
     useSettingsStore.setState({ externalContentPolicy: 'block' });
     const { result } = renderHook(() => useConversationExternalContent());
     const forged = mail({ authenticationResults: failed });
     expect([result.current.isAllowed(forged), result.current.isAllowedUntrusted(forged), result.current.trustSender(forged)]).toEqual([false, false, undefined]);
+    expect([result.current.trustHeldBack(forged), result.current.trustHeldBack(mail({ authenticationResults: passed }))]).toEqual([true, false]);
     act(() => result.current.allow('e1'));
-    expect([result.current.isAllowed(forged), result.current.isAllowedUntrusted(forged)]).toEqual([true, true]);
+    expect([result.current.isAllowed(forged), result.current.isAllowedUntrusted(forged)]).toEqual([true, false]);
   });
 });

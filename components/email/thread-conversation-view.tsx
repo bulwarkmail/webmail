@@ -312,6 +312,7 @@ export function ThreadConversationView({
               onToggleExpanded={() => toggleExpanded(email.id)}
               onAllowExternal={() => externalContent.allow(email.id)}
               onTrustSender={externalContent.trustSender(email)}
+              trustHeldBack={externalContent.trustHeldBack(email)}
               isDraft={draft}
               onEditDraft={draft && onEditDraft ? () => onEditDraft(email) : undefined}
               onDiscardDraft={draft && onDiscardDraft ? () => onDiscardDraft(email) : undefined}
@@ -364,6 +365,7 @@ interface EmailCardProps {
   onToggleExpanded: () => void;
   onAllowExternal: () => void;
   onTrustSender?: () => void;
+  trustHeldBack?: boolean;
   onReply?: () => void;
   onReplyAll?: () => void;
   onForward?: () => void;
@@ -455,6 +457,7 @@ function EmailCard({
   onToggleExpanded,
   onAllowExternal,
   onTrustSender,
+  trustHeldBack,
   onReply,
   onReplyAll,
   onForward,
@@ -606,6 +609,7 @@ function EmailCard({
             allowDecodedExternal={allowDecodedExternal}
             onAllowExternal={onAllowExternal}
             onTrustSender={onTrustSender}
+            trustHeldBack={trustHeldBack}
             onDownloadAttachment={onDownloadAttachment}
             blobSource={blobSource}
           />
@@ -720,6 +724,8 @@ interface ConversationEmailBodyProps {
   allowDecodedExternal?: boolean;
   onAllowExternal: () => void;
   onTrustSender?: () => void;
+  /** A check speaks against the address of a sender the user trusts: this message asks, under "block" too. */
+  trustHeldBack?: boolean;
   onDownloadAttachment?: ConversationAttachmentHandler;
   /** Routing captured when this conversation was opened. */
   blobSource?: EmailBlobContext;
@@ -754,6 +760,7 @@ export function ConversationEmailBody({
   allowDecodedExternal = false,
   onAllowExternal,
   onTrustSender,
+  trustHeldBack = false,
   onDownloadAttachment,
   blobSource,
   bodyStyle,
@@ -1019,8 +1026,8 @@ export function ConversationEmailBody({
           </span>
           {!remoteBlockedByOrg && (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            {/* As in the reader: under "block" only where the sender can't be trusted instead. */}
-            {(externalContentPolicy === 'ask' || !onTrustSender || decodedBodyShown) && (
+            {/* As in the reader: "block" means no load per message, except where the user's trust in the sender didn't count. */}
+            {(externalContentPolicy === 'ask' || (trustHeldBack && !decodedBodyShown)) && (
             <Button
               variant="ghost"
               size="sm"

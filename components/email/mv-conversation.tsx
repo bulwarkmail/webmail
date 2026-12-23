@@ -397,6 +397,7 @@ export function MvExpandedConversationCard({
           allowDecodedExternal={externalContent.isAllowedUntrusted(email)}
           onAllowExternal={() => externalContent.allow(email.id)}
           onTrustSender={externalContent.trustSender(email)}
+          trustHeldBack={externalContent.trustHeldBack(email)}
           onDownloadAttachment={onDownloadAttachment}
           blobSource={blobSource}
           className={cn("pb-4", compact ? "px-4" : "ps-[80px] pe-6")}

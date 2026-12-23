@@ -147,7 +147,7 @@ export function DraftBanner() {
 export function RemoteContentNotice({ blockedByOrg, onLoad, onTrustSender }: {
   /** The organisation turned remote content off: nothing to offer. */
   blockedByOrg: boolean;
-  /** Load it for this message: under "ask", and under "block" where there is no sender to trust. */
+  /** Load it for this message: under "ask", and under "block" when a check speaks against a trusted sender's address. */
   onLoad?: () => void;
   /** Trust the sender and load it. */
   onTrustSender?: () => void;

@@ -149,11 +149,10 @@ describe('remote content set to Block', () => {
     useSettingsStore.setState({ externalContentPolicy: 'block' } as never);
   });
 
-  it('offers to load an attached message\'s for the one message: no sender\'s trust covers it', async () => {
+  it('offers no Load, as the reader offers none', async () => {
     render(<ConversationEmailBody email={forwarded as never} allowExternal onAllowExternal={() => {}} onTrustSender={() => {}} />);
     expect(await screen.findByTestId('external-content-notice')).toBeInTheDocument();
-    expect(screen.getByText('email_viewer.load_external_content')).toBeInTheDocument();
-    expect(screen.queryByText('email_viewer.trust_sender')).not.toBeInTheDocument();
+    expect(screen.queryByText('email_viewer.load_external_content')).not.toBeInTheDocument();
   });
 
   it('offers no Load for the message\'s own while its sender can be trusted instead', async () => {
@@ -164,11 +163,10 @@ describe('remote content set to Block', () => {
     expect(screen.queryByText('email_viewer.load_external_content')).not.toBeInTheDocument();
   });
 
-  it('loads an attached message only after a load for the message', () => {
+  it('keeps an attached message blocked after a load or a trust for the message', () => {
     const { result } = renderHook(() => useConversationExternalContent());
-    expect(result.current.isAllowedUntrusted(forwarded as never)).toBe(false);
     act(() => result.current.allow('e1'));
-    expect(result.current.isAllowedUntrusted(forwarded as never)).toBe(true);
+    expect(result.current.isAllowedUntrusted(forwarded as never)).toBe(false);
   });
 });
 

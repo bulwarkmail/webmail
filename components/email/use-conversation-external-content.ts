@@ -31,21 +31,27 @@ export function useConversationExternalContent() {
     setAllowedIds(prev => new Set(prev).add(emailId));
   }, []);
 
-  const isAllowed = (email: Email) => {
+  const isTrusted = (email: Email) => {
     const senderEmail = email.from?.[0]?.email?.toLowerCase();
-    // As in the reader: trust counts while no check speaks against the address.
-    const senderIsTrusted = senderEmail && !senderCheckFailed(email)
-      ? isSenderTrusted(senderEmail) || (trustedSendersAddressBook && isTrustedAddressBookSender(senderEmail))
-      : false;
+    return !!senderEmail && (isSenderTrusted(senderEmail) || (trustedSendersAddressBook && isTrustedAddressBookSender(senderEmail)));
+  };
+
+  // As in the reader: trust counts while no check speaks against the address.
+  // When one does, the message asks, under "block" too.
+  const trustHeldBack = (email: Email) => isTrusted(email) && senderCheckFailed(email);
+
+  const isAllowed = (email: Email) => {
     if (remoteContent.heldBack(email.sourceClientAccountId)) return false;
-    return externalContentPolicy === 'allow' || !!senderIsTrusted || allowedIds.has(email.id);
+    return externalContentPolicy === 'allow' || (isTrusted(email) && !senderCheckFailed(email)) || allowedIds.has(email.id);
   };
 
   // A winmail.dat's or an attached message's body: its From line is text the
   // message brings along, so no sender's trust covers it.
   const isAllowedUntrusted = (email: Email) => {
     if (remoteContent.heldBack(email.sourceClientAccountId)) return false;
-    return externalContentPolicy === 'allow' || allowedIds.has(email.id);
+    // As in the reader: a load for this message counts only under "ask";
+    // "block" offers none, and trusting the sender doesn't cover this body.
+    return externalContentPolicy === 'allow' || (externalContentPolicy === 'ask' && allowedIds.has(email.id));
   };
 
   const trustSender = (email: Email) => {
@@ -64,5 +70,5 @@ export function useConversationExternalContent() {
     };
   };
 
-  return { isAllowed, isAllowedUntrusted, allow, trustSender };
+  return { isAllowed, isAllowedUntrusted, trustHeldBack, allow, trustSender };
 }

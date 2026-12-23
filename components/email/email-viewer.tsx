@@ -928,18 +928,22 @@ export function EmailViewer({
   // Shared by every body path - the message's own HTML, TNEF, unwrapped
   // message/rfc822, and plugin-rendered (decrypted) bodies - so the user's
   // preference is enforced no matter which one produces the HTML (#797).
-  //   'allow' = never block, 'block' = always block unless the sender is trusted
-  //   (or the message is loaded where trust can't be given, see canTrustSender),
+  //   'allow' = never block, 'block' = always block (unless trusted),
   //   'ask'   = block until the user allows this message or trusts the sender.
-  const shouldBlockExternal = useMemo(() => {
-    if (!email) return false;
-    if (remoteHeldBack || pluginBlocksExternal) return true;
+  // Trust is in the address, and counts while no check speaks against it. When
+  // one does, the message of a trusted sender asks, under 'block' too.
+  const { shouldBlockExternal, trustHeldBack } = useMemo(() => {
+    if (!email) return { shouldBlockExternal: false, trustHeldBack: false };
+    if (remoteHeldBack || pluginBlocksExternal) return { shouldBlockExternal: true, trustHeldBack: false };
     const senderEmail = email.from?.[0]?.email?.toLowerCase();
-    // Trust is in the address, and counts while no check speaks against it.
-    const senderIsTrusted = senderEmail && !senderCheckFailed(email)
-      ? isSenderTrusted(senderEmail) || (trustedSendersAddressBook && isTrustedAddressBookSender(senderEmail))
-      : false;
-    return !senderIsTrusted && externalContentPolicy !== 'allow' && !allowExternalContent;
+    const trusted = !!senderEmail
+      && (isSenderTrusted(senderEmail) || (trustedSendersAddressBook && isTrustedAddressBookSender(senderEmail)));
+    const heldBack = trusted && senderCheckFailed(email);
+    const loadedForMessage = allowExternalContent && (externalContentPolicy === 'ask' || heldBack);
+    return {
+      shouldBlockExternal: externalContentPolicy !== 'allow' && !(trusted && !heldBack) && !loadedForMessage,
+      trustHeldBack: heldBack,
+    };
     // Trust selectors are read inside and re-read whenever the message or the
     // permission changes, so they're deliberately omitted from deps (matches
     // the srcDoc rebuild contract described in useEmailBodyHtml).
@@ -951,7 +955,7 @@ export function EmailViewer({
   // content stays blocked unless the policy allows everyone's or the user
   // loads it for this message.
   const decodedBlockExternal = !!email && (remoteHeldBack || pluginBlocksExternal
-    || (externalContentPolicy !== 'allow' && !allowExternalContent));
+    || externalContentPolicy === 'block' || (externalContentPolicy === 'ask' && !allowExternalContent));
   // Allowed remote pictures load through this server when the admin turned
   // that on (#1021); the frame's CSP then names only that folder.
   const remoteProxyBase = useRemoteContentProxyBase();
@@ -1991,7 +1995,7 @@ export function EmailViewer({
                 {!plainView && !pluginBlocksExternal && hasBlockedContent && decodedEmailContent.externalBlocked && (remoteBlockedByOrg || (!allowExternalContent && externalContentPolicy !== 'allow')) && (
                   <RemoteContentNotice
                     blockedByOrg={remoteBlockedByOrg}
-                    onLoad={externalContentPolicy === 'ask' || !canTrustSender ? () => setAllowExternalContent(true) : undefined}
+                    onLoad={externalContentPolicy === 'ask' || (trustHeldBack && !decodedBodyShown) ? () => setAllowExternalContent(true) : undefined}
                     onTrustSender={canTrustSender ? () => {
                       const senderEmail = email.from?.[0]?.email;
                       if (senderEmail) {
