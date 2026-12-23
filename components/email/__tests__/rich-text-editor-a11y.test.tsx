@@ -61,9 +61,9 @@ describe('RichTextEditor formatting toolbar (SR-08)', () => {
 
     item('font-size').focus();
     fireEvent.keyDown(item('font-size'), { key: 'ArrowRight' });
-    expect(document.activeElement).toBe(item('bold'));
-    expect(tabStops()).toEqual([item('bold')]);
-    fireEvent.keyDown(item('bold'), { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(item('font'));
+    expect(tabStops()).toEqual([item('font')]);
+    fireEvent.keyDown(item('font'), { key: 'ArrowLeft' });
     expect(document.activeElement).toBe(item('font-size'));
     // End goes to the last button that can be used (disabled ones are skipped).
     const enabled = Array.from(toolbar().querySelectorAll<HTMLButtonElement>('[data-toolbar-item]')).filter((b) => !b.disabled);

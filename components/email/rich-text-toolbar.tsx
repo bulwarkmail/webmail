@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 export const FOLDABLE_GROUPS = [
   { id: "history", buttons: 4, separators: 2 },
   { id: "align", buttons: 3, separators: 1 },
+  { id: "font", buttons: 1, separators: 0 },
   { id: "headings", buttons: 2, separators: 1 },
   { id: "table", buttons: 1, separators: 0 },
   { id: "blocks", buttons: 2, separators: 0 },

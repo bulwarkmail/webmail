@@ -12,6 +12,7 @@
 
 import { DEFAULT_FEATURE_GATES, type AdminSidebarApp, type FeatureGates, type SettingRestriction, type SettingsPolicy } from './types';
 import { RESTRICTION_KEYS } from './restriction-keys';
+import { COMPOSE_FONTS } from '@/lib/compose-fonts';
 import { MAPS_PROVIDER_NAMES, MAPS_PROVIDERS } from '@/lib/event-links';
 import {
   ACCESSIBILITY_DEFAULTS,
@@ -222,6 +223,7 @@ export const ACCESSIBILITY_POLICY_SETTINGS: readonly PresettableSetting[] = [
         { value: 'sans-serif', label: 'Sans serif', labelKey: `${A}.compose_font.sans` },
         { value: 'serif', label: 'Serif', labelKey: `${A}.compose_font.serif` },
         { value: 'monospace', label: 'Monospace', labelKey: `${A}.compose_font.mono` },
+        ...COMPOSE_FONTS.map(({ name, stack }) => ({ value: stack, label: name })),
       ],
     },
     {

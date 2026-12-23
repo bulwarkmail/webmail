@@ -33,6 +33,7 @@ import {
 } from '@/lib/accessibility-presets';
 import { AccessibilityPresetPreview } from './accessibility-preset-preview';
 import { FONT_SIZES as COMPOSE_FONT_SIZES } from '@/components/email/font-size';
+import { COMPOSE_FONTS } from '@/lib/compose-fonts';
 
 type SettingKey = Parameters<ReturnType<typeof useSettingsStore.getState>['updateSetting']>[0];
 
@@ -433,6 +434,7 @@ export function AccessibilitySettings() {
               { value: 'sans-serif', label: t('compose_font.sans') },
               { value: 'serif', label: t('compose_font.serif') },
               { value: 'monospace', label: t('compose_font.mono') },
+              ...COMPOSE_FONTS.map(({ name, stack }) => ({ value: stack, label: name })),
             ]}
           />
         </SettingItem>
