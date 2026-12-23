@@ -34,6 +34,12 @@ const SHA256_RSA = hex('300d06092a864886f70d01010b0500');
 const SHA256_ECDSA = hex('300a06082a8648ce3d040302');
 const nameOf = (text: string) => tlv(0x30, tlv(0x31, tlv(0x30, hex('0603550403'), tlv(0x0c, Buffer.from(text)))));
 
+/** A name of about `bytes` bytes in many short parts. */
+const longName = (bytes: number) => tlv(0x30, ...Array.from({ length: Math.round(bytes / 14) }, () => tlv(0x31, tlv(0x30, hex('0603550403'), tlv(0x0c, Buffer.from('abc'))))));
+const crlPoints = (count: number, length = 30) => tlv(0x30, hex('0603551d1f'), tlv(4, tlv(0x30, ...Array.from({ length: count }, () =>
+  tlv(0x30, tlv(0xa0, tlv(0xa0, tlv(0x86, Buffer.from('http://crl.example/'.padEnd(length, 'x'))))))))));
+const unknownExtension = (bytes: number) => tlv(0x30, hex('06032a0304'), tlv(4, Buffer.alloc(bytes)));
+
 interface Party { name: Uint8Array; publicKey: KeyObject; privateKey?: KeyObject }
 
 let serial = 1;
@@ -101,6 +107,35 @@ describe('evidence files that are no mark certificate chain', () => {
     const file = [pem('leaf'), ...Array.from({ length: 8 }, () => pem('intermediate'))].join('\n');
     expect(await validateMarkCertificate(file, base)).toEqual({ ok: false, reason: 'too many certificates' });
     expect(verify).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a long name', { name: longName(4200) }],
+    ['a long list of CRL addresses', { crl: crlPoints(3, 700) }],
+    ['many CRL addresses', { crl: crlPoints(9) }],
+    ['many extensions', { more: Array.from({ length: 64 }, () => unknownExtension(1)) }],
+    ['a large extension that is no logo', { more: [unknownExtension(33_000)] }],
+    ['a repeated list of CRL addresses', { crl: crlPoints(9), more: [crlPoints(1)] }],
+    ['an extension it cannot make out', { more: [tlv(0x30, hex('0603551d1f'), tlv(0x24, tlv(4, hex('3000'))))] }],
+  ])('are refused before node:crypto reads one with %s', async (_label, { name, crl, more = [] }: { name?: Uint8Array; crl?: Uint8Array; more?: Uint8Array[] }) => {
+    const ca = { ...ecParty('CA'), ...(name ? { name } : {}) };
+    const file = issue(ecParty('Brand'), ca, Buffer.concat([BIMI_PURPOSE, ...(crl ? [crl] : []), ...more]));
+    const result = await validateMarkCertificate(file, base);
+    expect(result.ok ? '' : result.reason).toMatch(/^(certificate too large|unparsable PEM)$/);
+  });
+
+  it('are read when every part is as large as it may be', async () => {
+    const ca = { ...ecParty('CA'), name: longName(3900) };
+    const large = tlv(0x30, hex('06082b0601050507010c'), tlv(4, Buffer.alloc(40_000)));
+    const file = issue(ecParty('Brand'), ca, Buffer.concat([BIMI_PURPOSE, crlPoints(8, 200), large, unknownExtension(18_000)]));
+    expect(await validateMarkCertificate(file, base)).toEqual({ ok: false, reason: 'chain does not reach a trusted root' });
+  });
+
+  it('are refused when a certificate has more after its end', async () => {
+    const file = pem('leaf').replace(/-----[^-]+-----/g, '');
+    const longer = Buffer.concat([Buffer.from(file, 'base64'), Buffer.from(pem('leaf'))]).toString('base64');
+    const result = await validateMarkCertificate(`-----BEGIN CERTIFICATE-----\n${longer}\n-----END CERTIFICATE-----\n${pem('intermediate')}`, base);
+    expect(result).toEqual({ ok: false, reason: 'unparsable PEM' });
   });
 
   it('cost a bounded number of signature checks when all certificates share a name', async () => {

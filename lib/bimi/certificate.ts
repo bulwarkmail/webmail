@@ -2,6 +2,7 @@ import { X509Certificate, verify as verifySignature, type KeyObject } from 'node
 import { gunzipSync } from 'node:zlib';
 import {
   certificateExtensions,
+  certificateParts,
   children,
   content,
   decodeOid,
@@ -40,6 +41,18 @@ const MIN_CA_RSA_BITS = 2048;
 const MAX_CA_RSA_BITS = 4096;
 const MAX_CA_RSA_EXPONENT = BigInt(0xffffffff);
 const MAX_SVG_BYTES = 64 * 1024;
+/*
+ * Limits for one certificate, checked before node:crypto reads it. The work
+ * OpenSSL does for a certificate grows with some parts times others: each CRL
+ * distribution point may get a copy of the issuer's name. Mark certificates
+ * stay far below all of them; only the logo is large.
+ */
+const MAX_NAME_BYTES = 4096;
+const MAX_CRL_POINTS_BYTES = 2048;
+const MAX_CRL_POINTS = 8;
+const MAX_EXTENSIONS = 64;
+/** The certificate without its logo. */
+const MAX_BYTES_WITHOUT_LOGO = 32 * 1024;
 
 export type MarkType = 'verified' | 'common';
 
@@ -93,11 +106,33 @@ export function splitPem(pem: string): string[] {
   return certificates;
 }
 
-/** Each certificate once, however often the bundle repeats it. */
-function distinctCertificates(blocks: readonly string[]): X509Certificate[] {
+/** Whether the size of every part of a certificate is one a mark certificate may have. Throws for one that isn't DER. */
+function hasUsualSize(der: Uint8Array): boolean {
+  const { issuer, subject, extensions } = certificateParts(der);
+  if ([issuer, subject].some((name) => name.end - name.start > MAX_NAME_BYTES) || extensions.length > MAX_EXTENSIONS) return false;
+  let withoutLogo = der.length;
+  for (const { oid, whole, value } of extensions) {
+    if (oid === LOGOTYPE_OID) withoutLogo -= whole.end - whole.start;
+    if (oid === CRL_DISTRIBUTION_POINTS_OID
+      && (value.length > MAX_CRL_POINTS_BYTES || children(value, readNode(value, 0)).length > MAX_CRL_POINTS)) return false;
+  }
+  return withoutLogo <= MAX_BYTES_WITHOUT_LOGO;
+}
+
+/** One PEM block as a certificate. Null when a part of it is larger than a mark certificate's. */
+function readCertificate(block: string): X509Certificate | null {
+  const der = Buffer.from(block.slice(PEM_BEGIN.length, -PEM_END.length), 'base64');
+  if (!hasUsualSize(der)) return null;
+  // Written out again as PEM, so node:crypto reads exactly the bytes that were checked.
+  return new X509Certificate(`${PEM_BEGIN}\n${der.toString('base64').match(/.{1,64}/g)!.join('\n')}\n${PEM_END}\n`);
+}
+
+/** Each certificate once, however often the bundle repeats it. Null when one of them is refused for its size. */
+function distinctCertificates(blocks: readonly string[]): X509Certificate[] | null {
   const byFingerprint = new Map<string, X509Certificate>();
   for (const block of blocks) {
-    const cert = new X509Certificate(block);
+    const cert = readCertificate(block);
+    if (!cert) return null;
     if (!byFingerprint.has(cert.fingerprint256)) byFingerprint.set(cert.fingerprint256, cert);
   }
   return [...byFingerprint.values()];
@@ -283,12 +318,13 @@ export async function validateMarkCertificate(pem: string, options: CertificateO
   const now = options.now ?? Date.now();
   const blocks = splitPem(pem);
   if (blocks.length > MAX_CERTIFICATES) return { ok: false, reason: 'too many certificates' };
-  let certs: X509Certificate[];
+  let certs: X509Certificate[] | null;
   try {
     certs = distinctCertificates(blocks);
   } catch {
     return { ok: false, reason: 'unparsable PEM' };
   }
+  if (!certs) return { ok: false, reason: 'certificate too large' };
   const leaves = certs.filter((cert) => !cert.ca && hasBimiEku(cert));
   if (leaves.length !== 1) return { ok: false, reason: leaves.length ? 'more than one mark certificate' : 'no mark certificate' };
   const leaf = leaves[0];
