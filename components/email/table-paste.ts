@@ -4,7 +4,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Table, createColGroup } from "@tiptap/extension-table";
 import { styleHasExternalUrl } from "@/lib/email-external-resources";
-import { boundNesting } from "@/lib/html-nesting";
+import { boundNesting, namesTag } from "@/lib/html-nesting";
 import { TableRow } from "@tiptap/extension-table-row";
 import { TableHeader } from "@tiptap/extension-table-header";
 import { TableCell } from "@tiptap/extension-table-cell";
@@ -222,8 +222,6 @@ export const StyledTableCell = TableCell.extend({
 });
 
 const OFFICE_DOCUMENT = /<meta[^>]+name=["']?ProgId["']?[^>]+content=["']?(?:Excel\.Sheet|Word\.Document)/i;
-const HAS_TABLE = /<table[\s>]/i;
-const HAS_STYLE_BLOCK = /<style[\s>]/i;
 const FIXED_LAYOUT = /table-layout\s*:\s*fixed/i;
 
 // Only presentation properties survive, in a pasted <style> block and in a
@@ -779,8 +777,8 @@ function dropDefaultTextColour(doc: Document) {
  */
 export function inlineClipboardStyles(pasted: string): string {
   const html = boundNesting(pasted);
-  if (!HAS_TABLE.test(html)) return html;
-  if (!OFFICE_DOCUMENT.test(html) && !HAS_STYLE_BLOCK.test(html) && !FIXED_LAYOUT.test(html)) return html;
+  if (!namesTag(html, "table")) return html;
+  if (!OFFICE_DOCUMENT.test(html) && !namesTag(html, "style") && !FIXED_LAYOUT.test(html)) return html;
 
   const doc = new DOMParser().parseFromString(html, "text/html");
   const styleText = Array.from(doc.querySelectorAll("style"))

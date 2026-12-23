@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boundNesting, MAX_CSS_NESTING } from '../html-nesting';
+import { boundNesting, MAX_CSS_NESTING, namesTag } from '../html-nesting';
 import { cssNestsDeeperThan } from '../style-declarations';
 import { parseHtmlSafely } from '../email-text';
 import { sanitizeEmailBodyForIframe, sanitizeEmailHtml } from '../email-sanitization';
@@ -68,6 +68,26 @@ describe('CSS nesting in mail HTML', () => {
       expect(new DOMParser().parseFromString(bounded, 'text/html').body.textContent).toContain('Hello');
     });
   }
+
+  // Blanks for JavaScript, but part of the name to the HTML parser.
+  it.each(['\u00a0', '\v', '\u2028', '\u2029', '\ufeff', '\u1680', '\u2003', '\u3000', '\u0085'])('is bounded when %j follows the name of an end tag', (blank) => {
+    for (const html of [`<style>x</style${blank}{}${nest('a{')}</style><p>Hello</p>`, `<style>x</style${blank}>{}${nest('a{')}</style><p>Hello</p>`]) {
+      expect(deepNesting(html)).toEqual(['style']);
+      expect(deepNesting(boundNesting(html))).toEqual([]);
+    }
+  });
+
+  it.each(['\t', '\n', '\f', '\r', ' ', '/', '>'])('takes a sheet to end where %j follows the name of its end tag', (end) => {
+    const text = '{[('.repeat(200);
+    const html = `<style>a{b:c}</style${end}${end === '>' ? '' : '>'}<p>${text}</p>`;
+    expect(boundNesting(html)).toBe(html);
+    expect(new DOMParser().parseFromString(html, 'text/html').querySelector('p')!.textContent).toBe(text);
+  });
+
+  it('tells tags by their whole name', () => {
+    for (const end of ['>', ' type="text/css">', '\n>', '/type=a>', '/>']) expect(namesTag(`<p>x</p><STYLE${end}`, 'style')).toBe(true);
+    for (const html of ['<style\u00a0>', '<styled>', '<\u017ftyle>', '</style>', '<style']) expect(namesTag(html, 'style')).toBe(false);
+  });
 
   it('keeps the text of a mail with templates in templates', () => {
     const doc = new DOMParser().parseFromString(boundNesting(`${'<template>'.repeat(DEEP)}Hello`), 'text/html');

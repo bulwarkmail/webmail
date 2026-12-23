@@ -13,15 +13,17 @@ export const MAX_CSS_NESTING = 100;
 
 /** A character that opens a level, or the character reference of one. */
 const OPENER = /[{([]|&(?=#|l(?:brac|cub|par|sqb))/g;
-const STYLE_START = /<style(?=[\s/>])/gi;
-const STYLE_END = /<\/style(?=[\s/>])/gi;
+// A tag's name ends where the HTML parser ends it. `\s` would take in more:
+// after `</style` and a no-break space the parser is still inside the sheet.
+const STYLE_START = /<style(?=[\t\n\f\r />])/gi;
+const STYLE_END = /<\/style(?=[\t\n\f\r />])/gi;
 const TAG_START = /<[a-z]/gi;
 /** Inside SVG and MathML a <style> is read like any element: tags and comments in it are no CSS. */
 const FOREIGN = /<(?:svg|math)/i;
 
 /** More templates than this in one mail, nested or not, become plain elements. Mail has none. */
 const MAX_TEMPLATES = 100;
-const TEMPLATE_START = /<template(?=[\s/>])/gi;
+const TEMPLATE_START = /<template(?=[\t\n\f\r />])/gi;
 
 /** As many tags inside one value without quotes are read one by one; mail has none. */
 const MAX_BARE_READINGS = 4;
@@ -272,4 +274,9 @@ function boundCss(html: string): string {
     out = applyEdits(out, edits);
   }
   return withoutLevels(out);
+}
+
+/** Whether `html` names a tag `name` anywhere, by the characters that end a tag's name in the HTML parser. */
+export function namesTag(html: string, name: 'html' | 'style' | 'table'): boolean {
+  return new RegExp(`<${name}[\\t\\n\\f\\r />]`, 'i').test(html);
 }

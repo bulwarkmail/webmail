@@ -33,7 +33,7 @@ const NEVER = '(max-width: 0.001px)';
  */
 export function resolveColorSchemeMedia(html: string, isDark: boolean): string {
   if (!/prefers-color-scheme/i.test(html)) return html;
-  return html.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi, (_m, open: string, css: string, close: string) =>
+  return html.replace(/(<style(?=[\t\n\f\r />])[^>]*>)([\s\S]*?)(<\/style(?=[\t\n\f\r />]))/gi, (_m, open: string, css: string, close: string) =>
     open + css.replace(/\(\s*prefers-color-scheme\s*:\s*(dark|light)\s*\)/gi, (_q, scheme: string) =>
       (scheme.toLowerCase() === 'dark') === isDark ? ALWAYS : NEVER) + close);
 }
