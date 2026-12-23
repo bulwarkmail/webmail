@@ -92,7 +92,10 @@ export function printMessageInWindow(fields: MessagePrintFields | readonly Messa
   .subject { font-size: 20px; font-weight: bold; margin-bottom: 12px; }
   .meta { font-size: 13px; color: #555; line-height: 1.6; }
   .meta strong { color: #000; }
-  .body { font-size: 14px; line-height: 1.6; }
+  /* What a message positions outside its own box stays off the header, its
+     own and that of the next message. As wide as its content, so a wide
+     table is still scaled to the page and never cut. */
+  .body { font-size: 14px; line-height: 1.6; position: relative; overflow: hidden; contain: paint; min-width: min-content; }
   /* Plain text keeps its line breaks, as in the reader. */
   .body.plain { white-space: pre-wrap; word-break: break-word; }
   .body.plain summary { display: none !important; }

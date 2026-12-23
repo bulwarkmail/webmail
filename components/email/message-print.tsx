@@ -22,8 +22,9 @@ export interface MessagePrintFields {
 }
 
 // The reader's image rule: cap only images that set no max-width of their own.
+// The body stays in its own box (message-print-window.ts has the same rule).
 const BODY_CSS = `
-:host { display: block; font-size: 10.5pt; line-height: 1.5; overflow-wrap: break-word; }
+:host { display: block; position: relative; overflow: hidden; contain: paint; min-width: min-content; font-size: 10.5pt; line-height: 1.5; overflow-wrap: break-word; }
 img { height: auto !important; }
 img:not([style*="max-width"]) { max-width: 100% !important; }
 img[style*="max-width"] { max-width: 100%; }
