@@ -6,6 +6,7 @@ import { DisallowedUrlError, fetchPublicUrl, type PublicFetchResponse } from '@/
 import { readBodyCapped } from '@/lib/security/capped-body';
 import { createHeldBodyBudget, HELD_BODIES_RETRY_AFTER_S, HeldBodiesFullError, mailboxOwner, type HeldBody } from '@/lib/security/held-bodies';
 import { noStore } from '@/lib/api/no-store';
+import { PASSED_THROUGH_HEADERS } from '@/lib/api/passed-through';
 
 const MAX_BYTES = 2 * 1024 * 1024;
 /** Answers held at once. A key is a few kilobytes, so a message to a hundred people stays far below. */
@@ -109,6 +110,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     return new NextResponse(held?.respond(buffer) ?? buffer, {
       status: 200,
       headers: {
+        ...PASSED_THROUGH_HEADERS,
         'Content-Type': 'application/octet-stream',
         'Content-Length': buffer.byteLength.toString(),
         'Cache-Control': 'no-store',

@@ -10,6 +10,7 @@ import { UpstreamBodyTooLargeError, readBodyCapped } from '@/lib/security/capped
 import { createHeldBodyBudget, HELD_BODIES_RETRY_AFTER_S, HeldBodiesFullError, mailboxOwner, type HeldBody } from '@/lib/security/held-bodies';
 import { notAuthenticated } from '@/lib/api/responses';
 import { noStore } from '@/lib/api/no-store';
+import { PASSED_THROUGH_HEADERS } from '@/lib/api/passed-through';
 
 /** Large JMAP answers pass through (logs, principal lists); a server streaming without end does not. */
 const MAX_RESPONSE_BYTES = 50 * 1024 * 1024;
@@ -79,7 +80,8 @@ export const POST = noStore(async function POST(request: NextRequest) {
     if (!answer) throw new UpstreamBodyTooLargeError(MAX_RESPONSE_BYTES);
     return new NextResponse(held?.respond(answer) ?? answer, {
       status: response.status,
-      headers: { 'Content-Type': response.headers.get('Content-Type') || 'application/json' },
+      // JMAP answers are JSON; whatever else comes back (a gateway's error page) is not handed on as what it says it is.
+      headers: { ...PASSED_THROUGH_HEADERS, 'Content-Type': 'application/json' },
     });
   } catch (error) {
     held?.release();

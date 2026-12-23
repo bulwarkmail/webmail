@@ -14,6 +14,7 @@ import { serverPolicySubject } from '@/lib/admin/server-policy-subject';
 import { mailServerUnavailable, notAuthenticated } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 import { noStore } from '@/lib/api/no-store';
+import { PASSED_THROUGH_HEADERS } from '@/lib/api/passed-through';
 
 const DEFAULT_MAX_BYTES = 25 * 1024 * 1024; // 25MB
 // Base budget for a default-sized feed; scaled up with the configured cap so a
@@ -228,6 +229,7 @@ function icalResponse(buffer: ArrayBuffer, held?: HeldBody): NextResponse {
   return new NextResponse(held ? held.respond(buffer) : buffer, {
     status: 200,
     headers: {
+      ...PASSED_THROUGH_HEADERS,
       'Content-Type': 'text/calendar',
       'Content-Length': buffer.byteLength.toString(),
     },

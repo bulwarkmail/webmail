@@ -17,6 +17,7 @@ import { declaredUserCredential } from './known-plugins';
 import { declarationOf, settingForServer } from './sealed';
 import { maskFor, type SecretMask } from './mask';
 import { isStoredDataUnavailable } from '@/lib/stored-data-errors';
+import { PASSED_THROUGH_HEADERS } from '@/lib/api/passed-through';
 import { credentialAllowedInMode } from '@/lib/outgoing-hosts';
 
 /** Largest request body the proxy forwards (one upload chunk). */
@@ -318,6 +319,8 @@ function responseHeaders(upstream: Response, mask: SecretMask | null): Headers {
     const length = upstream.headers.get('content-length');
     if (length) out.set('content-length', length);
   }
+  // The type stays what the service said, since plugins read it; this keeps an answer that is a page from acting as one.
+  for (const [name, value] of Object.entries(PASSED_THROUGH_HEADERS)) out.set(name, value);
   out.set('cache-control', 'no-store');
   return out;
 }
