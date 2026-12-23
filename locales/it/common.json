@@ -2510,6 +2510,10 @@
         "label": "Comprimi sempre il testo citato",
         "description": "Nasconde il testo citato dietro •••, anche quando è seguito da una risposta o da una firma. Se disattivato, viene compressa solo una citazione alla fine del messaggio."
       },
+      "stalwart_spam_score": {
+        "label": "Mostra il punteggio spam di Stalwart",
+        "description": "Mostra nei dettagli del messaggio il punteggio spam e il risultato dell'IA, letti dalle intestazioni che il tuo Stalwart aggiunge a ogni messaggio. Chi ha un account sullo stesso server può falsificare queste intestazioni."
+      },
       "show_conversation": {
         "label": "Mostra tutta la conversazione",
         "description": "Apre un messaggio insieme agli altri messaggi della conversazione. Se disattivato, viene mostrato solo il messaggio aperto."

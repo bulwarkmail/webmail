@@ -129,7 +129,7 @@ export type StartApp = typeof START_APPS[number];
  * a value already stored on the server (from a prior build) is ignored on
  * import.
  */
-export const DEVICE_LOCAL_SETTING_KEYS = new Set<string>(['proInterface']);
+export const DEVICE_LOCAL_SETTING_KEYS = new Set<string>(['proInterface', 'stalwartSpamHeaders']);
 
 /**
  * Maps keyed by account id. Every account's server copy carries one, and a
@@ -551,6 +551,10 @@ export interface SettingsState extends AccessibilitySettings {
   // signature follows it; off, only a quote at the end starts folded.
   alwaysCollapseQuotes: boolean;
 
+  // Lite only: the user's choice to show Stalwart's spam score and AI verdict;
+  // null follows config.json (off unless it says otherwise). Kept on this device.
+  stalwartSpamHeaders: boolean | null;
+
   // Read a message with the rest of its conversation around it. Off, the
   // reader shows the opened message alone and the list unfolds a conversation
   // into its messages.
@@ -930,6 +934,7 @@ export const DEFAULT_SETTINGS = {
 
   hideInlineImageAttachments: true,
   alwaysCollapseQuotes: false,
+  stalwartSpamHeaders: null as boolean | null,
   showConversationInReader: true,
   attachmentImagePreviewsEnabled: true,
   attachmentActions: ['download', 'saveToFiles', 'rename', 'copyAsFile'] as AttachmentAction[],

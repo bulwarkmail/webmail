@@ -2514,6 +2514,10 @@
         "label": "Contraer siempre el texto citado",
         "description": "Oculta el texto citado tras •••, aunque le siga una respuesta o una firma. Si está desactivado, solo se contrae una cita al final del mensaje."
       },
+      "stalwart_spam_score": {
+        "label": "Mostrar la puntuación de spam de Stalwart",
+        "description": "Muestra en los detalles del mensaje la puntuación de spam y el resultado de la IA, leídos de los encabezados que tu Stalwart añade a cada mensaje. Quien tenga una cuenta en el mismo servidor puede falsificar estos encabezados."
+      },
       "show_conversation": {
         "label": "Mostrar toda la conversación",
         "description": "Abre un mensaje junto con los demás mensajes de su conversación. Si está desactivado, solo se muestra el mensaje que abres."

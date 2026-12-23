@@ -2515,6 +2515,10 @@
         "label": "Citirano besedilo vedno strni",
         "description": "Skrije citirano besedilo za •••, tudi ko mu sledi odgovor ali podpis. Ko je izklopljeno, je strnjen samo citat na koncu sporočila."
       },
+      "stalwart_spam_score": {
+        "label": "Prikaži oceno neželene pošte strežnika Stalwart",
+        "description": "V podrobnostih sporočila prikaže oceno neželene pošte in rezultat UI iz glav, ki jih vaš Stalwart doda vsakemu sporočilu. Kdor ima račun na istem strežniku, lahko te glave ponaredi."
+      },
       "show_conversation": {
         "label": "Prikaži celoten pogovor",
         "description": "Sporočilo odpre skupaj z drugimi sporočili pogovora. Ko je izklopljeno, je prikazano samo sporočilo, ki ga odprete."

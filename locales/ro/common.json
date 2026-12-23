@@ -2511,6 +2511,10 @@
         "label": "Restrângeți întotdeauna textul citat",
         "description": "Ascunde textul citat în spatele •••, chiar și atunci când este urmat de un răspuns sau de o semnătură. Când este dezactivat, se restrânge doar un citat de la sfârșitul mesajului."
       },
+      "stalwart_spam_score": {
+        "label": "Afișează scorul de spam al Stalwart",
+        "description": "Afișează în detaliile mesajului scorul de spam și rezultatul AI, citite din antetele pe care Stalwart le adaugă fiecărui mesaj. Cineva cu un cont pe același server poate falsifica aceste antete."
+      },
       "show_conversation": {
         "label": "Afișează toată conversația",
         "description": "Deschide un mesaj împreună cu celelalte mesaje din conversație. Când este dezactivat, se afișează doar mesajul pe care îl deschizi."

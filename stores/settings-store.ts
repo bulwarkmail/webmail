@@ -3,6 +3,8 @@ import type { Density } from '@/lib/density';
 import { persist } from 'zustand/middleware';
 import { usePolicyStore } from './policy-store';
 import { writePushPreferences } from '@/lib/push-preferences';
+import { IS_LITE } from '@/lib/lite';
+import { setStalwartSpamHeadersChoice } from '@/lib/trusted-authserv';
 import { calendarHooks, settingsHooks } from '@/lib/plugin-hooks';
 import { BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar-id';
 import { orderForMailbox, type SortLevel } from '@/lib/message-list-order';
@@ -365,6 +367,12 @@ if (typeof window !== 'undefined') {
     lastPushSound = sound;
     void writePushPreferences({ sound });
   });
+
+  // Lite's own choice about Stalwart's spam headers, over config.json's.
+  if (IS_LITE) {
+    setStalwartSpamHeadersChoice(store.stalwartSpamHeaders);
+    useSettingsStore.subscribe((state) => setStalwartSpamHeadersChoice(state.stalwartSpamHeaders));
+  }
 
   // The policy arrives after this store has rehydrated (and again with the
   // full scope once signed in), so its defaults apply whenever it changes.

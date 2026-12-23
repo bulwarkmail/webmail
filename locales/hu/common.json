@@ -2507,6 +2507,10 @@
         "label": "Idézett szöveg összecsukása mindig",
         "description": "Az idézett szöveget a ••• mögé rejti akkor is, ha válasz vagy aláírás követi. Kikapcsolva csak az üzenet végén álló idézet csukódik össze."
       },
+      "stalwart_spam_score": {
+        "label": "A Stalwart spampontszámának megjelenítése",
+        "description": "Az üzenet részleteiben megjeleníti a spampontszámot és az MI eredményét azokból a fejlécekből, amelyeket az Ön Stalwartja minden üzenethez hozzáad. Akinek fiókja van ugyanazon a szerveren, meghamisíthatja ezeket a fejléceket."
+      },
       "show_conversation": {
         "label": "A teljes beszélgetés megjelenítése",
         "description": "Az üzenetet a beszélgetés többi üzenetével együtt nyitja meg. Kikapcsolva csak a megnyitott üzenet látható."

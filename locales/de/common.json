@@ -2509,6 +2509,10 @@
         "label": "Zitierten Text immer einklappen",
         "description": "Verbirgt zitierten Text hinter •••, auch wenn danach eine Antwort oder Signatur folgt. Ist die Option aus, wird nur ein Zitat am Ende einer Nachricht eingeklappt."
       },
+      "stalwart_spam_score": {
+        "label": "Spam-Bewertung von Stalwart anzeigen",
+        "description": "Zeigt in den Nachrichtendetails die Spam-Bewertung und das KI-Ergebnis aus den Headern, die Ihr Stalwart jeder Nachricht hinzufügt. Wer ein Konto auf demselben Server hat, kann diese Header fälschen."
+      },
       "show_conversation": {
         "label": "Ganze Unterhaltung anzeigen",
         "description": "Öffnet eine Nachricht zusammen mit den anderen Nachrichten ihrer Unterhaltung. Wenn aus, wird nur die geöffnete Nachricht angezeigt."

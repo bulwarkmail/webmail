@@ -2509,6 +2509,10 @@
         "label": "Alıntılanan metni her zaman daralt",
         "description": "Alıntılanan metni, ardından bir yanıt veya imza gelse bile ••• arkasına gizler. Kapalıyken yalnızca iletinin sonundaki alıntı daraltılır."
       },
+      "stalwart_spam_score": {
+        "label": "Stalwart’ın spam puanını göster",
+        "description": "Stalwart’ınızın her iletiye eklediği başlıklardan okunan spam puanını ve yapay zekâ sonucunu ileti ayrıntılarında gösterir. Aynı sunucuda hesabı olan biri bu başlıkları taklit edebilir."
+      },
       "show_conversation": {
         "label": "Konuşmanın tamamını göster",
         "description": "İletiyi, konuşmasındaki diğer iletilerle birlikte açar. Kapalıyken yalnızca açtığınız ileti gösterilir."

@@ -2508,6 +2508,10 @@
         "label": "Fold altid citeret tekst sammen",
         "description": "Skjuler citeret tekst bag •••, også når der følger et svar eller en signatur efter den. Når indstillingen er slået fra, foldes kun et citat i slutningen af en besked sammen."
       },
+      "stalwart_spam_score": {
+        "label": "Vis Stalwarts spamscore",
+        "description": "Viser spamscoren og AI-vurderingen i meddelelsens detaljer ud fra de headere, som din Stalwart tilføjer til hver meddelelse. En person med en konto på samme server kan forfalske disse headere."
+      },
       "show_conversation": {
         "label": "Vis hele samtalen",
         "description": "Åbner en besked sammen med de andre beskeder i samtalen. Når det er slået fra, vises kun den besked, du åbner."

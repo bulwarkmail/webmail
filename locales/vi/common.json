@@ -2513,6 +2513,10 @@
         "label": "Luôn thu gọn văn bản trích dẫn",
         "description": "Ẩn văn bản trích dẫn sau ••• ngay cả khi có câu trả lời hoặc chữ ký ở phía sau. Khi tắt, chỉ phần trích dẫn ở cuối thư được thu gọn."
       },
+      "stalwart_spam_score": {
+        "label": "Hiển thị điểm thư rác của Stalwart",
+        "description": "Hiển thị điểm thư rác và kết quả AI trong chi tiết thư, đọc từ các tiêu đề mà Stalwart của bạn thêm vào mỗi thư. Người có tài khoản trên cùng máy chủ có thể giả mạo các tiêu đề này."
+      },
       "show_conversation": {
         "label": "Hiển thị toàn bộ cuộc trò chuyện",
         "description": "Mở thư cùng với các thư khác trong cuộc trò chuyện. Khi tắt, chỉ thư bạn mở được hiển thị."

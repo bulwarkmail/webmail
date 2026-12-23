@@ -2508,6 +2508,10 @@
         "label": "Ahenda tsiteeritud tekst alati",
         "description": "Peidab tsiteeritud teksti ••• taha ka siis, kui sellele järgneb vastus või allkiri. Kui see on välja lülitatud, ahendatakse ainult kirja lõpus olev tsitaat."
       },
+      "stalwart_spam_score": {
+        "label": "Näita Stalwarti rämpspostiskoori",
+        "description": "Näitab kirja üksikasjades rämpspostiskoori ja tehisaru hinnangut päistest, mille sinu Stalwart igale kirjale lisab. Kellel on samas serveris konto, saab neid päiseid võltsida."
+      },
       "show_conversation": {
         "label": "Näita kogu vestlust",
         "description": "Avab kirja koos vestluse teiste kirjadega. Kui see on välja lülitatud, näidatakse ainult avatud kirja."

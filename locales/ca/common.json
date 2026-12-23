@@ -2511,6 +2511,10 @@
         "label": "Replega sempre el text citat",
         "description": "Amaga el text citat darrere de •••, encara que el segueixi una resposta o una signatura. Si està desactivat, només es replega una citació al final del missatge."
       },
+      "stalwart_spam_score": {
+        "label": "Mostra la puntuació de correu brossa de Stalwart",
+        "description": "Mostra als detalls del missatge la puntuació de correu brossa i el resultat de la IA, llegits de les capçaleres que el vostre Stalwart afegeix a cada missatge. Qui tingui un compte al mateix servidor pot falsificar aquestes capçaleres."
+      },
       "show_conversation": {
         "label": "Mostra tota la conversa",
         "description": "Obre un missatge amb la resta de missatges de la conversa. Si està desactivat, només es mostra el missatge que obriu."

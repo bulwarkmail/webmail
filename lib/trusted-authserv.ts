@@ -71,6 +71,17 @@ export function setStalwartSpamHeaders(value: unknown): void {
   spamBlockTrusted = value === true;
 }
 
+let spamBlockChoice: boolean | null = null;
+
+/**
+ * Lite has no admin console, so its user can choose in Settings > Reading.
+ * Only Lite calls this (stores/settings-store.ts). null: no choice made, and
+ * what setStalwartSpamHeaders got from config.json counts.
+ */
+export function setStalwartSpamHeadersChoice(value: unknown): void {
+  spamBlockChoice = typeof value === 'boolean' ? value : null;
+}
+
 export function stalwartSpamHeaders(): boolean {
-  return spamBlockTrusted;
+  return spamBlockChoice ?? spamBlockTrusted;
 }

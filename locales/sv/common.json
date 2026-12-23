@@ -2516,6 +2516,10 @@
         "label": "Komprimera alltid citerad text",
         "description": "Döljer citerad text bakom •••, även när ett svar eller en signatur följer efter den. När det är av komprimeras bara ett citat i slutet av ett meddelande."
       },
+      "stalwart_spam_score": {
+        "label": "Visa skräppostpoängen från Stalwart",
+        "description": "Visar skräppostpoängen och AI-bedömningen i meddelandets detaljer, lästa från de rubriker som din Stalwart lägger till i varje meddelande. Den som har ett konto på samma server kan förfalska de här rubrikerna."
+      },
       "show_conversation": {
         "label": "Visa hela konversationen",
         "description": "Öppnar ett meddelande tillsammans med de andra meddelandena i konversationen. När det är av visas bara meddelandet du öppnar."

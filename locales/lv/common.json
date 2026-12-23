@@ -2507,6 +2507,10 @@
         "label": "Vienmēr sakļaut citēto tekstu",
         "description": "Paslēpj citēto tekstu aiz ••• arī tad, ja tam seko atbilde vai paraksts. Ja izslēgts, tiek sakļauts tikai citāts ziņas beigās."
       },
+      "stalwart_spam_score": {
+        "label": "Rādīt Stalwart surogātpasta vērtējumu",
+        "description": "Ziņojuma detaļās rāda surogātpasta vērtējumu un MI rezultātu no galvenēm, ko jūsu Stalwart pievieno katram ziņojumam. Persona, kurai ir konts tajā pašā serverī, var šīs galvenes viltot."
+      },
       "show_conversation": {
         "label": "Rādīt visu sarunu",
         "description": "Atver ziņu kopā ar pārējām sarunas ziņām. Ja izslēgts, tiek rādīta tikai atvērtā ziņa."
