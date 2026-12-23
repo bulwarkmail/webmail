@@ -14,6 +14,7 @@ import { apiFetch } from '@/lib/browser-navigation';
 import { getActiveAccountSlotHeaders } from '@/lib/auth/active-account-slot';
 import { generateUUID } from '@/lib/uuid';
 import { IS_LITE } from '@/lib/lite';
+import { parseXmlData } from '@/lib/xml-scan';
 import type { CalendarComponentType } from '@/lib/jmap/types';
 
 /** What a plain "calendar" holds unless the user asks for tasks. */
@@ -114,8 +115,8 @@ export function parseCalendarCollectionComponents(xml: string, homePath?: string
   const home = homeSegments ? homeKey(homeSegments) : undefined;
 
   try {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(xml, 'application/xml');
+    const doc = parseXmlData(xml);
+    if (!doc) return result;
     const responses = doc.getElementsByTagNameNS('DAV:', 'response');
 
     for (let i = 0; i < responses.length; i++) {
