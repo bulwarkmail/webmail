@@ -132,9 +132,13 @@ async function doSearchClear(plugin: InstalledPlugin): Promise<boolean> {
   return true;
 }
 
+/** Each asks the server for one count per tab. */
+export const TAB_COUNT_REFRESHES_PER_MINUTE = 30;
+
 export const MESSAGE_LIST_METHODS: ApiMethods = {
   'tabs.set': {
     permission: 'ui:message-list-tabs',
+    rate: { kind: 'tabs-set', max: 120 },
     run: (plugin, args) => {
       // validateTabsConfig (inside registerTabs) throws a developer-readable
       // error that surfaces as the api.tabs.set rejection in the sandbox.
@@ -149,7 +153,11 @@ export const MESSAGE_LIST_METHODS: ApiMethods = {
       return { tabs, activeTabId, tabCounts };
     },
   },
-  'tabs.refreshCounts': { permission: 'ui:message-list-tabs', run: () => doTabsRefreshCounts() },
+  'tabs.refreshCounts': {
+    permission: 'ui:message-list-tabs',
+    rate: { kind: 'tabs-counts', max: TAB_COUNT_REFRESHES_PER_MINUTE },
+    run: () => doTabsRefreshCounts(),
+  },
   // categorize rewrites message keywords, so it needs the write permission
   // (a tabs-only plugin can still render tabs without it).
   'tabs.categorize': { permission: 'email:write', run: (_plugin, args) => doTabsCategorize(args[0], args[1]) },

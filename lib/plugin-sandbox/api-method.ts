@@ -22,6 +22,18 @@ export interface ApiCallContext {
   hookTarget?: { invokeHook(hookName: string, args: unknown[]): Promise<unknown> };
 }
 
+/**
+ * Calls of all methods with the same `kind` count together, per plugin. The
+ * numbers are for a plugin that runs away: nothing a person does with one,
+ * a first sync of a large address book included, comes near them.
+ */
+export interface RateLimit {
+  kind: string;
+  max: number;
+  /** One minute when not given. */
+  windowMs?: number;
+}
+
 export interface ApiMethod {
   /**
    * The permission the plugin needs, checked before `run`. null when the
@@ -34,6 +46,8 @@ export interface ApiMethod {
    * raw message bytes, raw submission, the user's keys.
    */
   privileged?: true;
+  /** How often one plugin may call it (RateLimit), counted before `run`. Methods without one may count by themselves. */
+  rate?: RateLimit;
   run(plugin: InstalledPlugin, args: unknown[], context: ApiCallContext | undefined): unknown;
 }
 

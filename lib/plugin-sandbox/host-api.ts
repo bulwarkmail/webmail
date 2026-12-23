@@ -18,6 +18,7 @@ import { CONFIG_METHODS } from './host-api-config';
 import { CONTACT_METHODS } from './host-api-contacts';
 import { CRYPTO_METHODS } from './host-api-crypto';
 import { FORWARD_METHODS } from './host-api-forward';
+import { withinRate } from './host-api-input';
 import { KEYSTORE_METHODS } from './host-api-keystore';
 import { KEYWORD_METHODS } from './host-api-keywords';
 import { MAIL_METHODS } from './host-api-mail';
@@ -89,6 +90,9 @@ export async function dispatchApiCall(
   // Permission gate
   if (spec.permission !== null && !pluginHasPermission(plugin, spec.permission)) {
     throw new Error(`Plugin "${plugin.id}" lacks permission "${spec.permission}"`);
+  }
+  if (spec.rate && !withinRate(spec.rate.kind, plugin.id, spec.rate.max, spec.rate.windowMs)) {
+    throw new Error(`${method}: too many calls, try again in ${spec.rate.windowMs ? 'a few minutes' : 'a minute'}`);
   }
   return spec.run(plugin, args, opts);
 }
