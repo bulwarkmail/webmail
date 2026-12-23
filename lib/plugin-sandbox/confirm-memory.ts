@@ -49,6 +49,16 @@ export function rememberConfirms(): ConfirmMemory {
   };
 }
 
+/** Runs the check of a send that is checked once: while it runs, no answer counts for or from another send. */
+export async function withOwnConfirms<T>(check: () => Promise<T>): Promise<T> {
+  const memory = rememberConfirms();
+  try {
+    return await check();
+  } finally {
+    memory.end();
+  }
+}
+
 /** The one send being checked, if it is one. */
 const only = (): Memory | null => (memories.size === 1 ? [...memories][0] : null);
 
