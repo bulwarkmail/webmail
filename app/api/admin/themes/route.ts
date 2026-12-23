@@ -12,6 +12,7 @@ import {
 } from '@/lib/admin/plugin-registry';
 import { forgetExtensionInPolicy } from '@/lib/admin/extension-cleanup';
 import { keptVersions, listHistory } from '@/lib/admin/extension-history';
+import { grantsAdded, grantsOf } from '@/lib/admin/extension-grants';
 
 import { readThemePackage } from '@/lib/extension-package';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
@@ -43,6 +44,10 @@ export async function GET(request: NextRequest) {
 
 /**
  * POST /api/admin/themes - Upload and install a theme ZIP
+ *
+ * With the form field `review=1` nothing is saved: the answer says what the
+ * package is and whether it brings a skin the installed version doesn't
+ * have, which the page asks about first, as for a theme from the marketplace.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -66,6 +71,16 @@ export async function POST(request: NextRequest) {
     const { manifest, css, skin, warnings } = read;
 
     const existing = await getTheme(manifest.id);
+    if (formData.get('review') === '1') {
+      return NextResponse.json({
+        review: {
+          name: manifest.name,
+          version: manifest.version,
+          ...(existing ? { installedVersion: existing.version } : {}),
+          added: grantsAdded(grantsOf(existing), { skin: skin !== null }),
+        },
+      });
+    }
     const now = new Date().toISOString();
     const theme: ServerTheme = {
       id: manifest.id,
