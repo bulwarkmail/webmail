@@ -62,6 +62,9 @@ type fakeDocker struct {
 	imports    int
 	pulls      []string
 	logs       string // what the containers print
+	// Where a symbolic link the image has as BUILD_ID, or below static, points.
+	buildIDLink string
+	staticLink  string
 }
 
 func newFakeDocker(c *fakeClock) *fakeDocker {
@@ -126,6 +129,16 @@ func (d *fakeDocker) Run(ctx context.Context, spec docker.RunSpec) error {
 	return nil
 }
 
+func (d *fakeDocker) Create(ctx context.Context, name, image string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if _, ok := d.containers[name]; ok {
+		return errors.New("name in use")
+	}
+	d.containers[name] = &fakeContainer{Container: docker.Container{Name: name, Exists: true, Status: "created"}, digest: digestOf(image)}
+	return nil
+}
+
 func (d *fakeDocker) Start(ctx context.Context, name string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -166,11 +179,26 @@ func (d *fakeDocker) CopyFrom(ctx context.Context, name, src, dst string) error 
 	if !ok {
 		return errors.New("no such container")
 	}
+	// A running webmail could have changed its own files.
+	if !c.StartedAt.IsZero() {
+		return errors.New("copied from a container that ran")
+	}
 	if filepath.Base(src) == "BUILD_ID" {
+		if d.buildIDLink != "" {
+			return os.Symlink(d.buildIDLink, dst)
+		}
 		return os.WriteFile(dst, []byte("build-"+c.digest[len(c.digest)-4:]), 0o644)
 	}
 	if err := os.MkdirAll(filepath.Join(dst, "chunks"), 0o755); err != nil {
 		return err
+	}
+	if d.staticLink != "" {
+		if err := os.Symlink(d.staticLink, filepath.Join(dst, "chunks", "link.js")); err != nil {
+			return err
+		}
+		if err := os.Symlink(filepath.Dir(d.staticLink), filepath.Join(dst, "dir")); err != nil {
+			return err
+		}
 	}
 	return os.WriteFile(filepath.Join(dst, "chunks", "app.js"), []byte("js"), 0o644)
 }

@@ -14,6 +14,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -384,7 +386,7 @@ func (e *Engine) afterPull(ctx context.Context, j *state.Journal, run control.Ru
 			return e.finish(rl, run, control.ResultFailed, err, nil)
 		}
 		e.journal(j, state.StepStatic)
-		if err := e.ArchiveStatic(ctx, Container(cur.Slot)); err != nil {
+		if err := e.ArchiveStatic(ctx, cur.Ref()); err != nil {
 			rl.Printf("warning: could not archive the old build's static files: %v", err)
 		} else {
 			rl.Printf("archived the running build's static files")
@@ -1060,9 +1062,11 @@ type printf func(string, ...any)
 
 func (p printf) Printf(f string, a ...any) { p(f, a...) }
 
-// ArchiveStatic copies a container's /app/.next/static into
-// static/<build id>/_next/static and keeps the newest three builds.
-func (e *Engine) ArchiveStatic(ctx context.Context, name string) error {
+// ArchiveStatic copies an image's /app/.next/static into
+// static/<build id>/_next/static, which Caddy serves, and keeps the newest
+// three builds. The files come from a container that never ran, so they are
+// the image's own, and only directories and regular files stay.
+func (e *Engine) ArchiveStatic(ctx context.Context, image string) error {
 	dir := e.Paths.StaticDir()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -1074,16 +1078,21 @@ func (e *Engine) ArchiveStatic(ctx context.Context, name string) error {
 	}
 	defer os.RemoveAll(tmp)
 	os.Chmod(tmp, 0o755)
+	name := layout.ContainerFiles
+	// One an interrupted run left.
+	if err := e.Docker.Remove(ctx, name); err != nil {
+		return err
+	}
+	if err := e.Docker.Create(ctx, name, image); err != nil {
+		return err
+	}
+	defer e.Docker.Remove(context.WithoutCancel(ctx), name)
 	if err := e.Docker.CopyFrom(ctx, name, "/app/.next/BUILD_ID", filepath.Join(tmp, "BUILD_ID")); err != nil {
 		return err
 	}
-	b, err := os.ReadFile(filepath.Join(tmp, "BUILD_ID"))
+	id, err := readBuildID(filepath.Join(tmp, "BUILD_ID"))
 	if err != nil {
 		return err
-	}
-	id := strings.TrimSpace(string(b))
-	if !proxy.ValidBuildID(id) {
-		return fmt.Errorf("build id %q", id)
 	}
 	dst := filepath.Join(dir, id)
 	now := e.Clock.Now()
@@ -1094,6 +1103,9 @@ func (e *Engine) ArchiveStatic(ctx context.Context, name string) error {
 			return err
 		}
 		if err := e.Docker.CopyFrom(ctx, name, "/app/.next/static", filepath.Join(tmp, "_next", "static")); err != nil {
+			return err
+		}
+		if err := onlyFiles(filepath.Join(tmp, "_next", "static")); err != nil {
 			return err
 		}
 		os.Remove(filepath.Join(tmp, "BUILD_ID"))
@@ -1108,6 +1120,50 @@ func (e *Engine) ArchiveStatic(ctx context.Context, name string) error {
 		}
 	}
 	return nil
+}
+
+// readBuildID reads a copied BUILD_ID, which has to be a small regular file.
+func readBuildID(path string) (string, error) {
+	f, err := os.OpenFile(path, os.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	if fi, err := f.Stat(); err != nil {
+		return "", err
+	} else if !fi.Mode().IsRegular() {
+		return "", errors.New("BUILD_ID is not a regular file")
+	}
+	b, err := io.ReadAll(io.LimitReader(f, 1024))
+	if err != nil {
+		return "", err
+	}
+	id := strings.TrimSpace(string(b))
+	if !proxy.ValidBuildID(id) {
+		return "", errors.New("BUILD_ID does not hold a build id")
+	}
+	return id, nil
+}
+
+// onlyFiles removes everything below dir that is neither a directory nor a
+// regular file.
+func onlyFiles(dir string) error {
+	fi, err := os.Lstat(dir)
+	if err != nil {
+		return err
+	}
+	if !fi.IsDir() {
+		return fmt.Errorf("%s is not a directory", filepath.Base(dir))
+	}
+	return filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || d.Type().IsRegular() {
+			return nil
+		}
+		return os.Remove(p)
+	})
 }
 
 // Builds lists the archived builds Caddy serves from, newest first.

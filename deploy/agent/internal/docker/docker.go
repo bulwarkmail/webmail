@@ -65,6 +65,9 @@ type API interface {
 	Inspect(ctx context.Context, name string) (Container, error)
 	Pull(ctx context.Context, ref string) error
 	Run(ctx context.Context, spec RunSpec) error
+	// Create makes a container of a local image that is not started, to copy
+	// the image's files out with CopyFrom.
+	Create(ctx context.Context, name, image string) error
 	Start(ctx context.Context, name string) error
 	Stop(ctx context.Context, name string, timeout time.Duration) error
 	Remove(ctx context.Context, name string) error
@@ -183,6 +186,17 @@ func (c *CLI) Run(ctx context.Context, spec RunSpec) error {
 		return codes.Wrap(codes.StartFailed, err)
 	}
 	return nil
+}
+
+// CreateArgs builds `docker create` arguments for a container that only
+// holds an image's files.
+func CreateArgs(name, image string) []string {
+	return []string{"create", "--name", name, "--network", "none", "--pull", "never", "--label", LabelManaged + "=1", image}
+}
+
+func (c *CLI) Create(ctx context.Context, name, image string) error {
+	_, err := c.run(ctx, nil, nil, CreateArgs(name, image)...)
+	return err
 }
 
 type inspectJSON struct {

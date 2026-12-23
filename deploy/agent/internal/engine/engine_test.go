@@ -506,3 +506,34 @@ func TestRunLogIsPlain(t *testing.T) {
 		}
 	}
 }
+
+// The static files Caddy serves come out of a container that never ran, and
+// no symbolic link among them leads out of the archive.
+func TestArchiveStaticKeepsOnlyFiles(t *testing.T) {
+	r := installed(t)
+	outside := filepath.Join(t.TempDir(), "host-file")
+	if err := os.WriteFile(outside, []byte("build-1111"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.docker.staticLink = outside
+	if run := r.update("1.24.0"); run.Result != control.ResultOK {
+		t.Fatalf("%+v", run)
+	}
+	static := filepath.Join(r.paths.StaticDir(), "build-1111", "_next", "static")
+	if b, err := os.ReadFile(filepath.Join(static, "chunks", "app.js")); err != nil || string(b) != "js" {
+		t.Fatalf("the build's own file is missing: %v", err)
+	}
+	for _, l := range []string{"chunks/link.js", "dir"} {
+		if _, err := os.Lstat(filepath.Join(static, l)); !os.IsNotExist(err) {
+			t.Fatalf("%s is still there: %v", l, err)
+		}
+	}
+	if c, _ := r.docker.Inspect(context.Background(), layout.ContainerFiles); c.Exists {
+		t.Fatalf("the container for the files was left")
+	}
+
+	r.docker.buildIDLink = outside
+	if err := r.e.ArchiveStatic(context.Background(), "ghcr.io/bulwarkmail/webmail@"+dNew); err == nil {
+		t.Fatalf("a BUILD_ID that is a link was read")
+	}
+}

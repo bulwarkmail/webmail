@@ -147,7 +147,7 @@ func uninstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p la
 	}
 	o.ok("stopped the Bulwark agent")
 
-	for _, c := range []string{layout.ContainerA, layout.ContainerB} {
+	for _, c := range []string{layout.ContainerA, layout.ContainerB, layout.ContainerFiles} {
 		if out, err := s.Run(ctx, "docker", "container", "inspect", "--format", "{{.Name}}", c); err == nil && strings.TrimSpace(out) != "" {
 			if _, err := s.Run(ctx, "docker", "rm", "--force", c); err != nil {
 				return nil, fail("remove the webmail containers", err, "Run uninstall again.")

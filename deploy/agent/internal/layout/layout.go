@@ -32,8 +32,11 @@ const (
 
 	ContainerA = "bulwark-webmail-a"
 	ContainerB = "bulwark-webmail-b"
-	PortA      = 3001
-	PortB      = 3002
+	// ContainerFiles never runs: the agent copies an image's static files
+	// out of it and removes it.
+	ContainerFiles = "bulwark-webmail-files"
+	PortA          = 3001
+	PortB          = 3002
 	// ProxyCheckPort is the loopback plain-HTTP listener Caddy has in both
 	// proxy modes. The agent checks the switch through it.
 	ProxyCheckPort = 3000
