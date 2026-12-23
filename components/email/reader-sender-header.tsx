@@ -8,7 +8,7 @@ import type { ResolvedSender } from "@/lib/plugin-sandbox/sender-resolve";
 import type { EmailBlobContext } from "@/stores/email/types";
 import type { extractListHeaders } from "@/lib/email-headers";
 import { Avatar } from "@/components/ui/avatar";
-import { BreakableAddress } from "@/components/ui/breakable-address";
+import { breakableAddress } from "@/components/ui/breakable-address";
 import { BrandVerifiedBadge } from "@/components/email/brand-verified-badge";
 import { cn } from "@/lib/cn";
 import { flagColorOf, flagStarClass } from "@/lib/flag-colors";
@@ -320,7 +320,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
             {/* The address under the name, so a familiar name on a stranger's
                 address stands out. */}
             {sender?.email && sender?.name && sender.name !== sender.email && (
-              <div className="text-xs text-muted-foreground mt-0.5 break-words" data-mobile-sender-address=""><BreakableAddress text={sender.email} /></div>
+              <div className="text-xs text-muted-foreground mt-0.5 break-words" data-mobile-sender-address="">{breakableAddress(sender.email)}</div>
             )}
             {/* To and CC: a line each, never wrapped, with the full list
                 behind the chevron. */}

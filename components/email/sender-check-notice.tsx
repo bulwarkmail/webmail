@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { AlertTriangle } from "@/components/icons";
 import { cn } from "@/lib/cn";
@@ -9,12 +10,15 @@ import { ReaderNotice } from "./reader-banners";
 
 /**
  * The sender check in words, under a message's header: the receiving
- * server's checks don't back the From address. The open message and every
- * unfolded message of a conversation show the same line. Nothing when they do.
+ * server's checks don't back the From address. Nothing when they do. A
+ * function for the reader, which has the check at hand and draws often;
+ * SenderCheckNotice is the same for a message of a conversation.
  */
-export function SenderCheckNotice({ email, padding = "px-6" }: { email: Email; padding?: string }) {
-  const t = useTranslations("email_viewer");
-  const { verification, label, message } = senderCheckText(email, t);
+export function renderSenderCheckNotice(
+  t: ReturnType<typeof useTranslations>,
+  { verification, label, message }: ReturnType<typeof senderCheckText>,
+  padding = "px-6",
+): ReactNode {
   if (!verification) return null;
   return (
     <div className="border-b border-border bg-muted/30 isolate" data-reader-security-warnings="" data-plugin-list-avoid="">
@@ -31,4 +35,10 @@ export function SenderCheckNotice({ email, padding = "px-6" }: { email: Email; p
       </div>
     </div>
   );
+}
+
+/** The sender check of an unfolded message of a conversation, as the open message has it. */
+export function SenderCheckNotice({ email, padding }: { email: Email; padding: string }) {
+  const t = useTranslations("email_viewer");
+  return renderSenderCheckNotice(t, senderCheckText(email, t), padding);
 }

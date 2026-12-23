@@ -6,7 +6,7 @@
 
 import { useEffect, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { useTranslations } from "next-intl";
-import { BreakableAddress } from "@/components/ui/breakable-address";
+import { breakableAddress } from "@/components/ui/breakable-address";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, type ContextMenuPosition } from "@/components/ui/context-menu";
 import { Copy, Search, Mail, UserPlus, User } from "@/components/icons";
 import { copyWithToast } from "@/lib/clipboard";
@@ -128,7 +128,7 @@ export function AddressText({ name, email, onViewContact }: MenuAddress & { onVi
   const { onContextMenu, menu } = useAddressContextMenu(email, onViewContact);
   return (
     <>
-      <span onContextMenu={(e) => onContextMenu(e, { name, email })}><BreakableAddress text={email} /></span>
+      <span onContextMenu={(e) => onContextMenu(e, { name, email })}>{breakableAddress(email)}</span>
       {menu}
     </>
   );

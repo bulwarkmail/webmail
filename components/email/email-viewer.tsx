@@ -187,7 +187,7 @@ import { replyScrollTop, MvConversationCard, MvConversationRun, MvExpandedConver
 import { readerBarActions, type ReaderBarAction } from "./reader-bar-actions";
 import { renderReaderPhoneBar, renderReaderPhoneMorePanel } from "./reader-phone-actions";
 import { renderReaderSenderHeaders } from "./reader-sender-header";
-import { SenderCheckNotice } from "./sender-check-notice";
+import { renderSenderCheckNotice } from "./sender-check-notice";
 import { DraggableAttachmentChip } from "./draggable-attachment-chip";
 import { useReaderSettings } from "./use-reader-settings";
 import { renderDemoWelcome, renderEmptyReader } from "./reader-empty-pane";
@@ -1559,7 +1559,8 @@ export function EmailViewer({
   const shownSenderTitle = pluginSender && email.from?.[0]?.email
     ? `${t('from')}: ${email.from[0].email}`
     : sender?.email || undefined;
-  const { verification: senderVerification, label: senderVerificationLabel } = senderCheckText(email, t);
+  const senderCheck = senderCheckText(email, t);
+  const { verification: senderVerification, label: senderVerificationLabel } = senderCheck;
   const isStarred = email.keywords?.$flagged;
   const isUnread = !email.keywords?.$seen;
   const isImportant = email.keywords?.["$important"];
@@ -1930,7 +1931,7 @@ export function EmailViewer({
             attachments, so the warning is read before a file is opened: a
             sender the server's checks don't back, a message reported as
             phishing, and the plugins' banners (S/MIME and PGP verdicts). === */}
-        <SenderCheckNotice email={email} />
+        {renderSenderCheckNotice(t, senderCheck)}
 
         {phishingMarked && <PhishingMarkBanner />}
 

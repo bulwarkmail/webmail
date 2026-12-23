@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { BreakableAddress } from "@/components/ui/breakable-address";
+import { breakableAddress } from "@/components/ui/breakable-address";
 
 /**
  * A conversation message's sender: the name, then the address in angle
@@ -40,7 +40,7 @@ export function SenderNameLine({ name, address, nameNode, addressNode, badge, cl
       </span>
       {showAddress && (
         <span className="min-w-0 max-w-full text-xs font-normal text-muted-foreground break-words leading-5" data-sender-address="">
-          &lt;{addressNode ?? <BreakableAddress text={address} />}&gt;
+          &lt;{addressNode ?? breakableAddress(address)}&gt;
         </span>
       )}
     </span>
