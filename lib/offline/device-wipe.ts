@@ -94,7 +94,7 @@ import { forgetEvictedSecrets } from './evicted-secrets';
 // Offline mode itself only when a wipe runs: the check that runs on every start
 // (startDeviceWipe) doesn't need it, and it's a big module.
 const offlineMode = () => import('./offline-mode');
-import { clearEvicted, forgetMailSnapshot, isEvicted, readEvicted, readEvictedOwners, serverKey, useOfflineStore } from './state';
+import { clearEvicted, isEvicted, readEvicted, readEvictedOwners, serverKey, useOfflineStore } from './state';
 import { runWipeCleaners } from './wipe-registry';
 import { KEYS_BY_LOGIN, forgetLoginLeftovers } from '@/lib/login-leftovers';
 import { forgetLocalImportOf } from '@/lib/desktop/local-import';
@@ -305,7 +305,6 @@ async function scrubAccount(account: string): Promise<boolean> {
   await forgetLocalImportOf(account).catch(() => {});
   await forgetPluginAccounts(account).catch(() => {});
   clearPluginStorageForAccount(account);
-  forgetMailSnapshot(account);
   forgetLoginLeftovers(account);
   await forgetTemplates(account).catch(() => {});
   return complete;

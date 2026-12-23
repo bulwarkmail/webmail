@@ -1,4 +1,5 @@
 import { FAVORITES_BY_LOGIN_KEY, RECENT_BY_LOGIN_KEY, forgetFileLists } from '@/lib/files-login-lists';
+import { forgetMailSnapshot } from '@/lib/offline/state';
 import { TRASH_ORIGINS_KEY, forgetTrashOrigins } from '@/lib/trash-origin';
 
 /**
@@ -7,8 +8,9 @@ import { TRASH_ORIGINS_KEY, forgetTrashOrigins } from '@/lib/trash-origin';
  */
 export const KEYS_BY_LOGIN = [FAVORITES_BY_LOGIN_KEY, RECENT_BY_LOGIN_KEY, TRASH_ORIGINS_KEY];
 
-/** Takes a login's entries out of them. */
+/** Takes a login's entries out of them, and the list kept for the next start if it is this login's. */
 export function forgetLoginLeftovers(accountId: string): void {
+  forgetMailSnapshot(accountId);
   forgetFileLists(accountId);
   forgetTrashOrigins(accountId);
 }
