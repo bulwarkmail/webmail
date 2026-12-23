@@ -97,6 +97,21 @@ function isPrivateV6(ip: string): boolean {
 }
 
 /**
+ * What a limit per client address counts by: an IPv4 address (also when it is
+ * written as IPv6), or the /64 of an IPv6 one. A network hands out a /64
+ * whole and every device in it can use any address of it, so single IPv6
+ * addresses say as little about who is asking as ports do. Text that is no
+ * address stays as it is.
+ */
+export function addressLimitKey(ip: string): string {
+  if (isIP(ip) !== 6) return ip;
+  const g = parseV6Groups(ip);
+  if (!g) return ip;
+  if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) return v4FromGroups(g[6], g[7]);
+  return `${g.slice(0, 4).map((x) => x.toString(16)).join(':')}::/64`;
+}
+
+/**
  * True for any address a server-side fetch must not reach: loopback,
  * RFC 1918, link-local, CGNAT, benchmarking, reserved, multicast, ULA, and
  * IPv6 transition forms whose embedded IPv4 address is one of those.

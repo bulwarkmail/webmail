@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getClientIP } from '@/lib/admin/session';
 import { getStore } from '@/lib/shared-store';
+import { addressLimitKey } from '@/lib/security/ip-ranges';
 import { recordError } from '@/lib/error-reporting/aggregate';
 import { appVersion, isErrorCode } from '@/lib/error-reporting/envelope';
 import { scrubName } from '@/lib/error-reporting/scrub';
@@ -34,7 +35,7 @@ export async function POST(request: NextRequest) {
   if (length > MAX_BODY_BYTES) return NextResponse.json({ error: 'too large' }, { status: 413, headers: NO_STORE });
 
   const limit = await getStore().counters.reserve([
-    { key: `error-reports:${getClientIP(request)}`, max: PER_MINUTE, windowMs: 60_000 },
+    { key: `error-reports:${addressLimitKey(getClientIP(request))}`, max: PER_MINUTE, windowMs: 60_000 },
   ]).catch(() => ({ ok: true }));
   if (!limit.ok) return NextResponse.json({ error: 'rate limited' }, { status: 429, headers: NO_STORE });
 

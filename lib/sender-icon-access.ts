@@ -8,6 +8,7 @@ import { decryptSession } from '@/lib/auth/crypto';
 import { canSeeInstanceDetails } from '@/lib/auth/instance-details';
 import { sessionCookieName } from '@/lib/auth/session-cookie';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
+import { addressLimitKey } from '@/lib/security/ip-ranges';
 import { getStore } from '@/lib/shared-store';
 import { readStalwartAuthContextFromStore } from '@/lib/stalwart/auth-context';
 
@@ -141,14 +142,14 @@ export async function senderIconAccess(request: NextRequest, route: SenderIconRo
   if (await canSeeInstanceDetails(request)) {
     const owners = await sessionOwners(request);
     // No owner only where no session can be told apart (no session secret).
-    return { caller: { owners: owners.length > 0 ? owners : [ownerKey(`address:${loginClientAddress(request)}`)], sessionless: false } };
+    return { caller: { owners: owners.length > 0 ? owners : [ownerKey(`address:${addressLimitKey(loginClientAddress(request))}`)], sessionless: false } };
   }
   if (
     route === 'bimi'
     && BROWSER_CONTEXT_HEADERS.every((name) => !request.headers.has(name))
     && !BROWSER_USER_AGENT.test(request.headers.get('user-agent') ?? '')
   ) {
-    return { caller: { owners: [ownerKey(`sessionless:${loginClientAddress(request)}`)], sessionless: true } };
+    return { caller: { owners: [ownerKey(`sessionless:${addressLimitKey(loginClientAddress(request))}`)], sessionless: true } };
   }
   return { refusal: new NextResponse(null, { status: 401, headers: NO_STORE }) };
 }
