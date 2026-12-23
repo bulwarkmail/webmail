@@ -56,7 +56,7 @@ import { openEmailPrintWindow, useEmailExport, usePrintRequestStore } from "@/ho
 import { useBottomControls } from "@/hooks/use-bottom-controls";
 import { ReaderSelectionMenu, useReaderSelectionMenu, watchElementSelection } from "./reader-selection-menu";
 import { QuickReplyBox } from "./quick-reply-box";
-import { DraftBanner, ReaderNotice, RemoteContentNotice, ScheduledBanner } from "./reader-banners";
+import { DraftBanner, RemoteContentNotice, ScheduledBanner } from "./reader-banners";
 import { useQuickReply } from "@/hooks/use-quick-reply";
 import { deliveryAddresses, findReplyIdentityId, resolveSharedMailboxEmail } from "@/lib/reply-identity";
 import { cn } from "@/lib/cn";
@@ -99,7 +99,6 @@ import {
   ArrowLeft,
   Pencil,
   FilePen,
-  AlertTriangle,
 } from "@/components/icons";
 import { MailMessageSkeleton, MailMessageToolbarSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import { useTranslations } from "next-intl";
@@ -186,6 +185,7 @@ import { replyScrollTop, MvConversationCard, MvConversationRun, MvExpandedConver
 import { readerBarActions, type ReaderBarAction } from "./reader-bar-actions";
 import { renderReaderPhoneBar, renderReaderPhoneMorePanel } from "./reader-phone-actions";
 import { renderReaderSenderHeaders } from "./reader-sender-header";
+import { SenderCheckNotice } from "./sender-check-notice";
 import { DraggableAttachmentChip } from "./draggable-attachment-chip";
 import { useReaderSettings } from "./use-reader-settings";
 import { renderDemoWelcome, renderEmptyReader } from "./reader-empty-pane";
@@ -1555,7 +1555,7 @@ export function EmailViewer({
   const shownSenderTitle = pluginSender && email.from?.[0]?.email
     ? `${t('from')}: ${email.from[0].email}`
     : sender?.email || undefined;
-  const { verification: senderVerification, label: senderVerificationLabel, message: senderVerificationMessage } = senderCheckText(email, t);
+  const { verification: senderVerification, label: senderVerificationLabel } = senderCheckText(email, t);
   const isStarred = email.keywords?.$flagged;
   const isUnread = !email.keywords?.$seen;
   const isImportant = email.keywords?.["$important"];
@@ -1926,21 +1926,7 @@ export function EmailViewer({
             attachments, so the warning is read before a file is opened: a
             sender the server's checks don't back, a message reported as
             phishing, and the plugins' banners (S/MIME and PGP verdicts). === */}
-        {senderVerification && (
-          <div className="border-b border-border bg-muted/30 isolate" data-reader-security-warnings="" data-plugin-list-avoid="">
-            <div className="px-6 py-1.5">
-              <ReaderNotice
-                icon={AlertTriangle}
-                tone={senderVerification.status === 'failed' ? 'destructive' : 'warning'}
-                label={senderVerificationLabel}
-                testId="sender-check-warning"
-              >
-                <span className="block font-medium">{senderVerificationMessage}</span>
-                <span className="block">{t('sender_check.caution')}</span>
-              </ReaderNotice>
-            </div>
-          </div>
-        )}
+        <SenderCheckNotice email={email} />
 
         {phishingMarked && <PhishingMarkBanner />}
 

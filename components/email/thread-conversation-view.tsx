@@ -34,6 +34,8 @@ import { useShallow } from "zustand/react/shallow";
 import { Avatar } from "@/components/ui/avatar";
 import { useSenderWarning } from "@/hooks/use-sender-warning";
 import { shownSender } from "@/lib/sender-name";
+import { BreakableAddress } from "@/components/ui/breakable-address";
+import { SenderCheckNotice } from "./sender-check-notice";
 import { useBrandDomain } from "@/hooks/use-brand-domain";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/date-format";
@@ -552,6 +554,10 @@ function EmailCard({
               <Paperclip className="w-4 h-4 text-muted-foreground flex-shrink-0" />
             )}
           </div>
+          {/* The address under the name, as the reader has it. */}
+          {isExpanded && sender?.email && sender.name && sender.name !== sender.email && (
+            <div className="text-xs text-muted-foreground mb-0.5 break-words" data-conversation-sender-address=""><BreakableAddress text={sender.email} /></div>
+          )}
           <div className="text-sm text-muted-foreground">
             {email.isScheduled && email.scheduledSendAt ? (
               <span className="text-primary font-medium inline-flex items-center gap-1">
@@ -589,6 +595,7 @@ function EmailCard({
             </div>
           )}
           {detailsShown && <ConversationMessageDetails email={email} brandDomain={brandDomain} />}
+          <SenderCheckNotice email={email} padding="px-4" />
           <PluginSlot name="reader-below-subject" className="w-full" extraProps={plugin.emailProps} />
           <PluginSlot name="email-banner" className="w-full" extraProps={plugin.emailProps} />
           {plugin.noticesWanted && <PluginReaderNotices email={email} padding="px-4" />}

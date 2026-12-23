@@ -7,6 +7,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { useContactStore } from "@/stores/contact-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { useRemoteContentChecks } from "@/hooks/use-third-party-mode";
+import { senderInDoubt } from "@/lib/sender-doubt";
 
 /**
  * Whether a conversation message may load remote content: the user's policy,
@@ -51,6 +52,9 @@ export function useConversationExternalContent() {
   const trustSender = (email: Email) => {
     const senderEmail = email.from?.[0]?.email?.toLowerCase();
     if (!senderEmail || remoteContent.blockedByOrg(email.sourceClientAccountId)) return undefined;
+    // As in the reader: a From address the server's checks don't back is not
+    // the one to put on the trusted list.
+    if (senderInDoubt(email)) return undefined;
     return () => {
       if (trustedSendersAddressBook && client) {
         addToTrustedSendersBook(client, senderEmail).catch(console.error);

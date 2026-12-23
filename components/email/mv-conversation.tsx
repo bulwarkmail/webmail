@@ -33,6 +33,7 @@ import { ExternalSenderChip } from "./external-sender-chip";
 import { NotesAfter, useHasNotesAfter } from "@/components/team-mailboxes/team-conversation";
 import { ReceivedLabelChip } from "./received-label-chip";
 import { ImportanceChip } from "./importance-chip";
+import { SenderCheckNotice } from "./sender-check-notice";
 import { SenderNameLine } from "./sender-name-line";
 import { useDevicePolicy } from "@/hooks/use-device-policy";
 import { ConversationEmailBody, type ConversationAttachmentHandler } from "./thread-conversation-view";
@@ -386,6 +387,7 @@ export function MvExpandedConversationCard({
           />
         </div>
       )}
+      <SenderCheckNotice email={email} padding={compact ? "px-4" : "ps-[80px] pe-6"} />
       {noticesWanted && <PluginReaderNotices email={email} padding={compact ? "px-4" : "ps-[80px] pe-6"} />}
       {hasBody ? (
         <ConversationEmailBody
