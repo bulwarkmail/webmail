@@ -2,6 +2,7 @@ import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { FilterAction, FilterCondition, FilterRule } from '@/lib/jmap/sieve-types';
 import { hasPeriod } from '@/lib/sieve/period';
 import { singleLine } from '@/lib/sieve/strings';
+import { subjectPrefixStripper } from '@/lib/subject-prefix';
 
 /**
  * Rules made from a message: "Always move messages from Anna to…", "Block
@@ -145,17 +146,11 @@ export function isSpamBypassedStatus(raw: unknown): boolean {
   });
 }
 
-const SUBJECT_PREFIX = /^\s*(?:re|fwd?|aw|wg)\s*(?:\[\d+\])?\s*:\s*/i;
+const withoutPrefixes = subjectPrefixStripper('re|fwd?|aw|wg');
 
 /** The subject without its reply/forward prefixes (Re:, Fwd:, AW:, WG:). */
 export function stripSubjectPrefixes(subject: string | null | undefined): string {
-  let s = (subject ?? '').trim();
-  let previous;
-  do {
-    previous = s;
-    s = s.replace(SUBJECT_PREFIX, '');
-  } while (s !== previous);
-  return s.trim();
+  return withoutPrefixes((subject ?? '').trim()).trim();
 }
 
 /**

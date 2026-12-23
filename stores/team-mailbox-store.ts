@@ -26,6 +26,7 @@ import { jmapErrorType } from '@/lib/jmap/core/errors';
 import { subscribePushStateChanges } from '@/lib/push-events';
 import { debug } from '@/lib/debug';
 import { remembered } from '@/lib/remembered';
+import { subjectPrefixStripper } from '@/lib/subject-prefix';
 import { keywordPointer } from '@/lib/jmap/patch-pointer';
 import {
   assignChanges,
@@ -420,15 +421,11 @@ export function conversationKeyOf(keys: readonly string[], threadIds: readonly s
   return [...new Set(threadIds)].sort().join(' ') + '|' + [...new Set(keys)].sort().join(' ');
 }
 
+const withoutPrefixes = subjectPrefixStripper('re|fw|fwd|aw|wg|sv|vs|antw|rif|tr|r');
+
 /** "Re: Fwd: Offer" → "Offer": the words a subject search matches on. */
 export function baseSubject(subject: string | null | undefined): string {
-  let s = (subject ?? '').trim();
-  for (;;) {
-    const next = s.replace(/^\s*(re|fw|fwd|aw|wg|sv|vs|antw|rif|tr|r)\s*(\[\d+\])?\s*:\s*/i, '');
-    if (next === s) break;
-    s = next;
-  }
-  return s.trim();
+  return withoutPrefixes((subject ?? '').trim()).trim();
 }
 
 /**

@@ -117,11 +117,15 @@ export function joinQpSoftBreaks(lines: string[]): string[] {
   let i = 0;
   while (i < lines.length) {
     let line = lines[i];
-    if (/;ENCODING=QUOTED-PRINTABLE/i.test(line)) {
+    if (/;ENCODING=QUOTED-PRINTABLE/i.test(line) && line.endsWith("=")) {
+      // Joined once at the end: a photo can run over many thousand lines.
+      const pieces: string[] = [];
       while (line.endsWith("=") && i + 1 < lines.length) {
+        pieces.push(line.slice(0, -1));
         i++;
-        line = line.slice(0, -1) + lines[i];
+        line = lines[i];
       }
+      line = pieces.join("") + line;
     }
     result.push(line);
     i++;

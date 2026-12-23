@@ -71,6 +71,12 @@ export interface HtmlToPlainTextOptions {
   includeLinkTargets?: boolean;
 }
 
+function withoutTrailingBlanks(line: string): string {
+  let end = line.length;
+  while (end > 0 && (line[end - 1] === ' ' || line[end - 1] === '\t')) end--;
+  return line.slice(0, end);
+}
+
 function normalizeLineBreaks(value: string): string {
   return value
     .replace(/\r\n?/g, '\n')
@@ -78,7 +84,7 @@ function normalizeLineBreaks(value: string): string {
     // Trims trailing spaces, but keeps the one that makes "-- " the RFC 3676
     // signature delimiter, so the text part still marks the signature.
     .split('\n')
-    .map((line) => (/^--[ \t]*$/.test(line) ? '-- ' : line.replace(/[ \t]+$/, '')))
+    .map((line) => (/^--[ \t]*$/.test(line) ? '-- ' : withoutTrailingBlanks(line)))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
@@ -108,10 +114,11 @@ function nodesToPlainText(nodes: NodeListOf<ChildNode>, options: HtmlToPlainText
     chunks.push(normalized);
   };
 
-  // Number of newline characters already trailing the accumulated output.
-  const trailingNewlines = (): number => {
+  // Number of newline characters already trailing the accumulated output,
+  // counted no further than `enough`.
+  const trailingNewlines = (enough: number): number => {
     let count = 0;
-    for (let i = chunks.length - 1; i >= 0; i--) {
+    for (let i = chunks.length - 1; i >= 0 && count < enough; i--) {
       const chunk = chunks[i];
       let j = chunk.length - 1;
       let inner = 0;
@@ -128,9 +135,21 @@ function nodesToPlainText(nodes: NodeListOf<ChildNode>, options: HtmlToPlainText
   // Ensures at least `min` trailing newlines, without emitting leading ones.
   const ensureNewlines = (min: number) => {
     if (chunks.length === 0) return;
-    for (let current = trailingNewlines(); current < min; current++) {
+    for (let current = trailingNewlines(min); current < min; current++) {
       chunks.push('\n');
     }
+  };
+
+  // The place of each item in its list, read once per list.
+  const itemPositions = new Map<Element, number>();
+  const positionInList = (list: Element, item: Element): number => {
+    if (!itemPositions.has(item)) {
+      let position = 0;
+      for (const child of Array.from(list.children)) {
+        if (child.tagName.toLowerCase() === 'li') itemPositions.set(child, position++);
+      }
+    }
+    return itemPositions.get(item) ?? 0;
   };
 
   const walk = (node: Node) => {
@@ -200,8 +219,7 @@ function nodesToPlainText(nodes: NodeListOf<ChildNode>, options: HtmlToPlainText
       let marker = '- ';
       if (list?.tagName.toLowerCase() === 'ol') {
         const start = Number(list.getAttribute('start') ?? 1) || 1;
-        const position = Array.from(list.children).filter((child) => child.tagName.toLowerCase() === 'li').indexOf(element);
-        marker = `${start + position}. `;
+        marker = `${start + positionInList(list, element)}. `;
       }
       ensureNewlines(1);
       chunks.push(marker);
