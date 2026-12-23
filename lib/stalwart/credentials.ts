@@ -2,6 +2,9 @@ import { cookies } from 'next/headers';
 import { NextRequest } from 'next/server';
 import { readCurrentStalwartAuthContext } from '@/lib/stalwart/auth-context';
 import { isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
+import { requestChecks, storedCredentialLiveness, type CredentialLiveness, type RequestChecks } from '@/lib/stalwart/credential-liveness';
+import { loginClientAddress } from '@/lib/auth/client-address';
+import { refreshTokenCookieName } from '@/lib/oauth/tokens';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 
 export interface StalwartCredentials {
@@ -88,5 +91,52 @@ export async function getStalwartCredentials(request: NextRequest): Promise<Stal
     if (credentials) return credentials;
   }
 
+  return null;
+}
+
+export interface LiveStalwartCredentials extends StalwartCredentials {
+  /**
+   * Whether the mail server takes the credential. False when it couldn't be
+   * asked, or refused an access token the page is about to renew
+   * (LivenessOptions.renewable): enough to keep a page going through an
+   * outage, not to hand out what only the organisation's members may have.
+   */
+  confirmed: boolean;
+}
+
+/**
+ * Whether the login a cookie slot holds, in its context or its remembered
+ * session, still signs in (storedCredentialLiveness).
+ */
+export function slotLoginLiveness(
+  request: NextRequest | undefined,
+  cookieStore: Awaited<ReturnType<typeof cookies>>,
+  slot: number,
+  login: { serverUrl: string; authHeader: string },
+  checks?: RequestChecks,
+): Promise<CredentialLiveness> {
+  return storedCredentialLiveness(login.serverUrl, login.authHeader, {
+    clientIp: request && loginClientAddress(request, login.serverUrl),
+    renewable: !!cookieStore.get(refreshTokenCookieName(slot))?.value,
+    checks,
+  });
+}
+
+/**
+ * The caller's credential for a route that answers by itself, without
+ * sending it to the mail server: like getStalwartCredentials, but a login
+ * the mail server refuses doesn't count, and one behind it does.
+ */
+export async function getLiveStalwartCredentials(
+  request: NextRequest,
+  checks: RequestChecks = requestChecks(),
+): Promise<LiveStalwartCredentials | null> {
+  const cookieStore = await cookies();
+  for (const slot of getCandidateSlots(request)) {
+    const credentials = await stalwartCredentialsOfSlot(cookieStore, slot);
+    if (!credentials) continue;
+    const liveness = await slotLoginLiveness(request, cookieStore, slot, credentials, checks);
+    if (liveness !== 'refused') return { ...credentials, confirmed: liveness === 'valid' };
+  }
   return null;
 }

@@ -12,6 +12,7 @@ import {
   wopiSignInOf,
 } from '@/lib/stalwart/auth-context';
 import { accountSlotFromBody } from '@/lib/stalwart/credentials';
+import { noteCredentialWorked } from '@/lib/stalwart/credential-liveness';
 import { recordStoredCredentialStatus } from '@/lib/stalwart/stored-credential-budget';
 import { configManager } from '@/lib/admin/config-manager';
 import { passwordSignInDisabled } from '@/lib/auth/password-sign-in';
@@ -272,6 +273,7 @@ export async function POST(request: NextRequest) {
     await refund();
     // Just signed in: an older refusal of this credential no longer applies.
     await recordStoredCredentialStatus(authHeader, 200);
+    noteCredentialWorked(normalizedServerUrl, authHeader);
     // A sign-in kept here starts the maximum session length.
     const signedInAt = Date.now();
     // The resolved account goes into the remembered session too, also when it

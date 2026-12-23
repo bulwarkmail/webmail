@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
-import { getStalwartCredentials, type StalwartCredentials } from '@/lib/stalwart/credentials';
+import { getLiveStalwartCredentials, type LiveStalwartCredentials } from '@/lib/stalwart/credentials';
 import { DisallowedUrlError, fetchPublicUrl, isAllowedPrivateUrl, type PublicFetchResponse } from '@/lib/security/url-guard';
 import { readBodyCapped } from '@/lib/security/capped-body';
 import { configManager } from '@/lib/admin/config-manager';
@@ -8,7 +8,7 @@ import { feedForSubject, intranetFeedHost } from '@/lib/admin/company-feeds';
 import { companyFeedCache, type FeedResult } from '@/lib/admin/company-feed-cache';
 import type { CompanyFeed } from '@/lib/admin/organisation-policy';
 import { serverPolicySubject } from '@/lib/admin/server-policy-subject';
-import { notAuthenticated } from '@/lib/api/responses';
+import { mailServerUnavailable, notAuthenticated } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 
 const DEFAULT_MAX_BYTES = 25 * 1024 * 1024; // 25MB
@@ -200,9 +200,10 @@ function icalResponse(buffer: ArrayBuffer): NextResponse {
  * feed of a scope it isn't in. A feed is kept per address for its refresh
  * interval, so many users cost one fetch, and asked again with
  * If-None-Match / If-Modified-Since. A feed that can't be fetched keeps
- * answering with what it last had.
+ * answering with what it last had. Only for a login the mail server takes now.
  */
-async function fetchCompanyFeed(creds: StalwartCredentials, feedId: string): Promise<NextResponse> {
+async function fetchCompanyFeed(creds: LiveStalwartCredentials, feedId: string): Promise<NextResponse> {
+  if (!creds.confirmed) return mailServerUnavailable();
   await configManager.ensureLoaded();
   const subject = await serverPolicySubject(creds);
   const feed = feedForSubject(configManager.getPolicy(), subject, feedId);
@@ -258,7 +259,7 @@ export async function POST(request: NextRequest) {
   // session cookie, which SameSite=Lax still sends from a same-site page.
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
-  const creds = await getStalwartCredentials(request);
+  const creds = await getLiveStalwartCredentials(request);
   if (!creds) return notAuthenticated();
 
   const body: { url?: string; feedId?: unknown } = await readJsonBody(request);

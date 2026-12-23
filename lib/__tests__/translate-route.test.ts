@@ -9,9 +9,9 @@ vi.mock('next/server', () => ({
   },
 }));
 
-const getStalwartCredentials = vi.fn();
+const getLiveStalwartCredentials = vi.fn();
 vi.mock('@/lib/stalwart/credentials', () => ({
-  getStalwartCredentials: (...args: unknown[]) => getStalwartCredentials(...args),
+  getLiveStalwartCredentials: (...args: unknown[]) => getLiveStalwartCredentials(...args),
 }));
 
 function mockRequest(body: unknown): unknown {
@@ -44,7 +44,7 @@ describe('translate route authentication (#903)', () => {
   });
 
   it('returns 401 without a session and never contacts a backend', async () => {
-    getStalwartCredentials.mockResolvedValue(null);
+    getLiveStalwartCredentials.mockResolvedValue(null);
 
     const { status, body } = await callRoute({ text: 'Hallo Welt', target: 'en' });
 
@@ -55,7 +55,7 @@ describe('translate route authentication (#903)', () => {
 
   it('keeps validating the body once a session is present', async () => {
     process.env.LIBRETRANSLATE_URL = 'https://translate.corp.example';
-    getStalwartCredentials.mockResolvedValue({ serverUrl: 'https://mail.example.com', authHeader: 'Basic x' });
+    getLiveStalwartCredentials.mockResolvedValue({ serverUrl: 'https://mail.example.com', authHeader: 'Basic x' });
 
     const { status } = await callRoute({ text: '   ', target: 'en' });
     delete process.env.LIBRETRANSLATE_URL;
@@ -65,7 +65,7 @@ describe('translate route authentication (#903)', () => {
 
   it('translates through the administrator\'s LibreTranslate for an authenticated caller', async () => {
     process.env.LIBRETRANSLATE_URL = 'https://translate.corp.example';
-    getStalwartCredentials.mockResolvedValue({ serverUrl: 'https://mail.example.com', authHeader: 'Basic x' });
+    getLiveStalwartCredentials.mockResolvedValue({ serverUrl: 'https://mail.example.com', authHeader: 'Basic x' });
     fetchSpy.mockResolvedValue(Response.json({ translatedText: 'Hello world' }));
 
     const { status, body } = await callRoute({ text: 'Hallo Welt', target: 'en', source: 'de' });
@@ -84,7 +84,7 @@ describe('translate route provider and limits', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     fetchSpy = vi.spyOn(globalThis, 'fetch');
-    getStalwartCredentials.mockResolvedValue({ serverUrl: 'https://mail.example.com', authHeader: 'Basic x', username: `user${user++}@example.com` });
+    getLiveStalwartCredentials.mockResolvedValue({ serverUrl: 'https://mail.example.com', authHeader: 'Basic x', username: `user${user++}@example.com` });
   });
 
   afterEach(() => {
@@ -166,7 +166,7 @@ describe('translate route provider and limits', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(30);
 
     // Another user still gets through.
-    getStalwartCredentials.mockResolvedValue({ serverUrl: 'https://mail.example.com', authHeader: 'Basic y', username: `user${user++}@example.com` });
+    getLiveStalwartCredentials.mockResolvedValue({ serverUrl: 'https://mail.example.com', authHeader: 'Basic y', username: `user${user++}@example.com` });
     expect((await callRoute({ text: 'Hallo', target: 'en' })).status).toBe(200);
   });
 

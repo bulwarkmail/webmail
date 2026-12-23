@@ -4,7 +4,7 @@ import { getClientIP } from '@/lib/admin/session';
 import { checkInDevice, DEVICE_ID_RE, DEVICE_SECRET_RE, REGISTER_PER_HOUR, registerDevice, TooManyDevicesError } from '@/lib/devices/registry';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getStore } from '@/lib/shared-store';
-import { getStalwartCredentials } from '@/lib/stalwart/credentials';
+import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
 import { isStoreUnavailable } from '@/lib/stored-data-errors';
 import { internalServerError, notAuthenticated } from '@/lib/api/responses';
 
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(device.wipedAt ? { wipe: null, wiped: true } : { wipe: null }, { headers: NO_STORE });
     }
 
-    const creds = await getStalwartCredentials(request);
+    const creds = await getLiveStalwartCredentials(request);
     if (!creds) return notAuthenticated({ headers: NO_STORE });
     // Per account, not per address: one hour-long counter per signed-in
     // account, so nobody can fill the counter store by changing addresses.

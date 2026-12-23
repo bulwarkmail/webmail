@@ -13,7 +13,7 @@ vi.mock('@/lib/admin/session', async () => {
   };
 });
 vi.mock('@/lib/admin/audit', () => ({ auditLog: vi.fn() }));
-vi.mock('@/lib/stalwart/credentials', () => ({ getStalwartCredentials: async () => ({ username: 'alice@example.org' }) }));
+vi.mock('@/lib/stalwart/credentials', () => ({ getLiveStalwartCredentials: async () => ({ username: 'alice@example.org' }) }));
 vi.mock('@/lib/admin/plugin-registry', () => ({
   getPlugin: async () => ({
     id: 'paperless',

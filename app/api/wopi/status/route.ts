@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getStalwartCredentials } from '@/lib/stalwart/credentials';
+import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
 import { getWopiActions, getWopiClientUrl } from '@/lib/wopi/discovery';
 import { getNewFileFormats } from '@/lib/wopi/new-file';
 import { notAuthenticated } from '@/lib/api/responses';
@@ -13,7 +13,7 @@ import { notAuthenticated } from '@/lib/api/responses';
  * server-side.
  */
 export async function GET(request: NextRequest) {
-  const creds = await getStalwartCredentials(request);
+  const creds = await getLiveStalwartCredentials(request);
   if (!creds) return notAuthenticated();
 
   const disabled = { enabled: false, editExtensions: [], viewExtensions: [], newExtensions: [] };

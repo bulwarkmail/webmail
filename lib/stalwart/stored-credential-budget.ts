@@ -123,6 +123,9 @@ function keyOf(authHeader: string): CredentialKey | null {
   return { key: createHmac('sha256', s.hmac.key).update(authHeader).digest('base64url'), shareable: true };
 }
 
+/** An answer to the credential itself. A redirect is not one: a server sends those before it looks at the login. */
+const accepted = (status: number) => status >= 200 && status < 300;
+
 const refusedKey = (key: string) => `stored-credential:refused:${key}`;
 const succeededKey = (key: string) => `stored-credential:ok:${key}`;
 
@@ -162,7 +165,7 @@ function recordLocally(key: string, status: number, now: number): void {
     succeeded.delete(key);
     remember(refused, key, now + REFUSE_MS);
     currentWindow(now).failures++;
-  } else if (status >= 200 && status < 400) {
+  } else if (accepted(status)) {
     refused.delete(key);
     unsynced.delete(key);
     remember(succeeded, key, now);
@@ -217,7 +220,7 @@ async function recordShared(key: string, status: number, now: number): Promise<v
       store.counters.hit(FAILURES_KEY, WINDOW_MS, now),
     ]);
     s.unsynced.delete(key);
-  } else if (status >= 200 && status < 400) {
+  } else if (accepted(status)) {
     // A success always lifts a refusal, wherever it was recorded.
     const writes: Promise<unknown>[] = [store.kv.del(refusedKey(key))];
     const last = s.sharedSuccess.get(key);
@@ -383,7 +386,7 @@ export async function acquireStoredCredential(authHeader: string): Promise<Store
       if (decision === 401) return null;
       // It worked (the next round finds the success), or there was another
       // answer or none: go now, without queueing behind each other.
-      if (decision !== null && decision >= 200 && decision < 400) continue;
+      if (decision !== null && accepted(decision)) continue;
       return sideBySide(authHeader);
     }
 

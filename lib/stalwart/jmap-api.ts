@@ -49,7 +49,7 @@ export interface JmapSessionDocument {
  * fixes) or an https upgrade of the same hostname. Anything else would leak
  * the Authorization header to a third party.
  */
-function isTrustedRedirect(from: URL, to: URL): boolean {
+export function sameServerRedirect(from: URL, to: URL): boolean {
   if (to.host === from.host && to.protocol === from.protocol) return true;
   return to.protocol === 'https:' && to.hostname === from.hostname;
 }
@@ -92,7 +92,7 @@ export async function postJmap(
     if (!location) return response;
 
     const next = new URL(location, url);
-    if (!isTrustedRedirect(url, next) || desktopRedirectRefused(url, next, options.trusted !== false)) {
+    if (!sameServerRedirect(url, next) || desktopRedirectRefused(url, next, options.trusted !== false)) {
       throw new JmapRedirectError(
         `JMAP endpoint redirected to an untrusted host: ${next.host}`,
       );

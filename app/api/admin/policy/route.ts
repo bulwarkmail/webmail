@@ -109,7 +109,7 @@ export async function GET(request: NextRequest) {
     // shared by several organisations one doesn't see another's settings.
     // Without a session secret the server can't tell who is asking and
     // answers with all of them (documented).
-    const identity = await signedInIdentity();
+    const identity = await signedInIdentity(request);
     if (identity !== null && !identity.admin) return userPolicyResponse(policy, identity.addresses);
     // Without a session secret only the admin dashboard's own session tells
     // the admin apart; everyone else gets the feeds without their addresses,

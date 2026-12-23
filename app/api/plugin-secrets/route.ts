@@ -5,7 +5,7 @@ import { IMPERSONATION_GRANT_COOKIE, openImpersonationGrant } from '@/lib/impers
 import { logger } from '@/lib/logger';
 import { loggableError } from '@/lib/oauth/answer-summary';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
-import { getStalwartCredentials, type StalwartCredentials } from '@/lib/stalwart/credentials';
+import { getLiveStalwartCredentials, getStalwartCredentials, type StalwartCredentials } from '@/lib/stalwart/credentials';
 import { CREDENTIAL_ID_RE, checkInject, credentialOrigin, type UserCredentialSpec } from '@/lib/plugin-secrets/credentials';
 import { appPasswordDescription, checkAppPasswordPermissions } from '@/lib/plugin-secrets/app-password-permissions';
 import { makePluginAppPassword, revokePluginAppPassword } from '@/lib/plugin-secrets/app-password';
@@ -35,12 +35,16 @@ interface CurrentUser {
   creds: StalwartCredentials;
 }
 
-async function currentUser(request: NextRequest): Promise<CurrentUser | NextResponse> {
+/**
+ * The login the request acts for. `disconnecting`: also one the mail server
+ * refuses, so what a closed account left here can still be removed.
+ */
+async function currentUser(request: NextRequest, { disconnecting = false } = {}): Promise<CurrentUser | NextResponse> {
   await configManager.ensureLoaded();
   if (!configManager.getPolicy().features.pluginsEnabled) {
     return NextResponse.json({ error: 'Plugins are turned off' }, { status: 403 });
   }
-  const creds = await getStalwartCredentials(request);
+  const creds = disconnecting ? await getStalwartCredentials(request) : await getLiveStalwartCredentials(request);
   if (!creds) return notAuthenticated();
   return { user: { username: creds.accountName, serverUrl: creds.serverUrl }, creds };
 }
@@ -239,7 +243,7 @@ export async function DELETE(request: NextRequest) {
       throw error;
     }
   }
-  const current = await currentUser(request);
+  const current = await currentUser(request, { disconnecting: true });
   if (current instanceof NextResponse) return current;
   const { user, creds } = current;
   // A wipe in the desktop app, where this server and its files are on the device.

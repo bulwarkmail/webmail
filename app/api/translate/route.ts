@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { observeUpstream } from '@/lib/metrics/upstream';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { readFileEnv } from "@/lib/read-file-env";
-import { getStalwartCredentials } from '@/lib/stalwart/credentials';
+import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
 import { notAuthenticated } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 import { loggableError } from '@/lib/oauth/answer-summary';
@@ -181,7 +181,7 @@ async function libreLanguageCodes(): Promise<string[]> {
 export async function GET(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
-  const creds = await getStalwartCredentials(request);
+  const creds = await getLiveStalwartCredentials(request);
   if (!creds) return notAuthenticated();
   const headers = { 'Cache-Control': 'no-store' };
   const provider = providerFor(undefined);
@@ -199,7 +199,7 @@ export async function POST(request: NextRequest) {
   // Same session gate as the other authenticated API routes: nothing but a
   // signed-in user's page may relay requests through this deployment to
   // the backends. (#903)
-  const creds = await getStalwartCredentials(request);
+  const creds = await getLiveStalwartCredentials(request);
   if (!creds) return notAuthenticated();
 
   const body: TranslateBody = await readJsonBody(request);

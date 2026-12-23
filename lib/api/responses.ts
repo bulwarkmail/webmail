@@ -18,6 +18,11 @@ export function notAuthenticated(init?: { headers?: HeadersInit }): NextResponse
   return NextResponse.json({ error: 'Not authenticated' }, { status: 401, ...init });
 }
 
+/** The 503 for a request whose login the mail server couldn't confirm, where that is needed. */
+export function mailServerUnavailable(): NextResponse {
+  return NextResponse.json({ error: 'Mail server unavailable' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+}
+
 /** The 400 for a body that must be JSON and isn't. */
 export function invalidJsonBody(): NextResponse {
   return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });

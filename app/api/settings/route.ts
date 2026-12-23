@@ -16,7 +16,7 @@ import { mergeStoredSubscriptions } from '@/lib/calendar-subscription-sync';
 import { mergeStoredSettingStamps } from '@/lib/settings-sync-stamps';
 import { mergeStoredPluginSync } from '@/lib/plugin-sync';
 import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
-import { storedCredentialLiveness } from '@/lib/stalwart/credential-liveness';
+import { slotLoginLiveness } from '@/lib/stalwart/credentials';
 import { withoutTrailingSlashes } from '@/lib/http-url';
 import { readJsonBody } from '@/lib/api/json-body';
 import { invalidJsonBody } from '@/lib/api/responses';
@@ -92,12 +92,12 @@ function storageServerUrl(url: string): string {
  * login claimed with a bare local part must not share `john`'s settings
  * with every other `john` on a multi-domain server.
  *
- * A cookie holding a password counts only while the mail server still takes
- * that password (GHSA-pgpj-r2xr-985r): a revoked app password ends the
+ * A cookie counts only while the mail server still takes the password or
+ * token in it (GHSA-pgpj-r2xr-985r): a revoked app password ends the
  * settings access it signed in to. When the server can't be asked, the
  * answer is 'unreachable' rather than a match or a mismatch.
  */
-async function verifyIdentity(username: string, serverUrl: string): Promise<string | null | 'unreachable'> {
+async function verifyIdentity(request: NextRequest, username: string, serverUrl: string): Promise<string | null | 'unreachable'> {
   const cookieStore = await cookies();
   const normalizedServerUrl = withoutTrailingSlashes(serverUrl);
   let unreachable = false;
@@ -108,7 +108,7 @@ async function verifyIdentity(username: string, serverUrl: string): Promise<stri
     // Neither counts once its session is past the maximum session length.
     const ctx = await readCurrentStalwartAuthContext(cookieStore, slot);
     if (ctx && ctx.username === username && withoutTrailingSlashes(ctx.serverUrl) === normalizedServerUrl) {
-      const liveness = await storedCredentialLiveness(ctx.serverUrl, ctx.authHeader);
+      const liveness = await slotLoginLiveness(request, cookieStore, slot, ctx);
       if (liveness === 'valid') return ctx.accountName ?? username;
       if (liveness === 'unreachable') unreachable = true;
       continue;
@@ -124,7 +124,7 @@ async function verifyIdentity(username: string, serverUrl: string): Promise<stri
       if (session && session.username === username && withoutTrailingSlashes(session.serverUrl) === normalizedServerUrl) {
         if ('token' in session && session.token && !username.includes('@')) continue;
         if (await rememberedSessionPastMaxAge(session)) continue;
-        const liveness = await storedCredentialLiveness(session.serverUrl, sessionAuthHeader(session));
+        const liveness = await slotLoginLiveness(request, cookieStore, slot, { serverUrl: session.serverUrl, authHeader: sessionAuthHeader(session) });
         if (liveness === 'valid') return username;
         if (liveness === 'unreachable') unreachable = true;
       }
@@ -152,7 +152,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Missing identity headers' }, { status: 400 });
   }
 
-  const accountName = await verifyIdentity(username, serverUrl);
+  const accountName = await verifyIdentity(request, username, serverUrl);
   if (!accountName || accountName === 'unreachable') return identityFailure(accountName);
 
   try {
@@ -204,7 +204,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Settings must be an object' }, { status: 400 });
     }
 
-    const accountName = await verifyIdentity(username, serverUrl);
+    const accountName = await verifyIdentity(request, username, serverUrl);
     if (!accountName || accountName === 'unreachable') return identityFailure(accountName);
 
     // Enforce admin policy - strip locked settings so users can't override them
@@ -280,7 +280,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const accountName = await verifyIdentity(username, serverUrl);
+    const accountName = await verifyIdentity(request, username, serverUrl);
     if (!accountName || accountName === 'unreachable') return identityFailure(accountName);
 
     await deleteUserSettings(accountName, storageServerUrl(serverUrl));

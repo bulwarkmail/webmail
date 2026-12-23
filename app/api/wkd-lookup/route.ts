@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
-import { getStalwartCredentials } from '@/lib/stalwart/credentials';
+import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
 import { isNoThirdPartyTrafficOn, thirdPartyRefusal } from '@/lib/admin/third-party-mode';
 import { DisallowedUrlError, fetchPublicUrl, type PublicFetchResponse } from '@/lib/security/url-guard';
 import { readBodyCapped } from '@/lib/security/capped-body';
@@ -42,7 +42,7 @@ const notFound = () => NextResponse.json({ error: 'No key found' }, { status: 40
 export async function POST(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
-  const creds = await getStalwartCredentials(request);
+  const creds = await getLiveStalwartCredentials(request);
   if (!creds) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
   if (await isNoThirdPartyTrafficOn()) return thirdPartyRefusal('Key lookups at other domains');
 

@@ -17,6 +17,7 @@ import { insecureCookieHint, verificationFailureBody } from '@/lib/auth/verifica
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { LOGIN_BUDGET_RETRY_AFTER_SECONDS, reserveLoginAttempt } from '@/lib/auth/verify-budget';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
+import { noteCredentialWorked } from '@/lib/stalwart/credential-liveness';
 import { recordStoredCredentialStatus } from '@/lib/stalwart/stored-credential-budget';
 import { devicePolicyServerRefusal } from '@/lib/desktop/server-policy';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
@@ -114,6 +115,7 @@ export async function POST(request: NextRequest) {
     await refund();
     // Just signed in: an older refusal of this credential no longer applies.
     await recordStoredCredentialStatus(authHeader, 200);
+    noteCredentialWorked(normalizedServerUrl, authHeader);
 
     // A token sign-in's stamp (lib/auth/session-age.ts) knows no account:
     // the token routes never see one. The first verified account names it,

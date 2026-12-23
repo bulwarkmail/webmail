@@ -4,7 +4,7 @@ import { getDevPlugin } from '@/lib/admin/plugin-dev';
 import { getPluginConfig, setPluginConfig, deletePluginConfigKey } from '@/lib/admin/plugin-config';
 import { getClientIP, requireAdminAuth } from '@/lib/admin/session';
 import { auditLog } from '@/lib/admin/audit';
-import { getStalwartCredentials } from '@/lib/stalwart/credentials';
+import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
 import { SECRET_MASK, adminSettings, declarationOf, isOrdinarySetting, ordinarySettings } from '@/lib/plugin-secrets/sealed';
@@ -52,7 +52,7 @@ export async function GET(
     const isAdmin = !publicOnly && !('error' in adminAuth);
 
     if (!isAdmin) {
-      const creds = await getStalwartCredentials(request);
+      const creds = await getLiveStalwartCredentials(request);
       if (!creds) return notAuthenticated();
     }
 
