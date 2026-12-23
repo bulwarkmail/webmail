@@ -7,7 +7,8 @@
 import { sealingNow, waitForSealing } from './sealing-code';
 import { isVaultBusy } from './vault-lock';
 import { APP_LOCK_HOLDER, isAppLockedNow, readAppLockFile } from './state';
-import { openSealedLocal, sealDraft, sealedLocalKeys, sealLocal } from './vault';
+import { isOwnWork, joinOwnWork, ownWorkIn, ownWorkRows } from './own-work';
+import { openSealedLocal, sealDraft, sealLocal } from './vault';
 import { readSealedStorageAgain } from './sealed-stores';
 import { FILES_ACTIVITY_KEY } from '@/lib/files-sync/activity-store';
 import { AVATARS_PREFIX, SIDEBAR_ROWS_PREFIX } from '@/lib/plugin-sandbox/host-keys';
@@ -25,19 +26,6 @@ const LOCAL_PREFIXES = [AVATARS_PREFIX, SIDEBAR_ROWS_PREFIX];
  * They wait sealed for the unlock, and go when they can't be sealed.
  */
 const SEALED_LOCAL_KEYS = ['contact-storage', 'notification-center', 'search-history-storage', FILES_ACTIVITY_KEY];
-/**
- * The user's own work and choices, which may be in no other place: file names and folders, the
- * templates' texts, calendar subscriptions (their addresses are often secret). Sealed like the
- * others, but what can't be sealed stays for the next lock to try, and a sealed copy is never given
- * up for one that a page wrote before it had it back.
- */
-const OWN_LOCAL_KEYS = [
-  'files-favorites-by-login', 'files-recent-files-by-login', 'files-favorites', 'files-recent-files',
-  'account-templates', 'template-storage', 'calendar-storage',
-];
-/** What plugins store (notes on messages, for one): many small values, sealed as one. */
-const PLUGIN_VALUES_PREFIX = 'plugin:';
-const PLUGIN_VALUES_ROW = 'plugin-values-sealed';
 /** The event draft is a message's text on its way to the calendar (lib/event-from-mail.ts). */
 const SESSION_KEYS = ['bulwark-offline-lost', 'bulwark:pending-event-draft'];
 const SESSION_PREFIXES = ['bulwark-popout-compose:'];
@@ -48,29 +36,35 @@ function localKeysWith(prefix: string): string[] {
     .filter((key): key is string => !!key && key.startsWith(prefix));
 }
 
-const isOwnWork = (key: string) => OWN_LOCAL_KEYS.includes(key) || key.startsWith(PLUGIN_VALUES_PREFIX);
-
-/** Seals the user's own work (OWN_LOCAL_KEYS and the plugins' values). */
+/**
+ * Seals the user's own work (lib/app-lock/own-work.ts). Unlike the rest, what can't be sealed stays
+ * where it is for the next lock to try: it may be in no other place.
+ */
 async function sealOwnWork(pqc: Parameters<typeof sealLocal>[2]): Promise<void> {
-  // The vault can't be read: nothing could be sealed either.
-  const waiting = await sealedLocalKeys().catch(() => null);
-  if (!waiting) return;
-  const seal = async (row: string, value: string, taken: () => void) => {
-    if (waiting.has(row) || await sealLocal(row, value, pqc).catch(() => false)) taken();
-  };
-  for (const key of OWN_LOCAL_KEYS) {
-    const value = localStorage.getItem(key);
-    if (value !== null) await seal(key, value, () => localStorage.removeItem(key));
+  const rows = ownWorkRows(localStorage);
+  const left = new Set<string>();
+  for (const { name, text, keys } of rows) {
+    if (name && !(await sealLocal(name, text, pqc).catch(() => false))) for (const key of keys) left.add(key);
   }
-  const plugins = localKeysWith(PLUGIN_VALUES_PREFIX);
-  if (plugins.length === 0) return;
-  const values = Object.fromEntries(plugins.map((key) => [key, localStorage.getItem(key) ?? '']));
-  await seal(PLUGIN_VALUES_ROW, JSON.stringify(values), () => { for (const key of plugins) localStorage.removeItem(key); });
+  for (const key of rows.flatMap((row) => row.keys)) if (!left.has(key)) localStorage.removeItem(key);
 }
 
-/** The sealed rows as storage has them: the plugins' values one by one again. */
-function storageEntries(rows: Array<[string, string]>): Array<[string, string]> {
-  return rows.flatMap(([key, value]) => (key === PLUGIN_VALUES_ROW ? Object.entries(JSON.parse(value) as Record<string, string>) : [[key, value] as [string, string]]));
+/** The sealed rows as storage has them, oldest first, the user's own work joined with what storage has of it. */
+function storageEntries(rows: Array<[string, string]>): Map<string, string> {
+  const entries = new Map<string, string>();
+  const own = new Set<string>();
+  for (const [name, text] of rows) {
+    for (const [key, value] of ownWorkIn(name, text) ?? [[name, text]]) {
+      const older = entries.get(key);
+      if (isOwnWork(key)) own.add(key);
+      entries.set(key, older !== undefined && isOwnWork(key) ? joinOwnWork(key, older, value) : value);
+    }
+  }
+  for (const key of own) {
+    const present = localStorage.getItem(key);
+    if (present !== null) entries.set(key, joinOwnWork(key, entries.get(key)!, present));
+  }
+  return entries;
 }
 
 function removeSessionKeys(): void {
@@ -148,8 +142,7 @@ async function unlockedElsewhere(): Promise<boolean> {
  * Puts back what a lock sealed. Only the tab with the lock key can, and only while `stillOpen()`:
  * an unlock the app locked again during, or a later key's, writes nothing and the rows stay.
  * `late`: the app is open already (X-Wing rows whose code came after the unlock), so a key it has
- * written since is newer than any row and stays as it is. Not the user's own work: the open app had
- * nothing to start from, so what it wrote holds less than the row.
+ * written since is newer than any row and stays as it is. The user's own work is joined with it.
  */
 export async function restoreSealedStorage(lockKey: CryptoKey, stillOpen: () => boolean = () => true, { late = false }: { late?: boolean } = {}): Promise<'done' | 'busy' | 'failed'> {
   try {
@@ -157,8 +150,10 @@ export async function restoreSealedStorage(lockKey: CryptoKey, stillOpen: () => 
     await openSealedLocal(lockKey, (rows) => {
       if (!stillOpen()) throw new Error('Locked again');
       const entries = storageEntries(rows);
-      const present = late ? new Set(entries.map(([key]) => key).filter((key) => !isOwnWork(key) && localStorage.getItem(key) !== null)) : new Set<string>();
-      for (const [key, value] of entries) if (!present.has(key)) localStorage.setItem(key, value);
+      for (const [key, value] of entries) {
+        if (late && !isOwnWork(key) && localStorage.getItem(key) !== null) continue;
+        localStorage.setItem(key, value);
+      }
     });
     return 'done';
   } catch (error) {

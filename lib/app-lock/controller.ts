@@ -490,11 +490,13 @@ function whenSealingArrives(key: CryptoKey, openRows: boolean, epoch: number): v
   void whenSealingLoaded().then(async () => {
     if (!current() || phase !== 'open') return;
     await upgradeVaultSealing(key).catch(() => {});
-    if (!openRows || isPopoutWindow() || !current()) return;
+    if (!openRows || !current()) return;
     await restoreSealedStorage(key, current, { late: true });
     if (!current()) return;
     await reloadSealedStores();
     if (!current()) return;
+    // The windows that are open already read their stores again.
+    postAppLockMessage({ type: 'unlocked' });
     await deliverSealedDrafts(key, current);
   });
 }
@@ -778,15 +780,14 @@ async function holdAndOpen(raw: Uint8Array): Promise<void> {
   if (!current()) return stop();
   await storeBackend().unlock?.(OWNER_WAIT_MS);
   if (!current()) return stop();
-  // Before the app below starts, and before the others hear: they read it again when they do.
-  if (!isPopoutWindow()) {
-    await startScrub;
-    if (!current()) return stop();
-    if (!vaultBusy) vaultBusy = await restoreSealedStorage(key, current) === 'busy';
-    if (!current()) return stop();
-    await reloadSealedStores();
-    if (!current()) return stop();
-  }
+  // Before the app below starts, and before the others hear: they read it again when they do. In a
+  // pop-out too: storage is every window's, and one opened later finds the app unlocked.
+  await startScrub;
+  if (!current()) return stop();
+  if (!vaultBusy) vaultBusy = await restoreSealedStorage(key, current) === 'busy';
+  if (!current()) return stop();
+  await reloadSealedStores();
+  if (!current()) return stop();
   writeAppLockFile({ ...readAppLockFile(), on: true, locked: false });
   noteUnlocked();
   postAppLockMessage({ type: 'unlocked' });
@@ -1384,6 +1385,9 @@ function onMessage(message: AppLockMessage): void {
           noteUnlocked();
           openUp();
         });
+      } else if (phase === 'open') {
+        // Back in storage after this window opened (whenSealingArrives).
+        void reloadSealedStores();
       }
       break;
     case 'enabled':

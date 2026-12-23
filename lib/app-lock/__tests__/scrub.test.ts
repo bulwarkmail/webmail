@@ -236,6 +236,37 @@ describe('what else names people, files and mail', () => {
     expect(held()).toEqual(OWN);
   });
 
+  it('what a session wrote that started without the sealed rows is kept beside them, over any number of locks', async () => {
+    const { scrubBrowserStorage, restoreSealedStorage } = await import('../scrub');
+    await scrubBrowserStorage();
+    for (const day of ['one', 'two']) {
+      plant({
+        'calendar-storage': JSON.stringify({ state: { icalSubscriptions: [{ url: `https://feeds.example/${day}` }] } }),
+        'files-favorites-by-login': JSON.stringify({ 'a@x': [`/${day}`] }),
+        [`plugin:notes:@a%40x:${day}`]: `note of day ${day}`,
+      });
+      await scrubBrowserStorage();
+      expect(localStorage.getItem(`plugin:notes:@a%40x:${day}`)).toBeNull();
+    }
+    await restoreSealedStorage(await importLockKey(raw));
+    expect(JSON.parse(localStorage.getItem('calendar-storage')!).state.icalSubscriptions.map((sub: { url: string }) => sub.url))
+      .toEqual(['https://feeds.example/two', 'https://feeds.example/one', 'https://feeds.example/secret']);
+    expect(JSON.parse(localStorage.getItem('files-favorites-by-login')!)).toEqual({ 'a@x': ['/two', '/one', '/Contracts'] });
+    expect([localStorage.getItem('plugin:notes:@a%40x:one'), localStorage.getItem('plugin:notes:@a%40x:two')]).toEqual(['note of day one', 'note of day two']);
+    expect(localStorage.getItem('plugin:notes:@a%40x:m1')).toBe('call the lawyer');
+    expect(localStorage.getItem('template-storage')).toBe(OWN['template-storage']);
+  });
+
+  it('a late restore joins the rows with what the open app wrote since', async () => {
+    const { scrubBrowserStorage, restoreSealedStorage } = await import('../scrub');
+    await scrubBrowserStorage();
+    plant({ 'template-storage': '{"state":{"templates":[{"body":"New"}]}}', 'plugin:notes:@a%40x:m1': 'call the notary' });
+    await restoreSealedStorage(await importLockKey(raw), () => true, { late: true });
+    expect(JSON.parse(localStorage.getItem('template-storage')!).state.templates).toEqual([{ body: 'New' }, { body: 'Hello' }]);
+    expect(localStorage.getItem('plugin:notes:@a%40x:m1')).toBe('call the notary');
+    expect(localStorage.getItem('plugin:notes:@a%40x:m2')).toBe('second note');
+  });
+
   it('the user\'s own work stays when it can\'t be sealed: it may be in no other place', async () => {
     const vault = await import('../vault');
     const seal = vi.spyOn(vault, 'sealLocal').mockRejectedValue(new Error('the database is full'));
