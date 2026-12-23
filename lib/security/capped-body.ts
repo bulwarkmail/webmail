@@ -12,8 +12,15 @@ import { HeldBodiesFullError, type HeldBody } from '@/lib/security/held-bodies';
 
 /** Generous cap for small JMAP answers: session documents, a few method calls. */
 export const UPSTREAM_JSON_MAX_BYTES = 5 * 1024 * 1024;
+/** Cap for a session or discovery document of a server the user typed: little enough to parse on every request. */
+export const TYPED_SERVER_DOCUMENT_MAX_BYTES = 512 * 1024;
 /** Cap for one answer of an OAuth provider: a discovery document, tokens, a client registration. */
 export const OAUTH_ANSWER_MAX_BYTES = 1024 * 1024;
+
+/** How much of a session document is read. Without `trusted`, the server counts as configured, as in fetchJmapServer. */
+export function sessionDocumentMaxBytes(trusted: boolean | undefined): number {
+  return trusted === false ? TYPED_SERVER_DOCUMENT_MAX_BYTES : UPSTREAM_JSON_MAX_BYTES;
+}
 
 export class UpstreamBodyTooLargeError extends Error {
   constructor(readonly maxBytes: number) {

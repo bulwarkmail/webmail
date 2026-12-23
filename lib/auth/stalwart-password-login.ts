@@ -13,7 +13,7 @@ import {
   stalwartLoginBody,
 } from '@/lib/auth/stalwart-login-request';
 import { errorMessage } from '@/lib/error-message';
-import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped, readTextCapped } from '@/lib/security/capped-body';
+import { OAUTH_ANSWER_MAX_BYTES, TYPED_SERVER_DOCUMENT_MAX_BYTES, readJsonCapped, readTextCapped } from '@/lib/security/capped-body';
 
 export { STALWART_LOOPBACK_REDIRECT_URI };
 
@@ -254,14 +254,14 @@ export async function stalwartDefaultClientId(
 }
 
 /** Whether the server's own discovery document shows a Stalwart older than 1.0.3. */
-async function serverTooOld(base: string, upstreamFetch: typeof fetch): Promise<boolean> {
+async function serverTooOld(base: string, upstreamFetch: typeof fetch, trusted: boolean): Promise<boolean> {
   try {
     const response = await upstreamFetch(`${base}/.well-known/oauth-authorization-server`, {
       method: 'GET',
       signal: AbortSignal.timeout(CLIENT_CHECK_TIMEOUT_MS),
     });
     if (!response.ok) return false;
-    return discoveredStalwartFloor(await readJsonCapped(response, OAUTH_ANSWER_MAX_BYTES)) === 'too_old';
+    return discoveredStalwartFloor(await readJsonCapped(response, trusted ? OAUTH_ANSWER_MAX_BYTES : TYPED_SERVER_DOCUMENT_MAX_BYTES)) === 'too_old';
   } catch {
     return false;
   }
@@ -371,7 +371,7 @@ export async function stalwartPasswordLogin(
   }
   // Stalwart 0.16 refuses the query-form login outright (it wants the
   // client id as a field): say why instead of blaming the OAuth client.
-  if (!login.ok && login.error === 'login_rejected' && await serverTooOld(base, upstreamFetch)) {
+  if (!login.ok && login.error === 'login_rejected' && await serverTooOld(base, upstreamFetch, opts.trusted)) {
     return { ok: false, error: 'server_too_old' };
   }
   if (!login.ok) {

@@ -1,6 +1,6 @@
 import { withoutTrailingSlashes } from '@/lib/http-url';
 import { errorMessage } from '@/lib/error-message';
-import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped } from '@/lib/security/capped-body';
+import { OAUTH_ANSWER_MAX_BYTES, TYPED_SERVER_DOCUMENT_MAX_BYTES, readJsonCapped } from '@/lib/security/capped-body';
 import type { ProviderFetch } from '@/lib/oauth/provider-fetch';
 
 export interface OAuthMetadata {
@@ -209,7 +209,7 @@ async function attemptDiscovery(
         continue;
       }
 
-      const data = await readJsonCapped<OAuthMetadata>(response, OAUTH_ANSWER_MAX_BYTES);
+      const data = await readJsonCapped<OAuthMetadata>(response, options?.request ? TYPED_SERVER_DOCUMENT_MAX_BYTES : OAUTH_ANSWER_MAX_BYTES);
       if (data.authorization_endpoint && data.token_endpoint) {
         const rejected = await findRejectedEndpoint([
           data.authorization_endpoint,
