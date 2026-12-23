@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
 import { decodeFileNodeName } from '@/lib/jmap/filenode-name';
-import { getWopiFileNode } from '@/lib/wopi/files';
+import { getWopiFileNode, mayEditContent } from '@/lib/wopi/files';
 import { wopiContext } from '@/lib/wopi/request';
 import { ALL_DEVICE_LIMITS, serverDevicePolicy, wopiDeviceInfo } from '@/lib/admin/server-device-policy';
 import { noStore } from '@/lib/api/no-store';
@@ -69,17 +69,19 @@ export const GET = noStore(async function GET(
       return NextResponse.json({ error: 'File not found' }, { status: 404 });
     }
 
+    // As it is now: a share can be made read-only after the token was minted.
+    const canWrite = auth.payload.canWrite && mayEditContent(node);
     return NextResponse.json({
       BaseFileName: decodeFileNodeName(node.name),
       Size: node.size,
       OwnerId: auth.payload.username,
       UserId: auth.payload.username,
       UserFriendlyName: auth.payload.username,
-      UserCanWrite: auth.payload.canWrite,
+      UserCanWrite: canWrite,
       UserCanNotWriteRelative: true,
       SupportsUpdate: true,
       SupportsLocks: false,
-      ...(auth.payload.canWrite ? {} : VIEW_ONLY_INFO),
+      ...(canWrite ? {} : VIEW_ONLY_INFO),
       LastModifiedTime: node.modified,
       Version: node.blobId,
       PostMessageOrigin: auth.payload.postMessageOrigin || auth.payload.origin,

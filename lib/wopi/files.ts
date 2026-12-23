@@ -70,6 +70,14 @@ export async function getWopiFileNode(
   return list[0] ? fromDraftFileNode(list[0]) : null;
 }
 
+/**
+ * Whether this login may save the document now. A server that lists no rights
+ * (the file is the login's own) decides at the save.
+ */
+export function mayEditContent(node: Pick<FileNode, 'myRights'>): boolean {
+  return !node.myRights || !!node.myRights.mayModifyContent;
+}
+
 // The session's download/upload templates advertise the server's public
 // hostname, which this process may not be able to reach (see rebaseApiUrl) -
 // keep the template's path but rebase onto the stored serverUrl's origin.

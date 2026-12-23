@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
-import { downloadFileBlob, getWopiFileNode, updateFileNodeBlob, uploadFileBlob } from '@/lib/wopi/files';
+import { downloadFileBlob, getWopiFileNode, mayEditContent, updateFileNodeBlob, uploadFileBlob } from '@/lib/wopi/files';
 import { wopiContext } from '@/lib/wopi/request';
 import { readBodyCapped } from '@/lib/security/capped-body';
 import { createHeldBodyBudget, HELD_BODIES_RETRY_AFTER_S, HeldBodiesFullError, mailboxOwner, type HeldBody } from '@/lib/security/held-bodies';
@@ -119,6 +119,9 @@ export const POST = noStore(async function POST(
     const node = await getWopiFileNode(auth.ctx, auth.payload.accountId, fileId);
     if (!node || !node.blobId) {
       return NextResponse.json({ error: 'File not found' }, { status: 404 });
+    }
+    if (!mayEditContent(node)) {
+      return NextResponse.json({ error: 'No longer allowed to change this document' }, { status: 403 });
     }
 
     // Collabora sends the LastModifiedTime it saw at load/last save. A

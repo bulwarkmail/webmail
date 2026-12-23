@@ -8,7 +8,7 @@ import { policyAddress } from '@/lib/auth/policy-address';
 import { limitsEnforcedSince } from '@/lib/auth/session-age';
 import { fetchJmapSession, type JmapSessionDocument } from '@/lib/stalwart/jmap-api';
 import { getWopiActions, buildWopiActionUrl } from '@/lib/wopi/discovery';
-import { getWopiFileNode, probeBlob } from '@/lib/wopi/files';
+import { getWopiFileNode, mayEditContent, probeBlob } from '@/lib/wopi/files';
 import { mintWopiToken, wopiDocumentId, type WopiTokenPayload } from '@/lib/wopi/token';
 import { wopiBrowserBinding } from '@/lib/wopi/revocation';
 import { wopiBrowserOrigin, wopiHostBase } from '@/lib/wopi/origin';
@@ -107,8 +107,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
       }
       name = node.name;
       // Editable only with the right a save needs, or every save fails.
-      const rights = node.myRights;
-      canWrite = !rights || !!rights.mayModifyContent;
+      canWrite = mayEditContent(node);
       document = { kind: 'file', fileId, uploadAccountId: ownAccountId || accountId };
     }
 
