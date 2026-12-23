@@ -739,7 +739,11 @@ class ConfigManager {
    * update (#2256).
    */
   private lockedWrite<T>(filename: WatchedFile, task: (lock: HeldLock) => Promise<T>): Promise<T> {
-    return withLocalFileLock(getConfigPath(filename), task);
+    return withLocalFileLock(getConfigPath(filename), async (lock) => {
+      // Before anything changes in memory: on a volume mounted read-only the save fails here.
+      await lock.check();
+      return task(lock);
+    });
   }
 
   private async writeJsonFile(filename: WatchedFile, data: Record<string, unknown>, lock: HeldLock): Promise<void> {
