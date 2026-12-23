@@ -32,9 +32,10 @@ export interface LivenessOptions {
 
 /**
  * What one request may still ask. After a few refusals nothing more is sent
- * for it and the answer is `unreachable`, so a browser with many stale
- * logins can't cause a row of failed logins; the next request asks about the
- * next ones. A server that didn't answer isn't waited for again.
+ * for it, so a browser with many stale logins can't cause a row of failed
+ * logins; the next request asks about the next ones. A login not asked about
+ * is `unreachable`, unless it is a token the server refused when it was last
+ * asked. A server that didn't answer isn't waited for again.
  */
 export interface RequestChecks {
   refusalsLeft: number;
@@ -164,7 +165,11 @@ async function currentAnswer(serverUrl: string, authHeader: string, options: Liv
   const running = pending.get(key);
   if (running) return running;
   const { checks: request } = options;
-  if (request && (request.refusalsLeft <= 0 || request.silent.has(baseUrl(serverUrl)))) return 'unreachable';
+  if (request?.silent.has(baseUrl(serverUrl))) return 'unreachable';
+  if (request && request.refusalsLeft <= 0) {
+    // Which passwords were refused is the budget's to say, above.
+    return known?.refusedSince !== undefined && !isBasicAuthHeader(authHeader) ? 'refused' : 'unreachable';
+  }
 
   const check = ask(serverUrl, authHeader, options.clientIp)
     .then((answer) => {

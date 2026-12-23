@@ -199,6 +199,26 @@ describe('a login the mail server refuses', () => {
     await plugins();
     expect(refusals.length).toBeLessThanOrEqual(3);
   });
+
+  it('stays refused with more stale tokens than one request asks about, once each was asked', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    for (let slot = 0; slot < 8; slot++) await signedIn(slot, `user${slot}@example.org`, `Bearer stale-${slot}`);
+    // The policy goes through the logins twice; two are left unasked.
+    expect(await scopeIds()).toEqual(['org']);
+    expect(await scopeIds()).toEqual([]);
+    for (let minutes = 0; minutes < 5; minutes++) {
+      vi.setSystemTime(Date.now() + 2 * 60_000);
+      refusals = [];
+      expect((await plugins()).status).toBe(401);
+      expect(refusals.length).toBeLessThanOrEqual(3);
+      expect(await scopeIds()).toEqual([]);
+    }
+    // One the server takes again counts again, once its turn has come.
+    accepted.add('Bearer stale-7');
+    vi.setSystemTime(Date.now() + 2 * 60_000);
+    for (let i = 0; i < 2; i++) await scopeIds();
+    expect(await scopeIds()).toEqual(['org']);
+  });
 });
 
 describe('a login at a server the user typed', () => {
