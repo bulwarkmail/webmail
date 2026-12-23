@@ -1771,6 +1771,9 @@
     "export_blocked": "Din organisation stängde av export av e-post.",
     "print_blocked": "Utskrift är avstängd av din organisation."
   },
+  "policy_load": {
+    "missing": "Din organisations inställningar kunde inte läsas in. Nedladdning, export och utskrift är avstängda tills de har lästs in."
+  },
   "third_party": {
     "push_needs_relay": "Push-aviseringar kräver en push-relä som drivs av din organisation, och ingen är konfigurerad. Ny e-post visas fortfarande medan appen är öppen.",
     "relay_desc": "Endast din organisations egna reläer erbjuds, eftersom den här servern inte kontaktar tjänster utanför.",

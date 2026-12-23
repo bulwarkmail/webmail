@@ -1765,6 +1765,9 @@
     "export_blocked": "Jūsu organizācija izslēdza pasta eksportēšanu.",
     "print_blocked": "Jūsu organizācija ir izslēgusi drukāšanu."
   },
+  "policy_load": {
+    "missing": "Jūsu organizācijas iestatījumus neizdevās ielādēt. Kamēr tie nav ielādēti, lejupielāde, eksportēšana un drukāšana ir izslēgta."
+  },
   "third_party": {
     "push_needs_relay": "Push paziņojumiem vajadzīgs jūsu organizācijas uzturēts push relejs, un neviens nav iestatīts. Jauns pasts joprojām tiek rādīts, kamēr lietotne ir atvērta.",
     "relay_desc": "Tiek piedāvāti tikai jūsu organizācijas pašas releji, jo šis serveris nesazinās ar ārējiem pakalpojumiem.",

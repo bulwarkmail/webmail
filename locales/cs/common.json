@@ -1766,6 +1766,9 @@
     "export_blocked": "Vaše organizace vypnula export pošty.",
     "print_blocked": "Tisk vypnula vaše organizace."
   },
+  "policy_load": {
+    "missing": "Nastavení vaší organizace se nepodařilo načíst. Dokud se nenačte, je stahování, export a tisk vypnutý."
+  },
   "third_party": {
     "push_needs_relay": "Push oznámení potřebují push relay provozovaný vaší organizací a žádný není nastaven. Nová pošta se dál zobrazuje, dokud je aplikace otevřená.",
     "relay_desc": "Nabízejí se jen vlastní relaye vaší organizace, protože tento server nekontaktuje externí služby.",

@@ -1766,6 +1766,9 @@
     "export_blocked": "La vostra organització ha desactivat l'exportació del correu.",
     "print_blocked": "La vostra organització ha desactivat la impressió."
   },
+  "policy_load": {
+    "missing": "No s'ha pogut carregar la configuració de la vostra organització. Fins que es carregui, les baixades, l'exportació i la impressió estan desactivades."
+  },
   "third_party": {
     "push_needs_relay": "Les notificacions push necessiten un repetidor push gestionat per la vostra organització, i no n'hi ha cap de configurat. El correu nou es continua mostrant mentre l'aplicació està oberta.",
     "relay_desc": "Només s'ofereixen els repetidors propis de la vostra organització, perquè aquest servidor no contacta amb serveis externs.",

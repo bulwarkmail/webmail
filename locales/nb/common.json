@@ -1763,6 +1763,9 @@
     "export_blocked": "Organisasjonen din har slått av eksport av e-post.",
     "print_blocked": "Organisasjonen din har slått av utskrift."
   },
+  "policy_load": {
+    "missing": "Innstillingene til organisasjonen din kunne ikke lastes inn. Nedlasting, eksport og utskrift er slått av til de er lastet inn."
+  },
   "third_party": {
     "push_needs_relay": "Push-varsler trenger et push-relé som organisasjonen din driver, og det er ikke satt opp noe. Ny e-post vises fortsatt mens appen er åpen.",
     "relay_desc": "Bare organisasjonens egne reléer tilbys, fordi denne serveren ikke kontakter eksterne tjenester.",

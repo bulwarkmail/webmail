@@ -1763,6 +1763,9 @@
     "export_blocked": "Sinu organisatsioon lülitas kirjade eksportimise välja.",
     "print_blocked": "Sinu organisatsioon on printimise välja lülitanud."
   },
+  "policy_load": {
+    "missing": "Sinu organisatsiooni seadeid ei õnnestunud laadida. Kuni need on laaditud, on allalaadimine, eksportimine ja printimine välja lülitatud."
+  },
   "third_party": {
     "push_needs_relay": "Tõuketeavitused vajavad sinu organisatsiooni hallatavat push-releed, kuid ühtegi pole seadistatud. Uued kirjad kuvatakse endiselt, kuni rakendus on avatud.",
     "relay_desc": "Pakutakse ainult sinu organisatsiooni enda releesid, sest see server ei võta ühendust väliste teenustega.",

@@ -1762,6 +1762,9 @@
     "export_blocked": "A szervezete kikapcsolta a levelek exportálását.",
     "print_blocked": "A szervezete kikapcsolta a nyomtatást."
   },
+  "policy_load": {
+    "missing": "A szervezete beállításait nem sikerült betölteni. Amíg be nem töltődnek, a letöltés, az exportálás és a nyomtatás ki van kapcsolva."
+  },
   "third_party": {
     "push_needs_relay": "A push-értesítésekhez a szervezeted által üzemeltetett push relé kell, és nincs beállítva egy sem. Az új levelek továbbra is megjelennek, amíg az alkalmazás nyitva van.",
     "relay_desc": "Csak a szervezeted saját reléi választhatók, mert ez a szerver nem kapcsolódik külső szolgáltatásokhoz.",

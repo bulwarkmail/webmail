@@ -1770,6 +1770,9 @@
     "export_blocked": "Votre organisation a désactivé l'export des e-mails.",
     "print_blocked": "Votre organisation a désactivé l'impression."
   },
+  "policy_load": {
+    "missing": "Les paramètres de votre organisation n'ont pas pu être chargés. Tant qu'ils ne le sont pas, le téléchargement, l'export et l'impression sont désactivés."
+  },
   "third_party": {
     "push_needs_relay": "Les notifications push nécessitent un relais push géré par votre organisation, et aucun n'est configuré. Les nouveaux messages s'affichent toujours tant que l'application est ouverte.",
     "relay_desc": "Seuls les relais de votre organisation sont proposés, car ce serveur ne contacte pas de services extérieurs.",

@@ -1763,6 +1763,9 @@
     "export_blocked": "Din organisation har slået eksport af mail fra.",
     "print_blocked": "Din organisation har slået udskrivning fra."
   },
+  "policy_load": {
+    "missing": "Din organisations indstillinger kunne ikke indlæses. Download, eksport og udskrivning er slået fra, indtil de er indlæst."
+  },
   "third_party": {
     "push_needs_relay": "Push-notifikationer kræver et push-relæ, som din organisation driver, og der er ikke sat noget op. Ny mail vises stadig, mens appen er åben.",
     "relay_desc": "Kun din organisations egne relæer tilbydes, fordi denne server ikke kontakter eksterne tjenester.",

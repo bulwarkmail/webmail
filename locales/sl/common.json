@@ -1770,6 +1770,9 @@
     "export_blocked": "Vaša organizacija je izklopila izvoz pošte.",
     "print_blocked": "Tiskanje je izklopila vaša organizacija."
   },
+  "policy_load": {
+    "missing": "Nastavitev vaše organizacije ni bilo mogoče naložiti. Dokler se ne naložijo, so prenos, izvoz in tiskanje izklopljeni."
+  },
   "third_party": {
     "push_needs_relay": "Potisna obvestila potrebujejo posredovalnik, ki ga upravlja vaša organizacija, vendar nobeden ni nastavljen. Nova pošta je še vedno prikazana, ko je aplikacija odprta.",
     "relay_desc": "Na voljo so samo posredovalniki vaše organizacije, ker ta strežnik ne vzpostavlja povezav z zunanjimi storitvami.",

@@ -1768,6 +1768,9 @@
     "export_blocked": "Tổ chức của bạn đã tắt xuất thư.",
     "print_blocked": "Tổ chức của bạn đã tắt in."
   },
+  "policy_load": {
+    "missing": "Không tải được cài đặt của tổ chức bạn. Tải xuống, xuất và in sẽ bị tắt cho đến khi tải được cài đặt."
+  },
   "third_party": {
     "push_needs_relay": "Thông báo đẩy cần có một chuyển tiếp đẩy do tổ chức của bạn điều hành và chưa có cài đặt nào. Thư mới vẫn hiển thị khi ứng dụng đang mở.",
     "relay_desc": "Chỉ các rơle riêng của tổ chức bạn mới được cung cấp vì máy chủ này không liên hệ với các dịch vụ bên ngoài.",

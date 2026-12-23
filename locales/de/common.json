@@ -1767,6 +1767,9 @@
     "export_blocked": "Ihre Organisation hat den Export von E-Mails abgeschaltet.",
     "print_blocked": "Drucken ist von Ihrer Organisation abgeschaltet."
   },
+  "policy_load": {
+    "missing": "Die Einstellungen Ihrer Organisation konnten nicht geladen werden. Solange sind Herunterladen, Exportieren und Drucken abgeschaltet."
+  },
   "third_party": {
     "push_needs_relay": "Push-Benachrichtigungen brauchen ein Push-Relay Ihrer Organisation, und es ist keines eingerichtet. Neue E-Mails werden weiterhin angezeigt, solange die App geöffnet ist.",
     "relay_desc": "Es werden nur die eigenen Relays Ihrer Organisation angeboten, weil dieser Server keine externen Dienste kontaktiert.",

@@ -1768,6 +1768,9 @@
     "export_blocked": "Your organisation turned off exporting mail.",
     "print_blocked": "Printing is turned off by your organisation."
   },
+  "policy_load": {
+    "missing": "Your organisation's settings couldn't be loaded. Downloading, exporting and printing are off until they load."
+  },
   "third_party": {
     "push_needs_relay": "Push notifications need a push relay run by your organisation, and none is set up. New mail still shows while the app is open.",
     "relay_desc": "Only your organisation's own relays are offered, because this server doesn't contact outside services.",

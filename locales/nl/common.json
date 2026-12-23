@@ -1766,6 +1766,9 @@
     "export_blocked": "Uw organisatie heeft het exporteren van e-mail uitgezet.",
     "print_blocked": "Uw organisatie heeft afdrukken uitgezet."
   },
+  "policy_load": {
+    "missing": "De instellingen van uw organisatie konden niet worden geladen. Tot ze geladen zijn, staan downloaden, exporteren en afdrukken uit."
+  },
   "third_party": {
     "push_needs_relay": "Pushmeldingen hebben een pushrelay van je organisatie nodig, en er is er geen ingesteld. Nieuwe e-mail wordt nog steeds getoond zolang de app open is.",
     "relay_desc": "Alleen de eigen relays van je organisatie worden aangeboden, omdat deze server geen externe diensten benadert.",

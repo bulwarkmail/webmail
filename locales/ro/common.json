@@ -1766,6 +1766,9 @@
     "export_blocked": "Organizația dvs. a dezactivat exportul e-mailurilor.",
     "print_blocked": "Organizația dvs. a dezactivat imprimarea."
   },
+  "policy_load": {
+    "missing": "Setările organizației dvs. nu au putut fi încărcate. Până la încărcarea lor, descărcarea, exportul și imprimarea sunt dezactivate."
+  },
   "third_party": {
     "push_needs_relay": "Notificările push au nevoie de un releu push administrat de organizația dvs., iar niciunul nu este configurat. E-mailurile noi apar în continuare cât timp aplicația este deschisă.",
     "relay_desc": "Sunt oferite doar releele proprii ale organizației dvs., deoarece acest server nu contactează servicii externe.",

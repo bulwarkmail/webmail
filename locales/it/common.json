@@ -1768,6 +1768,9 @@
     "export_blocked": "La tua organizzazione ha disattivato l'esportazione della posta.",
     "print_blocked": "La tua organizzazione ha disattivato la stampa."
   },
+  "policy_load": {
+    "missing": "Non è stato possibile caricare le impostazioni della tua organizzazione. Finché non vengono caricate, download, esportazione e stampa sono disattivati."
+  },
   "third_party": {
     "push_needs_relay": "Le notifiche push richiedono un relay push gestito dalla tua organizzazione, e non ne è configurato nessuno. La nuova posta compare comunque finché l'app è aperta.",
     "relay_desc": "Vengono proposti solo i relay della tua organizzazione, perché questo server non contatta servizi esterni.",

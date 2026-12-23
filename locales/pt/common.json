@@ -1769,6 +1769,9 @@
     "export_blocked": "Sua organização desativou a exportação de e-mails.",
     "print_blocked": "Sua organização desativou a impressão."
   },
+  "policy_load": {
+    "missing": "Não foi possível carregar as configurações da sua organização. Até que sejam carregadas, os downloads, a exportação e a impressão ficam desativados."
+  },
   "third_party": {
     "push_needs_relay": "As notificações push precisam de um relay push mantido pela sua organização, e nenhum está configurado. Os novos e-mails continuam aparecendo enquanto o app estiver aberto.",
     "relay_desc": "Só são oferecidos os relays da sua própria organização, porque este servidor não entra em contato com serviços externos.",

@@ -1766,6 +1766,9 @@
     "export_blocked": "Twoja organizacja wyłączyła eksport poczty.",
     "print_blocked": "Twoja organizacja wyłączyła drukowanie."
   },
+  "policy_load": {
+    "missing": "Nie udało się wczytać ustawień Twojej organizacji. Do czasu ich wczytania pobieranie, eksport i drukowanie są wyłączone."
+  },
   "third_party": {
     "push_needs_relay": "Powiadomienia push wymagają przekaźnika push prowadzonego przez Twoją organizację, a żaden nie jest skonfigurowany. Nowe wiadomości nadal pojawiają się, gdy aplikacja jest otwarta.",
     "relay_desc": "Dostępne są tylko własne przekaźniki Twojej organizacji, ponieważ ten serwer nie łączy się z usługami zewnętrznymi.",

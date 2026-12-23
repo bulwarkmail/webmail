@@ -1767,6 +1767,9 @@
     "export_blocked": "Kuruluşunuz e-postaları dışa aktarmayı kapattı.",
     "print_blocked": "Kuruluşunuz yazdırmayı kapattı."
   },
+  "policy_load": {
+    "missing": "Kuruluşunuzun ayarları yüklenemedi. Yüklenene kadar indirme, dışa aktarma ve yazdırma kapalıdır."
+  },
   "third_party": {
     "push_needs_relay": "Anlık bildirimler için kuruluşunuzun işlettiği bir push rölesi gerekir ve hiçbiri ayarlanmamış. Uygulama açıkken yeni postalar yine de görünür.",
     "relay_desc": "Bu sunucu dış hizmetlerle bağlantı kurmadığı için yalnızca kuruluşunuzun kendi röleleri sunulur.",
