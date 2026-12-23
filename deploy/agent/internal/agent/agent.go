@@ -67,6 +67,7 @@ type Agent struct {
 	settings     settings.Settings
 	settingsErr  *codes.Code
 	requestErr   *codes.Code
+	requestSeen  uint64 // see lastRequestSeq
 	phase        string
 	resp         *versionsrv.Response
 	respErr      error
@@ -701,7 +702,7 @@ func (a *Agent) Status() control.Status {
 	out := control.Status{
 		Schema: 1, AgentVersion: a.Version, Dev: a.Cfg.Dev, State: a.phase, Settings: s,
 		SettingsSeq: st.SettingsSeq, SettingsError: a.settingsErr,
-		RequestSeq: st.RequestSeq, RequestError: a.requestErr,
+		RequestSeq: max(st.RequestSeq, a.requestSeen), RequestError: a.requestErr,
 		Last: st.Last, Skipped: append([]string{}, st.Skipped...),
 	}
 	a.mu.Unlock()

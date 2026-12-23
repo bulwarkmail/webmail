@@ -106,7 +106,7 @@ func (a *Agent) ApplySettings(s settings.Settings, extra func(*state.State)) err
 func (a *Agent) ApplyHostSettings(s settings.Settings) error {
 	st := a.State.Get()
 	restart := map[string]bool{}
-	for name, last := range map[string]uint64{control.SettingsName: st.SettingsSeq, control.RequestName: st.RequestSeq} {
+	for name, last := range map[string]uint64{control.SettingsName: st.SettingsSeq, control.RequestName: a.lastRequestSeq()} {
 		usedUp := control.SeqUsedUp(last)
 		if err := control.DropUntakeable(a.Paths.InDir(), name, last, usedUp); err != nil {
 			// A file left there would count as new once the numbers start again.
@@ -114,6 +114,11 @@ func (a *Agent) ApplyHostSettings(s settings.Settings) error {
 			continue
 		}
 		restart[name] = usedUp
+	}
+	if restart[control.RequestName] {
+		a.mu.Lock()
+		a.requestSeen = 0
+		a.mu.Unlock()
 	}
 	return a.ApplySettings(s, func(st *state.State) {
 		if restart[control.SettingsName] {
@@ -123,6 +128,14 @@ func (a *Agent) ApplyHostSettings(s settings.Settings) error {
 			st.RequestSeq = 0
 		}
 	})
+}
+
+// lastRequestSeq is the seq of the last request decided about, also when
+// state.json could not be written since.
+func (a *Agent) lastRequestSeq() uint64 {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return max(a.State.Get().RequestSeq, a.requestSeen)
 }
 
 func (a *Agent) pollRequest(ctx context.Context) {
@@ -146,7 +159,7 @@ func (a *Agent) pollRequest(ctx context.Context) {
 		}
 		return
 	}
-	last := a.State.Get().RequestSeq
+	last := a.lastRequestSeq()
 	if req.Seq <= last {
 		// Already handled, or a replay.
 		return
@@ -159,6 +172,7 @@ func (a *Agent) pollRequest(ctx context.Context) {
 	}
 	code := a.acceptRequest(ctx, req)
 	a.mu.Lock()
+	a.requestSeen = req.Seq
 	a.requestErr = code
 	a.mu.Unlock()
 	if code != nil {
@@ -170,11 +184,14 @@ func (a *Agent) pollRequest(ctx context.Context) {
 }
 
 // acceptRequest decides about a well-formed request with a new seq. The
-// seq counts as handled either way.
+// seq counts as handled either way. A request runs only once its seq and
+// its place in the hourly limit are on disk.
 func (a *Agent) acceptRequest(ctx context.Context, req control.Request) *codes.Code {
 	now := a.now()
 	refuse := func(c codes.Code) *codes.Code {
-		a.State.Update(func(s *state.State) { s.RequestSeq = req.Seq })
+		if err := a.State.Update(func(s *state.State) { s.RequestSeq = req.Seq }); err != nil {
+			a.logf("write state: %v", err)
+		}
 		return &c
 	}
 	if !req.Fresh(now) {
@@ -209,7 +226,7 @@ func (a *Agent) acceptRequest(ctx context.Context, req control.Request) *codes.C
 			return refuse(codes.RateLimited)
 		}
 	}
-	a.State.Update(func(s *state.State) {
+	err := a.State.Update(func(s *state.State) {
 		s.RequestSeq = req.Seq
 		if control.IsMutating(req.Action) {
 			var keep []time.Time
@@ -221,6 +238,11 @@ func (a *Agent) acceptRequest(ctx context.Context, req control.Request) *codes.C
 			s.Requests = append(keep, now.UTC())
 		}
 	})
+	if err != nil {
+		a.logf("write state: %v", err)
+		c := codes.Internal
+		return &c
+	}
 	switch req.Action {
 	case control.ActionCheck:
 		go a.Check(ctx)

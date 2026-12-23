@@ -146,6 +146,35 @@ func TestRequestRateLimit(t *testing.T) {
 	}
 }
 
+// While state.json can't be written, a request is refused once: it neither
+// runs nor comes back on the next poll, and the console sees it was decided.
+func TestRequestNeedsItsSeqOnDisk(t *testing.T) {
+	a, c := newAgent(t)
+	path := a.State.Path
+	a.State.Path = filepath.Join(a.Paths.LibDir(), "missing", "state.json")
+	request(t, a, 1, c.t, "reboot")
+	for i := 0; i < 5; i++ {
+		a.PollControl(context.Background())
+		if j := a.drain(); j != nil {
+			t.Fatalf("poll %d: %s runs without its seq on disk", i, j.action)
+		}
+	}
+	if st := a.Status(); st.RequestSeq != 1 || reqErr(a) != codes.Internal {
+		t.Fatalf("seq %d, error %q", st.RequestSeq, reqErr(a))
+	}
+	// Room on the disk again: the refused request stays refused, the next runs.
+	a.State.Path = path
+	a.PollControl(context.Background())
+	if a.drain() != nil {
+		t.Fatalf("a refused request ran later")
+	}
+	request(t, a, 2, c.t, "restart")
+	a.PollControl(context.Background())
+	if a.drain() == nil || reqErr(a) != "" {
+		t.Fatalf("the next request was refused: %v", reqErr(a))
+	}
+}
+
 func TestRequestBusy(t *testing.T) {
 	a, c := newAgent(t)
 	a.busy = true
