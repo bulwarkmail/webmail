@@ -265,18 +265,23 @@ export async function isStoredCredentialRefused(authHeader: string, now: number 
 /**
  * Whether the mail server itself refused `authHeader` within the hour.
  * isStoredCredentialRefused also says yes to a credential nobody refused
- * while the ceiling across all credentials holds it back.
+ * while the ceiling across all credentials holds it back. With a shared
+ * store its word counts, since a sign-in on another replica lifts a refusal
+ * there; this process's own copy only while the store is out of reach.
  */
 export async function storedCredentialRefusedLately(authHeader: string, now: number = Date.now()): Promise<boolean> {
   const credential = keyOf(authHeader);
   if (!credential) return false;
-  if ((state().refused.get(credential.key) ?? 0) > now) return true;
-  if (!isSharedMode() || !credential.shareable) return false;
+  const { refused, unsynced } = state();
+  const refusedHere = () => (refused.get(credential.key) ?? 0) > now;
+  if (!isSharedMode() || !credential.shareable) return refusedHere();
+  // Not written there yet.
+  if ((unsynced.get(credential.key) ?? 0) > now) return true;
   try {
     return Number(await withDeadline(getStore().kv.get(refusedKey(credential.key)), CHECK_DEADLINE_MS)) > now;
   } catch (error) {
     if (!isStoreUnavailableError(error)) throw error;
-    return false;
+    return refusedHere();
   }
 }
 
