@@ -224,7 +224,7 @@ export async function POST(request: NextRequest) {
 
     // Only as an extra account: needs a sign-in to another server here, and
     // the password check carries the login grant (#1687).
-    const extraAccount = await checkExtraAccountSignIn(upstreamUrl, username, { withGrant: true });
+    const extraAccount = await checkExtraAccountSignIn(request, upstreamUrl, username, { withGrant: true });
     if (!extraAccount.ok) return extraAccount.response;
 
     // The redirect URI must be identical in the login and token-exchange steps,

@@ -181,7 +181,7 @@ export async function POST(request: NextRequest) {
     // another client: the web app's and the desktop app's redeem check
     // their own cookies, and the phone never gets such a server.
     if (!webApp && !isMobileFlow) {
-      const extraAccount = await checkExtraAccountSignIn(getRequiredConfig(pendingServerId).serverUrl, '');
+      const extraAccount = await checkExtraAccountSignIn(request, getRequiredConfig(pendingServerId).serverUrl, '');
       if (!extraAccount.ok) {
         await forgetPending();
         return extraAccount.response;

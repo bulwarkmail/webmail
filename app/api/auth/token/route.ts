@@ -174,7 +174,7 @@ export async function POST(request: NextRequest) {
 
     // Only as an extra account: needs a sign-in to another server here (#1687).
     const signInServer = customUpstream ? customUpstream.serverUrl : getRequiredConfig(serverId).serverUrl;
-    const extraAccount = await checkExtraAccountSignIn(signInServer, '');
+    const extraAccount = await checkExtraAccountSignIn(request, signInServer, '');
     if (!extraAccount.ok) return extraAccount.response;
 
     const tokens = await exchangeCodeForTokens(code, code_verifier, redirect_uri, serverId, customUpstream ? { upstream: customUpstream } : undefined);

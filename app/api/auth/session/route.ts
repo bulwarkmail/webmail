@@ -12,6 +12,7 @@ import {
   wopiSignInOf,
 } from '@/lib/stalwart/auth-context';
 import { accountSlotFromBody } from '@/lib/stalwart/credentials';
+import { recordStoredCredentialStatus } from '@/lib/stalwart/stored-credential-budget';
 import { configManager } from '@/lib/admin/config-manager';
 import { passwordSignInDisabled } from '@/lib/auth/password-sign-in';
 import { recordLogin } from '@/lib/telemetry/login-tracker';
@@ -226,7 +227,7 @@ export async function POST(request: NextRequest) {
     upstreamTrusted = pinned.trusted;
 
     // Only as an extra account: needs a sign-in to another server here (#1687).
-    const extraAccount = await checkExtraAccountSignIn(upstreamUrl, username);
+    const extraAccount = await checkExtraAccountSignIn(request, upstreamUrl, username);
     if (!extraAccount.ok) return extraAccount.response;
 
     const slot = accountSlotFromBody(bodySlot) ?? getSlot(request);
@@ -269,6 +270,8 @@ export async function POST(request: NextRequest) {
       throw error;
     }
     await refund();
+    // Just signed in: an older refusal of this credential no longer applies.
+    await recordStoredCredentialStatus(authHeader, 200);
     // A sign-in kept here starts the maximum session length.
     const signedInAt = Date.now();
     // The resolved account goes into the remembered session too, also when it

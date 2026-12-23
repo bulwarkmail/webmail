@@ -74,7 +74,7 @@ export async function POST(request: NextRequest) {
     // Only as an extra account (#1687): a new sign-in needs a sign-in to
     // another server here, and its password check carries the login grant.
     // Renewing the slot's own sign-in to that server needs neither.
-    const extraAccount = await checkExtraAccountSignIn(upstreamUrl, username, {
+    const extraAccount = await checkExtraAccountSignIn(request, upstreamUrl, username, {
       withGrant: isBasicAuthHeader(authHeader),
       renewing: { slot, authHeader },
     });
