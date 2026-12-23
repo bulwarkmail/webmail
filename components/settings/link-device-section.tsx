@@ -48,7 +48,9 @@ export function LinkDeviceSection() {
   const params = useParams();
   const locale = params.locale as string;
   const otpEnabled = useAccountSecurityStore((s) => s.otpEnabled);
-  const { oauthEnabled } = useConfig();
+  const { oauthEnabled, oauthOnly, oauthPasswordFallbackEnabled } = useConfig();
+  // The provider is the only way in, so a password links no phone either.
+  const providerOnly = oauthEnabled && oauthOnly && !oauthPasswordFallbackEnabled;
 
   const [phase, setPhase] = useState<LinkDevicePhase>('idle');
   const [loading, setLoading] = useState(false);
@@ -218,7 +220,7 @@ export function LinkDeviceSection() {
         const reason = errBody && typeof errBody.error === 'string' ? errBody.error : '';
         switch (reason) {
           case 'reauth_required':
-            if (account?.providerSession === true) {
+            if (account?.providerSession === true || providerOnly) {
               // `fromResume` guards against a redirect loop: if we just came
               // back from the IdP and the server still wants a re-auth, say so
               // instead of bouncing to the IdP again.
@@ -230,6 +232,10 @@ export function LinkDeviceSection() {
             // A password we just sent was not enough: say so rather than
             // silently asking again.
             if (pw !== undefined) fail(t('link_device.error'));
+            return;
+          case 'password_login_disabled':
+            // Turned off since this page read its settings.
+            await startReauth();
             return;
           case 'invalid_credentials':
             setPhase('password');
@@ -311,7 +317,7 @@ export function LinkDeviceSection() {
         }
       }
     }
-  }, [t, tLoginError, locale, startReauth, clearCredentials]);
+  }, [t, tLoginError, locale, startReauth, clearCredentials, providerOnly]);
 
   // Auto-resume after returning from the IdP re-auth round-trip. Runs once on
   // mount; the ref keeps it off `create`'s identity. The flag stays until the

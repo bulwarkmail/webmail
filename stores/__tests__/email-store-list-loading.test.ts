@@ -1539,11 +1539,13 @@ describe('snapshot account', () => {
 
     beforeEach(() => {
       vi.useFakeTimers();
+      useAuthStore.setState({ activeAccountId: 'alice@mail.example' });
       persistSession('alice@mail.example');
     });
 
     afterEach(() => {
       vi.useRealTimers();
+      useAuthStore.setState({ activeAccountId: null });
       useOfflineStore.setState({ enabled: [] });
     });
 

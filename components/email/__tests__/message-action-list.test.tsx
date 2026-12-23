@@ -220,7 +220,7 @@ describe('Print from the row', () => {
     const fakeWindow = {
       closed: false,
       opener: {} as unknown,
-      document: { write: vi.fn(), close: vi.fn() },
+      document: { write: vi.fn(), close: vi.fn(), querySelectorAll: () => [] },
       focus: vi.fn(),
       print: vi.fn(),
       close: vi.fn(),

@@ -3,6 +3,7 @@ package setup
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -16,15 +17,38 @@ import (
 // through a shell.
 type sys struct{}
 
+// maxOutput is how much output of one command is read.
+const maxOutput = 16 << 20
+
+// capped keeps output up to max bytes and refuses more, which ends the
+// command. The buffer is not embedded: its ReadFrom would go around the
+// limit.
+type capped struct {
+	buf  bytes.Buffer
+	max  int
+	over bool
+}
+
+func (c *capped) Write(p []byte) (int, error) {
+	if c.buf.Len()+len(p) > c.max {
+		c.over = true
+		return 0, errors.New("too much output")
+	}
+	return c.buf.Write(p)
+}
+
 func (sys) run(ctx context.Context, stdin io.Reader, env []string, name string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Env = append(os.Environ(), env...)
 	cmd.Stdin = stdin
-	var out bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &out
+	out := &capped{max: maxOutput}
+	cmd.Stdout, cmd.Stderr = out, out
 	cmd.WaitDelay = 10 * time.Second
 	err := cmd.Run()
-	s := out.String()
+	s := out.buf.String()
+	if out.over {
+		return s, fmt.Errorf("%s %s: more than %d MiB of output", name, strings.Join(args, " "), maxOutput>>20)
+	}
 	if err != nil {
 		msg := strings.TrimSpace(s)
 		if len(msg) > 3000 {

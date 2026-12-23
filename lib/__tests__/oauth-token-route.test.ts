@@ -7,6 +7,7 @@ vi.mock('next/server', () => ({
     json: (data: unknown, init?: { status?: number }) => ({
       json: async () => data,
       status: init?.status ?? 200,
+      headers: new Headers(),
     }),
   },
 }));
@@ -28,11 +29,17 @@ const getRequiredConfig = vi.fn();
 getRequiredConfig.mockImplementation(() => ({ clientId: 'webmail', serverUrl: 'https://mail.example.com' }));
 const exchangeCodeForTokens = vi.fn();
 const defaultClientOptions = vi.fn(async (_serverId?: unknown) => ({ fallbackClientId: 'bulwark-webmail' }));
+// Every host in this test counts as a public address.
+vi.mock('@/lib/security/url-guard', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/security/url-guard')>()),
+  fetchPublicUrl: (url: string, init: RequestInit) => fetch(url, init),
+}));
+
 vi.mock('@/lib/oauth/token-exchange', () => ({
   exchangeCodeForTokens: (...args: unknown[]) => exchangeCodeForTokens(...args),
   buildOAuthParams: (...args: unknown[]) => buildOAuthParams(...args),
   getMetadata: (...args: unknown[]) => getMetadata(...args),
-  getRequiredConfig: (...args: unknown[]) => getRequiredConfig(...args),
+  getRequiredConfig: (...args: unknown[]) => ({ discoveryUrl: 'https://auth.example.com', ...getRequiredConfig(...args) }),
   getTokenEndpoint: (...args: unknown[]) => getTokenEndpoint(...args),
   defaultClientOptions: (serverId: unknown) => defaultClientOptions(serverId),
   DEFAULT_CLIENT_ID: 'bulwark-webmail',

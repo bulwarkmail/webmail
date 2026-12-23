@@ -1,5 +1,7 @@
 'use client';
 
+import { cn } from '@/lib/cn';
+import { CONTAINED_HTML_SCROLL_CLASS } from '@/lib/contained-html';
 import { sanitizeEmailHtmlForPreview } from '@/lib/email-sanitization';
 import type { EmailTemplate } from '@/lib/template-types';
 
@@ -8,7 +10,7 @@ export function TemplateBodyPreview({ template }: { template: Pick<EmailTemplate
   if (template.isHTML) {
     return (
       <div
-        className="max-h-60 overflow-auto text-sm break-words text-foreground"
+        className={cn(CONTAINED_HTML_SCROLL_CLASS, "max-h-60 text-sm break-words text-foreground")}
         dangerouslySetInnerHTML={{ __html: sanitizeEmailHtmlForPreview(template.body || '') }}
       />
     );

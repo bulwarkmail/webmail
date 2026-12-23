@@ -1,4 +1,5 @@
 import { hasSignature, withSignatureContent } from "@/lib/compose/signature-content";
+import { parseHtmlSafely } from "@/lib/email-text";
 import { htmlToPlainText } from "@/lib/html-to-text";
 import { extractUserAuthoredText, plainTextToComposerBody } from "@/lib/email-composer-utils";
 import { isPlainQuoteLine } from "@/lib/compose/plain-quote";
@@ -129,7 +130,7 @@ export function removeSignatureRange(
  */
 export function stripEmbeddedSignature(html: string): { html: string; hadSignature: boolean } {
   if (!html.includes(SIGNATURE_RANGE_MARKER)) return { html, hadSignature: false };
-  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const doc = parseHtmlSafely(html);
   const removed = removeSignatureRange(doc);
   if (!removed) return { html, hadSignature: false };
   return { html: doc.body.innerHTML, hadSignature: true };
@@ -149,7 +150,7 @@ export function replaceEmbeddedSignature(
   signatureHtml: string,
   options: { quoteHeader?: string } = {},
 ): string {
-  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const doc = parseHtmlSafely(html);
   let removed = removeSignatureRange(doc);
   if (!removed) {
     if (!signatureHtml) return html;
@@ -234,7 +235,7 @@ export function insertEmbeddedSignature(
   options: { position: 'above_quote' | 'below_quote'; quoteHeader?: string },
 ): string {
   if (!signatureHtml) return html;
-  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const doc = parseHtmlSafely(html);
   if (options.position === 'above_quote' || doc.body.querySelector(`[${SIGNATURE_RANGE_MARKER}]`)) {
     return replaceEmbeddedSignature(html, signatureHtml, { quoteHeader: options.quoteHeader });
   }

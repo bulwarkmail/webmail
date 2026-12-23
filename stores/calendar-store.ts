@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { registerAccountStore } from '@/lib/account-state-manager';
+import { onSealedStorageBack } from '@/lib/app-lock/sealed-stores';
 import {
   consumePendingCalendarView,
   readCalendarView,
@@ -283,6 +284,8 @@ export function forgetLoginCalendars(localAccountId: string): void {
     };
   });
 }
+
+onSealedStorageBack(() => useCalendarStore.persist.rehydrate());
 
 registerAccountStore('calendar', {
   snapshot: () => {

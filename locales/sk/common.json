@@ -1252,7 +1252,8 @@
     "encryption_required": "Tento štítok vyžaduje šifrovanie. Pri písaní správy zapnite S/MIME alebo OpenPGP.",
     "quick_reply_needs_label": "Táto odpoveď potrebuje klasifikáciu. Vyberte ju tu a potom odošlite.",
     "forward_needs_label": "Klasifikácia je povinná. Prepošlite správu z editora správ.",
-    "received_hint": "Nastavil ju poštový program odosielateľa. Klasifikáciu môže nastaviť ktokoľvek, takže nič nedokazuje."
+    "received_hint": "Nastavil ju poštový program odosielateľa. Klasifikáciu môže nastaviť ktokoľvek, takže nič nedokazuje.",
+    "received_claim": "Klasifikácia odosielateľa: {name}"
   },
   "email_composer": {
     "select_from_directory": "Vybrať z adresára",
@@ -6191,6 +6192,29 @@
     },
     "access_for": "Prístup pre {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Čítať poštu, označovať ju ako prečítanú a príznakom.",
+      "readWrite": "Navyše pridávať, presúvať a mazať poštu.",
+      "manager": "Navyše vytvárať podpriečinky, priečinok premenovať, vymazať a zdieľať a odosielať v jeho mene."
+    },
+    "calendar": {
+      "freeBusy": "Vidieť, kedy máte obsadené, nie čím.",
+      "read": "Vidieť udalosti.",
+      "readWrite": "Navyše pridávať, meniť a mazať udalosti a odpovedať na pozvánky.",
+      "manager": "Navyše kalendár vymazať a zdieľať."
+    },
+    "addressBook": {
+      "read": "Vidieť kontakty.",
+      "readWrite": "Navyše pridávať, meniť a mazať kontakty.",
+      "manager": "Navyše adresár vymazať a zdieľať."
+    },
+    "file": {
+      "read": "Otvárať a sťahovať.",
+      "readWrite": "Navyše pridávať, meniť, premenúvať a mazať, vrátane samotného zdieľaného priečinka alebo súboru.",
+      "manager": "Navyše zdieľať s ďalšími."
+    }
+  },
   "delegates": {
     "tab": "Zdieľanie",
     "title": "Zástupcovia",
@@ -6548,6 +6572,7 @@
     "more_actions": "Ďalšie akcie pre {name}",
     "paste_here": "Vložiť do tohto priečinka",
     "paste_count": "{count, plural, one {Vložiť 1 položku} few {Vložiť # položky} many {Vložiť # položky} other {Vložiť # položiek}}",
+    "paste_other_account": "Vystrihnuté alebo skopírované v účte {account}. Súbory sa nedajú prilepiť do iného účtu.",
     "sort_by": "Zoradiť podľa",
     "view_mode": "Zobrazenie",
     "show_hidden_files": "Zobrazovať skryté súbory",
@@ -8290,7 +8315,7 @@
     "pin_hint_policy": "Vaša organizácia vyžaduje aspoň {count, plural, one {# znak} few {# znaky} many {# znaku} other {# znakov}}. Fungujú aj písmená.",
     "pin_obvious": "Tento PIN sa dá príliš ľahko uhádnuť. Vyhnite sa opakovaniu, radám a bežným voľbám.",
     "pin_mismatch": "Oba kódy PIN nie sú rovnaké.",
-    "pin_recovery": "Ak ho zabudnete, jedinou cestou je odstrániť údaje z tohto zariadenia a znova sa prihlásiť. Vaša pošta na serveri zostáva. Správy čakajúce na odoslanie na tomto zariadení sa stratia.",
+    "pin_recovery": "Ak ho zabudnete, jedinou cestou je odstrániť údaje z tohto zariadenia a znova sa prihlásiť. Vaša pošta na serveri zostáva. Správy čakajúce na odoslanie na tomto zariadení sa stratia. Stratia sa aj šablóny a údaje doplnkov, ktoré sú len na tomto zariadení.",
     "save": "Uložiť",
     "cancel": "Zrušiť",
     "save_failed": "Nepodarilo sa to. Skúste to znova.",
@@ -8327,7 +8352,7 @@
     "blocked_later": "Príliš veľa pokusov. Skúste to neskôr.",
     "forgot": "Zabudli ste PIN?",
     "forgot_title": "Odstrániť miestne údaje a odhlásiť sa?",
-    "forgot_body": "Zabudnutý PIN sa nedá obnoviť. Odstráni sa tým pošta uložená na tomto zariadení a odhlásia sa všetky účty, aby ste sa mohli znova prihlásiť. Vaša pošta na serveri zostáva. Správy čakajúce na odoslanie na tomto zariadení sa stratia.",
+    "forgot_body": "Zabudnutý PIN sa nedá obnoviť. Odstráni sa tým pošta uložená na tomto zariadení a odhlásia sa všetky účty, aby ste sa mohli znova prihlásiť. Vaša pošta na serveri zostáva. Správy čakajúce na odoslanie na tomto zariadení sa stratia. Stratia sa aj šablóny a údaje doplnkov, ktoré sú len na tomto zariadení.",
     "forgot_provider": "Ak ste sa prihlásili cez prihlasovaciu stránku svojej organizácie, prihlásenie tam zostane otvorené. Ďalšie prihlásenie tu požiada túto stránku o nové prihlásenie, ak to umožňuje.",
     "forgot_confirm": "Odstrániť a odhlásiť",
     "unlock_in_main": "Odomknite v hlavnom okne.",
@@ -9657,7 +9682,7 @@
       "feature_external_content": "Voľba vzdialeného obsahu",
       "feature_external_content_description": "Používatelia môžu zvoliť, či sa v správach načítavajú obrázky a ďalší obsah z webu.",
       "feature_remote_content_proxy": "Vzdialené obrázky cez tento server",
-      "feature_remote_content_proxy_description": "Keď používateľ načíta vzdialený obsah, tento server obrázky stiahne a odovzdá ďalej, takže odosielatelia namiesto IP adresy a prehliadača čitateľa a okamihu, keď každý čitateľ poštu otvorí, vidia tento server. O tom, či sa vzdialený obsah načíta, naďalej rozhoduje používateľ. Prejdú len obrázky (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, každý do 10 MB); vzdialené písma, videá, zvuky a obrázky SVG zostanú vypnuté. Obrázky v priložených správach a súboroch HTML zostanú tiež vypnuté. Vyžaduje {secret}; nie je v Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Keď používateľ načíta vzdialený obsah, tento server obrázky stiahne a odovzdá ďalej, takže odosielatelia namiesto IP adresy a prehliadača čitateľa vidia tento server. Že a kedy bola správa otvorená, vidia aj naďalej. O tom, či sa vzdialený obsah načíta, naďalej rozhoduje používateľ. Prejdú len obrázky (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, každý do 10 MB); vzdialené písma, videá, zvuky a obrázky SVG zostanú vypnuté. Obrázky v priložených správach a súboroch HTML zostanú tiež vypnuté. Vyžaduje {secret}; nie je v Bulwark Lite.",
       "feature_debug_mode": "Režim ladenia",
       "feature_debug_mode_description": "Používatelia môžu pri hlásení problému zapnúť podrobnejšie protokolovanie.",
       "feature_folder_icons": "Ikony priečinkov",
@@ -10007,6 +10032,7 @@
       "state_update": "K dispozícii je v{version}",
       "attention_session_secret": "SESSION_SECRET nie je nastavený alebo používa predvolenú hodnotu. Relácie nie sú bezpečné.",
       "attention_admin_password": "ADMIN_PASSWORD je stále nastavené v premenných prostredia. Odstráňte ho, hash je už bezpečne uložený.",
+      "attention_node": "Tento server beží na Node.js {version}, ktorý má závažnú bezpečnostnú chybu: požiadavka zvonka ho môže zhodiť alebo na ňom spustiť kód. Aktualizujte Node.js na 26.15.1 alebo novší, prípadne použite Node.js 24, a reštartujte Bulwark.",
       "licence_attention": "Licencia: {parts}. Nič sa nevypína.",
       "licence_expired": "vypršala",
       "licence_ends_in": "{count, plural, one {končí o # deň} few {končí o # dni} many {končí o # dňa} other {končí o # dní}}",
@@ -10726,6 +10752,7 @@
       "action_admin_login_failed": "Prihlásenie zlyhalo",
       "action_admin_login_blocked": "Prihlásenie zablokované",
       "action_admin_change_password": "Heslo zmenené",
+      "action_admin_change_password_failed": "Zmena hesla zlyhala",
       "action_admin_oauth_setup": "Nastavené OAuth so Stalwartom",
       "action_case_list": "Zoznam prípadov zobrazený",
       "action_case_view": "Záznam prípadu zobrazený",
@@ -10749,6 +10776,7 @@
       "action_branding_delete": "Súbor vizuálnej identity odstránený",
       "action_plugin_install": "Doplnok nainštalovaný",
       "action_plugin_update": "Doplnok aktualizovaný",
+      "action_plugin_config": "Nastavenia doplnku zmenené",
       "action_plugin_rollback": "Doplnok vrátený na predchádzajúcu verziu",
       "action_plugin_sign_as_installed": "Doplnky podpísané ako nainštalované",
       "action_plugin_delete": "Doplnok odstránený",
@@ -10968,6 +10996,7 @@
         "died_after_switch": "Nová verzia sa krátko po spustení zastavila, preto znova beží predchádzajúca. Skontrolujte denník; táto verzia sa sama znova neskúsi.",
         "start_failed": "Docker nemohol spustiť novú verziu, preto ďalej beží predchádzajúca. Skontrolujte denník a službu Docker na hostiteľovi.",
         "attestation_unavailable": "Podpis nového obrazu sa nepodarilo získať, preto nebol nainštalovaný. Overte, či sa hostiteľ dostane k ghcr.io a github.com; ďalší beh to skúsi znova.",
+        "older_build": "Ponúkané zostavenie beta je staršie ako to spustené, preto sa nenainštalovalo. Ak ho chcete napriek tomu nainštalovať, spustite na hostiteľovi bulwark update --version s --force.",
         "restore_failed": "Zálohu sa nepodarilo zapísať späť. Skôr než to skúsite znova, skontrolujte denník a voľné miesto na hostiteľovi.",
         "proxy_failed": "Caddy neprepol na novú verziu, preto ďalej beží predchádzajúca. Skontrolujte na hostiteľovi systemctl status caddy.",
         "skipped": "Táto verzia už predtým zlyhala a sama sa znova neskúsi. Ak ju chcete skúsiť znova, spustite na hostiteľovi bulwark update --version s --force.",

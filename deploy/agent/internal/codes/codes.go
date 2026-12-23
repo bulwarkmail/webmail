@@ -24,6 +24,7 @@ const (
 	StartFailed              Code = "start-failed"               // Docker could not create or start the container
 	PullFailed               Code = "pull-failed"                // the image could not be resolved or pulled from the registry
 	AttestationFailed        Code = "attestation-failed"         // the image's build provenance does not verify or names another signer
+	OlderBuild               Code = "older-build"                // the beta build was signed before the running one and is only installed with --force
 	AttestationUnavailable   Code = "attestation-unavailable"    // the attestation or the Sigstore trust root could not be fetched
 	BackupFailed             Code = "backup-failed"              // the data volumes could not be backed up
 	RestoreFailed            Code = "restore-failed"             // a backup could not be written back into the volumes
@@ -65,6 +66,7 @@ var All = []struct {
 	{StartFailed, "Docker could not create or start the container"},
 	{PullFailed, "the image could not be resolved or pulled from the registry"},
 	{AttestationFailed, "the image's build provenance does not verify or names another signer"},
+	{OlderBuild, "the beta build is older than the running one and is only installed with --force"},
 	{AttestationUnavailable, "the attestation or the Sigstore trust root could not be fetched"},
 	{BackupFailed, "the data volumes could not be backed up"},
 	{RestoreFailed, "a backup could not be written back into the volumes"},

@@ -22,7 +22,8 @@ vi.mock('@/lib/admin/config-manager', () => ({
   },
 }));
 vi.mock('@/lib/setup/state', () => ({ detectSetupState: vi.fn(() => 'configured') }));
-vi.mock('@/lib/admin/csp-frame-origins', () => ({ getEnabledPluginFrameOrigins: vi.fn(async () => []) }));
+let pluginFrameOrigins: string[] = [];
+vi.mock('@/lib/admin/csp-frame-origins', () => ({ getEnabledPluginFrameOrigins: vi.fn(async () => pluginFrameOrigins) }));
 // The sandbox routes skip the intl middleware; ordinary pages pass through it.
 vi.mock('next-intl/middleware', async () => {
   const { NextResponse } = await import('next/server');
@@ -43,6 +44,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   pluginsEnabled = true;
   allowedFrameAncestors = '';
+  pluginFrameOrigins = [];
 });
 
 describe('plugin sandbox routes (GHSA-96cx-gx36-3g79)', () => {
@@ -124,10 +126,32 @@ describe('plugin sandbox routes (GHSA-96cx-gx36-3g79)', () => {
         expect(sources, `${name} allows ${wide}`).not.toContain(wide);
       }
     }
-    // The router refetches the sandbox page itself, so its own origin stays.
     expect(directives['connect-src']).toEqual(["'self'"]);
     // Plugin frames may use forms (allow-forms) but not post them anywhere.
     expect(directives['form-action']).toEqual(["'none'"]);
+  });
+
+  // What a CSP doesn't cover (navigations, prerendering, connection hints, WebRTC).
+  it('limits every connection of an untrusted frame to its own origin', async () => {
+    const { headers } = await load('/plugin-sandbox', IFRAME_LOAD);
+
+    expect(headers.get('connection-allowlist')).toBe('(response-origin)');
+    expect(headers.get('x-dns-prefetch-control')).toBe('off');
+  });
+
+  it('adds the pages plugins declared, which may redirect', async () => {
+    pluginFrameOrigins = ['https://meet.example.com', 'https://*.video.example.com'];
+    const { headers } = await load('/plugin-sandbox', IFRAME_LOAD);
+
+    expect(headers.get('connection-allowlist')).toBe('(response-origin "https://meet.example.com" "https://*.video.example.com"); redirects=allow');
+    expect(headers.get('content-security-policy')).toContain("frame-src 'self' blob: https://meet.example.com https://*.video.example.com;");
+  });
+
+  // Privileged plugins make calls, and the page itself talks to the mail server.
+  it.each(['/plugin-sandbox-privileged', '/en/mail'])('leaves the connections of %s alone', async (path) => {
+    const { headers } = await load(path, path === '/en/mail' ? { 'sec-fetch-dest': 'document' } : IFRAME_LOAD);
+
+    expect(headers.get('connection-allowlist')).toBeNull();
   });
 
   it('keeps https images and connections for the mail UI itself', async () => {

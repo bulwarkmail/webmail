@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
     // extra account needs a sign-in to another server in the app (#1687). A
     // password goes down the app's own sign-in, which checks the same.
     if (parked.flow === 'desktop-tokens') {
-      const extraAccount = await checkExtraAccountSignIn(parked.server_url, '');
+      const extraAccount = await checkExtraAccountSignIn(request, parked.server_url, '');
       if (!extraAccount.ok) {
         await revokeParkedTokens(parked);
         return extraAccount.response;
@@ -127,6 +127,7 @@ export async function POST(request: NextRequest) {
         signedInAt: parked.signed_in_at,
         refreshToken,
         serverId: parked.server_id,
+        ...(parked.password_login ? { passwordLogin: true } : {}),
         ...(upstream ? { customServer: upstream.serverUrl } : {}),
       }, options);
     }

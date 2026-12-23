@@ -19,6 +19,7 @@ import { isValidEmail } from '@/lib/validation';
 import { Loader2, AlertTriangle, Eye, EyeOff, Check } from '@/components/icons';
 import { toast } from '@/stores/toast-store';
 import { cn } from '@/lib/cn';
+import { CONTAINED_HTML_SCROLL_CLASS } from '@/lib/contained-html';
 import { VacationCalendarBlock, VacationFilterWarning } from './vacation-calendar-block';
 import { VacationTemplatePicker } from './vacation-template-picker';
 import type { FilledVacationTemplate } from '@/lib/vacation-templates';
@@ -727,7 +728,7 @@ export function VacationSettings() {
                 )}
                 {showHtmlPreview ? (
                   <div
-                    className="text-sm text-foreground [&_a]:text-primary [&_a]:underline"
+                    className={cn(CONTAINED_HTML_SCROLL_CLASS, "text-sm text-foreground [&_a]:text-primary [&_a]:underline")}
                     // Preview renders into the app's own DOM. Intercept anchor
                     // clicks so following a link doesn't navigate the whole app
                     // away (and lose the unsaved responder), opening a new tab.

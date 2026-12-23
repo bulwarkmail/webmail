@@ -155,6 +155,42 @@ const DOWNLOAD_EXTENSIONS: Readonly<Record<(typeof INLINE_SAFE_MIME_TYPES)[numbe
 };
 
 /**
+ * The same for the usual document, archive and data types, which are never
+ * shown from a blob: URL. Only for the name of a download: nothing here is
+ * a file a system runs or a browser opens as a page (no script, no HTML or
+ * SVG, no shortcut, no document type with macros).
+ */
+const DOCUMENT_EXTENSIONS: ReadonlyMap<string, string> = new Map<string, string>([
+  ['application/msword', 'doc'],
+  ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx'],
+  ['application/vnd.ms-excel', 'xls'],
+  ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'xlsx'],
+  ['application/vnd.ms-powerpoint', 'ppt'],
+  ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'pptx'],
+  ['application/vnd.oasis.opendocument.text', 'odt'],
+  ['application/vnd.oasis.opendocument.spreadsheet', 'ods'],
+  ['application/vnd.oasis.opendocument.presentation', 'odp'],
+  ['application/rtf', 'rtf'],
+  ['text/rtf', 'rtf'],
+  ['application/epub+zip', 'epub'],
+  ['application/zip', 'zip'],
+  ['application/x-zip-compressed', 'zip'],
+  ['application/gzip', 'gz'],
+  ['application/x-gzip', 'gz'],
+  ['application/x-7z-compressed', '7z'],
+  ['application/vnd.rar', 'rar'],
+  ['application/x-rar-compressed', 'rar'],
+  ['application/x-tar', 'tar'],
+  ['message/rfc822', 'eml'],
+  ['text/calendar', 'ics'],
+  ['text/vcard', 'vcf'],
+  ['text/x-vcard', 'vcf'],
+  ['text/csv', 'csv'],
+  ['text/markdown', 'md'],
+  ['application/json', 'json'],
+]);
+
+/**
  * The types a Blob may carry when it gets a blob: URL, keyed by every
  * spelling of each that is accepted, with the string the Blob gets. A blob:
  * URL is a document of the webmail origin when it is opened on its own, and
@@ -274,7 +310,7 @@ function inlineSafeType(type?: string): string | undefined {
   return listed === TEXT_PLAIN ? `${TEXT_PLAIN};charset=${textCharset(type ?? '')}` : listed;
 }
 
-function isSvgType(type?: string): boolean {
+export function isSvgType(type?: string): boolean {
   const essence = mimeEssence(type);
   return essence === SVG_MIME_TYPE || essence === 'image/svg';
 }
@@ -371,7 +407,7 @@ const NAME_EXTENSION = /\.[^.\s]+$/;
  * The name a download of a Blob typed `type` is saved under. A name with an
  * extension stays as it is, whatever the type. A name without one gets the
  * extension DOWNLOAD_EXTENSIONS holds for the type when the type names one
- * type on INLINE_SAFE_TYPES (trailing dots and spaces go first: "invoice."
+ * type on INLINE_SAFE_TYPES, or the one in DOCUMENT_EXTENSIONS (trailing dots and spaces go first: "invoice."
  * becomes "invoice.pdf"); any other type adds nothing, and so does a name
  * that is only dots and spaces.
  */
@@ -382,8 +418,9 @@ export function downloadNameForType(name: string, type?: string): string {
   const stem = name.slice(0, end);
   if (!stem || NAME_EXTENSION.test(stem)) return name;
   const listed = inlineSafeType(type);
-  if (listed === undefined) return name;
-  const extension: string | undefined = DOWNLOAD_EXTENSIONS[listed.split(';', 1)[0] as keyof typeof DOWNLOAD_EXTENSIONS];
+  const extension: string | undefined = listed === undefined
+    ? DOCUMENT_EXTENSIONS.get(mimeEssence(type) ?? '')
+    : DOWNLOAD_EXTENSIONS[listed.split(';', 1)[0] as keyof typeof DOWNLOAD_EXTENSIONS];
   return extension ? `${stem}.${extension}` : name;
 }
 

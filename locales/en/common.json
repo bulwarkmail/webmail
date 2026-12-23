@@ -1252,7 +1252,8 @@
     "encryption_required": "This label requires encryption. Enable S/MIME or OpenPGP encryption in the composer.",
     "quick_reply_needs_label": "This reply needs a classification label. Pick one here, then send.",
     "forward_needs_label": "A classification label is required. Forward the message from the composer.",
-    "received_hint": "Set by the sender's mail program. Anyone can set a label, so it proves nothing."
+    "received_hint": "Set by the sender's mail program. Anyone can set a label, so it proves nothing.",
+    "received_claim": "Sender''s label: {name}"
   },
   "email_composer": {
     "select_from_directory": "Select from directory",
@@ -6194,6 +6195,29 @@
     },
     "access_for": "Access for {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Read mail, mark it as read and flag it.",
+      "readWrite": "Also add, move and delete mail.",
+      "manager": "Also add subfolders, rename, delete and share the folder, and send as it."
+    },
+    "calendar": {
+      "freeBusy": "See when you are busy, not why.",
+      "read": "See events.",
+      "readWrite": "Also add, change and delete events, and answer invitations.",
+      "manager": "Also delete and share the calendar."
+    },
+    "addressBook": {
+      "read": "See contacts.",
+      "readWrite": "Also add, change and delete contacts.",
+      "manager": "Also delete and share the address book."
+    },
+    "file": {
+      "read": "Open and download.",
+      "readWrite": "Also add, change, rename and delete, including the shared folder or file itself.",
+      "manager": "Also share it with others."
+    }
+  },
   "delegates": {
     "tab": "Sharing",
     "title": "Delegates",
@@ -6551,6 +6575,7 @@
     "more_actions": "More actions for {name}",
     "paste_here": "Paste into this folder",
     "paste_count": "{count, plural, one {Paste 1 item} other {Paste # items}}",
+    "paste_other_account": "Cut or copied in {account}. Files can't be pasted into another account.",
     "sort_by": "Sort by",
     "view_mode": "Layout",
     "show_hidden_files": "Show hidden files",
@@ -8293,7 +8318,7 @@
     "pin_hint_policy": "Your organisation requires at least {count, plural, one {# character} other {# characters}}. Letters work too.",
     "pin_obvious": "That PIN is too easy to guess. Avoid repeats, runs and common choices.",
     "pin_mismatch": "The two PINs are not the same.",
-    "pin_recovery": "If you forget it, the only way back is to remove the data on this device and sign in again. Your mail on the server stays. Messages still waiting to be sent on this device are lost.",
+    "pin_recovery": "If you forget it, the only way back is to remove the data on this device and sign in again. Your mail on the server stays. Messages still waiting to be sent on this device are lost. Templates and plugin data that are only on this device are lost too.",
     "save": "Save",
     "cancel": "Cancel",
     "save_failed": "That did not work. Try again.",
@@ -8330,7 +8355,7 @@
     "blocked_later": "Too many tries. Try again later.",
     "forgot": "Forgot your PIN?",
     "forgot_title": "Remove local data and sign out?",
-    "forgot_body": "A forgotten PIN can't be recovered. This removes the mail kept on this device and signs out all accounts, so you can sign in again. Your mail on the server stays. Messages still waiting to be sent on this device are lost.",
+    "forgot_body": "A forgotten PIN can't be recovered. This removes the mail kept on this device and signs out all accounts, so you can sign in again. Your mail on the server stays. Messages still waiting to be sent on this device are lost. Templates and plugin data that are only on this device are lost too.",
     "forgot_provider": "If you signed in through your organisation's login page, that login stays open there. The next sign-in here asks that page for a new login, where it allows that.",
     "forgot_confirm": "Remove and sign out",
     "unlock_in_main": "Unlock in the main window.",
@@ -9660,7 +9685,7 @@
       "feature_external_content": "Choice of remote content",
       "feature_external_content_description": "Let users choose whether pictures and other content from the web load in messages.",
       "feature_remote_content_proxy": "Remote pictures through this server",
-      "feature_remote_content_proxy_description": "When a user loads remote content, this server fetches the pictures and passes them on, so senders see this server instead of the reader's IP address, browser and the moment each reader opens the mail. Whether remote content loads is still up to the user. Only pictures come through (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, up to 10 MB each); remote fonts, videos, sounds and SVG pictures stay off. Pictures in attached messages and HTML files stay off too. Needs {secret}; not in Bulwark Lite.",
+      "feature_remote_content_proxy_description": "When a user loads remote content, this server fetches the pictures and passes them on, so senders see this server instead of the reader's IP address and browser. They still see that a mail was opened, and when. Whether remote content loads is still up to the user. Only pictures come through (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, up to 10 MB each); remote fonts, videos, sounds and SVG pictures stay off. Pictures in attached messages and HTML files stay off too. Needs {secret}; not in Bulwark Lite.",
       "feature_debug_mode": "Debug mode",
       "feature_debug_mode_description": "Let users turn on extra logging when they report a problem.",
       "feature_folder_icons": "Folder icons",
@@ -10010,6 +10035,7 @@
       "state_update": "v{version} available",
       "attention_session_secret": "SESSION_SECRET is not set or using a default value. Sessions are insecure.",
       "attention_admin_password": "ADMIN_PASSWORD is still set in environment variables. Remove it now that the hash is stored securely.",
+      "attention_node": "This server runs Node.js {version}, which has a serious security hole: a request from outside can crash it or run code on it. Update Node.js to 26.15.1 or later, or use Node.js 24, and restart Bulwark.",
       "licence_attention": "Licence: {parts}. Nothing is switched off.",
       "licence_expired": "expired",
       "licence_ends_in": "{count, plural, one {ends in # day} other {ends in # days}}",
@@ -10729,6 +10755,7 @@
       "action_admin_login_failed": "Sign-in failed",
       "action_admin_login_blocked": "Sign-in blocked",
       "action_admin_change_password": "Password changed",
+      "action_admin_change_password_failed": "Password change failed",
       "action_admin_oauth_setup": "OAuth set up with Stalwart",
       "action_case_list": "Case directory viewed",
       "action_case_view": "Case record viewed",
@@ -10752,6 +10779,7 @@
       "action_branding_delete": "Branding file removed",
       "action_plugin_install": "Plugin installed",
       "action_plugin_update": "Plugin updated",
+      "action_plugin_config": "Plugin settings changed",
       "action_plugin_rollback": "Plugin rolled back",
       "action_plugin_sign_as_installed": "Plugins signed as installed",
       "action_plugin_delete": "Plugin removed",
@@ -10971,6 +10999,7 @@
         "died_after_switch": "The new version stopped shortly after going live, so the previous one is running again. Check the log; this version is not tried again by itself.",
         "start_failed": "Docker could not start the new version, so the previous one keeps running. Check the log and the Docker service on the host.",
         "attestation_unavailable": "The signature of the new image could not be fetched, so it was not installed. Check that the host reaches ghcr.io and github.com; the next run tries again.",
+        "older_build": "The beta build on offer is older than the running one, so it was not installed. Run bulwark update --version with --force on the host to install it anyway.",
         "restore_failed": "A backup could not be written back. Check the log and the free space on the host before trying again.",
         "proxy_failed": "Caddy did not switch to the new version, so the previous one keeps running. Check systemctl status caddy on the host.",
         "skipped": "This version failed before and is not tried again by itself. Run bulwark update --version with --force on the host to retry it.",

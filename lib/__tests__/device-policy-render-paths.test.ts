@@ -45,6 +45,7 @@ const FRAMES: Record<string, { holds: RegExp; why: string }> = {
   'components/files/file-preview-modal.tsx': { holds: /attachmentFrameDocument\(/, why: 'an HTML attachment; its PDF frame is only used while neither No downloads nor No printing is on (pdfViaPdfJs)' },
   'components/files/wopi-editor.tsx': { holds: /useStrictestDevices\(\)\.noDownloads/, why: 'the office editor: the server tells it the policy' },
   'components/layout/sidebar-app-frames-host.tsx': { holds: /useStrictestDevices\(\)\.noDownloads/, why: "the operator's sidebar apps, not mail" },
+  'lib/plugin-sandbox/declared-fetch.ts': { holds: /iframe\.hidden = true/, why: "no content: a hidden frame whose document is the plugin's own list of servers, to send its requests from" },
   'lib/plugin-sandbox/host-bridge.ts': { holds: /noDownloads: getStrictestDevices\(\)\.noDownloads/, why: "a plugin's frame: its runtime follows No downloads (SlotInit.noDownloads)" },
   'lib/print-pdf.ts': { holds: /createElement\('iframe'\)/, why: 'a PDF print copy: printing is refused under No printing before it opens' },
   'lib/print-file.ts': { holds: /frame\.srcdoc = doc/, why: 'a print copy: printing is refused under No printing before it opens' },

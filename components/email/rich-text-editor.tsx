@@ -32,6 +32,7 @@ import { NodeSelection } from "@tiptap/pm/state";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { ReplyQuoteCollapse } from "@/components/email/reply-quote-collapse";
 import { QuotedHtml, restoreCaretAfterContentSync, serializeEditorContent } from "@/components/email/quoted-html";
+import { boundNesting } from "@/lib/html-nesting";
 import { keepLoadedParagraphSpacing, paragraphStyleWithoutSpacing, trailingParagraphBreakRule } from "@/components/email/paragraph-breaks";
 import { SignatureBlock } from "@/components/email/signature-block";
 import { styledBlockAttributes } from "@/components/email/styled-block-attributes";
@@ -458,6 +459,8 @@ export function RichTextEditor({
   // What the editor reported through onChange, oldest first, until the parent
   // hands it back as `content`.
   const unechoedOutputsRef = useRef<string[]>([]);
+  // The editor parses what it starts with itself.
+  const [firstContent] = useState(() => boundNesting(content));
 
   const editor = useEditor({
     extensions: [
@@ -558,7 +561,7 @@ export function RichTextEditor({
     // the name of ours, which sets it per block: two of a name made tiptap
     // warn on every composer open.
     enableCoreExtensions: { textDirection: false },
-    content,
+    content: firstContent,
     editorProps: {
       attributes: editorA11yAttributes({ ariaLabel, ariaInvalid, ariaDescribedBy, defaultTextStyle, spellcheck, lang }),
       handleKeyDown: (view, event) => {

@@ -8,7 +8,7 @@ import { NextRequest } from 'next/server';
 // What PATCH /api/admin/config checks before it stores a setting.
 
 vi.mock('@/lib/admin/session', () => ({
-  requireAdminAuth: vi.fn(async () => ({ session: { sub: 'admin' } })),
+  requireAdminAuth: vi.fn(async () => ({ payload: { role: 'admin' } })),
   getClientIP: () => '127.0.0.1',
 }));
 vi.mock('@/lib/admin/audit', () => ({ auditLog: vi.fn(async () => {}) }));

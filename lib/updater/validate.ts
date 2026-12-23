@@ -16,12 +16,15 @@ export const TIMEZONE_PATTERN = /^[A-Za-z0-9_+/-]{1,64}$/;
 const TIME_PATTERN = /^([01][0-9]|2[0-3]):([0-5][0-9])$/;
 const CODE_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const STATE_PATTERN = /^[a-z][a-z-]{0,31}$/;
-const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$/;
+/** The agent takes versions of up to 94 characters (a pre-release part of 64). */
+const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z.+_-]{0,127}$/;
 const DIGEST_PATTERN = /^[A-Za-z0-9][A-Za-z0-9:._-]{0,127}$/;
 
 export const WINDOW_MIN_MINUTES = 30;
 export const WINDOW_MAX_MINUTES = 23 * 60;
 export const MAX_HISTORY = 50;
+/** The longest advisory text the agent passes on, in bytes; in UTF-16 units it is never longer. */
+export const MAX_ADVISORY = 2048;
 
 type Raw = Record<string, unknown>;
 
@@ -31,6 +34,16 @@ function isObject(v: unknown): v is Raw {
 
 function isSeq(v: unknown): v is number {
   return typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+}
+
+/**
+ * A sequence number the agent reports. Agent 1.25.0 also takes ones above
+ * what a JavaScript number counts to exactly; those read as the highest one,
+ * which nothing can follow (see nextSeq in files.ts).
+ */
+function parseSeq(v: unknown): number | null {
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) return null;
+  return Math.min(v, Number.MAX_SAFE_INTEGER);
 }
 
 function isTime(v: unknown): v is string {
@@ -177,12 +190,13 @@ function parseAvailable(raw: unknown): UpdaterAvailable | null | undefined {
   if (raw === null || raw === undefined) return null;
   if (!isObject(raw) || !isVersion(raw.version)) return undefined;
   if (raw.severity !== 'normal' && raw.severity !== 'security') return undefined;
-  const advisory = raw.advisory === null || raw.advisory === undefined
-    ? null
-    : typeof raw.advisory === 'string' && raw.advisory.length <= 200 ? raw.advisory : undefined;
+  const text = raw.advisory ?? null;
+  if (text !== null && typeof text !== 'string') return undefined;
+  // A text that is too long costs only the text, not the update it is about.
+  const advisory = text !== null && text.length <= MAX_ADVISORY ? text : null;
   const releasedAt = nullableTime(raw.releasedAt);
   const autoInstallAt = nullableTime(raw.autoInstallAt);
-  if (advisory === undefined || releasedAt === undefined || autoInstallAt === undefined) return undefined;
+  if (releasedAt === undefined || autoInstallAt === undefined) return undefined;
   if (typeof raw.held !== 'boolean') return undefined;
   return { version: raw.version, severity: raw.severity, advisory, releasedAt, autoInstallAt, held: raw.held };
 }
@@ -194,7 +208,9 @@ export function parseStatus(raw: unknown): UpdaterStatus | null {
   if (typeof raw.state !== 'string' || !STATE_PATTERN.test(raw.state)) return null;
   const settings = parseSettings(raw.settings);
   if (!settings) return null;
-  if (!isSeq(raw.settingsSeq) || !isSeq(raw.requestSeq)) return null;
+  const settingsSeq = parseSeq(raw.settingsSeq);
+  const requestSeq = parseSeq(raw.requestSeq);
+  if (settingsSeq === null || requestSeq === null) return null;
   const settingsError = nullableCode(raw.settingsError);
   const requestError = nullableCode(raw.requestError);
   if (settingsError === undefined || requestError === undefined) return null;
@@ -238,9 +254,9 @@ export function parseStatus(raw: unknown): UpdaterStatus | null {
     dev: raw.dev === true,
     state: raw.state,
     settings,
-    settingsSeq: raw.settingsSeq,
+    settingsSeq,
     settingsError,
-    requestSeq: raw.requestSeq,
+    requestSeq,
     requestError,
     current: { version: raw.current.version, digest: currentDigest, since },
     previous,

@@ -11,6 +11,7 @@ import { getSecurityStatus, getSenderVerification, isImportedMessage, spamVerdic
 import { AlertTriangle, ShieldCheck, ChevronDown, ChevronUp, ShieldAlert, CheckCircle, CircleDashed } from "@/components/icons";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { BreakableAddress } from "@/components/ui/breakable-address";
+import { sameAddress, shownSender } from "@/lib/sender-name";
 import { BrandVerifiedBadge } from "@/components/email/brand-verified-badge";
 import { ExternalSenderChip } from "./external-sender-chip";
 import { ReceivedLabelChip } from "./received-label-chip";
@@ -366,7 +367,7 @@ export function MessageDetailsPanel({
 }) {
   const t = useTranslations('email_viewer');
   const isOwn = useIsMe(currentUserEmail);
-  const sender = email.from?.[0];
+  const sender = shownSender(email.from?.[0]);
   const { verification: senderVerification, label: senderVerificationLabel, message: senderVerificationMessage } = senderCheckText(email, t);
   const translateAuthResult = (result?: string) => {
     const r = (result || '').toLowerCase();
@@ -381,8 +382,9 @@ export function MessageDetailsPanel({
       default: return result || '';
     }
   };
-  const replyToDifferent = !!email.replyTo?.length &&
-    (!email.from || email.replyTo[0].email !== email.from[0]?.email);
+  // Any address that isn't the sender's: a reply goes to all of them. Not to an entry without one.
+  const replyTo = (email.replyTo ?? []).filter((r) => r.email);
+  const replyToDifferent = replyTo.some((r) => !email.from?.[0]?.email || !sameAddress(r.email, email.from[0].email));
   // Received before it was sent means a wrong clock somewhere, not a
   // delivery time (mail-29).
   const deliveryDeltaMs = email.sentAt && email.receivedAt
@@ -468,7 +470,7 @@ export function MessageDetailsPanel({
                   </span>
                 )}
               </div>
-              {sender?.name && sender?.email && (
+              {sender?.name && sender?.email && sender.name !== sender.email && (
                 <RecipientPopover
                   name={sender.name}
                   email={sender.email}
@@ -485,9 +487,22 @@ export function MessageDetailsPanel({
             {replyToDifferent && (
               <Row label={t('reply_to_label').replace(':', '')}>
                 <div className="flex flex-wrap items-center gap-1">
-                  {email.replyTo!.map((r, i) => (
-                    <RecipientPopover key={r.email + i} name={r.name} email={r.email} onViewContact={onViewContact} className="text-sm" />
-                  ))}
+                  {replyTo.map((person, i) => {
+                    // The name can be the sender's own: the address says where a reply goes.
+                    const { name, email: address } = shownSender(person)!;
+                    return (
+                      <RecipientPopover
+                        key={address + i}
+                        name={name}
+                        email={address}
+                        label={name && name !== address
+                          ? <><bdi>{name}</bdi> <bdi className="text-muted-foreground">&lt;<BreakableAddress text={address} />&gt;</bdi></>
+                          : undefined}
+                        onViewContact={onViewContact}
+                        className="text-sm"
+                      />
+                    );
+                  })}
                 </div>
               </Row>
             )}

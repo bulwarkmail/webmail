@@ -1252,7 +1252,8 @@
     "encryption_required": "Ta oznaka zahteva šifriranje. Pri pisanju sporočila vklopite šifriranje S/MIME ali OpenPGP.",
     "quick_reply_needs_label": "Ta odgovor potrebuje klasifikacijsko oznako. Izberite jo tukaj in pošljite.",
     "forward_needs_label": "Potrebna je klasifikacijska oznaka. Sporočilo posredujte iz urejevalnika sporočil.",
-    "received_hint": "Nastavi jo poštni program pošiljatelja. Oznako lahko nastavi kdorkoli, zato ničesar ne dokazuje."
+    "received_hint": "Nastavi jo poštni program pošiljatelja. Oznako lahko nastavi kdorkoli, zato ničesar ne dokazuje.",
+    "received_claim": "Oznaka pošiljatelja: {name}"
   },
   "email_composer": {
     "select_from_directory": "Izberi iz imenika",
@@ -6196,6 +6197,29 @@
     },
     "access_for": "Dostop za {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Branje pošte, označevanje kot prebrane in z zastavico.",
+      "readWrite": "Tudi dodajanje, premikanje in brisanje pošte.",
+      "manager": "Tudi ustvarjanje podmap, preimenovanje, brisanje in deljenje mape ter pošiljanje v njenem imenu."
+    },
+    "calendar": {
+      "freeBusy": "Vidi, kdaj ste zasedeni, ne pa s čim.",
+      "read": "Vidi dogodke.",
+      "readWrite": "Tudi dodajanje, spreminjanje in brisanje dogodkov ter odgovarjanje na vabila.",
+      "manager": "Tudi brisanje in deljenje koledarja."
+    },
+    "addressBook": {
+      "read": "Vidi stike.",
+      "readWrite": "Tudi dodajanje, spreminjanje in brisanje stikov.",
+      "manager": "Tudi brisanje in deljenje imenika."
+    },
+    "file": {
+      "read": "Odpiranje in prenos.",
+      "readWrite": "Tudi dodajanje, spreminjanje, preimenovanje in brisanje, vključno s samo deljeno mapo ali datoteko.",
+      "manager": "Tudi deljenje z drugimi."
+    }
+  },
   "delegates": {
     "tab": "Deljenje",
     "title": "Pooblaščenci",
@@ -6553,6 +6577,7 @@
     "more_actions": "Več dejanj za {name}",
     "paste_here": "Prilepi v to mapo",
     "paste_count": "{count, plural, one {Prilepi 1 element} two {Prilepi # elementa} few {Prilepi # elemente} other {Prilepi # elementov}}",
+    "paste_other_account": "Izrezano ali kopirano v računu {account}. Datotek ni mogoče prilepiti v drug račun.",
     "sort_by": "Razvrsti po",
     "view_mode": "Postavitev",
     "show_hidden_files": "Pokaži skrite datoteke",
@@ -8295,7 +8320,7 @@
     "pin_hint_policy": "Vaša organizacija zahteva vsaj {count, plural, one {# znak} two {# znaka} few {# znake} other {# znakov}}. Delujejo tudi črke.",
     "pin_obvious": "Ta PIN je preveč lahko uganiti. Izogibajte se ponavljanjem, zaporedjem in pogostim izbiram.",
     "pin_mismatch": "PIN-a se ne ujemata.",
-    "pin_recovery": "Če ga pozabite, je edina pot nazaj odstranitev podatkov na tej napravi in ponovna prijava. Vaša pošta na strežniku ostane. Sporočila, ki na tej napravi še čakajo na pošiljanje, bodo izgubljena.",
+    "pin_recovery": "Če ga pozabite, je edina pot nazaj odstranitev podatkov na tej napravi in ponovna prijava. Vaša pošta na strežniku ostane. Sporočila, ki na tej napravi še čakajo na pošiljanje, bodo izgubljena. Izgubljene bodo tudi predloge in podatki vtičnikov, ki so samo na tej napravi.",
     "save": "Shrani",
     "cancel": "Prekliči",
     "save_failed": "To ni uspelo. Poskusite znova.",
@@ -8332,7 +8357,7 @@
     "blocked_later": "Preveč poskusov. Poskusite znova pozneje.",
     "forgot": "Ste pozabili PIN?",
     "forgot_title": "Odstranim lokalne podatke in se odjavim?",
-    "forgot_body": "Pozabljenega PIN-a ni mogoče obnoviti. To odstrani pošto, shranjeno na tej napravi, in odjavi vse račune, da se lahko znova prijavite. Vaša pošta na strežniku ostane. Sporočila, ki na tej napravi še čakajo na pošiljanje, bodo izgubljena.",
+    "forgot_body": "Pozabljenega PIN-a ni mogoče obnoviti. To odstrani pošto, shranjeno na tej napravi, in odjavi vse račune, da se lahko znova prijavite. Vaša pošta na strežniku ostane. Sporočila, ki na tej napravi še čakajo na pošiljanje, bodo izgubljena. Izgubljene bodo tudi predloge in podatki vtičnikov, ki so samo na tej napravi.",
     "forgot_provider": "Če ste se prijavili prek prijavne strani svoje organizacije, ta prijava tam ostane odprta. Naslednja prijava tukaj bo od te strani zahtevala novo prijavo, kjer je to dovoljeno.",
     "forgot_confirm": "Odstrani in odjavi",
     "unlock_in_main": "Odklenite v glavnem oknu.",
@@ -9662,7 +9687,7 @@
       "feature_external_content": "Izbira oddaljene vsebine",
       "feature_external_content_description": "Uporabniki lahko izberejo, ali se v sporočilih naložijo slike in druga vsebina s spleta.",
       "feature_remote_content_proxy": "Oddaljene slike prek tega strežnika",
-      "feature_remote_content_proxy_description": "Ko uporabnik naloži oddaljeno vsebino, ta strežnik prenese slike in jih posreduje naprej, zato pošiljatelji namesto naslova IP in brskalnika bralca ter trenutka, ko posamezni bralec odpre pošto, vidijo ta strežnik. Ali se oddaljena vsebina naloži, še vedno odloča uporabnik. Prepuščene so le slike (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, vsaka do 10 MB); oddaljene pisave, videoposnetki, zvoki in slike SVG ostanejo izklopljeni. Tudi slike v priloženih sporočilih in datotekah HTML ostanejo izklopljene. Potrebuje {secret}; ni na voljo v Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Ko uporabnik naloži oddaljeno vsebino, ta strežnik prenese slike in jih posreduje naprej, zato pošiljatelji namesto naslova IP in brskalnika bralca vidijo ta strežnik. Še vedno vidijo, da je bilo sporočilo odprto in kdaj. Ali se oddaljena vsebina naloži, še vedno odloča uporabnik. Prepuščene so le slike (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, vsaka do 10 MB); oddaljene pisave, videoposnetki, zvoki in slike SVG ostanejo izklopljeni. Tudi slike v priloženih sporočilih in datotekah HTML ostanejo izklopljene. Potrebuje {secret}; ni na voljo v Bulwark Lite.",
       "feature_debug_mode": "Način za razhroščevanje",
       "feature_debug_mode_description": "Uporabniki lahko ob prijavi težave vklopijo dodatno beleženje.",
       "feature_folder_icons": "Ikone map",
@@ -10012,6 +10037,7 @@
       "state_update": "Na voljo je v{version}",
       "attention_session_secret": "SESSION_SECRET ni nastavljen ali ima privzeto vrednost. Seje niso varne.",
       "attention_admin_password": "ADMIN_PASSWORD je še vedno nastavljen v spremenljivkah okolja. Odstranite ga, saj je zgoščena vrednost zdaj varno shranjena.",
+      "attention_node": "Ta strežnik teče na Node.js {version}, ki ima resno varnostno luknjo: zahteva od zunaj ga lahko sesuje ali na njem zažene kodo. Posodobite Node.js na 26.15.1 ali novejšo različico ali uporabite Node.js 24 in znova zaženite Bulwark.",
       "licence_attention": "Licenca: {parts}. Nič se ne izklopi.",
       "licence_expired": "potekla",
       "licence_ends_in": "{count, plural, one {poteče čez # dan} two {poteče čez # dneva} few {poteče čez # dni} other {poteče čez # dni}}",
@@ -10731,6 +10757,7 @@
       "action_admin_login_failed": "Prijava ni uspela",
       "action_admin_login_blocked": "Prijava blokirana",
       "action_admin_change_password": "Geslo spremenjeno",
+      "action_admin_change_password_failed": "Sprememba gesla ni uspela",
       "action_admin_oauth_setup": "OAuth s Stalwartom nastavljen",
       "action_case_list": "Seznam primerov ogledan",
       "action_case_view": "Zapis primera ogledan",
@@ -10754,6 +10781,7 @@
       "action_branding_delete": "Datoteka blagovne znamke odstranjena",
       "action_plugin_install": "Vtičnik nameščen",
       "action_plugin_update": "Vtičnik posodobljen",
+      "action_plugin_config": "Nastavitve vtičnika spremenjene",
       "action_plugin_rollback": "Vtičnik povrnjen na prejšnjo različico",
       "action_plugin_sign_as_installed": "Vtičniki podpisani kot nameščeni",
       "action_plugin_delete": "Vtičnik odstranjen",
@@ -10973,6 +11001,7 @@
         "died_after_switch": "Nova različica se je kmalu po zagonu ustavila, zato spet teče prejšnja. Preverite dnevnik; te različice ne bo sama znova poskusila.",
         "start_failed": "Docker nove različice ni mogel zagnati, zato prejšnja teče naprej. Preverite dnevnik in storitev Docker na gostitelju.",
         "attestation_unavailable": "Podpisa nove slike ni bilo mogoče pridobiti, zato ni bila nameščena. Preverite, ali gostitelj doseže ghcr.io in github.com; naslednji zagon bo poskusil znova.",
+        "older_build": "Ponujena beta gradnja je starejša od te, ki teče, zato ni bila nameščena. Če jo vseeno želite namestiti, na gostitelju zaženite bulwark update --version s --force.",
         "restore_failed": "Varnostne kopije ni bilo mogoče zapisati nazaj. Preden poskusite znova, preverite dnevnik in prosti prostor na gostitelju.",
         "proxy_failed": "Caddy ni preklopil na novo različico, zato prejšnja teče naprej. Na gostitelju preverite systemctl status caddy.",
         "skipped": "Ta različica je že prej spodletela in je sama ne bo znova poskusila. Če jo želite poskusiti znova, na gostitelju zaženite bulwark update --version s --force.",

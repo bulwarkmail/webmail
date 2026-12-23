@@ -186,9 +186,9 @@ export async function applyScriptTransforms(content: string, accountId: string |
   if (failed.length > 0) {
     const present = new Set(pluginSectionIds(out));
     const old = extractPluginSections(content).sections.filter((s) => failed.includes(s.id) && !present.has(s.id));
-    for (const section of old) out = `${out.replace(/s*$/, '')}
+    for (const section of old) out = `${out.trimEnd()}
 
-${section.text.replace(/s*$/, '')}
+${section.text.trimEnd()}
 `;
   }
   return out;

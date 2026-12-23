@@ -1252,7 +1252,8 @@
     "encryption_required": "Această etichetă necesită criptare. Activează criptarea S/MIME sau OpenPGP la redactarea mesajului.",
     "quick_reply_needs_label": "Acest răspuns are nevoie de o clasificare. Alegeți una aici, apoi trimiteți.",
     "forward_needs_label": "Este necesară o clasificare. Redirecționați mesajul din fereastra de redactare.",
-    "received_hint": "Setată de programul de e-mail al expeditorului. Oricine poate seta o clasificare, deci nu dovedește nimic."
+    "received_hint": "Setată de programul de e-mail al expeditorului. Oricine poate seta o clasificare, deci nu dovedește nimic.",
+    "received_claim": "Clasificarea expeditorului: {name}"
   },
   "email_composer": {
     "select_from_directory": "Selectează din director",
@@ -6192,6 +6193,29 @@
     },
     "access_for": "Acces pentru {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Citește e-mailurile, le marchează ca citite și le semnalizează.",
+      "readWrite": "În plus, adaugă, mută și șterge e-mailuri.",
+      "manager": "În plus, creează subdosare, redenumește, șterge și partajează dosarul și trimite în numele lui."
+    },
+    "calendar": {
+      "freeBusy": "Vede când sunteți ocupat, nu și de ce.",
+      "read": "Vede evenimentele.",
+      "readWrite": "În plus, adaugă, modifică și șterge evenimente și răspunde la invitații.",
+      "manager": "În plus, șterge și partajează calendarul."
+    },
+    "addressBook": {
+      "read": "Vede contactele.",
+      "readWrite": "În plus, adaugă, modifică și șterge contacte.",
+      "manager": "În plus, șterge și partajează agenda."
+    },
+    "file": {
+      "read": "Deschide și descarcă.",
+      "readWrite": "În plus, adaugă, modifică, redenumește și șterge, inclusiv dosarul sau fișierul partajat.",
+      "manager": "În plus, îl partajează cu alții."
+    }
+  },
   "delegates": {
     "tab": "Partajare",
     "title": "Delegați",
@@ -6549,6 +6573,7 @@
     "more_actions": "Mai multe acțiuni pentru {name}",
     "paste_here": "Lipește în acest folder",
     "paste_count": "{count, plural, one {Lipește 1 element} few {Lipește # elemente} other {Lipește # de elemente}}",
+    "paste_other_account": "Decupat sau copiat în {account}. Fișierele nu pot fi lipite în alt cont.",
     "sort_by": "Sortează după",
     "view_mode": "Aspect",
     "show_hidden_files": "Afișează fișierele ascunse",
@@ -8291,7 +8316,7 @@
     "pin_hint_policy": "Organizația dvs. cere cel puțin {count, plural, one {# caracter} few {# caractere} other {# de caractere}}. Merg și literele.",
     "pin_obvious": "Acest PIN este prea ușor de ghicit. Evitați repetițiile, secvențele și alegerile obișnuite.",
     "pin_mismatch": "Cele două PIN-uri nu sunt la fel.",
-    "pin_recovery": "Dacă îl uitați, singura soluție este să eliminați datele de pe acest dispozitiv și să vă conectați din nou. E-mailurile de pe server rămân. Mesajele care încă așteaptă trimiterea pe acest dispozitiv se pierd.",
+    "pin_recovery": "Dacă îl uitați, singura soluție este să eliminați datele de pe acest dispozitiv și să vă conectați din nou. E-mailurile de pe server rămân. Mesajele care încă așteaptă trimiterea pe acest dispozitiv se pierd. Se pierd și șabloanele și datele pluginurilor care se află doar pe acest dispozitiv.",
     "save": "Salvați",
     "cancel": "Anulați",
     "save_failed": "Nu a mers. Încercați din nou.",
@@ -8328,7 +8353,7 @@
     "blocked_later": "Prea multe încercări. Încercați mai târziu.",
     "forgot": "Ați uitat PIN-ul?",
     "forgot_title": "Eliminați datele locale și vă deconectați?",
-    "forgot_body": "Un PIN uitat nu poate fi recuperat. Astfel se elimină e-mailurile păstrate pe acest dispozitiv și toate conturile sunt deconectate, ca să vă puteți conecta din nou. E-mailurile de pe server rămân. Mesajele care încă așteaptă trimiterea pe acest dispozitiv se pierd.",
+    "forgot_body": "Un PIN uitat nu poate fi recuperat. Astfel se elimină e-mailurile păstrate pe acest dispozitiv și toate conturile sunt deconectate, ca să vă puteți conecta din nou. E-mailurile de pe server rămân. Mesajele care încă așteaptă trimiterea pe acest dispozitiv se pierd. Se pierd și șabloanele și datele pluginurilor care se află doar pe acest dispozitiv.",
     "forgot_provider": "Dacă v-ați autentificat prin pagina organizației, acea autentificare rămâne deschisă acolo. Următoarea autentificare de aici va cere acelei pagini o nouă autentificare, dacă permite.",
     "forgot_confirm": "Eliminați și deconectați",
     "unlock_in_main": "Deblocați în fereastra principală.",
@@ -9658,7 +9683,7 @@
       "feature_external_content": "Alegerea conținutului extern",
       "feature_external_content_description": "Permite utilizatorilor să aleagă dacă imaginile și alt conținut de pe web se încarcă în mesaje.",
       "feature_remote_content_proxy": "Imagini externe prin acest server",
-      "feature_remote_content_proxy_description": "Când un utilizator încarcă conținut extern, acest server preia imaginile și le transmite mai departe, astfel încât expeditorii văd acest server în locul adresei IP și al browserului cititorului și al momentului în care fiecare cititor deschide e-mailul. Utilizatorul decide în continuare dacă se încarcă conținutul extern. Trec doar imaginile (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, de până la 10 MB fiecare); fonturile, videoclipurile, sunetele și imaginile SVG externe rămân blocate. Imaginile din mesajele atașate și din fișierele HTML rămân, de asemenea, blocate. Necesită {secret}; nu este disponibil în Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Când un utilizator încarcă conținut extern, acest server preia imaginile și le transmite mai departe, astfel încât expeditorii văd acest server în locul adresei IP și al browserului cititorului. Văd în continuare că e-mailul a fost deschis și când. Utilizatorul decide în continuare dacă se încarcă conținutul extern. Trec doar imaginile (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, de până la 10 MB fiecare); fonturile, videoclipurile, sunetele și imaginile SVG externe rămân blocate. Imaginile din mesajele atașate și din fișierele HTML rămân, de asemenea, blocate. Necesită {secret}; nu este disponibil în Bulwark Lite.",
       "feature_debug_mode": "Modul de depanare",
       "feature_debug_mode_description": "Permite utilizatorilor să activeze jurnalizarea suplimentară când raportează o problemă.",
       "feature_folder_icons": "Pictograme pentru dosare",
@@ -10008,6 +10033,7 @@
       "state_update": "v{version} disponibilă",
       "attention_session_secret": "SESSION_SECRET nu este setat sau folosește o valoare implicită. Sesiunile nu sunt sigure.",
       "attention_admin_password": "ADMIN_PASSWORD este încă setat în variabilele de mediu. Eliminați-l acum, deoarece hash-ul este stocat în siguranță.",
+      "attention_node": "Acest server rulează Node.js {version}, care are o breșă de securitate gravă: o cerere din exterior îl poate bloca sau poate rula cod pe el. Actualizați Node.js la 26.15.1 sau o versiune mai nouă ori folosiți Node.js 24, apoi reporniți Bulwark.",
       "licence_attention": "Licență: {parts}. Nu se dezactivează nimic.",
       "licence_expired": "expirată",
       "licence_ends_in": "{count, plural, one {se încheie în # zi} few {se încheie în # zile} other {se încheie în # de zile}}",
@@ -10727,6 +10753,7 @@
       "action_admin_login_failed": "Autentificare eșuată",
       "action_admin_login_blocked": "Autentificare blocată",
       "action_admin_change_password": "Parolă schimbată",
+      "action_admin_change_password_failed": "Schimbarea parolei a eșuat",
       "action_admin_oauth_setup": "OAuth configurat cu Stalwart",
       "action_case_list": "Director de cazuri vizualizat",
       "action_case_view": "Evidența cazului vizualizată",
@@ -10750,6 +10777,7 @@
       "action_branding_delete": "Fișier de identitate vizuală eliminat",
       "action_plugin_install": "Plugin instalat",
       "action_plugin_update": "Plugin actualizat",
+      "action_plugin_config": "Setările pluginului modificate",
       "action_plugin_rollback": "Plugin revenit la o versiune anterioară",
       "action_plugin_sign_as_installed": "Pluginuri semnate așa cum sunt instalate",
       "action_plugin_delete": "Plugin eliminat",
@@ -10969,6 +10997,7 @@
         "died_after_switch": "Noua versiune s-a oprit la scurt timp după punerea în funcțiune, așa că rulează din nou cea anterioară. Verificați jurnalul; această versiune nu mai este încercată singură.",
         "start_failed": "Docker nu a putut porni noua versiune, așa că cea anterioară rulează în continuare. Verificați jurnalul și serviciul Docker de pe gazdă.",
         "attestation_unavailable": "Semnătura noii imagini nu a putut fi obținută, așa că nu a fost instalată. Verificați că gazda ajunge la ghcr.io și github.com; următoarea rulare încearcă din nou.",
+        "older_build": "Versiunea beta oferită este mai veche decât cea care rulează, așa că nu a fost instalată. Rulați bulwark update --version cu --force pe gazdă pentru a o instala oricum.",
         "restore_failed": "O copie de rezervă nu a putut fi scrisă înapoi. Verificați jurnalul și spațiul liber de pe gazdă înainte de a încerca din nou.",
         "proxy_failed": "Caddy nu a trecut la noua versiune, așa că cea anterioară rulează în continuare. Verificați systemctl status caddy pe gazdă.",
         "skipped": "Această versiune a eșuat deja și nu mai este încercată singură. Rulați bulwark update --version cu --force pe gazdă pentru a o reîncerca.",

@@ -10,10 +10,12 @@
 import { extractUserAuthoredText } from '@/lib/email-composer-utils';
 import { isPlainQuoteLine } from '@/lib/compose/plain-quote';
 import { sanitizeSignatureHtml } from '@/lib/email-sanitization';
+import { parseHtmlSafely } from '@/lib/email-text';
 import { htmlToPlainText } from '@/lib/html-to-text';
 import { getPlainTextSignature } from '@/lib/signature-utils';
 import { SIGNATURE_BLOCK_MARKER } from '@/components/email/signature-markers';
 import type { FilledSignature } from '@/lib/org-signature';
+import { dropUnseenText } from './visible-text';
 
 /** The disclaimer's wrapper in the HTML part (lib/org/outgoing.ts). */
 export const DISCLAIMER_MARKER = 'data-org-disclaimer';
@@ -54,24 +56,39 @@ export function textLinesOf(filled: FilledSignature): string[] {
 }
 
 function parse(html: string): Document {
-  return new DOMParser().parseFromString(`<!doctype html><html><body>${html}</body></html>`, 'text/html');
+  return parseHtmlSafely(`<!doctype html><html><body>${html}</body></html>`);
+}
+
+/** The body without its quotes and without text a reader wouldn't see. */
+function ownVisiblePart(html: string): Document {
+  const doc = parse(html);
+  doc.querySelectorAll(QUOTES).forEach((el) => el.remove());
+  dropUnseenText(doc.body);
+  return doc;
+}
+
+/** The lines of a filled template that are there to be read, as a body is judged by. */
+function visibleLinesOf(filled: FilledSignature): string[] {
+  if (!filled.html.trim()) return textLines(filled.text);
+  const doc = parse(sanitizeSignatureHtml(filled.html));
+  dropUnseenText(doc.body);
+  return textLines(htmlToPlainText(doc.body.innerHTML));
 }
 
 /**
- * Whether an HTML body carries the signature: the composer's signature
- * block holding it, its lines in the user's part (no quote, nothing from
- * the "Forwarded message" line on), or its lines at the very end, where the
- * composer appends it below a quoted or forwarded message.
+ * Whether an HTML body carries the signature where it can be read: the
+ * composer's signature block holding it, its lines in the user's part (no
+ * quote, nothing from the "Forwarded message" line on), or its lines at the
+ * very end, where the composer appends it below a quoted or forwarded message.
  */
 export function htmlCarriesSignature(html: string, signature: FilledSignature, forwardedSeparator?: string): boolean {
-  const lines = htmlLinesOf(signature);
+  const lines = visibleLinesOf(signature);
   if (lines.length === 0) return true;
-  const doc = parse(html);
-  doc.querySelectorAll(QUOTES).forEach((el) => el.remove());
+  const doc = ownVisiblePart(html);
   for (const block of Array.from(doc.querySelectorAll(`[${SIGNATURE_BLOCK_MARKER}]`))) {
     if (containsLines(textLines(htmlToPlainText(block.innerHTML)), lines)) return true;
   }
-  const own = extractUserAuthoredText(html, { plainTextMode: false, forwardedSeparator });
+  const own = extractUserAuthoredText(doc.body.innerHTML, { plainTextMode: false, forwardedSeparator });
   return containsLines(textLines(own), lines) || endsWithLines(textLines(htmlToPlainText(doc.body.innerHTML)), lines);
 }
 
@@ -89,14 +106,15 @@ export function textCarriesSignature(text: string, signature: FilledSignature, f
 
 /**
  * Whether an HTML body already ends with the disclaimer (a message sent
- * again after Undo): its wrapper outside the quote, or its lines at the end
- * once the quote is left out.
+ * again after Undo): its lines, where they can be read, at the end once the
+ * quote is left out. Its wrapper alone says nothing; it counts only for a
+ * disclaimer without text, by its picture.
  */
 export function htmlCarriesDisclaimer(html: string, disclaimer: FilledSignature): boolean {
-  const doc = parse(html);
-  doc.querySelectorAll(QUOTES).forEach((el) => el.remove());
-  if (doc.querySelector(`[${DISCLAIMER_MARKER}]`)) return true;
-  return endsWithLines(textLines(htmlToPlainText(doc.body.innerHTML)), htmlLinesOf(disclaimer));
+  const doc = ownVisiblePart(html);
+  const lines = visibleLinesOf(disclaimer);
+  if (lines.length === 0) return !!doc.querySelector(`[${DISCLAIMER_MARKER}] img`);
+  return endsWithLines(textLines(htmlToPlainText(doc.body.innerHTML)), lines);
 }
 
 /** Whether a text body ends with the disclaimer, as the text template or as the text made from the HTML one. */

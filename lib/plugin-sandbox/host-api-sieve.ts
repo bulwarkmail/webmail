@@ -1,7 +1,7 @@
 // api.sieve: the account's active Sieve script, for delivery-time
 // classification.
 
-import type { ApiMethods } from './api-method';
+import { WRITE_RATES, type ApiMethods } from './api-method';
 import { useAuthStore } from '@/stores/auth-store';
 import { useFilterStore } from '@/stores/filter-store';
 import { requireClient } from './host-api-input';
@@ -43,10 +43,11 @@ export const SIEVE_METHODS: ApiMethods = {
   'sieve.getActiveScript': { permission: 'filters:read', run: () => doSieveGetActiveScript() },
   'sieve.validateScript': {
     permission: 'filters:write',
+    rate: WRITE_RATES.sieve,
     run: (_plugin, args) => {
       if (typeof args[0] !== 'string') throw new Error('sieve.validateScript: content must be a string');
       return requireClient().validateSieveScript(args[0]);
     },
   },
-  'sieve.regenerate': { permission: 'filters:write', run: async () => { await doSieveRegenerate(); } },
+  'sieve.regenerate': { permission: 'filters:write', rate: WRITE_RATES.sieve, run: async () => { await doSieveRegenerate(); } },
 };

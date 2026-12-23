@@ -5,10 +5,12 @@ import { useTranslations } from "next-intl";
 import { Folder, Loader2, Paperclip, RefreshCw, Star } from "@/components/icons";
 import { TeamRowBadges } from "@/components/team-mailboxes/team-row-badges";
 import { cn } from "@/lib/cn";
+import { displayText } from "@/lib/bidi";
 import { flagColorOf, flagStarClass } from "@/lib/flag-colors";
 import { formatDate } from "@/lib/date-format";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
 import { emailListDate } from "@/lib/email-date";
+import { shownSender } from "@/lib/sender-name";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { EmailViewer } from "@/components/email/email-viewer";
 import { ProEmailView } from "@/components/pro/pro-email-tab-body";
@@ -364,7 +366,7 @@ export function ProFolderTabBody({ tabId, data }: ProFolderTabBodyProps) {
       const alsoMarkRead = useSettingsStore.getState().deleteAction === 'trash-and-read'
         && !email.keywords?.$seen && !intent.email.keywords?.$seen;
       const completeListedTrash = captureListedMove(email.id, { client, clientAccountId: clientLogin, accountId }, trash.id, alsoMarkRead);
-      rememberTrashOrigins([email], folders);
+      rememberTrashOrigins([email], folders, clientLogin);
       await client.moveToTrash(email.id, trash.originalId || trash.id, accountId, alsoMarkRead);
       completeListedTrash();
       if (isCurrent()) {
@@ -569,7 +571,7 @@ export function ProFolderTabBody({ tabId, data }: ProFolderTabBodyProps) {
             {emails.map((email) => {
               const isUnread = !email.keywords?.$seen;
               const isStarred = email.keywords?.$flagged === true;
-              const counterpart = showRecipient ? (email.to?.[0] ?? email.from?.[0]) : email.from?.[0];
+              const counterpart = shownSender(showRecipient ? (email.to?.[0] ?? email.from?.[0]) : email.from?.[0]);
               const who = counterpart?.name || counterpart?.email || '';
               const preview = cleanMailListPreview(email.preview);
               return (
@@ -605,7 +607,7 @@ export function ProFolderTabBody({ tabId, data }: ProFolderTabBodyProps) {
                   </div>
                   <div className="mt-0.5 flex items-center gap-1.5">
                     <span className={cn("min-w-0 flex-1 truncate text-sm", isUnread ? "font-medium" : "text-muted-foreground")}>
-                      {email.subject || '—'}
+                      {displayText(email.subject) || '—'}
                     </span>
                     {jmapAccountId && <TeamRowBadges email={{ ...email, sourceClientAccountId: clientLogin ?? undefined, sourceAccountId: jmapAccountId }} />}
                     {email.hasAttachment && (

@@ -290,7 +290,7 @@ async function fetchFolderFirstPage(load: FolderLoad, set: StoreSet, get: StoreG
     categoryFilter ?? undefined,
     order,
   );
-  seedNewMailBaseline(accountId ?? effectiveClient.getAccountId(), result.state);
+  seedNewMailBaseline(effectiveClient, accountId ?? effectiveClient.getAccountId(), result.state);
   const enrichedEmails = await prepareFetchedRows(result.emails, get);
   if (!isCurrentView()) return;
   // Only a plain folder list can be delta-synced; category views filter

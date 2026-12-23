@@ -23,6 +23,7 @@ import { SSO_PENDING_COOKIE, readSsoPending, ssoPendingExpired } from '@/lib/aut
 import { readJsonBody } from '@/lib/api/json-body';
 import { invalidJsonBody } from '@/lib/api/responses';
 import { checkExtraAccountSignIn, phoneSignInRefused, primarySignInRequired } from '@/lib/auth/extra-account';
+import { noStore } from '@/lib/api/no-store';
 
 
 /**
@@ -65,7 +66,7 @@ async function accountName(serverUrl: string, accessToken: string, idToken: stri
   }
 }
 
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   // CSRF gate (GHSA-qvr9-m8cq-7wvg): cookies written here are SameSite=Lax,
   // so a cross-site top-level POST would otherwise reach this handler.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -181,7 +182,7 @@ export async function POST(request: NextRequest) {
     // another client: the web app's and the desktop app's redeem check
     // their own cookies, and the phone never gets such a server.
     if (!webApp && !isMobileFlow) {
-      const extraAccount = await checkExtraAccountSignIn(getRequiredConfig(pendingServerId).serverUrl, '');
+      const extraAccount = await checkExtraAccountSignIn(request, getRequiredConfig(pendingServerId).serverUrl, '');
       if (!extraAccount.ok) {
         await forgetPending();
         return extraAccount.response;
@@ -220,6 +221,7 @@ export async function POST(request: NextRequest) {
 
     if (!isMobileFlow) {
       writeProviderSignInCookies(cookieStore, slot, {
+        accessToken: tokens.access_token,
         refreshToken: tokens.refresh_token,
         idToken: tokens.id_token,
         serverId: pendingServerId,
@@ -324,4 +326,4 @@ export async function POST(request: NextRequest) {
     logger.error('SSO complete error', { error: loggableError(error) });
     return NextResponse.json({ error: 'Token exchange failed' }, { status: 401 });
   }
-}
+});

@@ -5,15 +5,13 @@
  * the mail's background.
  *
  * Each start tag is looked at on its own and each condition tested on its
- * attribute text separately. The former single regex ran two unbounded
- * `[^>]*` scans over one tag and backtracked between them, which made a tag
- * with many `width:100%` declarations and no background cost quadratic time:
- * a 1 MB style attribute held the UI thread for well over a minute, on
- * every open of the message.
+ * attribute text separately, and neither pattern has two runs next to each
+ * other that take the same characters: this runs over the whole body on
+ * every open, so its time must grow in step with the mail.
  */
 
 const START_TAG = /<(?:table|div|body)\b([^<>]{0,8192})/gi;
-const FULL_WIDTH = /\bwidth\s*=\s*["']?\s*100%|width\s*:\s*100%/i;
+const FULL_WIDTH = /\bwidth\s*=\s*(?:["']\s*)?100%|width\s*:\s*100%/i;
 const BACKGROUND = /\bbgcolor\s*=|background(?:-color)?\s*:/i;
 
 export function hasFullBleedCanvas(html: string): boolean {

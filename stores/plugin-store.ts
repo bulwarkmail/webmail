@@ -853,6 +853,8 @@ interface ServerPluginInfo {
   httpOrigins?: string[];
   /** Allowlist of same-origin /api/* paths this plugin may target via api.http.post(). */
   apiPostPaths?: string[];
+  /** The outside pages the plugin's frames may embed. */
+  frameOrigins?: string[];
   /** Per-user settings schema, captured from the manifest server-side. */
   settingsSchema?: InstalledPlugin['settingsSchema'];
   /** Plugin-declared i18n tables (locale -> key -> string), from the manifest. */
@@ -897,6 +899,7 @@ function signedShape(sp: ServerPluginInfo, shape: ShapeCheck) {
       ...(sp.tier ? { tier: sp.tier } : {}),
       httpOrigins: sp.httpOrigins,
       apiPostPaths: sp.apiPostPaths,
+      frameOrigins: sp.frameOrigins,
       credentials: sp.credentials,
       signedStatement: undefined,
     };
@@ -906,6 +909,7 @@ function signedShape(sp: ServerPluginInfo, shape: ShapeCheck) {
     ...(statement.tier ? { tier: statement.tier as PluginTier } : {}),
     httpOrigins: statement.httpOrigins,
     apiPostPaths: statement.apiPostPaths,
+    frameOrigins: statement.frameOrigins,
     credentials: (statement.credentials ?? undefined) as InstalledPlugin['credentials'],
     signedStatement: (shape as { signature: InstalledPlugin['signedStatement'] }).signature,
   };

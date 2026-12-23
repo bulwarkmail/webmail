@@ -87,10 +87,9 @@ export function mboxEntry(raw: Uint8Array, keywords: Record<string, boolean> | u
         // A folded line continues the field before it.
         if (skipping) { flush(lineStart); runStart = lineEnd; }
       } else {
-        const colon = raw.indexOf(0x3a, lineStart);
-        const name = colon > lineStart && colon < lineEnd
-          ? latin1.decode(raw.subarray(lineStart, colon)).trim()
-          : "";
+        const line = raw.subarray(lineStart, lineEnd);
+        const colon = line.indexOf(0x3a);
+        const name = colon > 0 ? latin1.decode(line.subarray(0, colon)).trim() : "";
         skipping = STATE_HEADERS.test(name);
         if (skipping) { flush(lineStart); runStart = lineEnd; }
       }

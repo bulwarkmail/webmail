@@ -64,6 +64,8 @@ export interface WopiTokenPayload {
    * (see lib/wopi/request.ts) or ends (lib/wopi/revocation.ts).
    */
   signedInAt?: number;
+  /** The address the organisation's domain rules apply to (policyAddress). Absent in older tokens. */
+  address?: string;
   /**
    * Set by mintWopiToken on every token, which must then name its sign-in
    * time. Tokens minted by versions that recorded no sign-in time lack both
@@ -134,6 +136,7 @@ export function verifyWopiToken(token: string | null, documentId: string): WopiT
   if (p.bid !== undefined && typeof p.bid !== 'string') return null;
   if (p.slot !== undefined && typeof p.slot !== 'number') return null;
   if (p.signedInAt !== undefined && (typeof p.signedInAt !== 'number' || !Number.isFinite(p.signedInAt))) return null;
+  if (p.address !== undefined && typeof p.address !== 'string') return null;
   if (p.timed !== undefined && p.timed !== true) return null;
   if (p.postMessageOrigin !== undefined && typeof p.postMessageOrigin !== 'string') return null;
   if (p.uploadAccountId !== undefined && (typeof p.uploadAccountId !== 'string' || !p.uploadAccountId)) return null;

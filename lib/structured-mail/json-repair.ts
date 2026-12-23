@@ -45,7 +45,17 @@ function decodeEntities(text: string): string {
  * strings. Returns the text and how many values sit at the top level.
  */
 function repairStructure(text: string): { text: string; topLevel: number } {
-  let out = '';
+  const out: string[] = [];
+  // The last character written that isn't blank, and how many pieces end with it.
+  let last = '';
+  let solid = 0;
+  const put = (piece: string) => {
+    out.push(piece);
+    if (piece.trim() !== '') {
+      last = piece;
+      solid = out.length;
+    }
+  };
   let inString = false;
   let depth = 0;
   let topLevel = 0;
@@ -53,51 +63,51 @@ function repairStructure(text: string): { text: string; topLevel: number } {
     const c = text[i];
     if (inString) {
       if (c === '\\') {
-        out += c + (text[i + 1] ?? '');
+        put(c + (text[i + 1] ?? ''));
         i++;
         continue;
       }
       if (c === '"') inString = false;
       if (c < ' ') {
-        out += c === '\n' ? '\\n' : c === '\r' ? '\\r' : c === '\t' ? '\\t' : '';
+        put(c === '\n' ? '\\n' : c === '\r' ? '\\r' : c === '\t' ? '\\t' : '');
         continue;
       }
-      out += c;
+      put(c);
       continue;
     }
     if (c === '"') {
       if (depth === 0) topLevel++;
       inString = true;
-      out += c;
+      put(c);
       continue;
     }
     if (c === ',') {
       let j = i + 1;
       while (j < text.length && /\s/.test(text[j])) j++;
       if (text[j] === '}' || text[j] === ']' || j >= text.length) continue;
-      out += c;
+      put(c);
       continue;
     }
     if (c === '{' || c === '[') {
       if (depth === 0) {
         topLevel++;
-      } else {
+      } else if (last === '}' || last === ']') {
         // `}{` or `]{` inside an array: the comma is missing.
-        const prev = out.trimEnd().slice(-1);
-        if (prev === '}' || prev === ']') out = out.trimEnd() + ',';
+        out.length = solid;
+        put(',');
       }
       depth++;
-      out += c;
+      put(c);
       continue;
     }
     if (c === '}' || c === ']') {
       depth = Math.max(0, depth - 1);
-      out += c;
+      put(c);
       continue;
     }
-    out += c;
+    put(c);
   }
-  return { text: out, topLevel };
+  return { text: out.join(''), topLevel };
 }
 
 export function parseLenientJson(input: string): unknown {

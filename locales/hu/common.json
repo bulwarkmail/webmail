@@ -1252,7 +1252,8 @@
     "encryption_required": "Ez a címke titkosítást igényel. Kapcsold be az S/MIME vagy az OpenPGP titkosítást a levélszerkesztőben.",
     "quick_reply_needs_label": "Ehhez a válaszhoz besorolás kell. Itt válassz egyet, aztán küldd el.",
     "forward_needs_label": "A besorolás kötelező. Az üzenetet a szerkesztőből továbbítsd.",
-    "received_hint": "A feladó levelezőprogramja állította be. Bárki megadhat besorolást, így semmit sem bizonyít."
+    "received_hint": "A feladó levelezőprogramja állította be. Bárki megadhat besorolást, így semmit sem bizonyít.",
+    "received_claim": "A feladó besorolása: {name}"
   },
   "email_composer": {
     "select_from_directory": "Kiválasztás a címtárból",
@@ -6188,6 +6189,29 @@
     },
     "access_for": "Hozzáférés: {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Levelek olvasása, olvasottnak jelölése és megjelölése.",
+      "readWrite": "Levelek hozzáadása, áthelyezése és törlése is.",
+      "manager": "Almappák létrehozása, a mappa átnevezése, törlése és megosztása, valamint küldés a nevében is."
+    },
+    "calendar": {
+      "freeBusy": "Látja, mikor foglalt, de azt nem, hogy mivel.",
+      "read": "Események megtekintése.",
+      "readWrite": "Események hozzáadása, módosítása és törlése, valamint a meghívók megválaszolása is.",
+      "manager": "A naptár törlése és megosztása is."
+    },
+    "addressBook": {
+      "read": "Névjegyek megtekintése.",
+      "readWrite": "Névjegyek hozzáadása, módosítása és törlése is.",
+      "manager": "A címjegyzék törlése és megosztása is."
+    },
+    "file": {
+      "read": "Megnyitás és letöltés.",
+      "readWrite": "Hozzáadás, módosítás, átnevezés és törlés is, magára a megosztott mappára vagy fájlra is.",
+      "manager": "Megosztás másokkal is."
+    }
+  },
   "delegates": {
     "tab": "Megosztás",
     "title": "Meghatalmazottak",
@@ -6545,6 +6569,7 @@
     "more_actions": "További műveletek: {name}",
     "paste_here": "Beillesztés ebbe a mappába",
     "paste_count": "{count, plural, one {1 elem beillesztése} other {# elem beillesztése}}",
+    "paste_other_account": "Kivágva vagy másolva itt: {account}. A fájlok nem illeszthetők be másik fiókba.",
     "sort_by": "Rendezés",
     "view_mode": "Elrendezés",
     "show_hidden_files": "Rejtett fájlok mutatása",
@@ -8287,7 +8312,7 @@
     "pin_hint_policy": "A szervezete legalább {count, plural, one {# karaktert} other {# karaktert}} követel meg. Betűk is jók.",
     "pin_obvious": "Ezt a PIN-kódot túl könnyű kitalálni. Kerülje az ismétlést, a sorozatokat és a gyakori választásokat.",
     "pin_mismatch": "A két PIN-kód nem egyezik.",
-    "pin_recovery": "Ha elfelejti, az egyetlen megoldás az eszközön lévő adatok eltávolítása és az újbóli bejelentkezés. A szerveren lévő levelei megmaradnak. Az ezen az eszközön küldésre váró üzenetek elvesznek.",
+    "pin_recovery": "Ha elfelejti, az egyetlen megoldás az eszközön lévő adatok eltávolítása és az újbóli bejelentkezés. A szerveren lévő levelei megmaradnak. Az ezen az eszközön küldésre váró üzenetek elvesznek. A csak ezen az eszközön lévő sablonok és bővítményadatok is elvesznek.",
     "save": "Mentés",
     "cancel": "Mégse",
     "save_failed": "Ez nem sikerült. Próbálja újra.",
@@ -8324,7 +8349,7 @@
     "blocked_later": "Túl sok próbálkozás. Próbálja később.",
     "forgot": "Elfelejtette a PIN-kódot?",
     "forgot_title": "Eltávolítja a helyi adatokat és kijelentkezik?",
-    "forgot_body": "Az elfelejtett PIN-kód nem állítható vissza. Ez eltávolítja az eszközön tárolt leveleket és minden fiókot kijelentkeztet, hogy újra be tudjon jelentkezni. A szerveren lévő levelei megmaradnak. Az ezen az eszközön küldésre váró üzenetek elvesznek.",
+    "forgot_body": "Az elfelejtett PIN-kód nem állítható vissza. Ez eltávolítja az eszközön tárolt leveleket és minden fiókot kijelentkeztet, hogy újra be tudjon jelentkezni. A szerveren lévő levelei megmaradnak. Az ezen az eszközön küldésre váró üzenetek elvesznek. A csak ezen az eszközön lévő sablonok és bővítményadatok is elvesznek.",
     "forgot_provider": "Ha a szervezete bejelentkezési oldalán keresztül lépett be, az a bejelentkezés ott nyitva marad. A következő bejelentkezés itt új bejelentkezést kér attól az oldaltól, ha az lehetővé teszi.",
     "forgot_confirm": "Eltávolítás és kijelentkezés",
     "unlock_in_main": "Oldja fel a főablakban.",
@@ -9654,7 +9679,7 @@
       "feature_external_content": "Külső tartalom választása",
       "feature_external_content_description": "A felhasználók eldönthetik, hogy betöltődjenek-e a webről származó képek és más tartalmak az üzenetekben.",
       "feature_remote_content_proxy": "Külső képek ezen a szerveren keresztül",
-      "feature_remote_content_proxy_description": "Ha egy felhasználó betölti a külső tartalmat, ez a szerver tölti le a képeket, és továbbadja őket, így a feladók ezt a szervert látják, nem pedig az olvasó IP-címét, böngészőjét és azt, hogy az egyes olvasók mikor nyitják meg a levelet. Hogy a külső tartalom betöltődik-e, továbbra is a felhasználó dönti el. Csak képek jutnak át (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, egyenként legfeljebb 10 MB); a külső betűtípusok, videók, hangok és SVG-képek kikapcsolva maradnak. A csatolt üzenetekben és HTML-fájlokban lévő képek szintén kikapcsolva maradnak. A(z) {secret} szükséges hozzá; a Bulwark Lite-ban nem érhető el.",
+      "feature_remote_content_proxy_description": "Ha egy felhasználó betölti a külső tartalmat, ez a szerver tölti le a képeket, és továbbadja őket, így a feladók ezt a szervert látják, nem pedig az olvasó IP-címét és böngészőjét. Azt továbbra is látják, hogy a levelet megnyitották, és hogy mikor. Hogy a külső tartalom betöltődik-e, továbbra is a felhasználó dönti el. Csak képek jutnak át (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, egyenként legfeljebb 10 MB); a külső betűtípusok, videók, hangok és SVG-képek kikapcsolva maradnak. A csatolt üzenetekben és HTML-fájlokban lévő képek szintén kikapcsolva maradnak. A(z) {secret} szükséges hozzá; a Bulwark Lite-ban nem érhető el.",
       "feature_debug_mode": "Hibakeresési mód",
       "feature_debug_mode_description": "A felhasználók további naplózást kapcsolhatnak be, amikor hibát jelentenek.",
       "feature_folder_icons": "Mappaikonok",
@@ -10004,6 +10029,7 @@
       "state_update": "v{version} elérhető",
       "attention_session_secret": "A SESSION_SECRET nincs beállítva, vagy alapértelmezett értéket használ. A munkamenetek nem biztonságosak.",
       "attention_admin_password": "Az ADMIN_PASSWORD még be van állítva a környezeti változókban. Távolítsa el, a hash már biztonságosan tárolva van.",
+      "attention_node": "Ez a kiszolgáló a Node.js {version} verzióján fut, amelyben súlyos biztonsági rés van: egy kívülről érkező kérés összeomlaszthatja, vagy kódot futtathat rajta. Frissítse a Node.js-t a 26.15.1-es vagy újabb verzióra, vagy használja a Node.js 24-et, és indítsa újra a Bulwarkot.",
       "licence_attention": "Licenc: {parts}. Semmi sem kapcsol ki.",
       "licence_expired": "lejárt",
       "licence_ends_in": "{count, plural, one {# nap múlva lejár} other {# nap múlva lejár}}",
@@ -10723,6 +10749,7 @@
       "action_admin_login_failed": "Sikertelen bejelentkezés",
       "action_admin_login_blocked": "Bejelentkezés letiltva",
       "action_admin_change_password": "Jelszó módosítva",
+      "action_admin_change_password_failed": "Sikertelen jelszómódosítás",
       "action_admin_oauth_setup": "OAuth beállítva a Stalwarttal",
       "action_case_list": "Ügyjegyzék megtekintve",
       "action_case_view": "Ügy nyilvántartása megtekintve",
@@ -10746,6 +10773,7 @@
       "action_branding_delete": "Arculati fájl eltávolítva",
       "action_plugin_install": "Bővítmény telepítve",
       "action_plugin_update": "Bővítmény frissítve",
+      "action_plugin_config": "Bővítmény beállításai módosítva",
       "action_plugin_rollback": "Bővítmény visszaállítva korábbi verzióra",
       "action_plugin_sign_as_installed": "Bővítmények aláírva telepítettként",
       "action_plugin_delete": "Bővítmény eltávolítva",
@@ -10965,6 +10993,7 @@
         "died_after_switch": "Az új verzió röviddel az élesítés után leállt, ezért ismét az előző fut. Nézze meg a naplót; ezt a verziót magától nem próbálja újra.",
         "start_failed": "A Docker nem tudta elindítani az új verziót, ezért az előző fut tovább. Nézze meg a naplót és a gazdagépen a Docker szolgáltatást.",
         "attestation_unavailable": "Az új képfájl aláírását nem sikerült lekérni, ezért nem lett telepítve. Ellenőrizze, hogy a gazdagép eléri-e a ghcr.io és a github.com címet; a következő futás újra megpróbálja.",
+        "older_build": "A felkínált béta változat régebbi a futónál, ezért nem lett telepítve. Ha mégis telepíteni szeretné, futtassa a gazdagépen a bulwark update --version parancsot a --force kapcsolóval.",
         "restore_failed": "Egy biztonsági mentést nem sikerült visszaírni. Mielőtt újra próbálkozik, nézze meg a naplót és a gazdagép szabad tárhelyét.",
         "proxy_failed": "A Caddy nem váltott át az új verzióra, ezért az előző fut tovább. Ellenőrizze a gazdagépen a systemctl status caddy parancs kimenetét.",
         "skipped": "Ez a verzió korábban már sikertelen volt, és magától nem próbálja újra. Az újbóli próbához futtassa a gazdagépen a bulwark update --version parancsot a --force kapcsolóval.",

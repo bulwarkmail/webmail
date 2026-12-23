@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getClientIP } from '@/lib/admin/session';
 import { checkInDevice, DEVICE_ID_RE, DEVICE_SECRET_RE, REGISTER_PER_HOUR, registerDevice, TooManyDevicesError } from '@/lib/devices/registry';
+import { addressLimitKey } from '@/lib/security/ip-ranges';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getStore } from '@/lib/shared-store';
-import { getStalwartCredentials } from '@/lib/stalwart/credentials';
+import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
 import { isStoreUnavailable } from '@/lib/stored-data-errors';
 import { internalServerError, notAuthenticated } from '@/lib/api/responses';
 
@@ -34,7 +35,7 @@ export async function POST(request: NextRequest) {
   if (crossOrigin) return crossOrigin;
 
   const limit = await getStore().counters.reserve([
-    { key: `device-checkin:${getClientIP(request)}`, max: PER_MINUTE, windowMs: 60_000 },
+    { key: `device-checkin:${addressLimitKey(getClientIP(request))}`, max: PER_MINUTE, windowMs: 60_000 },
   ]).catch(() => ({ ok: true }));
   if (!limit.ok) return NextResponse.json({ error: 'rate limited' }, { status: 429, headers: NO_STORE });
 
@@ -60,7 +61,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(device.wipedAt ? { wipe: null, wiped: true } : { wipe: null }, { headers: NO_STORE });
     }
 
-    const creds = await getStalwartCredentials(request);
+    const creds = await getLiveStalwartCredentials(request);
     if (!creds) return notAuthenticated({ headers: NO_STORE });
     // Per account, not per address: one hour-long counter per signed-in
     // account, so nobody can fill the counter store by changing addresses.

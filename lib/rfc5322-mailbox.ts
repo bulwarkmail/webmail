@@ -38,22 +38,37 @@ export function unquoteDisplayName(name: string): string {
 }
 
 /**
+ * The last angle-bracketed run at the end of `value`: where it starts and
+ * what it holds. The closing bracket is optional, so a truncated
+ * `Jane<j@x.com` still resolves. Null when something else ends the value.
+ */
+function trailingAngle(value: string): { start: number; content: string } | null {
+  const start = value.lastIndexOf('<');
+  if (start === -1) return null;
+  const rest = value.slice(start + 1);
+  const close = rest.indexOf('>');
+  if (close === -1) return { start, content: rest };
+  return rest.slice(close + 1).trim() === '' ? { start, content: rest.slice(0, close) } : null;
+}
+
+/**
  * Reduces a display name to just the name: unquotes it and drops an address it
  * carries inline, whether or not the angle brackets are balanced
  * (`Jane <j@x.com>`, `Jane<j@x.com` → `Jane`).
  */
 export function sanitizeDisplayName(name: string | undefined | null): string {
   if (!name) return '';
-  return unquoteDisplayName(unquoteDisplayName(name).replace(/\s*<[^<>]*>?\s*$/, ''));
+  const plain = unquoteDisplayName(name);
+  const angle = trailingAngle(plain);
+  return unquoteDisplayName(angle ? plain.slice(0, angle.start) : plain);
 }
 
 /** The addr-spec a mailbox string carries, or '' when it has none. */
 function extractAddrSpec(value: string): string {
   // Prefer the last angle-bracketed run - a display name that embeds an
-  // address puts an earlier, redundant copy in front of the real one. The
-  // closing bracket is optional so a truncated `Jane<j@x.com` still resolves.
-  const angle = value.match(/<([^<>]*)>?\s*$/);
-  if (angle) return angle[1].trim();
+  // address puts an earlier, redundant copy in front of the real one.
+  const angle = trailingAngle(value);
+  if (angle) return angle.content.trim();
   // No brackets: the whole string is the address, if it looks like one at all.
   return value.includes('@') ? value : '';
 }

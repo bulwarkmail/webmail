@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { strToU8, zipSync, type Zippable } from 'fflate';
 import { extractText } from '@/lib/attachment-text';
 
@@ -43,6 +43,25 @@ describe('Word', () => {
 const P = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"';
 const shape = (text: string) => `<p:sp><p:txBody><a:p><a:r><a:t>${text}</a:t></a:r></a:p></p:txBody></p:sp>`;
 const slide = (body: string) => `<p:sld ${P}><p:cSld><p:spTree>${body}</p:spTree></p:cSld></p:sld>`;
+
+describe('LibreOffice', () => {
+  it('reads a document that declares XHTML and holds elements of it as plain XML', async () => {
+    const doc = zip({
+      'content.xml': '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:math="http://www.w3.org/1998/Math/MathML"><office:body><office:text><text:p>Before</text:p><text:p>In <xhtml:style>a{color:red}</xhtml:style></text:p></office:text></office:body></office:document-content>',
+    });
+    const parsed: Document[] = [];
+    const parse = vi.spyOn(DOMParser.prototype, 'parseFromString');
+    try {
+      expect(await extractText(doc, { name: 'report.odt' })).toMatchObject({ status: 'ok', text: expect.stringContaining('Before') });
+      parsed.push(...parse.mock.results.map((result) => result.value as Document));
+    } finally {
+      parse.mockRestore();
+    }
+    expect(parsed.length).toBeGreaterThan(0);
+    const namespaces = parsed.flatMap((document) => Array.from(document.getElementsByTagName('*'), (el) => el.namespaceURI));
+    expect(namespaces).not.toContain('http://www.w3.org/1999/xhtml');
+  });
+});
 
 describe('PowerPoint', () => {
   it('reads the slides in the order of the deck, not of the files', async () => {

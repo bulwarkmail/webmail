@@ -53,7 +53,7 @@ function pushDateProp(
   }
   const basic = stripDateSeparators(value);
   if (tz) {
-    lines.push(`${prop};TZID=${tz}:${basic}`);
+    lines.push(`${prop};TZID=${icsParamValue(tz)}:${basic}`);
   } else {
     lines.push(`${prop}:${basic}`);
   }
@@ -188,7 +188,7 @@ export function eventToICS(event: CalendarEvent, options: EventICSOptions = {}):
       if (!email) continue;
       const cn = p.name ? `;CN=${icsParamValue(p.name)}` : "";
       const partstat = p.participationStatus
-        ? `;PARTSTAT=${p.participationStatus.toUpperCase()}`
+        ? `;PARTSTAT=${icsParamValue(p.participationStatus.toUpperCase())}`
         : ";PARTSTAT=NEEDS-ACTION";
       const rsvp = p.expectReply ? ";RSVP=TRUE" : "";
       lines.push(`ATTENDEE${cn}${attendeeRole(p)}${partstat}${rsvp}:mailto:${email}`);

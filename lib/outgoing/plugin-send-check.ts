@@ -13,6 +13,7 @@ import { emailHooks } from '@/lib/plugin-hooks';
 import type { OutgoingEmail } from '@/lib/plugin-types';
 import { awaitSendGuards } from '@/lib/plugin-send-guards';
 import { debug } from '@/lib/debug';
+import { htmlToReadableText } from '@/lib/html-to-readable-text';
 
 /**
  * allowed: send. vetoed: a plugin said no and told the user. failed: a
@@ -69,6 +70,29 @@ function addressSet(list: readonly string[]): string {
     .filter(Boolean)
     .sort()
     .join(',');
+}
+
+/** Whether a plugin's onTransformOutgoingEmail changed what the send checks look at. */
+export function messageChanged(before: OutgoingEmail, after: OutgoingEmail): boolean {
+  return recipientsChanged(before, after)
+    || after.subject !== before.subject
+    || (after.htmlBody ?? '') !== (before.htmlBody ?? '')
+    || (after.textBody ?? '') !== (before.textBody ?? '')
+    || JSON.stringify(after.headers ?? {}) !== JSON.stringify(before.headers ?? {});
+}
+
+const linesOf = (text: string) => text.split('\n').map((line) => line.trim()).filter(Boolean);
+
+/** The lines a plugin put into a message, in either part, as plain text. */
+export function addedText(before: Pick<OutgoingEmail, 'htmlBody' | 'textBody'>, after: Pick<OutgoingEmail, 'htmlBody' | 'textBody'>): string {
+  const known = new Set([...linesOf(before.textBody ?? ''), ...linesOf(htmlToReadableText(before.htmlBody ?? ''))]);
+  const added: string[] = [];
+  for (const line of [...linesOf(after.textBody ?? ''), ...linesOf(htmlToReadableText(after.htmlBody ?? ''))]) {
+    if (known.has(line)) continue;
+    known.add(line);
+    added.push(line);
+  }
+  return added.join('\n');
 }
 
 /** Whether a plugin's onTransformOutgoingEmail changed who the message goes to. */

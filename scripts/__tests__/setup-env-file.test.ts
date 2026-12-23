@@ -28,7 +28,7 @@ function bash(): string {
 const HARNESS = String.raw`
 set -euo pipefail
 SETUP="$1"; shift
-FUNCTIONS="env_value_problem env_format_line env_line prompt_value write_env_file load_existing_config update_docker_compose_port"
+FUNCTIONS="env_value_problem env_format_line env_line prompt_value write_env_file load_existing_config update_docker_compose_port node_is_unsafe refuse_unsafe_node screen_deployment show_docker_run"
 eval "$(tr -d '\r' < "$SETUP" | awk -v names="$FUNCTIONS" '
   BEGIN { n = split(names, a, " "); for (i = 1; i <= n; i++) want[a[i] "() {"] = 1 }
   /^CFG_APP_NAME=/ { defaults = 1 }
@@ -64,6 +64,17 @@ prompt() {
 port() {
   SCRIPT_DIR="$1"; CFG_PORT="$2"
   update_docker_compose_port
+}
+# docker_run <port>: the command for the Docker method
+docker_run() { CFG_PORT="$1"; show_docker_run; }
+# deployment <what node --version prints> <menu choices...>: the deployment screen; prints the method it kept.
+deployment() {
+  NODE_VERSION="$1"; shift; CHOICES=("$@")
+  node() { echo "$NODE_VERSION"; }
+  draw_header() { :; }; section_header() { :; }; note() { :; }; draw_footer() { :; }
+  menu_select() { MENU_RESULT="\${CHOICES[0]}"; CHOICES=("\${CHOICES[@]:1}"); }
+  screen_deployment </dev/null || true
+  printf '\nMETHOD=%s LEFT=%s\n' "$CFG_DEPLOY_METHOD" "\${#CHOICES[@]}"
 }
 "$@"
 `.replace(/\\\$\{/g, '${');
@@ -294,5 +305,38 @@ describe('setup.sh port in docker-compose.yml', SLOW, () => {
     expect(compose).toContain('- "127.0.0.1:8080:3000"');
     expect(compose).not.toContain('- "127.0.0.1:3000:3000"');
     expect(readdirSync(d)).toEqual(['docker-compose.yml']);
+  });
+});
+
+describe('setup.sh docker run command', SLOW, () => {
+  it('publishes the port on this machine only and says how to open it', () => {
+    const { out } = run(['docker_run', '8080']);
+    expect(out).toContain('  -p 127.0.0.1:8080:3000 \\\n');
+    expect(out).toContain('write -p 8080:3000');
+  });
+
+  it('keeps the port inside the container and the data outside it', () => {
+    const { out } = run(['docker_run', '8080']);
+    expect(out).toContain('-e HOSTNAME=0.0.0.0 -e PORT=3000');
+    expect(out).toContain('-v bulwark-data:/app/data');
+  });
+});
+
+describe('setup.sh Node.js check', SLOW, () => {
+  it.each(['v26.0.0', 'v26.13.1', 'v26.15.0'])('refuses %s for the Node.js method, says why and asks again', (version) => {
+    const res = run(['deployment', version, '0', '1']);
+    expect(res.out).toContain(`Node.js ${version} can't run the webmail safely`);
+    expect(res.out).toContain('Install Node.js 26.15.1 or later, or Node.js 24');
+    expect(res.out).toContain('METHOD=docker LEFT=0\n');
+  });
+
+  it.each(['v20.19.0', 'v22.21.1', 'v24.14.1', 'v26.15.1', 'v26.16.0'])('takes %s', (version) => {
+    const res = run(['deployment', version, '0', '1']);
+    expect(res.out).not.toContain("can't run the webmail");
+    expect(res.out).toContain('METHOD=node LEFT=1\n');
+  });
+
+  it('leaves the Docker methods to an install with such a Node.js', () => {
+    expect(run(['deployment', 'v26.13.1', '2']).out).toContain('METHOD=compose LEFT=0\n');
   });
 });

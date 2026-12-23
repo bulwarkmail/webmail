@@ -1252,7 +1252,8 @@
     "encryption_required": "此标签要求加密。请在撰写邮件时启用 S/MIME 或 OpenPGP 加密。",
     "quick_reply_needs_label": "此回复需要设置密级。请在这里选择，然后发送。",
     "forward_needs_label": "必须设置密级。请从撰写窗口转发此邮件。",
-    "received_hint": "由发件人的邮件程序设置。任何人都可以设置密级，因此它不能证明任何事情。"
+    "received_hint": "由发件人的邮件程序设置。任何人都可以设置密级，因此它不能证明任何事情。",
+    "received_claim": "发件人设置的密级：{name}"
   },
   "email_composer": {
     "select_from_directory": "从目录中选择",
@@ -6213,6 +6214,7 @@
     "more_actions": "{name} 的更多操作",
     "paste_here": "粘贴到此文件夹",
     "paste_count": "{count, plural, other {粘贴 # 个项目}}",
+    "paste_other_account": "已在 {account} 中剪切或复制。文件无法粘贴到其他账户。",
     "sort_by": "排序方式",
     "view_mode": "布局",
     "show_hidden_files": "显示隐藏文件",
@@ -6849,6 +6851,29 @@
       "custom": "自定义"
     },
     "access_for": "{name} 的访问权限"
+  },
+  "share_notes": {
+    "mailbox": {
+      "read": "阅读邮件、标记为已读和添加旗标。",
+      "readWrite": "还可以添加、移动和删除邮件。",
+      "manager": "还可以创建子文件夹，重命名、删除和共享该文件夹，并以其名义发送。"
+    },
+    "calendar": {
+      "freeBusy": "只能看到您何时忙碌，看不到原因。",
+      "read": "查看日程。",
+      "readWrite": "还可以添加、更改和删除日程，并回复邀请。",
+      "manager": "还可以删除和共享日历。"
+    },
+    "addressBook": {
+      "read": "查看联系人。",
+      "readWrite": "还可以添加、更改和删除联系人。",
+      "manager": "还可以删除和共享地址簿。"
+    },
+    "file": {
+      "read": "打开和下载。",
+      "readWrite": "还可以添加、更改、重命名和删除，包括共享的文件夹或文件本身。",
+      "manager": "还可以与他人共享。"
+    }
   },
   "delegates": {
     "tab": "共享",
@@ -8290,7 +8315,7 @@
     "pin_hint_policy": "您的组织要求至少 {count, plural, other {# 个字符}}。也可以使用字母。",
     "pin_obvious": "这个 PIN 太容易被猜到。请避免重复、连续数字和常见组合。",
     "pin_mismatch": "两个 PIN 不一致。",
-    "pin_recovery": "如果忘记了,唯一的办法是删除此设备上的数据并重新登录。服务器上的邮件会保留。此设备上仍在等待发送的邮件将丢失。",
+    "pin_recovery": "如果忘记了,唯一的办法是删除此设备上的数据并重新登录。服务器上的邮件会保留。此设备上仍在等待发送的邮件将丢失。仅保存在此设备上的模板和插件数据也将丢失。",
     "save": "保存",
     "cancel": "取消",
     "save_failed": "未成功。请重试。",
@@ -8327,7 +8352,7 @@
     "blocked_later": "尝试次数过多。请稍后再试。",
     "forgot": "忘记了 PIN?",
     "forgot_title": "删除本地数据并退出登录?",
-    "forgot_body": "忘记的 PIN 无法恢复。这会删除此设备上保存的邮件并退出所有帐户,以便您重新登录。服务器上的邮件会保留。此设备上仍在等待发送的邮件将丢失。",
+    "forgot_body": "忘记的 PIN 无法恢复。这会删除此设备上保存的邮件并退出所有帐户,以便您重新登录。服务器上的邮件会保留。此设备上仍在等待发送的邮件将丢失。仅保存在此设备上的模板和插件数据也将丢失。",
     "forgot_provider": "如果你通过组织的登录页面登录，该登录会在那里保持打开。下次在此登录时，会在允许的情况下要求该页面重新登录。",
     "forgot_confirm": "删除并退出登录",
     "unlock_in_main": "请在主窗口中解锁。",
@@ -9657,7 +9682,7 @@
       "feature_external_content": "外部内容选择",
       "feature_external_content_description": "允许用户选择是否在邮件中加载来自网络的图片和其他内容。",
       "feature_remote_content_proxy": "通过此服务器加载外部图片",
-      "feature_remote_content_proxy_description": "用户加载外部内容时，此服务器会获取图片并转交，因此发件人看到的是此服务器，而不是读者的 IP 地址、浏览器以及每位读者打开邮件的时间。是否加载外部内容仍由用户决定。只有图片可以通过（PNG、JPEG、GIF、WebP、AVIF、BMP、ICO，每张最大 10 MB）；外部字体、视频、声音和 SVG 图片保持关闭。附加邮件和 HTML 文件中的图片同样保持关闭。需要 {secret}；Bulwark Lite 中不可用。",
+      "feature_remote_content_proxy_description": "用户加载外部内容时，此服务器会获取图片并转交，因此发件人看到的是此服务器，而不是读者的 IP 地址和浏览器。发件人仍能看到邮件已被打开以及打开的时间。是否加载外部内容仍由用户决定。只有图片可以通过（PNG、JPEG、GIF、WebP、AVIF、BMP、ICO，每张最大 10 MB）；外部字体、视频、声音和 SVG 图片保持关闭。附加邮件和 HTML 文件中的图片同样保持关闭。需要 {secret}；Bulwark Lite 中不可用。",
       "feature_debug_mode": "调试模式",
       "feature_debug_mode_description": "允许用户在报告问题时开启额外的日志记录。",
       "feature_folder_icons": "文件夹图标",
@@ -10007,6 +10032,7 @@
       "state_update": "v{version} 可用",
       "attention_session_secret": "SESSION_SECRET 未设置或正在使用默认值。会话不安全。",
       "attention_admin_password": "ADMIN_PASSWORD 仍在环境变量中设置。哈希已安全存储，请将其删除。",
+      "attention_node": "此服务器运行的 Node.js {version} 存在严重安全漏洞：来自外部的请求可能使服务器崩溃或在其上执行代码。请将 Node.js 更新到 26.15.1 或更高版本，或改用 Node.js 24，然后重启 Bulwark。",
       "licence_attention": "许可证:{parts}。不会关闭任何功能。",
       "licence_expired": "已过期",
       "licence_ends_in": "{count, plural, other {# 天后到期}}",
@@ -10726,6 +10752,7 @@
       "action_admin_login_failed": "登录失败",
       "action_admin_login_blocked": "登录被阻止",
       "action_admin_change_password": "密码已更改",
+      "action_admin_change_password_failed": "密码更改失败",
       "action_admin_oauth_setup": "已与 Stalwart 设置 OAuth",
       "action_case_list": "已查看案件列表",
       "action_case_view": "已查看案件记录",
@@ -10749,6 +10776,7 @@
       "action_branding_delete": "已移除品牌文件",
       "action_plugin_install": "已安装插件",
       "action_plugin_update": "已更新插件",
+      "action_plugin_config": "已更改插件设置",
       "action_plugin_rollback": "已将插件回滚到早期版本",
       "action_plugin_sign_as_installed": "已按安装时的状态为插件签名",
       "action_plugin_delete": "已移除插件",
@@ -10968,6 +10996,7 @@
         "died_after_switch": "新版本上线后不久停止运行，因此重新运行之前的版本。请查看日志；此版本不会自动重试。",
         "start_failed": "Docker 无法启动新版本，因此继续运行之前的版本。请检查日志和主机上的 Docker 服务。",
         "attestation_unavailable": "无法获取新镜像的签名，因此未安装。请确认主机能访问 ghcr.io 和 github.com；下次运行会重试。",
+        "older_build": "提供的测试版比正在运行的版本旧，因此未安装。如仍要安装，请在主机上使用 --force 运行 bulwark update --version。",
         "restore_failed": "无法写回备份。重试前请检查日志和主机的可用空间。",
         "proxy_failed": "Caddy 未切换到新版本，因此继续运行之前的版本。请在主机上检查 systemctl status caddy。",
         "skipped": "此版本之前已失败，不会自动重试。如需重试，请在主机上使用 --force 运行 bulwark update --version。",

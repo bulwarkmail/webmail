@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vite
 
 vi.mock('next/server', () => ({
   NextResponse: {
-    json: (data: unknown, init?: { status?: number }) => ({ status: init?.status ?? 200, json: async () => data }),
+    json: (data: unknown, init?: { status?: number }) => ({ status: init?.status ?? 200, headers: new Headers(), json: async () => data }),
   },
   NextRequest: class {},
 }));

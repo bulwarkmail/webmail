@@ -4,6 +4,7 @@ import { useConversationDrag } from "@/hooks/use-email-file-drag";
 import "./email-content.css";
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { Email, ThreadGroup } from "@/lib/jmap/types";
+import { displayText } from "@/lib/bidi";
 import { emailIframeCsp, sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { gateAppLinkClick } from "@/lib/sidebar-app-links";
@@ -33,6 +34,9 @@ import { useThemeStore } from "@/stores/theme-store";
 import { useShallow } from "zustand/react/shallow";
 import { Avatar } from "@/components/ui/avatar";
 import { useSenderWarning } from "@/hooks/use-sender-warning";
+import { shownSender } from "@/lib/sender-name";
+import { BreakableAddress } from "@/components/ui/breakable-address";
+import { SenderCheckNotice } from "./sender-check-notice";
 import { useBrandDomain } from "@/hooks/use-brand-domain";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/date-format";
@@ -276,8 +280,8 @@ export function ThreadConversationView({
         </IconButton>
         <div className="flex-1 min-w-0">
           {/* Two lines at most, so a long subject leaves the actions their room. */}
-          <h2 className="font-semibold text-foreground break-words line-clamp-2" dir="auto" title={thread.latestEmail.subject || undefined}>
-            {thread.latestEmail.subject || t("email_viewer.no_subject")}
+          <h2 className="font-semibold text-foreground break-words line-clamp-2" dir="auto" title={displayText(thread.latestEmail.subject) || undefined}>
+            {displayText(thread.latestEmail.subject) || t("email_viewer.no_subject")}
           </h2>
           <p className="truncate text-xs sm:text-sm text-muted-foreground">
             {t("threads.messages_count", { count: emails.length })}
@@ -308,6 +312,7 @@ export function ThreadConversationView({
               onToggleExpanded={() => toggleExpanded(email.id)}
               onAllowExternal={() => externalContent.allow(email.id)}
               onTrustSender={externalContent.trustSender(email)}
+              trustHeldBack={externalContent.trustHeldBack(email)}
               isDraft={draft}
               onEditDraft={draft && onEditDraft ? () => onEditDraft(email) : undefined}
               onDiscardDraft={draft && onDiscardDraft ? () => onDiscardDraft(email) : undefined}
@@ -360,6 +365,7 @@ interface EmailCardProps {
   onToggleExpanded: () => void;
   onAllowExternal: () => void;
   onTrustSender?: () => void;
+  trustHeldBack?: boolean;
   onReply?: () => void;
   onReplyAll?: () => void;
   onForward?: () => void;
@@ -451,6 +457,7 @@ function EmailCard({
   onToggleExpanded,
   onAllowExternal,
   onTrustSender,
+  trustHeldBack,
   onReply,
   onReplyAll,
   onForward,
@@ -470,7 +477,7 @@ function EmailCard({
   // The same filter PluginActions uses, so the ⋮ shows only when its menu has a plugin item.
   const readerActions = usePluginActions("reader-actions", { mailboxRole: mailboxRole ?? null, ...targetFilter(plugin.actionTarget, undefined) });
   const detailPanel = useConversationDetailPanel(email, isLatest);
-  const sender = email.from?.[0];
+  const sender = shownSender(email.from?.[0]);
   const senderWarning = useSenderWarning(email);
   const brandDomain = useBrandDomain(email);
   const formatAddress = useOwnDomainAddress();
@@ -551,6 +558,10 @@ function EmailCard({
               <Paperclip className="w-4 h-4 text-muted-foreground flex-shrink-0" />
             )}
           </div>
+          {/* The address under the name, as the reader has it. */}
+          {isExpanded && sender?.email && sender.name && sender.name !== sender.email && (
+            <div className="text-xs text-muted-foreground mb-0.5 break-words" data-conversation-sender-address=""><BreakableAddress text={sender.email} /></div>
+          )}
           <div className="text-sm text-muted-foreground">
             {email.isScheduled && email.scheduledSendAt ? (
               <span className="text-primary font-medium inline-flex items-center gap-1">
@@ -588,6 +599,7 @@ function EmailCard({
             </div>
           )}
           {detailsShown && <ConversationMessageDetails email={email} brandDomain={brandDomain} />}
+          <SenderCheckNotice email={email} padding="px-4" />
           <PluginSlot name="reader-below-subject" className="w-full" extraProps={plugin.emailProps} />
           <PluginSlot name="email-banner" className="w-full" extraProps={plugin.emailProps} />
           {plugin.noticesWanted && <PluginReaderNotices email={email} padding="px-4" />}
@@ -597,6 +609,7 @@ function EmailCard({
             allowDecodedExternal={allowDecodedExternal}
             onAllowExternal={onAllowExternal}
             onTrustSender={onTrustSender}
+            trustHeldBack={trustHeldBack}
             onDownloadAttachment={onDownloadAttachment}
             blobSource={blobSource}
           />
@@ -711,6 +724,8 @@ interface ConversationEmailBodyProps {
   allowDecodedExternal?: boolean;
   onAllowExternal: () => void;
   onTrustSender?: () => void;
+  /** A check speaks against the address of a sender the user trusts: this message asks, under "block" too. */
+  trustHeldBack?: boolean;
   onDownloadAttachment?: ConversationAttachmentHandler;
   /** Routing captured when this conversation was opened. */
   blobSource?: EmailBlobContext;
@@ -745,6 +760,7 @@ export function ConversationEmailBody({
   allowDecodedExternal = false,
   onAllowExternal,
   onTrustSender,
+  trustHeldBack = false,
   onDownloadAttachment,
   blobSource,
   bodyStyle,
@@ -894,9 +910,9 @@ export function ConversationEmailBody({
   // The body's language for screen readers (see mailLanguage), and a frame
   // title that tells this message from the others in the conversation.
   const bodyLanguage = useMemo(() => mailLanguage(email, getRenderableHtmlBody(email)), [email]);
-  const frameSender = email.from?.[0];
-  const frameTitle = email.subject
-    ? t('email_viewer.frame_title', { subject: email.subject })
+  const frameSender = shownSender(email.from?.[0]);
+  const frameTitle = displayText(email.subject)
+    ? t('email_viewer.frame_title', { subject: displayText(email.subject) })
     : t('email_viewer.frame_title_from', { sender: frameSender?.name || frameSender?.email || t('email_viewer.unknown_sender') });
   // A mail with its own dark styles gets them in the dark theme (emailColorScheme).
   const ownDarkStyles = useMemo(() => emailContent.isHtml && emailHasNativeDarkMode(emailContent.html), [emailContent.isHtml, emailContent.html]);
@@ -959,6 +975,7 @@ export function ConversationEmailBody({
       isHtml: emailContent.isHtml,
       attachments: visibleAttachments,
       invitation: invitationPrint,
+      remoteProxyBase,
       timeFormat: printTimeFormat,
       noSubject: t('email_viewer.no_subject'),
       unknownSender: t('email_viewer.unknown_sender'),
@@ -1009,8 +1026,8 @@ export function ConversationEmailBody({
           </span>
           {!remoteBlockedByOrg && (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            {/* Only under "ask", as in the reader: "block" means no load per message. */}
-            {externalContentPolicy === 'ask' && (
+            {/* As in the reader: "block" means no load per message, except where the user's trust in the sender didn't count. */}
+            {(externalContentPolicy === 'ask' || (trustHeldBack && !decodedBodyShown)) && (
             <Button
               variant="ghost"
               size="sm"

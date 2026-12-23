@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { onSealedStorageBack } from '@/lib/app-lock/sealed-stores';
 import type { EmailTemplate } from '@/lib/template-types';
 import {
   exportTemplates as exportUtil,
@@ -10,7 +11,7 @@ import {
 } from '@/lib/template-utils';
 import { mergeSyncedTemplates } from '@/lib/template-merge';
 import * as reducer from '@/lib/templates/template-reducer';
-import { registerTemplateSyncBridge } from './settings-sync';
+import { registerTemplateSyncBridge, storageIsAnothers } from './settings-sync';
 import { notifyPersonalChange, useAccountTemplatesStore } from './account-templates-store';
 import { withStorableId } from '@/lib/templates/metadata-templates';
 import { templateHooks } from '@/lib/plugin-hooks';
@@ -230,9 +231,13 @@ export function notifyTemplateApplied(template: EmailTemplate): void {
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
     if (event.key !== 'template-storage' || event.storageArea !== window.localStorage) return;
+    // A tab with another account open wrote that account's list.
+    if (storageIsAnothers()) return;
     void useTemplateStore.persist.rehydrate();
   });
 }
+
+onSealedStorageBack(() => useTemplateStore.persist.rehydrate());
 
 // Registers templates with the cross-device settings sync (#825): they are
 // included in the synced blob / settings export, applied back on server loads
@@ -290,6 +295,7 @@ registerTemplateSyncBridge(
       }
       useTemplateStore.getState().applySyncedState(templates, deletedTemplateIds, opts);
     },
+    persist: () => useTemplateStore.setState({}),
   },
   (listener) => {
     useTemplateStore.subscribe(listener);

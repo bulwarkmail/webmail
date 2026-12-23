@@ -7,6 +7,7 @@ import {
   isStoredCredentialRefused,
   recordStoredCredentialStatus,
   resetStoredCredentialBudgetForTests,
+  storedCredentialRefusedLately,
 } from '@/lib/stalwart/stored-credential-budget';
 import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
 import { setStoreForTests } from '@/lib/shared-store';
@@ -164,6 +165,27 @@ describe('with a shared store', () => {
       await recordStoredCredentialStatus(basic('a'), 200, T0 + MIN);
       otherReplica();
       expect(await isStoredCredentialRefused(basic('a'), T0 + 2 * MIN)).toBe(false);
+    });
+
+    it('takes the store\'s word that a refusal seen here was lifted elsewhere, and its own only without the store', async () => {
+      await recordStoredCredentialStatus(basic('a'), 401, T0);
+      await recordStoredCredentialStatus(basic('stale'), 401, T0);
+      const here = Symbol.for('bulwark.storedCredentialBudget');
+      const g = globalThis as Record<symbol, unknown>;
+      const mine = g[here];
+      otherReplica();
+      await recordStoredCredentialStatus(basic('a'), 200, T0 + MIN);
+      g[here] = mine;
+      // Past the quarter of an hour in which the sign-in counts as just seen.
+      expect(await storedCredentialRefusedLately(basic('a'), T0 + 20 * MIN)).toBe(false);
+      expect(await storedCredentialRefusedLately(basic('stale'), T0 + 20 * MIN)).toBe(true);
+      store.down = true;
+      expect(await storedCredentialRefusedLately(basic('stale'), T0 + 20 * MIN)).toBe(true);
+      // Refused while the store can't be told: counts here, before and after it is back.
+      await recordStoredCredentialStatus(basic('later'), 401, T0 + 20 * MIN);
+      expect(await storedCredentialRefusedLately(basic('later'), T0 + 21 * MIN)).toBe(true);
+      store.down = false;
+      expect(await storedCredentialRefusedLately(basic('later'), T0 + 21 * MIN)).toBe(true);
     });
 
     it('writes a working credential to the store at most once a minute', async () => {

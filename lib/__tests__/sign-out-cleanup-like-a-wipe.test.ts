@@ -89,10 +89,11 @@ describe('a full sign-out and what the next person in this tab finds', () => {
     sessionStorage.setItem('bulwark:pending-mailto', JSON.stringify({ to: ['secret@example.org'], body: 'Secret text', createdAt: Date.now() }));
     sessionStorage.setItem('bulwark:pending-webcal', JSON.stringify({ url: 'https://example.org/secret.ics', createdAt: Date.now() }));
     sessionStorage.setItem('plugin-oauth-callback', JSON.stringify({ code: 'c0de', state: 's' }));
+    sessionStorage.setItem('bulwark:pending-event-draft', JSON.stringify({ draft: { title: 'Diagnosis', description: 'Secret text' }, createdAt: Date.now() }));
     localStorage.setItem('plugin-oauth-callback', JSON.stringify({ code: 'c0de', state: 's' }));
     localStorage.setItem('dismissed-unsub-banners', JSON.stringify(['<secret-id@example.org>']));
     await signOut();
-    for (const key of ['bulwark:pending-mailto', 'bulwark:pending-webcal', 'plugin-oauth-callback']) expect([key, sessionStorage.getItem(key)]).toEqual([key, null]);
+    for (const key of ['bulwark:pending-mailto', 'bulwark:pending-webcal', 'plugin-oauth-callback', 'bulwark:pending-event-draft']) expect([key, sessionStorage.getItem(key)]).toEqual([key, null]);
     for (const key of ['plugin-oauth-callback', 'dismissed-unsub-banners']) expect([key, localStorage.getItem(key)]).toEqual([key, null]);
   });
 

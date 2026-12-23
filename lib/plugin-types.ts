@@ -386,6 +386,8 @@ export interface InstalledPlugin {
    * via `api.http.post()`. Carried over from the manifest at install time.
    */
   apiPostPaths?: string[];
+  /** The outside pages its frames may embed (an admin's plugin only). */
+  frameOrigins?: string[];
   /**
    * Permissions the user has explicitly granted. Populated by the in-app
    * consent dialog the first time the plugin is enabled. The host API gate
@@ -1396,6 +1398,7 @@ export interface OutgoingEmail {
   subject: string;
   htmlBody: string;
   textBody: string;
+  /** The identity it goes out from. onTransformOutgoingEmail can't change it. */
   identityId: string;
   /** Sender email derived from the active identity (incl. sub-address tag, when set) */
   fromEmail?: string;

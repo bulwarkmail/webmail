@@ -1,5 +1,7 @@
 import { withoutTrailingSlashes } from '@/lib/http-url';
 import { errorMessage } from '@/lib/error-message';
+import { OAUTH_ANSWER_MAX_BYTES, TYPED_SERVER_DOCUMENT_MAX_BYTES, readJsonCapped } from '@/lib/security/capped-body';
+import type { ProviderFetch } from '@/lib/oauth/provider-fetch';
 
 export interface OAuthMetadata {
   issuer: string;
@@ -58,6 +60,8 @@ export type IssuerRule = 'own' | 'named';
 
 export interface DiscoverOAuthOptions {
   validateEndpoint?: EndpointValidator;
+  /** Reads the documents instead of `fetch`: lib/oauth/provider-fetch.ts discoveryFetch, for a server the user typed. */
+  request?: ProviderFetch;
   /** For a sign-in: which `issuer` the metadata must name. Unchecked without it. */
   issuerRule?: IssuerRule;
 }
@@ -172,8 +176,8 @@ async function findRejectedEndpoint(
  * followed when it stays on the same host (an http -> https upgrade or a
  * path change); anything else is an error.
  */
-export async function fetchDiscoveryDocument(url: string): Promise<Response> {
-  const first = await fetch(url, { signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS), redirect: 'manual' });
+export async function fetchDiscoveryDocument(url: string, request: ProviderFetch = fetch): Promise<Response> {
+  const first = await request(url, { signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS), redirect: 'manual' });
   const status = typeof first.status === 'number' ? first.status : 200;
   if (status < 300 || status >= 400) return first;
   const location = first.headers.get('location');
@@ -185,7 +189,7 @@ export async function fetchDiscoveryDocument(url: string): Promise<Response> {
   if (!sameHost || !noDowngrade) {
     throw new Error(`${url} redirects to ${next.origin}, which is another host`);
   }
-  return fetch(next.toString(), { signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS), redirect: 'error' });
+  return request(next.toString(), { signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS), redirect: 'error' });
 }
 
 // One pass over the well-known documents. Returns usable metadata, or null
@@ -194,30 +198,30 @@ export async function fetchDiscoveryDocument(url: string): Promise<Response> {
 // can never hang the request (and, with it, the login page's SSO button).
 async function attemptDiscovery(
   urls: string[],
-  validate: EndpointValidator | undefined,
+  options: DiscoverOAuthOptions | undefined,
   errors: string[],
 ): Promise<OAuthMetadata | null> {
   for (const url of urls) {
     try {
-      const response = await fetchDiscoveryDocument(url);
+      const response = await fetchDiscoveryDocument(url, options?.request);
       if (!response.ok) {
         errors.push(`${url} returned HTTP ${response.status}`);
         continue;
       }
 
-      const data = await response.json();
+      const data = await readJsonCapped<OAuthMetadata>(response, options?.request ? TYPED_SERVER_DOCUMENT_MAX_BYTES : OAUTH_ANSWER_MAX_BYTES);
       if (data.authorization_endpoint && data.token_endpoint) {
         const rejected = await findRejectedEndpoint([
           data.authorization_endpoint,
           data.token_endpoint,
           data.revocation_endpoint,
           data.end_session_endpoint,
-        ], validate);
+        ], options?.validateEndpoint);
         if (rejected !== null) {
           // Name the endpoint: "unreachable" is the wrong lead when the IdP
           // answered and only the address its endpoint resolves to was refused.
           errors.push(
-            `${url} advertises ${rejected}, which is invalid or resolves to a non-public address ` +
+            `${url} advertises ${rejected.slice(0, 200)}, which is invalid or resolves to a non-public address ` +
             '(set OAUTH_ALLOW_PRIVATE_ENDPOINTS=true if that host is internal on purpose)',
           );
           continue;
@@ -300,7 +304,7 @@ async function fetchMetadata(
   const errors: string[] = [];
   for (let attempt = 0; attempt <= DISCOVERY_RETRIES; attempt++) {
     if (attempt > 0) await sleep(DISCOVERY_RETRY_DELAY_MS);
-    const metadata = await attemptDiscovery(urls, options?.validateEndpoint, errors);
+    const metadata = await attemptDiscovery(urls, options, errors);
     if (metadata) {
       rememberMetadata(serverUrl, metadata);
       negativeCache.delete(serverUrl);

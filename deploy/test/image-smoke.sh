@@ -228,6 +228,7 @@ check "the firewall is on and keeps 22 closed" 'ufw status | grep -q "Status: ac
 check "no build user is left, no account has a key" '! grep -q "^packer:" /etc/passwd && ! find /root /home -name authorized_keys -size +0 | grep .'
 check "the root file system grew to the 20 GB disk" 'test "$(df -B1 --output=size / | tail -1)" -gt $((19 * 1024 * 1024 * 1024))'
 check "the console banner names the address and the setup link" 'grep -q "http://127.0.0.1:3000" /etc/issue.d/bulwark.issue && grep -q "/setup#token=[0-9a-f]\{64\}" /etc/issue.d/bulwark.issue'
+check "the setup link is root's, and not in the journal" 'test "$(stat -c %a /etc/issue.d/bulwark.issue)" = 600 && ! journalctl -u bulwark-firstboot --no-pager | grep -q "setup#token="'
 check "the first boot took the hostname from cloud-init" 'journalctl -u bulwark-firstboot | grep -q "answers from file+cloud-init"'
 check "the first boot ran once and is off" 'test "$(systemctl is-enabled bulwark-firstboot.service)" = disabled'
 mid1=$(g 'cat /etc/machine-id')

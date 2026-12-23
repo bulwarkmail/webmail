@@ -7,6 +7,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { useContactStore } from "@/stores/contact-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { useRemoteContentChecks } from "@/hooks/use-third-party-mode";
+import { senderCheckFailed, senderInDoubt } from "@/lib/sender-doubt";
 
 /**
  * Whether a conversation message may load remote content: the user's policy,
@@ -30,13 +31,18 @@ export function useConversationExternalContent() {
     setAllowedIds(prev => new Set(prev).add(emailId));
   }, []);
 
-  const isAllowed = (email: Email) => {
+  const isTrusted = (email: Email) => {
     const senderEmail = email.from?.[0]?.email?.toLowerCase();
-    const senderIsTrusted = senderEmail
-      ? isSenderTrusted(senderEmail) || (trustedSendersAddressBook && isTrustedAddressBookSender(senderEmail))
-      : false;
+    return !!senderEmail && (isSenderTrusted(senderEmail) || (trustedSendersAddressBook && isTrustedAddressBookSender(senderEmail)));
+  };
+
+  // As in the reader: trust counts while no check speaks against the address.
+  // When one does, the message asks, under "block" too.
+  const trustHeldBack = (email: Email) => isTrusted(email) && senderCheckFailed(email);
+
+  const isAllowed = (email: Email) => {
     if (remoteContent.heldBack(email.sourceClientAccountId)) return false;
-    return externalContentPolicy === 'allow' || !!senderIsTrusted || allowedIds.has(email.id);
+    return externalContentPolicy === 'allow' || (isTrusted(email) && !senderCheckFailed(email)) || allowedIds.has(email.id);
   };
 
   // A winmail.dat's or an attached message's body: its From line is text the
@@ -51,6 +57,9 @@ export function useConversationExternalContent() {
   const trustSender = (email: Email) => {
     const senderEmail = email.from?.[0]?.email?.toLowerCase();
     if (!senderEmail || remoteContent.blockedByOrg(email.sourceClientAccountId)) return undefined;
+    // As in the reader: a From address the server's checks don't back is not
+    // the one to put on the trusted list.
+    if (senderInDoubt(email)) return undefined;
     return () => {
       if (trustedSendersAddressBook && client) {
         addToTrustedSendersBook(client, senderEmail).catch(console.error);
@@ -61,5 +70,5 @@ export function useConversationExternalContent() {
     };
   };
 
-  return { isAllowed, isAllowedUntrusted, allow, trustSender };
+  return { isAllowed, isAllowedUntrusted, trustHeldBack, allow, trustSender };
 }

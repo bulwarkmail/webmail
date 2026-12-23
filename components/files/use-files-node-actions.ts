@@ -22,7 +22,7 @@ export function useFilesNodeActions(shell: FilesShell, links: FilesLinks, upload
   const { addRecentFile, confirmDialog, deleteNode, downloadNode, getFileContent, isOfficeEditable, renameNode, revealNode, setEditFile, setInfoFile, setPreviewFile, setPreviewImage, t, tDeepLink, trashNode } = shell;
   const { storeClient } = links;
   const { failureReason } = uploads;
-  const { handleUndo } = actions;
+  const { undoButton } = actions;
   const tFiles2 = useTranslations("ux_p2_pim_files");
   const calendarSupported = useCalendarStore((s) => s.supportsCalendar);
   const calendarAllowed = usePolicyStore((s) => s.isFeatureEnabled("calendarEnabled"));
@@ -67,23 +67,19 @@ export function useFilesNodeActions(shell: FilesShell, links: FilesLinks, upload
   const handleRenameNode = useCallback(async (id: string, newName: string) => {
     try {
       if (!await renameNode(id, newName)) return;
-      toast.success(t("rename_success"), {
-        action: { label: t("undo"), onClick: handleUndo },
-      });
+      toast.success(t("rename_success"), { action: undoButton() });
     } catch (err) {
       console.error("Failed to rename:", err);
       toast.error(t("rename_error"), failureReason(err));
     }
-  }, [renameNode, t, handleUndo, failureReason]);
+  }, [renameNode, t, undoButton, failureReason]);
 
   const handleDeleteNode = useCallback(async (id: string, name: string) => {
     // A folder of the own drive goes to the trash; one of a shared drive is gone for good.
     if (deletesToTrash(id)) {
       try {
         if (!await departing(namesOfNode(id), () => trashNode(id))) return;
-        toast.success(t("moved_to_trash", { count: 1 }), {
-          action: { label: t("undo"), onClick: handleUndo },
-        });
+        toast.success(t("moved_to_trash", { count: 1 }), { action: undoButton() });
       } catch (err) {
         console.error("Failed to delete:", err);
         toast.error(t("delete_error"), failureReason(err));
@@ -104,7 +100,7 @@ export function useFilesNodeActions(shell: FilesShell, links: FilesLinks, upload
       console.error("Failed to delete:", err);
       toast.error(t("delete_error"), failureReason(err));
     }
-  }, [deleteNode, trashNode, confirmDialog, handleUndo, t, failureReason]);
+  }, [deleteNode, trashNode, confirmDialog, undoButton, t, failureReason]);
 
   // Files may hold what an attachment-only block would keep in: the device
   // policy covers them too, the strictest of the accounts signed in here

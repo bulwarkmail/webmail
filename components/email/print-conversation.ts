@@ -89,7 +89,7 @@ export async function prepareConversationPrint(options: ConversationPrintOptions
     fields.push(buildMessagePrintFields({
       email, html, isHtml,
       attachments: decoded ? decoded.attachments : conversationVisibleAttachments(email, options.hideInlineImages, plainView),
-      timeFormat, noSubject, unknownSender,
+      timeFormat, remoteProxyBase, noSubject, unknownSender,
     }));
   }
   return fields;

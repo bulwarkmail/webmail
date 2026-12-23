@@ -45,7 +45,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: valkey
-          image: valkey/valkey:8-alpine
+          image: valkey/valkey:8-alpine@sha256:082126f460d612af52b7266ca1b20e870a2f03487c680fabd1d6c053f6d2d6b1
           # Stops with a message when VALKEY_PASSWORD is empty. The password
           # reaches the server in a config file in memory (/tmp), not on its
           # command line, which every process in the pod can read.

@@ -72,6 +72,24 @@ function buildPrefixRegex(tokens: string[]): RegExp {
   );
 }
 
+/**
+ * A function that takes the leading prefixes made of `words` (alternatives
+ * of a pattern, "re|fwd?") off a subject: "Re: Fwd [2]: x" gives "x". For
+ * the places that sort and search by the bare subject, each with the words
+ * it compares by. Reads the subject once, however long it is.
+ */
+export function subjectPrefixStripper(words: string): (subject: string) => string {
+  const prefix = new RegExp(`\\s*(?:${words})\\s*(?:\\[\\d+\\]\\s*)?:\\s*`, "iy");
+  return (subject) => {
+    let start = 0;
+    for (;;) {
+      prefix.lastIndex = start;
+      if (!prefix.test(subject)) return subject.slice(start);
+      start = prefix.lastIndex;
+    }
+  };
+}
+
 const ANY_PREFIX_RE = buildPrefixRegex([...REPLY_TOKENS, ...FORWARD_TOKENS]);
 
 /**

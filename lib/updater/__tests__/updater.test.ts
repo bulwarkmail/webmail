@@ -95,6 +95,27 @@ describe('reading the agent files', () => {
     expect(parseStatus(status({ last: { id: '../../etc/passwd', action: 'update', from: null, to: null, result: 'ok', reason: null, startedAt: '2026-12-21T00:00:00Z', finishedAt: null } }))).toBeNull();
   });
 
+  it('takes an advisory as long as the agent passes on, and drops only the text of a longer one', () => {
+    const available = (over: Record<string, unknown>) => ({ ...status().available, ...over });
+    const long = `First line\n${'ä'.repeat(1018)}`;
+    expect(new TextEncoder().encode(long).length).toBeLessThanOrEqual(2048);
+    expect(parseStatus(status({ available: available({ advisory: long }) }))?.available?.advisory).toBe(long);
+    expect(parseStatus(status({ available: available({ advisory: 'a'.repeat(2048) }) }))?.available?.advisory).toHaveLength(2048);
+    expect(parseStatus(status({ available: available({ advisory: 'a'.repeat(2049) }) }))?.available)
+      .toMatchObject({ version: '1.24.1', severity: 'security', advisory: null });
+    expect(parseStatus(status({ available: available({ advisory: 7 }) }))).toBeNull();
+  });
+
+  it('takes the longest version the agent passes on', () => {
+    const version = `1.25.0-${'a'.repeat(64)}`;
+    expect(parseStatus(status({ available: { ...status().available, version } }))?.available?.version).toBe(version);
+  });
+
+  it('still reads the status when the agent reports a seq above what JavaScript counts to', () => {
+    const raw = JSON.parse(JSON.stringify(status()).replace('"settingsSeq":4', '"settingsSeq":18446744073709551615'));
+    expect(parseStatus(raw)).toMatchObject({ settingsSeq: Number.MAX_SAFE_INTEGER, requestSeq: 7 });
+  });
+
   it('counts the agent present only while the heartbeat is younger than 90 s', async () => {
     expect(await isAgentPresent()).toBe(false);
     beat(new Date(Date.now() - 60_000));
@@ -171,6 +192,24 @@ describe('/api/admin/updater', () => {
     await post({ action: 'check' });
     const res = await post({ action: 'update' });
     expect(await res.json()).toEqual({ ok: true, seq: 9 });
+  });
+
+  it('numbers on from the status when the file in the folder is further ahead than the agent accepts', async () => {
+    beat();
+    writeFileSync(out('status.json'), JSON.stringify(status()));
+    writeFileSync(path.join(dir, 'in', 'request.json'), JSON.stringify({ schema: 1, seq: 50_000 }));
+    expect(await (await post({ action: 'check' })).json()).toEqual({ ok: true, seq: 8 });
+  });
+
+  it('says what to do on the host when no seq can follow the one the agent has', async () => {
+    beat();
+    writeFileSync(out('status.json'), JSON.stringify(status({ settingsSeq: Number.MAX_SAFE_INTEGER })));
+    const res = await post({ settings });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/bulwark channel/);
+    expect(readdirSync(path.join(dir, 'in'))).toEqual([]);
+    // The requests have their own number.
+    expect(await (await post({ action: 'check' })).json()).toEqual({ ok: true, seq: 8 });
   });
 
   it('writes settings with the next seq, and refuses them with a read-only config while actions still go through', async () => {

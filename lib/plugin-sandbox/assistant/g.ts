@@ -7,7 +7,7 @@
 // view first).
 
 import type { InstalledPlugin } from '../../plugin-types';
-import type { ApiMethods } from '../api-method';
+import { WRITE_RATES, type ApiMethods } from '../api-method';
 import type { AreaHostFeaturesG } from './g.types';
 
 // Loaded on first use: it reaches the task and calendar stores, which
@@ -19,8 +19,8 @@ const open = () => import('./g.open');
 
 /** This area's methods, joined into the host's method list. */
 export const METHODS: ApiMethods = {
-  'tasks.delete': { permission: 'tasks:write', run: async (plugin, args) => (await tasks()).doTasksDeleteWithUndo(plugin.id, args[0]) },
-  'tasks.undoDelete': { permission: 'tasks:write', run: async (plugin, args) => (await tasks()).doTasksUndoDelete(plugin.id, args[0]) },
+  'tasks.delete': { permission: 'tasks:write', rate: WRITE_RATES.tasks, run: async (plugin, args) => (await tasks()).doTasksDeleteWithUndo(plugin.id, args[0]) },
+  'tasks.undoDelete': { permission: 'tasks:write', rate: WRITE_RATES.tasks, run: async (plugin, args) => (await tasks()).doTasksUndoDelete(plugin.id, args[0]) },
   // ui:tasks or tasks:read, checked per call (open-task.ts).
   'ui.openTask': { permission: null, run: async (plugin, args) => (await open()).doOpenTaskAnywhere(plugin, args[0]) },
 };

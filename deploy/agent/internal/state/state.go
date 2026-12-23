@@ -24,6 +24,9 @@ type Image struct {
 	Digest  string `json:"digest"`  // sha256:...
 	Version string `json:"version"`
 	Commit  string `json:"commit,omitempty"`
+	// SignedAt is when the image's build provenance was signed; zero for one
+	// that was not checked, or installed by an agent up to 1.25.0.
+	SignedAt time.Time `json:"signedAt,omitzero"`
 }
 
 // Ref is the image by digest.

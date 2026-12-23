@@ -2,7 +2,7 @@
 // files the user just attached. All but uploadBlob and upfiles.get are for
 // the privileged tier only.
 
-import type { ApiMethods } from './api-method';
+import { WRITE_RATES, type ApiMethods } from './api-method';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { labelRawSend } from '@/lib/outgoing/classification-raw';
 import { completesComposeTakeover, composeTakeoverOptions, trackRawSend } from '@/lib/outgoing/compose-takeover';
@@ -13,6 +13,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { stripCrossAccountIdentityPrefix } from '@/hooks/use-pro-multi-account-identities';
 import { isServerSetKeyword } from '../jmap/server-keywords';
+import { IMPORTED_KEYWORD } from '../email-headers';
 import { fileStorage } from '../plugin-storage';
 import { generateUUID } from '../uuid';
 import { readFileName, readMediaType, sessionClient } from './host-api-input';
@@ -221,7 +222,8 @@ async function doJmapImportRaw(
 ): Promise<string> {
   const client = sessionClient('jmap.importRaw');
   const mailboxIds: Record<string, boolean> = {};
-  const mailboxes = await client.getMailboxes();
+  // The folders of the account the message goes into: ids repeat across accounts.
+  const mailboxes = await client.getMailboxes(opts?.accountId);
   for (const role of mailboxRoles) {
     const mailbox = mailboxes.find(mb => mb.role === role);
     if (!mailbox) {
@@ -237,9 +239,15 @@ async function doJmapImportRaw(
   // Stalwart 1.0 sets the attachment keyword an imported message deserves and
   // keeps any other it is given: a `$hasattachment` from the plugin would make
   // `hasAttachment` true for a message without attachments.
-  const keywords = opts?.keywords
-    ? Object.fromEntries(Object.entries(opts.keywords).filter(([keyword]) => !isServerSetKeyword(keyword)))
-    : undefined;
+  // Read when the plugin names none, as importRawEmail has it.
+  const own = Object.entries(opts?.keywords ?? { $seen: true })
+    .filter(([keyword]) => !isServerSetKeyword(keyword) && keyword.toLowerCase() !== IMPORTED_KEYWORD.toLowerCase());
+  const keywords = {
+    ...Object.fromEntries(own),
+    // Whatever the plugin says: the message wasn't received here, so the reader
+    // builds no trust on the header lines in it (as for an import from a file).
+    [IMPORTED_KEYWORD]: true,
+  };
 
   return client.importRawEmail(
     blob,
@@ -271,7 +279,7 @@ export const RAW_MAIL_METHODS: ApiMethods = {
   // Not privileged-only: the composer's `composer-attachment-source` slot is
   // built for untrusted plugins that upload a file (from cloud storage, say)
   // and hand the blob id to onAttach.
-  'jmap.uploadBlob': { permission: 'email:blob-write', run: (_plugin, args) => doJmapUploadBlob(args[0], args[1], args[2]) },
+  'jmap.uploadBlob': { permission: 'email:blob-write', rate: WRITE_RATES.uploads, run: (_plugin, args) => doJmapUploadBlob(args[0], args[1], args[2]) },
   'jmap.sendRaw': {
     permission: 'email:raw-send',
     privileged: true,

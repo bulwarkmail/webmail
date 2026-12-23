@@ -8,7 +8,11 @@
 // services (the no-third-party mode).
 
 import { noThirdPartyTraffic, subscribeThirdPartyMode } from '../third-party-mode';
+import { RedirectedOutsideError } from './declared-fetch';
 import type { EventStreamMsg } from './protocol';
+
+/** Opens one connection to the server. */
+export type EventStreamRequest = (init: RequestInit) => Promise<Response>;
 
 /** Where the events go: the iframe that subscribed. */
 export interface EventStreamSink {
@@ -190,8 +194,7 @@ function utf8ByteString(text: string): string {
 
 /** One connection: resolves when the server ends it, throws when it fails. */
 async function connect(
-  url: URL,
-  allowed: (url: URL) => boolean,
+  request: EventStreamRequest,
   headers: Record<string, string>,
   parser: EventStreamParser,
   signal: AbortSignal,
@@ -200,7 +203,7 @@ async function connect(
 ): Promise<void> {
   let res: Response;
   try {
-    res = await fetch(url.toString(), {
+    res = await request({
       method: 'GET',
       headers: {
         ...headers,
@@ -209,24 +212,14 @@ async function connect(
       },
       credentials: 'omit',
       mode: 'cors',
-      redirect: 'follow',
       cache: 'no-store',
       signal,
     });
   } catch (err) {
-    throw new Failed((err as Error).message || 'Network error', false);
+    // A server that sends the plugin elsewhere does so again next time.
+    throw new Failed((err as Error).message || 'Network error', err instanceof RedirectedOutsideError);
   }
   const drop = () => { void res.body?.cancel().catch(() => {}); };
-  // The same second look http.fetch takes: fetch() follows redirects, and
-  // the plugin only hears from a last hop that is still allowlisted.
-  if (res.url) {
-    let finalUrl: URL | null = null;
-    try { finalUrl = new URL(res.url); } catch { /* opaque */ }
-    if (!finalUrl || !allowed(finalUrl)) {
-      drop();
-      throw new Failed(`Request was redirected to ${finalUrl?.origin ?? 'an unknown origin'}, which is not in plugin httpOrigins allowlist`, true);
-    }
-  }
   if (!res.ok || res.status === 204) {
     drop();
     // A busy or restarting server is asked again; any other answer (a
@@ -263,8 +256,7 @@ async function connect(
 
 async function run(
   streamId: string,
-  url: URL,
-  allowed: (url: URL) => boolean,
+  request: EventStreamRequest,
   headers: Record<string, string>,
   entry: Running,
   untrack: () => void,
@@ -290,7 +282,7 @@ async function run(
       const parser = new EventStreamParser(lastEventId);
       let failed: Failed | null = null;
       try {
-        await connect(url, allowed, headers, parser, controller.signal,
+        await connect(request, headers, parser, controller.signal,
           () => { failures = 0; send({ kind: 'open' }); },
           (event) => send({ kind: 'event', ...event }));
       } catch (err) {
@@ -322,15 +314,14 @@ async function run(
 
 /**
  * `api.http.eventSource(url, init)`. The caller (host-api.ts) has checked
- * `url` against the plugin's httpOrigins as http.fetch does; `allowed` is
- * that same check, for the address a redirect leads to. Resolves once the
- * subscription is taken; what happens on the connection then reaches the
- * frame as 'event-stream' messages.
+ * the address against the plugin's httpOrigins as http.fetch does; `request`
+ * makes one connection, held to them at every redirect (declared-fetch.ts).
+ * Resolves once the subscription is taken; what happens on the connection
+ * then reaches the frame as 'event-stream' messages.
  */
 export function openEventStream(
   pluginId: string,
-  url: URL,
-  allowed: (url: URL) => boolean,
+  request: EventStreamRequest,
   rawInit: unknown,
   sink: EventStreamSink | null,
 ): void {
@@ -347,7 +338,7 @@ export function openEventStream(
   const entry: Running = { controller: new AbortController(), sink };
   streams.set(streamId, entry);
   const untrack = () => end(pluginId, streamId, entry);
-  void run(streamId, url, allowed, headers, entry, untrack);
+  void run(streamId, request, headers, entry, untrack);
 }
 
 /** Abort a subscription and free its place at once, not when its fetch settles. */

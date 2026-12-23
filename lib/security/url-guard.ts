@@ -10,6 +10,7 @@ import {
   type RequestInit as UndiciRequestInit,
   type Response as UndiciResponse,
 } from 'undici';
+import { lookupHost } from './host-lookup';
 import { isPrivateAddress, parseV6Groups } from './ip-ranges';
 
 const BLOCKED_HOSTNAMES = new Set(['localhost']);
@@ -105,6 +106,16 @@ function parseAllowedUrl(urlString: string, privateHost?: string, allowedPrivate
 }
 
 /**
+ * Whether an address passes the checks that need no DNS: http(s), no
+ * credentials, no internal host name and no literal internal address. For an
+ * address handed to a proxy that connects by itself; whatever this server
+ * connects to goes through {@link fetchPublicUrl}.
+ */
+export function namesPublicHost(urlString: string): boolean {
+  return parseAllowedUrl(urlString) !== null;
+}
+
+/**
  * Returns true only when the URL targets a public host reachable over http(s).
  * Rejects every non-public range in {@link isPrivateAddress} (loopback,
  * RFC 1918, link-local, CGNAT, multicast, IPv6 transition forms), special hostname
@@ -125,7 +136,7 @@ export async function isPublicHttpUrl(urlString: string): Promise<boolean> {
   if (isIP(hostname)) return true;
 
   try {
-    const records = await lookup(hostname, { all: true, verbatim: true });
+    const records = await lookupHost(hostname);
     if (records.length === 0) return false;
     return records.every((record) => !isBlockedIpAddress(record.address));
   } catch {
@@ -195,7 +206,11 @@ export function guardedLookup(
     return;
   }
 
-  lookup(normalized, { family: opts.family, hints: opts.hints, all: true, verbatim: true })
+  // A host with a private exception was named by the admin; the system looks it up.
+  const found = privateAllowed
+    ? lookup(normalized, { family: opts.family, hints: opts.hints, all: true, verbatim: true })
+    : lookupHost(normalized, opts);
+  found
     .then((records) => {
       if (records.length === 0) {
         const err: NodeJS.ErrnoException = new Error(`getaddrinfo ENOTFOUND ${hostname}`);

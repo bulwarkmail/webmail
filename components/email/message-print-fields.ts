@@ -1,10 +1,12 @@
 import type { Email } from "@/lib/jmap/types";
+import { displayText } from "@/lib/bidi";
 import { sanitizeEmailHtml } from "@/lib/email-sanitization";
 import { withoutAppOriginResources } from "@/lib/email-external-resources";
 import { emailListDate } from "@/lib/email-date";
 import { getAttachmentDisplayName } from "@/lib/attachment-name";
 import { formatDateTime } from "@/lib/date-format";
 import { formatFileSize } from "@/lib/file-size";
+import { shownSender } from "@/lib/sender-name";
 import type { InvitationPrint } from "@/lib/print/invitation-print";
 import type { MessagePrintFields } from "./message-print";
 
@@ -17,14 +19,23 @@ export interface MessagePrintSource {
   attachments: ReadonlyArray<{ name?: string | null; type?: string | null; size?: number | null }>;
   invitation?: InvitationPrint | null;
   timeFormat: '12h' | '24h';
+  /** The proxy's folder the body's remote pictures were written to (sanitizeEmailBodyForIframe). */
+  remoteProxyBase?: string | null;
   /** The reader's words for a message without a subject or a sender. */
   noSubject: string;
   unknownSender: string;
 }
 
-/** A printout has no iframe isolation. Drop style sheets and app-host resources. */
-export function messagePrintHtml(sanitizedBody: string): string {
-  return withoutAppOriginResources(sanitizeEmailHtml(sanitizedBody));
+/**
+ * A printout has no iframe isolation. Drop style sheets and app-host
+ * resources, but not the remote pictures that load through this server.
+ */
+export function messagePrintHtml(sanitizedBody: string, remoteProxyBase: string | null = null): string {
+  return withoutAppOriginResources(
+    sanitizeEmailHtml(sanitizedBody),
+    undefined,
+    remoteProxyBase ? (url) => url.href.startsWith(remoteProxyBase) : undefined,
+  );
 }
 
 /**
@@ -33,14 +44,14 @@ export function messagePrintHtml(sanitizedBody: string): string {
  */
 export function buildMessagePrintFields(source: MessagePrintSource): MessagePrintFields {
   const { email } = source;
-  const sender = email.from?.[0];
+  const sender = shownSender(email.from?.[0]);
   const formatRecipient = (r: { name?: string | null; email: string }) =>
     r.name ? `${r.name} <${r.email}>` : r.email;
   // Plain text prints its trailing quote opened instead of behind the toggle.
   const plain = !source.isHtml;
   return {
-    subject: email.subject || source.noSubject,
-    sender: sender?.name ? `${sender.name} <${sender.email}>` : sender?.email || source.unknownSender,
+    subject: displayText(email.subject) || source.noSubject,
+    sender: sender?.name && sender.name !== sender.email ? `${sender.name} <${sender.email}>` : sender?.email || source.unknownSender,
     to: email.to?.map(formatRecipient).join(', ') || '',
     cc: email.cc?.map(formatRecipient).join(', ') || '',
     date: formatDateTime(emailListDate(email), source.timeFormat, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }),
@@ -48,7 +59,7 @@ export function buildMessagePrintFields(source: MessagePrintSource): MessagePrin
     attachments: source.attachments
       .map((a) => `${getAttachmentDisplayName(a.name ?? undefined, a.type ?? undefined)} (${formatFileSize(a.size ?? 0)})`)
       .join(', '),
-    bodyHtml: plain ? source.html.replace(/<details>/g, '<details open>') : messagePrintHtml(source.html),
+    bodyHtml: plain ? source.html.replace(/<details>/g, '<details open>') : messagePrintHtml(source.html, source.remoteProxyBase),
     plain,
     invitation: source.invitation ?? null,
   };

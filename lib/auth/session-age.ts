@@ -67,6 +67,17 @@ export async function maxSessionHoursFor(account: string | null | undefined): Pr
   }
 }
 
+/** Whether any domain has a maximum session length of its own, so the account's domain matters for it. */
+export async function someDomainLimitsSessions(): Promise<boolean> {
+  try {
+    await configManager.ensureLoaded?.();
+    return (configManager.getPolicy().scopes ?? []).some((scope) =>
+      (scope.match?.domains?.length ?? 0) > 0 && scope.policy?.organisation?.session?.maxHours !== undefined);
+  } catch {
+    return false;
+  }
+}
+
 /** Whether a session signed in at `signedInAt` has outlived `maxHours`. */
 export function isPastMaxAge(signedInAt: number, maxHours: number, now = Date.now()): boolean {
   if (!maxHours) return false;
@@ -177,7 +188,8 @@ export function resetLimitsEnforcedSince(): void {
 
 /**
  * The sign-in time of a token sign-in, bound to the refresh token it was
- * written with. `account` is filled in once the auth context names it.
+ * written with, or to the access token when the provider issued no refresh
+ * token. `account` is filled in once the auth context names it.
  */
 export interface SignInStamp {
   signedInAt: number;
@@ -198,6 +210,14 @@ export interface SignInStamp {
    */
   serverId?: string | null;
   /**
+   * The mail server issued the token for a password, not a provider's
+   * sign-in page. A renewal leaves it out: only the server that issued a
+   * token renews it, so by then its `serverId` says all there is.
+   */
+  passwordLogin?: boolean;
+  /** Hash of the id token that came with it, when there is no refresh token to find the server by. */
+  idTokenHash?: string;
+  /**
    * The address of the server the user typed, when the token came from one
    * that is not configured; the slot's custom-upstream record
    * (lib/oauth/custom-upstream.ts) must name the same one.
@@ -205,6 +225,7 @@ export interface SignInStamp {
   customServer?: string;
 }
 
+/** The hash of any token a stamp names: refresh, access or id token. */
 export function refreshTokenHash(refreshToken: string): string {
   return createHash('sha256').update(refreshToken).digest('base64url');
 }
@@ -213,25 +234,39 @@ export function signInStampCookieName(slot: number): string {
   return slot === 0 ? 'jmap_signed_in' : `jmap_signed_in_${slot}`;
 }
 
-/** The slot's stamp, or null when it is missing, unreadable, or written for another refresh token. */
-export function readSignInStamp(cookieStore: CookieStore, slot: number, refreshToken: string): SignInStamp | null {
+/** The slot's stamp, or null when it is missing, unreadable, or written for another token than `boundToken`. */
+export function readSignInStamp(cookieStore: CookieStore, slot: number, boundToken: string): SignInStamp | null {
+  const stamp = openSignInStamp(cookieStore, slot);
+  return stamp?.tokenHash === refreshTokenHash(boundToken) ? stamp : null;
+}
+
+/** The slot's stamp when the sign-in that wrote it, without a refresh token, came with `idToken`. */
+export function readIdTokenStamp(cookieStore: CookieStore, slot: number, idToken: string): SignInStamp | null {
+  const stamp = openSignInStamp(cookieStore, slot);
+  return stamp?.idTokenHash === refreshTokenHash(idToken) ? stamp : null;
+}
+
+function openSignInStamp(cookieStore: CookieStore, slot: number): SignInStamp | null {
   const value = cookieStore.get(signInStampCookieName(slot))?.value;
   if (!value) return null;
   try {
     const payload = decryptPayload(value, 'session-age');
     const signedInAt = payload?.signedInAt;
     if (typeof signedInAt !== 'number' || !Number.isFinite(signedInAt)) return null;
-    if (payload?.tokenHash !== refreshTokenHash(refreshToken)) return null;
+    if (typeof payload?.tokenHash !== 'string') return null;
     const account = typeof payload.account === 'string' ? payload.account : undefined;
     const remember = typeof payload.remember === 'boolean' ? payload.remember : undefined;
     const serverId = typeof payload.serverId === 'string' || payload.serverId === null ? payload.serverId : undefined;
     const customServer = typeof payload.customServer === 'string' && payload.customServer ? payload.customServer : undefined;
+    const idTokenHash = typeof payload.idTokenHash === 'string' ? payload.idTokenHash : undefined;
     return {
       signedInAt,
       tokenHash: payload.tokenHash,
       ...(account ? { account } : {}),
       ...(remember !== undefined ? { remember } : {}),
       ...(serverId !== undefined ? { serverId } : {}),
+      ...(payload.passwordLogin === true ? { passwordLogin: true } : {}),
+      ...(idTokenHash ? { idTokenHash } : {}),
       ...(customServer ? { customServer } : {}),
     };
   } catch {
@@ -242,7 +277,9 @@ export function readSignInStamp(cookieStore: CookieStore, slot: number, refreshT
 let missingSecretLogged = false;
 
 /**
- * Written whenever the refresh token cookie is, with that cookie's options.
+ * Written whenever the refresh token cookie is, with that cookie's options,
+ * and at a sign-in that brought no refresh token: `refreshToken` is then the
+ * access token, with the `idToken` that came along.
  * Without a session secret nothing can be sealed; the client's timer still applies.
  *
  * Given the options, the stamp records whether they keep the cookie past the
@@ -251,7 +288,10 @@ let missingSecretLogged = false;
 export function writeSignInStamp(
   cookieStore: CookieStore,
   slot: number,
-  stamp: { signedInAt: number; refreshToken: string; account?: string; remember?: boolean; serverId?: string | null; customServer?: string },
+  stamp: {
+    signedInAt: number; refreshToken: string; account?: string; remember?: boolean; serverId?: string | null;
+    passwordLogin?: boolean; idToken?: string; customServer?: string;
+  },
   options?: Record<string, unknown>,
 ): void {
   if (!hasSessionSecret()) {
@@ -267,6 +307,8 @@ export function writeSignInStamp(
     const remember = stamp.remember ?? (options ? options.maxAge !== undefined : undefined);
     if (remember !== undefined) payload.remember = remember;
     if (stamp.serverId !== undefined) payload.serverId = stamp.serverId;
+    if (stamp.passwordLogin) payload.passwordLogin = true;
+    if (stamp.idToken) payload.idTokenHash = refreshTokenHash(stamp.idToken);
     if (stamp.customServer) payload.customServer = stamp.customServer;
     cookieStore.set(signInStampCookieName(slot), encryptPayload(payload, 'session-age'), options ?? getCookieOptions());
   } catch (error) {

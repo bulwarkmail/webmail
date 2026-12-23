@@ -462,6 +462,32 @@ describe('input in a frame', () => {
     return c;
   }
 
+  it('gives the keyboard back to the field in use when the runtime says a script took it, which is no activity of the user', async () => {
+    const heard = vi.fn();
+    const off = onFrameActivity(heard);
+    const field = document.body.appendChild(document.createElement('textarea'));
+    try {
+      const inst = createSlotInstance({
+        plugin: plugin(), slot: 'app-page', code: '', locale: 'en', tier: 'untrusted', extraProps: {},
+        hostContainer: document.body, onResize: () => {},
+      });
+      instances.push(inst);
+      const runtime = channel();
+      ready(inst, runtime.port2);
+      field.focus();
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'H', bubbles: true }));
+      inst.iframe.tabIndex = 0;
+      inst.iframe.focus();
+      expect(document.activeElement).toBe(inst.iframe);
+      runtime.port1.postMessage('script-focus');
+      await vi.waitFor(() => expect(document.activeElement).toBe(field));
+      expect(heard).not.toHaveBeenCalled();
+    } finally {
+      off();
+      field.remove();
+    }
+  });
+
   it('counts for the idle timeout what the runtime reports through its port', async () => {
     const heard = vi.fn();
     const off = onFrameActivity(heard);

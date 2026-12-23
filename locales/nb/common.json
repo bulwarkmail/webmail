@@ -1252,7 +1252,8 @@
     "encryption_required": "Denne etiketten krever kryptering. Slå på S/MIME eller OpenPGP i skrivevinduet.",
     "quick_reply_needs_label": "Dette svaret trenger en klassifisering. Velg en her, og send deretter.",
     "forward_needs_label": "En klassifisering er påkrevd. Videresend meldingen fra meldingsvinduet.",
-    "received_hint": "Satt av avsenderens e-postprogram. Hvem som helst kan sette en klassifisering, så den beviser ingenting."
+    "received_hint": "Satt av avsenderens e-postprogram. Hvem som helst kan sette en klassifisering, så den beviser ingenting.",
+    "received_claim": "Avsenderens klassifisering: {name}"
   },
   "email_composer": {
     "select_from_directory": "Velg fra katalog",
@@ -6189,6 +6190,29 @@
     },
     "access_for": "Tilgang for {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Lese e-post, merke den som lest og flagge den.",
+      "readWrite": "Også legge til, flytte og slette e-post.",
+      "manager": "Også opprette undermapper, gi nytt navn til, slette og dele mappen og sende på vegne av den."
+    },
+    "calendar": {
+      "freeBusy": "Se når du er opptatt, men ikke med hva.",
+      "read": "Se hendelser.",
+      "readWrite": "Også legge til, endre og slette hendelser og svare på invitasjoner.",
+      "manager": "Også slette og dele kalenderen."
+    },
+    "addressBook": {
+      "read": "Se kontakter.",
+      "readWrite": "Også legge til, endre og slette kontakter.",
+      "manager": "Også slette og dele adresseboken."
+    },
+    "file": {
+      "read": "Åpne og laste ned.",
+      "readWrite": "Også legge til, endre, gi nytt navn og slette, også selve den delte mappen eller filen.",
+      "manager": "Også dele med andre."
+    }
+  },
   "delegates": {
     "tab": "Deling",
     "title": "Stedfortredere",
@@ -6546,6 +6570,7 @@
     "more_actions": "Flere handlinger for {name}",
     "paste_here": "Lim inn i denne mappen",
     "paste_count": "{count, plural, one {Lim inn 1 element} other {Lim inn # elementer}}",
+    "paste_other_account": "Klippet ut eller kopiert i {account}. Filer kan ikke limes inn i en annen konto.",
     "sort_by": "Sorter etter",
     "view_mode": "Oppsett",
     "show_hidden_files": "Vis skjulte filer",
@@ -8288,7 +8313,7 @@
     "pin_hint_policy": "Organisasjonen din krever minst {count, plural, one {# tegn} other {# tegn}}. Bokstaver går også.",
     "pin_obvious": "Den PIN-koden er for lett å gjette. Unngå gjentakelser, rekkefølger og vanlige valg.",
     "pin_mismatch": "De to PIN-kodene er ikke like.",
-    "pin_recovery": "Hvis du glemmer den, er eneste utvei å fjerne dataene på denne enheten og logge på igjen. E-posten din på serveren blir værende. Meldinger som fortsatt venter på sending fra denne enheten, går tapt.",
+    "pin_recovery": "Hvis du glemmer den, er eneste utvei å fjerne dataene på denne enheten og logge på igjen. E-posten din på serveren blir værende. Meldinger som fortsatt venter på sending fra denne enheten, går tapt. Maler og data fra programtillegg som bare finnes på denne enheten, går også tapt.",
     "save": "Lagre",
     "cancel": "Avbryt",
     "save_failed": "Det virket ikke. Prøv igjen.",
@@ -8325,7 +8350,7 @@
     "blocked_later": "For mange forsøk. Prøv igjen senere.",
     "forgot": "Glemt PIN-koden?",
     "forgot_title": "Fjerne lokale data og logge ut?",
-    "forgot_body": "En glemt PIN-kode kan ikke gjenopprettes. Dette fjerner e-post lagret på denne enheten og logger ut alle kontoer, slik at du kan logge på igjen. E-posten din på serveren blir værende. Meldinger som fortsatt venter på sending fra denne enheten, går tapt.",
+    "forgot_body": "En glemt PIN-kode kan ikke gjenopprettes. Dette fjerner e-post lagret på denne enheten og logger ut alle kontoer, slik at du kan logge på igjen. E-posten din på serveren blir værende. Meldinger som fortsatt venter på sending fra denne enheten, går tapt. Maler og data fra programtillegg som bare finnes på denne enheten, går også tapt.",
     "forgot_provider": "Hvis du logget på via organisasjonens påloggingsside, forblir den påloggingen åpen der. Neste pålogging her ber den siden om en ny pålogging, der det er mulig.",
     "forgot_confirm": "Fjern og logg ut",
     "unlock_in_main": "Lås opp i hovedvinduet.",
@@ -9655,7 +9680,7 @@
       "feature_external_content": "Valg av eksternt innhold",
       "feature_external_content_description": "La brukerne velge om bilder og annet innhold fra nettet skal lastes inn i meldinger.",
       "feature_remote_content_proxy": "Eksterne bilder via denne serveren",
-      "feature_remote_content_proxy_description": "Når en bruker laster inn eksternt innhold, henter denne serveren bildene og sender dem videre, slik at avsendere ser denne serveren i stedet for leserens IP-adresse og nettleser og tidspunktet hver leser åpner meldingen. Om eksternt innhold lastes inn, bestemmer fortsatt brukeren. Bare bilder slipper gjennom (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, opptil 10 MB hver); eksterne skrifttyper, videoer, lyder og SVG-bilder forblir blokkert. Bilder i vedlagte meldinger og HTML-filer forblir også blokkert. Krever {secret}; ikke i Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Når en bruker laster inn eksternt innhold, henter denne serveren bildene og sender dem videre, slik at avsendere ser denne serveren i stedet for leserens IP-adresse og nettleser. De ser fortsatt at meldingen ble åpnet, og når. Om eksternt innhold lastes inn, bestemmer fortsatt brukeren. Bare bilder slipper gjennom (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, opptil 10 MB hver); eksterne skrifttyper, videoer, lyder og SVG-bilder forblir blokkert. Bilder i vedlagte meldinger og HTML-filer forblir også blokkert. Krever {secret}; ikke i Bulwark Lite.",
       "feature_debug_mode": "Feilsøkingsmodus",
       "feature_debug_mode_description": "La brukerne slå på ekstra logging når de rapporterer et problem.",
       "feature_folder_icons": "Mappeikoner",
@@ -10005,6 +10030,7 @@
       "state_update": "v{version} er tilgjengelig",
       "attention_session_secret": "SESSION_SECRET er ikke satt eller bruker en standardverdi. Øktene er ikke sikre.",
       "attention_admin_password": "ADMIN_PASSWORD er fortsatt satt i miljøvariablene. Fjern den nå som hashen er trygt lagret.",
+      "attention_node": "Denne serveren kjører Node.js {version}, som har et alvorlig sikkerhetshull: En forespørsel utenfra kan få den til å krasje eller kjøre kode på den. Oppdater Node.js til 26.15.1 eller nyere, eller bruk Node.js 24, og start Bulwark på nytt.",
       "licence_attention": "Lisens: {parts}. Ingenting blir slått av.",
       "licence_expired": "utløpt",
       "licence_ends_in": "{count, plural, one {utløper om # dag} other {utløper om # dager}}",
@@ -10724,6 +10750,7 @@
       "action_admin_login_failed": "Påloggingen mislyktes",
       "action_admin_login_blocked": "Pålogging blokkert",
       "action_admin_change_password": "Passord endret",
+      "action_admin_change_password_failed": "Endring av passord mislyktes",
       "action_admin_oauth_setup": "OAuth satt opp med Stalwart",
       "action_case_list": "Sakskatalog vist",
       "action_case_view": "Sak vist",
@@ -10747,6 +10774,7 @@
       "action_branding_delete": "Merkevarefil fjernet",
       "action_plugin_install": "Programtillegg installert",
       "action_plugin_update": "Programtillegg oppdatert",
+      "action_plugin_config": "Innstillinger for programtillegg endret",
       "action_plugin_rollback": "Programtillegg tilbakestilt til forrige versjon",
       "action_plugin_sign_as_installed": "Programtillegg signert som installert",
       "action_plugin_delete": "Programtillegg fjernet",
@@ -10966,6 +10994,7 @@
         "died_after_switch": "Den nye versjonen stoppet kort etter at den ble tatt i bruk, så den forrige kjører igjen. Sjekk loggen; denne versjonen prøves ikke igjen av seg selv.",
         "start_failed": "Docker kunne ikke starte den nye versjonen, så den forrige kjører videre. Sjekk loggen og Docker-tjenesten på verten.",
         "attestation_unavailable": "Signaturen til det nye bildet kunne ikke hentes, så det ble ikke installert. Sjekk at verten når ghcr.io og github.com; neste kjøring prøver igjen.",
+        "older_build": "Betaversjonen som tilbys, er eldre enn den som kjører, så den ble ikke installert. Kjør bulwark update --version med --force på verten for å installere den likevel.",
         "restore_failed": "En sikkerhetskopi kunne ikke skrives tilbake. Sjekk loggen og ledig plass på verten før du prøver igjen.",
         "proxy_failed": "Caddy byttet ikke til den nye versjonen, så den forrige kjører videre. Sjekk systemctl status caddy på verten.",
         "skipped": "Denne versjonen har feilet før og prøves ikke igjen av seg selv. Kjør bulwark update --version med --force på verten for å prøve igjen.",

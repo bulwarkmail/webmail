@@ -112,7 +112,7 @@ export function parseUnsubscribeUrls(header: string): {
 } {
   if (!header?.trim()) return {};
 
-  const matches = header.match(/<([^>]+)>/g);
+  const matches = header.match(/<[^<>]+>/g);
   if (!matches) return {};
 
   const urls = matches.map(m => m.slice(1, -1).trim());

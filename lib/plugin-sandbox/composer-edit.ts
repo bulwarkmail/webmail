@@ -24,6 +24,7 @@ import type { Editor } from '@tiptap/core';
 import { DOMParser as PMDOMParser, DOMSerializer, Fragment, type Node as PMNode } from '@tiptap/pm/model';
 import { TextSelection, type Transaction } from '@tiptap/pm/state';
 import { closeHistory } from '@tiptap/pm/history';
+import { boundNesting } from '../html-nesting';
 import { textToEditorHtml } from './editor-html';
 import { ATOM_BOUNDARIES, SIGNATURE_MARKER_ATTR, ownRange, type OwnTextOptions } from './composer-own-text';
 
@@ -35,10 +36,15 @@ export { ownRange, plainOwnRange, replaceInputText, replaceTextareaRange, type O
 // so Ctrl+Z never takes back what the user typed just before with it.
 const ownStep = (tr: Transaction) => closeHistory(tr);
 
+/** An element of a document that loads nothing: a picture made in the app's own document loads at once. */
+function inertContainer(): { inert: Document; container: HTMLElement } {
+  const inert = document.implementation.createHTMLDocument('');
+  return { inert, container: inert.createElement('div') };
+}
+
 function fragmentHtml(editor: Editor, fragment: Fragment): string {
-  const serializer = DOMSerializer.fromSchema(editor.schema);
-  const container = document.createElement('div');
-  container.appendChild(serializer.serializeFragment(fragment));
+  const { inert, container } = inertContainer();
+  container.appendChild(DOMSerializer.fromSchema(editor.schema).serializeFragment(fragment, { document: inert }));
   return container.innerHTML;
 }
 
@@ -82,9 +88,9 @@ function containsAtom(doc: PMNode, from: number, to: number): boolean {
 }
 
 function parseBlocks(editor: Editor, html: string): Fragment {
-  const dom = document.createElement('div');
-  dom.innerHTML = html;
-  return PMDOMParser.fromSchema(editor.schema).parse(dom).content;
+  const { container } = inertContainer();
+  container.innerHTML = boundNesting(html);
+  return PMDOMParser.fromSchema(editor.schema).parse(container).content;
 }
 
 /**

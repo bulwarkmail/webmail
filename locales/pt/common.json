@@ -1252,7 +1252,8 @@
     "encryption_required": "Esta etiqueta requer encriptação. Ative a encriptação S/MIME ou OpenPGP ao escrever a mensagem.",
     "quick_reply_needs_label": "Esta resposta precisa de uma classificação. Escolha uma aqui e depois envie.",
     "forward_needs_label": "É obrigatória uma classificação. Encaminhe a mensagem pelo editor.",
-    "received_hint": "Definida pelo programa de e-mail do remetente. Qualquer pessoa pode definir uma classificação, então ela não prova nada."
+    "received_hint": "Definida pelo programa de e-mail do remetente. Qualquer pessoa pode definir uma classificação, então ela não prova nada.",
+    "received_claim": "Classificação do remetente: {name}"
   },
   "email_composer": {
     "select_from_directory": "Selecionar do diretório",
@@ -6217,6 +6218,7 @@
     "more_actions": "Mais ações para {name}",
     "paste_here": "Colar nesta pasta",
     "paste_count": "{count, plural, one {Colar 1 item} other {Colar # itens}}",
+    "paste_other_account": "Recortado ou copiado em {account}. Não é possível colar arquivos em outra conta.",
     "sort_by": "Ordenar por",
     "view_mode": "Layout",
     "show_hidden_files": "Mostrar arquivos ocultos",
@@ -6853,6 +6855,29 @@
       "custom": "Personalizado"
     },
     "access_for": "Acesso para {name}"
+  },
+  "share_notes": {
+    "mailbox": {
+      "read": "Ler e-mails, marcá-los como lidos e sinalizá-los.",
+      "readWrite": "Também adicionar, mover e excluir e-mails.",
+      "manager": "Também criar subpastas, renomear, excluir e compartilhar a pasta e enviar em nome dela."
+    },
+    "calendar": {
+      "freeBusy": "Ver quando você está ocupado, não o motivo.",
+      "read": "Ver eventos.",
+      "readWrite": "Também adicionar, alterar e excluir eventos e responder a convites.",
+      "manager": "Também excluir e compartilhar o calendário."
+    },
+    "addressBook": {
+      "read": "Ver contatos.",
+      "readWrite": "Também adicionar, alterar e excluir contatos.",
+      "manager": "Também excluir e compartilhar o catálogo de endereços."
+    },
+    "file": {
+      "read": "Abrir e baixar.",
+      "readWrite": "Também adicionar, alterar, renomear e excluir, inclusive a própria pasta ou o arquivo compartilhado.",
+      "manager": "Também compartilhar com outras pessoas."
+    }
   },
   "delegates": {
     "tab": "Compartilhamento",
@@ -8294,7 +8319,7 @@
     "pin_hint_policy": "Sua organização exige pelo menos {count, plural, one {# caractere} other {# caracteres}}. Também é possível usar letras.",
     "pin_obvious": "Esse PIN é muito fácil de adivinhar. Evite repetições, sequências e escolhas comuns.",
     "pin_mismatch": "Os dois PINs não são iguais.",
-    "pin_recovery": "Se você esquecê-lo, a única saída é remover os dados deste dispositivo e entrar novamente. Seus e-mails no servidor continuam lá. As mensagens ainda aguardando envio neste dispositivo serão perdidas.",
+    "pin_recovery": "Se você esquecê-lo, a única saída é remover os dados deste dispositivo e entrar novamente. Seus e-mails no servidor continuam lá. As mensagens ainda aguardando envio neste dispositivo serão perdidas. Também serão perdidos os modelos e os dados de plugins que existem apenas neste dispositivo.",
     "save": "Salvar",
     "cancel": "Cancelar",
     "save_failed": "Não funcionou. Tente novamente.",
@@ -8331,7 +8356,7 @@
     "blocked_later": "Muitas tentativas. Tente novamente mais tarde.",
     "forgot": "Esqueceu o PIN?",
     "forgot_title": "Remover os dados locais e sair?",
-    "forgot_body": "Um PIN esquecido não pode ser recuperado. Isto remove os e-mails mantidos neste dispositivo e desconecta todas as contas, para que você possa entrar novamente. Seus e-mails no servidor continuam lá. As mensagens ainda aguardando envio neste dispositivo serão perdidas.",
+    "forgot_body": "Um PIN esquecido não pode ser recuperado. Isto remove os e-mails mantidos neste dispositivo e desconecta todas as contas, para que você possa entrar novamente. Seus e-mails no servidor continuam lá. As mensagens ainda aguardando envio neste dispositivo serão perdidas. Também serão perdidos os modelos e os dados de plugins que existem apenas neste dispositivo.",
     "forgot_provider": "Se você entrou pela página de login da sua organização, a sessão continua aberta lá. No próximo login aqui, um novo login será solicitado a essa página, se ela permitir.",
     "forgot_confirm": "Remover e sair",
     "unlock_in_main": "Desbloqueie na janela principal.",
@@ -9661,7 +9686,7 @@
       "feature_external_content": "Escolha do conteúdo remoto",
       "feature_external_content_description": "Permitir que os usuários escolham se imagens e outros conteúdos da web são carregados nas mensagens.",
       "feature_remote_content_proxy": "Imagens remotas por este servidor",
-      "feature_remote_content_proxy_description": "Quando um usuário carrega conteúdo remoto, este servidor busca as imagens e as repassa, de modo que os remetentes veem este servidor em vez do endereço IP e do navegador do leitor e do momento em que cada leitor abre o e-mail. Carregar ou não o conteúdo remoto continua sendo escolha do usuário. Só passam imagens (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, até 10 MB cada); fontes, vídeos, sons e imagens SVG remotos continuam bloqueados. Imagens em mensagens anexadas e em arquivos HTML também continuam bloqueadas. Requer {secret}; não disponível no Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Quando um usuário carrega conteúdo remoto, este servidor busca as imagens e as repassa, de modo que os remetentes veem este servidor em vez do endereço IP e do navegador do leitor. Eles ainda veem que o e-mail foi aberto e quando. Carregar ou não o conteúdo remoto continua sendo escolha do usuário. Só passam imagens (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, até 10 MB cada); fontes, vídeos, sons e imagens SVG remotos continuam bloqueados. Imagens em mensagens anexadas e em arquivos HTML também continuam bloqueadas. Requer {secret}; não disponível no Bulwark Lite.",
       "feature_debug_mode": "Modo de depuração",
       "feature_debug_mode_description": "Permitir que os usuários ativem registros adicionais quando relatarem um problema.",
       "feature_folder_icons": "Ícones de pasta",
@@ -10011,6 +10036,7 @@
       "state_update": "v{version} disponível",
       "attention_session_secret": "SESSION_SECRET não está definido ou usa um valor padrão. As sessões não são seguras.",
       "attention_admin_password": "ADMIN_PASSWORD ainda está definido nas variáveis de ambiente. Remova-o agora que o hash está armazenado com segurança.",
+      "attention_node": "Este servidor usa o Node.js {version}, que tem uma falha de segurança grave: um pedido vindo de fora pode derrubá-lo ou executar código nele. Atualize o Node.js para a versão 26.15.1 ou posterior, ou use o Node.js 24, e reinicie o Bulwark.",
       "licence_attention": "Licença: {parts}. Nada é desativado.",
       "licence_expired": "expirada",
       "licence_ends_in": "{count, plural, one {termina em # dia} other {termina em # dias}}",
@@ -10730,6 +10756,7 @@
       "action_admin_login_failed": "Falha no login",
       "action_admin_login_blocked": "Login bloqueado",
       "action_admin_change_password": "Senha alterada",
+      "action_admin_change_password_failed": "Falha ao alterar a senha",
       "action_admin_oauth_setup": "OAuth configurado com o Stalwart",
       "action_case_list": "Lista de casos visualizada",
       "action_case_view": "Registro do caso visualizado",
@@ -10753,6 +10780,7 @@
       "action_branding_delete": "Arquivo de identidade visual removido",
       "action_plugin_install": "Plugin instalado",
       "action_plugin_update": "Plugin atualizado",
+      "action_plugin_config": "Configurações do plugin alteradas",
       "action_plugin_rollback": "Plugin revertido para uma versão anterior",
       "action_plugin_sign_as_installed": "Plugins assinados como estão instalados",
       "action_plugin_delete": "Plugin removido",
@@ -10972,6 +11000,7 @@
         "died_after_switch": "A nova versão parou pouco depois de entrar no ar, então a anterior voltou a rodar. Verifique o log; esta versão não será tentada de novo sozinha.",
         "start_failed": "O Docker não conseguiu iniciar a nova versão, então a anterior continua rodando. Verifique o log e o serviço Docker no host.",
         "attestation_unavailable": "Não foi possível obter a assinatura da nova imagem, então ela não foi instalada. Verifique se o host alcança ghcr.io e github.com; a próxima execução tenta novamente.",
+        "older_build": "A compilação beta oferecida é mais antiga do que a que está em execução, por isso não foi instalada. Execute bulwark update --version com --force no host para instalá-la mesmo assim.",
         "restore_failed": "Não foi possível gravar de volta um backup. Verifique o log e o espaço livre no host antes de tentar novamente.",
         "proxy_failed": "O Caddy não mudou para a nova versão, então a anterior continua rodando. Verifique systemctl status caddy no host.",
         "skipped": "Esta versão já falhou antes e não será tentada de novo sozinha. Execute bulwark update --version com --force no host para tentá-la de novo.",

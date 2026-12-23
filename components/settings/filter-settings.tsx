@@ -16,7 +16,7 @@ import { usePeriodStatus } from "@/hooks/use-period-status";
 import { RuleEditor, isAutomaticRuleName } from "@/components/filters/rule-editor";
 import { previewRule } from "@/lib/filters/rule-preview";
 import { SieveEditorModal } from "@/components/filters/sieve-editor-modal";
-import { useFilterStore } from "@/stores/filter-store";
+import { useFilterStore, watchFilters } from "@/stores/filter-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -359,12 +359,13 @@ function AccountFilters() {
 
   const handleToggle = useCallback(
     async (ruleId: string) => {
+      const isOnScreen = watchFilters();
       toggleRule(ruleId);
       if (client) {
         try {
           await saveFilters(client);
         } catch {
-          toggleRule(ruleId);
+          if (isOnScreen()) toggleRule(ruleId);
           toast.error(tNotifications("filters_save_failed"));
         }
       }
@@ -378,9 +379,10 @@ function AccountFilters() {
       const before = useFilterStore.getState().rules;
       const deletedRule = before.find((r) => r.id === ruleId);
       if (!deletedRule) return;
+      const isOnScreen = watchFilters();
       deleteRule(ruleId);
       if (!client) return;
-      const putBack = () => useFilterStore.setState({ rules: before });
+      const putBack = () => { if (isOnScreen()) useFilterStore.setState({ rules: before }); };
       try {
         await saveFilters(client);
       } catch {
@@ -392,11 +394,16 @@ function AccountFilters() {
         action: {
           label: tNotifications("rule_undo"),
           onClick: () => {
+            // Another account's rules are on screen: these can't go among them.
+            if (!isOnScreen()) {
+              toast.error(tNotifications("filters_save_failed"));
+              return;
+            }
             if (useFilterStore.getState().rules.some((r) => r.id === ruleId)) return;
             const current = useFilterStore.getState().rules;
             putBack();
             saveFilters(client).catch(() => {
-              useFilterStore.setState({ rules: current });
+              if (isOnScreen()) useFilterStore.setState({ rules: current });
               toast.error(tNotifications("filters_save_failed"));
             });
           },
@@ -426,11 +433,12 @@ function AccountFilters() {
       const section = useFilterStore.getState().pluginSections.find((s) => s.id === id);
       if (!section || !client) return;
       const before = useFilterStore.getState().pluginSections;
+      const isOnScreen = watchFilters();
       removePluginSection(id);
       try {
         await saveFilters(client);
       } catch {
-        useFilterStore.setState({ pluginSections: before });
+        if (isOnScreen()) useFilterStore.setState({ pluginSections: before });
         toast.error(tNotifications("filters_save_failed"));
         return;
       }
@@ -438,11 +446,15 @@ function AccountFilters() {
         action: {
           label: tNotifications("rule_undo"),
           onClick: () => {
+            if (!isOnScreen()) {
+              toast.error(tNotifications("filters_save_failed"));
+              return;
+            }
             const current = useFilterStore.getState().pluginSections;
             if (current.some((s) => s.id === id)) return;
             useFilterStore.setState({ pluginSections: [...current, section] });
             saveFilters(client).catch(() => {
-              useFilterStore.setState({ pluginSections: current });
+              if (isOnScreen()) useFilterStore.setState({ pluginSections: current });
               toast.error(tNotifications("filters_save_failed"));
             });
           },
@@ -467,6 +479,7 @@ function AccountFilters() {
   const handleSaveRule = useCallback(
     async (rule: FilterRule, options?: { applyTo: ApplyScope }) => {
       const previousRules = [...rules];
+      const isOnScreen = watchFilters();
       if (editingRule) {
         updateRule(rule.id, rule);
       } else {
@@ -479,7 +492,7 @@ function AccountFilters() {
         try {
           await saveFilters(client);
         } catch {
-          useFilterStore.setState({ rules: previousRules });
+          if (isOnScreen()) useFilterStore.setState({ rules: previousRules });
           toast.error(tNotifications("filters_save_failed"));
           return;
         }
@@ -526,13 +539,14 @@ function AccountFilters() {
   const { dialogProps: confirmProps, confirm } = useConfirmDialog();
   // The script typed in the raw editor is thrown away, so it asks first (R3).
   const handleResetToVisual = useCallback(async () => {
+    const isOnScreen = watchFilters();
     const ok = await confirm({
       title: t("reset_title"),
       message: t("reset_warning"),
       confirmText: t("confirm_reset"),
       variant: "destructive",
     });
-    if (!ok) return;
+    if (!ok || !isOnScreen()) return;
     resetToVisualBuilder();
     if (client) {
       try {
@@ -556,13 +570,14 @@ function AccountFilters() {
   const moveRule = useCallback(
     async (fromIndex: number, dropIndex: number) => {
       const previousOrder = rules.map((r) => r.id);
+      const isOnScreen = watchFilters();
       reorderRules(moveItem(previousOrder, fromIndex, dropIndex));
 
       if (client) {
         try {
           await saveFilters(client);
         } catch {
-          reorderRules(previousOrder);
+          if (isOnScreen()) reorderRules(previousOrder);
           toast.error(tNotifications("filters_save_failed"));
         }
       }

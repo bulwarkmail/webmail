@@ -163,9 +163,9 @@ function useTeamNotesValue(context: TeamContext | null, team: TeamState | undefi
     return null;
   }, [ordered, slots]);
 
-  // The conversation, by thread: a reply arriving while someone writes keeps
-  // the field open and its text.
-  const anchor = threadIds.length > 0 ? [...new Set(threadIds)].sort().join(' ') : (ordered[0]?.id ?? '');
+  // The team's conversation, by thread: a reply arriving while someone writes
+  // keeps the field open and its text. Thread ids repeat between accounts.
+  const anchor = `${key} ${threadIds.length > 0 ? [...new Set(threadIds)].sort().join(' ') : (ordered[0]?.id ?? '')}`;
   const [fieldOpen, setFieldOpen] = useState(false);
   const [targetId, setTargetId] = useState<string | null>(null);
   const [highlightNoteId, setHighlightNoteId] = useState<string | null>(null);
@@ -178,7 +178,7 @@ function useTeamNotesValue(context: TeamContext | null, team: TeamState | undefi
   }, []);
   const closeField = useCallback(() => setFieldOpen(false), []);
   // Another conversation: the field starts closed again.
-  useEffect(() => { setFieldOpen(false); setTargetId(null); }, [key, anchor]);
+  useEffect(() => { setFieldOpen(false); setTargetId(null); }, [anchor]);
 
   // Back online: notes that couldn't load because of it load now.
   const online = useOnline();
@@ -193,11 +193,11 @@ function useTeamNotesValue(context: TeamContext | null, team: TeamState | undefi
   // Asked from outside (the Note buttons, the row menu, a mention notification).
   const request = useNoteFieldRequest();
   useEffect(() => {
-    if (!context || !request.emailId || !ordered.some((m) => m.id === request.emailId)) return;
+    if (!context || request.teamKey !== key || !request.emailId || !ordered.some((m) => m.id === request.emailId)) return;
     if (request.noteId) setHighlightNoteId(request.noteId);
     else openField(request.emailId);
-    useNoteFieldRequest.setState({ emailId: null, noteId: null });
-  }, [context, request.at, request.emailId, request.noteId, ordered, openField]);
+    useNoteFieldRequest.setState({ teamKey: null, emailId: null, noteId: null });
+  }, [context, key, request.at, request.teamKey, request.emailId, request.noteId, ordered, openField]);
   useEffect(() => {
     if (!highlightNoteId) return;
     const el = document.querySelector<HTMLElement>(`[data-team-note="${CSS.escape(highlightNoteId)}"]`);

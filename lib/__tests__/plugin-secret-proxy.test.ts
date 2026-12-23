@@ -31,7 +31,8 @@ import { checkCredentials, authHeaderFor } from '../plugin-secrets/credentials';
 import {
   deleteUserCredentials, getUserCredential, listUserCredentials, putUserCredential,
 } from '../plugin-secrets/vault';
-import { adminCredentialStatus, proxyRequest, ProxyError, PROXY_RATE_LIMIT, resetProxyLimits } from '../plugin-secrets/proxy';
+import { maskFor } from '../plugin-secrets/mask';
+import { adminCredentialStatus, proxyRequest, resolveCredential, ProxyError, PROXY_RATE_LIMIT, resetProxyLimits } from '../plugin-secrets/proxy';
 
 const USER = { username: 'alice@example.org', serverUrl: 'https://mail.example.org' };
 const OTHER = { username: 'bob@example.org', serverUrl: 'https://mail.example.org' };
@@ -62,6 +63,19 @@ beforeAll(async () => {
       if (req.url === '/login/poll') {
         res.writeHead(200, { 'content-type': 'application/json' });
         return res.end(JSON.stringify({ server: origin, loginName: 'alice', appPassword: 'app-pw-123' }));
+      }
+      if (req.url === '/login/again') {
+        // The token it already gave out, and what it was sent.
+        res.writeHead(200, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify({ sentAs: req.headers.authorization, token: 'app-pw-123', note: 'keep app-pw-123' }));
+      }
+      if (req.url === '/echo') {
+        // A service that repeats what it was sent, in pieces.
+        res.writeHead(200, { 'content-type': 'text/plain', 'x-request-id': `for ${req.headers.authorization}`, 'x-oc-trace': 'fine' });
+        const text = `You sent ${req.headers.authorization} and ${Buffer.from(String(req.headers.authorization).split(' ')[1], 'base64').toString()}. app-pw is short.`;
+        const pieces = text.match(/[^]{1,7}/g)!;
+        const next = () => (pieces.length ? (res.write(pieces.shift()!), setTimeout(next, 2)) : res.end());
+        return next();
       }
       res.writeHead(207, { 'content-type': 'application/xml', 'set-cookie': 'sid=upstream', dav: '1, 3', 'x-powered-by': 'php' });
       res.end('<d:multistatus/>');
@@ -185,6 +199,31 @@ describe('vault', () => {
   });
 });
 
+describe('a service that repeats the credential in its answer', () => {
+  it('does not bring it to the plugin, in a header or in the body', async () => {
+    await connect('app-pw-0123456789');
+    const res = await call({ url: `${origin}/echo`, method: 'GET' });
+
+    const basic = Buffer.from('alice:app-pw-0123456789').toString('base64');
+    expect(await res.text()).toBe(`You sent Basic ${'*'.repeat(basic.length)} and alice:${'*'.repeat(17)}. app-pw is short.`);
+    expect(res.headers.get('x-request-id')).toBeNull();
+    expect(res.headers.get('x-oc-trace')).toBe('fine');
+  });
+
+  it('leaves everything as it is when the credential is not in it, byte for byte', async () => {
+    const mask = maskFor('sk-0123456789', undefined)!;
+    const bytes = new Uint8Array(5000).map((_, i) => (i * 31) % 256);
+    bytes.set(Buffer.from('sk-01234567'), 4989); // ends on what could have been the start of it
+    const source = new ReadableStream<Uint8Array>({ start(c) { for (let i = 0; i < bytes.length; i += 333) c.enqueue(bytes.slice(i, i + 333)); c.close(); } });
+
+    const out = Buffer.from(await new Response(source.pipeThrough(mask.stream())).arrayBuffer());
+    expect(out.equals(Buffer.from(bytes))).toBe(true);
+    // Too short to tell from ordinary text.
+    expect(maskFor('1234', 'alice')).toBeNull();
+    expect(maskFor(undefined, undefined)).toBeNull();
+  });
+});
+
 describe('proxy', () => {
   it('adds the secret, drops the browser cookie and filters what comes back', async () => {
     await connect('app-pw');
@@ -230,6 +269,30 @@ describe('proxy', () => {
     // Django-based servers read a chunked multipart body as empty.
     expect(seen[0].headers['content-length']).toBe('13');
     expect(seen[0].headers['transfer-encoding']).toBeUndefined();
+  });
+
+  it('holds two of the largest uploads and asks further ones to come back', async () => {
+    const waiting: Array<() => void> = [];
+    // 90 MB that has arrived, of an upload that hasn't ended.
+    const upload = () => {
+      let sent = false;
+      return new ReadableStream<Uint8Array>({
+        pull(c) {
+          if (!sent) { sent = true; c.enqueue(new Uint8Array(90 * 1024 * 1024)); return; }
+          return new Promise<void>((resolve) => { waiting.push(() => { c.close(); resolve(); }); });
+        },
+      }, { highWaterMark: 0 });
+    };
+    const users = ['a', 'b', 'c'].map((name) => ({ username: `${name}@example.org`, serverUrl: 'https://mail.example.org' }));
+    for (const user of users) {
+      await putUserCredential(user, 'nextcloud', 'cloud', { origin, inject: { type: 'basic' }, label: 'Nextcloud', username: 'x', secret: 'app-pw-9' });
+    }
+    const running = users.slice(0, 2).map((user) => call({ user, method: 'PUT', body: upload() }));
+    await vi.waitFor(() => expect(waiting).toHaveLength(2));
+    await expect(call({ user: users[2], method: 'PUT', body: upload() })).rejects.toMatchObject({ status: 503, retryAfter: 30 });
+    waiting.forEach((end) => end());
+    for (const answer of await Promise.all(running)) expect(answer.status).toBe(207);
+    await expect(call({ user: users[2], method: 'PUT', body: new Response('small').body })).resolves.toMatchObject({ status: 207 });
   });
 
   it('only sends a credential to its own server', async () => {
@@ -281,6 +344,23 @@ describe('proxy', () => {
     expect(body).toEqual({ server: origin, captured: true });
     const stored = await getUserCredential(USER, 'nextcloud', 'cloud');
     expect(stored).toMatchObject({ secret: 'app-pw-123', username: 'alice' });
+  });
+
+  it('stores a captured secret as it came when it is the one already stored, and shows the plugin none of it', async () => {
+    await connect('app-pw-123');
+
+    const res = await call({ method: 'POST', url: `${origin}/login/again`, capture: { secret: 'token' } });
+
+    expect(await res.json()).toEqual({ sentAs: expect.stringMatching(/^Basic \*+$/), note: 'keep **********', captured: true });
+    expect(await getUserCredential(USER, 'nextcloud', 'cloud')).toMatchObject({ secret: 'app-pw-123', username: 'alice' });
+  });
+
+  it('keeps the stored secret out of a captured user name, which the plugin can read', async () => {
+    await connect('app-pw-123');
+
+    await call({ method: 'POST', url: `${origin}/login/again`, capture: { secret: 'token', username: 'note' } });
+
+    expect(await getUserCredential(USER, 'nextcloud', 'cloud')).toMatchObject({ secret: 'app-pw-123', username: 'keep **********' });
   });
 
   it('keeps an app password the server made from being replaced by a captured one', async () => {

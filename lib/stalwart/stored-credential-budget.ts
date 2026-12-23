@@ -123,6 +123,9 @@ function keyOf(authHeader: string): CredentialKey | null {
   return { key: createHmac('sha256', s.hmac.key).update(authHeader).digest('base64url'), shareable: true };
 }
 
+/** An answer to the credential itself. A redirect is not one: a server sends those before it looks at the login. */
+const accepted = (status: number) => status >= 200 && status < 300;
+
 const refusedKey = (key: string) => `stored-credential:refused:${key}`;
 const succeededKey = (key: string) => `stored-credential:ok:${key}`;
 
@@ -162,7 +165,7 @@ function recordLocally(key: string, status: number, now: number): void {
     succeeded.delete(key);
     remember(refused, key, now + REFUSE_MS);
     currentWindow(now).failures++;
-  } else if (status >= 200 && status < 400) {
+  } else if (accepted(status)) {
     refused.delete(key);
     unsynced.delete(key);
     remember(succeeded, key, now);
@@ -217,7 +220,7 @@ async function recordShared(key: string, status: number, now: number): Promise<v
       store.counters.hit(FAILURES_KEY, WINDOW_MS, now),
     ]);
     s.unsynced.delete(key);
-  } else if (status >= 200 && status < 400) {
+  } else if (accepted(status)) {
     // A success always lifts a refusal, wherever it was recorded.
     const writes: Promise<unknown>[] = [store.kv.del(refusedKey(key))];
     const last = s.sharedSuccess.get(key);
@@ -256,6 +259,29 @@ export async function isStoredCredentialRefused(authHeader: string, now: number 
   } catch (error) {
     if (!isStoreUnavailableError(error)) throw error;
     return isRefusedLocally(credential.key, now);
+  }
+}
+
+/**
+ * Whether the mail server itself refused `authHeader` within the hour.
+ * isStoredCredentialRefused also says yes to a credential nobody refused
+ * while the ceiling across all credentials holds it back. With a shared
+ * store its word counts, since a sign-in on another replica lifts a refusal
+ * there; this process's own copy only while the store is out of reach.
+ */
+export async function storedCredentialRefusedLately(authHeader: string, now: number = Date.now()): Promise<boolean> {
+  const credential = keyOf(authHeader);
+  if (!credential) return false;
+  const { refused, unsynced } = state();
+  const refusedHere = () => (refused.get(credential.key) ?? 0) > now;
+  if (!isSharedMode() || !credential.shareable) return refusedHere();
+  // Not written there yet.
+  if ((unsynced.get(credential.key) ?? 0) > now) return true;
+  try {
+    return Number(await withDeadline(getStore().kv.get(refusedKey(credential.key)), CHECK_DEADLINE_MS)) > now;
+  } catch (error) {
+    if (!isStoreUnavailableError(error)) throw error;
+    return refusedHere();
   }
 }
 
@@ -365,7 +391,7 @@ export async function acquireStoredCredential(authHeader: string): Promise<Store
       if (decision === 401) return null;
       // It worked (the next round finds the success), or there was another
       // answer or none: go now, without queueing behind each other.
-      if (decision !== null && decision >= 200 && decision < 400) continue;
+      if (decision !== null && accepted(decision)) continue;
       return sideBySide(authHeader);
     }
 

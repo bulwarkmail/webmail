@@ -5,17 +5,19 @@ import { NextRequest } from 'next/server';
 const state = vi.hoisted(() => ({
   secret: true,
   context: false,
+  liveness: 'valid',
   jar: new Map<string, string>(),
 }));
 
 vi.mock('@/lib/auth/session-secret', () => ({ hasSessionSecret: () => state.secret }));
 vi.mock('@/lib/stalwart/credentials', () => ({
-  getStalwartCredentials: async () => (state.context ? { serverUrl: 'https://mail.example' } : null),
+  getLiveStalwartCredentials: async () => (state.context ? { serverUrl: 'https://mail.example' } : null),
+  slotLoginLiveness: async () => state.liveness,
 }));
 vi.mock('next/headers', () => ({
   cookies: async () => ({ get: (name: string) => (state.jar.has(name) ? { value: state.jar.get(name) } : undefined) }),
 }));
-vi.mock('@/lib/auth/crypto', () => ({ decryptSession: (token: string) => (token === 'valid' ? { username: 'user@mail.example' } : null) }));
+vi.mock('@/lib/auth/crypto', () => ({ sessionAuthHeader: () => 'Basic x', decryptSession: (token: string) => (token === 'valid' ? { username: 'user@mail.example' } : null) }));
 vi.mock('@/lib/admin/session', () => ({ verifyCurrentAdminSession: async (token: string) => (token === 'admin' ? {} : null) }));
 // No maximum session length here (lib/__tests__/session-max-age-identity-routes.test.ts has one).
 vi.mock('@/lib/stalwart/auth-context', () => ({
@@ -30,6 +32,7 @@ const request = new NextRequest('https://mail.example/api/plugins');
 beforeEach(() => {
   state.secret = true;
   state.context = false;
+  state.liveness = 'valid';
   state.jar.clear();
 });
 
@@ -51,6 +54,14 @@ describe('canSeeInstanceDetails', () => {
 
     state.jar.clear();
     state.jar.set('admin_session', 'admin');
+    expect(await canSeeInstanceDetails(request)).toBe(true);
+  });
+
+  it('refuses a remembered session the mail server no longer takes, and keeps one it cannot be asked about', async () => {
+    state.jar.set('jmap_session', 'valid');
+    state.liveness = 'refused';
+    expect(await canSeeInstanceDetails(request)).toBe(false);
+    state.liveness = 'unreachable';
     expect(await canSeeInstanceDetails(request)).toBe(true);
   });
 

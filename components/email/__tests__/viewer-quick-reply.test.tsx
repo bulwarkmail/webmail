@@ -162,3 +162,66 @@ describe('its words', () => {
     });
   });
 });
+
+// A Reply-To can carry the sender's name over another address: the box says where the answer goes.
+describe('its recipients', () => {
+  const mailboxes = [{ id: 'inbox', name: 'Inbox', role: 'inbox', parentId: null, myRights: { mayAddItems: true } }] as unknown as Mailbox[];
+  const mail = (overrides: Record<string, unknown>) => ({
+    id: 'm1', blobId: 'b1', threadId: 't1', mailboxIds: { inbox: true }, keywords: { $seen: true },
+    from: [{ name: 'Pierre Dubois', email: 'pierre@dubois.example' }], to: [{ email: 'me@example.org' }],
+    subject: 'Hello', receivedAt: '2026-01-01T00:00:00Z', preview: 'Hello', hasAttachment: false, size: 100,
+    textBody: [{ partId: '1', type: 'text/plain' }], htmlBody: [{ partId: '1', type: 'text/plain' }], attachments: [],
+    bodyValues: { '1': { value: 'Plain body' } }, ...overrides,
+  }) as unknown as Email;
+  const show = (overrides: Record<string, unknown>) => render(
+    <EmailViewer email={mail(overrides)} isLoading={false} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" onQuickReply={vi.fn(async () => true)} onReply={vi.fn()} />,
+  );
+  const line = () => screen.queryByTestId('quick-reply-to')?.textContent ?? null;
+
+  beforeEach(() => {
+    clearAllHooks();
+    useAuthStore.setState({ identities: [{ id: 'me', email: 'me@example.org', name: 'Me' }] } as never);
+  });
+
+  it('names the address when the reply goes elsewhere, also while typing', () => {
+    show({ replyTo: [{ name: 'Pierre Dubois', email: 'collector@other.example' }] });
+    expect(line()).toContain('Pierre Dubois <collector@other.example>');
+    fireEvent.change(screen.getByPlaceholderText(/^quick_reply_to/), { target: { value: 'Thanks' } });
+    expect(line()).toContain('<collector@other.example>');
+  });
+
+  it('shows no address from the Reply-To\'s name as the one the reply goes to', () => {
+    show({ replyTo: [{ name: 'pierre@dubois.example', email: 'collector@other.example' }] });
+    expect(line()).toContain('<collector@other.example>');
+    expect(line()).not.toContain('pierre@dubois.example');
+    expect(screen.getByPlaceholderText(/^quick_reply_to/).getAttribute('placeholder')).toContain('collector@other.example');
+  });
+
+  it('says so when the sender is only one of several', () => {
+    show({ replyTo: [{ email: 'pierre@dubois.example' }, { email: 'collector@other.example' }] });
+    expect(line()).toContain('<collector@other.example>');
+  });
+
+  it('counts a long list and opens it on a click', () => {
+    show({ replyTo: [1, 2, 3, 4, 5].map((n) => ({ email: `r${n}@other.example` })) });
+    expect(line()).toContain('<r3@other.example>');
+    expect(line()).not.toContain('r4@');
+    fireEvent.click(screen.getByText(/more_count.*2/));
+    expect(line()).toContain('<r5@other.example>');
+  });
+
+  it('adds nothing when the reply goes to the sender, in whatever letter case', () => {
+    show({ replyTo: [{ email: 'Pierre@Dubois.example' }] });
+    expect(line()).toBeNull();
+  });
+
+  it('adds nothing without a Reply-To', () => {
+    show({});
+    expect(line()).toBeNull();
+  });
+
+  it('names the original recipient for the user\'s own message', () => {
+    show({ from: [{ email: 'me@example.org' }], to: [{ name: 'Ben', email: 'ben@corp.example' }] });
+    expect(line()).toContain('Ben <ben@corp.example>');
+  });
+});

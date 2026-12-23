@@ -26,6 +26,7 @@ import { jmapErrorType } from '@/lib/jmap/core/errors';
 import { subscribePushStateChanges } from '@/lib/push-events';
 import { debug } from '@/lib/debug';
 import { remembered } from '@/lib/remembered';
+import { subjectPrefixStripper } from '@/lib/subject-prefix';
 import { keywordPointer } from '@/lib/jmap/patch-pointer';
 import {
   assignChanges,
@@ -212,15 +213,24 @@ async function resolveAuthor(client: IJMAPClient): Promise<NoteAuthor> {
   return { name: own?.name?.trim() ?? '', email: login, id: client.getAccountId().toLowerCase() };
 }
 
-async function findFolders(client: IJMAPClient, accountId: string): Promise<{ ids: string[]; rights: MailboxRights | null; anyCreate: boolean }> {
+async function findFolders(client: IJMAPClient, accountId: string): Promise<{
+  ids: string[];
+  rights: MailboxRights | null;
+  anyCreate: boolean;
+  /** The Inbox, when the user may change the sharing of it and of the notes. */
+  sharedInboxId: string | null;
+}> {
   const all = await client.getMailboxes(accountId, { includeHidden: true });
   const notes = all
     .filter((m) => isTeamNotesFolder({ name: m.name, parentId: m.parentId, role: m.role }, false))
     .sort((a, b) => (a.originalId ?? a.id).localeCompare(b.originalId ?? b.id));
+  const inbox = all.find((m) => m.role === 'inbox');
+  const mayShare = notes.length > 0 && [inbox, ...notes].every((m) => m?.myRights?.mayShare === true);
   return {
     ids: notes.map((m) => m.originalId ?? m.id),
     rights: notes[0]?.myRights ?? null,
     anyCreate: all.some((m) => m.myRights?.mayCreateChild),
+    sharedInboxId: inbox && mayShare ? inbox.originalId ?? inbox.id : null,
   };
 }
 
@@ -299,6 +309,12 @@ async function loadIndex(ref: TeamRef, client: IJMAPClient, quiet = false): Prom
     }
     if (runtime) runtime.baseline = baseline;
     ensureSeenBaseline(ref, entries, windowStart);
+    // The Inbox's sharing may have changed in another client since the notes
+    // folder got it: who lost the Inbox loses the notes. Nothing waits for it.
+    if (!quiet && folders.sharedInboxId !== null) {
+      void client.trimTeamNotesSharing?.(ref.accountId, folders.sharedInboxId, folders.ids)
+        .catch((error) => debug.warn('team-mailboxes', `Sharing of the notes of ${ref.accountId} could not be checked:`, error));
+    }
     patchTeam(ref.key, (t) => {
       if (!quiet) {
         return { status: 'ready', author, canWrite, folderIds: folders.ids, windowStart, notes: withNotes({ ...t, notes: {} }, entries), conversations: {} };
@@ -420,15 +436,11 @@ export function conversationKeyOf(keys: readonly string[], threadIds: readonly s
   return [...new Set(threadIds)].sort().join(' ') + '|' + [...new Set(keys)].sort().join(' ');
 }
 
+const withoutPrefixes = subjectPrefixStripper('re|fw|fwd|aw|wg|sv|vs|antw|rif|tr|r');
+
 /** "Re: Fwd: Offer" → "Offer": the words a subject search matches on. */
 export function baseSubject(subject: string | null | undefined): string {
-  let s = (subject ?? '').trim();
-  for (;;) {
-    const next = s.replace(/^\s*(re|fw|fwd|aw|wg|sv|vs|antw|rif|tr|r)\s*(\[\d+\])?\s*:\s*/i, '');
-    if (next === s) break;
-    s = next;
-  }
-  return s.trim();
+  return withoutPrefixes((subject ?? '').trim()).trim();
 }
 
 /**

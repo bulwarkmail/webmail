@@ -725,6 +725,23 @@ describe('locking', () => {
     }
   });
 
+  it('a pop-out that unlocks puts the user\'s own work back, for the main window opened after it', async () => {
+    await enableAppLock(PIN);
+    localStorage.setItem('template-storage', '{"state":{"templates":[{"id":"1","body":"Dear"}]},"version":1}');
+    localStorage.setItem('plugin:notes:@alice:m1', 'call the lawyer');
+    await lockedAndReloaded();
+    expect(localStorage.getItem('plugin:notes:@alice:m1')).toBeNull();
+    window.history.replaceState(null, '', '/popout/compose');
+    try {
+      asNewDocument();
+      await unlockWithPin(PIN);
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+    expect(localStorage.getItem('template-storage')).toContain('Dear');
+    expect(localStorage.getItem('plugin:notes:@alice:m1')).toBe('call the lawyer');
+  });
+
   it('a pop-out that unlocks with no main window leaves sealed drafts sealed, for the main window', async () => {
     await enableAppLock(PIN);
     await sealDraft({ subject: 'Sealed text' });

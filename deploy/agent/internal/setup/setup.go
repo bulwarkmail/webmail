@@ -31,6 +31,7 @@ import (
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/docker"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/engine"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/plain"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/proxy"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/runlog"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/semver"
@@ -85,12 +86,13 @@ type out struct {
 	notes []string
 }
 
-func (o *out) ok(format string, a ...any)   { fmt.Fprintf(o.w, "ok    "+format+"\n", a...) }
-func (o *out) skip(format string, a ...any) { fmt.Fprintf(o.w, "skip  "+format+"\n", a...) }
+func (o *out) line(mark, s string)          { fmt.Fprintf(o.w, "%-6s%s\n", mark, plain.Entry(s)) }
+func (o *out) ok(format string, a ...any)   { o.line("ok", fmt.Sprintf(format, a...)) }
+func (o *out) skip(format string, a ...any) { o.line("skip", fmt.Sprintf(format, a...)) }
 func (o *out) note(format string, a ...any) {
 	s := fmt.Sprintf(format, a...)
 	o.notes = append(o.notes, s)
-	fmt.Fprintf(o.w, "note  %s\n", s)
+	o.line("note", s)
 }
 
 // run is one setup run.
@@ -215,7 +217,7 @@ func report(env Env, asJSON bool, data any, err error) int {
 			fmt.Fprintf(env.Stderr, "FAIL  %s\n", line)
 		}
 	} else {
-		fmt.Fprintf(env.Stderr, "FAIL  %s\n", msg)
+		fmt.Fprintf(env.Stderr, "FAIL  %s\n", plain.Entry(msg))
 	}
 	if how != "" {
 		fmt.Fprintf(env.Stderr, "      %s\n", how)
@@ -1543,12 +1545,17 @@ func (r *run) seedJMAP(ctx context.Context, container string) error {
 	return err
 }
 
+// readTokenSh prints the token file in $d, a small regular file.
+const readTokenSh = `f="$d/.setup-token"; [ -f "$f" ] && head -c 4096 "$f"`
+
 // setupToken reads the one-time setup token the webmail wrote into its
 // admin state directory at start.
 func (r *run) setupToken(ctx context.Context, container string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
 	var last error
-	for i := 0; i < 30; i++ {
-		out, err := r.sys.Run(ctx, "docker", "exec", container, "sh", "-c", stateDirSh+`cat "$d/.setup-token"`)
+	for ctx.Err() == nil {
+		out, err := r.sys.Run(ctx, "docker", "exec", container, "sh", "-c", stateDirSh+readTokenSh)
 		if err == nil {
 			var t struct {
 				Token string `json:"token"`
@@ -1558,7 +1565,9 @@ func (r *run) setupToken(ctx context.Context, container string) (string, error) 
 			}
 			err = errors.New("the token file is not what the webmail writes")
 		}
-		last = err
+		if last == nil || ctx.Err() == nil {
+			last = err
+		}
 		time.Sleep(time.Second)
 	}
 	return "", last

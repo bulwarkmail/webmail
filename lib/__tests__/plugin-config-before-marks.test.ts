@@ -67,7 +67,7 @@ vi.mock('@/lib/desktop/server-policy', () => ({ devicePolicyPluginRefusal: () =>
 vi.mock('@/lib/admin/plugin-dev', () => ({ getDevPlugin: vi.fn(async () => null), listDevPlugins: vi.fn(async () => []) }));
 vi.mock('@/lib/admin/plugin-approvals', () => ({ listApprovals: vi.fn(async () => []) }));
 vi.mock('@/lib/stalwart/credentials', () => ({
-  getStalwartCredentials: vi.fn(async () => ({ accountName: 'alice@example.org', serverUrl: 'https://mail.example.org' })),
+  getLiveStalwartCredentials: vi.fn(async () => ({ accountName: 'alice@example.org', serverUrl: 'https://mail.example.org' })),
 }));
 vi.mock('@/lib/plugin-secrets/vault', () => ({
   getUserCredential: vi.fn(async () => null),

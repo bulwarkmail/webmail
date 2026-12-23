@@ -141,6 +141,26 @@ describe('POST /api/admin/marketplace', () => {
     expect(registry.has('pretty-dates')).toBe(true);
   });
 
+  it('says that an older version was withdrawn too, after the admin agreed to an older one', async () => {
+    const yanked = { at: '2026-10-01T00:00:00.000Z', reason: 'breaks replies' };
+    const older = { slug: 'pretty-dates', version: '1.0.0', type: 'plugin' };
+    const reset = async () => {
+      registry.set('pretty-dates', { ...MANIFEST, id: 'pretty-dates', version: '1.2.0', enabled: true });
+      directory(await bundle({ ...MANIFEST, id: 'pretty-dates' }), { yanked });
+    };
+    await reset();
+    expect((await (await install(older)).json()).downgrade).toEqual({ installedVersion: '1.2.0' });
+
+    const agreed = await install({ ...older, force: true });
+    expect(agreed.status).toBe(409);
+    expect(await agreed.json()).toMatchObject({ error: expect.stringMatching(/withdrawn.*breaks replies/), yanked });
+    expect(registry.get('pretty-dates')).toMatchObject({ version: '1.2.0' });
+
+    await reset();
+    expect((await install({ ...older, force: true, acceptWithdrawn: true })).status).toBe(200);
+    expect(registry.get('pretty-dates')).toMatchObject({ version: '1.0.0', yanked });
+  });
+
   it('keeps with the install whether the directory had withdrawn the version, for its rollback copy', async () => {
     const bytes = await bundle({ ...MANIFEST, id: 'pretty-dates' });
     directory(bytes, { yanked: { at: '2026-10-01T00:00:00.000Z', reason: 'breaks replies' } });

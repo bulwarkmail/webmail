@@ -1,6 +1,7 @@
 // Text out of the formats that already are text: plain text, CSV, HTML,
 // calendar files (ICS) and address cards (VCF).
 
+import { parseHtmlSafely } from '@/lib/email-text';
 import { htmlToPlainText } from '@/lib/html-to-text';
 import { parseVCard } from '@/lib/vcard/parse';
 import type { ContactCard } from '@/lib/jmap/types';
@@ -32,11 +33,11 @@ export const MAX_HTML_CHARS = 5_000_000;
 
 /**
  * The readable text of an HTML file: its body without scripts, styles and
- * templates. Parsed with DOMParser (linear in the file, whatever its tags);
+ * templates. Parsed with parseHtmlSafely (linear in the file, whatever its tags);
  * list markers left out, since numbering them is slow on long lists.
  */
 export function htmlText(html: string): string {
-  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const doc = parseHtmlSafely(html);
   for (const el of Array.from(doc.querySelectorAll('script, style, noscript, template'))) el.remove();
   return htmlToPlainText(doc.body?.innerHTML ?? '', { paragraphSpacing: true, imageAlt: (alt) => `[Image: ${alt}]` });
 }

@@ -13,6 +13,7 @@ import {
   stalwartLoginBody,
 } from '@/lib/auth/stalwart-login-request';
 import { errorMessage } from '@/lib/error-message';
+import { OAUTH_ANSWER_MAX_BYTES, TYPED_SERVER_DOCUMENT_MAX_BYTES, readJsonCapped, readTextCapped } from '@/lib/security/capped-body';
 
 export { STALWART_LOOPBACK_REDIRECT_URI };
 
@@ -113,7 +114,7 @@ export type StalwartPasswordLoginResult =
  */
 async function upstreamDetail(response: Response, trusted: boolean): Promise<string | undefined> {
   if (!trusted) return undefined;
-  return (await response.text()).substring(0, 500);
+  return (await readTextCapped(response, OAUTH_ANSWER_MAX_BYTES)).substring(0, 500);
 }
 
 /** A redirect that stays on the same origin, or upgrades the same host to https. */
@@ -157,6 +158,8 @@ interface LoginClient {
 const DEFAULT_CLIENT_TTL_MS = 10 * 60 * 1000;
 // Sign-out waits for the client check, so it must not hang.
 const CLIENT_CHECK_TIMEOUT_MS = 5000;
+/** For the login and the token request each, body included. */
+const LOGIN_TIMEOUT_MS = 30_000;
 const DEFAULT_CLIENT_CACHE_MAX = 64;
 const defaultClients = new Map<string, { client: LoginClient; expiresAt: number }>();
 
@@ -194,7 +197,7 @@ async function registerPublicClient(base: string, upstreamFetch: typeof fetch): 
       logger.warn('Stalwart password login: client registration refused', { status: response.status });
       return null;
     }
-    const body = (await response.json()) as { client_id?: unknown };
+    const body = await readJsonCapped<{ client_id?: unknown }>(response, OAUTH_ANSWER_MAX_BYTES);
     if (typeof body.client_id !== 'string' || !body.client_id) return null;
     const client = { clientId: body.client_id, redirectUri: STALWART_LOOPBACK_REDIRECT_URI };
     rememberDefaultClient(base, client);
@@ -236,7 +239,7 @@ export async function stalwartDefaultClientId(
       method: 'GET',
       signal: AbortSignal.timeout(CLIENT_CHECK_TIMEOUT_MS),
     });
-    const body = response.ok ? ((await response.json().catch(() => null)) as { error?: unknown } | null) : null;
+    const body = response.ok ? await readJsonCapped<{ error?: unknown } | null>(response, OAUTH_ANSWER_MAX_BYTES).catch(() => null) : null;
     unknown = body?.error === 'invalid_client';
   } catch {
     // Unreachable: the request that asked fails on its own.
@@ -251,14 +254,14 @@ export async function stalwartDefaultClientId(
 }
 
 /** Whether the server's own discovery document shows a Stalwart older than 1.0.3. */
-async function serverTooOld(base: string, upstreamFetch: typeof fetch): Promise<boolean> {
+async function serverTooOld(base: string, upstreamFetch: typeof fetch, trusted: boolean): Promise<boolean> {
   try {
     const response = await upstreamFetch(`${base}/.well-known/oauth-authorization-server`, {
       method: 'GET',
       signal: AbortSignal.timeout(CLIENT_CHECK_TIMEOUT_MS),
     });
     if (!response.ok) return false;
-    return discoveredStalwartFloor(await response.json()) === 'too_old';
+    return discoveredStalwartFloor(await readJsonCapped(response, trusted ? OAUTH_ANSWER_MAX_BYTES : TYPED_SERVER_DOCUMENT_MAX_BYTES)) === 'too_old';
   } catch {
     return false;
   }
@@ -281,6 +284,7 @@ async function requestLoginCode(
   try {
     const loginResponse = await upstreamFetch(`${base}/api/auth`, {
       method: 'POST',
+      signal: AbortSignal.timeout(LOGIN_TIMEOUT_MS),
       headers: {
         'Content-Type': 'application/json',
         ...forwardedClientHeaders(opts.clientIp),
@@ -309,7 +313,7 @@ async function requestLoginCode(
       };
     }
 
-    body = await loginResponse.json();
+    body = await readJsonCapped(loginResponse, OAUTH_ANSWER_MAX_BYTES);
   } catch (err) {
     if (err instanceof DisallowedUrlError) {
       logger.warn('Stalwart password login: rejected non-public server URL at connect time');
@@ -367,7 +371,7 @@ export async function stalwartPasswordLogin(
   }
   // Stalwart 0.16 refuses the query-form login outright (it wants the
   // client id as a field): say why instead of blaming the OAuth client.
-  if (!login.ok && login.error === 'login_rejected' && await serverTooOld(base, upstreamFetch)) {
+  if (!login.ok && login.error === 'login_rejected' && await serverTooOld(base, upstreamFetch, opts.trusted)) {
     return { ok: false, error: 'server_too_old' };
   }
   if (!login.ok) {
@@ -394,6 +398,7 @@ export async function stalwartPasswordLogin(
   try {
     const tokenResponse = await upstreamFetch(tokenEndpoint, {
       method: 'POST',
+      signal: AbortSignal.timeout(LOGIN_TIMEOUT_MS),
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...forwardedClientHeaders(opts.clientIp) },
       body: tokenParams.toString(),
     });
@@ -405,7 +410,7 @@ export async function stalwartPasswordLogin(
       return { ok: false, error: 'token_exchange_failed', status: tokenResponse.status, detail };
     }
 
-    tokens = await tokenResponse.json();
+    tokens = await readJsonCapped(tokenResponse, OAUTH_ANSWER_MAX_BYTES);
   } catch (err) {
     if (err instanceof DisallowedUrlError) {
       logger.warn('Stalwart password login: rejected non-public server URL at connect time');

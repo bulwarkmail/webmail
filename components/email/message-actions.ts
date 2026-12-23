@@ -17,6 +17,7 @@ import { buildReplyRecipients, ownReplyAddresses } from "@/lib/reply-recipients"
 import { useIdentityStore } from "@/stores/identity-store";
 import { attachedFiles } from "./composer-attachments";
 import { nativeSaveAvailable } from "@/lib/desktop/save-as";
+import { shownSender } from "@/lib/sender-name";
 import {
   Reply,
   ReplyAll,
@@ -391,7 +392,7 @@ export function useMessageActionList(o: MessageActionOptions): MessageActionEntr
     const reportPhishing = phishing.available
       ? [item("report_phishing", FishHook, tPhishing("action"), phishing.report, { testId: "ctx-report-phishing" })]
       : [];
-    const sender = email.from?.[0];
+    const sender = shownSender(email.from?.[0]);
     const find = o.onFindFromSender && sender?.email
       ? [SEPARATOR, item("find_from_sender", Search, t("find_emails_from", { name: sender.name || sender.email }), o.onFindFromSender, { testId: "ctx-find-from" })]
       : [];

@@ -17,6 +17,7 @@ import { SSO_PENDING_COOKIE, readSsoPending, ssoPendingExpired } from '@/lib/aut
 import { readJsonBody } from '@/lib/api/json-body';
 import { invalidJsonBody } from '@/lib/api/responses';
 import { phoneSignInRefused, primarySignInRequired } from '@/lib/auth/extra-account';
+import { noStore } from '@/lib/api/no-store';
 
 // Completes the step-up re-authentication for device pairing. The user was
 // sent to the IdP with prompt=login (see /api/auth/sso/start with
@@ -44,7 +45,7 @@ function idTokenAuthTime(idToken: string | undefined): number | null {
   }
 }
 
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   // CSRF gate (GHSA-qvr9-m8cq-7wvg): cookies written here are SameSite=Lax,
   // so a cross-site top-level POST would otherwise reach this handler.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -100,7 +101,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Issuer mismatch' }, { status: 400 });
     }
 
-    const context = await readCurrentStalwartAuthContext(cookieStore, slot);
+    const context = await readCurrentStalwartAuthContext(cookieStore, slot, request);
     if (!context) {
       return NextResponse.json({ error: 'not_signed_in' }, { status: 401 });
     }
@@ -169,4 +170,4 @@ export async function POST(request: NextRequest) {
     logger.error('Reauth complete error', { error: loggableError(error) });
     return NextResponse.json({ error: 'Re-authentication failed' }, { status: 401 });
   }
-}
+});

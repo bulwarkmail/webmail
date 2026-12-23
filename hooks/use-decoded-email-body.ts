@@ -6,6 +6,7 @@ import type { Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { parseTnef, isTnefAttachment, type TnefAttachment } from "@/lib/tnef";
 import { useQuietState } from "@/hooks/use-quiet-state";
+import { isHtmlBodyEffectivelyEmpty } from "@/lib/html-empty-body";
 import { debug } from "@/lib/debug";
 
 // Shared "nothing here" values for the per-message state. Every open resets
@@ -20,21 +21,6 @@ const NO_POSTAL_ATTACHMENTS: PostalMimeAttachment[] = [];
  */
 const MAX_INLINE_PARSE_BYTES = 5 * 1024 * 1024;
 const NO_TNEF_ATTACHMENTS: TnefAttachment[] = [];
-
-/**
- * Check if an HTML body string is effectively empty (just boilerplate/whitespace).
- * Outlook often generates HTML bodies with Word CSS + &nbsp; but no real text.
- */
-function isHtmlBodyEffectivelyEmpty(html: string): boolean {
-  const textContent = html
-    .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&#160;/g, ' ')
-    .replace(/\s+/g, '')
-    .trim();
-  return textContent.length === 0;
-}
 
 /**
  * Bodies a message carries in an attachment, decoded in the browser: an

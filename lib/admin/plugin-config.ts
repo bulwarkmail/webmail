@@ -256,13 +256,17 @@ export async function deletePluginConfig(pluginId: string): Promise<void> {
 }
 
 /**
- * Delete a single config key for a plugin, with its mark.
+ * Delete a single config key for a plugin, with its mark. Whether there was
+ * one to delete.
  */
-export async function deletePluginConfigKey(pluginId: string, key: string): Promise<void> {
+export async function deletePluginConfigKey(pluginId: string, key: string): Promise<boolean> {
   assertWritable('delete plugin config key');
-  if (key === SECRET_KEYS_ENTRY) return;
+  if (key === SECRET_KEYS_ENTRY) return false;
+  let deleted = false;
   await changeConfig(pluginId, (stored) => {
+    deleted = Object.hasOwn(stored, key);
     delete stored[key];
     setSecretKeys(stored, secretKeysOf(stored));
   });
+  return deleted;
 }

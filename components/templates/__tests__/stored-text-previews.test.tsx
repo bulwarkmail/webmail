@@ -63,4 +63,9 @@ describe('previews of stored texts', () => {
     const { container } = render(<TemplateBodyPreview template={{ isHTML: true, body: STORED }} />);
     expect(loads(container).filter((a) => /elsewhere|\/api\//.test(a))).toEqual([]);
   });
+
+  it('keeps what the text positions inside the preview, which still scrolls', () => {
+    const { container } = render(<TemplateBodyPreview template={{ isHTML: true, body: '<div style="position:fixed;inset:0">x</div>' }} />);
+    expect((container.firstChild as HTMLElement).className.split(' ')).toEqual(expect.arrayContaining(['relative', 'overflow-auto', '[contain:paint]']));
+  });
 });

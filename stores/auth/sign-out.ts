@@ -16,6 +16,7 @@ import { accountRefusedByDesktopPolicy } from '@/lib/desktop/refused-accounts';
 import { clearAllPluginStorage, clearPluginStorageForAccount } from '@/lib/plugin-sandbox/storage-scope';
 import { broadcastSignOut, passSignOutGates, purgeSignedOutData, runBeforeSignOut, type SignOutCleanupOptions } from '@/lib/sign-out-cleanup';
 import { forgetPrincipals } from '@/lib/delegation/known-principals';
+import { forgetLoginLeftovers, forgetSignedOutTemplates } from '@/lib/login-leftovers';
 import { useSearchHistoryStore } from '@/stores/search-history-store';
 import { useCalendarNotificationStore } from '@/stores/calendar-notification-store';
 import { authHooks } from '@/lib/plugin-hooks';
@@ -143,6 +144,10 @@ function letGoOfActiveLogin(
   else useAccountStore.getState().removeAccount(accountId);
   forgetPrincipals(accountId);
   if (!demo) clearPluginStorageForAccount(accountId);
+  if (!keepLocalData) {
+    forgetLoginLeftovers(accountId);
+    forgetSignedOutTemplates(accountId);
+  }
 }
 
 /** Sign-out of one account with another still connected: that one is shown instead. */
@@ -163,7 +168,7 @@ function showNextAccount(set: AuthSet, nextAccount: AccountEntry, nextClient: JM
 
   // Sync was switched off for the signed-out account; the account staying
   // signed in needs it back.
-  resumeSettingsSync(set, nextAccount);
+  void resumeSettingsSync(set, nextAccount);
 }
 
 /**
@@ -323,6 +328,10 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
       clearDesktopCertificateChoices({ account: accountId });
       forgetPrincipals(accountId);
       clearPluginStorageForAccount(accountId);
+      if (reason !== 'evicted') {
+        forgetLoginLeftovers(accountId);
+        forgetSignedOutTemplates(accountId);
+      }
     },
 
     logoutAll: async (options) => {

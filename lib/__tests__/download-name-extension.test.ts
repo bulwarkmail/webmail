@@ -58,8 +58,11 @@ describe('the name a download is saved under', () => {
     ['data', 'application/octet-stream'],
     ['data', ''],
     ['data', 'application/x-unknown-thing'],
-    // Common types that are not on the inline-safe list add nothing either.
-    ['archive', 'application/zip'],
+    // Nothing a browser opens as a page or a system runs is made from a type.
+    ['archive', 'application/zip,text/html'],
+    ['tool', 'application/x-msdownload'],
+    ['script', 'text/javascript'],
+    ['letter', 'application/vnd.ms-word.document.macroEnabled.12'],
     ['page', 'text/html'],
     ['drawing', 'image/svg+xml'],
   ])('"%s" typed %j gets no extension', (name, type) => {
@@ -75,6 +78,12 @@ describe('the name a download is saved under', () => {
     ['notes', 'TEXT/PLAIN;charset=utf-7', 'notes.txt'],
     ['photo', 'image/jpg', 'photo.jpg'],
     ['song', 'audio/x-wav', 'song.wav'],
+    // Documents, archives and data, though they are never shown from a blob: URL.
+    ['archive', 'application/zip', 'archive.zip'],
+    ['offer', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'offer.docx'],
+    ['numbers.', 'text/csv; charset=utf-8', 'numbers.csv'],
+    ['Original message', 'message/rfc822', 'Original message.eml'],
+    ['invite', 'text/calendar; method=REQUEST', 'invite.ics'],
     // A name that ends in a dot, in spaces, or both: they go before the extension.
     ['invoice.', 'application/pdf', 'invoice.pdf'],
     ['invoice ', 'application/pdf', 'invoice.pdf'],

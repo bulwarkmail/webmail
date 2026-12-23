@@ -6,6 +6,7 @@ import { findUnfilledPlaceholders, type PlaceholderWords } from '@/lib/placehold
 import { finalizeOutgoing, runPreSendChecks, type OutgoingBodies } from './send-pipeline';
 import { runPluginSendCheck, type PluginSendCheckOutcome } from './plugin-send-check';
 import { externalRecipientsFor } from './send-check-payload';
+import { withOwnConfirms } from '@/lib/plugin-sandbox/confirm-memory';
 // Registers the organisation signature check and the disclaimer.
 import '@/lib/org/outgoing';
 
@@ -108,7 +109,7 @@ export async function prepareQuickReply(input: {
   if (questions?.confirmSend && !(await questions.ask({ kind: 'send' }))) return null;
   const bodies = finalizeOutgoing({ html, text }, context);
   // A quick reply used to skip plugins' send checks: a way around them.
-  const outcome = await runPluginSendCheck(async () => ({
+  const outcome = await withOwnConfirms(() => runPluginSendCheck(async () => ({
     to: input.to,
     cc: [],
     bcc: [],
@@ -125,7 +126,7 @@ export async function prepareQuickReply(input: {
     authoredText: body,
     externalRecipients: await externalRecipientsFor(context),
     ...(input.composerId ? { composerId: input.composerId } : {}),
-  }));
+  })));
   if (outcome !== 'allowed') {
     input.onSendCheckStopped?.(outcome);
     return null;

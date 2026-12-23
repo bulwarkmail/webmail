@@ -168,6 +168,37 @@ describe('with the app lock', () => {
     expect(await vault.countSealed()).toBe(0);
   });
 
+  it('while locked, a wipe of one account leaves the others their templates, starred folders and plugin notes', async () => {
+    const vault = await vaultOf();
+    const { importLockKey } = await import('@/lib/app-lock/crypto');
+    const { ownWorkRows } = await import('@/lib/app-lock/own-work');
+    const { restoreSealedStorage } = await import('@/lib/app-lock/scrub');
+    await (await import('@/lib/app-lock/sealing-code')).preloadSealing();
+    const key = await importLockKey(await vault.createVault('correct-pin'));
+    const values = {
+      'files-favorites-by-login': JSON.stringify({ [ALICE]: ['/Alice'], [BOB]: ['/Bob'] }),
+      'account-templates': JSON.stringify({ state: { personal: { [ALICE]: { templates: [{ id: 'a' }] }, [BOB]: { templates: [{ id: 'b' }] } } }, version: 2 }),
+      [`plugin:notes:@${encodeURIComponent(ALICE)}:m`]: 'note of Alice',
+      [`plugin:notes:@${encodeURIComponent(BOB)}:m`]: 'note of Bob',
+    };
+    for (const [name, value] of Object.entries(values)) localStorage.setItem(name, value);
+    for (const row of ownWorkRows(localStorage)) if (row.name) await vault.sealLocal(row.name, row.text);
+    for (const name of Object.keys(values)) localStorage.removeItem(name);
+    await vault.sealLocal('template-storage', 'of nobody in particular');
+    await vault.sealDraft({ subject: 'Text of a wiped account' });
+
+    useAccountStore.setState({ accounts: [entry(ALICE, 0), entry(BOB, 1)], activeAccountId: ALICE, defaultAccountId: ALICE } as never);
+    respond = () => noWipe();
+    await keys.putDeviceRecord({ account: BOB, id: BOB_ROW, secret: SECRET, createdAt: 1 });
+    await wipe.wipeAccountFromDevice(BOB, 'admin');
+    await restoreSealedStorage(key);
+    expect(await vault.countSealed()).toBe(0);
+    expect(JSON.parse(localStorage.getItem('files-favorites-by-login')!)).toEqual({ [ALICE]: ['/Alice'] });
+    expect(Object.keys(JSON.parse(localStorage.getItem('account-templates')!).state.personal)).toEqual([ALICE]);
+    expect(localStorage.getItem(`plugin:notes:@${encodeURIComponent(ALICE)}:m`)).toBe('note of Alice');
+    expect(JSON.stringify({ ...localStorage })).not.toMatch(/Bob|of nobody in particular/);
+  });
+
   it('with no account left, the vault and the lock go too', async () => {
     const vault = await vaultOf();
     (await vault.createVault('correct-pin')).fill(0);
@@ -1288,6 +1319,46 @@ describe('what else goes with a wipe', () => {
     }
     // The worker's store stays for the other login: only this one's entries go (device-wipe-push-state.test.ts).
     expect(deletedCaches).not.toContain('bulwark-push-state-v1');
+  });
+
+  describe('templates and lists kept per account', () => {
+    const template = (name: string) => ({ id: name, name, subject: '', body: `text of ${name}`, category: '', isFavorite: false, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' });
+
+    async function plantOwn() {
+      const { useAccountTemplatesStore, emptyPartition } = await import('@/stores/account-templates-store');
+      const { useTemplateStore } = await import('@/stores/template-store');
+      useAccountTemplatesStore.setState({
+        personal: { [ALICE]: { ...emptyPartition(), templates: [template('hers')] }, [BOB]: { ...emptyPartition(), templates: [template('his')] } },
+        browserListOwner: ALICE,
+      });
+      useTemplateStore.setState({ templates: [template('browser')], recentTemplateIds: [], deletedTemplateIds: {} });
+      localStorage.setItem('files-favorites-by-login', JSON.stringify({ [ALICE]: ['/Hers'], [BOB]: ['/His'] }));
+      sessionStorage.setItem('bulwark:pending-event-draft', JSON.stringify({ draft: { description: 'the message' } }));
+      return { accounts: useAccountTemplatesStore, browser: useTemplateStore };
+    }
+    const allText = () => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]);
+
+    it('go with their account, unsent ones too, and the others\' stay', async () => {
+      useAccountStore.setState({ accounts: [entry(ALICE, 0), entry(BOB, 1)] } as never);
+      const { accounts } = await plantOwn();
+      await wipe.wipeAccountFromDevice(ALICE, 'admin');
+      expect(Object.keys(accounts.getState().personal)).toEqual([BOB]);
+      // The browser's list was the wiped account's: nobody else takes it for theirs.
+      expect(accounts.getState().browserListOwner).toBe(ALICE);
+      expect(allText()).not.toContain('text of hers');
+      expect(allText()).toContain('text of his');
+      expect(allText()).not.toContain('the message');
+      expect(JSON.parse(localStorage.getItem('files-favorites-by-login')!)).toEqual({ [BOB]: ['/His'] });
+    });
+
+    it('all go with the device, and no store writes one back', async () => {
+      const { accounts, browser } = await plantOwn();
+      await wipe.wipeWholeDevice('admin');
+      accounts.setState({ active: null });
+      browser.setState({ recentTemplateIds: [] });
+      expect(allText()).not.toContain('text of');
+      expect(localStorage.getItem('files-favorites-by-login')).toBeNull();
+    });
   });
 
   it('a wipe from settings takes them too', async () => {

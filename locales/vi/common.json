@@ -1252,7 +1252,8 @@
     "encryption_required": "Nhãn này yêu cầu mã hóa. Hãy bật mã hóa S/MIME hoặc OpenPGP khi soạn thư.",
     "quick_reply_needs_label": "Thư trả lời này cần phân loại bảo mật. Hãy chọn ở đây rồi gửi.",
     "forward_needs_label": "Cần có phân loại bảo mật. Hãy chuyển tiếp thư từ khung soạn thư.",
-    "received_hint": "Do chương trình thư của người gửi đặt. Ai cũng có thể đặt phân loại, nên nó không chứng minh được gì."
+    "received_hint": "Do chương trình thư của người gửi đặt. Ai cũng có thể đặt phân loại, nên nó không chứng minh được gì.",
+    "received_claim": "Phân loại của người gửi: {name}"
   },
   "email_composer": {
     "select_from_directory": "Chọn từ danh bạ",
@@ -6194,6 +6195,29 @@
     },
     "access_for": "Quyền truy cập của {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Đọc thư, đánh dấu đã đọc và gắn cờ.",
+      "readWrite": "Còn có thể thêm, di chuyển và xóa thư.",
+      "manager": "Còn có thể tạo thư mục con, đổi tên, xóa và chia sẻ thư mục, và gửi thay mặt thư mục."
+    },
+    "calendar": {
+      "freeBusy": "Xem khi nào bạn bận, không xem lý do.",
+      "read": "Xem sự kiện.",
+      "readWrite": "Còn có thể thêm, sửa và xóa sự kiện, và trả lời lời mời.",
+      "manager": "Còn có thể xóa và chia sẻ lịch."
+    },
+    "addressBook": {
+      "read": "Xem danh bạ.",
+      "readWrite": "Còn có thể thêm, sửa và xóa liên hệ.",
+      "manager": "Còn có thể xóa và chia sẻ sổ địa chỉ."
+    },
+    "file": {
+      "read": "Mở và tải xuống.",
+      "readWrite": "Còn có thể thêm, sửa, đổi tên và xóa, kể cả chính thư mục hoặc tệp được chia sẻ.",
+      "manager": "Còn có thể chia sẻ với người khác."
+    }
+  },
   "delegates": {
     "tab": "Chia sẻ",
     "title": "Người được ủy quyền",
@@ -6551,6 +6575,7 @@
     "more_actions": "Hành động khác dành cho {name}",
     "paste_here": "Dán vào thư mục này",
     "paste_count": "{count, plural, one {Dán 1 mục} other {Dán # mục}}",
+    "paste_other_account": "Đã cắt hoặc sao chép trong {account}. Không thể dán tệp vào tài khoản khác.",
     "sort_by": "Sắp xếp theo",
     "view_mode": "Bố cục",
     "show_hidden_files": "Hiển thị các tệp ẩn",
@@ -8293,7 +8318,7 @@
     "pin_hint_policy": "Tổ chức của bạn yêu cầu ít nhất {count, plural, other {# ký tự}}. Có thể dùng cả chữ cái.",
     "pin_obvious": "Mã PIN này quá dễ đoán. Hãy tránh lặp lại, dãy số và các lựa chọn phổ biến.",
     "pin_mismatch": "Hai mã PIN không giống nhau.",
-    "pin_recovery": "Nếu quên, cách duy nhất là xóa dữ liệu trên thiết bị này và đăng nhập lại. Thư của bạn trên máy chủ vẫn còn. Các thư đang chờ gửi trên thiết bị này sẽ bị mất.",
+    "pin_recovery": "Nếu quên, cách duy nhất là xóa dữ liệu trên thiết bị này và đăng nhập lại. Thư của bạn trên máy chủ vẫn còn. Các thư đang chờ gửi trên thiết bị này sẽ bị mất. Các mẫu và dữ liệu tiện ích chỉ có trên thiết bị này cũng sẽ bị mất.",
     "save": "Lưu",
     "cancel": "Hủy",
     "save_failed": "Không thành công. Hãy thử lại.",
@@ -8330,7 +8355,7 @@
     "blocked_later": "Quá nhiều lần thử. Hãy thử lại sau.",
     "forgot": "Quên mã PIN?",
     "forgot_title": "Xóa dữ liệu cục bộ và đăng xuất?",
-    "forgot_body": "Mã PIN đã quên không thể khôi phục. Thao tác này xóa thư lưu trên thiết bị này và đăng xuất mọi tài khoản để bạn có thể đăng nhập lại. Thư của bạn trên máy chủ vẫn còn. Các thư đang chờ gửi trên thiết bị này sẽ bị mất.",
+    "forgot_body": "Mã PIN đã quên không thể khôi phục. Thao tác này xóa thư lưu trên thiết bị này và đăng xuất mọi tài khoản để bạn có thể đăng nhập lại. Thư của bạn trên máy chủ vẫn còn. Các thư đang chờ gửi trên thiết bị này sẽ bị mất. Các mẫu và dữ liệu tiện ích chỉ có trên thiết bị này cũng sẽ bị mất.",
     "forgot_provider": "Nếu bạn đăng nhập qua trang đăng nhập của tổ chức, phiên đó vẫn mở ở đó. Lần đăng nhập tiếp theo tại đây sẽ yêu cầu trang đó đăng nhập mới, nếu được phép.",
     "forgot_confirm": "Xóa và đăng xuất",
     "unlock_in_main": "Hãy mở khóa trong cửa sổ chính.",
@@ -9660,7 +9685,7 @@
       "feature_external_content": "Lựa chọn nội dung bên ngoài",
       "feature_external_content_description": "Cho phép người dùng chọn có tải hình ảnh và nội dung khác từ web trong thư hay không.",
       "feature_remote_content_proxy": "Hình ảnh bên ngoài qua máy chủ này",
-      "feature_remote_content_proxy_description": "Khi người dùng tải nội dung bên ngoài, máy chủ này sẽ lấy hình ảnh và chuyển tiếp chúng, nên người gửi thấy máy chủ này thay vì địa chỉ IP, trình duyệt của người đọc và thời điểm mỗi người đọc mở thư. Việc có tải nội dung bên ngoài hay không vẫn do người dùng quyết định. Chỉ hình ảnh được đi qua (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, tối đa 10 MB mỗi tệp); phông chữ, video, âm thanh và hình ảnh SVG từ bên ngoài vẫn bị chặn. Hình ảnh trong thư đính kèm và tệp HTML cũng vẫn bị chặn. Cần {secret}; không có trong Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Khi người dùng tải nội dung bên ngoài, máy chủ này sẽ lấy hình ảnh và chuyển tiếp chúng, nên người gửi thấy máy chủ này thay vì địa chỉ IP và trình duyệt của người đọc. Họ vẫn thấy thư đã được mở và vào lúc nào. Việc có tải nội dung bên ngoài hay không vẫn do người dùng quyết định. Chỉ hình ảnh được đi qua (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, tối đa 10 MB mỗi tệp); phông chữ, video, âm thanh và hình ảnh SVG từ bên ngoài vẫn bị chặn. Hình ảnh trong thư đính kèm và tệp HTML cũng vẫn bị chặn. Cần {secret}; không có trong Bulwark Lite.",
       "feature_debug_mode": "Chế độ gỡ lỗi",
       "feature_debug_mode_description": "Cho phép người dùng bật ghi nhật ký bổ sung khi báo cáo sự cố.",
       "feature_folder_icons": "Biểu tượng thư mục",
@@ -10010,6 +10035,7 @@
       "state_update": "Đã có v{version}",
       "attention_session_secret": "SESSION_SECRET chưa được đặt hoặc đang dùng giá trị mặc định. Các phiên không an toàn.",
       "attention_admin_password": "ADMIN_PASSWORD vẫn được đặt trong biến môi trường. Hãy xóa nó vì mã băm đã được lưu trữ an toàn.",
+      "attention_node": "Máy chủ này chạy Node.js {version}, phiên bản có lỗ hổng bảo mật nghiêm trọng: một yêu cầu từ bên ngoài có thể làm máy chủ ngừng hoạt động hoặc chạy mã trên đó. Hãy cập nhật Node.js lên 26.15.1 trở lên, hoặc dùng Node.js 24, rồi khởi động lại Bulwark.",
       "licence_attention": "Giấy phép: {parts}. Không có gì bị tắt.",
       "licence_expired": "đã hết hạn",
       "licence_ends_in": "{count, plural, other {kết thúc sau # ngày}}",
@@ -10729,6 +10755,7 @@
       "action_admin_login_failed": "Đăng nhập không thành công",
       "action_admin_login_blocked": "Đăng nhập bị chặn",
       "action_admin_change_password": "Đã đổi mật khẩu",
+      "action_admin_change_password_failed": "Đổi mật khẩu không thành công",
       "action_admin_oauth_setup": "Đã thiết lập OAuth với Stalwart",
       "action_case_list": "Đã xem danh mục vụ việc",
       "action_case_view": "Đã xem hồ sơ vụ việc",
@@ -10752,6 +10779,7 @@
       "action_branding_delete": "Đã xóa tệp thương hiệu",
       "action_plugin_install": "Đã cài đặt plugin",
       "action_plugin_update": "Đã cập nhật plugin",
+      "action_plugin_config": "Đã thay đổi cài đặt plugin",
       "action_plugin_rollback": "Đã khôi phục plugin về phiên bản trước",
       "action_plugin_sign_as_installed": "Đã ký các plugin theo trạng thái đã cài đặt",
       "action_plugin_delete": "Đã gỡ bỏ plugin",
@@ -10971,6 +10999,7 @@
         "died_after_switch": "Phiên bản mới dừng lại ngay sau khi đưa vào chạy, nên phiên bản trước đã chạy lại. Hãy xem nhật ký; phiên bản này sẽ không tự được thử lại.",
         "start_failed": "Docker không khởi động được phiên bản mới, nên phiên bản trước vẫn tiếp tục chạy. Hãy xem nhật ký và dịch vụ Docker trên host.",
         "attestation_unavailable": "Không lấy được chữ ký của image mới nên image không được cài. Hãy kiểm tra host có kết nối tới ghcr.io và github.com không; lần chạy tiếp theo sẽ thử lại.",
+        "older_build": "Bản dựng beta được cung cấp cũ hơn bản đang chạy nên không được cài đặt. Để vẫn cài đặt nó, hãy chạy bulwark update --version kèm --force trên host.",
         "restore_failed": "Không ghi lại được bản sao lưu. Hãy xem nhật ký và dung lượng trống trên host trước khi thử lại.",
         "proxy_failed": "Caddy không chuyển sang phiên bản mới, nên phiên bản trước vẫn tiếp tục chạy. Hãy kiểm tra systemctl status caddy trên host.",
         "skipped": "Phiên bản này đã thất bại trước đó và sẽ không tự được thử lại. Để thử lại, hãy chạy bulwark update --version kèm --force trên host.",

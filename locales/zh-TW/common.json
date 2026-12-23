@@ -1252,7 +1252,8 @@
     "encryption_required": "此標籤要求加密。請在撰寫郵件時啟用 S/MIME 或 OpenPGP 加密。",
     "quick_reply_needs_label": "此回覆需要設定機密等級。請在這裡選擇，然後傳送。",
     "forward_needs_label": "必須設定機密等級。請從撰寫視窗轉寄此郵件。",
-    "received_hint": "由寄件者的郵件程式設定。任何人都能設定機密等級，因此無法證明任何事。"
+    "received_hint": "由寄件者的郵件程式設定。任何人都能設定機密等級，因此無法證明任何事。",
+    "received_claim": "寄件者設定的機密等級：{name}"
   },
   "email_composer": {
     "select_from_directory": "從目錄中選取",
@@ -6191,6 +6192,29 @@
     },
     "access_for": "{name} 的存取權限"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "閱讀郵件、標示為已讀和加上旗標。",
+      "readWrite": "還可以新增、移動和刪除郵件。",
+      "manager": "還可以建立子資料夾，重新命名、刪除和共用該資料夾，並以其名義傳送。"
+    },
+    "calendar": {
+      "freeBusy": "只能看到您何時忙碌，看不到原因。",
+      "read": "檢視活動。",
+      "readWrite": "還可以新增、變更和刪除活動，並回覆邀請。",
+      "manager": "還可以刪除和共用行事曆。"
+    },
+    "addressBook": {
+      "read": "檢視聯絡人。",
+      "readWrite": "還可以新增、變更和刪除聯絡人。",
+      "manager": "還可以刪除和共用通訊錄。"
+    },
+    "file": {
+      "read": "開啟和下載。",
+      "readWrite": "還可以新增、變更、重新命名和刪除，包括共用的資料夾或檔案本身。",
+      "manager": "還可以與其他人共用。"
+    }
+  },
   "delegates": {
     "tab": "共用",
     "title": "代理人",
@@ -6548,6 +6572,7 @@
     "more_actions": "{name} 的更多動作",
     "paste_here": "貼到此資料夾",
     "paste_count": "{count, plural, other {貼上 # 個項目}}",
+    "paste_other_account": "已在 {account} 中剪下或複製。檔案無法貼到其他帳號。",
     "sort_by": "排序方式",
     "view_mode": "版面配置",
     "show_hidden_files": "顯示隱藏檔案",
@@ -8290,7 +8315,7 @@
     "pin_hint_policy": "您的組織要求至少 {count, plural, other {# 個字元}}。也可以使用字母。",
     "pin_obvious": "這個 PIN 太容易被猜到。請避免重複、連續數字和常見組合。",
     "pin_mismatch": "兩個 PIN 不一致。",
-    "pin_recovery": "如果忘記了,唯一的辦法是移除此裝置上的資料並重新登入。伺服器上的郵件會保留。此裝置上仍在等待傳送的郵件將遺失。",
+    "pin_recovery": "如果忘記了,唯一的辦法是移除此裝置上的資料並重新登入。伺服器上的郵件會保留。此裝置上仍在等待傳送的郵件將遺失。僅儲存在此裝置上的範本和外掛程式資料也將遺失。",
     "save": "儲存",
     "cancel": "取消",
     "save_failed": "未成功。請再試一次。",
@@ -8327,7 +8352,7 @@
     "blocked_later": "嘗試次數過多。請稍後再試。",
     "forgot": "忘記了 PIN?",
     "forgot_title": "移除本機資料並登出?",
-    "forgot_body": "忘記的 PIN 無法復原。這會移除此裝置上保存的郵件並登出所有帳戶,讓您可以重新登入。伺服器上的郵件會保留。此裝置上仍在等待傳送的郵件將遺失。",
+    "forgot_body": "忘記的 PIN 無法復原。這會移除此裝置上保存的郵件並登出所有帳戶,讓您可以重新登入。伺服器上的郵件會保留。此裝置上仍在等待傳送的郵件將遺失。僅儲存在此裝置上的範本和外掛程式資料也將遺失。",
     "forgot_provider": "如果你透過組織的登入頁面登入，該登入會在那裡保持開啟。下次在此登入時，會在允許的情況下要求該頁面重新登入。",
     "forgot_confirm": "移除並登出",
     "unlock_in_main": "請在主視窗中解鎖。",
@@ -9657,7 +9682,7 @@
       "feature_external_content": "外部內容選擇",
       "feature_external_content_description": "允許使用者選擇是否在郵件中載入來自網路的圖片和其他內容。",
       "feature_remote_content_proxy": "透過此伺服器載入外部圖片",
-      "feature_remote_content_proxy_description": "使用者載入外部內容時，此伺服器會取得圖片並轉交，因此寄件者看到的是此伺服器，而不是讀者的 IP 位址、瀏覽器以及每位讀者開啟郵件的時間。是否載入外部內容仍由使用者決定。只有圖片可以通過（PNG、JPEG、GIF、WebP、AVIF、BMP、ICO，每張最大 10 MB）；外部字型、影片、聲音和 SVG 圖片保持關閉。附加郵件和 HTML 檔案中的圖片同樣保持關閉。需要 {secret}；Bulwark Lite 中無法使用。",
+      "feature_remote_content_proxy_description": "使用者載入外部內容時，此伺服器會取得圖片並轉交，因此寄件者看到的是此伺服器，而不是讀者的 IP 位址和瀏覽器。寄件者仍會看到郵件已開啟以及開啟的時間。是否載入外部內容仍由使用者決定。只有圖片可以通過（PNG、JPEG、GIF、WebP、AVIF、BMP、ICO，每張最大 10 MB）；外部字型、影片、聲音和 SVG 圖片保持關閉。附加郵件和 HTML 檔案中的圖片同樣保持關閉。需要 {secret}；Bulwark Lite 中無法使用。",
       "feature_debug_mode": "除錯模式",
       "feature_debug_mode_description": "允許使用者在回報問題時開啟額外的記錄。",
       "feature_folder_icons": "信件匣圖示",
@@ -10007,6 +10032,7 @@
       "state_update": "v{version} 可用",
       "attention_session_secret": "SESSION_SECRET 未設定或使用預設值。工作階段不安全。",
       "attention_admin_password": "ADMIN_PASSWORD 仍設定在環境變數中。雜湊已安全儲存，請將其移除。",
+      "attention_node": "此伺服器執行的 Node.js {version} 有嚴重的安全漏洞：來自外部的請求可能使伺服器當機或在其上執行程式碼。請將 Node.js 更新至 26.15.1 或更新版本，或改用 Node.js 24，然後重新啟動 Bulwark。",
       "licence_attention": "授權:{parts}。不會關閉任何功能。",
       "licence_expired": "已過期",
       "licence_ends_in": "{count, plural, other {# 天後到期}}",
@@ -10726,6 +10752,7 @@
       "action_admin_login_failed": "登入失敗",
       "action_admin_login_blocked": "登入遭封鎖",
       "action_admin_change_password": "密碼已變更",
+      "action_admin_change_password_failed": "密碼變更失敗",
       "action_admin_oauth_setup": "已與 Stalwart 設定 OAuth",
       "action_case_list": "已檢視案件清單",
       "action_case_view": "已檢視案件記錄",
@@ -10749,6 +10776,7 @@
       "action_branding_delete": "已移除品牌檔案",
       "action_plugin_install": "已安裝外掛程式",
       "action_plugin_update": "已更新外掛程式",
+      "action_plugin_config": "已變更外掛程式設定",
       "action_plugin_rollback": "已將外掛程式回復為先前版本",
       "action_plugin_sign_as_installed": "已依安裝時的狀態簽署外掛程式",
       "action_plugin_delete": "已移除外掛程式",
@@ -10968,6 +10996,7 @@
         "died_after_switch": "新版本上線後不久即停止，因此重新執行先前的版本。請查看日誌；此版本不會自動重試。",
         "start_failed": "Docker 無法啟動新版本，因此繼續執行先前的版本。請檢查日誌與主機上的 Docker 服務。",
         "attestation_unavailable": "無法取得新映像檔的簽章，因此沒有安裝。請確認主機能連到 ghcr.io 與 github.com；下次執行會再試一次。",
+        "older_build": "提供的測試版比執行中的版本舊，因此未安裝。若仍要安裝，請在主機上以 --force 執行 bulwark update --version。",
         "restore_failed": "無法寫回備份。再試一次之前，請檢查日誌與主機的可用空間。",
         "proxy_failed": "Caddy 沒有切換到新版本，因此繼續執行先前的版本。請在主機上檢查 systemctl status caddy。",
         "skipped": "此版本先前已失敗，不會自動重試。若要重試，請在主機上以 --force 執行 bulwark update --version。",

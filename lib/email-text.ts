@@ -1,14 +1,18 @@
 import { escapeHtml } from './html-escape';
+import { boundNesting } from './html-nesting';
 
 /** HTML from mail text, and HTML inspected without being rendered. */
 
 /**
  * Safe HTML parsing without execution
  * Use instead of innerHTML for detection/parsing
+ *
+ * CSS nested too deep for the browser is taken out first (lib/html-nesting.ts):
+ * parsing alone reads every <style> and style attribute.
  */
 export function parseHtmlSafely(html: string): Document {
   const parser = new DOMParser();
-  return parser.parseFromString(html, 'text/html');
+  return parser.parseFromString(boundNesting(html), 'text/html');
 }
 
 /**

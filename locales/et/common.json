@@ -1252,7 +1252,8 @@
     "encryption_required": "See silt nõuab krüptimist. Lülita kirja koostamisel sisse S/MIME või OpenPGP.",
     "quick_reply_needs_label": "See vastus vajab klassifikatsiooni. Vali see siin ja saada siis.",
     "forward_needs_label": "Klassifikatsioon on nõutud. Saada kiri edasi kirjakoostajast.",
-    "received_hint": "Selle määras saatja meiliprogramm. Klassifikatsiooni võib määrata igaüks, seega ei tõesta see midagi."
+    "received_hint": "Selle määras saatja meiliprogramm. Klassifikatsiooni võib määrata igaüks, seega ei tõesta see midagi.",
+    "received_claim": "Saatja klassifikatsioon: {name}"
   },
   "email_composer": {
     "select_from_directory": "Vali kataloogist",
@@ -6189,6 +6190,29 @@
     },
     "access_for": "Juurdepääs: {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Kirju lugeda, loetuks märkida ja lipuga märkida.",
+      "readWrite": "Lisaks kirju lisada, teisaldada ja kustutada.",
+      "manager": "Lisaks alamkaustu luua, kausta ümber nimetada, kustutada ja jagada ning selle nimel saata."
+    },
+    "calendar": {
+      "freeBusy": "Näha, millal olete hõivatud, kuid mitte millega.",
+      "read": "Sündmusi näha.",
+      "readWrite": "Lisaks sündmusi lisada, muuta ja kustutada ning kutsetele vastata.",
+      "manager": "Lisaks kalendrit kustutada ja jagada."
+    },
+    "addressBook": {
+      "read": "Kontakte näha.",
+      "readWrite": "Lisaks kontakte lisada, muuta ja kustutada.",
+      "manager": "Lisaks aadressiraamatut kustutada ja jagada."
+    },
+    "file": {
+      "read": "Avada ja alla laadida.",
+      "readWrite": "Lisaks lisada, muuta, ümber nimetada ja kustutada, ka jagatud kausta või faili ennast.",
+      "manager": "Lisaks teistega jagada."
+    }
+  },
   "delegates": {
     "tab": "Jagamine",
     "title": "Asendajad",
@@ -6546,6 +6570,7 @@
     "more_actions": "Rohkem toiminguid: {name}",
     "paste_here": "Kleebi sellesse kausta",
     "paste_count": "{count, plural, one {Kleebi 1 üksus} other {Kleebi # üksust}}",
+    "paste_other_account": "Lõigatud või kopeeritud kontol {account}. Faile ei saa teisele kontole kleepida.",
     "sort_by": "Sorteeri",
     "view_mode": "Paigutus",
     "show_hidden_files": "Näita peidetud faile",
@@ -8288,7 +8313,7 @@
     "pin_hint_policy": "Teie organisatsioon nõuab vähemalt {count, plural, one {# märk} other {# märki}}. Sobivad ka tähed.",
     "pin_obvious": "Seda PIN-koodi on liiga lihtne ära arvata. Väldi kordusi, järjestusi ja tavalisi valikuid.",
     "pin_mismatch": "Need kaks PIN-koodi ei ole samad.",
-    "pin_recovery": "Kui selle unustate, on ainus võimalus kustutada selle seadme andmed ja uuesti sisse logida. Teie e-post serveris jääb alles. Selles seadmes saatmist ootavad kirjad lähevad kaotsi.",
+    "pin_recovery": "Kui selle unustate, on ainus võimalus kustutada selle seadme andmed ja uuesti sisse logida. Teie e-post serveris jääb alles. Selles seadmes saatmist ootavad kirjad lähevad kaotsi. Kaotsi lähevad ka mallid ja pistikprogrammide andmed, mis on ainult selles seadmes.",
     "save": "Salvesta",
     "cancel": "Tühista",
     "save_failed": "See ei õnnestunud. Proovige uuesti.",
@@ -8325,7 +8350,7 @@
     "blocked_later": "Liiga palju katseid. Proovige hiljem uuesti.",
     "forgot": "Unustasite PIN-koodi?",
     "forgot_title": "Kas eemaldada kohalikud andmed ja logida välja?",
-    "forgot_body": "Unustatud PIN-koodi ei saa taastada. See eemaldab selles seadmes hoitud e-posti ja logib kõik kontod välja, et saaksite uuesti sisse logida. Teie e-post serveris jääb alles. Selles seadmes saatmist ootavad kirjad lähevad kaotsi.",
+    "forgot_body": "Unustatud PIN-koodi ei saa taastada. See eemaldab selles seadmes hoitud e-posti ja logib kõik kontod välja, et saaksite uuesti sisse logida. Teie e-post serveris jääb alles. Selles seadmes saatmist ootavad kirjad lähevad kaotsi. Kaotsi lähevad ka mallid ja pistikprogrammide andmed, mis on ainult selles seadmes.",
     "forgot_provider": "Kui logisid sisse oma organisatsiooni sisselogimislehe kaudu, jääb see sisselogimine seal avatuks. Järgmine sisselogimine siin küsib sellelt lehelt uut sisselogimist, kui see on lubatud.",
     "forgot_confirm": "Eemalda ja logi välja",
     "unlock_in_main": "Avage põhiaknas.",
@@ -9655,7 +9680,7 @@
       "feature_external_content": "Välise sisu valik",
       "feature_external_content_description": "Luba kasutajatel valida, kas kirjades laaditakse pilte ja muud veebisisu.",
       "feature_remote_content_proxy": "Kaugpildid selle serveri kaudu",
-      "feature_remote_content_proxy_description": "Kui kasutaja laadib kaugsisu, toob see server pildid ära ja edastab need, nii et saatjad näevad lugeja IP-aadressi, brauseri ja iga lugeja kirja avamise hetke asemel seda serverit. Kas kaugsisu laaditakse, otsustab endiselt kasutaja. Läbi tulevad ainult pildid (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, igaüks kuni 10 MB); kaugfondid, videod, helid ja SVG-pildid jäävad blokeerituks. Manustatud kirjades ja HTML-failides olevad pildid jäävad samuti blokeerituks. Vajab muutujat {secret}; pole Bulwark Lite'is saadaval.",
+      "feature_remote_content_proxy_description": "Kui kasutaja laadib kaugsisu, toob see server pildid ära ja edastab need, nii et saatjad näevad lugeja IP-aadressi ja brauseri asemel seda serverit. Seda, et kiri avati ja millal, näevad nad endiselt. Kas kaugsisu laaditakse, otsustab endiselt kasutaja. Läbi tulevad ainult pildid (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, igaüks kuni 10 MB); kaugfondid, videod, helid ja SVG-pildid jäävad blokeerituks. Manustatud kirjades ja HTML-failides olevad pildid jäävad samuti blokeerituks. Vajab muutujat {secret}; pole Bulwark Lite'is saadaval.",
       "feature_debug_mode": "Silumisrežiim",
       "feature_debug_mode_description": "Luba kasutajatel probleemist teatamisel lisalogimine sisse lülitada.",
       "feature_folder_icons": "Kaustade ikoonid",
@@ -10005,6 +10030,7 @@
       "state_update": "v{version} saadaval",
       "attention_session_secret": "SESSION_SECRET pole määratud või kasutab vaikeväärtust. Seansid pole turvalised.",
       "attention_admin_password": "ADMIN_PASSWORD on endiselt keskkonnamuutujates määratud. Eemalda see, räsi on nüüd turvaliselt salvestatud.",
+      "attention_node": "See server kasutab Node.js {version}, millel on tõsine turvaauk: väljast tulev päring võib serveri kokku jooksutada või selles koodi käivitada. Uuenda Node.js versioonile 26.15.1 või uuemale või kasuta Node.js 24 ning taaskäivita Bulwark.",
       "licence_attention": "Litsents: {parts}. Midagi ei lülitata välja.",
       "licence_expired": "aegunud",
       "licence_ends_in": "{count, plural, one {lõpeb # päeva pärast} other {lõpeb # päeva pärast}}",
@@ -10724,6 +10750,7 @@
       "action_admin_login_failed": "Sisselogimine ebaõnnestus",
       "action_admin_login_blocked": "Sisselogimine blokeeritud",
       "action_admin_change_password": "Parool muudetud",
+      "action_admin_change_password_failed": "Parooli muutmine ebaõnnestus",
       "action_admin_oauth_setup": "OAuth seadistatud Stalwartiga",
       "action_case_list": "Juhtumite kataloog vaadatud",
       "action_case_view": "Juhtum vaadatud",
@@ -10747,6 +10774,7 @@
       "action_branding_delete": "Kujundusfail eemaldatud",
       "action_plugin_install": "Pistikprogramm paigaldatud",
       "action_plugin_update": "Pistikprogramm uuendatud",
+      "action_plugin_config": "Pistikprogrammi seaded muudetud",
       "action_plugin_rollback": "Pistikprogramm taastatud eelmisele versioonile",
       "action_plugin_sign_as_installed": "Pistikprogrammid allkirjastatud paigaldatuna",
       "action_plugin_delete": "Pistikprogramm eemaldatud",
@@ -10966,6 +10994,7 @@
         "died_after_switch": "Uus versioon peatus varsti pärast kasutusele võtmist, seega töötab jälle eelmine. Vaata logi; seda versiooni ise uuesti ei proovita.",
         "start_failed": "Docker ei suutnud uut versiooni käivitada, seega töötab eelmine edasi. Vaata logi ja hosti Dockeri teenust.",
         "attestation_unavailable": "Uue tõmmise allkirja ei õnnestunud hankida, seega seda ei paigaldatud. Kontrolli, et host jõuab aadressideni ghcr.io ja github.com; järgmine käivitus proovib uuesti.",
+        "older_build": "Pakutav beetaversioon on vanem kui töötav versioon, seega seda ei paigaldatud. Et see siiski paigaldada, käivita hostis bulwark update --version koos võtmega --force.",
         "restore_failed": "Varukoopiat ei õnnestunud tagasi kirjutada. Enne uuesti proovimist vaata logi ja hosti vaba ruumi.",
         "proxy_failed": "Caddy ei lülitunud uuele versioonile, seega töötab eelmine edasi. Kontrolli hostis systemctl status caddy.",
         "skipped": "See versioon on varem nurjunud ja seda ise uuesti ei proovita. Uuesti proovimiseks käivita hostis bulwark update --version koos võtmega --force.",

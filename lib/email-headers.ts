@@ -84,6 +84,19 @@ export function hasAlignedAuthenticationPass(auth: AuthenticationResults | undef
   return auth.dmarc?.result === 'pass' || hasAlignedSpfPass(auth, domain) || hasAlignedDkimPass(auth, domain);
 }
 
+/**
+ * SPF for the envelope sender (MAIL FROM) and whether that address is of the
+ * From domain. True when the server names no domain; false when it only
+ * checked the HELO name, which is no address.
+ */
+export function envelopeAlignment(auth: AuthenticationResults, fromEmail: string | undefined): { result?: string; aligned: boolean } {
+  const entries = auth.spf?.all ?? (auth.spf ? [{ identity: undefined, ...auth.spf }] : []);
+  const envelope = entries.find((entry) => entry.identity !== 'helo');
+  if (!envelope) return { aligned: entries.length === 0 };
+  const domain = fromEmail ? domainOf(fromEmail) : undefined;
+  return { result: envelope.result, aligned: !envelope.domain || (!!domain && alignedWith(domain, envelope.domain)) };
+}
+
 function domainOf(address: string): string | undefined {
   const domain = address.slice(address.lastIndexOf('@') + 1).trim().toLowerCase().replace(/\.$/, '');
   // A dot with something on both sides, and nothing that can't be in a
@@ -701,7 +714,8 @@ export function parseAuthenticationResults(headers: string | readonly string[]):
     results.spf = {
       result: primary.result,
       domain: primary.domain,
-      ...(spfResults.length > 1 ? { all: spfResults } : {}),
+      // A lone HELO check is kept with its identity: it is no result for the envelope.
+      ...(spfResults.length > 1 || primary.identity === 'helo' ? { all: spfResults } : {}),
     };
   }
 

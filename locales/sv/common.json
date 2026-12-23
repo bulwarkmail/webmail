@@ -1252,7 +1252,8 @@
     "encryption_required": "Den här etiketten kräver kryptering. Aktivera S/MIME eller OpenPGP när du skriver meddelandet.",
     "quick_reply_needs_label": "Det här svaret kräver en klassificeringsetikett. Välj en här och skicka sedan.",
     "forward_needs_label": "En klassificeringsetikett krävs. Vidarebefordra meddelandet från skrivfönstret.",
-    "received_hint": "Anges av avsändarens e-postprogram. Vem som helst kan ange en etikett, så den bevisar ingenting."
+    "received_hint": "Anges av avsändarens e-postprogram. Vem som helst kan ange en etikett, så den bevisar ingenting.",
+    "received_claim": "Avsändarens etikett: {name}"
   },
   "email_composer": {
     "select_from_directory": "Välj från katalogen",
@@ -6197,6 +6198,29 @@
     },
     "access_for": "Åtkomst för {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Läsa mejl, markera dem som lästa och flagga dem.",
+      "readWrite": "Även lägga till, flytta och ta bort mejl.",
+      "manager": "Även skapa undermappar, byta namn på, ta bort och dela mappen samt skicka i dess namn."
+    },
+    "calendar": {
+      "freeBusy": "Se när du är upptagen, men inte med vad.",
+      "read": "Se händelser.",
+      "readWrite": "Även lägga till, ändra och ta bort händelser och svara på inbjudningar.",
+      "manager": "Även ta bort och dela kalendern."
+    },
+    "addressBook": {
+      "read": "Se kontakter.",
+      "readWrite": "Även lägga till, ändra och ta bort kontakter.",
+      "manager": "Även ta bort och dela adressboken."
+    },
+    "file": {
+      "read": "Öppna och ladda ner.",
+      "readWrite": "Även lägga till, ändra, byta namn och ta bort, inklusive den delade mappen eller filen själv.",
+      "manager": "Även dela med andra."
+    }
+  },
   "delegates": {
     "tab": "Delning",
     "title": "Ombud",
@@ -6554,6 +6578,7 @@
     "more_actions": "Fler åtgärder för {name}",
     "paste_here": "Klistra in i den här mappen",
     "paste_count": "{count, plural, one {Klistra in 1 objekt} other {Klistra in # objekt}}",
+    "paste_other_account": "Klippt eller kopierat i {account}. Filer kan inte klistras in i ett annat konto.",
     "sort_by": "Sortera efter",
     "view_mode": "Layout",
     "show_hidden_files": "Visa dolda filer",
@@ -8296,7 +8321,7 @@
     "pin_hint_policy": "Din organisation kräver minst {count, plural, one {# tecken} other {# tecken}}. Bokstäver fungerar också.",
     "pin_obvious": "Den PIN-koden är för lätt att gissa. Undvik upprepningar, följder och vanliga val.",
     "pin_mismatch": "De två PIN-koderna är inte samma.",
-    "pin_recovery": "Om du glömmer den är det enda sättet tillbaka att ta bort data på den här enheten och logga in igen. Din e-post på servern finns kvar. Meddelanden som fortfarande väntar på att skickas på den här enheten går förlorade.",
+    "pin_recovery": "Om du glömmer den är det enda sättet tillbaka att ta bort data på den här enheten och logga in igen. Din e-post på servern finns kvar. Meddelanden som fortfarande väntar på att skickas på den här enheten går förlorade. Även mallar och data från insticksprogram som bara finns på den här enheten går förlorade.",
     "save": "Spara",
     "cancel": "Avbryt",
     "save_failed": "Det fungerade inte. Försök igen.",
@@ -8333,7 +8358,7 @@
     "blocked_later": "För många försök. Försök igen senare.",
     "forgot": "Glömt PIN-koden?",
     "forgot_title": "Ta bort lokal data och logga ut?",
-    "forgot_body": "En glömd PIN-kod kan inte återställas. Det här tar bort e-posten som sparats på den här enheten och loggar ut alla konton så att du kan logga in igen. Din e-post på servern finns kvar. Meddelanden som fortfarande väntar på att skickas på den här enheten går förlorade.",
+    "forgot_body": "En glömd PIN-kod kan inte återställas. Det här tar bort e-posten som sparats på den här enheten och loggar ut alla konton så att du kan logga in igen. Din e-post på servern finns kvar. Meddelanden som fortfarande väntar på att skickas på den här enheten går förlorade. Även mallar och data från insticksprogram som bara finns på den här enheten går förlorade.",
     "forgot_provider": "Om du loggade in via din organisations inloggningssida finns den inloggningen kvar där. Nästa inloggning här ber den sidan om en ny inloggning, där den tillåter det.",
     "forgot_confirm": "Ta bort och logga ut",
     "unlock_in_main": "Lås upp i huvudfönstret.",
@@ -9663,7 +9688,7 @@
       "feature_external_content": "Val av externt innehåll",
       "feature_external_content_description": "Låt användarna välja om bilder och annat innehåll från webben ska laddas i meddelanden.",
       "feature_remote_content_proxy": "Externa bilder via den här servern",
-      "feature_remote_content_proxy_description": "När en användare laddar externt innehåll hämtar den här servern bilderna och skickar dem vidare, så att avsändare ser den här servern i stället för läsarens IP-adress och webbläsare och tidpunkten då varje läsare öppnar meddelandet. Om externt innehåll laddas avgör fortfarande användaren. Bara bilder släpps igenom (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, högst 10 MB vardera); externa typsnitt, videor, ljud och SVG-bilder förblir blockerade. Bilder i bifogade meddelanden och HTML-filer förblir också blockerade. Kräver {secret}; inte i Bulwark Lite.",
+      "feature_remote_content_proxy_description": "När en användare laddar externt innehåll hämtar den här servern bilderna och skickar dem vidare, så att avsändare ser den här servern i stället för läsarens IP-adress och webbläsare. De ser fortfarande att ett meddelande har öppnats och när. Om externt innehåll laddas avgör fortfarande användaren. Bara bilder släpps igenom (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, högst 10 MB vardera); externa typsnitt, videor, ljud och SVG-bilder förblir blockerade. Bilder i bifogade meddelanden och HTML-filer förblir också blockerade. Kräver {secret}; inte i Bulwark Lite.",
       "feature_debug_mode": "Felsökningsläge",
       "feature_debug_mode_description": "Låt användarna slå på extra loggning när de rapporterar ett problem.",
       "feature_folder_icons": "Mappikoner",
@@ -10013,6 +10038,7 @@
       "state_update": "v{version} finns",
       "attention_session_secret": "SESSION_SECRET är inte satt eller använder ett standardvärde. Sessionerna är osäkra.",
       "attention_admin_password": "ADMIN_PASSWORD är fortfarande satt i miljövariablerna. Ta bort det nu när hashen är säkert lagrad.",
+      "attention_node": "Den här servern kör Node.js {version}, som har ett allvarligt säkerhetshål: en begäran utifrån kan krascha den eller köra kod på den. Uppdatera Node.js till 26.15.1 eller senare, eller använd Node.js 24, och starta om Bulwark.",
       "licence_attention": "Licens: {parts}. Inget stängs av.",
       "licence_expired": "utgången",
       "licence_ends_in": "{count, plural, one {upphör om # dag} other {upphör om # dagar}}",
@@ -10732,6 +10758,7 @@
       "action_admin_login_failed": "Inloggningen misslyckades",
       "action_admin_login_blocked": "Inloggning blockerad",
       "action_admin_change_password": "Lösenord ändrat",
+      "action_admin_change_password_failed": "Lösenordsbytet misslyckades",
       "action_admin_oauth_setup": "OAuth konfigurerat med Stalwart",
       "action_case_list": "Ärendekatalog visad",
       "action_case_view": "Ärende visat",
@@ -10755,6 +10782,7 @@
       "action_branding_delete": "Varumärkesfil borttagen",
       "action_plugin_install": "Insticksprogram installerat",
       "action_plugin_update": "Insticksprogram uppdaterat",
+      "action_plugin_config": "Inställningar för insticksprogram ändrade",
       "action_plugin_rollback": "Insticksprogram återställt till föregående version",
       "action_plugin_sign_as_installed": "Insticksprogram signerade som installerade",
       "action_plugin_delete": "Insticksprogram borttaget",
@@ -10974,6 +11002,7 @@
         "died_after_switch": "Den nya versionen stannade kort efter att ha tagits i drift, så den föregående körs igen. Kontrollera loggen; den här versionen provas inte igen av sig själv.",
         "start_failed": "Docker kunde inte starta den nya versionen, så den föregående fortsätter att köra. Kontrollera loggen och Docker-tjänsten på värden.",
         "attestation_unavailable": "Signaturen för den nya avbildningen kunde inte hämtas, så den installerades inte. Kontrollera att värden når ghcr.io och github.com; nästa körning försöker igen.",
+        "older_build": "Den erbjudna betaversionen är äldre än den som körs, så den installerades inte. Kör bulwark update --version med --force på värden för att installera den ändå.",
         "restore_failed": "En säkerhetskopia kunde inte skrivas tillbaka. Kontrollera loggen och det lediga utrymmet på värden innan du försöker igen.",
         "proxy_failed": "Caddy bytte inte till den nya versionen, så den föregående fortsätter att köra. Kontrollera systemctl status caddy på värden.",
         "skipped": "Den här versionen har misslyckats tidigare och provas inte igen av sig själv. Kör bulwark update --version med --force på värden för att försöka igen.",

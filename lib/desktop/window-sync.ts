@@ -11,6 +11,7 @@
 
 import { useLocaleStore } from '@/stores/locale-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { storageIsAnothers } from '@/stores/settings-sync';
 import { useThemeStore } from '@/stores/theme-store';
 import { hasDesktopWindows } from '@/lib/popout/support';
 import { isPopoutWindow } from '@/lib/popout/window-role';
@@ -33,6 +34,8 @@ export function startWindowSync(): () => void {
         void useLocaleStore.persist.rehydrate();
         break;
       case 'settings-storage':
+        // A window with another account open wrote that account's settings.
+        if (storageIsAnothers()) break;
         void useSettingsStore.persist.rehydrate();
         break;
     }

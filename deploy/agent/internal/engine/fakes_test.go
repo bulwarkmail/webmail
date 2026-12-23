@@ -61,6 +61,10 @@ type fakeDocker struct {
 	volumes    map[string]map[string]string // volume -> file -> content
 	imports    int
 	pulls      []string
+	logs       string // what the containers print
+	// Where a symbolic link the image has as BUILD_ID, or below static, points.
+	buildIDLink string
+	staticLink  string
 }
 
 func newFakeDocker(c *fakeClock) *fakeDocker {
@@ -125,6 +129,16 @@ func (d *fakeDocker) Run(ctx context.Context, spec docker.RunSpec) error {
 	return nil
 }
 
+func (d *fakeDocker) Create(ctx context.Context, name, image string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if _, ok := d.containers[name]; ok {
+		return errors.New("name in use")
+	}
+	d.containers[name] = &fakeContainer{Container: docker.Container{Name: name, Exists: true, Status: "created"}, digest: digestOf(image)}
+	return nil
+}
+
 func (d *fakeDocker) Start(ctx context.Context, name string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -155,7 +169,7 @@ func (d *fakeDocker) Remove(ctx context.Context, name string) error {
 }
 
 func (d *fakeDocker) Logs(ctx context.Context, name string, tail int) (string, error) {
-	return "log line", nil
+	return d.logs, nil
 }
 
 func (d *fakeDocker) CopyFrom(ctx context.Context, name, src, dst string) error {
@@ -165,11 +179,26 @@ func (d *fakeDocker) CopyFrom(ctx context.Context, name, src, dst string) error 
 	if !ok {
 		return errors.New("no such container")
 	}
+	// A running webmail could have changed its own files.
+	if !c.StartedAt.IsZero() {
+		return errors.New("copied from a container that ran")
+	}
 	if filepath.Base(src) == "BUILD_ID" {
+		if d.buildIDLink != "" {
+			return os.Symlink(d.buildIDLink, dst)
+		}
 		return os.WriteFile(dst, []byte("build-"+c.digest[len(c.digest)-4:]), 0o644)
 	}
 	if err := os.MkdirAll(filepath.Join(dst, "chunks"), 0o755); err != nil {
 		return err
+	}
+	if d.staticLink != "" {
+		if err := os.Symlink(d.staticLink, filepath.Join(dst, "chunks", "link.js")); err != nil {
+			return err
+		}
+		if err := os.Symlink(filepath.Dir(d.staticLink), filepath.Join(dst, "dir")); err != nil {
+			return err
+		}
 	}
 	return os.WriteFile(filepath.Join(dst, "chunks", "app.js"), []byte("js"), 0o644)
 }
@@ -295,6 +324,8 @@ func (p *fakeProxy) Check(ctx context.Context, build string) error { return nil 
 type fakeVerifier struct {
 	digests map[string]string // tag -> digest
 	bad     map[string]bool   // digest -> fails verification
+	prov    map[string]verify.Provenance
+	asked   map[string]verify.Identity // digest -> the signer asked for last
 }
 
 func (v *fakeVerifier) ResolveDigest(ctx context.Context, ref string) (string, error) {
@@ -305,11 +336,12 @@ func (v *fakeVerifier) ResolveDigest(ctx context.Context, ref string) (string, e
 	return d, nil
 }
 
-func (v *fakeVerifier) VerifyImage(ctx context.Context, repo, digest string, id verify.Identity) error {
+func (v *fakeVerifier) ImageProvenance(ctx context.Context, repo, digest string, id verify.Identity) (verify.Provenance, error) {
+	v.asked[digest] = id
 	if v.bad[digest] {
-		return codes.Wrap(codes.AttestationFailed, errors.New("bad signer"))
+		return verify.Provenance{}, codes.Wrap(codes.AttestationFailed, errors.New("bad signer"))
 	}
-	return nil
+	return v.prov[digest], nil
 }
 
 type fakeDisk struct{ free uint64 }
@@ -355,7 +387,7 @@ func newRig(t *testing.T) *rig {
 			"ghcr.io/bulwarkmail/webmail:1.24.1": dBroken,
 			"ghcr.io/bulwarkmail/webmail:1.24.2": dDying,
 			"ghcr.io/bulwarkmail/webmail:1.24.3": dMigrateBroken,
-		}, bad: map[string]bool{}}}
+		}, bad: map[string]bool{}, prov: map[string]verify.Provenance{}, asked: map[string]verify.Identity{}}}
 	r.e = r.engine()
 	return r
 }

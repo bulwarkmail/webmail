@@ -7,6 +7,7 @@ import { refreshTokenCookieName, refreshTokenServerCookieName } from '@/lib/oaut
 type CookieStore = Awaited<ReturnType<typeof cookies>>;
 
 export interface ProviderSignIn {
+  accessToken: string;
   refreshToken?: string;
   idToken?: string;
   serverId: string | null;
@@ -20,11 +21,13 @@ export function writeProviderSignInCookies(
   signIn: ProviderSignIn,
   basePath: string | undefined,
 ): void {
-  const { refreshToken, idToken, serverId, signedInAt, remember } = signIn;
+  const { accessToken, refreshToken, idToken, serverId, signedInAt, remember } = signIn;
+  const options = getSignInCookieOptions(remember);
   if (refreshToken) {
-    const options = getSignInCookieOptions(remember);
     cookieStore.set(refreshTokenCookieName(slot), refreshToken, options);
     writeSignInStamp(cookieStore, slot, { signedInAt, refreshToken, serverId }, options);
+  } else {
+    writeSignInStamp(cookieStore, slot, { signedInAt, refreshToken: accessToken, idToken, serverId }, options);
   }
   const serverCookieName = refreshTokenServerCookieName(slot);
   if (serverId) {

@@ -17,7 +17,8 @@
 
 import type { EmailForwardResult, InstalledPlugin, OutgoingEmail } from '../plugin-types';
 import type { ApiMethods } from './api-method';
-import { awaitDialog } from './host-dialog';
+import { awaitHostQuestion } from './host-dialog';
+import { withOwnConfirms } from './confirm-memory';
 import { doEmailUpdateKeywords } from './host-api-keywords';
 import type { Attachment, Email } from '../jmap/types';
 import { useIdentityStore } from '@/stores/identity-store';
@@ -214,7 +215,7 @@ export async function doEmailForward(
   // Always: a required send check that isn't running holds the forward too,
   // also when no plugin listens right now.
   {
-    const outcome = await runPluginSendCheck(async (): Promise<OutgoingEmail> => ({
+    const outcome = await withOwnConfirms(() => runPluginSendCheck(async (): Promise<OutgoingEmail> => ({
       to, cc: [], bcc: [], subject,
       htmlBody: '',
       textBody: body,
@@ -233,7 +234,7 @@ export async function doEmailForward(
       // The plugin's note is the only text written for this forward.
       authoredText: note,
       externalRecipients: await externalRecipientsFor(context),
-    }));
+    })));
     const guardKey = sendGuardMessageKey(outcome);
     if (guardKey) toast.error(text(messages, `send_guards.${guardKey}`));
     if (outcome !== 'allowed') return { sent: false, reason: 'stopped' };
@@ -294,7 +295,7 @@ export const FORWARD_METHODS: ApiMethods = {
   'email.forward': {
     permission: 'email:forward',
     run: (plugin, args) => doEmailForward(plugin, args[0], args[1], {
-      confirm: (input) => awaitDialog({ pluginId: plugin.id, kind: 'confirm', ...input }),
+      confirm: (input) => awaitHostQuestion({ pluginId: plugin.id, kind: 'confirm', ...input }),
       // Read too, as when the user forwards it (#1756).
       markForwarded: (emailId, accountId) => doEmailUpdateKeywords(
         emailId,

@@ -67,6 +67,7 @@ export interface BackgroundInit extends SignedCode {
     settings: Record<string, unknown>;
     locales?: Record<string, Record<string, string>>;
     httpOrigins?: string[];
+    frameOrigins?: string[];
   };
   /** UTF-8 plugin bundle source (CommonJS). */
   code: string;
@@ -112,6 +113,7 @@ export interface SlotInit extends SignedCode {
     settings: Record<string, unknown>;
     locales?: Record<string, Record<string, string>>;
     httpOrigins?: string[];
+    frameOrigins?: string[];
   };
   /**
    * Initial props the host passes through from `PluginSlot` `extraProps`.

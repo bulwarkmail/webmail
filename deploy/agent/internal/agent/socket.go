@@ -208,7 +208,7 @@ func (a *Agent) handle(ctx context.Context, req api.Request, started func(string
 }
 
 func (a *Agent) change(s settings.Settings) (any, error) {
-	if err := a.ApplySettings(s, nil); err != nil {
+	if err := a.ApplyHostSettings(s); err != nil {
 		return nil, err
 	}
 	return a.Settings(), nil

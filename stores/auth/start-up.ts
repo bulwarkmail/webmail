@@ -211,8 +211,13 @@ async function restoreLogin(set: AuthSet, get: AuthGet, account: AccountEntry, t
  * loading state: the client in the store changes and the pages
  * refetch from the server. A refused account goes through the usual
  * restore path, an unreachable server keeps the local copy.
+ *
+ * `settingsLoaded` is the settings load that began with the local copy. It
+ * went out with the access token the slot held from last time, which the
+ * server may have stopped taking; then the settings are asked for again with
+ * the renewed login.
  */
-async function swapInRealClient(set: AuthSet, get: AuthGet, entry: AccountEntry, local: JMAPClient, tally: RestoreTally): Promise<void> {
+async function swapInRealClient(set: AuthSet, get: AuthGet, entry: AccountEntry, local: JMAPClient, tally: RestoreTally, settingsLoaded: Promise<boolean>): Promise<void> {
   clients.delete(entry.id);
   await restoreLogin(set, get, entry, tally);
   const real = clients.get(entry.id);
@@ -239,7 +244,7 @@ async function swapInRealClient(set: AuthSet, get: AuthGet, entry: AccountEntry,
   initializeFeatureStores(real);
   set({ client: real, ...getClientRateLimitState(real), connectionLost: false, error: null });
   // The local copy may have had none yet, and the server's are newer.
-  void real.getIdentities()
+  const identitiesLoaded = real.getIdentities()
     .then((raw) => {
       if (get().client !== real) return;
       const { identities, primaryIdentity } = loadIdentities(raw, entry.username);
@@ -247,6 +252,7 @@ async function swapInRealClient(set: AuthSet, get: AuthGet, entry: AccountEntry,
       applyPreferredIdentity(set, entry.id);
     })
     .catch((err) => debug.error('Failed to load identities after the local copy:', err));
+  if (!(await settingsLoaded) && get().client === real) void resumeSettingsSync(set, entry, identitiesLoaded);
 }
 
 /**
@@ -337,8 +343,8 @@ async function restoreRegisteredLogins(set: AuthSet, get: AuthGet, accounts: Acc
   const targetAccount = accountStore.getAccountById(targetId);
   if (targetClient && targetAccount) {
     const identitiesLoaded = showRestoredAccount(set, get, targetAccount, targetClient, !!localCopy);
-    if (localCopy && targetEntry) void swapInRealClient(set, get, targetEntry, localCopy, tally);
-    resumeSettingsSync(set, targetAccount, identitiesLoaded);
+    const settingsLoaded = resumeSettingsSync(set, targetAccount, identitiesLoaded);
+    if (localCopy && targetEntry) void swapInRealClient(set, get, targetEntry, localCopy, tally, settingsLoaded);
     return;
   }
 
@@ -351,7 +357,7 @@ async function restoreRegisteredLogins(set: AuthSet, get: AuthGet, accounts: Acc
       initializeFeatureStores(client);
 
       set({ ...signedInState(acc, client), identities, primaryIdentity });
-      resumeSettingsSync(set, acc);
+      void resumeSettingsSync(set, acc);
       return;
     }
   }

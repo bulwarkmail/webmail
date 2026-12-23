@@ -2,7 +2,7 @@
 # Runs deploy/proxmox.sh against fake qm, pvesm, pvesh and pveversion
 # commands and checks the exact commands it runs on Proxmox VE 8, 9 and
 # 7.1, the cleanup after a forced failure, and its refusals (checksum,
-# taken id, not a Proxmox node). Nothing here touches a real Proxmox node
+# signature, taken id, not a Proxmox node). Nothing here touches a real Proxmox node
 # or this machine: the fakes log their arguments, downloads come from a
 # directory through file:// URLs.
 #
@@ -79,6 +79,15 @@ case "$*" in
 	echo '[{"active":1,"iface":"vmbr1","type":"bridge"},{"active":1,"iface":"vmbr0","type":"bridge"}]' ;;
 esac
 EOF
+# FAKE_GH: unset, a gh that can't check signatures; ok or bad, its verdict.
+cat >"$bin/gh" <<'EOF'
+#!/bin/sh
+echo "gh $*" >>"$FAKE_LOG"
+case "$FAKE_GH:$2" in
+ok:* | bad:trusted-root) exit 0 ;;
+esac
+exit 1
+EOF
 # proxmox.sh insists on root; uname -m decides the image.
 cat >"$bin/id" <<'EOF'
 #!/bin/sh
@@ -117,7 +126,7 @@ expect_err() { grep -qF "$2" "$t/$1.err" || {
 	die "$1: stderr lacks: $2"
 }; }
 # The commands that change something, in order.
-changes() { grep -vE '^(pvesm status|pvesm path|pvesh get|qm guest)' "$t/$1.log" | sed "s#$t#\$T#g" || true; }
+changes() { grep -vE '^(gh |pvesm status|pvesm path|pvesh get|qm guest)' "$t/$1.log" | sed "s#$t#\$T#g" || true; }
 left() {
 	local d
 	for d in "$t"/bulwark-proxmox-*; do
@@ -194,6 +203,31 @@ expect_status checksum 1
 expect_err checksum "does not match SHA256SUMS"
 grep -q "^qm create" "$t/checksum.log" && die "created a VM from an image with a wrong checksum"
 ok "a checksum mismatch creates nothing"
+
+# --- the signature -------------------------------------------------------------
+expect_err pve8 "against SHA256SUMS only; its signature needs the GitHub CLI (gh)."
+ok "without a gh that can check signatures it says that only the checksum was checked"
+
+run nobundle 8 FAKE_GH=ok -- "${flags[@]}"
+expect_status nobundle 0
+expect_err nobundle "against SHA256SUMS only; there is no bulwark-webmail-9.9.9-amd64.qcow2.sigstore.json"
+ok "a download location of one's own may lack the signature"
+
+cp -r "$rel" "$t/signed"
+echo '{}' >"$t/signed/bulwark-webmail-9.9.9-amd64.qcow2.sigstore.json"
+run signed 8 FAKE_GH=ok BULWARK_DOWNLOAD_BASE="file://$t/signed" -- "${flags[@]}"
+expect_status signed 0
+expect_err signed "against SHA256SUMS and its signature."
+grep -qE -- '^gh attestation verify .*/bulwark-webmail-9.9.9-amd64.qcow2 --bundle .* --repo bulwarkmail/webmail --deny-self-hosted-runners --cert-identity-regex \^https://github\\.com/bulwarkmail/webmail/\\.github/workflows/images\\.yml@refs/' "$t/signed.log" ||
+	die "gh was asked for another signer: $(grep '^gh attestation verify' "$t/signed.log")"
+ok "with a signature the signer has to be the release's image workflow"
+
+run forged 8 FAKE_GH=bad BULWARK_DOWNLOAD_BASE="file://$t/signed" -- "${flags[@]}"
+expect_status forged 1
+expect_err forged "is not from Bulwark's release workflow"
+grep -q "^qm create" "$t/forged.log" && die "created a VM from an image with a wrong signature"
+left "the forged image"
+ok "a wrong signature creates nothing"
 
 run taken 8 FAKE_TAKEN=123 -- "${flags[@]}"
 expect_status taken 1

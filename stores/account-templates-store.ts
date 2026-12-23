@@ -14,6 +14,7 @@
 
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { onSealedStorageBack } from '@/lib/app-lock/sealed-stores';
 import type { EmailTemplate } from '@/lib/template-types';
 import type { PersonalCopy } from '@/lib/templates/metadata-templates';
 
@@ -55,11 +56,31 @@ interface AccountTemplatesState {
   updatePersonal: (accountId: string, change: (partition: PersonalPartition) => PersonalPartition) => void;
   setTeams: (accountId: string, teams: TeamTemplates[]) => void;
   /**
-   * At a full sign-out: keep only what exists nowhere else, the templates
-   * the server never took and deletions it hasn't heard of.
+   * At a sign-out (of `accountId`, or of everyone): keep only what exists
+   * nowhere else, the templates the server never took and deletions it hasn't
+   * heard of.
    */
-  forgetServerCopies: () => void;
+  forgetServerCopies: (accountId?: string) => void;
+  /** At a device wipe (of `accountId`, or null for everyone): nothing stays. */
+  forgetTemplates: (accountId: string | null) => void;
 }
+
+// How often an account's copy was let go. A sync round that was under way
+// then has nothing to write back.
+const letGo = new Map<string, number>();
+let everyoneLetGo = 0;
+
+export function templatesLetGo(accountId: string): number {
+  return everyoneLetGo + (letGo.get(accountId) ?? 0);
+}
+
+function noteLetGo(accountId: string | null | undefined): void {
+  if (accountId) letGo.set(accountId, (letGo.get(accountId) ?? 0) + 1);
+  else everyoneLetGo += 1;
+}
+
+const without = <T>(record: Record<string, T>, key: string): Record<string, T> =>
+  Object.fromEntries(Object.entries(record).filter(([name]) => name !== key));
 
 export const emptyPartition = (): PersonalPartition => ({
   templates: [],
@@ -86,7 +107,7 @@ export function unsentPart(partition: PersonalPartition): PersonalPartition | nu
 
 export const useAccountTemplatesStore = create<AccountTemplatesState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       personal: {},
       browserListOwner: null,
       active: null,
@@ -98,14 +119,27 @@ export const useAccountTemplatesStore = create<AccountTemplatesState>()(
         return { personal: { ...state.personal, [accountId]: change(current) } };
       }),
       setTeams: (accountId, teams) => set((state) => ({ teams: { ...state.teams, [accountId]: teams } })),
-      forgetServerCopies: () => set((state) => {
-        const personal: Record<string, PersonalPartition> = {};
-        for (const [accountId, partition] of Object.entries(state.personal)) {
-          const kept = unsentPart(partition);
-          if (kept) personal[accountId] = kept;
-        }
-        return { personal, teams: {} };
-      }),
+      forgetServerCopies: (only) => {
+        noteLetGo(only);
+        // Nothing was ever kept: storage isn't written for it.
+        if (Object.keys(get().personal).length === 0 && Object.keys(get().teams).length === 0) return;
+        set((state) => {
+          const personal: Record<string, PersonalPartition> = {};
+          for (const [accountId, partition] of Object.entries(state.personal)) {
+            const kept = !only || accountId === only ? unsentPart(partition) : partition;
+            if (kept) personal[accountId] = kept;
+          }
+          return { personal, teams: only ? without(state.teams, only) : {} };
+        });
+      },
+      forgetTemplates: (accountId) => {
+        noteLetGo(accountId);
+        // Whose the browser's own list is stays on record while others are
+        // here, or the next account would take it for its own.
+        set((state) => (accountId === null
+          ? { personal: {}, teams: {}, browserListOwner: null }
+          : { personal: without(state.personal, accountId), teams: without(state.teams, accountId) }));
+      },
     }),
     {
       name: 'account-templates',
@@ -144,3 +178,5 @@ if (typeof window !== 'undefined') {
     void useAccountTemplatesStore.persist.rehydrate();
   });
 }
+
+onSealedStorageBack(() => useAccountTemplatesStore.persist.rehydrate());

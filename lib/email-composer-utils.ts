@@ -1,6 +1,8 @@
 import { isValidEmail } from "@/lib/validation";
 import { escapeHtml } from "@/lib/html-escape";
 import { splitMailbox, unquoteDisplayName } from "@/lib/rfc5322-mailbox";
+import { boundNesting } from "@/lib/html-nesting";
+import { parseHtmlSafely } from "@/lib/email-text";
 import { htmlToPlainText } from "@/lib/html-to-text";
 import { hasMeaningfulHtmlBody } from "@/lib/meaningful-html";
 import { isPlainQuoteLine } from "@/lib/compose/plain-quote";
@@ -69,7 +71,8 @@ function quoteBodiesOf(
     && textPart?.partId !== htmlPart?.partId && !hasMeaningfulHtmlBody(htmlValue);
   return {
     body,
-    htmlBody: htmlPartIsHtml && !bareHtmlBesideText ? htmlValue || undefined : undefined,
+    // The composer and the editor parse it: a quote, or a draft another client wrote.
+    htmlBody: htmlPartIsHtml && !bareHtmlBesideText && htmlValue ? boundNesting(htmlValue) : undefined,
   };
 }
 
@@ -159,7 +162,7 @@ export async function inlineImageDataUrl(
  */
 export function rewriteCidImagesForEditor(html: string): string {
   if (!html || html.indexOf("cid:") === -1) return html;
-  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
+  const doc = parseHtmlSafely(`<body>${html}</body>`);
   let touched = false;
   doc.querySelectorAll("img").forEach((img) => {
     const src = img.getAttribute("src") || "";
@@ -188,7 +191,7 @@ export function rewriteCidImagesForEditor(html: string): string {
 export function collectInlineImageCids(html: string): Set<string> {
   const cids = new Set<string>();
   if (!html || html.indexOf("data-cid") === -1) return cids;
-  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
+  const doc = parseHtmlSafely(`<body>${html}</body>`);
   doc.querySelectorAll("img[data-cid]").forEach((img) => {
     const cid = img.getAttribute("data-cid");
     if (cid) cids.add(cid);
@@ -226,7 +229,7 @@ export function extractUserAuthoredText(
       .filter((line) => !isPlainQuoteLine(line))
       .join("\n");
   } else {
-    const doc = new DOMParser().parseFromString(`<body>${body}</body>`, "text/html");
+    const doc = parseHtmlSafely(`<body>${body}</body>`);
     doc
       .querySelectorAll("[data-quoted-html], blockquote")
       .forEach((el) => el.remove());
@@ -601,7 +604,7 @@ export function replaceInlineImagePlaceholders(
 ): string {
   if (!html || cidToDataUrl.size === 0) return html;
   if (html.indexOf("data-cid") === -1) return html;
-  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
+  const doc = parseHtmlSafely(`<body>${html}</body>`);
   let changed = false;
   doc.querySelectorAll("img[data-cid]").forEach((img) => {
     const cid = img.getAttribute("data-cid");

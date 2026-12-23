@@ -1,5 +1,6 @@
 /** How an Email object becomes rows, and back. */
 
+import { subjectPrefixStripper } from '../../subject-prefix';
 import type { StorageAdapter } from '../storage';
 
 /**
@@ -49,9 +50,11 @@ function time(value: unknown): number | null {
   return Number.isFinite(ms) ? ms : null;
 }
 
+const withoutPrefixes = subjectPrefixStripper('re|aw|fw|fwd|wg');
+
 /** The subject without Re:, Fwd: and the like, as the client sorts it. */
 export function baseSubject(subject: string): string {
-  return subject.replace(/^(\s*(re|aw|fw|fwd|wg)\s*(\[\d+\])?\s*:\s*)+/i, '').trim().toLowerCase();
+  return withoutPrefixes(subject).trim().toLowerCase();
 }
 
 /** Inserts or updates one message from its list properties. Keeps a body already stored. */

@@ -14,6 +14,7 @@ import { closeEventStream, openEventStream, OUTSIDE_OFF_MESSAGE } from './event-
 import { proxyAccounts, proxyCancel, proxyConnect, proxyDisconnect, proxyFetch } from './proxy-client';
 import { MAX_PLUGIN_FETCH_BYTES } from './host-api-input';
 import { originInHttpOrigins } from './http-origins';
+import { fetchDeclared } from './declared-fetch';
 
 // ─── http.post (same-origin /api/*) ───────────────────────────
 
@@ -35,24 +36,11 @@ function isApiPostPathAllowed(path: string, allowlist: readonly string[]): boole
 }
 
 /**
- * Same-origin routes no plugin may POST to, whatever its `apiPostPaths`
- * lists: they act with the user's full credentials (the JMAP passthrough,
- * WebDAV, CalDAV), change sign-in, admin or plugin state, or belong to the
- * setup wizard. A plugin talks to its own sidecar routes instead.
- *
- * The translation route is on the list only while
- * PLUGIN_TRANSLATE_ROUTE_OPEN is false (see there).
- *
- * Listed by their segment under `/api/`, not as `/api/...` strings: the Lite
- * build reads every such string in a client chunk as an endpoint the browser
- * calls and refuses the ones it has no stand-in for (scripts/lite/verify.mjs).
- */
-/**
  * Whether a plugin may still POST to the translation route itself, with
  * "/api/translate" in its `apiPostPaths`: the form Translate 1.x and other
  * older plugins use. Deprecated: api.translate (the `translate` permission)
  * does the same without the plugin naming the route or the provider. Set
- * this to false to deny the route to plugins again; api.translate keeps
+ * this to false to close the route to plugins again; api.translate keeps
  * working, the host calls the route itself.
  *
  * While open it hands the plugin no user data and no reach the admin didn't
@@ -63,33 +51,30 @@ function isApiPostPathAllowed(path: string, allowlist: readonly string[]): boole
  */
 export const PLUGIN_TRANSLATE_ROUTE_OPEN: boolean = true;
 
-const PLUGIN_POST_DENIED_ROUTES = new Set([
-  ...(PLUGIN_TRANSLATE_ROUTE_OPEN ? [] : ['translate']),
-  'account',
-  'account-archive',
-  'admin',
-  'auth',
-  'caldav',
-  // A server-side fetch of any URL: reach a plugin gets only through its
-  // own permission-gated API, not through a POST with the user's cookies.
-  'dev-jmap',
-  'fetch-ical',
-  // Server-side WKD key lookup: fetches from the recipient's domain on the
-  // user's behalf, so a plugin must not drive it directly.
-  'wkd-lookup',
-  'plugin-approval-status',
-  // Another plugin's connected accounts and admin keys: the proxy injects
-  // the credential named in the query string, whichever plugin asks.
-  'plugin-proxy',
-  'plugin-secrets',
-  'plugins',
-  'push',
-  'settings',
-  'setup',
-  'system',
-  'webdav',
-  'wopi',
+/**
+ * The webmail's own routes under `/api/`. They are the webmail's, not the
+ * plugins': they act with the user's session, or make this server do
+ * something. A plugin may POST to those in PLUGIN_POST_OPEN_ROUTES and to
+ * none of the others, whatever its `apiPostPaths` lists; any other path is
+ * a service the operator put beside the webmail (jitsi-meet's sidecar).
+ *
+ * Every folder in `app/api` is named here; plugin-http-post-denied-paths.test.ts
+ * fails while one is missing.
+ *
+ * Listed by their segment, not as `/api/...` strings: the Lite build reads
+ * every such string in a client chunk as an endpoint the browser calls and
+ * refuses the ones it has no stand-in for (scripts/lite/verify.mjs).
+ */
+export const WEBMAIL_API_ROUTES: ReadonlySet<string> = new Set([
+  'account', 'account-archive', 'admin', 'auth', 'bimi', 'booking-pages', 'caldav', 'config', 'connector', 'dev-jmap',
+  'devices', 'errors', 'favicon', 'fetch-ical', 'health', 'meeting-polls', 'metrics', 'notification-badge', 'offline',
+  'og-image', 'plugin-approval-status', 'plugin-proxy', 'plugin-secrets', 'plugin-signing-pubkey', 'plugins', 'push',
+  'pwa-icon', 'pwa-screenshot', 'ready', 'remote-content', 'settings', 'setup', 'system', 'translate', 'version',
+  'webdav', 'wkd-lookup', 'wopi',
 ]);
+
+/** The webmail's routes a plugin may POST to when it lists them. */
+const PLUGIN_POST_OPEN_ROUTES: ReadonlySet<string> = new Set(PLUGIN_TRANSLATE_ROUTE_OPEN ? ['translate'] : []);
 
 /**
  * Checked on the path the router will see: decoded once and with repeated
@@ -104,7 +89,8 @@ export function isPluginPostDenied(pathname: string): boolean {
   }
   routePath = routePath.replace(/\/{2,}/g, '/');
   if (!routePath.startsWith('/api/')) return false;
-  return PLUGIN_POST_DENIED_ROUTES.has(routePath.slice('/api/'.length).split('/')[0]);
+  const route = routePath.slice('/api/'.length).split('/')[0].toLowerCase();
+  return WEBMAIL_API_ROUTES.has(route) && !PLUGIN_POST_OPEN_ROUTES.has(route);
 }
 
 interface PluginHttpPostOptions {
@@ -316,26 +302,13 @@ async function doHttpFetch(plugin: InstalledPlugin, rawUrl: string, init?: Plugi
       safeHeaders[k] = v;
     }
   }
-  const res = await fetch(url.toString(), {
+  const res = await fetchDeclared(allowlist, url, {
     method: init?.method ?? 'GET',
     headers: safeHeaders,
     body: (init?.body ?? undefined) as BodyInit | undefined,
     credentials: 'omit',
     mode: 'cors',
-    redirect: 'follow',
   });
-  // fetch() can't stop at a cross-origin redirect and still tell us where it
-  // was going, so it follows, and the plugin only gets the answer if the
-  // last hop is still allowlisted. The request carries the webmail origin,
-  // so a host that trusts that origin in CORS would otherwise answer it.
-  if (res.url) {
-    let finalUrl: URL | null = null;
-    try { finalUrl = new URL(res.url); } catch { /* opaque */ }
-    if (!finalUrl || !originInHttpOrigins(finalUrl, allowlist)) {
-      void res.body?.cancel().catch(() => {});
-      throw new Error(`Request was redirected to ${finalUrl?.origin ?? 'an unknown origin'}, which is not in plugin httpOrigins allowlist`);
-    }
-  }
   // Sandboxed plugin can't hold a Response object across the boundary, so
   // we read the body once and return it as text + arrayBuffer (base64).
   const headers: Record<string, string> = {};
@@ -360,7 +333,7 @@ export const NETWORK_METHODS: ApiMethods = {
     permission: 'http:fetch',
     run: (plugin, args, context) => {
       const { url, allowlist } = outsideTarget(plugin, args[0]);
-      openEventStream(plugin.id, url, (to) => originInHttpOrigins(to, allowlist), args[1], context?.eventSink ?? null);
+      openEventStream(plugin.id, (init) => fetchDeclared(allowlist, url, init), args[1], context?.eventSink ?? null);
     },
   },
   'http.closeEventStream': { permission: 'http:fetch', run: (plugin, args) => { closeEventStream(plugin.id, args[0]); } },

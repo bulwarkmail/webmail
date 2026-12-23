@@ -19,9 +19,10 @@ import {
 import { configManager } from '@/lib/admin/config-manager';
 import { pickRequestHost } from '@/lib/admin/domain-branding';
 import { loginServerOfHost } from '@/lib/admin/login-server';
-import { signInIssuerRule } from '@/lib/oauth/sign-in-servers';
+import { hasSingleSignInServer, signInIssuerRule } from '@/lib/oauth/sign-in-servers';
 import { callbackIssuerAccepted, type OAuthMetadata } from '@/lib/oauth/discovery';
 import { answerFields, loggableError } from '@/lib/oauth/answer-summary';
+import { fetchProviderEndpoint } from '@/lib/oauth/provider-fetch';
 import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import {
   buildEndSessionUrl,
@@ -32,7 +33,9 @@ import {
   isRevokeOnSignOutEnabled,
   storeIdToken,
 } from '@/lib/oauth/end-session';
-import { cacheAccessToken, noteSignedOut, redeemRefreshToken, refreshTokenServer, storeRenewedTokens } from '@/lib/oauth/slot-renewal';
+import { cacheAccessToken, noteSignedOut, redeemRefreshToken, refreshTokenServer, storeRenewedTokens, type TokenServer } from '@/lib/oauth/slot-renewal';
+import { hasSessionSecret } from '@/lib/auth/session-secret';
+import { findServerById, parseJmapServers } from '@/lib/admin/jmap-servers';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { rejectNonJsonBody } from '@/app/api/auth/json-request';
@@ -40,6 +43,8 @@ import {
   clearSignInStamp,
   isPastMaxAge,
   maxSessionHoursFor,
+  readIdTokenStamp,
+  readSignInStamp,
   SESSION_TOO_OLD,
   tokenSignedInAt,
   writeSignInStamp,
@@ -59,6 +64,7 @@ import {
 } from '@/lib/oauth/custom-upstream';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
+import { noStore } from '@/lib/api/no-store';
 
 function parseSlot(raw: string | null): number | null {
   if (raw === null) return null;
@@ -84,15 +90,16 @@ async function revokeRefreshToken(token: string, serverId: string | null, metada
   }, serverId, await defaultClientOptions(serverId, upstream).catch(() => ({ fallbackClientId: DEFAULT_CLIENT_ID })));
 
   try {
+    const { discoveryUrl } = getRequiredConfig(serverId, upstream ? { upstream } : { fallbackClientId: DEFAULT_CLIENT_ID });
     // Never follow a redirect with the refresh token and client secret in
     // the body: the endpoint was validated, its redirect target was not.
-    const revocationResponse = await observeUpstream('oauth', () => fetch(revocationEndpoint, {
+    const revocationResponse = await observeUpstream('oauth', () => fetchProviderEndpoint(revocationEndpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: params.toString(),
       signal: AbortSignal.timeout(REVOCATION_TIMEOUT_MS),
       redirect: 'error',
-    }));
+    }, { discoveryUrl, upstream }));
     if (!revocationResponse.ok) {
       logger.warn('Token revocation returned error', { status: revocationResponse.status });
     }
@@ -129,7 +136,7 @@ function endSessionUrlFor(metadata: OAuthMetadata | null, serverId: string | nul
 
 type CookieStore = Awaited<ReturnType<typeof cookies>>;
 
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   // CSRF gate (GHSA-qvr9-m8cq-7wvg): cookies written here are SameSite=Lax,
   // so a cross-site top-level POST would otherwise reach this handler.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -174,7 +181,7 @@ export async function POST(request: NextRequest) {
 
     // Only as an extra account: needs a sign-in to another server here (#1687).
     const signInServer = customUpstream ? customUpstream.serverUrl : getRequiredConfig(serverId).serverUrl;
-    const extraAccount = await checkExtraAccountSignIn(signInServer, '');
+    const extraAccount = await checkExtraAccountSignIn(request, signInServer, '');
     if (!extraAccount.ok) return extraAccount.response;
 
     const tokens = await exchangeCodeForTokens(code, code_verifier, redirect_uri, serverId, customUpstream ? { upstream: customUpstream } : undefined);
@@ -201,6 +208,14 @@ export async function POST(request: NextRequest) {
         serverId,
         ...(customUpstream ? { customServer: customUpstream.serverUrl } : {}),
       }, options);
+    } else {
+      writeSignInStamp(cookieStore, slot, {
+        signedInAt,
+        refreshToken: tokens.access_token,
+        idToken: tokens.id_token,
+        serverId,
+        ...(customUpstream ? { customServer: customUpstream.serverUrl } : {}),
+      }, getSignInCookieOptions(remember));
     }
     const cachedAccessToken = cacheAccessToken(cookieStore, slot, tokens.access_token, tokens.expires_in || 3600, [tokens.refresh_token, serverId], remember);
     storeIdToken(cookieStore, slot, tokens.id_token, request.nextUrl.basePath, [tokens.refresh_token, cachedAccessToken, serverId], remember);
@@ -219,9 +234,9 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     return internalServerError('Token exchange error', error);
   }
-}
+});
 
-export async function PUT(request: NextRequest) {
+export const PUT = noStore(async function PUT(request: NextRequest) {
   // CSRF gate (GHSA-qvr9-m8cq-7wvg): cookies written here are SameSite=Lax,
   // so a cross-site top-level POST would otherwise reach this handler.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -259,7 +274,7 @@ export async function PUT(request: NextRequest) {
     const age = await tokenSignedInAt(cookieStore, slot, refreshToken);
     if (age) {
       const context = readStalwartAuthContextFromStore(cookieStore, slot);
-      const account = age.stamp?.account ?? context?.accountName ?? context?.username ?? null;
+      const account = age.stamp?.account ?? (context?.address || context?.accountName) ?? context?.username ?? null;
       const maxHours = await maxSessionHoursFor(account);
       if (isPastMaxAge(age.signedInAt, maxHours)) {
         await signOutSlot(cookieStore, slot, request.nextUrl.basePath, false);
@@ -366,6 +381,43 @@ export async function PUT(request: NextRequest) {
     if (IS_DESKTOP_BUILD) return NextResponse.json({ error: 'Token endpoint unavailable' }, { status: 503 });
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
+});
+
+/**
+ * The provider a slot without a refresh token signed in at, for ending its
+ * session there, and whether the slot's id token is that provider's. The
+ * sign-in's sealed stamp says so (lib/auth/session-age.ts): it names the id
+ * token, or the access token in the slot's context or cache.
+ *
+ * `jmap_rts` alone isn't sealed, so it doesn't choose between providers.
+ * With only one there is nothing to choose; with several, a slot that names
+ * none signs out at the configured server without the id token, and one that
+ * names a listed server signs out here alone (null).
+ */
+async function endSessionServer(cookieStore: CookieStore, slot: number, idToken: string | undefined): Promise<(TokenServer & { ownsIdToken: boolean }) | null> {
+  const named = cookieStore.get(refreshTokenServerCookieName(slot))?.value || null;
+  const record = await readCustomUpstream(cookieStore, slot);
+  // Nothing is sealed without a session secret: the cookies decide.
+  if (!hasSessionSecret()) return { serverId: named, upstream: record, ownsIdToken: true };
+
+  const byIdToken = idToken ? readIdTokenStamp(cookieStore, slot, idToken) : null;
+  const accessTokens = [
+    /^Bearer (\S+)$/.exec(readStalwartAuthContextFromStore(cookieStore, slot)?.authHeader ?? '')?.[1],
+    decodeCachedAccessToken(cookieStore.get(accessTokenCookieName(slot))?.value)?.accessToken,
+  ];
+  const stamp = byIdToken ?? accessTokens.reduce<ReturnType<typeof readSignInStamp>>(
+    (found, token) => found ?? (token ? readSignInStamp(cookieStore, slot, token) : null), null);
+  if (stamp) {
+    if (stamp.customServer) {
+      return record?.serverUrl === stamp.customServer ? { serverId: null, upstream: record, ownsIdToken: !!byIdToken } : null;
+    }
+    const serverId = stamp.serverId ?? null;
+    const servers = parseJmapServers(configManager.get<unknown>('jmapServers', []));
+    if (serverId !== null && !findServerById(servers, serverId)) return null;
+    return { serverId, upstream: null, ownsIdToken: !!byIdToken };
+  }
+  if (hasSingleSignInServer()) return { serverId: named, upstream: null, ownsIdToken: true };
+  return named || record ? null : { serverId: null, upstream: null, ownsIdToken: false };
 }
 
 /**
@@ -389,12 +441,12 @@ async function signOutSlot(
   // A refresh token is revoked only at the server that issued it. When the
   // cookies can't say which one that was, nothing is sent anywhere and the
   // cookies are just cleared.
-  const bound = refreshToken
-    ? await refreshTokenServer(cookieStore, slot, refreshToken)
-    : { serverId: cookieStore.get(refreshTokenServerCookieName(slot))?.value || null, upstream: await readCustomUpstream(cookieStore, slot) };
+  const idToken = cookieStore.get(idTokenCookieName(slot))?.value;
+  const withoutRefreshToken = refreshToken ? null : await endSessionServer(cookieStore, slot, idToken);
+  const bound = refreshToken ? await refreshTokenServer(cookieStore, slot, refreshToken) : withoutRefreshToken;
   const serverId = bound?.serverId ?? null;
   const upstream = bound?.upstream ?? null;
-  const idToken =cookieStore.get(idTokenCookieName(slot))?.value;
+  const idTokenHint = refreshToken || withoutRefreshToken?.ownsIdToken ? idToken : undefined;
 
   // With revocation off (#1388) the token is only dropped from the browser.
   const tokenToRevoke = refreshToken && isRevokeOnSignOutEnabled() ? refreshToken : undefined;
@@ -405,7 +457,7 @@ async function signOutSlot(
       return null;
     });
     if (tokenToRevoke) await revokeRefreshToken(tokenToRevoke, serverId, metadata, upstream);
-    if (endSession) endSessionUrl = endSessionUrlFor(metadata, serverId, idToken, upstream, boundHost);
+    if (endSession) endSessionUrl = endSessionUrlFor(metadata, serverId, idTokenHint, upstream, boundHost);
   }
 
   // Cleared whether or not revocation worked: the browser must not be able
@@ -421,7 +473,7 @@ async function signOutSlot(
   return endSessionUrl;
 }
 
-export async function DELETE(request: NextRequest) {
+export const DELETE = noStore(async function DELETE(request: NextRequest) {
   // CSRF gate (GHSA-qvr9-m8cq-7wvg): cookies written here are SameSite=Lax,
   // so a cross-site top-level POST would otherwise reach this handler.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -450,4 +502,4 @@ export async function DELETE(request: NextRequest) {
   } catch (error) {
     return internalServerError('Token revocation error', error);
   }
-}
+});

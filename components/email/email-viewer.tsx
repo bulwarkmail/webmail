@@ -6,6 +6,7 @@ import { useState, useEffect, useMemo, useRef, useCallback, type ComponentProps,
 import { useReaderShapeHint } from "./use-reader-shape-hint";
 import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
 import { spamApplicableIn } from "@/lib/spam-applicable";
+import { displayText } from "@/lib/bidi";
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { Email, Mailbox } from "@/lib/jmap/types";
 import { buildEmailFrameDocument } from "@/lib/email-frame-document";
@@ -56,7 +57,7 @@ import { openEmailPrintWindow, useEmailExport, usePrintRequestStore } from "@/ho
 import { useBottomControls } from "@/hooks/use-bottom-controls";
 import { ReaderSelectionMenu, useReaderSelectionMenu, watchElementSelection } from "./reader-selection-menu";
 import { QuickReplyBox } from "./quick-reply-box";
-import { DraftBanner, ReaderNotice, RemoteContentNotice, ScheduledBanner } from "./reader-banners";
+import { DraftBanner, RemoteContentNotice, ScheduledBanner } from "./reader-banners";
 import { useQuickReply } from "@/hooks/use-quick-reply";
 import { deliveryAddresses, findReplyIdentityId, resolveSharedMailboxEmail } from "@/lib/reply-identity";
 import { cn } from "@/lib/cn";
@@ -99,7 +100,6 @@ import {
   ArrowLeft,
   Pencil,
   FilePen,
-  AlertTriangle,
 } from "@/components/icons";
 import { MailMessageSkeleton, MailMessageToolbarSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import { useTranslations } from "next-intl";
@@ -118,6 +118,8 @@ import { openCidPartLink } from "@/lib/cid-part-link";
 import { useContactStore } from "@/stores/contact-store";
 import { toast } from "@/stores/toast-store";
 import { rescheduleFailureToast, sendFailureMessage } from "@/lib/send-failure-message";
+import { senderCheckFailed } from "@/lib/sender-doubt";
+import { shownSender } from "@/lib/sender-name";
 import { SubmissionQuotaError } from "@/lib/jmap/email-submission";
 import { useDeviceDetection } from "@/hooks/use-media-query";
 import { useIsPaneScoped } from "@/hooks/use-pane-context";
@@ -185,6 +187,7 @@ import { replyScrollTop, MvConversationCard, MvConversationRun, MvExpandedConver
 import { readerBarActions, type ReaderBarAction } from "./reader-bar-actions";
 import { renderReaderPhoneBar, renderReaderPhoneMorePanel } from "./reader-phone-actions";
 import { renderReaderSenderHeaders } from "./reader-sender-header";
+import { renderSenderCheckNotice } from "./sender-check-notice";
 import { DraggableAttachmentChip } from "./draggable-attachment-chip";
 import { useReaderSettings } from "./use-reader-settings";
 import { renderDemoWelcome, renderEmptyReader } from "./reader-empty-pane";
@@ -927,17 +930,20 @@ export function EmailViewer({
   // preference is enforced no matter which one produces the HTML (#797).
   //   'allow' = never block, 'block' = always block (unless trusted),
   //   'ask'   = block until the user allows this message or trusts the sender.
-  const shouldBlockExternal = useMemo(() => {
-    if (!email) return false;
-    if (remoteHeldBack || pluginBlocksExternal) return true;
+  // Trust is in the address, and counts while no check speaks against it. When
+  // one does, the message of a trusted sender asks, under 'block' too.
+  const { shouldBlockExternal, trustHeldBack } = useMemo(() => {
+    if (!email) return { shouldBlockExternal: false, trustHeldBack: false };
+    if (remoteHeldBack || pluginBlocksExternal) return { shouldBlockExternal: true, trustHeldBack: false };
     const senderEmail = email.from?.[0]?.email?.toLowerCase();
-    const senderIsTrusted = senderEmail
-      ? isSenderTrusted(senderEmail) || (trustedSendersAddressBook && isTrustedAddressBookSender(senderEmail))
-      : false;
-    return !senderIsTrusted && (
-      externalContentPolicy === 'block' ||
-      (externalContentPolicy === 'ask' && !allowExternalContent)
-    );
+    const trusted = !!senderEmail
+      && (isSenderTrusted(senderEmail) || (trustedSendersAddressBook && isTrustedAddressBookSender(senderEmail)));
+    const heldBack = trusted && senderCheckFailed(email);
+    const loadedForMessage = allowExternalContent && (externalContentPolicy === 'ask' || heldBack);
+    return {
+      shouldBlockExternal: externalContentPolicy !== 'allow' && !(trusted && !heldBack) && !loadedForMessage,
+      trustHeldBack: heldBack,
+    };
     // Trust selectors are read inside and re-read whenever the message or the
     // permission changes, so they're deliberately omitted from deps (matches
     // the srcDoc rebuild contract described in useEmailBodyHtml).
@@ -1097,9 +1103,9 @@ export function EmailViewer({
   // The body's language (Content-Language or the HTML's own lang), so a
   // screen reader switches voice for it; none when the mail doesn't say.
   const bodyLanguage = useMemo(() => mailLanguage(email, email ? getRenderableHtmlBody(email) : null), [email]);
-  const frameSender = email?.from?.[0];
-  const frameTitle = email?.subject
-    ? t('frame_title', { subject: email.subject })
+  const frameSender = shownSender(email?.from?.[0]);
+  const frameTitle = displayText(email?.subject)
+    ? t('frame_title', { subject: displayText(email?.subject) })
     : t('frame_title_from', { sender: frameSender?.name || frameSender?.email || t('unknown_sender') });
 
   const emailIframeSrcDoc = useMemo(() => {
@@ -1336,6 +1342,7 @@ export function EmailViewer({
     isHtml: effectiveEmailContent.isHtml,
     attachments: effectiveAttachments,
     invitation: invitationPrint,
+    remoteProxyBase,
     ...printFieldOptions(),
   });
 
@@ -1549,12 +1556,15 @@ export function EmailViewer({
     return shell(renderEmptyReader({ t, emptyPaneContent, emptyPaneFooter, onCompose }));
   }
 
-  const sender = pluginSender ?? email.from?.[0];
+  const sender = shownSender(pluginSender ?? email.from?.[0]);
   // Under a sender a plugin shows, the message's own From is a hover away.
   const shownSenderTitle = pluginSender && email.from?.[0]?.email
     ? `${t('from')}: ${email.from[0].email}`
     : sender?.email || undefined;
-  const { verification: senderVerification, label: senderVerificationLabel, message: senderVerificationMessage } = senderCheckText(email, t);
+  const senderCheck = senderCheckText(email, t);
+  const { verification: senderVerification, label: senderVerificationLabel } = senderCheck;
+  // Not an address the reader warns about, nor for a body the message carries in an attachment.
+  const canTrustSender = !!email.from?.[0]?.email && !senderVerification && !decodedBodyShown;
   const isStarred = email.keywords?.$flagged;
   const isUnread = !email.keywords?.$seen;
   const isImportant = email.keywords?.["$important"];
@@ -1621,7 +1631,7 @@ export function EmailViewer({
     views: readerViews,
     // Team mailboxes: Note opens the field at the end of the conversation.
     ...(teamOfEmail
-      ? { extras: [...(teamNoteAllowed ? [{ kind: 'item' as const, key: 'extra:team_note' as const, icon: StickyNote, label: tTeam('note'), run: () => requestNoteField(email.id) }] : []), ...teamActions] }
+      ? { extras: [...(teamNoteAllowed ? [{ kind: 'item' as const, key: 'extra:team_note' as const, icon: StickyNote, label: tTeam('note'), run: () => requestNoteField(teamOfEmail!.ref.key, email.id) }] : []), ...teamActions] }
       : {}),
   };
 
@@ -1636,7 +1646,7 @@ export function EmailViewer({
     onEditDraft,
     onNavigatePrev,
     onNavigateNext,
-    teamNote: teamNoteAllowed ? () => requestNoteField(email.id) : undefined,
+    teamNote: teamNoteAllowed ? () => requestNoteField(teamOfEmail!.ref.key, email.id) : undefined,
   });
   const toolbarProps: ReaderToolbarProps = {
     t, tActions, tP3, tWindows, email, barActions, withShortcut, toolbarRef, toolbarPosition, liftToolbar, showToolbarLabels,
@@ -1730,7 +1740,7 @@ export function EmailViewer({
                   "text-foreground break-words min-w-0 max-h-[35dvh] overflow-y-auto py-1 -my-1",
                   mvViewer ? "text-[1.375rem] leading-7 font-normal" : "text-lg lg:text-xl font-bold tracking-tight"
                 )}>
-                  {email.subject || t('no_subject')}
+                  {displayText(email.subject) || t('no_subject')}
                 </h2>
                 {/* Mountain View: the folder the message sits in, as a chip on the subject line. */}
                 {mvViewer && mvFolderName && (
@@ -1925,21 +1935,7 @@ export function EmailViewer({
             attachments, so the warning is read before a file is opened: a
             sender the server's checks don't back, a message reported as
             phishing, and the plugins' banners (S/MIME and PGP verdicts). === */}
-        {senderVerification && (
-          <div className="border-b border-border bg-muted/30 isolate" data-reader-security-warnings="" data-plugin-list-avoid="">
-            <div className="px-6 py-1.5">
-              <ReaderNotice
-                icon={AlertTriangle}
-                tone={senderVerification.status === 'failed' ? 'destructive' : 'warning'}
-                label={senderVerificationLabel}
-                testId="sender-check-warning"
-              >
-                <span className="block font-medium">{senderVerificationMessage}</span>
-                <span className="block">{t('sender_check.caution')}</span>
-              </ReaderNotice>
-            </div>
-          </div>
-        )}
+        {renderSenderCheckNotice(t, senderCheck)}
 
         {phishingMarked && <PhishingMarkBanner />}
 
@@ -1999,8 +1995,8 @@ export function EmailViewer({
                 {!plainView && !pluginBlocksExternal && hasBlockedContent && decodedEmailContent.externalBlocked && (remoteBlockedByOrg || (!allowExternalContent && externalContentPolicy !== 'allow')) && (
                   <RemoteContentNotice
                     blockedByOrg={remoteBlockedByOrg}
-                    onLoad={externalContentPolicy === 'ask' ? () => setAllowExternalContent(true) : undefined}
-                    onTrustSender={email.from?.[0]?.email && !senderVerification && !decodedBodyShown ? () => {
+                    onLoad={externalContentPolicy === 'ask' || (trustHeldBack && !decodedBodyShown) ? () => setAllowExternalContent(true) : undefined}
+                    onTrustSender={canTrustSender ? () => {
                       const senderEmail = email.from?.[0]?.email;
                       if (senderEmail) {
                         if (trustedSendersAddressBook && client) {
@@ -2085,7 +2081,7 @@ export function EmailViewer({
               <ReaderViewDialog
                 isOpen
                 onClose={() => setReaderViewOpen(false)}
-                title={email?.subject || t('no_subject')}
+                title={displayText(email?.subject) || t('no_subject')}
                 description={frameSender ? (frameSender.name ? `${frameSender.name} <${frameSender.email}>` : frameSender.email) : undefined}
                 html={readerViewHtml}
                 lang={bodyLanguage}

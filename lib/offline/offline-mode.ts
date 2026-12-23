@@ -61,7 +61,8 @@ import {
   readQueue,
   type OutboxEntry,
 } from './queue';
-import { isLocalBlobId, type OutboxError, type OutboxSummary, type PolicyFingerprint } from '@/lib/store/outbox/items';
+import { isLocalBlobId, type OutboxError, type OutboxSummary, type PolicyFingerprint, type SendItem } from '@/lib/store/outbox/items';
+import { rulesGotStricter, rulesInForce } from './outgoing-rules';
 import { clearHandoffs } from '@/lib/launch-handoff';
 import {
   clearEvicted,
@@ -541,9 +542,12 @@ function requiredGuards(): string[] {
   return [...new Set(plugins.filter((plugin) => forced(plugin) && guardsSending(plugin)).map((plugin) => plugin.id))].sort();
 }
 
-export function policyFingerprint(account: string, hasLabel: boolean): PolicyFingerprint {
+export function policyFingerprint(account: string, hasLabel: boolean, item?: SendItem): PolicyFingerprint {
   const labels = labelsPolicyFor({ accountId: account });
-  return { labelRequired: labels.required && labels.list.length > 0, hasLabel, guards: requiredGuards() };
+  return {
+    labelRequired: labels.required && labels.list.length > 0, hasLabel, guards: requiredGuards(),
+    ...(item ? { rules: rulesInForce(account, item) } : {}),
+  };
 }
 
 /** The organisation's rules got stricter since the message was finished. */
@@ -552,7 +556,8 @@ export function stricterNow(entry: OutboxEntry): boolean {
   if (!then) return false;
   const now = policyFingerprint(entry.account, then.hasLabel);
   if (now.labelRequired && !then.hasLabel) return true;
-  return now.guards.some((id) => !then.guards.includes(id));
+  if (now.guards.some((id) => !then.guards.includes(id))) return true;
+  return rulesGotStricter(entry.account, entry.item, then.rules);
 }
 
 function queuedResult(outboxId: number): SendEmailResult {
@@ -580,7 +585,8 @@ const outbox: OutboxHooks = {
     // Only its domain is used, and the sender may be written "Name <address>".
     const sender = ((args[6] as string | undefined) || client.getUsername()).replace(/>.*$/, '');
     const messageId = generateMessageId(sender);
-    const id = await queueSend(account, summary, { kind: 'email', args: stored }, policyFingerprint(account, labelled), messageId);
+    const item: SendItem = { kind: 'email', args: stored };
+    const id = await queueSend(account, summary, item, policyFingerprint(account, labelled, item), messageId);
     await refreshQueueState();
     notify({ kind: 'queued', subject: summary.subject });
     return queuedResult(id);
@@ -591,7 +597,8 @@ const outbox: OutboxHooks = {
     if (pluginsNotRunning()) throw new OfflinePluginsDownError();
     const held = await holdFile(account, raw, 'message.eml');
     const { summary, labelled, messageId } = await rawSummary(raw);
-    const id = await queueSend(account, summary, { kind: 'raw', blobId: held.blobId, ...options }, policyFingerprint(account, labelled), messageId);
+    const item: SendItem = { kind: 'raw', blobId: held.blobId, ...options };
+    const id = await queueSend(account, summary, item, policyFingerprint(account, labelled, item), messageId);
     await refreshQueueState();
     notify({ kind: 'queued', subject: summary.subject });
     return queuedResult(id);

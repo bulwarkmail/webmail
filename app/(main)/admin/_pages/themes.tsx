@@ -23,6 +23,10 @@ import { inputClass } from '@/components/admin/config-items';
 import { cn } from '@/lib/cn';
 import { ExtensionIcon } from '@/components/admin/extension-icon';
 import { useExtensionIcons } from './use-extension-icons';
+import { grantsQuestion } from './marketplace';
+import { anyGrants, readGrants } from '@/lib/admin/extension-grants';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { useTranslations } from 'next-intl';
 
@@ -66,6 +70,7 @@ export function ThemesPage() {
   const setMessage = useAdminFeedback();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [savingPolicy, setSavingPolicy] = useState(false);
+  const { dialogProps: confirmProps, confirm } = useConfirmDialog();
 
   // A policy that can't be loaded leaves the defaults.
   const fetchPolicy = useCallback(() => loadPolicy().catch(() => {}), [loadPolicy]);
@@ -164,10 +169,27 @@ export function ThemesPage() {
     if (!file) return;
     setUploading(true);
     setMessage(null);
-    const formData = new FormData();
-    formData.append('file', file);
+    const send = (review: boolean) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      if (review) formData.append('review', '1');
+      return apiFetch('/api/admin/themes', { method: 'POST', body: formData });
+    };
     try {
-      const res = await apiFetch('/api/admin/themes', { method: 'POST', body: formData });
+      // A skin restyles every part of the app for everyone, so it is asked about before anything is saved.
+      const asked = await send(true);
+      const question = await asked.json();
+      if (!asked.ok) {
+        setMessage({ type: 'error', text: question.error || tExtension('upload_failed') });
+        return;
+      }
+      const review = question.review as { name: string; version: string; installedVersion?: string; added: unknown } | undefined;
+      const added = review ? readGrants(review.added) : null;
+      if (review && added && anyGrants(added)) {
+        const grants = grantsQuestion(`${review.name} ${review.version}`, added, review.installedVersion ? 'installed' : 'listing', tExtension);
+        if (!(await confirm({ ...grants }))) return;
+      }
+      const res = await send(false);
       const data = await res.json();
       if (res.ok) {
         const warnings: number = data.warnings?.length ?? 0;
@@ -361,6 +383,7 @@ export function ThemesPage() {
         saveLabel={tCommon('save')}
         note={tExtension('save_note')}
       />
+      <ConfirmDialog {...confirmProps} />
     </div>
   );
 }

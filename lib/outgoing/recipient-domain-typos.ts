@@ -4,7 +4,7 @@
  * composer; the send itself is never held up. A short fixed list on purpose:
  * a guess at a domain someone really uses is worse than no hint.
  */
-const TYPOS: Record<string, string> = {};
+const TYPOS = new Map<string, string>();
 
 /**
  * Domains that take mail in their own right, near the ones corrected below.
@@ -32,13 +32,13 @@ export const PROVIDERS: Record<string, string[]> = {
 };
 
 for (const [domain, typos] of Object.entries(PROVIDERS)) {
-  for (const typo of typos) TYPOS[typo] = domain;
+  for (const typo of typos) TYPOS.set(typo, domain);
 }
 
 /** `address` with its domain corrected when that is a known misspelling, else null. */
 export function correctedRecipientDomain(address: string): string | null {
   const at = address.lastIndexOf('@');
   if (at <= 0) return null;
-  const fixed = TYPOS[address.slice(at + 1).trim().toLowerCase()];
+  const fixed = TYPOS.get(address.slice(at + 1).trim().toLowerCase());
   return fixed ? `${address.slice(0, at)}@${fixed}` : null;
 }

@@ -50,6 +50,8 @@ export interface ProReplyContext {
   sourceClientAccountId?: string;
   /** The original carries the phishing mark. */
   phishingMarked?: boolean;
+  /** A check speaks against the original's From address (lib/sender-doubt.ts). */
+  senderCheckFailed?: boolean;
   /** Reply with attachments: the reply starts with the original's files. */
   attachOriginals?: boolean;
   attachments?: Array<{

@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/api"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/backup"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/codes"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/control"
@@ -144,6 +146,35 @@ func TestRequestRateLimit(t *testing.T) {
 	}
 }
 
+// While state.json can't be written, a request is refused once: it neither
+// runs nor comes back on the next poll, and the console sees it was decided.
+func TestRequestNeedsItsSeqOnDisk(t *testing.T) {
+	a, c := newAgent(t)
+	path := a.State.Path
+	a.State.Path = filepath.Join(a.Paths.LibDir(), "missing", "state.json")
+	request(t, a, 1, c.t, "reboot")
+	for i := 0; i < 5; i++ {
+		a.PollControl(context.Background())
+		if j := a.drain(); j != nil {
+			t.Fatalf("poll %d: %s runs without its seq on disk", i, j.action)
+		}
+	}
+	if st := a.Status(); st.RequestSeq != 1 || reqErr(a) != codes.Internal {
+		t.Fatalf("seq %d, error %q", st.RequestSeq, reqErr(a))
+	}
+	// Room on the disk again: the refused request stays refused, the next runs.
+	a.State.Path = path
+	a.PollControl(context.Background())
+	if a.drain() != nil {
+		t.Fatalf("a refused request ran later")
+	}
+	request(t, a, 2, c.t, "restart")
+	a.PollControl(context.Background())
+	if a.drain() == nil || reqErr(a) != "" {
+		t.Fatalf("the next request was refused: %v", reqErr(a))
+	}
+}
+
 func TestRequestBusy(t *testing.T) {
 	a, c := newAgent(t)
 	a.busy = true
@@ -225,6 +256,33 @@ func TestPlanWindowAndSecurity(t *testing.T) {
 	a.Plan(context.Background())
 	if a.drain() != nil {
 		t.Fatalf("channel off installed automatically")
+	}
+}
+
+// An update that failed for a reason that may pass (no connection, a full
+// disk) is tried again after ten minutes, not on every tick.
+func TestPlanWaitsAfterAFailedUpdate(t *testing.T) {
+	a, c := newAgent(t)
+	a.settings.Window = settings.Window{Start: "03:00", End: "05:00"}
+	c.t = time.Date(2026, 12, 22, 3, 30, 0, 0, time.UTC)
+	a.resp = &versionsrv.Response{Channel: "stable", Candidates: []versionsrv.Candidate{cand("1.24.1", "normal", c.t.Add(-time.Hour))}}
+	reason := codes.PullFailed
+	a.State.Update(func(s *state.State) {
+		s.Last = &control.Run{Action: control.RunUpdate, Result: control.ResultFailed, Reason: &reason, FinishedAt: c.t}
+	})
+	c.t = c.t.Add(2 * time.Second)
+	a.Plan(context.Background())
+	if a.drain() != nil {
+		t.Fatalf("a failed update started again at once")
+	}
+	retry := time.Date(2026, 12, 22, 3, 40, 0, 0, time.UTC)
+	if at := a.Status().Available.AutoInstallAt; at == nil || !at.Equal(retry) {
+		t.Fatalf("autoInstallAt %v, want %s", at, retry)
+	}
+	c.t = retry
+	a.Plan(context.Background())
+	if a.drain() == nil {
+		t.Fatalf("not tried again after ten minutes")
 	}
 }
 
@@ -310,4 +368,141 @@ func TestFirstBootNote(t *testing.T) {
 	if n := firstBootNote(p, done.Add(time.Minute)); n != nil {
 		t.Fatalf("still shown after a successful check: %+v", n)
 	}
+}
+
+// The console of 1.25.0 reads no status with an advisory above 200
+// characters, and it is the one that shows the update to the next version.
+func TestAdvisoryFitsTheRunningConsole(t *testing.T) {
+	a, c := newAgent(t)
+	long := strings.Repeat("a", 196) + "\U0001f512" + strings.Repeat("b", 100)
+	a.resp = &versionsrv.Response{Channel: "stable", Candidates: []versionsrv.Candidate{cand("1.99.0", "security", c.t)}}
+	a.resp.Candidates[0].Advisory = &long
+	for running, want := range map[string]string{
+		"1.25.0": strings.Repeat("a", 196) + "...",
+		"1.25.1": long,
+	} {
+		a.State.Update(func(s *state.State) { s.Current.Version = running })
+		if got := *a.Status().Available.Advisory; got != want {
+			t.Fatalf("webmail %s: advisory %q, want %q", running, got, want)
+		}
+	}
+	a.resp.Candidates[0].Held = true
+	a.State.Update(func(s *state.State) { s.Current.Version = "1.25.0" })
+	if got := *a.Status().Available.Advisory; len(got) > 200 {
+		t.Fatalf("a held version's advisory has %d characters", len(got))
+	}
+}
+
+func consoleSettings(t *testing.T, a *Agent, seq uint64, channel string) {
+	t.Helper()
+	body := fmt.Sprintf(`{"schema":1,"seq":%d,"channel":%q,"window":{"start":"03:00","end":"05:00"},"timezone":"UTC","securityImmediately":false,"osUpdates":false,"osReboot":false}`, seq, channel)
+	if err := os.WriteFile(filepath.Join(a.Paths.InDir(), control.SettingsName), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// One file can't use up the numbers the console counts its changes with.
+func TestSeqFarAheadIsRefused(t *testing.T) {
+	a, c := newAgent(t)
+	for _, seq := range []uint64{1<<64 - 1, 1 << 53, 1<<53 - 1, 1001} {
+		a.settingsErr = nil
+		consoleSettings(t, a, seq, "off")
+		request(t, a, int(min(seq, 1<<62)), c.t, "restart")
+		a.PollControl(context.Background())
+		if a.Settings().Channel != "stable" || a.State.Get().SettingsSeq != 0 || a.settingsErr == nil || *a.settingsErr != codes.InvalidValue {
+			t.Fatalf("settings with seq %d: channel %s, last seq %d, error %v", seq, a.Settings().Channel, a.State.Get().SettingsSeq, a.settingsErr)
+		}
+		if a.drain() != nil || a.State.Get().RequestSeq != 0 || reqErr(a) != codes.InvalidValue {
+			t.Fatalf("request with seq %d ran, or its seq counts: %v", seq, reqErr(a))
+		}
+	}
+	// The next numbers of a console that counts on are taken.
+	consoleSettings(t, a, 1000, "beta")
+	request(t, a, 1, c.t, "restart")
+	a.PollControl(context.Background())
+	if a.Settings().Channel != "beta" || a.settingsErr != nil || a.drain() == nil {
+		t.Fatalf("a seq within reach was refused: %v %v", a.settingsErr, reqErr(a))
+	}
+}
+
+func setOnHost(t *testing.T, a *Agent, channel string) {
+	t.Helper()
+	if _, err := a.handle(context.Background(), api.Request{Cmd: api.CmdChannel, Channel: channel}, nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// An agent whose stored numbers are used up takes the console's changes
+// again after a setting on the host, and not the file that was there before.
+func TestHostSettingStartsUsedUpSeqsAgain(t *testing.T) {
+	a, c := newAgent(t)
+	a.State.Update(func(s *state.State) { s.SettingsSeq, s.RequestSeq = 1<<64-1, 1<<64-1 })
+	consoleSettings(t, a, 1, "off")
+	request(t, a, 1, c.t, "reboot")
+	a.PollControl(context.Background())
+	setOnHost(t, a, "stable")
+	a.PollControl(context.Background())
+	if a.Settings().Channel != "stable" || a.drain() != nil {
+		t.Fatalf("a file from before was taken: channel %s", a.Settings().Channel)
+	}
+	if st := a.Status(); st.SettingsSeq != 0 || st.RequestSeq != 0 {
+		t.Fatalf("status still says %d and %d", st.SettingsSeq, st.RequestSeq)
+	}
+	consoleSettings(t, a, 1, "beta")
+	request(t, a, 1, c.t, "restart")
+	a.PollControl(context.Background())
+	if a.Settings().Channel != "beta" || a.drain() == nil {
+		t.Fatalf("the console is still locked out: %v %v", a.settingsErr, reqErr(a))
+	}
+}
+
+// Without that need a setting on the host leaves the numbers alone; only a
+// file that can never be taken goes, since older webmails count on from it.
+func TestHostSettingKeepsSeqs(t *testing.T) {
+	a, _ := newAgent(t)
+	consoleSettings(t, a, 3, "beta")
+	a.PollControl(context.Background())
+	setOnHost(t, a, "stable")
+	a.PollControl(context.Background())
+	if a.Settings().Channel != "stable" || a.State.Get().SettingsSeq != 3 {
+		t.Fatalf("channel %s, seq %d", a.Settings().Channel, a.State.Get().SettingsSeq)
+	}
+	file := filepath.Join(a.Paths.InDir(), control.SettingsName)
+	if _, err := os.Stat(file); err != nil {
+		t.Fatalf("the console's last file is gone: %v", err)
+	}
+	consoleSettings(t, a, 90000, "off")
+	a.PollControl(context.Background())
+	setOnHost(t, a, "stable")
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Fatalf("a file with a seq out of reach stays: %v", err)
+	}
+}
+
+// --force also takes a beta build older than the running one; nothing else
+// does.
+func TestForceAllowsAnOlderBuild(t *testing.T) {
+	a, c := newAgent(t)
+	a.settings.Channel = "beta"
+	beta := cand("1.25.0", "normal", c.t)
+	beta.Commit = strings.Repeat("a", 40)
+	a.VS = fakeVS{&versionsrv.Response{Channel: "beta", Candidates: []versionsrv.Candidate{beta}}}
+	for _, force := range []bool{false, true} {
+		got, err := a.UpdateNowPick("sha-aaaaaaa", force)(context.Background())
+		if err != nil || got.AllowOlder != force {
+			t.Fatalf("force %v: %+v %v", force, got, err)
+		}
+	}
+	a.Plan(context.Background())
+	a.settings.Window = settings.Window{Start: "11:00", End: "13:00"}
+	a.Plan(context.Background())
+	if j := a.drain(); j == nil || j.target.AllowOlder {
+		t.Fatalf("the planned update: %+v", j)
+	}
+}
+
+type fakeVS struct{ r *versionsrv.Response }
+
+func (f fakeVS) Fetch(ctx context.Context, channel, current, commit string) (*versionsrv.Response, error) {
+	return f.r, nil
 }

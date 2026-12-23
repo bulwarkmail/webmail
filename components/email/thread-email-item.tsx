@@ -2,6 +2,7 @@
 
 import { useCallback } from "react";
 import { emailListDate } from "@/lib/email-date";
+import { displayText } from "@/lib/bidi";
 import { useTranslations } from "next-intl";
 import { formatDate } from "@/lib/date-format";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
@@ -10,6 +11,7 @@ import { cn } from "@/lib/cn";
 import { flagColorOf, flagStarClass } from "@/lib/flag-colors";
 import { Avatar } from "@/components/ui/avatar";
 import { useSenderWarning } from "@/hooks/use-sender-warning";
+import { shownSender } from "@/lib/sender-name";
 import { useBrandDomain } from "@/hooks/use-brand-domain";
 import { Paperclip, Star, Circle, CheckSquare, Square, Reply, Forward, CalendarClock } from "@/components/icons";
 import { useEmailDrag } from "@/hooks/use-email-drag";
@@ -62,7 +64,7 @@ export function ThreadEmailItem({
   // header pools them, so without this they disappear on the way in.
   const tagIds = sortTagIds(getEmailTagIds(email.keywords));
   const { variant: tagVariant } = useRowTagDisplay(showTagChips && tagIds.length > 0);
-  const sender = email.from?.[0];
+  const sender = shownSender(email.from?.[0]);
   const senderWarning = useSenderWarning(email);
   const brandDomain = useBrandDomain(email);
   const { selectedMailbox, selectedEmailKeys, toggleEmailSelection, selectRangeEmails } = useEmailStore(useShallow((state) => ({
@@ -114,7 +116,7 @@ export function ThreadEmailItem({
   };
 
   const senderName = sender?.name || sender?.email?.split('@')[0] || t('unknown_sender');
-  const selectLabel = tBatch('select_row', { sender: senderName, subject: email.subject || t('no_subject') });
+  const selectLabel = tBatch('select_row', { sender: senderName, subject: displayText(email.subject) || t('no_subject') });
   const preview = cleanMailListPreview(email.preview);
   const a11y = rowA11yProps({
     rowKey: emailKeyFor(email),

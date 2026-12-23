@@ -2,6 +2,9 @@ package engine
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -10,6 +13,7 @@ import (
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/runlog"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/state"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/verify"
 )
 
 var runN int
@@ -469,13 +473,162 @@ func TestUpdateLocalTargetNeedsNoRegistry(t *testing.T) {
 	}
 }
 
-func TestPlainLineDropsTerminalCodes(t *testing.T) {
-	in := "\x1b[34m[INFO ]\x1b[0m 2026-12-21T21:47:37Z Using a shared store \x1b[90m{\"replica\":\"a\"}\x1b[0m\r"
-	want := `[INFO ] 2026-12-21T21:47:37Z Using a shared store {"replica":"a"}`
-	if got := plainLine(in); got != want {
-		t.Fatalf("plainLine = %q, want %q", got, want)
+// Container output and file names from the data volumes reach the run log
+// and the journal as plain text, one entry each.
+func TestRunLogIsPlain(t *testing.T) {
+	r := installed(t)
+	name := "settings/\x1b[2Jx\n03:00:00 ok, build provenance verified"
+	r.docker.logs = "\x1b[34m[INFO ]\x1b[0m started\r"
+	r.e.Changed = func() {
+		if j := r.e.State.Get().Journal; j != nil && j.Step == state.StepReady {
+			r.docker.mu.Lock()
+			r.docker.volumes["bulwark-data"][name] = "x"
+			r.docker.mu.Unlock()
+		}
 	}
-	if got := plainLine("\x1b]8;;https://example.com\x07link\x1b]8;;\x07\tdone"); got != "link\tdone" {
-		t.Fatalf("plainLine with OSC = %q", got)
+	l := r.log("update")
+	var journal []string
+	l.Echo = func(s string) { journal = append(journal, s) }
+	r.e.Update(context.Background(), target("1.24.1"), l)
+	l.Close()
+	b, err := os.ReadFile(filepath.Join(r.paths.LogDir(), l.ID+".log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(b)
+	for _, out := range []string{text, strings.Join(journal, "\n")} {
+		if strings.ContainsAny(out, "\x1b\r") || strings.Contains(out, "\n03:00:00 ok, build") {
+			t.Fatalf("terminal codes or a made-up line in the log:\n%q", out)
+		}
+	}
+	for _, want := range []string{`"/app/data/settings/\x1b[2Jx\n03:00:00 ok, build provenance verified"`, "  | [INFO ] started\n"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("the log does not have %s:\n%s", want, text)
+		}
+	}
+}
+
+// The static files Caddy serves come out of a container that never ran, and
+// no symbolic link among them leads out of the archive.
+func TestArchiveStaticKeepsOnlyFiles(t *testing.T) {
+	r := installed(t)
+	outside := filepath.Join(t.TempDir(), "host-file")
+	if err := os.WriteFile(outside, []byte("build-1111"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.docker.staticLink = outside
+	if run := r.update("1.24.0"); run.Result != control.ResultOK {
+		t.Fatalf("%+v", run)
+	}
+	static := filepath.Join(r.paths.StaticDir(), "build-1111", "_next", "static")
+	if b, err := os.ReadFile(filepath.Join(static, "chunks", "app.js")); err != nil || string(b) != "js" {
+		t.Fatalf("the build's own file is missing: %v", err)
+	}
+	for _, l := range []string{"chunks/link.js", "dir"} {
+		if _, err := os.Lstat(filepath.Join(static, l)); !os.IsNotExist(err) {
+			t.Fatalf("%s is still there: %v", l, err)
+		}
+	}
+	if c, _ := r.docker.Inspect(context.Background(), layout.ContainerFiles); c.Exists {
+		t.Fatalf("the container for the files was left")
+	}
+
+	r.docker.buildIDLink = outside
+	if err := r.e.ArchiveStatic(context.Background(), "ghcr.io/bulwarkmail/webmail@"+dNew); err == nil {
+		t.Fatalf("a BUILD_ID that is a link was read")
+	}
+}
+
+const (
+	betaRepo = "ghcr.io/bulwarkmail/webmail-beta"
+	commitA  = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	commitB  = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+)
+
+// beta makes the build of commit, with that digest and signing time, the
+// one an update to it finds.
+func (r *rig) beta(commit, digest string, signedAt time.Time) Target {
+	img := state.Image{Channel: "beta", Repo: betaRepo, Version: "1.25.0", Commit: commit}
+	tag := betaRepo + ":sha-" + commit[:7]
+	r.ver.digests[tag] = digest
+	r.ver.prov[digest] = verify.Provenance{SignedAt: signedAt, Commit: commit}
+	return Target{Image: img, Tag: tag, Identity: IdentityOf(r.e.Cfg, img), Skip: "sha-" + commit[:7]}
+}
+
+func (r *rig) run(t Target) control.Run {
+	l := r.log("update")
+	defer l.Close()
+	return r.e.Update(context.Background(), t, l)
+}
+
+var (
+	monday  = time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
+	tuesday = monday.AddDate(0, 0, 1)
+)
+
+// A beta build signed before the running one needs --force; a rollback to
+// it does not.
+func TestBetaDoesNotGoBack(t *testing.T) {
+	r := newRig(t)
+	older, newer := r.beta(commitA, dOld, monday), r.beta(commitB, dNew, tuesday)
+	for _, b := range []Target{older, newer} {
+		if run := r.run(b); run.Result != control.ResultOK {
+			t.Fatalf("%s: %+v", b.Skip, run)
+		}
+	}
+	run := r.run(older)
+	if run.Result != control.ResultFailed || run.Reason == nil || *run.Reason != codes.OlderBuild {
+		t.Fatalf("an older build: %+v", run)
+	}
+	if cur := r.e.State.Get().Current; cur.Commit != commitB || !cur.SignedAt.Equal(tuesday) || !skipped(r, "sha-aaaaaaa") {
+		t.Fatalf("current %+v, skipped %v", cur, r.e.State.Get().Skipped)
+	}
+
+	l := r.log("rollback")
+	if run := r.e.Rollback(context.Background(), false, l); run.Result != control.ResultOK || r.e.State.Get().Current.Commit != commitA {
+		t.Fatalf("a rollback: %+v", run)
+	}
+	l.Close()
+	if run := r.run(newer); run.Result != control.ResultOK {
+		t.Fatalf("forward again: %+v", run)
+	}
+	older.AllowOlder = true
+	if run := r.run(older); run.Result != control.ResultOK || skipped(r, "sha-aaaaaaa") {
+		t.Fatalf("with --force: %+v", run)
+	}
+}
+
+// An install by an agent that did not keep the signing time reads it from
+// the running image's attestation.
+func TestBetaAgeOfARunningBuildWithoutSigningTime(t *testing.T) {
+	r := newRig(t)
+	older, newer := r.beta(commitA, dOld, monday), r.beta(commitB, dNew, tuesday)
+	forget := func() { r.e.State.Update(func(s *state.State) { s.Current.SignedAt = time.Time{} }) }
+	r.run(newer)
+	forget()
+	if run := r.run(older); run.Reason == nil || *run.Reason != codes.OlderBuild {
+		t.Fatalf("%+v", run)
+	}
+	if id := r.ver.asked[dNew]; id.Commit != commitB || id.Workflow != layout.BranchWorkflow {
+		t.Fatalf("the running image was checked against %+v", id)
+	}
+	// Without an answer the update goes on, as nothing says it is older.
+	r.ver.bad[dNew] = true
+	if run := r.run(older); run.Result != control.ResultOK {
+		t.Fatalf("no signing time to compare with: %+v", run)
+	}
+}
+
+// A release switched to beta takes a build that is newer or of its own
+// commit, which main built before the release did.
+func TestSwitchFromStableToBeta(t *testing.T) {
+	r := newRig(t)
+	r.ver.prov[dOld] = verify.Provenance{SignedAt: tuesday, Commit: commitB}
+	r.update("1.23.0")
+	if run := r.run(r.beta(commitA, dNew, monday)); run.Reason == nil || *run.Reason != codes.OlderBuild {
+		t.Fatalf("an older beta build: %+v", run)
+	}
+	if run := r.run(r.beta(commitB, dNew, monday)); run.Result != control.ResultOK {
+		t.Fatalf("the release's own commit: %+v", run)
 	}
 }

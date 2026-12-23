@@ -29,6 +29,7 @@ import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/u
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
+import { noStore } from '@/lib/api/no-store';
 
 /**
  * Exchange a password + (optional) TOTP code for OAuth tokens.
@@ -148,7 +149,7 @@ async function attemptLogin(
   return await storeAndRespond(tokens, slot, serverId, rememberMe, upstream);
 }
 
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   // CSRF gate (GHSA-qvr9-m8cq-7wvg): cookies written here are SameSite=Lax,
   // so a cross-site top-level POST would otherwise reach this handler.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -224,7 +225,7 @@ export async function POST(request: NextRequest) {
 
     // Only as an extra account: needs a sign-in to another server here, and
     // the password check carries the login grant (#1687).
-    const extraAccount = await checkExtraAccountSignIn(upstreamUrl, username, { withGrant: true });
+    const extraAccount = await checkExtraAccountSignIn(request, upstreamUrl, username, { withGrant: true });
     if (!extraAccount.ok) return extraAccount.response;
 
     // The redirect URI must be identical in the login and token-exchange steps,
@@ -256,7 +257,7 @@ export async function POST(request: NextRequest) {
     if (isStoreUnavailable(error)) return storeUnavailableResponse();
     return internalServerError('TOTP login error', error);
   }
-}
+});
 
 async function storeAndRespond(
   tokens: { access_token: string; expires_in?: number; refresh_token?: string },
@@ -278,6 +279,7 @@ async function storeAndRespond(
       signedInAt,
       refreshToken: tokens.refresh_token,
       serverId,
+      passwordLogin: true,
       ...(upstream ? { customServer: upstream.serverUrl } : {}),
     }, options);
   }

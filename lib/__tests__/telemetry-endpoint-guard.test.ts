@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const lookup = vi.fn();
 
+vi.mock('@/lib/security/host-lookup', () => ({ lookupHost: (...args: unknown[]) => lookup(...args) }));
 vi.mock('node:dns/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:dns/promises')>();
   return {
@@ -62,6 +63,18 @@ describe('telemetry endpoint guard', () => {
       const { isPrivateAddress } = await load();
       for (const ip of ['::', '::1', 'fe80::1', 'febf::1', 'fc00::1', 'fd12:3456::1', 'ff02::1', 'ff05::2']) {
         expect(isPrivateAddress(ip), ip).toBe(true);
+      }
+    });
+
+    it('blocks the ranges nobody on the public internet has', async () => {
+      const { isPrivateAddress } = await load();
+      for (const ip of [
+        'fec0::2', 'feff::1', '::ffff:0:10.0.0.5', '::ffff:0:a00:5', '168.63.129.16', '::ffff:168.63.129.16', '100::1',
+        '192.88.99.1',
+      ]) expect(isPrivateAddress(ip), ip).toBe(true);
+      // Their neighbours are ordinary addresses.
+      for (const ip of ['168.63.129.17', '168.63.129.1', '::ffff:0:8.8.8.8', '100:1::1', '192.88.98.1', '192.88.100.1']) {
+        expect(isPrivateAddress(ip), ip).toBe(false);
       }
     });
 

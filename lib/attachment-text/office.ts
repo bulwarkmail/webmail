@@ -1,7 +1,7 @@
 // Text out of Office files: Word, Excel and PowerPoint (docx, xlsx, pptx)
 // and OpenDocument (odt, ods, odp). All are ZIP archives of XML; only the
 // entries holding text are unpacked (fflate, through the mail import's ZIP
-// reader) and read with DOMParser. No layout, no styles: the reader of the
+// reader) and read as plain XML. No layout, no styles: the reader of the
 // text is a language model.
 //
 // Nothing in the file is trusted. The sizes in a ZIP's headers are whatever
@@ -13,6 +13,7 @@
 // are refused.
 
 import { listZipEntries, streamZipEntry, ZipFormatError, type ZipEntry } from '@/lib/mail-import/zip-reader';
+import { parseXmlData } from '@/lib/xml-scan';
 import {
   MAX_CELL_CHARS, MAX_INFLATED_BYTES, MAX_SHEET_ROWS, MAX_SHEETS, MAX_TEXT_CHARS, MAX_XML_PART_BYTES, TEXT_BUDGET_SLACK,
   type ExtractedText, type TextFormat,
@@ -82,8 +83,8 @@ class Unpacker {
     const source = new TextDecoder('utf-8').decode(data);
     // Office parts never need a DTD; entities from one only blow text up.
     if (/<!DOCTYPE/i.test(source)) throw new Refused();
-    const doc = new DOMParser().parseFromString(source, 'application/xml');
-    if (doc.getElementsByTagName('parsererror').length > 0) throw new ZipFormatError(`${name} is not XML`);
+    const doc = parseXmlData(source);
+    if (!doc) throw new ZipFormatError(`${name} is not XML`);
     return doc;
   }
 }

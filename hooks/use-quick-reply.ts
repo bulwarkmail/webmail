@@ -14,6 +14,7 @@ import { useComposingSurface } from "@/hooks/use-composing-surface";
 import { useQuietState } from "@/hooks/use-quiet-state";
 import { useExternalRecipientConfirmStore } from "@/stores/external-recipient-confirm-store";
 import { useSettingsStore } from "@/stores/settings-store";
+import { sameAddress, shownSenderName } from "@/lib/sender-name";
 import { messageIdentity, messageKeyOf, type MessageIdentity } from "@/lib/message-identity";
 import { registerQuickReplyBox } from "@/lib/quick-reply-boxes";
 import { keepUnsentQuickReply, saveUnsentQuickReply, type UnsentQuickReplyLabels, type UnsentReason } from "@/lib/outgoing/unsent-quick-reply";
@@ -68,9 +69,12 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
     [sharedMailboxEmail],
   );
   // "Reply to Ben Carter…": who the quick reply goes to, by name.
-  const quickReplyNames = email
-    ? quickReplyRecipients(email, identities, selfSentEmails).map((r) => r.name || r.email).join(', ')
-    : '';
+  const quickReplyTo = email ? quickReplyRecipients(email, identities, selfSentEmails).map((r) => ({ ...r, name: shownSenderName(r.name, r.email) || undefined })) : [];
+  const quickReplyNames = quickReplyTo.map((r) => r.name || r.email).join(', ');
+  // Not the sender of the message, or not only: a Reply-To can name anyone,
+  // under any name, so the box shows the addresses.
+  const quickReplySender = email?.from?.[0]?.email;
+  const quickReplyGoesElsewhere = quickReplyTo.some((r) => !quickReplySender || !sameAddress(r.email, quickReplySender));
   const quickReplyPlaceholder = quickReplyNames
     ? tWords('quick_reply_to', { names: quickReplyNames })
     : t('quick_reply_placeholder');
@@ -275,6 +279,8 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
     key: quickReplyKey,
     composerId: quickReplyComposerId,
     from: quickReplyFrom,
+    /** Whom the reply goes to, when that isn't the message's sender alone. */
+    to: quickReplyGoesElsewhere ? quickReplyTo : [],
     metadata: quickMetadata,
     inputRef: quickReplyRef,
     boxRef: quickReplyBoxRef,

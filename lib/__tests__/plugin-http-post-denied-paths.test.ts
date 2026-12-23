@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import type { InstalledPlugin } from '../plugin-types';
 import { useAuthStore } from '@/stores/auth-store';
@@ -8,7 +10,7 @@ vi.mock('@/stores/toast-store', () => ({
 }));
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
-import { isPluginPostDenied } from '../plugin-sandbox/host-api-network';
+import { isPluginPostDenied, WEBMAIL_API_ROUTES } from '../plugin-sandbox/host-api-network';
 
 // http.post attaches the user's Authorization header to a same-origin path
 // the plugin's own manifest allowlists. A manifest listing the JMAP
@@ -118,8 +120,23 @@ describe('routes no plugin may POST to', () => {
     expect(isPluginPostDenied(path)).toBe(true);
   });
 
+  // A route added to the webmail has to be named here before this passes, so
+  // it is closed to plugins from the start.
+  it('names every route of the webmail and closes all but the translation route', () => {
+    const routes = readdirSync(path.join(process.cwd(), 'app/api'), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('_')).map((entry) => entry.name);
+
+    expect(routes.filter((route) => !WEBMAIL_API_ROUTES.has(route))).toEqual([]);
+    expect(routes.filter((route) => !isPluginPostDenied(`/api/${route}`))).toEqual(['translate']);
+    expect(routes.filter((route) => !isPluginPostDenied(`/api/${route}/x`))).toEqual(['translate']);
+    expect(isPluginPostDenied('/api/Devices')).toBe(true);
+    expect(isPluginPostDenied('/api//errors')).toBe(true);
+  });
+
   it('leaves a plugin sidecar route alone', () => {
     expect(isPluginPostDenied('/api/my-plugin/webhook')).toBe(false);
+    // The Jitsi Meet plugin's sidecar.
+    expect(isPluginPostDenied('/api/jitsi')).toBe(false);
   });
 
   it('leaves the translation route to the plugin allowlist', () => {

@@ -6,6 +6,7 @@ import { strictDeviceSubject } from '@/lib/admin/server-device-policy';
 import { resolvePolicy, sanitizeScopes } from '@/lib/admin/policy-scopes';
 import { SchedulingError } from './scheduling-error';
 import { readBodyCapped } from '@/lib/security/capped-body';
+import { addressLimitKey } from '@/lib/security/ip-ranges';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getStore } from '@/lib/shared-store';
 import { getStalwartCredentials } from '@/lib/stalwart/credentials';
@@ -23,7 +24,7 @@ export async function schedulingRequest(request: NextRequest, setting: 'meetingP
     await configManager.ensureLoaded();
     if (!configManager.get<boolean>(setting, false)) return fail(404);
     const limit = await getStore().counters.reserve([
-      { key: namespace + ':' + getClientIP(request), max: 180, windowMs: 60000 },
+      { key: namespace + ':' + addressLimitKey(getClientIP(request)), max: 180, windowMs: 60000 },
     ]);
     if (!limit.ok) return fail(429);
     const bytes = await readBodyCapped(request, 32768);
@@ -42,7 +43,7 @@ export async function schedulingRequest(request: NextRequest, setting: 'meetingP
       if (typeof body.key !== 'string' || typeof body.owner !== 'string' || !/^[a-f0-9]{48}$/.test(body.key)) return fail(404);
       if (namespace === 'booking-pages' && (body.action === 'request' || body.action === 'move')) {
         const requests = await getStore().counters.reserve([
-          { key: 'booking-' + body.action + ':' + getClientIP(request), max: body.action === 'request' ? 5 : 10, windowMs: 3600000 },
+          { key: 'booking-' + body.action + ':' + addressLimitKey(getClientIP(request)), max: body.action === 'request' ? 5 : 10, windowMs: 3600000 },
         ]);
         if (!requests.ok) return fail(429);
       }

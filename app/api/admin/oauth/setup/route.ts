@@ -30,6 +30,7 @@ import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/u
 import { discoveredStalwartFloor } from '@/lib/oauth/stalwart-floor';
 import { readJsonBody } from '@/lib/api/json-body';
 import { invalidJsonBody } from '@/lib/api/responses';
+import { noStore } from '@/lib/api/no-store';
 
 const CLIENT_ID = 'bulwark-webmail';
 const CLIENT_DESCRIPTION = 'Bulwark Webmail (auto-configured)';
@@ -367,7 +368,7 @@ const TOO_MANY_SIGN_INS =
  * starts. With `?discover=issuer`, also the issuer the configured Stalwart
  * names, to pre-fill the dialog with.
  */
-export async function GET(request: NextRequest) {
+export const GET = noStore(async function GET(request: NextRequest) {
   const auth = await requireAdminAuth(request);
   if ('error' in auth) return auth.error;
   const creds = await getStalwartCredentials(request);
@@ -378,9 +379,9 @@ export async function GET(request: NextRequest) {
     if (issuerUrl) answer.issuerUrl = issuerUrl;
   }
   return NextResponse.json(answer);
-}
+});
 
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   try {
     const auth = await requireAdminAuth(request);
     if ('error' in auth) return auth.error;
@@ -721,4 +722,4 @@ export async function POST(request: NextRequest) {
       { status: 500 },
     );
   }
-}
+});

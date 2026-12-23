@@ -7,9 +7,15 @@ name: "CI: Installer"
 # server, runs the installer again, checks status, firewall and heartbeat,
 # and uninstalls keeping the data. Nightly runs add the compose takeover,
 # Caddy serving a hostname, failed updates that do or don't change the
-# data, an update to a release that can't read the admin config, an update
+# data, an update to a release that can't read the admin config, beta
+# builds that must not go back to an older one by themselves, an update
 # and rollbacks on a takeover's seven volumes, and a hoster's firewall in
 # legacy iptables.
+#
+# The scripts themselves are checked first, without a guest: shellcheck, and
+# what install.sh and proxmox.sh say and refuse (deploy/test/install-test.sh,
+# proxmox-test.sh). The nightly run also checks the latest release's
+# signature the way install.sh does.
 #
 # The arm64 legs boot a guest when the runner has KVM; without it, they run
 # the installer on the runner itself (Ubuntu 24.04, nightly also 22.04 and
@@ -21,12 +27,14 @@ on:
     paths:
       - deploy/agent/**
       - deploy/install.sh
+      - deploy/proxmox.sh
       - deploy/test/**
       - .github/workflows/installer.yml
   pull_request:
     paths:
       - deploy/agent/**
       - deploy/install.sh
+      - deploy/proxmox.sh
       - deploy/test/**
       - .github/workflows/installer.yml
   schedule:
@@ -41,6 +49,28 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  scripts:
+    name: Scripts
+    # A release the installer supports: install.sh stops on any other.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Shellcheck
+        run: shellcheck deploy/install.sh deploy/proxmox.sh deploy/test/*.sh
+
+      - name: install.sh
+        env:
+          LIVE: ${{ github.event_name == 'schedule' && '1' || '' }}
+        run: deploy/test/install-test.sh
+
+      - name: proxmox.sh
+        run: deploy/test/proxmox-test.sh
+
   build:
     name: Build
     runs-on: ubuntu-latest
@@ -95,6 +125,7 @@ jobs:
           - { distro: debian-12, arch: amd64, runner: ubuntu-latest, scenario: preflight, nightly: true }
           - { distro: debian-12, arch: amd64, runner: ubuntu-latest, scenario: failed-update, nightly: true }
           - { distro: debian-13, arch: amd64, runner: ubuntu-latest, scenario: unreadable-config, nightly: true }
+          - { distro: debian-13, arch: amd64, runner: ubuntu-latest, scenario: beta, nightly: true }
           - { distro: ubuntu-24.04, arch: amd64, runner: ubuntu-latest, scenario: adopt-update, nightly: true }
           - { distro: debian-12, arch: amd64, runner: ubuntu-latest, scenario: firewall, nightly: true }
     steps:
@@ -153,6 +184,7 @@ jobs:
           DISTRO: ${{ matrix.distro }}
           SCENARIO: ${{ matrix.scenario }}
           DIRECT_FIREWALL: ${{ matrix.firewall && '1' || '' }}
+          GH_TOKEN: ${{ matrix.scenario == 'beta' && github.token || '' }}
         run: |
           chmod +x "$BULWARK_BIN"
           BULWARK_BIN="$PWD/$BULWARK_BIN" deploy/test/installer-guest.sh "$DISTRO" "$SCENARIO"

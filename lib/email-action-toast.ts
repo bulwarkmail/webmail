@@ -1,6 +1,7 @@
 import { toast } from "@/stores/toast-store";
+import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
-import { resolveEmailActionContext } from "@/stores/email/routing";
+import { emailWriteSource, resolveEmailActionContext } from "@/stores/email/routing";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import { type EmailRestoreBatch, type CrossAccountMoveReceipt } from "@/stores/email/types";
 import type { ToastAction } from "@/components/ui/toast";
@@ -68,6 +69,8 @@ export interface KeywordRestorePoint {
   id: string;
   /** emailKeyFor of the row: the id alone can name another account's message. */
   key: string;
+  /** The login and account the message was in, whatever is on screen when it is put back. */
+  source?: { clientAccountId: string; accountId?: string };
   changes: Record<string, boolean>;
 }
 
@@ -85,7 +88,8 @@ export function keywordRestorePoints(
   for (const email of emails) {
     const changes = Object.fromEntries(names.map((name) => [name, email.keywords?.[name] === true]));
     if (target && Object.entries(target).every(([name, value]) => changes[name] === value)) continue;
-    points.push({ id: email.id, key: emailKeyFor(email), changes });
+    const { clientAccountId, accountId } = emailWriteSource(email, useAuthStore.getState().client);
+    points.push({ id: email.id, key: emailKeyFor(email), changes, ...(clientAccountId ? { source: { clientAccountId, accountId } } : {}) });
   }
   return points;
 }
@@ -97,8 +101,8 @@ export function tagKeywords(tagId: string): string[] {
 
 /**
  * Undo for a read, flag or tag change: writes back the keywords the restore
- * points hold, and nothing else (patchEmailKeywords, routed to each message's
- * own account by its row key). None when nothing changed.
+ * points hold, and nothing else (patchEmailKeywords), in the login and account
+ * each message was in. None when nothing changed.
  */
 export function undoKeywordAction(
   client: IJMAPClient | null | undefined,
@@ -114,7 +118,9 @@ export function undoKeywordAction(
       void (async () => {
         const { patchEmailKeywords } = useEmailStore.getState();
         const results = await Promise.allSettled(
-          points.map((p) => patchEmailKeywords(client, p.id, p.changes, p.key)),
+          points.map((p) => (p.source
+            ? patchEmailKeywords(client, p.id, p.changes, p.key, p.source)
+            : patchEmailKeywords(client, p.id, p.changes, p.key))),
         );
         const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
         if (failed) {

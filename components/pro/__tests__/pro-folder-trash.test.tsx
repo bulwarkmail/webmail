@@ -105,7 +105,7 @@ function globalAbsent() { expect(useEmailStore.getState().emails).toEqual([]); e
 
 beforeEach(() => {
   vi.useFakeTimers(); clearAllHooks(); clearUndoHistory(); openingSharedReader = false; expectedErrors = [];
-  localStorage.removeItem('bulwark.trashOrigin.v1');
+  localStorage.removeItem('bulwark.trashOrigin.v2');
   useToastStore.getState().clearToasts();
   usePolicyStore.setState(usePolicyStore.getInitialState(), true);
   useEmailStore.setState(useEmailStore.getInitialState(), true);
@@ -239,7 +239,7 @@ it('reports missing owning Trash and retains the message without any destructive
   const boxes = clone(folders.filter(m => m.role !== 'trash'));
   useEmailStore.setState({ mailboxes: boxes }); expectedErrors.push('Trash mailbox not found - cannot move email to trash');
   await show(); await open(); const before = protectedState(); await remove(); stillOpen(); checkProtected(before);
-  expect(rememberedTrashOrigin({ id: 'e1' }, folders)).toBeUndefined();
+  expect(rememberedTrashOrigin({ id: 'e1', mailboxIds: { inbox: true } }, folders)).toBeUndefined();
   expect(client.moveToTrash).not.toHaveBeenCalled(); expect(undoHistory()).toHaveLength(0);
   expect(useToastStore.getState().toasts).toEqual([expect.objectContaining({ type: 'error', title: 'error_deleting' })]);
 });
@@ -279,7 +279,9 @@ it.each([false, true])('routes folder-only Trash and actual Undo through the own
   expect(scope.other.moveToTrash).toHaveBeenCalledExactlyOnceWith('e1', shared ? 'bin' : 'other-trash', scope.owner, false);
   expect(client.moveToTrash).not.toHaveBeenCalled(); stillOpen(); checkProtected(before);
   await act(async () => removal.resolve()); closed(); checkProtected(before);
-  expect(rememberedTrashOrigin({ id: 'e1' }, scope.scoped)?.id).toBe(shared ? 'team:inbox' : 'inbox');
+  const trashed = { id: 'e1', mailboxIds: {}, sourceClientAccountId: 'other', sourceAccountId: scope.owner };
+  expect(rememberedTrashOrigin(trashed, scope.scoped)?.id).toBe(shared ? 'team:inbox' : 'inbox');
+  expect(rememberedTrashOrigin({ ...trashed, sourceClientAccountId: 'login' }, scope.scoped)).toBeUndefined();
   expect(afterDelete).toHaveBeenCalledExactlyOnceWith({ emailIds: ['e1'], permanent: false });
   fireEvent.click(buttonNamed('notifications.undo')); await flush();
   expect(scope.other.restoreEmails).toHaveBeenCalledExactlyOnceWith([{ id: 'e1', mailboxIds: { inbox: true, archive: true }, seen: false }], scope.owner);

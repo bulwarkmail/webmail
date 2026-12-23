@@ -2,6 +2,7 @@
 // placeholders, bracketed fill-ins that AI drafts and copied templates leave
 // behind, and markers like TODO.
 
+import { parseHtmlSafely } from './email-text';
 import { escapeRegExp } from './escape-regexp';
 
 // Template syntax, as in template-utils. Spaces inside the braces are allowed
@@ -138,7 +139,7 @@ export function findUnfilledPlaceholders(subject: string, bodyText: string, word
  */
 export function stripEmbeddedSignatureHtml(html: string): string {
   if (!html.includes('data-signature-block')) return html;
-  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+  const doc = parseHtmlSafely(`<body>${html}</body>`);
   const startEl = doc.querySelector(SIGNATURE_START_SELECTOR);
   if (startEl) {
     const endEl = doc.querySelector(SIGNATURE_END_SELECTOR);

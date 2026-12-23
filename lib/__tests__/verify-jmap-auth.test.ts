@@ -13,6 +13,7 @@ vi.mock('@/lib/security/url-guard', async (importOriginal) => {
   };
 });
 
+vi.mock('@/lib/security/host-lookup', () => ({ lookupHost: (...args: unknown[]) => lookup(...args) }));
 vi.mock('node:dns/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:dns/promises')>();
   return {
@@ -413,13 +414,13 @@ describe('resolveJmapIdentity account name', () => {
   it('keys a bare Bearer claim on the canonical login, so john@b cannot become john', async () => {
     fetchSpy.mockResolvedValueOnce(json({ apiUrl: 'https://mail.internal/jmap/', username: 'john@b.example', accounts: {} }));
     await expect(resolveJmapIdentity('https://mail.internal', 'Bearer tok', 'john', { trusted: true }))
-      .resolves.toEqual({ serverUrl: 'https://mail.internal', accountName: 'john@b.example' });
+      .resolves.toEqual({ serverUrl: 'https://mail.internal', accountName: 'john@b.example', address: 'john@b.example' });
   });
 
   it('keeps a fully-qualified Bearer claim as it is', async () => {
     fetchSpy.mockResolvedValueOnce(json({ apiUrl: 'https://mail.internal/jmap/', username: 'john@b.example', accounts: {} }));
     await expect(resolveJmapIdentity('https://mail.internal', 'Bearer tok', 'John@B.example', { trusted: true }))
-      .resolves.toEqual({ serverUrl: 'https://mail.internal', accountName: 'John@B.example' });
+      .resolves.toEqual({ serverUrl: 'https://mail.internal', accountName: 'John@B.example', address: 'john@b.example' });
   });
 
   it('does not key a bare login on an address of another domain', async () => {
@@ -436,12 +437,12 @@ describe('resolveJmapIdentity account name', () => {
     await expect(resolveJmapIdentity('https://mail.internal', 'Bearer tok', 'info@b.example', { trusted: true }))
       .rejects.toMatchObject({ status: 403 });
     await expect(resolveJmapIdentity('https://mail.internal', 'Bearer tok', 'info@a.example', { trusted: true }))
-      .resolves.toEqual({ serverUrl: 'https://mail.internal', accountName: 'info@a.example' });
+      .resolves.toEqual({ serverUrl: 'https://mail.internal', accountName: 'info@a.example', address: '' });
   });
 
   it('keeps a Basic claim as it is: the server accepted exactly that login', async () => {
     fetchSpy.mockResolvedValueOnce(json({ apiUrl: 'https://mail.internal/jmap/', username: 'john@a.example', accounts: {} }));
     await expect(resolveJmapIdentity('https://mail.internal', basic('john', 'pw'), 'john', { trusted: true }))
-      .resolves.toEqual({ serverUrl: 'https://mail.internal', accountName: 'john' });
+      .resolves.toEqual({ serverUrl: 'https://mail.internal', accountName: 'john', address: 'john@a.example' });
   });
 });

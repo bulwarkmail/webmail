@@ -10,6 +10,7 @@ import { useEmailStore } from "@/stores/email-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { bulkDeleteIsPermanent, currentLeaveView, deleteDestroysIn, folderToLeave } from "@/stores/email/deletes";
 import { shownMailboxName } from "@/lib/mailbox-label";
+import { displayText } from "@/lib/bidi";
 import { restoreBatchesFor } from "@/stores/email/restore-points";
 import { type EmailActionSource, type EmailBlobContext, type EmailWriteSource } from "@/stores/email/types";
 import { useIdentityStore } from "@/stores/identity-store";
@@ -48,6 +49,7 @@ import { saveQuickReplyDraft } from '@/lib/outgoing/quick-reply-envelope';
 import { canDownload, canExport } from '@/lib/device-policy';
 import { useEmailExport } from '@/hooks/use-message-file-actions';
 import { phishingMarkedNow } from '@/hooks/use-phishing-report';
+import { senderCheckFailed } from '@/lib/sender-doubt';
 import { useOpenEmailInWindow } from '@/hooks/use-popouts-available';
 import { isFilePreviewable } from '@/lib/file-preview';
 import { useDesktopCommands } from '@/lib/desktop/commands';
@@ -158,6 +160,7 @@ export function buildReplyContext(email: Email, source: EmailWriteSource): ProRe
   ];
   return {
     phishingMarked: phishingMarkedNow(email),
+    senderCheckFailed: senderCheckFailed(email),
     from: email.from,
     replyToAddresses: email.replyTo,
     to: email.to,
@@ -913,7 +916,7 @@ export function ProEmailTabBody({ tabId, data }: ProEmailTabBodyProps) {
   const tRouting = useTranslations('account_routing');
 
   const handleLoaded = useCallback((email: Email) => {
-    if (email.subject) updateTabTitle(tabId, email.subject);
+    if (email.subject) updateTabTitle(tabId, displayText(email.subject));
   }, [tabId, updateTabTitle]);
 
   const handleClose = useCallback(() => closeTab(tabId), [closeTab, tabId]);

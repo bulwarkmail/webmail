@@ -1252,7 +1252,8 @@
     "encryption_required": "Cette étiquette exige le chiffrement. Activez le chiffrement S/MIME ou OpenPGP lors de la rédaction.",
     "quick_reply_needs_label": "Cette réponse nécessite une classification. Choisissez-en une ici, puis envoyez.",
     "forward_needs_label": "Une classification est obligatoire. Transférez le message depuis l'éditeur.",
-    "received_hint": "Définie par le programme de messagerie de l'expéditeur. N'importe qui peut définir une classification, elle ne prouve donc rien."
+    "received_hint": "Définie par le programme de messagerie de l'expéditeur. N'importe qui peut définir une classification, elle ne prouve donc rien.",
+    "received_claim": "Classification de l''expéditeur : {name}"
   },
   "email_composer": {
     "select_from_directory": "Choisir dans l'annuaire",
@@ -6218,6 +6219,7 @@
     "more_actions": "Plus d'actions pour {name}",
     "paste_here": "Coller dans ce dossier",
     "paste_count": "{count, plural, one {Coller 1 élément} other {Coller # éléments}}",
+    "paste_other_account": "Coupé ou copié dans {account}. Les fichiers ne peuvent pas être collés dans un autre compte.",
     "sort_by": "Trier par",
     "view_mode": "Affichage",
     "show_hidden_files": "Afficher les fichiers cachés",
@@ -6854,6 +6856,29 @@
       "custom": "Personnalisé"
     },
     "access_for": "Accès pour {name}"
+  },
+  "share_notes": {
+    "mailbox": {
+      "read": "Lire les e-mails, les marquer comme lus et leur ajouter un indicateur.",
+      "readWrite": "Peut aussi ajouter, déplacer et supprimer des e-mails.",
+      "manager": "Peut aussi créer des sous-dossiers, renommer, supprimer et partager le dossier, et envoyer en son nom."
+    },
+    "calendar": {
+      "freeBusy": "Voir quand vous êtes occupé, sans le motif.",
+      "read": "Voir les événements.",
+      "readWrite": "Peut aussi ajouter, modifier et supprimer des événements, et répondre aux invitations.",
+      "manager": "Peut aussi supprimer et partager le calendrier."
+    },
+    "addressBook": {
+      "read": "Voir les contacts.",
+      "readWrite": "Peut aussi ajouter, modifier et supprimer des contacts.",
+      "manager": "Peut aussi supprimer et partager le carnet d'adresses."
+    },
+    "file": {
+      "read": "Ouvrir et télécharger.",
+      "readWrite": "Peut aussi ajouter, modifier, renommer et supprimer, y compris le dossier ou le fichier partagé lui-même.",
+      "manager": "Peut aussi le partager avec d'autres."
+    }
   },
   "delegates": {
     "tab": "Partage",
@@ -8295,7 +8320,7 @@
     "pin_hint_policy": "Votre organisation exige au moins {count, plural, one {# caractère} other {# caractères}}. Les lettres sont acceptées.",
     "pin_obvious": "Ce code PIN est trop facile à deviner. Évitez les répétitions, les suites et les choix courants.",
     "pin_mismatch": "Les deux codes PIN ne sont pas identiques.",
-    "pin_recovery": "Si vous l'oubliez, la seule solution est de supprimer les données de cet appareil et de vous reconnecter. Vos e-mails sur le serveur restent. Les messages encore en attente d'envoi sur cet appareil sont perdus.",
+    "pin_recovery": "Si vous l'oubliez, la seule solution est de supprimer les données de cet appareil et de vous reconnecter. Vos e-mails sur le serveur restent. Les messages encore en attente d'envoi sur cet appareil sont perdus. Les modèles et les données de plugins qui ne se trouvent que sur cet appareil sont également perdus.",
     "save": "Enregistrer",
     "cancel": "Annuler",
     "save_failed": "Cela n'a pas fonctionné. Réessayez.",
@@ -8332,7 +8357,7 @@
     "blocked_later": "Trop d'essais. Réessayez plus tard.",
     "forgot": "Code PIN oublié ?",
     "forgot_title": "Supprimer les données locales et se déconnecter ?",
-    "forgot_body": "Un code PIN oublié ne peut pas être récupéré. Cela supprime les e-mails gardés sur cet appareil et déconnecte tous les comptes, pour que vous puissiez vous reconnecter. Vos e-mails sur le serveur restent. Les messages encore en attente d'envoi sur cet appareil sont perdus.",
+    "forgot_body": "Un code PIN oublié ne peut pas être récupéré. Cela supprime les e-mails gardés sur cet appareil et déconnecte tous les comptes, pour que vous puissiez vous reconnecter. Vos e-mails sur le serveur restent. Les messages encore en attente d'envoi sur cet appareil sont perdus. Les modèles et les données de plugins qui ne se trouvent que sur cet appareil sont également perdus.",
     "forgot_provider": "Si vous vous êtes connecté via la page de connexion de votre organisation, cette connexion y reste ouverte. La prochaine connexion ici demandera à cette page une nouvelle connexion, si elle le permet.",
     "forgot_confirm": "Supprimer et se déconnecter",
     "unlock_in_main": "Déverrouillez dans la fenêtre principale.",
@@ -9662,7 +9687,7 @@
       "feature_external_content": "Choix du contenu distant",
       "feature_external_content_description": "Permettre aux utilisateurs de choisir si les images et autres contenus du web se chargent dans les messages.",
       "feature_remote_content_proxy": "Images distantes via ce serveur",
-      "feature_remote_content_proxy_description": "Quand un utilisateur charge du contenu distant, ce serveur récupère les images et les transmet : les expéditeurs voient ce serveur au lieu de l'adresse IP et du navigateur du lecteur et du moment où chaque lecteur ouvre l'e-mail. Le chargement du contenu distant reste au choix de l'utilisateur. Seules les images passent (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, jusqu'à 10 Mo chacune) ; les polices, vidéos, sons et images SVG distants restent bloqués. Les images des messages joints et des fichiers HTML restent également bloquées. Nécessite {secret} ; non disponible dans Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Quand un utilisateur charge du contenu distant, ce serveur récupère les images et les transmet : les expéditeurs voient ce serveur au lieu de l'adresse IP et du navigateur du lecteur. Ils voient toujours qu'un e-mail a été ouvert, et quand. Le chargement du contenu distant reste au choix de l'utilisateur. Seules les images passent (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, jusqu'à 10 Mo chacune) ; les polices, vidéos, sons et images SVG distants restent bloqués. Les images des messages joints et des fichiers HTML restent également bloquées. Nécessite {secret} ; non disponible dans Bulwark Lite.",
       "feature_debug_mode": "Mode débogage",
       "feature_debug_mode_description": "Permettre aux utilisateurs d'activer une journalisation supplémentaire lorsqu'ils signalent un problème.",
       "feature_folder_icons": "Icônes de dossier",
@@ -10012,6 +10037,7 @@
       "state_update": "v{version} disponible",
       "attention_session_secret": "SESSION_SECRET n'est pas défini ou utilise une valeur par défaut. Les sessions ne sont pas sûres.",
       "attention_admin_password": "ADMIN_PASSWORD est encore défini dans les variables d'environnement. Supprimez-le, le hachage est désormais stocké de façon sûre.",
+      "attention_node": "Ce serveur utilise Node.js {version}, qui a une grave faille de sécurité : une requête venue de l'extérieur peut le faire planter ou y exécuter du code. Mettez Node.js à jour vers la version 26.15.1 ou ultérieure, ou utilisez Node.js 24, puis redémarrez Bulwark.",
       "licence_attention": "Licence : {parts}. Rien n'est désactivé.",
       "licence_expired": "expirée",
       "licence_ends_in": "{count, plural, one {se termine dans # jour} other {se termine dans # jours}}",
@@ -10731,6 +10757,7 @@
       "action_admin_login_failed": "Échec de la connexion",
       "action_admin_login_blocked": "Connexion bloquée",
       "action_admin_change_password": "Mot de passe modifié",
+      "action_admin_change_password_failed": "Échec du changement de mot de passe",
       "action_admin_oauth_setup": "OAuth configuré avec Stalwart",
       "action_case_list": "Liste des dossiers consultée",
       "action_case_view": "Dossier consulté",
@@ -10754,6 +10781,7 @@
       "action_branding_delete": "Fichier d'image de marque retiré",
       "action_plugin_install": "Plugin installé",
       "action_plugin_update": "Plugin mis à jour",
+      "action_plugin_config": "Paramètres du plugin modifiés",
       "action_plugin_rollback": "Plugin ramené à une version antérieure",
       "action_plugin_sign_as_installed": "Plugins signés tels qu'installés",
       "action_plugin_delete": "Plugin supprimé",
@@ -10973,6 +11001,7 @@
         "died_after_switch": "La nouvelle version s'est arrêtée peu après sa mise en service, donc la précédente tourne de nouveau. Consultez le journal ; cette version ne sera pas retentée toute seule.",
         "start_failed": "Docker n'a pas pu démarrer la nouvelle version, donc la précédente continue de tourner. Consultez le journal et le service Docker sur l'hôte.",
         "attestation_unavailable": "La signature de la nouvelle image n'a pas pu être récupérée, donc elle n'a pas été installée. Vérifiez que l'hôte atteint ghcr.io et github.com ; la prochaine exécution réessaiera.",
+        "older_build": "La version bêta proposée est plus ancienne que celle en cours d'exécution, elle n'a donc pas été installée. Exécutez bulwark update --version avec --force sur l'hôte pour l'installer quand même.",
         "restore_failed": "Une sauvegarde n'a pas pu être réécrite. Consultez le journal et l'espace libre sur l'hôte avant de réessayer.",
         "proxy_failed": "Caddy n'est pas passé à la nouvelle version, donc la précédente continue de tourner. Vérifiez systemctl status caddy sur l'hôte.",
         "skipped": "Cette version a déjà échoué et ne sera pas retentée toute seule. Exécutez bulwark update --version avec --force sur l'hôte pour la retenter.",

@@ -1,3 +1,4 @@
+import { parseHtmlSafely } from "@/lib/email-text";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useAuthStore } from "@/stores/auth-store";
 import type { ComposerAttachment } from "@/components/email/composer-attachments";
@@ -99,7 +100,7 @@ export async function refreshInlineUploads(target: IJMAPClient, inlineImages: In
 
 /** The cids of the inline images (tagged with data-cid) the body still shows. */
 export function bodyInlineCids(html: string): Set<string> {
-  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+  const doc = parseHtmlSafely(`<body>${html}</body>`);
   return new Set(Array.from(doc.querySelectorAll('img[data-cid]'), (img) => img.getAttribute('data-cid') ?? ''));
 }
 
@@ -112,7 +113,7 @@ export function rewriteInlineImages(html: string, known: InlineImage[]): {
   html: string;
   attachments: Array<{ blobId: string; name: string; type: string; size: number; disposition: 'inline'; cid: string }>;
 } {
-  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+  const doc = parseHtmlSafely(`<body>${html}</body>`);
   const used = new Map<string, InlineImage>();
 
   if (known.length > 0) {

@@ -74,7 +74,7 @@ export function styleElementText(css: string): string {
 }
 
 /** A span of CSS text to write as `text` instead. */
-interface CssEdit extends CssSpan {
+export interface CssEdit extends CssSpan {
   text: string;
 }
 
@@ -100,7 +100,7 @@ function joins(a: number, b: number): boolean {
  * joins with what stands next to it into a token that wasn't there (`none`
  * and a name into one name): a space keeps them apart.
  */
-function applyCssEdits(css: string, edits: CssEdit[]): string {
+export function applyCssEdits(css: string, edits: CssEdit[]): string {
   edits.sort((a, b) => a.start - b.start || b.end - a.end);
   let out = '';
   let from = 0;
@@ -390,6 +390,8 @@ export function proxyExternalResourcesOnNode(node: Element, proxyBase: string): 
 
 const PARKED_ATTR_PREFIX = 'data-bulwark-remote-';
 const PARKABLE_URL_ATTRS = ['src', 'poster', 'background'] as const;
+/** What parkRemoteResources parks, and so all that may be put back. */
+const PARKABLE_ATTRS: ReadonlySet<string> = new Set([...PARKABLE_URL_ATTRS, 'srcset', 'style']);
 
 /**
  * A stylesheet for where parked HTML is shown: a picture parked without a
@@ -455,7 +457,8 @@ export function restoreRemoteResources(html: string): string {
   for (const el of Array.from(doc.body.getElementsByTagName('*'))) {
     for (const attr of Array.from(el.attributes)) {
       if (!attr.name.startsWith(PARKED_ATTR_PREFIX)) continue;
-      el.setAttribute(attr.name.slice(PARKED_ATTR_PREFIX.length), attr.value);
+      const name = attr.name.slice(PARKED_ATTR_PREFIX.length);
+      if (PARKABLE_ATTRS.has(name)) el.setAttribute(name, attr.value);
       el.removeAttribute(attr.name);
     }
   }
@@ -493,16 +496,26 @@ export function isAppOriginResourceUrl(value: string | null | undefined, origin:
   return isAppHostUrl(url, origin);
 }
 
+/** Says of an address on the app's host, as the browser resolves it, that it may stay. */
+type KeepAppUrl = (url: URL) => boolean;
+
+function keptAppUrl(value: string, origin: string, keep: KeepAppUrl): boolean {
+  const url = resolveLikeBrowser(value, `${origin}/`);
+  return !!url && keep(url);
+}
+
 /** CSS with every url(), image function string and @import that would load from the app's origin taken out. */
-function stripAppOriginCssUrls(css: string, origin: string): string {
+function stripAppOriginCssUrls(css: string, appUrl: (value: string) => boolean): string {
   return editCss(css, (ref) => {
     const span = { start: ref.start, end: ref.end };
-    // A sheet named by a string stays only when it is remote: the other
-    // passes judge it there. One on the app's origin goes, in every mode.
+    // A sheet stays only when it is remote: the other passes judge it there.
+    // One on the app's origin goes, in every mode.
     if (ref.kind === 'opaque') return dropOpaque(ref);
     if (ref.kind === 'import' && ref.unknownPrelude) return dropImport(ref);
-    if (ref.kind === 'import') return ref.form === 'string' && !isExternalResourceUrl(ref.value) ? dropImport(ref) : null;
-    if (!isAppOriginResourceUrl(ref.value, origin)) return null;
+    if (ref.kind === 'import') {
+      return appUrl(ref.value) || (ref.form === 'string' && !isExternalResourceUrl(ref.value)) ? dropImport(ref) : null;
+    }
+    if (!appUrl(ref.value)) return null;
     return { ...span, text: ref.kind === 'image' ? `${ref.quote}${ref.quote}` : 'url()' };
   });
 }
@@ -512,12 +525,13 @@ function stripAppOriginCssUrls(css: string, origin: string): string {
  * from the webmail's own origin (isAppOriginResourceUrl): img src, srcset
  * candidates, media src and posters, the background attribute, url() and
  * image-set() in its style and, for a <style>, in its sheet. Never offered
- * for loading: nothing is kept to restore.
+ * for loading: nothing is kept to restore. `keep`: the exceptions.
  */
-export function blockAppOriginResourcesOnNode(node: Element, origin: string | null = currentAppOrigin()): void {
+export function blockAppOriginResourcesOnNode(node: Element, origin: string | null = currentAppOrigin(), keep?: KeepAppUrl): void {
   if (!origin) return;
   const tag = node.tagName;
-  const appUrl = (value: string | null) => isAppOriginResourceUrl(value, origin);
+  const appUrl = (value: string | null) => isAppOriginResourceUrl(value, origin)
+    && !(keep && value && keptAppUrl(value, origin, keep));
 
   if (tag === 'IMG' && appUrl(node.getAttribute('src'))) {
     node.setAttribute('src', TRANSPARENT_BLOCKED_PIXEL);
@@ -542,12 +556,12 @@ export function blockAppOriginResourcesOnNode(node: Element, origin: string | nu
 
   const styleAttr = node.getAttribute('style');
   if (styleAttr) {
-    const next = stripAppOriginCssUrls(styleAttr, origin);
+    const next = stripAppOriginCssUrls(styleAttr, appUrl);
     if (next !== styleAttr) node.setAttribute('style', next);
   }
   if (tag === 'STYLE') {
     const css = node.textContent || '';
-    const next = stripAppOriginCssUrls(css, origin);
+    const next = stripAppOriginCssUrls(css, appUrl);
     if (next !== css) node.textContent = styleElementText(next);
   }
 }
@@ -556,11 +570,12 @@ export function blockAppOriginResourcesOnNode(node: Element, origin: string | nu
  * Sanitized HTML that goes into the app's own document (the print copy) with
  * every resource on the app's origin taken out (blockAppOriginResourcesOnNode).
  * There the frame's CSP doesn't apply, and the app's allows its own origin.
+ * `keep`: the exceptions, by the address the browser would load.
  */
-export function withoutAppOriginResources(html: string, origin: string | null = currentAppOrigin()): string {
+export function withoutAppOriginResources(html: string, origin: string | null = currentAppOrigin(), keep?: KeepAppUrl): string {
   if (!origin || !html) return html;
   const doc = parseHtmlSafely(`<body>${html}</body>`);
-  for (const el of Array.from(doc.body.getElementsByTagName('*'))) blockAppOriginResourcesOnNode(el, origin);
+  for (const el of Array.from(doc.body.getElementsByTagName('*'))) blockAppOriginResourcesOnNode(el, origin, keep);
   return doc.body.innerHTML;
 }
 

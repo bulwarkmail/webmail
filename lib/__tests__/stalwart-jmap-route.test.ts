@@ -8,13 +8,14 @@ import { endlessResponse } from './helpers/endless-body';
 vi.mock('next/server', () => {
   class NextResponse {
     status: number;
-    private body: string;
-    constructor(body: string, init?: { status?: number }) {
+    headers = new Headers();
+    private body: BodyInit;
+    constructor(body: BodyInit, init?: { status?: number }) {
       this.body = body;
       this.status = init?.status ?? 200;
     }
     async json() {
-      return JSON.parse(this.body);
+      return new Response(this.body).json();
     }
     static json(data: unknown, init?: { status?: number }) {
       return new NextResponse(JSON.stringify(data), init);

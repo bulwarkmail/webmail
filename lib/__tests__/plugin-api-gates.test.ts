@@ -3,6 +3,7 @@ import type { InstalledPlugin } from '../plugin-types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { DEFAULT_KEYWORDS } from '@/stores/settings-keywords';
+import { IMPORTED_KEYWORD } from '@/lib/email-headers';
 import { useSettingsStore } from '@/stores/settings-store';
 
 vi.mock('@/stores/toast-store', () => ({
@@ -470,6 +471,48 @@ describe('native keyword extension API', () => {
     expect(setKeyword).toHaveBeenCalledWith('email-1', '$label:work', undefined);
   });
 
+  // $junk trains the spam filter and $phishing hides the content, so these
+  // are the app's own actions, whichever method a plugin uses.
+  it("leaves a message's draft, junk and phishing marks alone in every keyword method", async () => {
+    const setKeyword = vi.fn();
+    const removeKeyword = vi.fn();
+    const updateEmailKeywords = vi.fn();
+    const getEmailFields = vi.fn().mockResolvedValue([{ id: 'email-1', keywords: { $seen: true, $phishing: true, '$label:old': true } }]);
+    useAuthStore.setState({ client: { setKeyword, removeKeyword, updateEmailKeywords, getEmailFields } as never });
+    const writer = plugin({ permissions: ['email:write'], grantedPermissions: ['email:write'] });
+
+    for (const method of ['jmap.setKeyword', 'jmap.removeKeyword', 'email.setKeyword', 'email.removeKeyword']) {
+      for (const keyword of ['$draft', '$junk', '$NotJunk', '$phishing']) {
+        expect(await gateError(writer, method, ['email-1', keyword]), `${method} ${keyword}`).toMatch(/can't be changed by a plugin/);
+      }
+    }
+    expect(setKeyword).not.toHaveBeenCalled();
+    expect(removeKeyword).not.toHaveBeenCalled();
+
+    // A whole map can't add one ...
+    expect(await gateError(writer, 'jmap.setKeywords', ['email-1', { $junk: true }])).toMatch(/can't be changed by a plugin/);
+    expect(updateEmailKeywords).not.toHaveBeenCalled();
+    // ... nor drop one; the rest is the plugin's, as is a map read from the message and written back.
+    await dispatchApiCall(writer, 'jmap.setKeywords', ['email-1', { $seen: true, '$label:new': true }, 'team']);
+    // The marks alone are read, not the message.
+    expect(getEmailFields).toHaveBeenCalledWith(['email-1'], ['keywords'], 'team');
+    expect(updateEmailKeywords).toHaveBeenLastCalledWith('email-1', { $phishing: true, $seen: true, '$label:new': true }, 'team');
+    await dispatchApiCall(writer, 'jmap.setKeywords', ['email-1', { $PHISHING: true }]);
+    expect(updateEmailKeywords).toHaveBeenLastCalledWith('email-1', { $phishing: true }, undefined);
+  });
+
+  it('imports into the folders of the account it names', async () => {
+    const importRawEmail = vi.fn().mockResolvedValue('email-9');
+    const getMailboxes = vi.fn(async (accountId?: string) => [{ id: accountId === 'team' ? 'team-inbox' : 'my-inbox', role: 'inbox' }]);
+    useAuthStore.setState({ client: { importRawEmail, getMailboxes } as never });
+    const importer = plugin({ permissions: ['email:raw-send'], grantedPermissions: ['email:raw-send'] });
+
+    await dispatchApiCall(importer, 'jmap.importRaw', [new Uint8Array([1]), ['inbox'], { accountId: 'team' }], { privileged: true });
+    expect(importRawEmail).toHaveBeenLastCalledWith(expect.any(Blob), { 'team-inbox': true }, { $seen: true, [IMPORTED_KEYWORD]: true }, 'team');
+    await dispatchApiCall(importer, 'jmap.importRaw', [new Uint8Array([1]), ['inbox']], { privileged: true });
+    expect(importRawEmail).toHaveBeenLastCalledWith(expect.any(Blob), { 'my-inbox': true }, { $seen: true, [IMPORTED_KEYWORD]: true }, undefined);
+  });
+
   it('leaves the attachment keywords out of a plugin import', async () => {
     // Stalwart 1.0 adds the right one itself and keeps whatever else the
     // import names, so a stray `$hasattachment` would stick.
@@ -485,7 +528,17 @@ describe('native keyword extension API', () => {
       { privileged: true },
     );
 
-    expect(importRawEmail).toHaveBeenCalledWith(expect.any(Blob), { 'mb-inbox': true }, { $seen: true }, undefined);
+    expect(importRawEmail).toHaveBeenCalledWith(expect.any(Blob), { 'mb-inbox': true }, { $seen: true, [IMPORTED_KEYWORD]: true }, undefined);
+  });
+
+  it('marks every message a plugin imports as imported, also when the plugin says otherwise', async () => {
+    const importRawEmail = vi.fn().mockResolvedValue('email-9');
+    useAuthStore.setState({ client: { importRawEmail, getMailboxes: async () => [{ id: 'in', role: 'inbox' }] } as never });
+    const importer = plugin({ permissions: ['email:raw-send'], grantedPermissions: ['email:raw-send'] });
+    for (const keywords of [{}, { [IMPORTED_KEYWORD]: false }, { [IMPORTED_KEYWORD.toUpperCase()]: false }]) {
+      await dispatchApiCall(importer, 'jmap.importRaw', [new Uint8Array([1]), ['inbox'], { keywords }], { privileged: true });
+      expect(importRawEmail.mock.lastCall![2]).toEqual({ [IMPORTED_KEYWORD]: true });
+    }
   });
 
   it('hides the attachment keywords Stalwart 1.0 puts on every message from keywords.discover', async () => {

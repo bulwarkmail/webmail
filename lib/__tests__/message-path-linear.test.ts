@@ -16,6 +16,10 @@ import { htmlToReadableText } from '../html-to-readable-text';
 import { stripPlainTextQuotes } from '../quote-collapse';
 import { releaseFixedWidthTables } from '../email-fit-width';
 import { hasAlignedAuthenticationPass, topAuthenticationResultsOnReceipt } from '../email-headers';
+import { isHtmlBodyEffectivelyEmpty } from '../html-empty-body';
+import { deliveryAddresses } from '../reply-identity';
+import { parseUnsubscribeUrls } from '../validation';
+import { parseSioLabelMarking } from '../classification/labels';
 
 const spaces = (n: number) => ' '.repeat(n);
 
@@ -132,4 +136,40 @@ describe('reading url() and @import in a style or a sheet', () => {
       }
     }, 120_000);
   }
+});
+
+describe('headers and bodies read when a message is opened', () => {
+  it('tells an empty HTML body from one with text', () => {
+    for (const [label, html] of [
+      ['style blocks that never close', (n: number) => '<style>'.repeat(n / 7)],
+      ['style tags that never end', (n: number) => '<style '.repeat(n / 7)],
+      ['tags that never end', (n: number) => '<'.repeat(n)],
+      ['empty brackets', (n: number) => '<>'.repeat(n / 2)],
+      ['closed style blocks', (n: number) => '<style></style>'.repeat(n / 15)],
+    ] as const) {
+      expectLinear(label, (n) => isHtmlBodyEffectivelyEmpty(html(n)), 30_000);
+    }
+  }, 120_000);
+
+  it('reads the addresses a message was delivered to', () => {
+    for (const [label, value] of [
+      ['a run without an at sign', (n: number) => 'a'.repeat(n)],
+      ['the same in brackets', (n: number) => `<${'a'.repeat(n)}`],
+      ['open brackets', (n: number) => '<'.repeat(n)],
+      ['at signs', (n: number) => '@'.repeat(n)],
+    ] as const) {
+      expectLinear(label, (n) => deliveryAddresses({ 'Delivered-To': value(n) }), 10_000);
+    }
+  }, 120_000);
+
+  it('reads the unsubscribe links', () => {
+    expectLinear('open brackets', (n) => parseUnsubscribeUrls('<'.repeat(n)), 30_000);
+    expectLinear('open links', (n) => parseUnsubscribeUrls('<https://a.example/'.repeat(n / 19)), 30_000);
+  }, 120_000);
+
+  it('reads the marking of a label', () => {
+    expectLinear('a name without a value', (n) => parseSioLabelMarking('a'.repeat(n)), 10_000);
+    expectLinear('blanks behind a name', (n) => parseSioLabelMarking(`marking${spaces(n)}x`), 10_000);
+    expectLinear('open quotes', (n) => parseSioLabelMarking('a="'.repeat(n / 3)), 10_000);
+  }, 120_000);
 });

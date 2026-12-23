@@ -5,6 +5,7 @@ import { activePrintTheme } from "@/lib/print/active-print-theme";
 import { printPageMargin, printThemeVarsCss, readPrintThemeVars } from "@/lib/print/print-theme";
 import { openPrintWindow, printPrintWindow } from "@/lib/desktop/print";
 import type { MessagePrintFields } from "./message-print";
+import { fitPrintedBody, PRINT_BODY_BOX, PRINT_SQUEEZE_ATTR, PRINT_SQUEEZED } from "./message-print-fit";
 
 export interface MessagePrintWindowOptions {
   /** Remote content stays blocked: the window gets the reader's strict CSP. */
@@ -92,7 +93,9 @@ export function printMessageInWindow(fields: MessagePrintFields | readonly Messa
   .subject { font-size: 20px; font-weight: bold; margin-bottom: 12px; }
   .meta { font-size: 13px; color: #555; line-height: 1.6; }
   .meta strong { color: #000; }
-  .body { font-size: 14px; line-height: 1.6; }
+  .body { font-size: 14px; line-height: 1.6; ${PRINT_BODY_BOX} }
+  .body pre { white-space: pre-wrap; }
+  .body[${PRINT_SQUEEZE_ATTR}] * { ${PRINT_SQUEEZED} }
   /* Plain text keeps its line breaks, as in the reader. */
   .body.plain { white-space: pre-wrap; word-break: break-word; }
   .body.plain summary { display: none !important; }
@@ -113,5 +116,6 @@ ${sections}
 ${printTheme?.footer ? `<div class="pr-letterhead-footer" data-print-letterhead="footer">${escapeHtml(printTheme.footer)}</div>` : ''}
 </body></html>`);
   printWindow.document.close();
+  printWindow.document.querySelectorAll<HTMLElement>(".pr-message-body").forEach((body) => fitPrintedBody(body));
   void printPrintWindow(printWindow, title);
 }

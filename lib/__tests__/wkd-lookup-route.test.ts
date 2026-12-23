@@ -18,7 +18,7 @@ vi.mock('next/server', () => {
   }
   return { NextResponse, NextRequest: class {} };
 });
-vi.mock('@/lib/stalwart/credentials', () => ({ getStalwartCredentials: vi.fn() }));
+vi.mock('@/lib/stalwart/credentials', () => ({ getLiveStalwartCredentials: vi.fn() }));
 vi.mock('@/lib/admin/third-party-mode', () => ({
   isNoThirdPartyTrafficOn: vi.fn(),
   thirdPartyRefusal: vi.fn(() => ({ status: 403, headers: new Headers() })),
@@ -34,11 +34,11 @@ vi.mock('@/lib/security/url-guard', async (importOriginal) => {
 });
 
 import { POST } from '@/app/api/wkd-lookup/route';
-import { getStalwartCredentials } from '@/lib/stalwart/credentials';
+import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
 import { isNoThirdPartyTrafficOn } from '@/lib/admin/third-party-mode';
 import { DisallowedUrlError } from '@/lib/security/url-guard';
 
-const mockCreds = getStalwartCredentials as unknown as Mock;
+const mockCreds = getLiveStalwartCredentials as unknown as Mock;
 const mockThirdPartyOff = isNoThirdPartyTrafficOn as unknown as Mock;
 
 type RouteResponse = { status: number; headers: Headers; body: unknown; json?: () => Promise<unknown> };
