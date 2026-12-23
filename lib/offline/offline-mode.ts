@@ -872,8 +872,10 @@ export async function flushAll(): Promise<void> {
   // The organisation's current word before anything goes: a label now
   // required, a send check now required or offline mode now forbidden must
   // stop what waited under the old rules.
+  const asked = Date.now();
   await usePolicyStore.getState().fetchPolicy();
-  if (usePolicyStore.getState().source !== 'server') {
+  // An answer with the public part alone leaves the rules this browser kept: it goes by those.
+  if (usePolicyStore.getState().source !== 'server' && !usePolicyStore.getState().answeredSince(asked)) {
     scheduleFlushAll(POLICY_RETRY_MS);
     return;
   }

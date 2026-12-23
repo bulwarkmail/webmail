@@ -105,6 +105,10 @@ interface PolicyState {
   getPolicySource: (key: string) => PolicySource;
   /** Fetch the full policy if only the public subset is loaded. */
   refreshIfPartial: () => Promise<void>;
+  /** Whether the server has answered since `time` (Date.now()), also with the public part that didn't replace a kept policy. */
+  answeredSince: (time: number) => boolean;
+  /** Another of the browser's logins is the active one now: the copy goes with it, so the next visit starts from it. */
+  keepCopyFor: (login: string) => void;
   isSettingLocked: (key: string) => boolean;
   isSettingHidden: (key: string) => boolean;
   isFeatureEnabled: (feature: keyof FeatureGates) => boolean;
@@ -158,11 +162,10 @@ function readCachedPolicyWithLogin(): { policy: Record<string, unknown>; login: 
   }
 }
 
-function writeCachedPolicy(data: unknown): void {
+function writeCachedPolicy(data: unknown, login = persistedActiveLogin()): void {
   try {
     if (typeof localStorage === 'undefined') return;
     if (data && typeof data === 'object' && !Array.isArray(data)) {
-      const login = persistedActiveLogin();
       localStorage.setItem(POLICY_CACHE_KEY, JSON.stringify(login ? { ...data, [POLICY_CACHE_LOGIN]: login } : data));
     } else {
       localStorage.removeItem(POLICY_CACHE_KEY);
@@ -468,6 +471,8 @@ export const usePolicyStore = create<PolicyState>()((set, get) => ({
       stopWaiting();
       stopAsking();
       if (get().missing) set({ ...resolved(beforeMissing ?? { ...DEFAULT_POLICY }, get().subject), missing: false });
+      // What the login that ended kept isn't the next one's.
+      if (get().remembered) set({ remembered: false });
       beforeMissing = null;
       return;
     }
@@ -531,9 +536,10 @@ export const usePolicyStore = create<PolicyState>()((set, get) => ({
           return;
         }
         // A signed-in page that got the public part (its cookie wasn't there yet)
-        // keeps the whole policy it has: the public part has no caps and no scopes.
-        if (partial && !current.partial && (current.source === 'server' || current.source === 'cache') && signedIn()) {
-          set({ loaded: true });
+        // keeps the whole policy it has, the one remembered from the last visit
+        // included: the public part has no caps and no scopes.
+        if (partial && !current.partial && (current.source === 'server' || current.source === 'cache' || current.remembered) && signedIn()) {
+          set(current.remembered ? { loaded: true, source: 'cache' } : { loaded: true });
           return;
         }
         lastServerJson = json;
@@ -564,6 +570,8 @@ export const usePolicyStore = create<PolicyState>()((set, get) => ({
         set({ fetching: false, ...(get().loaded ? { remembered: false } : {}) });
         if (get().missing) askAgain();
       }
+      // Whoever waits for this one waits for the request that took its place.
+      if (inFlight && inFlight !== settled) await inFlight;
       settle();
       if (inFlight === settled) inFlight = null;
     }
@@ -597,8 +605,17 @@ export const usePolicyStore = create<PolicyState>()((set, get) => ({
 
   getPolicySource: (key) => get().sources[key] ?? 'default',
 
+  answeredSince: (time) => lastServerAt >= time,
+
+  keepCopyFor: (login) => {
+    const { source, partial } = get();
+    const cached = readCachedPolicy();
+    if (cached && !partial && (source === 'server' || source === 'cache')) writeCachedPolicy(cached, login);
+  },
+
   refreshIfPartial: async () => {
-    if (IS_LITE || (get().loaded && !get().partial)) return;
+    // A copy is asked for again too: it may be from days ago.
+    if (IS_LITE || (get().loaded && !get().partial && get().source !== 'cache')) return;
     await get().fetchPolicy();
   },
 

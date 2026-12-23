@@ -108,6 +108,9 @@ if (underAPolicy(useAuthStore.getState())) usePolicyStore.getState().setSignedIn
 useAuthStore.subscribe((state, prev) => {
   if (underAPolicy(state) !== underAPolicy(prev)) usePolicyStore.getState().setSignedIn(underAPolicy(state));
   if (state.isAuthenticated && !prev.isAuthenticated) void usePolicyStore.getState().refreshIfPartial();
+  if (underAPolicy(state) && prev.activeAccountId && state.activeAccountId && state.activeAccountId !== prev.activeAccountId) {
+    usePolicyStore.getState().keepCopyFor(state.activeAccountId);
+  }
 });
 
 // Domain and group scopes follow the active account. setPolicySubject skips
