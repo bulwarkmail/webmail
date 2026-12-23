@@ -10971,6 +10971,7 @@
         "died_after_switch": "La versió nova s'ha aturat poc després d'entrar en funcionament, així que torna a funcionar l'anterior. Consulteu el registre; aquesta versió no es tornarà a provar sola.",
         "start_failed": "Docker no ha pogut iniciar la versió nova, així que l'anterior continua funcionant. Consulteu el registre i el servei Docker de l'amfitrió.",
         "attestation_unavailable": "No s'ha pogut obtenir la signatura de la imatge nova, així que no s'ha instal·lat. Comproveu que l'amfitrió arriba a ghcr.io i github.com; la propera execució ho tornarà a provar.",
+        "older_build": "La compilació beta que s'ofereix és més antiga que la que s'executa, així que no s'ha instal·lat. Executeu bulwark update --version amb --force a l'amfitrió per instal·lar-la igualment.",
         "restore_failed": "No s'ha pogut tornar a escriure una còpia de seguretat. Consulteu el registre i l'espai lliure de l'amfitrió abans de tornar-ho a provar.",
         "proxy_failed": "Caddy no ha canviat a la versió nova, així que l'anterior continua funcionant. Comproveu systemctl status caddy a l'amfitrió.",
         "skipped": "Aquesta versió ja ha fallat abans i no es tornarà a provar sola. Executeu bulwark update --version amb --force a l'amfitrió per tornar-la a provar.",

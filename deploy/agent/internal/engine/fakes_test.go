@@ -324,6 +324,8 @@ func (p *fakeProxy) Check(ctx context.Context, build string) error { return nil 
 type fakeVerifier struct {
 	digests map[string]string // tag -> digest
 	bad     map[string]bool   // digest -> fails verification
+	prov    map[string]verify.Provenance
+	asked   map[string]verify.Identity // digest -> the signer asked for last
 }
 
 func (v *fakeVerifier) ResolveDigest(ctx context.Context, ref string) (string, error) {
@@ -334,11 +336,12 @@ func (v *fakeVerifier) ResolveDigest(ctx context.Context, ref string) (string, e
 	return d, nil
 }
 
-func (v *fakeVerifier) VerifyImage(ctx context.Context, repo, digest string, id verify.Identity) error {
+func (v *fakeVerifier) ImageProvenance(ctx context.Context, repo, digest string, id verify.Identity) (verify.Provenance, error) {
+	v.asked[digest] = id
 	if v.bad[digest] {
-		return codes.Wrap(codes.AttestationFailed, errors.New("bad signer"))
+		return verify.Provenance{}, codes.Wrap(codes.AttestationFailed, errors.New("bad signer"))
 	}
-	return nil
+	return v.prov[digest], nil
 }
 
 type fakeDisk struct{ free uint64 }
@@ -384,7 +387,7 @@ func newRig(t *testing.T) *rig {
 			"ghcr.io/bulwarkmail/webmail:1.24.1": dBroken,
 			"ghcr.io/bulwarkmail/webmail:1.24.2": dDying,
 			"ghcr.io/bulwarkmail/webmail:1.24.3": dMigrateBroken,
-		}, bad: map[string]bool{}}}
+		}, bad: map[string]bool{}, prov: map[string]verify.Provenance{}, asked: map[string]verify.Identity{}}}
 	r.e = r.engine()
 	return r
 }

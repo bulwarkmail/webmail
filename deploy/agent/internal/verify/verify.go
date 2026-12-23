@@ -19,6 +19,7 @@ import (
 	"io"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/google/go-containerregistry/pkg/name"
 	v1 "github.com/google/go-containerregistry/pkg/v1"
@@ -52,6 +53,12 @@ type Identity struct {
 // StableRefs are the tag refs a stable release may be built from.
 func StableRefs(version string) []string {
 	return []string{"refs/tags/" + version, "refs/tags/v" + version}
+}
+
+// Provenance is what an image's verified attestation says about its build.
+type Provenance struct {
+	SignedAt time.Time // the earliest time the transparency log or a timestamp authority vouches for
+	Commit   string    // the source commit
 }
 
 func (id Identity) policies() ([]sgverify.PolicyOption, error) {
@@ -116,15 +123,17 @@ func (v *Verifier) trust() (root.TrustedMaterial, error) {
 }
 
 // verifyBundle checks one bundle against an artifact digest and identity
-// and returns the verified in-toto statement's subject names.
-func (v *Verifier) verifyBundle(raw []byte, digest []byte, id Identity, wantPredicate string) ([]string, error) {
+// and returns the verified in-toto statement's subject names and the
+// build's provenance.
+func (v *Verifier) verifyBundle(raw []byte, digest []byte, id Identity, wantPredicate string) ([]string, Provenance, error) {
+	var prov Provenance
 	tm, err := v.trust()
 	if err != nil {
-		return nil, err
+		return nil, prov, err
 	}
 	var b bundle.Bundle
 	if err := b.UnmarshalJSON(raw); err != nil {
-		return nil, fmt.Errorf("bundle: %w", err)
+		return nil, prov, fmt.Errorf("bundle: %w", err)
 	}
 	sv, err := sgverify.NewVerifier(tm,
 		sgverify.WithSignedCertificateTimestamps(1),
@@ -132,21 +141,21 @@ func (v *Verifier) verifyBundle(raw []byte, digest []byte, id Identity, wantPred
 		sgverify.WithObserverTimestamps(1),
 	)
 	if err != nil {
-		return nil, err
+		return nil, prov, err
 	}
 	idOpts, err := id.policies()
 	if err != nil {
-		return nil, err
+		return nil, prov, err
 	}
 	res, err := sv.Verify(&b, sgverify.NewPolicy(sgverify.WithArtifactDigest("sha256", digest), idOpts...))
 	if err != nil {
-		return nil, err
+		return nil, prov, err
 	}
 	if wantPredicate == "" {
-		return nil, nil
+		return nil, prov, nil
 	}
 	if res.Statement == nil || res.Statement.GetPredicateType() != wantPredicate {
-		return nil, fmt.Errorf("attestation is not %s", wantPredicate)
+		return nil, prov, fmt.Errorf("attestation is not %s", wantPredicate)
 	}
 	var names []string
 	for _, s := range res.Statement.GetSubject() {
@@ -154,7 +163,15 @@ func (v *Verifier) verifyBundle(raw []byte, digest []byte, id Identity, wantPred
 			names = append(names, s.GetName())
 		}
 	}
-	return names, nil
+	for _, ts := range res.VerifiedTimestamps {
+		if prov.SignedAt.IsZero() || ts.Timestamp.Before(prov.SignedAt) {
+			prov.SignedAt = ts.Timestamp.UTC()
+		}
+	}
+	if res.Signature != nil && res.Signature.Certificate != nil {
+		prov.Commit = res.Signature.Certificate.SourceRepositoryDigest
+	}
+	return names, prov, nil
 }
 
 // ResolveDigest returns the digest the registry serves for ref
@@ -176,26 +193,34 @@ func (v *Verifier) ResolveDigest(ctx context.Context, ref string) (string, error
 // pushed next to it that verifies for id. repo has no tag
 // ("ghcr.io/bulwarkmail/webmail"); digest is "sha256:<hex>".
 func (v *Verifier) VerifyImage(ctx context.Context, repo, digest string, id Identity) error {
+	_, err := v.ImageProvenance(ctx, repo, digest, id)
+	return err
+}
+
+// ImageProvenance is VerifyImage that also says when and from which commit
+// the image was built.
+func (v *Verifier) ImageProvenance(ctx context.Context, repo, digest string, id Identity) (Provenance, error) {
+	var none Provenance
 	h, err := v1.NewHash(digest)
 	if err != nil || h.Algorithm != "sha256" {
-		return codes.Wrap(codes.AttestationFailed, fmt.Errorf("digest %q", digest))
+		return none, codes.Wrap(codes.AttestationFailed, fmt.Errorf("digest %q", digest))
 	}
 	raw, err := hex.DecodeString(h.Hex)
 	if err != nil {
-		return codes.Wrap(codes.AttestationFailed, err)
+		return none, codes.Wrap(codes.AttestationFailed, err)
 	}
 	dref, err := name.NewDigest(repo+"@"+digest, name.StrictValidation)
 	if err != nil {
-		return codes.Wrap(codes.AttestationFailed, err)
+		return none, codes.Wrap(codes.AttestationFailed, err)
 	}
 	ropts := append([]remote.Option{remote.WithContext(ctx)}, v.Remote...)
 	idx, err := remote.Referrers(dref, ropts...)
 	if err != nil {
-		return codes.Wrap(codes.AttestationUnavailable, fmt.Errorf("list attestations: %w", err))
+		return none, codes.Wrap(codes.AttestationUnavailable, fmt.Errorf("list attestations: %w", err))
 	}
 	im, err := idx.IndexManifest()
 	if err != nil {
-		return codes.Wrap(codes.AttestationUnavailable, err)
+		return none, codes.Wrap(codes.AttestationUnavailable, err)
 	}
 	var lastErr error = errors.New("no build provenance attestation found")
 	tried := 0
@@ -211,7 +236,7 @@ func (v *Verifier) VerifyImage(ctx context.Context, repo, digest string, id Iden
 			lastErr = codes.Wrap(codes.AttestationUnavailable, err)
 			continue
 		}
-		names, err := v.verifyBundle(b, raw, id, SLSAProvenanceV1)
+		names, prov, err := v.verifyBundle(b, raw, id, SLSAProvenanceV1)
 		if err != nil {
 			lastErr = codes.Wrap(codes.AttestationFailed, err)
 			continue
@@ -220,12 +245,12 @@ func (v *Verifier) VerifyImage(ctx context.Context, repo, digest string, id Iden
 			lastErr = codes.Wrap(codes.AttestationFailed, fmt.Errorf("attestation names %v, not %s", names, repoName(repo)))
 			continue
 		}
-		return nil
+		return prov, nil
 	}
 	if codes.Of(lastErr) == codes.Internal {
 		lastErr = codes.Wrap(codes.AttestationFailed, lastErr)
 	}
-	return lastErr
+	return none, lastErr
 }
 
 // repoName strips a registry's default port spelling differences; the
@@ -282,7 +307,7 @@ func (v *Verifier) VerifyBlob(bundleJSON []byte, sha256sum []byte, id Identity) 
 	if !json.Valid(bundleJSON) || !bytes.HasPrefix(bytes.TrimSpace(bundleJSON), []byte("{")) {
 		return codes.Wrap(codes.AttestationFailed, errors.New("bundle is not JSON"))
 	}
-	if _, err := v.verifyBundle(bundleJSON, sha256sum, id, SLSAProvenanceV1); err != nil {
+	if _, _, err := v.verifyBundle(bundleJSON, sha256sum, id, SLSAProvenanceV1); err != nil {
 		if codes.Of(err) == codes.AttestationUnavailable {
 			return err
 		}

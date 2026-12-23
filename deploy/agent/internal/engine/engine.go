@@ -33,6 +33,7 @@ import (
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/plain"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/proxy"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/runlog"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/settings"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/state"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/verify"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/versionsrv"
@@ -79,7 +80,7 @@ func (p HTTPProber) BuildID(ctx context.Context, port int) (string, error) {
 // ImageVerifier resolves and verifies images.
 type ImageVerifier interface {
 	ResolveDigest(ctx context.Context, ref string) (string, error)
-	VerifyImage(ctx context.Context, repo, digest string, id verify.Identity) error
+	ImageProvenance(ctx context.Context, repo, digest string, id verify.Identity) (verify.Provenance, error)
 }
 
 // Disk reports free space.
@@ -108,6 +109,17 @@ type Target struct {
 	// (Image.Digest) was verified when the machine image was built: the
 	// run neither resolves nor verifies nor pulls it, so it works offline.
 	Local bool
+	// AllowOlder installs a beta build that was signed before the running one.
+	AllowOlder bool
+}
+
+// IdentityOf is the signer img's attestation has to name.
+func IdentityOf(cfg layout.Config, img state.Image) verify.Identity {
+	id := verify.Identity{Repository: cfg.Repository, Workflow: cfg.ReleaseWorkflow, Refs: verify.StableRefs(img.Version), Commit: img.Commit}
+	if img.Channel == settings.ChannelBeta {
+		id.Workflow, id.Refs = cfg.BranchWorkflow, []string{"refs/heads/main"}
+	}
+	return id
 }
 
 // Printer takes log lines; *runlog.Log is one.
@@ -358,9 +370,16 @@ func (e *Engine) Update(ctx context.Context, t Target, rl *runlog.Log) control.R
 	if e.Cfg.AllowUnsigned {
 		rl.Printf("WARNING: dev.json allows unsigned images, the attestation is not checked")
 	} else {
-		if err := e.Verifier.VerifyImage(ctx, t.Image.Repo, digest, t.Identity); err != nil {
+		prov, err := e.Verifier.ImageProvenance(ctx, t.Image.Repo, digest, t.Identity)
+		if err == nil {
+			j.To.SignedAt = prov.SignedAt
+			if t.Image.Channel == settings.ChannelBeta && cur != nil && !t.AllowOlder {
+				err = e.checkNotOlder(ctx, cur, prov, rl)
+			}
+		}
+		if err != nil {
 			skip := func(s *state.State) {}
-			if codes.Of(err) == codes.AttestationFailed {
+			if c := codes.Of(err); c == codes.AttestationFailed || c == codes.OlderBuild {
 				skip = func(s *state.State) { s.Skipped = state.AddSkipped(s.Skipped, t.Skip) }
 			}
 			return e.finish(rl, run, control.ResultFailed, err, skip)
@@ -375,6 +394,27 @@ func (e *Engine) Update(ctx context.Context, t Target, rl *runlog.Log) control.R
 	}
 	rl.Printf("pulled %s", j.To.Ref())
 	return e.afterPull(ctx, j, run, cur, now, rl)
+}
+
+// checkNotOlder refuses a build that was signed before the running one:
+// beta builds have no order by version, only the version server's. A build
+// of the same commit is fine, as when a release switches to beta.
+func (e *Engine) checkNotOlder(ctx context.Context, cur *state.Deployment, to verify.Provenance, rl *runlog.Log) error {
+	from := verify.Provenance{SignedAt: cur.SignedAt, Commit: cur.Commit}
+	if from.SignedAt.IsZero() || from.Commit == "" {
+		p, err := e.Verifier.ImageProvenance(ctx, cur.Repo, cur.Digest, IdentityOf(e.Cfg, cur.Image))
+		if err == nil {
+			from = p
+		} else if from.SignedAt.IsZero() {
+			rl.Printf("note: could not read when the running %s was signed, so its age is not compared: %v", cur.Version, err)
+			return nil
+		}
+	}
+	if !to.SignedAt.Before(from.SignedAt) || to.Commit != "" && to.Commit == from.Commit {
+		return nil
+	}
+	return codes.Wrap(codes.OlderBuild, fmt.Errorf("signed at %s, before the running build (%s)",
+		to.SignedAt.Format(time.RFC3339), from.SignedAt.Format(time.RFC3339)))
 }
 
 // afterPull backs up the running version's data and swaps to j.To.

@@ -10973,6 +10973,7 @@
         "died_after_switch": "Phiên bản mới dừng lại ngay sau khi đưa vào chạy, nên phiên bản trước đã chạy lại. Hãy xem nhật ký; phiên bản này sẽ không tự được thử lại.",
         "start_failed": "Docker không khởi động được phiên bản mới, nên phiên bản trước vẫn tiếp tục chạy. Hãy xem nhật ký và dịch vụ Docker trên host.",
         "attestation_unavailable": "Không lấy được chữ ký của image mới nên image không được cài. Hãy kiểm tra host có kết nối tới ghcr.io và github.com không; lần chạy tiếp theo sẽ thử lại.",
+        "older_build": "Bản dựng beta được cung cấp cũ hơn bản đang chạy nên không được cài đặt. Để vẫn cài đặt nó, hãy chạy bulwark update --version kèm --force trên host.",
         "restore_failed": "Không ghi lại được bản sao lưu. Hãy xem nhật ký và dung lượng trống trên host trước khi thử lại.",
         "proxy_failed": "Caddy không chuyển sang phiên bản mới, nên phiên bản trước vẫn tiếp tục chạy. Hãy kiểm tra systemctl status caddy trên host.",
         "skipped": "Phiên bản này đã thất bại trước đó và sẽ không tự được thử lại. Để thử lại, hãy chạy bulwark update --version kèm --force trên host.",

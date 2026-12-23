@@ -10977,6 +10977,7 @@
         "died_after_switch": "La nueva versión se detuvo poco después de entrar en servicio, así que vuelve a funcionar la anterior. Revisa el registro; esta versión no se volverá a intentar sola.",
         "start_failed": "Docker no pudo iniciar la nueva versión, así que la anterior sigue funcionando. Revisa el registro y el servicio Docker del host.",
         "attestation_unavailable": "No se pudo obtener la firma de la nueva imagen, así que no se instaló. Comprueba que el host llega a ghcr.io y github.com; la próxima ejecución lo volverá a intentar.",
+        "older_build": "La compilación beta ofrecida es más antigua que la que está en marcha, así que no se instaló. Ejecuta bulwark update --version con --force en el host para instalarla de todos modos.",
         "restore_failed": "No se pudo restaurar una copia de seguridad. Revisa el registro y el espacio libre del host antes de volver a intentarlo.",
         "proxy_failed": "Caddy no cambió a la nueva versión, así que la anterior sigue funcionando. Revisa systemctl status caddy en el host.",
         "skipped": "Esta versión ya falló antes y no se volverá a intentar sola. Ejecuta bulwark update --version con --force en el host para reintentarla.",

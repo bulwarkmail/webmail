@@ -10970,6 +10970,7 @@
         "died_after_switch": "新版本上線後不久即停止，因此重新執行先前的版本。請查看日誌；此版本不會自動重試。",
         "start_failed": "Docker 無法啟動新版本，因此繼續執行先前的版本。請檢查日誌與主機上的 Docker 服務。",
         "attestation_unavailable": "無法取得新映像檔的簽章，因此沒有安裝。請確認主機能連到 ghcr.io 與 github.com；下次執行會再試一次。",
+        "older_build": "提供的測試版比執行中的版本舊，因此未安裝。若仍要安裝，請在主機上以 --force 執行 bulwark update --version。",
         "restore_failed": "無法寫回備份。再試一次之前，請檢查日誌與主機的可用空間。",
         "proxy_failed": "Caddy 沒有切換到新版本，因此繼續執行先前的版本。請在主機上檢查 systemctl status caddy。",
         "skipped": "此版本先前已失敗，不會自動重試。若要重試，請在主機上以 --force 執行 bulwark update --version。",

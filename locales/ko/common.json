@@ -10969,6 +10969,7 @@
         "died_after_switch": "새 버전이 실행 직후 멈춰서 이전 버전이 다시 실행됩니다. 로그를 확인하세요. 이 버전은 자동으로 다시 시도되지 않습니다.",
         "start_failed": "Docker가 새 버전을 시작하지 못해 이전 버전이 계속 실행됩니다. 로그와 호스트의 Docker 서비스를 확인하세요.",
         "attestation_unavailable": "새 이미지의 서명을 가져오지 못해 설치하지 않았습니다. 호스트가 ghcr.io와 github.com에 연결되는지 확인하세요. 다음 실행에서 다시 시도합니다.",
+        "older_build": "제공된 베타 빌드가 실행 중인 빌드보다 오래되어 설치되지 않았습니다. 그래도 설치하려면 호스트에서 bulwark update --version을 --force와 함께 실행하세요.",
         "restore_failed": "백업을 다시 쓸 수 없습니다. 다시 시도하기 전에 로그와 호스트의 여유 공간을 확인하세요.",
         "proxy_failed": "Caddy가 새 버전으로 전환되지 않아 이전 버전이 계속 실행됩니다. 호스트에서 systemctl status caddy를 확인하세요.",
         "skipped": "이 버전은 이전에 실패했으므로 자동으로 다시 시도되지 않습니다. 다시 시도하려면 호스트에서 bulwark update --version을 --force와 함께 실행하세요.",

@@ -25,7 +25,6 @@ import (
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/semver"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/settings"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/state"
-	"github.com/bulwarkmail/webmail/deploy/agent/internal/verify"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/versionsrv"
 )
 
@@ -369,21 +368,12 @@ func (a *Agent) queryChannelLocked() string {
 // Target turns a pick into an engine target.
 func (a *Agent) Target(channel string, p *versionsrv.Pick) engine.Target {
 	if channel == settings.ChannelBeta {
-		return engine.Target{
-			Image: state.Image{Channel: channel, Repo: a.Cfg.BetaImage, Version: p.Version, Commit: p.Commit},
-			Tag:   a.Cfg.BetaImage + ":sha-" + p.Commit[:7],
-			Identity: verify.Identity{Repository: a.Cfg.Repository, Workflow: a.Cfg.BranchWorkflow,
-				Refs: []string{"refs/heads/main"}, Commit: p.Commit},
-			Skip: versionsrv.Key(channel, p.Candidate),
-		}
+		img := state.Image{Channel: channel, Repo: a.Cfg.BetaImage, Version: p.Version, Commit: p.Commit}
+		return engine.Target{Image: img, Tag: img.Repo + ":sha-" + p.Commit[:7],
+			Identity: engine.IdentityOf(a.Cfg, img), Skip: versionsrv.Key(channel, p.Candidate)}
 	}
-	return engine.Target{
-		Image: state.Image{Channel: channel, Repo: a.Cfg.StableImage, Version: p.Version, Commit: p.Commit},
-		Tag:   a.Cfg.StableImage + ":" + p.Version,
-		Identity: verify.Identity{Repository: a.Cfg.Repository, Workflow: a.Cfg.ReleaseWorkflow,
-			Refs: verify.StableRefs(p.Version), Commit: p.Commit},
-		Skip: p.Version,
-	}
+	img := state.Image{Channel: channel, Repo: a.Cfg.StableImage, Version: p.Version, Commit: p.Commit}
+	return engine.Target{Image: img, Tag: img.Repo + ":" + p.Version, Identity: engine.IdentityOf(a.Cfg, img), Skip: p.Version}
 }
 
 // Plan starts an automatic run when one is due: the first install, an
@@ -628,6 +618,7 @@ func (a *Agent) UpdateNowPick(version string, force bool) func(ctx context.Conte
 			}
 		}
 		t := a.Target(channel, p)
+		t.AllowOlder = force
 		return &t, nil
 	}
 }

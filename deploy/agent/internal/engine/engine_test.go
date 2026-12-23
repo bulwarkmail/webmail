@@ -13,6 +13,7 @@ import (
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/runlog"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/state"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/verify"
 )
 
 var runN int
@@ -535,5 +536,99 @@ func TestArchiveStaticKeepsOnlyFiles(t *testing.T) {
 	r.docker.buildIDLink = outside
 	if err := r.e.ArchiveStatic(context.Background(), "ghcr.io/bulwarkmail/webmail@"+dNew); err == nil {
 		t.Fatalf("a BUILD_ID that is a link was read")
+	}
+}
+
+const (
+	betaRepo = "ghcr.io/bulwarkmail/webmail-beta"
+	commitA  = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	commitB  = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+)
+
+// beta makes the build of commit, with that digest and signing time, the
+// one an update to it finds.
+func (r *rig) beta(commit, digest string, signedAt time.Time) Target {
+	img := state.Image{Channel: "beta", Repo: betaRepo, Version: "1.25.0", Commit: commit}
+	tag := betaRepo + ":sha-" + commit[:7]
+	r.ver.digests[tag] = digest
+	r.ver.prov[digest] = verify.Provenance{SignedAt: signedAt, Commit: commit}
+	return Target{Image: img, Tag: tag, Identity: IdentityOf(r.e.Cfg, img), Skip: "sha-" + commit[:7]}
+}
+
+func (r *rig) run(t Target) control.Run {
+	l := r.log("update")
+	defer l.Close()
+	return r.e.Update(context.Background(), t, l)
+}
+
+var (
+	monday  = time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
+	tuesday = monday.AddDate(0, 0, 1)
+)
+
+// A beta build signed before the running one needs --force; a rollback to
+// it does not.
+func TestBetaDoesNotGoBack(t *testing.T) {
+	r := newRig(t)
+	older, newer := r.beta(commitA, dOld, monday), r.beta(commitB, dNew, tuesday)
+	for _, b := range []Target{older, newer} {
+		if run := r.run(b); run.Result != control.ResultOK {
+			t.Fatalf("%s: %+v", b.Skip, run)
+		}
+	}
+	run := r.run(older)
+	if run.Result != control.ResultFailed || run.Reason == nil || *run.Reason != codes.OlderBuild {
+		t.Fatalf("an older build: %+v", run)
+	}
+	if cur := r.e.State.Get().Current; cur.Commit != commitB || !cur.SignedAt.Equal(tuesday) || !skipped(r, "sha-aaaaaaa") {
+		t.Fatalf("current %+v, skipped %v", cur, r.e.State.Get().Skipped)
+	}
+
+	l := r.log("rollback")
+	if run := r.e.Rollback(context.Background(), false, l); run.Result != control.ResultOK || r.e.State.Get().Current.Commit != commitA {
+		t.Fatalf("a rollback: %+v", run)
+	}
+	l.Close()
+	if run := r.run(newer); run.Result != control.ResultOK {
+		t.Fatalf("forward again: %+v", run)
+	}
+	older.AllowOlder = true
+	if run := r.run(older); run.Result != control.ResultOK || skipped(r, "sha-aaaaaaa") {
+		t.Fatalf("with --force: %+v", run)
+	}
+}
+
+// An install by an agent that did not keep the signing time reads it from
+// the running image's attestation.
+func TestBetaAgeOfARunningBuildWithoutSigningTime(t *testing.T) {
+	r := newRig(t)
+	older, newer := r.beta(commitA, dOld, monday), r.beta(commitB, dNew, tuesday)
+	forget := func() { r.e.State.Update(func(s *state.State) { s.Current.SignedAt = time.Time{} }) }
+	r.run(newer)
+	forget()
+	if run := r.run(older); run.Reason == nil || *run.Reason != codes.OlderBuild {
+		t.Fatalf("%+v", run)
+	}
+	if id := r.ver.asked[dNew]; id.Commit != commitB || id.Workflow != layout.BranchWorkflow {
+		t.Fatalf("the running image was checked against %+v", id)
+	}
+	// Without an answer the update goes on, as nothing says it is older.
+	r.ver.bad[dNew] = true
+	if run := r.run(older); run.Result != control.ResultOK {
+		t.Fatalf("no signing time to compare with: %+v", run)
+	}
+}
+
+// A release switched to beta takes a build that is newer or of its own
+// commit, which main built before the release did.
+func TestSwitchFromStableToBeta(t *testing.T) {
+	r := newRig(t)
+	r.ver.prov[dOld] = verify.Provenance{SignedAt: tuesday, Commit: commitB}
+	r.update("1.23.0")
+	if run := r.run(r.beta(commitA, dNew, monday)); run.Reason == nil || *run.Reason != codes.OlderBuild {
+		t.Fatalf("an older beta build: %+v", run)
+	}
+	if run := r.run(r.beta(commitB, dNew, monday)); run.Result != control.ResultOK {
+		t.Fatalf("the release's own commit: %+v", run)
 	}
 }

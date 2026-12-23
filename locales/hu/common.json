@@ -10967,6 +10967,7 @@
         "died_after_switch": "Az új verzió röviddel az élesítés után leállt, ezért ismét az előző fut. Nézze meg a naplót; ezt a verziót magától nem próbálja újra.",
         "start_failed": "A Docker nem tudta elindítani az új verziót, ezért az előző fut tovább. Nézze meg a naplót és a gazdagépen a Docker szolgáltatást.",
         "attestation_unavailable": "Az új képfájl aláírását nem sikerült lekérni, ezért nem lett telepítve. Ellenőrizze, hogy a gazdagép eléri-e a ghcr.io és a github.com címet; a következő futás újra megpróbálja.",
+        "older_build": "A felkínált béta változat régebbi a futónál, ezért nem lett telepítve. Ha mégis telepíteni szeretné, futtassa a gazdagépen a bulwark update --version parancsot a --force kapcsolóval.",
         "restore_failed": "Egy biztonsági mentést nem sikerült visszaírni. Mielőtt újra próbálkozik, nézze meg a naplót és a gazdagép szabad tárhelyét.",
         "proxy_failed": "A Caddy nem váltott át az új verzióra, ezért az előző fut tovább. Ellenőrizze a gazdagépen a systemctl status caddy parancs kimenetét.",
         "skipped": "Ez a verzió korábban már sikertelen volt, és magától nem próbálja újra. Az újbóli próbához futtassa a gazdagépen a bulwark update --version parancsot a --force kapcsolóval.",

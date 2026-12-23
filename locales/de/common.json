@@ -10972,6 +10972,7 @@
         "died_after_switch": "Die neue Version hat sich kurz nach dem Umschalten beendet, daher läuft wieder die vorherige. Prüfen Sie das Protokoll; diese Version wird nicht von selbst erneut versucht.",
         "start_failed": "Docker konnte die neue Version nicht starten, daher läuft die vorherige weiter. Prüfen Sie das Protokoll und den Docker-Dienst auf dem Host.",
         "attestation_unavailable": "Die Signatur des neuen Images konnte nicht abgerufen werden, daher wurde es nicht installiert. Prüfen Sie, ob der Host ghcr.io und github.com erreicht; der nächste Lauf versucht es erneut.",
+        "older_build": "Der angebotene Beta-Build ist älter als der laufende und wurde deshalb nicht installiert. Führen Sie auf dem Host bulwark update --version mit --force aus, um ihn trotzdem zu installieren.",
         "restore_failed": "Eine Sicherung konnte nicht zurückgeschrieben werden. Prüfen Sie das Protokoll und den freien Speicherplatz auf dem Host, bevor Sie es erneut versuchen.",
         "proxy_failed": "Caddy hat nicht auf die neue Version umgeschaltet, daher läuft die vorherige weiter. Prüfen Sie auf dem Host systemctl status caddy.",
         "skipped": "Diese Version ist schon einmal gescheitert und wird nicht von selbst erneut versucht. Führen Sie auf dem Host bulwark update --version mit --force aus, um es erneut zu versuchen.",

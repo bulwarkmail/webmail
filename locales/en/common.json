@@ -10973,6 +10973,7 @@
         "died_after_switch": "The new version stopped shortly after going live, so the previous one is running again. Check the log; this version is not tried again by itself.",
         "start_failed": "Docker could not start the new version, so the previous one keeps running. Check the log and the Docker service on the host.",
         "attestation_unavailable": "The signature of the new image could not be fetched, so it was not installed. Check that the host reaches ghcr.io and github.com; the next run tries again.",
+        "older_build": "The beta build on offer is older than the running one, so it was not installed. Run bulwark update --version with --force on the host to install it anyway.",
         "restore_failed": "A backup could not be written back. Check the log and the free space on the host before trying again.",
         "proxy_failed": "Caddy did not switch to the new version, so the previous one keeps running. Check systemctl status caddy on the host.",
         "skipped": "This version failed before and is not tried again by itself. Run bulwark update --version with --force on the host to retry it.",

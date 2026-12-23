@@ -10968,6 +10968,7 @@
         "died_after_switch": "Uus versioon peatus varsti pärast kasutusele võtmist, seega töötab jälle eelmine. Vaata logi; seda versiooni ise uuesti ei proovita.",
         "start_failed": "Docker ei suutnud uut versiooni käivitada, seega töötab eelmine edasi. Vaata logi ja hosti Dockeri teenust.",
         "attestation_unavailable": "Uue tõmmise allkirja ei õnnestunud hankida, seega seda ei paigaldatud. Kontrolli, et host jõuab aadressideni ghcr.io ja github.com; järgmine käivitus proovib uuesti.",
+        "older_build": "Pakutav beetaversioon on vanem kui töötav versioon, seega seda ei paigaldatud. Et see siiski paigaldada, käivita hostis bulwark update --version koos võtmega --force.",
         "restore_failed": "Varukoopiat ei õnnestunud tagasi kirjutada. Enne uuesti proovimist vaata logi ja hosti vaba ruumi.",
         "proxy_failed": "Caddy ei lülitunud uuele versioonile, seega töötab eelmine edasi. Kontrolli hostis systemctl status caddy.",
         "skipped": "See versioon on varem nurjunud ja seda ise uuesti ei proovita. Uuesti proovimiseks käivita hostis bulwark update --version koos võtmega --force.",

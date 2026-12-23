@@ -10970,6 +10970,7 @@
         "died_after_switch": "Jaunā versija apstājās drīz pēc palaišanas, tāpēc atkal darbojas iepriekšējā. Pārbaudiet žurnālu; šī versija netiks automātiski mēģināta vēlreiz.",
         "start_failed": "Docker nevarēja palaist jauno versiju, tāpēc turpina darboties iepriekšējā. Pārbaudiet žurnālu un Docker pakalpojumu resursdatorā.",
         "attestation_unavailable": "Jaunā attēla parakstu neizdevās iegūt, tāpēc tas netika instalēts. Pārbaudiet, vai resursdators sasniedz ghcr.io un github.com; nākamā palaišana mēģinās vēlreiz.",
+        "older_build": "Piedāvātais beta būvējums ir vecāks par to, kas darbojas, tāpēc tas netika instalēts. Lai to tomēr instalētu, palaidiet resursdatorā bulwark update --version ar --force.",
         "restore_failed": "Rezerves kopiju neizdevās ierakstīt atpakaļ. Pirms mēģināt vēlreiz, pārbaudiet žurnālu un brīvo vietu resursdatorā.",
         "proxy_failed": "Caddy nepārslēdzās uz jauno versiju, tāpēc turpina darboties iepriekšējā. Pārbaudiet resursdatorā systemctl status caddy.",
         "skipped": "Šī versija jau iepriekš neizdevās un netiks automātiski mēģināta vēlreiz. Lai mēģinātu vēlreiz, palaidiet resursdatorā bulwark update --version ar --force.",

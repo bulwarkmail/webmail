@@ -10971,6 +10971,7 @@
         "died_after_switch": "De nieuwe versie stopte kort nadat ze live ging, dus de vorige draait weer. Bekijk het logboek; deze versie wordt niet vanzelf opnieuw geprobeerd.",
         "start_failed": "Docker kon de nieuwe versie niet starten, dus de vorige blijft draaien. Bekijk het logboek en de Docker-service op de host.",
         "attestation_unavailable": "De handtekening van de nieuwe image kon niet worden opgehaald, dus hij is niet geïnstalleerd. Controleer of de host ghcr.io en github.com bereikt; de volgende run probeert het opnieuw.",
+        "older_build": "De aangeboden bètabuild is ouder dan de build die draait en is daarom niet geïnstalleerd. Voer bulwark update --version met --force uit op de host om hem toch te installeren.",
         "restore_failed": "Een back-up kon niet worden teruggeschreven. Bekijk het logboek en de vrije ruimte op de host voordat je het opnieuw probeert.",
         "proxy_failed": "Caddy is niet overgeschakeld naar de nieuwe versie, dus de vorige blijft draaien. Controleer systemctl status caddy op de host.",
         "skipped": "Deze versie is eerder mislukt en wordt niet vanzelf opnieuw geprobeerd. Voer bulwark update --version met --force uit op de host om het opnieuw te proberen.",

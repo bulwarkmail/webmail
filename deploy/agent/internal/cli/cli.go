@@ -274,6 +274,8 @@ func explain(c codes.Code, err error) string {
 		return msg + "\nThe previous version is running again. `bulwark logs` shows what happened."
 	case codes.AttestationFailed:
 		return msg + "\nThe image's signature does not match a Bulwark release; it was not installed."
+	case codes.OlderBuild:
+		return msg + "\n`bulwark update --version X --force` installs it anyway."
 	case codes.Busy:
 		return msg
 	}

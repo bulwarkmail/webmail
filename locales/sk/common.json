@@ -10970,6 +10970,7 @@
         "died_after_switch": "Nová verzia sa krátko po spustení zastavila, preto znova beží predchádzajúca. Skontrolujte denník; táto verzia sa sama znova neskúsi.",
         "start_failed": "Docker nemohol spustiť novú verziu, preto ďalej beží predchádzajúca. Skontrolujte denník a službu Docker na hostiteľovi.",
         "attestation_unavailable": "Podpis nového obrazu sa nepodarilo získať, preto nebol nainštalovaný. Overte, či sa hostiteľ dostane k ghcr.io a github.com; ďalší beh to skúsi znova.",
+        "older_build": "Ponúkané zostavenie beta je staršie ako to spustené, preto sa nenainštalovalo. Ak ho chcete napriek tomu nainštalovať, spustite na hostiteľovi bulwark update --version s --force.",
         "restore_failed": "Zálohu sa nepodarilo zapísať späť. Skôr než to skúsite znova, skontrolujte denník a voľné miesto na hostiteľovi.",
         "proxy_failed": "Caddy neprepol na novú verziu, preto ďalej beží predchádzajúca. Skontrolujte na hostiteľovi systemctl status caddy.",
         "skipped": "Táto verzia už predtým zlyhala a sama sa znova neskúsi. Ak ju chcete skúsiť znova, spustite na hostiteľovi bulwark update --version s --force.",

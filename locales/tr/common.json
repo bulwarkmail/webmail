@@ -10972,6 +10972,7 @@
         "died_after_switch": "Yeni sürüm devreye girdikten kısa süre sonra durdu, bu yüzden önceki sürüm yeniden çalışıyor. Günlüğe bakın; bu sürüm kendiliğinden yeniden denenmez.",
         "start_failed": "Docker yeni sürümü başlatamadı, bu yüzden önceki sürüm çalışmaya devam ediyor. Günlüğü ve sunucudaki Docker hizmetini kontrol edin.",
         "attestation_unavailable": "Yeni imajın imzası alınamadı, bu yüzden yüklenmedi. Sunucunun ghcr.io ve github.com adreslerine ulaşabildiğini kontrol edin; bir sonraki çalıştırma yeniden dener.",
+        "older_build": "Sunulan beta derlemesi çalışandan daha eski olduğu için yüklenmedi. Yine de yüklemek için sunucuda bulwark update --version komutunu --force ile çalıştırın.",
         "restore_failed": "Bir yedek geri yazılamadı. Yeniden denemeden önce günlüğü ve sunucudaki boş alanı kontrol edin.",
         "proxy_failed": "Caddy yeni sürüme geçmedi, bu yüzden önceki sürüm çalışmaya devam ediyor. Sunucuda systemctl status caddy çıktısını kontrol edin.",
         "skipped": "Bu sürüm daha önce başarısız oldu ve kendiliğinden yeniden denenmez. Yeniden denemek için sunucuda bulwark update --version komutunu --force ile çalıştırın.",

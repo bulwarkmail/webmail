@@ -10975,6 +10975,7 @@
         "died_after_switch": "Nova različica se je kmalu po zagonu ustavila, zato spet teče prejšnja. Preverite dnevnik; te različice ne bo sama znova poskusila.",
         "start_failed": "Docker nove različice ni mogel zagnati, zato prejšnja teče naprej. Preverite dnevnik in storitev Docker na gostitelju.",
         "attestation_unavailable": "Podpisa nove slike ni bilo mogoče pridobiti, zato ni bila nameščena. Preverite, ali gostitelj doseže ghcr.io in github.com; naslednji zagon bo poskusil znova.",
+        "older_build": "Ponujena beta gradnja je starejša od te, ki teče, zato ni bila nameščena. Če jo vseeno želite namestiti, na gostitelju zaženite bulwark update --version s --force.",
         "restore_failed": "Varnostne kopije ni bilo mogoče zapisati nazaj. Preden poskusite znova, preverite dnevnik in prosti prostor na gostitelju.",
         "proxy_failed": "Caddy ni preklopil na novo različico, zato prejšnja teče naprej. Na gostitelju preverite systemctl status caddy.",
         "skipped": "Ta različica je že prej spodletela in je sama ne bo znova poskusila. Če jo želite poskusiti znova, na gostitelju zaženite bulwark update --version s --force.",

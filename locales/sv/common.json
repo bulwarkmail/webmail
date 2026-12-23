@@ -10976,6 +10976,7 @@
         "died_after_switch": "Den nya versionen stannade kort efter att ha tagits i drift, så den föregående körs igen. Kontrollera loggen; den här versionen provas inte igen av sig själv.",
         "start_failed": "Docker kunde inte starta den nya versionen, så den föregående fortsätter att köra. Kontrollera loggen och Docker-tjänsten på värden.",
         "attestation_unavailable": "Signaturen för den nya avbildningen kunde inte hämtas, så den installerades inte. Kontrollera att värden når ghcr.io och github.com; nästa körning försöker igen.",
+        "older_build": "Den erbjudna betaversionen är äldre än den som körs, så den installerades inte. Kör bulwark update --version med --force på värden för att installera den ändå.",
         "restore_failed": "En säkerhetskopia kunde inte skrivas tillbaka. Kontrollera loggen och det lediga utrymmet på värden innan du försöker igen.",
         "proxy_failed": "Caddy bytte inte till den nya versionen, så den föregående fortsätter att köra. Kontrollera systemctl status caddy på värden.",
         "skipped": "Den här versionen har misslyckats tidigare och provas inte igen av sig själv. Kör bulwark update --version med --force på värden för att försöka igen.",

@@ -451,3 +451,31 @@ func TestHostSettingKeepsSeqs(t *testing.T) {
 		t.Fatalf("a file with a seq out of reach stays: %v", err)
 	}
 }
+
+// --force also takes a beta build older than the running one; nothing else
+// does.
+func TestForceAllowsAnOlderBuild(t *testing.T) {
+	a, c := newAgent(t)
+	a.settings.Channel = "beta"
+	beta := cand("1.25.0", "normal", c.t)
+	beta.Commit = strings.Repeat("a", 40)
+	a.VS = fakeVS{&versionsrv.Response{Channel: "beta", Candidates: []versionsrv.Candidate{beta}}}
+	for _, force := range []bool{false, true} {
+		got, err := a.UpdateNowPick("sha-aaaaaaa", force)(context.Background())
+		if err != nil || got.AllowOlder != force {
+			t.Fatalf("force %v: %+v %v", force, got, err)
+		}
+	}
+	a.Plan(context.Background())
+	a.settings.Window = settings.Window{Start: "11:00", End: "13:00"}
+	a.Plan(context.Background())
+	if j := a.drain(); j == nil || j.target.AllowOlder {
+		t.Fatalf("the planned update: %+v", j)
+	}
+}
+
+type fakeVS struct{ r *versionsrv.Response }
+
+func (f fakeVS) Fetch(ctx context.Context, channel, current, commit string) (*versionsrv.Response, error) {
+	return f.r, nil
+}

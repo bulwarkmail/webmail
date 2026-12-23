@@ -10973,6 +10973,7 @@
         "died_after_switch": "La nuova versione si è fermata poco dopo l'entrata in funzione, quindi è di nuovo in esecuzione la precedente. Controlla il log; questa versione non viene ritentata da sola.",
         "start_failed": "Docker non è riuscito ad avviare la nuova versione, quindi la precedente resta in esecuzione. Controlla il log e il servizio Docker sull'host.",
         "attestation_unavailable": "Impossibile recuperare la firma della nuova immagine, quindi non è stata installata. Verifica che l'host raggiunga ghcr.io e github.com; la prossima esecuzione riproverà.",
+        "older_build": "La build beta proposta è più vecchia di quella in esecuzione, quindi non è stata installata. Esegui bulwark update --version con --force sull'host per installarla comunque.",
         "restore_failed": "Impossibile riscrivere un backup. Controlla il log e lo spazio libero sull'host prima di riprovare.",
         "proxy_failed": "Caddy non è passato alla nuova versione, quindi la precedente resta in esecuzione. Controlla systemctl status caddy sull'host.",
         "skipped": "Questa versione non è riuscita in precedenza e non viene ritentata da sola. Esegui bulwark update --version con --force sull'host per riprovarla.",

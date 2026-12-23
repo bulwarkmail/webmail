@@ -10971,6 +10971,7 @@
         "died_after_switch": "Noua versiune s-a oprit la scurt timp după punerea în funcțiune, așa că rulează din nou cea anterioară. Verificați jurnalul; această versiune nu mai este încercată singură.",
         "start_failed": "Docker nu a putut porni noua versiune, așa că cea anterioară rulează în continuare. Verificați jurnalul și serviciul Docker de pe gazdă.",
         "attestation_unavailable": "Semnătura noii imagini nu a putut fi obținută, așa că nu a fost instalată. Verificați că gazda ajunge la ghcr.io și github.com; următoarea rulare încearcă din nou.",
+        "older_build": "Versiunea beta oferită este mai veche decât cea care rulează, așa că nu a fost instalată. Rulați bulwark update --version cu --force pe gazdă pentru a o instala oricum.",
         "restore_failed": "O copie de rezervă nu a putut fi scrisă înapoi. Verificați jurnalul și spațiul liber de pe gazdă înainte de a încerca din nou.",
         "proxy_failed": "Caddy nu a trecut la noua versiune, așa că cea anterioară rulează în continuare. Verificați systemctl status caddy pe gazdă.",
         "skipped": "Această versiune a eșuat deja și nu mai este încercată singură. Rulați bulwark update --version cu --force pe gazdă pentru a o reîncerca.",

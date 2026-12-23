@@ -10971,6 +10971,7 @@
         "died_after_switch": "Nowa wersja zatrzymała się wkrótce po uruchomieniu, więc znów działa poprzednia. Sprawdź dziennik; ta wersja nie zostanie sama ponowiona.",
         "start_failed": "Docker nie mógł uruchomić nowej wersji, więc poprzednia działa dalej. Sprawdź dziennik i usługę Docker na hoście.",
         "attestation_unavailable": "Nie udało się pobrać podpisu nowego obrazu, więc nie został zainstalowany. Sprawdź, czy host ma dostęp do ghcr.io i github.com; następny przebieg spróbuje ponownie.",
+        "older_build": "Oferowana kompilacja beta jest starsza od działającej, więc nie została zainstalowana. Aby mimo to ją zainstalować, uruchom na hoście bulwark update --version z --force.",
         "restore_failed": "Nie udało się zapisać z powrotem kopii zapasowej. Sprawdź dziennik i wolne miejsce na hoście, zanim spróbujesz ponownie.",
         "proxy_failed": "Caddy nie przełączył się na nową wersję, więc poprzednia działa dalej. Sprawdź systemctl status caddy na hoście.",
         "skipped": "Ta wersja już wcześniej się nie powiodła i nie zostanie sama ponowiona. Aby spróbować ponownie, uruchom na hoście bulwark update --version z --force.",
