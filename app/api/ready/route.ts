@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { bootState, getStore, localBootState, replicaId } from '@/lib/shared-store';
+import { bootState, getStore, localBootState } from '@/lib/shared-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,6 +17,8 @@ export const dynamic = 'force-dynamic';
  *
  * Kubernetes: readinessProbe here, livenessProbe on /api/health. A store
  * outage then takes pods out of the Service without restarting them.
+ *
+ * Anyone may ask, so the answer doesn't name the machine; the log lines do.
  *
  * The ping result is reused for a second, so probes can't flood the store.
  */
@@ -48,9 +50,9 @@ async function readiness(): Promise<{ status: number; body: Record<string, unkno
     return { status: 200, body: { ready: true, store: 'local' } };
   }
   if (!(await storeAnswers())) {
-    return { status: 503, body: { ready: false, store: store.mode, state: 'store-down', replica: replicaId() } };
+    return { status: 503, body: { ready: false, store: store.mode, state: 'store-down' } };
   }
-  return { status: 200, body: { ready: true, store: store.mode, replica: replicaId() } };
+  return { status: 200, body: { ready: true, store: store.mode } };
 }
 
 export async function GET() {
