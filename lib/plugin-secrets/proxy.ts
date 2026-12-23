@@ -14,6 +14,7 @@ import { authHeaderFor, credentialOrigin, privateProxyOrigins, type CredentialIn
 import { getUserCredential, setUserCredentialSecret, userKey, type VaultUser } from './vault';
 import { declaredUserCredential } from './known-plugins';
 import { declarationOf, settingForServer } from './sealed';
+import { maskFor, type SecretMask } from './mask';
 import { isStoredDataUnavailable } from '@/lib/stored-data-errors';
 import { credentialAllowedInMode } from '@/lib/outgoing-hosts';
 
@@ -299,10 +300,11 @@ async function send(
   });
 }
 
-function responseHeaders(upstream: Response): Headers {
+function responseHeaders(upstream: Response, mask: SecretMask | null): Headers {
   const out = new Headers();
   upstream.headers.forEach((value, rawName) => {
     const name = rawName.toLowerCase();
+    if (mask?.isIn(value)) return;
     if (PASS_RESPONSE_HEADERS.has(name) || PASS_RESPONSE_PREFIXES.some((p) => name.startsWith(p))) out.set(name, value);
   });
   // fetch has already decoded a compressed body, so its length is unknown.
@@ -369,6 +371,7 @@ export async function proxyRequest(input: ProxyInput): Promise<Response> {
 
   const timeout = AbortSignal.timeout(PROXY_TIMEOUT_MS);
   const signal = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout;
+  const mask = maskFor(credential.secret, credential.username);
 
   try {
     const headers = forwardHeaders(input.headers, credential);
@@ -406,7 +409,8 @@ export async function proxyRequest(input: ProxyInput): Promise<Response> {
     if (!upstream) throw new ProxyError('Too many redirects', 502, 'too_many_redirects');
 
     if (input.capture) {
-      const text = await readCapped(upstream, MAX_CAPTURE_BYTES);
+      const answer = await readCapped(upstream, MAX_CAPTURE_BYTES);
+      const text = mask ? mask.text(answer) : answer;
       let json: unknown;
       try { json = JSON.parse(text); } catch { json = null; }
       const out = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -428,15 +432,16 @@ export async function proxyRequest(input: ProxyInput): Promise<Response> {
     }
 
     const status = upstream.status;
-    const outHeaders = responseHeaders(upstream);
+    const outHeaders = responseHeaders(upstream, mask);
     // Where a redirect on the same server ended up (CalDAV discovery needs it).
-    if (currentUrl !== target.toString()) outHeaders.set('x-bulwark-url', currentUrl);
+    if (currentUrl !== target.toString()) outHeaders.set('x-bulwark-url', mask ? mask.text(currentUrl) : currentUrl);
     if (!upstream.body) {
       audit(status, 0);
       release();
       return new Response(null, { status, headers: outHeaders });
     }
-    const stream = upstream.body.pipeThrough(countingStream(MAX_PROXY_RESPONSE_BYTES, (received, over) => {
+    const answerBody = mask ? upstream.body.pipeThrough(mask.stream()) : upstream.body;
+    const stream = answerBody.pipeThrough(countingStream(MAX_PROXY_RESPONSE_BYTES, (received, over) => {
       audit(status, received, over ? 'response too large' : undefined);
       release();
     }));
