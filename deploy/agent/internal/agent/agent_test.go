@@ -259,6 +259,33 @@ func TestPlanWindowAndSecurity(t *testing.T) {
 	}
 }
 
+// An update that failed for a reason that may pass (no connection, a full
+// disk) is tried again after ten minutes, not on every tick.
+func TestPlanWaitsAfterAFailedUpdate(t *testing.T) {
+	a, c := newAgent(t)
+	a.settings.Window = settings.Window{Start: "03:00", End: "05:00"}
+	c.t = time.Date(2026, 12, 22, 3, 30, 0, 0, time.UTC)
+	a.resp = &versionsrv.Response{Channel: "stable", Candidates: []versionsrv.Candidate{cand("1.24.1", "normal", c.t.Add(-time.Hour))}}
+	reason := codes.PullFailed
+	a.State.Update(func(s *state.State) {
+		s.Last = &control.Run{Action: control.RunUpdate, Result: control.ResultFailed, Reason: &reason, FinishedAt: c.t}
+	})
+	c.t = c.t.Add(2 * time.Second)
+	a.Plan(context.Background())
+	if a.drain() != nil {
+		t.Fatalf("a failed update started again at once")
+	}
+	retry := time.Date(2026, 12, 22, 3, 40, 0, 0, time.UTC)
+	if at := a.Status().Available.AutoInstallAt; at == nil || !at.Equal(retry) {
+		t.Fatalf("autoInstallAt %v, want %s", at, retry)
+	}
+	c.t = retry
+	a.Plan(context.Background())
+	if a.drain() == nil {
+		t.Fatalf("not tried again after ten minutes")
+	}
+}
+
 func TestFirstInstallTimeInStatus(t *testing.T) {
 	a, c := newAgent(t)
 	a.State.Update(func(s *state.State) { s.Current = nil })

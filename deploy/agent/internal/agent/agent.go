@@ -395,7 +395,7 @@ func (a *Agent) Plan(ctx context.Context) {
 	if st.Current == nil {
 		// Nothing installed yet (fresh setup): install the newest release,
 		// whatever the window and the channel.
-		if firstInstallAt(st, now).After(now) {
+		if retryAt(st, now).After(now) {
 			return
 		}
 		if p := versionsrv.Now(resp, in); p != nil {
@@ -408,7 +408,7 @@ func (a *Agent) Plan(ctx context.Context) {
 	var dueAt *time.Time
 	if s.Channel != settings.ChannelOff {
 		if p := versionsrv.Auto(resp, in, now); p != nil {
-			due, dueAt = p, versionsrv.InstallAt(p, s, now)
+			due, dueAt = p, versionsrv.InstallAt(p, s, retryAt(st, now))
 			if dueAt != nil && !dueAt.After(now) {
 				t := a.Target(channel, p)
 				a.logf("starting the planned update to %s", p.Version)
@@ -430,15 +430,14 @@ func (a *Agent) Plan(ctx context.Context) {
 	}
 }
 
-// firstInstallRetry is how long a failed first install waits before the
-// next try.
-const firstInstallRetry = 10 * time.Minute
+// updateRetry is how long a failed update waits before Plan tries again.
+const updateRetry = 10 * time.Minute
 
-// firstInstallAt is when Plan installs the first webmail: now, or
-// firstInstallRetry after a failed try.
-func firstInstallAt(st state.State, now time.Time) time.Time {
+// retryAt is when Plan may start an update: now, or updateRetry after one
+// that failed.
+func retryAt(st state.State, now time.Time) time.Time {
 	if st.Last != nil && st.Last.Action == control.RunUpdate && st.Last.Result != control.ResultOK {
-		if retry := st.Last.FinishedAt.Add(firstInstallRetry); retry.After(now) {
+		if retry := st.Last.FinishedAt.Add(updateRetry); retry.After(now) {
 			return retry
 		}
 	}
@@ -649,10 +648,10 @@ func (a *Agent) available(st state.State, s settings.Settings, now time.Time) *c
 	if p.Security {
 		sev = versionsrv.SeveritySecurity
 	}
-	at := versionsrv.InstallAt(p, s, now)
+	at := versionsrv.InstallAt(p, s, retryAt(st, now))
 	if st.Current == nil {
 		// The first install does not wait for the window (see Plan).
-		t := firstInstallAt(st, now)
+		t := retryAt(st, now)
 		at = &t
 	}
 	return &control.Available{Version: p.Version, Severity: sev, Advisory: advisoryFor(in.Version, p.Advisory), ReleasedAt: p.ReleasedAt,
