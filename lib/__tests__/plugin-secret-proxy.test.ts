@@ -266,6 +266,30 @@ describe('proxy', () => {
     expect(seen[0].headers['transfer-encoding']).toBeUndefined();
   });
 
+  it('holds two of the largest uploads and asks further ones to come back', async () => {
+    const waiting: Array<() => void> = [];
+    // 90 MB that has arrived, of an upload that hasn't ended.
+    const upload = () => {
+      let sent = false;
+      return new ReadableStream<Uint8Array>({
+        pull(c) {
+          if (!sent) { sent = true; c.enqueue(new Uint8Array(90 * 1024 * 1024)); return; }
+          return new Promise<void>((resolve) => { waiting.push(() => { c.close(); resolve(); }); });
+        },
+      }, { highWaterMark: 0 });
+    };
+    const users = ['a', 'b', 'c'].map((name) => ({ username: `${name}@example.org`, serverUrl: 'https://mail.example.org' }));
+    for (const user of users) {
+      await putUserCredential(user, 'nextcloud', 'cloud', { origin, inject: { type: 'basic' }, label: 'Nextcloud', username: 'x', secret: 'app-pw-9' });
+    }
+    const running = users.slice(0, 2).map((user) => call({ user, method: 'PUT', body: upload() }));
+    await vi.waitFor(() => expect(waiting).toHaveLength(2));
+    await expect(call({ user: users[2], method: 'PUT', body: upload() })).rejects.toMatchObject({ status: 503, retryAfter: 30 });
+    waiting.forEach((end) => end());
+    for (const answer of await Promise.all(running)) expect(answer.status).toBe(207);
+    await expect(call({ user: users[2], method: 'PUT', body: new Response('small').body })).resolves.toMatchObject({ status: 207 });
+  });
+
   it('only sends a credential to its own server', async () => {
     await connect('app-pw');
 

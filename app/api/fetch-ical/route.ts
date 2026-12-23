@@ -1,8 +1,11 @@
+import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getLiveStalwartCredentials, type LiveStalwartCredentials } from '@/lib/stalwart/credentials';
 import { DisallowedUrlError, fetchPublicUrl, isAllowedPrivateUrl, type PublicFetchResponse } from '@/lib/security/url-guard';
 import { readBodyCapped } from '@/lib/security/capped-body';
+import { createHeldBodyBudget, HELD_BODIES_RETRY_AFTER_S, HeldBodiesFullError, mailboxOwner, type HeldBody } from '@/lib/security/held-bodies';
+import { getStore } from '@/lib/shared-store';
 import { configManager } from '@/lib/admin/config-manager';
 import { feedForSubject, intranetFeedHost } from '@/lib/admin/company-feeds';
 import { companyFeedCache, type FeedResult } from '@/lib/admin/company-feed-cache';
@@ -16,6 +19,21 @@ const DEFAULT_MAX_BYTES = 25 * 1024 * 1024; // 25MB
 // Base budget for a default-sized feed; scaled up with the configured cap so a
 // larger allowed body is not cut off by the timer that fit the smaller one.
 const BASE_TIMEOUT_MS = 15000;
+/**
+ * Subscriptions one mailbox may have fetched at once, and per minute. The app
+ * refreshes one after the other and an account syncs at most 200, so several
+ * browsers starting together stay below both. A refused one keeps the events
+ * it has and is asked for again at the app's next check, five minutes later.
+ */
+const FEEDS_AT_ONCE = 4;
+const FEEDS_PER_MINUTE = 300;
+/** Feeds held in memory for all mailboxes; one gets at most half. */
+const FEED_BYTES_IN_ALL = 96 * 1024 * 1024;
+const feedBudget = createHeldBodyBudget(() => {
+  // A deployment that raised ICAL_MAX_BYTES still fits two of its feeds per mailbox.
+  const bytesInAll = Math.max(FEED_BYTES_IN_ALL, 4 * getMaxResponseSize());
+  return { runningPerOwner: FEEDS_AT_ONCE, bytesPerOwner: bytesInAll / 2, bytesInAll };
+});
 
 /** Response cap from ICAL_MAX_BYTES (bytes), read per request so a deploy can raise it. (#692) */
 function getMaxResponseSize(): number {
@@ -34,6 +52,26 @@ function tooLarge(maxBytes: number) {
     { error: `Calendar feed is larger than the ${limitMb} MB limit (ICAL_MAX_BYTES)` },
     { status: 413 },
   );
+}
+
+/** 429 when this mailbox asks too often, 503 when the server holds too much. */
+function busy(status: 429 | 503, retryAfterS = HELD_BODIES_RETRY_AFTER_S) {
+  return NextResponse.json(
+    { error: 'Too many calendars are being fetched right now, try again in a moment' },
+    { status, headers: { 'Retry-After': String(retryAfterS) } },
+  );
+}
+
+/** Seconds to wait when `owner` has used up its fetches for this minute, else null. */
+async function feedMinuteSpent(owner: string): Promise<number | null> {
+  const key = `ical-fetches:${createHash('sha256').update(owner).digest('base64url').slice(0, 22)}`;
+  try {
+    const result = await getStore().counters.reserve([{ key, max: FEEDS_PER_MINUTE, windowMs: 60_000 }]);
+    return result.ok ? null : Math.max(1, Math.ceil(result.retryAfterMs / 1000));
+  } catch {
+    // Without the shared store the limits of this process still hold.
+    return null;
+  }
 }
 
 function extractBasicAuth(rawUrl: string): { cleanUrl: string; authHeader: string | null } | null {
@@ -78,6 +116,7 @@ async function fetchIcal(
     etag?: string | null;
     lastModified?: string | null;
     requireCalendar?: boolean;
+    held?: HeldBody;
   } = {},
 ): Promise<FetchOutcome> {
   const fail = (error: string, status: number): FetchOutcome => ({ kind: 'error', response: NextResponse.json({ error }, { status }) });
@@ -156,7 +195,7 @@ async function fetchIcal(
     // Content-Length used to be buffered whole before it was measured, so a
     // feed that streams for the whole timeout could take the process's
     // memory with it.
-    const buffer = await readBodyCapped(response, maxResponseSize, controller);
+    const buffer = await readBodyCapped(response, maxResponseSize, controller, options.held);
     if (!buffer) {
       return { kind: 'error', response: tooLarge(maxResponseSize) };
     }
@@ -168,6 +207,7 @@ async function fetchIcal(
     }
     return { kind: 'ok', buffer, etag: response.headers.get('etag'), lastModified: response.headers.get('last-modified') };
   } catch (error: unknown) {
+    if (error instanceof HeldBodiesFullError) return { kind: 'error', response: busy(503) };
     if (error instanceof Error && error.name === 'AbortError') {
       return fail('Request timed out', 504);
     }
@@ -184,8 +224,8 @@ function looksLikeCalendar(buffer: ArrayBuffer): boolean {
   return /^BEGIN:VCALENDAR/i.test(head);
 }
 
-function icalResponse(buffer: ArrayBuffer): NextResponse {
-  return new NextResponse(buffer, {
+function icalResponse(buffer: ArrayBuffer, held?: HeldBody): NextResponse {
+  return new NextResponse(held ? held.respond(buffer) : buffer, {
     status: 200,
     headers: {
       'Content-Type': 'text/calendar',
@@ -285,8 +325,21 @@ export const POST = noStore(async function POST(request: NextRequest) {
   const allowedPrivateUrls = (process.env.ICAL_ALLOWED_LOCAL_ORIGINS ?? '')
     .split(',').map((entry) => entry.trim()).filter(Boolean);
 
-  const outcome = await fetchIcal(url, { allowedPrivateUrls });
-  if (outcome.kind === 'ok') return icalResponse(outcome.buffer);
-  if (outcome.kind === 'error') return outcome.response;
-  return NextResponse.json({ error: 'Failed to fetch calendar' }, { status: 502 });
+  const owner = mailboxOwner(creds);
+  const held = feedBudget.take(owner);
+  if (!held) return busy(429);
+  let sending = false;
+  try {
+    const wait = await feedMinuteSpent(owner);
+    if (wait !== null) return busy(429, wait);
+    const outcome = await fetchIcal(url, { allowedPrivateUrls, held });
+    if (outcome.kind === 'ok') {
+      sending = true;
+      return icalResponse(outcome.buffer, held);
+    }
+    if (outcome.kind === 'error') return outcome.response;
+    return NextResponse.json({ error: 'Failed to fetch calendar' }, { status: 502 });
+  } finally {
+    if (!sending) held.release();
+  }
 });

@@ -284,6 +284,28 @@ describe('WOPI PutFile for a Files node', () => {
     expect(setCalls()).toEqual([]);
   });
 
+  it('holds so much of one person\'s documents at once, and takes a save again when that is done', async () => {
+    const { data } = await launchFile({ fileId: 'f1' });
+    const call = editorCall(data);
+    const saveLarge = () => putFile({
+      ...request(`/api/wopi/files/${call.documentId}/contents?${call.token}`, { headers: { 'X-WOPI-Override': 'PUT' } }),
+      body: new Response(new Uint8Array(60 * 1024 * 1024)).body,
+    } as unknown as Parameters<typeof putFile>[0], params(call.documentId));
+    const answer = (fetchJmapServer as Mock).getMockImplementation()!;
+    let store = () => {};
+    const stored = new Promise<void>((resolve) => { store = resolve; });
+    (fetchJmapServer as Mock).mockImplementation(async (...args: unknown[]) => { await stored; return answer(...args); });
+
+    const first = saveLarge();
+    await vi.waitFor(() => expect(uploads()).toHaveLength(1));
+    const second = await saveLarge();
+    expect(second.status).toBe(503);
+    expect(second.headers.get('retry-after')).toBe('30');
+    store();
+    expect((await first).status).toBe(200);
+    expect((await saveLarge()).status).toBe(200);
+  });
+
   it('turns a refused update into a server error', async () => {
     const { data } = await launchFile({ fileId: 'f1' });
     (postJmap as Mock).mockImplementation(async (_url: string, _auth: string, body: string) => {

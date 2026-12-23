@@ -110,7 +110,7 @@ describe('POST /api/webdav — proxying', () => {
       expect.objectContaining({ method: 'PROPFIND', headers: expect.objectContaining({ Depth: '1' }) }),
     );
     expect(res.status).toBe(207);
-    expect(res.body).toBe('<xml/>');
+    expect(new TextDecoder().decode(res.body as unknown as ArrayBuffer)).toBe('<xml/>');
     expect(res.headers!.get('Content-Type')).toBe('application/xml; charset=utf-8');
   });
 

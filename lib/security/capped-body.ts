@@ -8,6 +8,7 @@
  */
 
 import type { PublicFetchResponse } from '@/lib/security/url-guard';
+import { HeldBodiesFullError, type HeldBody } from '@/lib/security/held-bodies';
 
 /** Generous cap for small JMAP answers: session documents, a few method calls. */
 export const UPSTREAM_JSON_MAX_BYTES = 5 * 1024 * 1024;
@@ -22,11 +23,14 @@ export class UpstreamBodyTooLargeError extends Error {
 /**
  * The body as bytes, or null once it exceeds `maxBytes`, in which case the
  * upstream connection is aborted rather than drained. Takes a request too.
+ * With `held`, what arrives counts against that budget; a body that doesn't
+ * fit is dropped the same way and throws {@link HeldBodiesFullError}.
  */
 export async function readBodyCapped(
   response: PublicFetchResponse | Response | Request,
   maxBytes: number,
   controller?: AbortController,
+  held?: Pick<HeldBody, 'grow'>,
 ): Promise<ArrayBuffer | null> {
   const declared = Number(response.headers.get('content-length'));
   if (Number.isFinite(declared) && declared > maxBytes) {
@@ -36,7 +40,9 @@ export async function readBodyCapped(
   }
   if (!response.body) {
     const buffer = await response.arrayBuffer();
-    return buffer.byteLength > maxBytes ? null : buffer;
+    if (buffer.byteLength > maxBytes) return null;
+    if (held && !held.grow(buffer.byteLength)) throw new HeldBodiesFullError();
+    return buffer;
   }
   const reader = (response.body as ReadableStream<Uint8Array>).getReader();
   const chunks: Uint8Array[] = [];
@@ -52,6 +58,11 @@ export async function readBodyCapped(
       reader.cancel().catch(() => {});
       return null;
     }
+    if (held && !held.grow(chunk.byteLength)) {
+      controller?.abort();
+      reader.cancel().catch(() => {});
+      throw new HeldBodiesFullError();
+    }
     chunks.push(chunk);
   }
   const out = new Uint8Array(received);
@@ -64,10 +75,10 @@ export async function readBodyCapped(
 }
 
 /** Like `response.text()`, but throws {@link UpstreamBodyTooLargeError} past `maxBytes`. */
-export async function readTextCapped(response: PublicFetchResponse | Response, maxBytes: number): Promise<string> {
+export async function readTextCapped(response: PublicFetchResponse | Response, maxBytes: number, held?: Pick<HeldBody, 'grow'>): Promise<string> {
   // No stream means no body to grow: the plain read is bounded.
   if (!response.body) return response.text();
-  const buffer = await readBodyCapped(response, maxBytes);
+  const buffer = await readBodyCapped(response, maxBytes, undefined, held);
   if (!buffer) throw new UpstreamBodyTooLargeError(maxBytes);
   return new TextDecoder().decode(buffer);
 }

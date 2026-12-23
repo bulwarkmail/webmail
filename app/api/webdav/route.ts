@@ -5,7 +5,8 @@ import { getStalwartCredentials } from '@/lib/stalwart/credentials';
 import { forwardedClientHeaders, loginClientAddress } from '@/lib/auth/client-address';
 import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
 import { DisallowedUrlError } from '@/lib/security/url-guard';
-import { UpstreamBodyTooLargeError, readBodyCapped, readTextCapped } from '@/lib/security/capped-body';
+import { UpstreamBodyTooLargeError, readBodyCapped } from '@/lib/security/capped-body';
+import { createHeldBodyBudget, HELD_BODIES_RETRY_AFTER_S, HeldBodiesFullError, mailboxOwner, type HeldBody } from '@/lib/security/held-bodies';
 import { bootGateResponse } from '@/lib/shared-store/boot-gate';
 import { internalServerError, notAuthenticated } from '@/lib/api/responses';
 
@@ -13,6 +14,8 @@ import { internalServerError, notAuthenticated } from '@/lib/api/responses';
 const MAX_PROPFIND_RESPONSE_BYTES = 50 * 1024 * 1024;
 /** PROPFIND and MKCALENDAR bodies are a few lines of XML; proxy.ts doesn't run here to cap them. */
 const MAX_XML_REQUEST_BYTES = 1024 * 1024;
+/** Listings held on their way to the browser: one of the largest per mailbox, two in all. */
+const listingBudget = createHeldBodyBudget(() => ({ bytesPerOwner: 64 * 1024 * 1024, bytesInAll: 128 * 1024 * 1024 }));
 
 const ALLOWED_METHODS = new Set(['PROPFIND', 'MKCOL', 'MKCALENDAR', 'GET', 'PUT', 'DELETE', 'MOVE', 'COPY']);
 
@@ -68,6 +71,7 @@ export async function POST(request: NextRequest) {
   // session cookie, which SameSite=Lax still sends from a same-site page.
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
+  let held: HeldBody | null = null;
   try {
     const creds = await getStalwartCredentials(request);
     if (!creds) return notAuthenticated();
@@ -146,12 +150,14 @@ export async function POST(request: NextRequest) {
 
     // For PROPFIND, return XML with the actual request URI for href comparison
     if (method === 'PROPFIND') {
-      const text = await readTextCapped(response, MAX_PROPFIND_RESPONSE_BYTES);
+      held = listingBudget.take(mailboxOwner(creds));
+      const listing = await readBodyCapped(response, MAX_PROPFIND_RESPONSE_BYTES, undefined, held ?? undefined);
+      if (!listing) throw new UpstreamBodyTooLargeError(MAX_PROPFIND_RESPONSE_BYTES);
       const headers = new Headers();
       headers.set('Content-Type', 'application/xml; charset=utf-8');
       headers.set('X-WebDAV-Request-URI', targetUrl);
 
-      return new NextResponse(text, {
+      return new NextResponse(held?.respond(listing) ?? listing, {
         status: response.status,
         headers,
       });
@@ -162,6 +168,12 @@ export async function POST(request: NextRequest) {
       status: response.status,
     });
   } catch (error) {
+    held?.release();
+    if (error instanceof HeldBodiesFullError) {
+      return NextResponse.json({ error: 'The server is busy with other large answers, try again in a moment' }, {
+        status: 503, headers: { 'Retry-After': String(HELD_BODIES_RETRY_AFTER_S) },
+      });
+    }
     if (error instanceof Error && error.message.startsWith('Invalid WebDAV path')) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }

@@ -4,9 +4,12 @@ import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
 import { isNoThirdPartyTrafficOn, thirdPartyRefusal } from '@/lib/admin/third-party-mode';
 import { DisallowedUrlError, fetchPublicUrl, type PublicFetchResponse } from '@/lib/security/url-guard';
 import { readBodyCapped } from '@/lib/security/capped-body';
+import { createHeldBodyBudget, HELD_BODIES_RETRY_AFTER_S, HeldBodiesFullError, mailboxOwner, type HeldBody } from '@/lib/security/held-bodies';
 import { noStore } from '@/lib/api/no-store';
 
 const MAX_BYTES = 2 * 1024 * 1024;
+/** Answers held at once. A key is a few kilobytes, so a message to a hundred people stays far below. */
+const keyBudget = createHeldBodyBudget(() => ({ bytesPerOwner: 16 * 1024 * 1024, bytesInAll: 64 * 1024 * 1024 }));
 // Under the client's own 5 s abort, so the server answers first.
 const TIMEOUT_MS = 4000;
 const MAX_REDIRECTS = 3;
@@ -67,6 +70,8 @@ export const POST = noStore(async function POST(request: NextRequest) {
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const held: HeldBody | null = keyBudget.take(mailboxOwner(creds));
+  let sending = false;
   try {
     // Every hop, redirect targets included, goes through fetchPublicUrl, which
     // refuses internal addresses (same guard as /api/fetch-ical). No private
@@ -97,10 +102,11 @@ export const POST = noStore(async function POST(request: NextRequest) {
     if (!response || !response.ok) return notFound();
     const contentLength = response.headers.get('content-length');
     if (contentLength && parseInt(contentLength, 10) > MAX_BYTES) return notFound();
-    const buffer = await readBodyCapped(response, MAX_BYTES, controller);
+    const buffer = await readBodyCapped(response, MAX_BYTES, controller, held ?? undefined);
     if (!buffer) return notFound();
 
-    return new NextResponse(buffer, {
+    sending = true;
+    return new NextResponse(held?.respond(buffer) ?? buffer, {
       status: 200,
       headers: {
         'Content-Type': 'application/octet-stream',
@@ -109,11 +115,17 @@ export const POST = noStore(async function POST(request: NextRequest) {
       },
     });
   } catch (error: unknown) {
+    if (error instanceof HeldBodiesFullError) {
+      return NextResponse.json({ error: 'Too many key lookups at once' }, {
+        status: 503, headers: { 'Retry-After': String(HELD_BODIES_RETRY_AFTER_S) },
+      });
+    }
     if (error instanceof Error && error.name === 'AbortError') {
       return NextResponse.json({ error: 'Request timed out' }, { status: 504 });
     }
     return NextResponse.json({ error: 'Failed to fetch key' }, { status: 502 });
   } finally {
     clearTimeout(timeout);
+    if (!sending) held?.release();
   }
 });

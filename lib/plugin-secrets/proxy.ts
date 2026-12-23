@@ -9,6 +9,7 @@ import { getPlugin } from '@/lib/admin/plugin-registry';
 import { getPluginConfig } from '@/lib/admin/plugin-config';
 import { logger } from '@/lib/logger';
 import { DisallowedUrlError, fetchPublicUrl } from '@/lib/security/url-guard';
+import { createHeldBodyBudget, HELD_BODIES_RETRY_AFTER_S, type HeldBody } from '@/lib/security/held-bodies';
 import { observeUpstream } from '@/lib/metrics/upstream';
 import { authHeaderFor, credentialOrigin, privateProxyOrigins, type CredentialInject, type CredentialSpec } from './credentials';
 import { getUserCredential, setUserCredentialSecret, userKey, type VaultUser } from './vault';
@@ -28,6 +29,11 @@ export const MAX_CAPTURE_BYTES = 1024 * 1024;
 export const PROXY_RATE_LIMIT = 300;
 /** Requests one user may have running at once. */
 export const PROXY_MAX_CONCURRENT = 8;
+/**
+ * Uploads held until their service has them: one of the largest per user, two
+ * in all. The official plugins send pieces of 10 MB, one after the other.
+ */
+const uploadBudget = createHeldBodyBudget(() => ({ bytesPerOwner: MAX_PROXY_REQUEST_BYTES, bytesInAll: 2 * MAX_PROXY_REQUEST_BYTES }));
 const PROXY_TIMEOUT_MS = 10 * 60 * 1000;
 const MAX_REDIRECTS = 3;
 
@@ -372,6 +378,7 @@ export async function proxyRequest(input: ProxyInput): Promise<Response> {
   const timeout = AbortSignal.timeout(PROXY_TIMEOUT_MS);
   const signal = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout;
   const mask = maskFor(credential.secret, credential.username);
+  const held = uploadBudget.take(who);
 
   try {
     const headers = forwardHeaders(input.headers, credential);
@@ -380,7 +387,7 @@ export async function proxyRequest(input: ProxyInput): Promise<Response> {
     // "No file was submitted". proxy.ts doesn't run for /api/plugin-proxy,
     // so this is the only copy, and the only limit.
     let body = input.body && method !== 'GET' && method !== 'HEAD'
-      ? await readBody(input.body, MAX_PROXY_REQUEST_BYTES)
+      ? await readBody(input.body, MAX_PROXY_REQUEST_BYTES, held)
       : null;
     sent = body?.byteLength ?? 0;
     let currentUrl = target.toString();
@@ -406,6 +413,8 @@ export async function proxyRequest(input: ProxyInput): Promise<Response> {
       currentUrl = next.toString();
       upstream = null;
     }
+    body = null;
+    held?.release();
     if (!upstream) throw new ProxyError('Too many redirects', 502, 'too_many_redirects');
 
     if (input.capture) {
@@ -450,6 +459,7 @@ export async function proxyRequest(input: ProxyInput): Promise<Response> {
     return new Response(stream, { status, headers: outHeaders });
   } catch (error) {
     release();
+    held?.release();
     if (error instanceof ProxyError) {
       audit(error.status, 0, error.code);
       throw error;
@@ -475,7 +485,7 @@ export async function proxyRequest(input: ProxyInput): Promise<Response> {
   }
 }
 
-async function readBody(stream: ReadableStream<Uint8Array>, limit: number): Promise<Uint8Array> {
+async function readBody(stream: ReadableStream<Uint8Array>, limit: number, held: HeldBody | null): Promise<Uint8Array> {
   const reader = stream.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -486,6 +496,10 @@ async function readBody(stream: ReadableStream<Uint8Array>, limit: number): Prom
     if (total > limit) {
       await reader.cancel().catch(() => {});
       throw new ProxyError('Body too large', 413, 'too_large');
+    }
+    if (held && !held.grow(value.byteLength)) {
+      await reader.cancel().catch(() => {});
+      throw Object.assign(new ProxyError('Too many large uploads at once', 503, 'rate_limited'), { retryAfter: HELD_BODIES_RETRY_AFTER_S });
     }
     chunks.push(value);
   }
