@@ -294,11 +294,12 @@ export function MvExpandedConversationCard({
         {...drag}
         data-mv-conversation-header=""
         data-plugin-list-avoid=""
-        className={cn("flex items-start pt-3 pb-2 cursor-pointer", compact ? "gap-3 px-4" : "gap-4 px-6")}
+        className={cn("flex flex-wrap items-start pt-3 pb-2 cursor-pointer", compact ? "gap-3 px-4" : "gap-4 px-6")}
       >
         <Avatar name={sender?.name} email={sender?.email} size="md" className="w-10 h-10 flex-shrink-0" senderWarning={senderWarning} brandDomain={brandDomain} />
-        <span className="flex-1 min-w-0">
-          <span className="flex items-baseline gap-2">
+        {/* In a narrow pane the buttons go under the sender and recipients rather than squeezing them. */}
+        <span className="flex-[1_1_12rem] min-w-0">
+          <span className="flex flex-wrap items-baseline gap-x-2">
             <SenderNameLine
               className="text-sm font-semibold"
               name={sender?.name || sender?.email || ''}
@@ -326,7 +327,7 @@ export function MvExpandedConversationCard({
           />
         </span>
         {(showReplies || onPrint || canViewSource || deleteThis) && (
-          <span className="flex items-center gap-1 -my-2 -me-2 flex-shrink-0" data-mv-conversation-actions="">
+          <span className="flex items-center gap-1 ms-auto -my-2 -me-2 flex-shrink-0" data-mv-conversation-actions="">
             {showReplies && onReply && (
               <button
                 type="button"

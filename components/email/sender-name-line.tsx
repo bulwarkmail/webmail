@@ -28,17 +28,13 @@ export function SenderNameLine({ name, address, nameNode, addressNode, badge, cl
   const showAddress = !!address && !!name && address !== name;
   return (
     <span
-      className={cn("flex flex-wrap items-baseline gap-x-2 flex-[1_1_9rem] min-w-[min(100%,9rem)] max-w-max", className)}
+      className={cn("flex flex-wrap items-baseline gap-x-2 flex-[1_1_9rem] min-w-0 max-w-max", className)}
       title={showAddress ? `${name} <${address}>` : undefined}
       data-sender-line=""
     >
       {/* Asks for a few letters' room only, so the address stays on the line
           as long as they fit, then takes what the address leaves. */}
-      <span
-        className={cn("flex items-center gap-1 leading-5", showAddress ? "flex-[1_1_0] max-w-max" : "min-w-0 max-w-full")}
-        style={showAddress ? { minWidth: `min(100%, ${Math.min(name.length * 0.6, 6)}em)` } : undefined}
-        data-sender-name=""
-      >
+      <span className={cn("flex items-center gap-1 min-w-0 leading-5", showAddress ? "flex-[1_1_6em] max-w-max" : "max-w-full")} data-sender-name="">
         <span dir="auto" className="min-w-0 truncate leading-5">{nameNode ?? name}</span>
         {badge}
       </span>
