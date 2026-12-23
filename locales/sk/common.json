@@ -1252,7 +1252,8 @@
     "encryption_required": "Tento štítok vyžaduje šifrovanie. Pri písaní správy zapnite S/MIME alebo OpenPGP.",
     "quick_reply_needs_label": "Táto odpoveď potrebuje klasifikáciu. Vyberte ju tu a potom odošlite.",
     "forward_needs_label": "Klasifikácia je povinná. Prepošlite správu z editora správ.",
-    "received_hint": "Nastavil ju poštový program odosielateľa. Klasifikáciu môže nastaviť ktokoľvek, takže nič nedokazuje."
+    "received_hint": "Nastavil ju poštový program odosielateľa. Klasifikáciu môže nastaviť ktokoľvek, takže nič nedokazuje.",
+    "received_claim": "Klasifikácia odosielateľa: {name}"
   },
   "email_composer": {
     "select_from_directory": "Vybrať z adresára",
