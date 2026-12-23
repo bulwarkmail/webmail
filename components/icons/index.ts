@@ -280,6 +280,7 @@ export {
   IconAlertTriangle as TriangleAlert,
   IconTruck as Truck,
   IconTypography as Type,
+  IconAlphabetLatin as Typeface,
   IconUnderline as Underline,
   IconArrowBack as Undo,
   IconArrowsVertical as UnfoldVertical,

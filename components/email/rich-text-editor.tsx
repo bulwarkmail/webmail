@@ -87,7 +87,7 @@ import {
   Heading2,
   Table as TableIcon,
   Baseline,
-  Type,
+  Typeface,
   Highlighter,
   Rows3,
   ChevronRight,
@@ -1122,7 +1122,7 @@ export function RichTextEditor({
             onClick={() => setFontMenuOpen((v) => !v)}
             title={currentFont ? `${tFont("font.label")}: ${currentFont.name}` : tFont("font.label")}
           >
-            <Type className="w-4 h-4" />
+            <Typeface className="w-4 h-4" />
           </ToolbarButton>
           {fontMenuOpen && (
             <ToolbarPopover
