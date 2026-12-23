@@ -48,6 +48,19 @@ describe('installVersion', () => {
     expect(result.ok).toBe(true);
   });
 
+  it('asks about each when the older version was withdrawn as well, with the reason', async () => {
+    responses = [
+      json({ error: 'Version 2.0.9 is older than the installed 2.1.0.', downgrade: { installedVersion: '2.1.0' } }, 409),
+      json({ error: 'Version 2.0.9 was withdrawn by its publisher: breaks replies.', yanked: { reason: 'breaks replies' } }, 409),
+      json({ warnings: [] }),
+    ];
+    const asked: string[] = [];
+    const result = await installVersion(BODY, (q) => { asked.push(q.message); return true; }, t);
+    expect(asked).toEqual(['Version 2.0.9 is older than the installed 2.1.0.', 'Version 2.0.9 was withdrawn by its publisher: breaks replies.']);
+    expect(calls.map((c) => [c.body.force, c.body.acceptWithdrawn])).toEqual([[undefined, undefined], [true, undefined], [true, true]]);
+    expect(result.ok).toBe(true);
+  });
+
   it('does not install an older version the admin declined', async () => {
     responses = [json({ error: 'older', downgrade: { installedVersion: '2.1.0' } }, 409)];
     const result = await installVersion(BODY, () => false, t);

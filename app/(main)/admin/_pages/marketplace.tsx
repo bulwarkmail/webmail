@@ -220,7 +220,10 @@ export async function installVersion(
   tExtension: Translate,
   opts: { shown?: { permissions: readonly string[]; frameOrigins?: readonly string[] } } = {},
 ): Promise<{ ok: true; warnings: string[]; signature: string | null; updated: boolean } | { ok: false; error: string }> {
-  let force = false;
+  // Installing an older version, or a withdrawn one: `force` stands for
+  // either, and the withdrawal is named apart since a version can be both.
+  let older = false;
+  let withdrawn = false;
   let accepted: Grants | undefined = opts.shown ? grantsOf(opts.shown) : undefined;
   let askedGrants = false;
   const send = () => apiFetch('/api/admin/marketplace', {
@@ -228,13 +231,14 @@ export async function installVersion(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       ...body,
-      ...(force ? { force: true } : {}),
+      ...(older || withdrawn ? { force: true } : {}),
+      ...(withdrawn ? { acceptWithdrawn: true } : {}),
       ...(accepted ? { acceptPermissions: accepted.permissions, acceptGrants: compactGrants(accepted) } : {}),
     }),
   });
   try {
     let res = await send();
-    // At most one of each question: withdrawn or older, then what it adds.
+    // At most one of each question: older, withdrawn, what it adds.
     for (let asked = 0; res.status === 409 && asked < 3; asked += 1) {
       const data = await res.json().catch(() => ({}));
       const added = reportedGrants(data);
@@ -249,16 +253,16 @@ export async function installVersion(
         }
         // The answer names exactly what the question listed, nothing more.
         accepted = added;
-      } else if (data.yanked && !force) {
+      } else if (data.yanked && !withdrawn) {
         if (!(await confirm({ title: tExtension('install_withdrawn_title'), message: data.error, confirmText: tExtension('install') }))) {
           return { ok: false, error: tExtension('install_cancelled') };
         }
-        force = true;
-      } else if (data.downgrade && !force) {
+        withdrawn = true;
+      } else if (data.downgrade && !older) {
         if (!(await confirm({ title: tExtension('install_older_title'), message: data.error, confirmText: tExtension('install') }))) {
           return { ok: false, error: tExtension('install_cancelled') };
         }
-        force = true;
+        older = true;
       } else {
         return { ok: false, error: data.error || tExtension('install_failed') };
       }
