@@ -31,6 +31,7 @@ import { getEffectiveTimeZone } from '../timezone';
 import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { reportFrameActivity } from '@/lib/session-policy/frame-activity';
 import { noteUserAction } from './user-actions';
+import { watchFrameFocus } from './focus-guard';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -555,6 +556,7 @@ export class SandboxInstance {
     });
     hostContainer.appendChild(this.iframe);
     liveInstances.add(this);
+    watchFrameFocus();
     if (this.mode === 'slot') {
       ensureThemeWatcher();
       ensureDevicePolicyWatcher();
