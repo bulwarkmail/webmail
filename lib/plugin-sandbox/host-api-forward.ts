@@ -17,7 +17,7 @@
 
 import type { EmailForwardResult, InstalledPlugin, OutgoingEmail } from '../plugin-types';
 import type { ApiMethods } from './api-method';
-import { awaitDialog } from './host-dialog';
+import { awaitHostQuestion } from './host-dialog';
 import { doEmailUpdateKeywords } from './host-api-keywords';
 import type { Attachment, Email } from '../jmap/types';
 import { useIdentityStore } from '@/stores/identity-store';
@@ -294,7 +294,7 @@ export const FORWARD_METHODS: ApiMethods = {
   'email.forward': {
     permission: 'email:forward',
     run: (plugin, args) => doEmailForward(plugin, args[0], args[1], {
-      confirm: (input) => awaitDialog({ pluginId: plugin.id, kind: 'confirm', ...input }),
+      confirm: (input) => awaitHostQuestion({ pluginId: plugin.id, kind: 'confirm', ...input }),
       // Read too, as when the user forwards it (#1756).
       markForwarded: (emailId, accountId) => doEmailUpdateKeywords(
         emailId,

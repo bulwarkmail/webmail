@@ -390,7 +390,12 @@ export function gatherConfirms(pluginIds: readonly string[], onHeld: () => void)
   };
 }
 
-/** Held instead of shown when it is a plain confirm of a plugin in the running gathering. */
+/**
+ * Held instead of shown when it is a plain confirm a plugin of the running
+ * gathering asks. A question of the host's own never is: its answer can last
+ * (an address the plugin may forward to from then on), and the gathered
+ * dialog's one button answers "send this message".
+ */
 function hold(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> | null {
   const g = gathering;
   if (!g || req.kind !== 'confirm' || !g.pluginIds.has(req.pluginId) || req.checkbox || req.link) return null;
@@ -429,8 +434,11 @@ export function subscribe(listener: () => void): () => void {
  * call into a boolean Promise the plugin-side `await` can land on.
  */
 export function awaitDialog(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> {
-  const held = hold(req);
-  if (held) return held;
+  return hold(req) ?? awaitHostQuestion(req);
+}
+
+/** A question the host itself asks on behalf of a plugin: always a dialog of its own. */
+export function awaitHostQuestion(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     enqueueDialog({ ...req, resolve: (r) => resolve(r === true) });
   });
