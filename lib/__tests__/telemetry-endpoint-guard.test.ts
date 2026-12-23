@@ -65,6 +65,18 @@ describe('telemetry endpoint guard', () => {
       }
     });
 
+    it('blocks the ranges nobody on the public internet has', async () => {
+      const { isPrivateAddress } = await load();
+      for (const ip of [
+        'fec0::2', 'feff::1', '::ffff:0:10.0.0.5', '::ffff:0:a00:5', '168.63.129.16', '::ffff:168.63.129.16', '100::1',
+        '192.88.99.1',
+      ]) expect(isPrivateAddress(ip), ip).toBe(true);
+      // Their neighbours are ordinary addresses.
+      for (const ip of ['168.63.129.17', '168.63.129.1', '::ffff:0:8.8.8.8', '100:1::1', '192.88.98.1', '192.88.100.1']) {
+        expect(isPrivateAddress(ip), ip).toBe(false);
+      }
+    });
+
     it('blocks IPv4-mapped addresses in both dotted and hex spelling', async () => {
       const { isPrivateAddress } = await load();
       expect(isPrivateAddress('::ffff:127.0.0.1')).toBe(true);
