@@ -16,10 +16,22 @@ const SEPARATORS = /([\s<>()[\]{}"'\u201c\u201d\u2018\u2019,;|]+)/;
 /** Whether both are one address, whatever the letter case and the spelling of the domain. */
 export const sameAddress = (a: string, b: string) => toAsciiEmail(a).toLowerCase() === toAsciiEmail(b).toLowerCase();
 
+/** A dot in a domain; the ones of other scripts count as it does, before a letter or digit. */
+const DOT = /\.|[\u2024\u3002\ufe52\uff0e\uff61][\p{L}\p{N}]/u;
+/** An at sign with a blank beside it, and the word after it. */
+const SPACED_AT = /( ?)([@\uff20\ufe6b])( ?)([^\s<>()[\]{}"'\u201c\u201d\u2018\u2019,;|@\uff20\ufe6b]+)/g;
+
 /** Whether a word is an address: something, an at sign, and a domain with a dot. */
 function isAddress(word: string): boolean {
   const at = word.search(AT);
-  return at > 0 && word.slice(at + 1).includes('.');
+  return at > 0 && DOT.test(word.slice(at + 1));
+}
+
+/** `text` with an address of another domain than `email`'s in one word, also when it was written with blanks around its at sign. */
+function joinAddresses(text: string, email: string | null | undefined): string {
+  const own = (email ?? '').split('@').pop()!.toLowerCase();
+  return text.replace(SPACED_AT, (match, before: string, at: string, after: string, domain: string) =>
+    ((before || after) && DOT.test(domain) && domain.toLowerCase() !== own ? at + domain : match));
 }
 
 /**
@@ -31,7 +43,7 @@ function isAddress(word: string): boolean {
 export function shownSenderName(name: string | null | undefined, email: string | null | undefined): string {
   const text = displayText(name).replace(BLANK_RUN, ' ').trim();
   if (!AT.test(text)) return text;
-  const words = text
+  const words = joinAddresses(text, email)
     .replace(BRACKETED, (group) => (group.split(SEPARATORS).some(isAddress) ? ' ' : group))
     .split(SEPARATORS);
   let ownWord = false;

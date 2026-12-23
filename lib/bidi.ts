@@ -12,7 +12,7 @@ export function stripBidiControls(text: string): string {
 }
 
 /** White space of every kind, and the characters that are drawn as a blank. */
-export const BLANK_RUN = /[\s\u2800\u3164\uffa0]+/g;
+export const BLANK_RUN = /[\s\u115f\u1160\u2800\u3164\uffa0]+/g;
 
 // Embeddings and overrides, and characters that take no room at all. The
 // isolates and the LRM and RLM marks stay, right-to-left text needs them; so
