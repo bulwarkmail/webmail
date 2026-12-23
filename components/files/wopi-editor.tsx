@@ -35,6 +35,15 @@ interface LaunchData {
   readOnly: boolean;
 }
 
+/** The editor's origin; its address may be a path on this webmail's own. */
+function originOf(url: string): string | null {
+  try {
+    return new URL(url, window.location.href).origin;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Full-screen WOPI editor overlay (#425). The editor (Collabora Online,
  * OnlyOffice/EuroOffice, ...) is launched the way the WOPI spec prescribes:
@@ -56,6 +65,7 @@ export function WopiEditor({ target, accountId, slot, onClose, closeOnBack = fal
   const [error, setError] = useState<string | null>(null);
   const [frameLoaded, setFrameLoaded] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const frameRef = useRef<HTMLIFrameElement>(null);
   const submittedRef = useRef(false);
   // Launch once per document; the object itself is rebuilt on every render.
   const launchBody = JSON.stringify(
@@ -97,11 +107,14 @@ export function WopiEditor({ target, accountId, slot, onClose, closeOnBack = fal
 
   // Close on Escape and when the editor posts a close message
   // (Collabora sends {"MessageId":"close"} / UI_Close via postMessage).
+  // Only the editor's own frame is listened to, while it shows the editor.
+  const editorUrl = launch?.url;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     const onMessage = (e: MessageEvent) => {
+      if (!editorUrl || e.source !== frameRef.current?.contentWindow || e.origin !== originOf(editorUrl)) return;
       if (typeof e.data !== "string") return;
       try {
         const msg = JSON.parse(e.data) as { MessageId?: string };
@@ -116,7 +129,7 @@ export function WopiEditor({ target, accountId, slot, onClose, closeOnBack = fal
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("message", onMessage);
     };
-  }, [onClose]);
+  }, [onClose, editorUrl]);
 
   return (
     <div
@@ -152,6 +165,7 @@ export function WopiEditor({ target, accountId, slot, onClose, closeOnBack = fal
               </div>
             )}
             <iframe
+              ref={frameRef}
               name="wopi-editor-frame"
               title={target.name}
               className="w-full h-full border-0"
