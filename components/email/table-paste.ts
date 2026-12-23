@@ -4,6 +4,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Table, createColGroup } from "@tiptap/extension-table";
 import { styleHasExternalUrl } from "@/lib/email-external-resources";
+import { boundNesting } from "@/lib/html-nesting";
 import { TableRow } from "@tiptap/extension-table-row";
 import { TableHeader } from "@tiptap/extension-table-header";
 import { TableCell } from "@tiptap/extension-table-cell";
@@ -773,9 +774,11 @@ function dropDefaultTextColour(doc: Document) {
  * Moves clipboard class rules onto the elements they style, maps legacy
  * bgcolor/width/height attributes, and returns HTML the table schema can
  * parse with its style attribute. Non-Office HTML without a style block is
- * returned unchanged.
+ * returned unchanged. Every paste comes through here before anything parses
+ * it, so CSS nested too deep for the browser is taken out first.
  */
-export function inlineClipboardStyles(html: string): string {
+export function inlineClipboardStyles(pasted: string): string {
+  const html = boundNesting(pasted);
   if (!HAS_TABLE.test(html)) return html;
   if (!OFFICE_DOCUMENT.test(html) && !HAS_STYLE_BLOCK.test(html) && !FIXED_LAYOUT.test(html)) return html;
 

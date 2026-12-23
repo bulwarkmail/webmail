@@ -24,6 +24,7 @@ import type { Editor } from '@tiptap/core';
 import { DOMParser as PMDOMParser, DOMSerializer, Fragment, type Node as PMNode } from '@tiptap/pm/model';
 import { TextSelection, type Transaction } from '@tiptap/pm/state';
 import { closeHistory } from '@tiptap/pm/history';
+import { boundNesting } from '../html-nesting';
 import { textToEditorHtml } from './editor-html';
 import { ATOM_BOUNDARIES, SIGNATURE_MARKER_ATTR, ownRange, type OwnTextOptions } from './composer-own-text';
 
@@ -83,7 +84,7 @@ function containsAtom(doc: PMNode, from: number, to: number): boolean {
 
 function parseBlocks(editor: Editor, html: string): Fragment {
   const dom = document.createElement('div');
-  dom.innerHTML = html;
+  dom.innerHTML = boundNesting(html);
   return PMDOMParser.fromSchema(editor.schema).parse(dom).content;
 }
 
