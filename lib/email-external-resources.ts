@@ -496,9 +496,12 @@ export function isAppOriginResourceUrl(value: string | null | undefined, origin:
   return isAppHostUrl(url, origin);
 }
 
-/** An address the remote-content proxy wrote (proxyExternalResourcesOnNode), as the browser resolves it. */
-function isProxiedUrl(value: string, origin: string, proxyBase: string): boolean {
-  return resolveLikeBrowser(value, `${origin}/`)?.href.startsWith(proxyBase) ?? false;
+/** Says of an address on the app's host, as the browser resolves it, that it may stay. */
+type KeepAppUrl = (url: URL) => boolean;
+
+function keptAppUrl(value: string, origin: string, keep: KeepAppUrl): boolean {
+  const url = resolveLikeBrowser(value, `${origin}/`);
+  return !!url && keep(url);
 }
 
 /** CSS with every url(), image function string and @import that would load from the app's origin taken out. */
@@ -522,15 +525,13 @@ function stripAppOriginCssUrls(css: string, appUrl: (value: string) => boolean):
  * from the webmail's own origin (isAppOriginResourceUrl): img src, srcset
  * candidates, media src and posters, the background attribute, url() and
  * image-set() in its style and, for a <style>, in its sheet. Never offered
- * for loading: nothing is kept to restore. With `proxyBase`, for HTML that
- * went through the reader's sanitizer before, the addresses it wrote for
- * remote pictures stay.
+ * for loading: nothing is kept to restore. `keep`: the exceptions.
  */
-export function blockAppOriginResourcesOnNode(node: Element, origin: string | null = currentAppOrigin(), proxyBase: string | null = null): void {
+export function blockAppOriginResourcesOnNode(node: Element, origin: string | null = currentAppOrigin(), keep?: KeepAppUrl): void {
   if (!origin) return;
   const tag = node.tagName;
   const appUrl = (value: string | null) => isAppOriginResourceUrl(value, origin)
-    && !(proxyBase && value && isProxiedUrl(value, origin, proxyBase));
+    && !(keep && value && keptAppUrl(value, origin, keep));
 
   if (tag === 'IMG' && appUrl(node.getAttribute('src'))) {
     node.setAttribute('src', TRANSPARENT_BLOCKED_PIXEL);
@@ -569,12 +570,12 @@ export function blockAppOriginResourcesOnNode(node: Element, origin: string | nu
  * Sanitized HTML that goes into the app's own document (the print copy) with
  * every resource on the app's origin taken out (blockAppOriginResourcesOnNode).
  * There the frame's CSP doesn't apply, and the app's allows its own origin.
- * `proxyBase`: as blockAppOriginResourcesOnNode has it.
+ * `keep`: the exceptions, by the address the browser would load.
  */
-export function withoutAppOriginResources(html: string, origin: string | null = currentAppOrigin(), proxyBase: string | null = null): string {
+export function withoutAppOriginResources(html: string, origin: string | null = currentAppOrigin(), keep?: KeepAppUrl): string {
   if (!origin || !html) return html;
   const doc = parseHtmlSafely(`<body>${html}</body>`);
-  for (const el of Array.from(doc.body.getElementsByTagName('*'))) blockAppOriginResourcesOnNode(el, origin, proxyBase);
+  for (const el of Array.from(doc.body.getElementsByTagName('*'))) blockAppOriginResourcesOnNode(el, origin, keep);
   return doc.body.innerHTML;
 }
 

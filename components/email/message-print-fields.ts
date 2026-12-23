@@ -31,7 +31,11 @@ export interface MessagePrintSource {
  * resources, but not the remote pictures that load through this server.
  */
 export function messagePrintHtml(sanitizedBody: string, remoteProxyBase: string | null = null): string {
-  return withoutAppOriginResources(sanitizeEmailHtml(sanitizedBody), undefined, remoteProxyBase);
+  return withoutAppOriginResources(
+    sanitizeEmailHtml(sanitizedBody),
+    undefined,
+    remoteProxyBase ? (url) => url.href.startsWith(remoteProxyBase) : undefined,
+  );
 }
 
 /**
