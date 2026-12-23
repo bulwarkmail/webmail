@@ -143,27 +143,28 @@ export function identityFields(): Pick<AuthState, 'identities' | 'primaryIdentit
  * Load the account's synced settings and turn syncing back on for it. Every
  * path that makes an account active after sync was switched off for the
  * previous one must run this, or later edits are never saved to the server.
+ * Resolves to whether settings were read from the server.
  */
 export function resumeSettingsSync(
   set: AuthSet,
   account: Pick<AccountEntry, 'id' | 'username' | 'serverUrl'>,
   /** Identities still loading alongside: the preferred one can only be applied to them once they are in. */
   identitiesLoaded?: Promise<void>,
-): void {
+): Promise<boolean> {
   // By the time an answer is here another account may be on screen, whose own
   // resume loads and syncs its settings.
   const isActive = () => useAccountStore.getState().activeAccountId === account.id;
-  fetchConfig().then(config => {
-    if (!config.settingsSyncEnabled || !isActive()) return;
+  return fetchConfig().then(config => {
+    if (!config.settingsSyncEnabled || !isActive()) return false;
     const load = useSettingsStore.getState().loadFromServer(account.username, account.serverUrl);
     const turn = settingsLoadTurn();
-    load.finally(() => {
+    return load.finally(() => {
       if (turn !== settingsLoadTurn() || !isActive()) return;
       useSettingsStore.getState().enableSync(account.username, account.serverUrl);
       if (identitiesLoaded) void identitiesLoaded.then(() => applyPreferredIdentity(set, account.id));
       else applyPreferredIdentity(set, account.id);
     });
-  }).catch(() => {});
+  }).catch(() => false);
 }
 
 export function applyPreferredIdentity(set: AuthSet, accountId?: string | null): void {

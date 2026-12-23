@@ -168,7 +168,7 @@ function showNextAccount(set: AuthSet, nextAccount: AccountEntry, nextClient: JM
 
   // Sync was switched off for the signed-out account; the account staying
   // signed in needs it back.
-  resumeSettingsSync(set, nextAccount);
+  void resumeSettingsSync(set, nextAccount);
 }
 
 /**
