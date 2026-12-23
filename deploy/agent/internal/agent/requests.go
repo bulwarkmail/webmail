@@ -53,7 +53,12 @@ func (a *Agent) pollSettings() {
 		a.setSettingsErr(codePtr(err))
 		return
 	}
-	if seq <= a.State.Get().SettingsSeq {
+	last := a.State.Get().SettingsSeq
+	if seq <= last {
+		return
+	}
+	if err := control.CheckSeq(last, seq); err != nil {
+		a.setSettingsErr(codePtr(err))
 		return
 	}
 	if err := a.ApplySettings(s, func(st *state.State) { st.SettingsSeq = seq }); err != nil {
@@ -94,6 +99,32 @@ func (a *Agent) ApplySettings(s settings.Settings, extra func(*state.State)) err
 	return nil
 }
 
+// ApplyHostSettings makes settings from the host's command line the ones in
+// effect. When the console's numbers are used up, they start again at 1 with
+// it; otherwise a file the console left with a number out of reach goes, so
+// the console's next one counts on from the last one taken.
+func (a *Agent) ApplyHostSettings(s settings.Settings) error {
+	st := a.State.Get()
+	restart := map[string]bool{}
+	for name, last := range map[string]uint64{control.SettingsName: st.SettingsSeq, control.RequestName: st.RequestSeq} {
+		usedUp := control.SeqUsedUp(last)
+		if err := control.DropUntakeable(a.Paths.InDir(), name, last, usedUp); err != nil {
+			// A file left there would count as new once the numbers start again.
+			a.logf("remove control/in/%s: %v", name, err)
+			continue
+		}
+		restart[name] = usedUp
+	}
+	return a.ApplySettings(s, func(st *state.State) {
+		if restart[control.SettingsName] {
+			st.SettingsSeq = 0
+		}
+		if restart[control.RequestName] {
+			st.RequestSeq = 0
+		}
+	})
+}
+
 func (a *Agent) pollRequest(ctx context.Context) {
 	b, err := control.ReadIn(a.Paths.InDir(), control.RequestName)
 	if errors.Is(err, control.ErrNotPresent) {
@@ -115,8 +146,15 @@ func (a *Agent) pollRequest(ctx context.Context) {
 		}
 		return
 	}
-	if req.Seq <= a.State.Get().RequestSeq {
+	last := a.State.Get().RequestSeq
+	if req.Seq <= last {
 		// Already handled, or a replay.
+		return
+	}
+	if err := control.CheckSeq(last, req.Seq); err != nil {
+		if !sameCode(prevErr, codePtr(err)) {
+			a.setRequestErr(codes.Of(err))
+		}
 		return
 	}
 	code := a.acceptRequest(ctx, req)

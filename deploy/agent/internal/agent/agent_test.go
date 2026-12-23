@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/api"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/backup"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/codes"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/control"
@@ -333,5 +334,91 @@ func TestAdvisoryFitsTheRunningConsole(t *testing.T) {
 	a.State.Update(func(s *state.State) { s.Current.Version = "1.25.0" })
 	if got := *a.Status().Available.Advisory; len(got) > 200 {
 		t.Fatalf("a held version's advisory has %d characters", len(got))
+	}
+}
+
+func consoleSettings(t *testing.T, a *Agent, seq uint64, channel string) {
+	t.Helper()
+	body := fmt.Sprintf(`{"schema":1,"seq":%d,"channel":%q,"window":{"start":"03:00","end":"05:00"},"timezone":"UTC","securityImmediately":false,"osUpdates":false,"osReboot":false}`, seq, channel)
+	if err := os.WriteFile(filepath.Join(a.Paths.InDir(), control.SettingsName), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// One file can't use up the numbers the console counts its changes with.
+func TestSeqFarAheadIsRefused(t *testing.T) {
+	a, c := newAgent(t)
+	for _, seq := range []uint64{1<<64 - 1, 1 << 53, 1<<53 - 1, 1001} {
+		a.settingsErr = nil
+		consoleSettings(t, a, seq, "off")
+		request(t, a, int(min(seq, 1<<62)), c.t, "restart")
+		a.PollControl(context.Background())
+		if a.Settings().Channel != "stable" || a.State.Get().SettingsSeq != 0 || a.settingsErr == nil || *a.settingsErr != codes.InvalidValue {
+			t.Fatalf("settings with seq %d: channel %s, last seq %d, error %v", seq, a.Settings().Channel, a.State.Get().SettingsSeq, a.settingsErr)
+		}
+		if a.drain() != nil || a.State.Get().RequestSeq != 0 || reqErr(a) != codes.InvalidValue {
+			t.Fatalf("request with seq %d ran, or its seq counts: %v", seq, reqErr(a))
+		}
+	}
+	// The next numbers of a console that counts on are taken.
+	consoleSettings(t, a, 1000, "beta")
+	request(t, a, 1, c.t, "restart")
+	a.PollControl(context.Background())
+	if a.Settings().Channel != "beta" || a.settingsErr != nil || a.drain() == nil {
+		t.Fatalf("a seq within reach was refused: %v %v", a.settingsErr, reqErr(a))
+	}
+}
+
+func setOnHost(t *testing.T, a *Agent, channel string) {
+	t.Helper()
+	if _, err := a.handle(context.Background(), api.Request{Cmd: api.CmdChannel, Channel: channel}, nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// An agent whose stored numbers are used up takes the console's changes
+// again after a setting on the host, and not the file that was there before.
+func TestHostSettingStartsUsedUpSeqsAgain(t *testing.T) {
+	a, c := newAgent(t)
+	a.State.Update(func(s *state.State) { s.SettingsSeq, s.RequestSeq = 1<<64-1, 1<<64-1 })
+	consoleSettings(t, a, 1, "off")
+	request(t, a, 1, c.t, "reboot")
+	a.PollControl(context.Background())
+	setOnHost(t, a, "stable")
+	a.PollControl(context.Background())
+	if a.Settings().Channel != "stable" || a.drain() != nil {
+		t.Fatalf("a file from before was taken: channel %s", a.Settings().Channel)
+	}
+	if st := a.Status(); st.SettingsSeq != 0 || st.RequestSeq != 0 {
+		t.Fatalf("status still says %d and %d", st.SettingsSeq, st.RequestSeq)
+	}
+	consoleSettings(t, a, 1, "beta")
+	request(t, a, 1, c.t, "restart")
+	a.PollControl(context.Background())
+	if a.Settings().Channel != "beta" || a.drain() == nil {
+		t.Fatalf("the console is still locked out: %v %v", a.settingsErr, reqErr(a))
+	}
+}
+
+// Without that need a setting on the host leaves the numbers alone; only a
+// file that can never be taken goes, since older webmails count on from it.
+func TestHostSettingKeepsSeqs(t *testing.T) {
+	a, _ := newAgent(t)
+	consoleSettings(t, a, 3, "beta")
+	a.PollControl(context.Background())
+	setOnHost(t, a, "stable")
+	a.PollControl(context.Background())
+	if a.Settings().Channel != "stable" || a.State.Get().SettingsSeq != 3 {
+		t.Fatalf("channel %s, seq %d", a.Settings().Channel, a.State.Get().SettingsSeq)
+	}
+	file := filepath.Join(a.Paths.InDir(), control.SettingsName)
+	if _, err := os.Stat(file); err != nil {
+		t.Fatalf("the console's last file is gone: %v", err)
+	}
+	consoleSettings(t, a, 90000, "off")
+	a.PollControl(context.Background())
+	setOnHost(t, a, "stable")
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Fatalf("a file with a seq out of reach stays: %v", err)
 	}
 }
