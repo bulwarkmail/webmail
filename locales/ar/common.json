@@ -10721,6 +10721,7 @@
       "action_admin_login_failed": "فشل تسجيل الدخول",
       "action_admin_login_blocked": "حُظر تسجيل الدخول",
       "action_admin_change_password": "تغيّرت كلمة المرور",
+      "action_admin_change_password_failed": "فشل تغيير كلمة المرور",
       "action_admin_oauth_setup": "أُعدّ OAuth مع Stalwart",
       "action_case_list": "عُرض دليل القضايا",
       "action_case_view": "عُرض سجل القضية",

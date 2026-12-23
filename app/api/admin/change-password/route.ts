@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { changeAdminPassword, isAdminPasswordConflict } from '@/lib/admin/password';
-import { adminSessionOpener, requireAdminAuth, getClientIP, setAdminSessionCookie } from '@/lib/admin/session';
+import { adminSessionOpener, requireAdminAuth, getAdminDeviceId, getClientIP, setAdminSessionCookie } from '@/lib/admin/session';
+import { claimBlockedAuditLine, reservePasswordTry } from '@/lib/admin/rate-limit';
 import { auditLog } from '@/lib/admin/audit';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
 import { readJsonBody } from '@/lib/api/json-body';
@@ -27,10 +28,25 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'New password must be at least 8 characters' }, { status: 400 });
     }
 
+    const { server, name, sid } = result.payload;
+    const admin = name ? `${server ?? ''} ${name}` : sid;
+    const attempt = await reservePasswordTry({ deviceId: await getAdminDeviceId(), ip }, admin);
+    if (!attempt.allowed) {
+      if (await claimBlockedAuditLine(`change-password:${admin}`)) {
+        await auditLog('admin.change-password_failed', { reason: 'rate_limit' }, ip, undefined, { outcome: 'denied' });
+      }
+      return NextResponse.json(
+        { error: 'Too many wrong passwords. Try again later.' },
+        { status: 429, headers: { 'Retry-After': String(Math.ceil(attempt.retryAfterMs / 1000)) } },
+      );
+    }
+
     const success = await changeAdminPassword(currentPassword, newPassword);
     if (!success) {
+      await auditLog('admin.change-password_failed', { reason: 'wrong_password' }, ip, undefined, { outcome: 'failure' });
       return NextResponse.json({ error: 'Current password is incorrect' }, { status: 401 });
     }
+    await attempt.right();
 
     // The new password signed every admin session out, this one included;
     // the admin who changed it stays signed in, as who they were: a session

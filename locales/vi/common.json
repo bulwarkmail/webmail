@@ -10728,6 +10728,7 @@
       "action_admin_login_failed": "Đăng nhập không thành công",
       "action_admin_login_blocked": "Đăng nhập bị chặn",
       "action_admin_change_password": "Đã đổi mật khẩu",
+      "action_admin_change_password_failed": "Đổi mật khẩu không thành công",
       "action_admin_oauth_setup": "Đã thiết lập OAuth với Stalwart",
       "action_case_list": "Đã xem danh mục vụ việc",
       "action_case_view": "Đã xem hồ sơ vụ việc",

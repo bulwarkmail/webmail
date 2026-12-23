@@ -68,6 +68,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'admin.login_failed': 'Sign-in failed',
   'admin.login_blocked': 'Sign-in blocked',
   'admin.change-password': 'Password changed',
+  'admin.change-password_failed': 'Password change failed',
   'admin.oauth_setup': 'OAuth set up with Stalwart',
   'case.list': 'Case directory viewed',
   'case.view': 'Case record viewed',

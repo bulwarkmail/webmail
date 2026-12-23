@@ -10726,6 +10726,7 @@
       "action_admin_login_failed": "Aanmelden mislukt",
       "action_admin_login_blocked": "Aanmelden geblokkeerd",
       "action_admin_change_password": "Wachtwoord gewijzigd",
+      "action_admin_change_password_failed": "Wachtwoord wijzigen mislukt",
       "action_admin_oauth_setup": "OAuth ingesteld met Stalwart",
       "action_case_list": "Zakenoverzicht bekeken",
       "action_case_view": "Dossier van de zaak bekeken",

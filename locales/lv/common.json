@@ -10725,6 +10725,7 @@
       "action_admin_login_failed": "Pieteikšanās neizdevās",
       "action_admin_login_blocked": "Pieteikšanās bloķēta",
       "action_admin_change_password": "Parole mainīta",
+      "action_admin_change_password_failed": "Paroles maiņa neizdevās",
       "action_admin_oauth_setup": "OAuth iestatīts ar Stalwart",
       "action_case_list": "Skatīts lietu saraksts",
       "action_case_view": "Skatīts lietas ieraksts",

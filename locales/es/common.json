@@ -10732,6 +10732,7 @@
       "action_admin_login_failed": "Error de inicio de sesión",
       "action_admin_login_blocked": "Inicio de sesión bloqueado",
       "action_admin_change_password": "Contraseña cambiada",
+      "action_admin_change_password_failed": "Error al cambiar la contraseña",
       "action_admin_oauth_setup": "OAuth configurado con Stalwart",
       "action_case_list": "Lista de casos consultada",
       "action_case_view": "Registro del caso consultado",

@@ -10724,6 +10724,7 @@
       "action_admin_login_failed": "Innlogginga mislukkast",
       "action_admin_login_blocked": "Innlogging blokkert",
       "action_admin_change_password": "Passord endra",
+      "action_admin_change_password_failed": "Endring av passord mislukkast",
       "action_admin_oauth_setup": "OAuth sett opp med Stalwart",
       "action_case_list": "Sakskatalog vist",
       "action_case_view": "Sak vist",

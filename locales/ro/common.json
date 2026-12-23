@@ -10726,6 +10726,7 @@
       "action_admin_login_failed": "Autentificare eșuată",
       "action_admin_login_blocked": "Autentificare blocată",
       "action_admin_change_password": "Parolă schimbată",
+      "action_admin_change_password_failed": "Schimbarea parolei a eșuat",
       "action_admin_oauth_setup": "OAuth configurat cu Stalwart",
       "action_case_list": "Director de cazuri vizualizat",
       "action_case_view": "Evidența cazului vizualizată",

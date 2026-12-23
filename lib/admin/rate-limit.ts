@@ -61,6 +61,31 @@ export async function checkRateLimit(ip: string): Promise<RateLimitResult> {
   return { allowed: true, remaining: MAX_ATTEMPTS - result.counts[0], retryAfterMs: 0 };
 }
 
+export type PasswordTry =
+  | { allowed: true; /** The password was right: the try doesn't count. */ right(): Promise<void> }
+  | { allowed: false; retryAfterMs: number };
+
+/**
+ * Count one try at the current admin password by someone signed in to the
+ * dashboard, who changes it. It spends the same 5 per 15 minutes as a
+ * sign-in from that browser or address, and 5 of its own per admin
+ * (`admin`: the session's account, or the session itself without one), so
+ * other addresses and devices buy no more. The ceiling across all clients
+ * stays out of it: a stranger can use that up.
+ */
+export async function reservePasswordTry(client: { deviceId: string | null; ip: string }, admin: string): Promise<PasswordTry> {
+  const keys = [
+    client.deviceId ? `admin-login:device:${keyPart(client.deviceId)}` : `admin-login:ip:${keyPart(client.ip)}`,
+    `admin-password-change:${keyPart(admin)}`,
+  ];
+  const result = await getStore().counters.reserve(keys.map((key) => ({ key, max: MAX_ATTEMPTS, windowMs: WINDOW_MS })), Date.now());
+  if (!result.ok) return { allowed: false, retryAfterMs: result.retryAfterMs };
+  return {
+    allowed: true,
+    right: () => getStore().counters.refund(keys.map((key, i) => ({ key, resetAt: result.resetAts[i] }))),
+  };
+}
+
 /**
  * Whether the refusal of a rate-limited sign-in by `client` (an address, or
  * `device:<id>`) gets an audit line: true for its first refusal in the

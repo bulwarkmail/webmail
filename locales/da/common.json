@@ -10723,6 +10723,7 @@
       "action_admin_login_failed": "Login mislykkedes",
       "action_admin_login_blocked": "Login blokeret",
       "action_admin_change_password": "Adgangskode ændret",
+      "action_admin_change_password_failed": "Ændring af adgangskode mislykkedes",
       "action_admin_oauth_setup": "OAuth sat op med Stalwart",
       "action_case_list": "Sagsoversigt vist",
       "action_case_view": "Sagens registrering vist",

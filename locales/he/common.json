@@ -10725,6 +10725,7 @@
       "action_admin_login_failed": "הכניסה נכשלה",
       "action_admin_login_blocked": "הכניסה נחסמה",
       "action_admin_change_password": "הסיסמה שונתה",
+      "action_admin_change_password_failed": "שינוי הסיסמה נכשל",
       "action_admin_oauth_setup": "OAuth הוגדר עם Stalwart",
       "action_case_list": "רשימת התיקים נצפתה",
       "action_case_view": "רשומת התיק נצפתה",

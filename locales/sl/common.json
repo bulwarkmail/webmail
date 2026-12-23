@@ -10730,6 +10730,7 @@
       "action_admin_login_failed": "Prijava ni uspela",
       "action_admin_login_blocked": "Prijava blokirana",
       "action_admin_change_password": "Geslo spremenjeno",
+      "action_admin_change_password_failed": "Sprememba gesla ni uspela",
       "action_admin_oauth_setup": "OAuth s Stalwartom nastavljen",
       "action_case_list": "Seznam primerov ogledan",
       "action_case_view": "Zapis primera ogledan",

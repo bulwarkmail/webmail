@@ -10724,6 +10724,7 @@
       "action_admin_login_failed": "로그인 실패",
       "action_admin_login_blocked": "로그인 차단됨",
       "action_admin_change_password": "비밀번호 변경됨",
+      "action_admin_change_password_failed": "비밀번호 변경 실패",
       "action_admin_oauth_setup": "Stalwart와 OAuth 설정됨",
       "action_case_list": "사건 목록 조회됨",
       "action_case_view": "사건 기록 조회됨",

@@ -10726,6 +10726,7 @@
       "action_admin_login_failed": "Přihlášení selhalo",
       "action_admin_login_blocked": "Přihlášení zablokováno",
       "action_admin_change_password": "Heslo změněno",
+      "action_admin_change_password_failed": "Změna hesla selhala",
       "action_admin_oauth_setup": "Nastaveno OAuth se Stalwartem",
       "action_case_list": "Seznam případů zobrazen",
       "action_case_view": "Záznam případu zobrazen",

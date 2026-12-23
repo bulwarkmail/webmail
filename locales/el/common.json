@@ -10728,6 +10728,7 @@
       "action_admin_login_failed": "Αποτυχία σύνδεσης",
       "action_admin_login_blocked": "Αποκλεισμός σύνδεσης",
       "action_admin_change_password": "Αλλαγή κωδικού πρόσβασης",
+      "action_admin_change_password_failed": "Αποτυχία αλλαγής κωδικού πρόσβασης",
       "action_admin_oauth_setup": "Ρύθμιση OAuth με το Stalwart",
       "action_case_list": "Προβολή καταλόγου υποθέσεων",
       "action_case_view": "Προβολή εγγραφής υπόθεσης",

@@ -10731,6 +10731,7 @@
       "action_admin_login_failed": "Inloggningen misslyckades",
       "action_admin_login_blocked": "Inloggning blockerad",
       "action_admin_change_password": "Lösenord ändrat",
+      "action_admin_change_password_failed": "Lösenordsbytet misslyckades",
       "action_admin_oauth_setup": "OAuth konfigurerat med Stalwart",
       "action_case_list": "Ärendekatalog visad",
       "action_case_view": "Ärende visat",

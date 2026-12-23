@@ -10726,6 +10726,7 @@
       "action_admin_login_failed": "Inici de sessió fallit",
       "action_admin_login_blocked": "Inici de sessió bloquejat",
       "action_admin_change_password": "Contrasenya canviada",
+      "action_admin_change_password_failed": "Canvi de contrasenya fallit",
       "action_admin_oauth_setup": "OAuth configurat amb Stalwart",
       "action_case_list": "Directori de casos consultat",
       "action_case_view": "Registre del cas consultat",

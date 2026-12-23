@@ -10725,6 +10725,7 @@
       "action_admin_login_failed": "登录失败",
       "action_admin_login_blocked": "登录被阻止",
       "action_admin_change_password": "密码已更改",
+      "action_admin_change_password_failed": "密码更改失败",
       "action_admin_oauth_setup": "已与 Stalwart 设置 OAuth",
       "action_case_list": "已查看案件列表",
       "action_case_view": "已查看案件记录",

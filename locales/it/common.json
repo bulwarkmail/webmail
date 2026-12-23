@@ -10728,6 +10728,7 @@
       "action_admin_login_failed": "Accesso non riuscito",
       "action_admin_login_blocked": "Accesso bloccato",
       "action_admin_change_password": "Password modificata",
+      "action_admin_change_password_failed": "Modifica della password non riuscita",
       "action_admin_oauth_setup": "OAuth configurato con Stalwart",
       "action_case_list": "Elenco dei casi visualizzato",
       "action_case_view": "Caso visualizzato",

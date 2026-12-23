@@ -10728,6 +10728,7 @@
       "action_admin_login_failed": "Sign-in failed",
       "action_admin_login_blocked": "Sign-in blocked",
       "action_admin_change_password": "Password changed",
+      "action_admin_change_password_failed": "Password change failed",
       "action_admin_oauth_setup": "OAuth set up with Stalwart",
       "action_case_list": "Case directory viewed",
       "action_case_view": "Case record viewed",

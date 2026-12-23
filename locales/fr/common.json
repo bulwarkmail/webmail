@@ -10730,6 +10730,7 @@
       "action_admin_login_failed": "Échec de la connexion",
       "action_admin_login_blocked": "Connexion bloquée",
       "action_admin_change_password": "Mot de passe modifié",
+      "action_admin_change_password_failed": "Échec du changement de mot de passe",
       "action_admin_oauth_setup": "OAuth configuré avec Stalwart",
       "action_case_list": "Liste des dossiers consultée",
       "action_case_view": "Dossier consulté",

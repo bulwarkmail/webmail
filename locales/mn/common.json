@@ -10721,6 +10721,7 @@
       "action_admin_login_failed": "Нэвтрэлт амжилтгүй",
       "action_admin_login_blocked": "Нэвтрэлтийг хаасан",
       "action_admin_change_password": "Нууц үгийг өөрчилсөн",
+      "action_admin_change_password_failed": "Нууц үг өөрчлөлт амжилтгүй",
       "action_admin_oauth_setup": "Stalwart-тай OAuth тохируулсан",
       "action_case_list": "Хэргийн жагсаалтыг үзсэн",
       "action_case_view": "Хэргийн бүртгэлийг үзсэн",

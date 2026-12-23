@@ -10725,6 +10725,7 @@
       "action_admin_login_failed": "Prihlásenie zlyhalo",
       "action_admin_login_blocked": "Prihlásenie zablokované",
       "action_admin_change_password": "Heslo zmenené",
+      "action_admin_change_password_failed": "Zmena hesla zlyhala",
       "action_admin_oauth_setup": "Nastavené OAuth so Stalwartom",
       "action_case_list": "Zoznam prípadov zobrazený",
       "action_case_view": "Záznam prípadu zobrazený",

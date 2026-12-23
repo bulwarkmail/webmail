@@ -10728,6 +10728,7 @@
       "action_admin_login_failed": "Помилка входу",
       "action_admin_login_blocked": "Вхід заблоковано",
       "action_admin_change_password": "Пароль змінено",
+      "action_admin_change_password_failed": "Не вдалося змінити пароль",
       "action_admin_oauth_setup": "OAuth налаштовано зі Stalwart",
       "action_case_list": "Переглянуто список справ",
       "action_case_view": "Переглянуто запис справи",

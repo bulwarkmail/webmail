@@ -10729,6 +10729,7 @@
       "action_admin_login_failed": "Ошибка входа",
       "action_admin_login_blocked": "Вход заблокирован",
       "action_admin_change_password": "Пароль изменён",
+      "action_admin_change_password_failed": "Не удалось изменить пароль",
       "action_admin_oauth_setup": "OAuth настроен со Stalwart",
       "action_case_list": "Просмотрен список дел",
       "action_case_view": "Просмотрена запись дела",

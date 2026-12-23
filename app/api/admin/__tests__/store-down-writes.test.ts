@@ -19,7 +19,8 @@ vi.mock('next/headers', () => ({
 }));
 vi.mock('@/lib/admin/session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/admin/session')>()),
-  requireAdminAuth: async () => ({ payload: { role: 'admin' } }),
+  requireAdminAuth: async () => ({ payload: { role: 'admin', sid: 's1' } }),
+  getAdminDeviceId: async () => null,
 }));
 vi.mock('@/lib/admin/audit', () => ({ auditLog: async () => {} }));
 

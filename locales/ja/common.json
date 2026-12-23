@@ -10726,6 +10726,7 @@
       "action_admin_login_failed": "サインインに失敗",
       "action_admin_login_blocked": "サインインをブロック",
       "action_admin_change_password": "パスワードを変更",
+      "action_admin_change_password_failed": "パスワードの変更に失敗",
       "action_admin_oauth_setup": "Stalwart との OAuth を設定",
       "action_case_list": "案件の一覧を表示",
       "action_case_view": "案件の記録を表示",

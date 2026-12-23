@@ -10720,6 +10720,7 @@
       "action_admin_login_failed": "ورود ناموفق بود",
       "action_admin_login_blocked": "ورود مسدود شد",
       "action_admin_change_password": "رمز عبور تغییر کرد",
+      "action_admin_change_password_failed": "تغییر رمز عبور ناموفق بود",
       "action_admin_oauth_setup": "OAuth با Stalwart راه‌اندازی شد",
       "action_case_list": "فهرست پرونده‌ها مشاهده شد",
       "action_case_view": "سابقهٔ پرونده مشاهده شد",

@@ -10722,6 +10722,7 @@
       "action_admin_login_failed": "Sikertelen bejelentkezés",
       "action_admin_login_blocked": "Bejelentkezés letiltva",
       "action_admin_change_password": "Jelszó módosítva",
+      "action_admin_change_password_failed": "Sikertelen jelszómódosítás",
       "action_admin_oauth_setup": "OAuth beállítva a Stalwarttal",
       "action_case_list": "Ügyjegyzék megtekintve",
       "action_case_view": "Ügy nyilvántartása megtekintve",

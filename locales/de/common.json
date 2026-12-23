@@ -10727,6 +10727,7 @@
       "action_admin_login_failed": "Anmeldung fehlgeschlagen",
       "action_admin_login_blocked": "Anmeldung blockiert",
       "action_admin_change_password": "Passwort geändert",
+      "action_admin_change_password_failed": "Passwortänderung fehlgeschlagen",
       "action_admin_oauth_setup": "OAuth mit Stalwart eingerichtet",
       "action_case_list": "Fallverzeichnis angesehen",
       "action_case_view": "Fallakte angesehen",

@@ -10726,6 +10726,7 @@
       "action_admin_login_failed": "Nieudane logowanie",
       "action_admin_login_blocked": "Zablokowano logowanie",
       "action_admin_change_password": "Zmieniono hasło",
+      "action_admin_change_password_failed": "Nieudana zmiana hasła",
       "action_admin_oauth_setup": "Skonfigurowano OAuth ze Stalwart",
       "action_case_list": "Wyświetlono wykaz spraw",
       "action_case_view": "Wyświetlono akta sprawy",

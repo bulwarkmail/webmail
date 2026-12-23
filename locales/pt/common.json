@@ -10729,6 +10729,7 @@
       "action_admin_login_failed": "Falha no login",
       "action_admin_login_blocked": "Login bloqueado",
       "action_admin_change_password": "Senha alterada",
+      "action_admin_change_password_failed": "Falha ao alterar a senha",
       "action_admin_oauth_setup": "OAuth configurado com o Stalwart",
       "action_case_list": "Lista de casos visualizada",
       "action_case_view": "Registro do caso visualizado",

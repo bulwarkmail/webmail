@@ -10724,6 +10724,7 @@
       "action_admin_login_failed": "ลงชื่อเข้าใช้ไม่สำเร็จ",
       "action_admin_login_blocked": "การลงชื่อเข้าใช้ถูกบล็อก",
       "action_admin_change_password": "เปลี่ยนรหัสผ่านแล้ว",
+      "action_admin_change_password_failed": "เปลี่ยนรหัสผ่านไม่สำเร็จ",
       "action_admin_oauth_setup": "ตั้งค่า OAuth กับ Stalwart แล้ว",
       "action_case_list": "ดูรายการกรณีแล้ว",
       "action_case_view": "ดูบันทึกของกรณีแล้ว",

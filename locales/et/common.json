@@ -10723,6 +10723,7 @@
       "action_admin_login_failed": "Sisselogimine ebaõnnestus",
       "action_admin_login_blocked": "Sisselogimine blokeeritud",
       "action_admin_change_password": "Parool muudetud",
+      "action_admin_change_password_failed": "Parooli muutmine ebaõnnestus",
       "action_admin_oauth_setup": "OAuth seadistatud Stalwartiga",
       "action_case_list": "Juhtumite kataloog vaadatud",
       "action_case_view": "Juhtum vaadatud",

@@ -10727,6 +10727,7 @@
       "action_admin_login_failed": "Giriş başarısız oldu",
       "action_admin_login_blocked": "Giriş engellendi",
       "action_admin_change_password": "Parola değiştirildi",
+      "action_admin_change_password_failed": "Parola değiştirilemedi",
       "action_admin_oauth_setup": "OAuth, Stalwart ile kuruldu",
       "action_case_list": "Vaka dizini görüntülendi",
       "action_case_view": "Vaka kaydı görüntülendi",
