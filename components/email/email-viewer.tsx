@@ -118,6 +118,7 @@ import { openCidPartLink } from "@/lib/cid-part-link";
 import { useContactStore } from "@/stores/contact-store";
 import { toast } from "@/stores/toast-store";
 import { rescheduleFailureToast, sendFailureMessage } from "@/lib/send-failure-message";
+import { senderInDoubt } from "@/lib/sender-doubt";
 import { shownSender } from "@/lib/sender-name";
 import { SubmissionQuotaError } from "@/lib/jmap/email-submission";
 import { useDeviceDetection } from "@/hooks/use-media-query";
@@ -933,7 +934,8 @@ export function EmailViewer({
     if (!email) return false;
     if (remoteHeldBack || pluginBlocksExternal) return true;
     const senderEmail = email.from?.[0]?.email?.toLowerCase();
-    const senderIsTrusted = senderEmail
+    // Trust is in the address, and counts while nothing speaks against it.
+    const senderIsTrusted = senderEmail && !senderInDoubt(email)
       ? isSenderTrusted(senderEmail) || (trustedSendersAddressBook && isTrustedAddressBookSender(senderEmail))
       : false;
     return !senderIsTrusted && (

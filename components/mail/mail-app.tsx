@@ -91,6 +91,7 @@ import { useIsEmbedded } from "@/hooks/use-is-embedded";
 import { takeHandedOffComposeDraft, useProTabStore } from "@/stores/pro-tab-store";
 import { useProMultiAccountMailboxes } from "@/hooks/use-pro-multi-account-mailboxes";
 import { phishingMarkedNow } from "@/hooks/use-phishing-report";
+import { senderInDoubt } from "@/lib/sender-doubt";
 import { labelSourceHeaders } from "@/lib/outgoing/classification";
 import { openMailImport } from "@/stores/mail-transfer-store";
 import { deliveryAddresses, resolveComposeAccountEmail, resolveSharedMailboxEmail } from "@/lib/reply-identity";
@@ -905,6 +906,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       deliveredTo: deliveryAddresses(selectedEmail.headers),
       subject: selectedEmail.subject,
       phishingMarked: phishingMarkedNow(selectedEmail),
+      senderInDoubt: senderInDoubt(selectedEmail),
       ...getQuoteBodies(selectedEmail),
       receivedAt: selectedEmail.receivedAt,
       // The login that holds the message, so the reply defaults to that
@@ -1316,6 +1318,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     sharedMailboxEmail: resolveSharedMailboxEmail(viewMailboxes, { selectedMailbox, email: composerSourceEmail }),
     subject: composerSourceEmail.subject,
     phishingMarked: phishingMarkedNow(composerSourceEmail),
+    senderInDoubt: senderInDoubt(composerSourceEmail),
     ...getQuoteBodies(composerSourceEmail),
     receivedAt: composerSourceEmail.receivedAt,
     // The login that holds the message, so the reply

@@ -49,6 +49,7 @@ import { saveQuickReplyDraft } from '@/lib/outgoing/quick-reply-envelope';
 import { canDownload, canExport } from '@/lib/device-policy';
 import { useEmailExport } from '@/hooks/use-message-file-actions';
 import { phishingMarkedNow } from '@/hooks/use-phishing-report';
+import { senderInDoubt } from '@/lib/sender-doubt';
 import { useOpenEmailInWindow } from '@/hooks/use-popouts-available';
 import { isFilePreviewable } from '@/lib/file-preview';
 import { useDesktopCommands } from '@/lib/desktop/commands';
@@ -159,6 +160,7 @@ export function buildReplyContext(email: Email, source: EmailWriteSource): ProRe
   ];
   return {
     phishingMarked: phishingMarkedNow(email),
+    senderInDoubt: senderInDoubt(email),
     from: email.from,
     replyToAddresses: email.replyTo,
     to: email.to,

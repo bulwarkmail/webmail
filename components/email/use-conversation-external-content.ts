@@ -33,7 +33,8 @@ export function useConversationExternalContent() {
 
   const isAllowed = (email: Email) => {
     const senderEmail = email.from?.[0]?.email?.toLowerCase();
-    const senderIsTrusted = senderEmail
+    // As in the reader: trust counts while the checks don't speak against the address.
+    const senderIsTrusted = senderEmail && !senderInDoubt(email)
       ? isSenderTrusted(senderEmail) || (trustedSendersAddressBook && isTrustedAddressBookSender(senderEmail))
       : false;
     if (remoteContent.heldBack(email.sourceClientAccountId)) return false;
