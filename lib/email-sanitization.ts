@@ -137,7 +137,14 @@ const COMPOSER_ISLAND_SANITIZE_CONFIG = {
  */
 export function sanitizeComposerIslandHtml(html: string): string {
   if (!html) return '';
-  return sanitizeWithDataUriGuard(html, COMPOSER_ISLAND_SANITIZE_CONFIG);
+  return sanitizeWithHook(html, COMPOSER_ISLAND_SANITIZE_CONFIG, (node) => {
+    // The app's own notes on what it shows (a parked picture's address among
+    // them) are never part of a stored text: one that names them wrote them.
+    for (const { name } of Array.from(node.attributes)) {
+      if (name.startsWith('data-bulwark-')) node.removeAttribute(name);
+    }
+    restrictDataUriResourcesOnNode(node);
+  });
 }
 
 /**

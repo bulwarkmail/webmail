@@ -390,6 +390,8 @@ export function proxyExternalResourcesOnNode(node: Element, proxyBase: string): 
 
 const PARKED_ATTR_PREFIX = 'data-bulwark-remote-';
 const PARKABLE_URL_ATTRS = ['src', 'poster', 'background'] as const;
+/** What parkRemoteResources parks, and so all that may be put back. */
+const PARKABLE_ATTRS: ReadonlySet<string> = new Set([...PARKABLE_URL_ATTRS, 'srcset', 'style']);
 
 /**
  * A stylesheet for where parked HTML is shown: a picture parked without a
@@ -455,7 +457,8 @@ export function restoreRemoteResources(html: string): string {
   for (const el of Array.from(doc.body.getElementsByTagName('*'))) {
     for (const attr of Array.from(el.attributes)) {
       if (!attr.name.startsWith(PARKED_ATTR_PREFIX)) continue;
-      el.setAttribute(attr.name.slice(PARKED_ATTR_PREFIX.length), attr.value);
+      const name = attr.name.slice(PARKED_ATTR_PREFIX.length);
+      if (PARKABLE_ATTRS.has(name)) el.setAttribute(name, attr.value);
       el.removeAttribute(attr.name);
     }
   }
