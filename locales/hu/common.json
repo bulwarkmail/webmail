@@ -6188,6 +6188,29 @@
     },
     "access_for": "Hozzáférés: {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Levelek olvasása, olvasottnak jelölése és megjelölése.",
+      "readWrite": "Levelek hozzáadása, áthelyezése és törlése is.",
+      "manager": "Almappák létrehozása, a mappa átnevezése, törlése és megosztása, valamint küldés a nevében is."
+    },
+    "calendar": {
+      "freeBusy": "Látja, mikor foglalt, de azt nem, hogy mivel.",
+      "read": "Események megtekintése.",
+      "readWrite": "Események hozzáadása, módosítása és törlése, valamint a meghívók megválaszolása is.",
+      "manager": "A naptár törlése és megosztása is."
+    },
+    "addressBook": {
+      "read": "Névjegyek megtekintése.",
+      "readWrite": "Névjegyek hozzáadása, módosítása és törlése is.",
+      "manager": "A címjegyzék törlése és megosztása is."
+    },
+    "file": {
+      "read": "Megnyitás és letöltés.",
+      "readWrite": "Hozzáadás, módosítás, átnevezés és törlés is, magára a megosztott mappára vagy fájlra is.",
+      "manager": "Megosztás másokkal is."
+    }
+  },
   "delegates": {
     "tab": "Megosztás",
     "title": "Meghatalmazottak",

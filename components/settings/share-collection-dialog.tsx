@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
@@ -36,6 +36,8 @@ export function ShareCollectionDialog({
   onClose,
 }: ShareCollectionDialogProps) {
   const t = useTranslations("sharing");
+  const tNotes = useTranslations("share_notes");
+  const notesId = useId();
   const tCommon = useTranslations("common");
   const [allPrincipals, setAllPrincipals] = useState<Principal[]>([]);
   const [directoryStatus, setDirectoryStatus] = useState<PrincipalDirectoryStatus>("ok");
@@ -141,7 +143,10 @@ export function ShareCollectionDialog({
     return Object.entries(shareWith || {}) as [string, AnyRights][];
   }, [shareWith]);
 
-
+  // What the roles in the list allow: the ones on offer, and one someone has
+  // that the admin no longer lets users give.
+  const explainedRoles = (["freeBusy", "read", "readWrite", "manager"] as const).filter((role) =>
+    presetOptions.includes(role) || sharedEntries.some(([, rights]) => detectPreset(kind, rights) === role));
 
   return (
     // The shared dialog shell (R4): focus moves in and comes back, Escape
@@ -196,6 +201,7 @@ export function ShareCollectionDialog({
                     <div className="relative">
                       <select
                         aria-label={t("access_for", { name: principal?.name || principal?.email || principalId })}
+                        aria-describedby={notesId}
                         value={preset}
                         onChange={(e) => handleSetRights(principalId, e.target.value as RolePreset)}
                         disabled={savingId === principalId}
@@ -226,6 +232,17 @@ export function ShareCollectionDialog({
                 );
               })}
             </ul>
+          )}
+
+          {sharedEntries.length > 0 && (
+            <dl id={notesId} className="space-y-1 text-xs text-muted-foreground">
+              {explainedRoles.map((role) => (
+                <div key={role}>
+                  <dt className="inline font-medium">{t(`preset.${role}`)}: </dt>
+                  <dd className="inline">{tNotes(`${kind}.${role}`)}</dd>
+                </div>
+              ))}
+            </dl>
           )}
 
           {!showAdd && (

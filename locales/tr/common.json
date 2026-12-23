@@ -6193,6 +6193,29 @@
     },
     "access_for": "{name} için erişim"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Postaları okuyabilir, okundu olarak işaretleyebilir ve bayrak ekleyebilir.",
+      "readWrite": "Ayrıca posta ekleyebilir, taşıyabilir ve silebilir.",
+      "manager": "Ayrıca alt klasör oluşturabilir, klasörü yeniden adlandırabilir, silebilir, paylaşabilir ve onun adına gönderebilir."
+    },
+    "calendar": {
+      "freeBusy": "Ne zaman meşgul olduğunuzu görür, nedenini görmez.",
+      "read": "Etkinlikleri görebilir.",
+      "readWrite": "Ayrıca etkinlik ekleyebilir, değiştirebilir, silebilir ve davetleri yanıtlayabilir.",
+      "manager": "Ayrıca takvimi silebilir ve paylaşabilir."
+    },
+    "addressBook": {
+      "read": "Kişileri görebilir.",
+      "readWrite": "Ayrıca kişi ekleyebilir, değiştirebilir ve silebilir.",
+      "manager": "Ayrıca adres defterini silebilir ve paylaşabilir."
+    },
+    "file": {
+      "read": "Açabilir ve indirebilir.",
+      "readWrite": "Ayrıca ekleyebilir, değiştirebilir, yeniden adlandırabilir ve silebilir; paylaşılan klasörün veya dosyanın kendisi de buna dahildir.",
+      "manager": "Ayrıca başkalarıyla paylaşabilir."
+    }
+  },
   "delegates": {
     "tab": "Paylaşım",
     "title": "Vekiller",

@@ -6189,6 +6189,29 @@
     },
     "access_for": "Adgang for {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Læse mails, markere dem som læst og sætte flag.",
+      "readWrite": "Også tilføje, flytte og slette mails.",
+      "manager": "Også oprette undermapper, omdøbe, slette og dele mappen og sende på dens vegne."
+    },
+    "calendar": {
+      "freeBusy": "Se, hvornår du er optaget, men ikke hvorfor.",
+      "read": "Se begivenheder.",
+      "readWrite": "Også tilføje, ændre og slette begivenheder og svare på invitationer.",
+      "manager": "Også slette og dele kalenderen."
+    },
+    "addressBook": {
+      "read": "Se kontakter.",
+      "readWrite": "Også tilføje, ændre og slette kontakter.",
+      "manager": "Også slette og dele adressebogen."
+    },
+    "file": {
+      "read": "Åbne og downloade.",
+      "readWrite": "Også tilføje, ændre, omdøbe og slette, også selve den delte mappe eller fil.",
+      "manager": "Også dele med andre."
+    }
+  },
   "delegates": {
     "tab": "Deling",
     "title": "Stedfortrædere",

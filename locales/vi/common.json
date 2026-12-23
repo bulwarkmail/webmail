@@ -6194,6 +6194,29 @@
     },
     "access_for": "Quyền truy cập của {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Đọc thư, đánh dấu đã đọc và gắn cờ.",
+      "readWrite": "Còn có thể thêm, di chuyển và xóa thư.",
+      "manager": "Còn có thể tạo thư mục con, đổi tên, xóa và chia sẻ thư mục, và gửi thay mặt thư mục."
+    },
+    "calendar": {
+      "freeBusy": "Xem khi nào bạn bận, không xem lý do.",
+      "read": "Xem sự kiện.",
+      "readWrite": "Còn có thể thêm, sửa và xóa sự kiện, và trả lời lời mời.",
+      "manager": "Còn có thể xóa và chia sẻ lịch."
+    },
+    "addressBook": {
+      "read": "Xem danh bạ.",
+      "readWrite": "Còn có thể thêm, sửa và xóa liên hệ.",
+      "manager": "Còn có thể xóa và chia sẻ sổ địa chỉ."
+    },
+    "file": {
+      "read": "Mở và tải xuống.",
+      "readWrite": "Còn có thể thêm, sửa, đổi tên và xóa, kể cả chính thư mục hoặc tệp được chia sẻ.",
+      "manager": "Còn có thể chia sẻ với người khác."
+    }
+  },
   "delegates": {
     "tab": "Chia sẻ",
     "title": "Người được ủy quyền",

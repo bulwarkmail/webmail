@@ -6853,6 +6853,29 @@
     },
     "access_for": "Accesso per {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Leggere i messaggi, segnarli come letti e contrassegnarli.",
+      "readWrite": "Inoltre, aggiungere, spostare ed eliminare messaggi.",
+      "manager": "Inoltre, creare sottocartelle, rinominare, eliminare e condividere la cartella e inviare a suo nome."
+    },
+    "calendar": {
+      "freeBusy": "Vedere quando sei occupato, non il motivo.",
+      "read": "Vedere gli eventi.",
+      "readWrite": "Inoltre, aggiungere, modificare ed eliminare eventi e rispondere agli inviti.",
+      "manager": "Inoltre, eliminare e condividere il calendario."
+    },
+    "addressBook": {
+      "read": "Vedere i contatti.",
+      "readWrite": "Inoltre, aggiungere, modificare ed eliminare contatti.",
+      "manager": "Inoltre, eliminare e condividere la rubrica."
+    },
+    "file": {
+      "read": "Aprire e scaricare.",
+      "readWrite": "Inoltre, aggiungere, modificare, rinominare ed eliminare, compresa la cartella o il file condiviso.",
+      "manager": "Inoltre, condividerlo con altri."
+    }
+  },
   "delegates": {
     "tab": "Condivisione",
     "title": "Delegati",

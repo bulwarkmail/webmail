@@ -6189,6 +6189,29 @@
     },
     "access_for": "Tilgang for {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Lese e-post, merke den som lest og flagge den.",
+      "readWrite": "Også legge til, flytte og slette e-post.",
+      "manager": "Også opprette undermapper, gi nytt navn til, slette og dele mappen og sende på vegne av den."
+    },
+    "calendar": {
+      "freeBusy": "Se når du er opptatt, men ikke med hva.",
+      "read": "Se hendelser.",
+      "readWrite": "Også legge til, endre og slette hendelser og svare på invitasjoner.",
+      "manager": "Også slette og dele kalenderen."
+    },
+    "addressBook": {
+      "read": "Se kontakter.",
+      "readWrite": "Også legge til, endre og slette kontakter.",
+      "manager": "Også slette og dele adresseboken."
+    },
+    "file": {
+      "read": "Åpne og laste ned.",
+      "readWrite": "Også legge til, endre, gi nytt navn og slette, også selve den delte mappen eller filen.",
+      "manager": "Også dele med andre."
+    }
+  },
   "delegates": {
     "tab": "Deling",
     "title": "Stedfortredere",

@@ -6850,6 +6850,29 @@
     },
     "access_for": "Piekļuve: {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Lasīt vēstules, atzīmēt tās kā izlasītas un ar karodziņu.",
+      "readWrite": "Arī pievienot, pārvietot un dzēst vēstules.",
+      "manager": "Arī izveidot apakšmapes, pārdēvēt, dzēst un kopīgot mapi un sūtīt tās vārdā."
+    },
+    "calendar": {
+      "freeBusy": "Redzēt, kad esat aizņemts, bet ne ar ko.",
+      "read": "Redzēt notikumus.",
+      "readWrite": "Arī pievienot, mainīt un dzēst notikumus un atbildēt uz ielūgumiem.",
+      "manager": "Arī dzēst un kopīgot kalendāru."
+    },
+    "addressBook": {
+      "read": "Redzēt kontaktus.",
+      "readWrite": "Arī pievienot, mainīt un dzēst kontaktus.",
+      "manager": "Arī dzēst un kopīgot adrešu grāmatu."
+    },
+    "file": {
+      "read": "Atvērt un lejupielādēt.",
+      "readWrite": "Arī pievienot, mainīt, pārdēvēt un dzēst, tostarp pašu kopīgoto mapi vai failu.",
+      "manager": "Arī kopīgot ar citiem."
+    }
+  },
   "delegates": {
     "tab": "Kopīgošana",
     "title": "Pilnvarotie",

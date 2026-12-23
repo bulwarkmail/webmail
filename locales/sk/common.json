@@ -6191,6 +6191,29 @@
     },
     "access_for": "Prístup pre {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Čítať poštu, označovať ju ako prečítanú a príznakom.",
+      "readWrite": "Navyše pridávať, presúvať a mazať poštu.",
+      "manager": "Navyše vytvárať podpriečinky, priečinok premenovať, vymazať a zdieľať a odosielať v jeho mene."
+    },
+    "calendar": {
+      "freeBusy": "Vidieť, kedy máte obsadené, nie čím.",
+      "read": "Vidieť udalosti.",
+      "readWrite": "Navyše pridávať, meniť a mazať udalosti a odpovedať na pozvánky.",
+      "manager": "Navyše kalendár vymazať a zdieľať."
+    },
+    "addressBook": {
+      "read": "Vidieť kontakty.",
+      "readWrite": "Navyše pridávať, meniť a mazať kontakty.",
+      "manager": "Navyše adresár vymazať a zdieľať."
+    },
+    "file": {
+      "read": "Otvárať a sťahovať.",
+      "readWrite": "Navyše pridávať, meniť, premenúvať a mazať, vrátane samotného zdieľaného priečinka alebo súboru.",
+      "manager": "Navyše zdieľať s ďalšími."
+    }
+  },
   "delegates": {
     "tab": "Zdieľanie",
     "title": "Zástupcovia",

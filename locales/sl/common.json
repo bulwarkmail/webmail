@@ -6196,6 +6196,29 @@
     },
     "access_for": "Dostop za {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Branje pošte, označevanje kot prebrane in z zastavico.",
+      "readWrite": "Tudi dodajanje, premikanje in brisanje pošte.",
+      "manager": "Tudi ustvarjanje podmap, preimenovanje, brisanje in deljenje mape ter pošiljanje v njenem imenu."
+    },
+    "calendar": {
+      "freeBusy": "Vidi, kdaj ste zasedeni, ne pa s čim.",
+      "read": "Vidi dogodke.",
+      "readWrite": "Tudi dodajanje, spreminjanje in brisanje dogodkov ter odgovarjanje na vabila.",
+      "manager": "Tudi brisanje in deljenje koledarja."
+    },
+    "addressBook": {
+      "read": "Vidi stike.",
+      "readWrite": "Tudi dodajanje, spreminjanje in brisanje stikov.",
+      "manager": "Tudi brisanje in deljenje imenika."
+    },
+    "file": {
+      "read": "Odpiranje in prenos.",
+      "readWrite": "Tudi dodajanje, spreminjanje, preimenovanje in brisanje, vključno s samo deljeno mapo ali datoteko.",
+      "manager": "Tudi deljenje z drugimi."
+    }
+  },
   "delegates": {
     "tab": "Deljenje",
     "title": "Pooblaščenci",

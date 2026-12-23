@@ -6,6 +6,7 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { presetRights, type AnyRights, type ShareKind } from '@/lib/jmap/share-rights';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Mailbox } from '@/lib/jmap/types';
+import messages from '@/locales/en/common.json';
 
 // The admin's `sharingRights` without "write": every share dialog offers
 // the read presets only, and a grant that already gives more stays named but
@@ -58,6 +59,27 @@ describe('sharingRights in the share dialogs', () => {
     expect(screen.getByText('org_locked')).toBeInTheDocument();
   });
 
+  it.each([
+    ['mailbox', ['read', 'readWrite', 'manager']],
+    ['calendar', ['freeBusy', 'read', 'readWrite', 'manager']],
+    ['addressBook', ['read', 'readWrite', 'manager']],
+    ['file', ['read', 'readWrite', 'manager']],
+  ] as const)('says once what each role allows for a %s, however many people have one', (kind, roles) => {
+    renderKind(kind, { anna: presetRights(kind, 'read')!, ben: presetRights(kind, 'readWrite')! });
+    expect(screen.getAllByRole('definition').map((note) => note.textContent)).toEqual(roles.map((role) => `${kind}.${role}`));
+    const [select] = screen.getAllByRole('combobox');
+    expect(document.getElementById(select.getAttribute('aria-describedby')!)).toContainElement(screen.getByText(`${kind}.read`));
+  });
+
+  it('leaves the roles out while nobody has one, and explains one that is no longer given out', () => {
+    readOnly();
+    const { unmount } = render(<ShareCollectionDialog client={client} kind="file" collectionName="X" shareWith={{}} ownAccountId="me" onShare={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.queryByRole('definition')).toBeNull();
+    unmount();
+    renderKind('file', { anna: presetRights('file', 'readWrite')! });
+    expect(screen.getAllByRole('definition').map((note) => note.textContent)).toEqual(['file.read', 'file.readWrite']);
+  });
+
   it('keeps an existing write grant named but not pickable, and refuses to give write', async () => {
     readOnly();
     const onShare = renderKind('mailbox', { anna: presetRights('mailbox', 'readWrite')! });
@@ -81,5 +103,19 @@ describe('sharingRights in the share dialogs', () => {
     render(<MailboxShareDialog client={mailboxClient} mailbox={{ id: 'a', name: 'Inbox', role: 'inbox' } as Mailbox} onClose={vi.fn()} />);
     const select = await screen.findByRole('combobox');
     expect(offered(select)).toEqual(['read']);
+  });
+});
+
+describe('what the notes say about the rights the roles grant', () => {
+  const notes = messages.share_notes;
+
+  it('names marking and flagging for a mail folder that is read only', () => {
+    expect(presetRights('mailbox', 'read')).toMatchObject({ maySetSeen: true, mayRemoveItems: false });
+    expect(notes.mailbox.read).toMatch(/mark it as read and flag/);
+  });
+
+  it('names deleting the shared folder itself for files with write access', () => {
+    expect(presetRights('file', 'readWrite')).toMatchObject({ mayDelete: true });
+    expect(notes.file.readWrite).toMatch(/delete, including the shared folder/);
   });
 });

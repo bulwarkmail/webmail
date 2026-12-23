@@ -6851,6 +6851,29 @@
     },
     "access_for": "Toegang voor {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Mail lezen, als gelezen markeren en markeren met een vlag.",
+      "readWrite": "Ook mail toevoegen, verplaatsen en verwijderen.",
+      "manager": "Ook submappen maken, de map hernoemen, verwijderen en delen, en namens de map verzenden."
+    },
+    "calendar": {
+      "freeBusy": "Zien wanneer je bezet bent, niet waarmee.",
+      "read": "Afspraken zien.",
+      "readWrite": "Ook afspraken toevoegen, wijzigen en verwijderen, en uitnodigingen beantwoorden.",
+      "manager": "Ook de agenda verwijderen en delen."
+    },
+    "addressBook": {
+      "read": "Contacten zien.",
+      "readWrite": "Ook contacten toevoegen, wijzigen en verwijderen.",
+      "manager": "Ook het adresboek verwijderen en delen."
+    },
+    "file": {
+      "read": "Openen en downloaden.",
+      "readWrite": "Ook toevoegen, wijzigen, hernoemen en verwijderen, ook de gedeelde map of het bestand zelf.",
+      "manager": "Ook met anderen delen."
+    }
+  },
   "delegates": {
     "tab": "Delen",
     "title": "Gedelegeerden",

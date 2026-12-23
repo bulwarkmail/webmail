@@ -6189,6 +6189,29 @@
     },
     "access_for": "Juurdepääs: {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Kirju lugeda, loetuks märkida ja lipuga märkida.",
+      "readWrite": "Lisaks kirju lisada, teisaldada ja kustutada.",
+      "manager": "Lisaks alamkaustu luua, kausta ümber nimetada, kustutada ja jagada ning selle nimel saata."
+    },
+    "calendar": {
+      "freeBusy": "Näha, millal olete hõivatud, kuid mitte millega.",
+      "read": "Sündmusi näha.",
+      "readWrite": "Lisaks sündmusi lisada, muuta ja kustutada ning kutsetele vastata.",
+      "manager": "Lisaks kalendrit kustutada ja jagada."
+    },
+    "addressBook": {
+      "read": "Kontakte näha.",
+      "readWrite": "Lisaks kontakte lisada, muuta ja kustutada.",
+      "manager": "Lisaks aadressiraamatut kustutada ja jagada."
+    },
+    "file": {
+      "read": "Avada ja alla laadida.",
+      "readWrite": "Lisaks lisada, muuta, ümber nimetada ja kustutada, ka jagatud kausta või faili ennast.",
+      "manager": "Lisaks teistega jagada."
+    }
+  },
   "delegates": {
     "tab": "Jagamine",
     "title": "Asendajad",

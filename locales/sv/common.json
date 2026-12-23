@@ -6197,6 +6197,29 @@
     },
     "access_for": "Åtkomst för {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Läsa mejl, markera dem som lästa och flagga dem.",
+      "readWrite": "Även lägga till, flytta och ta bort mejl.",
+      "manager": "Även skapa undermappar, byta namn på, ta bort och dela mappen samt skicka i dess namn."
+    },
+    "calendar": {
+      "freeBusy": "Se när du är upptagen, men inte med vad.",
+      "read": "Se händelser.",
+      "readWrite": "Även lägga till, ändra och ta bort händelser och svara på inbjudningar.",
+      "manager": "Även ta bort och dela kalendern."
+    },
+    "addressBook": {
+      "read": "Se kontakter.",
+      "readWrite": "Även lägga till, ändra och ta bort kontakter.",
+      "manager": "Även ta bort och dela adressboken."
+    },
+    "file": {
+      "read": "Öppna och ladda ner.",
+      "readWrite": "Även lägga till, ändra, byta namn och ta bort, inklusive den delade mappen eller filen själv.",
+      "manager": "Även dela med andra."
+    }
+  },
   "delegates": {
     "tab": "Delning",
     "title": "Ombud",

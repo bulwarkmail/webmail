@@ -6192,6 +6192,29 @@
     },
     "access_for": "Acces pentru {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Citește e-mailurile, le marchează ca citite și le semnalizează.",
+      "readWrite": "În plus, adaugă, mută și șterge e-mailuri.",
+      "manager": "În plus, creează subdosare, redenumește, șterge și partajează dosarul și trimite în numele lui."
+    },
+    "calendar": {
+      "freeBusy": "Vede când ești ocupat, nu și de ce.",
+      "read": "Vede evenimentele.",
+      "readWrite": "În plus, adaugă, modifică și șterge evenimente și răspunde la invitații.",
+      "manager": "În plus, șterge și partajează calendarul."
+    },
+    "addressBook": {
+      "read": "Vede contactele.",
+      "readWrite": "În plus, adaugă, modifică și șterge contacte.",
+      "manager": "În plus, șterge și partajează agenda."
+    },
+    "file": {
+      "read": "Deschide și descarcă.",
+      "readWrite": "În plus, adaugă, modifică, redenumește și șterge, inclusiv dosarul sau fișierul partajat.",
+      "manager": "În plus, îl partajează cu alții."
+    }
+  },
   "delegates": {
     "tab": "Partajare",
     "title": "Delegați",

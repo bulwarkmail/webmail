@@ -6194,6 +6194,29 @@
     },
     "access_for": "Access for {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Read mail, mark it as read and flag it.",
+      "readWrite": "Also add, move and delete mail.",
+      "manager": "Also add subfolders, rename, delete and share the folder, and send as it."
+    },
+    "calendar": {
+      "freeBusy": "See when you are busy, not why.",
+      "read": "See events.",
+      "readWrite": "Also add, change and delete events, and answer invitations.",
+      "manager": "Also delete and share the calendar."
+    },
+    "addressBook": {
+      "read": "See contacts.",
+      "readWrite": "Also add, change and delete contacts.",
+      "manager": "Also delete and share the address book."
+    },
+    "file": {
+      "read": "Open and download.",
+      "readWrite": "Also add, change, rename and delete, including the shared folder or file itself.",
+      "manager": "Also share it with others."
+    }
+  },
   "delegates": {
     "tab": "Sharing",
     "title": "Delegates",

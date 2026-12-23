@@ -6190,6 +6190,29 @@
     },
     "access_for": "Tilgang for {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Lese e-post, merkje han som lesen og flagge han.",
+      "readWrite": "Òg leggje til, flytte og slette e-post.",
+      "manager": "Òg opprette undermapper, gje nytt namn til, slette og dele mappa og sende på vegner av henne."
+    },
+    "calendar": {
+      "freeBusy": "Sjå når du er oppteken, men ikkje med kva.",
+      "read": "Sjå hendingar.",
+      "readWrite": "Òg leggje til, endre og slette hendingar og svare på invitasjonar.",
+      "manager": "Òg slette og dele kalenderen."
+    },
+    "addressBook": {
+      "read": "Sjå kontaktar.",
+      "readWrite": "Òg leggje til, endre og slette kontaktar.",
+      "manager": "Òg slette og dele adresseboka."
+    },
+    "file": {
+      "read": "Opne og laste ned.",
+      "readWrite": "Òg leggje til, endre, gje nytt namn og slette, òg sjølve den delte mappa eller fila.",
+      "manager": "Òg dele med andre."
+    }
+  },
   "delegates": {
     "tab": "Deling",
     "title": "Stadfortredarar",

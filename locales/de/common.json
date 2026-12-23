@@ -6852,6 +6852,29 @@
     },
     "access_for": "Zugriff für {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "E-Mails lesen, als gelesen markieren und kennzeichnen.",
+      "readWrite": "Außerdem E-Mails hinzufügen, verschieben und löschen.",
+      "manager": "Außerdem Unterordner anlegen, den Ordner umbenennen, löschen und teilen und in seinem Namen senden."
+    },
+    "calendar": {
+      "freeBusy": "Sehen, wann du beschäftigt bist, aber nicht womit.",
+      "read": "Termine sehen.",
+      "readWrite": "Außerdem Termine hinzufügen, ändern und löschen und Einladungen beantworten.",
+      "manager": "Außerdem den Kalender löschen und teilen."
+    },
+    "addressBook": {
+      "read": "Kontakte sehen.",
+      "readWrite": "Außerdem Kontakte hinzufügen, ändern und löschen.",
+      "manager": "Außerdem das Adressbuch löschen und teilen."
+    },
+    "file": {
+      "read": "Öffnen und herunterladen.",
+      "readWrite": "Außerdem hinzufügen, ändern, umbenennen und löschen, auch den geteilten Ordner oder die Datei selbst.",
+      "manager": "Außerdem mit anderen teilen."
+    }
+  },
   "delegates": {
     "tab": "Freigaben",
     "title": "Stellvertretungen",

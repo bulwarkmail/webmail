@@ -6855,6 +6855,29 @@
     },
     "access_for": "Accès pour {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Lire les e-mails, les marquer comme lus et leur ajouter un indicateur.",
+      "readWrite": "Peut aussi ajouter, déplacer et supprimer des e-mails.",
+      "manager": "Peut aussi créer des sous-dossiers, renommer, supprimer et partager le dossier, et envoyer en son nom."
+    },
+    "calendar": {
+      "freeBusy": "Voir quand vous êtes occupé, sans le motif.",
+      "read": "Voir les événements.",
+      "readWrite": "Peut aussi ajouter, modifier et supprimer des événements, et répondre aux invitations.",
+      "manager": "Peut aussi supprimer et partager le calendrier."
+    },
+    "addressBook": {
+      "read": "Voir les contacts.",
+      "readWrite": "Peut aussi ajouter, modifier et supprimer des contacts.",
+      "manager": "Peut aussi supprimer et partager le carnet d'adresses."
+    },
+    "file": {
+      "read": "Ouvrir et télécharger.",
+      "readWrite": "Peut aussi ajouter, modifier, renommer et supprimer, y compris le dossier ou le fichier partagé lui-même.",
+      "manager": "Peut aussi le partager avec d'autres."
+    }
+  },
   "delegates": {
     "tab": "Partage",
     "title": "Délégués",

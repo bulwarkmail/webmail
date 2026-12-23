@@ -6851,6 +6851,29 @@
     },
     "access_for": "Přístup pro {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Číst poštu, označovat ji jako přečtenou a příznakem.",
+      "readWrite": "Navíc přidávat, přesouvat a mazat poštu.",
+      "manager": "Navíc vytvářet podsložky, složku přejmenovat, smazat a sdílet a odesílat jejím jménem."
+    },
+    "calendar": {
+      "freeBusy": "Vidět, kdy máte obsazeno, ne čím.",
+      "read": "Vidět události.",
+      "readWrite": "Navíc přidávat, měnit a mazat události a odpovídat na pozvánky.",
+      "manager": "Navíc kalendář smazat a sdílet."
+    },
+    "addressBook": {
+      "read": "Vidět kontakty.",
+      "readWrite": "Navíc přidávat, měnit a mazat kontakty.",
+      "manager": "Navíc adresář smazat a sdílet."
+    },
+    "file": {
+      "read": "Otevírat a stahovat.",
+      "readWrite": "Navíc přidávat, měnit, přejmenovávat a mazat, včetně samotné sdílené složky nebo souboru.",
+      "manager": "Navíc sdílet s dalšími."
+    }
+  },
   "delegates": {
     "tab": "Sdílení",
     "title": "Zástupci",

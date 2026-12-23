@@ -6851,6 +6851,29 @@
     },
     "access_for": "Dostęp dla {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Czytanie wiadomości, oznaczanie ich jako przeczytane i flagowanie.",
+      "readWrite": "Także dodawanie, przenoszenie i usuwanie wiadomości.",
+      "manager": "Także tworzenie podfolderów, zmiana nazwy, usuwanie i udostępnianie folderu oraz wysyłanie w jego imieniu."
+    },
+    "calendar": {
+      "freeBusy": "Widzi, kiedy masz zajęte, ale nie czym.",
+      "read": "Widzi wydarzenia.",
+      "readWrite": "Także dodawanie, zmienianie i usuwanie wydarzeń oraz odpowiadanie na zaproszenia.",
+      "manager": "Także usuwanie i udostępnianie kalendarza."
+    },
+    "addressBook": {
+      "read": "Widzi kontakty.",
+      "readWrite": "Także dodawanie, zmienianie i usuwanie kontaktów.",
+      "manager": "Także usuwanie i udostępnianie książki adresowej."
+    },
+    "file": {
+      "read": "Otwieranie i pobieranie.",
+      "readWrite": "Także dodawanie, zmienianie, zmiana nazwy i usuwanie, w tym samego udostępnionego folderu lub pliku.",
+      "manager": "Także udostępnianie innym."
+    }
+  },
   "delegates": {
     "tab": "Udostępnianie",
     "title": "Pełnomocnicy",

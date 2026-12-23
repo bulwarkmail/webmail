@@ -6192,6 +6192,29 @@
     },
     "access_for": "Accés per a {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Llegir el correu, marcar-lo com a llegit i destacar-lo.",
+      "readWrite": "També afegir, moure i suprimir correu.",
+      "manager": "També crear subcarpetes, canviar el nom, suprimir i compartir la carpeta, i enviar en nom seu."
+    },
+    "calendar": {
+      "freeBusy": "Veure quan estàs ocupat, no amb què.",
+      "read": "Veure esdeveniments.",
+      "readWrite": "També afegir, modificar i suprimir esdeveniments, i respondre invitacions.",
+      "manager": "També suprimir i compartir el calendari."
+    },
+    "addressBook": {
+      "read": "Veure contactes.",
+      "readWrite": "També afegir, modificar i suprimir contactes.",
+      "manager": "També suprimir i compartir la llibreta d'adreces."
+    },
+    "file": {
+      "read": "Obrir i baixar.",
+      "readWrite": "També afegir, modificar, canviar el nom i suprimir, inclosa la mateixa carpeta o el fitxer compartit.",
+      "manager": "També compartir-ho amb altres persones."
+    }
+  },
   "delegates": {
     "tab": "Compartició",
     "title": "Delegats",

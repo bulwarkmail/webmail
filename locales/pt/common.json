@@ -6854,6 +6854,29 @@
     },
     "access_for": "Acesso para {name}"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "Ler e-mails, marcá-los como lidos e sinalizá-los.",
+      "readWrite": "Também adicionar, mover e excluir e-mails.",
+      "manager": "Também criar subpastas, renomear, excluir e compartilhar a pasta e enviar em nome dela."
+    },
+    "calendar": {
+      "freeBusy": "Ver quando você está ocupado, não o motivo.",
+      "read": "Ver eventos.",
+      "readWrite": "Também adicionar, alterar e excluir eventos e responder a convites.",
+      "manager": "Também excluir e compartilhar o calendário."
+    },
+    "addressBook": {
+      "read": "Ver contatos.",
+      "readWrite": "Também adicionar, alterar e excluir contatos.",
+      "manager": "Também excluir e compartilhar o catálogo de endereços."
+    },
+    "file": {
+      "read": "Abrir e baixar.",
+      "readWrite": "Também adicionar, alterar, renomear e excluir, inclusive a própria pasta ou o arquivo compartilhado.",
+      "manager": "Também compartilhar com outras pessoas."
+    }
+  },
   "delegates": {
     "tab": "Compartilhamento",
     "title": "Delegados",
