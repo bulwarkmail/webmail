@@ -9919,7 +9919,7 @@ function isEmailListSync(value: unknown, mailboxId: string): value is EmailListS
   return !!sync && typeof sync.state === 'string' && typeof sync.accountId === 'string' && sync.mailboxId === mailboxId;
 }
 
-/** The signed-in session persisted by auth-store, read without importing it. */
+/** The signed-in session as the browser keeps it: the last tab that changed it wrote it. */
 function persistedAuthState(): { isAuthenticated?: unknown; activeAccountId?: unknown } | null {
   try {
     const raw = window.localStorage.getItem('auth-storage');
@@ -10016,8 +10016,10 @@ if (typeof window !== 'undefined') {
       // accounts whose email ids collide; restored without its view flags it
       // would be read as the active account's mail. (#847)
       if (s.searchQuery || s.selectedKeyword || s.isScheduledView || s.viewingAccountId || s.isUnifiedView) return;
-      const account = persistedAuthState()?.activeAccountId;
-      if (typeof account !== 'string' || !account) return;
+      // The rows are this tab's login's. The next start opens the login the
+      // last tab wrote, so rows of another one are of no use to it.
+      const account = useAuthStore.getState().activeAccountId;
+      if (!account || account !== persistedAuthState()?.activeAccountId) return;
       // Its mail lives encrypted in the store, and not in plain localStorage too.
       if (useOfflineStore.getState().enabled.includes(account)) return;
       // Nor with an app lock, which must not leave subjects readable on disk.

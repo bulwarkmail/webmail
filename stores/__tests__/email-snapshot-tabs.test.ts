@@ -28,6 +28,13 @@ describe('the list kept for the next start', () => {
     expect(kept()).toMatchObject({ account: 'a@x', emails: [{ subject: 'first' }] });
   });
 
+  it('gets no rows of this tab once another tab opened another login', () => {
+    lastTabWrote('b@x');
+    useEmailStore.setState({ emails: rows('new mail', 'first') });
+    vi.advanceTimersByTime(1500);
+    expect(kept()).toMatchObject({ account: 'a@x', emails: [{ subject: 'first' }] });
+  });
+
   it('stays as it is while a pop-out shows one message of the folder', () => {
     useEmailStore.setState({ emails: rows('first', 'second') });
     vi.advanceTimersByTime(1500);
