@@ -16,6 +16,7 @@ import { connect as netConnect, type AddressInfo } from 'node:net';
 
 const lookup = vi.fn();
 
+vi.mock('@/lib/security/host-lookup', () => ({ lookupHost: (...args: unknown[]) => lookup(...args) }));
 vi.mock('node:dns/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:dns/promises')>();
   return {
