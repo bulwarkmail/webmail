@@ -105,6 +105,16 @@ function parseAllowedUrl(urlString: string, privateHost?: string, allowedPrivate
 }
 
 /**
+ * Whether an address passes the checks that need no DNS: http(s), no
+ * credentials, no internal host name and no literal internal address. For an
+ * address handed to a proxy that connects by itself; whatever this server
+ * connects to goes through {@link fetchPublicUrl}.
+ */
+export function namesPublicHost(urlString: string): boolean {
+  return parseAllowedUrl(urlString) !== null;
+}
+
+/**
  * Returns true only when the URL targets a public host reachable over http(s).
  * Rejects every non-public range in {@link isPrivateAddress} (loopback,
  * RFC 1918, link-local, CGNAT, multicast, IPv6 transition forms), special hostname

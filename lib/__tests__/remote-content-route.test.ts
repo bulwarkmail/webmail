@@ -43,7 +43,8 @@ vi.mock('@/lib/sender-icon-access', () => ({
   lookupLease: () => ({ take: async () => state.leaseOk, release: async () => {} }),
 }));
 vi.mock('@/lib/auth/session-secret', () => ({ hasSessionSecret: () => state.secret }));
-vi.mock('@/lib/security/url-guard', () => ({
+vi.mock('@/lib/security/url-guard', async (original) => ({
+  ...(await original<typeof import('@/lib/security/url-guard')>()),
   fetchPublicUrl: async (url: string, init: { headers?: Record<string, string> }) => {
     state.calls.push({ url, init });
     const next = state.upstream.shift();
@@ -209,6 +210,13 @@ describe('GET /api/remote-content/<token> through a dedicated proxy', () => {
     expect(Object.keys(sent).map((h) => h.toLowerCase()).sort()).toEqual(['accept', 'authorization', 'user-agent']);
     expect(sent['User-Agent']).not.toContain('Reader Browser');
   });
+
+  it.each(['http://169.254.169.254/latest/meta-data/', 'http://localhost:9000/x.png', 'https://10.0.0.5/a.png', 'http://nas.internal/a.png'])(
+    'does not ask the proxy for %s', async (url) => {
+      const { body } = await get(url);
+      expect(body.toString('base64')).toBe(GIF_PLACEHOLDER);
+      expect(state.delegated).toHaveLength(0);
+    });
 
   it('asks for a picture under one token, whichever form of it the page used', async () => {
     const url = 'https://t.example/p.png';
