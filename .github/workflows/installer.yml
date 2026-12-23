@@ -11,6 +11,11 @@ name: "CI: Installer"
 # and rollbacks on a takeover's seven volumes, and a hoster's firewall in
 # legacy iptables.
 #
+# The scripts themselves are checked first, without a guest: shellcheck, and
+# what install.sh and proxmox.sh say and refuse (deploy/test/install-test.sh,
+# proxmox-test.sh). The nightly run also checks the latest release's
+# signature the way install.sh does.
+#
 # The arm64 legs boot a guest when the runner has KVM; without it, they run
 # the installer on the runner itself (Ubuntu 24.04, nightly also 22.04 and
 # both with the firewall step).
@@ -21,12 +26,14 @@ on:
     paths:
       - deploy/agent/**
       - deploy/install.sh
+      - deploy/proxmox.sh
       - deploy/test/**
       - .github/workflows/installer.yml
   pull_request:
     paths:
       - deploy/agent/**
       - deploy/install.sh
+      - deploy/proxmox.sh
       - deploy/test/**
       - .github/workflows/installer.yml
   schedule:
@@ -41,6 +48,27 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  scripts:
+    name: Scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Shellcheck
+        run: shellcheck deploy/install.sh deploy/proxmox.sh deploy/test/*.sh
+
+      - name: install.sh
+        env:
+          LIVE: ${{ github.event_name == 'schedule' && '1' || '' }}
+        run: deploy/test/install-test.sh
+
+      - name: proxmox.sh
+        run: deploy/test/proxmox-test.sh
+
   build:
     name: Build
     runs-on: ubuntu-latest
