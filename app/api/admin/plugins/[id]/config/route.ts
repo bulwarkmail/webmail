@@ -12,6 +12,7 @@ import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 import { notAuthenticated } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 import { credentialOriginProblem } from '@/lib/plugin-secrets/credentials';
+import { noStore } from '@/lib/api/no-store';
 
 /** Resolve a plugin from the persisted registry first, then PLUGIN_DEV_DIR. */
 async function resolvePlugin(id: string) {
@@ -33,7 +34,7 @@ async function resolvePlugin(id: string) {
  * - Anonymous callers are rejected so unauthenticated visitors cannot
  *   enumerate plugin secrets.
  */
-export async function GET(
+export const GET = noStore(async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -78,7 +79,7 @@ export async function GET(
     if (unavailable) return unavailable;
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
-}
+});
 
 /**
  * PUT /api/admin/plugins/[id]/config - Set a config key
@@ -86,7 +87,7 @@ export async function GET(
  * Body: { key: string, value: unknown }
  * Requires admin authentication (checked via admin session).
  */
-export async function PUT(
+export const PUT = noStore(async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -147,14 +148,14 @@ export async function PUT(
     if (readOnly) return readOnly;
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
-}
+});
 
 /**
  * DELETE /api/admin/plugins/[id]/config - Delete a config key
  *
  * Body: { key: string }
  */
-export async function DELETE(
+export const DELETE = noStore(async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -184,4 +185,4 @@ export async function DELETE(
     if (readOnly) return readOnly;
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
-}
+});

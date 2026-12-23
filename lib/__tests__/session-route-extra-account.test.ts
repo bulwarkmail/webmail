@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/server', () => ({
   NextResponse: {
-    json: (data: unknown, init?: { status?: number }) => ({ json: async () => data, status: init?.status ?? 200 }),
+    json: (data: unknown, init?: { status?: number }) => ({ json: async () => data, status: init?.status ?? 200, headers: new Headers() }),
   },
 }));
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn(), debug: vi.fn(), info: vi.fn() } }));

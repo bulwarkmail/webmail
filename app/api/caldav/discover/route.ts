@@ -6,6 +6,7 @@ import { forwardedClientHeaders, loginClientAddress } from '@/lib/auth/client-ad
 import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
 import { internalServerError, notAuthenticated } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
+import { noStore } from '@/lib/api/no-store';
 
 interface DiscoveryAccountRequest {
   key: string;
@@ -66,7 +67,7 @@ async function probeCalendarHome(
   return null;
 }
 
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   // CSRF gate (GHSA-9mvj-98f5-9q6g): this handler acts with the caller's
   // session cookie, which SameSite=Lax still sends from a same-site page.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -120,4 +121,4 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     return internalServerError('CalDAV discovery failed', error);
   }
-}
+});

@@ -26,6 +26,7 @@ import { clearWipeProof, hasWipeProof, setWipeProof } from '@/lib/plugin-secrets
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 import { notAuthenticated } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
+import { noStore } from '@/lib/api/no-store';
 
 const MAX_SECRET_LENGTH = 4096;
 const NO_STORE = { 'cache-control': 'no-store' };
@@ -54,7 +55,7 @@ function appPasswordsOn(): boolean {
 }
 
 /** GET /api/plugin-secrets[?plugin=<id>] - the user's connected accounts, without secrets. */
-export async function GET(request: NextRequest) {
+export const GET = noStore(async function GET(request: NextRequest) {
   const current = await currentUser(request);
   if (current instanceof NextResponse) return current;
   const { user } = current;
@@ -79,7 +80,7 @@ export async function GET(request: NextRequest) {
   const answer = NextResponse.json({ credentials, admin, adminOrigins }, { headers: NO_STORE });
   if (IS_DESKTOP_BUILD && credentials.length > 0) setWipeProof(answer, user);
   return answer;
-}
+});
 
 /**
  * POST /api/plugin-secrets - connect an account for a plugin.
@@ -95,7 +96,7 @@ export async function GET(request: NextRequest) {
  * itself, with only the permissions that manifest lists. `permissions` are
  * the ones the dialog showed; they must be the manifest's.
  */
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
   const current = await currentUser(request);
@@ -147,7 +148,7 @@ export async function POST(request: NextRequest) {
   const answer = NextResponse.json({ ok: true }, { headers: NO_STORE });
   if (IS_DESKTOP_BUILD) setWipeProof(answer, user);
   return answer;
-}
+});
 
 /**
  * Make an app password on the mail server the user is signed in to, with
@@ -221,7 +222,7 @@ async function connectAppPassword(current: CurrentUser, pluginId: string, creden
 }
 
 /** DELETE /api/plugin-secrets?plugin=<id>[&credential=<id>] - disconnect. */
-export async function DELETE(request: NextRequest) {
+export const DELETE = noStore(async function DELETE(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
   // An account dropped earlier, in the desktop app: no session cookie left, so it
@@ -281,7 +282,7 @@ export async function DELETE(request: NextRequest) {
     }
   }
   return NextResponse.json({ ok: true }, { headers: NO_STORE });
-}
+});
 
 /** Whether the credential's app password is made with exactly the permissions `shown`. */
 function listsExactly(spec: UserCredentialSpec, shown: string[]): boolean {

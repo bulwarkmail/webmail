@@ -12,6 +12,7 @@ import { getAdminSessionGeneration, isAdminSessionRevoked, revokeAdminSession } 
 import { configManager } from './config-manager';
 import { isAdminPasswordLoginOn } from './sign-in-options';
 import { adminSessionName, mailLoginStillAdmin } from './mail-account-admin';
+import { withoutCaching } from '@/lib/api/no-store';
 import { auditLog } from './audit';
 import { claimEndedAuditLine } from './rate-limit';
 import { recordSession } from './session-inventory';
@@ -210,6 +211,12 @@ async function endForLostAccess(payload: AdminSessionPayload, request: Request):
  * against cookie-authenticated admin actions.
  */
 export async function requireAdminAuth(request: Request, permission?: DelegatedPermission | 'identity'): Promise<{ payload: AdminSessionPayload } | { error: NextResponse }> {
+  const result = await checkAdminAuth(request, permission);
+  if ('error' in result) withoutCaching(result.error);
+  return result;
+}
+
+async function checkAdminAuth(request: Request, permission?: DelegatedPermission | 'identity'): Promise<{ payload: AdminSessionPayload } | { error: NextResponse }> {
   if (!isSameOriginRequest(request)) {
     return { error: NextResponse.json({ error: 'Cross-origin request rejected' }, { status: 403 }) };
   }

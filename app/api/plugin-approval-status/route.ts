@@ -22,6 +22,7 @@ import { MAX_PLUGIN_SIZE } from '@/lib/plugin-types';
 import { isApprovalBundleHash, isApprovalPluginId } from '@/lib/admin/extension-id';
 import { internalServerError } from '@/lib/api/responses';
 import { readBodyCapped } from '@/lib/security/capped-body';
+import { noStore } from '@/lib/api/no-store';
 
 /**
  * GET /api/plugin-approval-status?pluginId=X&bundleHash=Y
@@ -69,7 +70,7 @@ async function resolveUsername(request: NextRequest): Promise<string | null> {
 // The largest package plus room for the multipart framing around it.
 const MAX_UPLOAD_BYTES = MAX_PLUGIN_SIZE + 64 * 1024;
 
-export async function GET(request: NextRequest) {
+export const GET = noStore(async function GET(request: NextRequest) {
   try {
     const username = await resolveUsername(request);
     if (!username) return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
@@ -86,9 +87,9 @@ export async function GET(request: NextRequest) {
     if (unavailable) return unavailable;
     return internalServerError('plugin-approval-status GET', err);
   }
-}
+});
 
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   // CSRF gate (GHSA-9mvj-98f5-9q6g): this handler acts with the caller's
   // session cookie, which SameSite=Lax still sends from a same-site page.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -173,9 +174,9 @@ export async function POST(request: NextRequest) {
     if (unavailable) return unavailable;
     return internalServerError('plugin-approval-status POST', err);
   }
-}
+});
 
-export async function DELETE(request: NextRequest) {
+export const DELETE = noStore(async function DELETE(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
   try {
@@ -193,4 +194,4 @@ export async function DELETE(request: NextRequest) {
     if (unavailable) return unavailable;
     return internalServerError('plugin-approval-status DELETE', err);
   }
-}
+});

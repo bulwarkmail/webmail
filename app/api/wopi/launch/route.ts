@@ -14,6 +14,7 @@ import { wopiBrowserBinding } from '@/lib/wopi/revocation';
 import { wopiBrowserOrigin, wopiHostBase } from '@/lib/wopi/origin';
 import { internalServerError, notAuthenticated } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
+import { noStore } from '@/lib/api/no-store';
 
 /**
  * POST /api/wopi/launch
@@ -28,7 +29,7 @@ import { readJsonBody } from '@/lib/api/json-body';
  * everything under /api/wopi/files is called by the editor server-to-server
  * with the token minted here.
  */
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   // CSRF gate (GHSA-9mvj-98f5-9q6g): this handler acts with the caller's
   // session cookie, which SameSite=Lax still sends from a same-site page.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -152,4 +153,4 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     return internalServerError('WOPI launch failed', error);
   }
-}
+});

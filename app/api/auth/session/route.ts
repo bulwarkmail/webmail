@@ -38,6 +38,7 @@ import { devicePolicyServerRefusal } from '@/lib/desktop/server-policy';
 import { endAdminSessionOfLogins } from '@/lib/admin/login-sign-out';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
+import { noStore } from '@/lib/api/no-store';
 
 /**
  * A remembered session keeps its cookie for 30 days. One signed in with
@@ -200,7 +201,7 @@ function sessionTooOld(maxHours: number) {
   );
 }
 
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   // CSRF gate (GHSA-qvr9-m8cq-7wvg): cookies written here are SameSite=Lax,
   // so a cross-site top-level POST would otherwise reach this handler.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -324,7 +325,7 @@ export async function POST(request: NextRequest) {
 
     return internalServerError('Session store error', error);
   }
-}
+});
 
 /**
  * The slot's remembered session, or the 401 when there is none or it
@@ -352,7 +353,7 @@ async function readRememberedSession(
   return { slot, cookieStore, credentials };
 }
 
-export async function GET(request: NextRequest) {
+export const GET = noStore(async function GET(request: NextRequest) {
   try {
     const remembered = await readRememberedSession(request);
     if ('error' in remembered) return remembered.error;
@@ -373,14 +374,14 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     return internalServerError('Session read error', error);
   }
-}
+});
 
 /**
  * PUT - retrieve full credentials (password or access token) for session restoration.
  * Protected by multiple Sec-Fetch-* headers to ensure only same-origin
  * browser fetch() requests succeed. Non-browser clients cannot forge these.
  */
-export async function PUT(request: NextRequest) {
+export const PUT = noStore(async function PUT(request: NextRequest) {
   try {
     // Require all Sec-Fetch-* headers to match a same-origin fetch() call.
     // Browsers set these automatically and they cannot be overridden by JS.
@@ -416,9 +417,9 @@ export async function PUT(request: NextRequest) {
   } catch (error) {
     return internalServerError('Session read error', error);
   }
-}
+});
 
-export async function DELETE(request: NextRequest) {
+export const DELETE = noStore(async function DELETE(request: NextRequest) {
   // CSRF gate (GHSA-qvr9-m8cq-7wvg): cookies written here are SameSite=Lax,
   // so a cross-site top-level POST would otherwise reach this handler.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -459,4 +460,4 @@ export async function DELETE(request: NextRequest) {
   } catch (error) {
     return internalServerError('Session clear error', error);
   }
-}
+});

@@ -10,6 +10,7 @@ import type { CompanyFeed } from '@/lib/admin/organisation-policy';
 import { serverPolicySubject } from '@/lib/admin/server-policy-subject';
 import { mailServerUnavailable, notAuthenticated } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
+import { noStore } from '@/lib/api/no-store';
 
 const DEFAULT_MAX_BYTES = 25 * 1024 * 1024; // 25MB
 // Base budget for a default-sized feed; scaled up with the configured cap so a
@@ -254,7 +255,7 @@ async function refreshFeed(feed: CompanyFeed): Promise<FeedResult> {
  * them directly because of CORS), `{ url }`, and for company calendars by
  * id, `{ feedId }`. Only logged-in users may use it.
  */
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   // CSRF gate (GHSA-9mvj-98f5-9q6g): this handler acts with the caller's
   // session cookie, which SameSite=Lax still sends from a same-site page.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -288,4 +289,4 @@ export async function POST(request: NextRequest) {
   if (outcome.kind === 'ok') return icalResponse(outcome.buffer);
   if (outcome.kind === 'error') return outcome.response;
   return NextResponse.json({ error: 'Failed to fetch calendar' }, { status: 502 });
-}
+});

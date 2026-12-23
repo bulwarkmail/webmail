@@ -63,6 +63,7 @@ import {
 } from '@/lib/oauth/custom-upstream';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
+import { noStore } from '@/lib/api/no-store';
 
 function parseSlot(raw: string | null): number | null {
   if (raw === null) return null;
@@ -133,7 +134,7 @@ function endSessionUrlFor(metadata: OAuthMetadata | null, serverId: string | nul
 
 type CookieStore = Awaited<ReturnType<typeof cookies>>;
 
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   // CSRF gate (GHSA-qvr9-m8cq-7wvg): cookies written here are SameSite=Lax,
   // so a cross-site top-level POST would otherwise reach this handler.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -231,9 +232,9 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     return internalServerError('Token exchange error', error);
   }
-}
+});
 
-export async function PUT(request: NextRequest) {
+export const PUT = noStore(async function PUT(request: NextRequest) {
   // CSRF gate (GHSA-qvr9-m8cq-7wvg): cookies written here are SameSite=Lax,
   // so a cross-site top-level POST would otherwise reach this handler.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -378,7 +379,7 @@ export async function PUT(request: NextRequest) {
     if (IS_DESKTOP_BUILD) return NextResponse.json({ error: 'Token endpoint unavailable' }, { status: 503 });
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
-}
+});
 
 /**
  * The provider a slot without a refresh token signed in at, for ending its
@@ -470,7 +471,7 @@ async function signOutSlot(
   return endSessionUrl;
 }
 
-export async function DELETE(request: NextRequest) {
+export const DELETE = noStore(async function DELETE(request: NextRequest) {
   // CSRF gate (GHSA-qvr9-m8cq-7wvg): cookies written here are SameSite=Lax,
   // so a cross-site top-level POST would otherwise reach this handler.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -499,4 +500,4 @@ export async function DELETE(request: NextRequest) {
   } catch (error) {
     return internalServerError('Token revocation error', error);
   }
-}
+});

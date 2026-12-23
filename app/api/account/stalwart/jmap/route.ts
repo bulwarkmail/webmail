@@ -8,6 +8,7 @@ import { JmapRedirectError, fetchJmapSession, postJmap, rebaseApiUrl } from '@/l
 import { DisallowedUrlError } from '@/lib/security/url-guard';
 import { UpstreamBodyTooLargeError, readTextCapped } from '@/lib/security/capped-body';
 import { notAuthenticated } from '@/lib/api/responses';
+import { noStore } from '@/lib/api/no-store';
 
 /** Large JMAP answers pass through (logs, principal lists); a server streaming without end does not. */
 const MAX_RESPONSE_BYTES = 50 * 1024 * 1024;
@@ -24,7 +25,7 @@ const MAX_RESPONSE_BYTES = 50 * 1024 * 1024;
  * passwords, API keys, account settings, etc.) are exposed as JMAP
  * methods under the `x:` namespace on the same endpoint.
  */
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   // CSRF gate (GHSA-9mvj-98f5-9q6g): this handler acts with the caller's
   // session cookie, which SameSite=Lax still sends from a same-site page.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -106,4 +107,4 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
-}
+});

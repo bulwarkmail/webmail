@@ -4,6 +4,7 @@ import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
 import { isNoThirdPartyTrafficOn, thirdPartyRefusal } from '@/lib/admin/third-party-mode';
 import { DisallowedUrlError, fetchPublicUrl, type PublicFetchResponse } from '@/lib/security/url-guard';
 import { readBodyCapped } from '@/lib/security/capped-body';
+import { noStore } from '@/lib/api/no-store';
 
 const MAX_BYTES = 2 * 1024 * 1024;
 // Under the client's own 5 s abort, so the server answers first.
@@ -39,7 +40,7 @@ const notFound = () => NextResponse.json({ error: 'No key found' }, { status: 40
  * client checks that they are a key and tries the next variant otherwise).
  * Only logged-in users may use it; off in the no-third-party mode.
  */
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
   const creds = await getLiveStalwartCredentials(request);
@@ -115,4 +116,4 @@ export async function POST(request: NextRequest) {
   } finally {
     clearTimeout(timeout);
   }
-}
+});

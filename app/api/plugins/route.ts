@@ -6,6 +6,7 @@ import { configManager } from '@/lib/admin/config-manager';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
 import { pluginRefusedByDevicePolicy } from '@/lib/desktop/server-policy';
 import { internalServerError } from '@/lib/api/responses';
+import { noStore } from '@/lib/api/no-store';
 
 /**
  * GET /api/plugins - Public endpoint for clients to discover server-managed plugins & themes
@@ -16,7 +17,7 @@ import { internalServerError } from '@/lib/api/responses';
  * but a session is: the list names the plugins and the hosts they may reach,
  * and the client only syncs after signing in.
  */
-export async function GET(request: NextRequest) {
+export const GET = noStore(async function GET(request: NextRequest) {
   if (!(await canSeeInstanceDetails(request))) {
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
   }
@@ -109,4 +110,4 @@ export async function GET(request: NextRequest) {
     if (unavailable) return unavailable;
     return internalServerError('Plugin list error', error);
   }
-}
+});

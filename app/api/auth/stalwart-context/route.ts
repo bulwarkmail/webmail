@@ -23,6 +23,7 @@ import { devicePolicyServerRefusal } from '@/lib/desktop/server-policy';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
+import { noStore } from '@/lib/api/no-store';
 
 function getSlot(request: NextRequest, bodySlot: unknown): number {
   const fromBody = accountSlotFromBody(bodySlot);
@@ -35,7 +36,7 @@ function getSlot(request: NextRequest, bodySlot: unknown): number {
   return Number.isNaN(slot) || slot < 0 || slot >= MAX_ACCOUNT_SLOTS ? 0 : slot;
 }
 
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   // CSRF gate (GHSA-qvr9-m8cq-7wvg): cookies written here are SameSite=Lax,
   // so a cross-site top-level POST would otherwise reach this handler.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -165,4 +166,4 @@ export async function POST(request: NextRequest) {
 
     return internalServerError('Failed to store Stalwart auth context', error);
   }
-}
+});

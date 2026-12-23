@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { withoutCaching } from '@/lib/api/no-store';
 import { logger } from '@/lib/logger';
 import { loggableError } from '@/lib/oauth/answer-summary';
 
@@ -10,17 +11,17 @@ import { loggableError } from '@/lib/oauth/answer-summary';
  */
 export function internalServerError(message: string, error: unknown, init?: { headers?: HeadersInit }): NextResponse {
   logger.error(message, { error: loggableError(error) });
-  return NextResponse.json({ error: 'Internal server error' }, { status: 500, ...init });
+  return withoutCaching(NextResponse.json({ error: 'Internal server error' }, { status: 500, ...init }));
 }
 
 /** The 401 for a request without the signed-in user's credentials. */
 export function notAuthenticated(init?: { headers?: HeadersInit }): NextResponse {
-  return NextResponse.json({ error: 'Not authenticated' }, { status: 401, ...init });
+  return withoutCaching(NextResponse.json({ error: 'Not authenticated' }, { status: 401, ...init }));
 }
 
 /** The 503 for a request whose login the mail server couldn't confirm, where that is needed. */
 export function mailServerUnavailable(): NextResponse {
-  return NextResponse.json({ error: 'Mail server unavailable' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  return withoutCaching(NextResponse.json({ error: 'Mail server unavailable' }, { status: 503 }));
 }
 
 /** The 400 for a body that must be JSON and isn't. */

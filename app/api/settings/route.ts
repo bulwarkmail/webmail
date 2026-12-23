@@ -24,6 +24,7 @@ import { slotLoginLiveness } from '@/lib/stalwart/credentials';
 import { withoutTrailingSlashes } from '@/lib/http-url';
 import { readJsonBody } from '@/lib/api/json-body';
 import { invalidJsonBody } from '@/lib/api/responses';
+import { noStore } from '@/lib/api/no-store';
 
 /** The most a save may send, for an account whose stored settings are over the limit already. */
 const OVERSIZE_SAVE_MAX_BYTES = 32 * 1024 * 1024;
@@ -179,7 +180,7 @@ function identityFailure(result: 'unreachable' | null): NextResponse {
     : NextResponse.json({ error: 'Identity mismatch' }, { status: 403 });
 }
 
-export async function GET(request: NextRequest) {
+export const GET = noStore(async function GET(request: NextRequest) {
   if (!isEnabled()) {
     return NextResponse.json({ error: 'Settings sync is disabled' }, { status: 404 });
   }
@@ -206,9 +207,9 @@ export async function GET(request: NextRequest) {
     const classified = classifyError(error);
     return NextResponse.json({ error: classified.message }, { status: classified.status });
   }
-}
+});
 
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   // CSRF gate (GHSA-9mvj-98f5-9q6g): this handler acts with the caller's
   // session cookie, which SameSite=Lax still sends from a same-site page.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -303,9 +304,9 @@ export async function POST(request: NextRequest) {
     const classified = classifyError(error);
     return NextResponse.json({ error: classified.message }, { status: classified.status });
   }
-}
+});
 
-export async function DELETE(request: NextRequest) {
+export const DELETE = noStore(async function DELETE(request: NextRequest) {
   // CSRF gate (GHSA-9mvj-98f5-9q6g): this handler acts with the caller's
   // session cookie, which SameSite=Lax still sends from a same-site page.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -337,4 +338,4 @@ export async function DELETE(request: NextRequest) {
     const classified = classifyError(error);
     return NextResponse.json({ error: classified.message }, { status: classified.status });
   }
-}
+});

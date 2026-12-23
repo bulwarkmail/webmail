@@ -3,6 +3,7 @@ import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
 import { getWopiActions } from '@/lib/wopi/discovery';
 import { getBlankTemplate, getNewFileFormats } from '@/lib/wopi/new-file';
 import { notAuthenticated } from '@/lib/api/responses';
+import { noStore } from '@/lib/api/no-store';
 
 /**
  * GET /api/wopi/template?ext=docx
@@ -11,7 +12,7 @@ import { notAuthenticated } from '@/lib/api/responses';
  * create (#1393). Only formats /api/wopi/status lists under newExtensions.
  * Session-authenticated.
  */
-export async function GET(request: NextRequest) {
+export const GET = noStore(async function GET(request: NextRequest) {
   const creds = await getLiveStalwartCredentials(request);
   if (!creds) return notAuthenticated();
 
@@ -31,4 +32,4 @@ export async function GET(request: NextRequest) {
       'Cache-Control': 'private, no-cache',
     },
   });
-}
+});

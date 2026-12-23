@@ -10,6 +10,7 @@ import { loggableError } from '@/lib/oauth/answer-summary';
 import { getStore } from '@/lib/shared-store';
 import { baseLanguage as baseLang } from '@/lib/language-detect';
 import { cachedLibreLanguages, cacheLibreLanguages } from '@/lib/translate-language-cache';
+import { noStore } from '@/lib/api/no-store';
 
 // The translation service of this server: the administrator's own
 // LibreTranslate at LIBRETRANSLATE_URL (with LIBRETRANSLATE_API_KEY or
@@ -178,7 +179,7 @@ async function libreLanguageCodes(): Promise<string[]> {
  * Which provider this server translates with for a caller that names none
  * (api.translate), and its languages. `provider` is null when there is none.
  */
-export async function GET(request: NextRequest) {
+export const GET = noStore(async function GET(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
   const creds = await getLiveStalwartCredentials(request);
@@ -189,9 +190,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ provider, languages: await libreLanguageCodes() }, { headers });
   }
   return NextResponse.json({ provider: null, languages: [] }, { headers });
-}
+});
 
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   // CSRF gate (GHSA-9mvj-98f5-9q6g): this handler acts with the caller's
   // session cookie, which SameSite=Lax still sends from a same-site page.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -244,4 +245,4 @@ export async function POST(request: NextRequest) {
   } finally {
     clearTimeout(timeout);
   }
-}
+});

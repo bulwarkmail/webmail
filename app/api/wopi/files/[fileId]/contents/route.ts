@@ -4,6 +4,7 @@ import { downloadFileBlob, getWopiFileNode, updateFileNodeBlob, uploadFileBlob }
 import { wopiContext } from '@/lib/wopi/request';
 import { readBodyCapped } from '@/lib/security/capped-body';
 import { bootGateResponse } from '@/lib/shared-store/boot-gate';
+import { noStore } from '@/lib/api/no-store';
 
 /**
  * Largest document PutFile takes. proxy.ts doesn't run for this route, so
@@ -36,7 +37,7 @@ const GET_FILE_HEADERS: Record<string, string> = {
 };
 
 /** GET = GetFile */
-export async function GET(
+export const GET = noStore(async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ fileId: string }> },
 ) {
@@ -86,10 +87,10 @@ export async function GET(
     });
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
-}
+});
 
 /** POST = PutFile (X-WOPI-Override: PUT) */
-export async function POST(
+export const POST = noStore(async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ fileId: string }> },
 ) {
@@ -149,4 +150,4 @@ export async function POST(
     });
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
-}
+});
