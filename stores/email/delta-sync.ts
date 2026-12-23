@@ -193,11 +193,16 @@ export async function applyEmailDeltaNow(client: IJMAPClient, newState: string |
 // neither is reported. The check runs on its own baseline, independent of
 // whichever folder or view is open.
 
-/** Email state per JMAP account up to which new mail was reported. */
+/** Email state per login and JMAP account up to which new mail was reported. */
 const newMailBaselines = new Map<string, string>();
 
-/** Recently reported ids, so an overlapping delta never reports one twice. */
+/** Recently reported messages, so an overlapping delta never reports one twice. */
 const reportedNewMail: string[] = [];
+
+/** Account and message ids repeat between servers: they mean something only with their login. */
+function newMailKey(client: IJMAPClient, accountId: string): string {
+  return JSON.stringify([client.getServerUrl?.(), client.getUsername?.(), accountId]);
+}
 
 let newMailQueue: Promise<void> = Promise.resolve();
 
@@ -209,17 +214,20 @@ const NEW_MAIL_MAX_PAGES = 5;
  * tab, Unread first, a plugin's list filter): without it the first mail after
  * the load only set the baseline and never reached the plugins.
  */
-export function seedNewMailBaseline(accountId: string | undefined, state: string | undefined): void {
-  if (accountId && state && !newMailBaselines.has(accountId)) newMailBaselines.set(accountId, state);
+export function seedNewMailBaseline(client: IJMAPClient, accountId: string | undefined, state: string | undefined): void {
+  if (!accountId || !state) return;
+  const key = newMailKey(client, accountId);
+  if (!newMailBaselines.has(key)) newMailBaselines.set(key, state);
 }
 
 export function reportNewInboxMail(client: IJMAPClient, accountId: string, pushedState: string, seedState: string | undefined, get: StoreGet): Promise<void> {
+  const key = newMailKey(client, accountId);
   const run = async () => {
-    const since = newMailBaselines.get(accountId) ?? seedState;
+    const since = newMailBaselines.get(key) ?? seedState;
     // Nobody listens: keep the baseline current so a plugin that starts
     // listening later is not handed old mail.
     if (emailHooks.onNewEmailReceived.size === 0 || !client.hasClientFeature('emailChanges') || !since) {
-      newMailBaselines.set(accountId, pushedState);
+      newMailBaselines.set(key, pushedState);
       return;
     }
     if (since === pushedState) return;
@@ -229,15 +237,15 @@ export function reportNewInboxMail(client: IJMAPClient, accountId: string, pushe
       const delta = await client.getEmailChanges(state, undefined, EMAIL_DELTA_MAX_CHANGES);
       if (!delta) {
         // The baseline is too old for the server; start over from here.
-        newMailBaselines.set(accountId, pushedState);
+        newMailBaselines.set(key, pushedState);
         return;
       }
       created.push(...delta.created);
       state = delta.newState;
       if (!delta.hasMoreChanges) break;
     }
-    newMailBaselines.set(accountId, state);
-    const fresh = created.filter(id => !reportedNewMail.includes(id));
+    newMailBaselines.set(key, state);
+    const fresh = created.filter(id => !reportedNewMail.includes(`${key} ${id}`));
     if (fresh.length === 0) return;
     const inbox = get().mailboxes.find(mb => mb.role === 'inbox' && !mb.isShared);
     if (!inbox) return;
@@ -245,7 +253,7 @@ export function reportNewInboxMail(client: IJMAPClient, accountId: string, pushe
     const emails = await client.getSomeEmails(fresh);
     for (const email of emails) {
       if (email.keywords?.[KEYWORD_DRAFT] || !inboxIds.some(id => email.mailboxIds?.[id])) continue;
-      reportedNewMail.push(email.id);
+      reportedNewMail.push(`${key} ${email.id}`);
       if (reportedNewMail.length > 500) reportedNewMail.shift();
       void emailHooks.onNewEmailReceived.emit(emailSummary(email));
     }

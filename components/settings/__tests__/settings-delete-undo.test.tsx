@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
 import { useAuthStore } from '@/stores/auth-store';
@@ -90,5 +90,18 @@ describe('deleting a filter rule', () => {
     undo().onClick();
     expect(useFilterStore.getState().rules.map((r) => r.id)).toEqual(['a', 'b', 'c']);
     await waitFor(() => expect(updateSieveScript).toHaveBeenCalledTimes(2));
+
+    // Undo after a switch: another account's rules are on screen, with the same account id.
+    fireEvent.click(screen.getByText('Rule c'));
+    fireEvent.click(screen.getByRole('button', { name: 'delete_rule' }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2));
+    act(() => {
+      useFilterStore.getState().clearState();
+      useFilterStore.setState({ rules: [rule('other')], activeScriptId: 'script-2', selectedAccountId: 'primary' });
+    });
+    undo().onClick();
+    expect(useFilterStore.getState().rules.map((r) => r.id)).toEqual(['other']);
+    expect(updateSieveScript).toHaveBeenCalledTimes(3);
+    expect(toast.error).toHaveBeenCalledWith('filters_save_failed');
   });
 });
