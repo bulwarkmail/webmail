@@ -39,6 +39,8 @@ type Prompter interface {
 	io.Writer
 	AskTimeout(ctx context.Context, question, def string, d time.Duration) (string, bool, error)
 	AskSecret(question string) (string, error)
+	// Private shows text on the console; the journal gets instead.
+	Private(text, instead string)
 }
 
 // firstboot is one run of `bulwark firstboot`.
@@ -788,9 +790,14 @@ func (fb *firstboot) setup(ctx context.Context) error {
 	}
 	fb.printf("\nBulwark Webmail %s runs at %s\n", res.Version, res.URL)
 	if res.SetupLink != "" {
-		fb.printf("\nFinish the setup in your browser (the link works for one hour):\n\n  %s\n\n", res.SetupLink)
+		fb.showSetupLink(res.SetupLink)
 	}
 	return nil
+}
+
+func (fb *firstboot) showSetupLink(link string) {
+	fb.printf("\nFinish the setup in your browser (the link works for one hour):\n\n")
+	fb.con.Private("  "+link+"\n\n", "  (the link is on the console; `sudo bulwark setup` prints it too)\n\n")
 }
 
 // finish writes the console banner and turns the first boot off.

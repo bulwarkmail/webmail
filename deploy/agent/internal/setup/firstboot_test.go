@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -171,6 +172,8 @@ func (s *script) AskTimeout(ctx context.Context, q, def string, d time.Duration)
 	return a, false, nil
 }
 func (s *script) AskSecret(q string) (string, error) { return s.AskNoDefault(q) }
+
+func (s *script) Private(text, instead string) { s.Write([]byte(text)) }
 func (s *script) AskNoDefault(q string) (string, error) {
 	v, _, err := s.AskTimeout(context.Background(), q, "", 0)
 	return v, err
@@ -340,3 +343,39 @@ func TestFirstbootPreflightSkipDNS(t *testing.T) {
 }
 
 func jsonUnmarshal(b []byte, v any) error { return json.Unmarshal(b, v) }
+
+// The setup link shows on the console, not in the journal, which users
+// without root rights may read.
+func TestSetupLinkStaysOutOfTheJournal(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var journal strings.Builder
+	fb := &firstboot{con: &Console{ttys: []*os.File{w}, Log: &journal}}
+	link := "https://webmail.example.com/setup#token=" + strings.Repeat("a", 64)
+	fb.showSetupLink(link)
+	w.Close()
+	screen, _ := io.ReadAll(r)
+	if !strings.Contains(string(screen), "\n  "+link+"\n") {
+		t.Fatalf("the console does not show the link:\n%s", screen)
+	}
+	if strings.Contains(journal.String(), "token=") || !strings.Contains(journal.String(), "sudo bulwark setup") {
+		t.Fatalf("journal:\n%s", journal.String())
+	}
+}
+
+// The banner holds the setup link, so only root reads it; one written for
+// everyone before is narrowed also when its text stays.
+func TestIssueFileIsForRoot(t *testing.T) {
+	p := layout.Paths{Root: t.TempDir()}
+	os.MkdirAll(filepath.Dir(p.IssueFile()), 0o755)
+	os.WriteFile(p.IssueFile(), []byte("banner"), 0o644)
+	if err := writeIssueFile(p, "banner"); err != nil {
+		t.Fatal(err)
+	}
+	fi, err := os.Stat(p.IssueFile())
+	if err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("%v %v", fi.Mode(), err)
+	}
+}

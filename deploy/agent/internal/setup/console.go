@@ -141,6 +141,19 @@ func (c *Console) Write(p []byte) (int, error) {
 	return n, nil
 }
 
+// Private writes text to every console and instead to the log, which more
+// people can read.
+func (c *Console) Private(text, instead string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, t := range c.ttys {
+		io.WriteString(t, text)
+	}
+	if c.Log != nil {
+		io.WriteString(c.Log, instead)
+	}
+}
+
 // Printf writes a formatted line to every console.
 func (c *Console) Printf(format string, a ...any) { fmt.Fprintf(c, format, a...) }
 

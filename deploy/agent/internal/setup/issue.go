@@ -3,8 +3,6 @@ package setup
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -64,15 +62,19 @@ func WriteIssue(ctx context.Context, p layout.Paths, wait time.Duration) error {
 			}
 		}
 	}
-	if err := os.MkdirAll(filepath.Dir(p.IssueFile()), 0o755); err != nil {
-		return err
-	}
-	if _, err := WriteIfChanged(p.IssueFile(), []byte(IssueText(in, version, link)), 0o644); err != nil {
+	if err := writeIssueFile(p, IssueText(in, version, link)); err != nil {
 		return err
 	}
 	// Login prompts already on screen print the banner again.
 	r.sys.Run(ctx, "agetty", "--reload")
 	return nil
+}
+
+// writeIssueFile writes the banner for root only, whom the login prompts
+// run as: whoever has the setup link can finish the setup.
+func writeIssueFile(p layout.Paths, text string) error {
+	_, err := WriteIfChanged(p.IssueFile(), []byte(text), 0o600)
+	return err
 }
 
 // IssueMain runs `bulwark issue`.
