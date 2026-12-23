@@ -64,20 +64,21 @@ describe('sharingRights in the share dialogs', () => {
     ['calendar', ['freeBusy', 'read', 'readWrite', 'manager']],
     ['addressBook', ['read', 'readWrite', 'manager']],
     ['file', ['read', 'readWrite', 'manager']],
-  ] as const)('says once what each role allows for a %s, however many people have one', (kind, roles) => {
-    renderKind(kind, { anna: presetRights(kind, 'read')!, ben: presetRights(kind, 'readWrite')! });
-    expect(screen.getAllByRole('definition').map((note) => note.textContent)).toEqual(roles.map((role) => `${kind}.${role}`));
-    const [select] = screen.getAllByRole('combobox');
-    expect(document.getElementById(select.getAttribute('aria-describedby')!)).toContainElement(screen.getByText(`${kind}.read`));
+  ] as const)('says what each role allows for a %s in the list of roles, and nowhere else', (kind, roles) => {
+    renderKind(kind, { anna: presetRights(kind, 'read')! });
+    const select = screen.getByRole('combobox');
+    expect(within(select).getAllByRole('option').map((option) => option.getAttribute('label'))).toEqual(roles.map((role) => `preset.${role}: ${kind}.${role}`));
+    expect(select).not.toHaveAttribute('aria-describedby');
+    expect(document.body.textContent).not.toContain(`${kind}.read`);
   });
 
-  it('leaves the roles out while nobody has one, and explains one that is no longer given out', () => {
+  it('shows the role someone has while the list is closed, and explains one that is no longer given out', () => {
     readOnly();
-    const { unmount } = render(<ShareCollectionDialog client={client} kind="file" collectionName="X" shareWith={{}} ownAccountId="me" onShare={vi.fn()} onClose={vi.fn()} />);
-    expect(screen.queryByRole('definition')).toBeNull();
-    unmount();
     renderKind('file', { anna: presetRights('file', 'readWrite')! });
-    expect(screen.getAllByRole('definition').map((note) => note.textContent)).toEqual(['file.read', 'file.readWrite']);
+    const select = screen.getByRole('combobox');
+    const shown = Array.from(select.previousElementSibling!.children).filter((role) => !role.classList.contains('invisible'));
+    expect(shown.map((role) => role.textContent)).toEqual(['preset.readWrite']);
+    expect(within(select).getAllByRole('option').map((option) => option.getAttribute('label'))).toEqual(['preset.read: file.read', 'preset.readWrite: file.readWrite']);
   });
 
   it('keeps an existing write grant named but not pickable, and refuses to give write', async () => {

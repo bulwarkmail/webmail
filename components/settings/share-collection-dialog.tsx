@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
@@ -15,6 +15,7 @@ import { useRestriction } from "@/hooks/use-restriction";
 import { allowedLevels } from "@/lib/delegation/delegation";
 import { OrgLockedNote } from "./org-locked-note";
 import { shownErrorText } from "@/lib/error-message";
+import { cn } from "@/lib/cn";
 
 interface ShareCollectionDialogProps {
   client: IJMAPClient;
@@ -37,7 +38,6 @@ export function ShareCollectionDialog({
 }: ShareCollectionDialogProps) {
   const t = useTranslations("sharing");
   const tNotes = useTranslations("share_notes");
-  const notesId = useId();
   const tCommon = useTranslations("common");
   const [allPrincipals, setAllPrincipals] = useState<Principal[]>([]);
   const [directoryStatus, setDirectoryStatus] = useState<PrincipalDirectoryStatus>("ok");
@@ -143,10 +143,9 @@ export function ShareCollectionDialog({
     return Object.entries(shareWith || {}) as [string, AnyRights][];
   }, [shareWith]);
 
-  // What the roles in the list allow: the ones on offer, and one someone has
-  // that the admin no longer lets users give.
-  const explainedRoles = (["freeBusy", "read", "readWrite", "manager"] as const).filter((role) =>
-    presetOptions.includes(role) || sharedEntries.some(([, rights]) => detectPreset(kind, rights) === role));
+  /** A role with what it allows, as the open list of roles shows it. */
+  const roleWithNote = (role: RolePreset) =>
+    role === "custom" ? t("preset.custom") : `${t(`preset.${role}`)}: ${tNotes(`${kind}.${role}`)}`;
 
   return (
     // The shared dialog shell (R4): focus moves in and comes back, Escape
@@ -198,21 +197,27 @@ export function ShareCollectionDialog({
                         </div>
                       )}
                     </div>
-                    <div className="relative">
+                    {/* The open list says what each role allows; closed, the
+                        field shows the role alone and is as wide as the longest. */}
+                    <div className="relative rounded-md border border-input bg-background text-xs has-disabled:opacity-50 has-focus-visible:ring-2 has-focus-visible:ring-ring">
+                      <span aria-hidden="true" className="grid ps-3 pe-8 py-1.5">
+                        {[...new Set([...presetOptions, preset])].map((p) => (
+                          <span key={p} className={cn("[grid-area:1/1]", p !== preset && "invisible")}>{t(`preset.${p}`)}</span>
+                        ))}
+                      </span>
                       <select
                         aria-label={t("access_for", { name: principal?.name || principal?.email || principalId })}
-                        aria-describedby={notesId}
                         value={preset}
                         onChange={(e) => handleSetRights(principalId, e.target.value as RolePreset)}
                         disabled={savingId === principalId}
-                        className="appearance-none rounded-md border border-input bg-background ps-3 pe-8 py-1.5 text-xs focus:outline-hidden disabled:opacity-50"
+                        className="absolute inset-0 w-full appearance-none bg-background px-3 opacity-0"
                       >
                         {presetOptions.map((p) => (
-                          <option key={p} value={p}>{t(`preset.${p}`)}</option>
+                          <option key={p} value={p} label={roleWithNote(p)}>{t(`preset.${p}`)}</option>
                         ))}
                         {/* A grant the admin no longer lets users give stays named, but can't be picked. */}
                         {!presetOptions.includes(preset) && (
-                          <option value={preset} disabled>{t(`preset.${preset}`)}</option>
+                          <option value={preset} label={roleWithNote(preset)} disabled>{t(`preset.${preset}`)}</option>
                         )}
                       </select>
                       <ChevronDown className="w-3 h-3 absolute end-2 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground" />
@@ -232,17 +237,6 @@ export function ShareCollectionDialog({
                 );
               })}
             </ul>
-          )}
-
-          {sharedEntries.length > 0 && (
-            <dl id={notesId} className="space-y-1 text-xs text-muted-foreground">
-              {explainedRoles.map((role) => (
-                <div key={role}>
-                  <dt className="inline font-medium">{t(`preset.${role}`)}: </dt>
-                  <dd className="inline">{tNotes(`${kind}.${role}`)}</dd>
-                </div>
-              ))}
-            </dl>
           )}
 
           {!showAdd && (
