@@ -321,6 +321,16 @@ function SidebarImpl({
   // is not read as the whole. Gone as soon as the restore finishes, whatever
   // became of the logins that did not make it.
   const unifiedScope = useEmailStore((s) => s.unifiedScope);
+  const automaticNames = useMemo(() => {
+    if (!crossAccountActive || !enableUnifiedMailbox || !allowCustom) return [];
+    const connected = new Set(accounts.filter(a => a.isConnected).map(a => a.id));
+    const names = new Set<string>();
+    for (const entry of unifiedScope) {
+      if (entry.isShared || !connected.has(entry.clientAccountId)) continue;
+      for (const folder of entry.automaticFolders ?? []) names.add(folder.name);
+    }
+    return [...names].sort((a, b) => a.localeCompare(b));
+  }, [accounts, unifiedScope, crossAccountActive, enableUnifiedMailbox, allowCustom]);
   // An "All …" row counts as its folders are set to: hidden when each is set
   // to "No counter" (#1691).
   const folderCountModes = useSettingsStore((s) => s.folderCountModes);
@@ -976,6 +986,7 @@ function SidebarImpl({
             showCrossUnread={showCrossUnread}
             showCrossStarred={showCrossStarred}
             customNames={customNames}
+            automaticNames={automaticNames}
             showCrossAll={showCrossAll}
             crossUnreadCount={crossUnreadCount}
           />
@@ -1004,6 +1015,7 @@ function SidebarImpl({
             showCrossUnread={showCrossUnread}
             showCrossStarred={showCrossStarred}
             customNames={customNames}
+            automaticNames={automaticNames}
             showCrossAll={showCrossAll}
             crossUnreadCount={crossUnreadCount}
           />

@@ -1,3 +1,17 @@
+import type { Mailbox } from './jmap/types';
+
+// Kept separate from saved views. Each login supplies only its own mailbox IDs.
+export function automaticFolders(mailboxes: Mailbox[], hideUnsubscribed: boolean): CustomFolder[] {
+  const groups = new Map<string, string[]>();
+  for (const box of mailboxes) {
+    if (box.role || box.isShared || !box.name || (hideUnsubscribed && box.isSubscribed === false)) continue;
+    const ids = groups.get(box.name);
+    if (ids) ids.push(box.id);
+    else groups.set(box.name, [box.id]);
+  }
+  return Array.from(groups, ([name, mailboxIds]) => ({ name, mailboxIds }));
+}
+
 export interface CustomFolder {
   name: string;
   mailboxIds: string[];

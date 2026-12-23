@@ -1,3 +1,4 @@
+import { automaticFolders } from "@/lib/custom-unified";
 import type { Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -235,9 +236,14 @@ export async function buildUnifiedAccountClients(
       // no-op (no namespacing) — keeps personal behavior identical while making
       // resolution branch-free against shared sources.
       const primaryJmapId = c.getAccountId();
+      const settings = useSettingsStore.getState();
+      const allowViews = settings.enableUnifiedMailbox && usePolicyStore.getState().isFeatureEnabled('crossAllViewEnabled');
       built.push({ accountId: a.id, accountLabel: a.label || a.email, client: c, mailboxes: ownMailboxes, clientAccountId: a.id, jmapAccountId: primaryJmapId, isShared: false, crossIncludedMailboxIds: resolveCrossIncludedMailboxIds(a.id, ownMailboxes),
-        customFolders: useSettingsStore.getState().enableUnifiedMailbox && usePolicyStore.getState().isFeatureEnabled('crossAllViewEnabled')
-          ? useSettingsStore.getState().customUnifiedFolders?.[a.id] : undefined });
+        customFolders: allowViews ? settings.customUnifiedFolders?.[a.id] : undefined,
+        automaticFolders: allowViews && settings.unifiedCrossAccount && scopeToClientAccountId === undefined
+          && usePolicyStore.getState().isFeatureEnabled('unifiedCrossAccountEnabled')
+          ? automaticFolders(ownMailboxes, settings.hideUnsubscribedFolders) : undefined,
+      });
       publish(a.id, ownMailboxes);
       // Also cache under the JMAP id so `accountMailboxes[email.sourceAccountId]`
       // resolves uniformly for personal and shared sources alike, and under

@@ -6,6 +6,8 @@ import { useEffect, useState, useRef } from "react";
 import { Email, Mailbox } from "@/lib/jmap/types";
 import type { UnifiedAccountClient } from "@/lib/unified-mailbox";
 import { connectedAccountsGrew } from "@/lib/unified-mailbox";
+import { useSettingsStore } from "@/stores/settings-store";
+import { usePolicyStore } from "@/stores/policy-store";
 import { useEmailStore } from "@/stores/email-store";
 import { pendingInitialData } from "@/stores/email/folder-list";
 import { invalidateUnifiedMailboxes } from "@/stores/email/account-clients";
@@ -228,6 +230,10 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
   pushHandlersRef.current = { handleStateChange, invalidateUnifiedMailboxes, buildPopulatedUnifiedAccounts, refreshCrossCounts, refreshUnifiedCounts, ...UNIFIED_LIST_PUSH };
   useEffect(() => subscribePushStateChanges(createMailPushListener(() => pushHandlersRef.current)), []);
 
+  // Refresh the automatic folder list even when the optional All mail row is off.
+  const hideUnsubscribed = useSettingsStore(s => s.hideUnsubscribedFolders);
+  const allowFolders = usePolicyStore(s => s.isFeatureEnabled('unifiedCrossAccountEnabled') && s.isFeatureEnabled('crossAllViewEnabled'));
+
   // Keep unified mailbox counts in sync when the feature is enabled and more
   // than one account is connected. Runs whenever the set of connected accounts
   // or the primary account's mailboxes change (a proxy for "something worth
@@ -243,7 +249,7 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
       if (built.length < 2 && !hasGroupEntry && !isEmbedded) return;
       refreshUnifiedCounts(built);
     });
-  }, [enableUnifiedMailbox, includeGroupInUnified, unifiedExclusions, unifiedCrossAccount, activeAccountId, isEmbedded, isAuthenticated, client, mailboxes, connectedAccountsSignature, buildPopulatedUnifiedAccounts, refreshUnifiedCounts, refreshCrossCounts, showCrossUnread, showCrossStarred, showCrossAll]);
+  }, [hideUnsubscribed, allowFolders, enableUnifiedMailbox, includeGroupInUnified, unifiedExclusions, unifiedCrossAccount, activeAccountId, isEmbedded, isAuthenticated, client, mailboxes, connectedAccountsSignature, buildPopulatedUnifiedAccounts, refreshUnifiedCounts, refreshCrossCounts, showCrossUnread, showCrossStarred, showCrossAll]);
 
   // Refetch the open unified/cross list whenever an account joins the connected
   // set. Only growth matters - a shrink (sign-out, disconnect) is already

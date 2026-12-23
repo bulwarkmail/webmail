@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { customViewId, CROSS_VIEW_IDS, UNIFIED_MAILBOX_IDS, type Mailbox } from '@/lib/jmap/types';
+import { automaticViewId, customViewId, CROSS_VIEW_IDS, UNIFIED_MAILBOX_IDS, type Mailbox } from '@/lib/jmap/types';
 
 // "All accounts" is a choice of the account menu, not a block of rows above
 // the account's folders: while one of its folders is open the sidebar lists
@@ -64,6 +64,48 @@ describe('All accounts in the folder sidebar', () => {
     useAccountStore.setState({ accounts: [] } as never);
     useSettingsStore.setState({ customUnifiedFolders: {}, unifiedCrossAccount: false, enableUnifiedMailbox: false } as never);
     usePolicyStore.setState({ demoFeatureOverrides: {} } as never);
+  });
+
+  it.each(['default', 'Pro', 'Mountain View'])('lists personal folders once across logins in %s', (layout) => {
+    const [a, b] = scope();
+    const names = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot'];
+    const folders = names.map(name => ({ name, mailboxIds: [name] }));
+    useEmailStore.setState({ unifiedScope: [
+      { ...a, automaticFolders: folders }, { ...b, automaticFolders: [] },
+    ] } as never);
+    useSettingsStore.setState({ customUnifiedFolders: { a: [folders[0]] } });
+    const onMailboxSelect = vi.fn();
+    render(<Sidebar mailboxes={own} selectedMailbox={UNIFIED_MAILBOX_IDS.inbox}
+      multiAccountMode={layout === 'Pro'} mvShell={layout === 'Mountain View'}
+      crossAccountActive onMailboxSelect={onMailboxSelect} />);
+    const rows = () => rowIds().filter(id => id?.startsWith('__automatic_unified__'));
+    expect(rows()).toEqual(names.map(automaticViewId));
+    expect(rowIds()).toContain(customViewId('Alpha'));
+    const section = screen.getByTestId('unified-personal-folders');
+    fireEvent.click(within(section).getByText('Alpha'));
+    expect(onMailboxSelect).toHaveBeenCalledWith(automaticViewId('Alpha'));
+    act(() => useEmailStore.setState({ unifiedScope: [
+      { ...a, automaticFolders: folders }, { ...b, automaticFolders: [folders[0]] },
+    ] } as never));
+    expect(rows()).toEqual(names.map(automaticViewId));
+    fireEvent.click(within(section).getByText('your_folders'));
+    expect(rows()).toEqual([]);
+    fireEvent.click(within(section).getByText('your_folders'));
+  });
+
+  it('shows a custom view above the individual login groups in Pro and opens it once', () => {
+    useSettingsStore.setState({ customUnifiedFolders: {
+      a: [{ name: 'Invoices', mailboxIds: ['projects'] }],
+      b: [{ name: 'Invoices', mailboxIds: ['work'] }],
+    } });
+    const onMailboxSelect = vi.fn();
+    render(<Sidebar mailboxes={own} selectedMailbox="inbox" multiAccountMode crossAccountActive
+      showCrossUnread showCrossStarred showCrossAll onMailboxSelect={onMailboxSelect} />);
+    expect(rowIds().slice(0, 5)).toEqual([
+      CROSS_VIEW_IDS.unread, CROSS_VIEW_IDS.starred, customViewId('Invoices'), CROSS_VIEW_IDS.all, UNIFIED_MAILBOX_IDS.inbox,
+    ]);
+    fireEvent.click(screen.getByText('Invoices'));
+    expect(onMailboxSelect).toHaveBeenCalledExactlyOnceWith(customViewId('Invoices'));
   });
 
   it('combines matching names into one selected row across connected accounts', () => {

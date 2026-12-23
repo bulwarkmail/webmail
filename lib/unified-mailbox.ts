@@ -1,5 +1,5 @@
 import { KEYWORD_FLAGGED, KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
-import { customViewName, isCustomView } from "@/lib/jmap/types";
+import { customViewName, isAutomaticView, isCustomView } from "@/lib/jmap/types";
 import type { Email, Mailbox, UnifiedMailboxRole, CrossView } from '@/lib/jmap/types';
 import { CROSS_EXCLUDED_ROLES } from '@/lib/jmap/types';
 import type { IJMAPClient, SearchEmailsResult, SearchRequestOptions } from '@/lib/jmap/client-interface';
@@ -43,6 +43,7 @@ export interface UnifiedAccountClient {
   // falls back to the role-exclusion default (inbox + custom folders).
   crossIncludedMailboxIds?: string[];
   customFolders?: CustomFolder[];
+  automaticFolders?: CustomFolder[];
 }
 
 export interface UnifiedFetchResult {
@@ -488,7 +489,8 @@ async function fanOutCrossQuery(
     let included: Mailbox[];
     if (isCustomView(view)) {
       if (account.isShared) return null;
-      const folder = account.customFolders?.find(f => f.name === customViewName(view));
+      const definitions = isAutomaticView(view) ? account.automaticFolders : account.customFolders;
+      const folder = definitions?.find(f => f.name === customViewName(view));
       if (!folder) return null;
       const selected = new Set(folder.mailboxIds);
       included = account.mailboxes.filter(m => !m.isShared && selected.has(m.id));
