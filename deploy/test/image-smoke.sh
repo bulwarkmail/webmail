@@ -59,7 +59,11 @@ case "$version" in
 	;;
 esac
 if [ -z "${PREVIOUS:-}" ]; then
-	PREVIOUS=$(curl -fsSL "https://api.github.com/repos/bulwarkmail/webmail/releases?per_page=30" |
+	# Without a token GitHub allows 60 requests an hour per address, which the
+	# runners share.
+	auth=()
+	[ -z "${GH_TOKEN:-}" ] || auth=(-H "Authorization: Bearer $GH_TOKEN")
+	PREVIOUS=$(curl -fsSL --retry 3 "${auth[@]}" "https://api.github.com/repos/bulwarkmail/webmail/releases?per_page=30" |
 		python3 -c 'import json,sys
 v=sys.argv[1]; t=lambda s: tuple(int(x) for x in s.lstrip("v").split("-")[0].split("."))
 rel=[r["tag_name"].lstrip("v") for r in json.load(sys.stdin) if not r["draft"] and not r["prerelease"]]
