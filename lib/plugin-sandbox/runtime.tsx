@@ -319,7 +319,9 @@ function sendToHost(msg: SandboxToHost, transfer?: Transferable[]): void {
  * which input in this frame never reaches. Focus doesn't count there and
  * doesn't here: a focused frame left alone would keep the session open.
  */
-const ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel'] as const;
+const ACTIVITY_EVENTS = ['pointermove', 'touchstart', 'wheel'] as const;
+/** A click or a key: the user acted in this frame, which lets the plugin open a full-screen panel on a phone (user-actions.ts). */
+const ACTED_EVENTS = ['pointerdown', 'keydown'] as const;
 
 /**
  * At most one report this often. The idle limit is whole minutes, so a
@@ -331,24 +333,39 @@ export const ACTIVITY_REPORT_MS = 15_000;
 let reportActivity: ((what: null | 'acted') => void) | null = null;
 let lastActivityReport = -Infinity;
 let lastActedReport = -Infinity;
-/** A click or a key: the user acted in this frame, which lets the plugin open a full-screen panel on a phone (user-actions.ts). */
-const ACTED_EVENTS = new Set(['pointerdown', 'keydown']);
 /** At most one report of acting this often. */
 export const ACTED_REPORT_MS = 1000;
 
-function onUserInput(event: Event): void {
-  // A plugin can dispatch events, but not trusted ones.
-  if (!event.isTrusted || !reportActivity) return;
-  const at = Date.now();
-  if (ACTED_EVENTS.has(event.type) && at - lastActedReport >= ACTED_REPORT_MS) {
+/**
+ * Reports the user's input until the returned function is called. What an
+ * event was is known from the listener that got it, and the clock is taken
+ * here: the plugin's code, which runs later in the same page, can redefine
+ * what `event.type` and `Date.now` answer. `isTrusted` it can't: that one is
+ * fixed on each event, and false for an event a script dispatches.
+ */
+function reportUserInput(): () => void {
+  const now = Date.now;
+  const onActivity = (event: Event) => {
+    if (!event.isTrusted || !reportActivity) return;
+    const at = now();
+    if (at - lastActivityReport < ACTIVITY_REPORT_MS) return;
+    lastActivityReport = at;
+    reportActivity(null);
+  };
+  const onActed = (event: Event) => {
+    if (!event.isTrusted || !reportActivity) return;
+    const at = now();
+    if (at - lastActedReport < ACTED_REPORT_MS) return;
     lastActedReport = at;
     lastActivityReport = at;
     reportActivity('acted');
-    return;
-  }
-  if (at - lastActivityReport < ACTIVITY_REPORT_MS) return;
-  lastActivityReport = at;
-  reportActivity(null);
+  };
+  for (const event of ACTIVITY_EVENTS) window.addEventListener(event, onActivity, { capture: true, passive: true });
+  for (const event of ACTED_EVENTS) window.addEventListener(event, onActed, { capture: true, passive: true });
+  return () => {
+    for (const event of ACTIVITY_EVENTS) window.removeEventListener(event, onActivity, { capture: true });
+    for (const event of ACTED_EVENTS) window.removeEventListener(event, onActed, { capture: true });
+  };
 }
 
 /**
@@ -2312,7 +2329,7 @@ export function startSandboxRuntime(): () => void {
   // The kit's links open through the host, which checks them.
   initKitLinkOpener((url) => { void callApi('ui.openExternalUrl', [url]).catch(() => {}); });
   window.addEventListener('message', handleHostMessage);
-  for (const event of ACTIVITY_EVENTS) window.addEventListener(event, onUserInput, { capture: true, passive: true });
+  const stopReporting = reportUserInput();
   // Initial ping, targeted at the host origin so it can only land on the
   // page that framed us. Guard at module scope so React strict mode's
   // double-invoke doesn't re-post (and so a re-post can't race with the
@@ -2324,7 +2341,7 @@ export function startSandboxRuntime(): () => void {
   }
   return () => {
     window.removeEventListener('message', handleHostMessage);
-    for (const event of ACTIVITY_EVENTS) window.removeEventListener(event, onUserInput, { capture: true });
+    stopReporting();
   };
 }
 

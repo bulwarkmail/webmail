@@ -105,6 +105,18 @@ describe('plugin sandbox runtime activity reports', () => {
     expect(reports.mock.calls.map(([ev]) => (ev as MessageEvent).data)).toEqual([null, 'acted', 'acted']);
   });
 
+  it('goes by what the user did, not by what an event says it was', async () => {
+    const { added, reports } = await mountRuntime();
+    // A page may redefine Event.prototype.type; a moved mouse is still a moved mouse.
+    added.get('pointermove')?.({ type: 'pointerdown', isTrusted: true } as unknown as Event);
+    await delivered();
+    expect(reports.mock.calls.map(([ev]) => (ev as MessageEvent).data)).toEqual([null]);
+    // And a key press stays one.
+    added.get('keydown')?.({ type: 'pointermove', isTrusted: true } as unknown as Event);
+    await delivered();
+    expect(reports.mock.calls.map(([ev]) => (ev as MessageEvent).data)).toEqual([null, 'acted']);
+  });
+
   it('does not report input a script dispatched, or focus', async () => {
     const { reports } = await mountRuntime();
     fireEvent.keyDown(window, { key: 'a' });
