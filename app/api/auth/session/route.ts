@@ -32,7 +32,8 @@ import { clearPairReauthInStore } from '@/lib/auth/pair-reauth';
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { LOGIN_BUDGET_RETRY_AFTER_SECONDS, reserveLoginAttempt } from '@/lib/auth/verify-budget';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
-import { isPastMaxAge, limitsEnforcedSince, maxSessionHoursFor, SESSION_TOO_OLD } from '@/lib/auth/session-age';
+import { isPastMaxAge, limitsEnforcedSince, SESSION_TOO_OLD } from '@/lib/auth/session-age';
+import { maxSessionHoursOf } from '@/lib/auth/policy-address';
 import { devicePolicyServerRefusal } from '@/lib/desktop/server-policy';
 import { endAdminSessionOfLogins } from '@/lib/admin/login-sign-out';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
@@ -100,8 +101,7 @@ async function checkSessionAge(
   credentials: SessionCredentials,
 ): Promise<{ signedInAt: number } | { maxHours: number }> {
   const signedInAt = credentials.signedInAt ?? await limitsEnforcedSince();
-  // An impersonation login is `target%master`; the policy is the target's.
-  const maxHours = await maxSessionHoursFor(credentials.username.split('%', 1)[0]);
+  const maxHours = await maxSessionHoursOf({ ...credentials, authHeader: sessionAuthHeader(credentials) });
   if (isPastMaxAge(signedInAt, maxHours)) {
     await revokeWopiTokens(cookieStore, slot, [{ username: credentials.username, signedInAt }]);
     cookieStore.delete(sessionCookieName(slot));
@@ -135,10 +135,20 @@ function restoredAccount(
   return 'unknown';
 }
 
+/** The account's address as the slot's context of the same sign-in holds it. */
+function knownAddress(
+  cookieStore: Awaited<ReturnType<typeof cookies>>,
+  slot: number,
+  credentials: SessionCredentials,
+): string | undefined {
+  const context = readStalwartAuthContextFromStore(cookieStore, slot);
+  return context?.authHeader === sessionAuthHeader(credentials) && context.serverUrl === credentials.serverUrl ? context.address : undefined;
+}
+
 /**
  * Write the slot's context from its remembered session, with every field the
  * sign-in's context had: server, login, credential, the account where it
- * differs from the login (restoredAccount), and, through the writer, the
+ * differs from the login (restoredAccount), its address, and, through the writer, the
  * session's sign-in time. With the account unknown the slot is left without
  * a context: the page posts it to /api/auth/stalwart-context right after the
  * restore, which resolves the account at the mail server through the login
@@ -156,11 +166,14 @@ function restoreContext(
     return;
   }
   const { accountName } = account;
+  // Without one, the policy lookup asks the mail server (lib/auth/policy-address.ts).
+  const address = credentials.address ?? knownAddress(cookieStore, slot, credentials);
   setStalwartAuthContextInStore(cookieStore, slot, {
     serverUrl: credentials.serverUrl,
     username: credentials.username,
     authHeader: sessionAuthHeader(credentials),
     ...(accountName && accountName !== credentials.username ? { accountName } : {}),
+    ...(address !== undefined ? { address } : {}),
   });
 }
 
@@ -259,8 +272,9 @@ export async function POST(request: NextRequest) {
     // synced settings must be keyed on the account, not on the claim.
     let normalizedServerUrl: string;
     let accountName: string;
+    let address: string;
     try {
-      ({ serverUrl: normalizedServerUrl, accountName } = await resolveJmapIdentity(upstreamUrl, authHeader, username, {
+      ({ serverUrl: normalizedServerUrl, accountName, address } = await resolveJmapIdentity(upstreamUrl, authHeader, username, {
         trusted: upstreamTrusted,
         clientIp,
       }));
@@ -281,7 +295,7 @@ export async function POST(request: NextRequest) {
     // does the lifetime asked for: a cookie put back later (returning from an
     // impersonation) keeps it.
     const remembered = remember !== false;
-    const token = encryptSession(normalizedServerUrl, username, accessToken ? { token: accessToken } : password, signedInAt, accountName, remembered);
+    const token = encryptSession(normalizedServerUrl, username, accessToken ? { token: accessToken } : password, signedInAt, accountName, remembered, address);
     const cookieStore = await cookies();
     cookieStore.set(cookieName, token, sessionCookieOptions(remembered));
     setStalwartAuthContextInStore(cookieStore, slot, {
@@ -289,6 +303,7 @@ export async function POST(request: NextRequest) {
       username,
       authHeader,
       ...(accountName !== username ? { accountName } : {}),
+      address,
     });
 
     void recordLogin(username, normalizedServerUrl);
@@ -394,7 +409,7 @@ export async function PUT(request: NextRequest) {
     // The account name and the sealed lifetime stay on the server, as before
     // they were kept.
     const impersonated = isImpersonationSession(cookieStore, slot, credentials);
-    const { accountName: _accountName, remember: _remember, ...shared } = credentials;
+    const { accountName: _accountName, address: _address, remember: _remember, ...shared } = credentials;
     return NextResponse.json({ ...shared, signedInAt: age.signedInAt, ...(impersonated ? { impersonated } : {}) }, {
       headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' },
     });

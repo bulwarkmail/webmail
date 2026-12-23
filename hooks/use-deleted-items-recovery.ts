@@ -4,6 +4,7 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { recoveryKey, useRecoveryStore } from '@/stores/recovery-store';
 import { useConfig } from '@/hooks/use-config';
 import { useRestriction } from '@/hooks/use-restriction';
+import { policyAddressOfClient } from '@/lib/admin/policy-subject';
 import { IS_LITE } from '@/lib/lite';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
@@ -37,7 +38,7 @@ export function useDeletedItemsRecovery(): DeletedItemsRecovery {
   const { stalwartFeaturesEnabled, isLoading: configLoading } = useConfig();
   const client = useAuthStore((s) => s.client);
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
-  const clientEmail = client?.getUsername?.()?.trim().toLowerCase() ?? '';
+  const clientEmail = client ? policyAddressOfClient(client) : '';
   const pending = !client || configLoading || !policyLoaded || !subjectEmail || subjectEmail !== clientEmail;
   const off = !pending && (hiddenByAdmin || (!IS_LITE && !stalwartFeaturesEnabled));
   const key = client ? recoveryKey(activeAccountId, client) : null;

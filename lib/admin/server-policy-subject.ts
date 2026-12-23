@@ -1,6 +1,6 @@
 /**
  * Who a request is for the domain and group scopes, worked out on the
- * server from the caller's own JMAP session: the account's address and the
+ * server from the caller's own JMAP session: the address it reports for the account and the
  * group accounts in its session, as policySubjectForClient
  * (lib/admin/policy-subject.ts) does in the browser. Used where the server
  * must apply a group scope itself (company calendars by feed id), so a
@@ -9,6 +9,7 @@
 
 import { createHash } from 'node:crypto';
 import type { PolicySubject } from './policy-scopes';
+import { reportedAddress } from '@/lib/auth/account-address';
 import type { StalwartCredentials } from '@/lib/stalwart/credentials';
 import { fetchJmapSession, postJmap, rebaseApiUrl } from '@/lib/stalwart/jmap-api';
 import { UPSTREAM_JSON_MAX_BYTES, readJsonCapped } from '@/lib/security/capped-body';
@@ -17,7 +18,7 @@ const TTL_MS = 5 * 60 * 1000;
 const PRINCIPALS = 'urn:ietf:params:jmap:principals';
 const MAIL = 'urn:ietf:params:jmap:mail';
 
-type Creds = Pick<StalwartCredentials, 'serverUrl' | 'authHeader' | 'accountName' | 'username' | 'trusted'>;
+type Creds = Pick<StalwartCredentials, 'serverUrl' | 'authHeader' | 'accountName' | 'username' | 'address' | 'trusted'>;
 
 interface SessionAccount {
   name?: string;
@@ -32,9 +33,12 @@ function cache(): Map<string, { at: number; subject: Promise<PolicySubject> }> {
   return g[CACHE_KEY];
 }
 
+/** The account's address when its session doesn't say one with a domain, or can't be read. */
+const knownEmail = (creds: Creds) => (creds.address || creds.accountName || creds.username).trim().toLowerCase();
+
 async function resolve(creds: Creds): Promise<PolicySubject> {
-  const email = (creds.accountName || creds.username).trim().toLowerCase();
   const session = await fetchJmapSession(creds.serverUrl, creds.authHeader, { trusted: creds.trusted });
+  const email = reportedAddress(session) || knownEmail(creds);
   if (!session?.accounts) return { email, groups: [] };
   const primary = session.primaryAccounts?.[MAIL] ?? '';
   const shared = Object.entries(session.accounts as Record<string, SessionAccount>)
@@ -78,8 +82,7 @@ export function serverPolicySubject(creds: Creds): Promise<PolicySubject> {
   const now = Date.now();
   const hit = entries.get(key);
   if (hit && now - hit.at < TTL_MS) return hit.subject;
-  const email = (creds.accountName || creds.username).trim().toLowerCase();
-  const subject = resolve(creds).catch((): PolicySubject => ({ email, groups: [] }));
+  const subject = resolve(creds).catch((): PolicySubject => ({ email: knownEmail(creds), groups: [] }));
   entries.set(key, { at: now, subject });
   if (entries.size > 1000) {
     for (const [k, v] of entries) if (now - v.at >= TTL_MS) entries.delete(k);

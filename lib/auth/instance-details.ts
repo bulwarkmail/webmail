@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import type { NextRequest } from 'next/server';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { decryptSession, sessionAuthHeader } from '@/lib/auth/crypto';
+import { policyAddress } from '@/lib/auth/policy-address';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
 import { sessionCookieName } from '@/lib/auth/session-cookie';
 import { verifyCurrentAdminSession } from '@/lib/admin/session';
@@ -42,7 +43,8 @@ export async function canSeeInstanceDetails(request: NextRequest): Promise<boole
 
 /**
  * Who the request is signed in as, for answers that depend on the user:
- * `admin` for the admin dashboard, otherwise the addresses of every mailbox
+ * `admin` for the admin dashboard, otherwise the address of the account
+ * (lib/auth/policy-address.ts) of every mailbox
  * session in the browser (each slot's auth context and remembered cookie)
  * that is within the maximum session length and not refused by the mail
  * server. Null when the server can't tell, because there is no session secret.
@@ -59,16 +61,12 @@ export async function signedInIdentity(request?: NextRequest): Promise<{ admin: 
   const addresses = new Set<string>();
   for (let slot = 0; slot < MAX_ACCOUNT_SLOTS; slot++) {
     const context = await readCurrentStalwartAuthContext(jar, slot);
-    if (context && await counts(slot, context)) {
-      addresses.add(context.username);
-      if (context.accountName) addresses.add(context.accountName);
-    }
+    if (context && await counts(slot, context)) addresses.add(await policyAddress(context));
     const session = jar.get(sessionCookieName(slot))?.value;
     const remembered = session ? decryptSession(session) : null;
-    if (remembered && !(await rememberedSessionPastMaxAge(remembered))
-      && await counts(slot, { serverUrl: remembered.serverUrl, authHeader: sessionAuthHeader(remembered) })) {
-      addresses.add(remembered.username);
-    }
+    if (!remembered || await rememberedSessionPastMaxAge(remembered)) continue;
+    const login = { ...remembered, authHeader: sessionAuthHeader(remembered) };
+    if (await counts(slot, login)) addresses.add(await policyAddress(login));
   }
   return { admin: false, addresses: [...addresses].map((a) => a.trim().toLowerCase()).filter(Boolean) };
 }

@@ -100,8 +100,9 @@ export async function POST(request: NextRequest) {
     }
     let normalizedServerUrl: string;
     let accountName: string;
+    let address: string;
     try {
-      ({ serverUrl: normalizedServerUrl, accountName } = await resolveJmapIdentity(upstreamUrl, authHeader, username, {
+      ({ serverUrl: normalizedServerUrl, accountName, address } = await resolveJmapIdentity(upstreamUrl, authHeader, username, {
         trusted: upstreamTrusted,
         clientIp,
         extraHeaders: extraAccount.headers,
@@ -119,17 +120,19 @@ export async function POST(request: NextRequest) {
 
     // A token sign-in's stamp (lib/auth/session-age.ts) knows no account:
     // the token routes never see one. The first verified account names it,
-    // so the maximum session length of its domain applies on renewal. The
+    // so the maximum session length of its domain applies on renewal; a
+    // configured server's later word replaces a name that was only typed. The
     // rest of the stamp stays as it is, the server that issued the token
     // included (lib/oauth/slot-renewal.ts).
     const cookieStore = await cookies();
     const refreshToken = cookieStore.get(refreshTokenCookieName(slot))?.value;
     const stamp = refreshToken ? readSignInStamp(cookieStore, slot, refreshToken) : null;
-    if (refreshToken && stamp && !stamp.account) {
+    const account = address || accountName;
+    if (refreshToken && stamp && (!stamp.account || (upstreamTrusted && stamp.account !== account))) {
       writeSignInStamp(cookieStore, slot, {
         signedInAt: stamp.signedInAt,
         refreshToken,
-        account: accountName,
+        account,
         ...(stamp.remember !== undefined ? { remember: stamp.remember } : {}),
         ...(stamp.serverId !== undefined ? { serverId: stamp.serverId } : {}),
         ...(stamp.passwordLogin ? { passwordLogin: true } : {}),
@@ -142,6 +145,7 @@ export async function POST(request: NextRequest) {
       username,
       authHeader,
       ...(accountName !== username ? { accountName } : {}),
+      address,
     });
 
     void recordLogin(username, normalizedServerUrl);

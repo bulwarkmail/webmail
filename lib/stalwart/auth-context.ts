@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
-import { decryptPayload, decryptSession, encryptPayload, sessionAuthHeader } from '@/lib/auth/crypto';
-import { isPastMaxAge, limitsEnforcedSince, maxSessionHoursFor, readSignInStamp } from '@/lib/auth/session-age';
+import { decryptPayload, decryptSession, encryptPayload, sessionAuthHeader, type SessionCredentials } from '@/lib/auth/crypto';
+import { maxSessionHoursOf } from '@/lib/auth/policy-address';
+import { isPastMaxAge, limitsEnforcedSince, readSignInStamp } from '@/lib/auth/session-age';
 import { sessionCookieName } from '@/lib/auth/session-cookie';
 import { getCookieOptions } from '@/lib/oauth/cookie-config';
 import { refreshTokenCookieName } from '@/lib/oauth/tokens';
@@ -18,6 +19,11 @@ export interface StalwartAuthContext {
    * data such as synced settings is keyed on this.
    */
   accountName?: string;
+  /**
+   * The account's address as the mail server reported it at sign-in, for the
+   * organisation's domain rules (StoredLogin in lib/auth/policy-address.ts).
+   */
+  address?: string;
   /**
    * When the session this credential belongs to signed in (ms), for the
    * organisation's maximum session length (lib/auth/session-age.ts). The
@@ -53,6 +59,7 @@ function isValidContext(payload: unknown): payload is StalwartAuthContext {
     && typeof candidate.username === 'string'
     && typeof candidate.authHeader === 'string'
     && (candidate.accountName === undefined || typeof candidate.accountName === 'string')
+    && (candidate.address === undefined || typeof candidate.address === 'string')
     && (candidate.signedInAt === undefined || (typeof candidate.signedInAt === 'number' && Number.isFinite(candidate.signedInAt)));
 }
 
@@ -73,22 +80,15 @@ export function readStalwartAuthContextFromStore(
 
   // Hand back exactly the declared shape: the envelope's own bookkeeping
   // stays in the envelope rather than riding along into the credentials.
-  const { serverUrl, username, authHeader, accountName, signedInAt } = payload;
+  const { serverUrl, username, authHeader, accountName, address, signedInAt } = payload;
   return {
     serverUrl,
     username,
     authHeader,
     ...(accountName ? { accountName } : {}),
+    ...(address !== undefined ? { address } : {}),
     ...(signedInAt !== undefined ? { signedInAt } : {}),
   };
-}
-
-/**
- * The account whose maximum session length applies to a context. An
- * impersonation login is `target%master`; the policy is the target's.
- */
-function contextAccount(context: StalwartAuthContext): string {
-  return (context.accountName ?? context.username).split('%', 1)[0];
 }
 
 /**
@@ -104,7 +104,7 @@ export async function readCurrentStalwartAuthContext(
 ): Promise<StalwartAuthContext | null> {
   const context = readStalwartAuthContextFromStore(cookieStore, slot);
   if (!context) return null;
-  const maxHours = await maxSessionHoursFor(contextAccount(context));
+  const maxHours = await maxSessionHoursOf(context);
   if (!maxHours) return context;
   const signedInAt = context.signedInAt ?? await limitsEnforcedSince();
   if (!isPastMaxAge(signedInAt, maxHours)) return context;
@@ -119,8 +119,8 @@ export async function readCurrentStalwartAuthContext(
  * signed-in identity. One without a sign-in time counts from
  * limitsEnforcedSince(), as its restore does.
  */
-export async function rememberedSessionPastMaxAge(session: { username: string; signedInAt?: number }): Promise<boolean> {
-  const maxHours = await maxSessionHoursFor(session.username.split('%', 1)[0]);
+export async function rememberedSessionPastMaxAge(session: SessionCredentials): Promise<boolean> {
+  const maxHours = await maxSessionHoursOf({ ...session, authHeader: sessionAuthHeader(session) });
   if (!maxHours) return false;
   return isPastMaxAge(session.signedInAt ?? await limitsEnforcedSince(), maxHours);
 }

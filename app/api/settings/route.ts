@@ -16,6 +16,7 @@ import { mergeStoredSubscriptions } from '@/lib/calendar-subscription-sync';
 import { mergeStoredSettingStamps } from '@/lib/settings-sync-stamps';
 import { mergeStoredPluginSync } from '@/lib/plugin-sync';
 import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
+import { policyAddress, type StoredLogin } from '@/lib/auth/policy-address';
 import { slotLoginLiveness } from '@/lib/stalwart/credentials';
 import { withoutTrailingSlashes } from '@/lib/http-url';
 import { readJsonBody } from '@/lib/api/json-body';
@@ -82,13 +83,18 @@ function storageServerUrl(url: string): string {
   return url.replace(/\/{2,}$/, '/');
 }
 
+interface VerifiedIdentity {
+  accountName: string;
+  login: StoredLogin;
+}
+
 /**
  * Verify identity against session cookies across all account slots.
  * With multi-account, the requesting account may be on any slot.
  * Checks both basic-auth session cookies and stalwart auth context cookies
  * (used by OAuth/SSO and TOTP-upgraded sessions).
- * Returns the account name to key the settings on, or null when no cookie
- * matches. That is the cookie's `accountName` when it has one: a Bearer
+ * Returns the sign-in with the account name to key the settings on, or null
+ * when no cookie matches. That is the cookie's `accountName` when it has one: a Bearer
  * login claimed with a bare local part must not share `john`'s settings
  * with every other `john` on a multi-domain server.
  *
@@ -97,7 +103,7 @@ function storageServerUrl(url: string): string {
  * settings access it signed in to. When the server can't be asked, the
  * answer is 'unreachable' rather than a match or a mismatch.
  */
-async function verifyIdentity(request: NextRequest, username: string, serverUrl: string): Promise<string | null | 'unreachable'> {
+async function verifyIdentity(request: NextRequest, username: string, serverUrl: string): Promise<VerifiedIdentity | null | 'unreachable'> {
   const cookieStore = await cookies();
   const normalizedServerUrl = withoutTrailingSlashes(serverUrl);
   let unreachable = false;
@@ -109,7 +115,7 @@ async function verifyIdentity(request: NextRequest, username: string, serverUrl:
     const ctx = await readCurrentStalwartAuthContext(cookieStore, slot);
     if (ctx && ctx.username === username && withoutTrailingSlashes(ctx.serverUrl) === normalizedServerUrl) {
       const liveness = await slotLoginLiveness(request, cookieStore, slot, ctx);
-      if (liveness === 'valid') return ctx.accountName ?? username;
+      if (liveness === 'valid') return { accountName: ctx.accountName ?? username, login: ctx };
       if (liveness === 'unreachable') unreachable = true;
       continue;
     }
@@ -124,8 +130,9 @@ async function verifyIdentity(request: NextRequest, username: string, serverUrl:
       if (session && session.username === username && withoutTrailingSlashes(session.serverUrl) === normalizedServerUrl) {
         if ('token' in session && session.token && !username.includes('@')) continue;
         if (await rememberedSessionPastMaxAge(session)) continue;
-        const liveness = await slotLoginLiveness(request, cookieStore, slot, { serverUrl: session.serverUrl, authHeader: sessionAuthHeader(session) });
-        if (liveness === 'valid') return username;
+        const login = { ...session, authHeader: sessionAuthHeader(session) };
+        const liveness = await slotLoginLiveness(request, cookieStore, slot, login);
+        if (liveness === 'valid') return { accountName: username, login };
         if (liveness === 'unreachable') unreachable = true;
       }
     }
@@ -135,7 +142,7 @@ async function verifyIdentity(request: NextRequest, username: string, serverUrl:
   return unreachable ? 'unreachable' : null;
 }
 
-function identityFailure(result: string | null): NextResponse {
+function identityFailure(result: 'unreachable' | null): NextResponse {
   return result === 'unreachable'
     ? NextResponse.json({ error: 'Mail server unavailable' }, { status: 503 })
     : NextResponse.json({ error: 'Identity mismatch' }, { status: 403 });
@@ -152,8 +159,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Missing identity headers' }, { status: 400 });
   }
 
-  const accountName = await verifyIdentity(request, username, serverUrl);
-  if (!accountName || accountName === 'unreachable') return identityFailure(accountName);
+  const identity = await verifyIdentity(request, username, serverUrl);
+  if (!identity || identity === 'unreachable') return identityFailure(identity);
+  const { accountName } = identity;
 
   try {
     const settings = await loadUserSettings(accountName, storageServerUrl(serverUrl));
@@ -204,14 +212,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Settings must be an object' }, { status: 400 });
     }
 
-    const accountName = await verifyIdentity(request, username, serverUrl);
-    if (!accountName || accountName === 'unreachable') return identityFailure(accountName);
+    const identity = await verifyIdentity(request, username, serverUrl);
+    if (!identity || identity === 'unreachable') return identityFailure(identity);
+    const { accountName } = identity;
 
     // Enforce admin policy - strip locked settings so users can't override them
     await configManager.ensureLoaded();
-    // With the account's domain scopes applied; group scopes need the
+    // With the domain scopes of the account's own address applied; group scopes need the
     // account's session, which only the client has, so the client enforces those.
-    const policy = resolvePolicy(configManager.getPolicy(), { email: accountName, groups: [] }).policy;
+    const everyones = configManager.getPolicy();
+    const email = everyones.scopes?.length ? await policyAddress(identity.login) : accountName;
+    const policy = resolvePolicy(everyones, { email, groups: [] }).policy;
     const filteredSettings = { ...settings };
     for (const key of Object.keys(filteredSettings)) {
       const restriction = policy.restrictions[key];
@@ -280,8 +291,9 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const accountName = await verifyIdentity(request, username, serverUrl);
-    if (!accountName || accountName === 'unreachable') return identityFailure(accountName);
+    const identity = await verifyIdentity(request, username, serverUrl);
+    if (!identity || identity === 'unreachable') return identityFailure(identity);
+    const { accountName } = identity;
 
     await deleteUserSettings(accountName, storageServerUrl(serverUrl));
     return NextResponse.json({ ok: true });

@@ -39,6 +39,7 @@ export interface JmapFetchOptions {
 
 export interface JmapSessionDocument {
   apiUrl?: string;
+  username?: string;
   capabilities?: Record<string, unknown>;
   primaryAccounts?: Record<string, string>;
   accounts?: Record<string, unknown>;

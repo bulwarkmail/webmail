@@ -4,6 +4,7 @@ import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { configManager } from '@/lib/admin/config-manager';
 import { getStalwartCredentials } from '@/lib/stalwart/credentials';
 import { loginClientAddress } from '@/lib/auth/client-address';
+import { policyAddress } from '@/lib/auth/policy-address';
 import { limitsEnforcedSince } from '@/lib/auth/session-age';
 import { fetchJmapSession, type JmapSessionDocument } from '@/lib/stalwart/jmap-api';
 import { getWopiActions, buildWopiActionUrl } from '@/lib/wopi/discovery';
@@ -137,6 +138,7 @@ export async function POST(request: NextRequest) {
       // no recorded time counts from when the limits were first enforced, as
       // its context does.
       signedInAt: creds.signedInAt ?? await limitsEnforcedSince(),
+      address: await policyAddress(creds),
     };
     const wopiSrc = `${hostBase}/api/wopi/files/${wopiDocumentId(tokenPayload)}`;
     const { token, expiresAt } = mintWopiToken(tokenPayload);

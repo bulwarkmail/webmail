@@ -1,5 +1,6 @@
 import type { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
+import { maxSessionHoursOf } from '@/lib/auth/policy-address';
 import { isPastMaxAge, maxSessionHoursFor, tokenSignedInAt } from '@/lib/auth/session-age';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { redeemRefreshToken, refreshTokenServer, storeRenewedTokens, wasSignedOut } from '@/lib/oauth/slot-renewal';
@@ -47,7 +48,7 @@ export async function renewPushAuthHeader(
   const age = await tokenSignedInAt(cookieStore, slot, refreshToken);
   const remember = age?.stamp?.remember;
   if (!age || remember === undefined) return null;
-  const maxHours = await maxSessionHoursFor(age.stamp?.account ?? context.accountName ?? context.username);
+  const maxHours = await (age.stamp?.account ? maxSessionHoursFor(age.stamp.account) : maxSessionHoursOf(context));
   if (isPastMaxAge(age.signedInAt, maxHours)) return null;
   if (await limitsOnlyAPageEnforces()) return null;
 

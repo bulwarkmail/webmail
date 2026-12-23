@@ -271,7 +271,7 @@ export async function PUT(request: NextRequest) {
     const age = await tokenSignedInAt(cookieStore, slot, refreshToken);
     if (age) {
       const context = readStalwartAuthContextFromStore(cookieStore, slot);
-      const account = age.stamp?.account ?? context?.accountName ?? context?.username ?? null;
+      const account = age.stamp?.account ?? (context?.address || context?.accountName) ?? context?.username ?? null;
       const maxHours = await maxSessionHoursFor(account);
       if (isPastMaxAge(age.signedInAt, maxHours)) {
         await signOutSlot(cookieStore, slot, request.nextUrl.basePath, false);

@@ -67,6 +67,17 @@ export async function maxSessionHoursFor(account: string | null | undefined): Pr
   }
 }
 
+/** Whether any domain has a maximum session length of its own, so the account's domain matters for it. */
+export async function someDomainLimitsSessions(): Promise<boolean> {
+  try {
+    await configManager.ensureLoaded?.();
+    return (configManager.getPolicy().scopes ?? []).some((scope) =>
+      (scope.match?.domains?.length ?? 0) > 0 && scope.policy?.organisation?.session?.maxHours !== undefined);
+  } catch {
+    return false;
+  }
+}
+
 /** Whether a session signed in at `signedInAt` has outlived `maxHours`. */
 export function isPastMaxAge(signedInAt: number, maxHours: number, now = Date.now()): boolean {
   if (!maxHours) return false;

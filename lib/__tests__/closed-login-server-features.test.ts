@@ -85,9 +85,11 @@ beforeEach(() => {
       refusals.push(auth);
       return new Response('', { status: 401 });
     }
+    const username = Buffer.from(auth.replace(/^Basic /, ''), 'base64').toString().split(':')[0];
+    const name = username.includes('@') ? username : 'user@example.org';
     return Response.json({
-      username: 'user@example.org', apiUrl: `${MAIL}/jmap/`, capabilities: {},
-      primaryAccounts: { 'urn:ietf:params:jmap:mail': 'a' }, accounts: { a: { name: 'user@example.org', isPersonal: true } },
+      username: name, apiUrl: `${MAIL}/jmap/`, capabilities: {},
+      primaryAccounts: { 'urn:ietf:params:jmap:mail': 'a' }, accounts: { a: { name, isPersonal: true } },
     });
   }));
 });
@@ -110,7 +112,7 @@ const request = (url: string, method = 'GET', body?: unknown, headers: Record<st
 
 async function signedIn(slot: number, username: string, authHeader: string) {
   const { setStalwartAuthContext } = await import('@/lib/stalwart/auth-context');
-  await setStalwartAuthContext(slot, { serverUrl: MAIL, username, authHeader });
+  await setStalwartAuthContext(slot, { serverUrl: MAIL, username, authHeader, address: username });
 }
 
 const calendar = async () => (await import('@/app/api/fetch-ical/route')).POST(request('/api/fetch-ical', 'POST', { feedId: 'board' }));
