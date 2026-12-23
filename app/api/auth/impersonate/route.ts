@@ -222,6 +222,7 @@ export async function GET(request: NextRequest) {
   // when running behind a reverse proxy that doesn't set X-Forwarded-Host.
   return new NextResponse(null, {
     status: 303,
-    headers: { Location: '/?impersonated=1' },
+    // Next adds a mount path to its own redirects only, not to this header.
+    headers: { Location: `${request.nextUrl.basePath}/?impersonated=1` },
   });
 }
