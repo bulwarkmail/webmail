@@ -382,8 +382,8 @@ export function MessageDetailsPanel({
       default: return result || '';
     }
   };
-  // Any address that isn't the sender's: a reply goes to all of them.
-  const replyTo = email.replyTo ?? [];
+  // Any address that isn't the sender's: a reply goes to all of them. Not to an entry without one.
+  const replyTo = (email.replyTo ?? []).filter((r) => r.email);
   const replyToDifferent = replyTo.some((r) => !email.from?.[0]?.email || !sameAddress(r.email, email.from[0].email));
   // Received before it was sent means a wrong clock somewhere, not a
   // delivery time (mail-29).
