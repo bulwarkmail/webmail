@@ -4,6 +4,7 @@
 
 import type { InstalledPlugin } from '../plugin-types';
 import type { ApiMethods } from './api-method';
+import type { IJMAPClient } from '../jmap/client-interface';
 import type { Email } from '../jmap/types';
 import { useEmailStore } from '@/stores/email-store';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
@@ -43,8 +44,8 @@ function assertPluginKeyword(keyword: unknown): string {
 /**
  * Keywords that change what the app and the server do with a message, not
  * just how it is labelled: a draft opens in the composer, $junk and
- * $notjunk train the spam filter, $phishing hides the content. The
- * email.* keyword methods leave them to the app's own actions.
+ * $notjunk train the spam filter, $phishing hides the content. Every method
+ * that changes a message's keywords leaves them to the app's own actions.
  */
 const PROTECTED_KEYWORDS = new Set(['$draft', '$junk', '$notjunk', '$phishing']);
 
@@ -73,6 +74,20 @@ function assertPluginKeywords(value: unknown): Record<string, true> {
     keywords[keyword] = true;
   }
   return keywords;
+}
+
+/**
+ * A message's whole keyword map as a plugin may leave it. The protected
+ * marks stay as they are on the message, whether the plugin's map names them
+ * or not; one the message doesn't have can't be added this way either.
+ */
+async function withProtectedKeywords(client: IJMAPClient, emailId: string, keywords: Record<string, true>, accountId: string | undefined): Promise<Record<string, true>> {
+  const email = await client.getEmail(emailId, accountId, { throwOnError: true });
+  if (!email) throw new Error('jmap.setKeywords: message not found');
+  const kept = Object.keys(email.keywords ?? {}).filter((keyword) => email.keywords[keyword] && PROTECTED_KEYWORDS.has(keyword.toLowerCase()));
+  const present = new Set(kept.map((keyword) => keyword.toLowerCase()));
+  const own = Object.keys(keywords).filter((keyword) => !present.has(keyword.toLowerCase()));
+  return Object.fromEntries([...kept, ...own.map(assertMailKeyword)].map((keyword) => [keyword, true as const]));
 }
 
 function assertEmailId(value: unknown, method: string): string {
@@ -481,14 +496,15 @@ export const KEYWORD_METHODS: ApiMethods = {
       const emailId = assertEmailId(args[0], 'jmap.setKeywords');
       const accountId = assertOptionalAccountId(args[2], 'jmap.setKeywords');
       const keywords = assertPluginKeywords(args[1]);
-      await requireClient().updateEmailKeywords(emailId, keywords, accountId);
+      const client = requireClient();
+      await client.updateEmailKeywords(emailId, await withProtectedKeywords(client, emailId, keywords, accountId), accountId);
     },
   },
   'jmap.setKeyword': {
     permission: 'email:write',
     run: async (_plugin, args) => {
       const emailId = assertEmailId(args[0], 'jmap.setKeyword');
-      const keyword = assertPluginKeyword(args[1]);
+      const keyword = assertMailKeyword(args[1]);
       const accountId = assertOptionalAccountId(args[2], 'jmap.setKeyword');
       await requireClient().setKeyword(emailId, keyword, accountId);
     },
@@ -497,7 +513,7 @@ export const KEYWORD_METHODS: ApiMethods = {
     permission: 'email:write',
     run: async (_plugin, args) => {
       const emailId = assertEmailId(args[0], 'jmap.removeKeyword');
-      const keyword = assertPluginKeyword(args[1]);
+      const keyword = assertMailKeyword(args[1]);
       const accountId = assertOptionalAccountId(args[2], 'jmap.removeKeyword');
       await requireClient().removeKeyword(emailId, keyword, accountId);
     },

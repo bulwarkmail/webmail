@@ -470,6 +470,35 @@ describe('native keyword extension API', () => {
     expect(setKeyword).toHaveBeenCalledWith('email-1', '$label:work', undefined);
   });
 
+  // $junk trains the spam filter and $phishing hides the content, so these
+  // are the app's own actions, whichever method a plugin uses.
+  it("leaves a message's draft, junk and phishing marks alone in every keyword method", async () => {
+    const setKeyword = vi.fn();
+    const removeKeyword = vi.fn();
+    const updateEmailKeywords = vi.fn();
+    const getEmail = vi.fn().mockResolvedValue({ id: 'email-1', keywords: { $seen: true, $phishing: true, '$label:old': true } });
+    useAuthStore.setState({ client: { setKeyword, removeKeyword, updateEmailKeywords, getEmail } as never });
+    const writer = plugin({ permissions: ['email:write'], grantedPermissions: ['email:write'] });
+
+    for (const method of ['jmap.setKeyword', 'jmap.removeKeyword', 'email.setKeyword', 'email.removeKeyword']) {
+      for (const keyword of ['$draft', '$junk', '$NotJunk', '$phishing']) {
+        expect(await gateError(writer, method, ['email-1', keyword]), `${method} ${keyword}`).toMatch(/can't be changed by a plugin/);
+      }
+    }
+    expect(setKeyword).not.toHaveBeenCalled();
+    expect(removeKeyword).not.toHaveBeenCalled();
+
+    // A whole map can't add one ...
+    expect(await gateError(writer, 'jmap.setKeywords', ['email-1', { $junk: true }])).toMatch(/can't be changed by a plugin/);
+    expect(updateEmailKeywords).not.toHaveBeenCalled();
+    // ... nor drop one; the rest is the plugin's, as is a map read from the message and written back.
+    await dispatchApiCall(writer, 'jmap.setKeywords', ['email-1', { $seen: true, '$label:new': true }, 'team']);
+    expect(getEmail).toHaveBeenCalledWith('email-1', 'team', { throwOnError: true });
+    expect(updateEmailKeywords).toHaveBeenLastCalledWith('email-1', { $phishing: true, $seen: true, '$label:new': true }, 'team');
+    await dispatchApiCall(writer, 'jmap.setKeywords', ['email-1', { $PHISHING: true }]);
+    expect(updateEmailKeywords).toHaveBeenLastCalledWith('email-1', { $phishing: true }, undefined);
+  });
+
   it('leaves the attachment keywords out of a plugin import', async () => {
     // Stalwart 1.0 adds the right one itself and keeps whatever else the
     // import names, so a stray `$hasattachment` would stick.
