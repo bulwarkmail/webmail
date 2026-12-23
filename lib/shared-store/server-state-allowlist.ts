@@ -24,7 +24,6 @@ export interface AllowedState {
 }
 
 export const SERVER_STATE_ALLOWLIST: AllowedState[] = [
-  { site: 'app/api/admin/auth/route.ts#adminCheckCache', class: 'cache', why: 'Stalwart superuser probe, 60 s per entry, capped at 1000' },
   { site: 'app/api/dev-jmap/_mock/mail.ts#scheduledSubmissions', class: 'per-process', why: 'dev mock JMAP server, removed from the Docker build' },
   { site: 'app/api/dev-jmap/_mock/mail.ts#emailCreationIds', class: 'per-process', why: 'dev mock JMAP server' },
   { site: 'app/api/dev-jmap/_mock/mail.ts#emailStateVersion', class: 'per-process', why: 'dev mock JMAP server: Email state token' },
@@ -37,6 +36,8 @@ export const SERVER_STATE_ALLOWLIST: AllowedState[] = [
   { site: 'app/api/dev-jmap/_mock/contacts.ts#samplePhotos', class: 'per-process', why: 'dev mock JMAP server' },
   { site: 'app/api/dev-jmap/_mock/files.ts#uploadedBlobs', class: 'per-process', why: 'dev mock JMAP server' },
   { site: 'lib/admin/login-server.ts#reported', class: 'per-process', why: 'which DOMAIN_BRANDING entries with an unusable sign-in server were logged, once per process' },
+  { site: 'lib/admin/mail-account-admin.ts#adminCheckCache', class: 'cache', why: 'what the mail server says about a credential for the admin check, 60 s per entry, capped at 1000' },
+  { site: 'lib/admin/mail-account-admin.ts#pendingChecks', class: 'per-process', why: 'admin checks on their way to the mail server, so requests that come together share one' },
   { site: 'lib/admin/plugin-signature-backfill.ts#pendingRetry', class: 'per-process', why: 'the wait of this process before the start pass tries once more, so it can be ended' },
   { site: 'lib/oauth/slot-renewal.ts#redemptions', class: 'per-process', why: 'refresh token redemptions in flight or just done, 60 s, so a retry of this process gets the same tokens' },
   { site: 'lib/oauth/slot-renewal.ts#signedOut', class: 'per-process', why: 'refresh tokens this process signed out, 10 min, so its own renewing push preview does not write them back' },

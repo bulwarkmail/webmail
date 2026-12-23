@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { changeAdminPassword, isAdminPasswordConflict } from '@/lib/admin/password';
-import { requireAdminAuth, getClientIP, setAdminSessionCookie } from '@/lib/admin/session';
+import { adminSessionOpener, requireAdminAuth, getClientIP, setAdminSessionCookie } from '@/lib/admin/session';
 import { auditLog } from '@/lib/admin/audit';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
 import { readJsonBody } from '@/lib/api/json-body';
@@ -35,8 +35,7 @@ export async function POST(request: NextRequest) {
     // The new password signed every admin session out, this one included;
     // the admin who changed it stays signed in, as who they were: a session
     // a mail account opened keeps its name and stays tied to that login.
-    const { slot, name, via } = result.payload;
-    await setAdminSessionCookie(request, { slot, name, via, ...(result.payload.caseIdentity && { caseIdentity: result.payload.caseIdentity }) });
+    await setAdminSessionCookie(request, adminSessionOpener(result.payload));
     await auditLog('admin.change-password', {}, ip);
     return NextResponse.json({ ok: true });
   } catch (error) {

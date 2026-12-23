@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MAIL, World, basic, mailLogin } from './helpers/mail-admin-rig';
 
 // Turning the admin password off (`adminPasswordLogin`) closes that way in
 // for the sessions it opened too: otherwise whoever holds one keeps an
@@ -22,6 +23,9 @@ vi.mock('next/headers', () => ({
 vi.mock('@/lib/admin/audit', () => ({ auditLog: async () => {} }));
 
 const COOKIE = 'admin_session';
+const ALICE = basic('alice@example.com', 'pw');
+/** A mail server alice signs in to, and the list that makes her an admin. */
+const MAIL_ADMIN = { jmapServerUrl: MAIL, adminAccounts: [{ serverUrl: MAIL, account: 'alice@example.com' }] };
 let dir: string;
 
 async function configure(config: Record<string, unknown>) {
@@ -39,8 +43,12 @@ beforeEach(() => {
   vi.stubEnv('ADMIN_STATE_DIR', path.join(dir, 'state'));
   vi.stubEnv('ADMIN_PASSWORD_LOGIN', '');
   delete process.env.ADMIN_PASSWORD_LOGIN;
+  const world = new World();
+  world.accounts.set(ALICE, { name: 'alice@example.com' });
+  vi.stubGlobal('fetch', world.fetch);
 });
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   rmSync(dir, { recursive: true, force: true });
 });
@@ -73,8 +81,9 @@ describe('admin sessions and the admin password being turned off', () => {
   });
 
   it('keeps a session a mail account opened', async () => {
-    await configure({ adminPasswordLogin: false });
-    const token = await openAdmin({ slot: 0, name: 'alice@example.com', via: 'group' });
+    await configure({ ...MAIL_ADMIN, adminPasswordLogin: false });
+    await mailLogin(jar, 0, 'alice@example.com', ALICE);
+    const token = await openAdmin({ slot: 0, name: 'alice@example.com', via: 'account_list' });
     expect(await opens(token)).toBe(true);
   });
 
@@ -88,7 +97,8 @@ describe('admin sessions and the admin password being turned off', () => {
 describe('changing the admin password from a session a mail account opened', () => {
   it('keeps the session that account\'s, so it survives the password being off', async () => {
     vi.stubEnv('ADMIN_PASSWORD', 'old-password-1');
-    await configure({ adminPasswordLogin: false });
+    await configure({ ...MAIL_ADMIN, adminPasswordLogin: false });
+    await mailLogin(jar, 1, 'alice@example.com', ALICE);
     await (await import('@/lib/admin/password')).initAdminPassword();
     const before = await openAdmin({ slot: 1, name: 'alice@example.com', via: 'account_list' });
     jar.set(COOKIE, before);

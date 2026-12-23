@@ -8,7 +8,7 @@ import { parseDomainBranding } from '@/lib/admin/domain-branding';
 import { boundServerProblem, loginServerProblem } from '@/lib/admin/login-server';
 import { ADMIN_ACCOUNTS_INVALID_MESSAGE, configuredServerUrls, sanitizeAdminAccounts } from '@/lib/admin/admin-accounts';
 import { ADMIN_GROUP_MAX_LENGTH, ADMIN_GROUPS_INVALID_MESSAGE, sanitizeAdminGroups } from '@/lib/admin/admin-groups';
-import { wayInProblem } from '@/lib/admin/sign-in-options';
+import { isAdminPasswordLoginOn, mailWayInProblem, wayInProblem } from '@/lib/admin/sign-in-options';
 import { initAdminPassword, isAdminEnabled } from '@/lib/admin/password';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
@@ -216,6 +216,22 @@ export async function PATCH(request: NextRequest) {
       // Saved on its own below, with the secrets of the stored list.
       jmapServers = Array.isArray(incoming) ? incoming : [];
       updates.jmapServers = sanitized;
+    }
+
+    // A mail account's session ends when its server is no longer configured
+    // or mail accounts stop counting; without an admin password that would
+    // leave nobody to undo the change.
+    if (result.payload.slot !== undefined && ['allowCustomJmapEndpoint', 'jmapServerUrl', 'jmapServers'].some((key) => key in updates)) {
+      await initAdminPassword();
+      if (!isAdminEnabled() || !isAdminPasswordLoginOn()) {
+        const after = (key: string) => (key in updates ? updates[key] : configManager.get(key));
+        const problem = mailWayInProblem({
+          customEndpoints: after('allowCustomJmapEndpoint'),
+          serverUrls: configuredServerUrls(after('jmapServerUrl'), after('jmapServers')),
+          sessionServer: result.payload.server,
+        });
+        if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+      }
     }
 
     // Admin accounts are each tied to a configured mail server: the ones in

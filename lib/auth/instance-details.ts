@@ -31,7 +31,7 @@ export async function canSeeInstanceDetails(request: NextRequest): Promise<boole
     if (remembered && !(await rememberedSessionPastMaxAge(remembered))) return true;
   }
   const admin = jar.get(ADMIN_SESSION_COOKIE)?.value;
-  return !!admin && (await verifyCurrentAdminSession(admin)) !== null;
+  return !!admin && (await verifyCurrentAdminSession(admin, false, request)) !== null;
 }
 
 /**

@@ -74,6 +74,11 @@ export async function claimBlockedAuditLine(client: string): Promise<boolean> {
   return result.ok;
 }
 
+/** Whether the end of admin session `sid` gets its audit line: true once, however many of its requests notice together. */
+export async function claimEndedAuditLine(sid: string): Promise<boolean> {
+  return (await getStore().counters.reserve([{ key: `admin-login:ended:${keyPart(sid)}`, max: 1, windowMs: WINDOW_MS }], Date.now())).ok;
+}
+
 /** Bound repeat decisions per verified account without sharing a budget across colleagues. */
 export async function claimScheduleAuditLine(issuer: string, account: string, ip: string,
   decision: 'denied' | 'partial' | 'report'): Promise<boolean> {

@@ -117,7 +117,7 @@ async function sessionOwners(request: NextRequest): Promise<string[]> {
     if (session) owners.add(mailboxOwner(session.serverUrl, session.username));
   }
   const admin = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
-  if (admin && (await verifyCurrentAdminSession(admin)) !== null) owners.add('admin');
+  if (admin && (await verifyCurrentAdminSession(admin, false, request)) !== null) owners.add('admin');
   return [...owners].map(ownerKey);
 }
 

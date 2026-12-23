@@ -56,25 +56,36 @@ function getCandidateSlots(request: NextRequest): number[] {
   return requestedSlot === null ? ALL_SLOTS : [requestedSlot];
 }
 
+/**
+ * The credential of the login in one cookie slot. A context whose session is
+ * past the organisation's maximum length is refused (and cleared) like a
+ * missing one.
+ */
+export async function stalwartCredentialsOfSlot(
+  cookieStore: Awaited<ReturnType<typeof cookies>>,
+  slot: number,
+): Promise<StalwartCredentials | null> {
+  const context = await readCurrentStalwartAuthContext(cookieStore, slot);
+  if (!context) return null;
+
+  const serverUrl = context.serverUrl.replace(/\/+$/, '');
+  return {
+    serverUrl,
+    authHeader: context.authHeader,
+    username: context.username,
+    accountName: context.accountName ?? context.username,
+    slot,
+    trusted: await isTrustedJmapServerUrl(serverUrl),
+    ...(context.signedInAt !== undefined ? { signedInAt: context.signedInAt } : {}),
+  };
+}
+
 export async function getStalwartCredentials(request: NextRequest): Promise<StalwartCredentials | null> {
   const cookieStore = await cookies();
 
   for (const slot of getCandidateSlots(request)) {
-    // A context whose session is past the organisation's maximum length is
-    // refused (and cleared) like a missing one.
-    const context = await readCurrentStalwartAuthContext(cookieStore, slot);
-    if (!context) continue;
-
-    const serverUrl = context.serverUrl.replace(/\/+$/, '');
-    return {
-      serverUrl,
-      authHeader: context.authHeader,
-      username: context.username,
-      accountName: context.accountName ?? context.username,
-      slot,
-      trusted: await isTrustedJmapServerUrl(serverUrl),
-      ...(context.signedInAt !== undefined ? { signedInAt: context.signedInAt } : {}),
-    };
+    const credentials = await stalwartCredentialsOfSlot(cookieStore, slot);
+    if (credentials) return credentials;
   }
 
   return null;
