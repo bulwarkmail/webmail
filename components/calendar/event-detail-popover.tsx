@@ -26,7 +26,7 @@ import { canUserRsvp, getEventEditability, type EditabilityContext } from "@/lib
 import { useFormatEventDate } from "@/hooks/use-format-event-date";
 import { useCalendarLocale } from "@/hooks/use-calendar-locale";
 import { useContactNameResolver } from "@/hooks/use-contact-name-resolver";
-import { findMeetingLink, locationAction, mapsUrl, primaryLocationName } from "@/lib/event-links";
+import { findMeetingLink, meetingLinkText, locationAction, mapsUrl, primaryLocationName } from "@/lib/event-links";
 import { descriptionAsText } from "@/lib/calendar-description";
 import { contactKeywordNames } from "@/lib/contacts/keywords";
 import { useNoThirdPartyTraffic } from "@/hooks/use-third-party-mode";
@@ -615,13 +615,7 @@ function EventDetailCard({
               className="text-sm text-primary hover:underline truncate"
               title={virtualLocation}
             >
-              {(() => {
-                try {
-                  return new URL(virtualLocation).hostname;
-                } catch {
-                  return virtualLocation;
-                }
-              })()}
+              {meetingLinkText(virtualLocation)}
             </a>
           </div>
         )}

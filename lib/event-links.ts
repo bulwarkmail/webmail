@@ -38,7 +38,15 @@ const PROVIDERS: Array<{ name: string; host: RegExp; path?: RegExp }> = [
   { name: 'Visio', host: /^(visio|webconf)\.numerique\.gouv\.fr$/, path: /^\/./ },
 ];
 
-const UNSAFE_SCHEMES = new Set(['javascript', 'data', 'vbscript', 'file', 'blob', 'about']);
+// The app schemes a meeting is joined with. Any other scheme can start
+// anything on the machine (ms-msdt:, search-ms:, smb:), and the event comes
+// from whoever sent the invitation or shares the calendar.
+const MEETING_APP_SCHEMES = new Set([
+  'msteams', 'zoommtg', 'zoomus', 'webex', 'webexteams', 'wbx', 'gotomeeting', 'jitsi-meet', 'org.jitsi.meet',
+  'bluejeans', 'skype', 'lync', 'facetime', 'facetime-audio', 'slack',
+  // Dialling in: what a calendar names for a phone or room system (RFC 8984, 4.2.6).
+  'sip', 'sips', 'h323', 'tel', 'xmpp',
+]);
 
 const URL_RE = /https?:\/\/[^\s<>"']+/g;
 
@@ -106,11 +114,11 @@ export function findMeetingLink(event: EventPlaces): MeetingLink | null {
   const inDescription = firstMeetingUrl(event.description);
   if (inDescription) return inDescription;
   // Last resort: a virtual location in an app scheme (msteams:, zoommtg:,
-  // sip:…) still beats no link at all. Never a scheme that runs code.
+  // sip:…) still beats no link at all. No other scheme (MEETING_APP_SCHEMES).
   for (const vl of Object.values(event.virtualLocations ?? {})) {
     const uri = vl?.uri?.trim();
     const scheme = uri ? /^([a-z][a-z0-9+.-]*):/i.exec(uri)?.[1].toLowerCase() : undefined;
-    if (uri && scheme && !UNSAFE_SCHEMES.has(scheme)) return { uri, derived: false };
+    if (uri && scheme && MEETING_APP_SCHEMES.has(scheme)) return { uri, derived: false };
   }
   return null;
 }
@@ -141,6 +149,15 @@ export function joinLinkFrom(uri: string): JoinLink | null {
 export function findJoinLink(event: EventPlaces): JoinLink | null {
   const link = findMeetingLink(event);
   return link ? joinLinkFrom(link.uri) : null;
+}
+
+/** What a meeting link shows: its host, or the whole address where an app scheme has none. */
+export function meetingLinkText(uri: string): string {
+  try {
+    return new URL(uri).hostname || uri;
+  } catch {
+    return uri;
+  }
 }
 
 /** The first location's display name, if any. */
