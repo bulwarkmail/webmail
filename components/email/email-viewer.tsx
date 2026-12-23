@@ -580,6 +580,9 @@ export function EmailViewer({
   // none). Hold the message back instead of drawing it alone and then pushing
   // it down under the earlier messages.
   const mvAwaitingConversation = !!mvConversationPending && conversationViewer && mvOpenIndex < 0;
+  // Folded, or held back for its conversation, the open message shows its
+  // header only: its body and footer stay mounted but hidden.
+  const openBodyHidden = mvOpenFolded || mvAwaitingConversation;
   const conversationSource = (target: Email) => (target.sourceClientAccountId || target.sourceAccountId
     ? resolveEmailBlobContext(emailStore.getState, target, client)
     : blobSource ?? resolveEmailBlobContext(emailStore.getState, target, client));
@@ -2159,7 +2162,7 @@ export function EmailViewer({
           <div ref={bodyWrapRef} data-reader-body="" className={cn(
             "email-content-wrapper overflow-x-auto relative",
             // Folded, the body stays mounted so unfolding does not reload it.
-            (mvOpenFolded || mvAwaitingConversation || openSource) && "hidden",
+            (openBodyHidden || openSource) && "hidden",
             // Mountain View indents the body under the sender's name, as Gmail does.
             mvViewer && "lg:ps-[60px]",
             !isDark && resolvedTheme === 'dark' ? "bg-white email-content-light" : "bg-background",
@@ -2263,7 +2266,7 @@ export function EmailViewer({
             )}
           </div>
 
-          <PluginSlot name="email-footer" extraProps={pluginFooterProps} />
+          <PluginSlot name="email-footer" className={openBodyHidden ? "hidden" : undefined} extraProps={pluginFooterProps} />
 
           {/* Where the open message ends: a reply docked under it scrolls to here. */}
           <div data-open-message-end="" aria-hidden="true" />
@@ -2271,9 +2274,14 @@ export function EmailViewer({
           {/* Team notes written after the open message, before the next one. */}
           <NotesAfter emailId={email.id} />
 
-          {/* Mountain View: the conversation's later messages, folded. */}
+          {/* Mountain View: the conversation's later messages, folded. Mountain
+              View reads them on one plain sheet and the reading card on its
+              card, and there they keep some air below an unfolded body. On the
+              tinted pane of the default layout that air would show as a strip,
+              so there they follow with their line, as the earlier messages lead
+              to the open one. */}
           {mvAfter.length > 0 && (
-            <div className="mt-4 border-b border-border bg-background" data-mv-conversation-after="">
+            <div className={cn("border-b border-border bg-background", (mvViewer || mvMobileViewer || readingCard) && !openBodyHidden && "mt-4")} data-mv-conversation-after="">
               <MvConversationRun sourceFor={conversationSource} emails={mvAfter} onOpen={toggleMvExpanded} expandedIds={mvExpandedIds} renderExpanded={renderMvExpanded} timeFormat={timeFormat} compact={mvMobileViewer} shortDates={!mvViewer} />
             </div>
           )}
