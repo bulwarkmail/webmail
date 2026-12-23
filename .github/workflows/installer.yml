@@ -51,7 +51,8 @@ concurrency:
 jobs:
   scripts:
     name: Scripts
-    runs-on: ubuntu-latest
+    # A release the installer supports: install.sh stops on any other.
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Checkout
