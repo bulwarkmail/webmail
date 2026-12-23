@@ -75,8 +75,13 @@ async function resolve(creds: Creds): Promise<PolicySubject> {
   return { email, groups };
 }
 
-/** The caller's subject, kept for a few minutes per credential. Never rejects. */
+/**
+ * The caller's subject, kept for a few minutes per credential. Never rejects.
+ * A login at a server the user typed is in no domain and no group here: only
+ * a server the admin configured can say whose address or group it is.
+ */
 export function serverPolicySubject(creds: Creds): Promise<PolicySubject> {
+  if (!creds.trusted) return Promise.resolve({ email: '', groups: [] });
   const key = createHash('sha256').update(`${creds.serverUrl}\n${creds.authHeader}`).digest('hex');
   const entries = cache();
   const now = Date.now();

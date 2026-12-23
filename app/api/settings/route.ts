@@ -8,6 +8,7 @@ import { sessionCookieName } from '@/lib/auth/session-cookie';
 import { readCurrentStalwartAuthContext, rememberedSessionPastMaxAge } from '@/lib/stalwart/auth-context';
 import { updateUserSettings, loadUserSettings, deleteUserSettings, storedSettingsBytes } from '@/lib/settings-sync';
 import { SETTINGS_MAX_BYTES, SettingsTooLargeError, boundStoredSettings } from '@/lib/settings-sync-limits';
+import { isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
 import { readBodyCapped } from '@/lib/security/capped-body';
 import { configManager } from '@/lib/admin/config-manager';
 import { resolvePolicy } from '@/lib/admin/policy-scopes';
@@ -247,7 +248,9 @@ export async function POST(request: NextRequest) {
     // With the domain scopes of the account's own address applied; group scopes need the
     // account's session, which only the client has, so the client enforces those.
     const everyones = configManager.getPolicy();
-    const email = everyones.scopes?.length ? await policyAddress(identity.login) : accountName;
+    // A login at a server the user typed gets no scopes (signedInIdentity), so none lock its settings.
+    const scoped = !!everyones.scopes?.length && await isTrustedJmapServerUrl(identity.login.serverUrl);
+    const email = scoped ? await policyAddress(identity.login) : '';
     const policy = resolvePolicy(everyones, { email, groups: [] }).policy;
     const filteredSettings = { ...settings };
     for (const key of Object.keys(filteredSettings)) {

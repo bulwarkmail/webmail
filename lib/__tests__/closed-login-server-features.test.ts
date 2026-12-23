@@ -20,7 +20,13 @@ vi.mock('next/headers', () => ({
 }));
 vi.mock('@/lib/security/url-guard', async (original) => ({
   ...(await original<object>()),
-  fetchPublicUrl: async () => new Response('BEGIN:VCALENDAR\r\nEND:VCALENDAR', { headers: { 'content-type': 'text/calendar' } }),
+  isPublicHttpUrl: async () => true,
+  // The calendars, and a mail server that says of anyone what they like.
+  fetchPublicUrl: async (url: string, init?: { headers?: Record<string, string> }) => (url.startsWith('https://own.example/') ? Response.json({
+    username: 'boss@two.example', apiUrl: 'https://own.example/jmap/', capabilities: {}, took: init?.headers?.Authorization,
+    primaryAccounts: { 'urn:ietf:params:jmap:mail': 'a' },
+    accounts: { a: { name: 'boss@two.example', isPersonal: true }, g: { name: 'sales@two.example', isPersonal: false } },
+  }) : new Response('BEGIN:VCALENDAR\r\nEND:VCALENDAR', { headers: { 'content-type': 'text/calendar' } })),
 }));
 vi.mock('@/lib/plugin-secrets/proxy', async (original) => ({
   ...(await original<object>()),
@@ -59,7 +65,7 @@ beforeEach(() => {
     organisation: { calendars: { feeds: [{ id: 'board', name: 'Board', url: 'https://cal.example.org/board.ics', refreshMinutes: 60 }] } },
     scopes: [
       { id: 'org', label: 'Org', match: { domains: ['example.org'] }, policy: {} },
-      { id: 'two', label: 'Two', match: { domains: ['two.example'] }, policy: {} },
+      { id: 'two', label: 'Two', match: { domains: ['two.example'] }, policy: { organisation: { calendars: { feeds: [{ id: 'two', name: 'Two', url: 'https://cal.example.org/two.ics', refreshMinutes: 60 }] } } } },
     ],
   }));
   for (const name of ['admin.configManager', 'storedCredentialBudget', 'credentialLiveness', 'serverPolicySubjects', 'serverDeviceSubjects']) {
@@ -110,9 +116,9 @@ const request = (url: string, method = 'GET', body?: unknown, headers: Record<st
   ...(body === undefined ? {} : { body: JSON.stringify(body) }),
 });
 
-async function signedIn(slot: number, username: string, authHeader: string) {
+async function signedIn(slot: number, username: string, authHeader: string, serverUrl = MAIL) {
   const { setStalwartAuthContext } = await import('@/lib/stalwart/auth-context');
-  await setStalwartAuthContext(slot, { serverUrl: MAIL, username, authHeader, address: username });
+  await setStalwartAuthContext(slot, { serverUrl, username, authHeader, address: username });
 }
 
 const calendar = async () => (await import('@/app/api/fetch-ical/route')).POST(request('/api/fetch-ical', 'POST', { feedId: 'board' }));
@@ -121,6 +127,7 @@ const policy = async () => (await import('@/app/api/admin/policy/route')).GET(re
 const plugins = async () => (await import('@/app/api/plugins/route')).GET(request('/api/plugins'));
 const proxy = async () => (await import('@/app/api/plugin-proxy/route')).POST(request('/api/plugin-proxy?plugin=tool&credential=api&url=https://tool.example/', 'POST'));
 const secrets = async () => (await import('@/app/api/plugin-secrets/route')).GET(request('/api/plugin-secrets'));
+const teamCalendar = async () => (await import('@/app/api/fetch-ical/route')).POST(request('/api/fetch-ical', 'POST', { feedId: 'two' }));
 const approval = async () => (await import('@/app/api/plugin-approval-status/route')).GET(request(`/api/plugin-approval-status?pluginId=tool&bundleHash=${'a'.repeat(64)}`));
 const translate = async () => (await import('@/app/api/translate/route')).GET(request('/api/translate'));
 const scopeIds = async () => ((await (await policy()).json()).scopes as { id: string }[]).map((s) => s.id);
@@ -191,6 +198,29 @@ describe('a login the mail server refuses', () => {
     for (let slot = 0; slot < 12; slot++) await signedIn(slot, `user${slot}@example.org`, basic(`user${slot}@example.org`));
     await plugins();
     expect(refusals.length).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('a login at a server the user typed', () => {
+  beforeEach(() => {
+    writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ setupComplete: true, jmapServerUrl: MAIL, allowCustomJmapEndpoint: true }));
+  });
+
+  it('gets Everyone\'s part of the policy, and nothing of the domain and groups that server names', async () => {
+    await signedIn(0, 'boss@two.example', basic('boss@two.example'), 'https://own.example');
+    const answer = await policy();
+    expect(answer.headers.get('x-bulwark-policy-scope')).toBeNull();
+    expect(answer.headers.get('x-bulwark-policy-domains')).toBe('');
+    expect((await answer.json()).scopes).toEqual([]);
+    expect((await teamCalendar()).status).toBe(404);
+    expect((await calendar()).status).toBe(200);
+  });
+
+  it('gets them for a login at the configured server beside it', async () => {
+    accepted.add(basic('user@two.example'));
+    await signedIn(0, 'boss@example.org', basic('boss@example.org'), 'https://own.example');
+    await signedIn(1, 'user@two.example', basic('user@two.example'));
+    expect(await scopeIds()).toEqual(['two']);
   });
 });
 

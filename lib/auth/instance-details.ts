@@ -9,6 +9,7 @@ import { verifyCurrentAdminSession } from '@/lib/admin/session';
 import { ADMIN_SESSION_COOKIE } from '@/lib/admin/types';
 import { requestChecks } from '@/lib/stalwart/credential-liveness';
 import { getLiveStalwartCredentials, slotLoginLiveness } from '@/lib/stalwart/credentials';
+import { isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
 import { readCurrentStalwartAuthContext, rememberedSessionPastMaxAge } from '@/lib/stalwart/auth-context';
 
 /**
@@ -47,7 +48,8 @@ export async function canSeeInstanceDetails(request: NextRequest): Promise<boole
  * (lib/auth/policy-address.ts) of every mailbox
  * session in the browser (each slot's auth context and remembered cookie)
  * that is within the maximum session length and not refused by the mail
- * server. Null when the server can't tell, because there is no session secret.
+ * server. Only servers the admin configured count: one the user typed says
+ * whatever its owner likes about whose address it is. Null when the server can't tell, because there is no session secret.
  */
 export async function signedInIdentity(request?: NextRequest): Promise<{ admin: true } | { admin: false; addresses: string[] } | null> {
   if (!hasSessionSecret()) return null;
@@ -57,7 +59,7 @@ export async function signedInIdentity(request?: NextRequest): Promise<{ admin: 
 
   const checks = requestChecks();
   const counts = async (slot: number, login: { serverUrl: string; authHeader: string }) =>
-    (await slotLoginLiveness(request, jar, slot, login, checks)) !== 'refused';
+    await isTrustedJmapServerUrl(login.serverUrl) && (await slotLoginLiveness(request, jar, slot, login, checks)) !== 'refused';
   const addresses = new Set<string>();
   for (let slot = 0; slot < MAX_ACCOUNT_SLOTS; slot++) {
     const context = await readCurrentStalwartAuthContext(jar, slot);
