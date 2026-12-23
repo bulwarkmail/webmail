@@ -676,3 +676,11 @@ export function isCrossViewId(id: string): boolean {
  * mail twice and count unread twice.
  */
 export const CROSS_EXCLUDED_ROLES: ReadonlySet<string> = new Set(['all']);
+
+/**
+ * The same for shared/group accounts. The folder picker lists own folders
+ * only, so these stay at the inbox and custom folders.
+ */
+export const SHARED_CROSS_EXCLUDED_ROLES: ReadonlySet<string> = new Set([
+  'junk', 'sent', 'archive', 'trash', 'drafts', 'all',
+]);

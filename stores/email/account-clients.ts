@@ -184,8 +184,8 @@ function resolveCrossIncludedMailboxIds(accountId: string, ownMailboxes: Mailbox
  *
  * Personal entries carry `crossIncludedMailboxIds` derived from the account's
  * `allMailFolderIds` folder selection, restricting the All mail / Unread /
- * Starred cross views to the chosen own folders (shared entries are left
- * unrestricted so all their folders are included).
+ * Starred cross views to the chosen own folders (shared entries carry none and
+ * keep the inbox + custom folders default).
  *
  * A folder reachable through several logins (owner + grantee, or two grantees)
  * is kept only once - see `dedupeUnifiedAccounts`.

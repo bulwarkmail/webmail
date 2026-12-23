@@ -239,6 +239,24 @@ describe('the cross-account views', () => {
       expect(getCrossIncludedMailboxes(account).map((m) => m.id)).toEqual(['inbox', 'sent']);
     });
 
+    it('keeps a shared account at its inbox and custom folders', () => {
+      const shared = makeAccount({
+        accountId: 'owner',
+        isShared: true,
+        mailboxes: [
+          mb('inbox', 'inbox'),
+          mb('team', undefined),
+          mb('junk', 'junk'),
+          mb('sent', 'sent'),
+          mb('archive', 'archive'),
+          mb('trash', 'trash'),
+          mb('drafts', 'drafts'),
+          mb('all', 'all'),
+        ],
+      });
+      expect(getCrossIncludedMailboxes(shared).map((m) => m.id)).toEqual(['inbox', 'team']);
+    });
+
     it('honors an explicit crossIncludedMailboxIds selection (folder picker)', () => {
       const account = makeAccount({
         accountId: 'a',
@@ -311,20 +329,20 @@ describe('the cross-account views', () => {
       expect(getCrossUnreadTotal([a])).toBe(1);
     });
 
-    it('counts only the selected folders when crossIncludedMailboxIds is set; shared accounts stay unrestricted', () => {
+    it('counts only the selected folders when crossIncludedMailboxIds is set; shared accounts keep their default', () => {
       // personal account narrowed to inbox only (projects excluded by the picker)
       const personal = makeAccount({
         accountId: 'a',
         mailboxes: [mb('inbox', 'inbox', 3), mb('projects', undefined, 4)],
         crossIncludedMailboxIds: ['inbox'],
       });
-      // shared account unrestricted -> every folder but an `all` mailbox
+      // shared account -> inbox + custom folders, its Junk stays out
       const shared = makeAccount({
         accountId: 'owner',
         isShared: true,
         mailboxes: [mb('ns:inbox', 'inbox', 5, 'orig-inbox'), mb('ns:team', undefined, 2, 'orig-team'), mb('ns:junk', 'junk', 9, 'orig-junk')],
       });
-      expect(getCrossUnreadTotal([personal, shared])).toBe(3 + 5 + 2 + 9);
+      expect(getCrossUnreadTotal([personal, shared])).toBe(3 + 5 + 2);
     });
   });
 
