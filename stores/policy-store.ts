@@ -66,8 +66,8 @@ interface PolicyState {
    */
   source: 'none' | 'server' | 'cache' | 'fallback';
   /**
-   * Signed in without the organisation's policy: the server didn't answer
-   * and this browser keeps no copy. Until one loads, `policy` has every
+   * Signed in without the organisation's policy: the server never answered
+   * this login and this browser keeps no copy. Until one loads, `policy` has every
    * device switch on (ALL_DEVICE_LIMITS) and remote content stays blocked
    * (hooks/use-third-party-mode.ts). Reading and sending go on, nothing kept
    * on the device is deleted, and the page asks again with a growing pause.
@@ -280,6 +280,12 @@ let askTimer: ReturnType<typeof setTimeout> | null = null;
 let askPause = ASK_AGAIN_MS;
 /** The policy the strict values went over, for a page that signs out without ever getting one. */
 let beforeMissing: SettingsPolicy | null = null;
+/**
+ * The public part came for a request sent while signed in. It is what this
+ * server says to this login (it couldn't store the sign-in), so it stays when a
+ * later fetch fails, like any answer.
+ */
+let publicPartIsAnswer = false;
 
 const signedIn = () => signedInHere ?? persistedSignedIn();
 
@@ -338,7 +344,7 @@ function settleWithoutServer(): void {
   const { source, partial, remembered, missing, rawPolicy, subject } = usePolicyStore.getState();
   const strict = strictWithoutPolicy();
   // The public part from before the sign-in is no policy for a page that is signed in.
-  if (source === 'server' && !(partial && strict)) {
+  if (source === 'server' && (!partial || !strict || publicPartIsAnswer)) {
     usePolicyStore.setState({ loaded: true });
     return;
   }
@@ -390,6 +396,7 @@ export const usePolicyStore = create<PolicyState>()((set, get) => ({
   setSignedIn: (now) => {
     signedInHere = now;
     if (!now) {
+      publicPartIsAnswer = false;
       stopWaiting();
       stopAsking();
       if (get().missing) set({ ...resolved(beforeMissing ?? { ...DEFAULT_POLICY }, get().subject), missing: false });
@@ -414,6 +421,7 @@ export const usePolicyStore = create<PolicyState>()((set, get) => ({
     // A fetch started before signing in may answer after the one started
     // after it; only the latest may land.
     const request = ++policyRequest;
+    const sentSignedIn = signedIn();
     set({ fetching: true });
     let settle!: () => void;
     const settled = new Promise<void>((resolve) => { settle = resolve; });
@@ -441,6 +449,7 @@ export const usePolicyStore = create<PolicyState>()((set, get) => ({
         // Lite has no /api/config: error reporting is set in policy.json.
         if (IS_LITE) configureErrorReporting(liteErrorReporting(data));
         lastServerAt = Date.now();
+        publicPartIsAnswer = partial && sentSignedIn;
         // A refetch that brings nothing new (the periodic one, hooks/use-policy-refresh.ts)
         // keeps the resolved objects, so nothing that reads the policy re-runs.
         const json = JSON.stringify(data);

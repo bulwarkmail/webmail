@@ -198,6 +198,52 @@ describe('a signed-in page without a policy', () => {
   });
 });
 
+describe('a signed-in page the server only gives the public part', () => {
+  // The server couldn't store the sign-in, so it answers this page as one nobody is signed in to, every time.
+  const publicPart = () => ok({ ...DEFAULT_POLICY, organisation: undefined, scopes: [] }, { 'X-Bulwark-Policy-Scope': 'public' });
+
+  it('goes on with it when later fetches fail or are never answered', async () => {
+    signIn();
+    fetchMock.mockImplementation(async () => publicPart());
+    await fetchPolicy();
+    expect(state()).toMatchObject({ source: 'server', partial: true, missing: false });
+
+    const seen: boolean[] = [];
+    const stop = usePolicyStore.subscribe((now) => seen.push(now.missing));
+    fetchMock.mockImplementation(() => Promise.reject(refused()));
+    await fetchPolicy();
+    fetchMock.mockImplementation(async () => publicPart());
+    await fetchPolicy();
+    fetchMock.mockImplementation(never);
+    void fetchPolicy();
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(seen).not.toContain(true);
+    expectOpen();
+    stop();
+  });
+
+  it("also when it is word for word what the sign-in page got", async () => {
+    fetchMock.mockImplementation(async () => publicPart());
+    await fetchPolicy();
+    signIn();
+    await fetchPolicy();
+    fetchMock.mockImplementation(() => Promise.reject(refused()));
+    await fetchPolicy();
+    expectOpen();
+  });
+
+  it("doesn't stand for the next login", async () => {
+    signIn();
+    fetchMock.mockImplementation(async () => publicPart());
+    await fetchPolicy();
+    state().setSignedIn(false);
+    signIn();
+    fetchMock.mockImplementation(() => Promise.reject(refused()));
+    await fetchPolicy();
+    expectStrict();
+  });
+});
+
 describe('the way out of it', () => {
   it('opens up once the server sends a policy that allows it', async () => {
     signIn();
