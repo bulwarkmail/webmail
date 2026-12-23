@@ -7,7 +7,8 @@ name: "CI: Installer"
 # server, runs the installer again, checks status, firewall and heartbeat,
 # and uninstalls keeping the data. Nightly runs add the compose takeover,
 # Caddy serving a hostname, failed updates that do or don't change the
-# data, an update to a release that can't read the admin config, an update
+# data, an update to a release that can't read the admin config, beta
+# builds that must not go back to an older one by themselves, an update
 # and rollbacks on a takeover's seven volumes, and a hoster's firewall in
 # legacy iptables.
 #
@@ -123,6 +124,7 @@ jobs:
           - { distro: debian-12, arch: amd64, runner: ubuntu-latest, scenario: preflight, nightly: true }
           - { distro: debian-12, arch: amd64, runner: ubuntu-latest, scenario: failed-update, nightly: true }
           - { distro: debian-13, arch: amd64, runner: ubuntu-latest, scenario: unreadable-config, nightly: true }
+          - { distro: debian-13, arch: amd64, runner: ubuntu-latest, scenario: beta, nightly: true }
           - { distro: ubuntu-24.04, arch: amd64, runner: ubuntu-latest, scenario: adopt-update, nightly: true }
           - { distro: debian-12, arch: amd64, runner: ubuntu-latest, scenario: firewall, nightly: true }
     steps:
@@ -181,6 +183,7 @@ jobs:
           DISTRO: ${{ matrix.distro }}
           SCENARIO: ${{ matrix.scenario }}
           DIRECT_FIREWALL: ${{ matrix.firewall && '1' || '' }}
+          GH_TOKEN: ${{ matrix.scenario == 'beta' && github.token || '' }}
         run: |
           chmod +x "$BULWARK_BIN"
           BULWARK_BIN="$PWD/$BULWARK_BIN" deploy/test/installer-guest.sh "$DISTRO" "$SCENARIO"

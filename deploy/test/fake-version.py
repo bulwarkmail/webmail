@@ -3,14 +3,16 @@ The live version server has no /v2/update yet.
 
     python3 fake-version.py <bind address> <port> <candidates.json> <agent version>
 
-candidates.json is a list of stable candidates, re-read on every request
-so a test can change what is announced:
+candidates.json is a list of candidates, re-read on every request so a test
+can change what is announced:
 
     [{"version": "1.24.0", "severity": "normal", "autoInstallAfter": "2099-01-01T00:00:00Z"}]
 
 Missing fields get defaults: commit null, releasedAt now, held false,
 autoInstallAfter far in the future (nothing installs by itself). Only
-candidates newer than ?v= are returned, like the real server.
+candidates newer than ?v= are returned, like the real server. A candidate with
+"channel": "beta" goes to agents on beta, which get all of them but the commit
+they run.
 """
 import datetime
 import json
@@ -41,19 +43,22 @@ class Handler(BaseHTTPRequestHandler):
             listed = []
         now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         cands = []
-        if channel == "stable":
-            for c in listed:
-                if vtuple(c["version"]) <= vtuple(current):
-                    continue
-                cands.append({
-                    "version": c["version"],
-                    "commit": c.get("commit"),
-                    "releasedAt": c.get("releasedAt", now),
-                    "severity": c.get("severity", "normal"),
-                    "advisory": c.get("advisory"),
-                    "held": c.get("held", False),
-                    "autoInstallAfter": c.get("autoInstallAfter", "2099-01-01T00:00:00Z"),
-                })
+        for c in listed:
+            if c.get("channel", "stable") != channel:
+                continue
+            if channel == "stable" and vtuple(c["version"]) <= vtuple(current):
+                continue
+            if channel == "beta" and c["commit"] == q.get("commit", [""])[0]:
+                continue
+            cands.append({
+                "version": c["version"],
+                "commit": c.get("commit"),
+                "releasedAt": c.get("releasedAt", now),
+                "severity": c.get("severity", "normal"),
+                "advisory": c.get("advisory"),
+                "held": c.get("held", False),
+                "autoInstallAfter": c.get("autoInstallAfter", "2099-01-01T00:00:00Z"),
+            })
         body = json.dumps({"schema": 2, "channel": channel, "checkedAt": now,
                            "candidates": cands, "agent": {"version": AGENT}}).encode()
         self.send_response(200)
