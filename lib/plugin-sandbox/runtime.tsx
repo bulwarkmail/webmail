@@ -34,6 +34,7 @@ import { initFloatingDropdownBridge, dispatchFloatingDropdownEvent, dispatchFloa
 import { interpolate, lookup, textDirection, type LocaleTables } from './plugin-i18n';
 import { isFillableSlot, isInlineSlot, MAX_INLINE_SLOT_WIDTH, maxSlotHeight } from './slot-layout';
 import { frameEscapeListener } from './frame-escape';
+import { watchScriptFocus } from './focus-report';
 import { closeFrameNetwork } from './frame-network';
 import { blockMediaSaving, NO_SAVE_MEDIA_IMPORTANT_CSS } from '../device-frame';
 import type {
@@ -330,7 +331,7 @@ const ACTED_EVENTS = ['pointerdown', 'keydown'] as const;
  */
 export const ACTIVITY_REPORT_MS = 15_000;
 
-let reportActivity: ((what: null | 'acted') => void) | null = null;
+let reportActivity: ((what: null | 'acted' | 'script-focus') => void) | null = null;
 let lastActivityReport = -Infinity;
 let lastActedReport = -Infinity;
 /** At most one report of acting this often. */
@@ -360,9 +361,11 @@ function reportUserInput(): () => void {
     lastActivityReport = at;
     reportActivity('acted');
   };
+  const stopWatchingFocus = watchScriptFocus(() => reportActivity?.('script-focus'));
   for (const event of ACTIVITY_EVENTS) window.addEventListener(event, onActivity, { capture: true, passive: true });
   for (const event of ACTED_EVENTS) window.addEventListener(event, onActed, { capture: true, passive: true });
   return () => {
+    stopWatchingFocus();
     for (const event of ACTIVITY_EVENTS) window.removeEventListener(event, onActivity, { capture: true });
     for (const event of ACTED_EVENTS) window.removeEventListener(event, onActed, { capture: true });
   };

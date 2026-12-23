@@ -31,7 +31,7 @@ import { getEffectiveTimeZone } from '../timezone';
 import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { reportFrameActivity } from '@/lib/session-policy/frame-activity';
 import { noteUserAction } from './user-actions';
-import { watchFrameFocus } from './focus-guard';
+import { frameTookFocus, watchFrameFocus } from './focus-guard';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -798,6 +798,11 @@ export class SandboxInstance {
     this.activityPort = port;
     port.onmessage = (ev) => {
       if (this.destroyed) return;
+      // The plugin's doing, not the user's.
+      if (ev.data === 'script-focus') {
+        frameTookFocus(this.iframe, this.pluginId);
+        return;
+      }
       reportFrameActivity();
       // A click or a key in the frame (user-actions.ts); none counts from a frame in the lot.
       if (ev.data === 'acted' && !this.parked) noteUserAction(this.pluginId);
