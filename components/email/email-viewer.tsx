@@ -6,6 +6,7 @@ import { useState, useEffect, useMemo, useRef, useCallback, type ComponentProps,
 import { useReaderShapeHint } from "./use-reader-shape-hint";
 import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
 import { spamApplicableIn } from "@/lib/spam-applicable";
+import { displayText } from "@/lib/bidi";
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { Email, Mailbox } from "@/lib/jmap/types";
 import { buildEmailFrameDocument } from "@/lib/email-frame-document";
@@ -1099,8 +1100,8 @@ export function EmailViewer({
   // screen reader switches voice for it; none when the mail doesn't say.
   const bodyLanguage = useMemo(() => mailLanguage(email, email ? getRenderableHtmlBody(email) : null), [email]);
   const frameSender = shownSender(email?.from?.[0]);
-  const frameTitle = email?.subject
-    ? t('frame_title', { subject: email.subject })
+  const frameTitle = displayText(email?.subject)
+    ? t('frame_title', { subject: displayText(email?.subject) })
     : t('frame_title_from', { sender: frameSender?.name || frameSender?.email || t('unknown_sender') });
 
   const emailIframeSrcDoc = useMemo(() => {
@@ -1731,7 +1732,7 @@ export function EmailViewer({
                   "text-foreground break-words min-w-0 max-h-[35dvh] overflow-y-auto py-1 -my-1",
                   mvViewer ? "text-[1.375rem] leading-7 font-normal" : "text-lg lg:text-xl font-bold tracking-tight"
                 )}>
-                  {email.subject || t('no_subject')}
+                  {displayText(email.subject) || t('no_subject')}
                 </h2>
                 {/* Mountain View: the folder the message sits in, as a chip on the subject line. */}
                 {mvViewer && mvFolderName && (
@@ -2072,7 +2073,7 @@ export function EmailViewer({
               <ReaderViewDialog
                 isOpen
                 onClose={() => setReaderViewOpen(false)}
-                title={email?.subject || t('no_subject')}
+                title={displayText(email?.subject) || t('no_subject')}
                 description={frameSender ? (frameSender.name ? `${frameSender.name} <${frameSender.email}>` : frameSender.email) : undefined}
                 html={readerViewHtml}
                 lang={bodyLanguage}

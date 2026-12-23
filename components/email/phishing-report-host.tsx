@@ -2,6 +2,7 @@
 
 import { useId, type KeyboardEvent } from 'react';
 import { unconfirmedWithoutCopy } from '@/lib/outgoing/unconfirmed';
+import { displayText } from '@/lib/bidi';
 import { useTranslations } from 'next-intl';
 import { Loader2, FishHook } from '@/components/icons';
 import { ModalShell } from '@/components/ui/modal-shell';
@@ -50,12 +51,12 @@ export function PhishingReportHost() {
     }
     if (outcome.unconfirmed.length) {
       toast.warning(unconfirmedWithoutCopy(tViewer('undo_send_failed')), {
-        message: outcome.unconfirmed.map(email => email.subject || t('no_subject')).join(', '),
+        message: outcome.unconfirmed.map(email => displayText(email.subject) || t('no_subject')).join(', '),
       });
     }
     if (failed.length > 0) {
       toast.error(t('failed', { count: failed.length }), {
-        message: failed.map((email) => email.subject || t('no_subject')).join(', '),
+        message: failed.map((email) => displayText(email.subject) || t('no_subject')).join(', '),
       });
     }
   };

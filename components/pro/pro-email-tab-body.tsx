@@ -10,6 +10,7 @@ import { useEmailStore } from "@/stores/email-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { bulkDeleteIsPermanent, currentLeaveView, deleteDestroysIn, folderToLeave } from "@/stores/email/deletes";
 import { shownMailboxName } from "@/lib/mailbox-label";
+import { displayText } from "@/lib/bidi";
 import { restoreBatchesFor } from "@/stores/email/restore-points";
 import { type EmailActionSource, type EmailBlobContext, type EmailWriteSource } from "@/stores/email/types";
 import { useIdentityStore } from "@/stores/identity-store";
@@ -913,7 +914,7 @@ export function ProEmailTabBody({ tabId, data }: ProEmailTabBodyProps) {
   const tRouting = useTranslations('account_routing');
 
   const handleLoaded = useCallback((email: Email) => {
-    if (email.subject) updateTabTitle(tabId, email.subject);
+    if (email.subject) updateTabTitle(tabId, displayText(email.subject));
   }, [tabId, updateTabTitle]);
 
   const handleClose = useCallback(() => closeTab(tabId), [closeTab, tabId]);

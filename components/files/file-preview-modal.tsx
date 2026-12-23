@@ -20,7 +20,7 @@ import { DEVICE_ACCOUNT_ATTR, noMediaSavingProps, restrictMediaControls } from "
 import { deviceSubjectOf } from "@/lib/device-policy";
 import { useDevicePolicy, useStrictestDevices } from "@/hooks/use-device-policy";
 import { Watermark, useWatermarkText } from "@/components/device/watermark";
-import { stripBidiControls } from "@/lib/bidi";
+import { shownFileName } from "@/lib/attachment-name";
 import { sanitizeEmailBodyForIframe } from "@/lib/email-sanitization";
 import { attachmentFrameDocument, type AttachmentFramePolicy } from "@/lib/attachment-frame-document";
 import { turnOffLinks, type LinksOffText } from "@/lib/phishing-links";
@@ -381,7 +381,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
   const openEmlAttachment = (att: EmlAttachment) => {
     if (!att.content) return;
     setNestedPreview({
-      name: att.filename ? stripBidiControls(att.filename) : "attachment",
+      name: att.filename ? shownFileName(att.filename) : "attachment",
       // content is a real ArrayBuffer/Uint8Array at runtime; cast for the
       // strict BlobPart lib type, as EmlPreview's download does.
       blob: new Blob([att.content as BlobPart], { type: att.mimeType || "application/octet-stream" }),

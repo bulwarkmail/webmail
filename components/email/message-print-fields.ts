@@ -1,4 +1,5 @@
 import type { Email } from "@/lib/jmap/types";
+import { displayText } from "@/lib/bidi";
 import { sanitizeEmailHtml } from "@/lib/email-sanitization";
 import { withoutAppOriginResources } from "@/lib/email-external-resources";
 import { emailListDate } from "@/lib/email-date";
@@ -40,7 +41,7 @@ export function buildMessagePrintFields(source: MessagePrintSource): MessagePrin
   // Plain text prints its trailing quote opened instead of behind the toggle.
   const plain = !source.isHtml;
   return {
-    subject: email.subject || source.noSubject,
+    subject: displayText(email.subject) || source.noSubject,
     sender: sender?.name && sender.name !== sender.email ? `${sender.name} <${sender.email}>` : sender?.email || source.unknownSender,
     to: email.to?.map(formatRecipient).join(', ') || '',
     cc: email.cc?.map(formatRecipient).join(', ') || '',

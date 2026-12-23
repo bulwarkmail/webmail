@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ProEmailView } from "@/components/pro/pro-email-tab-body";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useDesktopWindowName } from "@/lib/desktop/window-name";
+import { displayText } from "@/lib/bidi";
 import { loginFingerprint } from "@/lib/pwa-notify/login-fingerprint";
 import { severalLogins } from "@/lib/sole-login";
 import { useAccountStore } from "@/stores/account-store";
@@ -228,7 +229,7 @@ function PopoutMessage({ emailId, accountId, ownerAccountId, fromLink }: { email
   const handleMailChanged = useCallback(() => announceMailChanged(login ?? null), [login]);
 
   const handleLoaded = useCallback((email: Email) => {
-    setSubject(email.subject || null);
+    setSubject(displayText(email.subject) || null);
     // Delete, move, star and read look the message up in the list and do
     // nothing when it isn't there, and this window has no list of its own.
     useEmailStore.setState({ emails: [email], selectedMailbox: Object.keys(email.mailboxIds ?? {})[0] ?? "" });

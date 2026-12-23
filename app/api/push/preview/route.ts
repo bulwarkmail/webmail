@@ -1,7 +1,9 @@
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
+import { displayText } from '@/lib/bidi';
 import { cleanPreview } from '@/lib/preview-text';
+import { shownSender, shownSenderName } from '@/lib/sender-name';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { readPushAuthContext } from '@/lib/stalwart/push-auth-context';
 import { renewPushAuthHeader } from '@/lib/stalwart/push-token-renewal';
@@ -89,9 +91,9 @@ function mentionIn(raw: RawEmail, principalId: string, redacted: boolean, own: r
   const threadId = textValue(raw[H.thread]);
   if (threadId) mention.threadId = threadId;
   if (!redacted) {
-    const from = textValue(sender?.name) ?? textValue(sender?.email);
+    const from = textValue(shownSenderName(textValue(sender?.name), textValue(sender?.email))) ?? textValue(sender?.email);
     if (from) mention.from = from;
-    const subject = typeof raw.subject === 'string' ? raw.subject.replace(/^\s*Note:\s?/, '').trim() : '';
+    const subject = typeof raw.subject === 'string' ? displayText(raw.subject).replace(/^\s*Note:\s?/, '').trim() : '';
     if (subject) mention.subject = subject;
   }
   return mention;
@@ -685,6 +687,8 @@ export async function GET(request: NextRequest) {
     // Some servers build the preview from HTML without skipping <style>; a
     // notification that opens on a style sheet says nothing.
     if (email?.preview) email = { ...email, preview: cleanPreview(email.preview) };
+    // The worker writes the sender and the subject into the notification as they come.
+    if (email) email = { ...email, ...(Array.isArray(email.from) ? { from: email.from.map((sender) => shownSender(sender) ?? sender) } : {}), ...(email.subject ? { subject: displayText(email.subject) } : {}) };
     // Whatever the server sent anyway, only what a click needs goes back.
     if (redacted && email) email = { id: email.id, threadId: email.threadId, receivedAt: email.receivedAt ?? null };
 

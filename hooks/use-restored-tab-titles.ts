@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useTranslations } from 'next-intl';
+import { displayText } from '@/lib/bidi';
 import { useAuthStore } from '@/stores/auth-store';
 import { TITLE_UNTIL_LOADED, useProTabStore, type ProTab } from '@/stores/pro-tab-store';
 import { tabLogin, tabLoginClient } from '@/components/pro/pro-tab-login';
@@ -29,7 +30,7 @@ export function useRestoredTabTitles(tabs: readonly ProTab[]): void {
       // Its login is gone or not back yet. The next render asks again.
       if (!owner) continue;
       void owner.getEmail(data.emailId, data.accountId).then((email) => {
-        if (!stale && email) updateTabTitle(tab.id, email.subject || t('no_subject'));
+        if (!stale && email) updateTabTitle(tab.id, displayText(email.subject) || t('no_subject'));
       }).catch(() => {});
     }
     return () => { stale = true; };

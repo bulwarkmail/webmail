@@ -4,6 +4,7 @@
 // the default here too when its host hands it no header.
 
 import { formatDateTime } from "@/lib/date-format";
+import { displayText } from "@/lib/bidi";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { escapeHtml } from "@/lib/html-escape";
 import { sanitizePluginBodyHtml } from "@/lib/email-sanitization";
@@ -94,14 +95,16 @@ export function defaultQuoteHeader(args: DefaultHeaderArgs): QuoteHeader {
       })
     : "";
   const from = email.from?.[0];
+  // Text that turns what follows the other way would turn the address after it.
+  const fromName = displayText(from?.name);
   // Both the forward "From:" line and the reply "On … wrote:" line show the
   // full sender incl. address ("Name <email>"), like Gmail/Outlook (#482).
   const fromStrFull = from
-    ? (from.name && from.email && from.name !== from.email
-        ? `${from.name} <${from.email}>`
-        : (from.email || from.name || unknownLabel))
+    ? (fromName && from.email && fromName !== from.email
+        ? `${fromName} <${from.email}>`
+        : (from.email || fromName || unknownLabel))
     : unknownLabel;
-  const subject = email.subject || "";
+  const subject = displayText(email.subject);
 
   if (mode === "forward") {
     const recipients = forwardRecipientLines(email, labels);

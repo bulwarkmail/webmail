@@ -7,6 +7,7 @@ import { MvComposeWindow } from "@/components/email/mv-compose-window";
 import { usePinnedPerSession } from "@/hooks/use-pinned-per-session";
 import { useConfig } from "@/hooks/use-config";
 import { productName } from "@/lib/product-name";
+import { displayText } from "@/lib/bidi";
 import { MessageListTabs, useMessageListPanelProps } from "@/components/email/message-list-tabs";
 import type { ComposerDraftData } from "@/components/email/email-composer";
 import { ReplyDock, type DockedMessage } from "@/components/mail/reply-dock";
@@ -850,7 +851,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       : null;
 
     // Reading email
-    const subject = selectedEmail ? selectedEmail.subject || t('email_viewer.no_subject') : null;
+    const subject = selectedEmail ? displayText(selectedEmail.subject) || t('email_viewer.no_subject') : null;
 
     // Mailbox view
     let mailboxLine: string | null = null;

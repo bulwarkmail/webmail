@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Folder, Loader2, Paperclip, RefreshCw, Star } from "@/components/icons";
 import { TeamRowBadges } from "@/components/team-mailboxes/team-row-badges";
 import { cn } from "@/lib/cn";
+import { displayText } from "@/lib/bidi";
 import { flagColorOf, flagStarClass } from "@/lib/flag-colors";
 import { formatDate } from "@/lib/date-format";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
@@ -606,7 +607,7 @@ export function ProFolderTabBody({ tabId, data }: ProFolderTabBodyProps) {
                   </div>
                   <div className="mt-0.5 flex items-center gap-1.5">
                     <span className={cn("min-w-0 flex-1 truncate text-sm", isUnread ? "font-medium" : "text-muted-foreground")}>
-                      {email.subject || '—'}
+                      {displayText(email.subject) || '—'}
                     </span>
                     {jmapAccountId && <TeamRowBadges email={{ ...email, sourceClientAccountId: clientLogin ?? undefined, sourceAccountId: jmapAccountId }} />}
                     {email.hasAttachment && (

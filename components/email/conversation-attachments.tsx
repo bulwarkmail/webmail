@@ -13,7 +13,8 @@ import { ROW_ITEM_ATTR, ROW_MORE_ATTR, type useFirstRowLimit } from "@/hooks/use
 import { canWopiOpen, type useWopiStatus } from "@/hooks/use-wopi-status";
 import { IconButton } from "@/components/ui/icon-button";
 import { CloudUpload, Download, Eye, Pencil } from "@/components/icons";
-import { stripBidiControls } from "@/lib/bidi";
+import { shownFileName } from "@/lib/attachment-name";
+import { AttachmentNameText } from "./attachment-name-text";
 import { cn } from "@/lib/cn";
 import { formatFileSize } from "@/lib/file-size";
 import { isFilePreviewable } from "@/lib/file-preview";
@@ -96,7 +97,7 @@ export function renderConversationAttachments({
               {/* The action, for screen readers: the visible name alone
                   doesn't say whether the button previews or downloads. */}
               <span className="sr-only">{opensPreview ? t('files.preview') : t('email_viewer.download')}</span>{' '}
-              <span className="truncate max-w-[150px]">{attachment.name ? stripBidiControls(attachment.name) : 'Attachment'}</span>
+              <AttachmentNameText name={attachment.name || 'Attachment'} className="max-w-[150px]" />
               <span className="text-muted-foreground text-xs">
                 {formatFileSize(attachment.size)}
               </span>
@@ -110,7 +111,7 @@ export function renderConversationAttachments({
               <button
                 type="button"
                 title={t('desktopEdit.edit')}
-                aria-label={t('desktopEdit.edit_named', { name: stripBidiControls(attachment.name ?? '') })}
+                aria-label={t('desktopEdit.edit_named', { name: shownFileName(attachment.name ?? '') })}
                 className="-ms-1.5 self-center rounded-lg p-2 text-muted-foreground hover:text-foreground"
                 onClick={(e) => {
                   e.stopPropagation();

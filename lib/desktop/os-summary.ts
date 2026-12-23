@@ -6,6 +6,7 @@
  */
 
 import { getDesktopBridge } from '@/lib/desktop/bridge';
+import { displayText } from '@/lib/bidi';
 import { contentHiddenFor } from '@/lib/desktop/mail-notifications';
 import type { DesktopOsSummary, DesktopOsTrayMessage } from '@/lib/desktop/types';
 import type { CalendarEvent, Email, Mailbox } from '@/lib/jmap/types';
@@ -71,7 +72,7 @@ export async function readSummary(locale: string | undefined, now = Date.now()):
       emailId: email.id,
       accountId,
       sender: shownSenderName(email.from?.[0]?.name, email.from?.[0]?.email) || email.from?.[0]?.email || '',
-      subject: email.subject ?? '',
+      subject: displayText(email.subject),
       context: JSON.stringify({ emailId: email.id, threadId: email.threadId, accountId, slot: entry.cookieSlot, login }),
     });
     const [unreadList, recentList] = await Promise.all([

@@ -2,6 +2,7 @@
 
 import { useCallback } from "react";
 import { emailListDate } from "@/lib/email-date";
+import { displayText } from "@/lib/bidi";
 import { useTranslations } from "next-intl";
 import { formatDate } from "@/lib/date-format";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
@@ -115,7 +116,7 @@ export function ThreadEmailItem({
   };
 
   const senderName = sender?.name || sender?.email?.split('@')[0] || t('unknown_sender');
-  const selectLabel = tBatch('select_row', { sender: senderName, subject: email.subject || t('no_subject') });
+  const selectLabel = tBatch('select_row', { sender: senderName, subject: displayText(email.subject) || t('no_subject') });
   const preview = cleanMailListPreview(email.preview);
   const a11y = rowA11yProps({
     rowKey: emailKeyFor(email),

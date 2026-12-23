@@ -11,6 +11,9 @@ export function stripBidiControls(text: string): string {
   return text.replace(BIDI_CONTROLS, '');
 }
 
+/** White space of every kind, and the characters that are drawn as a blank. */
+export const BLANK_RUN = /[\s\u2800\u3164\uffa0]+/g;
+
 // Embeddings and overrides, and characters that take no room at all. The
 // isolates and the LRM and RLM marks stay, right-to-left text needs them; so
 // do the joiners U+200C and U+200D (Persian and Arabic words, emoji).
@@ -21,8 +24,8 @@ const REORDERING_OR_HIDDEN = /[\u202a-\u202e\u200b\u180e\u2060-\u2064\u206a-\u20
  * the characters that turn the text around them the other way or that nobody
  * can see. For display only; what is sent, searched or saved keeps them.
  */
-export function displayText(text: string): string {
-  return text.replace(REORDERING_OR_HIDDEN, '');
+export function displayText(text: string | null | undefined): string {
+  return text ? text.replace(REORDERING_OR_HIDDEN, '') : '';
 }
 
 // Letters of the right-to-left scripts: Hebrew to NKo and the scripts after

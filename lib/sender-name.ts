@@ -1,4 +1,4 @@
-import { displayText } from './bidi';
+import { BLANK_RUN, displayText } from './bidi';
 import { toAsciiEmail } from './idn';
 
 /**
@@ -8,8 +8,6 @@ import { toAsciiEmail } from './idn';
  * searching and exporting keep the name as sent.
  */
 
-/** White space of every kind, and the letters that are drawn as a blank. */
-const BLANKS = /[\s\u2800\u3164\uffa0]+/g;
 const AT = /[@\uff20\ufe6b]/;
 /** An address in brackets, as a mailbox is written; the last bracket may be missing. */
 const BRACKETED = /[<([][^<>()[\]]*[@\uff20\ufe6b][^<>()[\]]*[>)\]]?/g;
@@ -31,7 +29,7 @@ function isAddress(word: string): boolean {
  * nothing but another address gives way to the real one.
  */
 export function shownSenderName(name: string | null | undefined, email: string | null | undefined): string {
-  const text = displayText(name ?? '').replace(BLANKS, ' ').trim();
+  const text = displayText(name).replace(BLANK_RUN, ' ').trim();
   if (!AT.test(text)) return text;
   const words = text
     .replace(BRACKETED, (group) => (group.split(SEPARATORS).some(isAddress) ? ' ' : group))
@@ -49,8 +47,8 @@ export function shownSenderName(name: string | null | undefined, email: string |
   });
   // Is there a word left that says who it is?
   const says = words.some((word) => /[\p{L}\p{N}]/u.test(word) && !isAddress(word));
-  if (!says) return ownWord && !foreign ? kept.join('').replace(BLANKS, ' ').trim() : (email ?? '');
-  return kept.join('').replace(BLANKS, ' ').trim();
+  if (!says) return ownWord && !foreign ? kept.join('').replace(BLANK_RUN, ' ').trim() : (email ?? '');
+  return kept.join('').replace(BLANK_RUN, ' ').trim();
 }
 
 /** A sender as shown: the same address, its name through shownSenderName. */

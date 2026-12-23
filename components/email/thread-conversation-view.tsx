@@ -4,6 +4,7 @@ import { useConversationDrag } from "@/hooks/use-email-file-drag";
 import "./email-content.css";
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { Email, ThreadGroup } from "@/lib/jmap/types";
+import { displayText } from "@/lib/bidi";
 import { emailIframeCsp, sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { gateAppLinkClick } from "@/lib/sidebar-app-links";
@@ -279,8 +280,8 @@ export function ThreadConversationView({
         </IconButton>
         <div className="flex-1 min-w-0">
           {/* Two lines at most, so a long subject leaves the actions their room. */}
-          <h2 className="font-semibold text-foreground break-words line-clamp-2" dir="auto" title={thread.latestEmail.subject || undefined}>
-            {thread.latestEmail.subject || t("email_viewer.no_subject")}
+          <h2 className="font-semibold text-foreground break-words line-clamp-2" dir="auto" title={displayText(thread.latestEmail.subject) || undefined}>
+            {displayText(thread.latestEmail.subject) || t("email_viewer.no_subject")}
           </h2>
           <p className="truncate text-xs sm:text-sm text-muted-foreground">
             {t("threads.messages_count", { count: emails.length })}
@@ -903,8 +904,8 @@ export function ConversationEmailBody({
   // title that tells this message from the others in the conversation.
   const bodyLanguage = useMemo(() => mailLanguage(email, getRenderableHtmlBody(email)), [email]);
   const frameSender = shownSender(email.from?.[0]);
-  const frameTitle = email.subject
-    ? t('email_viewer.frame_title', { subject: email.subject })
+  const frameTitle = displayText(email.subject)
+    ? t('email_viewer.frame_title', { subject: displayText(email.subject) })
     : t('email_viewer.frame_title_from', { sender: frameSender?.name || frameSender?.email || t('email_viewer.unknown_sender') });
   // A mail with its own dark styles gets them in the dark theme (emailColorScheme).
   const ownDarkStyles = useMemo(() => emailContent.isHtml && emailHasNativeDarkMode(emailContent.html), [emailContent.isHtml, emailContent.html]);

@@ -1,4 +1,5 @@
 import { matchesTerms, type ParsedQuery } from '@/lib/global-search/query-parser';
+import { displayText } from '@/lib/bidi';
 import { getActiveLocalAccountId, indexAccounts } from '@/lib/global-search/accounts';
 import type { MailHit, SearchAccount, SearchProvider } from '@/lib/global-search/types';
 import { andFilters, buildJMAPFilter } from '@/lib/jmap/search-utils';
@@ -66,7 +67,7 @@ function toHit(email: Email, account: SearchAccount, jmapAccountId: string, fold
     jmapAccountId,
     id: email.id,
     accountLabel: account.label,
-    title: email.subject ?? '',
+    title: displayText(email.subject),
     subtitle: folder,
     date: email.receivedAt ?? null,
     source,

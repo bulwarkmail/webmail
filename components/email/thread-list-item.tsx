@@ -2,6 +2,7 @@
 
 import React, { useCallback } from "react";
 import { spamApplicableIn } from "@/lib/spam-applicable";
+import { displayText } from "@/lib/bidi";
 import { formatDate } from "@/lib/date-format";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
 import { rowA11yProps, rowLabel } from "./list-a11y";
@@ -605,7 +606,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
     // Every row's checkbox says which message it picks (not "Select emails").
     const selectRowLabel = tBatch('select_row', {
       sender: sender?.name || sender?.email || '',
-      subject: email.subject || t('no_subject'),
+      subject: displayText(email.subject) || t('no_subject'),
     });
     const formatAddress = useOwnDomainAddress();
     const tagScope = useEmailTagScope(email);
@@ -710,7 +711,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
       priorityLabel(priority, tStatus),
       sender?.name || (sender?.email && formatAddress(sender.email)) || tUnknown,
       hasReplyDraft && tStatus('draft'),
-      email.subject || tNoSubject,
+      displayText(email.subject) || tNoSubject,
       formatDate(emailListDate(email)),
       isPinned && tStatus('pinned'),
       isStarred && tStatus('starred'),
@@ -896,7 +897,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                       'min-w-0 truncate',
                       isUnread ? (mvRow ? 'font-bold text-foreground' : 'font-semibold text-foreground') : 'text-foreground/90'
                     )}>
-                      <bdi>{subjectSnippet ? <SearchSnippetText snippet={subjectSnippet} /> : (email.subject || tNoSubject)}</bdi>
+                      <bdi>{subjectSnippet ? <SearchSnippetText snippet={subjectSnippet} /> : (displayText(email.subject) || tNoSubject)}</bdi>
                     </span>
                     <PluginRowBadges key={emailKeyFor(email)} email={email} className={mvRow ? "ms-2" : undefined} />
                     <TeamRowBadges email={email} />
@@ -1045,7 +1046,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                       ? "font-semibold text-foreground"
                       : "font-normal text-foreground/90"
                   )}>
-                    <bdi>{subjectSnippet ? <SearchSnippetText snippet={subjectSnippet} /> : (email.subject || tNoSubject)}</bdi>
+                    <bdi>{subjectSnippet ? <SearchSnippetText snippet={subjectSnippet} /> : (displayText(email.subject) || tNoSubject)}</bdi>
                   </span>
                   <PluginRowBadges key={emailKeyFor(email)} email={email} />
                   <TeamRowBadges email={email} />
@@ -1244,7 +1245,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
     const avatarPerson = shownSender(showRecipient ? latestEmail.to?.[0] : (threadPluginSender ?? latestEmail.from?.[0]));
     const selectRowLabel = tBatch('select_row', {
       sender: avatarPerson?.name || avatarPerson?.email || '',
-      subject: latestEmail.subject || tEmailViewer('no_subject'),
+      subject: displayText(latestEmail.subject) || tEmailViewer('no_subject'),
     });
 
     const { dragHandlers, isDragging: isThreadDragging } = useEmailDrag({
@@ -1393,7 +1394,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
       onContextMenu?.(e, latestEmail, thread.threadKey);
     };
 
-    const threadSubject = latestEmail.subject || tNoSubject;
+    const threadSubject = displayText(latestEmail.subject) || tNoSubject;
     const a11yLabel = rowLabel([
       hasUnread && tEmailViewer('unread'),
       priorityLabel(priority, tStatus),
@@ -1630,7 +1631,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                         'min-w-0 truncate',
                         hasUnread ? (mvRow ? 'font-bold text-foreground' : 'font-semibold text-foreground') : 'text-foreground/90'
                       )}>
-                        <bdi>{subjectSnippet ? <SearchSnippetText snippet={subjectSnippet} /> : (latestEmail.subject || tNoSubject)}</bdi>
+                        <bdi>{subjectSnippet ? <SearchSnippetText snippet={subjectSnippet} /> : (displayText(latestEmail.subject) || tNoSubject)}</bdi>
                       </span>
                       <PluginRowBadges email={latestEmail} className={mvRow ? "ms-2" : undefined} />
                       <TeamRowBadges email={latestEmail} />
@@ -1797,7 +1798,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                         ? "font-semibold text-foreground"
                         : "font-normal text-foreground/90"
                     )}>
-                      <bdi>{subjectSnippet ? <SearchSnippetText snippet={subjectSnippet} /> : (latestEmail.subject || tNoSubject)}</bdi>
+                      <bdi>{subjectSnippet ? <SearchSnippetText snippet={subjectSnippet} /> : (displayText(latestEmail.subject) || tNoSubject)}</bdi>
                     </span>
                     <PluginRowBadges email={latestEmail} />
                     <TeamRowBadges email={latestEmail} />
