@@ -166,7 +166,9 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // For other methods (MKCOL, MKCALENDAR, DELETE, MOVE, COPY, PUT), return the status
+    // For other methods (MKCOL, MKCALENDAR, DELETE, MOVE, COPY, PUT), return the status.
+    // The answer's body isn't read, so the transfer and its connection end here.
+    await response.body?.cancel().catch(() => {});
     return new NextResponse(null, {
       status: response.status,
     });

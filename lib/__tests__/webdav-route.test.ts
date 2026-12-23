@@ -27,7 +27,6 @@ import { endlessResponse } from './helpers/endless-body';
 const mockCreds = getStalwartCredentials as unknown as Mock;
 const CREDS = { serverUrl: 'https://mail.example.com', username: 'user@example.com', authHeader: 'Basic abc' };
 
-type Resp = { status: number; headers: Headers; body?: unknown; text?: () => Promise<string> };
 let fetchSpy: Mock;
 
 function makeReq(headers: Record<string, string> = {}, body: unknown = null): Parameters<typeof POST>[0] {
@@ -47,12 +46,7 @@ function read(res: unknown): { status: number; headers?: Headers; json?: () => P
 
 beforeEach(() => {
   mockCreds.mockResolvedValue(CREDS);
-  fetchSpy = vi.fn(async (): Promise<Resp> => ({
-    status: 207,
-    headers: new Headers({ 'Content-Type': 'text/plain' }),
-    body: 'UPSTREAM-BODY',
-    text: async () => '<xml/>',
-  }));
+  fetchSpy = vi.fn(async () => new Response('UPSTREAM-BODY', { status: 207, headers: { 'Content-Type': 'text/plain' } }));
   vi.stubGlobal('fetch', fetchSpy);
 });
 afterEach(() => {
@@ -130,6 +124,20 @@ describe('POST /api/webdav — proxying', () => {
     const res = read(await POST(makeReq({ 'X-WebDAV-Method': 'PROPFIND', 'X-WebDAV-Path': 'dir', Depth: '1' })));
     expect(res.status).toBe(502);
     expect(pulled()).toBeLessThan(60);
+  });
+
+  it('PUT ends the transfer with the answer, whose body nobody reads', async () => {
+    const cancel = vi.fn();
+    fetchSpy.mockResolvedValueOnce(new Response(new ReadableStream({ cancel }), { status: 201 }));
+    vi.useFakeTimers();
+    try {
+      const upload = new Response('content').body;
+      expect(read(await POST(makeReq({ 'X-WebDAV-Method': 'PUT', 'X-WebDAV-Path': 'a.txt' }, upload))).status).toBe(201);
+      expect(cancel).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('MOVE rebuilds the Destination URL and forwards Overwrite', async () => {
