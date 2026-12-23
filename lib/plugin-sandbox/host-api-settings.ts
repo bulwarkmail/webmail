@@ -9,7 +9,7 @@ import type {
   IdentityView, InstalledPlugin, TemplateInput, VacationInput, VacationView, TemplateView,
 } from '../plugin-types';
 import type { EmailAddress, Identity } from '../jmap/types';
-import type { ApiMethods } from './api-method';
+import { WRITE_RATES, type ApiMethods } from './api-method';
 import { personalTemplatesFor } from '@/lib/templates/personal-templates';
 import { usePolicyStore } from '@/stores/policy-store';
 import { updateIdentityWithHooks, useIdentityStore } from '@/stores/identity-store';
@@ -277,11 +277,11 @@ export const SETTINGS_METHODS: ApiMethods = {
   // Message templates.
   'templates.list': { permission: 'templates:read', run: () => doTemplatesList() },
   'templates.get': { permission: 'templates:read', run: (_plugin, args) => doTemplatesGet(args[0]) },
-  'templates.create': { permission: 'templates:write', run: (_plugin, args) => doTemplatesCreate(args[0]) },
-  'templates.update': { permission: 'templates:write', run: (_plugin, args) => doTemplatesUpdate(args[0], args[1]) },
-  'templates.delete': { permission: 'templates:write', run: (_plugin, args) => { doTemplatesDelete(args[0]); } },
+  'templates.create': { permission: 'templates:write', rate: WRITE_RATES.templates, run: (_plugin, args) => doTemplatesCreate(args[0]) },
+  'templates.update': { permission: 'templates:write', rate: WRITE_RATES.templates, run: (_plugin, args) => doTemplatesUpdate(args[0], args[1]) },
+  'templates.delete': { permission: 'templates:write', rate: WRITE_RATES.templates, run: (_plugin, args) => { doTemplatesDelete(args[0]); } },
   // Sender identities: name, reply-to and signatures, never the address.
-  'identities.update': { permission: 'identity:write', run: (_plugin, args) => doIdentitiesUpdate(args[0], args[1]) },
+  'identities.update': { permission: 'identity:write', rate: WRITE_RATES.identities, run: (_plugin, args) => doIdentitiesUpdate(args[0], args[1]) },
   // Reload them from the server after a plugin added an address.
   'identities.refresh': { permission: 'identity:read', run: (plugin) => doIdentitiesRefresh(plugin) },
 };

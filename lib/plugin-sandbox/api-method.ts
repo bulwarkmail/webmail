@@ -34,6 +34,31 @@ export interface RateLimit {
   windowMs?: number;
 }
 
+const TEN_MINUTES = 10 * 60_000;
+
+/** The limits of the writing methods. */
+export const WRITE_RATES = {
+  // In bulk: the Birthdays plugin's first sync writes one event per contact,
+  // one after the other. So a long window, with room for a burst.
+  calendar: { kind: 'calendar-write', max: 1000, windowMs: TEN_MINUTES },
+  tasks: { kind: 'task-write', max: 1000, windowMs: TEN_MINUTES },
+  contacts: { kind: 'contact-write', max: 1000, windowMs: TEN_MINUTES },
+  templates: { kind: 'template-write', max: 500, windowMs: TEN_MINUTES },
+  // Inbox Category Tabs takes its keywords off page by page, 50 messages to
+  // each `email.query`, of which it has 120 a minute.
+  keywords: { kind: 'keyword-write', max: 6000 },
+  uploads: { kind: 'upload', max: 300 },
+  tags: { kind: 'tag-settings', max: 120 },
+  sieve: { kind: 'sieve', max: 120 },
+  // Each is one decision of the user's.
+  identities: { kind: 'identity-write', max: 60 },
+  settings: { kind: 'settings-write', max: 30 },
+  filters: { kind: 'filter-create', max: 60 },
+  vacation: { kind: 'vacation-write', max: 10 },
+  // Each sends a mail to an organizer.
+  invitationAnswers: { kind: 'invitation-answer', max: 10 },
+} as const satisfies Record<string, RateLimit>;
+
 export interface ApiMethod {
   /**
    * The permission the plugin needs, checked before `run`. null when the

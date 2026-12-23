@@ -2,7 +2,7 @@
 // and lists of found messages it shows in it.
 
 import type { InstalledPlugin, MessageListTabsConfig } from '../plugin-types';
-import type { ApiMethods } from './api-method';
+import { WRITE_RATES, type ApiMethods } from './api-method';
 import { useEmailStore } from '@/stores/email-store';
 import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 import { DEFAULT_SEARCH_FILTERS, isFilterEmpty, normalizePluginFilter, type PluginListedEmail } from '../jmap/search-utils';
@@ -160,7 +160,7 @@ export const MESSAGE_LIST_METHODS: ApiMethods = {
   },
   // categorize rewrites message keywords, so it needs the write permission
   // (a tabs-only plugin can still render tabs without it).
-  'tabs.categorize': { permission: 'email:write', run: (_plugin, args) => doTabsCategorize(args[0], args[1]) },
+  'tabs.categorize': { permission: 'email:write', rate: WRITE_RATES.keywords, run: (_plugin, args) => doTabsCategorize(args[0], args[1]) },
   // The plugin never sees the results, but it decides which messages the
   // list shows.
   'search.run': { permission: 'email:read', run: (plugin, args) => doSearchRun(plugin, args[0], args[1]) },

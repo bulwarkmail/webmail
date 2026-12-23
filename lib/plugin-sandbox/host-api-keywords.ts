@@ -3,7 +3,7 @@
 // metadata.
 
 import type { InstalledPlugin } from '../plugin-types';
-import type { ApiMethods } from './api-method';
+import { WRITE_RATES, type ApiMethods } from './api-method';
 import type { IJMAPClient } from '../jmap/client-interface';
 import type { Email } from '../jmap/types';
 import { useEmailStore } from '@/stores/email-store';
@@ -492,6 +492,7 @@ export const KEYWORD_METHODS: ApiMethods = {
   // request surface so email:write authorizes exactly this mutation.
   'jmap.setKeywords': {
     permission: 'email:write',
+    rate: WRITE_RATES.keywords,
     run: async (_plugin, args) => {
       const emailId = assertEmailId(args[0], 'jmap.setKeywords');
       const accountId = assertOptionalAccountId(args[2], 'jmap.setKeywords');
@@ -502,6 +503,7 @@ export const KEYWORD_METHODS: ApiMethods = {
   },
   'jmap.setKeyword': {
     permission: 'email:write',
+    rate: WRITE_RATES.keywords,
     run: async (_plugin, args) => {
       const emailId = assertEmailId(args[0], 'jmap.setKeyword');
       const keyword = assertMailKeyword(args[1]);
@@ -511,6 +513,7 @@ export const KEYWORD_METHODS: ApiMethods = {
   },
   'jmap.removeKeyword': {
     permission: 'email:write',
+    rate: WRITE_RATES.keywords,
     run: async (_plugin, args) => {
       const emailId = assertEmailId(args[0], 'jmap.removeKeyword');
       const keyword = assertMailKeyword(args[1]);
@@ -520,6 +523,7 @@ export const KEYWORD_METHODS: ApiMethods = {
   },
   'email.setKeyword': {
     permission: 'email:write',
+    rate: WRITE_RATES.keywords,
     run: async (_plugin, args) => {
       const emailId = assertEmailId(args[0], 'email.setKeyword');
       const keyword = assertMailKeyword(args[1]);
@@ -529,6 +533,7 @@ export const KEYWORD_METHODS: ApiMethods = {
   },
   'email.removeKeyword': {
     permission: 'email:write',
+    rate: WRITE_RATES.keywords,
     run: async (_plugin, args) => {
       const emailId = assertEmailId(args[0], 'email.removeKeyword');
       const keyword = assertMailKeyword(args[1]);
@@ -536,17 +541,17 @@ export const KEYWORD_METHODS: ApiMethods = {
       await requireClient().removeKeyword(emailId, keyword, accountId);
     },
   },
-  'email.updateKeywords': { permission: 'email:write', run: (_plugin, args) => doEmailUpdateKeywords(args[0], args[1], args[2]) },
+  'email.updateKeywords': { permission: 'email:write', rate: WRITE_RATES.keywords, run: (_plugin, args) => doEmailUpdateKeywords(args[0], args[1], args[2]) },
   // Native keyword definitions are a deliberately narrow settings API: a
   // plugin can read definitions, append missing ones, or reorder the complete
   // existing set, but cannot overwrite or remove user-managed tags.
   // Discovery/counts reveal mail metadata and therefore use email:read rather
   // than a settings permission.
   'keywords.list': { permission: 'settings:read', run: () => doKeywordsList() },
-  'keywords.add': { permission: 'settings:write', run: (plugin, args) => doKeywordsAdd(plugin, args[0]) },
-  'keywords.update': { permission: 'settings:write', run: (plugin, args) => doKeywordsUpdate(plugin, args[0]) },
-  'keywords.remove': { permission: 'settings:write', run: (plugin, args) => doKeywordsRemove(plugin, args[0]) },
-  'keywords.reorder': { permission: 'settings:write', run: (_plugin, args) => doKeywordsReorder(args[0], args[1]) },
+  'keywords.add': { permission: 'settings:write', rate: WRITE_RATES.tags, run: (plugin, args) => doKeywordsAdd(plugin, args[0]) },
+  'keywords.update': { permission: 'settings:write', rate: WRITE_RATES.tags, run: (plugin, args) => doKeywordsUpdate(plugin, args[0]) },
+  'keywords.remove': { permission: 'settings:write', rate: WRITE_RATES.tags, run: (plugin, args) => doKeywordsRemove(plugin, args[0]) },
+  'keywords.reorder': { permission: 'settings:write', rate: WRITE_RATES.tags, run: (_plugin, args) => doKeywordsReorder(args[0], args[1]) },
   'keywords.discover': { permission: 'email:read', run: (_plugin, args) => doKeywordsDiscover(args[0]) },
   'keywords.getCounts': { permission: 'email:read', run: (_plugin, args) => doKeywordsGetCounts(args[0]) },
   'keywords.refreshCounts': { permission: 'email:read', run: () => doKeywordsRefreshCounts() },

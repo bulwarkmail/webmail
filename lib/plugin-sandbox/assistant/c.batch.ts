@@ -12,6 +12,7 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { isArchiveActionEnabled } from '../../archive-gate';
 import { recordUndo, runUndo } from '../../undo-history';
 import { KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY } from '../../thread-utils';
+import { WRITE_RATES } from '../api-method';
 import { readId, readObject, readString, sessionClient, withinRate } from '../host-api-input';
 import { MAX_PLUGIN_MOVES_PER_MINUTE } from '../host-api-mail';
 import { isSharedOut } from '../../mailbox-shared-out';
@@ -89,6 +90,9 @@ export async function doEmailBatch(pluginId: string, input: unknown): Promise<Ma
   if (action === 'archive' && !isArchiveActionEnabled()) throw new Error(`${method}: archiving is switched off by the administrator`);
   if ((action === 'archive' || action === 'move') && !withinRate('email.move', pluginId, MAX_PLUGIN_MOVES_PER_MINUTE)) {
     throw new Error(`${method}: too many moves, try again in a minute`);
+  }
+  if (action !== 'archive' && action !== 'move' && !withinRate(WRITE_RATES.keywords.kind, pluginId, WRITE_RATES.keywords.max)) {
+    throw new Error(`${method}: too many changes, try again in a minute`);
   }
 
   // The messages as the server has them now, from the signed-in account only.

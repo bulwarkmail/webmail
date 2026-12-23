@@ -2,7 +2,7 @@
 // files the user just attached. All but uploadBlob and upfiles.get are for
 // the privileged tier only.
 
-import type { ApiMethods } from './api-method';
+import { WRITE_RATES, type ApiMethods } from './api-method';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { labelRawSend } from '@/lib/outgoing/classification-raw';
 import { completesComposeTakeover, composeTakeoverOptions, trackRawSend } from '@/lib/outgoing/compose-takeover';
@@ -272,7 +272,7 @@ export const RAW_MAIL_METHODS: ApiMethods = {
   // Not privileged-only: the composer's `composer-attachment-source` slot is
   // built for untrusted plugins that upload a file (from cloud storage, say)
   // and hand the blob id to onAttach.
-  'jmap.uploadBlob': { permission: 'email:blob-write', run: (_plugin, args) => doJmapUploadBlob(args[0], args[1], args[2]) },
+  'jmap.uploadBlob': { permission: 'email:blob-write', rate: WRITE_RATES.uploads, run: (_plugin, args) => doJmapUploadBlob(args[0], args[1], args[2]) },
   'jmap.sendRaw': {
     permission: 'email:raw-send',
     privileged: true,
