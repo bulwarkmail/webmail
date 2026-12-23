@@ -1,5 +1,128 @@
 # Changelog
 
+## 1.25.0 (2026-12-23)
+
+1.25.0 brings an installer. One command turns a fresh Debian or Ubuntu server into a running Bulwark with HTTPS, and from then on it updates itself: at night, with a backup first, without signing anyone out, and back to the old version by itself when a new one doesn't come up. It takes over an existing Docker Compose install with its data. There are also ready VM images and a one-line command for Proxmox VE.
+
+Folders with different names in each account can be combined into one view, replies can take the message's attachments along, and stars show and set the flag colours of Apple Mail. You choose which app opens at start and the order of the hover buttons. The whole admin console is translated into every language Bulwark has. Every date field follows your date format, and a lock or hide in the organisation policy now holds on every settings row.
+
+Thank you for your donations:
+
+- _You? [Become a sponsor!](https://github.com/sponsors/bulwarkmail)_
+
+**One-time**
+
+- [@systemflair](https://github.com/systemflair)
+- Anonymous
+
+**Monthly**
+
+- [@hvdhelm](https://github.com/hvdhelm)
+- [@ehcoolguy](https://github.com/ehcoolguy)
+- [@jnk0](https://github.com/jnk0)
+- [@Balestrino](https://github.com/Balestrino)
+- [@comexos](https://github.com/comexos)
+- [@Monarobase](https://github.com/Monarobase)
+- [@Focus-On-Agency](https://github.com/Focus-On-Agency)
+- Anonymous
+- [@superspacehosting](https://github.com/superspacehosting)
+- [@naokton](https://github.com/naokton)
+- [@yerTools](https://github.com/yerTools)
+- [@jsaathof](https://github.com/jsaathof)
+- [@berkersal](https://github.com/berkersal)
+- [@NABarnes](https://github.com/NABarnes)
+- [@felixzieger](https://github.com/felixzieger)
+- [@pr0ton11](https://github.com/pr0ton11)
+- [@fpauser](https://github.com/fpauser)
+- [@proxforge](https://github.com/proxforge)
+- [@pauladams8](https://github.com/pauladams8)
+- [@djpriest](https://github.com/djpriest)
+- [@umakers](https://github.com/umakers)
+- [@zplizzi](https://github.com/zplizzi)
+- [@jeremiah](https://github.com/jeremiah)
+- [@Theoretisch1337](https://github.com/Theoretisch1337)
+- [@svandive](https://github.com/svandive)
+- [@HiltMundell](https://github.com/HiltMundell)
+
+### Installer and automatic updates
+
+- **Installer**: `curl -fsSL https://bulwarkmail.org/install.sh | sh` sets up Bulwark on Debian 12 or 13 and Ubuntu 22.04 or 24.04, on amd64 and arm64: Docker, the webmail, Caddy with a Let's Encrypt certificate, a firewall and the updater. It asks for the hostname and the JMAP URL, checks the machine first and lists every problem at once. `--no-caddy` keeps your own proxy in front
+- **Installer**: Run on a machine with a Docker Compose or `docker run` install, it takes that install over with its volumes and environment
+- **Updates**: The updater installs a new release in a nightly window, 48 hours after it came out. Security releases install at the next hourly check. It backs up the data, starts the new version next to the old one, switches over once it is ready and rolls back when it fails. Operating system security updates and the reboots they need are part of it
+- **Updates**: Admin > Updates shows what runs, what is available and when it installs, with the log of each run, and has Update now, Roll back, Restart and the settings for channel, window and security releases. On the server, the `bulwark` command does the same
+- **Updates**: Images and binaries are installed only after their signed build provenance was checked
+- **VM images**: Each release comes with a Debian 13 image with Bulwark set up: qcow2 for KVM and Proxmox VE (amd64 and arm64), OVA for VirtualBox and VMware, VHDX for Hyper-V. The OVA is untested in VMware (#2270)
+- **Proxmox VE**: `proxmox.sh` creates a VM from that image with one command in the node's shell
+
+Other installs (your own Docker setup, Kubernetes, Node.js) update the way they did before.
+
+### Changes
+
+- **Mail**: Under All accounts, All unread, All starred and All mail come before the merged folders (#2242, thanks @tioan)
+- **Mountain View**: Shared mailboxes are always in the sidebar instead of behind More (#2275, thanks @Davidvanni)
+- **Mail**: In the composer header, Discard sits next to Send, with the window button before it (#2278, thanks @einlichtvogel)
+- **Mail**: The filter rule editor says when the spam filter flagged mail the rule matches, and that the rule skips it unless "Also move messages marked as spam" is on (#2076)
+- **Calendar**: A ticket or event file that doesn't invite you is imported as your own event, so you can edit it and invite others (#2246, thanks @sanitz)
+- **App**: After an update, an open tab offers the reload as soon as the server answers with the new version
+
+### Features
+
+- **Mail**: Custom unified folders combine folders with different names from several accounts in one view of the unified mailbox. Make a view with the same name in each account; the messages stay where they are (#2272, thanks @Balestrino)
+- **Mail**: "Reply with attachments" and "Reply all with attachments" in a message's menu start the reply with its files attached (#2264, thanks @Davidvanni)
+- **Mail**: Stars show the flag colours of Apple Mail and other apps that use the same keywords, and "Star color" in a starred message's menu sets one of seven (#2083, thanks @KhadeerBasha1232 and @tioan)
+- **Mail**: The hover buttons of a message row can be put in order in Settings > Message list, plugin and team mailbox buttons included (#2136, thanks @dealerweb and @tioan)
+- **Mail**: "Require secure delivery by default" in Settings > Composing turns on "Only deliver over a secure connection" for every message you write (#2265, thanks @madsmh)
+- **Mail**: Rules can be made from messages in shared mailboxes and are saved to that mailbox's filters. The Rules menu of a folder is also there for shared mailboxes and for the unified inbox and archive
+- **Mail**: The empty reading pane has a Compose button (#2281, thanks @einlichtvogel)
+- **Filters**: A rule moves to the top or bottom in one step (#2132, thanks @KhadeerBasha1232 and @IntExCZ)
+- **Calendar**: "Birthday address books" in Settings > Calendar picks the address books the birthday calendar uses (#2241, thanks @sanitz)
+- **Contacts**: "Copy to new contact" opens a new contact filled in from an existing one (#2066, thanks @KhadeerBasha1232 and @andifromtheblock)
+- **Files**: "Show hidden files" in the toolbar shows or hides files whose name starts with a dot (#2150, thanks @rohitrhmn1)
+- **Settings**: "Open at start" picks the app Bulwark opens with: Mail, Calendar, Contacts or Tasks (#2164, thanks @KhadeerBasha1232 and @sferay)
+- **Accounts**: Your avatar shows the photo from your identity provider when you sign in through SSO (#2118, thanks @KhadeerBasha1232 and @Kalitsune)
+- **App**: A thin bar at the top shows that a page is loading when it takes longer than 300 ms (#2196, thanks @KhadeerBasha1232 and @HenockMkb)
+- **Sync**: The date format and Do not disturb are included in the settings shared with the mobile app
+
+### For administrators
+
+- **Admin**: The admin console is translated into every language of the webmail (#2078, #2235, thanks @dealerweb and @Mohammod-Tasin)
+- **Sign-in**: `loginServerId` in a `DOMAIN_BRANDING` entry, or "Sign-in server" on the Branding page, binds a web address to one mail server. With `AUTO_SSO_ENABLED` the address goes straight to that server's identity provider (#2273, thanks @PawsFunctions)
+- **Policy**: A setting locked or hidden in `policy.json` is locked or hidden on every settings row, also in the menus outside Settings (#2231, #2230, thanks @dealerweb)
+- **Policy**: `startApp` and `requireTlsDefault` can be set and locked, and `hoverActions` takes plugin and team buttons
+- **Mail**: Stalwart's spam score and AI verdict can be shown in the message details again, with "Show Stalwart's spam score" in the admin settings or `STALWART_SPAM_HEADERS=true`. It is off by default because someone with an account on the same server can forge these headers (#2260, thanks @SignalTraceLab)
+- **Start-up**: When `config.json`, `policy.json` or `admin.json` exists but can't be read, Bulwark answers 503 and names the file in the log instead of starting the setup wizard (#2268)
+- **Shared volume**: Two containers on one data volume no longer overwrite each other's changes, and see each other's admin password changes and sign-outs (#2256)
+- **Desktop app**: The policy templates include how long the permission to decrypt mail may last (bulwarkmail/desktop#20, thanks @l21n)
+
+### For plugin authors
+
+- **Permissions**: `media:microphone`, `media:camera` and `media:screen` let a privileged plugin use the microphone, the camera and screen sharing in its own frames, and `ui:fullscreen` lets any plugin fill the screen. The user is asked for the media permissions even when an admin installed the plugin, and can take each one back (#2274, thanks @ngres)
+- **Send checks**: `onBeforeEmailSend` can return `{ subject }` to send the message with another subject when it says `canReplaceSubject: true`. The other checks then run again (#2107, thanks @MAmmaadTehseen and @permanetjv)
+- **Compose**: Blank lines in the text of `compose.reply` start a new paragraph (#2228, thanks @rev2ret and @HIY-BLN)
+
+### Fixes
+
+- **Mail**: Reply answers the message it was pressed on, with that message's Reply-To and full text, also when the message was still loading or another one was opened meanwhile (#2271, thanks @proxforge)
+- **Mail**: The quoted original stays readable in the composer in a dark theme (#2232, thanks @AlphaJack)
+- **Mail**: Tab on a suggested recipient keeps the focus in the field, so the next one can be typed (#2282, thanks @mmomjian)
+- **Mail**: Headings 3 to 6 and the style of lists survive when a draft from another app is opened (#2249, thanks @jowitte)
+- **Mail**: The list keeps its scroll position when a message is opened and closed in the Focused list layout (#2259, thanks @Davidvanni)
+- **Mail**: "Select all conversations" names and counts the open folder also in another login's account (#2280, thanks @mentax007)
+- **Mail**: Unsubscribing by mail is sent from the alias the newsletter came to (bulwarkmail/desktop#28, thanks @vDorst)
+- **Mail**: Previews in the message list no longer show HTML comments and tags (#2236)
+- **Mail**: The "continue draft" bar goes away once its draft is deleted (#2279, thanks @einlichtvogel)
+- **Mail**: A new message no longer starts with the tags of the message open beside it
+- **Mail**: Search on this device finds Russian words whether they are written with е or ё (#2247, thanks @vadss)
+- **Mail**: A shared mailbox shows its icon also when the server names its account without an address
+- **Filters**: A rule that only stops further rules stays that way when it is edited (#2245, thanks @remipcomaite)
+- **Filters**: On a server moved from Stalwart 0.16 to 1.x, saving the filters brings back an auto-reply that had stopped because the server renamed its vacation script (#2291, thanks @shukiv)
+- **Pro**: A reload keeps the message in the Mail tab instead of opening a new tab (#2239, thanks @rev2ret and @fpauser)
+- **Calendar**: A single event given in UTC is imported in your time zone (#2248, thanks @sanitz)
+- **Calendar**: Meeting polls and booking pages can be made when you signed in through SSO or without "Remember me"
+- **Settings**: Every date field uses the date format from Settings instead of the browser's, and a date that can't be read stops the save instead of being dropped (#2167, thanks @l4kr)
+- **Admin**: The data loss prevention section is in the admin navigation and its search (thanks @dealerweb)
+- **Languages**: Norwegian Bokmål and Nynorsk are corrected, and texts left in English are translated (#2253, thanks @gaupe75)
+
 ## 1.24.0 (2026-12-19)
 
 1.24.0 makes plugins part of the app. Their notices, sidebar rows, detail rows, badges and event buttons are drawn by Bulwark itself, show with the page instead of after it, and follow the theme, text size and right-to-left layouts. Plugin buttons that don't fit a toolbar go into its own More menu. On a phone every plugin can be reached: panels open over the whole screen, dialogs fill it or come up as sheets, and plugin actions sit in the menus. Each plugin has its own page in Settings > Add-ons, with a settings form drawn like the app's. All official plugins have new versions for 1.24.
