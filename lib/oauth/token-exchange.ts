@@ -12,6 +12,7 @@ import { getOauthResource } from '@/lib/oauth/tokens';
 import type { CustomUpstream } from '@/lib/oauth/custom-upstream';
 import { answerFields, oauthErrorCode } from '@/lib/oauth/answer-summary';
 import { discoveryFetch, fetchProviderEndpoint, httpOrigin } from '@/lib/oauth/provider-fetch';
+import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped, readTextCapped } from '@/lib/security/capped-body';
 
 // Fallback OAuth client id used when no client is configured. The password+TOTP
 // login route mints tokens against the mail server's built-in OAuth with this
@@ -223,17 +224,17 @@ export async function exchangeCodeForTokens(
 
   if (!tokenResponse.ok) {
     // The OAuth error code only: the body can repeat what was sent.
-    const error = oauthErrorCode(await tokenResponse.text());
+    const error = oauthErrorCode(await readTextCapped(tokenResponse, OAUTH_ANSWER_MAX_BYTES).catch(() => ''));
     logger.error('Token exchange failed', { status: tokenResponse.status, ...(error ? { error } : {}) });
     throw new Error('Token exchange failed');
   }
 
   let tokens;
   try {
-    tokens = await tokenResponse.json();
+    tokens = await readJsonCapped<Partial<TokenResult> | null>(tokenResponse, OAUTH_ANSWER_MAX_BYTES);
   } catch {
     // The parser's message would quote the answer, tokens and all.
-    logger.error('Token answer is not JSON', { status: tokenResponse.status });
+    logger.error('Token answer is not readable JSON', { status: tokenResponse.status });
     throw new Error('Invalid token response');
   }
 

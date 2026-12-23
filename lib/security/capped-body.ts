@@ -12,6 +12,8 @@ import { HeldBodiesFullError, type HeldBody } from '@/lib/security/held-bodies';
 
 /** Generous cap for small JMAP answers: session documents, a few method calls. */
 export const UPSTREAM_JSON_MAX_BYTES = 5 * 1024 * 1024;
+/** Cap for one answer of an OAuth provider: a discovery document, tokens, a client registration. */
+export const OAUTH_ANSWER_MAX_BYTES = 1024 * 1024;
 
 export class UpstreamBodyTooLargeError extends Error {
   constructor(readonly maxBytes: number) {
