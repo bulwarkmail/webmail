@@ -6609,7 +6609,10 @@
     "updated": "{name}님이 \"{title}\"을(를) 업데이트했습니다",
     "cancelled": "{name}님이 \"{title}\"을(를) 취소했습니다",
     "untitled": "제목 없는 일정",
-    "summary": "참여 중인 일정의 변경 사항: {count}개"
+    "summary": "참여 중인 일정의 변경 사항: {count}개",
+    "added": "{name}님이 \"{title}\"을(를) 추가했습니다",
+    "calendar_of": "캘린더: {owner}",
+    "shared_summary": "공유받은 캘린더의 변경 사항: {count}개"
   },
   "calendar_month_select": {
     "selected_range": "{start}부터 {end}까지 선택됨.",

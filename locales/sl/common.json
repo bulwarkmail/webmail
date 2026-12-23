@@ -5956,7 +5956,10 @@
     "updated": "{name} je posodobil(a) »{title}«",
     "cancelled": "{name} je odpovedal(a) »{title}«",
     "untitled": "Dogodek brez naslova",
-    "summary": "Spremembe dogodkov, v katerih sodelujete: {count}"
+    "summary": "Spremembe dogodkov, v katerih sodelujete: {count}",
+    "added": "{name} je dodal(a) »{title}«",
+    "calendar_of": "Koledar: {owner}",
+    "shared_summary": "Spremembe v koledarjih v skupni rabi z vami: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Izbrano od {start} do {end}.",

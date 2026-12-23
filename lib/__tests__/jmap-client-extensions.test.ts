@@ -414,6 +414,88 @@ describe('JMAP client extensions', () => {
       await client.getCalendarEventNotifications();
       expect(requests).toHaveLength(4);
     });
+
+    describe('in shared accounts (#2156)', () => {
+      const calendars = { 'urn:ietf:params:jmap:calendars': {} };
+
+      async function setupShared() {
+        fetchSpy = vi.spyOn(globalThis, 'fetch');
+        const session = makeSession(calendars);
+        Object.assign(session.accounts, {
+          jean: { name: 'jean@example.com', isPersonal: false, accountCapabilities: calendars },
+          marie: { name: 'marie@example.com', isPersonal: false, accountCapabilities: calendars },
+        });
+        Object.assign(session.primaryAccounts, { 'urn:ietf:params:jmap:calendars': 'acct-1' });
+        fetchSpy.mockResolvedValueOnce(jsonResponse(session));
+        client = new JMAPClient('https://mail.example.com', 'user@test.com', 'pass123');
+        await client.connect();
+        fetchSpy.mockReset();
+        requests = [];
+      }
+
+      const accountOf = (body: RequestBody) => body.methodCalls[0][1].accountId as string;
+      /** Every account holds one notification, with the same id; `failing` answers with that error. */
+      const answerAll = (failing: Record<string, string> = {}) => answer((body) => {
+        const type = failing[accountOf(body)];
+        if (type) return { methodResponses: [['error', { type }, '0'], ['error', { type }, '1']] };
+        if (body.methodCalls[0][0] === 'CalendarEventNotification/set') {
+          return { methodResponses: [['CalendarEventNotification/set', { destroyed: body.methodCalls[0][1].destroy }, '0']] };
+        }
+        return { methodResponses: [
+          ['CalendarEventNotification/query', { ids: ['n1'] }, '0'],
+          ['CalendarEventNotification/get', { list: [{ id: 'n1', type: 'updated', calendarEventId: 'e1', isDraft: false }] }, '1'],
+        ] };
+      });
+
+      it('lists theirs too, tells equal ids apart and dismisses each in its account', async () => {
+        await setupShared();
+        answerAll();
+        const list = await client.getCalendarEventNotifications();
+        expect(list.map((n) => [n.id, n.accountId, n.accountName, n.calendarEventId])).toEqual([
+          ['n1', undefined, undefined, 'e1'],
+          ['jean:n1', 'jean', 'jean@example.com', 'e1'],
+          ['marie:n1', 'marie', 'marie@example.com', 'e1'],
+        ]);
+
+        requests = [];
+        await client.destroyCalendarEventNotifications(list.map((n) => n.id));
+        expect(requests.map((r) => r.methodCalls[0][1])).toEqual([
+          { accountId: 'acct-1', destroy: ['n1'] },
+          { accountId: 'jean', destroy: ['n1'] },
+          { accountId: 'marie', destroy: ['n1'] },
+        ]);
+      });
+
+      it('leaves out an account that refuses, and asks it no more, but still reads its calendars', async () => {
+        await setupShared();
+        answerAll({ jean: 'forbidden' });
+        expect((await client.getCalendarEventNotifications()).map((n) => n.id)).toEqual(['n1', 'marie:n1']);
+
+        requests = [];
+        await client.getCalendarEventNotifications();
+        expect(requests.map(accountOf)).toEqual(['acct-1', 'marie']);
+
+        requests = [];
+        answer(() => ({ methodResponses: [['Calendar/get', { list: [] }, '0']] }));
+        await client.getAllCalendars();
+        expect(requests.map(accountOf)).toContain('jean');
+      });
+
+      it('asks an account again after a passing failure', async () => {
+        await setupShared();
+        answerAll({ jean: 'serverUnavailable' });
+        expect((await client.getCalendarEventNotifications()).map((n) => n.id)).toEqual(['n1', 'marie:n1']);
+        answerAll();
+        expect((await client.getCalendarEventNotifications()).map((n) => n.id)).toEqual(['n1', 'jean:n1', 'marie:n1']);
+      });
+
+      it('dismisses in the other accounts when one fails', async () => {
+        await setupShared();
+        answerAll({ jean: 'serverUnavailable' });
+        await expect(client.destroyCalendarEventNotifications(['jean:n1', 'marie:n1'])).rejects.toThrow();
+        expect(requests.map(accountOf)).toEqual(['jean', 'marie']);
+      });
+    });
   });
 
   describe('participant identities', () => {

@@ -6613,7 +6613,10 @@
     "updated": "{name} оновив(ла) «{title}»",
     "cancelled": "{name} скасував(ла) «{title}»",
     "untitled": "Подія без назви",
-    "summary": "Зміни в подіях, у яких ви берете участь: {count}"
+    "summary": "Зміни в подіях, у яких ви берете участь: {count}",
+    "added": "{name} додав(ла) «{title}»",
+    "calendar_of": "Календар: {owner}",
+    "shared_summary": "Зміни в календарях, до яких вам надали доступ: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Вибрано з {start} по {end}.",

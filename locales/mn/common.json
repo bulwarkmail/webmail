@@ -5947,7 +5947,10 @@
     "updated": "{name} \"{title}\"-г шинэчиллээ",
     "cancelled": "{name} \"{title}\"-г цуцаллаа",
     "untitled": "Нэргүй арга хэмжээ",
-    "summary": "Таны оролцож буй үйл явдлын өөрчлөлт: {count}"
+    "summary": "Таны оролцож буй үйл явдлын өөрчлөлт: {count}",
+    "added": "{name} \"{title}\"-г нэмлээ",
+    "calendar_of": "Хуанли: {owner}",
+    "shared_summary": "Тантай хуваалцсан хуанлийн өөрчлөлт: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start}-с {end} хүртэл сонгосон.",

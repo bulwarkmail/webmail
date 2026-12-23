@@ -5953,7 +5953,10 @@
     "updated": "{name} \"{title}\" etkinliğini güncelledi",
     "cancelled": "{name} \"{title}\" etkinliğini iptal etti",
     "untitled": "Başlıksız etkinlik",
-    "summary": "Katıldığınız etkinliklerdeki değişiklikler: {count}"
+    "summary": "Katıldığınız etkinliklerdeki değişiklikler: {count}",
+    "added": "{name} \"{title}\" etkinliğini ekledi",
+    "calendar_of": "Takvim: {owner}",
+    "shared_summary": "Sizinle paylaşılan takvimlerdeki değişiklikler: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} ile {end} arası seçildi.",

@@ -5948,7 +5948,10 @@
     "updated": "{name} frissítette a(z) „{title}” eseményt",
     "cancelled": "{name} lemondta a(z) „{title}” eseményt",
     "untitled": "Névtelen esemény",
-    "summary": "Változások azokban az eseményekben, amelyeken részt veszel: {count}"
+    "summary": "Változások azokban az eseményekben, amelyeken részt veszel: {count}",
+    "added": "{name} hozzáadta a(z) „{title}” eseményt",
+    "calendar_of": "Naptár: {owner}",
+    "shared_summary": "Változások a veled megosztott naptárakban: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Kijelölve: {start} – {end}.",

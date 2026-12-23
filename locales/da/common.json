@@ -5949,7 +5949,10 @@
     "updated": "{name} har opdateret \"{title}\"",
     "cancelled": "{name} har aflyst \"{title}\"",
     "untitled": "Unavngivet begivenhed",
-    "summary": "Ændringer i begivenheder, du deltager i: {count}"
+    "summary": "Ændringer i begivenheder, du deltager i: {count}",
+    "added": "{name} har tilføjet \"{title}\"",
+    "calendar_of": "Kalender: {owner}",
+    "shared_summary": "Ændringer i kalendere, der er delt med dig: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} til {end} valgt.",

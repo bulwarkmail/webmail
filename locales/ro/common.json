@@ -5952,7 +5952,10 @@
     "updated": "{name} a actualizat „{title}”",
     "cancelled": "{name} a anulat „{title}”",
     "untitled": "Eveniment fără titlu",
-    "summary": "Modificări ale evenimentelor la care participi: {count}"
+    "summary": "Modificări ale evenimentelor la care participi: {count}",
+    "added": "{name} a adăugat „{title}”",
+    "calendar_of": "Calendar: {owner}",
+    "shared_summary": "Modificări în calendarele partajate cu tine: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Selectat de la {start} la {end}.",

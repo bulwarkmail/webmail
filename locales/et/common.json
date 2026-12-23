@@ -5949,7 +5949,10 @@
     "updated": "{name} uuendas sündmust \"{title}\"",
     "cancelled": "{name} tühistas sündmuse \"{title}\"",
     "untitled": "Nimetu sündmus",
-    "summary": "Muudatused sündmustes, milles osaled: {count}"
+    "summary": "Muudatused sündmustes, milles osaled: {count}",
+    "added": "{name} lisas sündmuse \"{title}\"",
+    "calendar_of": "Kalender: {owner}",
+    "shared_summary": "Muudatused sinuga jagatud kalendrites: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Valitud {start} kuni {end}.",

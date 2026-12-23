@@ -5952,7 +5952,10 @@
     "updated": "{name} ha actualitzat \"{title}\"",
     "cancelled": "{name} ha cancel·lat \"{title}\"",
     "untitled": "Esdeveniment sense títol",
-    "summary": "Canvis en esdeveniments en què participes: {count}"
+    "summary": "Canvis en esdeveniments en què participes: {count}",
+    "added": "{name} ha afegit \"{title}\"",
+    "calendar_of": "Calendari: {owner}",
+    "shared_summary": "Canvis en calendaris compartits amb tu: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Seleccionat de {start} a {end}.",

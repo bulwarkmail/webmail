@@ -5949,7 +5949,10 @@
     "updated": "{name} har oppdatert «{title}»",
     "cancelled": "{name} har avlyst «{title}»",
     "untitled": "Hendelse uten tittel",
-    "summary": "Endringer i hendelser du deltar i: {count}"
+    "summary": "Endringer i hendelser du deltar i: {count}",
+    "added": "{name} har lagt til «{title}»",
+    "calendar_of": "Kalender: {owner}",
+    "shared_summary": "Endringer i kalendere som er delt med deg: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} til {end} er valgt.",

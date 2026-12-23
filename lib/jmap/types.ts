@@ -544,6 +544,10 @@ export type CalendarParticipantIdentity = JmapCalendarParticipantIdentity;
 
 export interface CalendarEventNotification extends JmapCalendarEventNotification {
   event?: CalendarEvent;
+  /** Set for a notification from a shared account, whose `id` is scoped to it; `calendarEventId` is not. */
+  accountId?: string;
+  accountName?: string;
+  isShared?: boolean;
 }
 
 export type CalendarEventFilter = JmapCalendarEventFilter;

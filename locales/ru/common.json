@@ -6614,7 +6614,10 @@
     "updated": "{name} обновил(а) «{title}»",
     "cancelled": "{name} отменил(а) «{title}»",
     "untitled": "Событие без названия",
-    "summary": "Изменения в событиях, в которых вы участвуете: {count}"
+    "summary": "Изменения в событиях, в которых вы участвуете: {count}",
+    "added": "{name} добавил(а) «{title}»",
+    "calendar_of": "Календарь: {owner}",
+    "shared_summary": "Изменения в календарях, к которым вам открыли доступ: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Выбрано с {start} по {end}.",

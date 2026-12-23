@@ -5951,7 +5951,10 @@
     "updated": "{name} 更新了「{title}」",
     "cancelled": "{name} 取消了「{title}」",
     "untitled": "未命名活動",
-    "summary": "你參與的活動有變更：{count} 項"
+    "summary": "你參與的活動有變更：{count} 項",
+    "added": "{name} 新增了「{title}」",
+    "calendar_of": "行事曆：{owner}",
+    "shared_summary": "與你共用的行事曆有變更：{count} 項"
   },
   "calendar_month_select": {
     "selected_range": "已選取 {start} 至 {end}。",

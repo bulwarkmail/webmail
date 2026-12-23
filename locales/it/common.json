@@ -6613,7 +6613,10 @@
     "updated": "{name} ha aggiornato \"{title}\"",
     "cancelled": "{name} ha annullato \"{title}\"",
     "untitled": "Evento senza titolo",
-    "summary": "Modifiche agli eventi a cui partecipi: {count}"
+    "summary": "Modifiche agli eventi a cui partecipi: {count}",
+    "added": "{name} ha aggiunto \"{title}\"",
+    "calendar_of": "Calendario: {owner}",
+    "shared_summary": "Modifiche nei calendari condivisi con te: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Selezionato dal {start} al {end}.",

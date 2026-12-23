@@ -71,10 +71,40 @@ export class CalendarSteps {
    * Pending event notifications (invitations, updates, cancellations made by
    * other participants), oldest first. `event` is requested for the title
    * only; the default property set omits it.
+   *
+   * Those of shared accounts come along: the server keeps them for everyone
+   * who is subscribed to the calendar, and each person dismisses their own
+   * (Stalwart from 1.0). Their ids are scoped to the account.
    */
   async getCalendarEventNotifications(): Promise<CalendarEventNotification[]> {
     if (!this.c.api.supportsCalendars()) return [];
-    const accountId = this.c.api.getCalendarsAccountId();
+    const primaryId = this.c.api.getCalendarsAccountId();
+    const accountIds = this.#getCalendarCapableAccountIds().filter((id) =>
+      id === primaryId || !(this.calendarAccessDenied.has(id) || this.eventNotificationsDenied.has(id)));
+    const perAccount = await this.#acrossAccounts(accountIds, async (accountId) => {
+      if (accountId === primaryId) return this.#accountEventNotifications(accountId);
+      try {
+        const notifications = await this.#accountEventNotifications(accountId);
+        return notifications.map((n): CalendarEventNotification => ({
+          ...n,
+          id: scopedId(accountId, n.id),
+          accountId,
+          accountName: this.c.accounts[accountId]?.name || accountId,
+          isShared: true,
+        }));
+      } catch (error) {
+        // Stalwart 0.16 answers members of the account only.
+        if (deniesAccountAccess(error)) this.eventNotificationsDenied.add(accountId);
+        else console.error(`Failed to load calendar event notifications for account ${accountId}:`, error);
+        return [];
+      }
+    });
+    return perAccount.flat();
+  }
+  // Shared accounts that refuse their event notifications. Apart from
+  // calendarAccessDenied: the calendars themselves may well be readable.
+  private eventNotificationsDenied = new Set<string>();
+  async #accountEventNotifications(accountId: string): Promise<CalendarEventNotification[]> {
     // A page at a time: unacknowledged notifications pile up, and a /get of
     // more ids than maxObjectsInGet fails as a whole, so none would ever be
     // shown and acknowledged again.
@@ -100,8 +130,8 @@ export class CalendarSteps {
       const queryResp = response.methodResponses?.find((r) => r[0] === "CalendarEventNotification/query");
       const getResp = response.methodResponses?.find((r) => r[0] === "CalendarEventNotification/get");
       if (!queryResp || !getResp) {
-        const error = response.methodResponses?.find((r) => r[0] === "error")?.[1] as { description?: string } | undefined;
-        throw new Error(error?.description || "Failed to load calendar event notifications");
+        const error = response.methodResponses?.find((r) => r[0] === "error")?.[1] as { type?: string; description?: string } | undefined;
+        throw jmapError(error?.description || "Failed to load calendar event notifications", error);
       }
       notifications.push(...((getResp[1] as { list?: CalendarEventNotification[] }).list ?? []));
       const ids = (queryResp[1] as { ids?: string[] }).ids ?? [];
@@ -109,16 +139,32 @@ export class CalendarSteps {
     }
     return notifications;
   }
-  /** Acknowledges (destroys) event notifications that have been shown. */
+  /**
+   * Acknowledges (destroys) event notifications that have been shown, each in
+   * the account its id is scoped to. When one account fails the others are
+   * still done, and the first error is thrown at the end.
+   */
   async destroyCalendarEventNotifications(ids: string[]): Promise<void> {
     if (ids.length === 0 || !this.c.api.supportsCalendars()) return;
-    const accountId = this.c.api.getCalendarsAccountId();
-    for (const batch of batched(ids, this.c.api.getMaxObjectsInSet())) {
-      const response = await sendBatch(this.c.transport, [
-        call("CalendarEventNotification/set", { accountId, destroy: batch }),
-      ], this.calendarUsing());
-      confirmDismissal(response, "CalendarEventNotification", "Failed to dismiss calendar notifications", batch);
+    const byAccount = new Map<string, string[]>();
+    for (const scoped of ids) {
+      const { accountId, id } = this.#splitCalendarObjectId(scoped);
+      byAccount.set(accountId, [...(byAccount.get(accountId) ?? []), id]);
     }
+    const errors: unknown[] = [];
+    for (const [accountId, accountIds] of byAccount) {
+      try {
+        for (const batch of batched(accountIds, this.c.api.getMaxObjectsInSet())) {
+          const response = await sendBatch(this.c.transport, [
+            call("CalendarEventNotification/set", { accountId, destroy: batch }),
+          ], this.calendarUsing());
+          confirmDismissal(response, "CalendarEventNotification", "Failed to dismiss calendar notifications", batch);
+        }
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    if (errors.length) throw errors[0];
   }
   // ── ParticipantIdentity (draft-ietf-jmap-calendars §6) ─────────
 

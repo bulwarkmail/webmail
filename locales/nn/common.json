@@ -5950,7 +5950,10 @@
     "updated": "{name} oppdaterte «{title}»",
     "cancelled": "{name} avlyste «{title}»",
     "untitled": "Hending utan tittel",
-    "summary": "Endringar i hendingar du deltek i: {count}"
+    "summary": "Endringar i hendingar du deltek i: {count}",
+    "added": "{name} la til «{title}»",
+    "calendar_of": "Kalender: {owner}",
+    "shared_summary": "Endringar i kalendrar som er delte med deg: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} til {end} er valt.",
