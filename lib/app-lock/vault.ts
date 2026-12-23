@@ -1157,6 +1157,13 @@ export async function xwingRowsLeft(): Promise<boolean> {
   return (await rowsIn('xwing')).some((row) => isKnownSealFormat(row.sealed));
 }
 
+/** The localStorage keys that wait sealed for an unlock. */
+export async function sealedLocalKeys(): Promise<Set<string>> {
+  if (!(await vaultExists())) return new Set();
+  const rows = [...(await rowsIn('legacy')), ...(await rowsIn('xwing'))];
+  return new Set(rows.map((row) => row.local).filter((key): key is string => !!key));
+}
+
 export async function countSealed(): Promise<number> {
   if (!(await vaultExists())) return 0;
   return (await rowsIn('legacy')).length + (await rowsIn('xwing')).length;

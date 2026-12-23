@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { onSealedStorageBack } from '@/lib/app-lock/sealed-stores';
 import type { EmailTemplate } from '@/lib/template-types';
 import {
   exportTemplates as exportUtil,
@@ -235,6 +236,8 @@ if (typeof window !== 'undefined') {
     void useTemplateStore.persist.rehydrate();
   });
 }
+
+onSealedStorageBack(() => useTemplateStore.persist.rehydrate());
 
 // Registers templates with the cross-device settings sync (#825): they are
 // included in the synced blob / settings export, applied back on server loads

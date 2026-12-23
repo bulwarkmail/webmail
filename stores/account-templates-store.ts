@@ -14,6 +14,7 @@
 
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { onSealedStorageBack } from '@/lib/app-lock/sealed-stores';
 import type { EmailTemplate } from '@/lib/template-types';
 import type { PersonalCopy } from '@/lib/templates/metadata-templates';
 
@@ -175,3 +176,5 @@ if (typeof window !== 'undefined') {
     void useAccountTemplatesStore.persist.rehydrate();
   });
 }
+
+onSealedStorageBack(() => useAccountTemplatesStore.persist.rehydrate());

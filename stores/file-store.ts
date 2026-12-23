@@ -2,6 +2,7 @@ import { getOfflineHooks } from '@/lib/jmap/offline-hooks';
 import { type OfflineClientRef } from '@/lib/jmap/offline-hooks';
 import { create } from 'zustand';
 import { registerAccountStore } from '@/lib/account-state-manager';
+import { onSealedStorageBack } from '@/lib/app-lock/sealed-stores';
 import { setFileSupportProbe } from '@/lib/file-support-probe';
 import type { FileNodeListings, IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FileNode, FileNodeRights } from '@/lib/jmap/types';
@@ -2232,6 +2233,11 @@ useFileStore.subscribe((state, prev) => {
 
 registerAccountStore('file', {
   clear: () => useFileStore.getState().clearClient(),
+});
+
+onSealedStorageBack(() => {
+  const { currentAccountId } = useFileStore.getState();
+  if (currentAccountId !== null) useFileStore.setState(readFileLists(currentAccountId));
 });
 
 // What was cut, copied or done in a login that is gone can't be pasted or
