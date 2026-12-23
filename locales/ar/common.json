@@ -5703,6 +5703,12 @@
       "subscribe_named": "الاشتراك في {name}",
       "unsubscribe_named": "إلغاء الاشتراك في {name}",
       "error_subscription": "تعذّر تغيير الاشتراك",
+      "availability": {
+        "label": "احتسابه ضمن أوقات انشغالي",
+        "all": "كل الأحداث",
+        "attending": "الأحداث التي أحضرها فقط",
+        "none": "لا شيء"
+      },
       "name": "الاسم",
       "name_placeholder": "اسم التقويم",
       "color": "اللون",

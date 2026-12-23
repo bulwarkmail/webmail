@@ -5706,6 +5706,12 @@
       "subscribe_named": "{name} takvimine abone ol",
       "unsubscribe_named": "{name} aboneliğinden çık",
       "error_subscription": "Abonelik değiştirilemedi",
+      "availability": {
+        "label": "Uygunluk durumuma dahil et",
+        "all": "Tüm etkinlikler",
+        "attending": "Yalnızca katıldığım etkinlikler",
+        "none": "Hiçbiri"
+      },
       "name": "Ad",
       "name_placeholder": "Takvim adı",
       "color": "Renk",

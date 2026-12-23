@@ -5679,6 +5679,12 @@
       "subscribe_named": "{name} を購読",
       "unsubscribe_named": "{name} の購読を解除",
       "error_subscription": "購読を変更できませんでした",
+      "availability": {
+        "label": "自分の空き状況に反映",
+        "all": "すべてのイベント",
+        "attending": "参加するイベントのみ",
+        "none": "なし"
+      },
       "name": "名前",
       "name_placeholder": "カレンダー名",
       "color": "色",

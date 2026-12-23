@@ -11,6 +11,7 @@ import { Check, ChevronDown, ChevronRight, EyeOff, MoreVertical, Pencil, Refresh
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/date-format";
 import type { Calendar } from "@/lib/jmap/types";
+import { CalendarAvailabilityMenu } from "@/components/calendar/calendar-availability-menu";
 import { CalendarColorPicker } from "@/components/settings/calendar-management-settings";
 import { useCalendarStore } from "@/stores/calendar-store";
 import type { CalendarViewMode } from "@/stores/calendar/types";
@@ -517,6 +518,7 @@ export function CalendarSidebarPanel({
             onClick={() => { closeContextMenu(); onResetColor!(cal); }}
           />
         )}
+        <CalendarAvailabilityMenu calendar={cal} client={client} onDone={closeContextMenu} />
         {canUnsubscribe && (
           <ContextMenuItem
             icon={EyeOff}

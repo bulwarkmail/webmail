@@ -5679,6 +5679,12 @@
       "subscribe_named": "Abonneren op {name}",
       "unsubscribe_named": "Abonnement op {name} opzeggen",
       "error_subscription": "Het abonnement kon niet worden gewijzigd",
+      "availability": {
+        "label": "Meetellen voor mijn beschikbaarheid",
+        "all": "Alle afspraken",
+        "attending": "Alleen afspraken waaraan ik deelneem",
+        "none": "Geen"
+      },
       "name": "Naam",
       "name_placeholder": "Agendanaam",
       "color": "Kleur",

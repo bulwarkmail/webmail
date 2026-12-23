@@ -5708,6 +5708,12 @@
       "subscribe_named": "Abonare la {name}",
       "unsubscribe_named": "Dezabonare de la {name}",
       "error_subscription": "Abonamentul nu a putut fi schimbat",
+      "availability": {
+        "label": "Include în disponibilitatea mea",
+        "all": "Toate evenimentele",
+        "attending": "Doar evenimentele la care particip",
+        "none": "Niciunul"
+      },
       "name": "Nume",
       "name_placeholder": "Numele calendarului",
       "color": "Culoare",

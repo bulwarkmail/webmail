@@ -17,6 +17,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu';
 import { useContextMenu } from '@/hooks/use-context-menu';
 import { AlertListEditor } from '@/components/calendar/alert-list-editor';
+import { CalendarAvailabilityMenu } from '@/components/calendar/calendar-availability-menu';
 import { alertsToRows, rowsToAlerts, type AlertRow } from '@/lib/calendar-alerts';
 import { ShareCollectionDialog } from './share-collection-dialog';
 import type { CalendarRights } from '@/lib/jmap/types';
@@ -699,6 +700,7 @@ export function CalendarManagementSettings() {
             onClick={run(() => toggleSubscribed(cal))}
           />
         )}
+        <CalendarAvailabilityMenu calendar={cal} client={client} onDone={closeContextMenu} />
         {/* Without a mouse there is no drag: the order changes from here. */}
         {siblings.length > 1 && (
           <>

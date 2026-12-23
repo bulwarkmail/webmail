@@ -5710,6 +5710,12 @@
       "subscribe_named": "Đăng ký {name}",
       "unsubscribe_named": "Hủy đăng ký {name}",
       "error_subscription": "Không thể thay đổi đăng ký",
+      "availability": {
+        "label": "Tính vào lịch rảnh/bận của tôi",
+        "all": "Tất cả sự kiện",
+        "attending": "Chỉ sự kiện tôi tham dự",
+        "none": "Không có"
+      },
       "name": "Tên",
       "name_placeholder": "Tên lịch",
       "color": "Màu sắc",

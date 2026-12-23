@@ -5680,6 +5680,12 @@
       "subscribe_named": "{name} abonnieren",
       "unsubscribe_named": "{name} abbestellen",
       "error_subscription": "Das Abonnement konnte nicht geändert werden",
+      "availability": {
+        "label": "Für meine Verfügbarkeit zählen",
+        "all": "Alle Termine",
+        "attending": "Nur Termine, an denen ich teilnehme",
+        "none": "Keine"
+      },
       "name": "Name",
       "name_placeholder": "Kalendername",
       "color": "Farbe",

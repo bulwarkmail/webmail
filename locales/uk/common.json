@@ -5681,6 +5681,12 @@
       "subscribe_named": "Підписатися на {name}",
       "unsubscribe_named": "Відписатися від {name}",
       "error_subscription": "Не вдалося змінити підписку",
+      "availability": {
+        "label": "Враховувати в моїй зайнятості",
+        "all": "Усі події",
+        "attending": "Лише події, у яких я беру участь",
+        "none": "Жодні"
+      },
       "name": "Ім'я",
       "name_placeholder": "Назва календаря",
       "color": "колір",

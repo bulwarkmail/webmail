@@ -5685,6 +5685,12 @@
       "subscribe_named": "Suscribirse a {name}",
       "unsubscribe_named": "Cancelar la suscripción a {name}",
       "error_subscription": "No se pudo cambiar la suscripción",
+      "availability": {
+        "label": "Contar en mi disponibilidad",
+        "all": "Todos los eventos",
+        "attending": "Solo los eventos a los que asisto",
+        "none": "Ninguno"
+      },
       "name": "Nombre",
       "name_placeholder": "Nombre del calendario",
       "color": "Color",

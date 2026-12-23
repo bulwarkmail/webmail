@@ -5524,6 +5524,12 @@
       "subscribe_named": "הרשמה אל {name}",
       "unsubscribe_named": "ביטול ההרשמה אל {name}",
       "error_subscription": "לא ניתן היה לשנות את ההרשמה",
+      "availability": {
+        "label": "לכלול בזמינות שלי",
+        "all": "כל האירועים",
+        "attending": "רק אירועים שאני משתתף בהם",
+        "none": "ללא"
+      },
       "name": "שֵׁם",
       "name_placeholder": "שם לוח שנה",
       "color": "צבע",
