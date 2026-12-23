@@ -15,7 +15,7 @@ import { ADMIN_SESSION_COOKIE } from '@/lib/admin/types';
  * signed-out cookie stays where it is, no Stalwart login opens a session, and
  * a shared store that can't be reached reads as "no".
  */
-export async function GET(request?: Request) {
+export async function GET(request: Request) {
   const answer = (open: boolean) => NextResponse.json({ open }, { headers: { 'Cache-Control': 'no-store' } });
   try {
     const token = (await cookies()).get(ADMIN_SESSION_COOKIE)?.value;
