@@ -10009,6 +10009,7 @@
       "state_update": "v{version} verfügbar",
       "attention_session_secret": "SESSION_SECRET ist nicht gesetzt oder hat einen Standardwert. Sitzungen sind unsicher.",
       "attention_admin_password": "ADMIN_PASSWORD ist noch in den Umgebungsvariablen gesetzt. Entfernen Sie es, der Hash ist inzwischen sicher gespeichert.",
+      "attention_node": "Dieser Server läuft mit Node.js {version}, das eine schwere Sicherheitslücke hat: Eine Anfrage von außen kann ihn zum Absturz bringen oder Code darauf ausführen. Aktualisieren Sie Node.js auf 26.15.1 oder neuer oder verwenden Sie Node.js 24, und starten Sie Bulwark neu.",
       "licence_attention": "Lizenz: {parts}. Es wird nichts abgeschaltet.",
       "licence_expired": "abgelaufen",
       "licence_ends_in": "{count, plural, one {endet in # Tag} other {endet in # Tagen}}",

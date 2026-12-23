@@ -10008,6 +10008,7 @@
       "state_update": "v{version} が利用可能",
       "attention_session_secret": "SESSION_SECRET が設定されていないか、既定値のままです。セッションは安全ではありません。",
       "attention_admin_password": "ADMIN_PASSWORD がまだ環境変数に設定されています。ハッシュは安全に保存されているので、削除してください。",
+      "attention_node": "このサーバーは Node.js {version} で動作しています。このバージョンには重大なセキュリティ上の欠陥があり、外部からのリクエストでサーバーが停止したり、コードを実行されたりするおそれがあります。Node.js を 26.15.1 以降に更新するか Node.js 24 を使用し、Bulwark を再起動してください。",
       "licence_attention": "ライセンス: {parts}。機能は何も停止されません。",
       "licence_expired": "期限切れ",
       "licence_ends_in": "{count, plural, other {あと # 日で終了}}",

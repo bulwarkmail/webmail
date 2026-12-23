@@ -10005,6 +10005,7 @@
       "state_update": "v{version} saadaval",
       "attention_session_secret": "SESSION_SECRET pole määratud või kasutab vaikeväärtust. Seansid pole turvalised.",
       "attention_admin_password": "ADMIN_PASSWORD on endiselt keskkonnamuutujates määratud. Eemalda see, räsi on nüüd turvaliselt salvestatud.",
+      "attention_node": "See server kasutab Node.js {version}, millel on tõsine turvaauk: väljast tulev päring võib serveri kokku jooksutada või selles koodi käivitada. Uuenda Node.js versioonile 26.15.1 või uuemale või kasuta Node.js 24 ning taaskäivita Bulwark.",
       "licence_attention": "Litsents: {parts}. Midagi ei lülitata välja.",
       "licence_expired": "aegunud",
       "licence_ends_in": "{count, plural, one {lõpeb # päeva pärast} other {lõpeb # päeva pärast}}",

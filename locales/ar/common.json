@@ -10003,6 +10003,7 @@
       "state_update": "الإصدار v{version} متاح",
       "attention_session_secret": "SESSION_SECRET غير مضبوط أو يستخدم قيمة افتراضية. الجلسات غير آمنة.",
       "attention_admin_password": "لا يزال ADMIN_PASSWORD مضبوطًا في متغيرات البيئة. أزِله الآن بعد أن أصبح الـ hash مخزّنًا بأمان.",
+      "attention_node": "يعمل هذا الخادم على Node.js {version}، وفيه ثغرة أمنية خطيرة: يمكن لطلب من الخارج أن يعطّله أو يشغّل عليه تعليمات برمجية. حدّث Node.js إلى 26.15.1 أو أحدث، أو استخدم Node.js 24، ثم أعد تشغيل Bulwark.",
       "licence_attention": "الترخيص: {parts}. لن يتم إيقاف أي شيء.",
       "licence_expired": "منتهي",
       "licence_ends_in": "{count, plural, zero {ينتهي اليوم} one {ينتهي خلال يوم واحد} two {ينتهي خلال يومين} few {ينتهي خلال # أيام} many {ينتهي خلال # يومًا} other {ينتهي خلال # يوم}}",

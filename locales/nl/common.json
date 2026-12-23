@@ -10008,6 +10008,7 @@
       "state_update": "v{version} beschikbaar",
       "attention_session_secret": "SESSION_SECRET is niet ingesteld of gebruikt een standaardwaarde. Sessies zijn onveilig.",
       "attention_admin_password": "ADMIN_PASSWORD staat nog in de omgevingsvariabelen. Verwijder het nu de hash veilig is opgeslagen.",
+      "attention_node": "Deze server draait op Node.js {version}, dat een ernstig beveiligingslek heeft: een verzoek van buitenaf kan de server laten crashen of er code op uitvoeren. Werk Node.js bij naar 26.15.1 of nieuwer, of gebruik Node.js 24, en herstart Bulwark.",
       "licence_attention": "Licentie: {parts}. Er wordt niets uitgeschakeld.",
       "licence_expired": "verlopen",
       "licence_ends_in": "{count, plural, one {loopt af over # dag} other {loopt af over # dagen}}",

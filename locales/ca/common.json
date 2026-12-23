@@ -10008,6 +10008,7 @@
       "state_update": "v{version} disponible",
       "attention_session_secret": "SESSION_SECRET no està definit o fa servir un valor per defecte. Les sessions no són segures.",
       "attention_admin_password": "ADMIN_PASSWORD encara està definit a les variables d'entorn. Suprimiu-lo, el hash ja està desat de manera segura.",
+      "attention_node": "Aquest servidor fa servir Node.js {version}, que té un forat de seguretat greu: una petició de fora el pot fer caure o executar-hi codi. Actualitzeu Node.js a la versió 26.15.1 o posterior, o feu servir Node.js 24, i reinicieu Bulwark.",
       "licence_attention": "Llicència: {parts}. No es desactiva res.",
       "licence_expired": "caducada",
       "licence_ends_in": "{count, plural, one {acaba d'aquí a # dia} other {acaba d'aquí a # dies}}",

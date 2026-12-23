@@ -10006,6 +10006,7 @@
       "state_update": "มี v{version} แล้ว",
       "attention_session_secret": "ไม่ได้ตั้งค่า SESSION_SECRET หรือใช้ค่าเริ่มต้นอยู่ เซสชันจึงไม่ปลอดภัย",
       "attention_admin_password": "ยังมีการตั้งค่า ADMIN_PASSWORD ไว้ในตัวแปรสภาพแวดล้อม ให้ลบออก เพราะตอนนี้แฮชถูกจัดเก็บอย่างปลอดภัยแล้ว",
+      "attention_node": "เซิร์ฟเวอร์นี้ใช้ Node.js {version} ซึ่งมีช่องโหว่ด้านความปลอดภัยร้ายแรง คำขอจากภายนอกอาจทำให้เซิร์ฟเวอร์ล่มหรือรันโค้ดบนเซิร์ฟเวอร์ได้ ให้อัปเดต Node.js เป็น 26.15.1 ขึ้นไป หรือใช้ Node.js 24 แล้วเริ่ม Bulwark ใหม่",
       "licence_attention": "ใบอนุญาต: {parts} ไม่มีสิ่งใดถูกปิด",
       "licence_expired": "หมดอายุแล้ว",
       "licence_ends_in": "{count, plural, other {สิ้นสุดในอีก # วัน}}",

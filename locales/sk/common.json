@@ -10007,6 +10007,7 @@
       "state_update": "K dispozícii je v{version}",
       "attention_session_secret": "SESSION_SECRET nie je nastavený alebo používa predvolenú hodnotu. Relácie nie sú bezpečné.",
       "attention_admin_password": "ADMIN_PASSWORD je stále nastavené v premenných prostredia. Odstráňte ho, hash je už bezpečne uložený.",
+      "attention_node": "Tento server beží na Node.js {version}, ktorý má závažnú bezpečnostnú chybu: požiadavka zvonka ho môže zhodiť alebo na ňom spustiť kód. Aktualizujte Node.js na 26.15.1 alebo novší, prípadne použite Node.js 24, a reštartujte Bulwark.",
       "licence_attention": "Licencia: {parts}. Nič sa nevypína.",
       "licence_expired": "vypršala",
       "licence_ends_in": "{count, plural, one {končí o # deň} few {končí o # dni} many {končí o # dňa} other {končí o # dní}}",

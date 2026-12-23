@@ -498,6 +498,30 @@ section_header() {
     echo ""
 }
 
+# -- Node.js -------------------------------------------------------------------
+
+# Whether $1 (what `node --version` prints) is a Node.js that corrupts memory
+# while reading some JSON: 26.0.0 to 26.15.0. The same check as in
+# lib/node-version.ts.
+node_is_unsafe() {
+    [[ "$1" =~ ^v?26\.([0-9]+)\.([0-9]+) ]] || return 1
+    [[ ${BASH_REMATCH[1]} -lt 15 || ( ${BASH_REMATCH[1]} -eq 15 && ${BASH_REMATCH[2]} -eq 0 ) ]]
+}
+
+# Says why this machine's Node.js can't run the webmail and what to do.
+# Fails, saying nothing, when it can.
+refuse_unsafe_node() {
+    local ver
+    ver=$(node --version 2>/dev/null) || return 1
+    node_is_unsafe "$ver" || return 1
+    echo -e "    ${FAIL}  ${RED}Node.js ${ver} can't run the webmail safely.${RESET}"
+    echo -e "         Versions 26.0.0 to 26.15.0 have a security hole (CVE-2026-143945) that lets"
+    echo -e "         a request from outside crash the server or run code on it."
+    echo -e "         Install Node.js 26.15.1 or later, or Node.js 24, and run setup.sh again,"
+    echo -e "         or choose Docker below. The image brings its own Node.js."
+    echo ""
+}
+
 # -- Screens ------------------------------------------------------------------
 
 screen_welcome() {
@@ -538,7 +562,10 @@ screen_welcome() {
         node_ver=$(node --version)
         local node_major
         node_major=$(echo "$node_ver" | grep -oP '(?<=v)\d+' || echo "0")
-        if [[ "$node_major" -ge 18 ]]; then
+        if node_is_unsafe "$node_ver"; then
+            echo -e "    ${FAIL}  Node.js ${node_ver} ${RED}(has a security hole: needs 26.15.1 or later, or 24)${RESET}"
+            all_ok=false
+        elif [[ "$node_major" -ge 18 ]]; then
             echo -e "    ${OK}  Node.js ${node_ver}"
         else
             echo -e "    ${WARN}  Node.js ${node_ver} ${YELLOW}(v18+ recommended)${RESET}"
@@ -586,8 +613,8 @@ screen_welcome() {
     echo ""
 
     if [[ "$all_ok" == false ]]; then
-        echo -e "  ${YELLOW}${BOLD}WARNING:${RESET} ${YELLOW}Some required tools are missing.${RESET}"
-        echo -e "  ${YELLOW}Install Node.js 18+ and npm before deploying with Node.js.${RESET}"
+        echo -e "  ${YELLOW}${BOLD}WARNING:${RESET} ${YELLOW}Some required tools are missing or not safe to use.${RESET}"
+        echo -e "  ${YELLOW}Install Node.js 18+ (not 26.0.0 to 26.15.0) and npm before deploying with Node.js.${RESET}"
         echo -e "  ${YELLOW}You can still proceed if you plan to use Docker.${RESET}"
         echo ""
     fi
@@ -947,23 +974,27 @@ screen_deployment() {
     echo -e "  ${BOLD}Available options:${RESET}"
     echo ""
 
-    menu_select "Choose deployment method:" \
-        "Node.js        - Build locally (npm install + npm run build + npm start)" \
-        "Docker         - Pull and run a pre-built container image" \
-        "Docker Compose - Use the included docker-compose.yml"
+    while true; do
+        menu_select "Choose deployment method:" \
+            "Node.js        - Build locally (npm install + npm run build + npm start)" \
+            "Docker         - Pull and run a pre-built container image" \
+            "Docker Compose - Use the included docker-compose.yml"
 
-    case $MENU_RESULT in
-        0) CFG_DEPLOY_METHOD="node" ;;
-        1) CFG_DEPLOY_METHOD="docker" ;;
-        2) CFG_DEPLOY_METHOD="compose" ;;
-    esac
+        case $MENU_RESULT in
+            0) CFG_DEPLOY_METHOD="node" ;;
+            1) CFG_DEPLOY_METHOD="docker" ;;
+            2) CFG_DEPLOY_METHOD="compose" ;;
+        esac
 
-    echo ""
+        echo ""
+        # Asks again as long as this machine's Node.js is refused.
+        [[ "$CFG_DEPLOY_METHOD" == "node" ]] && refuse_unsafe_node || break
+    done
 
     case "$CFG_DEPLOY_METHOD" in
         "node")
             note "Good for development or when you want full control over the build."
-            echo -e "    ${DIM}Requires: Node.js 18+, npm${RESET}"
+            echo -e "    ${DIM}Requires: Node.js 18+ (not 26.0.0 to 26.15.0), npm${RESET}"
             ;;
         "docker")
             note "Easiest option for production. No build tools needed on the host."

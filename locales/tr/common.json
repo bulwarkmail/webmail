@@ -10009,6 +10009,7 @@
       "state_update": "v{version} mevcut",
       "attention_session_secret": "SESSION_SECRET ayarlanmamış veya varsayılan bir değer kullanıyor. Oturumlar güvenli değil.",
       "attention_admin_password": "ADMIN_PASSWORD hâlâ ortam değişkenlerinde ayarlı. Karma artık güvenli şekilde saklandığına göre onu kaldırın.",
+      "attention_node": "Bu sunucu, ciddi bir güvenlik açığı olan Node.js {version} ile çalışıyor: dışarıdan gelen bir istek sunucuyu çökertebilir veya üzerinde kod çalıştırabilir. Node.js sürümünü 26.15.1 veya sonrasına güncelleyin ya da Node.js 24 kullanın, ardından Bulwark uygulamasını yeniden başlatın.",
       "licence_attention": "Lisans: {parts}. Hiçbir şey kapatılmaz.",
       "licence_expired": "süresi doldu",
       "licence_ends_in": "{count, plural, one {# gün içinde bitiyor} other {# gün içinde bitiyor}}",

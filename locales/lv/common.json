@@ -10007,6 +10007,7 @@
       "state_update": "Pieejama v{version}",
       "attention_session_secret": "SESSION_SECRET nav iestatīts vai izmanto noklusējuma vērtību. Sesijas nav drošas.",
       "attention_admin_password": "ADMIN_PASSWORD joprojām ir iestatīts vides mainīgajos. Noņemiet to, jo jaucējvērtība tagad ir droši saglabāta.",
+      "attention_node": "Šis serveris darbojas ar Node.js {version}, kurā ir nopietna drošības nepilnība: pieprasījums no ārpuses var to avarēt vai palaist tajā kodu. Atjauniniet Node.js uz 26.15.1 vai jaunāku versiju vai izmantojiet Node.js 24 un restartējiet Bulwark.",
       "licence_attention": "Licence: {parts}. Nekas netiek izslēgts.",
       "licence_expired": "beigusies",
       "licence_ends_in": "{count, plural, zero {beidzas pēc # dienām} one {beidzas pēc # dienas} other {beidzas pēc # dienām}}",

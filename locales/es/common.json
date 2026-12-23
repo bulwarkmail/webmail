@@ -10014,6 +10014,7 @@
       "state_update": "v{version} disponible",
       "attention_session_secret": "SESSION_SECRET no está definido o usa un valor predeterminado. Las sesiones no son seguras.",
       "attention_admin_password": "ADMIN_PASSWORD sigue definido en las variables de entorno. Elimínalo, el hash ya está guardado de forma segura.",
+      "attention_node": "Este servidor usa Node.js {version}, que tiene un fallo de seguridad grave: una petición externa puede bloquearlo o ejecutar código en él. Actualiza Node.js a la versión 26.15.1 o posterior, o usa Node.js 24, y reinicia Bulwark.",
       "licence_attention": "Licencia: {parts}. No se desactiva nada.",
       "licence_expired": "caducada",
       "licence_ends_in": "{count, plural, one {termina en # día} other {termina en # días}}",

@@ -10006,6 +10006,7 @@
       "state_update": "v{version} 사용 가능",
       "attention_session_secret": "SESSION_SECRET이 설정되지 않았거나 기본값을 사용하고 있습니다. 세션이 안전하지 않습니다.",
       "attention_admin_password": "ADMIN_PASSWORD가 아직 환경 변수에 설정되어 있습니다. 해시가 안전하게 저장되었으니 이제 제거하세요.",
+      "attention_node": "이 서버는 심각한 보안 취약점이 있는 Node.js {version}에서 실행 중입니다. 외부에서 보낸 요청으로 서버가 중단되거나 서버에서 코드가 실행될 수 있습니다. Node.js를 26.15.1 이상으로 업데이트하거나 Node.js 24를 사용한 다음 Bulwark를 다시 시작하세요.",
       "licence_attention": "라이선스: {parts}. 아무것도 꺼지지 않습니다.",
       "licence_expired": "만료됨",
       "licence_ends_in": "{count, plural, other {#일 후 종료}}",

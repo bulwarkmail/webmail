@@ -10012,6 +10012,7 @@
       "state_update": "Na voljo je v{version}",
       "attention_session_secret": "SESSION_SECRET ni nastavljen ali ima privzeto vrednost. Seje niso varne.",
       "attention_admin_password": "ADMIN_PASSWORD je še vedno nastavljen v spremenljivkah okolja. Odstranite ga, saj je zgoščena vrednost zdaj varno shranjena.",
+      "attention_node": "Ta strežnik teče na Node.js {version}, ki ima resno varnostno luknjo: zahteva od zunaj ga lahko sesuje ali na njem zažene kodo. Posodobite Node.js na 26.15.1 ali novejšo različico ali uporabite Node.js 24 in znova zaženite Bulwark.",
       "licence_attention": "Licenca: {parts}. Nič se ne izklopi.",
       "licence_expired": "potekla",
       "licence_ends_in": "{count, plural, one {poteče čez # dan} two {poteče čez # dneva} few {poteče čez # dni} other {poteče čez # dni}}",

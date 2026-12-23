@@ -10008,6 +10008,7 @@
       "state_update": "Dostępna wersja v{version}",
       "attention_session_secret": "SESSION_SECRET nie jest ustawiony lub ma wartość domyślną. Sesje nie są bezpieczne.",
       "attention_admin_password": "ADMIN_PASSWORD jest nadal ustawione w zmiennych środowiskowych. Usuń je, skoro hash jest już bezpiecznie zapisany.",
+      "attention_node": "Ten serwer działa na Node.js {version}, który ma poważną lukę w zabezpieczeniach: żądanie z zewnątrz może go zawiesić lub uruchomić na nim kod. Zaktualizuj Node.js do wersji 26.15.1 lub nowszej albo użyj Node.js 24 i uruchom Bulwark ponownie.",
       "licence_attention": "Licencja: {parts}. Nic nie zostaje wyłączone.",
       "licence_expired": "wygasła",
       "licence_ends_in": "{count, plural, one {kończy się za # dzień} few {kończy się za # dni} many {kończy się za # dni} other {kończy się za # dnia}}",

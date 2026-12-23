@@ -210,6 +210,18 @@ describe('what needs the admin', () => {
     ]);
   });
 
+  it('puts a Node.js with a security hole on Updates, and marks the entry', () => {
+    const data = status({ unsafeNode: '26.13.1' });
+    const [notice] = adminAttention(data, t);
+    expect(notice.page).toBe('version');
+    expect(notice.body).toContain('Node.js 26.13.1');
+    expect(notice.body).toContain('26.15.1 or later');
+    expect(adminPageStates(data, update('1.25.0', null, false, 'none'), t, tCommon).version).toEqual({ text: 'Node.js 26.13.1', tone: 'danger' });
+    expect(adminPageStates(data, update('1.0.0', '1.20.0', true, 'security'), t, tCommon).version?.text).toBe('v1.20.0 available');
+    expect(adminLandingPage(data, null, t)).toBe('version');
+    expect(adminAttention(status({ unsafeNode: null }), t)).toEqual([]);
+  });
+
   it('puts a licence problem on the Licence page', () => {
     expect(adminAttention(status({ licence: { ...state({ over: 13 }), invalid: false } }), t))
       .toEqual([{ page: 'license', body: 'Licence: 13 users more than licensed. Nothing is switched off.' }]);

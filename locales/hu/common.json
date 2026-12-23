@@ -10004,6 +10004,7 @@
       "state_update": "v{version} elérhető",
       "attention_session_secret": "A SESSION_SECRET nincs beállítva, vagy alapértelmezett értéket használ. A munkamenetek nem biztonságosak.",
       "attention_admin_password": "Az ADMIN_PASSWORD még be van állítva a környezeti változókban. Távolítsa el, a hash már biztonságosan tárolva van.",
+      "attention_node": "Ez a kiszolgáló a Node.js {version} verzióján fut, amelyben súlyos biztonsági rés van: egy kívülről érkező kérés összeomlaszthatja, vagy kódot futtathat rajta. Frissítse a Node.js-t a 26.15.1-es vagy újabb verzióra, vagy használja a Node.js 24-et, és indítsa újra a Bulwarkot.",
       "licence_attention": "Licenc: {parts}. Semmi sem kapcsol ki.",
       "licence_expired": "lejárt",
       "licence_ends_in": "{count, plural, one {# nap múlva lejár} other {# nap múlva lejár}}",

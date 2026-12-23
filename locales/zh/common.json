@@ -10007,6 +10007,7 @@
       "state_update": "v{version} 可用",
       "attention_session_secret": "SESSION_SECRET 未设置或正在使用默认值。会话不安全。",
       "attention_admin_password": "ADMIN_PASSWORD 仍在环境变量中设置。哈希已安全存储，请将其删除。",
+      "attention_node": "此服务器运行的 Node.js {version} 存在严重安全漏洞：来自外部的请求可能使服务器崩溃或在其上执行代码。请将 Node.js 更新到 26.15.1 或更高版本，或改用 Node.js 24，然后重启 Bulwark。",
       "licence_attention": "许可证:{parts}。不会关闭任何功能。",
       "licence_expired": "已过期",
       "licence_ends_in": "{count, plural, other {# 天后到期}}",

@@ -10008,6 +10008,7 @@
       "state_update": "v{version} disponibilă",
       "attention_session_secret": "SESSION_SECRET nu este setat sau folosește o valoare implicită. Sesiunile nu sunt sigure.",
       "attention_admin_password": "ADMIN_PASSWORD este încă setat în variabilele de mediu. Eliminați-l acum, deoarece hash-ul este stocat în siguranță.",
+      "attention_node": "Acest server rulează Node.js {version}, care are o breșă de securitate gravă: o cerere din exterior îl poate bloca sau poate rula cod pe el. Actualizați Node.js la 26.15.1 sau o versiune mai nouă ori folosiți Node.js 24, apoi reporniți Bulwark.",
       "licence_attention": "Licență: {parts}. Nu se dezactivează nimic.",
       "licence_expired": "expirată",
       "licence_ends_in": "{count, plural, one {se încheie în # zi} few {se încheie în # zile} other {se încheie în # de zile}}",

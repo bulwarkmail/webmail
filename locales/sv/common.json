@@ -10013,6 +10013,7 @@
       "state_update": "v{version} finns",
       "attention_session_secret": "SESSION_SECRET är inte satt eller använder ett standardvärde. Sessionerna är osäkra.",
       "attention_admin_password": "ADMIN_PASSWORD är fortfarande satt i miljövariablerna. Ta bort det nu när hashen är säkert lagrad.",
+      "attention_node": "Den här servern kör Node.js {version}, som har ett allvarligt säkerhetshål: en begäran utifrån kan krascha den eller köra kod på den. Uppdatera Node.js till 26.15.1 eller senare, eller använd Node.js 24, och starta om Bulwark.",
       "licence_attention": "Licens: {parts}. Inget stängs av.",
       "licence_expired": "utgången",
       "licence_ends_in": "{count, plural, one {upphör om # dag} other {upphör om # dagar}}",

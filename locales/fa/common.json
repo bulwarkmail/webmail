@@ -10002,6 +10002,7 @@
       "state_update": "v{version} موجود است",
       "attention_session_secret": "SESSION_SECRET تنظیم نشده یا از مقدار پیش‌فرض استفاده می‌کند. نشست‌ها امن نیستند.",
       "attention_admin_password": "ADMIN_PASSWORD هنوز در متغیرهای محیطی تنظیم شده است. اکنون که hash به‌صورت امن ذخیره شده، آن را حذف کنید.",
+      "attention_node": "این سرور با Node.js {version} کار می‌کند که یک حفرهٔ امنیتی جدی دارد: درخواستی از بیرون می‌تواند آن را از کار بیندازد یا روی آن کد اجرا کند. Node.js را به 26.15.1 یا بالاتر به‌روز کنید، یا از Node.js 24 استفاده کنید، و Bulwark را دوباره راه‌اندازی کنید.",
       "licence_attention": "مجوز: {parts}. هیچ چیزی خاموش نمی‌شود.",
       "licence_expired": "منقضی شده",
       "licence_ends_in": "{count, plural, one {# روز دیگر تمام می‌شود} other {# روز دیگر تمام می‌شود}}",

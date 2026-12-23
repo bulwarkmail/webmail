@@ -10010,6 +10010,7 @@
       "state_update": "Đã có v{version}",
       "attention_session_secret": "SESSION_SECRET chưa được đặt hoặc đang dùng giá trị mặc định. Các phiên không an toàn.",
       "attention_admin_password": "ADMIN_PASSWORD vẫn được đặt trong biến môi trường. Hãy xóa nó vì mã băm đã được lưu trữ an toàn.",
+      "attention_node": "Máy chủ này chạy Node.js {version}, phiên bản có lỗ hổng bảo mật nghiêm trọng: một yêu cầu từ bên ngoài có thể làm máy chủ ngừng hoạt động hoặc chạy mã trên đó. Hãy cập nhật Node.js lên 26.15.1 trở lên, hoặc dùng Node.js 24, rồi khởi động lại Bulwark.",
       "licence_attention": "Giấy phép: {parts}. Không có gì bị tắt.",
       "licence_expired": "đã hết hạn",
       "licence_ends_in": "{count, plural, other {kết thúc sau # ngày}}",

@@ -10007,6 +10007,7 @@
       "state_update": "v{version} זמינה",
       "attention_session_secret": "SESSION_SECRET לא מוגדר או משתמש בערך ברירת מחדל. ההפעלות אינן מאובטחות.",
       "attention_admin_password": "ADMIN_PASSWORD עדיין מוגדר במשתני הסביבה. הסר אותו, הגיבוב כבר שמור באופן מאובטח.",
+      "attention_node": "השרת הזה פועל על Node.js {version}, שיש בו פרצת אבטחה חמורה: בקשה מבחוץ יכולה להפיל אותו או להריץ עליו קוד. עדכנו את Node.js לגרסה 26.15.1 ומעלה, או השתמשו ב-Node.js 24, והפעילו מחדש את Bulwark.",
       "licence_attention": "רישיון: {parts}. שום דבר לא מושבת.",
       "licence_expired": "פג תוקף",
       "licence_ends_in": "{count, plural, one {מסתיים בעוד יום אחד} two {מסתיים בעוד יומיים} other {מסתיים בעוד # ימים}}",
