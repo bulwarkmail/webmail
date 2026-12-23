@@ -76,6 +76,9 @@ interface LookupState {
   backoffUntil: number;
   /** When each call of the last minute went out, oldest first. */
   sent: number[];
+  /** Someone's free/busy was answered, someone's refused with `forbidden`. */
+  answered: boolean;
+  refused: boolean;
 }
 
 const lookups = new WeakMap<IJMAPClient, LookupState>();
@@ -83,7 +86,7 @@ const lookups = new WeakMap<IJMAPClient, LookupState>();
 function lookupStateOf(client: IJMAPClient): LookupState {
   let state = lookups.get(client);
   if (!state) {
-    state = { cache: new Map(), backoffUntil: 0, sent: [] };
+    state = { cache: new Map(), backoffUntil: 0, sent: [], answered: false, refused: false };
     lookups.set(client, state);
   }
   return state;
@@ -170,5 +173,49 @@ export async function lookUpAvailability(
   }
 
   const settled = await Promise.all([...results].map(async ([id, result]) => [id, await result] as const));
+  for (const [, answer] of settled) {
+    if (!("error" in answer)) state.answered = true;
+    else if (answer.error === "forbidden") state.refused = true;
+  }
   return Object.fromEntries(settled);
+}
+
+let serverRefusesHidden = false;
+
+/** What the admin's STALWART_VERSION says (app/api/config/route.ts); called when the config arrives. */
+export function setServerRefusesHiddenFreeBusy(value: unknown): void {
+  serverRefusesHidden = value === true;
+}
+
+/**
+ * Whether no busy periods means the person is free. Stalwart up to 1.3.1
+ * answers the same empty list for someone whose free/busy the user may not
+ * see; from 1.3.2 it refuses that person with `forbidden`. It publishes no
+ * version, so this goes by the one the admin set, or by the answers: only a
+ * server that tells the two apart refuses one person and answers for another.
+ */
+export function emptyMeansFree(client: IJMAPClient): boolean {
+  if (serverRefusesHidden) return true;
+  const state = lookupStateOf(client);
+  return state.answered && state.refused;
+}
+
+/**
+ * Whether a `forbidden` among `answers` is the server refusing free/busy to
+ * this user altogether (directory queries off, a role without the
+ * permission), not one person's. Nobody is refused their own free/busy, so
+ * when nothing has been answered yet the user's own (`ownId`) tells.
+ */
+export async function refusesAllLookups(
+  client: IJMAPClient,
+  answers: Record<string, PrincipalAvailability>,
+  ownId: string,
+  start: Date,
+  end: Date,
+): Promise<boolean> {
+  const isForbidden = (answer: PrincipalAvailability | undefined) =>
+    !!answer && "error" in answer && answer.error === "forbidden";
+  if (!Object.values(answers).some(isForbidden) || lookupStateOf(client).answered) return false;
+  const own = answers[ownId] ?? (await lookUpAvailability(client, [ownId], start, end))[ownId];
+  return isForbidden(own);
 }

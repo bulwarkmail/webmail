@@ -1,6 +1,6 @@
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { BusyPeriod, Calendar } from "@/lib/jmap/types";
-import { availabilityCallsLeft, lookUpAvailability } from "@/lib/jmap/free-busy";
+import { availabilityCallsLeft, emptyMeansFree, lookUpAvailability, refusesAllLookups } from "@/lib/jmap/free-busy";
 import { findFreeSlots, searchWindow, type Slot } from "@/lib/find-a-time";
 import { resolveAttendees } from "./participant-availability";
 
@@ -78,21 +78,21 @@ export async function suggestTimes(
   const busy: BusyPeriod[] = [];
   const own_ = answers[ownId];
   if (own_ && "periods" in own_) busy.push(...own_.periods);
-  else if (own_ && "error" in own_ && own_.error === "forbidden") return { kind: "unavailable" };
+  if (await refusesAllLookups(client, answers, ownId, window.start, window.end)) return { kind: "unavailable" };
   if (Object.values(answers).some((a) => "error" in a && a.error === "rateLimit")) return { kind: "rate_limited" };
 
   for (const [email, id] of ids) {
     const person = people.find((p) => p.email === email)!.attendee;
     const answer = answers[id];
     if (!answer || "error" in answer) {
-      if (answer && "error" in answer && answer.error === "forbidden") return { kind: "unavailable" };
-      notChecked.push({ email, name: person.name, reason: "error" });
+      const refused = answer && "error" in answer && answer.error === "forbidden";
+      notChecked.push({ email, name: person.name, reason: refused ? "unknown" : "error" });
       continue;
     }
-    // Stalwart answers the same empty list for someone with nothing on and
-    // for someone whose calendar the user may not see: only a calendar the
-    // user can see makes "no busy time" mean free.
-    if (answer.periods.length === 0 && !input.visibleOwners.has(email)) {
+    // Stalwart up to 1.3.1 answers the same empty list for someone with
+    // nothing on and for someone whose calendar the user may not see: there,
+    // only a calendar the user can see makes "no busy time" mean free.
+    if (answer.periods.length === 0 && !emptyMeansFree(client) && !input.visibleOwners.has(email)) {
       notChecked.push({ email, name: person.name, reason: "unknown" });
       continue;
     }

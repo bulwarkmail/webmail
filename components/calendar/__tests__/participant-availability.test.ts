@@ -308,6 +308,29 @@ describe('ParticipantAvailability', () => {
     expect(screen.queryByText('free')).toBeNull();
   });
 
+  it('shows free, busy and not shared side by side when the server refuses one person (1.3.2, #2218)', async () => {
+    const carol = { id: 'carol', type: 'individual', name: 'carol@example.com', description: 'Carol', email: 'carol@example.com' };
+    const { client } = makeClient({
+      ownPrincipal: OWN_PRINCIPAL_1_0,
+      directory: () => {
+        const list = [...DIRECTORY, carol];
+        return [['Principal/query', { ids: list.map((p) => p.id) }, '0'], ['Principal/get', { list, notFound: [] }, '1']];
+      },
+      availability: (id, callId) => {
+        if (id === 'carol') return ['error', { type: 'forbidden', description: 'No free/busy access to this principal.' }, callId];
+        return ['Principal/getAvailability', {
+          list: id === 'bob' ? [{ utcStart: '2026-09-01T09:00:00Z', utcEnd: '2026-09-01T12:00:00Z', busyStatus: 'confirmed' }] : [],
+        }, callId];
+      },
+    });
+    useAuthStore.setState({ client } as never);
+    const people = ['anna', 'bob', 'carol'].map((name) => ({ name, email: `${name}@example.com` }));
+    render(createElement(ParticipantAvailability, { attendees: people, start, end }));
+
+    await settle();
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['free', 'busy', 'no_busy_times']);
+  });
+
   it('asks for all attendees in one request and answers a new time on the same day from the cache', async () => {
     // Local times: the cache holds whole local days.
     const tenOclock = new Date(2026, 8, 1, 10);

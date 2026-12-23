@@ -3,7 +3,10 @@ import {
   AVAILABILITY_TTL_MS,
   RATE_LIMIT_BACKOFF_MS,
   availabilityWindow,
+  emptyMeansFree,
   lookUpAvailability,
+  refusesAllLookups,
+  setServerRefusesHiddenFreeBusy,
 } from '../jmap/free-busy';
 import type { IJMAPClient } from '../jmap/client-interface';
 import type { PrincipalAvailability } from '../jmap/types';
@@ -43,6 +46,7 @@ describe('lookUpAvailability', () => {
   });
 
   afterEach(() => {
+    setServerRefusesHiddenFreeBusy(undefined);
     vi.useRealTimers();
   });
 
@@ -120,6 +124,35 @@ describe('lookUpAvailability', () => {
     await lookUpAvailability(client, ['anna'], at('10:00:00'), at('11:00:00'));
 
     expect(getPrincipalsAvailability).toHaveBeenCalledTimes(3);
+  });
+
+  it('takes an empty answer for free once one person is refused and another answered (#2218)', async () => {
+    const { client } = makeClient((id) => (id === 'carol' ? { error: 'forbidden' } : EMPTY));
+
+    await lookUpAvailability(client, ['anna'], at('10:00:00'), at('11:00:00'));
+    expect(emptyMeansFree(client)).toBe(false);
+    await lookUpAvailability(client, ['carol'], at('10:00:00'), at('11:00:00'));
+    expect(emptyMeansFree(client)).toBe(true);
+    expect(emptyMeansFree(makeClient().client)).toBe(false);
+  });
+
+  it('takes an empty answer for free when the configured version refuses hidden free/busy (#2218)', () => {
+    const { client } = makeClient();
+    setServerRefusesHiddenFreeBusy(true);
+    expect(emptyMeansFree(client)).toBe(true);
+    setServerRefusesHiddenFreeBusy(undefined);
+    expect(emptyMeansFree(client)).toBe(false);
+  });
+
+  it('asks for the user\'s own free/busy to tell one refused person from a server that refuses everyone (#2218)', async () => {
+    const window = [at('10:00:00'), at('11:00:00')] as const;
+    const one = makeClient((id) => (id === 'carol' ? { error: 'forbidden' } : EMPTY));
+    const oneAnswers = await lookUpAvailability(one.client, ['carol'], ...window);
+    expect(await refusesAllLookups(one.client, oneAnswers, 'me', ...window)).toBe(false);
+
+    const all = makeClient(() => ({ error: 'forbidden' }));
+    const allAnswers = await lookUpAvailability(all.client, ['carol'], ...window);
+    expect(await refusesAllLookups(all.client, allAnswers, 'me', ...window)).toBe(true);
   });
 
   it('keeps caches apart per client', async () => {
