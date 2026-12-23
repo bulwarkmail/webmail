@@ -366,7 +366,7 @@ export function ProFolderTabBody({ tabId, data }: ProFolderTabBodyProps) {
       const alsoMarkRead = useSettingsStore.getState().deleteAction === 'trash-and-read'
         && !email.keywords?.$seen && !intent.email.keywords?.$seen;
       const completeListedTrash = captureListedMove(email.id, { client, clientAccountId: clientLogin, accountId }, trash.id, alsoMarkRead);
-      rememberTrashOrigins([email], folders);
+      rememberTrashOrigins([email], folders, clientLogin);
       await client.moveToTrash(email.id, trash.originalId || trash.id, accountId, alsoMarkRead);
       completeListedTrash();
       if (isCurrent()) {

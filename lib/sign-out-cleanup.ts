@@ -42,6 +42,9 @@ const SIGNED_OUT_STORAGE_KEYS = [
   'files-recent-files-by-login',
   // Files on this computer's Recent activity (lib/files-sync/activity-store.ts): file names.
   'bulwark-files-activity',
+  // Where messages were before they went to Trash (lib/trash-origin.ts): ids.
+  'bulwark.trashOrigin.v1',
+  'bulwark.trashOrigin.v2',
   'files-last-parent-id',
   'files-path-stack',
   // Names of the people the user gave access to (Settings > Sharing).
