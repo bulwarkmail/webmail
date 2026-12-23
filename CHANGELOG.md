@@ -1,5 +1,67 @@
 # Changelog
 
+## 1.25.1 (2026-12-23)
+
+1.25.1 is a security release. In every version since 1.19.1, anyone could stop a webmail server for all its users, without an account. Two more holes affect servers that let people sign in to a mail server of their own. Please update soon. If you run Bulwark without Docker, update Node.js as well.
+
+It also starts again with a config that is mounted read-only, which 1.25.0 did not.
+
+Thank you for your donations:
+
+- _You? [Become a sponsor!](https://github.com/sponsors/bulwarkmail)_
+
+**One-time**
+
+- [@systemflair](https://github.com/systemflair)
+- Anonymous
+
+**Monthly**
+
+- [@hvdhelm](https://github.com/hvdhelm)
+- [@ehcoolguy](https://github.com/ehcoolguy)
+- [@jnk0](https://github.com/jnk0)
+- [@Balestrino](https://github.com/Balestrino)
+- [@comexos](https://github.com/comexos)
+- [@Monarobase](https://github.com/Monarobase)
+- [@Focus-On-Agency](https://github.com/Focus-On-Agency)
+- Anonymous
+- [@superspacehosting](https://github.com/superspacehosting)
+- [@naokton](https://github.com/naokton)
+- [@yerTools](https://github.com/yerTools)
+- [@jsaathof](https://github.com/jsaathof)
+- [@berkersal](https://github.com/berkersal)
+- [@NABarnes](https://github.com/NABarnes)
+- [@felixzieger](https://github.com/felixzieger)
+- [@pr0ton11](https://github.com/pr0ton11)
+- [@fpauser](https://github.com/fpauser)
+- [@proxforge](https://github.com/proxforge)
+- [@pauladams8](https://github.com/pauladams8)
+- [@djpriest](https://github.com/djpriest)
+- [@umakers](https://github.com/umakers)
+- [@zplizzi](https://github.com/zplizzi)
+- [@jeremiah](https://github.com/jeremiah)
+- [@Theoretisch1337](https://github.com/Theoretisch1337)
+- [@svandive](https://github.com/svandive)
+- [@HiltMundell](https://github.com/HiltMundell)
+
+### Security
+
+- **Sender logos**: The server reads only certificates that look like a mark certificate and limits the work for each lookup, so a sender's logo can't stop the server for everyone (GHSA-8wj9-vc47-pc82)
+- **Sender logos**: A sender's name server that doesn't answer no longer holds up sign-ins (GHSA-8wj9-vc47-pc82)
+- **Sign-in**: With `ALLOW_CUSTOM_JMAP_ENDPOINT` on, the sign-in requests to a server a user typed go to public addresses only, and its answers have a size and time limit (GHSA-63rh-fm5w-78j5)
+- **Node.js**: Installs on their own Node.js need 22.23.4, 24.22.1 or 26.15.1, or a later release of these lines. Older ones can be stopped the same way through Node.js itself, and Node.js 20 has no fixed release. The Docker images have a fixed one
+
+### Changes
+
+- **Sign-in**: Sign-ins and token renewals give up after 30 seconds when the mail server or identity provider doesn't answer
+- **Sign-in**: `oauthAllowPrivateEndpoints` covers configured providers only, not servers that users type
+- **Server**: Host names in addresses that senders or users chose are looked up in DNS and the hosts file only. Names known only through mDNS or a VPN's own resolver are not found there
+
+### Fixes
+
+- **Server**: The webmail starts with a config folder that is mounted read-only, such as the Kubernetes setup with its config in git
+- **Admin**: When a change can't be saved, the running settings stay as they were
+
 ## 1.25.0 (2026-12-23)
 
 1.25.0 brings an installer. One command turns a fresh Debian or Ubuntu server into a running Bulwark with HTTPS, and from then on it updates itself: at night, with a backup first, without signing anyone out, and back to the old version by itself when a new one doesn't come up. It takes over an existing Docker Compose install with its data. There are also ready VM images and a one-line command for Proxmox VE.
