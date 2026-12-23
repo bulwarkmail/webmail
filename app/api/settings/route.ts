@@ -6,7 +6,9 @@ import { loggableError } from '@/lib/oauth/answer-summary';
 import { decryptSession, sessionAuthHeader } from '@/lib/auth/crypto';
 import { sessionCookieName } from '@/lib/auth/session-cookie';
 import { readCurrentStalwartAuthContext, rememberedSessionPastMaxAge } from '@/lib/stalwart/auth-context';
-import { updateUserSettings, loadUserSettings, deleteUserSettings } from '@/lib/settings-sync';
+import { updateUserSettings, loadUserSettings, deleteUserSettings, storedSettingsBytes } from '@/lib/settings-sync';
+import { SETTINGS_MAX_BYTES, SettingsTooLargeError, boundStoredSettings } from '@/lib/settings-sync-limits';
+import { readBodyCapped } from '@/lib/security/capped-body';
 import { configManager } from '@/lib/admin/config-manager';
 import { resolvePolicy } from '@/lib/admin/policy-scopes';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
@@ -22,8 +24,12 @@ import { withoutTrailingSlashes } from '@/lib/http-url';
 import { readJsonBody } from '@/lib/api/json-body';
 import { invalidJsonBody } from '@/lib/api/responses';
 
-/** Largest settings blob a client may store (templates and signatures included). */
-const SETTINGS_MAX_BYTES = 2 * 1024 * 1024;
+/** The most a save may send, for an account whose stored settings are over the limit already. */
+const OVERSIZE_SAVE_MAX_BYTES = 32 * 1024 * 1024;
+/** Room for the names around the settings in a save. */
+const SAVE_ENVELOPE_BYTES = 64 * 1024;
+
+const tooLarge = () => NextResponse.json({ error: 'Settings are too large' }, { status: 413 });
 
 function classifyError(error: unknown): { message: string; status: number } {
   const code = (error as NodeJS.ErrnoException).code;
@@ -142,6 +148,30 @@ async function verifyIdentity(request: NextRequest, username: string, serverUrl:
   return unreachable ? 'unreachable' : null;
 }
 
+/**
+ * How large a save this browser may send. A save carries the whole blob, so
+ * an account that is over the limit already may send as much as it has
+ * stored, to get back under it (boundStoredSettings); only a save that says
+ * it is that large has its sign-ins looked at for that.
+ */
+async function saveLimit(request: NextRequest): Promise<number> {
+  if (Number(request.headers.get('content-length') ?? 0) <= SETTINGS_MAX_BYTES) return SETTINGS_MAX_BYTES;
+  const cookieStore = await cookies();
+  let largest = 0;
+  for (let slot = 0; slot < MAX_ACCOUNT_SLOTS; slot++) {
+    const context = await readCurrentStalwartAuthContext(cookieStore, slot);
+    const token = cookieStore.get(sessionCookieName(slot))?.value;
+    const logins = [context, token ? decryptSession(token) : null].filter((login) => login !== null);
+    for (const login of logins) {
+      const server = withoutTrailingSlashes(login.serverUrl);
+      for (const key of [server, `${server}/`]) {
+        largest = Math.max(largest, await storedSettingsBytes(login.accountName ?? login.username, key));
+      }
+    }
+  }
+  return largest > SETTINGS_MAX_BYTES ? Math.min(largest + SAVE_ENVELOPE_BYTES, OVERSIZE_SAVE_MAX_BYTES) : SETTINGS_MAX_BYTES;
+}
+
 function identityFailure(result: 'unreachable' | null): NextResponse {
   return result === 'unreachable'
     ? NextResponse.json({ error: 'Mail server unavailable' }, { status: 503 })
@@ -187,18 +217,14 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    // One settings blob per account, read back on every sync: bound it
-    // before parsing, the way the account archive is.
-    if (Number(request.headers.get('content-length') ?? 0) > SETTINGS_MAX_BYTES) {
-      return NextResponse.json({ error: 'Settings are too large' }, { status: 413 });
-    }
-    const text = await request.text();
-    if (text.length > SETTINGS_MAX_BYTES) {
-      return NextResponse.json({ error: 'Settings are too large' }, { status: 413 });
-    }
+    // One settings blob per account, read back on every sync: bound the
+    // request before parsing, the way the account archive is, and what is
+    // stored of it below.
+    const bytes = await readBodyCapped(request, await saveLimit(request));
+    if (!bytes) return tooLarge();
     let body;
     try {
-      body = JSON.parse(text);
+      body = JSON.parse(new TextDecoder().decode(bytes));
     } catch {
       return invalidJsonBody();
     }
@@ -255,13 +281,15 @@ export async function POST(request: NextRequest) {
     await updateUserSettings(
       accountName,
       storageServerUrl(serverUrl),
-      (stored) => mergeStoredPluginSync(stored, mergeStoredSubscriptions(
+      (stored) => boundStoredSettings(stored, mergeStoredPluginSync(stored, mergeStoredSubscriptions(
         stored,
         mergeStoredTemplates(stored, mergeStoredSettingStamps(stored, filteredSettings)),
-      )),
+      ))),
     );
     return NextResponse.json({ ok: true });
   } catch (error) {
+    // Nothing was written: what is stored stays.
+    if (error instanceof SettingsTooLargeError) return tooLarge();
     const message = loggableError(error);
     const code = (error as NodeJS.ErrnoException).code;
     logger.error('Settings save error', { error: message, code });

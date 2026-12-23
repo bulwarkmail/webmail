@@ -98,6 +98,12 @@ export async function loadUserSettings(username: string, serverUrl: string): Pro
   }
 }
 
+/** How much is stored for the user's settings, in bytes; 0 for nothing, or when it can't be read. */
+export async function storedSettingsBytes(username: string, serverUrl: string): Promise<number> {
+  const stored = await collection().get(settingsId(username, serverUrl)).catch(() => null);
+  return stored?.data.length ?? 0;
+}
+
 /**
  * Read, change and write the user's settings in one step, so a save that
  * lands at the same time (another tab, another replica) isn't lost: `change`
