@@ -133,7 +133,9 @@ type run struct {
 	agentStopped bool
 	// snap holds the files a proxy mode switch rewrites, to put back when
 	// the switch fails.
-	snap           []snapFile
+	snap []snapFile
+	// prevTrusted are the trusted proxies before this run, for the same.
+	prevTrusted    []string
 	agentRestart   bool
 	webmailRestart bool
 }
@@ -275,7 +277,7 @@ func (r *run) run(ctx context.Context) (*Result, error) {
 		return nil, err
 	}
 	if r.switching() {
-		fmt.Fprintf(r.o.w, "      moving the webmail from %s to %s\n", describeInstall(r.prevInstall), describeInstall(&layout.Install{Hostname: r.answers.Hostname, Proxy: r.proxyMode()}))
+		fmt.Fprintf(r.o.w, "      moving the webmail from %s to %s\n", describeInstall(r.prevInstall, r.prevTrusted), describeInstall(&layout.Install{Hostname: r.answers.Hostname, Proxy: r.proxyMode()}, r.answers.TrustedProxies))
 		r.snap = r.snapshot()
 	}
 	steps := []func(context.Context) error{
@@ -348,7 +350,7 @@ func (r *run) snapshot() []snapFile {
 // revertSwitch puts the old mode back after a failed switch: the files,
 // Caddy, the firewall rules, the agent and the webmail's settings.
 func (r *run) revertSwitch(ctx context.Context, cause error) error {
-	fmt.Fprintf(r.o.w, "      the switch failed, going back to %s\n", describeInstall(r.prevInstall))
+	fmt.Fprintf(r.o.w, "      the switch failed, going back to %s\n", describeInstall(r.prevInstall, r.prevTrusted))
 	ok := true
 	for _, f := range r.snap {
 		if _, err := WriteIfChanged(f.path, f.b, f.mode); err != nil {
@@ -357,6 +359,11 @@ func (r *run) revertSwitch(ctx context.Context, cause error) error {
 		}
 	}
 	r.in = r.prevInstall
+	r.rec.TrustedProxies = r.prevTrusted
+	if err := r.rec.Save(r.setupRecordPath()); err != nil {
+		fmt.Fprintf(r.o.w, "      could not restore %s: %v\n", r.setupRecordPath(), err)
+		ok = false
+	}
 	if err := r.sys.systemctl(ctx, "reload", "caddy"); err != nil {
 		if err := r.sys.systemctl(ctx, "restart", "caddy"); err != nil {
 			fmt.Fprintf(r.o.w, "      Caddy did not start with the old Caddyfile: %v\n", err)
@@ -384,7 +391,7 @@ func (r *run) revertSwitch(ctx context.Context, cause error) error {
 	}
 	back := *se
 	if ok {
-		back.How = "The webmail runs as before, " + describeInstall(r.prevInstall) + ". " + se.How
+		back.How = "The webmail runs as before, " + describeInstall(r.prevInstall, r.prevTrusted) + ". " + se.How
 	} else {
 		back.How = "Going back did not finish either; the lines above say what is left. " + se.How
 	}
@@ -425,7 +432,7 @@ func (r *run) loadPrevious(ctx context.Context) error {
 	if err != nil {
 		return fail("read setup.json", err, "Fix or remove /etc/bulwark/setup.json and run setup again.")
 	}
-	r.rec = rec
+	r.rec, r.prevTrusted = rec, rec.TrustedProxies
 	// An uninstall that left firewall changes in setup.json without saying
 	// that they remain has undone them. ufw is the admin's since then, and a
 	// later uninstall leaves it alone.
@@ -451,7 +458,7 @@ func (r *run) loadPrevious(ctx context.Context) error {
 		r.dockerOK = true
 	}
 	if r.prevInstall != nil {
-		r.o.ok("found the install from an earlier run (%s)", describeInstall(r.prevInstall))
+		r.o.ok("found the install from an earlier run (%s)", describeInstall(r.prevInstall, r.prevTrusted))
 		return nil
 	}
 	if !r.dockerOK {
@@ -477,7 +484,10 @@ func uninstalled(p layout.Paths) bool {
 	return true
 }
 
-func describeInstall(in *layout.Install) string {
+func describeInstall(in *layout.Install, trusted []string) string {
+	if in.Proxy == layout.ProxyLocal && len(trusted) > 0 {
+		return "behind your proxy at " + strings.Join(trusted, ", ") + ", on port 3000"
+	}
 	if in.Proxy == layout.ProxyLocal {
 		return "behind your proxy on 127.0.0.1:3000"
 	}
@@ -551,7 +561,7 @@ func (r *run) findCompose(ctx context.Context) error {
 // resolveAnswers fills hostname, JMAP URL and proxy mode from flags, an
 // earlier run, an adopted install or the admin.
 func (r *run) resolveAnswers() error {
-	prev := Answers{JMAPURL: r.rec.JMAPURL}
+	prev := Answers{JMAPURL: r.rec.JMAPURL, TrustedProxies: r.rec.TrustedProxies}
 	need := Need{Hostname: true}
 	if r.prevInstall != nil {
 		prev.Hostname = r.prevInstall.Hostname
@@ -585,6 +595,14 @@ func (r *run) proxyMode() string {
 		return layout.ProxyLocal
 	}
 	return layout.ProxyCaddy
+}
+
+// trustedProxies are the proxies on other machines that r.in lets in.
+func (r *run) trustedProxies() []string {
+	if r.in.Proxy != layout.ProxyLocal {
+		return nil
+	}
+	return r.rec.TrustedProxies
 }
 
 // preflight checks everything that can stop the install before changing
@@ -718,8 +736,16 @@ func (r *run) confirmAdoption() error {
 		fmt.Fprintln(r.o.w, l)
 	}
 	fmt.Fprintf(r.o.w, "Setup takes over its data without copying it, stops %s (and keeps it, with restart policy \"no\") and starts webmail %s from the same volumes.\n", r.adopt.Container, r.version)
+	if err := r.askTrustedProxies(); err != nil {
+		return err
+	}
 	if r.adopt.LocalPort() && r.answers.NoCaddy {
 		fmt.Fprintln(r.o.w, "It published port 3000, so Caddy answers on http://127.0.0.1:3000 in its place and your proxy keeps working (--no-caddy).")
+		if len(r.answers.TrustedProxies) > 0 {
+			fmt.Fprintf(r.o.w, "From other machines only %s can reach it (--trusted-proxy).\n", strings.Join(r.answers.TrustedProxies, ", "))
+		} else if r.adopt.RemotePort() && r.opts.Yes && !r.opts.Set["--trusted-proxy"] {
+			fmt.Fprintln(r.o.w, "It published that port to other machines too, and Caddy doesn't: if your proxy runs on another machine, pass its address with --trusted-proxy.")
+		}
 	}
 	if r.opts.Yes {
 		return nil
@@ -737,8 +763,32 @@ func (r *run) confirmAdoption() error {
 	return nil
 }
 
+// askTrustedProxies asks where the admin's proxy runs when other machines
+// reached the old container on port 3000: a proxy there would lose it.
+func (r *run) askTrustedProxies() error {
+	if r.ask == nil || r.opts.Yes || r.opts.Set["--trusted-proxy"] || len(r.answers.TrustedProxies) > 0 ||
+		!r.answers.NoCaddy || !r.adopt.RemotePort() {
+		return nil
+	}
+	fmt.Fprintln(r.o.w, "Other machines can reach Bulwark on port 3000. After the takeover only this machine can, and the proxies you name here.")
+	for tries := 0; tries < 5; tries++ {
+		v, err := r.ask.Ask("IP address of your proxy if it runs on another machine (empty if it runs on this one)", "")
+		if err != nil {
+			return err
+		}
+		list := strings.FieldsFunc(v, func(c rune) bool { return c == ' ' || c == ',' })
+		t, err := ParseTrustedProxies(list)
+		if err == nil {
+			r.answers.TrustedProxies = t
+			return nil
+		}
+		fmt.Fprintln(askOut(r.ask), err)
+	}
+	return UsageError{"no valid answer; pass --trusted-proxy instead"}
+}
+
 func caddyfileOtherError(path string) error {
-	return fmt.Errorf("%s serves sites that setup did not write. Bulwark needs this machine's Caddy for itself, also with --no-caddy (then only on 127.0.0.1:3000). Move those sites to another proxy or machine, or move the file away if nothing needs it, and run setup again. If another proxy holds ports 80 and 443, --no-caddy keeps it in front of Bulwark", path)
+	return fmt.Errorf("%s serves sites that setup did not write. Bulwark needs this machine's Caddy for itself, also with --no-caddy (then only on port 3000). Move those sites to another proxy or machine, or move the file away if nothing needs it, and run setup again. If another proxy holds ports 80 and 443, --no-caddy keeps it in front of Bulwark", path)
 }
 
 // installBinary puts this binary at /usr/local/bin/bulwark.
@@ -816,6 +866,7 @@ func (r *run) writeLayout(ctx context.Context) error {
 	if r.answers.JMAPURL != "" {
 		r.rec.JMAPURL = r.answers.JMAPURL
 	}
+	r.rec.TrustedProxies = r.answers.TrustedProxies
 	if r.opts.Set["--email"] {
 		r.rec.Email = r.opts.Email
 	}
@@ -911,7 +962,7 @@ func (r *run) writeCaddyfile(ctx context.Context) error {
 	if err != nil {
 		return fail("write the Caddyfile", err, rerun)
 	}
-	content := proxy.MainCaddyfile(r.in, r.p.Real(r.p.CaddyUpstream()), r.rec.Email, cfg.ACMECA)
+	content := proxy.MainCaddyfile(r.in, r.p.Real(r.p.CaddyUpstream()), r.rec.Email, cfg.ACMECA, r.trustedProxies())
 	switch ClassifyCaddyfile(old) {
 	case CaddyfileOther:
 		return fail("write the Caddyfile", caddyfileOtherError(path), rerun)
@@ -1118,7 +1169,9 @@ func (r *run) reloadCaddy(ctx context.Context) error {
 	if !r.sys.active(ctx, "caddy") {
 		return fail("start Caddy", errors.New("Caddy stopped right after it started"), "`journalctl -u caddy` says why (often a port another program holds). "+rerun)
 	}
-	if r.in.Proxy == layout.ProxyLocal {
+	if t := r.trustedProxies(); len(t) > 0 {
+		r.o.ok("Caddy answers on port 3000, to this machine and %s only (no certificates)", strings.Join(t, ", "))
+	} else if r.in.Proxy == layout.ProxyLocal {
 		r.o.ok("Caddy answers on http://127.0.0.1:3000 (no public ports, no certificates)")
 	} else {
 		r.o.ok("Caddy serves https://%s and gets its certificate", r.in.Hostname)
@@ -1147,8 +1200,13 @@ func (r *run) foreignFirewall(ctx context.Context) string {
 // the port of the SSH session it runs in.
 func (r *run) firewall(ctx context.Context) error {
 	local := r.in.Proxy == layout.ProxyLocal
+	trusted := r.trustedProxies()
+	remote := ""
+	if len(trusted) > 0 {
+		remote = fmt.Sprintf(". Let TCP %d in from %s only", layout.ProxyCheckPort, strings.Join(trusted, ", "))
+	}
 	if r.opts.SkipFirewall {
-		r.o.skip("firewall (--skip-firewall)")
+		r.o.skip("firewall (--skip-firewall)%s", remote)
 		return nil
 	}
 	if reason := r.foreignFirewall(ctx); reason != "" && (!r.rec.UFWEnabled || r.rec.FirewallLeft) {
@@ -1156,11 +1214,11 @@ func (r *run) firewall(ctx context.Context) error {
 		if !local {
 			open = "22, 80 and 443"
 		}
-		r.o.note("left the firewall alone: %s. Make sure it lets TCP %s in", reason, open)
+		r.o.note("left the firewall alone: %s. Make sure it lets TCP %s in%s", reason, open, remote)
 		return nil
 	}
 	if !r.sys.Has("ufw") {
-		r.o.note("ufw is not installed, the firewall was left alone")
+		r.o.note("ufw is not installed, the firewall was left alone%s", remote)
 		return nil
 	}
 	var want []string
@@ -1171,11 +1229,12 @@ func (r *run) firewall(ctx context.Context) error {
 		ssOut, _ := r.sys.Run(ctx, "ss", "-Hltnp")
 		want = FirewallPorts(SSHPorts(sshdT, ParseSS(ssOut), os.Getenv("SSH_CONNECTION")), local)
 	}
+	want = append(want, ProxyRules(trusted)...)
 	added, _ := r.sys.Run(ctx, "ufw", "show", "added")
 	have := map[string]bool{}
 	for _, l := range strings.Split(added, "\n") {
-		if f := strings.Fields(l); len(f) == 3 && f[0] == "ufw" && f[1] == "allow" {
-			have[f[2]] = true
+		if rule, ok := strings.CutPrefix(strings.TrimSpace(l), "ufw allow "); ok {
+			have[rule] = true
 		}
 	}
 	wantSet := map[string]bool{}
@@ -1189,12 +1248,13 @@ func (r *run) firewall(ctx context.Context) error {
 			}
 			continue
 		}
-		if _, err := r.sys.Run(ctx, "ufw", "allow", p); err != nil {
+		if _, err := r.sys.Run(ctx, "ufw", append([]string{"allow"}, strings.Fields(p)...)...); err != nil {
 			return fail("firewall", err, rerun)
 		}
 		r.rec.Firewall = addUnique(r.rec.Firewall, p)
 	}
-	// Switching to --no-caddy closes the web ports setup opened before.
+	// Switching to --no-caddy closes the web ports setup opened before, and
+	// port 3000 closes for a proxy that is no longer trusted.
 	var keep []string
 	for _, p := range r.rec.Firewall {
 		if wantSet[p] {
@@ -1207,7 +1267,7 @@ func (r *run) firewall(ctx context.Context) error {
 			r.o.note("left the firewall rule for %s from an earlier install; `ufw delete allow %s` removes it if you don't need it", p, p)
 			continue
 		}
-		r.sys.Run(ctx, "ufw", "delete", "allow", p)
+		r.sys.Run(ctx, "ufw", append([]string{"delete", "allow"}, strings.Fields(p)...)...)
 	}
 	r.rec.Firewall = keep
 	st, _ := r.sys.Run(ctx, "ufw", "status")
@@ -1536,13 +1596,15 @@ func (r *run) result(ctx context.Context) (*Result, error) {
 	default:
 		res.URL = fmt.Sprintf("http://127.0.0.1:%d", layout.ProxyCheckPort)
 	}
-	if r.in.Proxy == layout.ProxyLocal {
+	if t := r.trustedProxies(); len(t) > 0 {
+		r.o.note("point your proxy at port %d of this machine; only %s can reach it. It is plain HTTP, so keep that connection on a private network or a VPN", layout.ProxyCheckPort, strings.Join(t, ", "))
+	} else if r.in.Proxy == layout.ProxyLocal {
 		r.o.note("point your proxy at http://127.0.0.1:%d", layout.ProxyCheckPort)
 		if r.adopt != nil && r.adopt.PublishedPort != "" && r.adopt.PublishedPort != "3000" {
 			r.o.note("%s published port %s; your proxy has to use 127.0.0.1:3000 now", r.adopt.Container, r.adopt.PublishedPort)
 		}
-		if r.adopt != nil && r.adopt.LocalPort() && r.adopt.PublishedIP != "127.0.0.1" && r.adopt.PublishedIP != "::1" {
-			r.o.note("%s published port 3000 on all addresses; Caddy answers on 127.0.0.1:3000 only, so a proxy on another machine can't reach it any more", r.adopt.Container)
+		if r.adopt != nil && r.adopt.RemotePort() {
+			r.o.note("%s published port 3000 to other machines; Caddy answers on 127.0.0.1:3000 only. For a proxy on another machine run `sudo bulwark setup --trusted-proxy ADDRESS`", r.adopt.Container)
 		}
 	}
 	res.AdminURL = res.URL + "/admin"

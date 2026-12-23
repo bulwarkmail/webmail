@@ -9,8 +9,9 @@
 #   scenario  basic     --no-caddy install against a fake JMAP server, what
 #                       the webmail's user can do through the shared
 #                       directory (numbers out of reach, a request while the
-#                       state can't be written), a second run, status,
-#                       firewall, heartbeat, uninstall
+#                       state can't be written), a trusted proxy on another
+#                       machine, a second run, status, firewall, heartbeat,
+#                       uninstall
 #             caddy     the same with Caddy serving a hostname (the
 #                       certificate can't be issued in a guest)
 #             adopt     takes over a compose install of release 1.23.0
@@ -420,6 +421,36 @@ proxy_switch() {
 	printf 'ok    %s requests on 127.0.0.1:3000 during both moves, none failed\n' "$oks" >&2
 }
 
+# Lets a proxy on another machine in and closes the port again. A network
+# namespace is the other machine: 10.99.0.5 is the trusted proxy, 10.99.0.6
+# is not.
+remote_proxy() {
+	local from='sudo ip netns exec bw-proxy curl -sS -m 5 -o /dev/null -w %{http_code} --interface'
+	local ready='http://10.99.0.1:3000/api/ready'
+	g 'sudo ip netns add bw-proxy && sudo ip link add bw-host type veth peer name bw-peer netns bw-proxy &&
+	   sudo ip addr add 10.99.0.1/24 dev bw-host && sudo ip link set bw-host up &&
+	   sudo ip -n bw-proxy addr add 10.99.0.5/24 dev bw-peer && sudo ip -n bw-proxy addr add 10.99.0.6/24 dev bw-peer &&
+	   sudo ip -n bw-proxy link set bw-peer up && sudo ip -n bw-proxy link set lo up'
+	check "another machine can't reach port 3000" "! $from 10.99.0.5 $ready"
+	log "a trusted proxy on another machine"
+	g "sudo bulwark setup --trusted-proxy 10.99.0.5 $fw --yes" >&2
+	check "the trusted proxy reaches the webmail" "test \"\$($from 10.99.0.5 $ready)\" = 200"
+	check "127.0.0.1:3000 still answers" 'curl -fsS -o /dev/null http://127.0.0.1:3000/api/ready'
+	if [ -z "$fw" ]; then
+		check "ufw keeps other machines out" "! $from 10.99.0.6 $ready"
+		g 'sudo ufw allow from 10.99.0.6 >/dev/null'
+	fi
+	check "Caddy refuses other machines without the firewall's help" "test \"\$($from 10.99.0.6 $ready)\" = 403"
+	[ -n "$fw" ] || g 'sudo ufw delete allow from 10.99.0.6 >/dev/null'
+	g "sudo bulwark setup $fw --yes" >&2
+	check "another run keeps the trusted proxy" "test \"\$($from 10.99.0.5 $ready)\" = 200"
+	[ -n "$fw" ] || check "ufw has the rule once" "test \"\$(sudo ufw show added | grep -c 'port 3000')\" = 1"
+	g "sudo bulwark setup --trusted-proxy none $fw --yes" >&2
+	check "--trusted-proxy none closes port 3000 again" "! $from 10.99.0.5 $ready && ! sudo ss -Hltn | grep -E ':3000 ' | grep -qvE '(127\.0\.0\.1|\[::1\]):3000 '"
+	[ -n "$fw" ] || check "ufw has no rule for it any more" "! sudo ufw show added | grep -q 'port 3000'"
+	g 'sudo ip netns del bw-proxy'
+}
+
 # Docker and the repository's docker-compose.yml running release 1.23.0,
 # with its seven volumes, on 127.0.0.1:3000.
 compose_install() {
@@ -482,6 +513,7 @@ basic)
 	common_checks local
 	shared_directory
 	common_checks local
+	remote_proxy
 	rerun_and_uninstall bulwark-data . "--no-caddy --jmap-url $jmap --yes" local
 	;;
 caddy)

@@ -27,6 +27,7 @@ import (
 //	  "mailServer": "stalwart",              or "other": a server with IMAP, no jmapUrl then
 //	  "hostname": "webmail.example.com",      only when cloud-init's fqdn is another name
 //	  "proxy": "caddy",                       or "local": behind your own proxy (setup --no-caddy)
+//	  "trustedProxies": ["10.0.0.5"],         your proxy on another machine, with "local" (setup --trusted-proxy)
 //	  "email": "admin@example.com",           Let's Encrypt contact (optional)
 //	  "channel": "stable",                    stable, beta or off
 //	  "version": "1.24.0",                    install this webmail instead of the image's
@@ -35,15 +36,16 @@ import (
 //	                                          starting without updates
 //	}
 type FirstbootConfig struct {
-	JMAPURL      string `json:"jmapUrl,omitempty"`
-	MailServer   string `json:"mailServer,omitempty"`
-	Hostname     string `json:"hostname,omitempty"`
-	Proxy        string `json:"proxy,omitempty"`
-	Email        string `json:"email,omitempty"`
-	Channel      string `json:"channel,omitempty"`
-	Version      string `json:"version,omitempty"`
-	SkipDNSCheck bool   `json:"skipDnsCheck,omitempty"`
-	UpdateWait   *int   `json:"updateWait,omitempty"`
+	JMAPURL        string   `json:"jmapUrl,omitempty"`
+	MailServer     string   `json:"mailServer,omitempty"`
+	Hostname       string   `json:"hostname,omitempty"`
+	Proxy          string   `json:"proxy,omitempty"`
+	TrustedProxies []string `json:"trustedProxies,omitempty"`
+	Email          string   `json:"email,omitempty"`
+	Channel        string   `json:"channel,omitempty"`
+	Version        string   `json:"version,omitempty"`
+	SkipDNSCheck   bool     `json:"skipDnsCheck,omitempty"`
+	UpdateWait     *int     `json:"updateWait,omitempty"`
 }
 
 // DefaultUpdateWait is how long the first boot waits for the internet to
@@ -82,6 +84,15 @@ func ParseFirstbootConfig(b []byte) (FirstbootConfig, error) {
 	case "", layout.ProxyCaddy, layout.ProxyLocal:
 	default:
 		problems = append(problems, fmt.Errorf("proxy is caddy or local, not %q", c.Proxy))
+	}
+	if len(c.TrustedProxies) > 0 {
+		t, err := ParseTrustedProxies(c.TrustedProxies)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("trustedProxies: %w", err))
+		} else if c.Proxy != layout.ProxyLocal {
+			problems = append(problems, errors.New(`trustedProxies needs "proxy": "local"`))
+		}
+		c.TrustedProxies = t
 	}
 	if c.Email != "" && !proxy.ValidEmail(c.Email) {
 		problems = append(problems, fmt.Errorf("email %q is not an email address", c.Email))
@@ -163,16 +174,17 @@ func ReadCloudInit(root string) CloudInitInfo {
 
 // FirstbootAnswers are the answers the first boot runs setup with.
 type FirstbootAnswers struct {
-	Hostname   string     `json:"hostname,omitempty"`
-	JMAPURL    string     `json:"jmapUrl"`
-	MailServer string     `json:"mailServer,omitempty"`
-	Proxy      string     `json:"proxy"`
-	Email      string     `json:"email,omitempty"`
-	Channel    string     `json:"channel,omitempty"`
-	Version    string     `json:"version,omitempty"`
-	SkipDNS    bool       `json:"skipDnsCheck,omitempty"`
-	UpdateWait int        `json:"updateWait"`
-	Network    *StaticNet `json:"network,omitempty"`
+	Hostname       string     `json:"hostname,omitempty"`
+	JMAPURL        string     `json:"jmapUrl"`
+	MailServer     string     `json:"mailServer,omitempty"`
+	Proxy          string     `json:"proxy"`
+	TrustedProxies []string   `json:"trustedProxies,omitempty"`
+	Email          string     `json:"email,omitempty"`
+	Channel        string     `json:"channel,omitempty"`
+	Version        string     `json:"version,omitempty"`
+	SkipDNS        bool       `json:"skipDnsCheck,omitempty"`
+	UpdateWait     int        `json:"updateWait"`
+	Network        *StaticNet `json:"network,omitempty"`
 	// Source says where the answers came from: "cloud-init", "file",
 	// "console", or a mix joined with "+".
 	Source string `json:"source"`
@@ -202,6 +214,7 @@ func MergeAnswers(cfg *FirstbootConfig, ci CloudInitInfo) (FirstbootAnswers, Mis
 		if cfg.Proxy != "" {
 			a.Proxy = cfg.Proxy
 		}
+		a.TrustedProxies = cfg.TrustedProxies
 		if cfg.UpdateWait != nil {
 			a.UpdateWait = *cfg.UpdateWait
 		}

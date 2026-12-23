@@ -89,6 +89,14 @@ func TestUninstallUndoesTheFirewallOnce(t *testing.T) {
 	}
 }
 
+func TestUninstallClosesThePortForTheProxy(t *testing.T) {
+	rule := "from 10.0.0.5 to any port 3000 proto tcp"
+	u := newUninstallRig(t, singleInstall(), SetupRecord{Firewall: []string{"22/tcp", rule}})
+	if _, ran, err := u.uninstall(false, "ufw"); err != nil || !slices.Equal(ran, []string{"ufw delete allow " + rule}) {
+		t.Errorf("ran %q, %v", ran, err)
+	}
+}
+
 // With ufw still on, deleting the SSH rule would close the port.
 func TestUninstallKeepsTheRulesWhenUfwStaysOn(t *testing.T) {
 	u := newUninstallRig(t, singleInstall(), SetupRecord{Firewall: []string{"22/tcp"}, UFWEnabled: true})
