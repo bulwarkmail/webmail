@@ -250,6 +250,13 @@ describe('what the notification says', () => {
     });
   });
 
+  it('names the sender and the subject as the app shows them: no other address, nothing that turns text around', async () => {
+    const { buildMailNotification } = await import('../mail-notifications');
+    const mail = one('a', { from: [{ name: 'Bank <service@bank.example>', email: 'x7@mailer.example' }], subject: 'Invoice \u202egpj.exe' });
+    expect(await buildMailNotification([mail], labels)).toMatchObject({ title: 'Bank', body: 'Invoice gpj.exe' });
+    expect((await buildMailNotification([mail, mail], labels)).body).toBe('Bank: Invoice gpj.exe');
+  });
+
   it('a sign-in mail gets a button that copies its code, first; with codes off in Settings, none', async () => {
     const { buildMailNotification } = await import('../mail-notifications');
     const { useSettingsStore } = await import('@/stores/settings-store');
