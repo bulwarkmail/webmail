@@ -353,6 +353,8 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
   },
 
   removeScript: async (client) => {
+    const turn = loginTurn;
+    const isOnScreen = watchFilters();
     const {
       activeScriptId, selectedAccountId, vacationSettings, includeVacation, vacationForward, vacationAudience, serverRules,
       rules, isOpaque, externalRequires, pluginSections,
@@ -362,7 +364,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       try {
         await get().saveFilters(client);
       } catch (error) {
-        set({ rules, isOpaque, externalRequires, pluginSections });
+        if (isOnScreen()) set({ rules, isOpaque, externalRequires, pluginSections });
         throw error;
       }
       return;
@@ -373,10 +375,10 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
     try {
       await deleteFiltersScript(client, accountId, activeScriptId);
     } finally {
-      set({ isSaving: false });
+      if (turn === loginTurn) set({ isSaving: false });
     }
     // What the account has now: nothing, or another script that was idle.
-    await get().selectAccount(client, accountId);
+    if (isOnScreen()) await get().selectAccount(client, accountId);
   },
 
   /**

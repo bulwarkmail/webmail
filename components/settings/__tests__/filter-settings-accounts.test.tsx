@@ -164,6 +164,49 @@ describe('saving an empty script in the raw editor', () => {
     expect(own.content('filters')).toContain('vacation :subject "Away" "Back on Monday";');
   });
 
+  describe('when another account is picked before the server answers', () => {
+    const team = [{ name: 'filters', content: generateScript([rule('Theirs')]), isActive: true }];
+
+    async function pickTeam() {
+      fireEvent.change(screen.getByLabelText('tabs.account'), { target: { value: 'group' } });
+      expect(await screen.findByText('Theirs')).toBeInTheDocument();
+    }
+
+    it('stays on that account once the script is removed', async () => {
+      const { own } = openPage([{ name: 'custom', content: handWritten, isActive: true }], team, [account('group', 'team@example.com')]);
+      let answer!: () => void;
+      const remove = own.client.deleteSieveScript.getMockImplementation()!;
+      own.client.deleteSieveScript.mockImplementationOnce(async (...args) => {
+        await new Promise<void>((resolve) => { answer = resolve; });
+        return remove(...args);
+      });
+      await saveEmpty();
+      await waitFor(() => expect(own.client.deleteSieveScript).toHaveBeenCalled());
+      await pickTeam();
+      answer();
+      await waitFor(() => expect(useFilterStore.getState().isSaving).toBe(false));
+      expect(own.scripts).toHaveLength(0);
+      expect(useFilterStore.getState().selectedAccountId).toBe('group');
+      expect(screen.getByText('Theirs')).toBeInTheDocument();
+    });
+
+    it('does not show the old rules there when the server refuses', async () => {
+      const { own } = openPage([
+        { name: 'filters', content: generateScript([rule('Mine')], { isEnabled: true, subject: 'Away', textBody: 'Back on Monday' }), isActive: true },
+      ], team, [account('group', 'team@example.com')]);
+      await screen.findByText('Mine');
+      let refuse!: (error: Error) => void;
+      own.client.updateSieveScript.mockImplementationOnce(() => new Promise((_, reject) => { refuse = reject; }));
+      await saveEmpty();
+      fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'save' }));
+      await waitFor(() => expect(own.client.updateSieveScript).toHaveBeenCalled());
+      await pickTeam();
+      refuse(new Error('forbidden'));
+      await waitFor(() => expect(toastError).toHaveBeenCalledWith('filters_save_failed'));
+      expect(useFilterStore.getState().rules.map((r) => r.name)).toEqual(['Theirs']);
+    });
+  });
+
   it('cannot save when there was no script to begin with', async () => {
     openPage([]);
     fireEvent.click(await screen.findByText('open_sieve_editor'));
