@@ -1398,6 +1398,7 @@ export interface OutgoingEmail {
   subject: string;
   htmlBody: string;
   textBody: string;
+  /** The identity it goes out from. onTransformOutgoingEmail can't change it. */
   identityId: string;
   /** Sender email derived from the active identity (incl. sub-address tag, when set) */
   fromEmail?: string;

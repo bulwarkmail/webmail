@@ -75,7 +75,8 @@ function avatarAnswerFor(plugin: InstalledPlugin, result: unknown): unknown {
 /**
  * What the bus takes of one plugin's answer. onTransformOutgoingEmail hands
  * back the whole message, so what a plugin may not change is put back here:
- * the composer's id always, and the keywords for a plugin without
+ * the composer's id and the sending identity always (the checks, the label
+ * and the disclaimer were that identity's), and the keywords for a plugin without
  * email:write (keywords on the Sent copy are a write to the user's mail).
  * Keywords it may set are checked here, so the author hears about a bad one.
  * onAvatarResolve answers are held to the plugin's own hosts (above).
@@ -88,6 +89,7 @@ export function hookResultFor(plugin: InstalledPlugin, hookName: string, args: u
   const next: Record<string, unknown> = { ...result };
   if (before.composerId === undefined) delete next.composerId;
   else next.composerId = before.composerId;
+  next.identityId = before.identityId;
   if (!pluginHasPermission(plugin, 'email:write')) {
     if (before.keywords === undefined) delete next.keywords;
     else next.keywords = [...before.keywords];

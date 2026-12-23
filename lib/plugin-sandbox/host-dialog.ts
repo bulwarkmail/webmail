@@ -6,6 +6,7 @@
 // plugin never has to fall back to the sandbox-blocked `window.prompt`.
 
 import type { AnchorRect, PopoverSide } from './dialog-anchor';
+import { noteAnswer, takeAnswer } from './confirm-memory';
 
 export type DialogKind = 'confirm' | 'alert' | 'prompt' | 'custom';
 
@@ -434,7 +435,11 @@ export function subscribe(listener: () => void): () => void {
  * call into a boolean Promise the plugin-side `await` can land on.
  */
 export function awaitDialog(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> {
-  return hold(req) ?? awaitHostQuestion(req);
+  if (req.kind !== 'confirm') return awaitHostQuestion(req);
+  if (takeAnswer(req)) return Promise.resolve(true);
+  const answer = hold(req) ?? awaitHostQuestion(req);
+  void answer.then((yes) => { if (yes) noteAnswer(req, true); }, () => {});
+  return answer;
 }
 
 /** A question the host itself asks on behalf of a plugin: always a dialog of its own. */
@@ -452,7 +457,13 @@ export function awaitHostQuestion(req: Omit<DialogRequest, 'id' | 'resolve'>): P
  * not confirmed, the box as it was set up.
  */
 export function awaitChoice(req: Omit<DialogRequest, 'id' | 'resolve'> & { checkbox: { label: string; checked: boolean } }): Promise<DialogChoice> {
-  return new Promise<DialogChoice>((resolve) => {
+  const given = req.kind === 'confirm' ? takeAnswer(req) : null;
+  if (given) return Promise.resolve(given.answer as DialogChoice);
+  return new Promise<DialogChoice>((answered) => {
+    const resolve = (choice: DialogChoice) => {
+      if (choice.confirmed && req.kind === 'confirm') noteAnswer(req, choice);
+      answered(choice);
+    };
     enqueueDialog({
       ...req,
       resolve: (r) => {
