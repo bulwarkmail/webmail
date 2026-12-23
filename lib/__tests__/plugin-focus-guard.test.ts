@@ -46,8 +46,37 @@ describe("a plugin's frame that takes the focus", () => {
     expect(document.activeElement).toBe(field);
   });
 
+  it('gives it back without the frame\'s word when it went there while a letter was typed, and again right after', () => {
+    press('H');
+    frame.focus();
+    window.dispatchEvent(new Event('blur'));
+    settle();
+    expect(document.activeElement).toBe(field);
+    frame.focus();
+    settle();
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('keeps it when the user clicked in the frame while a letter was typed, which the frame says a moment later', () => {
+    press('H');
+    frame.focus();
+    vi.advanceTimersByTime(40);
+    noteUserAction('notes');
+    settle();
+    expect(document.activeElement).toBe(frame);
+  });
+
+  it('leaves another frame of the page the focus', () => {
+    delete frame.dataset.pluginFrame;
+    press('H');
+    frame.focus();
+    settle();
+    expect(document.activeElement).toBe(frame);
+  });
+
   it('keeps it when it doesn\'t say that a script did it, however the user got there and whenever', () => {
     press('H');
+    vi.advanceTimersByTime(100);
     frame.focus();
     window.dispatchEvent(new Event('blur'));
     settle();
@@ -119,6 +148,25 @@ describe('a frame that gets the focus', () => {
     stop = watchScriptFocus(report);
     window.dispatchEvent(new Event('focus'));
     expect(report).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, () => void]>([
+    ['a limit of one', () => { Error.stackTraceLimit = 1; }],
+    ['no limit left', () => { delete (Error as { stackTraceLimit?: number }).stackTraceLimit; }],
+    ['a format of its own', () => { Error.prepareStackTrace = () => 'Error\n    at x'; }],
+  ])('says so when the page has %s for stacks, and leaves that as it is', (_name, set) => {
+    const before = Object.getOwnPropertyDescriptors(Error);
+    stop = watchScriptFocus(report);
+    try {
+      set();
+      const own = [Object.getOwnPropertyDescriptor(Error, 'stackTraceLimit'), Object.getOwnPropertyDescriptor(Error, 'prepareStackTrace')];
+      window.dispatchEvent(new Event('focus'));
+      expect(report).toHaveBeenCalledTimes(1);
+      expect([Object.getOwnPropertyDescriptor(Error, 'stackTraceLimit'), Object.getOwnPropertyDescriptor(Error, 'prepareStackTrace')]).toEqual(own);
+    } finally {
+      delete (Error as { prepareStackTrace?: unknown }).prepareStackTrace;
+      Object.defineProperties(Error, { stackTraceLimit: before.stackTraceLimit, ...(before.prepareStackTrace ? { prepareStackTrace: before.prepareStackTrace } : {}) });
+    }
   });
 
   it('says nothing for one from the browser: a click, Tab, a screen reader, voice control', async () => {
