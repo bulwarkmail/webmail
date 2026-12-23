@@ -8,6 +8,7 @@ import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
 import { clearPairReauthInStore } from '@/lib/auth/pair-reauth';
 import { revokeWopiTokens } from '@/lib/wopi/revocation';
+import { endAdminSessionOfLogins } from '@/lib/admin/login-sign-out';
 import { readImpersonationConfig } from '@/lib/impersonation/master-config';
 import { IMPERSONATION_MARKER_COOKIE } from '@/lib/impersonation/marker-cookie';
 import { revokeImpersonationGrant } from '@/lib/impersonation/revoke-grant';
@@ -110,6 +111,7 @@ export async function POST(request: NextRequest) {
 
   // End the target session the way signing out of slot 0 does.
   await revokeWopiTokens(cookieStore, 0);
+  await endAdminSessionOfLogins(request, [0], 'support_session');
   cookieStore.delete(sessionCookieName(0));
   clearStalwartAuthContextInStore(cookieStore, 0);
   await revokeImpersonationGrant(cookieStore);

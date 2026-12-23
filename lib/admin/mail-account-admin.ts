@@ -10,6 +10,7 @@ import { providerGroups } from '@/lib/admin/provider-groups';
 import { getStalwartAdminAccessMode, type StalwartAdminAccessMode } from '@/lib/admin/stalwart-admin-access';
 import type { AdminSessionPayload, AdminSignInRoute } from '@/lib/admin/types';
 import { forwardedClientHeaders, loginClientAddress } from '@/lib/auth/client-address';
+import { isSupportSession } from '@/lib/impersonation/support-credential';
 import { logger } from '@/lib/logger';
 import { refreshTokenCookieName } from '@/lib/oauth/tokens';
 import { getStalwartCredentials, stalwartCredentialsOfSlot, type StalwartCredentials } from '@/lib/stalwart/credentials';
@@ -43,6 +44,10 @@ import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/u
  * So does a member of one of the identity provider's `adminGroups`, on a
  * server whose superusers count. The provider is asked about the credential
  * only after the mail server accepted it (lib/admin/provider-groups.ts).
+ *
+ * A support session (lib/impersonation) is never an admin, whoever's mailbox
+ * it opened: it is for that mailbox alone, and the audit log would name the
+ * mailbox's owner for what someone else did.
  *
  * What the server said is cached briefly per (server, credential): the
  * admin panel's layout and dashboard page between them trigger this three
@@ -243,6 +248,8 @@ export async function checkMailAccountAdmin(
   // A server that can make no one an admin here is not asked at all.
   if (!rules.superuserCounts && !rules.entries.some((e) => normalizeUrl(e.serverUrl) === server)) return null;
 
+  if (await isSupportSession(cookies, creds)) return null;
+
   const clientHeaders = clientHeadersOf(request);
   const first = await mailServerFacts(creds, clientHeaders);
   const admin = await adminByFacts(first.facts, creds, mode, rules, options.schedule);
@@ -328,6 +335,7 @@ export async function mailLoginStillAdmin(payload: AdminSessionPayload, request?
   const creds = await stalwartCredentialsOfSlot(cookieStore, payload.slot);
   if (!creds || !creds.trusted) return false;
   if (payload.server && payload.server !== normalizeUrl(creds.serverUrl)) return false;
+  if (await isSupportSession(cookies, creds)) return false;
 
   const { facts } = await withinSessionWait(
     mailServerFacts(creds, clientHeadersOf(request)),

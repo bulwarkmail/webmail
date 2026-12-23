@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
-import { loggableError } from '@/lib/oauth/answer-summary';
 import { encryptSession, decryptSession, sessionAuthHeader, type SessionCredentials } from '@/lib/auth/crypto';
 import { SESSION_COOKIE_MAX_AGE, sessionCookieName } from '@/lib/auth/session-cookie';
 import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
@@ -33,8 +32,7 @@ import { LOGIN_BUDGET_RETRY_AFTER_SECONDS, reserveLoginAttempt } from '@/lib/aut
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
 import { isPastMaxAge, limitsEnforcedSince, maxSessionHoursFor, SESSION_TOO_OLD } from '@/lib/auth/session-age';
 import { devicePolicyServerRefusal } from '@/lib/desktop/server-policy';
-import { currentAdminActor, endAdminSessionOfSlots, getClientIP } from '@/lib/admin/session';
-import { auditLog } from '@/lib/admin/audit';
+import { endAdminSessionOfLogins } from '@/lib/admin/login-sign-out';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 
@@ -400,23 +398,6 @@ export async function PUT(request: NextRequest) {
   }
 }
 
-/**
- * End the admin dashboard session a Stalwart admin login in `slots` opened
- * (#1718). The webmail sign-out goes ahead when the sign-out can't be stored:
- * the cookie is gone from this browser either way.
- */
-async function endAdminSessionOf(request: NextRequest, slots: number[]): Promise<void> {
-  try {
-    // Read before the cookie goes, so the line names whose session ended.
-    const actor = (await currentAdminActor()) ?? null;
-    if (await endAdminSessionOfSlots(slots)) {
-      await auditLog('admin.logout', { reason: 'webmail_sign_out' }, getClientIP(request), actor);
-    }
-  } catch (error) {
-    logger.warn('Could not sign the admin session out with the webmail sign-out', { error: loggableError(error) });
-  }
-}
-
 export async function DELETE(request: NextRequest) {
   // CSRF gate (GHSA-qvr9-m8cq-7wvg): cookies written here are SameSite=Lax,
   // so a cross-site top-level POST would otherwise reach this handler.
@@ -429,7 +410,7 @@ export async function DELETE(request: NextRequest) {
     // do those of the sign-ins it holds, wherever they were opened.
     const slots = all ? Array.from({ length: MAX_ACCOUNT_SLOTS }, (_, i) => i) : [getSlot(request)];
     await revokeWopiTokens(cookieStore, all ? 'all' : slots[0], await signInsIn(cookieStore, slots));
-    await endAdminSessionOf(request, slots);
+    await endAdminSessionOfLogins(request, slots, 'webmail_sign_out');
 
     if (all) {
       // Delete all session cookies across every slot.

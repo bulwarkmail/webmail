@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
 import { getClientIP } from '@/lib/admin/session';
+import { endAdminSessionOfLogins } from '@/lib/admin/login-sign-out';
 import { encryptSession } from '@/lib/auth/crypto';
 import { sessionCookieName } from '@/lib/auth/session-cookie';
 import { getCookieOptions } from '@/lib/oauth/cookie-config';
@@ -22,6 +23,7 @@ import {
 import { IMPERSONATION_GRANT_COOKIE, sealImpersonationGrant } from '@/lib/impersonation/grant-cookie';
 import { IMPERSONATION_MARKER_COOKIE, IMPERSONATION_MARKER_MAX_AGE_SECONDS } from '@/lib/impersonation/marker-cookie';
 import { IMPERSONATION_RESTORE_COOKIE, parkOwnSession } from '@/lib/impersonation/restore';
+import { rememberSupportCredential } from '@/lib/impersonation/support-credential';
 
 export const runtime = 'nodejs';
 
@@ -134,11 +136,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Could not open the mailbox' }, { status: 502 });
   }
 
-  // Sealed before anything is parked or written: if sealing fails (no
-  // session secret), the app password just made is deleted again and the
-  // browser keeps the session it had.
+  // Sealed and recorded before anything is parked or written: if that fails
+  // (no session secret, no store), the app password just made is deleted
+  // again and the browser keeps the session it had.
   let sessionToken: string;
   let grantToken: string;
+  const authHeader = `Basic ${Buffer.from(`${claims.mailbox}:${credential.secret}`).toString('base64')}`;
   try {
     sessionToken = encryptSession(normalizedServerUrl, claims.mailbox, credential.secret);
     grantToken = sealImpersonationGrant({
@@ -146,8 +149,9 @@ export async function GET(request: NextRequest) {
       mailbox: claims.mailbox,
       credentialId: credential.id,
     });
+    await rememberSupportCredential(authHeader);
   } catch {
-    logger.error('Impersonation session could not be sealed; deleting its app password', { jti: claims.jti, mailbox: claims.mailbox });
+    logger.error('Impersonation session could not be sealed or recorded; deleting its app password', { jti: claims.jti, mailbox: claims.mailbox });
     try {
       await revokeImpersonationCredential({
         serverUrl: normalizedServerUrl,
@@ -175,11 +179,13 @@ export async function GET(request: NextRequest) {
       error: err instanceof Error ? err.message : 'Unknown',
     });
   }
+  // The dashboard session of the login this one replaces ends with it.
+  await endAdminSessionOfLogins(request, [IMPERSONATION_SLOT], 'support_session');
   cookieStore.set(sessionCookieName(IMPERSONATION_SLOT), sessionToken, impersonationCookieOptions());
   setStalwartAuthContextInStore(cookieStore, IMPERSONATION_SLOT, {
     serverUrl: normalizedServerUrl,
     username: claims.mailbox,
-    authHeader: `Basic ${Buffer.from(`${claims.mailbox}:${credential.secret}`).toString('base64')}`,
+    authHeader,
   });
   cookieStore.set(IMPERSONATION_GRANT_COOKIE, grantToken, impersonationCookieOptions());
   if (restoreHandle) cookieStore.set(IMPERSONATION_RESTORE_COOKIE, restoreHandle, impersonationCookieOptions());
