@@ -23,6 +23,7 @@ import { bootGateResponse } from "./lib/shared-store/boot-gate";
 import { IS_DESKTOP_BUILD } from "./lib/desktop/flag";
 import { isDesktopBlockedRoute } from "./lib/desktop/blocked-routes";
 import { signedOutStartTarget, START_COOKIE } from "./lib/signed-out-start";
+import { versionedAssetCacheControl } from "./lib/versioned-assets";
 import { parsePluginFrameLabel, pluginFrameOriginFor, webmailOriginOfPluginHost } from "./lib/plugin-sandbox/frame-origin";
 import { HOST_ORIGIN_HEADER } from "./lib/plugin-sandbox/protocol";
 
@@ -361,6 +362,8 @@ export async function proxy(request: NextRequest) {
     skipped.headers.set("X-Frame-Options", "DENY");
     if (!pathname.startsWith("/api/")) {
       skipped.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+      const cacheControl = await versionedAssetCacheControl(pathname);
+      if (cacheControl) skipped.headers.set("Cache-Control", cacheControl);
     }
     return skipped;
   }
