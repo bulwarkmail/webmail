@@ -7294,6 +7294,7 @@
       "error_signature_unchecked": "無法檢查此外掛程式的簽章。檢查恢復正常後，下次開啟應用程式時它會再次執行。",
       "error_signing_key_gone": "伺服器不再列出用來簽署此外掛程式的金鑰，因此它不會執行。你的管理員可以將其移除後重新安裝。",
       "error_signing_key_changed": "伺服器的簽署金鑰已變更。你的管理員重新簽署後，此外掛程式會重新啟動。",
+      "error_signing_key_not_pinned": "伺服器使用此網頁郵件不信任的金鑰為外掛程式簽署，因此外掛程式保持關閉。請聯絡管理員。",
       "accounts_heading": "已連線的帳號",
       "account_on": "{host} 上的 {label}",
       "account_waiting": "{host} 上的 {label}（尚未完成登入）",

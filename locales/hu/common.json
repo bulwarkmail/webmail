@@ -7291,6 +7291,7 @@
       "error_signature_unchecked": "Nem sikerült ellenőrizni a bővítmény aláírását. Az alkalmazás következő megnyitásakor újra működik, amint az ellenőrzés működik.",
       "error_signing_key_gone": "A kiszolgáló már nem sorolja fel azt a kulcsot, amellyel ezt a bővítményt aláírták, ezért nem fut. A rendszergazdája eltávolíthatja és újra telepítheti.",
       "error_signing_key_changed": "Megváltozott a kiszolgáló aláírókulcsa. Ez a bővítmény újra elindul, amint a rendszergazdája aláírta.",
+      "error_signing_key_not_pinned": "A kiszolgáló olyan kulccsal írja alá a bővítményeket, amelyben ez a webmail nem bízik, ezért a bővítmény kikapcsolva marad. Forduljon a rendszergazdához.",
       "accounts_heading": "Csatlakoztatott fiókok",
       "account_on": "{label} – {host}",
       "account_waiting": "{label} – {host} (a bejelentkezés nincs befejezve)",

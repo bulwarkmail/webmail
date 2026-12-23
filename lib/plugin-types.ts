@@ -296,6 +296,15 @@ export const PLUGIN_ADMIN_OFF_ERROR = 'admin-off';
 export const PLUGIN_SIGNATURE_UNCHECKED_ERROR = 'signature-unchecked';
 export const PLUGIN_SIGNING_KEY_GONE_ERROR = 'signing-key-gone';
 export const PLUGIN_SIGNING_KEY_CHANGED_ERROR = 'signing-key-changed';
+/** The build pins its plugin signing keys and the server signs with others (pinned-signing-keys.ts). */
+export const PLUGIN_SIGNING_KEY_NOT_PINNED_ERROR = 'signing-key-not-pinned';
+/** The card's code for each reason a page couldn't check a plugin's signature (InstalledPlugin.signatureUnchecked). */
+export const PLUGIN_UNCHECKED_ERRORS = {
+  unchecked: PLUGIN_SIGNATURE_UNCHECKED_ERROR,
+  'key-gone': PLUGIN_SIGNING_KEY_GONE_ERROR,
+  'key-changed': PLUGIN_SIGNING_KEY_CHANGED_ERROR,
+  'key-not-pinned': PLUGIN_SIGNING_KEY_NOT_PINNED_ERROR,
+} as const;
 
 export interface InstalledPlugin {
   /** View labels only. Never substitute for JMAP names or Sieve paths. */
@@ -373,9 +382,10 @@ export interface InstalledPlugin {
    * no longer lists the hybrid key this plugin was verified under.
    * `key-changed`: the server lists another hybrid key than the one the kept
    * signature was made with, and has no signature under it yet (a rotation
-   * before the plugins are signed again).
+   * before the plugins are signed again). `key-not-pinned`: the build pins
+   * its signing keys and the server's are not among them.
    */
-  signatureUnchecked?: 'unchecked' | 'key-gone' | 'key-changed';
+  signatureUnchecked?: keyof typeof PLUGIN_UNCHECKED_ERRORS;
   /**
    * Validated allowlist of external HTTPS origins this plugin may target via
    * `api.http.fetch()`. Carried over from the manifest at install time.

@@ -7296,6 +7296,7 @@
       "error_signature_unchecked": "Bu eklentinin imzası denetlenemedi. Denetim çalıştığında, uygulamayı bir sonraki açışınızda yeniden çalışır.",
       "error_signing_key_gone": "Sunucu bu eklentinin imzalandığı anahtarı artık listelemiyor, bu yüzden çalışmıyor. Yöneticiniz onu kaldırıp yeniden yükleyebilir.",
       "error_signing_key_changed": "Sunucunun imzalama anahtarı değişti. Bu eklenti, yöneticiniz onu imzaladığında yeniden başlar.",
+      "error_signing_key_not_pinned": "Sunucu eklentileri bu web postasının güvenmediği bir anahtarla imzalıyor, bu yüzden eklenti kapalı kalıyor. Yöneticinize başvurun.",
       "accounts_heading": "Bağlı hesaplar",
       "account_on": "{host} üzerinde {label}",
       "account_waiting": "{host} üzerinde {label} (giriş tamamlanmadı)",

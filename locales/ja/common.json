@@ -7295,6 +7295,7 @@
       "error_signature_unchecked": "このプラグインの署名を確認できませんでした。確認ができるようになると、次回アプリを開いたときに再び動作します。",
       "error_signing_key_gone": "このプラグインの署名に使われた鍵がサーバーに表示されなくなったため、実行されません。管理者が削除して再インストールできます。",
       "error_signing_key_changed": "サーバーの署名鍵が変更されました。管理者が署名し直すと、このプラグインは再び起動します。",
+      "error_signing_key_not_pinned": "サーバーはこのウェブメールが信頼していない鍵でプラグインに署名しているため、プラグインはオフのままです。管理者に問い合わせてください。",
       "accounts_heading": "接続済みのアカウント",
       "account_on": "{host} の {label}",
       "account_waiting": "{host} の {label} (サインイン未完了)",

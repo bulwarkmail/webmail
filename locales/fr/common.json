@@ -7299,6 +7299,7 @@
       "error_signature_unchecked": "Impossible de vérifier la signature de ce plugin. Il fonctionnera de nouveau au prochain lancement de l'application, dès que la vérification fonctionne.",
       "error_signing_key_gone": "Le serveur ne liste plus la clé avec laquelle ce plugin a été signé, il ne s'exécute donc pas. Votre administrateur peut le supprimer et l'installer de nouveau.",
       "error_signing_key_changed": "La clé de signature du serveur a changé. Ce plugin redémarre dès que votre administrateur l'a signé.",
+      "error_signing_key_not_pinned": "Le serveur signe les plugins avec une clé à laquelle ce webmail ne fait pas confiance, le plugin reste donc désactivé. Contactez votre administrateur.",
       "accounts_heading": "Comptes connectés",
       "account_on": "{label} sur {host}",
       "account_waiting": "{label} sur {host} (connexion non terminée)",

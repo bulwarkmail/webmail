@@ -7294,6 +7294,7 @@
       "error_signature_unchecked": "Podpis tohto doplnku sa nepodarilo overiť. Znova pobeží, keď nabudúce otvoríte aplikáciu a overenie bude fungovať.",
       "error_signing_key_gone": "Server už neuvádza kľúč, ktorým bol tento doplnok podpísaný, preto nebeží. Váš správca ho môže odstrániť a nainštalovať znova.",
       "error_signing_key_changed": "Podpisový kľúč servera sa zmenil. Tento doplnok sa znova spustí, keď ho váš správca podpíše.",
+      "error_signing_key_not_pinned": "Server podpisuje doplnky kľúčom, ktorému tento webmail nedôveruje, preto doplnok zostáva vypnutý. Obráťte sa na správcu.",
       "accounts_heading": "Pripojené účty",
       "account_on": "{label} na {host}",
       "account_waiting": "{label} na {host} (prihlásenie nedokončené)",

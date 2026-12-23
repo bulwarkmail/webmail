@@ -7293,6 +7293,7 @@
       "error_signature_unchecked": "Signaturen til dette programmet kunne ikkje kontrollerast. Det køyrer att neste gong appen blir opna, så snart kontrollen verkar.",
       "error_signing_key_gone": "Tenaren viser ikkje lenger nøkkelen dette programmet vart signert med, så det køyrer ikkje. Administratoren din kan fjerne det og installere det på nytt.",
       "error_signing_key_changed": "Signeringsnøkkelen til tenaren er endra. Dette programmet startar att når administratoren din har signert det.",
+      "error_signing_key_not_pinned": "Tenaren signerer programtillegg med ein nøkkel som denne webposten ikkje stolar på, så tillegget blir verande av. Kontakt administratoren din.",
       "accounts_heading": "Tilkopla kontoar",
       "account_on": "{label} på {host}",
       "account_waiting": "{label} på {host} (innlogging ikkje ferdig)",

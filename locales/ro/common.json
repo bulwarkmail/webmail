@@ -7295,6 +7295,7 @@
       "error_signature_unchecked": "Semnătura acestui plugin nu a putut fi verificată. Va funcționa din nou data viitoare când deschideți aplicația, imediat ce verificarea funcționează.",
       "error_signing_key_gone": "Serverul nu mai listează cheia cu care a fost semnat acest plugin, așa că nu rulează. Administratorul dvs. îl poate elimina și instala din nou.",
       "error_signing_key_changed": "Cheia de semnare a serverului s-a schimbat. Acest plugin pornește din nou imediat ce administratorul dvs. l-a semnat.",
+      "error_signing_key_not_pinned": "Serverul semnează pluginurile cu o cheie în care acest webmail nu are încredere, așa că pluginul rămâne oprit. Contactați administratorul.",
       "accounts_heading": "Conturi conectate",
       "account_on": "{label} pe {host}",
       "account_waiting": "{label} pe {host} (conectare neterminată)",

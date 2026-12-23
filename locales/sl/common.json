@@ -7299,6 +7299,7 @@
       "error_signature_unchecked": "Podpisa tega vtičnika ni bilo mogoče preveriti. Znova bo deloval, ko boste naslednjič odprli aplikacijo in bo preverjanje delovalo.",
       "error_signing_key_gone": "Strežnik ne navaja več ključa, s katerim je bil ta vtičnik podpisan, zato se ne izvaja. Vaš skrbnik ga lahko odstrani in znova namesti.",
       "error_signing_key_changed": "Podpisni ključ strežnika se je spremenil. Ta vtičnik se znova zažene, ko ga bo vaš skrbnik podpisal.",
+      "error_signing_key_not_pinned": "Strežnik podpisuje vtičnike s ključem, ki mu ta spletna pošta ne zaupa, zato vtičnik ostane izklopljen. Obrnite se na skrbnika.",
       "accounts_heading": "Povezani računi",
       "account_on": "{label} na {host}",
       "account_waiting": "{label} na {host} (prijava ni dokončana)",

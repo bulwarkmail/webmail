@@ -20,6 +20,7 @@ import { openAnnouncementPending } from '@/stores/email/slices/selection';
 import { emailToReadView } from '../plugin-projection';
 import { verifyBundle } from './bundle-integrity';
 import { downloadManagedBundle, fetchFrameSignatures } from './bundle-fetch';
+import { pinnedSigningKeys } from './pinned-signing-keys';
 import { createBackgroundInstance, forEachInstance, snapshotRegionalSettings, type InitDoneInfo, type RegionalSnapshot } from './host-bridge';
 import { resolvePluginTier } from './tier';
 import { privilegedFramePlace } from './frame-origin';
@@ -50,7 +51,7 @@ import { hookArgsFor, hookResultFor } from './hook-payload';
 import { rememberDeclaredHooks, rememberedHooks } from '../plugin-send-guards';
 import { HOOK_CATALOG } from '../plugin-hook-catalog';
 import type { SlotName } from '../plugin-types';
-import { PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_SIGNATURE_UNCHECKED_ERROR, PLUGIN_SIGNING_KEY_CHANGED_ERROR, PLUGIN_SIGNING_KEY_GONE_ERROR } from '../plugin-types';
+import { PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_UNCHECKED_ERRORS } from '../plugin-types';
 import { PLUGIN_REFUSED_ERROR, pluginAllowed } from '../outgoing-hosts';
 import { PLUGIN_POLICY_REFUSED_ERROR, pluginMayRunByDesktopPolicy } from '../desktop/policy';
 import { thrownText } from '../error-message';
@@ -133,7 +134,11 @@ async function getBundleCode(plugin: InstalledPlugin): Promise<{ code: string; h
   // case, signature- and hash-checked, and cached again. User-uploaded
   // bundles only ever existed in this browser, so reinstalling is the only
   // way back for those.
-  const cached = await readCachedBundle(plugin);
+  // A build that pins its signing keys runs managed bundles only straight
+  // from a verified download: the copy in IndexedDB may predate the pin
+  // (pinned-signing-keys.ts). The browser's HTTP cache keeps a bundle under
+  // its hash (bundle-fetch.ts bundleUrl), so this costs little.
+  const cached = plugin.managed && pinnedSigningKeys() ? null : await readCachedBundle(plugin);
   if (cached) {
     try {
       return { code: cached, hash: await verifyBundle(cached, plugin.bundleHash) };
@@ -319,10 +324,9 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
   // The server's last answer refused it, or this page couldn't check its signature
   // (plugin-store.ts stopRefusedPlugin, holdUncheckedPlugin).
   if (plugin.managed && (plugin.refusedByServer || plugin.signatureUnchecked)) {
-    storeAccessor?.setPluginStatus(plugin.id, 'error', plugin.refusedByServer
+    storeAccessor?.setPluginStatus(plugin.id, 'error', plugin.refusedByServer || !plugin.signatureUnchecked
       ? PLUGIN_SERVER_REFUSED_ERROR
-      : plugin.signatureUnchecked === 'key-gone' ? PLUGIN_SIGNING_KEY_GONE_ERROR
-        : plugin.signatureUnchecked === 'key-changed' ? PLUGIN_SIGNING_KEY_CHANGED_ERROR : PLUGIN_SIGNATURE_UNCHECKED_ERROR);
+      : PLUGIN_UNCHECKED_ERRORS[plugin.signatureUnchecked]);
     return;
   }
   // The device's OS policy. On an instance this is the only gate there is: the
@@ -485,7 +489,10 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
       try { background?.destroy(); } catch { /* ignore */ }
       return startSandboxedPlugin(plugin, true);
     }
-    const msg = thrownText(err);
+    // Under a pin the loader downloads (getBundleCode), so a server key that
+    // isn't pinned shows up here before the store's sync holds the plugin.
+    const notPinned = ((err as { cause?: { name?: unknown } } | null)?.cause?.name) === 'SigningKeyNotPinnedError';
+    const msg = notPinned ? PLUGIN_UNCHECKED_ERRORS['key-not-pinned'] : thrownText(err);
     dropRememberedActions(plugin.id);
     storeAccessor?.setPluginStatus(plugin.id, 'error', msg);
     console.error(`[plugin-sandbox] Failed to load "${plugin.id}":`, err);

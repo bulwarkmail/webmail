@@ -7293,6 +7293,7 @@
       "error_signature_unchecked": "이 플러그인의 서명을 확인하지 못했어요. 확인이 가능해지면 다음에 앱을 열 때 다시 실행돼요.",
       "error_signing_key_gone": "이 플러그인에 서명한 키를 서버가 더 이상 표시하지 않아서 실행되지 않아요. 관리자가 제거한 뒤 다시 설치할 수 있어요.",
       "error_signing_key_changed": "서버의 서명 키가 바뀌었어요. 관리자가 이 플러그인에 다시 서명하면 다시 시작돼요.",
+      "error_signing_key_not_pinned": "서버가 이 웹메일이 신뢰하지 않는 키로 플러그인에 서명하므로 플러그인이 꺼진 상태로 유지됩니다. 관리자에게 문의하세요.",
       "accounts_heading": "연결된 계정",
       "account_on": "{host}의 {label}",
       "account_waiting": "{host}의 {label} (로그인 미완료)",
