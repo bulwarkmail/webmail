@@ -63,6 +63,13 @@ describe('sender-written text', () => {
     expect(container.querySelector('.shrink-0')!.textContent).toBe('.exe');
   });
 
+  it('keeps a name of wide characters in its room, a short Latin one whole', () => {
+    const wide = render(<AttachmentNameText name={'\u5831'.repeat(19) + '.xlsx'} className="max-w-[150px]" />).container;
+    expect(wide.firstElementChild!.className).toContain('max-w-[150px]');
+    expect(wide.querySelector('.shrink-0')!.textContent).toBe('.xlsx');
+    expect(render(<AttachmentNameText name="report-2026.xlsx" className="max-w-[150px]" />).container.innerHTML).toBe('<span class="min-w-0 truncate">report-2026.xlsx</span>');
+  });
+
   it('stays as written in right-to-left and Persian mail', () => {
     const html = row([mail('a', { from: [{ name: 'سارة أحمد', email: 's@mailer.example' }], subject: 'می\u200cخواهم \u2067שלום\u2069' })]).innerHTML;
     expect(html).toContain('سارة أحمد');
