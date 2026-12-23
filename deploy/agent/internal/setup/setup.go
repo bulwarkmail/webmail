@@ -1545,12 +1545,17 @@ func (r *run) seedJMAP(ctx context.Context, container string) error {
 	return err
 }
 
+// readTokenSh prints the token file in $d, a small regular file.
+const readTokenSh = `f="$d/.setup-token"; [ -f "$f" ] && head -c 4096 "$f"`
+
 // setupToken reads the one-time setup token the webmail wrote into its
 // admin state directory at start.
 func (r *run) setupToken(ctx context.Context, container string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
 	var last error
-	for i := 0; i < 30; i++ {
-		out, err := r.sys.Run(ctx, "docker", "exec", container, "sh", "-c", stateDirSh+`cat "$d/.setup-token"`)
+	for ctx.Err() == nil {
+		out, err := r.sys.Run(ctx, "docker", "exec", container, "sh", "-c", stateDirSh+readTokenSh)
 		if err == nil {
 			var t struct {
 				Token string `json:"token"`
@@ -1560,7 +1565,9 @@ func (r *run) setupToken(ctx context.Context, container string) (string, error) 
 			}
 			err = errors.New("the token file is not what the webmail writes")
 		}
-		last = err
+		if last == nil || ctx.Err() == nil {
+			last = err
+		}
 		time.Sleep(time.Second)
 	}
 	return "", last
