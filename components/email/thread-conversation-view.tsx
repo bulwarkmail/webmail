@@ -310,7 +310,7 @@ export function ThreadConversationView({
               allowExternal={externalContent.isAllowed(email)}
               allowDecodedExternal={externalContent.isAllowedUntrusted(email)}
               onToggleExpanded={() => toggleExpanded(email.id)}
-              onAllowExternal={() => externalContent.allow(email.id)}
+              onAllowExternal={() => externalContent.allow(emailKeyFor(email))}
               onTrustSender={externalContent.trustSender(email)}
               trustHeldBack={externalContent.trustHeldBack(email)}
               isDraft={draft}

@@ -44,6 +44,7 @@ import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { useSenderWarning } from "@/hooks/use-sender-warning";
 import { usePluginSender } from "@/hooks/use-plugin-sender";
 import { useBrandDomain } from "@/hooks/use-brand-domain";
+import { emailKeyFor } from "@/lib/thread-utils";
 import { BrandVerifiedBadge } from "@/components/email/brand-verified-badge";
 import { MessageDetailsPanel, MessageRecipientsLine } from "./message-details";
 
@@ -395,7 +396,7 @@ export function MvExpandedConversationCard({
           email={email}
           allowExternal={externalContent.isAllowed(email)}
           allowDecodedExternal={externalContent.isAllowedUntrusted(email)}
-          onAllowExternal={() => externalContent.allow(email.id)}
+          onAllowExternal={() => externalContent.allow(emailKeyFor(email))}
           onTrustSender={externalContent.trustSender(email)}
           trustHeldBack={externalContent.trustHeldBack(email)}
           onDownloadAttachment={onDownloadAttachment}

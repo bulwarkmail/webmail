@@ -687,7 +687,8 @@ export function EmailViewer({
   if (details.open && details.emailId !== shownEmailId) setDetails({ emailId: shownEmailId, open: false });
   const showFullHeaders = details.open && details.emailId === shownEmailId;
   const setShowFullHeaders = (open: boolean) => setDetails({ emailId: shownEmailId, open });
-  const [allowExternalContent, setAllowExternalContent] = useQuietState(false);
+  // The message the user loaded remote content for, as quickReply.key names it.
+  const [externalLoadedFor, setExternalLoadedFor] = useQuietState<string | null>(null);
   // The quick reply under the message: its text, the identity it goes out
   // from, sending, and its draft when the user is signed out.
   const quickReplySharedEmail = useMemo(
@@ -698,6 +699,11 @@ export function EmailViewer({
   const {
     setText: setQuickReplyText, setFocused: setIsQuickReplyFocused, boxRef: quickReplyBoxRef,
   } = quickReply;
+  // 'allow' = always, 'block' = never, 'ask' = the user decides per message.
+  // By the message and not by the reader, which stays mounted from one to the
+  // next: also the first draw of another message is without what this one was allowed.
+  const allowExternalContent = externalContentPolicy === 'allow' || (externalLoadedFor !== null && externalLoadedFor === quickReply.key);
+  const loadExternalContent = () => setExternalLoadedFor(quickReply.key);
   const [showSourceModal, setShowSourceModal] = useQuietState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useQuietState(false);
   // "Save to Files" for an attachment: where the Files app is on and the
@@ -876,11 +882,8 @@ export function EmailViewer({
   // Mark as read when the message is shown, respecting the delay setting.
   useMarkReadWhenShown(email, true, noAutomaticActions ? undefined : onMarkAsRead);
 
-  // Reset external content permission and quick reply when email changes
-  // Initialize allowExternalContent based on externalContentPolicy setting
+  // Reset what belongs to one message when another opens.
   useEffect(() => {
-    // 'allow' = always allow, 'block' = always block, 'ask' = user decides per email
-    setAllowExternalContent(externalContentPolicy === 'allow');
     setShowSourceModal(false);
     setEmailViewDarkOverride(null);
     setPlainViewOverride(null);
@@ -888,6 +891,11 @@ export function EmailViewer({
     // The setters keep their identity (useQuietState); three are declared further down.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [email?.id, externalContentPolicy]);
+
+  // A message left and opened again asks again.
+  useEffect(() => {
+    setExternalLoadedFor(null);
+  }, [quickReply.key, externalContentPolicy, setExternalLoadedFor]);
 
   // The quick reply box belongs to the open message as it was when it
   // opened (useQuickReply's key), not to its bare id: the same id in another
@@ -1981,7 +1989,7 @@ export function EmailViewer({
         )}
 
         {/* Unified Notification Banner - External Content + Calendar Invitation + Read Receipt */}
-        {((!plainView && !pluginBlocksExternal && hasBlockedContent && (remoteBlockedByOrg || (!allowExternalContent && externalContentPolicy !== 'allow'))) ||
+        {((!plainView && !pluginBlocksExternal && hasBlockedContent && (remoteBlockedByOrg || !allowExternalContent)) ||
           hasCalendarInvitation ||
           (askForReadReceipt && shouldOfferReadReceipt) ||
           structuredCards.length > 0) && (
@@ -1992,10 +2000,10 @@ export function EmailViewer({
                 {/* externalBlocked: gone once trust applies (e.g. the
                     policy finished loading after the first paint). */}
                 {/* A plugin's own banner says why it keeps external content off, and there's nothing to load. */}
-                {!plainView && !pluginBlocksExternal && hasBlockedContent && decodedEmailContent.externalBlocked && (remoteBlockedByOrg || (!allowExternalContent && externalContentPolicy !== 'allow')) && (
+                {!plainView && !pluginBlocksExternal && hasBlockedContent && decodedEmailContent.externalBlocked && (remoteBlockedByOrg || !allowExternalContent) && (
                   <RemoteContentNotice
                     blockedByOrg={remoteBlockedByOrg}
-                    onLoad={externalContentPolicy === 'ask' || (trustHeldBack && !decodedBodyShown) ? () => setAllowExternalContent(true) : undefined}
+                    onLoad={externalContentPolicy === 'ask' || (trustHeldBack && !decodedBodyShown) ? loadExternalContent : undefined}
                     onTrustSender={canTrustSender ? () => {
                       const senderEmail = email.from?.[0]?.email;
                       if (senderEmail) {
@@ -2004,7 +2012,7 @@ export function EmailViewer({
                         } else {
                           addTrustedSender(senderEmail);
                         }
-                        setAllowExternalContent(true);
+                        loadExternalContent();
                       }
                     } : undefined}
                   />
