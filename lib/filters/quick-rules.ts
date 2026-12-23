@@ -55,16 +55,26 @@ export function addressDomain(address: string): string | null {
 }
 
 /**
+ * An address a rule can compare: its local part a run of plain characters or
+ * one quoted string without escapes, its domain a name or an address in
+ * brackets. What a header claims to be an address can hold anything.
+ */
+const RULE_ADDRESS =
+  // eslint-disable-next-line no-control-regex
+  /^(?:[^\s"\\<>()[\]:;,@\x00-\x1f\x7f]+|"[^"\\\x00-\x1f\x7f]*")@(?:[^\s"\\<>()[\]:;,@\x00-\x1f\x7f]+|\[[a-z0-9.:]+\])$/i;
+
+/**
  * Every distinct sender of `emails`, compared case-insensitively, with the
  * first display name seen for each. The user's own addresses are dropped: a
- * rule against yourself would file your own replies away.
+ * rule against yourself would file your own replies away. So is a sender
+ * that isn't an address.
  */
 export function collectSenders(emails: Array<Pick<Email, 'from'>>, ownAddresses: ReadonlySet<string>): RuleSender[] {
   const byAddress = new Map<string, RuleSender>();
   for (const email of emails) {
     for (const from of email.from ?? []) {
       const address = normalizeAddress(from.email);
-      if (!address || !address.includes('@') || ownAddresses.has(address)) continue;
+      if (!RULE_ADDRESS.test(address) || ownAddresses.has(address)) continue;
       const existing = byAddress.get(address);
       const name = from.name?.trim() || undefined;
       if (!existing) byAddress.set(address, { email: address, ...(name ? { name } : {}) });
@@ -96,7 +106,7 @@ export function extractListId(raw: unknown): string | null {
   if (typeof value !== 'string') return null;
   const bracketed = value.match(/<([^<>]+)>\s*$/);
   const id = (bracketed ? bracketed[1] : value).trim();
-  if (!id || /\s/.test(id)) return null;
+  if (!id || /[\s\\]/.test(id)) return null;
   return id;
 }
 
