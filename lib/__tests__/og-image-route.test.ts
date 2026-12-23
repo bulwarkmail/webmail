@@ -19,6 +19,7 @@ vi.mock('@/lib/admin/branding-asset', () => ({ fetchBrandingAsset: vi.fn() }));
 import { GET } from '@/app/api/og-image/route';
 import { configManager } from '@/lib/admin/config-manager';
 import { fetchBrandingAsset } from '@/lib/admin/branding-asset';
+import { clearRenderCaches } from '@/lib/admin/render-cache';
 import type { NextRequest } from 'next/server';
 
 const mockGet = configManager.get as unknown as Mock;
@@ -134,7 +135,8 @@ describe('/api/og-image', () => {
     expect(renderedFrom()).toBe('/api/admin/branding/partner.png');
   });
 
-  it('returns 500 rather than a broken image when the source cannot be read', async () => {
+  it('returns 500 rather than a broken image when no source can be read, not even the bundled one', async () => {
+    clearRenderCaches();
     withConfig({ appLogoLightUrl: '/api/admin/branding/missing.png' });
     mockAsset.mockRejectedValue(new Error('ENOENT'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
