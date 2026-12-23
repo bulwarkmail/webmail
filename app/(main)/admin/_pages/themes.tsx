@@ -185,8 +185,10 @@ export function ThemesPage() {
       }
       const review = question.review as { name: string; version: string; installedVersion?: string; added: unknown } | undefined;
       const added = review ? readGrants(review.added) : null;
-      if (review && added && anyGrants(added)
-        && !(await confirm(grantsQuestion(`${review.name} ${review.version}`, added, review.installedVersion ? 'installed' : 'listing', tExtension)))) return;
+      if (review && added && anyGrants(added)) {
+        const grants = grantsQuestion(`${review.name} ${review.version}`, added, review.installedVersion ? 'installed' : 'listing', tExtension);
+        if (!(await confirm({ ...grants }))) return;
+      }
       const res = await send(false);
       const data = await res.json();
       if (res.ok) {
