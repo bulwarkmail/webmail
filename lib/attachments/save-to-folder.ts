@@ -57,11 +57,14 @@ function numberedName(base: string, n: number): string {
   return `${stem} (${n})${ext}`;
 }
 
-/** Names unique within one batch, for the zip's entries. */
+/**
+ * Names safe and unique within one batch, for the zip's entries: what
+ * unpacks the zip may follow a path in a name, so none has one.
+ */
 export function createUniqueNamer(fallback = 'attachment'): (raw: string) => string {
   const used = new Set<string>();
   return (raw) => {
-    const base = raw || fallback;
+    const base = safeFileName(raw, fallback);
     let n = 0;
     while (used.has(numberedName(base, n))) n++;
     const name = numberedName(base, n);
