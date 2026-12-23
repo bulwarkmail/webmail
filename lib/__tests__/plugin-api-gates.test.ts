@@ -3,6 +3,7 @@ import type { InstalledPlugin } from '../plugin-types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { DEFAULT_KEYWORDS } from '@/stores/settings-keywords';
+import { IMPORTED_KEYWORD } from '@/lib/email-headers';
 import { useSettingsStore } from '@/stores/settings-store';
 
 vi.mock('@/stores/toast-store', () => ({
@@ -506,9 +507,9 @@ describe('native keyword extension API', () => {
     const importer = plugin({ permissions: ['email:raw-send'], grantedPermissions: ['email:raw-send'] });
 
     await dispatchApiCall(importer, 'jmap.importRaw', [new Uint8Array([1]), ['inbox'], { accountId: 'team' }], { privileged: true });
-    expect(importRawEmail).toHaveBeenLastCalledWith(expect.any(Blob), { 'team-inbox': true }, undefined, 'team');
+    expect(importRawEmail).toHaveBeenLastCalledWith(expect.any(Blob), { 'team-inbox': true }, { $seen: true, [IMPORTED_KEYWORD]: true }, 'team');
     await dispatchApiCall(importer, 'jmap.importRaw', [new Uint8Array([1]), ['inbox']], { privileged: true });
-    expect(importRawEmail).toHaveBeenLastCalledWith(expect.any(Blob), { 'my-inbox': true }, undefined, undefined);
+    expect(importRawEmail).toHaveBeenLastCalledWith(expect.any(Blob), { 'my-inbox': true }, { $seen: true, [IMPORTED_KEYWORD]: true }, undefined);
   });
 
   it('leaves the attachment keywords out of a plugin import', async () => {
@@ -526,7 +527,17 @@ describe('native keyword extension API', () => {
       { privileged: true },
     );
 
-    expect(importRawEmail).toHaveBeenCalledWith(expect.any(Blob), { 'mb-inbox': true }, { $seen: true }, undefined);
+    expect(importRawEmail).toHaveBeenCalledWith(expect.any(Blob), { 'mb-inbox': true }, { $seen: true, [IMPORTED_KEYWORD]: true }, undefined);
+  });
+
+  it('marks every message a plugin imports as imported, also when the plugin says otherwise', async () => {
+    const importRawEmail = vi.fn().mockResolvedValue('email-9');
+    useAuthStore.setState({ client: { importRawEmail, getMailboxes: async () => [{ id: 'in', role: 'inbox' }] } as never });
+    const importer = plugin({ permissions: ['email:raw-send'], grantedPermissions: ['email:raw-send'] });
+    for (const keywords of [{}, { [IMPORTED_KEYWORD]: false }, { [IMPORTED_KEYWORD.toUpperCase()]: false }]) {
+      await dispatchApiCall(importer, 'jmap.importRaw', [new Uint8Array([1]), ['inbox'], { keywords }], { privileged: true });
+      expect(importRawEmail.mock.lastCall![2]).toEqual({ [IMPORTED_KEYWORD]: true });
+    }
   });
 
   it('hides the attachment keywords Stalwart 1.0 puts on every message from keywords.discover', async () => {

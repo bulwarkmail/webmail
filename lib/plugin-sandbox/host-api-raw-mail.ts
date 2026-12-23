@@ -13,6 +13,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { stripCrossAccountIdentityPrefix } from '@/hooks/use-pro-multi-account-identities';
 import { isServerSetKeyword } from '../jmap/server-keywords';
+import { IMPORTED_KEYWORD } from '../email-headers';
 import { fileStorage } from '../plugin-storage';
 import { generateUUID } from '../uuid';
 import { readFileName, readMediaType, sessionClient } from './host-api-input';
@@ -238,9 +239,15 @@ async function doJmapImportRaw(
   // Stalwart 1.0 sets the attachment keyword an imported message deserves and
   // keeps any other it is given: a `$hasattachment` from the plugin would make
   // `hasAttachment` true for a message without attachments.
-  const keywords = opts?.keywords
-    ? Object.fromEntries(Object.entries(opts.keywords).filter(([keyword]) => !isServerSetKeyword(keyword)))
-    : undefined;
+  // Read when the plugin names none, as importRawEmail has it.
+  const own = Object.entries(opts?.keywords ?? { $seen: true })
+    .filter(([keyword]) => !isServerSetKeyword(keyword) && keyword.toLowerCase() !== IMPORTED_KEYWORD.toLowerCase());
+  const keywords = {
+    ...Object.fromEntries(own),
+    // Whatever the plugin says: the message wasn't received here, so the reader
+    // builds no trust on the header lines in it (as for an import from a file).
+    [IMPORTED_KEYWORD]: true,
+  };
 
   return client.importRawEmail(
     blob,
