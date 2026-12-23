@@ -3,6 +3,7 @@ import createIntlMiddleware from "next-intl/middleware";
 import { routing } from "./i18n/routing";
 import { localeFromAcceptLanguage } from "./i18n/locale-matcher";
 import { isSameOriginRequest } from "./lib/security/same-origin";
+import { rejectFormPost } from "./lib/security/form-posts";
 import { getEnabledPluginFrameOrigins } from "./lib/admin/csp-frame-origins";
 import { getEnabledPluginMedia } from "./lib/admin/plugin-media-policy";
 import {
@@ -337,8 +338,13 @@ export async function proxy(request: NextRequest) {
   // them needs an origin check. The state-changing handlers check this
   // themselves as well; this layer covers any route added later.
   // GET/HEAD/OPTIONS pass through untouched.
-  if (pathname.startsWith("/api/") && !isOriginGateExempt(pathname) && !isSameOriginRequest(request)) {
-    return NextResponse.json({ error: "Cross-origin request rejected" }, { status: 403 });
+  if (pathname.startsWith("/api/") && !isOriginGateExempt(pathname)) {
+    if (!isSameOriginRequest(request)) {
+      return NextResponse.json({ error: "Cross-origin request rejected" }, { status: 403 });
+    }
+    // Same origin, but a submitted form rather than the app's own script.
+    const form = rejectFormPost(request, pathname);
+    if (form) return form;
   }
 
   if (IS_DESKTOP_BUILD && isDesktopBlockedRoute(pathname)) {

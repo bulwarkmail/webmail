@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { rejectNavigation } from '@/lib/security/form-posts';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { logger } from '@/lib/logger';
 import { getStalwartCredentials } from '@/lib/stalwart/credentials';
@@ -69,7 +70,7 @@ export async function POST(request: NextRequest) {
   if (notReady) return notReady;
   // CSRF gate (GHSA-9mvj-98f5-9q6g): this handler acts with the caller's
   // session cookie, which SameSite=Lax still sends from a same-site page.
-  const crossOrigin = rejectCrossOriginRequest(request);
+  const crossOrigin = rejectCrossOriginRequest(request) ?? rejectNavigation(request);
   if (crossOrigin) return crossOrigin;
   let held: HeldBody | null = null;
   try {

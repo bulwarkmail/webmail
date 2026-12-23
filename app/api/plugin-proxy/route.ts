@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { configManager } from '@/lib/admin/config-manager';
 import { isNoThirdPartyTrafficOn, thirdPartyRefusal } from '@/lib/admin/third-party-mode';
+import { rejectNavigation } from '@/lib/security/form-posts';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
 import { CREDENTIAL_ID_RE, type CredentialSpec } from '@/lib/plugin-secrets/credentials';
@@ -42,7 +43,7 @@ export async function POST(request: NextRequest) {
   // The proxy doesn't run for this route, so it applies the boot gate itself.
   const notReady = bootGateResponse();
   if (notReady) return notReady;
-  const crossOrigin = rejectCrossOriginRequest(request);
+  const crossOrigin = rejectCrossOriginRequest(request) ?? rejectNavigation(request);
   if (crossOrigin) return crossOrigin;
 
   await configManager.ensureLoaded();
