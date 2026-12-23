@@ -15,6 +15,14 @@ import { lookupLease, NO_STORE, senderIconAccess } from '@/lib/sender-icon-acces
  * brandIndicatorDomain in lib/email-headers.ts): the logo says who the domain
  * is, not that a given message came from it.
  *
+ * For a From domain below an organisational one (news.brand.example), the
+ * organisational domain is looked up in its place. `exact=1` says the
+ * message's remote content may load, so the From domain itself may be asked;
+ * whoever asked that way gets that answer without `exact` as well, for as
+ * long as it is kept (lib/bimi/lookup.ts). `known=1` changes nothing here: it
+ * gives the browser's cache an address of its own for that case
+ * (lib/brand-lookup.ts).
+ *
  * For the webmail's own signed-in pages, and the logo itself for the mobile
  * app (lib/sender-icon-access.ts), so answers may be kept by the client but
  * never by a cache shared by users.
@@ -43,8 +51,8 @@ async function requireCertificate(): Promise<boolean> {
 
 function info(indicator: BimiIndicator | null): BimiInfo {
   if (!indicator) return { status: 'none' };
-  const { status, markType, organization, issuer } = indicator;
-  return { status, markType, organization, issuer };
+  const { status, markType, organization, issuer, domain } = indicator;
+  return { status, markType, organization, issuer, domain };
 }
 
 export async function GET(request: NextRequest) {
@@ -55,6 +63,7 @@ export async function GET(request: NextRequest) {
 
   const domain = normalizeBimiDomain(request.nextUrl.searchParams.get('domain'));
   const asJson = request.nextUrl.searchParams.get('format') === 'json';
+  const exact = request.nextUrl.searchParams.get('exact') === '1';
   // What backs a logo is for the signed-in message view; the app shows the logo only.
   if (asJson && access.caller.sessionless) {
     return new NextResponse(null, { status: 401, headers: NO_STORE });
@@ -66,7 +75,10 @@ export async function GET(request: NextRequest) {
   const lease = lookupLease(access.caller, 'bimi');
   let answer: BimiAnswer;
   try {
-    answer = await bimiResolver().answer(domain, () => lease.take(), access.caller.sessionless && access.caller.owners[0], () => lease.release());
+    answer = await bimiResolver().answer(
+      domain, () => lease.take(), access.caller.sessionless && access.caller.owners[0], () => lease.release(),
+      { exact, askers: access.caller.owners },
+    );
   } finally {
     await lease.release();
   }

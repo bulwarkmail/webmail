@@ -1672,7 +1672,7 @@ export function EmailViewer({
   };
   const topToolbar = renderReaderTopToolbar(toolbarProps);
   const senderHeaders = renderReaderSenderHeaders({
-    t, email, sender, shownSenderTitle, senderVerification, senderVerificationLabel, brandDomain, identities, timeFormat,
+    t, email, sender, shownSenderTitle, senderVerification, senderVerificationLabel, brandDomain, brandExact: !shouldBlockExternal, identities, timeFormat,
     currentUserEmail, viewContact, barActions, onReplyAll, onForward, onToggleStar, isStarred, isDraft, isScheduled,
     savedFile, mvViewer, mvMobileViewer, inConversation, conversationPane, mvOpenIndex, mvBefore, mvAfter, setMvOpenFolded,
     showFullHeaders, setShowFullHeaders, listHeaders, shouldShowUnsubBanner, handleSendMailtoUnsubscribe,
@@ -1933,6 +1933,7 @@ export function EmailViewer({
             currentUserEmail={currentUserEmail}
             onViewContact={viewContact}
             brandDomain={brandDomain}
+            brandExact={!shouldBlockExternal}
             listHeaders={listHeaders}
             pluginEmailView={pluginEmailView}
             hasPluginSection={hasDetailsSlotOffers}

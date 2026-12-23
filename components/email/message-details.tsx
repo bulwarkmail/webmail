@@ -348,6 +348,7 @@ export function MessageDetailsPanel({
   currentUserEmail,
   onViewContact,
   brandDomain,
+  brandExact,
   listHeaders,
   pluginEmailView,
   hasPluginSection,
@@ -358,6 +359,8 @@ export function MessageDetailsPanel({
   currentUserEmail?: string;
   onViewContact?: ViewContact;
   brandDomain?: string;
+  /** The message's remote content may load, so `brandDomain` itself may be looked up. */
+  brandExact?: boolean;
   listHeaders: ReturnType<typeof extractListHeaders> | null;
   pluginEmailView: EmailReadView | null;
   /** Whether a plugin offers a section of its own under the categories. */
@@ -452,7 +455,7 @@ export function MessageDetailsPanel({
                   onViewContact={onViewContact}
                   className="text-sm text-start"
                 />
-                <BrandVerifiedBadge domain={brandDomain} />
+                <BrandVerifiedBadge domain={brandDomain} exact={brandExact} />
                 <ExternalSenderChip from={email.from} accountId={email.sourceClientAccountId} />
                 <ReceivedLabelChip email={email} />
                 {senderVerification && (

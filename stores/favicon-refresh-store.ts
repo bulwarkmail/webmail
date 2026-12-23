@@ -40,8 +40,46 @@ function failedDomains(scope: 'favicon' | 'bimi'): FailedDomains {
 // Domains whose favicon failed to load. Avatars skip them so a missing icon
 // isn't requested again on every render, or on the next visit.
 export const failedFaviconDomains = failedDomains('favicon');
-// The same for BIMI logos (/api/bimi), by From domain.
+// The same for BIMI logos (/api/bimi), by From domain; for an answer that came
+// from its organisational domain, by failedBrandKey (lib/brand-lookup.ts).
 export const failedBrandDomains = failedDomains('bimi');
+
+/**
+ * From domains below an organisational one whose own logo came in this
+ * browser, for as long as the server keeps it. A place that may not have the
+ * domain looked up itself (a list row of a message whose pictures were loaded
+ * once) then asks the server for the answer it has.
+ */
+const ownBrandLogos = remembered<true>({
+  key: 'bulwark-own-brand-logos-v1',
+  max: 300,
+  maxAgeMs: 86_400_000,
+  parse: (raw) => (raw === true ? true : undefined),
+});
+const ownBrandLogoListeners = new Set<() => void>();
+const ownBrandLogosChanged = () => { for (const listener of [...ownBrandLogoListeners]) listener(); };
+
+export const brandLogosSeen = {
+  has: (domain: string) => ownBrandLogos.get('bimi', domain) === true,
+  add: (domain: string) => {
+    if (ownBrandLogos.get('bimi', domain)) return;
+    ownBrandLogos.set('bimi', domain, true);
+    ownBrandLogosChanged();
+  },
+  delete: (domain: string) => {
+    if (!ownBrandLogos.get('bimi', domain)) return;
+    ownBrandLogos.delete('bimi', domain);
+    ownBrandLogosChanged();
+  },
+  clear: () => {
+    ownBrandLogos.clear();
+    ownBrandLogosChanged();
+  },
+  subscribe: (listener: () => void) => {
+    ownBrandLogoListeners.add(listener);
+    return () => { ownBrandLogoListeners.delete(listener); };
+  },
+};
 
 interface FaviconRefreshState {
   /** When the user last asked for fresh sender icons (ms), 0 if never. */
@@ -61,6 +99,7 @@ export const useFaviconRefreshStore = create<FaviconRefreshState>()(
         failedFaviconDomains.clear();
         failedBrandDomains.clear();
         failedSenderIcons.clear();
+        brandLogosSeen.clear();
         set({ refreshedAt: Date.now() });
       },
     }),

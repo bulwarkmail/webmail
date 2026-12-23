@@ -1,7 +1,7 @@
 import { resolveTxt } from 'node:dns/promises';
 import type { X509Certificate } from 'node:crypto';
 import { fetchPublicUrl } from '@/lib/security/url-guard';
-import { getRootDomain } from '@/lib/root-domain';
+import { getRootDomain, organizationalDomain } from '@/lib/root-domain';
 import { logger } from '@/lib/logger';
 import { validateMarkCertificate, type MarkType } from './certificate';
 import { dmarcAllowsBimi, pickBimiRecord, pickDmarcRecord } from './records';
@@ -15,6 +15,12 @@ import { checkedSvg, rasterize, MAX_DRAWINGS, MAX_SELF_ASSERTED_BYTES } from './
  *
  * The caller decides whether the message itself passed DMARC; this only
  * answers per domain, so one lookup serves every message from it.
+ *
+ * A lookup reaches the sender's own name server, as a remote picture reaches
+ * its web server, so it goes by the same permission: a name below the
+ * organisational domain is looked up only when the caller says it may be
+ * (BimiReach.exact). Otherwise the organisational domain, which all mail of
+ * the sender shares, is asked in its place.
  */
 
 export type BimiStatus = 'verified' | 'self-asserted';
@@ -26,6 +32,23 @@ export interface BimiIndicator {
   markType?: MarkType;
   organization?: string;
   issuer?: string;
+  /** The domain whose record names the logo: the one looked up, or its organisational domain. */
+  domain?: string;
+  /** Of an organisational domain's logo: its DMARC policy lets the names below it show it too. */
+  coversSubdomains?: boolean;
+}
+
+/** How far down a lookup for a name below an organisational domain may go. */
+export interface BimiReach {
+  /** The name itself may be looked up: the message's remote content may load. */
+  exact?: boolean;
+  /**
+   * Who asks (`owners` in lib/sender-icon-access.ts). Without `exact`, a
+   * signed-in caller still gets the kept answer for a name it asked for with
+   * `exact` before. That someone else did isn't told: the answer is then the
+   * one for a name nobody asked for.
+   */
+  askers?: readonly string[];
 }
 
 const SELECTOR = 'default';
@@ -40,6 +63,8 @@ const ERROR_TTL_MS = 10 * 60 * 1000;
 const CRL_TTL_MS = 6 * 60 * 60 * 1000;
 const CACHE_MAX = 2000;
 const CRL_CACHE_MAX = 50;
+/** Pairs of a signed-in caller and a name it asked for with `exact`; the oldest go first. */
+const EXACT_ASKED_MAX = 20_000;
 /**
  * Concurrent uncached lookups of signed-in callers; over it a domain is
  * simply missing for now. One caller may run a quarter of them
@@ -298,6 +323,8 @@ export function createBimiResolver(overrides: Partial<BimiResolverDeps> = {}) {
   const sessionlessCache = new Map<string, CacheEntry>();
   const sessionlessInFlight = new Map<string, Promise<BimiAnswer>>();
   const sessionlessPlaces = places(SESSIONLESS_MAX_IN_FLIGHT, deps.sessionlessWaitMs, SESSIONLESS_MAX_WAITING_PER_CALLER, SESSIONLESS_MAX_WAITING);
+  // Who was given the answer for which name below an organisational domain itself (BimiReach.askers).
+  const exactAsked = new Set<string>();
   // Signed-in lookups that wait to hear whether their caller may start them.
   let asking = 0;
   // Drawing is the expensive step; only a few run at once, whatever the
@@ -371,11 +398,15 @@ export function createBimiResolver(overrides: Partial<BimiResolverDeps> = {}) {
     // The author domain's record, else the organizational domain's. A record
     // that declines BIMI stops the search.
     let record = pickBimiRecord(await txt(`${SELECTOR}._bimi.${domain}`));
-    if (!record && isSubdomain) record = pickBimiRecord(await txt(`${SELECTOR}._bimi.${organizational}`));
+    let foundAt = domain;
+    if (!record && isSubdomain) {
+      record = pickBimiRecord(await txt(`${SELECTOR}._bimi.${organizational}`));
+      foundAt = organizational;
+    }
     if (!record || record.declined) return none;
 
     let svg: string | null;
-    let indicator: Omit<BimiIndicator, 'png'>;
+    let indicator: Omit<BimiIndicator, 'png' | 'domain' | 'coversSubdomains'>;
     let ttl = POSITIVE_TTL_MS;
     if (record.evidenceUrl) {
       const pem = await fetchText(record.evidenceUrl, MAX_PEM_BYTES);
@@ -432,7 +463,8 @@ export function createBimiResolver(overrides: Partial<BimiResolverDeps> = {}) {
       logger.debug('BIMI logo not drawn', { domain, reason: (err as Error).message });
       return none;
     }
-    return { indicator: { ...indicator, png }, ttl };
+    const coversSubdomains = !isSubdomain && dmarcAllowsBimi(null, authorDmarc, true);
+    return { indicator: { ...indicator, png, domain: foundAt, coversSubdomains }, ttl };
   }
 
   /**
@@ -447,15 +479,63 @@ export function createBimiResolver(overrides: Partial<BimiResolverDeps> = {}) {
    * waits a little, and one drawing slot. It reads and joins only what it
    * asked for itself. A signed-in caller waits for nothing in that pool.
    * `finished` runs before a lookup gives its place to the next.
+   *
+   * A name below an organisational domain is looked up itself, and its
+   * answer shared, only as far as `reach` allows. Otherwise the answer is the
+   * organisational domain's where its policy covers the names below it, as
+   * the lookup of a name that publishes nothing itself ends.
    */
   async function answer(
     rawDomain: string,
     mayStart?: () => Promise<boolean>,
     sessionless: string | false = false,
     finished?: () => Promise<void>,
+    reach: BimiReach = {},
   ): Promise<BimiAnswer> {
     const domain = normalizeBimiDomain(rawDomain);
     if (!domain) return { indicator: null, deferred: false };
+    const organizational = organizationalDomain(domain);
+    if (organizational !== domain) {
+      if (reach.exact) {
+        const found = await answerFor(domain, mayStart, sessionless, finished);
+        if (sessionless === false && !found.deferred) askedExactly(domain, reach.askers);
+        return found;
+      }
+      if (!knowsExactly(domain, sessionless, reach.askers)) {
+        if (!organizational) return { indicator: null, deferred: false };
+        const found = await answerFor(organizational, mayStart, sessionless, finished);
+        return found.indicator?.coversSubdomains ? found : { ...found, indicator: null };
+      }
+    }
+    return answerFor(domain, mayStart, sessionless, finished);
+  }
+
+  function askedExactly(domain: string, askers: readonly string[] = []) {
+    for (const asker of askers) {
+      const pair = `${asker}\n${domain}`;
+      exactAsked.delete(pair);
+      while (exactAsked.size >= EXACT_ASKED_MAX) exactAsked.delete(exactAsked.values().next().value!);
+      exactAsked.add(pair);
+    }
+  }
+
+  /** Whether this caller was given the answer for the name itself, and it is still kept. */
+  function knowsExactly(domain: string, sessionless: string | false, askers: readonly string[] = []): boolean {
+    const kept = (entry: CacheEntry | undefined) => !!entry && entry.expiresAt > deps.now();
+    // What is kept for a caller without a session is only what it asked for itself.
+    if (sessionless !== false) {
+      return kept(sessionlessCache.get(`${sessionless}\n${domain}`));
+    }
+    return kept(cache.get(domain)) && askers.some((asker) => exactAsked.has(`${asker}\n${domain}`));
+  }
+
+  /** `answer` for the very name given. */
+  async function answerFor(
+    domain: string,
+    mayStart: (() => Promise<boolean>) | undefined,
+    sessionless: string | false,
+    finished: (() => Promise<void>) | undefined,
+  ): Promise<BimiAnswer> {
     const own = sessionless !== false;
     const kept = own ? sessionlessCache : cache;
     const pool = own ? sessionlessInFlight : inFlight;
@@ -533,12 +613,12 @@ export function createBimiResolver(overrides: Partial<BimiResolverDeps> = {}) {
     return start();
   }
 
-  /** The indicator for a From domain, or null. */
-  async function resolve(rawDomain: string): Promise<BimiIndicator | null> {
-    return (await answer(rawDomain)).indicator;
+  /** The indicator for a From domain, or null; `reach` as in `answer`. */
+  async function resolve(rawDomain: string, reach?: BimiReach): Promise<BimiIndicator | null> {
+    return (await answer(rawDomain, undefined, false, undefined, reach)).indicator;
   }
 
-  return { answer, resolve, clear: () => { cache.clear(); sessionlessCache.clear(); crlCache.clear(); } };
+  return { answer, resolve, clear: () => { cache.clear(); sessionlessCache.clear(); exactAsked.clear(); crlCache.clear(); } };
 }
 
 let shared: ReturnType<typeof createBimiResolver> | null = null;

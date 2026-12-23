@@ -525,6 +525,7 @@ function EmailCard({
             className="flex-shrink-0"
             senderWarning={senderWarning}
             brandDomain={brandDomain}
+            brandExact={allowExternal}
           />
         )}
         <div className="flex-1 min-w-0">
@@ -598,7 +599,7 @@ function EmailCard({
               </span>
             </div>
           )}
-          {detailsShown && <ConversationMessageDetails email={email} brandDomain={brandDomain} />}
+          {detailsShown && <ConversationMessageDetails email={email} brandDomain={brandDomain} brandExact={allowExternal} />}
           <SenderCheckNotice email={email} padding="px-4" />
           <PluginSlot name="reader-below-subject" className="w-full" extraProps={plugin.emailProps} />
           <PluginSlot name="email-banner" className="w-full" extraProps={plugin.emailProps} />
@@ -685,7 +686,7 @@ function EmailCard({
  * One conversation message's details, opened from its ⋮: the panel the
  * single reader shows, scrolled into view since the ⋮ is under the body.
  */
-function ConversationMessageDetails({ email, brandDomain }: { email: Email; brandDomain?: string }) {
+function ConversationMessageDetails({ email, brandDomain, brandExact }: { email: Email; brandDomain?: string; brandExact?: boolean }) {
   const timeFormat = useSettingsStore((state) => state.timeFormat);
   const username = useAuthStore((state) => state.client?.getUsername());
   const hasPluginSection = usePluginSlotOffers('email-details-section').length > 0;
@@ -699,6 +700,7 @@ function ConversationMessageDetails({ email, brandDomain }: { email: Email; bran
         timeFormat={timeFormat}
         currentUserEmail={username}
         brandDomain={brandDomain}
+        brandExact={brandExact}
         listHeaders={email.headers ? extractListHeaders(email.headers) : null}
         pluginEmailView={pluginEmailView}
         hasPluginSection={hasPluginSection}

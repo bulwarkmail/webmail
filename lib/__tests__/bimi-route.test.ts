@@ -8,12 +8,12 @@ import type { BimiIndicator } from '@/lib/bimi/lookup';
 
 const resolve = vi.hoisted(() => vi.fn(async (_domain: string): Promise<BimiIndicator | null> => null));
 // `deferred`: the resolver could not start a lookup now (busy, or the user's budget is spent).
-const lookup = vi.hoisted(() => ({ deferred: false }));
+const lookup = vi.hoisted(() => ({ deferred: false, reach: undefined as unknown }));
 vi.mock('@/lib/bimi/lookup', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/bimi/lookup')>()),
   bimiResolver: () => ({
     resolve,
-    answer: async (domain: string) => (lookup.deferred ? { indicator: null, deferred: true } : { indicator: await resolve(domain), deferred: false }),
+    answer: async (domain: string, _mayStart: unknown, _sessionless: unknown, _finished: unknown, reach: unknown) => (lookup.reach = reach, lookup.deferred ? { indicator: null, deferred: true } : { indicator: await resolve(domain), deferred: false }),
     clear: () => {},
   }),
 }));
@@ -139,6 +139,17 @@ describe('/api/bimi', () => {
     expect(await res.json()).toEqual({
       status: 'verified', markType: 'verified', organization: 'Brand Ltd', issuer: 'DigiCert, Inc.',
     });
+    resolve.mockResolvedValue({ ...verified, domain: 'brand.org', coversSubdomains: true });
+    expect(await (await get('domain=news.brand.org&format=json')).json()).toEqual({
+      status: 'verified', markType: 'verified', organization: 'Brand Ltd', issuer: 'DigiCert, Inc.', domain: 'brand.org',
+    });
+  });
+
+  it('lets the From domain itself be looked up only when the request says so', async () => {
+    for (const [query, exact] of [['', false], ['&known=1', false], ['&exact=0', false], ['&exact=1', true]] as const) {
+      await get(`domain=news.brand.org${query}`);
+      expect(lookup.reach).toMatchObject({ exact });
+    }
   });
 
   it('refuses a missing or local domain without a lookup', async () => {

@@ -3,6 +3,8 @@
 import { useEffect, useMemo } from "react";
 import { IMPORTED_KEYWORD, authenticationResultsEvidence, brandIndicatorDomain, isImportedMessage } from "@/lib/email-headers";
 import { useInternalMailDomains } from "@/components/email/external-sender-chip";
+import { useRemoteContentMayLoad } from "@/hooks/use-remote-content-may-load";
+import { belowOrganisation } from "@/lib/brand-lookup";
 import { receiptAnswerKey, useReceiptAnswers, type ReceiptAnswerAccount } from "@/lib/receipt-answers";
 import type { Email } from "@/lib/jmap/types";
 import { useAuthStore } from "@/stores/auth-store";
@@ -65,4 +67,17 @@ export function useBrandDomain(
     ),
     [from, authenticationResults, authenticationResultsOnReceipt, authenticationResultsIgnored, imported, internalDomains],
   );
+}
+
+/**
+ * useBrandDomain for a place that shows a message without opening it (a list
+ * row, a folded message, a search result): the domain, and whether it may be
+ * looked up itself (`brandExact` of Avatar), which goes by the policy and the
+ * trust in the sender. An open message asks its own view, which also knows
+ * whether the user loaded the pictures.
+ */
+export function useBrandLogo(email: Parameters<typeof useBrandDomain>[0]): { brandDomain: string | undefined; brandExact: boolean } {
+  const brandDomain = useBrandDomain(email);
+  const brandExact = useRemoteContentMayLoad(email, brandDomain !== undefined && belowOrganisation(brandDomain));
+  return { brandDomain, brandExact };
 }

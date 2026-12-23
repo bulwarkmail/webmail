@@ -373,6 +373,33 @@ const MULTI_PART_TLDS = new Set([
   "us.eu.org",
 ]);
 
+/**
+ * The entries above that the Public Suffix List doesn't have. Whether the names
+ * below one are registered by anyone, or all belong to whoever holds it, can't
+ * be told. lib/__tests__/root-domain.test.ts names what is missing here.
+ */
+const UNLISTED_SUFFIXES = new Set(`
+name.ae pro.ae csiro.au co.ba unbi.ba unmo.ba unsa.ba untz.ba unze.ba biz.bh cc.bh info.bh gov.bo nom.br
+name.cy parliament.cy presse.fr mil.gr 4fd.in ernet.in dnssec.ir name.jo mil.kh per.kh de.ki mob.ki tel.ki
+gov.ky tm.mg pro.mk gov.mt museum.mw sch.my ac.om biz.om mil.om sch.om sld.pe gon.pk gorzow.pl ngo.pl pwr.pl
+belau.pw co.pw ed.pw go.pw ne.pw or.pw nom.re altai.ru amur.ru arkhangelsk.ru astrakhan.ru belgorod.ru
+bryansk.ru buryatia.ru chel.ru chelyabinsk.ru chita.ru chukotka.ru chuvashia.ru e-burg.ru irkutsk.ru
+ivanovo.ru izhevsk.ru jar.ru joshkar-ola.ru kaluga.ru kamchatka.ru karelia.ru kazan.ru kchr.ru kemerovo.ru
+khabarovsk.ru khakassia.ru khv.ru kirov.ru koenig.ru komi.ru kostroma.ru kranoyarsk.ru kuban.ru kurgan.ru
+kursk.ru lipetsk.ru magadan.ru mari.ru mari-el.ru mosreg.ru murmansk.ru nnov.ru novosibirsk.ru nsk.ru
+omsk.ru orenburg.ru oryol.ru penza.ru perm.ru pskov.ru ptz.ru rnd.ru ryazan.ru sakhalin.ru samara.ru
+saratov.ru simbirsk.ru smolensk.ru stavropol.ru stv.ru surgut.ru tambov.ru tatarstan.ru tom.ru tomsk.ru
+tsaritsyn.ru tsk.ru tula.ru tuva.ru tver.ru tyumen.ru udm.ru udmurtia.ru ulan-ude.ru vladivostok.ru
+volgograd.ru vologda.ru voronezh.ru vrn.ru vyatka.ru yakutia.ru yamal.ru yekaterinburg.ru
+yuzhno-sakhalinsk.ru com.rw edu.rw gouv.rw int.rw idn.sg per.sg co.sh edu.sh nom.sh perso.sn gov.st news.sy
+ac.tj info.tj agrinet.tn defense.tn edunet.tn rnrt.tn rns.tn rnu.tn aero.tt cat.tt coop.tt int.tt jobs.tt
+mobi.tt museum.tt tel.tt travel.tt me.ua bl.uk british-library.uk cym.uk govt.uk icnet.uk jet.uk lea.uk
+mil.uk mod.uk national-library-scotland.uk nel.uk nic.uk nls.uk orgn.uk parliament.uk sch.uk scot.uk soc.uk
+4fd.us fed.us kids.us co.ye ltd.ye me.ye plc.ye ac.yu co.yu edu.yu gov.yu org.yu bourse.za city.za
+cybernet.za db.za iaccess.za imt.za inca.za landesign.za olivetti.za pix.za mc.eu.org paris.eu.org
+q-a.eu.org
+`.trim().split(/\s+/));
+
 export function getRootDomain(domain: string): string {
   const parts = domain.split(".");
   if (parts.length <= 2) return domain;
@@ -381,4 +408,14 @@ export function getRootDomain(domain: string): string {
     if (MULTI_PART_TLDS.has(parts.slice(i).join("."))) return parts.slice(i - 1).join(".");
   }
   return parts.slice(-2).join(".");
+}
+
+/**
+ * The organisational domain of a host name (getRootDomain), or null where it
+ * can't be told that nothing above it belongs to the same owner. For callers
+ * that must not take one owner's many names for many owners.
+ */
+export function organizationalDomain(domain: string): string | null {
+  const root = getRootDomain(domain);
+  return UNLISTED_SUFFIXES.has(root.slice(root.indexOf(".") + 1)) ? null : root;
 }

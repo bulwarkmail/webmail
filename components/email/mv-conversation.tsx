@@ -43,7 +43,7 @@ import { useMarkReadWhenShown } from "@/hooks/use-mark-read-when-shown";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { useSenderWarning } from "@/hooks/use-sender-warning";
 import { usePluginSender } from "@/hooks/use-plugin-sender";
-import { useBrandDomain } from "@/hooks/use-brand-domain";
+import { useBrandDomain, useBrandLogo } from "@/hooks/use-brand-domain";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { BrandVerifiedBadge } from "@/components/email/brand-verified-badge";
 import { MessageDetailsPanel, MessageRecipientsLine } from "./message-details";
@@ -149,7 +149,7 @@ export function MvConversationCard({ email, onOpen, timeFormat, compact, shortDa
   const sender = shownSender(pluginSender ?? email.from?.[0]);
   const senderWarning = useSenderWarning(email);
   // A brand logo vouches for From's domain, not for a sender a plugin shows.
-  const brandDomain = useBrandDomain(pluginSender ? undefined : email);
+  const { brandDomain, brandExact } = useBrandLogo(pluginSender ? undefined : email);
   const unread = !email.keywords?.$seen;
   const { source, canViewSource } = useConversationMessageSource(email, blobSource);
   const drag = useConversationDrag(email, source, canViewSource);
@@ -163,7 +163,7 @@ export function MvConversationCard({ email, onOpen, timeFormat, compact, shortDa
       data-email-id={email.id}
       className={cn("w-full flex items-start py-3 border-t border-border text-start hover:bg-muted/40 transition-colors", compact ? "gap-3 px-4" : "gap-4 px-6")}
     >
-      <Avatar name={sender?.name} email={sender?.email} size="md" className="w-10 h-10 flex-shrink-0" senderWarning={senderWarning} brandDomain={brandDomain} />
+      <Avatar name={sender?.name} email={sender?.email} size="md" className="w-10 h-10 flex-shrink-0" senderWarning={senderWarning} brandDomain={brandDomain} brandExact={brandExact} />
       <span className="flex-1 min-w-0">
         <span className="flex items-baseline gap-2">
           <span dir="auto" className={cn("text-sm truncate", unread ? "font-bold" : "font-semibold")}>
@@ -243,6 +243,7 @@ export function MvExpandedConversationCard({
   const senderWarning = useSenderWarning(email);
   // A brand logo vouches for From's domain, not for a sender a plugin shows.
   const brandDomain = useBrandDomain(pluginSender ? undefined : email);
+  const brandExact = externalContent.isAllowed(email);
   const hasBody = !!email.bodyValues;
   const [showDetails, setShowDetails] = useState(false);
   const client = useAuthStore((state) => state.client);
@@ -297,7 +298,7 @@ export function MvExpandedConversationCard({
         data-plugin-list-avoid=""
         className={cn("flex flex-wrap items-start pt-3 pb-2 cursor-pointer", compact ? "gap-3 px-4" : "gap-4 px-6")}
       >
-        <Avatar name={sender?.name} email={sender?.email} size="md" className="w-10 h-10 flex-shrink-0" senderWarning={senderWarning} brandDomain={brandDomain} />
+        <Avatar name={sender?.name} email={sender?.email} size="md" className="w-10 h-10 flex-shrink-0" senderWarning={senderWarning} brandDomain={brandDomain} brandExact={brandExact} />
         {/* In a narrow pane the buttons go under the sender and recipients rather than squeezing them. */}
         <span className="flex-[1_1_12rem] min-w-0">
           <span className="flex flex-wrap items-baseline gap-x-2">
@@ -305,7 +306,7 @@ export function MvExpandedConversationCard({
               className="text-sm font-semibold"
               name={sender?.name || sender?.email || ''}
               address={sender?.email}
-              badge={<BrandVerifiedBadge domain={brandDomain} />}
+              badge={<BrandVerifiedBadge domain={brandDomain} exact={brandExact} />}
             />
             {email.isScheduled && (
               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[0.6875rem] font-medium bg-primary/10 text-primary shrink-0">
@@ -382,6 +383,7 @@ export function MvExpandedConversationCard({
             currentUserEmail={currentUserEmail}
             onViewContact={onViewContact}
             brandDomain={brandDomain}
+            brandExact={brandExact}
             listHeaders={email.headers ? extractListHeaders(email.headers) : null}
             pluginEmailView={pluginEmailView}
             hasPluginSection={hasDetailsSlotOffers}

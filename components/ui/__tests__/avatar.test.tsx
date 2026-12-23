@@ -439,6 +439,54 @@ describe('Avatar', () => {
       expect(second.querySelector('img')?.getAttribute('src')).toBe('/api/favicon?domain=brand.org');
     });
 
+    describe('of a domain below an organisational one', () => {
+      const src = (container: HTMLElement) => container.querySelector('img')?.getAttribute('src');
+      const sender = (exact?: boolean) => <Avatar name="Brand" email="hi@news.brand.org" brandDomain="news.brand.org" brandExact={exact} />;
+      const answer = (container: HTMLElement, width: number) => {
+        const img = container.querySelector('img')!;
+        Object.defineProperty(img, 'naturalWidth', { value: width, configurable: true });
+        fireEvent.load(img);
+      };
+
+      it('asks for that domain itself only when it may, and keeps the logo on screen meanwhile', () => {
+        const { container, rerender } = render(sender());
+        expect(src(container)).toBe('/api/bimi?domain=news.brand.org');
+        answer(container, 192);
+        const img = container.querySelector('img');
+        rerender(sender(true));
+        expect(src(container)).toBe('/api/bimi?domain=news.brand.org&exact=1');
+        expect(container.querySelector('img')).toBe(img);
+        expect(img?.hasAttribute('data-loaded')).toBe(true);
+      });
+
+      it('gives the domain\'s own logo, once it came, to the avatars that may not ask for it', () => {
+        const { container: row } = render(sender());
+        answer(row, 1);
+        expect(src(row)).toBe('/api/favicon?domain=brand.org');
+        const { container: reader } = render(sender(true));
+        answer(reader, 192);
+        expect(src(row)).toBe('/api/bimi?domain=news.brand.org&known=1');
+        // The server no longer has it: the next source, and no more questions.
+        answer(row, 1);
+        expect(src(row)).toBe('/api/favicon?domain=brand.org');
+        expect(src(render(sender()).container)).toBe('/api/favicon?domain=brand.org');
+      });
+
+      it('takes "no logo" of the organisational domain for no answer about the domain itself, but not the other way round', () => {
+        answer(render(sender()).container, 1);
+        const { container } = render(sender(true));
+        expect(src(container)).toBe('/api/bimi?domain=news.brand.org&exact=1');
+        answer(container, 1);
+        expect(src(container)).toBe('/api/favicon?domain=brand.org');
+        expect(src(render(<Avatar name="Brand" email="hi@news.brand.org" brandDomain="news.brand.org" />).container)).toBe('/api/favicon?domain=brand.org');
+      });
+
+      it('asks the same for an organisational domain either way', () => {
+        const { container } = render(<Avatar name="Brand" email="news@brand.org" brandDomain="brand.org" brandExact />);
+        expect(src(container)).toBe('/api/bimi?domain=brand.org');
+      });
+    });
+
     it('keeps a contact photo first', async () => {
       clearContactPhotoCache();
       const fetchBlob = vi.fn(async () => new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' }));

@@ -41,6 +41,8 @@ export interface ReaderSenderHeaderProps {
   senderVerification: unknown;
   senderVerificationLabel: string | undefined;
   brandDomain: string | undefined;
+  /** The message's remote content may load, so `brandDomain` itself may be looked up. */
+  brandExact: boolean;
   identities: Identity[];
   timeFormat: '12h' | '24h';
   currentUserEmail?: string;
@@ -102,7 +104,7 @@ function senderLineButton({ icon: Icon, label, title, run }: ReaderBarAction) {
  */
 export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode {
   const {
-    t, email, sender, shownSenderTitle, senderVerification, senderVerificationLabel, brandDomain, identities, timeFormat,
+    t, email, sender, shownSenderTitle, senderVerification, senderVerificationLabel, brandDomain, brandExact, identities, timeFormat,
     currentUserEmail, viewContact, barActions, onReplyAll, onForward, onToggleStar, isStarred, isDraft, isScheduled,
     savedFile, mvViewer, mvMobileViewer, inConversation, conversationPane, mvOpenIndex, mvBefore, mvAfter, setMvOpenFolded,
     showFullHeaders, setShowFullHeaders, listHeaders, shouldShowUnsubBanner, handleSendMailtoUnsubscribe,
@@ -129,6 +131,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
         className="shadow-sm w-10 h-10 group-hover:ring-2 group-hover:ring-primary/30 transition-all"
         senderWarning={senderVerification ? senderVerificationLabel : undefined}
         brandDomain={brandDomain}
+        brandExact={brandExact}
       />
     </button>
   );
@@ -202,7 +205,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
                         addressNode={inConversation && sender.name
                           ? <AddressText name={sender.name} email={sender.email} onViewContact={viewContact} />
                           : undefined}
-                        badge={<BrandVerifiedBadge domain={brandDomain} />}
+                        badge={<BrandVerifiedBadge domain={brandDomain} exact={brandExact} />}
                       />
                     ) : sender?.email ? (
                       <>
@@ -212,7 +215,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
                           onViewContact={viewContact}
                           className="font-semibold text-start"
                         />
-                        <BrandVerifiedBadge domain={brandDomain} />
+                        <BrandVerifiedBadge domain={brandDomain} exact={brandExact} />
                       </>
                     ) : (
                       <span className="font-semibold text-foreground">{t('unknown_sender')}</span>
@@ -291,7 +294,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
                 ) : (
                   <span className="text-sm font-semibold text-foreground">{t('unknown_sender')}</span>
                 )}
-                <BrandVerifiedBadge domain={brandDomain} />
+                <BrandVerifiedBadge domain={brandDomain} exact={brandExact} />
                 {chips}
               </div>
               {/* The time today, the weekday this week, the date before:

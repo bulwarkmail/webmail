@@ -8,4 +8,6 @@ export type BimiInfo =
       markType?: 'verified' | 'common';
       organization?: string;
       issuer?: string;
+      /** The domain whose record names the logo: the From domain, or its organisational domain. */
+      domain?: string;
     };
