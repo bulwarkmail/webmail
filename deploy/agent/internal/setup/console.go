@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/plain"
 )
 
 // Console asks on every console of the machine at once (the screen's tty1
@@ -122,10 +124,13 @@ func openTTY(path string) (*os.File, error) {
 // Usable reports whether any console could be opened.
 func (c *Console) Usable() bool { return len(c.ttys) > 0 }
 
-// Write writes to every console and the log.
+// Write writes to every console and the log, without the terminal codes
+// that a command's output may hold.
 func (c *Console) Write(p []byte) (int, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	n := len(p)
+	p = []byte(plain.Lines(string(p)))
 	// A terminal wants \r\n; ONLCR does that, the log gets p as it is.
 	for _, t := range c.ttys {
 		t.Write(p)
@@ -133,7 +138,7 @@ func (c *Console) Write(p []byte) (int, error) {
 	if c.Log != nil {
 		c.Log.Write(p)
 	}
-	return len(p), nil
+	return n, nil
 }
 
 // Printf writes a formatted line to every console.

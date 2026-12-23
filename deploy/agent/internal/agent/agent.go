@@ -20,6 +20,7 @@ import (
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/control"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/engine"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/plain"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/runlog"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/semver"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/settings"
@@ -100,7 +101,7 @@ type job struct {
 
 func (a *Agent) logf(format string, args ...any) {
 	if a.Log != nil {
-		a.Log.Printf(format, args...)
+		a.Log.Print(plain.Entry(fmt.Sprintf(format, args...)))
 	}
 }
 

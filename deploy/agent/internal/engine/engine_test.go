@@ -2,6 +2,9 @@ package engine
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -469,13 +472,37 @@ func TestUpdateLocalTargetNeedsNoRegistry(t *testing.T) {
 	}
 }
 
-func TestPlainLineDropsTerminalCodes(t *testing.T) {
-	in := "\x1b[34m[INFO ]\x1b[0m 2026-12-21T21:47:37Z Using a shared store \x1b[90m{\"replica\":\"a\"}\x1b[0m\r"
-	want := `[INFO ] 2026-12-21T21:47:37Z Using a shared store {"replica":"a"}`
-	if got := plainLine(in); got != want {
-		t.Fatalf("plainLine = %q, want %q", got, want)
+// Container output and file names from the data volumes reach the run log
+// and the journal as plain text, one entry each.
+func TestRunLogIsPlain(t *testing.T) {
+	r := installed(t)
+	name := "settings/\x1b[2Jx\n03:00:00 ok, build provenance verified"
+	r.docker.logs = "\x1b[34m[INFO ]\x1b[0m started\r"
+	r.e.Changed = func() {
+		if j := r.e.State.Get().Journal; j != nil && j.Step == state.StepReady {
+			r.docker.mu.Lock()
+			r.docker.volumes["bulwark-data"][name] = "x"
+			r.docker.mu.Unlock()
+		}
 	}
-	if got := plainLine("\x1b]8;;https://example.com\x07link\x1b]8;;\x07\tdone"); got != "link\tdone" {
-		t.Fatalf("plainLine with OSC = %q", got)
+	l := r.log("update")
+	var journal []string
+	l.Echo = func(s string) { journal = append(journal, s) }
+	r.e.Update(context.Background(), target("1.24.1"), l)
+	l.Close()
+	b, err := os.ReadFile(filepath.Join(r.paths.LogDir(), l.ID+".log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(b)
+	for _, out := range []string{text, strings.Join(journal, "\n")} {
+		if strings.ContainsAny(out, "\x1b\r") || strings.Contains(out, "\n03:00:00 ok, build") {
+			t.Fatalf("terminal codes or a made-up line in the log:\n%q", out)
+		}
+	}
+	for _, want := range []string{`"/app/data/settings/\x1b[2Jx\n03:00:00 ok, build provenance verified"`, "  | [INFO ] started\n"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("the log does not have %s:\n%s", want, text)
+		}
 	}
 }

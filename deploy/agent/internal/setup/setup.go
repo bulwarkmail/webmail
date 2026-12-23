@@ -31,6 +31,7 @@ import (
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/docker"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/engine"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/plain"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/proxy"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/runlog"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/semver"
@@ -85,12 +86,13 @@ type out struct {
 	notes []string
 }
 
-func (o *out) ok(format string, a ...any)   { fmt.Fprintf(o.w, "ok    "+format+"\n", a...) }
-func (o *out) skip(format string, a ...any) { fmt.Fprintf(o.w, "skip  "+format+"\n", a...) }
+func (o *out) line(mark, s string)          { fmt.Fprintf(o.w, "%-6s%s\n", mark, plain.Entry(s)) }
+func (o *out) ok(format string, a ...any)   { o.line("ok", fmt.Sprintf(format, a...)) }
+func (o *out) skip(format string, a ...any) { o.line("skip", fmt.Sprintf(format, a...)) }
 func (o *out) note(format string, a ...any) {
 	s := fmt.Sprintf(format, a...)
 	o.notes = append(o.notes, s)
-	fmt.Fprintf(o.w, "note  %s\n", s)
+	o.line("note", s)
 }
 
 // run is one setup run.
@@ -215,7 +217,7 @@ func report(env Env, asJSON bool, data any, err error) int {
 			fmt.Fprintf(env.Stderr, "FAIL  %s\n", line)
 		}
 	} else {
-		fmt.Fprintf(env.Stderr, "FAIL  %s\n", msg)
+		fmt.Fprintf(env.Stderr, "FAIL  %s\n", plain.Entry(msg))
 	}
 	if how != "" {
 		fmt.Fprintf(env.Stderr, "      %s\n", how)

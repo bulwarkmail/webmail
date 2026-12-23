@@ -61,6 +61,7 @@ type fakeDocker struct {
 	volumes    map[string]map[string]string // volume -> file -> content
 	imports    int
 	pulls      []string
+	logs       string // what the containers print
 }
 
 func newFakeDocker(c *fakeClock) *fakeDocker {
@@ -155,7 +156,7 @@ func (d *fakeDocker) Remove(ctx context.Context, name string) error {
 }
 
 func (d *fakeDocker) Logs(ctx context.Context, name string, tail int) (string, error) {
-	return "log line", nil
+	return d.logs, nil
 }
 
 func (d *fakeDocker) CopyFrom(ctx context.Context, name, src, dst string) error {
