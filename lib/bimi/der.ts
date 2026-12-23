@@ -121,6 +121,44 @@ export function certificateExtensions(der: Uint8Array): Map<string, Uint8Array> 
   return out;
 }
 
+export interface CertificateParts {
+  issuer: DerNode;
+  subject: DerNode;
+  /** Every extension in order, a repeated one each time. */
+  extensions: { oid: string; whole: DerNode; value: Uint8Array }[];
+}
+
+/**
+ * Where a certificate's names and extensions are, for limits on their size.
+ * Strict where certificateExtensions skips: throws for a certificate that
+ * isn't laid out as RFC 5280 has it, or that has bytes after its end.
+ */
+export function certificateParts(der: Uint8Array): CertificateParts {
+  const cert = readNode(der, 0);
+  if (cert.tag !== TAG_SEQUENCE || cert.end !== der.length) throw new DerError('not a certificate');
+  const [tbs] = children(der, cert);
+  if (tbs?.tag !== TAG_SEQUENCE) throw new DerError('no tbsCertificate');
+  const fields = children(der, tbs);
+  // [0] version, serial, algorithm, issuer, validity, subject, key, then [1] and [2] unique ids and [3] extensions.
+  const [, , issuer, , subject, , ...rest] = fields[0]?.tag === 0xa0 ? fields.slice(1) : fields;
+  if (issuer?.tag !== TAG_SEQUENCE || subject?.tag !== TAG_SEQUENCE) throw new DerError('no names');
+  const extensions: CertificateParts['extensions'] = [];
+  const wrapper = rest.pop();
+  if (!wrapper) return { issuer, subject, extensions };
+  if (wrapper.tag !== TAG_EXTENSIONS || rest.some((node) => node.tag === TAG_EXTENSIONS)) throw new DerError('bad extensions');
+  const lists = children(der, wrapper);
+  if (lists.length !== 1 || lists[0].tag !== TAG_SEQUENCE) throw new DerError('bad extensions');
+  for (const whole of children(der, lists[0])) {
+    const [oid, ...parts] = children(der, whole);
+    const value = parts.pop();
+    if (oid?.tag !== TAG_OID || value?.tag !== TAG_OCTET_STRING || parts.length > 1 || (parts[0] && parts[0].tag !== TAG_BOOLEAN)) {
+      throw new DerError('bad extension');
+    }
+    extensions.push({ oid: decodeOid(content(der, oid)), whole, value: content(der, value) });
+  }
+  return { issuer, subject, extensions };
+}
+
 /** Every primitive node with `tag` anywhere below `node`, in order. */
 export function findAll(buf: Uint8Array, node: DerNode, tag: number, out: DerNode[] = [], depth = 0): DerNode[] {
   if (depth > 32) throw new DerError('too deep');
