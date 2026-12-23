@@ -28,7 +28,7 @@ function bash(): string {
 const HARNESS = String.raw`
 set -euo pipefail
 SETUP="$1"; shift
-FUNCTIONS="env_value_problem env_format_line env_line prompt_value write_env_file load_existing_config update_docker_compose_port node_is_unsafe refuse_unsafe_node screen_deployment"
+FUNCTIONS="env_value_problem env_format_line env_line prompt_value write_env_file load_existing_config update_docker_compose_port node_is_unsafe refuse_unsafe_node screen_deployment show_docker_run"
 eval "$(tr -d '\r' < "$SETUP" | awk -v names="$FUNCTIONS" '
   BEGIN { n = split(names, a, " "); for (i = 1; i <= n; i++) want[a[i] "() {"] = 1 }
   /^CFG_APP_NAME=/ { defaults = 1 }
@@ -65,6 +65,8 @@ port() {
   SCRIPT_DIR="$1"; CFG_PORT="$2"
   update_docker_compose_port
 }
+# docker_run <port>: the command for the Docker method
+docker_run() { CFG_PORT="$1"; show_docker_run; }
 # deployment <what node --version prints> <menu choices...>: the deployment screen; prints the method it kept.
 deployment() {
   NODE_VERSION="$1"; shift; CHOICES=("$@")
@@ -303,6 +305,14 @@ describe('setup.sh port in docker-compose.yml', SLOW, () => {
     expect(compose).toContain('- "127.0.0.1:8080:3000"');
     expect(compose).not.toContain('- "127.0.0.1:3000:3000"');
     expect(readdirSync(d)).toEqual(['docker-compose.yml']);
+  });
+});
+
+describe('setup.sh docker run command', SLOW, () => {
+  it('publishes the port on this machine only and says how to open it', () => {
+    const { out } = run(['docker_run', '8080']);
+    expect(out).toContain('  -p 127.0.0.1:8080:3000 \\\n');
+    expect(out).toContain('write -p 8080:3000');
   });
 });
 

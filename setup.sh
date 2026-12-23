@@ -686,7 +686,8 @@ screen_server_config() {
 
     echo -e "  ${BOLD}Network${RESET}"
     echo -e "    ${DIM}The address the server binds to. Use \"0.0.0.0\" for all IPv4${RESET}"
-    echo -e "    ${DIM}interfaces or \"::\" for dual-stack IPv4+IPv6.${RESET}"
+    echo -e "    ${DIM}interfaces, \"::\" for dual-stack IPv4+IPv6, or \"127.0.0.1\" when a reverse${RESET}"
+    echo -e "    ${DIM}proxy on this machine is in front (Node.js; Docker sets this itself).${RESET}"
     echo ""
     prompt_value "Hostname" "$CFG_HOSTNAME" "CFG_HOSTNAME"
     echo ""
@@ -1350,6 +1351,23 @@ ensure_repo() {
     ENV_FILE="${SCRIPT_DIR}/.env.local"
 }
 
+# The docker run command, publishing the port the way docker-compose.yml does.
+show_docker_run() {
+    echo -e "  ${BOLD}To run the container:${RESET}"
+    echo ""
+    echo -e "    ${CYAN}docker run -d \\\\${RESET}"
+    echo -e "    ${CYAN}  --name bulwark-webmail \\\\${RESET}"
+    echo -e "    ${CYAN}  -p 127.0.0.1:${CFG_PORT}:3000 \\\\${RESET}"
+    echo -e "    ${CYAN}  --env-file .env.local \\\\${RESET}"
+    echo -e "    ${CYAN}  --restart unless-stopped \\\\${RESET}"
+    echo -e "    ${CYAN}  ghcr.io/bulwarkmail/webmail:latest${RESET}"
+    echo ""
+    echo -e "    ${DIM}The port answers on this machine only, for a reverse proxy on it. To reach${RESET}"
+    echo -e "    ${DIM}Bulwark from other machines over plain HTTP, write -p ${CFG_PORT}:3000; without a${RESET}"
+    echo -e "    ${DIM}proxy in front, sign-in limits then go by whatever address a client puts in${RESET}"
+    echo -e "    ${DIM}X-Forwarded-For.${RESET}"
+}
+
 run_deployment() {
     echo ""
 
@@ -1364,7 +1382,7 @@ run_deployment() {
                 ;;
             "docker")
                 echo -e "    ${DIM}[dry-run] Would run:  docker pull ghcr.io/bulwarkmail/webmail:latest${RESET}"
-                echo -e "    ${DIM}[dry-run] Would start: container on port ${CFG_PORT}${RESET}"
+                echo -e "    ${DIM}[dry-run] Would show: the docker run command, port 127.0.0.1:${CFG_PORT}${RESET}"
                 ;;
             "compose")
                 echo -e "    ${DIM}[dry-run] Would update: docker-compose.yml port mapping${RESET}"
@@ -1404,14 +1422,7 @@ run_deployment() {
             echo ""
             echo -e "    ${OK} Image pulled!"
             echo ""
-            echo -e "  ${BOLD}To run the container:${RESET}"
-            echo ""
-            echo -e "    ${CYAN}docker run -d \\${RESET}"
-            echo -e "    ${CYAN}  --name bulwark-webmail \\${RESET}"
-            echo -e "    ${CYAN}  -p ${CFG_PORT}:3000 \\${RESET}"
-            echo -e "    ${CYAN}  --env-file .env.local \\${RESET}"
-            echo -e "    ${CYAN}  --restart unless-stopped \\${RESET}"
-            echo -e "    ${CYAN}  ghcr.io/bulwarkmail/webmail:latest${RESET}"
+            show_docker_run
             ;;
 
         "compose")
