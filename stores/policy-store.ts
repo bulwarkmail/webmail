@@ -211,6 +211,30 @@ export async function whenPolicySettled(timeoutMs = 5000): Promise<void> {
   });
 }
 
+/**
+ * The answer to a policy request: Lite's policy.json, or the server's policy.
+ * That one lives in the admin API, which an instance may keep to its management
+ * network at the reverse proxy: a refusal, a page of HTML or a dropped
+ * connection there sends the request to the second address. A server error is
+ * the server's own word and would be the same there.
+ */
+async function requestPolicy(): Promise<Response> {
+  // Stalwart serves bundle files as immutable for a year, and the build id
+  // in the URL only changes with a new release. An admin who edits
+  // policy.json in the bundle needs every browser to see it on the next
+  // load (#1563), so the browser asks again each time.
+  if (IS_LITE_STALWART) return apiFetch(withLiteBuildId(LITE_POLICY_PATH), { cache: 'no-cache' });
+  if (IS_LITE) return apiFetch(LITE_POLICY_PATH, { cache: 'no-store' });
+  try {
+    const res = await apiFetch('/api/admin/policy');
+    const isPage = res.headers?.get?.('content-type')?.includes('text/html') === true;
+    if (res.ok ? !isPage : res.status >= 500) return res;
+  } catch (error) {
+    if (navigator.onLine === false) throw error;
+  }
+  return apiFetch('/api/policy');
+}
+
 const COLOR_MODES: readonly ColorMode[] = ['light', 'dark', 'system'];
 
 const sameSubject = (a: PolicySubject | null, b: PolicySubject | null) =>
@@ -406,13 +430,7 @@ export const usePolicyStore = create<PolicyState>()((set, get) => ({
       return { loaded: true, source: 'server' as const, missing: false };
     };
     try {
-      // Stalwart serves bundle files as immutable for a year, and the build id
-      // in the URL only changes with a new release. An admin who edits
-      // policy.json in the bundle needs every browser to see it on the next
-      // load (#1563), so the browser asks again each time.
-      const res = IS_LITE_STALWART
-        ? await apiFetch(withLiteBuildId(LITE_POLICY_PATH), { cache: 'no-cache' })
-        : await apiFetch(IS_LITE ? LITE_POLICY_PATH : '/api/admin/policy', IS_LITE ? { cache: 'no-store' } : undefined);
+      const res = await requestPolicy();
       if (request !== policyRequest) return;
       if (res.ok) {
         const data = await res.json();
