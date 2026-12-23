@@ -35,6 +35,7 @@ describe('a policy the reverse proxy keeps from users', () => {
     ['refuses', () => new Response('Forbidden', { status: 403 })],
     ["says isn't there", () => new Response('Not found', { status: 404 })],
     ['answers with a sign-in page', () => new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } })],
+    ['answers with a server error', () => new Response('unavailable', { status: 503 })],
     ['drops the connection', () => Promise.reject(new TypeError('Failed to fetch'))],
   ])('comes from the second address when the proxy %s', async (_, admin) => {
     serve(admin);
@@ -51,12 +52,7 @@ describe('a policy the reverse proxy keeps from users', () => {
     expect(state().source).toBe('server');
   });
 
-  it("isn't asked for again when the server itself fails, or without a network", async () => {
-    serve(() => new Response('unavailable', { status: 503 }));
-    await state().fetchPolicy();
-    expect(asked()).toEqual(['/api/admin/policy']);
-
-    fetchMock.mockClear();
+  it("isn't asked for again without a network", async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     serve(() => Promise.reject(new TypeError('Failed to fetch')));
     await state().fetchPolicy();
@@ -65,10 +61,12 @@ describe('a policy the reverse proxy keeps from users', () => {
   });
 
   it('is missing when neither address has it', async () => {
-    const refused = () => new Response('Forbidden', { status: 403 });
-    serve(refused, refused);
-    await state().fetchPolicy();
-    expect(state()).toMatchObject({ source: 'fallback', missing: true });
+    for (const status of [403, 503]) {
+      const refused = () => new Response('No', { status });
+      serve(refused, refused);
+      await state().fetchPolicy();
+      expect(state()).toMatchObject({ source: 'fallback', missing: true });
+    }
   });
 });
 

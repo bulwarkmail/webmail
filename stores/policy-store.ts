@@ -274,9 +274,9 @@ const LAST_ADDRESS_MS = 20_000;
 /**
  * The answer to a policy request: Lite's policy.json, or the server's policy.
  * That one lives in the admin API, which an instance may keep to its management
- * network at the reverse proxy: a refusal, a page of HTML, a dropped connection
- * or no answer there sends the request to the second address. A server error is
- * the server's own word and would be the same there.
+ * network at the reverse proxy: anything but the policy there, a server error
+ * included, sends the request to the second address. Which of them the proxy
+ * answers with is up to its setup.
  *
  * A page that keeps asking waits only so long for each address, so requests
  * that are held back don't take up the browser's connections to this host. From
@@ -293,7 +293,7 @@ async function requestPolicy(isCurrent: () => boolean): Promise<PolicyResponse> 
   if (IS_LITE) return ask(LITE_POLICY_PATH, { cache: 'no-store' }, limit(LAST_ADDRESS_MS), readPolicyFile);
   try {
     const first = await ask('/api/admin/policy', {}, limit(POLICY_ANSWER_WAIT_MS), readPolicy);
-    if (first.data || first.res.status >= 500) return first;
+    if (first.data) return first;
   } catch (error) {
     if (navigator.onLine === false) throw error;
   }
