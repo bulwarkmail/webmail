@@ -9655,7 +9655,7 @@
       "feature_external_content": "Valg af eksternt indhold",
       "feature_external_content_description": "Lad brugerne vælge, om billeder og andet indhold fra nettet indlæses i beskeder.",
       "feature_remote_content_proxy": "Eksterne billeder via denne server",
-      "feature_remote_content_proxy_description": "Når en bruger indlæser eksternt indhold, henter denne server billederne og sender dem videre, så afsendere ser denne server i stedet for læserens IP-adresse, browser og det øjeblik, hver læser åbner mailen. Om eksternt indhold indlæses, bestemmer brugeren stadig selv. Kun billeder kommer igennem (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, op til 10 MB hver); eksterne skrifttyper, videoer, lyde og SVG-billeder forbliver blokeret. Billeder i vedhæftede beskeder og HTML-filer forbliver også blokeret. Kræver {secret}; findes ikke i Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Når en bruger indlæser eksternt indhold, henter denne server billederne og sender dem videre, så afsendere ser denne server i stedet for læserens IP-adresse og browser. De kan stadig se, at mailen er åbnet, og hvornår. Om eksternt indhold indlæses, bestemmer brugeren stadig selv. Kun billeder kommer igennem (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, op til 10 MB hver); eksterne skrifttyper, videoer, lyde og SVG-billeder forbliver blokeret. Billeder i vedhæftede beskeder og HTML-filer forbliver også blokeret. Kræver {secret}; findes ikke i Bulwark Lite.",
       "feature_debug_mode": "Debug-tilstand",
       "feature_debug_mode_description": "Lad brugerne slå ekstra logning til, når de rapporterer et problem.",
       "feature_folder_icons": "Mappeikoner",

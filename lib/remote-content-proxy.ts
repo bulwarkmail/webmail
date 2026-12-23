@@ -6,8 +6,9 @@ import { browserUrlInput } from '@/lib/browser-url';
  * With the admin policy's `remoteContentProxyEnabled` gate on, a message's
  * remote pictures load from /api/remote-content/<token> on the webmail's own
  * origin instead of from the sender's servers, so the sender sees this
- * server, not the reader's address, browser or the moment each reader opens
- * the mail. Whether remote content loads at all is still the user's choice
+ * server, not the reader's address or browser. The picture is fetched when the
+ * reader's browser asks for it, so the sender still sees that a mail was
+ * opened, and when. Whether remote content loads at all is still the user's choice
  * (Settings > Privacy, the "load" button, trusted senders); the gate only
  * changes where it is fetched from.
  *

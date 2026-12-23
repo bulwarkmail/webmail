@@ -9659,7 +9659,7 @@
       "feature_external_content": "Harici içerik seçimi",
       "feature_external_content_description": "Kullanıcılar, iletilerde resimlerin ve internetten gelen diğer içeriklerin yüklenip yüklenmeyeceğini seçebilir.",
       "feature_remote_content_proxy": "Harici resimler bu sunucu üzerinden",
-      "feature_remote_content_proxy_description": "Bir kullanıcı harici içeriği yüklediğinde resimleri bu sunucu getirir ve iletir; böylece gönderenler okuyucunun IP adresini, tarayıcısını ve her okuyucunun e-postayı ne zaman açtığını değil, bu sunucuyu görür. Harici içeriğin yüklenip yüklenmeyeceğine yine kullanıcı karar verir. Yalnızca resimler geçer (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, her biri en fazla 10 MB); harici yazı tipleri, videolar, sesler ve SVG resimler kapalı kalır. Ekli iletilerdeki ve HTML dosyalarındaki resimler de kapalı kalır. {secret} gerektirir; Bulwark Lite’ta kullanılamaz.",
+      "feature_remote_content_proxy_description": "Bir kullanıcı harici içeriği yüklediğinde resimleri bu sunucu getirir ve iletir; böylece gönderenler okuyucunun IP adresini ve tarayıcısını değil, bu sunucuyu görür. E-postanın açıldığını ve ne zaman açıldığını yine de görürler. Harici içeriğin yüklenip yüklenmeyeceğine yine kullanıcı karar verir. Yalnızca resimler geçer (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, her biri en fazla 10 MB); harici yazı tipleri, videolar, sesler ve SVG resimler kapalı kalır. Ekli iletilerdeki ve HTML dosyalarındaki resimler de kapalı kalır. {secret} gerektirir; Bulwark Lite’ta kullanılamaz.",
       "feature_debug_mode": "Hata ayıklama modu",
       "feature_debug_mode_description": "Kullanıcılar bir sorun bildirirken ek günlük kaydını açabilir.",
       "feature_folder_icons": "Klasör simgeleri",

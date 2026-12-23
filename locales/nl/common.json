@@ -9658,7 +9658,7 @@
       "feature_external_content": "Keuze voor externe inhoud",
       "feature_external_content_description": "Gebruikers kunnen kiezen of afbeeldingen en andere inhoud van het web in berichten worden geladen.",
       "feature_remote_content_proxy": "Externe afbeeldingen via deze server",
-      "feature_remote_content_proxy_description": "Als een gebruiker externe inhoud laadt, haalt deze server de afbeeldingen op en geeft ze door, zodat afzenders deze server zien in plaats van het IP-adres en de browser van de lezer en het moment waarop elke lezer de mail opent. Of externe inhoud wordt geladen, beslist nog steeds de gebruiker. Alleen afbeeldingen komen erdoor (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, elk tot 10 MB); externe lettertypen, video's, geluiden en SVG-afbeeldingen blijven uit. Afbeeldingen in bijgevoegde berichten en HTML-bestanden blijven ook uit. Vereist {secret}; niet in Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Als een gebruiker externe inhoud laadt, haalt deze server de afbeeldingen op en geeft ze door, zodat afzenders deze server zien in plaats van het IP-adres en de browser van de lezer. Ze zien nog steeds dat een mail is geopend, en wanneer. Of externe inhoud wordt geladen, beslist nog steeds de gebruiker. Alleen afbeeldingen komen erdoor (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, elk tot 10 MB); externe lettertypen, video's, geluiden en SVG-afbeeldingen blijven uit. Afbeeldingen in bijgevoegde berichten en HTML-bestanden blijven ook uit. Vereist {secret}; niet in Bulwark Lite.",
       "feature_debug_mode": "Debugmodus",
       "feature_debug_mode_description": "Gebruikers kunnen extra logboekregistratie aanzetten als ze een probleem melden.",
       "feature_folder_icons": "Mappictogrammen",

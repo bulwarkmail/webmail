@@ -9660,7 +9660,7 @@
       "feature_external_content": "Lựa chọn nội dung bên ngoài",
       "feature_external_content_description": "Cho phép người dùng chọn có tải hình ảnh và nội dung khác từ web trong thư hay không.",
       "feature_remote_content_proxy": "Hình ảnh bên ngoài qua máy chủ này",
-      "feature_remote_content_proxy_description": "Khi người dùng tải nội dung bên ngoài, máy chủ này sẽ lấy hình ảnh và chuyển tiếp chúng, nên người gửi thấy máy chủ này thay vì địa chỉ IP, trình duyệt của người đọc và thời điểm mỗi người đọc mở thư. Việc có tải nội dung bên ngoài hay không vẫn do người dùng quyết định. Chỉ hình ảnh được đi qua (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, tối đa 10 MB mỗi tệp); phông chữ, video, âm thanh và hình ảnh SVG từ bên ngoài vẫn bị chặn. Hình ảnh trong thư đính kèm và tệp HTML cũng vẫn bị chặn. Cần {secret}; không có trong Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Khi người dùng tải nội dung bên ngoài, máy chủ này sẽ lấy hình ảnh và chuyển tiếp chúng, nên người gửi thấy máy chủ này thay vì địa chỉ IP và trình duyệt của người đọc. Họ vẫn thấy thư đã được mở và vào lúc nào. Việc có tải nội dung bên ngoài hay không vẫn do người dùng quyết định. Chỉ hình ảnh được đi qua (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, tối đa 10 MB mỗi tệp); phông chữ, video, âm thanh và hình ảnh SVG từ bên ngoài vẫn bị chặn. Hình ảnh trong thư đính kèm và tệp HTML cũng vẫn bị chặn. Cần {secret}; không có trong Bulwark Lite.",
       "feature_debug_mode": "Chế độ gỡ lỗi",
       "feature_debug_mode_description": "Cho phép người dùng bật ghi nhật ký bổ sung khi báo cáo sự cố.",
       "feature_folder_icons": "Biểu tượng thư mục",

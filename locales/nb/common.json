@@ -9655,7 +9655,7 @@
       "feature_external_content": "Valg av eksternt innhold",
       "feature_external_content_description": "La brukerne velge om bilder og annet innhold fra nettet skal lastes inn i meldinger.",
       "feature_remote_content_proxy": "Eksterne bilder via denne serveren",
-      "feature_remote_content_proxy_description": "Når en bruker laster inn eksternt innhold, henter denne serveren bildene og sender dem videre, slik at avsendere ser denne serveren i stedet for leserens IP-adresse og nettleser og tidspunktet hver leser åpner meldingen. Om eksternt innhold lastes inn, bestemmer fortsatt brukeren. Bare bilder slipper gjennom (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, opptil 10 MB hver); eksterne skrifttyper, videoer, lyder og SVG-bilder forblir blokkert. Bilder i vedlagte meldinger og HTML-filer forblir også blokkert. Krever {secret}; ikke i Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Når en bruker laster inn eksternt innhold, henter denne serveren bildene og sender dem videre, slik at avsendere ser denne serveren i stedet for leserens IP-adresse og nettleser. De ser fortsatt at meldingen ble åpnet, og når. Om eksternt innhold lastes inn, bestemmer fortsatt brukeren. Bare bilder slipper gjennom (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, opptil 10 MB hver); eksterne skrifttyper, videoer, lyder og SVG-bilder forblir blokkert. Bilder i vedlagte meldinger og HTML-filer forblir også blokkert. Krever {secret}; ikke i Bulwark Lite.",
       "feature_debug_mode": "Feilsøkingsmodus",
       "feature_debug_mode_description": "La brukerne slå på ekstra logging når de rapporterer et problem.",
       "feature_folder_icons": "Mappeikoner",

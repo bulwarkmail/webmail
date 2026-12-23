@@ -9656,7 +9656,7 @@
       "feature_external_content": "Val av eksternt innhald",
       "feature_external_content_description": "La brukarane velje om bilete og anna innhald frå nettet skal lastast inn i meldingar.",
       "feature_remote_content_proxy": "Eksterne bilete via denne tenaren",
-      "feature_remote_content_proxy_description": "Når ein brukar lastar inn eksternt innhald, hentar denne tenaren bileta og sender dei vidare, slik at avsendarar ser denne tenaren i staden for IP-adressa og nettlesaren til lesaren og tidspunktet kvar lesar opnar meldinga. Om eksternt innhald vert lasta inn, avgjer framleis brukaren. Berre bilete slepp gjennom (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, opptil 10 MB kvar); eksterne skrifttypar, videoar, lydar og SVG-bilete held seg blokkerte. Bilete i vedlagde meldingar og HTML-filer held seg òg blokkerte. Krev {secret}; ikkje i Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Når ein brukar lastar inn eksternt innhald, hentar denne tenaren bileta og sender dei vidare, slik at avsendarar ser denne tenaren i staden for IP-adressa og nettlesaren til lesaren. Dei ser framleis at meldinga vart opna, og når. Om eksternt innhald vert lasta inn, avgjer framleis brukaren. Berre bilete slepp gjennom (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, opptil 10 MB kvar); eksterne skrifttypar, videoar, lydar og SVG-bilete held seg blokkerte. Bilete i vedlagde meldingar og HTML-filer held seg òg blokkerte. Krev {secret}; ikkje i Bulwark Lite.",
       "feature_debug_mode": "Feilsøkingsmodus",
       "feature_debug_mode_description": "La brukarane slå på ekstra logging når dei rapporterer eit problem.",
       "feature_folder_icons": "Mappeikon",

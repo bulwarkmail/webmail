@@ -9658,7 +9658,7 @@
       "feature_external_content": "外部コンテンツの選択",
       "feature_external_content_description": "メッセージ内でウェブ上の画像やその他のコンテンツを読み込むかどうかを、ユーザーが選べるようにします。",
       "feature_remote_content_proxy": "このサーバー経由の外部画像",
-      "feature_remote_content_proxy_description": "ユーザーが外部コンテンツを読み込むと、このサーバーが画像を取得して転送します。そのため送信者には、閲覧者の IP アドレスやブラウザー、各閲覧者がメールを開いた時刻ではなく、このサーバーが見えます。外部コンテンツを読み込むかどうかは、引き続きユーザーが決めます。通過するのは画像だけです（PNG、JPEG、GIF、WebP、AVIF、BMP、ICO、各 10 MB まで）。外部のフォント、動画、音声、SVG 画像は読み込まれません。添付されたメッセージや HTML ファイル内の画像も読み込まれません。{secret} が必要です。Bulwark Lite では使えません。",
+      "feature_remote_content_proxy_description": "ユーザーが外部コンテンツを読み込むと、このサーバーが画像を取得して転送します。そのため送信者には、閲覧者の IP アドレスやブラウザーではなく、このサーバーが見えます。メールが開かれたことと、その時刻は引き続き送信者に伝わります。外部コンテンツを読み込むかどうかは、引き続きユーザーが決めます。通過するのは画像だけです（PNG、JPEG、GIF、WebP、AVIF、BMP、ICO、各 10 MB まで）。外部のフォント、動画、音声、SVG 画像は読み込まれません。添付されたメッセージや HTML ファイル内の画像も読み込まれません。{secret} が必要です。Bulwark Lite では使えません。",
       "feature_debug_mode": "デバッグモード",
       "feature_debug_mode_description": "問題を報告するときに、ユーザーが追加のログ出力をオンにできるようにします。",
       "feature_folder_icons": "フォルダーアイコン",

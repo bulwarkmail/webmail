@@ -9656,7 +9656,7 @@
       "feature_external_content": "외부 콘텐츠 선택",
       "feature_external_content_description": "메시지에서 웹의 이미지와 기타 콘텐츠를 불러올지 사용자가 선택할 수 있게 합니다.",
       "feature_remote_content_proxy": "이 서버를 통한 외부 이미지",
-      "feature_remote_content_proxy_description": "사용자가 외부 콘텐츠를 불러오면 이 서버가 이미지를 가져와 전달합니다. 그래서 발신자에게는 읽는 사람의 IP 주소, 브라우저, 각 독자가 메일을 연 시각 대신 이 서버가 보입니다. 외부 콘텐츠를 불러올지는 여전히 사용자가 정합니다. 이미지만 통과합니다(PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, 각각 최대 10MB). 외부 글꼴, 동영상, 소리, SVG 이미지는 꺼진 상태로 유지됩니다. 첨부된 메시지와 HTML 파일 안의 이미지도 꺼진 상태로 유지됩니다. {secret}이(가) 필요하며 Bulwark Lite에서는 사용할 수 없습니다.",
+      "feature_remote_content_proxy_description": "사용자가 외부 콘텐츠를 불러오면 이 서버가 이미지를 가져와 전달합니다. 그래서 발신자에게는 읽는 사람의 IP 주소와 브라우저 대신 이 서버가 보입니다. 메일이 열렸다는 사실과 그 시각은 여전히 발신자에게 보입니다. 외부 콘텐츠를 불러올지는 여전히 사용자가 정합니다. 이미지만 통과합니다(PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, 각각 최대 10MB). 외부 글꼴, 동영상, 소리, SVG 이미지는 꺼진 상태로 유지됩니다. 첨부된 메시지와 HTML 파일 안의 이미지도 꺼진 상태로 유지됩니다. {secret}이(가) 필요하며 Bulwark Lite에서는 사용할 수 없습니다.",
       "feature_debug_mode": "디버그 모드",
       "feature_debug_mode_description": "문제를 신고할 때 사용자가 추가 로깅을 켤 수 있게 합니다.",
       "feature_folder_icons": "폴더 아이콘",

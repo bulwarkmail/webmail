@@ -9659,7 +9659,7 @@
       "feature_external_content": "Wahl externer Inhalte",
       "feature_external_content_description": "Benutzer können wählen, ob Bilder und andere Inhalte aus dem Web in E-Mails geladen werden.",
       "feature_remote_content_proxy": "Externe Bilder über diesen Server",
-      "feature_remote_content_proxy_description": "Lädt ein Benutzer externe Inhalte, holt dieser Server die Bilder und reicht sie weiter. So sehen Absender diesen Server statt der IP-Adresse und des Browsers des Lesers und des Zeitpunkts, zu dem jeder Leser die E-Mail öffnet. Ob externe Inhalte geladen werden, entscheidet weiterhin der Benutzer. Nur Bilder kommen durch (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, jeweils bis 10 MB); externe Schriften, Videos, Töne und SVG-Bilder bleiben aus. Bilder in angehängten E-Mails und HTML-Dateien bleiben ebenfalls aus. Benötigt {secret}; nicht in Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Lädt ein Benutzer externe Inhalte, holt dieser Server die Bilder und reicht sie weiter. So sehen Absender diesen Server statt der IP-Adresse und des Browsers des Lesers. Dass und wann eine E-Mail geöffnet wurde, sehen sie weiterhin. Ob externe Inhalte geladen werden, entscheidet weiterhin der Benutzer. Nur Bilder kommen durch (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, jeweils bis 10 MB); externe Schriften, Videos, Töne und SVG-Bilder bleiben aus. Bilder in angehängten E-Mails und HTML-Dateien bleiben ebenfalls aus. Benötigt {secret}; nicht in Bulwark Lite.",
       "feature_debug_mode": "Debug-Modus",
       "feature_debug_mode_description": "Benutzer können zusätzliche Protokollierung einschalten, wenn sie ein Problem melden.",
       "feature_folder_icons": "Ordnersymbole",

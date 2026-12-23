@@ -9660,7 +9660,7 @@
       "feature_external_content": "Choice of remote content",
       "feature_external_content_description": "Let users choose whether pictures and other content from the web load in messages.",
       "feature_remote_content_proxy": "Remote pictures through this server",
-      "feature_remote_content_proxy_description": "When a user loads remote content, this server fetches the pictures and passes them on, so senders see this server instead of the reader's IP address, browser and the moment each reader opens the mail. Whether remote content loads is still up to the user. Only pictures come through (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, up to 10 MB each); remote fonts, videos, sounds and SVG pictures stay off. Pictures in attached messages and HTML files stay off too. Needs {secret}; not in Bulwark Lite.",
+      "feature_remote_content_proxy_description": "When a user loads remote content, this server fetches the pictures and passes them on, so senders see this server instead of the reader's IP address and browser. They still see that a mail was opened, and when. Whether remote content loads is still up to the user. Only pictures come through (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, up to 10 MB each); remote fonts, videos, sounds and SVG pictures stay off. Pictures in attached messages and HTML files stay off too. Needs {secret}; not in Bulwark Lite.",
       "feature_debug_mode": "Debug mode",
       "feature_debug_mode_description": "Let users turn on extra logging when they report a problem.",
       "feature_folder_icons": "Folder icons",

@@ -9662,7 +9662,7 @@
       "feature_external_content": "Izbira oddaljene vsebine",
       "feature_external_content_description": "Uporabniki lahko izberejo, ali se v sporočilih naložijo slike in druga vsebina s spleta.",
       "feature_remote_content_proxy": "Oddaljene slike prek tega strežnika",
-      "feature_remote_content_proxy_description": "Ko uporabnik naloži oddaljeno vsebino, ta strežnik prenese slike in jih posreduje naprej, zato pošiljatelji namesto naslova IP in brskalnika bralca ter trenutka, ko posamezni bralec odpre pošto, vidijo ta strežnik. Ali se oddaljena vsebina naloži, še vedno odloča uporabnik. Prepuščene so le slike (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, vsaka do 10 MB); oddaljene pisave, videoposnetki, zvoki in slike SVG ostanejo izklopljeni. Tudi slike v priloženih sporočilih in datotekah HTML ostanejo izklopljene. Potrebuje {secret}; ni na voljo v Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Ko uporabnik naloži oddaljeno vsebino, ta strežnik prenese slike in jih posreduje naprej, zato pošiljatelji namesto naslova IP in brskalnika bralca vidijo ta strežnik. Še vedno vidijo, da je bilo sporočilo odprto in kdaj. Ali se oddaljena vsebina naloži, še vedno odloča uporabnik. Prepuščene so le slike (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, vsaka do 10 MB); oddaljene pisave, videoposnetki, zvoki in slike SVG ostanejo izklopljeni. Tudi slike v priloženih sporočilih in datotekah HTML ostanejo izklopljene. Potrebuje {secret}; ni na voljo v Bulwark Lite.",
       "feature_debug_mode": "Način za razhroščevanje",
       "feature_debug_mode_description": "Uporabniki lahko ob prijavi težave vklopijo dodatno beleženje.",
       "feature_folder_icons": "Ikone map",

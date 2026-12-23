@@ -9658,7 +9658,7 @@
       "feature_external_content": "Volba vzdáleného obsahu",
       "feature_external_content_description": "Uživatelé mohou zvolit, zda se ve zprávách načítají obrázky a další obsah z webu.",
       "feature_remote_content_proxy": "Vzdálené obrázky přes tento server",
-      "feature_remote_content_proxy_description": "Když uživatel načte vzdálený obsah, tento server obrázky stáhne a předá dál, takže odesílatelé místo IP adresy a prohlížeče čtenáře a okamžiku, kdy každý čtenář poštu otevře, vidí tento server. O tom, zda se vzdálený obsah načte, dál rozhoduje uživatel. Projdou jen obrázky (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, každý do 10 MB); vzdálená písma, videa, zvuky a obrázky SVG zůstanou vypnuté. Obrázky v přiložených zprávách a souborech HTML zůstanou také vypnuté. Vyžaduje {secret}; není v Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Když uživatel načte vzdálený obsah, tento server obrázky stáhne a předá dál, takže odesílatelé místo IP adresy a prohlížeče čtenáře vidí tento server. Že a kdy byla zpráva otevřena, vidí i nadále. O tom, zda se vzdálený obsah načte, dál rozhoduje uživatel. Projdou jen obrázky (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, každý do 10 MB); vzdálená písma, videa, zvuky a obrázky SVG zůstanou vypnuté. Obrázky v přiložených zprávách a souborech HTML zůstanou také vypnuté. Vyžaduje {secret}; není v Bulwark Lite.",
       "feature_debug_mode": "Režim ladění",
       "feature_debug_mode_description": "Uživatelé mohou při hlášení problému zapnout podrobnější protokolování.",
       "feature_folder_icons": "Ikony složek",

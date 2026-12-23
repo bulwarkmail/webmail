@@ -9657,7 +9657,7 @@
       "feature_external_content": "外部內容選擇",
       "feature_external_content_description": "允許使用者選擇是否在郵件中載入來自網路的圖片和其他內容。",
       "feature_remote_content_proxy": "透過此伺服器載入外部圖片",
-      "feature_remote_content_proxy_description": "使用者載入外部內容時，此伺服器會取得圖片並轉交，因此寄件者看到的是此伺服器，而不是讀者的 IP 位址、瀏覽器以及每位讀者開啟郵件的時間。是否載入外部內容仍由使用者決定。只有圖片可以通過（PNG、JPEG、GIF、WebP、AVIF、BMP、ICO，每張最大 10 MB）；外部字型、影片、聲音和 SVG 圖片保持關閉。附加郵件和 HTML 檔案中的圖片同樣保持關閉。需要 {secret}；Bulwark Lite 中無法使用。",
+      "feature_remote_content_proxy_description": "使用者載入外部內容時，此伺服器會取得圖片並轉交，因此寄件者看到的是此伺服器，而不是讀者的 IP 位址和瀏覽器。寄件者仍會看到郵件已開啟以及開啟的時間。是否載入外部內容仍由使用者決定。只有圖片可以通過（PNG、JPEG、GIF、WebP、AVIF、BMP、ICO，每張最大 10 MB）；外部字型、影片、聲音和 SVG 圖片保持關閉。附加郵件和 HTML 檔案中的圖片同樣保持關閉。需要 {secret}；Bulwark Lite 中無法使用。",
       "feature_debug_mode": "除錯模式",
       "feature_debug_mode_description": "允許使用者在回報問題時開啟額外的記錄。",
       "feature_folder_icons": "信件匣圖示",

@@ -9663,7 +9663,7 @@
       "feature_external_content": "Val av externt innehåll",
       "feature_external_content_description": "Låt användarna välja om bilder och annat innehåll från webben ska laddas i meddelanden.",
       "feature_remote_content_proxy": "Externa bilder via den här servern",
-      "feature_remote_content_proxy_description": "När en användare laddar externt innehåll hämtar den här servern bilderna och skickar dem vidare, så att avsändare ser den här servern i stället för läsarens IP-adress och webbläsare och tidpunkten då varje läsare öppnar meddelandet. Om externt innehåll laddas avgör fortfarande användaren. Bara bilder släpps igenom (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, högst 10 MB vardera); externa typsnitt, videor, ljud och SVG-bilder förblir blockerade. Bilder i bifogade meddelanden och HTML-filer förblir också blockerade. Kräver {secret}; inte i Bulwark Lite.",
+      "feature_remote_content_proxy_description": "När en användare laddar externt innehåll hämtar den här servern bilderna och skickar dem vidare, så att avsändare ser den här servern i stället för läsarens IP-adress och webbläsare. De ser fortfarande att ett meddelande har öppnats och när. Om externt innehåll laddas avgör fortfarande användaren. Bara bilder släpps igenom (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, högst 10 MB vardera); externa typsnitt, videor, ljud och SVG-bilder förblir blockerade. Bilder i bifogade meddelanden och HTML-filer förblir också blockerade. Kräver {secret}; inte i Bulwark Lite.",
       "feature_debug_mode": "Felsökningsläge",
       "feature_debug_mode_description": "Låt användarna slå på extra loggning när de rapporterar ett problem.",
       "feature_folder_icons": "Mappikoner",

@@ -9660,7 +9660,7 @@
       "feature_external_content": "Scelta dei contenuti remoti",
       "feature_external_content_description": "Consenti agli utenti di scegliere se nei messaggi vengono caricati immagini e altri contenuti dal web.",
       "feature_remote_content_proxy": "Immagini remote tramite questo server",
-      "feature_remote_content_proxy_description": "Quando un utente carica contenuti remoti, questo server recupera le immagini e le inoltra, così i mittenti vedono questo server invece dell'indirizzo IP e del browser del lettore e del momento in cui ogni lettore apre la posta. Se caricare i contenuti remoti resta una scelta dell'utente. Passano solo le immagini (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, fino a 10 MB ciascuna); caratteri, video, suoni e immagini SVG remoti restano bloccati. Anche le immagini nei messaggi allegati e nei file HTML restano bloccate. Richiede {secret}; non disponibile in Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Quando un utente carica contenuti remoti, questo server recupera le immagini e le inoltra, così i mittenti vedono questo server invece dell'indirizzo IP e del browser del lettore. Vedono comunque che un messaggio è stato aperto e quando. Se caricare i contenuti remoti resta una scelta dell'utente. Passano solo le immagini (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, fino a 10 MB ciascuna); caratteri, video, suoni e immagini SVG remoti restano bloccati. Anche le immagini nei messaggi allegati e nei file HTML restano bloccate. Richiede {secret}; non disponibile in Bulwark Lite.",
       "feature_debug_mode": "Modalità debug",
       "feature_debug_mode_description": "Consenti agli utenti di attivare log aggiuntivi quando segnalano un problema.",
       "feature_folder_icons": "Icone delle cartelle",

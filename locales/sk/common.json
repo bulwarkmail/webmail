@@ -9657,7 +9657,7 @@
       "feature_external_content": "Voľba vzdialeného obsahu",
       "feature_external_content_description": "Používatelia môžu zvoliť, či sa v správach načítavajú obrázky a ďalší obsah z webu.",
       "feature_remote_content_proxy": "Vzdialené obrázky cez tento server",
-      "feature_remote_content_proxy_description": "Keď používateľ načíta vzdialený obsah, tento server obrázky stiahne a odovzdá ďalej, takže odosielatelia namiesto IP adresy a prehliadača čitateľa a okamihu, keď každý čitateľ poštu otvorí, vidia tento server. O tom, či sa vzdialený obsah načíta, naďalej rozhoduje používateľ. Prejdú len obrázky (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, každý do 10 MB); vzdialené písma, videá, zvuky a obrázky SVG zostanú vypnuté. Obrázky v priložených správach a súboroch HTML zostanú tiež vypnuté. Vyžaduje {secret}; nie je v Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Keď používateľ načíta vzdialený obsah, tento server obrázky stiahne a odovzdá ďalej, takže odosielatelia namiesto IP adresy a prehliadača čitateľa vidia tento server. Že a kedy bola správa otvorená, vidia aj naďalej. O tom, či sa vzdialený obsah načíta, naďalej rozhoduje používateľ. Prejdú len obrázky (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, každý do 10 MB); vzdialené písma, videá, zvuky a obrázky SVG zostanú vypnuté. Obrázky v priložených správach a súboroch HTML zostanú tiež vypnuté. Vyžaduje {secret}; nie je v Bulwark Lite.",
       "feature_debug_mode": "Režim ladenia",
       "feature_debug_mode_description": "Používatelia môžu pri hlásení problému zapnúť podrobnejšie protokolovanie.",
       "feature_folder_icons": "Ikony priečinkov",

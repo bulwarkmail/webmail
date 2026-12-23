@@ -9657,7 +9657,7 @@
       "feature_external_content": "Ārējā satura izvēle",
       "feature_external_content_description": "Lietotāji var izvēlēties, vai vēstulēs tiek ielādēti attēli un cits saturs no tīmekļa.",
       "feature_remote_content_proxy": "Ārējie attēli caur šo serveri",
-      "feature_remote_content_proxy_description": "Kad lietotājs ielādē ārējo saturu, šis serveris iegūst attēlus un nodod tos tālāk, tāpēc sūtītāji redz šo serveri, nevis lasītāja IP adresi, pārlūku un brīdi, kad katrs lasītājs atver vēstuli. Vai ārējais saturs tiek ielādēts, joprojām izlemj lietotājs. Cauri tiek laisti tikai attēli (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, katrs līdz 10 MB); ārējie fonti, video, skaņas un SVG attēli paliek izslēgti. Arī attēli pievienotajās vēstulēs un HTML failos paliek izslēgti. Nepieciešams {secret}; nav pieejams Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Kad lietotājs ielādē ārējo saturu, šis serveris iegūst attēlus un nodod tos tālāk, tāpēc sūtītāji redz šo serveri, nevis lasītāja IP adresi un pārlūku. To, ka vēstule ir atvērta un kad, viņi joprojām redz. Vai ārējais saturs tiek ielādēts, joprojām izlemj lietotājs. Cauri tiek laisti tikai attēli (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, katrs līdz 10 MB); ārējie fonti, video, skaņas un SVG attēli paliek izslēgti. Arī attēli pievienotajās vēstulēs un HTML failos paliek izslēgti. Nepieciešams {secret}; nav pieejams Bulwark Lite.",
       "feature_debug_mode": "Atkļūdošanas režīms",
       "feature_debug_mode_description": "Lietotāji var ieslēgt papildu žurnālēšanu, kad ziņo par problēmu.",
       "feature_folder_icons": "Mapju ikonas",

@@ -9658,7 +9658,7 @@
       "feature_external_content": "Wybór treści zdalnych",
       "feature_external_content_description": "Użytkownicy mogą wybrać, czy w wiadomościach mają się ładować obrazy i inne treści z internetu.",
       "feature_remote_content_proxy": "Zdalne obrazy przez ten serwer",
-      "feature_remote_content_proxy_description": "Gdy użytkownik ładuje treści zdalne, ten serwer pobiera obrazy i przekazuje je dalej, więc nadawcy widzą ten serwer zamiast adresu IP i przeglądarki czytelnika oraz chwili, w której każdy czytelnik otwiera wiadomość. O tym, czy treści zdalne się ładują, nadal decyduje użytkownik. Przechodzą tylko obrazy (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, każdy do 10 MB); zdalne czcionki, filmy, dźwięki i obrazy SVG pozostają wyłączone. Obrazy w załączonych wiadomościach i plikach HTML również pozostają wyłączone. Wymaga {secret}; niedostępne w Bulwark Lite.",
+      "feature_remote_content_proxy_description": "Gdy użytkownik ładuje treści zdalne, ten serwer pobiera obrazy i przekazuje je dalej, więc nadawcy widzą ten serwer zamiast adresu IP i przeglądarki czytelnika. Nadal widzą, że wiadomość została otwarta i kiedy. O tym, czy treści zdalne się ładują, nadal decyduje użytkownik. Przechodzą tylko obrazy (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, każdy do 10 MB); zdalne czcionki, filmy, dźwięki i obrazy SVG pozostają wyłączone. Obrazy w załączonych wiadomościach i plikach HTML również pozostają wyłączone. Wymaga {secret}; niedostępne w Bulwark Lite.",
       "feature_debug_mode": "Tryb debugowania",
       "feature_debug_mode_description": "Użytkownicy mogą włączyć dodatkowe rejestrowanie zdarzeń, gdy zgłaszają problem.",
       "feature_folder_icons": "Ikony folderów",

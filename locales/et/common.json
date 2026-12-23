@@ -9655,7 +9655,7 @@
       "feature_external_content": "Välise sisu valik",
       "feature_external_content_description": "Luba kasutajatel valida, kas kirjades laaditakse pilte ja muud veebisisu.",
       "feature_remote_content_proxy": "Kaugpildid selle serveri kaudu",
-      "feature_remote_content_proxy_description": "Kui kasutaja laadib kaugsisu, toob see server pildid ära ja edastab need, nii et saatjad näevad lugeja IP-aadressi, brauseri ja iga lugeja kirja avamise hetke asemel seda serverit. Kas kaugsisu laaditakse, otsustab endiselt kasutaja. Läbi tulevad ainult pildid (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, igaüks kuni 10 MB); kaugfondid, videod, helid ja SVG-pildid jäävad blokeerituks. Manustatud kirjades ja HTML-failides olevad pildid jäävad samuti blokeerituks. Vajab muutujat {secret}; pole Bulwark Lite'is saadaval.",
+      "feature_remote_content_proxy_description": "Kui kasutaja laadib kaugsisu, toob see server pildid ära ja edastab need, nii et saatjad näevad lugeja IP-aadressi ja brauseri asemel seda serverit. Seda, et kiri avati ja millal, näevad nad endiselt. Kas kaugsisu laaditakse, otsustab endiselt kasutaja. Läbi tulevad ainult pildid (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, igaüks kuni 10 MB); kaugfondid, videod, helid ja SVG-pildid jäävad blokeerituks. Manustatud kirjades ja HTML-failides olevad pildid jäävad samuti blokeerituks. Vajab muutujat {secret}; pole Bulwark Lite'is saadaval.",
       "feature_debug_mode": "Silumisrežiim",
       "feature_debug_mode_description": "Luba kasutajatel probleemist teatamisel lisalogimine sisse lülitada.",
       "feature_folder_icons": "Kaustade ikoonid",
