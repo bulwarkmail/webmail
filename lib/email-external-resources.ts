@@ -74,7 +74,7 @@ export function styleElementText(css: string): string {
 }
 
 /** A span of CSS text to write as `text` instead. */
-interface CssEdit extends CssSpan {
+export interface CssEdit extends CssSpan {
   text: string;
 }
 
@@ -100,7 +100,7 @@ function joins(a: number, b: number): boolean {
  * joins with what stands next to it into a token that wasn't there (`none`
  * and a name into one name): a space keeps them apart.
  */
-function applyCssEdits(css: string, edits: CssEdit[]): string {
+export function applyCssEdits(css: string, edits: CssEdit[]): string {
   edits.sort((a, b) => a.start - b.start || b.end - a.end);
   let out = '';
   let from = 0;

@@ -757,6 +757,29 @@ interface RefFrame {
 /** Whether statements stand in a frame: the text itself and `{}` blocks. */
 const startsStatements = (frame: RefFrame) => frame.closer === 0 || frame.closer === 0x7d;
 
+/** A string, an unquoted url() or a comment in CSS, with its value as the browser reads it (none for a comment). */
+interface CssPiece extends CssSpan {
+  type: 'string' | 'url' | 'comment';
+  value: string;
+}
+
+/**
+ * Every string, unquoted url() and comment in a style attribute or a sheet,
+ * as the browser tokenizes `css`. An address in CSS is always one of the
+ * first two, wherever it is handed on to (a custom property, an image
+ * function): nothing puts one together out of pieces.
+ */
+export function cssPieces(css: string): CssPiece[] {
+  const s = preprocessed(css);
+  const out: CssPiece[] = [];
+  for (let i = 0; i < s.length;) {
+    const t = nextToken(s, i);
+    if (t.type === 'string' || t.type === 'url' || t.type === 'comment') out.push({ type: t.type, start: t.start, end: t.end, value: t.value });
+    i = t.end;
+  }
+  return out;
+}
+
 /** Where each at-keyword named `name` (ignoring case, escapes read) is written, as the browser tokenizes `css`. */
 export function atKeywordSpans(css: string, name: string): CssSpan[] {
   const s = preprocessed(css);

@@ -310,7 +310,7 @@ function inlineSafeType(type?: string): string | undefined {
   return listed === TEXT_PLAIN ? `${TEXT_PLAIN};charset=${textCharset(type ?? '')}` : listed;
 }
 
-function isSvgType(type?: string): boolean {
+export function isSvgType(type?: string): boolean {
   const essence = mimeEssence(type);
   return essence === SVG_MIME_TYPE || essence === 'image/svg';
 }

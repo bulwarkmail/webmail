@@ -1,6 +1,6 @@
 import DOMPurify, { type Config } from 'dompurify';
 import { applyNewTabToAnchor } from './email-links';
-import { restrictDataUriResourcesOnNode } from './email-data-uri-guard';
+import { restrictCssPicturesOnNode, restrictDataUriResourcesOnNode } from './email-data-uri-guard';
 import { blockAppOriginResourcesOnNode, blockExternalResourcesOnNode, collapseBlockedImageContainers, proxyExternalResourcesOnNode } from './email-external-resources';
 import { restrictPolicyCssOnNode } from './email-policy-css';
 import { DEVICE_ACCOUNT_ATTR } from './device-frame';
@@ -83,7 +83,8 @@ function restrictScriptInStyle(node: Element): void {
 
 /**
  * Sanitize with `afterAttributes` run on every element once DOMPurify has
- * cleaned its attributes, after the style check every sanitizer shares.
+ * cleaned its attributes, between the two style checks every sanitizer
+ * shares: script first, and last the pictures its CSS holds.
  * DOMPurify's hooks are global, so they are removed again before anything
  * else can sanitize. DOMPurify parses first, so CSS nested too deep for the
  * browser is taken out before (lib/html-nesting.ts).
@@ -92,6 +93,7 @@ function sanitizeWithHook(html: string, config: Config, afterAttributes?: (node:
   DOMPurify.addHook('afterSanitizeAttributes', (node) => {
     restrictScriptInStyle(node);
     afterAttributes?.(node);
+    restrictCssPicturesOnNode(node);
   });
   try {
     return DOMPurify.sanitize(boundNesting(html), config);
