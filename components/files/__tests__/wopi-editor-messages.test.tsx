@@ -15,7 +15,8 @@ async function open(url: string): Promise<Window> {
     ok: true, status: 200, headers: new Headers(), json: async () => ({ url, accessToken: 't', accessTokenTtl: 0, readOnly: false }),
   })));
   render(<WopiEditor target={{ kind: 'file', id: 'f1', name: 'report.docx' }} onClose={onClose} />);
-  await waitFor(() => expect(document.querySelector('form')).not.toBeNull());
+  // The form is on the page a moment before the effects that send it and listen for its frame have run.
+  await waitFor(() => expect(HTMLFormElement.prototype.submit).toHaveBeenCalled());
   return document.querySelector('iframe')!.contentWindow!;
 }
 
