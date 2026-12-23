@@ -1,17 +1,46 @@
-import { getSenderVerification, isImportedMessage } from './email-headers';
+import { envelopeAlignment, getSenderVerification, isImportedMessage } from './email-headers';
 import { toAsciiEmail } from './idn';
 import type { Email } from './jmap/types';
 
+type CheckedEmail = Pick<Email, 'from' | 'authenticationResults'> & Partial<Pick<Email, 'keywords'>>;
+
 /**
  * Whether the receiving server's checks don't back the message's From
- * address: the case in which the reader warns about the sender. Trust in an
- * address counts for nothing then. False where there is nothing to judge by:
- * a server that writes no results, or a message from an imported file, which
- * no server of the user's checked.
+ * address: the case in which the reader warns about the sender. The address is
+ * not one to put on a list of trusted ones then. False where there is nothing to
+ * judge by: a server that writes no results, or a message from an imported file,
+ * which no server of the user's checked.
  */
-export function senderInDoubt(email: Pick<Email, 'from' | 'authenticationResults'> & Partial<Pick<Email, 'keywords'>>): boolean {
+export function senderInDoubt(email: CheckedEmail): boolean {
   if (isImportedMessage(email)) return false;
   return getSenderVerification(email.authenticationResults, email.from?.[0]?.email) !== null;
+}
+
+/**
+ * Whether a check speaks against the From address, so that the trust the user
+ * gave it doesn't count for this message. More than the missing proof
+ * senderInDoubt goes by: small senders often have no SPF or DKIM of their own,
+ * or go through a service that signs with its name.
+ *
+ * - Failed: DMARC, SPF (`fail`) without any DKIM pass, and with nothing passing
+ *   at all a DKIM signature or SPF (`softfail`).
+ * - Also failed: nothing passes, and the envelope names another domain than From,
+ *   or none. A server looks at the From domain's DMARC policy only once SPF or
+ *   DKIM passes (Stalwart), so its `dmarc=none` doesn't say there is none.
+ * - Not failed: a pass for another domain while DMARC has nothing against it, and
+ *   SPF and DKIM without a result (`none`, `neutral`, an error) for the From domain.
+ */
+export function senderCheckFailed(email: CheckedEmail): boolean {
+  if (isImportedMessage(email)) return false;
+  const auth = email.authenticationResults;
+  const from = email.from?.[0]?.email;
+  const verification = getSenderVerification(auth, from);
+  if (!auth || !verification) return false;
+  if (verification.status === 'failed') return true;
+  const dkim = auth.dkim?.all ?? (auth.dkim ? [auth.dkim] : []);
+  const envelope = envelopeAlignment(auth, from);
+  if (envelope.result === 'pass' || dkim.some((entry) => entry.result === 'pass')) return false;
+  return envelope.result === 'softfail' || dkim.some((entry) => entry.result === 'fail') || !envelope.aligned;
 }
 
 /**

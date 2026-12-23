@@ -7,7 +7,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { useContactStore } from "@/stores/contact-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { useRemoteContentChecks } from "@/hooks/use-third-party-mode";
-import { senderInDoubt } from "@/lib/sender-doubt";
+import { senderCheckFailed, senderInDoubt } from "@/lib/sender-doubt";
 
 /**
  * Whether a conversation message may load remote content: the user's policy,
@@ -33,8 +33,8 @@ export function useConversationExternalContent() {
 
   const isAllowed = (email: Email) => {
     const senderEmail = email.from?.[0]?.email?.toLowerCase();
-    // As in the reader: trust counts while the checks don't speak against the address.
-    const senderIsTrusted = senderEmail && !senderInDoubt(email)
+    // As in the reader: trust counts while no check speaks against the address.
+    const senderIsTrusted = senderEmail && !senderCheckFailed(email)
       ? isSenderTrusted(senderEmail) || (trustedSendersAddressBook && isTrustedAddressBookSender(senderEmail))
       : false;
     if (remoteContent.heldBack(email.sourceClientAccountId)) return false;
@@ -45,9 +45,7 @@ export function useConversationExternalContent() {
   // message brings along, so no sender's trust covers it.
   const isAllowedUntrusted = (email: Email) => {
     if (remoteContent.heldBack(email.sourceClientAccountId)) return false;
-    // As in the reader: a load for this message counts only under "ask";
-    // "block" offers none, and trusting the sender doesn't cover this body.
-    return externalContentPolicy === 'allow' || (externalContentPolicy === 'ask' && allowedIds.has(email.id));
+    return externalContentPolicy === 'allow' || allowedIds.has(email.id);
   };
 
   const trustSender = (email: Email) => {

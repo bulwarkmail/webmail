@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// Remote content of a trusted sender loads without asking, as long as the server's checks back the address.
-import { cleanup, render, renderHook, screen } from '@testing-library/react';
+// Remote content of a trusted sender loads without asking, as long as no check speaks against the address.
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email } from '@/lib/jmap/types';
 
@@ -22,7 +22,7 @@ const mail = (overrides: Record<string, unknown> = {}) => ({
 }) as unknown as Email;
 const passed = { spf: { result: 'pass', domain: 'shop.example' }, dkim: { result: 'pass', domain: 'shop.example' }, dmarc: { result: 'pass', policy: 'reject' } };
 const failed = { spf: { result: 'pass', domain: 'other.example' }, dkim: { result: 'none' }, dmarc: { result: 'fail', policy: 'none' } };
-const unbacked = { spf: { result: 'pass', domain: 'other.example' }, dkim: { result: 'none' }, dmarc: { result: 'none' } };
+const throughService = { spf: { result: 'pass', domain: 'other.example' }, dkim: { result: 'none' }, dmarc: { result: 'none' } };
 
 const settingsAtStart = useSettingsStore.getState();
 beforeEach(() => { useSettingsStore.setState({ externalContentPolicy: 'ask', trustedSenders: ['news@shop.example'] }); });
@@ -40,14 +40,46 @@ describe.each([['the reader', readerLoads], ['a conversation', conversationLoads
   it('loads in a message from an imported file, which no server checked', () => {
     expect(loads(mail({ authenticationResults: failed, keywords: { $seen: true, $imported: true } }))).toBe(true);
   });
-  it('asks when the checks fail or don\'t back the address', () => {
-    expect(loads(mail({ authenticationResults: failed }))).toBe(false);
+  it('loads when the mail only lacks a pass of its own domain', () => {
+    expect(loads(mail({ authenticationResults: throughService }))).toBe(true);
     cleanup();
-    expect(loads(mail({ authenticationResults: unbacked }))).toBe(false);
+    expect(loads(mail({ authenticationResults: { spf: { result: 'none', domain: 'shop.example' }, dmarc: { result: 'none' } } }))).toBe(true);
   });
+  it('asks when a check fails', () => expect(loads(mail({ authenticationResults: failed }))).toBe(false));
 });
 
-it('still offers to load it for the one message', () => {
-  readerLoads(mail({ authenticationResults: failed }));
-  expect(screen.getByText(/load_external|load_images|load_content/)).toBeTruthy();
+const LOAD = 'load_external_content';
+const TRUST = 'trust_sender';
+const offered = () => [LOAD, TRUST].filter((label) => screen.queryByText(new RegExp(label)));
+const shownPictures = () => /\ssrc="https:\/\/cdn\.shop\.example\/p\.png"/.test(document.querySelector('iframe')!.getAttribute('srcdoc') ?? '');
+
+describe('the notice about pictures held back', () => {
+  it('offers to load them for the one message of a trusted sender whose check failed, under "ask" and "block"', () => {
+    for (const externalContentPolicy of ['ask', 'block'] as const) {
+      useSettingsStore.setState({ externalContentPolicy });
+      expect(readerLoads(mail({ authenticationResults: failed }))).toBe(false);
+      expect(offered()).toEqual([LOAD]);
+      fireEvent.click(screen.getByText(new RegExp(LOAD)));
+      expect(shownPictures()).toBe(true);
+      cleanup();
+    }
+  });
+
+  it('offers only trust under "block" where the sender can be trusted, and one load where not', () => {
+    useSettingsStore.setState({ externalContentPolicy: 'block', trustedSenders: [] });
+    readerLoads(mail({ authenticationResults: passed }));
+    expect(offered()).toEqual([TRUST]);
+    cleanup();
+    readerLoads(mail({ authenticationResults: throughService }));
+    expect(offered()).toEqual([LOAD]);
+  });
+
+  it('is the same in a conversation: one load counts under "block" too, also for an attached message\'s body', () => {
+    useSettingsStore.setState({ externalContentPolicy: 'block' });
+    const { result } = renderHook(() => useConversationExternalContent());
+    const forged = mail({ authenticationResults: failed });
+    expect([result.current.isAllowed(forged), result.current.isAllowedUntrusted(forged), result.current.trustSender(forged)]).toEqual([false, false, undefined]);
+    act(() => result.current.allow('e1'));
+    expect([result.current.isAllowed(forged), result.current.isAllowedUntrusted(forged)]).toEqual([true, true]);
+  });
 });

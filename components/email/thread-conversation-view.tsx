@@ -1019,8 +1019,8 @@ export function ConversationEmailBody({
           </span>
           {!remoteBlockedByOrg && (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            {/* Only under "ask", as in the reader: "block" means no load per message. */}
-            {externalContentPolicy === 'ask' && (
+            {/* As in the reader: under "block" only where the sender can't be trusted instead. */}
+            {(externalContentPolicy === 'ask' || !onTrustSender || decodedBodyShown) && (
             <Button
               variant="ghost"
               size="sm"

@@ -118,7 +118,7 @@ import { openCidPartLink } from "@/lib/cid-part-link";
 import { useContactStore } from "@/stores/contact-store";
 import { toast } from "@/stores/toast-store";
 import { rescheduleFailureToast, sendFailureMessage } from "@/lib/send-failure-message";
-import { senderInDoubt } from "@/lib/sender-doubt";
+import { senderCheckFailed } from "@/lib/sender-doubt";
 import { shownSender } from "@/lib/sender-name";
 import { SubmissionQuotaError } from "@/lib/jmap/email-submission";
 import { useDeviceDetection } from "@/hooks/use-media-query";
@@ -928,20 +928,18 @@ export function EmailViewer({
   // Shared by every body path - the message's own HTML, TNEF, unwrapped
   // message/rfc822, and plugin-rendered (decrypted) bodies - so the user's
   // preference is enforced no matter which one produces the HTML (#797).
-  //   'allow' = never block, 'block' = always block (unless trusted),
+  //   'allow' = never block, 'block' = always block unless the sender is trusted
+  //   (or the message is loaded where trust can't be given, see canTrustSender),
   //   'ask'   = block until the user allows this message or trusts the sender.
   const shouldBlockExternal = useMemo(() => {
     if (!email) return false;
     if (remoteHeldBack || pluginBlocksExternal) return true;
     const senderEmail = email.from?.[0]?.email?.toLowerCase();
-    // Trust is in the address, and counts while nothing speaks against it.
-    const senderIsTrusted = senderEmail && !senderInDoubt(email)
+    // Trust is in the address, and counts while no check speaks against it.
+    const senderIsTrusted = senderEmail && !senderCheckFailed(email)
       ? isSenderTrusted(senderEmail) || (trustedSendersAddressBook && isTrustedAddressBookSender(senderEmail))
       : false;
-    return !senderIsTrusted && (
-      externalContentPolicy === 'block' ||
-      (externalContentPolicy === 'ask' && !allowExternalContent)
-    );
+    return !senderIsTrusted && externalContentPolicy !== 'allow' && !allowExternalContent;
     // Trust selectors are read inside and re-read whenever the message or the
     // permission changes, so they're deliberately omitted from deps (matches
     // the srcDoc rebuild contract described in useEmailBodyHtml).
@@ -953,7 +951,7 @@ export function EmailViewer({
   // content stays blocked unless the policy allows everyone's or the user
   // loads it for this message.
   const decodedBlockExternal = !!email && (remoteHeldBack || pluginBlocksExternal
-    || externalContentPolicy === 'block' || (externalContentPolicy === 'ask' && !allowExternalContent));
+    || (externalContentPolicy !== 'allow' && !allowExternalContent));
   // Allowed remote pictures load through this server when the admin turned
   // that on (#1021); the frame's CSP then names only that folder.
   const remoteProxyBase = useRemoteContentProxyBase();
@@ -1561,6 +1559,8 @@ export function EmailViewer({
     : sender?.email || undefined;
   const senderCheck = senderCheckText(email, t);
   const { verification: senderVerification, label: senderVerificationLabel } = senderCheck;
+  // Not an address the reader warns about, nor for a body the message carries in an attachment.
+  const canTrustSender = !!email.from?.[0]?.email && !senderVerification && !decodedBodyShown;
   const isStarred = email.keywords?.$flagged;
   const isUnread = !email.keywords?.$seen;
   const isImportant = email.keywords?.["$important"];
@@ -1991,8 +1991,8 @@ export function EmailViewer({
                 {!plainView && !pluginBlocksExternal && hasBlockedContent && decodedEmailContent.externalBlocked && (remoteBlockedByOrg || (!allowExternalContent && externalContentPolicy !== 'allow')) && (
                   <RemoteContentNotice
                     blockedByOrg={remoteBlockedByOrg}
-                    onLoad={externalContentPolicy === 'ask' ? () => setAllowExternalContent(true) : undefined}
-                    onTrustSender={email.from?.[0]?.email && !senderVerification && !decodedBodyShown ? () => {
+                    onLoad={externalContentPolicy === 'ask' || !canTrustSender ? () => setAllowExternalContent(true) : undefined}
+                    onTrustSender={canTrustSender ? () => {
                       const senderEmail = email.from?.[0]?.email;
                       if (senderEmail) {
                         if (trustedSendersAddressBook && client) {

@@ -520,8 +520,8 @@ export interface EmailComposerProps {
     headers?: Record<string, string | string[]>;
     /** The original carries the phishing mark: its forwarded parts stay out of the desktop app's Edit. */
     phishingMarked?: boolean;
-    /** The server's checks don't back the original's From address (lib/sender-doubt.ts): trust in it doesn't count. */
-    senderInDoubt?: boolean;
+    /** A check speaks against the original's From address (lib/sender-doubt.ts): trust in it doesn't count. */
+    senderCheckFailed?: boolean;
     /** The original's From, when `from` is left out (a forward as attachment): whether its label counts. */
     originalFrom?: { email?: string; name?: string }[];
     /** Keywords on the source email: replies/forwards inherit its tags. */
@@ -865,7 +865,7 @@ export function EmailComposer({
       const from = replyTo?.from?.[0];
       const { externalContentPolicy, isSenderTrusted } = useSettingsStore.getState();
       return !remoteContentHeldBack() && !remoteContentHeldBack(replyTo?.accountId)
-        && (externalContentPolicy === 'allow' || (!!from?.email && !replyTo?.senderInDoubt && isSenderTrusted(from.email)));
+        && (externalContentPolicy === 'allow' || (!!from?.email && !replyTo?.senderCheckFailed && isSenderTrusted(from.email)));
     };
     return buildInitialBody({
       mode,
