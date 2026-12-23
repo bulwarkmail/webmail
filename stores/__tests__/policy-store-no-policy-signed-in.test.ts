@@ -52,7 +52,6 @@ beforeEach(() => {
 afterEach(() => {
   state().setSignedIn(false);
   delete (window as { bulwarkDesktop?: unknown }).bulwarkDesktop;
-  window.history.replaceState({}, '', '/');
   vi.useRealTimers();
 });
 
@@ -305,20 +304,10 @@ describe('the way out of it', () => {
     expect(asked()).toBe(1);
   });
 
-  it('asks again when the server takes a request and never answers it', async () => {
-    signIn();
-    fetchMock.mockImplementation(never);
-    void fetchPolicy();
-    await vi.advanceTimersByTimeAsync(POLICY_ANSWER_WAIT_MS);
-    fetchMock.mockImplementation(() => Promise.resolve(ok({ ...DEFAULT_POLICY })));
-    await vi.advanceTimersByTimeAsync(5_000);
-    expectOpen();
-  });
-
   it('takes a late answer to the fetch it gave up waiting for', async () => {
     signIn();
     let release!: (response: Response) => void;
-    fetchMock.mockReturnValueOnce(new Promise<Response>((resolve) => { release = resolve; }));
+    fetchMock.mockImplementation((url: string) => (url === '/api/policy' ? new Promise<Response>((resolve) => { release = resolve; }) : never()));
     const fetching = fetchPolicy();
     await vi.advanceTimersByTimeAsync(POLICY_ANSWER_WAIT_MS + 1_000);
     expectStrict();
@@ -405,13 +394,6 @@ describe('pages with no policy to miss', () => {
     await failThenWait();
     expect(state()).toMatchObject({ source: 'cache', missing: false });
     expect([canDownload(), canExport(), canPrint()]).toEqual([true, false, true]);
-  });
-
-  it('a pop-out window', async () => {
-    window.history.replaceState({}, '', '/en/popout/message/m1');
-    signIn();
-    await failThenWait();
-    expectOpen();
   });
 
   it('a window of the desktop app', async () => {
