@@ -221,7 +221,7 @@ async function attemptDiscovery(
           // Name the endpoint: "unreachable" is the wrong lead when the IdP
           // answered and only the address its endpoint resolves to was refused.
           errors.push(
-            `${url} advertises ${rejected}, which is invalid or resolves to a non-public address ` +
+            `${url} advertises ${rejected.slice(0, 200)}, which is invalid or resolves to a non-public address ` +
             '(set OAUTH_ALLOW_PRIVATE_ENDPOINTS=true if that host is internal on purpose)',
           );
           continue;
