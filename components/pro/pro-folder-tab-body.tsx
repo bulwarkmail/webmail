@@ -9,6 +9,7 @@ import { flagColorOf, flagStarClass } from "@/lib/flag-colors";
 import { formatDate } from "@/lib/date-format";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
 import { emailListDate } from "@/lib/email-date";
+import { shownSender } from "@/lib/sender-name";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { EmailViewer } from "@/components/email/email-viewer";
 import { ProEmailView } from "@/components/pro/pro-email-tab-body";
@@ -569,7 +570,7 @@ export function ProFolderTabBody({ tabId, data }: ProFolderTabBodyProps) {
             {emails.map((email) => {
               const isUnread = !email.keywords?.$seen;
               const isStarred = email.keywords?.$flagged === true;
-              const counterpart = showRecipient ? (email.to?.[0] ?? email.from?.[0]) : email.from?.[0];
+              const counterpart = shownSender(showRecipient ? (email.to?.[0] ?? email.from?.[0]) : email.from?.[0]);
               const who = counterpart?.name || counterpart?.email || '';
               const preview = cleanMailListPreview(email.preview);
               return (

@@ -14,6 +14,7 @@ import { turnOffLinks, type LinksOffText } from "@/lib/phishing-links";
 import { formatDateTime } from "@/lib/date-format";
 import { stripBidiControls } from "@/lib/bidi";
 import { isFilePreviewable } from "@/lib/file-preview";
+import { shownSenderName } from "@/lib/sender-name";
 import { useSettingsStore } from "@/stores/settings-store";
 import type { TimeFormat } from "@/stores/settings-state";
 import type { MessagePrintFields } from "@/components/email/message-print";
@@ -38,8 +39,9 @@ export type EmlAttachment = { filename?: string; mimeType?: string; content?: Ar
 
 function formatAddress(a?: { name?: string; address?: string }): string {
   if (!a) return "";
-  if (a.name && a.address) return `${a.name} <${a.address}>`;
-  return a.address || a.name || "";
+  const name = shownSenderName(a.name, a.address);
+  if (name && a.address && name !== a.address) return `${name} <${a.address}>`;
+  return a.address || name;
 }
 
 // The attachment's account isn't known. Respect every account's restrictions

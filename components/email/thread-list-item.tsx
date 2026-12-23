@@ -35,7 +35,8 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { useEmailStore } from "@/stores/email-store";
 import { isUnscopedSearchActive } from "@/stores/email/search-helpers";
 import { useAccountStore, type AccountEntry } from "@/stores/account-store";
-import { emailKeyFor, getThreadTagIds, getEmailTagIds } from "@/lib/thread-utils";
+import { emailKeyFor, getThreadTagIds, getEmailTagIds, participantName } from "@/lib/thread-utils";
+import { shownSender } from "@/lib/sender-name";
 import { useKeywordFormat } from "@/hooks/use-keyword-format";
 import { useEmailTagScope } from "@/hooks/use-account-tags";
 import { useRowTagDisplay } from "@/hooks/use-tag-display";
@@ -89,8 +90,8 @@ function isMousePressOnRow(e: React.PointerEvent): boolean {
 function withShownSender(names: string[], latest: Email, shown: { name: string; email: string } | null): string[] {
   const from = latest.from?.[0];
   if (!shown || !from) return names;
-  const fromName = from.name || from.email.split('@')[0];
-  const shownName = shown.name || shown.email.split('@')[0];
+  const fromName = participantName(from);
+  const shownName = participantName(shown);
   return names.map((name) => (name === fromName ? shownName : name));
 }
 
@@ -600,7 +601,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
       isUnifiedView: state.isUnifiedView,
     })));
     const { showRecipient, pluginSender, senderWarning, brandDomain, hideJunkAvatarImages } = useRowPeople(email, currentMailboxRole, showAvatarsInJunk);
-    const sender = showRecipient ? (email.to?.[0] ?? email.from?.[0]) : (pluginSender ?? email.from?.[0]);
+    const sender = shownSender(showRecipient ? (email.to?.[0] ?? email.from?.[0]) : (pluginSender ?? email.from?.[0]));
     // Every row's checkbox says which message it picks (not "Select emails").
     const selectRowLabel = tBatch('select_row', {
       sender: sender?.name || sender?.email || '',
@@ -1237,10 +1238,10 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
     } = useRowPeople(latestEmail, currentMailboxRole, showAvatarsInJunk);
     const displayNames = showRecipient
       ? Array.from(new Set(
-          thread.emails.flatMap(e => (e.to ?? []).map(r => r.name || r.email.split('@')[0]))
+          thread.emails.flatMap(e => (e.to ?? []).map(participantName))
         )).slice(0, 4)
       : withShownSender(participantNames, latestEmail, threadPluginSender);
-    const avatarPerson = showRecipient ? latestEmail.to?.[0] : (threadPluginSender ?? latestEmail.from?.[0]);
+    const avatarPerson = shownSender(showRecipient ? latestEmail.to?.[0] : (threadPluginSender ?? latestEmail.from?.[0]));
     const selectRowLabel = tBatch('select_row', {
       sender: avatarPerson?.name || avatarPerson?.email || '',
       subject: latestEmail.subject || tEmailViewer('no_subject'),

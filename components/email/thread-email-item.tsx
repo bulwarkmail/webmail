@@ -10,6 +10,7 @@ import { cn } from "@/lib/cn";
 import { flagColorOf, flagStarClass } from "@/lib/flag-colors";
 import { Avatar } from "@/components/ui/avatar";
 import { useSenderWarning } from "@/hooks/use-sender-warning";
+import { shownSender } from "@/lib/sender-name";
 import { useBrandDomain } from "@/hooks/use-brand-domain";
 import { Paperclip, Star, Circle, CheckSquare, Square, Reply, Forward, CalendarClock } from "@/components/icons";
 import { useEmailDrag } from "@/hooks/use-email-drag";
@@ -62,7 +63,7 @@ export function ThreadEmailItem({
   // header pools them, so without this they disappear on the way in.
   const tagIds = sortTagIds(getEmailTagIds(email.keywords));
   const { variant: tagVariant } = useRowTagDisplay(showTagChips && tagIds.length > 0);
-  const sender = email.from?.[0];
+  const sender = shownSender(email.from?.[0]);
   const senderWarning = useSenderWarning(email);
   const brandDomain = useBrandDomain(email);
   const { selectedMailbox, selectedEmailKeys, toggleEmailSelection, selectRangeEmails } = useEmailStore(useShallow((state) => ({

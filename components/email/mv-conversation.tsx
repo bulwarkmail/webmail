@@ -9,6 +9,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { type MessageActionKey } from "./message-actions";
 import { useMessageActionShortcut } from "./message-action-shortcuts";
 import { cn } from "@/lib/cn";
+import { shownSender } from "@/lib/sender-name";
 import { formatDate, formatDateTime, formatRelativeAgo } from "@/lib/date-format";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
 import { getEffectiveTimeZone, getWallClock } from "@/lib/timezone";
@@ -143,7 +144,7 @@ export function MvConversationCard({ email, onOpen, timeFormat, compact, shortDa
   const tSidebar = useTranslations('sidebar');
   // A plugin may show another sender than From (onSenderResolve, #633).
   const pluginSender = usePluginSender(email);
-  const sender = pluginSender ?? email.from?.[0];
+  const sender = shownSender(pluginSender ?? email.from?.[0]);
   const senderWarning = useSenderWarning(email);
   // A brand logo vouches for From's domain, not for a sender a plugin shows.
   const brandDomain = useBrandDomain(pluginSender ? undefined : email);
@@ -236,7 +237,7 @@ export function MvExpandedConversationCard({
   const externalContent = useConversationExternalContent();
   // A plugin may show another sender than From (onSenderResolve, #633).
   const pluginSender = usePluginSender(email);
-  const sender = pluginSender ?? email.from?.[0];
+  const sender = shownSender(pluginSender ?? email.from?.[0]);
   const senderWarning = useSenderWarning(email);
   // A brand logo vouches for From's domain, not for a sender a plugin shows.
   const brandDomain = useBrandDomain(pluginSender ? undefined : email);
@@ -300,7 +301,7 @@ export function MvExpandedConversationCard({
             <SenderNameLine
               className="text-sm font-semibold"
               name={sender?.name || sender?.email || ''}
-              address={compact ? null : sender?.email}
+              address={sender?.email}
               badge={<BrandVerifiedBadge domain={brandDomain} />}
             />
             {email.isScheduled && (

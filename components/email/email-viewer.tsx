@@ -118,6 +118,7 @@ import { openCidPartLink } from "@/lib/cid-part-link";
 import { useContactStore } from "@/stores/contact-store";
 import { toast } from "@/stores/toast-store";
 import { rescheduleFailureToast, sendFailureMessage } from "@/lib/send-failure-message";
+import { shownSender } from "@/lib/sender-name";
 import { SubmissionQuotaError } from "@/lib/jmap/email-submission";
 import { useDeviceDetection } from "@/hooks/use-media-query";
 import { useIsPaneScoped } from "@/hooks/use-pane-context";
@@ -1097,7 +1098,7 @@ export function EmailViewer({
   // The body's language (Content-Language or the HTML's own lang), so a
   // screen reader switches voice for it; none when the mail doesn't say.
   const bodyLanguage = useMemo(() => mailLanguage(email, email ? getRenderableHtmlBody(email) : null), [email]);
-  const frameSender = email?.from?.[0];
+  const frameSender = shownSender(email?.from?.[0]);
   const frameTitle = email?.subject
     ? t('frame_title', { subject: email.subject })
     : t('frame_title_from', { sender: frameSender?.name || frameSender?.email || t('unknown_sender') });
@@ -1549,7 +1550,7 @@ export function EmailViewer({
     return shell(renderEmptyReader({ t, emptyPaneContent, emptyPaneFooter, onCompose }));
   }
 
-  const sender = pluginSender ?? email.from?.[0];
+  const sender = shownSender(pluginSender ?? email.from?.[0]);
   // Under a sender a plugin shows, the message's own From is a hover away.
   const shownSenderTitle = pluginSender && email.from?.[0]?.email
     ? `${t('from')}: ${email.from[0].email}`

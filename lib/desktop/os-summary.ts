@@ -14,6 +14,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { addStoreEventListener } from '@/lib/offline/store-events';
 import { subscribePushStateChanges } from '@/lib/push-events';
 import { loginFingerprint } from '@/lib/pwa-notify/login-fingerprint';
+import { shownSenderName } from '@/lib/sender-name';
 import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
@@ -69,7 +70,7 @@ export async function readSummary(locale: string | undefined, now = Date.now()):
     const row = (email: Email): DesktopOsTrayMessage => ({
       emailId: email.id,
       accountId,
-      sender: email.from?.[0]?.name || email.from?.[0]?.email || '',
+      sender: shownSenderName(email.from?.[0]?.name, email.from?.[0]?.email) || email.from?.[0]?.email || '',
       subject: email.subject ?? '',
       context: JSON.stringify({ emailId: email.id, threadId: email.threadId, accountId, slot: entry.cookieSlot, login }),
     });

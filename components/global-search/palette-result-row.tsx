@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Avatar } from "@/components/ui/avatar";
 import { useSenderWarning } from "@/hooks/use-sender-warning";
 import { useBrandDomain } from "@/hooks/use-brand-domain";
+import { shownSender } from "@/lib/sender-name";
 import { parseSearchSnippet, type SnippetSegment } from "@/lib/search-snippet";
 import type { GlobalSearchHit } from "@/lib/global-search/types";
 import { getContactDisplayName, getContactPhotoRef, getContactPrimaryEmail } from "@/stores/contact-store";
@@ -15,7 +16,7 @@ function MailSenderAvatar({ email }: { email: Extract<GlobalSearchHit, { kind: '
   const from = email.from?.[0];
   const senderWarning = useSenderWarning(email);
   const brandDomain = useBrandDomain(email);
-  return <Avatar name={from?.name || undefined} email={from?.email || undefined} size="sm" className="mt-0.5 shrink-0" senderWarning={senderWarning} brandDomain={brandDomain} />;
+  return <Avatar name={shownSender(from)?.name || undefined} email={from?.email || undefined} size="sm" className="mt-0.5 shrink-0" senderWarning={senderWarning} brandDomain={brandDomain} />;
 }
 
 /**

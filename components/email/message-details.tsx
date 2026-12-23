@@ -11,6 +11,7 @@ import { getSecurityStatus, getSenderVerification, isImportedMessage, spamVerdic
 import { AlertTriangle, ShieldCheck, ChevronDown, ChevronUp, ShieldAlert, CheckCircle, CircleDashed } from "@/components/icons";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { BreakableAddress } from "@/components/ui/breakable-address";
+import { shownSender } from "@/lib/sender-name";
 import { BrandVerifiedBadge } from "@/components/email/brand-verified-badge";
 import { ExternalSenderChip } from "./external-sender-chip";
 import { ReceivedLabelChip } from "./received-label-chip";
@@ -366,7 +367,7 @@ export function MessageDetailsPanel({
 }) {
   const t = useTranslations('email_viewer');
   const isOwn = useIsMe(currentUserEmail);
-  const sender = email.from?.[0];
+  const sender = shownSender(email.from?.[0]);
   const { verification: senderVerification, label: senderVerificationLabel, message: senderVerificationMessage } = senderCheckText(email, t);
   const translateAuthResult = (result?: string) => {
     const r = (result || '').toLowerCase();
@@ -468,7 +469,7 @@ export function MessageDetailsPanel({
                   </span>
                 )}
               </div>
-              {sender?.name && sender?.email && (
+              {sender?.name && sender?.email && sender.name !== sender.email && (
                 <RecipientPopover
                   name={sender.name}
                   email={sender.email}

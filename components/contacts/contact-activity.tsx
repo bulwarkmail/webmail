@@ -12,6 +12,7 @@ import { useCalendarStore } from "@/stores/calendar-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { Avatar } from "@/components/ui/avatar";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
+import { shownSenderName } from "@/lib/sender-name";
 import { emailDisplayDate } from "@/lib/email-date";
 import { Section } from "./contact-detail";
 import type { ContactCard, Email, CalendarEvent } from "@/lib/jmap/types";
@@ -72,7 +73,7 @@ function eventInvolvesContact(event: CalendarEvent, addresses: Set<string>): boo
 function getEmailSender(email: Email): { name: string; address: string } {
   const from = email.from?.[0];
   return {
-    name: from?.name?.trim() || from?.email || "",
+    name: shownSenderName(from?.name, from?.email) || from?.email || "",
     address: from?.email || "",
   };
 }

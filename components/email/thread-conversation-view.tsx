@@ -33,6 +33,7 @@ import { useThemeStore } from "@/stores/theme-store";
 import { useShallow } from "zustand/react/shallow";
 import { Avatar } from "@/components/ui/avatar";
 import { useSenderWarning } from "@/hooks/use-sender-warning";
+import { shownSender } from "@/lib/sender-name";
 import { useBrandDomain } from "@/hooks/use-brand-domain";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/date-format";
@@ -470,7 +471,7 @@ function EmailCard({
   // The same filter PluginActions uses, so the ⋮ shows only when its menu has a plugin item.
   const readerActions = usePluginActions("reader-actions", { mailboxRole: mailboxRole ?? null, ...targetFilter(plugin.actionTarget, undefined) });
   const detailPanel = useConversationDetailPanel(email, isLatest);
-  const sender = email.from?.[0];
+  const sender = shownSender(email.from?.[0]);
   const senderWarning = useSenderWarning(email);
   const brandDomain = useBrandDomain(email);
   const formatAddress = useOwnDomainAddress();
@@ -894,7 +895,7 @@ export function ConversationEmailBody({
   // The body's language for screen readers (see mailLanguage), and a frame
   // title that tells this message from the others in the conversation.
   const bodyLanguage = useMemo(() => mailLanguage(email, getRenderableHtmlBody(email)), [email]);
-  const frameSender = email.from?.[0];
+  const frameSender = shownSender(email.from?.[0]);
   const frameTitle = email.subject
     ? t('email_viewer.frame_title', { subject: email.subject })
     : t('email_viewer.frame_title_from', { sender: frameSender?.name || frameSender?.email || t('email_viewer.unknown_sender') });

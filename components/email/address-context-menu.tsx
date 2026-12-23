@@ -6,6 +6,7 @@
 
 import { useEffect, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { useTranslations } from "next-intl";
+import { BreakableAddress } from "@/components/ui/breakable-address";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, type ContextMenuPosition } from "@/components/ui/context-menu";
 import { Copy, Search, Mail, UserPlus, User } from "@/components/icons";
 import { copyWithToast } from "@/lib/clipboard";
@@ -122,12 +123,12 @@ export function useAddressContextMenu(email: string, onViewContact?: (contact: C
   };
 }
 
-/** An address as text, with the address menu on a right-click. */
+/** An address as text that wraps rather than being cut, with the address menu on a right-click. */
 export function AddressText({ name, email, onViewContact }: MenuAddress & { onViewContact?: (contact: ContactCard | null, email: string) => void }) {
   const { onContextMenu, menu } = useAddressContextMenu(email, onViewContact);
   return (
     <>
-      <span onContextMenu={(e) => onContextMenu(e, { name, email })}>{email}</span>
+      <span onContextMenu={(e) => onContextMenu(e, { name, email })}><BreakableAddress text={email} /></span>
       {menu}
     </>
   );
