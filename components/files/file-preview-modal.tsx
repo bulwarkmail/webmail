@@ -21,6 +21,7 @@ import { deviceSubjectOf } from "@/lib/device-policy";
 import { useDevicePolicy, useStrictestDevices } from "@/hooks/use-device-policy";
 import { Watermark, useWatermarkText } from "@/components/device/watermark";
 import { shownFileName } from "@/lib/attachment-name";
+import { inlinePieces } from "@/lib/markdown-inline";
 import { sanitizeEmailBodyForIframe } from "@/lib/email-sanitization";
 import { attachmentFrameDocument, type AttachmentFramePolicy } from "@/lib/attachment-frame-document";
 import { turnOffLinks, type LinksOffText } from "@/lib/phishing-links";
@@ -154,47 +155,14 @@ function SimpleMarkdown({ content, containerRef }: { content: string; containerR
 
 function processInline(text: string): React.ReactNode {
   // Process bold, italic, code inline
-  const parts: React.ReactNode[] = [];
-  let remaining = text;
-  let key = 0;
-
-  while (remaining.length > 0) {
-    // Bold
-    const boldMatch = remaining.match(/\*\*(.+?)\*\*/);
-    // Inline code
-    const codeMatch = remaining.match(/`([^`]+)`/);
-    // Italic
-    const italicMatch = remaining.match(/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/);
-
-    const matches = [
-      boldMatch && { type: "bold", match: boldMatch },
-      codeMatch && { type: "code", match: codeMatch },
-      italicMatch && { type: "italic", match: italicMatch },
-    ].filter(Boolean).sort((a, b) => (a!.match.index ?? 0) - (b!.match.index ?? 0));
-
-    if (matches.length === 0) {
-      parts.push(remaining);
-      break;
+  const parts = inlinePieces(text).map((piece, key) => {
+    switch (piece.kind) {
+      case "bold": return <strong key={key}>{piece.text}</strong>;
+      case "code": return <code key={key} className="bg-muted px-1 py-0.5 rounded text-sm font-mono">{piece.text}</code>;
+      case "italic": return <em key={key}>{piece.text}</em>;
+      default: return piece.text;
     }
-
-    const first = matches[0]!;
-    const idx = first.match.index ?? 0;
-
-    if (idx > 0) {
-      parts.push(remaining.slice(0, idx));
-    }
-
-    if (first.type === "bold") {
-      parts.push(<strong key={key++}>{first.match[1]}</strong>);
-    } else if (first.type === "code") {
-      parts.push(<code key={key++} className="bg-muted px-1 py-0.5 rounded text-sm font-mono">{first.match[1]}</code>);
-    } else {
-      parts.push(<em key={key++}>{first.match[1]}</em>);
-    }
-
-    remaining = remaining.slice(idx + first.match[0].length);
-  }
-
+  });
   return parts.length === 1 ? parts[0] : <>{parts}</>;
 }
 
