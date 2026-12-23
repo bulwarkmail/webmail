@@ -328,10 +328,10 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
 
   removeScript: async (client) => {
     const {
-      activeScriptId, selectedAccountId, includeVacation, vacationForward, vacationAudience, serverRules,
+      activeScriptId, selectedAccountId, vacationSettings, includeVacation, vacationForward, vacationAudience, serverRules,
       rules, isOpaque, externalRequires, pluginSections,
     } = get();
-    if (includeVacation || vacationForward || vacationAudience || serverRules) {
+    if (vacationSettings?.isEnabled || includeVacation || vacationForward || vacationAudience || serverRules) {
       set({ rules: [], isOpaque: false, externalRequires: [], pluginSections: [] });
       try {
         await get().saveFilters(client);

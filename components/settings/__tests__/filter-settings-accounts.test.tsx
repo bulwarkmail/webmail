@@ -152,6 +152,18 @@ describe('saving an empty script in the raw editor', () => {
     expect(own.content('filters')).toMatch(/include[^;]*"vacation"/);
   });
 
+  it('keeps the auto-reply written in the script itself, without the rules', async () => {
+    const { own } = openPage([
+      { name: 'filters', content: generateScript([rule('Mine')], { isEnabled: true, subject: 'Away', textBody: 'Back on Monday' }), isActive: true },
+    ]);
+    await screen.findByText('Mine');
+    await saveEmpty();
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'save' }));
+    await waitFor(() => expect(own.content('filters')).not.toContain('Mine'));
+    expect(own.active()).toBe('filters');
+    expect(own.content('filters')).toContain('vacation :subject "Away" "Back on Monday";');
+  });
+
   it('cannot save when there was no script to begin with', async () => {
     openPage([]);
     fireEvent.click(await screen.findByText('open_sieve_editor'));
