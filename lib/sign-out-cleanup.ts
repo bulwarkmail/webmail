@@ -83,7 +83,10 @@ const SIGNED_OUT_STORAGE_KEYS = [
 
 const LOCAL_STORE_KEYS = new Set(['bulwark-offline-accounts', 'bulwark-offline-evicted', 'bulwark-offline-evicted-owners', 'bulwark-store-opened', 'bulwark-offline-scope', 'bulwark-offline-health']);
 
-/** What's the accounts' but isn't the local store's: a wipe of one account that leaves others signed in takes these too. */
+/**
+ * What's the accounts' but isn't the local store's: a wipe of one account that leaves others
+ * signed in takes these too, but for the ones kept by login (lib/login-leftovers.ts).
+ */
 export const ACCOUNT_STORAGE_KEYS = SIGNED_OUT_STORAGE_KEYS.filter((key) => !LOCAL_STORE_KEYS.has(key));
 
 /**
@@ -95,12 +98,13 @@ export const SIGNED_OUT_STORAGE_PREFIXES = ['webdav-', 'bulwark-team-seen:'];
 
 /**
  * This tab's sessionStorage, which outlives the navigation to the login page: a
- * mailto or webcal link waiting to be applied after the next sign-in, and a plugin
- * provider's answer. `redirect_after_login` stays: the app's own sign-out at an
+ * mailto or webcal link waiting to be applied after the next sign-in, a plugin
+ * provider's answer, and an event made from a message on its way to the calendar
+ * (lib/event-from-mail.ts). `redirect_after_login` stays: the app's own sign-out at an
  * expired session writes it right before, so that signing in again comes back to
  * the same page. Rescued drafts go through their own module (clearRescuedDrafts).
  */
-const SIGNED_OUT_SESSION_KEYS = ['bulwark:pending-mailto', 'bulwark:pending-webcal', 'plugin-oauth-callback'];
+const SIGNED_OUT_SESSION_KEYS = ['bulwark:pending-mailto', 'bulwark:pending-webcal', 'plugin-oauth-callback', 'bulwark:pending-event-draft'];
 
 const SIGNED_OUT_SIGNAL = 'bulwark:signed-out';
 export { SIGNED_OUT_SIGNAL as SIGNED_OUT_KEY };
@@ -166,6 +170,17 @@ export async function runBeforeSignOut(accountId: string, options: SignOutCleanu
   await Promise.all([...beforeSignOutTasks].map((task) => task(accountId, options).catch(() => {})));
 }
 
+/** What this tab holds for the next page or sign-in, which can carry a message's text. */
+export function clearSessionHandoffs(): void {
+  for (const key of SIGNED_OUT_SESSION_KEYS) {
+    try {
+      window.sessionStorage.removeItem(key);
+    } catch {
+      /* storage unavailable */
+    }
+  }
+}
+
 /** Remove the accounts' leftovers from browser storage. */
 export function purgeSignedOutData(options: SignOutCleanupOptions = {}): void {
   if (typeof window === 'undefined') return;
@@ -178,13 +193,7 @@ export function purgeSignedOutData(options: SignOutCleanupOptions = {}): void {
     }
   }
   removeByPrefix(window.localStorage, SIGNED_OUT_STORAGE_PREFIXES);
-  for (const key of SIGNED_OUT_SESSION_KEYS) {
-    try {
-      window.sessionStorage.removeItem(key);
-    } catch {
-      /* storage unavailable */
-    }
-  }
+  clearSessionHandoffs();
   // Text a closing pop-out couldn't save: the next sign-in in this tab would be offered it.
   clearRescuedDrafts();
   void closeShownNotifications().catch(() => {});

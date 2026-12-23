@@ -10,7 +10,8 @@ import { emailStoreIfCreated } from "@/stores/email/store-handle";
 import type { Email, Mailbox } from "./jmap/types";
 import { resolveMoveOwnerAccountId } from "./move-targets";
 
-const KEY = "bulwark.trashOrigin.v2";
+export const TRASH_ORIGINS_KEY = "bulwark.trashOrigin.v2";
+const KEY = TRASH_ORIGINS_KEY;
 /** Older versions noted a folder by message id alone, which other accounts' messages share. */
 const OLD_KEY = "bulwark.trashOrigin.v1";
 const KEPT = 2000;

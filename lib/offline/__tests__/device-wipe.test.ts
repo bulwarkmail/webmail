@@ -1290,6 +1290,46 @@ describe('what else goes with a wipe', () => {
     expect(deletedCaches).not.toContain('bulwark-push-state-v1');
   });
 
+  describe('templates and lists kept per account', () => {
+    const template = (name: string) => ({ id: name, name, subject: '', body: `text of ${name}`, category: '', isFavorite: false, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' });
+
+    async function plantOwn() {
+      const { useAccountTemplatesStore, emptyPartition } = await import('@/stores/account-templates-store');
+      const { useTemplateStore } = await import('@/stores/template-store');
+      useAccountTemplatesStore.setState({
+        personal: { [ALICE]: { ...emptyPartition(), templates: [template('hers')] }, [BOB]: { ...emptyPartition(), templates: [template('his')] } },
+        browserListOwner: ALICE,
+      });
+      useTemplateStore.setState({ templates: [template('browser')], recentTemplateIds: [], deletedTemplateIds: {} });
+      localStorage.setItem('files-favorites-by-login', JSON.stringify({ [ALICE]: ['/Hers'], [BOB]: ['/His'] }));
+      sessionStorage.setItem('bulwark:pending-event-draft', JSON.stringify({ draft: { description: 'the message' } }));
+      return { accounts: useAccountTemplatesStore, browser: useTemplateStore };
+    }
+    const allText = () => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]);
+
+    it('go with their account, unsent ones too, and the others\' stay', async () => {
+      useAccountStore.setState({ accounts: [entry(ALICE, 0), entry(BOB, 1)] } as never);
+      const { accounts } = await plantOwn();
+      await wipe.wipeAccountFromDevice(ALICE, 'admin');
+      expect(Object.keys(accounts.getState().personal)).toEqual([BOB]);
+      // The browser's list was the wiped account's: nobody else takes it for theirs.
+      expect(accounts.getState().browserListOwner).toBe(ALICE);
+      expect(allText()).not.toContain('text of hers');
+      expect(allText()).toContain('text of his');
+      expect(allText()).not.toContain('the message');
+      expect(JSON.parse(localStorage.getItem('files-favorites-by-login')!)).toEqual({ [BOB]: ['/His'] });
+    });
+
+    it('all go with the device, and no store writes one back', async () => {
+      const { accounts, browser } = await plantOwn();
+      await wipe.wipeWholeDevice('admin');
+      accounts.setState({ active: null });
+      browser.setState({ recentTemplateIds: [] });
+      expect(allText()).not.toContain('text of');
+      expect(localStorage.getItem('files-favorites-by-login')).toBeNull();
+    });
+  });
+
   it('a wipe from settings takes them too', async () => {
     await wipe.wipeWholeDevice('user');
     for (const key of ACCOUNT_KEYS) expect([key, localStorage.getItem(key)]).toEqual([key, null]);

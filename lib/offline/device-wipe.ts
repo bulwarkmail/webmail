@@ -56,7 +56,7 @@ import { clearRescuedDrafts } from '@/lib/popout/rescued-drafts';
 import { isPopoutWindow } from '@/lib/popout/window-role';
 import { PUSH_STATE_CACHE } from '@/lib/push-preferences';
 import { loginFingerprint } from '@/lib/pwa-notify/login-fingerprint';
-import { ACCOUNT_STORAGE_KEYS, closeShownNotifications, onBeforeSignOut, SIGNED_OUT_STORAGE_PREFIXES } from '@/lib/sign-out-cleanup';
+import { ACCOUNT_STORAGE_KEYS, clearSessionHandoffs, closeShownNotifications, onBeforeSignOut, SIGNED_OUT_STORAGE_PREFIXES } from '@/lib/sign-out-cleanup';
 import {
   checkInWithInstance,
   registerWithInstance,
@@ -96,6 +96,7 @@ import { forgetEvictedSecrets } from './evicted-secrets';
 const offlineMode = () => import('./offline-mode');
 import { clearEvicted, forgetMailSnapshot, isEvicted, readEvicted, readEvictedOwners, serverKey, useOfflineStore } from './state';
 import { runWipeCleaners } from './wipe-registry';
+import { KEYS_BY_LOGIN, forgetLoginLeftovers } from '@/lib/login-leftovers';
 import { forgetLocalImportOf } from '@/lib/desktop/local-import';
 
 /** How long a start holds the local copy back for the instance's answer. Offline, it doesn't wait at all. */
@@ -144,7 +145,7 @@ const KNOWN_PLUGIN_DATABASES = ['smime-plugin-store', 'bulwark-openpgp', 'smime-
 const KEPT_BY_SIGN_OUT = ['webmail_usernames', 'template-storage'];
 
 /** What every account shared and can't be told apart by account. */
-export const SHARED_LOCAL_KEYS = [...ACCOUNT_STORAGE_KEYS, ...KEPT_BY_SIGN_OUT];
+export const SHARED_LOCAL_KEYS = [...ACCOUNT_STORAGE_KEYS.filter((key) => !KEYS_BY_LOGIN.includes(key)), ...KEPT_BY_SIGN_OUT];
 export const SHARED_LOCAL_PREFIXES = SIGNED_OUT_STORAGE_PREFIXES;
 
 const running = new Map<string, Promise<void>>();
@@ -305,7 +306,21 @@ async function scrubAccount(account: string): Promise<boolean> {
   await forgetPluginAccounts(account).catch(() => {});
   clearPluginStorageForAccount(account);
   forgetMailSnapshot(account);
+  forgetLoginLeftovers(account);
+  await forgetTemplates(account).catch(() => {});
   return complete;
+}
+
+/**
+ * The templates kept per account, unsent ones too, and with nobody staying the
+ * browser's own list. The stores hold them in memory and would write them back.
+ */
+async function forgetTemplates(account: string | null): Promise<void> {
+  const { useAccountTemplatesStore } = await import('@/stores/account-templates-store');
+  useAccountTemplatesStore.getState().forgetTemplates(account);
+  if (account !== null) return;
+  const { useTemplateStore } = await import('@/stores/template-store');
+  useTemplateStore.setState({ templates: [], recentTemplateIds: [], deletedTemplateIds: {} });
 }
 
 interface LeavingLogin {
@@ -429,13 +444,15 @@ async function scrubShared(account: string | null, leaving?: LeavingLogin, nobod
     /* storage unavailable */
   }
   clearHandoffs();
+  clearSessionHandoffs();
   clearRescuedDrafts();
   await clearSealed().catch(() => {});
   const { useNotificationCenterStore } = await import('@/stores/notification-center-store');
   useNotificationCenterStore.getState().clear();
   await closeShownNotifications().catch(() => {});
   await scrubPushState(account, leaving).catch(() => {});
-  removeLocalKeys(SHARED_LOCAL_KEYS, SHARED_LOCAL_PREFIXES);
+  if (nobodyStays) await forgetTemplates(null).catch(() => {});
+  removeLocalKeys(nobodyStays ? [...SHARED_LOCAL_KEYS, ...KEYS_BY_LOGIN, 'account-templates'] : SHARED_LOCAL_KEYS, SHARED_LOCAL_PREFIXES);
 }
 
 /**
