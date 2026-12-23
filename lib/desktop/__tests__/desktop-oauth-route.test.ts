@@ -17,6 +17,9 @@ vi.mock('@/lib/oauth/custom-upstream', () => ({
 const discoverOAuth = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/oauth/discovery', () => ({ discoverOAuth }));
 vi.mock('@/lib/oauth/token-exchange', () => ({ getDiscoveryValidator: () => undefined }));
+// The typed server counts as a public address.
+const fetchPublicUrl = vi.hoisted(() => vi.fn((url: string, init: RequestInit) => fetch(url, init)));
+vi.mock('@/lib/security/url-guard', () => ({ fetchPublicUrl }));
 
 const SERVER = 'https://mail.example';
 const REDIRECT = 'http://127.0.0.1:51234/bulwark-desktop/callback';
@@ -61,6 +64,14 @@ describe('/api/auth/desktop-oauth', () => {
     const res = await POST(post({ serverUrl: SERVER, redirectUri: REDIRECT }));
     expect(await res.json()).toMatchObject({ authorization_endpoint: `${SERVER}/login`, client_id: 'swc1.abc', issuer: SERVER });
     expect(registrations).toEqual([{ url: `${SERVER}/auth/register`, redirect: 'http://127.0.0.1/bulwark-desktop/callback' }]);
+  });
+
+  it('registers with a typed server through the fetch that only reaches public addresses', async () => {
+    fetchPublicUrl.mockClear();
+    const POST = await route();
+    await POST(post({ serverUrl: SERVER, redirectUri: REDIRECT }));
+    expect(fetchPublicUrl.mock.calls.map(([url]) => url)).toEqual([`${SERVER}/auth/register`]);
+    expect(discoverOAuth).toHaveBeenCalledWith(SERVER, expect.objectContaining({ request: expect.any(Function) }));
   });
 
   it('uses the registration endpoint the server names', async () => {

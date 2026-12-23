@@ -42,6 +42,7 @@ const isPublicHttpUrl = vi.hoisted(() => vi.fn(async () => true));
 vi.mock('@/lib/security/url-guard', async (original) => ({
   ...(await original<object>()),
   isPublicHttpUrl,
+  fetchPublicUrl: (url: string, init: RequestInit) => fetch(url, init),
 }));
 
 vi.mock('@/lib/stalwart/auth-context', () => ({

@@ -53,7 +53,7 @@ vi.mock('@/lib/oauth/token-exchange', () => ({
   exchangeCodeForTokens: async () => ({ access_token: 'first-access', refresh_token: 'refresh-1', expires_in: 300 }),
   buildOAuthParams: (params: Record<string, string>) => new URLSearchParams(params),
   getMetadata: async () => ({ revocation_endpoint: 'https://id.example.org/revoke' }),
-  getRequiredConfig: () => ({ clientId: 'webmail' }),
+  getRequiredConfig: () => ({ clientId: 'webmail', discoveryUrl: 'https://id.example.org' }),
   getTokenEndpoint: async () => 'https://id.example.org/token',
   defaultClientOptions: async () => ({ fallbackClientId: 'bulwark-webmail' }),
   DEFAULT_CLIENT_ID: 'bulwark-webmail',
