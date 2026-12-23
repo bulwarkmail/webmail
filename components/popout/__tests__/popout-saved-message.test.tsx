@@ -156,7 +156,7 @@ describe('a message from a file in its own window', () => {
     await act(async () => viewer?.onMoveToMailbox?.('inbox'));
     await settle();
     expect(client.fetchBlob).toHaveBeenCalledWith('blob-1', 'letter.eml', 'message/rfc822');
-    expect(client.importRawEmail).toHaveBeenCalledWith(expect.any(Blob), { inbox: true }, { $seen: true }, 'acc-a');
+    expect(client.importRawEmail).toHaveBeenCalledWith(expect.any(Blob), { inbox: true }, { $seen: true, $imported: true }, 'acc-a');
     expect(toast.success).toHaveBeenCalledWith('import_done');
     expect(onImported).toHaveBeenCalledWith({ emailId: 'new-id', ownerAccountId: undefined });
   });
@@ -166,7 +166,7 @@ describe('a message from a file in its own window', () => {
     await settle();
     await act(async () => viewer?.onMoveToMailbox?.('shared-1'));
     await settle();
-    expect(client.importRawEmail).toHaveBeenCalledWith(expect.any(Blob), { 'shared-1': true }, { $seen: true }, 'acc-team');
+    expect(client.importRawEmail).toHaveBeenCalledWith(expect.any(Blob), { 'shared-1': true }, { $seen: true, $imported: true }, 'acc-team');
     expect(onImported).toHaveBeenCalledWith({ emailId: 'new-id', ownerAccountId: 'acc-team' });
   });
 
