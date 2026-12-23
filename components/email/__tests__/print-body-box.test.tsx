@@ -79,5 +79,9 @@ describe('a body that is fitted to the sheet', () => {
     fitPrintedBody(box);
     expect(box.style.minWidth).toBe('1400px');
     expect(box.hasAttribute('data-print-squeeze')).toBe(true);
+    // The next message in the same box starts over.
+    vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(680);
+    fitPrintedBody(box);
+    expect([box.style.minWidth, box.style.getPropertyValue('zoom'), box.hasAttribute('data-print-squeeze')]).toEqual(['', '', false]);
   });
 });

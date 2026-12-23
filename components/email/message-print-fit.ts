@@ -66,6 +66,10 @@ function widthNeeded(box: HTMLElement, content: ParentNode): number {
 export function fitPrintedBody(box: HTMLElement, content: ParentNode & Node = box): void {
   breakLongWords(content);
   const { style } = box;
+  // The page's copy uses one box for whichever message is open.
+  style.minWidth = "";
+  style.removeProperty("zoom");
+  box.removeAttribute(PRINT_SQUEEZE_ATTR);
   // The page's print copy isn't shown on screen; it is laid out for the measurement alone.
   const hidden = box.closest<HTMLElement>("[data-print-root]");
   const shown = hidden?.getAttribute("style") ?? null;
