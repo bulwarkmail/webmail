@@ -11873,7 +11873,8 @@
     "opened_behind": "Otwarto w karcie w tle: {title}",
     "closed": "Karta zamknięta. Teraz na wierzchu: {title}",
     "draft_elsewhere_title": "Ta wersja robocza jest otwarta w innym oknie",
-    "draft_elsewhere_body": "Pisz dalej tam albo najpierw ją tam zamknij."
+    "draft_elsewhere_body": "Pisz dalej tam albo najpierw ją tam zamknij.",
+    "open_in_browser_tab": "Otwórz w nowej karcie przeglądarki"
   },
   "documents": {
     "setting_title": "Dokumenty",

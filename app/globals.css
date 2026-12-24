@@ -1337,3 +1337,10 @@ html[dir="rtl"] [data-menu-row][data-hover-actions-shown] [data-row-header] ~ * 
     font: 14pt/1.4 var(--font-sans, system-ui, sans-serif);
   }
 }
+
+/* A frame swallows a drag: while a tab, a message or a folder is dragged over the window
+   (components/pro/pro-tab-drag.ts), what lies around the frame gets it instead. Apps and
+   documents are laid over their pane, so there the whole layer steps aside. */
+html[data-tab-drag] :is(iframe, [data-sidebar-app-frames], [data-sidebar-app-frames] *, [data-document-frame]) {
+  pointer-events: none;
+}

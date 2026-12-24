@@ -232,6 +232,30 @@
 :root[data-boot-pro-split-tabs="8"] [data-sk-pro-pane="split"] [data-sk-pro-tab]:nth-child(-n+8) {
   display: flex;
 }
+/* The first tab of a strip is Mail's, which has no close button and beside other tabs is its
+   icon alone (ProTabBar), unless Mail is in the other strip. */
+[data-sk-pro-tab]:first-child [data-sk-pro-tab-close] {
+  display: none;
+}
+:root[data-boot-pro-mail="split"] [data-sk-pro-pane="main"] [data-sk-pro-tab]:first-child [data-sk-pro-tab-close],
+:root[data-boot-pro-mail="main"] [data-sk-pro-pane="split"] [data-sk-pro-tab]:first-child [data-sk-pro-tab-close],
+:root[data-boot-pro-mail-icon="close"] [data-sk-pro-tab]:first-child [data-sk-pro-tab-close] {
+  display: flex;
+}
+:root[data-boot-pro-mail="main"][data-boot-pro-mail-icon] [data-sk-pro-pane="main"] [data-sk-pro-tab]:first-child,
+:root[data-boot-pro-mail="split"][data-boot-pro-mail-icon] [data-sk-pro-pane="split"] [data-sk-pro-tab]:first-child {
+  flex: none;
+  width: 44px;
+  min-width: 0;
+}
+:root[data-boot-pro-mail="main"][data-boot-pro-mail-icon="close"] [data-sk-pro-pane="main"] [data-sk-pro-tab]:first-child,
+:root[data-boot-pro-mail="split"][data-boot-pro-mail-icon="close"] [data-sk-pro-pane="split"] [data-sk-pro-tab]:first-child {
+  width: 68px;
+}
+:root[data-boot-pro-mail="main"][data-boot-pro-mail-icon] [data-sk-pro-pane="main"] [data-sk-pro-tab]:first-child [data-sk-pro-tab-name],
+:root[data-boot-pro-mail="split"][data-boot-pro-mail-icon] [data-sk-pro-pane="split"] [data-sk-pro-tab]:first-child [data-sk-pro-tab-name] {
+  display: none;
+}
 :root:not([data-boot-pro-main-active]) [data-sk-pro-pane="main"] [data-sk-pro-tab]:first-child,
 :root:not([data-boot-pro-split-active]) [data-sk-pro-pane="split"] [data-sk-pro-tab]:first-child,
 :root[data-boot-pro-main-active="0"] [data-sk-pro-pane="main"] [data-sk-pro-tab]:nth-child(1),

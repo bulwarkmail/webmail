@@ -4,18 +4,19 @@ import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "re
 import { useTranslations } from "next-intl";
 import { ReplyDock } from "@/components/mail/reply-dock";
 import { ProComposeTabBody, type CloseRef } from "@/components/pro/pro-compose-tab-body";
-import { ProEmailView } from "@/components/pro/pro-email-view";
+import { ProEmailView, type MessagePlace } from "@/components/pro/pro-email-view";
 import { useTabLogin } from "@/components/pro/pro-tab-login";
 import { useIsMobile } from "@/hooks/use-media-query";
 import { useIsTabInFront } from "@/hooks/use-pane-context";
 import { displayText } from "@/lib/bidi";
+import { toast } from "@/stores/toast-store";
 import { toUnicodeEmail } from "@/lib/idn";
 import type { Email } from "@/lib/jmap/types";
 import { composeInWindowHere } from "@/lib/popout/compose-in-window";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { neighbourInList, watchListOfTab } from "@/stores/email/tab-lists";
-import { useProTabStore, type ProComposeTabData, type ProEmailTabData } from "@/stores/pro-tab-store";
+import { isSameEmailTab, useProTabStore, type ProComposeTabData, type ProEmailTabData } from "@/stores/pro-tab-store";
 import { useSettingsStore } from "@/stores/settings-store";
 
 interface ProEmailTabBodyProps {
@@ -47,15 +48,27 @@ function DockedReply({ tabId, answered, closeRef }: { tabId: string; answered: E
   );
 }
 
-/** "Next" and "previous" of a message's tab, in the list it was opened from. Only the tab in front keeps count. */
-function useTabNeighbours(tabId: string, data: ProEmailTabData): { next: boolean; previous: boolean } {
+/**
+ * "Next" and "previous" of a message's tab, in the list it was opened from, and where they are
+ * read, for fetching them ahead. Only the tab in front keeps count.
+ */
+function useTabNeighbours(tabId: string, data: ProEmailTabData): { next: boolean; previous: boolean; places: readonly MessagePlace[] } {
   const inFront = useIsTabInFront();
   const subscribe = useCallback((listener: () => void) => (inFront ? watchListOfTab(tabId, listener) : () => {}), [tabId, inFront]);
-  const has = (direction: 1 | -1) => () => inFront && neighbourInList(tabId, data, direction) !== null;
-  return {
-    next: useSyncExternalStore(subscribe, has(1), () => false),
-    previous: useSyncExternalStore(subscribe, has(-1), () => false),
+  // As text: the same neighbour is the same value, however often the list tells of a change.
+  const at = (direction: 1 | -1) => () => {
+    const to = inFront ? neighbourInList(tabId, data, direction) : null;
+    return to && JSON.stringify([to.clientAccountId, to.accountId, to.emailId]);
   };
+  const next = useSyncExternalStore(subscribe, at(1), () => null);
+  const previous = useSyncExternalStore(subscribe, at(-1), () => null);
+  const places = useMemo(() => [next, previous].flatMap((neighbour): MessagePlace[] => {
+    if (!neighbour) return [];
+    const [login, accountId, emailId] = JSON.parse(neighbour) as [string | undefined, string | undefined, string];
+    const client = login ? useAuthStore.getState().getClientForAccount(login) : undefined;
+    return client ? [{ client, emailId, accountId: accountId || undefined }] : [];
+  }), [next, previous]);
+  return { next: next !== null, previous: previous !== null, places };
 }
 
 /**
@@ -72,10 +85,33 @@ export function ProEmailTabBody({ tabId, data }: ProEmailTabBodyProps) {
   const tRouting = useTranslations('account_routing');
 
   const [message, setMessage] = useState<Email | null>(null);
+  const tNoMessage = useTranslations('mail_p2_desk');
+  // The message on screen: it stays there while the tab is on its way to another one.
+  const shownRef = useRef<ProEmailTabData | null>(null);
+  const askedRef = useRef(data);
+  askedRef.current = data;
+  const directionRef = useRef<1 | -1>(1);
   const handleLoaded = useCallback((email: Email) => {
+    shownRef.current = askedRef.current;
     setMessage(email);
-    if (email.subject) updateTabTitle(tabId, displayText(email.subject));
+    const now = useProTabStore.getState().tabs.find((tab) => tab.id === tabId)?.emailData;
+    if (email.subject && now?.emailId === email.id) updateTabTitle(tabId, displayText(email.subject));
   }, [tabId, updateTabTitle]);
+  /** Ends the way to another message: the tab is the one's on screen again. */
+  const stay = useCallback(() => {
+    const now = useProTabStore.getState().tabs.find((tab) => tab.id === tabId)?.emailData;
+    if (shownRef.current && now && !isSameEmailTab(now, shownRef.current)) useProTabStore.getState().showMessageInTab(tabId, shownRef.current);
+  }, [tabId]);
+  const handleLoadFailed = useCallback((reason: 'missing' | 'failed') => {
+    // Gone from the server meanwhile: past it, as it will be gone from the list.
+    const past = reason === 'missing' && navigator.onLine ? neighbourInList(tabId, askedRef.current, directionRef.current) : null;
+    if (past) {
+      useProTabStore.getState().showMessageInTab(tabId, past);
+      return;
+    }
+    stay();
+    toast.error(tNoMessage(navigator.onLine ? 'reader_failed' : 'reader_offline'));
+  }, [tabId, stay, tNoMessage]);
 
   const handleClose = useCallback(() => closeTab(tabId), [closeTab, tabId]);
 
@@ -93,16 +129,19 @@ export function ProEmailTabBody({ tabId, data }: ProEmailTabBodyProps) {
     const docks = compose.mode !== 'compose' && !isMobile && !hasReply(tabId)
       && useSettingsStore.getState().replyUnderMessage && !composeInWindowHere();
     if (docks) {
+      // Under the message on screen, so that one stays.
+      stay();
       setAnswered(source ?? null);
       dockReply(tabId, opened);
     } else {
       openComposeTab(opened);
     }
     return true;
-  }, [isMobile, tabId]);
+  }, [isMobile, tabId, stay]);
 
-  const { next, previous } = useTabNeighbours(tabId, data);
+  const { next, previous, places } = useTabNeighbours(tabId, data);
   const step = useCallback((direction: 1 | -1) => {
+    directionRef.current = direction;
     const go = () => {
       const { tabs, showMessageInTab } = useProTabStore.getState();
       const shown = tabs.find((tab) => tab.id === tabId)?.emailData;
@@ -160,7 +199,9 @@ export function ProEmailTabBody({ tabId, data }: ProEmailTabBodyProps) {
         replying={replying}
         onNext={next ? goNext : undefined}
         onPrevious={previous ? goPrevious : undefined}
+        neighbours={places}
         onLoaded={handleLoaded}
+        onLoadFailed={handleLoadFailed}
         onOpenCompose={handleCompose}
         onClose={handleClose}
         className="min-h-0 w-full flex-1"

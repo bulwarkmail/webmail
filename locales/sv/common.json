@@ -11878,7 +11878,8 @@
     "opened_behind": "Öppnades i en flik i bakgrunden: {title}",
     "closed": "Fliken stängdes. Nu längst fram: {title}",
     "draft_elsewhere_title": "Det här utkastet är öppet i ett annat fönster",
-    "draft_elsewhere_body": "Fortsätt skriva där eller stäng det där först."
+    "draft_elsewhere_body": "Fortsätt skriva där eller stäng det där först.",
+    "open_in_browser_tab": "Öppna i ny webbläsarflik"
   },
   "documents": {
     "setting_title": "Dokument",

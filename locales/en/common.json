@@ -11875,7 +11875,8 @@
     "opened_behind": "{title} opened in a tab in the background",
     "closed": "Tab closed. Now in front: {title}",
     "draft_elsewhere_title": "This draft is open in another window",
-    "draft_elsewhere_body": "Continue there, or close it there first."
+    "draft_elsewhere_body": "Continue there, or close it there first.",
+    "open_in_browser_tab": "Open in new browser tab"
   },
   "documents": {
     "setting_title": "Documents",

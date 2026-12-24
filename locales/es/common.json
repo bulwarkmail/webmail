@@ -11879,7 +11879,8 @@
     "opened_behind": "Abierto en una pestaña en segundo plano: {title}",
     "closed": "Pestaña cerrada. Ahora en primer plano: {title}",
     "draft_elsewhere_title": "Este borrador está abierto en otra ventana",
-    "draft_elsewhere_body": "Siga escribiendo allí o ciérrelo primero allí."
+    "draft_elsewhere_body": "Siga escribiendo allí o ciérrelo primero allí.",
+    "open_in_browser_tab": "Abrir en una pestaña nueva del navegador"
   },
   "documents": {
     "setting_title": "Documentos",
