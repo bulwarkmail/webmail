@@ -60,6 +60,7 @@ import { isPopoutWindow } from '@/lib/popout/window-role';
 import { offerMoveUndo } from '@/lib/popout/moved-undo';
 import { useViewConversation } from './use-view-conversation';
 import dynamic from 'next/dynamic';
+import { mainMailView } from "@/stores/email/store-handle";
 
 // Only needed when the device policy turns downloads off.
 const FilePreviewModal = dynamic(() => import('@/components/files/file-preview-modal').then((m) => m.FilePreviewModal), { ssr: false });
@@ -330,7 +331,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
             client, accountId: accountId ?? client.getAccountId(),
             ...(clientOverride && clientAccountId ? { clientAccountId } : {}),
           }
-        : resolveEmailBlobContext(ref ?? null, client);
+        : resolveEmailBlobContext(mainMailView(), ref ?? null, client);
       load = {
         emailId, clientOverride, accountId, blobSource: source, applied: false,
         promise: accountId || clientOverride
@@ -556,7 +557,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const destroying = bulkDeleteIsPermanent(current);
     const permanent = destroying && deleteDestroysIn(email, sourceFolders);
     // The folder it leaves instead, as the store decides it (folderToLeave).
-    const leaving = permanent ? undefined : folderToLeave(email, sourceFolders, currentLeaveView(useEmailStore.getState()), () => false);
+    const leaving = permanent ? undefined : folderToLeave(email, sourceFolders, currentLeaveView(useEmailStore.getState, useEmailStore.getState()), () => false);
     if ((permanent || leaving) && !isFullCatalogReady()) await waitForFullCatalog();
     const leftFolder = leaving ? shownMailboxName(leaving, t) : undefined;
     if (permanent) {
@@ -571,7 +572,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       return;
     }
     // Where it was, for Undo; a delete for good has none.
-    const restore = permanent ? null : restoreBatchesFor([email], client, restoreSource);
+    const restore = permanent ? null : restoreBatchesFor(useEmailStore.getState, [email], client, restoreSource);
     try {
       // false: not deleted (a plugin stopped it), so the tab stays open.
       if (await deleteEmail(client, email.id, destroying, emailKeyFor(email), { ...actionSource, email })) {
@@ -598,7 +599,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       ?? sourceFolders.find((m) => emailInMailbox(email, m));
     const archiveInbox = archiveInboxTarget(sourceFolders, current?.id);
     if (archiveInbox) {
-      const restore = restoreBatchesFor([email], client, restoreSource);
+      const restore = restoreBatchesFor(useEmailStore.getState, [email], client, restoreSource);
       try {
         if (!(await moveToMailbox(client, email.id, archiveInbox.id, emailKeyFor(email), { ...actionSource, email }))) return;
         await offerMoveUndo('move', client, restore, t, isPopoutWindow());
@@ -611,7 +612,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const archiveMb = sourceFolders.find((m) => m.role === 'archive');
     if (!archiveMb) return;
     if (!(await confirmMailRemoval('archive', 1, confirmDialog, tRemove))) return;
-    const restore = restoreBatchesFor([email], client, restoreSource);
+    const restore = restoreBatchesFor(useEmailStore.getState, [email], client, restoreSource);
     try {
       if (!(await moveToMailbox(client, email.id, archiveMb.id, emailKeyFor(email), { ...actionSource, email }))) return;
       await offerMoveUndo('archive', client, restore, t, isPopoutWindow());
@@ -742,7 +743,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       return;
     }
     if (!actionSource) return;
-    const restore = restoreBatchesFor([email], client, restoreSource);
+    const restore = restoreBatchesFor(useEmailStore.getState, [email], client, restoreSource);
     try {
       if (await moveToMailbox(client, email.id, mailboxId, emailKeyFor(email), { ...actionSource, email })) {
         await offerMoveUndo('move', client, restore, t, isPopoutWindow());

@@ -97,9 +97,10 @@ import { resolveDateLocale } from "@/lib/date-format";
 import { PluginSearchResults } from "./plugin-search-results";
 import { FolderRetentionLine } from "./retention-notice";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
-import { canExport, canPrint } from "@/lib/device-policy";
+import { canExport, canPrint, deviceSubjectOf } from "@/lib/device-policy";
 import "@/lib/mail-list-motion";
 import { noteMailContentPainted } from "@/lib/plugin-sandbox/start-gate";
+import { useEmailStoreApi, useIsFolderTab } from "@/hooks/use-email-store-api";
 
 interface EmailListProps {
   emails: Email[];
@@ -270,6 +271,8 @@ export const EmailList = memo(function EmailList({
   onRescheduleScheduled,
   selectionPaneHost = null,
 }: EmailListProps) {
+  const emailStore = useEmailStoreApi();
+  const isFolderTab = useIsFolderTab();
   const t = useTranslations('email_list');
   const tContextMenu = useTranslations('context_menu');
   const openInWindow = useOpenEmailInWindow();
@@ -361,8 +364,8 @@ export const EmailList = memo(function EmailList({
       onRetry();
       return;
     }
-    if (client) reloadCurrentEmailList(client, { isScheduledView });
-  }, [onRetry, client, isScheduledView]);
+    if (client) reloadCurrentEmailList(emailStore.getState, client, { isScheduledView });
+  }, [emailStore, onRetry, client, isScheduledView]);
 
   // In aggregate role-views (e.g. "All Junk") the selected mailbox is virtual, so
   // there is no concrete mailbox to read the role from. Fall back to the unified
@@ -605,7 +608,7 @@ export const EmailList = memo(function EmailList({
       && group.emails.some((email) => emailKeyFor(email) === emailKeyFor(contextMenuEmail))) ?? null
     : null;
   // The conversation rule for what the menu's own row actions take (lib/conversation-row.ts).
-  const rowWhere = () => listRowWhere(client);
+  const rowWhere = () => listRowWhere(emailStore.getState, client);
   /**
    * Whose sender the menu's Rules entry uses: every selected message, or the
    * row's own message. A thread row whose newest message is the user's own
@@ -618,7 +621,7 @@ export const EmailList = memo(function EmailList({
       return emails.filter((email) => selectedEmailKeys.has(emailKeyFor(email)));
     }
     // The account's own addresses only: another signed-in account's mail is a sender here.
-    const own = getRuleAccountAddresses(resolveQuickRuleTarget(contextMenuEmail)).own;
+    const own = getRuleAccountAddresses(resolveQuickRuleTarget(emailStore.getState, contextMenuEmail)).own;
     const isOwn = (email: Email) =>
       (email.from ?? []).length > 0 && (email.from ?? []).every((f) => own.has(normalizeAddress(f.email)));
     if (!isOwn(contextMenuEmail)) return undefined;
@@ -628,7 +631,7 @@ export const EmailList = memo(function EmailList({
       .filter((email) => !isOwn(email))
       .sort((a, b) => Date.parse(b.receivedAt) - Date.parse(a.receivedAt))[0];
     return newestOther ? [newestOther] : undefined;
-  }, [contextMenuEmail, selectedEmailKeys, emails, threadGroups, threadEmailsCache]);
+  }, [emailStore, contextMenuEmail, selectedEmailKeys, emails, threadGroups, threadEmailsCache]);
   const { dialogProps: confirmDialogProps, confirm: confirmDialog } = useConfirmDialog();
 
   // "Copy to" lists the folders of the other connected accounts. Only with
@@ -883,7 +886,7 @@ export const EmailList = memo(function EmailList({
     if (isProcessing) return;
     setIsProcessing(true);
     try {
-      await removeFromFolder(resolveSelectedEmails(useEmailStore.getState()));
+      await removeFromFolder(resolveSelectedEmails(emailStore.getState()));
     } finally {
       later(() => setIsProcessing(false), 500);
     }
@@ -920,7 +923,7 @@ export const EmailList = memo(function EmailList({
   const shortcutOf = useMessageActionShortcut();
   const selectionUnread = selectedEmailsForRemoval.filter((email) => !email.keywords?.$seen).length;
   const selectionRestoreTo = effectiveMailboxRole === 'trash' && hasSelection
-    ? restoreTargetForAll(selectedEmailsForRemoval, selectionFolders.mailboxes, selectedMailbox)
+    ? restoreTargetForAll(emailStore.getState, selectedEmailsForRemoval, selectionFolders.mailboxes, selectedMailbox)
     : undefined;
   const selectionActions = useSelectionActionList({
     emails: selectedEmailsForRemoval,
@@ -1031,14 +1034,14 @@ export const EmailList = memo(function EmailList({
   const handleSelectAllInView = async () => {
     if (!client || selectingAll) return;
     const view = () => {
-      const state = useEmailStore.getState();
+      const state = emailStore.getState();
       return `${state.selectedMailbox}|${state.searchQuery}|${state.isUnifiedView}|${state.unifiedRole}`;
     };
     const startedIn = view();
     setSelectingAll(true);
     try {
       for (let pages = 0; pages < 1000; pages++) {
-        const state = useEmailStore.getState();
+        const state = emailStore.getState();
         if (view() !== startedIn || state.selectedEmailKeys.size === 0) return;
         if (!state.hasMoreEmails || state.emails.length >= SELECT_ALL_LIMIT) break;
         if (state.isLoadingMore) {
@@ -1047,12 +1050,12 @@ export const EmailList = memo(function EmailList({
         }
         const before = state.emails.length;
         await state.loadMoreEmails(client);
-        const after = useEmailStore.getState();
+        const after = emailStore.getState();
         if (after.emails.length === before && !after.isLoadingMore) break;
       }
       // Another folder opened or the selection was cleared meanwhile: leave it.
-      if (view() !== startedIn || useEmailStore.getState().selectedEmailKeys.size === 0) return;
-      useEmailStore.getState().selectAllEmails();
+      if (view() !== startedIn || emailStore.getState().selectedEmailKeys.size === 0) return;
+      emailStore.getState().selectAllEmails();
     } finally {
       setSelectingAll(false);
     }
@@ -1106,10 +1109,10 @@ export const EmailList = memo(function EmailList({
 
   // The messages of a thread as the list knows them, for onThreadExpand.
   const threadMembers = useCallback((threadKey: string): Email[] => (
-    useEmailStore.getState().threadEmailsCache.get(threadKey)
+    emailStore.getState().threadEmailsCache.get(threadKey)
       ?? threadGroups.find((g) => g.threadKey === threadKey)?.emails
       ?? []
-  ), [threadGroups]);
+  ), [emailStore, threadGroups]);
 
   const handleToggleThreadExpansion = useCallback(async (threadKey: string) => {
     const isExpanded = expandedThreadIds.has(threadKey);
@@ -1127,11 +1130,11 @@ export const EmailList = memo(function EmailList({
   }, [client, expandedThreadIds, toggleThreadExpansion, fetchThreadEmails, autoMarkExpandedThreadAsRead, threadMembers]);
 
   const collapseAllThreadsAndNotify = useCallback(() => {
-    const wereExpanded = [...useEmailStore.getState().expandedThreadIds];
+    const wereExpanded = [...emailStore.getState().expandedThreadIds];
     const members = wereExpanded.map((key) => [key, threadMembers(key)] as const);
     collapseAllThreads();
     for (const [key, emails] of members) emitThreadExpand(key, emails, false);
-  }, [collapseAllThreads, threadMembers]);
+  }, [emailStore, collapseAllThreads, threadMembers]);
 
   // Rows are memoised (MemoizedThreadListItem), which only pays off if what
   // they are handed keeps its identity from one render to the next.
@@ -1140,7 +1143,7 @@ export const EmailList = memo(function EmailList({
     onCollapseAllThreads: collapseAllThreadsAndNotify,
     onEmailSelect: (email: Email) => {
       // Collapse expanded threads when selecting an email outside the expanded thread
-      const currentExpanded = useEmailStore.getState().expandedThreadIds;
+      const currentExpanded = emailStore.getState().expandedThreadIds;
       if (currentExpanded.size > 0) {
         // Check if the selected email belongs to any expanded thread via its threadId
         if (!email.threadId || !currentExpanded.has(threadKeyFor(email))) {
@@ -1568,7 +1571,7 @@ export const EmailList = memo(function EmailList({
         <PluginListFilters
           mailboxRole={effectiveMailboxRole ?? null}
           accountKind={folderAccountKind}
-          onChange={() => { clearSelection(); if (client) void useEmailStore.getState().fetchEmails(client); }}
+          onChange={() => { clearSelection(); if (client) void emailStore.getState().fetchEmails(client); }}
         />
       )}
       {/* Team mailboxes: Open, Assigned to me, Mentions me, With notes (team folder or unified view with a team). */}
@@ -1577,7 +1580,7 @@ export const EmailList = memo(function EmailList({
           unified={isUnifiedView}
           loginId={viewingAccountId ?? activeAccountId}
           accountId={currentMailbox?.isShared ? currentMailbox.accountId : undefined}
-          onChange={() => { clearSelection(); if (client) void useEmailStore.getState().fetchEmails(client); }}
+          onChange={() => { clearSelection(); if (client) void emailStore.getState().fetchEmails(client); }}
         />
       )}
 
@@ -1614,7 +1617,8 @@ export const EmailList = memo(function EmailList({
       <div
         ref={parentRef}
         // The mail shell's "Skip to message list" lands here.
-        id="message-list"
+        id={isFolderTab ? undefined : "message-list"}
+        data-message-list=""
         tabIndex={-1}
         data-pane="list"
         // Where the focus goes when the message it was on is deleted,
@@ -1872,14 +1876,14 @@ export const EmailList = memo(function EmailList({
           copyOwn={ownTarget}
           onCopyToAccount={async (accountId, mailboxId) => {
             const emails = selectedEmailKeys.has(emailKeyFor(contextMenuEmail!)) && selectedEmailKeys.size > 1
-              ? resolveSelectedEmails(useEmailStore.getState())
+              ? resolveSelectedEmails(emailStore.getState())
               : contextMenuConversation ? rowMessages(contextMenuConversation.emails, 'copy', rowWhere()) : [contextMenuEmail!];
             await copyToAccount(emails, accountId, mailboxId);
           }}
           onOpenInTab={onOpenInTab && contextMenuEmail ? (side) => onOpenInTab(contextMenuEmail, side ? "side" : "front") : undefined}
           onOpenInWindow={openInWindow && contextMenuEmail ? () => openInWindow(contextMenuEmail) : undefined}
           // Export, print and View source follow the device policy of the row's own account.
-          onExport={contextMenuEmail && !canExport(contextMenuEmail) ? undefined : () => {
+          onExport={contextMenuEmail && !canExport(deviceSubjectOf(contextMenuEmail, emailStore.getState)) ? undefined : () => {
             const target = contextMenuEmail!;
             void exportEmail(target, {
               onArchive: onArchive ? () => onArchive(target) : undefined,
@@ -1887,13 +1891,13 @@ export const EmailList = memo(function EmailList({
               archiveEnabled: archiveActionEnabled,
             });
           }}
-          onPrint={onEmailSelect && !(contextMenuEmail && !canPrint(contextMenuEmail)) ? () => {
+          onPrint={onEmailSelect && !(contextMenuEmail && !canPrint(deviceSubjectOf(contextMenuEmail, emailStore.getState))) ? () => {
             // The print window opens in the click; the reader fills it once
             // the message is open.
             const target = contextMenuEmail!;
-            if (requestPrint(emailKeyFor(target), target)) onEmailSelect(target);
+            if (requestPrint(emailKeyFor(target), deviceSubjectOf(target, emailStore.getState))) onEmailSelect(target);
           } : undefined}
-          onViewSource={contextMenuEmail && !canExport(contextMenuEmail) ? undefined : () => setSourceEmail(contextMenuEmail)}
+          onViewSource={contextMenuEmail && !canExport(deviceSubjectOf(contextMenuEmail, emailStore.getState)) ? undefined : () => setSourceEmail(contextMenuEmail)}
           onBatchMarkAsRead={(read) => markSelectionRead(read)}
           onBatchSetStarred={(starred) => void handleBatchSetStarred(starred)}
           section={menuSection}
@@ -1927,7 +1931,7 @@ export const EmailList = memo(function EmailList({
 
       <ConfirmDialog {...confirmDialogProps} />
       {sourceEmail && (() => {
-        const source = resolveEmailBlobContext(sourceEmail, client);
+        const source = resolveEmailBlobContext(emailStore.getState, sourceEmail, client);
         return (
           <ViewSourceDialog
             isOpen

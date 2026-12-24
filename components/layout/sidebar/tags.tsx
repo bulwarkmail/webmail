@@ -185,7 +185,7 @@ function useSharedTagCounts(accountId: string, ids: string[], enabled: boolean):
   const [counts, setCounts] = useState<TagCounts>(NO_TAG_COUNTS);
   useEffect(() => {
     if (!enabled || !client || !idsKey) return;
-    const account = buildTagViewAccountClients(client).find((a) => a.jmapAccountId === accountId);
+    const account = buildTagViewAccountClients(useEmailStore.getState, client).find((a) => a.jmapAccountId === accountId);
     if (!account) return;
     let cancelled = false;
     client.getTagCounts(idsKey.split('\n'), accountId, trashAndJunkIds(account))

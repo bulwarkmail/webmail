@@ -49,6 +49,7 @@ import {
 } from './retroactive';
 import { knownSpamBypass, loadListIds, type QuickRuleTarget } from './quick-rule-target';
 import { applyRuleToScope, planRuleForScope, trashedBy, type ApplyScope } from './rule-scope';
+import { mainMailView } from '@/stores/email/store-handle';
 
 /** Translators for the namespaces the flow speaks in. */
 export interface QuickRuleText {
@@ -178,7 +179,7 @@ export async function executePlan(target: QuickRuleTarget, plan: RetroPlan): Pro
         const ids = new Set(step.ids);
         for (const row of store().emails) {
           if (!ids.has(row.id)) continue;
-          const where = resolveEmailBlobContext(row, viewClient);
+          const where = resolveEmailBlobContext(mainMailView(), row, viewClient);
           if (where.client !== target.client || (where.accountId ?? target.client.getAccountId()) !== target.accountId) continue;
           store().setEmailKeywordsLocal(row.id, { ...row.keywords, [step.keyword]: true }, emailKeyFor(row));
         }

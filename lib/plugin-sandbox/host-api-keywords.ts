@@ -6,7 +6,7 @@ import type { InstalledPlugin } from '../plugin-types';
 import { WRITE_RATES, type ApiMethods } from './api-method';
 import type { IJMAPClient } from '../jmap/client-interface';
 import type { Email } from '../jmap/types';
-import { useEmailStore } from '@/stores/email-store';
+import { frontMailView } from '@/stores/email/front-view';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
 import {
   KEYWORD_PALETTE,
@@ -136,10 +136,10 @@ export async function doEmailUpdateKeywords(emailIdArg: unknown, changesArg: unk
   const client = requireClient();
   const own = client.getAccountId();
   const wanted = accountId && accountId !== own ? accountId : undefined;
-  const state = useEmailStore.getState();
+  const state = frontMailView().getState();
   const isTarget = (email: Email) => {
     if (email.id !== emailId) return false;
-    const owner = resolveEmailBlobContext(email, client);
+    const owner = resolveEmailBlobContext(frontMailView().getState, email, client);
     if (owner.client !== client) return false;
     return (owner.accountId && owner.accountId !== own ? owner.accountId : undefined) === wanted;
   };
@@ -160,7 +160,7 @@ export async function doEmailUpdateKeywords(emailIdArg: unknown, changesArg: unk
  * (threadEmailsCache), whose inner rows patchEmailKeywords doesn't touch.
  */
 function patchThreadCache(isTarget: (email: Email) => boolean, changes: Record<string, boolean>): void {
-  useEmailStore.setState((state) => {
+  frontMailView().setState((state) => {
     let cache: Map<string, Email[]> | null = null;
     for (const [key, members] of state.threadEmailsCache) {
       if (!members.some(isTarget)) continue;
@@ -437,7 +437,7 @@ function assertKeywordIds(value: unknown): string[] | undefined {
 
 function doKeywordsGetCounts(value?: unknown): Record<string, { total: number; unread: number }> {
   const ids = assertKeywordIds(value);
-  const counts = useEmailStore.getState().tagCounts;
+  const counts = frontMailView().getState().tagCounts;
   if (!ids) {
     return Object.fromEntries(
       Object.entries(counts).map(([id, count]) => [id, { ...count }]),
@@ -481,7 +481,7 @@ async function doKeywordsDiscover(value?: unknown) {
 }
 
 async function doKeywordsRefreshCounts(): Promise<Record<string, { total: number; unread: number }>> {
-  await useEmailStore.getState().fetchTagCounts(requireClient());
+  await frontMailView().getState().fetchTagCounts(requireClient());
   return doKeywordsGetCounts();
 }
 

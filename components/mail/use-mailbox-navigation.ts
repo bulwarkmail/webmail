@@ -14,6 +14,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { captureViewToken } from "@/stores/email/list-requests";
 import { toast } from "@/stores/toast-store";
 import { freshMailboxes } from "@/components/mail/fresh-mailboxes";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 interface MailboxNavigationOptions {
   client: IJMAPClient | null;
@@ -39,6 +40,7 @@ export function useMailboxNavigation({
   client, isMobile, setSidebarOpen, setActiveView, selectedMailbox, isUnifiedView, searchQuery, searchFilters,
   delayedSendSupported, buildPopulatedUnifiedAccounts,
 }: MailboxNavigationOptions) {
+  const emailStore = useEmailStoreApi();
   const t = useTranslations();
   const { switchAccount } = useAuthStore(useShallow((state) => ({ switchAccount: state.switchAccount })));
   const {
@@ -121,7 +123,7 @@ export function useMailboxNavigation({
   // and open the mailbox there, as a folder link to another login does.
   const handleLoginSharedMailboxSelect = async (loginId: string, mailboxId: string) => {
     if (useAuthStore.getState().activeAccountId !== loginId) {
-      const before = useEmailStore.getState().mailboxes;
+      const before = emailStore.getState().mailboxes;
       await switchAccount(loginId);
       // Overtaken or failed: the folders on screen are not that login's.
       if (useAuthStore.getState().activeAccountId !== loginId) return;
@@ -162,7 +164,7 @@ export function useMailboxNavigation({
 
       showListOnPhone();
 
-      const isSameView = captureViewToken();
+      const isSameView = captureViewToken(emailStore.getState);
       const populated = await buildPopulatedUnifiedAccounts();
       // Another folder was picked while the accounts loaded; entering this
       // view now would put it over that folder (#1102).
@@ -171,7 +173,7 @@ export function useMailboxNavigation({
       // Keep an active search across the switch and re-run it in this view
       // (mirrors normal mailboxes), preserving advanced filters; otherwise browse.
       if (client && !searchCleared && (!isFilterEmpty(searchFilters) || searchQuery)) {
-        useEmailStore.setState({ isUnifiedView: true, unifiedRole: role, crossView: null });
+        emailStore.setState({ isUnifiedView: true, unifiedRole: role, crossView: null });
         if (!isFilterEmpty(searchFilters)) {
           await advancedSearch(client);
         } else {
@@ -194,14 +196,14 @@ export function useMailboxNavigation({
 
       showListOnPhone();
 
-      const isSameView = captureViewToken();
+      const isSameView = captureViewToken(emailStore.getState);
       const populated = await buildPopulatedUnifiedAccounts();
       if (!isSameView()) return;
       const searchCleared = clearSearchIfFolderChangeResets(sameFolder);
       // Keep an active search across the switch and re-run it in this view
       // (mirrors normal mailboxes), preserving advanced filters; otherwise browse.
       if (client && !searchCleared && (!isFilterEmpty(searchFilters) || searchQuery)) {
-        useEmailStore.setState({ isUnifiedView: true, crossView: view, unifiedRole: null });
+        emailStore.setState({ isUnifiedView: true, crossView: view, unifiedRole: null });
         if (!isFilterEmpty(searchFilters)) {
           await advancedSearch(client);
         } else {

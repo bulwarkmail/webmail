@@ -585,7 +585,7 @@ describe('keyword completion owner', () => {
     useEmailStore.setState({ emails: [serverA], selectedEmail: serverA, selectedMailbox: 'inbox',
       mailboxes: [folder('inbox', 3)], tagCounts: { work: { total: 12, unread: 3 } } });
     expect(emailKeyFor(serverA)).toBe('same');
-    const undo = undoKeywordAction(ca, [{ id: 'same', key: 'same', changes: { $seen: restoredRead } }],
+    const undo = undoKeywordAction(useEmailStore.getState, ca, [{ id: 'same', key: 'same', changes: { $seen: restoredRead } }],
       { undo: 'Undo', done: 'Done', failed: 'Failed', undone: 'Undone' });
     undo!.onClick();
     expect(ca.batchUpdateKeywords).toHaveBeenCalledWith(['same'], { 'keywords/$seen': restoredRead ? true : null }, undefined);
@@ -724,7 +724,7 @@ describe('keyword counters', () => {
     vi.mocked(client.batchUpdateKeywords).mockImplementation(ids => pending[ids[0] as 'a' | 'b'].promise);
     useEmailStore.setState({ emails: [mail('a'), mail('b')], selectedEmail: mail('a') });
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const undo = undoKeywordAction(client, ['a', 'b'].map(id => ({ id, key: id, changes: { $seen: false } })),
+    const undo = undoKeywordAction(useEmailStore.getState, client, ['a', 'b'].map(id => ({ id, key: id, changes: { $seen: false } })),
       { undo: 'Undo', done: 'Done', failed: 'Failed', undone: 'Undone' });
     undo!.onClick();
     expectCount(useEmailStore.getState().mailboxes[0], 2);

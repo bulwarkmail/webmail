@@ -10,7 +10,7 @@ import { noteUnconfirmedRawSend, rawMessageId, reconcileRawSend } from '@/lib/ou
 import { takeoverSubmission, withTakeoverHeaders } from '@/lib/outgoing/takeover-headers';
 import { getOutboxHooks } from '@/lib/offline/outbox-hooks';
 import { useAuthStore } from '@/stores/auth-store';
-import { useEmailStore } from '@/stores/email-store';
+import { frontMailView } from '@/stores/email/front-view';
 import { stripCrossAccountIdentityPrefix } from '@/hooks/use-pro-multi-account-identities';
 import { isServerSetKeyword } from '../jmap/server-keywords';
 import { IMPORTED_KEYWORD } from '../email-headers';
@@ -133,7 +133,7 @@ async function doJmapSendRaw(
   const { client, rawIdentityId, localAccountId } = resolveRawSendTarget('jmap.sendRaw', identityId);
   const { complete, submission, blob, submitted } = takeoverMessage(rawBytes, identityId, opts, pluginId);
   const result = await trackRawSend(pluginId, identityId, true, () => sendOnce(client, localAccountId, complete, true, () =>
-    useEmailStore.getState().sendRawEmail(
+    frontMailView().getState().sendRawEmail(
       client,
       blob,
       rawIdentityId,

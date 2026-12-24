@@ -55,6 +55,7 @@ import { onOpenEmail, proEmailTabOpener } from "@/lib/plugin-sandbox/open-email"
 import { ProSkeleton } from "@/components/boot-skeleton/pro-skeleton";
 import { useSkeletonLabels } from "@/components/boot-skeleton/use-skeleton-labels";
 
+import { DragDropProvider } from "@/contexts/drag-drop-context";
 import { MailApp } from "@/components/mail/mail-app";
 import { CalendarApp } from "@/components/calendar/calendar-app";
 import { ContactsApp } from "@/components/contacts/contacts-app";
@@ -581,6 +582,8 @@ export default function ProHome() {
                     : <>{renderStrip('main')}{renderStrip('split')}</>)
                 : renderStrip('main')}
             </div>
+            {/* One drag for all of them: a message goes from a folder's tab to Mail's folders. */}
+            <DragDropProvider>
             <ProTabBodies
               tabs={tabs}
               activeTabId={activeMainTabId}
@@ -592,6 +595,7 @@ export default function ProHome() {
               onPaneFocus={setFocusedPane}
               renderBody={renderTabBody}
             />
+            </DragDropProvider>
             {isSplit && (
               <div className="absolute inset-y-0 w-0" style={{ left: `${splitRatio * 100}%` }}>
                 <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 -left-px w-px" style={{ background: 'rgba(128, 128, 128, 0.3)' }} />

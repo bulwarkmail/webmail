@@ -93,7 +93,6 @@ const { MailApp } = await import('../mail-app');
 const { ConversationEmailBody } = await import('@/components/email/thread-conversation-view');
 const { EmailViewer } = await import('@/components/email/email-viewer');
 const { ProEmailTabBody } = await import('@/components/pro/pro-email-tab-body');
-const { ProFolderTabBody } = await import('@/components/pro/pro-folder-tab-body');
 
 const sharedMailbox = { id: 'nrichmond:inbox', originalId: 'inbox', name: 'Shared', isShared: true, accountId: 'nrichmond' } as Mailbox;
 const primaryMailbox = { id: 'inbox', name: 'Inbox', role: 'inbox' } as Mailbox;
@@ -797,13 +796,12 @@ describe('conversation blob routing', () => {
 type ProBlobAction = 'download' | 'preview click' | 'CID' | 'export';
 const proBlobActions: ProBlobAction[] = ['download', 'preview click', 'CID', 'export'];
 const proRoutes = [
-  { label: 'direct shared folder', secondary: false, owner: 'nrichmond', selection: 'null', unified: false },
+  { label: 'shared folder', secondary: false, owner: 'nrichmond', selection: 'null', unified: false },
   { label: 'secondary shared folder', secondary: true, owner: 'nrichmond', selection: 'unrelated', unified: false },
-  { label: 'primary folder', secondary: false, owner: 'postal12345', selection: 'null', unified: false },
-  { label: 'secondary primary folder', secondary: true, owner: 'secondary-primary', selection: 'unrelated', unified: false },
+  { label: 'own folder', secondary: false, owner: 'postal12345', selection: 'null', unified: false },
+  { label: 'secondary own folder', secondary: true, owner: 'secondary-primary', selection: 'unrelated', unified: false },
   { label: 'Unified tab, null selection', secondary: true, owner: 'nrichmond', selection: 'null', unified: true },
   { label: 'Unified tab, unrelated selection', secondary: true, owner: 'nrichmond', selection: 'unrelated', unified: true },
-  { label: 'explicit secondary email tab', secondary: true, owner: 'nrichmond', selection: 'null', unified: false, emailTab: true },
 ];
 
 async function openProMessage(route: typeof proRoutes[number], action: ProBlobAction) {
@@ -827,16 +825,8 @@ async function openProMessage(route: typeof proRoutes[number], action: ProBlobAc
     isUnifiedView: route.unified, selectedMailbox: route.unified ? '__unified_inbox__' : sharedMailbox.id,
     accountMailboxes: { 'login-primary': [primaryMailbox, sharedMailbox], 'login-other': [primaryMailbox, sharedMailbox] },
   });
-  if (route.unified || route.emailTab) {
-    // The unified list opens a row's tab with the login the row names, as
-    // the list's open handler does.
-    render(<ProEmailTabBody tabId="reader" data={{ accountId: route.owner, clientAccountId: 'login-other', emailId: full.id, mailboxId: '__unified_inbox__', title: full.subject! }} />);
-  } else {
-    const mailbox = route.owner === 'nrichmond' ? sharedMailbox : primaryMailbox;
-    vi.spyOn(origin, 'getEmails').mockResolvedValue({ emails: [full], total: 1, hasMore: false });
-    render(<ProFolderTabBody tabId="folder" data={{ accountId: route.secondary ? 'login-other' : 'login-primary', mailboxId: mailbox.id, title: mailbox.name }} />);
-    fireEvent.click(await screen.findByText('Pro message'));
-  }
+  // A list opens a row's tab with the login and account the row is from.
+  render(<ProEmailTabBody tabId="reader" data={{ accountId: route.owner, clientAccountId: route.secondary ? 'login-other' : 'login-primary', emailId: full.id, mailboxId: route.unified ? '__unified_inbox__' : null, title: full.subject! }} />);
   if (action === 'CID') await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
   else await findAttachmentOpener('photo.png');
   return { a, b, origin, fetchMock, full };

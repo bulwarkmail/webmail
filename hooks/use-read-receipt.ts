@@ -5,7 +5,6 @@ import { useTranslations } from "next-intl";
 import type { Email, Identity } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { EmailBlobContext } from "@/stores/email/types";
-import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
 import { useQuietState } from "@/hooks/use-quiet-state";
@@ -16,6 +15,7 @@ import { senderInDoubt } from "@/lib/sender-doubt";
 import { sameAddress } from "@/lib/sender-name";
 
 import { MDN_UNCONFIRMED_KEYWORD } from "@/lib/read-receipt-keywords";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 export { MDN_UNCONFIRMED_KEYWORD };
 
@@ -60,6 +60,7 @@ interface ReadReceiptInput {
  * the message. "Always send" sends it once when the message is opened.
  */
 export function useReadReceipt({ email, messageSource, client, identities, currentMailboxRole, isDraft, noAutomaticActions }: ReadReceiptInput) {
+  const emailStore = useEmailStoreApi();
   const t = useTranslations('email_viewer');
   const tComposer = useTranslations('email_composer');
   const tNotes = useTranslations('offlineConflicts');
@@ -199,7 +200,7 @@ export function useReadReceipt({ email, messageSource, client, identities, curre
       if (err instanceof Error && err.name === 'SendUnconfirmedError') {
         recordReceipt(receiptKey, 'unconfirmed');
         try {
-          await useEmailStore.getState().markEmailKeyword(sendClient, email.id, MDN_UNCONFIRMED_KEYWORD, source);
+          await emailStore.getState().markEmailKeyword(sendClient, email.id, MDN_UNCONFIRMED_KEYWORD, source);
         } catch (markError) {
           console.error('Read receipt unconfirmed, and marking the message failed:', markError);
         }
@@ -217,14 +218,14 @@ export function useReadReceipt({ email, messageSource, client, identities, curre
     // The receipt is out. Failing to flag that must not read as a failed
     // send, nor let the "always" mode send it again.
     try {
-      await useEmailStore.getState().markEmailKeyword(sendClient, email.id, '$mdnsent', source, settledMarks(email));
+      await emailStore.getState().markEmailKeyword(sendClient, email.id, '$mdnsent', source, settledMarks(email));
     } catch (err) {
       console.error('Read receipt sent, but setting $MDNSent failed:', err);
       setMdnHandledLocally(true);
     } finally {
       recordReceipt(receiptKey);
     }
-  }, [client, email, receiptKey, readReceiptRequestedBy, receiptIdentity, pickReceiptIdentity, t, tComposer, tNotes, tNotifications, setMdnHandledLocally]);
+  }, [emailStore, client, email, receiptKey, readReceiptRequestedBy, receiptIdentity, pickReceiptIdentity, t, tComposer, tNotes, tNotifications, setMdnHandledLocally]);
 
   const ignoreReadReceipt = useCallback(async () => {
     setMdnHandledLocally(true);
@@ -232,9 +233,9 @@ export function useReadReceipt({ email, messageSource, client, identities, curre
     if (source?.client && email) {
       // $MDNSent is the RFC 3503 flag every IMAP/JMAP client honours, so the
       // request is suppressed everywhere - not just locally.
-      try { await useEmailStore.getState().markEmailKeyword(source.client, email.id, '$mdnsent', source, settledMarks(email)); } catch { /* best effort */ }
+      try { await emailStore.getState().markEmailKeyword(source.client, email.id, '$mdnsent', source, settledMarks(email)); } catch { /* best effort */ }
     }
-  }, [email, setMdnHandledLocally]);
+  }, [emailStore, email, setMdnHandledLocally]);
 
   // "always" mode: auto-send the MDN once when the message is opened. A
   // failure is not retried while the message stays open: the attempt itself

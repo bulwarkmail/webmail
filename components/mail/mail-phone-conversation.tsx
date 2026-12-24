@@ -11,6 +11,7 @@ import { type DraftSource } from "@/lib/draft-source";
 import { type useTranslations } from "next-intl";
 import { lazyComponent } from "@/lib/lazy-component";
 import { MailConversationSkeleton } from "@/components/boot-skeleton/mail-skeleton";
+import type { StoreGet } from "@/stores/email/types";
 
 // A phone's conversation only opens on request: it stays out of the first
 // script, and is warmed with the viewer once the first rows are on screen.
@@ -70,7 +71,7 @@ export interface PhoneConversationProps {
 }
 
 /** A conversation opened on a phone, over the list. */
-export function renderPhoneConversation({
+export function renderPhoneConversation(get: StoreGet, {
   activeAccountId, activeEmails, archiveActionEnabled, client, conversationBlobSource, conversationEmails,
   conversationInJunk, conversationRole, conversationSpamApplicable, conversationThread, disableThreading,
   handleArchive, handleDelete, handleDeleteConversation, handleDeleteConversationMessage, handleMoveConversation, handleDiscardDraft,
@@ -143,7 +144,7 @@ export function renderPhoneConversation({
         const target = conversationThread.latestEmail;
         const leaving = (run: () => unknown) => () => { handleMobileBack(); void run(); };
         // The folders of the conversation's own login (moveFoldersFor).
-        const offered = moveFoldersFor([target]);
+        const offered = moveFoldersFor(get, [target]);
         // What its row in the list stands for (#1885).
         const members = disableThreading ? [] : conversationInList(target, activeEmails);
         return {

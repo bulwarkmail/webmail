@@ -91,7 +91,7 @@ export function useKeyboardShortcuts({
   enabled = true,
   mountainViewKeys = false,
   singleKeyShortcuts = true,
-  listSelector = "#message-list",
+  listSelector = "#message-list, [data-message-list]",
   emails,
   selectedEmailId,
   selectionCount = 0,

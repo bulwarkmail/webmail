@@ -30,10 +30,9 @@ interface UseTagDropReturn {
 export function useTagDrop({ tagId, onSuccess, onError }: UseTagDropOptions): UseTagDropReturn {
   const [isOver, setIsOver] = useState(false);
   const { client } = useAuthStore(useShallow((state) => ({ client: state.client })));
-  // The open folder is read on the drop: subscribed to, every folder click drew
-  // every tag row again.
-  const { fetchEmails, fetchTagCounts } = useEmailStore(useShallow((state) => ({ fetchEmails: state.fetchEmails, fetchTagCounts: state.fetchTagCounts })));
-  const { isDragging, draggedEmails, endDrag, markDropped } = useDragDropContext();
+  const { isDragging, draggedEmails, from, endDrag, markDropped } = useDragDropContext();
+  // The list they were dragged from: another tab's has a store of its own.
+  const emailStore = from ?? useEmailStore;
 
   const handleDragOver = useCallback((e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -94,7 +93,7 @@ export function useTagDrop({ tagId, onSuccess, onError }: UseTagDropOptions): Us
         if (!wanted.has(row.id) || seen.has(key)) continue;
         seen.add(key);
         // Read fresh state to avoid stale closures
-        const emailState = useEmailStore.getState();
+        const emailState = emailStore.getState();
         const listed = emailState.emails.find((em) => emailKeyFor(em) === key) ?? row;
         if (listed.keywords?.[label]) {
           tagged.push(row.id);
@@ -103,7 +102,7 @@ export function useTagDrop({ tagId, onSuccess, onError }: UseTagDropOptions): Us
         // Only this keyword is written, so tags set meanwhile stay. With the
         // row's login named the store writes through that login or refuses;
         // with no login known at all it routes by the listed row.
-        const where = emailWriteSource(row, client);
+        const where = emailWriteSource(emailStore.getState, row, client);
         const source = where.clientAccountId
           ? { clientAccountId: where.clientAccountId, accountId: where.accountId, email: listed }
           : undefined;
@@ -114,7 +113,8 @@ export function useTagDrop({ tagId, onSuccess, onError }: UseTagDropOptions): Us
       void dragDropHooks.onTagDrop.emit({ emailIds: tagged, keyword: `$label:${tagId}` });
 
       // Refresh the email list
-      await fetchEmails(client, useEmailStore.getState().selectedMailbox);
+      const { fetchEmails, fetchTagCounts, selectedMailbox } = emailStore.getState();
+      await fetchEmails(client, selectedMailbox);
 
       // Refresh tag counts
       fetchTagCounts(client);
@@ -126,7 +126,7 @@ export function useTagDrop({ tagId, onSuccess, onError }: UseTagDropOptions): Us
     } finally {
       endDrag();
     }
-  }, [client, isDragging, draggedEmails, tagId, fetchEmails, fetchTagCounts, endDrag, markDropped, onSuccess, onError]);
+  }, [client, isDragging, draggedEmails, tagId, emailStore, endDrag, markDropped, onSuccess, onError]);
 
   return {
     dropHandlers: {

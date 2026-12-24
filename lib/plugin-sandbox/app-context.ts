@@ -9,7 +9,7 @@
 // composer's surfaces hand out the id without a permission).
 
 import type { InstalledPlugin } from '../plugin-types';
-import { useEmailStore } from '@/stores/email-store';
+import { frontMailView } from '@/stores/email/front-view';
 import { useAuthStore } from '@/stores/auth-store';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { getPathPrefix } from '../browser-navigation';
@@ -60,10 +60,10 @@ function focusedComposerId(): string | undefined {
 /** Everything a shortcut or command could be about, before any permission is applied. */
 export function currentAppContext(): ShortcutContext {
   const out: ShortcutContext = { view: currentView() };
-  const email = useEmailStore.getState().selectedEmail;
+  const email = frontMailView().getState().selectedEmail;
   if (email) {
     out.emailId = email.id;
-    const owner = resolveEmailBlobContext(email, useAuthStore.getState().client);
+    const owner = resolveEmailBlobContext(frontMailView().getState, email, useAuthStore.getState().client);
     const own = owner.client?.getAccountId?.();
     if (owner.accountId && owner.accountId !== own) out.accountId = owner.accountId;
     if (readerSelection.text && readerSelection.emailId === email.id) out.selection = { text: readerSelection.text };

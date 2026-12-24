@@ -8,7 +8,7 @@ const targets = new Map<string, QuickRuleTarget | null>();
 const spamBypassIds = new Set<string>();
 
 vi.mock('@/lib/filters/quick-rule-target', () => ({
-  resolveQuickRuleTarget: (email: Email) => targets.get(email.id) ?? null,
+  resolveQuickRuleTarget: (_view: unknown, email: Email) => targets.get(email.id) ?? null,
   getOwnAddresses: () => new Set(['me@example.org']),
   getRuleAccountAddresses: () => ({ own: new Set(['me@example.org']), main: new Set(['me@example.org']) }),
   knownListId: () => null,

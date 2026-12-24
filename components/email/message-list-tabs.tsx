@@ -17,6 +17,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { isFilterEmpty } from '@/lib/jmap/search-utils';
 import type { Email } from '@/lib/jmap/types';
 import { cn } from '@/lib/cn';
+import { useEmailStoreApi } from '@/hooks/use-email-store-api';
 
 /**
  * Whether an optimistic list update can move category-tab unread totals.
@@ -121,6 +122,7 @@ export function useMessageListPanelProps(panelId: string): { id: string; role?: 
 }
 
 export function MessageListTabs({ panelId }: { panelId: string }) {
+  const emailStore = useEmailStoreApi();
   const t = useTranslations('email_list');
   const tShell = useTranslations('shell');
   const tStrip = useTranslations('category_tab_strip');
@@ -198,7 +200,7 @@ export function MessageListTabs({ panelId }: { panelId: string }) {
       if (timer) clearTimeout(timer);
       timer = setTimeout(refresh, 200);
     };
-    const unsub = useEmailStore.subscribe((state, prev) => {
+    const unsub = emailStore.subscribe((state, prev) => {
       if (listChangeMayAffectCategoryUnread(prev.emails, state.emails)) schedule();
     });
     return () => {
@@ -216,8 +218,8 @@ export function MessageListTabs({ panelId }: { panelId: string }) {
   useEffect(() => {
     if (prevTabsRef.current === tabs) return;
     prevTabsRef.current = tabs;
-    if (client) void useEmailStore.getState().fetchEmails(client);
-  }, [tabs, client]);
+    if (client) void emailStore.getState().fetchEmails(client);
+  }, [emailStore, tabs, client]);
 
   if (!visible) return null;
   // One tab stop: the active tab, or the first while none is.
@@ -227,8 +229,8 @@ export function MessageListTabs({ panelId }: { panelId: string }) {
     if (tabId === activeTabId) return;
     useMessageListTabsStore.getState().setActiveTab(tabId, selectedMailbox);
     // The other tab lists other mail; ticks here would act on rows out of sight.
-    useEmailStore.getState().clearSelection();
-    if (client) void useEmailStore.getState().fetchEmails(client);
+    emailStore.getState().clearSelection();
+    if (client) void emailStore.getState().fetchEmails(client);
   };
 
   // Arrow keys, Home and End move between the tabs; Enter or Space opens

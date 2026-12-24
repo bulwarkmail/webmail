@@ -3,7 +3,6 @@
 import { useEffect, useRef, useCallback, useState } from "react";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { type NavSnapshot, useBrowserNavigation } from "@/hooks/use-browser-navigation";
-import { useEmailStore } from "@/stores/email-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { registerProMailRestore, useProMailPlaceStore } from "@/stores/pro-mail-place-store";
 import { soleLogin, severalLogins } from "@/lib/sole-login";
@@ -14,6 +13,7 @@ import { useProInterfaceActive } from "@/components/pro/pro-interface-redirect";
 import { crossViewForId, UNIFIED_ROLE_BY_ID, type Email, type ThreadGroup, type Mailbox } from "@/lib/jmap/types";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
 import { type ActiveView } from "@/stores/ui-store";
+import { useEmailStoreApi, useIsFolderTab } from "@/hooks/use-email-store-api";
 
 export interface MailHistoryInput {
   activeAccountId: string | null;
@@ -54,6 +54,10 @@ export function useMailHistory({
   selectMailbox, selectedEmail, selectedMailbox, setActiveView, setScheduledView, setShowComposer,
   setSidebarOpen, showComposer, sidebarOpen, startLinkPending, viewingAccountId,
 }: MailHistoryInput) {
+  const emailStore = useEmailStoreApi();
+  // The shell's history goes to the Mail tab. A folder's own tab only comes to the front.
+  const isFolderTab = useIsFolderTab();
+  const isMailTab = isEmbedded && !isFolderTab;
   // Browser back / forward integration. The restore handler reads the
   // latest values from a ref so we don't have to recreate the callback on
   // every render (and so the popstate listener is never stale).
@@ -83,7 +87,7 @@ export function useMailHistory({
     // the restore stops there instead of overriding it when its answer comes.
     const restoreSeq = ++navRestoreSeqRef.current;
     const shownNow = () => {
-      const { selectedMailbox: mailboxNow, selectedEmail: emailNow } = useEmailStore.getState();
+      const { selectedMailbox: mailboxNow, selectedEmail: emailNow } = emailStore.getState();
       return { mailbox: mailboxNow, email: emailNow ? emailKeyFor(emailNow) : null };
     };
     const stillWanted = (before: ReturnType<typeof shownNow>) => {
@@ -104,7 +108,7 @@ export function useMailHistory({
     // taken in another login than the one on screen (the login was switched
     // since) brings back none of them, and one that names no login only
     // where a single login can own it.
-    const shownLogin = useEmailStore.getState().viewingAccountId ?? useAuthStore.getState().activeAccountId ?? null;
+    const shownLogin = emailStore.getState().viewingAccountId ?? useAuthStore.getState().activeAccountId ?? null;
     const entryIsShownLogins = state.login !== undefined
       ? (state.login ?? null) === shownLogin
       : !shownLogin || soleLogin() === shownLogin;
@@ -132,7 +136,7 @@ export function useMailHistory({
         const before = shownNow();
         try {
           await fetchScheduledEmails(ctx.client);
-          restoredEmails = useEmailStore.getState().scheduledEmails;
+          restoredEmails = emailStore.getState().scheduledEmails;
         } catch (error) {
           debug.error('Failed to fetch scheduled emails on history restore:', error);
         }
@@ -147,7 +151,7 @@ export function useMailHistory({
       const unifiedRole = Object.hasOwn(UNIFIED_ROLE_BY_ID, state.mailboxId)
         ? UNIFIED_ROLE_BY_ID[state.mailboxId] : null;
       if (crossView || unifiedRole) {
-        useEmailStore.setState({
+        emailStore.setState({
           isUnifiedView: true, crossView, unifiedRole,
           emails: [], totalEmails: 0, hasMoreEmails: false,
         });
@@ -161,7 +165,7 @@ export function useMailHistory({
           debug.error('Failed to fetch emails on history restore:', error);
         }
         if (!stillWanted(before)) return;
-        if (crossView || unifiedRole) restoredEmails = useEmailStore.getState().emails;
+        if (crossView || unifiedRole) restoredEmails = emailStore.getState().emails;
       }
     }
 
@@ -185,13 +189,13 @@ export function useMailHistory({
         const found = restoredEmails.find(e => (entryKey !== null ? emailKeyFor(e) === entryKey : e.id === state.emailId));
         if (found) {
           selectEmail(found);
-        } else if (ctx.client && !useEmailStore.getState().isUnifiedView && (entryKey === null || entryKey === state.emailId)) {
+        } else if (ctx.client && !emailStore.getState().isUnifiedView && (entryKey === null || entryKey === state.emailId)) {
           // Email isn't in the current list (e.g. mailbox just changed).
           // Fetch it directly, where the list is read: through the login
           // browsed, in the account of the folder restored above. A row of
           // a list that mixes accounts is not asked for by its id alone.
           try {
-            const { client: source, accountId } = resolveEmailBlobContext(null, ctx.client);
+            const { client: source, accountId } = resolveEmailBlobContext(emailStore.getState, null, ctx.client);
             const before = shownNow();
             const fullEmail = source ? await source.getEmail(state.emailId, accountId) : null;
             if (fullEmail && stillWanted(before)) selectEmail(fullEmail);
@@ -216,17 +220,17 @@ export function useMailHistory({
 
   const buildMailUrl = useCallback((state: NavSnapshot) => {
     if (isEmbedded || proInterfaceActive) return null;
-    const open = useEmailStore.getState().selectedEmail;
+    const open = emailStore.getState().selectedEmail;
     const shown = open && (open.id === state.emailId || (!!state.threadId && open.threadId === state.threadId)) ? open : null;
     // The shared account of the open message, so a reload opens it again
     // (#1351). A message of another login is left out: a reload must not
     // switch the login, and through the active one its id names another
     // message.
-    const source = shown ? emailLinkSource(shown) : null;
+    const source = shown ? emailLinkSource(emailStore.getState, shown) : null;
     const activeLogin = useAuthStore.getState().activeAccountId;
     // The login the message or conversation is read through: the open
     // message's, else the login browsed.
-    const linkLogin = source?.loginId ?? useEmailStore.getState().viewingAccountId ?? activeLogin;
+    const linkLogin = source?.loginId ?? emailStore.getState().viewingAccountId ?? activeLogin;
     const otherLogin = !!linkLogin && linkLogin !== activeLogin;
     // With several logins signed in the address says whose message it is, as
     // a reload opens nothing from one that does not. A single login's
@@ -244,10 +248,10 @@ export function useMailHistory({
           // tab reopens the message fullscreen instead of in the normal layout.
           fullscreen: fullscreenReading,
         },
-        useEmailStore.getState().mailboxes,
+        emailStore.getState().mailboxes,
       ),
     );
-  }, [isEmbedded, proInterfaceActive, fullscreenReading]);
+  }, [emailStore, isEmbedded, proInterfaceActive, fullscreenReading]);
 
   // Not before the link the page was loaded on is applied: the folder and
   // message on screen until then are not the link's yet, and the address
@@ -265,17 +269,17 @@ export function useMailHistory({
   // says where it is, and goes where it is sent.
   const { mailboxId, emailId, login, emailKey } = place;
   useEffect(() => {
-    if (!isEmbedded || !placeKnown) return;
+    if (!isMailTab || !placeKnown) return;
     useProMailPlaceStore.getState().setPlace({ mailboxId, emailId, login, emailKey });
-  }, [isEmbedded, placeKnown, mailboxId, emailId, login, emailKey]);
+  }, [isMailTab, placeKnown, mailboxId, emailId, login, emailKey]);
   useEffect(() => {
-    if (!isEmbedded) return;
+    if (!isMailTab) return;
     const stop = registerProMailRestore(handleNavRestore);
     return () => {
       stop();
       useProMailPlaceStore.getState().setPlace(null);
     };
-  }, [isEmbedded, handleNavRestore]);
+  }, [isMailTab, handleNavRestore]);
   useBrowserNavigation({
     ...place,
     threadId: conversationThread?.threadId ?? null,

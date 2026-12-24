@@ -1,8 +1,8 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { threadKeyFor } from '@/lib/thread-utils';
-import { useEmailStore } from '@/stores/email-store';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { type EmailWriteSource } from '@/stores/email/types';
+import type { StoreGet, StoreSet } from '@/stores/email/types';
 
 /**
  * After a reply went out: reads the answered message's conversation again
@@ -20,13 +20,13 @@ import { type EmailWriteSource } from '@/stores/email/types';
  * browsed) and account, and not at all while that login has no client.
  */
 export async function refreshRepliedThread(
-  emailId: string,
+  get: StoreGet, set: StoreSet, emailId: string,
   source: EmailWriteSource | null | undefined,
   passedClient: IJMAPClient | null,
 ): Promise<void> {
-  const state = useEmailStore.getState();
+  const state = get();
   const rows = state.emails.filter((row) => row.id === emailId);
-  const placeOf = (row: (typeof rows)[number]) => resolveEmailBlobContext(row, passedClient);
+  const placeOf = (row: (typeof rows)[number]) => resolveEmailBlobContext(get, row, passedClient);
   const row = source?.clientAccountId
     ? rows.find((candidate) => {
         const place = placeOf(candidate);
@@ -51,7 +51,7 @@ export async function refreshRepliedThread(
     sourceClientAccountId: row.sourceClientAccountId,
     sourceAccountId: row.sourceAccountId,
   }));
-  useEmailStore.setState((current) => {
+  set((current) => {
     const cache = new Map(current.threadEmailsCache);
     cache.set(threadKeyFor(row), fullEmails);
     return { threadEmailsCache: cache };

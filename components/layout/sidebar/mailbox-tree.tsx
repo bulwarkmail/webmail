@@ -30,6 +30,7 @@ import {
 import { batchToastTitle } from "@/lib/selection-toast";
 import { FolderInitial, SidebarRow, getIconClass, getIconForMailbox } from "@/components/layout/sidebar/sidebar-row";
 import { subtreeUnread } from "@/components/layout/sidebar/section-header";
+import { useEmailStore } from "@/stores/email-store";
 
 /** Whether new mail in this folder of the active login stays silent (#1169). */
 function useMutedMailbox(node: MailboxNode | null): boolean {
@@ -179,7 +180,7 @@ export function useFolderMoveToasts() {
         count === 1
           ? tListExtra('moved_to', { mailbox: mailboxName })
           : batchToastTitle(tRoot, 'move', count, useSettingsStore.getState().disableThreading, mailboxName),
-        undoMoveAction(useAuthStore.getState().client, restore, undoLabels(tNotifications), receipts),
+        undoMoveAction(useEmailStore.getState, useAuthStore.getState().client, restore, undoLabels(tNotifications), receipts),
       );
     },
     onError: () => {

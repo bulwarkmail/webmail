@@ -2,7 +2,6 @@
 
 import { ErrorBoundary, EmailListErrorFallback } from "@/components/error";
 import { EmailList } from "@/components/email/email-list";
-import { useEmailStore } from "@/stores/email-store";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { useProTabStore, type ProPaneId } from "@/stores/pro-tab-store";
 import { listRowSource, type DraftSource } from "@/lib/draft-source";
@@ -17,6 +16,7 @@ import { type LoadListAttachments } from "@/lib/list-attachments";
 import { type ComposerMode } from "@/components/mail/use-composer-session";
 import { type ComposerDraftData } from "@/components/email/email-composer";
 import { type useTranslations } from "next-intl";
+import type { StoreGet } from "@/stores/email/types";
 
 export interface MailListProps {
   activeAccountId: string | null;
@@ -91,7 +91,7 @@ export interface MailListProps {
  * The message list with what the page hands it: the rows, the selection, the
  * row actions and the reading pane's place.
  */
-export function renderMailList({
+export function renderMailList(get: StoreGet, {
   activeAccountId, activeEmails, activeHasMore, activeIsLoading, archiveActionEnabled, cancelScheduledForEdit,
   client, cursorOnly, emptyPaneBesideList, handleArchive, handleBatchForwardAsAttachment,
   handleCancelScheduledSend, handleClearSearch, handleCompose, handleDelete, handleEditAsNew, handleEditDraft,
@@ -145,7 +145,7 @@ export function renderMailList({
         // does, so j / k go on from there (#1701). Not while a message
         // is open: ticking a row beside it doesn't close it.
         onRowTick={mvShell ? (email) => {
-          const open = useEmailStore.getState().selectedEmail;
+          const open = get().selectedEmail;
           if (open && (!cursorOnly || emailKeyFor(open) === emailKeyFor(email))) return;
           void handleEmailSelect(email, { cursor: true });
           setCursorOnly(true);

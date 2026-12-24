@@ -220,6 +220,7 @@ import { setComposerFileTarget } from "@/lib/desktop/window-files";
 import type { OpenDraft } from "@/lib/desktop/window-restore";
 import { useComposerEdits } from "@/hooks/use-composer-edits";
 import { useUploadRateLimitText } from "@/hooks/use-upload-rate-limit-text";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 /**
  * Derives the text/plain alternative from the composer's HTML body, preserving
@@ -618,6 +619,7 @@ export function EmailComposer({
   composeFromAccountEmail,
   replyTo
 }: EmailComposerProps) {
+  const emailStore = useEmailStoreApi();
   const t = useTranslations('email_composer');
   const tMenu = useTranslations('menuAudit');
   const tNotifications = useTranslations('notifications');
@@ -1281,12 +1283,12 @@ export function EmailComposer({
   const tagScope = useMemo(
     () =>
       replyTo?.sourceAccountId
-        ? tagScopeOf({
+        ? tagScopeOf(emailStore.getState, {
             sourceAccountId: replyTo.sourceAccountId,
             sourceClientAccountId: replyTo.sourceClientAccountId,
           })
         : null,
-    [replyTo?.sourceAccountId, replyTo?.sourceClientAccountId],
+    [emailStore, replyTo?.sourceAccountId, replyTo?.sourceClientAccountId],
   );
 
   // The login a save or send for an identity of `localAccountId` goes

@@ -14,6 +14,7 @@ import { useOpenAttachment } from "./use-open-attachment";
 import { useAuthStore } from "@/stores/auth-store";
 import { resolveEmailBlobContext, resolveUnstampedEmailAccountId } from "@/stores/email/routing";
 import type { EmailBlobContext } from "@/stores/email/types";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 interface MailAttachmentsOptions {
   client: IJMAPClient | null;
@@ -36,13 +37,14 @@ interface MailAttachmentsOptions {
 export function useMailAttachments({
   client, selectedEmail, viewingAccountId, viewMailboxes, selectedMailbox, searchQuery, searchFilters, searchMailboxId,
 }: MailAttachmentsOptions) {
+  const emailStore = useEmailStoreApi();
   const { openAttachment, previewAttachment, setPreviewAttachment, handlePreviewAttachmentDownload, getPreviewAttachmentContent } = useOpenAttachment();
 
   // Resolve from the originating message, including direct shared folders.
   const resolveBlobSource = useCallback((email: typeof selectedEmail) => {
-    const { client: blobClient, accountId, clientAccountId } = resolveEmailBlobContext(email, client);
+    const { client: blobClient, accountId, clientAccountId } = resolveEmailBlobContext(emailStore.getState, email, client);
     return { blobClient, accountId, clientAccountId };
-  }, [client]);
+  }, [emailStore, client]);
 
   // Opening an attachment straight from a list row. Deliberately resolves
   // the blob source from that row's own email rather than the selected one:
@@ -118,7 +120,7 @@ export function useMailAttachments({
   const messageOf = (blobId: string) => (selectedEmail?.attachments?.some((attachment) => attachment.blobId === blobId) ? selectedEmail.id : undefined);
 
   const handleDownloadAttachment = async (blobId: string, name: string, type?: string, forceDownload?: boolean, source?: EmailBlobContext, place?: DocumentPlaceEntry["options"]) => {
-    await openAttachment({ blobId, name, type, messageId: messageOf(blobId) }, source ?? resolveEmailBlobContext(selectedEmail, client), {
+    await openAttachment({ blobId, name, type, messageId: messageOf(blobId) }, source ?? resolveEmailBlobContext(emailStore.getState, selectedEmail, client), {
       forceDownload, linksOff: isPhishingMarked(selectedEmail), place,
     });
   };

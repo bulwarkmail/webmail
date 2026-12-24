@@ -12,6 +12,7 @@ import { type Email, type Mailbox } from "@/lib/jmap/types";
 import { type DraftRequest } from "@/components/mail/use-compose-entries";
 import { type useTranslations } from "next-intl";
 import { lazyComponent } from "@/lib/lazy-component";
+import type { StoreGet } from "@/stores/email/types";
 
 // What only opens on request (an attachment preview, the dialogs) stays out of
 // the first script; the preview is warmed with the viewer.
@@ -55,7 +56,7 @@ export interface MailDialogsProps {
  * The mail page's dialogs and notifiers: shortcuts, previews, the move and
  * schedule pickers, sharing, and the toasters.
  */
-export function renderMailDialogs({
+export function renderMailDialogs(get: StoreGet, {
   activeAccountId, client, closeAppsModal, confirmDialogProps, getMailtoProtocolAccounts,
   getPreviewAttachmentContent, handleMoveToMailbox, handlePreviewAttachmentDownload,
   isProtocolAccountSwitching, moveDialogEmail, openMailtoForAccount,
@@ -99,8 +100,8 @@ export function renderMailDialogs({
       <MoveToDialogHost selectedMailbox={selectedMailbox} />
       {moveDialogEmail && <MoveToDialog
         emails={[moveDialogEmail]}
-        mailboxes={moveFoldersFor([moveDialogEmail]).mailboxes}
-        heading={moveFoldersFor([moveDialogEmail]).owner}
+        mailboxes={moveFoldersFor(get, [moveDialogEmail]).mailboxes}
+        heading={moveFoldersFor(get, [moveDialogEmail]).owner}
         selectedMailbox={selectedMailbox}
         onClose={() => setMoveDialogEmail(null)}
         onMove={(mailboxId) => {

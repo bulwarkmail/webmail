@@ -303,7 +303,7 @@ export const useMessageListTabsStore = create<MessageListTabsStore>()((set, get)
     // views).
     const groups = new Map<IJMAPClient, Map<string | undefined, string[]>>();
     for (const id of emailIds) {
-      const { client: writeClient, accountId } = resolveKeywordActionContext(id, client);
+      const { client: writeClient, accountId } = resolveKeywordActionContext(emailState, id, client);
       const byAccount = groups.get(writeClient) ?? new Map<string | undefined, string[]>();
       byAccount.set(accountId, [...(byAccount.get(accountId) ?? []), id]);
       groups.set(writeClient, byAccount);

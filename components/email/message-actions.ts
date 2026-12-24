@@ -55,6 +55,7 @@ import {
 } from "@/components/icons";
 import { useCreateEventFromMail } from "./use-create-event-from-mail";
 import { useSaveAsTemplate } from "./use-save-as-template";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 type Icon = ComponentType<{ className?: string }>;
 
@@ -228,6 +229,7 @@ export function tidySeparators(entries: MessageActionEntry[]): MessageActionEntr
  * Mountain View the order is Gmail's.
  */
 export function useMessageActionList(o: MessageActionOptions): MessageActionEntry[] {
+  const emailStore = useEmailStoreApi();
   const t = useTranslations("context_menu");
   const tViewer = useTranslations("email_viewer");
   const tDeepLink = useTranslations("deep_link");
@@ -330,11 +332,11 @@ export function useMessageActionList(o: MessageActionOptions): MessageActionEntr
     // belongs to a thread worth linking to.
     const links = [
       item("copy_message_link", LinkIcon, tDeepLink("copy_message"), () => {
-        void copyLink(buildMailPath({ mailboxId: null, emailId: email.id, threadId: null, ...emailLinkSource(email) }));
+        void copyLink(buildMailPath({ mailboxId: null, emailId: email.id, threadId: null, ...emailLinkSource(emailStore.getState, email) }));
       }),
       ...(email.threadId
         ? [item("copy_conversation_link", MessagesSquare, tDeepLink("copy_conversation"), () => {
-            void copyLink(buildMailPath({ mailboxId: null, emailId: null, threadId: email.threadId!, ...emailLinkSource(email) }));
+            void copyLink(buildMailPath({ mailboxId: null, emailId: null, threadId: email.threadId!, ...emailLinkSource(emailStore.getState, email) }));
           })]
         : []),
     ];

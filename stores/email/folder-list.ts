@@ -1,3 +1,4 @@
+import type { StoreApi } from "zustand";
 import { KEYWORD_DRAFT } from "@/lib/jmap/patch-pointer";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -19,7 +20,6 @@ import { isOnlyInMailboxes } from "@/lib/reply-drafts";
 import { READ_FILTER, UNREAD_FILTER, andFilters, unreadSectionSize, isUnreadFirstView, mergeUnreadSection, clampUnreadSectionPosition } from "@/lib/unread-first";
 import { resolveActionClient, resolveActionMailboxes, viewedClient } from "@/stores/email/routing";
 import { prepareFetchedRows } from "@/stores/email/scheduled";
-import { emailState } from "@/stores/email/store-handle";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 /**
@@ -48,19 +48,19 @@ export function unreadFirstFor(
  * The keyword filters plugins offer for the list (api.ui.setListFilters)
  * that the user turned on and that apply to this folder.
  */
-function pluginListFilter(mailbox: Mailbox | undefined): Record<string, unknown> | null {
+function pluginListFilter(get: StoreGet, mailbox: Mailbox | undefined): Record<string, unknown> | null {
   if (!mailbox || listFilters().length === 0) return null;
-  return activeListFilterCondition(pluginFilterFolder(mailbox));
+  return activeListFilterCondition(pluginFilterFolder(get, mailbox));
 }
 
 /**
  * The team mailbox filter (Open, Assigned to me, Mentions me, With notes,
  * lib/team-mailboxes/list-filter.ts) picked in this folder's team, if any.
  */
-function teamListFilter(mailbox: Mailbox | undefined): Record<string, unknown> | null {
+function teamListFilter(get: StoreGet, mailbox: Mailbox | undefined): Record<string, unknown> | null {
   if (!mailbox?.isShared || !mailbox.accountId || !useTeamListFilter.getState().active) return null;
   const auth = useAuthStore.getState();
-  const loginId = emailState().viewingAccountId ?? auth.activeAccountId;
+  const loginId = get().viewingAccountId ?? auth.activeAccountId;
   // Ids repeat across logins: never fall back to another login's client.
   const client = loginId ? auth.getClientForAccount(loginId) ?? (loginId === auth.activeAccountId ? auth.client : null) : auth.client;
   const ref = teamFor(client, loginId, mailbox.accountId, usePolicyStore.getState().rawPolicy);
@@ -86,9 +86,9 @@ export function unifiedTeamFilterFor(): UnifiedExtraFilterFor | undefined {
 }
 
 /** A folder as the plugins' list filters see it: its role and its account's kind. */
-function pluginFilterFolder(mailbox: Mailbox): ListFilterFolder {
+function pluginFilterFolder(get: StoreGet, mailbox: Mailbox): ListFilterFolder {
   const auth = useAuthStore.getState();
-  const viewing = emailState().viewingAccountId;
+  const viewing = get().viewingAccountId;
   const client = viewing ? auth.getClientForAccount(viewing) : auth.client;
   return {
     role: mailbox.role ?? null,
@@ -102,11 +102,11 @@ function pluginFilterFolder(mailbox: Mailbox): ListFilterFolder {
  * "Unread first" inbox, whose unread mail is the section's.
  */
 export function folderListFilter(
-  mailbox: Mailbox | undefined,
+  get: StoreGet, mailbox: Mailbox | undefined,
   s: Pick<EmailStore, 'selectedKeyword' | 'searchQuery' | 'searchFilters' | 'isUnifiedView'>,
 ): Record<string, unknown> | null {
   const categoryFilter = useMessageListTabsStore.getState().getCategoryFilter(mailbox?.role);
-  const withPlugins = andFilters(andFilters(categoryFilter, pluginListFilter(mailbox)), teamListFilter(mailbox));
+  const withPlugins = andFilters(andFilters(categoryFilter, pluginListFilter(get, mailbox)), teamListFilter(get, mailbox));
   return andFilters(withPlugins, unreadFirstFor(mailbox, s) ? READ_FILTER : null);
 }
 
@@ -117,9 +117,9 @@ interface LoadedUnreadSection { emails: Email[]; total: number; position: number
  * the page from `position` on when the user paged to older unread mail.
  */
 export async function loadUnreadSection(client: IJMAPClient, mailbox: Mailbox, get: StoreGet, position = 0): Promise<LoadedUnreadSection> {
-  const effectiveClient = resolveActionClient(client);
+  const effectiveClient = resolveActionClient(get, client);
   const accountId = mailbox.isShared ? mailbox.accountId : undefined;
-  const categoryFilter = andFilters(useMessageListTabsStore.getState().getCategoryFilter(mailbox.role), pluginListFilter(mailbox));
+  const categoryFilter = andFilters(useMessageListTabsStore.getState().getCategoryFilter(mailbox.role), pluginListFilter(get, mailbox));
   const load = (from: number) => effectiveClient.getEmails(
     jmapIdOf(mailbox),
     accountId,
@@ -141,7 +141,7 @@ export async function loadUnreadSection(client: IJMAPClient, mailbox: Mailbox, g
 
 export function notifyNewInboxMail(client: IJMAPClient, mailbox: Mailbox, email: Email, get: StoreGet) {
   // A muted Inbox (or account) stays quiet in the app too (#1169).
-  const accountId = mailbox.accountId || viewedClient(client)?.getAccountId();
+  const accountId = mailbox.accountId || viewedClient(get, client)?.getAccountId();
   if (!accountId) return;
   const muted = isMailboxMuted(
     useSettingsStore.getState().notificationMutes, accountId, jmapIdOf(mailbox),
@@ -167,8 +167,8 @@ export function refillAfterKeywordChange(get: StoreGet, client: IJMAPClient, cha
   const s = get();
   if (s.isUnifiedView || s.isScheduledView || s.selectedKeyword || s.searchQuery || !isFilterEmpty(s.searchFilters)) return;
   const sortKeywords = orderKeywords(s.listOrder);
-  const mailbox = listFilters().length > 0 ? resolveActionMailboxes().find((mb) => mb.id === s.selectedMailbox) : undefined;
-  const filtered = mailbox ? activeListFilterKeywords(pluginFilterFolder(mailbox)) : null;
+  const mailbox = listFilters().length > 0 ? resolveActionMailboxes(get).find((mb) => mb.id === s.selectedMailbox) : undefined;
+  const filtered = mailbox ? activeListFilterKeywords(pluginFilterFolder(get, mailbox)) : null;
   if (![...changed].some((keyword) => sortKeywords.includes(keyword) || !!filtered?.has(keyword.toLowerCase()))) return;
   void s.refreshCurrentMailbox(client);
 }
@@ -278,4 +278,17 @@ export function withDraftChanges(
     }
   }
   return next;
+}
+
+/**
+ * Opening a message holds its list row (see listHold), however it was opened: a click,
+ * next/previous, or the pick after a delete. This runs before the message is marked read,
+ * so the hold records it unread.
+ */
+export function holdOpenedRows(store: StoreApi<EmailStore>): void {
+  store.subscribe((state, prev) => {
+    const email = state.selectedEmail;
+    if (!email || email.id === prev.selectedEmail?.id) return;
+    state.holdListRow(listRowKey(email, state.isScheduledView));
+  });
 }

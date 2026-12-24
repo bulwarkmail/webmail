@@ -6,6 +6,7 @@ import { useEmailStore } from "@/stores/email-store";
 import { emailLinkSource, listRowSource } from "@/stores/email/routing";
 import type { ProEmailTabData, ProFolderTabData } from "@/stores/pro-tab-store";
 import { tabLogin, tabLoginClient } from "./pro-tab-login";
+import { mainMailView } from "@/stores/email/store-handle";
 
 // The Pro shell's address names a message by its id, its login and the JMAP
 // account it is in when that is not the login's own: ids repeat across
@@ -42,7 +43,7 @@ export function droppedFolderTab(payload: { mailboxId: string; name: string; acc
 /** The address of the Mail tab: its folder, or the message open in it. */
 export function mailTabPath(mailboxId: string | null, open: Email | null, mailboxes: Mailbox[]): string {
   if (!open) return buildMailPath({ mailboxId, emailId: null, threadId: null }, mailboxes);
-  const path = buildMailPath({ mailboxId, emailId: open.id, threadId: null, ...emailLinkSource(open) }, mailboxes);
+  const path = buildMailPath({ mailboxId, emailId: open.id, threadId: null, ...emailLinkSource(mainMailView(), open) }, mailboxes);
   if (!mailboxId) return path;
   // The Mail tab names the folder too: this address is the list's view state
   // (the message open beside it), not a message permalink, and a reload tells

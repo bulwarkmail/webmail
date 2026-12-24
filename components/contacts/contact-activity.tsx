@@ -140,7 +140,7 @@ export function ContactActivity({ contact }: ContactActivityProps) {
         // fall back to the own account, as before.
         const accounts = unified.length > 0
           ? unified
-          : buildTagViewAccountClients(client).filter((a) => !a.isShared);
+          : buildTagViewAccountClients(useEmailStore.getState, client).filter((a) => !a.isShared);
         const own = accounts.find((a) => !a.isShared && a.client === client);
         // Messages are stamped with their account's `accountId`; label every
         // account but the one being viewed.

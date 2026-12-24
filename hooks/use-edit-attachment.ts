@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { canEditFile, editAllowed, startAttachmentEdit, type EditStartResult, type StartEditInput } from "@/lib/desktop/edit-attachments";
 import { deviceSubjectOf } from "@/lib/device-policy";
+import type { StoreGet } from "@/stores/email/types";
 import { useDevicePolicy } from "@/hooks/use-device-policy";
 import { useAuthStore } from "@/stores/auth-store";
 import { toast } from "@/stores/toast-store";
@@ -17,8 +18,8 @@ const FAILURE_KEYS: Partial<Record<Exclude<EditStartResult, { ok: true }>["reaso
 };
 
 /** The local account a message or a draft belongs to, where a copy of its file is filed. */
-export function editAccountOf(email: { sourceClientAccountId?: string | null } | null | undefined): string {
-  return deviceSubjectOf(email) ?? useAuthStore.getState().activeAccountId ?? "";
+export function editAccountOf(email: { sourceClientAccountId?: string | null } | null | undefined, view?: StoreGet): string {
+  return deviceSubjectOf(email, view) ?? useAuthStore.getState().activeAccountId ?? "";
 }
 
 /**

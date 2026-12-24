@@ -54,6 +54,7 @@ import { useOwnDomainAddress } from "@/hooks/use-own-domain-address";
 import { isModifiedClick, pickRowsOnClick, RowActionsButton, RowSelectCheckbox, rowAccountTintSource, rowSurfaceClasses, SwipeReveal, useRowPeople, useRowSwipe } from "@/components/email/list-row-parts";
 import { RowTranslatorsProvider, useRowTranslators } from "@/components/email/row-translators";
 import { localizeMailboxName } from "@/lib/mailbox-label";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 /**
  * Unread bullet in the row gutter.
@@ -1176,6 +1177,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
     listFolder,
     hasReplyDraft = false,
   }, ref) {
+  const emailStore = useEmailStoreApi();
     const { threads: t, viewer: tEmailViewer, batch: tBatch, hover: tHover, list: tStatus } = useRowTranslators()!;
     const tNoSubject = tEmailViewer('no_subject');
     const showPreview = useSettingsStore((state) => state.showPreview);
@@ -1254,7 +1256,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
       sourceMailboxId: selectedMailbox,
       threadEmails: thread.emails,
       // What each of the row's actions takes (lib/conversation-row.ts).
-      rowFor: (action) => rowMessages(thread.emails, action, listRowWhere(useAuthStore.getState().client)),
+      rowFor: (action) => rowMessages(thread.emails, action, listRowWhere(emailStore.getState, useAuthStore.getState().client)),
     });
 
     const [hoverActionsArmed, armHoverActions] = useArmOnPointerOver();
@@ -1321,7 +1323,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
 
     // Toggle selection for all emails in this thread.
     const toggleThreadSelection = () => {
-      const { selectedEmailKeys } = useEmailStore.getState();
+      const { selectedEmailKeys } = emailStore.getState();
       const allSelected = thread.emails.every(em => selectedEmailKeys.has(emailKeyFor(em)));
       const newSelection = new Set(selectedEmailKeys);
       thread.emails.forEach(em => {
@@ -1331,7 +1333,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
           newSelection.add(emailKeyFor(em));
         }
       });
-      useEmailStore.setState({ selectedEmailKeys: newSelection, lastSelectedEmailKey: emailKeyFor(latestEmail) });
+      emailStore.setState({ selectedEmailKeys: newSelection, lastSelectedEmailKey: emailKeyFor(latestEmail) });
       onTick?.(latestEmail);
     };
 

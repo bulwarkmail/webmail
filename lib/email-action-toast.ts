@@ -1,6 +1,5 @@
 import { toast } from "@/stores/toast-store";
 import { useAuthStore } from "@/stores/auth-store";
-import { useEmailStore } from "@/stores/email-store";
 import { emailWriteSource, resolveEmailActionContext } from "@/stores/email/routing";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import { type EmailRestoreBatch, type CrossAccountMoveReceipt } from "@/stores/email/types";
@@ -15,6 +14,7 @@ import { STAR_KEYWORDS } from "@/lib/flag-colors";
 import { announce } from "@/lib/announce";
 import { stripSubjectPrefixes } from "@/lib/subject-prefix";
 import { currentStoreEpoch } from "@/lib/store-epoch";
+import type { StoreGet, StoreSet } from "@/stores/email/types";
 
 export { UNDO_TOAST_DURATION, UNDO_TOAST_GROUP };
 
@@ -80,7 +80,7 @@ export interface KeywordRestorePoint {
  * left out.
  */
 export function keywordRestorePoints(
-  emails: Email[],
+  get: StoreGet | null, emails: Email[],
   names: string[],
   target?: Record<string, boolean>,
 ): KeywordRestorePoint[] {
@@ -88,7 +88,7 @@ export function keywordRestorePoints(
   for (const email of emails) {
     const changes = Object.fromEntries(names.map((name) => [name, email.keywords?.[name] === true]));
     if (target && Object.entries(target).every(([name, value]) => changes[name] === value)) continue;
-    const { clientAccountId, accountId } = emailWriteSource(email, useAuthStore.getState().client);
+    const { clientAccountId, accountId } = emailWriteSource(get, email, useAuthStore.getState().client);
     points.push({ id: email.id, key: emailKeyFor(email), changes, ...(clientAccountId ? { source: { clientAccountId, accountId } } : {}) });
   }
   return points;
@@ -105,7 +105,7 @@ export function tagKeywords(tagId: string): string[] {
  * each message was in. None when nothing changed.
  */
 export function undoKeywordAction(
-  client: IJMAPClient | null | undefined,
+  get: StoreGet, client: IJMAPClient | null | undefined,
   points: KeywordRestorePoint[],
   labels: UndoLabels,
 ): UndoToastAction | undefined {
@@ -116,7 +116,7 @@ export function undoKeywordAction(
     keys: points.flatMap((p) => Object.keys(p.changes).map((name) => `${name}:${p.key}`)),
     onClick: () => {
       void (async () => {
-        const { patchEmailKeywords } = useEmailStore.getState();
+        const { patchEmailKeywords } = get();
         const results = await Promise.allSettled(
           points.map((p) => (p.source
             ? patchEmailKeywords(client, p.id, p.changes, p.key, p.source)
@@ -145,8 +145,8 @@ export function recordQuietUndo(title: string, undo: UndoToastAction | undefined
 }
 
 /** The ticked messages, or those of them `keys` names. */
-function selectedFor(keys: Set<string> | undefined): Email[] {
-  const state = useEmailStore.getState();
+function selectedFor(get: StoreGet, keys: Set<string> | undefined): Email[] {
+  const state = get();
   return resolveSelectedEmails(keys ? { ...state, selectedEmailKeys: keys } : state);
 }
 
@@ -155,17 +155,17 @@ function selectedFor(keys: Set<string> | undefined): Email[] {
  * messages the change leaves alone are not put back.
  */
 export async function markSelectionReadWithUndo(
-  client: IJMAPClient,
+  get: StoreGet, set: StoreSet, client: IJMAPClient,
   read: boolean,
   words: { success: string; error: string; labels: UndoLabels },
   keys?: Set<string>,
 ): Promise<void> {
   const epoch = currentStoreEpoch();
-  const points = keywordRestorePoints(selectedFor(keys), ["$seen"], { $seen: read });
-  await runBatchEmailAction(() => (keys ? useEmailStore.getState().batchMarkAsRead(client, read, undefined, keys) : useEmailStore.getState().batchMarkAsRead(client, read)), {
+  const points = keywordRestorePoints(get, selectedFor(get, keys), ["$seen"], { $seen: read });
+  await runBatchEmailAction(get, set, () => (keys ? get().batchMarkAsRead(client, read, undefined, keys) : get().batchMarkAsRead(client, read)), {
     success: words.success,
     error: words.error,
-    undo: undoKeywordAction(client, points, words.labels),
+    undo: undoKeywordAction(get, client, points, words.labels),
     // Switched to another account meanwhile: its error is not this action's
     // outcome, and Undo would act on the other account's list.
     isCurrent: () => currentStoreEpoch() === epoch,
@@ -179,18 +179,18 @@ export async function markSelectionReadWithUndo(
  * change is only read out.
  */
 export async function setSelectionTagWithUndo(
-  client: IJMAPClient,
+  get: StoreGet, client: IJMAPClient,
   tagId: string,
   add: boolean,
   words: { describe: (count: number) => string; labels: UndoLabels },
   keys?: Set<string>,
 ): Promise<boolean> {
   const names = tagKeywords(tagId);
-  const points = keywordRestorePoints(selectedFor(keys), names)
+  const points = keywordRestorePoints(get, selectedFor(get, keys), names)
     .filter((p) => names.some((name) => p.changes[name]) !== add);
-  const done = await (keys ? useEmailStore.getState().batchSetTag(client, tagId, add, undefined, keys) : useEmailStore.getState().batchSetTag(client, tagId, add));
+  const done = await (keys ? get().batchSetTag(client, tagId, add, undefined, keys) : get().batchSetTag(client, tagId, add));
   if (done && points.length > 0) {
-    recordQuietUndo(words.describe(points.length), undoKeywordAction(client, points, words.labels));
+    recordQuietUndo(words.describe(points.length), undoKeywordAction(get, client, points, words.labels));
   }
   return done;
 }
@@ -203,7 +203,7 @@ export async function setSelectionTagWithUndo(
  * The messages the change leaves alone are not put back.
  */
 export async function setConversationTagsWithUndo(
-  client: IJMAPClient,
+  get: StoreGet, client: IJMAPClient,
   emails: Email[],
   tagIds: string[],
   add: boolean,
@@ -212,12 +212,12 @@ export async function setConversationTagsWithUndo(
   if (emails.length === 0 || tagIds.length === 0) return true;
   const names = tagIds.flatMap(tagKeywords);
   const has = (changes: Record<string, boolean>, tagId: string) => tagKeywords(tagId).some((name) => changes[name]);
-  const points = keywordRestorePoints(emails, names)
+  const points = keywordRestorePoints(get, emails, names)
     .filter((p) => tagIds.some((tagId) => has(p.changes, tagId) !== add));
 
   const groups = new Map<IJMAPClient, Map<string | undefined, Email[]>>();
   for (const email of emails) {
-    const { client: actionClient, accountId } = resolveEmailActionContext(email, client);
+    const { client: actionClient, accountId } = resolveEmailActionContext(get, email, client);
     const byAccount = groups.get(actionClient) ?? new Map<string | undefined, Email[]>();
     groups.set(actionClient, byAccount);
     byAccount.set(accountId, [...(byAccount.get(accountId) ?? []), email]);
@@ -228,12 +228,12 @@ export async function setConversationTagsWithUndo(
     for (const [actionClient, byAccount] of groups) {
       for (const [accountId, group] of byAccount) {
         const target = { emailIds: group.map((e) => e.id), client: actionClient, accountId, emails: group };
-        if (!(await useEmailStore.getState().batchSetTag(client, tagId, add, target))) done = false;
+        if (!(await get().batchSetTag(client, tagId, add, target))) done = false;
       }
     }
   }
   if (done && points.length > 0) {
-    recordQuietUndo(words.describe(points.length), undoKeywordAction(client, points, words.labels));
+    recordQuietUndo(words.describe(points.length), undoKeywordAction(get, client, points, words.labels));
   }
   return done;
 }
@@ -243,16 +243,16 @@ export async function setConversationTagsWithUndo(
  * fails), with a toast that offers Undo. The messages already as asked are not put back.
  */
 export async function setSelectionStarredWithUndo(
-  client: IJMAPClient,
+  get: StoreGet, set: StoreSet, client: IJMAPClient,
   starred: boolean,
   words: { success: string; error: string; labels: UndoLabels },
   keys?: Set<string>,
 ): Promise<void> {
-  const points = keywordRestorePoints(selectedFor(keys), [...STAR_KEYWORDS], { $flagged: starred });
-  await runBatchEmailAction(() => (keys ? useEmailStore.getState().batchSetStarred(client, starred, keys) : useEmailStore.getState().batchSetStarred(client, starred)), {
+  const points = keywordRestorePoints(get, selectedFor(get, keys), [...STAR_KEYWORDS], { $flagged: starred });
+  await runBatchEmailAction(get, set, () => (keys ? get().batchSetStarred(client, starred, keys) : get().batchSetStarred(client, starred)), {
     success: words.success,
     error: words.error,
-    undo: undoKeywordAction(client, points, words.labels),
+    undo: undoKeywordAction(get, client, points, words.labels),
   });
 }
 
@@ -266,7 +266,7 @@ export async function setSelectionStarredWithUndo(
  * their restore points name (undoMove). `onUndone` runs once they are back.
  */
 export function undoMoveAction(
-  client: IJMAPClient | null | undefined,
+  get: StoreGet, client: IJMAPClient | null | undefined,
   batches: EmailRestoreBatch[] | null | undefined,
   labels: UndoLabels,
   receipts?: CrossAccountMoveReceipt[],
@@ -281,7 +281,7 @@ export function undoMoveAction(
     onClick: () => {
       void (async () => {
         try {
-          await useEmailStore.getState().undoMove(client, batches, receipts ?? []);
+          await get().undoMove(client, batches, receipts ?? []);
           confirmUndone(labels.done);
           onUndone?.();
         } catch (error) {
@@ -317,11 +317,11 @@ export function toastWithUndo(title: string, undo: UndoToastAction | undefined, 
  * the error says what stayed.
  */
 export async function runBatchEmailAction(
-  run: () => Promise<boolean | void>,
+  get: StoreGet, set: StoreSet, run: () => Promise<boolean | void>,
   messages: { success?: string; successMessage?: string; error: string; describeError?: (error: unknown) => string | undefined; undo?: ToastAction; isCurrent?: () => boolean },
 ): Promise<void> {
   // An error left over from an earlier action is not this action's outcome.
-  useEmailStore.setState({ error: null });
+  set({ error: null });
   let ran: boolean | void;
   try {
     ran = await run();
@@ -334,7 +334,7 @@ export async function runBatchEmailAction(
   }
   // `isCurrent` false: the view this action ran in is gone, so is its feedback.
   if (messages.isCurrent?.() === false) return;
-  const storeError = useEmailStore.getState().error;
+  const storeError = get().error;
   if (storeError) {
     toast.error(messages.error, storeError);
   } else if (ran !== false && messages.success) {

@@ -23,6 +23,7 @@ import { toast } from "@/stores/toast-store";
 import { confirmMailRemoval } from "@/lib/mail-removal-confirm";
 import { markSelectionReadWithUndo, runBatchEmailAction, setSelectionStarredWithUndo, setSelectionTagWithUndo, toastWithUndo, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
 import { commonTagScope } from "@/hooks/use-account-tags";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 
 interface UseSelectionBatchActionsOptions {
@@ -53,6 +54,7 @@ interface UseSelectionBatchActionsOptions {
  * user's Sent copies in Sent.
  */
 export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) {
+  const emailStore = useEmailStoreApi();
   const {
     client, confirmDialog, disableThreading, emails, isProcessing, later, selectedEmailKeys, selectionFolders, selectionRows, setIsProcessing,
   } = page;
@@ -64,8 +66,8 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
   const undo = undoLabels(tNotifications);
   const tRemove = useTranslations('remove_questions');
   /** The ticked messages `action` takes (listSelectionFor). */
-  const keysFor = (action: RowAction) => listSelectionFor(client, action);
-  const messagesOf = (keys: Set<string>) => resolveSelectedEmails({ ...useEmailStore.getState(), selectedEmailKeys: keys });
+  const keysFor = (action: RowAction) => listSelectionFor(emailStore.getState, client, action);
+  const messagesOf = (keys: Set<string>) => resolveSelectedEmails({ ...emailStore.getState(), selectedEmailKeys: keys });
   /** Nothing the action may take: says why rather than doing nothing. */
   const sayNothingTaken = (action: RowAction): void => {
     const count = selectedEmailKeys.size;
@@ -85,7 +87,7 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
   const markSelectionRead = (read: boolean) => {
     if (!client) return Promise.resolve();
     const keys = keysFor('read');
-    return markSelectionReadWithUndo(client, read, {
+    return markSelectionReadWithUndo(emailStore.getState, emailStore.setState, client, read, {
       success: tNotifications(read ? 'emails_marked_read' : 'emails_marked_unread', { count: keys.size }),
       error: tNotifications('error_updating'),
       labels: undo,
@@ -114,8 +116,8 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
     const some: string[] = [];
     for (const [tagId, count] of counts) (count === selected.length ? all : some).push(tagId);
     // A selection within one group account offers that account's shared tags.
-    return { all, some, scope: commonTagScope(selected) };
-  }, [emails, selectedEmailKeys]);
+    return { all, some, scope: commonTagScope(emailStore.getState, selected) };
+  }, [emailStore, emails, selectedEmailKeys]);
 
   // A tag every selected message has comes off; any other goes onto all of
   // them. The selection stays, so several tags can be changed in a row.
@@ -123,7 +125,7 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
     if (!client) return;
     try {
       const add = !selectionTags.all.includes(tagId);
-      await setSelectionTagWithUndo(client, tagId, add, {
+      await setSelectionTagWithUndo(emailStore.getState, client, tagId, add, {
         describe: (count) => tNotifications(add ? 'emails_tagged' : 'tag_removed_count', { count }),
         labels: undo,
       });
@@ -137,7 +139,7 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
     if (!client || isProcessing) return;
     setIsProcessing(true);
     try {
-      await setSelectionStarredWithUndo(client, starred, {
+      await setSelectionStarredWithUndo(emailStore.getState, emailStore.setState, client, starred, {
         success: tSelection(starred ? 'starred' : 'unstarred'),
         error: tNotifications('error_updating'),
         labels: undo,
@@ -153,9 +155,9 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
     try {
       const messages = messagesOf(keysFor('notSpam'));
       const emailIds = messages.map(e => e.id);
-      const restore = restoreBatchesFor(messages, client);
+      const restore = restoreBatchesFor(emailStore.getState, messages, client);
       if (await batchUndoSpam(client, emailIds)) {
-        toastWithUndo(tSpam('toast_not_spam_batch', { count: emailIds.length }), undoMoveAction(client, restore, undo));
+        toastWithUndo(tSpam('toast_not_spam_batch', { count: emailIds.length }), undoMoveAction(emailStore.getState, client, restore, undo));
       }
     } catch {
       toast.error(tSpam('error_not_spam'));
@@ -174,9 +176,9 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
         return;
       }
       const emailIds = messages.map(e => e.id);
-      const restore = restoreBatchesFor(messages, client);
+      const restore = restoreBatchesFor(emailStore.getState, messages, client);
       if (await batchMarkAsSpam(client, emailIds)) {
-        toastWithUndo(tSpam('toast_batch', { count: emailIds.length }), undoMoveAction(client, restore, undo));
+        toastWithUndo(tSpam('toast_batch', { count: emailIds.length }), undoMoveAction(emailStore.getState, client, restore, undo));
       }
     } catch {
       toast.error(tSpam('error'));
@@ -195,15 +197,15 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
     if (!(await confirmMailRemoval('archive', keys.size, confirmDialog, tRemove))) return;
     setIsProcessing(true);
     const rows = selectionRows;
-    const restore = restoreBatchesFor(messagesOf(keys), client);
+    const restore = restoreBatchesFor(emailStore.getState, messagesOf(keys), client);
     try {
-      await runBatchEmailAction(() => batchArchive(client, undefined, keys), {
+      await runBatchEmailAction(emailStore.getState, emailStore.setState, () => batchArchive(client, undefined, keys), {
         success: batchToastTitle(tRoot, 'archive', rows, disableThreading),
         error: tNotifications('error_archiving'),
         describeError: (error) => error instanceof ArchiveMailboxNotFoundError
           ? tViewer('archive_mailbox_not_found')
           : undefined,
-        undo: undoMoveAction(client, restore, undo),
+        undo: undoMoveAction(emailStore.getState, client, restore, undo),
       });
     } finally {
       later(() => setIsProcessing(false), 500);
@@ -221,17 +223,17 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
     const rows = selectionRows;
     // Undo puts the messages back; those a mixed-account list moved to
     // another account move back the same way (the receipts).
-    const restore = restoreBatchesFor(messagesOf(keys), client);
+    const restore = restoreBatchesFor(emailStore.getState, messagesOf(keys), client);
     const receipts: CrossAccountMoveReceipt[] = [];
     try {
       // The selection's own login's folder list, the one the move uses.
       const folders = selectionFolders.mailboxes;
       const destination = folders.find((m) => m.id === mailboxId);
-      await runBatchEmailAction(() => batchMoveToMailbox(client, mailboxId, undefined, receipts, keys), {
+      await runBatchEmailAction(emailStore.getState, emailStore.setState, () => batchMoveToMailbox(client, mailboxId, undefined, receipts, keys), {
         // "3 conversations moved to Family" (mail-18).
         success: batchToastTitle(tRoot, 'move', rows, disableThreading, destination ? getMailboxPath(destination, folders) : undefined),
         error: tNotifications('move_failed'),
-        undo: undoMoveAction(client, restore, undo, receipts),
+        undo: undoMoveAction(emailStore.getState, client, restore, undo, receipts),
       });
     } finally {
       later(() => setIsProcessing(false), 500);
@@ -250,8 +252,8 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
         return;
       }
       // The user's Sent copies a search lists among the ticked rows: said in the question and the toast.
-      const sentCopies = sentCopiesOutsideFolder(messagesOf(keys), listRowWhere(client));
-      await deleteMessages({ client, keys, sentCopies, confirm: confirmDialog, t: tRoot, tRemove, undo, disableThreading });
+      const sentCopies = sentCopiesOutsideFolder(messagesOf(keys), listRowWhere(emailStore.getState, client));
+      await deleteMessages(emailStore.getState, emailStore.setState, { client, keys, sentCopies, confirm: confirmDialog, t: tRoot, tRemove, undo, disableThreading });
     } finally {
       later(() => setIsProcessing(false), 500);
     }

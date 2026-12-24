@@ -1,4 +1,4 @@
-import type { EmailStore } from "@/stores/email/types";
+import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { UnifiedMailboxRole } from "@/lib/jmap/types";
@@ -16,7 +16,6 @@ import { applyBatchMailboxCounterUpdate, countOut, knownMessages } from "@/store
 import { captureEmailListView } from "@/stores/email/list-requests";
 import { inAccountFolder, namespacedFolder, resolveActionMailboxes, resolveEmailActionContext, sourceMailboxesKey } from "@/stores/email/routing";
 import { batchFailureMessage, notFoundFailures, resolveSelectionRows, type BatchFailure } from "@/stores/email/source-batches";
-import { emailState, setEmailState } from "@/stores/email/store-handle";
 
 /** The store's error when the server refused part of a delete without saying why. */
 export const REFUSED_WITHOUT_REASON = 'The server refused some messages';
@@ -86,11 +85,11 @@ export function destroysOnDelete(
 }
 
 /** The message's account's Trash and Junk, by role, as destroysOnDelete takes them. */
-export function destroyingFoldersOf(email: Email, client: IJMAPClient): { folders: DestroyingFolders; mailboxes: Mailbox[]; accountId: string | undefined } | null {
+export function destroyingFoldersOf(get: StoreGet, email: Email, client: IJMAPClient): { folders: DestroyingFolders; mailboxes: Mailbox[]; accountId: string | undefined } | null {
   let mailboxes: Mailbox[];
   let accountId: string | undefined;
   try {
-    ({ mailboxes, accountId } = resolveEmailActionContext(email, client));
+    ({ mailboxes, accountId } = resolveEmailActionContext(get, email, client));
   } catch {
     return null;
   }
@@ -120,10 +119,10 @@ export function folderIdsOf(email: Pick<Email, 'mailboxIds'>): string[] {
 }
 
 /** destroysOnDelete for a message in the store: its account's folders, the settings as they are. */
-export function deleteDestroys(email: Email, client: IJMAPClient): boolean {
+export function deleteDestroys(get: StoreGet, email: Email, client: IJMAPClient): boolean {
   const settings = useSettingsStore.getState();
   if (settings.deleteAction === 'permanent') return true;
-  const found = destroyingFoldersOf(email, client);
+  const found = destroyingFoldersOf(get, email, client);
   if (!found) return false;
   return destroysOnDelete(folderIdsOf(email), found.folders, settings);
 }
@@ -138,7 +137,7 @@ export interface LeaveView {
 
 /** The view on screen now (LeaveView). */
 export function currentLeaveView(
-  state: Partial<Pick<EmailStore, 'selectedMailbox' | 'isUnifiedView' | 'unifiedRole' | 'searchQuery' | 'searchFilters' | 'searchMailboxId' | 'selectedKeyword' | 'crossView'>> = emailState(),
+  get: StoreGet, state: Partial<Pick<EmailStore, 'selectedMailbox' | 'isUnifiedView' | 'unifiedRole' | 'searchQuery' | 'searchFilters' | 'searchMailboxId' | 'selectedKeyword' | 'crossView'>> = get(),
 ): LeaveView {
   // In a search across all folders (or a tag / cross-account view) no single
   // folder is on screen: whatever folder was browsed before the search must
@@ -190,11 +189,11 @@ export function folderToLeave(email: Pick<Email, 'id' | 'mailboxIds'>, folders: 
  * account's folders: a folder id of another account (a group's, whose server
  * ids repeat the own ones) is never the one it leaves.
  */
-export function folderToLeaveOnDelete(email: Email, client: IJMAPClient, view: LeaveView = currentLeaveView()): Mailbox | undefined {
-  const own = destroyingFoldersOf(email, client);
+export function folderToLeaveOnDelete(get: StoreGet, email: Email, client: IJMAPClient, view: LeaveView = currentLeaveView(get)): Mailbox | undefined {
+  const own = destroyingFoldersOf(get, email, client);
   if (!own) return undefined;
   const folders = own.mailboxes.filter((mb) => (own.accountId ? mb.accountId === own.accountId : !mb.isShared));
-  return folderToLeave(email, folders, view, () => deleteDestroys(email, client));
+  return folderToLeave(email, folders, view, () => deleteDestroys(get, email, client));
 }
 
 // Deleting in this folder destroys the mail rather than moving it to the
@@ -330,7 +329,7 @@ function withoutDestroyedRows(state: EmailStore, wasDeleted: (email: Email) => b
  * mailbox or using a bare owner cache that can belong to a different
  * authenticated client.
  */
-async function refreshDeletedOwners(groups: DeleteGroup[], epoch: number, failures: BatchFailure[]): Promise<void> {
+async function refreshDeletedOwners(get: StoreGet, set: StoreSet, groups: DeleteGroup[], epoch: number, failures: BatchFailure[]): Promise<void> {
   await Promise.all(groups.filter(g => g.confirmed.size > 0).map(async group => {
     try {
       if (!group.client) return;
@@ -342,7 +341,7 @@ async function refreshDeletedOwners(groups: DeleteGroup[], epoch: number, failur
       const normalized = fresh.filter(m => !owner || m.accountId === owner || (primary && !m.accountId && !m.isShared))
         .map(m => m.isShared ? namespacedFolder(m) : m);
       const merge = (folders: Mailbox[]) => [...folders.filter(m => primary ? m.isShared : m.accountId !== owner), ...normalized];
-      setEmailState(state => {
+      set(state => {
         const accountMailboxes = { ...state.accountMailboxes };
         if (group.login) {
           accountMailboxes[group.login] = merge(state.accountMailboxes[group.login] ?? []);
@@ -370,22 +369,21 @@ export interface PermanentDeletePlan {
 }
 
 /** Captures the routing/view snapshot for permanent deletion before plugin approval can yield to navigation. */
-export function capturePermanentDeletePlan(passedClient: IJMAPClient, keys?: Set<string>): PermanentDeletePlan {
-  const get = emailState;
+export function capturePermanentDeletePlan(get: StoreGet, passedClient: IJMAPClient, keys?: Set<string>): PermanentDeletePlan {
   const initial = get();
   const epoch = currentStoreEpoch();
-  const isSameList = captureEmailListView();
+  const isSameList = captureEmailListView(get);
   const tabId = useMessageListTabsStore.getState().activeTabId;
   const isCurrentView = () => currentStoreEpoch() === epoch && isSameList()
     && get().viewToken === initial.viewToken && get().searchQuery === initial.searchQuery
     && get().searchFilters === initial.searchFilters && get().searchMailboxId === initial.searchMailboxId
     && useMessageListTabsStore.getState().activeTabId === tabId;
-  const { rows: selection, unknown } = resolveSelectionRows(keys);
+  const { rows: selection, unknown } = resolveSelectionRows(get, keys);
   const rows = selection.map(email => ({ ...email, mailboxIds: { ...email.mailboxIds }, keywords: { ...email.keywords } }));
   const failures = notFoundFailures(unknown);
   const viewClient = initial.viewingAccountId
     ? useAuthStore.getState().getClientForAccount(initial.viewingAccountId) : passedClient;
-  const viewMailbox = resolveActionMailboxes().find(m => m.id === initial.selectedMailbox);
+  const viewMailbox = resolveActionMailboxes(get).find(m => m.id === initial.selectedMailbox);
   const viewOwner = viewMailbox?.isShared ? viewMailbox.accountId : undefined;
   const clients = new Map<string, IJMAPClient | undefined>();
   const clientFor = (login: string) => {
@@ -401,10 +399,8 @@ export function capturePermanentDeletePlan(passedClient: IJMAPClient, keys?: Set
 }
 
 /** Permanent deletion has its own confirmation contract; Trash keeps its move path. */
-export async function permanentlyDeleteSelection(passedClient: IJMAPClient, keys?: Set<string>, plan?: PermanentDeletePlan): Promise<boolean> {
-  const get = emailState;
-  const set = setEmailState;
-  const resolved = plan ?? capturePermanentDeletePlan(passedClient, keys);
+export async function permanentlyDeleteSelection(get: StoreGet, set: StoreSet, passedClient: IJMAPClient, keys?: Set<string>, plan?: PermanentDeletePlan): Promise<boolean> {
+  const resolved = plan ?? capturePermanentDeletePlan(get, passedClient, keys);
   const { initial, epoch, isCurrentView, rows, failures, viewClient, viewOwner, clientFor, groups } = resolved;
   if (!plan && rows.length > 0 && emailHooks.onBeforeEmailDelete.size > 0
     && !(await emailHooks.onBeforeEmailDelete.intercept({ emailIds: [...new Set(rows.map(e => e.id))], permanent: true }))) return false;
@@ -433,7 +429,7 @@ export async function permanentlyDeleteSelection(passedClient: IJMAPClient, keys
     noteDraftsDeleted({ ids: [...new Set(confirmed.map(e => e.id))] });
   }
 
-  await refreshDeletedOwners(groups, epoch, failures);
+  await refreshDeletedOwners(get, set, groups, epoch, failures);
   // Only refill a fully deleted page. A partial page must keep its unresolved
   // rows for retry; neither a refresh nor reconciliation restores cleared selections.
   if (confirmed.length > 0 && failures.length === 0 && isCurrentView() && get().hasMoreEmails) {

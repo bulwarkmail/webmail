@@ -193,7 +193,7 @@ describe('scheduled annotation', () => {
 
     it('annotates email with scheduled properties when present in scheduledSubmissionByEmailId', () => {
       const email = makeEmail('email-scheduled');
-      const annotated = annotateScheduledEmail(email, metadataMap);
+      const annotated = annotateScheduledEmail(useEmailStore.getState, email, metadataMap);
 
       expect(annotated.isScheduled).toBe(true);
       expect(annotated.scheduledSendAt).toBe('2026-10-30T10:00:00Z');
@@ -204,7 +204,7 @@ describe('scheduled annotation', () => {
 
     it('returns identical reference when email is not scheduled and not in metadata', () => {
       const email = makeEmail('email-1');
-      const annotated = annotateScheduledEmail(email, metadataMap);
+      const annotated = annotateScheduledEmail(useEmailStore.getState, email, metadataMap);
 
       expect(annotated).toBe(email);
       expect(annotated.isScheduled).toBeUndefined();
@@ -217,7 +217,7 @@ describe('scheduled annotation', () => {
         scheduledSendAt: '2026-10-30T10:00:00Z',
         emailSubmissionId: 'sub-old',
       };
-      const cleaned = annotateScheduledEmail(previouslyScheduled, new Map());
+      const cleaned = annotateScheduledEmail(useEmailStore.getState, previouslyScheduled, new Map());
 
       expect(cleaned.isScheduled).toBeUndefined();
       expect(cleaned.scheduledSendAt).toBeUndefined();
@@ -226,7 +226,7 @@ describe('scheduled annotation', () => {
 
     it('returns original array reference if scheduledSubmissionByEmailId is empty', () => {
       const emails = [makeEmail('email-1')];
-      const result = annotateScheduledEmails(emails, new Map());
+      const result = annotateScheduledEmails(useEmailStore.getState, emails, new Map());
       expect(result).toBe(emails);
     });
 

@@ -23,6 +23,7 @@ import { directoryScopeFor, inDirectoryScope, principalAddress } from '@/lib/dir
 import { isValidMetadataKey, MetadataTooLargeError, metadataValueBytes } from '../jmap/bulwark-metadata';
 import { confirmGroups, mailAccountKind, type MailAccountKind } from './account-kind';
 import { readObject, readString, sessionClient, withinRate } from './host-api-input';
+import { frontMailView } from '@/stores/email/front-view';
 
 export interface PluginSelfView {
   /** The user's own JMAP account id, which Stalwart also uses as their principal id. */
@@ -82,7 +83,7 @@ export async function doUserGetMailAccounts(): Promise<PluginMailAccountView[]> 
   const client = sessionClient('user.getMailAccounts');
   await confirmGroups(client);
   const own = client.getAccountId();
-  const open = resolveEmailBlobContext({}, client);
+  const open = resolveEmailBlobContext(frontMailView().getState, {}, client);
   const openId = open.client === client ? open.accountId || own : null;
   return mailAccountIds(client).map((accountId) => {
     const info = client.getAccountInfo?.(accountId);

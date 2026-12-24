@@ -13,9 +13,10 @@ const NO_CONTEXT: Record<string, unknown> = {};
 import { useSettingsStore, getMessageListOrderFor } from "@/stores/settings-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useAuthStore } from "@/stores/auth-store";
-import { useEmailStore } from "@/stores/email-store";
 import { isDefaultOrder, sanitizeSortLevels, type SortLevel } from "@/lib/message-list-order";
 import { emptyFolderLabelKey } from "@/lib/empty-folder-text";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
+import type { StoreGet } from "@/stores/email/types";
 
 /** The orders the list header offers; Settings has the full editor. */
 export const SORT_CHOICES = [
@@ -52,7 +53,7 @@ export function sortChoiceFor(levels: SortLevel[]): SortChoiceKey | null {
  * unless "Apply to all folders" is on; picked in another folder, it turns
  * that on, or the pick would do nothing there.
  */
-export function applySortChoice(key: SortChoiceKey, folderRole: string | null | undefined): void {
+export function applySortChoice(get: StoreGet, key: SortChoiceKey, folderRole: string | null | undefined): void {
   const choice = SORT_CHOICES.find((c) => c.key === key);
   if (!choice) return;
   const { updateSetting, messageListOrderScope } = useSettingsStore.getState();
@@ -61,7 +62,7 @@ export function applySortChoice(key: SortChoiceKey, folderRole: string | null | 
     updateSetting("messageListOrderScope", "all");
   }
   const client = useAuthStore.getState().client;
-  const store = useEmailStore.getState();
+  const store = get();
   if (client && store.selectedMailbox) void store.fetchEmails(client, store.selectedMailbox, { background: true });
 }
 
@@ -72,6 +73,7 @@ export function applySortChoice(key: SortChoiceKey, folderRole: string | null | 
  * "Apply to all folders", which the admin fixed.
  */
 export function MailSortSubMenu({ folderRole, onPicked }: { folderRole: string | null | undefined; onPicked: () => void }) {
+  const emailStore = useEmailStoreApi();
   const t = useTranslations("email_list.sort");
   const hidden = usePolicyStore((s) => s.isSettingHidden("messageListOrder"));
   const locked = usePolicyStore((s) => s.isSettingLocked("messageListOrder"));
@@ -98,7 +100,7 @@ export function MailSortSubMenu({ folderRole, onPicked }: { folderRole: string |
           testId={`mail-sort-${choice.key}`}
           onClick={() => {
             onPicked();
-            applySortChoice(choice.key, folderRole);
+            applySortChoice(emailStore.getState, choice.key, folderRole);
           }}
         />
       ))}

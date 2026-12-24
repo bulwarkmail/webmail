@@ -414,7 +414,7 @@ describe('bulk archive', () => {
       const errorToast = vi.spyOn(toast, 'error');
       const successToast = vi.spyOn(toast, 'success');
 
-      await runBatchEmailAction(() => useEmailStore.getState().batchArchive(client), {
+      await runBatchEmailAction(useEmailStore.getState, useEmailStore.setState, () => useEmailStore.getState().batchArchive(client), {
         success: 'archived', error: 'archive failed',
       });
 
@@ -1384,7 +1384,7 @@ describe('slow fetched hook', () => {
     it('drops the late rows once the user went to another list', async () => {
       fetchUnifiedMock.mockResolvedValue(page('a', 'hidden'));
       await loadWithinBudget(() => useEmailStore.getState().fetchUnifiedEmails([], 'inbox'));
-      beginEmailListRequest();
+      beginEmailListRequest(useEmailStore.getState);
       vi.useRealTimers();
       release();
       await new Promise((r) => setTimeout(r, 20));

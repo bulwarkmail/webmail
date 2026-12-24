@@ -3,11 +3,11 @@ import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { UnifiedAccountClient } from '@/lib/unified-mailbox';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
-import { useEmailStore } from '@/stores/email-store';
 import { resolveEmailActionContext } from '@/stores/email/routing';
 import { useIdentityStore } from '@/stores/identity-store';
 import { cachedIdentitiesForAccount, cachedRemoteIdentities } from '@/hooks/use-pro-multi-account-identities';
 import { extractListId, headerValue, isSpamBypassedStatus, normalizeAddress, unfoldHeader } from './quick-rules';
+import type { StoreGet } from '@/stores/email/types';
 
 /** The account a rule made from a message goes into. */
 export interface QuickRuleTarget {
@@ -45,12 +45,12 @@ function clientKey(client: IJMAPClient): number {
  * in aggregate views, else the viewed account), so a rule for a message of
  * account B is never written to account A's script.
  */
-export function resolveQuickRuleTarget(email: Email): QuickRuleTarget | null {
+export function resolveQuickRuleTarget(get: StoreGet, email: Email): QuickRuleTarget | null {
   const auth = useAuthStore.getState();
   if (!auth.client) return null;
   let context: ReturnType<typeof resolveEmailActionContext>;
   try {
-    context = resolveEmailActionContext(email, auth.client);
+    context = resolveEmailActionContext(get, email, auth.client);
   } catch {
     return null; // a message of a login that is gone
   }
@@ -67,7 +67,7 @@ export function resolveQuickRuleTarget(email: Email): QuickRuleTarget | null {
     ? context.accountId
     : sharedFolder?.accountId ?? ownAccountId;
   const clientAccountId = email.sourceClientAccountId
-    ?? useEmailStore.getState().viewingAccountId
+    ?? get().viewingAccountId
     ?? auth.activeAccountId
     ?? null;
   // A shared or group account keeps its rules in its own script, which names
@@ -155,12 +155,12 @@ function sharedMailboxRuleTarget(
  * Resolved like the other folder actions (the viewed account). A folder of a
  * shared or group account runs that account's rules, from its own script.
  */
-export function resolveMailboxRuleTarget(mailbox: Mailbox): MailboxRuleTarget | null {
+export function resolveMailboxRuleTarget(get: StoreGet, mailbox: Mailbox): MailboxRuleTarget | null {
   const auth = useAuthStore.getState();
   if (!auth.client) return null;
-  const context = resolveEmailActionContext({}, auth.client);
+  const context = resolveEmailActionContext(get, {}, auth.client);
   const client = context.client;
-  const clientAccountId = useEmailStore.getState().viewingAccountId ?? auth.activeAccountId ?? null;
+  const clientAccountId = get().viewingAccountId ?? auth.activeAccountId ?? null;
   if (mailbox.isShared) return sharedMailboxRuleTarget(client, clientAccountId, mailbox, context.mailboxes);
   const accountId = client.getAccountId();
   const mailboxes = context.mailboxes.filter(m => !m.isShared);
@@ -191,8 +191,8 @@ export interface UnifiedRuleTarget extends MailboxRuleTarget {
  * scope that keeps rules (Sieve).
  */
 export function resolveUnifiedRuleTargets(
-  role: string,
-  scope: UnifiedAccountClient[] = useEmailStore.getState().unifiedScope ?? [],
+  get: StoreGet, role: string,
+  scope: UnifiedAccountClient[] = get().unifiedScope ?? [],
 ): UnifiedRuleTarget[] {
   const result: UnifiedRuleTarget[] = [];
   for (const entry of scope) {
@@ -231,12 +231,12 @@ export function resolveUnifiedRuleTargets(
  * when the message is in it, else the message's own folder (unified, tag and
  * search views have no real folder selected).
  */
-export function sourceMailboxOf(email: Email, target: QuickRuleTarget): Mailbox | undefined {
+export function sourceMailboxOf(get: StoreGet, email: Email, target: QuickRuleTarget): Mailbox | undefined {
   // A shared account's folders are listed under their server ids.
   const prefix = target.shared ? `${target.accountId}:` : '';
   const bare = (id: string) => (prefix && id.startsWith(prefix) ? id.slice(prefix.length) : id);
   const ids = Object.entries(email.mailboxIds ?? {}).filter(([, on]) => on).map(([id]) => bare(id));
-  const selected = useEmailStore.getState().selectedMailbox;
+  const selected = get().selectedMailbox;
   const find = (id: string) => target.mailboxes.find(m => m.id === id);
   if (selected && ids.includes(bare(selected))) {
     const mailbox = find(bare(selected));

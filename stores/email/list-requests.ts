@@ -1,16 +1,15 @@
 import { useAuthStore } from "@/stores/auth-store";
 import { currentStoreEpoch } from "@/lib/store-epoch";
-import { emailState } from "@/stores/email/store-handle";
-import type { EmailStore, StoreSet } from "@/stores/email/types";
+import type { EmailStore, StoreSet, StoreGet } from "@/stores/email/types";
 
-export function captureEmailListView(): () => boolean {
-  const view = emailState();
+export function captureEmailListView(get: StoreGet): () => boolean {
+  const view = get();
   const activeAccountId = useAuthStore.getState().activeAccountId;
   // A local copy's late answer must not overwrite what the real client loaded.
   const authClient = useAuthStore.getState().client;
   const epoch = currentStoreEpoch();
   return () => {
-    const current = emailState();
+    const current = get();
     return currentStoreEpoch() === epoch
       && useAuthStore.getState().client === authClient
       && current.viewToken === view.viewToken
@@ -27,29 +26,31 @@ export function captureEmailListView(): () => boolean {
 // First-page replacements (including background fetchEmails) take ownership.
 // Pagination, refreshCurrentMailbox and delta sync only capture it, so they
 // can still merge within this list, but never into a newer search/folder request.
-let emailListRequest = 0;
+// Each store counts its own.
+const emailListRequests = new WeakMap<StoreGet, number>();
+const listRequestOf = (get: StoreGet) => emailListRequests.get(get) ?? 0;
 
-export function captureEmailListRequest(): () => boolean {
-  const request = emailListRequest;
-  const isCurrentView = captureEmailListView();
-  return () => request === emailListRequest && isCurrentView();
+export function captureEmailListRequest(get: StoreGet): () => boolean {
+  const request = listRequestOf(get);
+  const isCurrentView = captureEmailListView(get);
+  return () => request === listRequestOf(get) && isCurrentView();
 }
 
 // Passive reads must still describe the query they dispatched. In particular,
 // quick search writes its query later, after a refresh/page may have started.
-export function captureEmailListQuery(): () => boolean {
-  const isCurrentRequest = captureEmailListRequest();
-  const { searchQuery, searchFilters, searchMailboxId } = emailState();
+export function captureEmailListQuery(get: StoreGet): () => boolean {
+  const isCurrentRequest = captureEmailListRequest(get);
+  const { searchQuery, searchFilters, searchMailboxId } = get();
   return () => {
-    const current = emailState();
+    const current = get();
     return isCurrentRequest() && current.searchQuery === searchQuery
       && current.searchFilters === searchFilters && current.searchMailboxId === searchMailboxId;
   };
 }
 
-export function beginEmailListRequest(): () => boolean {
-  emailListRequest++;
-  return captureEmailListRequest();
+export function beginEmailListRequest(get: StoreGet): () => boolean {
+  emailListRequests.set(get, listRequestOf(get) + 1);
+  return captureEmailListRequest(get);
 }
 
 // captureEmailListQuery drops a page in flight once the search input
@@ -66,9 +67,9 @@ export function dropPageOnSearchEdit(state: EmailStore, next: Partial<EmailStore
 // something (e.g. the unified account list). Such callers capture this before
 // the await and skip the fetch if it reports false; otherwise the unified view
 // is switched back on over the folder the user picked meanwhile (#1102).
-export function captureViewToken(): () => boolean {
-  const token = emailState().viewToken;
-  return () => emailState().viewToken === token;
+export function captureViewToken(get: StoreGet): () => boolean {
+  const token = get().viewToken;
+  return () => get().viewToken === token;
 }
 
 /**

@@ -1,6 +1,6 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { SCHEDULED_MAILBOX_ID } from '@/lib/deep-links';
-import { useEmailStore } from '@/stores/email-store';
+import type { StoreGet } from '@/stores/email/types';
 
 /**
  * What the Refresh button, its shortcut and the browser refresh gestures do:
@@ -9,8 +9,8 @@ import { useEmailStore } from '@/stores/email-store';
  * an active search while the request is out, rather than dimming under the
  * loading overlay the way opening a folder does (#1716).
  */
-export async function refreshMailView(client: IJMAPClient): Promise<void> {
-  const state = useEmailStore.getState();
+export async function refreshMailView(get: StoreGet, client: IJMAPClient): Promise<void> {
+  const state = get();
   if (state.isScheduledView || state.selectedMailbox === SCHEDULED_MAILBOX_ID) {
     await Promise.all([
       state.fetchMailboxes(client),
@@ -20,5 +20,5 @@ export async function refreshMailView(client: IJMAPClient): Promise<void> {
   }
   await state.fetchMailboxes(client);
   await state.refreshScheduledMetadata(client);
-  await useEmailStore.getState().refreshCurrentMailbox(client);
+  await get().refreshCurrentMailbox(client);
 }

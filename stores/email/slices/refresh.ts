@@ -77,8 +77,8 @@ async function queryRefreshPage(client: IJMAPClient, view: RefreshView, get: Sto
   }
   // Single real mailbox (own or shared): query by its JMAP id. Refresh the
   // list without clearing it first for a smoother update experience.
-  const mailboxes = resolveActionMailboxes();
-  const effectiveClient = resolveActionClient(client);
+  const mailboxes = resolveActionMailboxes(get);
+  const effectiveClient = resolveActionClient(get, client);
   const mailbox = mailboxes.find(mb => mb.id === selectedMailbox);
   query.mailbox = mailbox;
   const accountId = mailbox?.isShared ? mailbox.accountId : undefined;
@@ -89,7 +89,7 @@ async function queryRefreshPage(client: IJMAPClient, view: RefreshView, get: Sto
     // They cannot establish a folder delta baseline.
     // An active search narrows the tag, so carry it or the refresh
     // would silently widen the list back to the whole tag.
-    const built = tagViewAccounts(client);
+    const built = tagViewAccounts(get, client);
     const result = await fetchTagEmails(
       built, `$label:${selectedKeyword}`, emailsPerPage, 0, getMessageListOrderFor(null),
       hasFilters
@@ -107,7 +107,7 @@ async function queryRefreshPage(client: IJMAPClient, view: RefreshView, get: Sto
     if (isAllFoldersSearchScope(searchMailboxId)) {
       // Folder-less scope: the same own + group account fan-out the
       // search ran, so a change in a group account reaches the list (#1082).
-      const built = tagViewAccounts(client);
+      const built = tagViewAccounts(get, client);
       const result = await advancedSearchAcrossAccounts(
         built, buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds()), emailsPerPage, 0,
         acrossAccountsSearchOptions(searchMailboxId),
@@ -133,7 +133,7 @@ async function queryRefreshPage(client: IJMAPClient, view: RefreshView, get: Sto
   }
   // The open category tab filters the refresh like the first load and
   // pagination, or other tabs' mail would merge into the list (#1264).
-  const categoryFilter = folderListFilter(mailbox, get());
+  const categoryFilter = folderListFilter(get, mailbox, get());
   const result = await effectiveClient.getEmails(jmapMailboxId, accountId, query.windowSize, 0, undefined, true, categoryFilter ?? undefined, order);
   // This page is the new delta-sync baseline for the folder; the
   // search / unified paths above cannot be delta-synced, and neither
@@ -344,7 +344,7 @@ function changedThreadKeys(listed: Email[], merged: Email[]): Set<string> {
 function refetchExpandedThreads(client: IJMAPClient, isCurrentView: () => boolean, set: StoreSet, get: StoreGet): void {
   const expandedNow = get().expandedThreadIds;
   if (expandedNow.size === 0) return;
-  const effectiveClient = resolveActionClient(client);
+  const effectiveClient = resolveActionClient(get, client);
   const accountId = effectiveClient.getAccountId();
   for (const tid of expandedNow) {
     void effectiveClient.getThreadEmails(tid, accountId).then((fullEmails) => {
@@ -426,9 +426,9 @@ async function refreshUnreadSection(
 /** Re-queries the head of the view on screen and merges it into the list (refreshCurrentMailbox). */
 async function refreshView(client: IJMAPClient, set: StoreSet, get: StoreGet): Promise<void> {
   // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
-  if (!isClientOnScreen(client)) return;
+  if (!isClientOnScreen(get, client)) return;
   const { selectedMailbox, selectedKeyword } = get();
-  const isCurrentView = captureEmailListQuery();
+  const isCurrentView = captureEmailListQuery(get);
 
   // Labels span folders and can be selected without a mailbox.
   if (!selectedMailbox && !selectedKeyword) return;
@@ -487,7 +487,7 @@ async function refreshView(client: IJMAPClient, set: StoreSet, get: StoreGet): P
 
 export function createRefreshSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'refreshCurrentMailbox' | 'pageUnreadSection'> {
   return {
-    refreshCurrentMailbox: (client) => coalesceRefresh(client, 'currentMailbox', () => refreshView(client, set, get)),
+    refreshCurrentMailbox: (client) => coalesceRefresh(client, 'currentMailbox', () => refreshView(client, set, get), { list: get }),
 
     pageUnreadSection: async (client, direction) => {
       const { unreadSection, selectedMailbox, mailboxes } = get();

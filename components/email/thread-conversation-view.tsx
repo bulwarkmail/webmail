@@ -128,6 +128,7 @@ import { DEVICE_ACCOUNT_ATTR } from "@/lib/device-frame";
 import { Watermark, useWatermarkText } from "@/components/device/watermark";
 import { NotesAfter, NotesSummaryLine, TeamNoteArea, TeamNotesProvider } from "@/components/team-mailboxes/team-conversation";
 import { TeamAssigneeLine } from "@/components/team-mailboxes/team-actions";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 export type ConversationAttachmentHandler = (
   blobId: string, name: string, type: string | undefined, source: EmailBlobContext,
@@ -486,6 +487,7 @@ function EmailCard({
   // The details the single reader shows behind "Show details", from the ⋮.
   const [detailsShown, setDetailsShown] = useState(false);
 
+  const emailStore = useEmailStoreApi();
   // Mark as read when email is expanded
   useMarkReadWhenShown(email, isExpanded, onMarkAsRead);
   const { source, canViewSource } = useConversationMessageSource(email, blobSource);
@@ -500,7 +502,7 @@ function EmailCard({
     // Unfolded, focusable by a click (tabIndex -1), so Ctrl+P knows which
     // message the user is in.
     // Its pictures follow its account's "No downloads" (DevicePolicyHost).
-    <div {...(isExpanded ? { [CONVERSATION_MESSAGE_ATTR]: email.id, tabIndex: -1 } : {})} {...{ [DEVICE_ACCOUNT_ATTR]: deviceSubjectOf(email) ?? '' }} className={cn(
+    <div {...(isExpanded ? { [CONVERSATION_MESSAGE_ATTR]: email.id, tabIndex: -1 } : {})} {...{ [DEVICE_ACCOUNT_ATTR]: deviceSubjectOf(email, emailStore.getState) ?? '' }} className={cn(
       "overflow-hidden bg-background outline-none",
       isUnread && !isExpanded && "start-bar [--start-bar-width:2px] [--start-bar:var(--color-primary)]"
     )}>
@@ -769,6 +771,7 @@ export function ConversationEmailBody({
   className,
   onCard = false,
 }: ConversationEmailBodyProps) {
+  const emailStore = useEmailStoreApi();
   const remoteBlockedByOrg = useRemoteContentBlockedByOrg(email.sourceClientAccountId);
   const t = useTranslations();
   const resolvedTheme = useThemeStore((state) => state.resolvedTheme);
@@ -805,10 +808,10 @@ export function ConversationEmailBody({
   const { client, isDemoMode } = useAuthStore(useShallow((state) => ({
     client: state.client, revision: state.connectedAccountsRevision, isDemoMode: state.isDemoMode,
   })));
-  const fallbackSource = useEmailStore(useShallow(() => resolveEmailBlobContext(email, client)));
+  const fallbackSource = useEmailStore(useShallow(() => resolveEmailBlobContext(emailStore.getState, email, client)));
   const source = blobSource ?? fallbackSource;
   const { client: blobClient, accountId } = source;
-  const editAccount = source.clientAccountId ?? editAccountOf(email);
+  const editAccount = source.clientAccountId ?? editAccountOf(email, emailStore.getState);
   const { canEdit: canEditAttachment, edit: editAttachment } = useEditAttachment(editAccount);
   // Save to Files, as in the reader (email-viewer): the login's own mail or a
   // shared or group account of it, whose blob is copied over. Not with

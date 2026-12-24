@@ -15,6 +15,7 @@ import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { type EmailBlobContext } from "@/stores/email/types";
 import { ViewSourceDialog } from "./view-source-dialog";
 import { cn } from "@/lib/cn";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 interface ConversationMessageMenuProps {
   email: Email;
@@ -40,10 +41,11 @@ interface ConversationMessageMenuProps {
  * this too, so they and the menu ask the same account's policy.
  */
 export function useConversationMessageSource(email: Email, blobSource?: EmailBlobContext) {
+  const emailStore = useEmailStoreApi();
   const { client } = useAuthStore(useShallow((state) => ({
     client: state.client, revision: state.connectedAccountsRevision,
   })));
-  const source = useEmailStore(useShallow(() => blobSource ?? resolveEmailBlobContext(email, client)));
+  const source = useEmailStore(useShallow(() => blobSource ?? resolveEmailBlobContext(emailStore.getState, email, client)));
   const devices = useDevicePolicy(source.clientAccountId ?? email);
   return { source, canViewSource: !!email.blobId && !devices.noExport };
 }

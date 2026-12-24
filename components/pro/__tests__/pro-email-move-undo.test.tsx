@@ -79,7 +79,7 @@ vi.mock('@/stores/email-store', () => ({
 }));
 vi.mock('@/stores/email/restore-points', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  restoreBatchesFor: (emails: Array<{ id: string; mailboxIds: Record<string, boolean> }>, client: unknown) =>
+  restoreBatchesFor: (_view: unknown, emails: Array<{ id: string; mailboxIds: Record<string, boolean> }>, client: unknown) =>
     [{ client, points: emails.map((e) => ({ id: e.id, mailboxIds: e.mailboxIds, seen: true })) }],
 }));
 vi.mock('@/stores/identity-store', () => ({ useIdentityStore: selectorStore({ identities: [] }) }));

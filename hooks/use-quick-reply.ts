@@ -19,6 +19,7 @@ import { messageIdentity, messageKeyOf, type MessageIdentity } from "@/lib/messa
 import { registerQuickReplyBox } from "@/lib/quick-reply-boxes";
 import { keepUnsentQuickReply, saveUnsentQuickReply, type UnsentQuickReplyLabels, type UnsentReason } from "@/lib/outgoing/unsent-quick-reply";
 import type { EmailBlobContext } from "@/stores/email/types";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 interface QuickReplyInput {
   email: Email | null | undefined;
@@ -49,6 +50,7 @@ interface QuickReplyInput {
  * while typing.
  */
 export function useQuickReply({ email, source, identities, activeAccountId, sharedMailboxEmail, onQuickReply, onSaveQuickReplyDraft, onOpenQuickReplyDraft }: QuickReplyInput) {
+  const emailStore = useEmailStoreApi();
   const t = useTranslations('email_viewer');
   const tComposer = useTranslations('email_composer');
   const tNotes = useTranslations('offlineConflicts');
@@ -89,7 +91,7 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
     : '';
   const openedRef = useRef<{ as: string; identity: MessageIdentity | null } | null>(null);
   if (!openedRef.current || openedRef.current.as !== openedAs) {
-    openedRef.current = { as: openedAs, identity: email ? messageIdentity(email, source) : null };
+    openedRef.current = { as: openedAs, identity: email ? messageIdentity(emailStore.getState, email, source) : null };
   }
   const identity = openedRef.current.identity;
   const quickReplyKey = email ? messageKeyOf(identity, email) : '';

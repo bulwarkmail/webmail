@@ -324,6 +324,8 @@ interface ProTabState extends ProTabCoreState {
   collapseSplit: () => void;
 
   updateTabTitle: (id: string, title: string) => void;
+  /** A folder's tab went to another folder of its account: "Go to Sent". */
+  showFolderInTab: (id: string, mailboxId: string, title: string) => void;
   /**
    * Writes `login` into a message or folder tab that names none (one kept
    * from before tabs named their login). A tab that names one keeps it.
@@ -994,6 +996,12 @@ export const useProTabStore = create<ProTabState>()(
             activeSplitTabId: null,
             focusedPaneId: 'main',
           }));
+        },
+
+        showFolderInTab: (id, mailboxId, title) => {
+          const tab = get().tabs.find((candidate) => candidate.id === id);
+          if (!tab?.folderData || (tab.folderData.mailboxId === mailboxId && tab.title === title)) return;
+          set({ tabs: get().tabs.map((other) => (other === tab ? { ...tab, title, folderData: { ...tab.folderData!, mailboxId, title } } : other)) });
         },
 
         updateTabTitle: (id, title) => {

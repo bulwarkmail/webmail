@@ -12,11 +12,11 @@ import type { EmailReadView, EmailSummary, MailboxView } from '../plugin-types';
 import type { Email, Mailbox } from '../jmap/types';
 import type { IJMAPClient } from '../jmap/client-interface';
 import type { ApiMethods } from './api-method';
-import { useEmailStore } from '@/stores/email-store';
 import { isAggregateListView, resolveEmailBlobContext } from '@/stores/email/routing';
 import { useAuthStore } from '@/stores/auth-store';
 import { emailSummary, emailToReadView } from '../plugin-projection';
 import { MAX_PLUGIN_FETCH_BYTES, readBoolean, readId, readInteger, readObject, readString, sessionClient, withinRate } from './host-api-input';
+import { frontMailView } from '@/stores/email/front-view';
 
 /** Most messages one api.email.list call returns. */
 export const MAX_PLUGIN_EMAIL_PAGE = 100;
@@ -29,10 +29,10 @@ export const MAX_PLUGIN_EMAIL_PAGE = 100;
  */
 async function loadEmail(client: IJMAPClient, emailId: string, accountId?: string, named = false): Promise<Email | null> {
   if (accountId) return client.getEmail(emailId, accountId);
-  const { selectedEmail } = useEmailStore.getState();
+  const { selectedEmail } = frontMailView().getState();
   if (selectedEmail?.id === emailId && selectedEmail.bodyValues && !selectedEmail.accountId) {
     // A message of an open shared folder carries no stamp.
-    const open = named ? resolveEmailBlobContext(selectedEmail, client) : null;
+    const open = named ? resolveEmailBlobContext(frontMailView().getState, selectedEmail, client) : null;
     if (!open || (open.client === client && !open.accountId)) return selectedEmail;
   }
   return client.getEmail(emailId);
@@ -43,12 +43,12 @@ async function loadEmail(client: IJMAPClient, emailId: string, accountId?: strin
  * null when it is not this login's to read.
  */
 export async function sourceAccount(client: IJMAPClient, emailId: string, method: string, accountArg: unknown): Promise<string | undefined | null> {
-  const { emails } = useEmailStore.getState();
+  const { emails } = frontMailView().getState();
   if (accountArg === undefined) {
     // A listed message of a shared account is asked of the account that owns
     // it; the signed-in account doesn't know its id.
     const listed = emails.find((e) => e.id === emailId);
-    const owner = listed ? resolveEmailBlobContext(listed, client) : null;
+    const owner = listed ? resolveEmailBlobContext(frontMailView().getState, listed, client) : null;
     // Only through the signed-in login. A row of another connected login is
     // not read here, nor asked of this login under an id that isn't its own.
     // The rows can come from a plugin (onEmailsFetched), so their stamps must
@@ -62,7 +62,7 @@ export async function sourceAccount(client: IJMAPClient, emailId: string, method
   if ((await knownMailboxes(client)).some((m) => m.isShared && m.accountId === accountId)) return accountId;
   const listed = emails.some((e) => {
     if (e.id !== emailId) return false;
-    const owner = resolveEmailBlobContext(e, client);
+    const owner = resolveEmailBlobContext(frontMailView().getState, e, client);
     return owner.client === client && owner.accountId === accountId;
   });
   return listed ? accountId : null;
@@ -107,7 +107,7 @@ function mailboxToView(mailbox: Mailbox): MailboxView {
 }
 
 export async function knownMailboxes(client: IJMAPClient): Promise<Mailbox[]> {
-  const { mailboxes } = useEmailStore.getState();
+  const { mailboxes } = frontMailView().getState();
   return mailboxes.length > 0 ? mailboxes : client.getMailboxes();
 }
 
@@ -306,10 +306,10 @@ function readMoveIds(value: unknown, accountArg: unknown, method: string): { ema
  * in that account.
  */
 function openListIsAccount(accountId: string | undefined): boolean {
-  const state = useEmailStore.getState();
+  const state = frontMailView().getState();
   const open = state.mailboxes.find((m) => m.id === state.selectedMailbox);
   const otherLogin = !!state.viewingAccountId && state.viewingAccountId !== useAuthStore.getState().activeAccountId;
-  if (otherLogin || isAggregateListView()) return false;
+  if (otherLogin || isAggregateListView(frontMailView().getState)) return false;
   return (open?.isShared ? open.accountId : undefined) === accountId;
 }
 
@@ -332,7 +332,7 @@ function assertOwnFolderOpen(method: string): void {
  * change.
  */
 function namedAccount(client: IJMAPClient, accountId: string, method: string): { accountId: string | undefined; folders: Mailbox[] } {
-  const { mailboxes } = useEmailStore.getState();
+  const { mailboxes } = frontMailView().getState();
   if (accountId === client.getAccountId()) return { accountId: undefined, folders: mailboxes.filter((m) => !m.isShared) };
   const folders = mailboxes.filter((m) => m.isShared && m.accountId === accountId);
   if (folders.length === 0) throw new Error(`${method}: no account "${accountId}" among the user's mailboxes`);
@@ -350,13 +350,13 @@ function namedAccount(client: IJMAPClient, accountId: string, method: string): {
 async function moveInAccount(method: string, client: IJMAPClient, emailIds: string[], accountId: string | undefined, destination: Mailbox): Promise<void> {
   if (destination.myRights?.mayAddItems === false) throw new Error(`${method}: the user may not add messages to "${destination.name}"`);
   if (openListIsAccount(accountId)) {
-    await useEmailStore.getState().moveEmailsToMailbox(client, emailIds, destination.id);
+    await frontMailView().getState().moveEmailsToMailbox(client, emailIds, destination.id);
     return;
   }
   const login = useAuthStore.getState().activeAccountId;
   if (!login) throw new Error(`${method}: no active session`);
   for (const emailId of emailIds) {
-    await useEmailStore.getState().moveToMailbox(client, emailId, destination.id, undefined, { clientAccountId: login, accountId });
+    await frontMailView().getState().moveToMailbox(client, emailId, destination.id, undefined, { clientAccountId: login, accountId });
   }
 }
 
@@ -386,7 +386,7 @@ export async function doEmailMove(pluginId: string, emailIdsArg: unknown, mailbo
     await moveInAccount(method, client, emailIds, account.accountId, destination);
     return;
   }
-  const store = useEmailStore.getState();
+  const store = frontMailView().getState();
   if (!store.mailboxes.some((m) => m.id === mailboxId && !m.isShared)) {
     throw new Error(`${method}: no folder with id "${mailboxId}" in this account`);
   }
@@ -408,11 +408,11 @@ export async function doEmailArchive(pluginId: string, emailIdsArg: unknown, acc
     await moveInAccount(method, client, emailIds, account.accountId, archive);
     return;
   }
-  const archive = useEmailStore.getState().mailboxes.find((m) => m.role === 'archive' && !m.isShared);
+  const archive = frontMailView().getState().mailboxes.find((m) => m.role === 'archive' && !m.isShared);
   if (!archive) throw new Error(`${method}: this account has no Archive folder`);
   assertOwnFolderOpen(method);
   assertMoveRate(method, pluginId);
-  await useEmailStore.getState().moveEmailsToMailbox(client, emailIds, archive.id);
+  await frontMailView().getState().moveEmailsToMailbox(client, emailIds, archive.id);
 }
 
 export const MAIL_METHODS: ApiMethods = {

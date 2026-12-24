@@ -197,6 +197,7 @@ import { useReaderMenus } from "./use-reader-menus";
 import { useReaderConversationFolds } from "./use-reader-conversation-folds";
 import { renderReaderToolbarItems, renderReaderTopToolbar, useReaderToolbarOverflow, type ReaderToolbarProps, type ToolbarCompact } from "./reader-toolbar";
 import { noteMailContentPainted } from "@/lib/plugin-sandbox/start-gate";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 /** What a message from a file can't do: it is in no folder and has no address in the app. */
 const SAVED_FILE_OMIT: readonly MessageActionKey[] = [
@@ -420,6 +421,7 @@ export function EmailViewer({
   className,
   withListSelection = true,
 }: EmailViewerProps) {
+  const emailStore = useEmailStoreApi();
   const t = useTranslations('email_viewer');
   const archiveActionEnabled = useArchiveActionEnabled();
   const tWindows = useTranslations('pwaWindows');
@@ -566,8 +568,8 @@ export function EmailViewer({
   // it down under the earlier messages.
   const mvAwaitingConversation = !!mvConversationPending && conversationViewer && mvOpenIndex < 0;
   const conversationSource = (target: Email) => (target.sourceClientAccountId || target.sourceAccountId
-    ? resolveEmailBlobContext(target, client)
-    : blobSource ?? resolveEmailBlobContext(target, client));
+    ? resolveEmailBlobContext(emailStore.getState, target, client)
+    : blobSource ?? resolveEmailBlobContext(emailStore.getState, target, client));
   const renderMvExpanded = (target: Email) => (
     <MvExpandedConversationCard
       email={target}
@@ -623,7 +625,7 @@ export function EmailViewer({
   // What the reader sends or notes for the message (a read receipt and its
   // flag, the unsubscribe mail) goes through that login. No client there
   // means the login is not connected, and nothing goes out.
-  const messageSource = email ? blobSource ?? resolveEmailBlobContext(email, client) : null;
+  const messageSource = email ? blobSource ?? resolveEmailBlobContext(emailStore.getState, email, client) : null;
   const headerDrag = useConversationDrag(email, messageSource, mvOpenIndex >= 0 && !devices.noExport);
   const messageSourceRef = useRef(messageSource);
   messageSourceRef.current = messageSource;
@@ -816,7 +818,7 @@ export function EmailViewer({
 
   // Where this device saw it come from, else a guess by what the message is.
   const restoreTarget = isInTrashFolder && email
-    ? rememberedTrashOrigin(email, mailboxes) ?? trashRestoreTarget(email, mailboxes, identities, moveOwnerAccountId)
+    ? rememberedTrashOrigin(emailStore.getState, email, mailboxes) ?? trashRestoreTarget(email, mailboxes, identities, moveOwnerAccountId)
     : undefined;
   // In Archive "Move to Inbox" takes Archive's place (mail-p3-4). A message
   // window browses no folder: there the message's own folder decides.
@@ -1034,7 +1036,7 @@ export function EmailViewer({
   // What the attachment bar and the attachment cards share.
   const desktopClipboard = getDesktopBridge()?.clipboard;
   const tDesktopUi = useTranslations('desktopUi.attachment');
-  const editAccount = editAccountOf(email);
+  const editAccount = editAccountOf(email, emailStore.getState);
   const { canEdit: canEditAttachment, edit: editAttachment } = useEditAttachment(editAccount);
   const placesOf = useDocumentPlaces();
   const readerAttachmentProps = {
@@ -1406,7 +1408,7 @@ export function EmailViewer({
     if (mvConversationPending || isLoading) return;
     if (!conversationToPrint) return handlePrint();
     if (!email || devices.noPrint || conversationPrintWindow.current) return;
-    const subject = messageSource?.clientAccountId ?? email;
+    const subject = messageSource?.clientAccountId ?? deviceSubjectOf(email, emailStore.getState);
     const win = openEmailPrintWindow(subject);
     if (!win) return;
     conversationPrintWindow.current = win;
@@ -1704,7 +1706,7 @@ export function EmailViewer({
       data-tour="email-viewer"
       data-reader-pane=""
       // Its pictures follow the message's account's "No downloads" (DevicePolicyHost).
-      {...{ [DEVICE_ACCOUNT_ATTR]: deviceSubjectOf(email) ?? '' }}
+      {...{ [DEVICE_ACCOUNT_ATTR]: deviceSubjectOf(email, emailStore.getState) ?? '' }}
       className={cn("flex-1 flex flex-col h-full bg-background overflow-hidden relative", className)}
     >
     {printCopyFields && <MessagePrint fields={printCopyFields} />}

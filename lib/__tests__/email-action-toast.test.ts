@@ -17,7 +17,7 @@ beforeEach(() => {
 
 describe('runBatchEmailAction', () => {
   it('reports success when the action ran', async () => {
-    await runBatchEmailAction(async () => true, messages);
+    await runBatchEmailAction(useEmailStore.getState, useEmailStore.setState, async () => true, messages);
     expect(toast.success).toHaveBeenCalledWith('3 messages archived', undefined);
     expect(toast.error).not.toHaveBeenCalled();
   });
@@ -25,13 +25,13 @@ describe('runBatchEmailAction', () => {
   // A plugin that stops an action tells the user why itself; "3 messages
   // archived" on top of that would say the opposite.
   it('says nothing when a plugin stopped the action', async () => {
-    await runBatchEmailAction(async () => false, messages);
+    await runBatchEmailAction(useEmailStore.getState, useEmailStore.setState, async () => false, messages);
     expect(toast.success).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
   });
 
   it('reports the error the action left in the store', async () => {
-    await runBatchEmailAction(async () => {
+    await runBatchEmailAction(useEmailStore.getState, useEmailStore.setState, async () => {
       useEmailStore.setState({ error: 'Archive folder missing' });
       return false;
     }, messages);
@@ -41,7 +41,7 @@ describe('runBatchEmailAction', () => {
 
   it('does not blame this action for an earlier error', async () => {
     useEmailStore.setState({ error: 'Failed to load the folder' });
-    await runBatchEmailAction(async () => true, messages);
+    await runBatchEmailAction(useEmailStore.getState, useEmailStore.setState, async () => true, messages);
     expect(toast.error).not.toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalledWith('3 messages archived', undefined);
   });
@@ -56,7 +56,7 @@ it.each(['accepted', 'veto', 'thrown'])('abandoned-account bulk read feedback st
   const original = useEmailStore.getState().batchMarkAsRead;
   useEmailStore.setState({ emails: [], selectedEmailKeys: new Set(), batchMarkAsRead: () => pending });
   try {
-    const running = markSelectionReadWithUndo({} as never, true, {
+    const running = markSelectionReadWithUndo(useEmailStore.getState, useEmailStore.setState, {} as never, true, {
       success: 'A marked read', error: 'A failed', labels: { undo: 'Undo', done: 'Done', failed: 'Failed' },
     });
     clearAllStores(); useEmailStore.setState({ error: 'B folder error', isLoading: true });
@@ -80,7 +80,7 @@ describe('undoMoveAction', () => {
     const batches: EmailRestoreBatch[] = [{ client, points: [{ id: 'e1', mailboxIds: { inbox: true }, seen: true }] }];
     const receipts: CrossAccountMoveReceipt[] = [];
 
-    const action = undoMoveAction(client, batches, labels, receipts);
+    const action = undoMoveAction(useEmailStore.getState, client, batches, labels, receipts);
     expect(action?.label).toBe('Undo');
     // The move runs after the toast's action was made.
     receipts.push({ sourceLogin: 'a', sourceJmapAccountId: 'A', sourceEmailId: 'e1', destLogin: 'b', destJmapAccountId: 'B', destEmailId: 'c1' });

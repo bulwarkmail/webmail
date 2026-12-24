@@ -82,7 +82,7 @@ describe('quick reply after Undo send', () => {
     render(<EmailViewer email={message} isLoading={false} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" onQuickReply={vi.fn()} />);
     await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
     const box = screen.getByPlaceholderText('quick_reply_to') as HTMLTextAreaElement;
-    const keyOf = (id: string) => messageKeyOf(messageIdentity({ ...message, id }), { id });
+    const keyOf = (id: string) => messageKeyOf(messageIdentity(null, { ...message, id }), { id });
     expect(quickReplyBoxFor(keyOf('other'))).toBeNull();
     act(() => { quickReplyBoxFor(keyOf('m1'))!.keep('My answer', null); });
     await waitFor(() => expect(box.value).toBe('My answer'));

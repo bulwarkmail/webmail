@@ -36,6 +36,7 @@ import { emailKeyFor, getEmailTagIds } from "@/lib/thread-utils";
 import { TagPicker } from "./tag-picker";
 import { RulesContextList, RulesContextSubMenu } from "./rules-menu";
 import { useTeamActions } from "@/components/team-mailboxes/team-actions";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 interface Position {
   x: number;
@@ -265,6 +266,7 @@ export function EmailContextMenu({
   rowMenu = false,
   section = "all",
 }: EmailContextMenuProps) {
+  const emailStore = useEmailStoreApi();
   const t = useTranslations("context_menu");
   const tViewer = useTranslations("email_viewer");
   const shortcutOf = useMessageActionShortcut();
@@ -348,9 +350,9 @@ export function EmailContextMenu({
 
   // In Trash: back to the folder it came from, or its account's Inbox.
   const inTrash = currentMailboxRole === "trash";
-  const restoreTo = inTrash && onMoveToMailbox ? restoreTarget(email, mailboxes, selectedMailbox) : undefined;
+  const restoreTo = inTrash && onMoveToMailbox ? restoreTarget(emailStore.getState, email, mailboxes, selectedMailbox) : undefined;
   const batchRestoreTo = inTrash && onBatchMoveToMailbox && showBatchActions
-    ? restoreTargetForAll(batchEmails ?? [], mailboxes, selectedMailbox)
+    ? restoreTargetForAll(emailStore.getState, batchEmails ?? [], mailboxes, selectedMailbox)
     : undefined;
   // In Archive: back to the Inbox in Archive's place (mail-p3-4).
   const inboxTo = onMoveToMailbox ? archiveInboxTarget(mailboxes, selectedMailbox) : undefined;

@@ -232,7 +232,7 @@ function ComposeTab({ tabId, data }: { tabId: string; data: ProComposeTabData })
       // view shows the newly sent reply without collapsing.
       // The answered message's own conversation, read where that message
       // is: another row of the list with its id is another account's.
-      if (data.sourceEmailId) await refreshRepliedThread(data.sourceEmailId, data.sourceEmailSource, client);
+      if (data.sourceEmailId) await refreshRepliedThread(useEmailStore.getState, useEmailStore.setState, data.sourceEmailId, data.sourceEmailSource, client);
       closeTab(tabIdRef.current);
     } catch (error) {
       console.error('Failed to send email:', error);

@@ -61,7 +61,7 @@ const RAIL = 'components/layout/navigation-rail.tsx';
 const TOP_BAR = 'components/layout/mv-top-bar.tsx';
 const SHELL = 'components/boot-skeleton/shell.tsx';
 const PALETTE = 'components/command-palette/command-palette-modal.tsx';
-const TABS = 'components/pro/pro-tab-bar.tsx';
+const TABS = 'components/pro/pro-tab-looks.tsx';
 
 const MEANINGS: { meaning: string; glyph: string; sites: Site[] }[] = [
   { meaning: 'Inbox', glyph: 'inbox', sites: [[ROLES, prop('inbox')], [FOLDERS, prop('inbox')], [MENU_BAR, key('go.inbox')]] },

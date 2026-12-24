@@ -3,7 +3,6 @@
 import { ErrorBoundary, ComposerErrorFallback } from "@/components/error";
 import { resolveComposeAccountEmail } from "@/lib/reply-identity";
 import { useAccountStore } from "@/stores/account-store";
-import { useEmailStore } from "@/stores/email-store";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
 import { type Mailbox, type Email, type Attachment, type EmailAddress } from "@/lib/jmap/types";
 import { type ComposerMode } from "@/components/mail/use-composer-session";
@@ -13,6 +12,7 @@ import { type ComposerMessage } from "@/lib/outgoing/send-composer-message";
 import { type ActiveView } from "@/stores/ui-store";
 import { type QuoteHeader } from "@/lib/plugin-types";
 import dynamic from "next/dynamic";
+import type { StoreGet } from "@/stores/email/types";
 
 // The composer (the entire TipTap/ProseMirror stack) stays out of the route's
 // critical chunk as the viewer does, and is preloaded with it.
@@ -80,7 +80,7 @@ export interface MailComposerProps {
  * the message it answers, inline in a Mountain View conversation or in its
  * compose window.
  */
-export function renderMailComposer({
+export function renderMailComposer(get: StoreGet, {
   activeAccountId, answeredEmailId, clearComposer, client, closeOpenComposer,
   composerDraftText, composerFileTargets, composerHost, composerHostRef, composerInitialFiles, composerMode,
   composerPopOut, composerPrefill, composerRemount, composerRemountRef, composerRequestCloseRef,
@@ -173,7 +173,7 @@ export function renderMailComposer({
           }
           setShowComposer(false);
           setPendingDraft(null);
-          if (isMobile && !useEmailStore.getState().selectedEmail) setActiveView('list');
+          if (isMobile && !get().selectedEmail) setActiveView('list');
         }}
         onClose={() => {
           clearComposer();

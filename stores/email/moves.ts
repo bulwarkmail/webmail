@@ -15,8 +15,8 @@ import { mailboxesInView, resolveActionClient, resolveActionMailboxes, resolveEm
 import { withoutRows } from "@/stores/email/row-patches";
 import type { BatchFailure, SourceBatch, SourceStamped} from "@/stores/email/source-batches";
 import { groupBySource, isOneOfRows, sourceBatchClient, sourceRowKey } from "@/stores/email/source-batches";
-import { emailState, setEmailState } from "@/stores/email/store-handle";
-import type { CrossAccountMoveReceipt, EmailStore } from "@/stores/email/types";
+import { setEmailState } from "@/stores/email/store-handle";
+import type { CrossAccountMoveReceipt, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 /** A folder that messages of an aggregate list are moved to (resolveMoveDestination). */
 interface MoveDestination {
@@ -36,8 +36,8 @@ interface MoveDestination {
  * the "Move to" menus offer its folders (`mailboxes`), whichever login was
  * browsed before the list that mixes accounts was opened.
  */
-export function resolveMoveDestination(passedClient: IJMAPClient, storeId: string, localAccountId?: string | null): MoveDestination {
-  const state = emailState();
+export function resolveMoveDestination(get: StoreGet, passedClient: IJMAPClient, storeId: string, localAccountId?: string | null): MoveDestination {
+  const state = get();
   const auth = useAuthStore.getState();
   const login = localAccountId ?? auth.activeAccountId;
   const isActive = login === auth.activeAccountId;
@@ -60,21 +60,21 @@ export function resolveMoveDestination(passedClient: IJMAPClient, storeId: strin
  * accounts needs. Null when both folders are in one account, or the folder
  * is not one of the view's.
  */
-export function otherAccountFolder(passedClient: IJMAPClient, toMailboxId: string): {
+export function otherAccountFolder(get: StoreGet, passedClient: IJMAPClient, toMailboxId: string): {
   login: string; mailboxId: string; destJmapAccountId?: string; sourceJmapAccountId?: string;
 } | null {
-  const destination = resolveActionMailboxes().find((mb) => mb.id === toMailboxId);
+  const destination = resolveActionMailboxes(get).find((mb) => mb.id === toMailboxId);
   if (!destination) return null;
   let own: string;
   try {
-    own = resolveActionClient(passedClient).getAccountId();
+    own = resolveActionClient(get, passedClient).getAccountId();
   } catch {
     // No client for the browsed login: the move is refused where it is made.
     return null;
   }
-  const viewAccount = resolveViewAccountId();
+  const viewAccount = resolveViewAccountId(get);
   if ((viewAccount ?? own) === (destination.accountId ?? own)) return null;
-  const login = emailState().viewingAccountId ?? useAuthStore.getState().activeAccountId;
+  const login = get().viewingAccountId ?? useAuthStore.getState().activeAccountId;
   if (!login) return null;
   return {
     login,
@@ -97,18 +97,18 @@ export function otherAccountFolder(passedClient: IJMAPClient, toMailboxId: strin
  * moved off the list itself) and what failed.
  */
 async function moveSourceBatches<T extends SourceStamped>(
-  batches: SourceBatch<T>[],
+  get: StoreGet, batches: SourceBatch<T>[],
   destination: MoveDestination,
   passedClient: IJMAPClient,
   receipts?: CrossAccountMoveReceipt[],
 ): Promise<{ moved: T[]; failures: BatchFailure[] }> {
-  const callerLogin = emailState().viewingAccountId ?? useAuthStore.getState().activeAccountId;
+  const callerLogin = get().viewingAccountId ?? useAuthStore.getState().activeAccountId;
   const moved: T[] = [];
   const failures: BatchFailure[] = [];
   const inPlace: Array<{ batch: SourceBatch<T>; client: IJMAPClient }> = [];
   const across: Array<{ batch: SourceBatch<T>; login: string }> = [];
   for (const batch of batches) {
-    const client = sourceBatchClient(batch, passedClient);
+    const client = sourceBatchClient(get, batch, passedClient);
     const login = batch.accountId ? batch.clientAccountId : callerLogin;
     if (!client || !login) {
       failures.push({ ids: batch.ids, error: new Error('Not connected') });
@@ -138,7 +138,7 @@ async function moveSourceBatches<T extends SourceStamped>(
   for (const { batch, login } of across) {
     try {
       if (!destination.localAccountId) throw new Error('Destination account is not connected');
-      await emailState().crossAccountMoveEmails(
+      await get().crossAccountMoveEmails(
         new Map([[login, batch.ids]]),
         destination.localAccountId,
         destination.mailboxId,
@@ -148,7 +148,7 @@ async function moveSourceBatches<T extends SourceStamped>(
         ...(receipts ? [{ receipts }] : []),
       );
     } catch (error) {
-      const listed = new Set(emailState().emails.map((email) => email.id));
+      const listed = new Set(get().emails.map((email) => email.id));
       failures.push({ ids: batch.ids.filter((id) => listed.has(id)), error });
     }
   }
@@ -160,10 +160,10 @@ async function moveSourceBatches<T extends SourceStamped>(
  * rows that moved leave the list and the selection, with their folders'
  * counters; the others stay. Returns what failed.
  */
-export async function moveRowsToMailbox(rows: Email[], destination: MoveDestination, passedClient: IJMAPClient, receipts?: CrossAccountMoveReceipt[]): Promise<BatchFailure[]> {
+export async function moveRowsToMailbox(get: StoreGet, rows: Email[], destination: MoveDestination, passedClient: IJMAPClient, receipts?: CrossAccountMoveReceipt[]): Promise<BatchFailure[]> {
   // The answer is about this login: after an account switch it touches nothing.
   const write = setForThisLogin(setEmailState);
-  const { moved, failures } = await moveSourceBatches(groupBySource(rows), destination, passedClient, receipts);
+  const { moved, failures } = await moveSourceBatches(get, groupBySource(rows), destination, passedClient, receipts);
   if (moved.length === 0) return failures;
   const movedKeys = new Set(moved.map(sourceRowKey));
   write((state) => {
@@ -196,8 +196,8 @@ export async function moveRowsToMailbox(rows: Email[], destination: MoveDestinat
  * or in an aggregate view (unified, tag, search across folders) the one
  * folder they all share, else null.
  */
-export function moveSourceMailboxId(emails: Array<Pick<Email, 'mailboxIds' | 'sourceAccountId'>>, mailboxes: Mailbox[]): string | null {
-  const open = removalFolder(emailState());
+export function moveSourceMailboxId(get: StoreGet, emails: Array<Pick<Email, 'mailboxIds' | 'sourceAccountId'>>, mailboxes: Mailbox[]): string | null {
+  const open = removalFolder(get());
   if (open && mailboxes.some(mb => mb.id === open.id)) return open.id;
   const sources = new Set<string>();
   for (const email of emails) {
@@ -265,19 +265,19 @@ export function movedEmailState(
  * mutation or hooks; the folder owns those, and its Undo, exactly once.
  */
 export function captureListedMove(
-  emailId: string,
+  get: StoreGet, set: StoreSet, emailId: string,
   source: { client: IJMAPClient; clientAccountId?: string; accountId: string },
   destinationMailboxId: string,
   arrivesRead = false,
 ): () => void {
-  const isCurrentView = captureEmailListView();
+  const isCurrentView = captureEmailListView(get);
   const matchesSource = (email: Email) => {
     if (email.id !== emailId || !source.clientAccountId) return false;
-    const state = emailState();
+    const state = get();
     const login = email.sourceClientAccountId ?? state.viewingAccountId ?? useAuthStore.getState().activeAccountId;
     if (login !== source.clientAccountId) return false;
     try {
-      const context = resolveEmailActionContext(email, source.client);
+      const context = resolveEmailActionContext(get, email, source.client);
       return context.client === source.client
         && (!email.sourceAccountId || email.sourceAccountId === source.accountId)
         && (context.accountId ?? context.client.getAccountId()) === source.accountId;
@@ -285,13 +285,13 @@ export function captureListedMove(
       return false;
     }
   };
-  const listed = emailState().emails.find(matchesSource);
+  const listed = get().emails.find(matchesSource);
   if (!listed) return () => {};
   const key = emailKeyFor(listed);
   const isTarget = (email: Email) => emailKeyFor(email) === key && matchesSource(email);
   return () => {
     if (!isCurrentView()) return;
-    setEmailState((state) => {
+    set((state) => {
       const current = state.emails.find(isTarget);
       if (!current) return state;
       // Use current fields/counters after any same-view refresh or read.

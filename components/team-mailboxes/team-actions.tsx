@@ -24,7 +24,6 @@ import { cn } from '@/lib/cn';
 import { toast } from '@/stores/toast-store';
 import { toastWithUndo } from '@/lib/email-action-toast';
 import { emailKeyFor } from '@/lib/thread-utils';
-import { useEmailStore } from '@/stores/email-store';
 import { assignedTo, assigneesOf, isDone } from '@/lib/team-mailboxes/keywords';
 import type { TeamRef } from '@/lib/team-mailboxes/team';
 import type { Person } from '@/lib/team-mailboxes/names';
@@ -43,6 +42,8 @@ import type { MessageActionEntry } from '@/components/email/message-actions';
 import { AssignDialog, type AssignablePerson } from './assign-dialog';
 import { AssignPopover, type PopoverAnchorRect } from './assign-popover';
 import { useTeamOf, type TeamContext } from './use-team';
+import { useEmailStoreApi } from '@/hooks/use-email-store-api';
+import type { StoreGet } from '@/stores/email/types';
 
 type ActionEmail = Pick<Email, 'id' | 'threadId' | 'messageId' | 'subject' | 'keywords' | 'mailboxIds' | 'sourceClientAccountId' | 'sourceAccountId'>;
 
@@ -65,10 +66,10 @@ const useAssignRequest = create<{ request: AssignRequest | null }>()(() => ({ re
  * Whether the user may change the message's keywords: not in an account
  * shared read-only, and not where its folder says no.
  */
-function maySetKeywords(email: ActionEmail, accountId: string, client: TeamContext['client']): boolean {
+function maySetKeywords(get: StoreGet, email: ActionEmail, accountId: string, client: TeamContext['client']): boolean {
   if (client.getAccountInfo?.(accountId)?.isReadOnly === true) return false;
   const ids = Object.keys(email.mailboxIds ?? {}).filter((id) => email.mailboxIds[id]);
-  const mailboxes = useEmailStore.getState().mailboxes;
+  const mailboxes = get().mailboxes;
   const folders = mailboxes.filter((m) => m.accountId === accountId && (ids.includes(m.originalId ?? m.id) || ids.includes(m.id)));
   return folders.length === 0 || folders.some((m) => m.myRights?.maySetKeywords !== false);
 }
@@ -84,15 +85,15 @@ function asAssignable(email: ActionEmail): AssignableEmail {
   };
 }
 
-function applyRow(context: TeamContext, email: ActionEmail, keywords: Record<string, boolean>): void {
-  useEmailStore.getState().setEmailKeywordsLocal(email.id, keywords, emailKeyFor(email), {
+function applyRow(get: StoreGet, context: TeamContext, email: ActionEmail, keywords: Record<string, boolean>): void {
+  get().setEmailKeywordsLocal(email.id, keywords, emailKeyFor(email), {
     clientAccountId: context.ref.loginId, accountId: context.ref.accountId,
   });
 }
 
 /** Runs one change and tells the user; Undo puts the message back as it was. */
 export async function run(
-  context: TeamContext,
+  get: StoreGet, context: TeamContext,
   email: ActionEmail,
   change: () => Promise<AssignmentResult>,
   texts: { done: (r: AssignmentResult) => string; failed: string; undo: string },
@@ -105,13 +106,13 @@ export async function run(
     return null;
   }
   if (!result.changed) return result;
-  applyRow(context, email, result.keywords as Record<string, boolean>);
+  applyRow(get, context, email, result.keywords as Record<string, boolean>);
   const before = { ...(email.keywords ?? {}) };
   toastWithUndo(texts.done(result), {
     label: texts.undo,
     onClick: () => {
       void result.undo()
-        .then(() => applyRow(context, email, before))
+        .then(() => applyRow(get, context, email, before))
         .catch(() => toast.error(texts.failed));
     },
   });
@@ -124,17 +125,17 @@ export async function run(
  * user may not change the message or everyone mentioned has it already.
  */
 export function assignMentioned(
-  context: TeamContext,
+  get: StoreGet, context: TeamContext,
   email: ActionEmail,
   ids: readonly string[],
   people: Readonly<Record<string, Person>>,
   texts: { done: (r: AssignmentResult) => string; failed: string; undo: string },
 ): Promise<void> {
-  if (!maySetKeywords(email, context.ref.accountId, context.client)) return Promise.resolve();
+  if (!maySetKeywords(get, email, context.ref.accountId, context.client)) return Promise.resolve();
   const current = assigneesOf(email.keywords);
   const missing = [...new Set(ids.map((id) => id.toLowerCase()))].filter((id) => !current.includes(id));
   if (missing.length === 0) return Promise.resolve();
-  return run(context, email, () => setAssignees(context.ref.key, asAssignable(email), [...current, ...missing], people), texts).then(() => undefined);
+  return run(get, context, email, () => setAssignees(context.ref.key, asAssignable(email), [...current, ...missing], people), texts).then(() => undefined);
 }
 
 export function useTexts() {
@@ -163,10 +164,11 @@ export function useTexts() {
  * feature on, and where the folder doesn't let the user change messages.
  */
 export function useTeamActions(email: ActionEmail | null | undefined): MessageActionEntry[] {
+  const emailStore = useEmailStoreApi();
   const context = useTeamOf(email ?? null);
   const texts = useTexts();
   return useMemo(() => {
-    if (!context || !email || !maySetKeywords(email, context.ref.accountId, context.client)) return [];
+    if (!context || !email || !maySetKeywords(emailStore.getState, email, context.ref.accountId, context.client)) return [];
     const selfId = context.client.getAccountId().toLowerCase();
     const keywords = email.keywords ?? {};
     const mine = assignedTo(keywords, selfId);
@@ -174,7 +176,7 @@ export function useTeamActions(email: ActionEmail | null | undefined): MessageAc
     const done = isDone(keywords);
     const target = asAssignable(email);
     const go = (change: () => Promise<AssignmentResult>) => () => {
-      void run(context, email, change, { done: texts.doneText, failed: texts.failed, undo: texts.undo });
+      void run(emailStore.getState, context, email, change, { done: texts.doneText, failed: texts.failed, undo: texts.undo });
     };
     const entries: MessageActionEntry[] = [];
     if (!mine) entries.push({ kind: 'item', key: TEAM_ACTION_KEYS.assignMe, icon: UserCheck, label: texts.t('assign_to_me'), run: go(() => assignToMe(context.ref.key, target)), testId: 'team-assign-me' });
@@ -191,6 +193,7 @@ export function useTeamActions(email: ActionEmail | null | undefined): MessageAc
 
 /** The Assign to… dialog for whichever surface asked; mounted once in the mail app. */
 export function TeamAssignDialogHost() {
+  const emailStore = useEmailStoreApi();
   const request = useAssignRequest((s) => s.request);
   const texts = useTexts();
   if (!request) return null;
@@ -199,7 +202,7 @@ export function TeamAssignDialogHost() {
   const onSave = (ids: string[], people: Record<string, { name: string; email: string }>) => {
     const named: Record<string, Person> = {};
     for (const [id, p] of Object.entries(people)) named[id] = { name: p.name, email: p.email };
-    void run(context, email, () => setAssignees(context.ref.key, asAssignable(email), ids, named), { done: texts.doneText, failed: texts.failed, undo: texts.undo });
+    void run(emailStore.getState, context, email, () => setAssignees(context.ref.key, asAssignable(email), ids, named), { done: texts.doneText, failed: texts.failed, undo: texts.undo });
   };
   return <AssignDialog isOpen onClose={close} onSave={onSave} assigned={assigneesOf(email.keywords)} team={context.ref} client={context.client as IJMAPClient} />;
 }
@@ -218,6 +221,7 @@ export type { TeamRef };
  * AssignDialog on mobile or when no trigger rect is available.
  */
 export function useTeamAssignPopover(email: ActionEmail | null | undefined) {
+  const emailStore = useEmailStoreApi();
   const context = useTeamOf(email ?? null);
   const texts = useTexts();
   const isMobile = useIsPhoneViewport();
@@ -243,7 +247,7 @@ export function useTeamAssignPopover(email: ActionEmail | null | undefined) {
     }
   }, [email?.id, email?.keywords, setPopoverAnchor]);
 
-  const writable = !!context && !!email && maySetKeywords(email, context.ref.accountId, context.client);
+  const writable = !!context && !!email && maySetKeywords(emailStore.getState, email, context.ref.accountId, context.client);
   const ids = assigneesOf(email?.keywords ?? {});
   const isOpen = writable && popoverAnchor !== null;
   const enqueueChange = (build: (latest: AssignableEmail) => Promise<AssignmentResult>): Promise<AssignmentResult | null> => {
@@ -254,7 +258,7 @@ export function useTeamAssignPopover(email: ActionEmail | null | undefined) {
       if (emailIdRef.current !== messageId) return null;
       const latestEmail: ActionEmail = { ...email, keywords: latestKeywordsRef.current };
       const result = await run(
-        context,
+        emailStore.getState, context,
         latestEmail,
         () => build(asAssignable(latestEmail)),
         { done: texts.doneText, failed: texts.failed, undo: texts.undo },
@@ -333,6 +337,7 @@ export function useTeamAssignPopover(email: ActionEmail | null | undefined) {
  * outside a team mailbox.
  */
 export function TeamAssigneeLine({ email, className }: { email: ActionEmail | null | undefined; className?: string }) {
+  const emailStore = useEmailStoreApi();
   const context = useTeamOf(email ?? null);
   const texts = useTexts();
   const people = useTeamPeople(context?.ref ?? null, context?.client ?? null);
@@ -346,13 +351,13 @@ export function TeamAssigneeLine({ email, className }: { email: ActionEmail | nu
   }, [unknownKey, lookUp]);
   if (!context || !email) return null;
   const { t } = texts;
-  const writable = maySetKeywords(email, context.ref.accountId, context.client);
+  const writable = maySetKeywords(emailStore.getState, email, context.ref.accountId, context.client);
   const done = isDone(email.keywords);
   if (!writable && ids.length === 0 && !done) return null;
   const selfId = context.client.getAccountId().toLowerCase();
   const target = asAssignable(email);
   const go = (change: () => Promise<AssignmentResult>) => {
-    void run(context, email, change, { done: texts.doneText, failed: texts.failed, undo: texts.undo });
+    void run(emailStore.getState, context, email, change, { done: texts.doneText, failed: texts.failed, undo: texts.undo });
   };
   // The user first, then in the order the keywords came.
   const ordered = [...ids].sort((a, b) => Number(b === selfId) - Number(a === selfId));

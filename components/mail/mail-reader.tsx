@@ -7,7 +7,6 @@ import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { keywordRestorePoints, recordQuietUndo, undoKeywordAction, type UndoLabels } from "@/lib/email-action-toast";
 import { debug } from "@/lib/debug";
-import { useEmailStore } from "@/stores/email-store";
 import { MvComposeInline } from "@/components/email/mv-compose-window";
 import { type Email, type SendEmailResult, type Mailbox, type UnifiedMailboxRole } from "@/lib/jmap/types";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
@@ -20,6 +19,7 @@ import { useEffect, useState, type ComponentType } from "react";
 import type { EmailViewerProps } from "@/components/email/email-viewer";
 import { EmptyReaderSkeleton, MailMessageSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import { cn } from "@/lib/cn";
+import type { StoreGet } from "@/stores/email/types";
 
 // The viewer (5k+ lines, postal-mime/dompurify) is not needed to paint the
 // mail list, and only ever renders after client-side auth resolves: it stays
@@ -180,7 +180,7 @@ export interface MailReaderProps {
  * The reading pane's message: the reader with its actions, the selection's
  * pane, or the first-run tips.
  */
-export function renderMailReader({
+export function renderMailReader(get: StoreGet, {
   activeAccountId, activeEmails, announceRescheduled, archiveActionEnabled, cancelScheduledForEdit, client,
   composerNode, currentMailboxName, cursorOnly, deepLinkPane, discardReplyDraft, discardingDraftIds,
   dockedReply, emptyPaneBesideList, fullscreenReading, handleArchive, handleCancelScheduledSend, handleCompose, handleDelete,
@@ -203,7 +203,7 @@ export function renderMailReader({
       <StableEmailViewer
         viewer={EmailViewer}
         email={selectionTakesReader ? null : selectedEmail}
-        blobSource={resolveEmailBlobContext(selectedEmail, client)}
+        blobSource={resolveEmailBlobContext(get, selectedEmail, client)}
         isLoading={!selectionTakesReader && (isLoadingEmail || deepLinkPane !== null)}
         onReply={handleReply}
         onReplyAll={handleReplyAll}
@@ -240,7 +240,7 @@ export function renderMailReader({
             const emailKey = selectedEmail?.id === emailId ? emailKeyFor(selectedEmail) : undefined;
             // Asked for (not on opening): Ctrl+Z can put it back.
             const points = !opts?.automatic && selectedEmail?.id === emailId
-              ? keywordRestorePoints([selectedEmail], ['$seen'], { $seen: read })
+              ? keywordRestorePoints(get, [selectedEmail], ['$seen'], { $seen: read })
               : [];
             try {
               await markAsRead(client, emailId, read, emailKey);
@@ -251,13 +251,13 @@ export function renderMailReader({
               else toastUpdateFailure(error);
               return;
             }
-            const nowRead = !!useEmailStore.getState().emails
+            const nowRead = !!get().emails
               .find((e) => (emailKey ? emailKeyFor(e) === emailKey : e.id === emailId))?.keywords?.$seen;
             if (nowRead !== read) return; // a plugin stopped it
             if (!opts?.automatic) {
               recordQuietUndo(
                 t(read ? 'notifications.email_marked_read' : 'notifications.email_marked_unread'),
-                undoKeywordAction(client, points, undo),
+                undoKeywordAction(get, client, points, undo),
               );
             }
             // Marking the open message unread returns to the list

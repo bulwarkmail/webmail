@@ -1,5 +1,5 @@
 import type { Email } from '@/lib/jmap/types';
-import type { EmailBlobContext } from '@/stores/email/types';
+import type { EmailBlobContext, StoreGet } from '@/stores/email/types';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { useAuthStore } from '@/stores/auth-store';
 import { loginClientOf } from '@/lib/login-client';
@@ -28,11 +28,11 @@ export interface MessageIdentity {
  * while the message stays open changes what that rule answers.
  */
 export function messageIdentity(
-  email: Pick<Email, 'id' | 'sourceClientAccountId' | 'sourceAccountId'>,
+  get: StoreGet | null, email: Pick<Email, 'id' | 'sourceClientAccountId' | 'sourceAccountId'>,
   source?: EmailBlobContext | null,
 ): MessageIdentity | null {
   const auth = useAuthStore.getState();
-  const context = source ?? resolveEmailBlobContext(email, auth.client);
+  const context = source ?? resolveEmailBlobContext(get, email, auth.client);
   const login = context.clientAccountId ?? email.sourceClientAccountId ?? auth.activeAccountId ?? null;
   if (!login) return null;
   const account = context.accountId ?? email.sourceAccountId ?? loginClientOf(login)?.getAccountId();

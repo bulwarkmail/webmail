@@ -38,7 +38,7 @@ interface ReadWrite {
  * any.
  */
 function readStateWrites(
-  client: IJMAPClient,
+  get: StoreGet, client: IJMAPClient,
   read: boolean,
   target: BatchActionTarget | undefined,
   selectedEmails: Email[],
@@ -48,11 +48,11 @@ function readStateWrites(
   if (target) {
     return [{ ids: emailIds, rows: [], write: () => target.client.batchMarkAsRead(emailIds, read, target.accountId) }];
   }
-  if (!isAggregateListView()) {
-    return [{ ids: emailIds, rows: selectedEmails, write: () => resolveActionClient(client).batchMarkAsRead(emailIds, read, resolveViewAccountId()) }];
+  if (!isAggregateListView(get)) {
+    return [{ ids: emailIds, rows: selectedEmails, write: () => resolveActionClient(get, client).batchMarkAsRead(emailIds, read, resolveViewAccountId(get)) }];
   }
   const writes: ReadWrite[] = groupBySource(selectedEmails).map((batch) => {
-    const acctClient = sourceBatchClient(batch, client);
+    const acctClient = sourceBatchClient(get, batch, client);
     return {
       ids: batch.ids,
       rows: batch.messages,
@@ -137,7 +137,7 @@ function readStatePatch(
   // Keep the current reader's full message, patching only the accepted
   // read state. A targeted write has ids rather than scoped selection keys.
   const selectedEmail = get().selectedEmail;
-  const selectedSource = target && selectedEmail ? resolveEmailBlobContext(selectedEmail, useAuthStore.getState().client) : null;
+  const selectedSource = target && selectedEmail ? resolveEmailBlobContext(get, selectedEmail, useAuthStore.getState().client) : null;
   const selectedChanged = selectedEmail && (target
     ? changedIds.has(selectedEmail.id) && selectedSource?.client === target.client
       && (selectedSource.accountId ?? target.client.getAccountId()) === (target.accountId ?? target.client.getAccountId())
@@ -217,7 +217,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         }
 
         // Read outside the list: its own login and account, whatever is listed.
-        const context = source ? resolveSourceActionContext(source, emailId) : null;
+        const context = source ? resolveSourceActionContext(get, source, emailId) : null;
         if (context) isTarget = context.isTarget;
         if (context && source?.listedOnly && !context.row) return false;
 
@@ -244,7 +244,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
 
         // In unified view route to the email's own account client; otherwise use
         // the active/viewing client and the shared-folder accountId. (#281)
-        const { client: actionClient, accountId } = context ?? resolveEmailActionContext(email as Email, client);
+        const { client: actionClient, accountId } = context ?? resolveEmailActionContext(get, email as Email, client);
 
         await actionClient.markAsRead(emailId, read, accountId);
 
@@ -268,7 +268,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       let isTarget = singleEmailMatcher(emailId, emailKey);
       try {
         // Read outside the list: its own login and account, whatever is listed.
-        const context = source ? resolveSourceActionContext(source, emailId) : null;
+        const context = source ? resolveSourceActionContext(get, source, emailId) : null;
         if (context) isTarget = context.isTarget;
         const email = context ? source?.email ?? context.row : get().emails.find(isTarget);
         if (!email && !context) return false;
@@ -276,7 +276,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         const isFlagged = email?.keywords?.[KEYWORD_FLAGGED] || false;
         // In unified view route to the email's own account client + owner accountId
         // (the reaching client's primary is not the owner for shared sources). (#281)
-        const { client: actionClient, accountId } = context ?? resolveEmailActionContext(email as Email, client);
+        const { client: actionClient, accountId } = context ?? resolveEmailActionContext(get, email as Email, client);
         // The hooks name the account as message-row-actions' click does: only
         // when it is not the user's own, since ids repeat across accounts.
         const hookAccountId = accountId && accountId !== actionClient.getAccountId() ? accountId : undefined;
@@ -339,7 +339,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         if (!own) throw new Error('Not connected');
         target = { client: own, accountId: source.accountId };
       } else if (source) target = { client, accountId: source.accountId };
-      else target = resolveKeywordActionContext(emailId, client);
+      else target = resolveKeywordActionContext(get, emailId, client);
       const { client: actionClient, accountId } = target;
       // Taken off in the same write, so no one sees the message in between.
       const cleared = Object.fromEntries(clear.map((name) => [keywordPointer(name), null]));
@@ -474,9 +474,9 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         return false;
       }
       // Read outside the list: its own login and account, whatever is listed.
-      const context = source ? resolveSourceActionContext(source, emailId) : null;
+      const context = source ? resolveSourceActionContext(get, source, emailId) : null;
       if (context) isTarget = context.isTarget;
-      const { client: actionClient, accountId } = context ?? resolveKeywordActionContext(emailId, client, emailKey);
+      const { client: actionClient, accountId } = context ?? resolveKeywordActionContext(get, emailId, client, emailKey);
       // `keywords/<name>` pointers touch only these keywords on the server;
       // a cleared keyword is removed (null), since a keyword map holds `true`
       // values only.
@@ -547,7 +547,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
     batchMarkAsRead: async (client, read, target, named): Promise<boolean> => {
       const { selectedEmailKeys } = get();
       // The ticks as the conversation rule lets the action take them.
-      const keys = named ?? (target ? undefined : ruleKeys(client, 'read'));
+      const keys = named ?? (target ? undefined : ruleKeys(get, client, 'read'));
       const epoch = currentStoreEpoch();
       // The selection is keyed by owning account; JMAP takes the bare ids of
       // exactly those emails, never the keys and never a lookup by id (which
@@ -555,9 +555,9 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       // names its messages, and the account they belong to, itself. In a list
       // that mixes accounts a selected row found nowhere is left alone and
       // reported (resolveSelectionRows).
-      const selection = target ? null : resolveSelectionRows(keys);
+      const selection = target ? null : resolveSelectionRows(get, keys);
       const selectedEmails = selection?.rows ?? [];
-      const notFound = selection && isAggregateListView() ? selection.unknown : [];
+      const notFound = selection && isAggregateListView(get) ? selection.unknown : [];
       const targetIds = target ? new Set(target.emailIds) : null;
       const emailIdsArray = targetIds ? Array.from(targetIds) : selectedEmails.map(e => e.id);
       if (emailIdsArray.length === 0 && notFound.length === 0) return true;
@@ -571,7 +571,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       if (currentStoreEpoch() !== epoch) return false;
       set({ isLoading: true, error: null });
       try {
-        const writes = readStateWrites(client, read, target, selectedEmails, emailIdsArray, notFound);
+        const writes = readStateWrites(get, client, read, target, selectedEmails, emailIdsArray, notFound);
         const outcomes = await Promise.allSettled(writes.map(({ write }) => write()));
         const { changedIds, changedKeys, failure } = settleReadWrites(writes, outcomes);
         const changed = (email: Email) => (targetIds ? changedIds.has(email.id) : changedKeys.has(emailKeyFor(email)));
@@ -609,7 +609,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
     batchSetTag: async (client, tagId, add, target, named): Promise<boolean> => {
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
-      const selectedEmailKeys = named ?? (target ? undefined : ruleKeys(client, 'tag')) ?? get().selectedEmailKeys;
+      const selectedEmailKeys = named ?? (target ? undefined : ruleKeys(get, client, 'tag')) ?? get().selectedEmailKeys;
       if (!target && selectedEmailKeys.size === 0) return true;
 
       // Both prefixes name the same tag when read, so taking one off clears
@@ -626,7 +626,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       // names the login and account of its messages itself.
       const groups = groupByOwner(
         (target ? target.emails ?? [] : resolveSelectedEmails({ ...get(), selectedEmailKeys })).filter(email => tagKeys.some(key => email.keywords?.[key] === true) !== add),
-        (email) => (target ? { client: target.client, accountId: target.accountId } : resolveEmailActionContext(email, client)),
+        (email) => (target ? { client: target.client, accountId: target.accountId } : resolveEmailActionContext(get, email, client)),
       );
 
       if (groups.size === 0) return true;
@@ -671,12 +671,12 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
     batchSetStarred: async (client, starred, named): Promise<boolean> => {
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
-      const selectedEmailKeys = named ?? ruleKeys(client, 'star') ?? get().selectedEmailKeys;
+      const selectedEmailKeys = named ?? ruleKeys(get, client, 'star') ?? get().selectedEmailKeys;
       if (selectedEmailKeys.size === 0) return true;
       // By the account each message lives in, as toggleStar routes one.
       const groups = groupByOwner(
         resolveSelectedEmails({ ...get(), selectedEmailKeys }).filter(email => !!email.keywords?.[KEYWORD_FLAGGED] !== starred),
-        (email) => resolveEmailActionContext(email, client),
+        (email) => resolveEmailActionContext(get, email, client),
       );
       if (groups.size === 0) return true;
 
