@@ -11870,7 +11870,8 @@
     "opened_behind": "Åpnet i en fane i bakgrunnen: {title}",
     "closed": "Fanen ble lukket. Nå fremst: {title}",
     "draft_elsewhere_title": "Dette utkastet er åpent i et annet vindu",
-    "draft_elsewhere_body": "Skriv videre der, eller lukk det der først."
+    "draft_elsewhere_body": "Skriv videre der, eller lukk det der først.",
+    "open_in_browser_tab": "Åpne i ny nettleserfane"
   },
   "documents": {
     "setting_title": "Dokumenter",

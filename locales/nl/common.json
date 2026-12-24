@@ -11873,7 +11873,8 @@
     "opened_behind": "Geopend in een tabblad op de achtergrond: {title}",
     "closed": "Tabblad gesloten. Nu vooraan: {title}",
     "draft_elsewhere_title": "Dit concept is geopend in een ander venster",
-    "draft_elsewhere_body": "Schrijf daar verder of sluit het daar eerst."
+    "draft_elsewhere_body": "Schrijf daar verder of sluit het daar eerst.",
+    "open_in_browser_tab": "Openen in nieuw browsertabblad"
   },
   "documents": {
     "setting_title": "Documenten",

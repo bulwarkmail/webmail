@@ -11872,7 +11872,8 @@
     "opened_behind": "已在背景分頁中開啟 {title}",
     "closed": "分頁已關閉。目前在最前面的是：{title}",
     "draft_elsewhere_title": "此草稿已在另一個視窗中開啟",
-    "draft_elsewhere_body": "請在那裡繼續撰寫，或先在那裡關閉它。"
+    "draft_elsewhere_body": "請在那裡繼續撰寫，或先在那裡關閉它。",
+    "open_in_browser_tab": "在新的瀏覽器分頁中開啟"
   },
   "documents": {
     "setting_title": "文件",

@@ -389,4 +389,34 @@ describe('whose tab it is', () => {
     show();
     expect(screen.getAllByRole('tab')[1].querySelector('[data-account-dot]')).toBeNull();
   });
+
+  describe('the address a tab carries', () => {
+    const start = (tab: ProTab) => {
+      useProTabStore.setState({ tabs: [HOME, tab] });
+      const { unmount } = render(<ProTabBar paneId="main" tabs={[HOME, tab]} activeTabId={HOME.id} isFocused onActivate={() => {}} onClose={() => {}} />);
+      const dataTransfer = new MockDataTransfer();
+      fireEvent.dragStart(document.querySelector(`[data-tab-id="${tab.id}"]`)!, { dataTransfer });
+      unmount();
+      return dataTransfer;
+    };
+
+    it('is its link, with the login named, for the browser\'s tab bar', () => {
+      const mail = start({ ...EM, paneId: 'main', emailData: { ...EM.emailData!, clientAccountId: 'login-a' } });
+      const link = new URL(mail.getData('text/uri-list'));
+      expect(link.origin).toBe(window.location.origin);
+      expect(link.pathname).toMatch(/\/mail\/message\/msg-1$/);
+      expect(link.searchParams.get('account')).toBe('login-a');
+      expect(link.searchParams.get('owner')).toBe('acc');
+      expect(mail.getData('text/plain')).toBe(mail.getData('text/uri-list'));
+      expect(mail.effectAllowed).toBe('copyMove');
+      expect(mail.getData(PRO_TAB_DRAG_MIME)).toBe('em');
+      expect(start(CAL).getData('text/uri-list')).toMatch(/\/calendar$/);
+    });
+
+    it('is left out for a message being written', () => {
+      const draft = start({ id: 'new', kind: 'compose', labelKey: '', title: 'New', closeable: true, paneId: 'main' });
+      expect(draft.types).toEqual([PRO_TAB_DRAG_MIME]);
+      expect(draft.effectAllowed).toBe('move');
+    });
+  });
 });

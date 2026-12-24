@@ -11873,7 +11873,8 @@
     "opened_behind": "Otevřeno na kartě na pozadí: {title}",
     "closed": "Karta zavřena. Nyní v popředí: {title}",
     "draft_elsewhere_title": "Tento koncept je otevřený v jiném okně",
-    "draft_elsewhere_body": "Pokračujte v psaní tam, nebo ho tam nejdřív zavřete."
+    "draft_elsewhere_body": "Pokračujte v psaní tam, nebo ho tam nejdřív zavřete.",
+    "open_in_browser_tab": "Otevřít na nové kartě prohlížeče"
   },
   "documents": {
     "setting_title": "Dokumenty",

@@ -11870,7 +11870,8 @@
     "opened_behind": "Avati taustal vahelehes: {title}",
     "closed": "Vaheleht suleti. Nüüd on ees: {title}",
     "draft_elsewhere_title": "See mustand on avatud teises aknas",
-    "draft_elsewhere_body": "Jätkake kirjutamist seal või sulgege see esmalt seal."
+    "draft_elsewhere_body": "Jätkake kirjutamist seal või sulgege see esmalt seal.",
+    "open_in_browser_tab": "Ava uues brauseri vahelehes"
   },
   "documents": {
     "setting_title": "Dokumendid",

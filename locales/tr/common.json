@@ -11874,7 +11874,8 @@
     "opened_behind": "Arka plandaki sekmede açıldı: {title}",
     "closed": "Sekme kapatıldı. Şimdi önde: {title}",
     "draft_elsewhere_title": "Bu taslak başka bir pencerede açık",
-    "draft_elsewhere_body": "Yazmaya orada devam edin veya önce orada kapatın."
+    "draft_elsewhere_body": "Yazmaya orada devam edin veya önce orada kapatın.",
+    "open_in_browser_tab": "Yeni tarayıcı sekmesinde aç"
   },
   "documents": {
     "setting_title": "Belgeler",

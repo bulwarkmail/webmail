@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ComponentType, type DragEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type DragEvent } from "react";
 import { useTranslations } from "next-intl";
 import { NavigationRail } from "@/components/layout/navigation-rail";
 import { type RailItemId } from "@/components/layout/navigation-rail/rail-items";
@@ -25,7 +25,7 @@ import { useProHistory } from "@/hooks/use-pro-history";
 import { useProTabLogins } from "@/hooks/use-pro-tab-logins";
 import { useProTabAnnouncements, useProTabKeys } from "@/hooks/use-pro-tab-keys";
 import { ResizeHandle } from "@/components/layout/resize-handle";
-import { appPath, buildMailPath, matchSurface } from "@/lib/deep-links";
+import { appPath, matchSurface } from "@/lib/deep-links";
 import { setPendingDeepLink } from "@/lib/deep-link-handoff";
 import { onPageNavigation } from "@/lib/plugin-sandbox/page-navigation";
 import { findPage } from "@/lib/plugin-sandbox/pages";
@@ -34,8 +34,7 @@ import { SearchTabBody } from "@/components/global-search/search-tab-body";
 import { useGlobalSearchStore } from "@/stores/global-search-store";
 import { ProTabBar } from "@/components/pro/pro-tab-bar";
 import { ProTabBodies, paneStyle } from "@/components/pro/pro-tab-bodies";
-import { droppedEmailTabs, droppedFolderTab, emailTabPath, mailTabPath, standardPathLeavingPro } from "@/components/pro/pro-tab-address";
-import { tabLogin } from "@/components/pro/pro-tab-login";
+import { droppedEmailTabs, droppedFolderTab, emailTabPath, folderTabPath, mailTabPath, noteTabPlace, standardPathLeavingPro } from "@/components/pro/pro-tab-address";
 import { EMAIL_SOURCES_DRAG_MIME, parseEmailSourcesPayload, type EmailDragSource } from "@/lib/email-drag-payload";
 import {
   PRO_TAB_DRAG_MIME,
@@ -330,13 +329,7 @@ export default function ProHome() {
       case 'folder': {
         const data = focusedActiveTab.folderData;
         if (!data) return null;
-        // The folder's login: the store's own list while it is the active
-        // one, else the list kept for it. A tab that names none and has
-        // several logins to choose from has no address of its own.
-        const login = tabLogin(data.accountId);
-        if (!login) return appPath('/pro');
-        const list = login === activeAccountId ? mailboxes : accountMailboxes[login] ?? [];
-        return appPath(buildMailPath({ mailboxId: data.mailboxId, emailId: null, threadId: null, loginId: login }, list));
+        return appPath(folderTabPath(data) ?? '/pro');
       }
       case 'plugin-page':
         return focusedActiveTab.pageData
@@ -357,6 +350,11 @@ export default function ProHome() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, client, focusedActiveTab, selectedMailbox, selectedEmail, viewingAccountId, activeAccountId, mailboxes, accountMailboxes]);
   useDeepLinkUrl(reflectedPath);
+  // The address the front tab wrote is its link later on, too, from behind another tab.
+  useLayoutEffect(() => {
+    if (!focusedActiveTab) return;
+    return () => noteTabPlace(focusedActiveTab);
+  }, [focusedActiveTab]);
   useProHistory(isAuthenticated && !!client && isDesktop);
   useProTabLogins(isAuthenticated);
   useProTabKeys(isAuthenticated);
@@ -437,8 +435,12 @@ export default function ProHome() {
     if (!kind) return;
     const target = resolveTargetForEvent(e);
     if (!target) {
-      // Not calling preventDefault leaves the browser's no-drop feedback in
-      // place - an illegal drop is visibly illegal, never a silent no-op.
+      // An illegal drop is visibly illegal, never a silent no-op: without preventDefault the
+      // browser shows it. A tab says so itself, or a text field under it would take its address.
+      if (kind === 'tab') {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'none';
+      }
       if (bodyDropTarget) setBodyDropTarget(null);
       return;
     }

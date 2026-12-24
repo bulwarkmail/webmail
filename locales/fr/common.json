@@ -11877,7 +11877,8 @@
     "opened_behind": "Ouvert dans un onglet en arrière-plan : {title}",
     "closed": "Onglet fermé. Maintenant au premier plan : {title}",
     "draft_elsewhere_title": "Ce brouillon est ouvert dans une autre fenêtre",
-    "draft_elsewhere_body": "Continuez à écrire là-bas ou fermez-le d'abord là-bas."
+    "draft_elsewhere_body": "Continuez à écrire là-bas ou fermez-le d'abord là-bas.",
+    "open_in_browser_tab": "Ouvrir dans un nouvel onglet du navigateur"
   },
   "documents": {
     "setting_title": "Documents",

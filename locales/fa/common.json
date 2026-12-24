@@ -11867,7 +11867,8 @@
     "opened_behind": "در یک تب در پس‌زمینه باز شد: {title}",
     "closed": "تب بسته شد. اکنون در جلو: {title}",
     "draft_elsewhere_title": "این پیش‌نویس در پنجرهٔ دیگری باز است",
-    "draft_elsewhere_body": "نوشتن را همان‌جا ادامه دهید یا ابتدا آن را همان‌جا ببندید."
+    "draft_elsewhere_body": "نوشتن را همان‌جا ادامه دهید یا ابتدا آن را همان‌جا ببندید.",
+    "open_in_browser_tab": "باز کردن در تب جدید مرورگر"
   },
   "documents": {
     "setting_title": "اسناد",

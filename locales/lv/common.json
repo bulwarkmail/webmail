@@ -11872,7 +11872,8 @@
     "opened_behind": "Atvērts cilnē fonā: {title}",
     "closed": "Cilne aizvērta. Tagad priekšplānā: {title}",
     "draft_elsewhere_title": "Šis melnraksts ir atvērts citā logā",
-    "draft_elsewhere_body": "Turpiniet rakstīt tur vai vispirms aizveriet to tur."
+    "draft_elsewhere_body": "Turpiniet rakstīt tur vai vispirms aizveriet to tur.",
+    "open_in_browser_tab": "Atvērt jaunā pārlūka cilnē"
   },
   "documents": {
     "setting_title": "Dokumenti",

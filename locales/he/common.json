@@ -11872,7 +11872,8 @@
     "opened_behind": "נפתח בלשונית ברקע: {title}",
     "closed": "הלשונית נסגרה. כעת בחזית: {title}",
     "draft_elsewhere_title": "הטיוטה הזאת פתוחה בחלון אחר",
-    "draft_elsewhere_body": "אפשר להמשיך לכתוב שם, או לסגור אותה שם קודם."
+    "draft_elsewhere_body": "אפשר להמשיך לכתוב שם, או לסגור אותה שם קודם.",
+    "open_in_browser_tab": "פתיחה בלשונית חדשה בדפדפן"
   },
   "documents": {
     "setting_title": "מסמכים",

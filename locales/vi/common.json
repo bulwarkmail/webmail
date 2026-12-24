@@ -11875,7 +11875,8 @@
     "opened_behind": "Đã mở trong tab ở nền: {title}",
     "closed": "Đã đóng tab. Hiện đang ở phía trước: {title}",
     "draft_elsewhere_title": "Bản nháp này đang mở trong một cửa sổ khác",
-    "draft_elsewhere_body": "Hãy viết tiếp ở đó hoặc đóng nó ở đó trước."
+    "draft_elsewhere_body": "Hãy viết tiếp ở đó hoặc đóng nó ở đó trước.",
+    "open_in_browser_tab": "Mở trong tab trình duyệt mới"
   },
   "documents": {
     "setting_title": "Tài liệu",

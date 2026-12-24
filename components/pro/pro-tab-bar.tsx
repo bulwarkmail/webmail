@@ -2,17 +2,20 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type ReactNode, type WheelEvent } from "react";
 import { useTranslations } from "next-intl";
-import { X, ChevronDown, Columns2, CopyX, ExternalLink, History } from "@/components/icons";
+import { X, AppWindow, ChevronDown, Columns2, CopyX, ExternalLink, History } from "@/components/icons";
 import { ContextMenu, ContextMenuCheckItem, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { proPanelElementId, proTabElementId } from "@/components/pro/pro-tab-bodies";
 import { ProTabIcon, useTabName } from "@/components/pro/pro-tab-looks";
+import { tabUrl } from "@/components/pro/pro-tab-address";
 import { moveTabToWindow, useTabWindows } from "@/components/pro/pro-tab-windows";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useAccountStore } from "@/stores/account-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { cn } from "@/lib/cn";
+import { isDesktopApp } from "@/lib/desktop/bridge";
+import { isStandaloneDisplayMode } from "@/lib/standalone-display";
 import { useRestoredTabTitles } from "@/hooks/use-restored-tab-titles";
 import { loginOfTab, useProTabStore, type ProTab, type ProPaneId } from "@/stores/pro-tab-store";
 import { EMAIL_SOURCES_DRAG_MIME, parseEmailSourcesPayload, type EmailDragSource } from "@/lib/email-drag-payload";
@@ -134,11 +137,18 @@ export function ProTabBar({
     e.currentTarget.scrollLeft += rtl ? -e.deltaY : e.deltaY;
   };
 
+  const linkOf = (tab: ProTab) => tabUrl(tab, tab.id === activeTabId && isFocused);
   const dragKind = (e: DragEvent) => dragKindFromTypes(e.dataTransfer.types);
 
   const handleDragStart = (e: DragEvent<HTMLDivElement>, tab: ProTab) => {
     e.dataTransfer.setData(PRO_TAB_DRAG_MIME, tab.id);
-    e.dataTransfer.effectAllowed = "move";
+    // Its address, for the browser's own tab bar: that opens a copy, and this tab stays.
+    const url = isDesktopApp() ? null : linkOf(tab);
+    if (url) {
+      e.dataTransfer.setData("text/uri-list", url);
+      e.dataTransfer.setData("text/plain", url);
+    }
+    e.dataTransfer.effectAllowed = url ? "copyMove" : "move";
     onDragStateChange?.(true, tab.id);
   };
 
@@ -301,6 +311,8 @@ export function ProTabBar({
 
   const menuTab = contextMenu.data;
   const canMoveToWindow = menuTab ? tabWindows(menuTab) : false;
+  // An app in a window of its own has no browser tabs beside it.
+  const menuLink = menuTab && !isDesktopApp() && !isStandaloneDisplayMode() ? linkOf(menuTab) : null;
 
   return (
     <div
@@ -507,6 +519,10 @@ export function ProTabBar({
               onClick={() => { closeContextMenu(); useProTabStore.getState().moveTabToPane(menuTab.id, menuTab.paneId === "main" ? "split" : "main"); }}
               testId="pro-tab-move-side"
             />
+            {menuLink && (
+              // Without an opener, or the browser hands the new one this window's session storage.
+              <ContextMenuItem icon={AppWindow} label={t("open_in_browser_tab")} onClick={() => { closeContextMenu(); window.open(menuLink, "_blank", "noopener"); }} testId="pro-tab-browser-tab" />
+            )}
             {canMoveToWindow && (
               <ContextMenuItem icon={ExternalLink} label={t("move_to_window")} onClick={() => { closeContextMenu(); moveTabToWindow(menuTab); }} testId="pro-tab-move-window" />
             )}

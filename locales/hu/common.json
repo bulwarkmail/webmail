@@ -11869,7 +11869,8 @@
     "opened_behind": "Megnyitva egy lapon a háttérben: {title}",
     "closed": "Lap bezárva. Most elöl: {title}",
     "draft_elsewhere_title": "Ez a piszkozat egy másik ablakban van megnyitva",
-    "draft_elsewhere_body": "Folytassa ott az írást, vagy előbb zárja be ott."
+    "draft_elsewhere_body": "Folytassa ott az írást, vagy előbb zárja be ott.",
+    "open_in_browser_tab": "Megnyitás új böngészőlapon"
   },
   "documents": {
     "setting_title": "Dokumentumok",

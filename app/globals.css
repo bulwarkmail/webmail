@@ -1332,3 +1332,9 @@ html[dir="rtl"] [data-menu-row][data-hover-actions-shown] [data-row-header] ~ * 
     font: 14pt/1.4 var(--font-sans, system-ui, sans-serif);
   }
 }
+
+/* A frame swallows a drag: while a tab, a message or a folder is dragged over the window
+   (components/pro/pro-tab-drag.ts), what lies around the frame gets it instead. */
+html[data-tab-drag] iframe {
+  pointer-events: none;
+}
