@@ -1,3 +1,4 @@
+import { menuBox } from '@/lib/__tests__/helpers/menu-box';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContextMenu, ContextMenuItem, ContextMenuSubMenu } from '../context-menu';
@@ -41,10 +42,9 @@ beforeEach(() => {
     const panel = this.closest<HTMLElement>('[data-submenu-panel]');
     if (panel) {
       // The panel sits where its style puts it (left/top 0 before it's placed).
-      const right = parseFloat(panel.style.right);
-      const left = Number.isNaN(right) ? parseFloat(panel.style.left) || 0 : viewport.width - right - sub.width;
-      const top = parseFloat(panel.style.top) || 0;
-      if (this === panel) return rect(left, top, sub.width, sub.height);
+      const box = menuBox(panel, sub);
+      const { left, top } = box;
+      if (this === panel) return box;
       if (this.dataset.menuScroll !== undefined) return rect(left, top + 1, sub.width, this.clientHeight);
       const list = panel.firstElementChild as HTMLElement;
       const index = Array.from(panel.querySelectorAll('[role="menuitem"]')).indexOf(this);
@@ -82,8 +82,6 @@ function openRules(count = 12) {
   return { panel, list: panel.firstElementChild as HTMLElement };
 }
 
-/** Where a panel held by its right edge ends: `right` counts from the window's edge. */
-const rightEdge = (panel: HTMLElement) => viewport.width - parseFloat(panel.style.right);
 
 /** jsdom has no getComputedStyle direction from dir: answer rtl for every element. */
 function forceRtl() {
@@ -199,14 +197,14 @@ describe('a submenu with no room on its side', () => {
     expect(panel.style.left).toBe('520px');
     viewport.width = 700;
     act(() => { window.dispatchEvent(new Event('resize')); });
-    expect(rightEdge(panel)).toBe(300);
+    expect(menuBox(panel, sub).right).toBe(300);
   });
 
   it('RTL: opens on the left, and on the right once the entry has no room on its left', () => {
     forceRtl();
     entry.left = 400;
     const { panel } = openRules();
-    expect(rightEdge(panel)).toBe(400);
+    expect(menuBox(panel, sub).right).toBe(400);
     entry.left = 200;
     act(() => { window.dispatchEvent(new Event('resize')); });
     expect(panel.style.left).toBe(`${200 + 220}px`);

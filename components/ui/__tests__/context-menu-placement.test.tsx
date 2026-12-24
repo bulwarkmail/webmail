@@ -1,3 +1,4 @@
+import { menuBox } from '@/lib/__tests__/helpers/menu-box';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContextMenu, ContextMenuItem, ContextMenuSubMenu, type ContextMenuPosition } from '../context-menu';
@@ -35,16 +36,8 @@ function openAt(position: ContextMenuPosition) {
       <ContextMenuItem label="Reply" onClick={() => {}} />
     </ContextMenu>,
   );
-  return boxOf(screen.getByRole('menu'));
-}
-
-/** A menu is held by the edges at its opener: `right` and `bottom` count from the window's edges. */
-function boxOf(menu: HTMLElement) {
-  const { left, right, top, bottom } = menu.style;
-  return {
-    left: left ? parseFloat(left) : window.innerWidth - parseFloat(right) - MENU.width,
-    top: top ? parseFloat(top) : window.innerHeight - parseFloat(bottom) - MENU.height,
-  };
+  const { left, top } = menuBox(screen.getByRole('menu'), MENU);
+  return { left, top };
 }
 
 describe('a menu from a right-click', () => {
