@@ -13,6 +13,7 @@
 
 import type { ComposerDraftData } from '@/components/email/email-composer';
 import { isAppLockedNow } from '@/lib/app-lock/state';
+import type { DocumentRef } from '@/lib/documents/types';
 import type { MessagePriority } from '@/lib/message-priority';
 import type { EmailRestorePoint } from '@/stores/email/types';
 import type { ComposePopoutPayload } from './compose-payload';
@@ -134,9 +135,9 @@ export type PopoutMessage =
   /** Another window was asked for a document that is open here (lib/documents/across-windows.ts). */
   | { type: 'document-show'; key: string }
   | { type: 'document-closed'; key: string }
-  /** The address for a window that was opened in the click, before it was known (lib/documents/open-document.ts). */
-  | { type: 'document-address-request'; waitId: string }
-  | { type: 'document-address'; waitId: string; url: string | null };
+  /** What a window shows that was opened in the click, before it was known (lib/documents/open-document.ts). */
+  | { type: 'document-awaited'; waitId: string }
+  | { type: 'document-given'; waitId: string; doc: DocumentRef | null };
 
 /** A pop-out closed and kept its draft: the main window says so, with Discard. */
 export interface DraftKeptNotice {

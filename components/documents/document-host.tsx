@@ -46,6 +46,16 @@ export function DocumentHost() {
   const question = useOpenDocumentsStore((s) => s.question);
   const t = useTranslations("documents");
   useQuietFrames("[data-document-frame] iframe");
+  // Signed out of, or removed: its documents go, in every layout. They were saved before.
+  const accounts = useAccountStore((s) => s.accounts);
+  useEffect(() => {
+    const { documents: open, question: asked, close } = useOpenDocumentsStore.getState();
+    for (const { key, doc } of open) {
+      if (accounts.some((account) => account.id === doc.login)) continue;
+      if (asked?.key === key) asked.answer(false);
+      close(key);
+    }
+  }, [accounts, documents]);
   return (
     <>
       {/* By key, not by when they were opened: React moves nodes to follow a list's order. */}

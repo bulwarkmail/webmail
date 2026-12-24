@@ -76,7 +76,7 @@ describe('opening a document', () => {
   it('opens through no other login once its own is gone', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     act(() => store().open({ ...report, login: 'signed-out' }, { place: 'overlay' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('office_error');
+    await waitFor(() => expect(store().documents).toEqual([]));
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -208,6 +208,23 @@ describe('closing with something unsaved', () => {
     await waitFor(() => expect(closed).toBe(true));
   });
 
+  it('takes no answer to an earlier save for one to the next', async () => {
+    await open();
+    await goInside();
+    editorSays({ MessageId: 'Doc_ModifiedStatus', Values: { Modified: true } });
+    const saves = () => posted.filter((m) => m.MessageId === 'Action_Save').length;
+    const { save } = documentHandle(documentKey(report))!;
+    expect(await save(20)).toBe('failed');
+    const second = vi.fn();
+    void save(5000).then(second);
+    // The first one's answer, late: what was typed since is not in it.
+    editorSays({ MessageId: 'Action_Save_Resp', Values: { success: true } });
+    await waitFor(() => expect(saves()).toBe(2));
+    expect(second).not.toHaveBeenCalled();
+    editorSays({ MessageId: 'Action_Save_Resp', Values: { success: false, result: 'unmodified' } });
+    await waitFor(() => expect(second).toHaveBeenCalledWith('saved'));
+  });
+
   it('asks where the editor does not say, once somebody was in it', async () => {
     await open();
     await goInside();
@@ -238,6 +255,16 @@ describe('closing with something unsaved', () => {
     editorSays({ MessageId: 'Action_Save_Resp', Values: { success: false } });
     expect(await again).toMatchObject({ failed: 1, documents: ['report.docx'] });
   });
+});
+
+it('goes with its login, also over the page, and with it a question about it', async () => {
+  await open();
+  await goInside();
+  void requestCloseDocument(documentKey(report));
+  expect(await screen.findByText('unsaved_unknown')).toBeInTheDocument();
+  act(() => useAccountStore.setState({ accounts: [{ id: 'login-a', cookieSlot: 0 }] as never }));
+  await waitFor(() => expect(document.querySelector('iframe')).toBeNull());
+  expect(screen.queryByText('unsaved_unknown')).toBeNull();
 });
 
 describe('when the access of the editor ends', () => {

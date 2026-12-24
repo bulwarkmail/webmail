@@ -11,6 +11,9 @@ interface EditorMessage {
   Values?: Record<string, unknown> | null;
 }
 
+/** After this long an answer isn't coming any more. */
+const ANSWER_LOST_MS = 30_000;
+
 export interface EditorLinkOptions {
   /** The editor's window, while its frame shows the editor. */
   frame: () => Window | null;
@@ -30,7 +33,9 @@ export class EditorLink {
   private touched = false;
   /** Something changed after the save that is running began: its answer doesn't cover that. */
   private changedSince = false;
-  private waiting: ((outcome: SaveOutcome) => void) | null = null;
+  /** When the save was asked for whose answer is still out. */
+  private askedAt: number | null = null;
+  private readonly waiting = new Set<(outcome: SaveOutcome) => void>();
 
   constructor(private readonly options: EditorLinkOptions) {}
 
@@ -72,10 +77,11 @@ export class EditorLink {
         break;
       case 'Action_Save_Resp':
         this.reports = true;
+        this.askedAt = null;
         // Nothing to save is an answer, too.
         if (values.success !== true && values.result !== 'unmodified') this.settle('failed');
-        else if (this.waiting && this.changedSince) this.requestSave();
         else if (!this.changedSince) this.settle('saved');
+        else if (this.waiting.size > 0) this.requestSave();
         break;
       case 'close':
       case 'UI_Close':
@@ -90,20 +96,24 @@ export class EditorLink {
     const status = this.status();
     if (status === 'clean') return Promise.resolve('saved');
     if (status === 'unknown') return Promise.resolve('unknown');
-    this.settle('failed');
     return new Promise((resolve) => {
-      const timer = setTimeout(() => this.settle('failed'), timeoutMs);
-      this.waiting = (outcome) => {
+      const done = (outcome: SaveOutcome) => {
         clearTimeout(timer);
-        this.waiting = null;
+        this.waiting.delete(done);
         resolve(outcome);
       };
-      this.requestSave();
+      const timer = setTimeout(() => done('failed'), timeoutMs);
+      this.waiting.add(done);
+      // One save at a time, as an answer doesn't say which one it is for. The one that is
+      // still out may have begun before the last changes: another follows it.
+      if (this.askedAt !== null && Date.now() - this.askedAt < ANSWER_LOST_MS) this.changedSince = true;
+      else this.requestSave();
     });
   }
 
   private requestSave(): void {
     this.changedSince = false;
+    this.askedAt = Date.now();
     this.post('Action_Save', { DontTerminateEdit: true, DontSaveIfUnmodified: true, Notify: true });
   }
 
@@ -112,7 +122,7 @@ export class EditorLink {
       this.modified = false;
       this.options.onChange?.();
     }
-    this.waiting?.(outcome);
+    for (const done of [...this.waiting]) done(outcome);
   }
 
   private post(MessageId: string, Values: Record<string, unknown> = {}): void {

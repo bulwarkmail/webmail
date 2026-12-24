@@ -246,6 +246,8 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
   const closeFromBackdrop = useBackdropClose(layer === "pane" ? noClose : onClose);
 
   const fileType = resolvedFileType;
+  // The browser's own tab for it has no watermark, and prints.
+  const newTabAllowed = !devices.noDownloads && !devices.noPrint && !devices.watermark;
   // The browser's own PDF viewer has Download and Print buttons of its own.
   const pdfViaPdfJs = devices.noDownloads || devices.noPrint;
   // Print in the header too, the same in every browser and in the desktop
@@ -458,7 +460,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
               <Printer />
             </IconButton>
           )}
-          {objectUrl && newTabBlob && isInlineSafeBlob(newTabBlob) && !downloadsOff && canOpenUrlInNewWindow(objectUrl) && (
+          {objectUrl && newTabBlob && isInlineSafeBlob(newTabBlob) && newTabAllowed && canOpenUrlInNewWindow(objectUrl) && (
             <IconButton label={t("open_in_new_tab")} onClick={() => { if (isInlineSafeBlob(newTabBlob)) window.open(objectUrl, "_blank", "noopener,noreferrer"); }}>
               <ExternalLink />
             </IconButton>
@@ -537,7 +539,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
             className="w-full max-w-3xl h-full overflow-auto rounded-lg bg-neutral-200 dark:bg-neutral-800 p-2"
             onClick={(e) => e.stopPropagation()}
           >
-            <PdfMobileViewer url={objectUrl} blob={pdfBlob} allowNewTab={!downloadsOff} />
+            <PdfMobileViewer url={objectUrl} blob={pdfBlob} allowNewTab={newTabAllowed} />
           </div>
         )}
 

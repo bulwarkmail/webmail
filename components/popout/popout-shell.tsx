@@ -26,6 +26,7 @@ export function PopoutShell({ kind, accountId, children }: {
   children: React.ReactNode;
 }) {
   const t = useTranslations("pwaWindows");
+  const tDocuments = useTranslations("documents");
   // Fetches the organisation's policy, which device policies and send rules read.
   useConfig();
   const [status, setStatus] = useState<"loading" | "ready" | "no-session">("loading");
@@ -41,9 +42,12 @@ export function PopoutShell({ kind, accountId, children }: {
   }, [accountId]);
 
   // The session ended elsewhere: save what can be saved, and go. A composer
-  // whose text didn't make it stays, as the only place that text still is.
+  // whose text didn't make it stays, as the only place that text still is. A
+  // document goes in any case, and the window says when it wasn't confirmed as saved.
+  const [unconfirmed, setUnconfirmed] = useState<string[]>([]);
   const endSession = useCallback(async () => {
     const flushed = await flushComposers(CLOSE_FLUSH_MS);
+    if (flushed.documents) setUnconfirmed(flushed.documents);
     if (kind !== "message" && (flushed.failed > 0 || flushed.timedOut)) setStatus("no-session");
     else closePopoutWindow();
   }, [kind]);
@@ -68,12 +72,15 @@ export function PopoutShell({ kind, accountId, children }: {
   useEffect(() => answerSaveRequests(), []);
 
   // The session can't be renewed and no main window is left to do it. A
-  // message stops showing; a composer stays, its text still worth copying.
+  // message or a document stops showing; a composer stays, its text still worth copying.
   useEffect(() => {
-    const onEnded = () => setStatus("no-session");
+    const onEnded = async () => {
+      if (kind === "document") setUnconfirmed((await flushComposers(CLOSE_FLUSH_MS)).documents ?? []);
+      setStatus("no-session");
+    };
     window.addEventListener(SHARED_SESSION_ENDED_EVENT, onEnded);
     return () => window.removeEventListener(SHARED_SESSION_ENDED_EVENT, onEnded);
-  }, []);
+  }, [kind]);
 
   const actions = (
     <>
@@ -85,10 +92,10 @@ export function PopoutShell({ kind, accountId, children }: {
   return (
     <div data-popout-window={kind} data-popout-status={status} className="flex h-dvh flex-col overflow-hidden bg-background pt-[var(--app-top-inset)]">
       {status === "loading" && <PopoutSkeleton label={t("opening")} />}
-      {status === "no-session" && kind === "message" && (
-        <PopoutNotice title={t("session_ended_title")} body={t("session_ended_body")}>{actions}</PopoutNotice>
+      {status === "no-session" && kind !== "compose" && (
+        <PopoutNotice title={t("session_ended_title")} body={[t("session_ended_body"), ...(unconfirmed.length > 0 ? [tDocuments("not_confirmed", { names: unconfirmed.join(", ") })] : [])].join(" ")}>{actions}</PopoutNotice>
       )}
-      {status === "no-session" && kind !== "message" && (
+      {status === "no-session" && kind === "compose" && (
         // The window's top row: room for the window's controls, and no second close beside its own.
         <div role="alert" data-popout-session-ended="" data-window-top-row="" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border bg-muted px-4 py-2 text-sm text-foreground">
           <span className="min-w-0 flex-1">{t("session_ended_title")}. {t("session_ended_body")}</span>
@@ -97,7 +104,7 @@ export function PopoutShell({ kind, accountId, children }: {
         </div>
       )}
       {/* One place in the tree, so a composer stays mounted, text and all, when the session ends. */}
-      {(status === "ready" || (status === "no-session" && kind !== "message")) && children}
+      {(status === "ready" || (status === "no-session" && kind === "compose")) && children}
     </div>
   );
 }

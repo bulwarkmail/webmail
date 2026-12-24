@@ -9,8 +9,8 @@ import { documentHandle, useOpenDocumentsStore } from '@/stores/open-documents-s
 import { useProTabStore, type OpenTabOptions } from '@/stores/pro-tab-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { toast } from '@/stores/toast-store';
-import { documentKey, type OpenableDocument } from './types';
-import { documentWindowUrl } from './window-url';
+import { documentKey, type DocumentRef, type OpenableDocument } from './types';
+import { hasWindowAddress } from './window-url';
 
 /** A place a document can open in: what Settings > Files offers, and what a menu asks for by name. */
 export type DocumentPlace = DocumentsOpenIn;
@@ -48,7 +48,7 @@ export function openDocument(doc: OpenableDocument, { place = documentsOpenIn(),
   }
   // Open in a tab already, whatever the setting says now.
   const inTab = useProTabStore.getState().tabs.some((candidate) => candidate.documentData && documentKey(candidate.documentData) === key);
-  if (!inTab && place !== 'here') {
+  if (!inTab && place !== 'here' && hasWindowAddress(doc)) {
     if (openDocumentWindow(doc, place)) return;
     toast.warning(blockedText);
   }
@@ -68,7 +68,7 @@ export function previewsAsDocument(name: string, type?: string): boolean {
 export function openPreview(doc: OpenableDocument, { place = documentsOpenIn(), tab, blockedText }: OpenDocumentOptions): boolean {
   if (!previewsAsDocument(doc.name, doc.type)) return false;
   const shown = { ...doc, preview: true };
-  if (place !== 'here') {
+  if (place !== 'here' && hasWindowAddress(doc)) {
     if (openDocumentWindow(shown, place)) return true;
     toast.warning(blockedText);
   }
@@ -82,7 +82,7 @@ function openHere(doc: OpenableDocument, tab?: OpenTabOptions, closeOnBack?: boo
   else useOpenDocumentsStore.getState().open(doc, { place: 'overlay', closeOnBack });
 }
 
-/** How long a window waits for its document's address. */
+/** How long a window waits to hear which document it shows. */
 export const DOCUMENT_ADDRESS_WAIT_MS = 60_000;
 
 export interface ReservedDocumentPlace {
@@ -95,7 +95,7 @@ export interface ReservedDocumentPlace {
 /**
  * Keeps a place for a document that doesn't exist yet: "New file" makes it first, and by
  * then a browser takes no window for the user's any more. So the window opens now and
- * waits for its address.
+ * waits to hear which.
  */
 export function reserveDocumentPlace({ place = documentsOpenIn(), tab, closeOnBack, blockedText }: OpenDocumentOptions): ReservedDocumentPlace {
   const waitId = newPopoutId();
@@ -109,16 +109,17 @@ export function reserveDocumentPlace({ place = documentsOpenIn(), tab, closeOnBa
       cancel: () => {},
     };
   }
-  // The window may still be loading: it asks for the address until it hears one.
-  let url: string | null | undefined;
+  // The window may still be loading: it asks until it hears.
+  let given: DocumentRef | null | undefined;
   const channel = openPopoutChannel((message) => {
-    if (message.type === 'document-address-request' && message.waitId === waitId && url !== undefined) answer();
+    if (message.type === 'document-awaited' && message.waitId === waitId && given !== undefined) answer();
   });
-  const answer = () => channel?.post({ type: 'document-address', waitId, url: url ?? null });
-  const settle = (value: string | null) => {
-    url = value;
+  const answer = () => channel?.post({ type: 'document-given', waitId, doc: given ?? null });
+  const settle = (doc: OpenableDocument | null) => {
+    // Its ids: the window reads the name itself.
+    given = doc && { kind: doc.kind, id: doc.id, login: doc.login, owner: doc.owner, messageId: doc.messageId, preview: doc.preview };
     answer();
     setTimeout(() => channel?.close(), DOCUMENT_ADDRESS_WAIT_MS);
   };
-  return { open: (doc) => settle(documentWindowUrl(doc)), cancel: () => settle(null) };
+  return { open: settle, cancel: () => settle(null) };
 }

@@ -12,7 +12,7 @@ import { useDesktopWindowName } from "@/lib/desktop/window-name";
 import { DOCUMENT_ADDRESS_WAIT_MS } from "@/lib/documents/open-document";
 import { resolveDocument } from "@/lib/documents/resolve-document";
 import { documentKey, type DocumentRef, type OpenableDocument } from "@/lib/documents/types";
-import { documentOfWindowUrl } from "@/lib/documents/window-url";
+import { documentOfWindowUrl, documentWindowUrl } from "@/lib/documents/window-url";
 import { openPopoutChannel } from "@/lib/popout/channel";
 import { closePopoutWindow } from "@/lib/popout/window-role";
 import { useAuthStore } from "@/stores/auth-store";
@@ -27,10 +27,10 @@ export function PopoutDocumentApp() {
   const t = useTranslations("documents");
   const tWindows = useTranslations("pwaWindows");
   // Read in the page only: the server draws the skeleton, and the page starts with the same.
-  const [address, setAddress] = useState<{ waitId: string | null; named: ReturnType<typeof documentOfWindowUrl> } | null>(null);
+  const [address, setAddress] = useState<{ waitId: string | null; doc: DocumentRef | null } | null>(null);
   useLayoutEffect(() => {
     const { search } = window.location;
-    setAddress({ waitId: new URLSearchParams(search).get("wait"), named: documentOfWindowUrl(search) });
+    setAddress({ waitId: new URLSearchParams(search).get("wait"), doc: documentOfWindowUrl(search) });
   }, []);
   const waitId = address?.waitId;
   const [waitedTooLong, setWaitedTooLong] = useState(false);
@@ -39,23 +39,26 @@ export function PopoutDocumentApp() {
   useEffect(() => {
     if (!waitId) return;
     const channel = openPopoutChannel((message) => {
-      if (message.type !== "document-address" || message.waitId !== waitId) return;
-      if (message.url) replaceWindowLocation(message.url);
+      if (message.type !== "document-given" || message.waitId !== waitId) return;
+      stop();
+      // The address is made here: what comes over the channel only says which document.
+      if (message.doc) replaceWindowLocation(documentWindowUrl(message.doc));
       else closePopoutWindow();
     });
-    const ask = () => channel?.post({ type: "document-address-request", waitId });
-    ask();
+    const ask = () => channel?.post({ type: "document-awaited", waitId });
     const again = setInterval(ask, ASK_AGAIN_MS);
-    const giveUp = setTimeout(() => { clearInterval(again); setWaitedTooLong(true); }, DOCUMENT_ADDRESS_WAIT_MS);
-    return () => {
+    const giveUp = setTimeout(() => { stop(); setWaitedTooLong(true); }, DOCUMENT_ADDRESS_WAIT_MS);
+    const stop = () => {
       clearInterval(again);
       clearTimeout(giveUp);
       channel?.close();
     };
+    ask();
+    return stop;
   }, [waitId]);
 
   if (!address || (waitId && !waitedTooLong)) return <PopoutSkeleton label={tWindows("opening")} />;
-  if (!address.named) {
+  if (!address.doc) {
     return (
       <div className="flex h-dvh flex-col pt-[var(--app-top-inset)]">
         <PopoutNotice title={t("not_loaded")}><Button onClick={closePopoutWindow}>{tWindows("close_window")}</Button></PopoutNotice>
@@ -63,18 +66,18 @@ export function PopoutDocumentApp() {
     );
   }
   return (
-    <PopoutShell kind="document" accountId={address.named.ref.login}>
-      <DocumentWindow target={address.named.ref} given={address.named.name} />
+    <PopoutShell kind="document" accountId={address.doc.login}>
+      <DocumentWindow target={address.doc} />
     </PopoutShell>
   );
 }
 
-function DocumentWindow({ target, given }: { target: DocumentRef; given?: string }) {
+function DocumentWindow({ target }: { target: DocumentRef }) {
   const t = useTranslations("documents");
   const tWindows = useTranslations("pwaWindows");
   const key = documentKey(target);
   const connected = useAuthStore((s) => !!s.getClientForAccount(target.login));
-  const [doc, setDoc] = useState<OpenableDocument | null>(given ? { ...target, name: given } : null);
+  const [doc, setDoc] = useState<OpenableDocument | null>(null);
   const [state, setState] = useState<"finding" | "gone" | "failed">("finding");
   const [attempt, setAttempt] = useState(0);
   const open = useOpenDocumentsStore((s) => s.documents.some((entry) => entry.key === key));
@@ -100,7 +103,13 @@ function DocumentWindow({ target, given }: { target: DocumentRef; given?: string
       setWasOpen(true);
     }
     // The desktop app brings the window back with this document at its next start.
-    getDesktopBridge()?.windows?.setRestore?.([`${window.location.pathname}${window.location.search}`]);
+    const { windows } = getDesktopBridge() ?? {};
+    void windows?.setRestore?.([`${window.location.pathname}${window.location.search}`]);
+    // Its session ended: the document goes with it, here and from that list.
+    return () => {
+      void windows?.setRestore?.([]);
+      useOpenDocumentsStore.getState().close(documentKey(doc));
+    };
   }, [doc]);
   // The editor's own Close.
   useEffect(() => {

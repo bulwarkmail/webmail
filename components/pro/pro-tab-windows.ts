@@ -5,6 +5,7 @@ import { tabLogin } from "@/components/pro/pro-tab-login";
 import { usePopoutsAvailable } from "@/hooks/use-popouts-available";
 import { reserveDocumentPlace } from "@/lib/documents/open-document";
 import { documentKey, type OpenableDocument } from "@/lib/documents/types";
+import { hasWindowAddress } from "@/lib/documents/window-url";
 import { openDraftWindow, openMessageWindow } from "@/lib/popout/open";
 import { documentWindowsAvailable } from "@/lib/popout/support";
 import { requestCloseDocument } from "@/stores/open-documents-store";
@@ -29,7 +30,7 @@ export function useTabWindows(): (tab: ProTab) => boolean {
   return useCallback((tab) => {
     if (!windows) return false;
     if (tab.kind === "email") return !!tab.emailData;
-    if (tab.kind === "document") return tab.documentData?.name !== undefined && documentWindowsAvailable();
+    if (tab.kind === "document") return tab.documentData?.name !== undefined && hasWindowAddress(tab.documentData) && documentWindowsAvailable();
     return tab.kind === "compose" && (composers.has(tab.id) || !!tab.draft);
   }, [windows]);
 }
