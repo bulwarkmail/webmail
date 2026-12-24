@@ -92,14 +92,14 @@ test("Enter opens a tab, with Shift behind", async () => {
 });
 
 test("Ctrl and Shift select, a plain click ends the selection", async () => {
-  const count = page.locator("[data-list-header-count]");
+  const count = page.locator("[data-list-header-selected]");
   await place(page, 1).click();
   await place(page, 3).click({ modifiers: ["Control"] });
   await expect(count).toHaveText(/^2 /);
   await place(page, 5).click({ modifiers: ["Shift"] });
   await expect(count).toHaveText(/^[45] /);
   await place(page, 2).click();
-  await expect(count).not.toHaveText(/selected/);
+  await expect(count).toHaveCount(0);
   await expect(opened(page)).toHaveText(await subject(page, 2));
 });
 
