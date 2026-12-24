@@ -77,6 +77,8 @@ export interface MailComposerProps {
   suppressComposerStateSaveSessionRef: React.RefObject<number | null>;
   t: ReturnType<typeof useTranslations>;
   viewingAccountId: string | null;
+  /** Set once the message went on in a Pro tab as this page went away. */
+  wentToTabRef: React.RefObject<boolean>;
 }
 
 /**
@@ -93,7 +95,7 @@ export function renderMailComposer({
   isScheduledView, mailboxes, noteDiscardingDraft, openFreshComposer, pendingDraft, popoutsOn,
   refreshScheduledMetadata, revealComposer, scanReplyDrafts, selectedEmail, selectedMailbox, setActiveView,
   setComposerMode, setComposerPrefill, setComposerQuoteHeader, setComposerRemount, setPendingDraft,
-  setShowComposer, showComposerRef, suppressComposerStateSaveSessionRef, t, viewingAccountId,
+  setShowComposer, showComposerRef, suppressComposerStateSaveSessionRef, t, viewingAccountId, wentToTabRef,
 }: MailComposerProps) {
   return (
     <ErrorBoundary
@@ -148,6 +150,7 @@ export function renderMailComposer({
           // The window widened into Pro's width, which takes this page over:
           // the draft goes on in a compose tab.
           if (!isEmbedded && useSettingsStore.getState().proInterface && window.matchMedia(atLeast(PHONE_BELOW)).matches) {
+            wentToTabRef.current = true;
             useProTabStore.getState().openComposeTab({
               sessionId: composerSessionId + 1,
               mode: data.mode,

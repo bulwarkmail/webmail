@@ -54,7 +54,7 @@ import { isOfflineNow } from "@/lib/offline/state";
 import { useContactStore } from "@/stores/contact-store";
 import { useIdentityStore } from "@/stores/identity-store";
 import { useUIStore, sidebarFolded, listPaneCssSize, EMAIL_LIST_MIN, EMAIL_LIST_MAX, EMAIL_LIST_HEIGHT_MIN, EMAIL_LIST_HEIGHT_MAX, READING_PANE_MIN_WIDTH, READING_PANE_MIN_HEIGHT, COMPOSER_PANE_MIN_HEIGHT } from "@/stores/ui-store";
-import { useDeviceDetection } from "@/hooks/use-media-query";
+import { atLeast, PHONE_BELOW, useDeviceDetection } from "@/hooks/use-media-query";
 import { useEdgeDrawer } from "@/hooks/use-edge-drawer";
 import { usePaneSize } from "@/hooks/use-pane-size";
 import { useIsTabInFront, usePaneId } from "@/hooks/use-pane-context";
@@ -985,6 +985,17 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The way back when the window widens and nothing was written meanwhile: the composer
+  // reports only what is new (onSaveState there), so this page takes the message along.
+  const wentToTabRef = useRef(false);
+  const openMessageRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => {
+    const carry = openMessageRef.current;
+    if (!carry || !useSettingsStore.getState().proInterface || !window.matchMedia(atLeast(PHONE_BELOW)).matches) return;
+    // After the composer's own goodbye, which has the newer text if there is any.
+    queueMicrotask(() => { if (!wentToTabRef.current) carry(); });
+  }, []);
+
   // Without a session so far, going to the login is a client-side
   // navigation: reloading would download and start the whole app again just
   // to show the form.
@@ -1297,6 +1308,17 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const handedOffToSession = handedOffSource?.session === composerSessionId ? handedOffSource : null;
   const answeredEmailId = handedOffToSession ? handedOffToSession.emailId : composerSourceEmail?.id;
   const answeredEmailSource = handedOffToSession ? handedOffToSession.source : composerSource;
+  openMessageRef.current = !isEmbedded && showComposer && pendingDraft ? () => {
+    useProTabStore.getState().openComposeTab({
+      sessionId: composerSessionId + 1,
+      mode: pendingDraft.mode,
+      replyTo: pendingDraft.replyTo,
+      initialData: pendingDraft,
+      sourceEmailId: answeredEmailId ?? null,
+      sourceEmailSource: answeredEmailSource ?? null,
+      title: pendingDraft.subject?.trim() || t('email_composer.new_message'),
+    });
+  } : null;
 
   // "File in folder" (lib/outgoing/file-with-original.ts): the folders of
   // the answered message's account, offered in a reply or forward.
@@ -2025,7 +2047,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     isScheduledView, mailboxes, noteDiscardingDraft, openFreshComposer, pendingDraft, popoutsOn,
     refreshScheduledMetadata, revealComposer, scanReplyDrafts, selectedEmail, selectedMailbox, setActiveView,
     setComposerMode, setComposerPrefill, setComposerQuoteHeader, setComposerRemount, setPendingDraft,
-    setShowComposer, showComposerRef, suppressComposerStateSaveSessionRef, t, viewingAccountId,
+    setShowComposer, showComposerRef, suppressComposerStateSaveSessionRef, t, viewingAccountId, wentToTabRef,
   });
 
   if (!isAuthenticated) {
