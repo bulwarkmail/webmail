@@ -218,8 +218,10 @@ it.each([true, false])('preserves a newer explicit read=%s when the old folder r
   expect(client.markAsRead).toHaveBeenCalledTimes(3);
   expect(client.markAsRead.mock.calls[2]).toEqual(['e1', read, undefined]);
   await fail();
-  // The folder failure writes neither the independent reader/store nor its row.
-  rowUnread(); rowRead('e2');
+  // The folder failure undoes nothing: the row shows what the reader's own choice made
+  // of the message, as the server has it, the reader and the store included.
+  if (read) rowRead(); else rowUnread();
+  rowRead('e2');
   expect(server.get('e1')!.keywords.$seen).toBe(read);
   expect(useEmailStore.getState().emails[0].keywords.$seen).toBe(read);
   expect(useEmailStore.getState().selectedEmail!.keywords.$seen).toBe(read);

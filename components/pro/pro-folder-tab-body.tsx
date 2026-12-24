@@ -35,6 +35,7 @@ import { rememberTrashOrigins } from "@/lib/trash-origin";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { noteDraftsDeleted } from "@/lib/compose/deleted-drafts";
 import { scheduleAutoMarkAsRead } from "@/lib/mark-as-read-delay";
+import { announceMessageFlags, onMessageFlags, sameFlags } from "@/lib/pro-message-flags";
 import { isArchiveActionEnabled } from "@/lib/archive-gate";
 import { archiveInboxTarget } from "@/lib/archive-inbox";
 import { allowEmailMove, emitEmailMove } from "@/lib/plugin-mail-hooks";
@@ -227,6 +228,16 @@ export function ProFolderTabBody({ tabId, data }: ProFolderTabBodyProps) {
     }
   }, [hasMore, isLoadingMore, isLoading, loadPage, emails.length]);
 
+  // The rows here follow a message starred, read or tagged in a tab that shows it (this
+  // tab's own reader too), and say so when one is marked read from here.
+  const rowAccount = jmapAccountId ?? client?.getAccountId?.();
+  useEffect(() => onMessageFlags((flags, from) => {
+    if (from === rowReads || flags.login !== clientLogin || flags.accountId !== rowAccount) return;
+    setEmails((rows) => (rows.some((row) => row.id === flags.emailId && !sameFlags(row.keywords, flags.keywords))
+      ? rows.map((row) => (row.id === flags.emailId ? { ...row, keywords: { ...flags.keywords } } : row))
+      : rows));
+  }), [clientLogin, rowAccount, rowReads]);
+
   const markRowAsRead = useCallback(async (intent: RowReadIntent) => {
     const email = intent.email;
     if (!client || email.keywords?.$seen || !rowReads.active || rowReads.pending.has(email.id)) return;
@@ -250,6 +261,7 @@ export function ProFolderTabBody({ tabId, data }: ProFolderTabBodyProps) {
         const confirmed = { ...current, keywords: { ...current.keywords, $seen: true } };
         intent.email = confirmed;
         setEmails((prev) => prev.map((e) => e === current ? confirmed : e));
+        if (clientLogin && rowAccount) announceMessageFlags({ login: clientLogin, accountId: rowAccount, emailId: email.id, keywords: { ...confirmed.keywords } }, rowReads);
       }
       void emailHooks.onEmailReadStateChange.emit({ emailIds: [email.id], read: true });
     } catch (err) {
@@ -257,7 +269,7 @@ export function ProFolderTabBody({ tabId, data }: ProFolderTabBodyProps) {
     } finally {
       rowReads.pending.delete(email.id);
     }
-  }, [client, jmapAccountId, rowReads]);
+  }, [client, jmapAccountId, rowReads, clientLogin, rowAccount]);
 
   // Behind another tab the open row is not on screen: its delay stops, and starts
   // again when this tab is back in front.
@@ -280,7 +292,7 @@ export function ProFolderTabBody({ tabId, data }: ProFolderTabBodyProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tabInFront]);
 
-  const openAsEmailTab = useCallback((email: Email, reuseReader: boolean) => {
+  const openAsEmailTab = useCallback((email: Email) => {
     useProTabStore.getState().openEmailTab(
       {
         accountId: jmapAccountId ?? '',
@@ -289,7 +301,7 @@ export function ProFolderTabBody({ tabId, data }: ProFolderTabBodyProps) {
         mailboxId: data.mailboxId,
         title: email.subject?.trim() || t('email_composer.new_message'),
       },
-      { pane: paneId ?? 'main', reuseReader },
+      { pane: paneId ?? 'main' },
     );
   }, [jmapAccountId, clientLogin, data.mailboxId, paneId, t]);
 
@@ -308,7 +320,7 @@ export function ProFolderTabBody({ tabId, data }: ProFolderTabBodyProps) {
     );
     if (isMobile) {
       // No room for a reading pane - promote to a dedicated email tab.
-      openAsEmailTab(email, true);
+      openAsEmailTab(email);
       return;
     }
     setSelectedEmailId(email.id);
@@ -601,7 +613,7 @@ export function ProFolderTabBody({ tabId, data }: ProFolderTabBodyProps) {
                   role="button"
                   tabIndex={0}
                   onClick={() => handleRowClick(email)}
-                  onDoubleClick={() => openAsEmailTab(email, false)}
+                  onDoubleClick={() => openAsEmailTab(email)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();

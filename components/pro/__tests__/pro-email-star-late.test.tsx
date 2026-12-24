@@ -25,6 +25,7 @@ vi.mock('@/components/ui/confirm-dialog', () => ({ ConfirmDialog: () => null }))
 function selectorStore<T extends object>(state: T) {
   const hook = (sel?: (s: T) => unknown) => (typeof sel === 'function' ? sel(state) : state);
   hook.getState = () => state;
+  hook.subscribe = () => () => {};
   return hook;
 }
 

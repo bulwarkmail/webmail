@@ -39,7 +39,6 @@ function seedStore(tabs: ProTab[]) {
     focusedPaneId: 'main',
     splitOrientation: tabs.some((t) => t.paneId === 'split') ? 'vertical' : null,
     splitSide: 'right',
-    readerTabId: null,
     loadedTabIds: tabs.map((t) => t.id),
   });
 }

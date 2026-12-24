@@ -13,6 +13,8 @@ interface ProTabBodiesProps {
   focusedPaneId: ProPaneId;
   splitSide: ProSplitSide;
   loadedTabIds: string[];
+  /** Something else is shown over all of them (a sidebar app): none is in front. */
+  covered?: boolean;
   onPaneFocus: (paneId: ProPaneId) => void;
   renderBody: (tab: ProTab) => ReactNode;
 }
@@ -58,7 +60,7 @@ function useMeasuredWidth(): [(el: HTMLDivElement | null) => void, number | null
  * position, and a frame its document (one that moves in the page loads again).
  */
 export function ProTabBodies({
-  tabs, activeTabId, activeSplitTabId, focusedPaneId, splitSide, loadedTabIds, onPaneFocus, renderBody,
+  tabs, activeTabId, activeSplitTabId, focusedPaneId, splitSide, loadedTabIds, covered = false, onPaneFocus, renderBody,
 }: ProTabBodiesProps) {
   const isSplit = tabs.some((tab) => tab.paneId === "split");
   const [mainFrame, mainWidth] = useMeasuredWidth();
@@ -79,7 +81,7 @@ export function ProTabBodies({
         <div ref={splitFrame} aria-hidden="true" className="absolute inset-y-0 pointer-events-none" style={paneStyle("split", isSplit, splitSide)} />
       )}
       {bodies.map((tab) => {
-        const inFront = tab.id === (tab.paneId === "split" ? activeSplitTabId : activeTabId);
+        const inFront = !covered && tab.id === (tab.paneId === "split" ? activeSplitTabId : activeTabId);
         const paneFocused = focusedPaneId === tab.paneId;
         const takeFocus = () => { if (!paneFocused) onPaneFocus(tab.paneId); };
         return (

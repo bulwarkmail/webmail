@@ -7,7 +7,8 @@ import { MoveToDialog } from "@/components/email/move-to-dialog";
 import { ErrorBoundary, EmailViewerErrorFallback } from "@/components/error";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
-import { resolveEmailBlobContext } from "@/stores/email/routing";
+import { resolveEmailBlobContext, sourceRowMatcher } from "@/stores/email/routing";
+import { announceMessageFlags, onMessageFlags, sameFlags } from "@/lib/pro-message-flags";
 import { bulkDeleteIsPermanent, currentLeaveView, deleteDestroysIn, folderToLeave } from "@/stores/email/deletes";
 import { shownMailboxName } from "@/lib/mailbox-label";
 import { displayText } from "@/lib/bidi";
@@ -365,6 +366,48 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       ? { ...prev, keywords: liveState.keywords ?? prev.keywords, mailboxIds: liveState.mailboxIds ?? prev.mailboxIds }
       : prev));
   }, [liveState, emailId]);
+
+  // Where the message is, for the copies of it elsewhere: Mail's list and other tabs.
+  const messageLogin = actionSource?.clientAccountId;
+  const messageAccount = actionSource?.accountId ?? sourceClient?.getAccountId?.();
+  const [self] = useState(() => ({}));
+  // Its row in Mail was starred, read or tagged, there or on another device: this copy too.
+  // Only as the row changes: when this tab opens, the row can be older than what it read.
+  useEffect(() => {
+    if (!messageLogin || !messageAccount) return;
+    // By id first: most lists don't have this message, and every open tab asks.
+    const rowIn = (state: ReturnType<typeof useEmailStore.getState>) => (state.emails.some((row) => row.id === emailId)
+      ? state.emails.find(sourceRowMatcher(state, emailId, messageLogin, messageAccount))
+      : undefined);
+    let known = rowIn(useEmailStore.getState())?.keywords;
+    return useEmailStore.subscribe((state, prev) => {
+      if (state.emails === prev.emails) return;
+      const row = rowIn(state);
+      if (!row) return;
+      if (known && !sameFlags(known, row.keywords)) {
+        setEmail((shown) => (shown?.id === emailId && !sameFlags(shown.keywords, row.keywords) ? { ...shown, keywords: { ...row.keywords } } : shown));
+      }
+      known = row.keywords ?? {};
+    });
+  }, [emailId, messageLogin, messageAccount]);
+  // And the other way round: what changes here goes to the other tabs that show it.
+  const toldRef = useRef<{ id: string; keywords: Email['keywords'] } | null>(null);
+  useEffect(() => {
+    if (!email || !messageLogin || !messageAccount) return;
+    const told = toldRef.current;
+    toldRef.current = { id: email.id, keywords: email.keywords };
+    if (told?.id !== email.id || sameFlags(told.keywords, email.keywords)) return;
+    announceMessageFlags({ login: messageLogin, accountId: messageAccount, emailId: email.id, keywords: { ...email.keywords } }, self);
+  }, [email, messageLogin, messageAccount, self]);
+  useEffect(() => onMessageFlags((flags, from) => {
+    if (from === self || flags.emailId !== emailId || flags.login !== messageLogin || flags.accountId !== messageAccount) return;
+    setEmail((shown) => {
+      if (shown?.id !== emailId || sameFlags(shown.keywords, flags.keywords)) return shown;
+      // Heard, not done here: not to be said again.
+      toldRef.current = { id: emailId, keywords: flags.keywords };
+      return { ...shown, keywords: { ...flags.keywords } };
+    });
+  }), [emailId, messageLogin, messageAccount, self]);
 
   const currentMailboxRole = useMemo(() => {
     if (!email) return undefined;

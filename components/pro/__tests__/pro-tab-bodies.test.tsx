@@ -24,7 +24,7 @@ function Body({ tab }: { tab: ProTab }) {
   );
 }
 
-function Shell() {
+function Shell({ covered }: { covered?: boolean }) {
   const state = useProTabStore();
   return (
     <ProTabBodies
@@ -34,6 +34,7 @@ function Shell() {
       focusedPaneId={state.focusedPaneId}
       splitSide={state.splitSide}
       loadedTabIds={state.loadedTabIds}
+      covered={covered}
       onPaneFocus={state.setFocusedPane}
       renderBody={(tab) => <Body tab={tab} />}
     />
@@ -47,7 +48,7 @@ const tab = (id: string, kind: ProTab['kind'], paneId: ProTab['paneId'] = 'main'
 function setTabs(tabs: ProTab[], active: string, split: string | null = null) {
   useProTabStore.setState({
     tabs, activeTabId: active, activeSplitTabId: split, focusedPaneId: 'main',
-    splitOrientation: split ? 'vertical' : null, splitSide: 'right', readerTabId: null,
+    splitOrientation: split ? 'vertical' : null, splitSide: 'right',
     loadedTabIds: tabs.map((t) => t.id), tabHistory: [active],
   });
 }
@@ -92,6 +93,19 @@ describe('ProTabBodies', () => {
     expect(at('home')).toMatchObject({ inFront: 'true', focused: 'true', keys: 'true' });
     expect(at('msg')).toMatchObject({ inFront: 'true', focused: 'false', keys: 'false' });
     expect(at('files')).toMatchObject({ inFront: 'false', focused: 'false', keys: 'false' });
+  });
+
+  it('keeps every tab under a sidebar app, none of them in front', () => {
+    setTabs([tab('home', 'mail'), tab('draft', 'compose')], 'draft');
+    const { rerender } = render(<Shell />);
+    const field = screen.getByLabelText('draft') as HTMLInputElement;
+    fireEvent.change(field, { target: { value: 'Half a sentence' } });
+    rerender(<Shell covered />);
+    expect(screen.getByTestId('body-draft').dataset).toMatchObject({ inFront: 'false', focused: 'false', keys: 'false' });
+    rerender(<Shell />);
+    expect(screen.getByLabelText('draft')).toBe(field);
+    expect(field.value).toBe('Half a sentence');
+    expect(unmounted).not.toHaveBeenCalled();
   });
 
   it('makes the pane active that the keyboard focus moves into', () => {

@@ -66,7 +66,7 @@ function ComposeTabSkeleton() {
 }
 
 function RestoredComposeTab({ tabId, draft }: { tabId: string; draft: OpenDraft }) {
-  const t = useTranslations("desktopUi.restore");
+  const tRestore = useTranslations("desktopUi.restore");
   const tComposer = useTranslations("email_composer");
   const closeTab = useProTabStore((s) => s.closeTab);
   const restoreComposeTab = useProTabStore((s) => s.restoreComposeTab);
@@ -82,9 +82,9 @@ function RestoredComposeTab({ tabId, draft }: { tabId: string; draft: OpenDraft 
   if (!failed) return <ComposeTabSkeleton />;
   return (
     <div role="alert" className="flex h-full flex-col items-center justify-center gap-3 bg-background p-6 text-center">
-      <p className="text-base font-medium text-foreground">{t("unavailable_title")}</p>
-      <p className="max-w-md text-sm text-muted-foreground">{t("unavailable_body")}</p>
-      <Button onClick={retry}>{t("try_again")}</Button>
+      <p className="text-base font-medium text-foreground">{tRestore("unavailable_title")}</p>
+      <p className="max-w-md text-sm text-muted-foreground">{tRestore("unavailable_body")}</p>
+      <Button onClick={retry}>{tRestore("try_again")}</Button>
     </div>
   );
 }
