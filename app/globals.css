@@ -543,6 +543,19 @@ html[data-window-controls] [data-pane-strip] {
 }
 
 /*
+ * With the bar above the tabs on (components/layout/mv-top-bar.tsx), that is the top row, and
+ * the strip and the side panel below it are as without the controls.
+ */
+html[data-window-controls] [data-top-bar] {
+  height: max(var(--titlebar-row-height), 2.75rem);
+}
+
+html[data-window-controls] [data-top-bar] ~ * [data-pane-strip] {
+  height: 2.25rem;
+  align-items: stretch;
+}
+
+/*
  * As far as the traffic lights reach into the row, which lib/window-controls-overlay.ts
  * sets on each: a row right of the rail needs only the part past the rail.
  */
@@ -561,7 +574,8 @@ html[data-menu-bar] {
   --titlebar-inset: var(--menu-bar-height);
 }
 
-html[data-menu-bar][data-window-controls] [data-window-end-column] {
+html[data-menu-bar][data-window-controls] [data-window-end-column],
+html[data-window-controls] [data-top-bar] ~ * [data-window-end-column] {
   padding-top: 0;
 }
 
@@ -693,8 +707,13 @@ html[data-window-controls-left] [data-window-rail] {
   padding-top: 0;
 }
 
-/* Pro's tab strip under that strip: its empty part drags the window as well. */
-html[data-window-controls-left] [data-pane-strip] {
+/* In a right-to-left page the rail is under the controls at the right (Windows, Linux), unless a bar holds those. */
+html[data-window-controls][dir="rtl"]:not([data-window-controls-left]):not([data-menu-bar]):not(:has([data-top-bar])) [data-window-rail] {
+  padding-top: var(--titlebar-row-height);
+}
+
+/* Pro's tab strip under that strip, or the bar above it: its empty part drags the window as well. */
+html[data-window-controls-left] :is([data-pane-strip], [data-top-bar]) {
   app-region: drag;
   -webkit-app-region: drag;
 }

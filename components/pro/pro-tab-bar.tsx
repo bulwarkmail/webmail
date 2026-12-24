@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type WheelEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type ReactNode, type WheelEvent } from "react";
 import { useTranslations } from "next-intl";
 import { X, ChevronDown, Columns2, ExternalLink, History } from "@/components/icons";
 import { ContextMenu, ContextMenuCheckItem, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
@@ -43,6 +43,9 @@ interface ProTabBarProps {
   onFolderDrop?: (payload: MailboxDragPayload) => void;
   /** Which side of the window it is on while there are two strips. */
   side?: "left" | "right";
+  /** Buttons of the shell before the first tab and after the last. */
+  start?: ReactNode;
+  end?: ReactNode;
   className?: string;
   style?: CSSProperties;
 }
@@ -68,6 +71,8 @@ export function ProTabBar({
   onEmailDrop,
   onFolderDrop,
   side,
+  start,
+  end,
   className,
   style,
 }: ProTabBarProps) {
@@ -316,6 +321,7 @@ export function ProTabBar({
         aria-label={side ? t(side === "left" ? "strip_left" : "strip_right") : t("strip")}
         aria-owns={tabs.map((tab) => proTabElementId(tab.id)).join(" ")}
       />
+      {start}
       <div ref={stripRef} onWheel={handleStripWheel} data-tab-scroller="" className="flex flex-1 min-w-0 items-stretch px-1 overflow-x-auto scroll-hidden">
         {tabs.map((tab, index) => {
           const isActive = tab.id === activeTabId;
@@ -452,6 +458,7 @@ export function ProTabBar({
           <ChevronDown />
         </IconButton>
       )}
+      {end}
       <ContextMenu
         ref={allTabsMenu.menuRef}
         isOpen={allTabsMenu.contextMenu.isOpen}

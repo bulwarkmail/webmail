@@ -4,6 +4,7 @@ import { useEffect, useCallback } from "react";
 import { toast } from "@/stores/toast-store";
 import { onOpenTask } from "@/lib/plugin-sandbox/open-task";
 import { dueFor, type TaskDueChoice } from "@/components/calendar/task-context-menu";
+import { useIsTabInFront } from "@/hooks/use-pane-context";
 import { useTaskStore } from "@/stores/task-store";
 import type { CalendarTask } from "@/lib/jmap/types";
 import { isRecurringTask } from "@/lib/calendar-task-scope";
@@ -20,13 +21,14 @@ export function useCalendarTaskActions(
   { openEditTaskModal }: ReturnType<typeof useCalendarOpenEditors>,
 ) {
   // A plugin drawing the task view opens a task in the editor
-  // (api.ui.openTask), as a click in Bulwark's list does.
-  useEffect(() => onOpenTask((taskId) => {
+  // (api.ui.openTask), as a click in Bulwark's list does. Not in a tab behind another.
+  const inFront = useIsTabInFront();
+  useEffect(() => (!inFront ? undefined : onOpenTask((taskId) => {
     const task = useTaskStore.getState().tasks.find((t) => t.id === taskId);
     if (!task) return false;
     openEditTaskModal(asListedTask(task));
     return true;
-  }), [openEditTaskModal]);
+  })), [inFront, openEditTaskModal]);
 
   const handleToggleTaskComplete = useCallback((task: CalendarTask) => {
     if (!client) return;

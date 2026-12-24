@@ -20,7 +20,7 @@ import { displayNameById } from '@/lib/plugin-sandbox/plugin-display';
 // The `side-panel` slot: one panel per plugin beside the mail and beside a
 // plugin's pages (plugin-page-app.tsx), opened from
 // its button in the rail at the right edge. Mountain View puts the buttons
-// in its own side panel's rail (mv-side-panel.tsx); the default layout
+// in its own side panel's rail (mv-side-panel.tsx), as does Pro; the default layout
 // shows PluginSidePanel. At most one panel is open; which one is
 // remembered in this browser. A plugin that set `rail: false` has no
 // button: its panel opens only on its request; a rail without buttons is

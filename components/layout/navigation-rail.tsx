@@ -85,6 +85,8 @@ interface NavigationRailProps {
    * opens it there.
    */
   onCompose?: () => void;
+  /** Pro shell only: the rail can be folded away (setting `railFolded`). */
+  foldable?: boolean;
 }
 
 export function NavigationRail({
@@ -105,6 +107,7 @@ export function NavigationRail({
   onOpenSearch,
   onCompose,
   adminActive = false,
+  foldable,
 }: NavigationRailProps) {
   const t = useTranslations("sidebar");
   const tGlobalSearch = useTranslations("global_search");
@@ -461,7 +464,7 @@ export function NavigationRail({
 
       {/* Footer: Admin + Settings + Help + Storage Quota + Sign Out + Push Status */}
       {renderRailFooter({
-        accounts, activeAccountId, activeAppId, adminActive, handleNavClick, hasUpdate, isSettingsActive,
+        accounts, activeAccountId, activeAppId, adminActive, foldable, handleNavClick, hasUpdate, isSettingsActive,
         isStalwartAdmin: isStalwartAdmin || adminHeld, quotaHeld,
         logout, logoutAll, logoutMenu, logoutMenuOpen, onCloseInlineApp, onLogout, onShowShortcuts, prefetchLinks, quota,
         quotaUsagePercent, router, setShowShortcutsModal, showAccessibilityButton, showRailAccountList,

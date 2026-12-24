@@ -11886,5 +11886,19 @@
     "gone": "This document no longer exists",
     "not_confirmed": "Not confirmed as saved: {names}",
     "locked_unconfirmed": "The app locked before an open document was confirmed as saved. Check your last changes."
+  },
+  "shell_bars": {
+    "app_menu": "App menu",
+    "new": "New",
+    "go_to": "Go to",
+    "cards": "Cards",
+    "table": "Table",
+    "layout_wide": "Message across the full width below",
+    "status_bar": "Status bar",
+    "online": "Connected",
+    "offline": "Offline",
+    "reconnecting": "Reconnecting…",
+    "hide_rail": "Hide the navigation bar",
+    "show_rail": "Show the navigation bar"
   }
 }

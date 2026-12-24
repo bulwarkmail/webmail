@@ -105,7 +105,7 @@ describe('Pro page gate', () => {
 
   it('keeps the skeleton up, not a blank page, below desktop width', async () => {
     auth.state.isAuthenticated = true;
-    auth.state.client = {};
+    auth.state.client = { supportsContacts: () => false };
     Object.assign(device, { isMobile: true, isCompact: false, isDesktop: false });
     const { container } = render(<ProHome />);
     await act(async () => {});
@@ -117,7 +117,7 @@ describe('Pro page gate', () => {
   // keeps the Pro shell (usability test 2026-11-04, mail-28).
   it('runs on a compact desktop', async () => {
     auth.state.isAuthenticated = true;
-    auth.state.client = {};
+    auth.state.client = { supportsContacts: () => false };
     Object.assign(device, { isMobile: false, isCompact: true, isDesktop: true });
     const { container } = render(<ProHome />);
     await act(async () => {});
@@ -127,7 +127,7 @@ describe('Pro page gate', () => {
 
   it('marks the loaded shell so a skeleton inside a pane keeps its own frame', async () => {
     auth.state.isAuthenticated = true;
-    auth.state.client = {};
+    auth.state.client = { supportsContacts: () => false };
     const { container } = render(<ProHome />);
     await act(async () => {});
     expect(container.querySelector('[data-boot-skeleton]')).toBeNull();
@@ -140,7 +140,7 @@ describe('Pro page gate', () => {
   // account just switched to as its own.
   it('keeps its tabs while another account connects', async () => {
     auth.state.isAuthenticated = true;
-    auth.state.client = {};
+    auth.state.client = { supportsContacts: () => false };
     const { container, rerender } = render(<ProHome />);
     await act(async () => {});
     const mail = container.querySelector('[data-testid="mail-app"]');
@@ -155,6 +155,27 @@ describe('Pro page gate', () => {
     expect(container.querySelector('[data-testid="mail-app"]')).toBeNull();
   });
 
+  it('hides the strip while Mail is the only tab, but never the last row with its buttons', async () => {
+    auth.state.isAuthenticated = true;
+    auth.state.client = { supportsContacts: () => false };
+    const home = { id: 'home-mail', kind: 'mail' as const, labelKey: 'mail', closeable: false, paneId: 'main' as const };
+    useProTabStore.setState({ tabs: [home], activeTabId: 'home-mail', activeSplitTabId: null, focusedPaneId: 'main', loadedTabIds: ['home-mail'] });
+    useSettingsStore.setState({ hideSingleTab: true, statusBar: true });
+    const { container } = render(<ProHome />);
+    await act(async () => {});
+    const mail = container.querySelector('[data-testid="mail-app"]');
+    expect(container.querySelector('[role="tablist"]')).toBeNull();
+    act(() => { useProTabStore.getState().openTab('calendar'); });
+    expect(container.querySelector('[role="tablist"]')).not.toBeNull();
+    act(() => { useProTabStore.setState({ tabs: [home], activeTabId: 'home-mail', loadedTabIds: ['home-mail'] }); });
+    expect(container.querySelector('[role="tablist"]')).toBeNull();
+    // Coming and going, it leaves the Mail body alone.
+    expect(container.querySelector('[data-testid="mail-app"]')).toBe(mail);
+    act(() => { useSettingsStore.setState({ statusBar: false }); });
+    expect(container.querySelector('[role="tablist"]')).not.toBeNull();
+    act(() => { useSettingsStore.setState({ hideSingleTab: false }); });
+  });
+
   describe('when the device flags say the window is not desktop-wide', () => {
     const setWindowWide = (matches: boolean) => {
       window.matchMedia = vi.fn(() => ({ matches, addEventListener: () => {}, removeEventListener: () => {} })) as never;
@@ -164,7 +185,7 @@ describe('Pro page gate', () => {
 
     beforeEach(() => {
       auth.state.isAuthenticated = true;
-      auth.state.client = {};
+      auth.state.client = { supportsContacts: () => false };
       Object.assign(device, { isMobile: true, isCompact: false, isDesktop: false });
       const compose = { id: 'c1', kind: 'compose' as const, labelKey: '', closeable: true, paneId: 'main' as const, composeData: { sessionId: 1, mode: 'compose' as const, title: 'x', initialData: { subject: 'Typed', mode: 'compose' } as never } };
       useProTabStore.setState({
@@ -216,7 +237,7 @@ describe('Pro page gate', () => {
   describe('turned off with a message open', () => {
     beforeEach(() => {
       auth.state.isAuthenticated = true;
-      auth.state.client = {};
+      auth.state.client = { supportsContacts: () => false };
     });
 
     it('goes to the standard page once the message is saved', async () => {
@@ -241,7 +262,7 @@ describe('Pro page gate', () => {
 
   it('moves a tab dropped on a surface that stops every drop', async () => {
     auth.state.isAuthenticated = true;
-    auth.state.client = {};
+    auth.state.client = { supportsContacts: () => false };
     const main = { id: 'home-mail', kind: 'mail' as const, labelKey: 'mail', closeable: false, paneId: 'main' as const };
     const other = { id: 'cal', kind: 'calendar' as const, labelKey: 'calendar', closeable: true, paneId: 'main' as const };
     const split = { id: 'files', kind: 'files' as const, labelKey: 'files', closeable: true, paneId: 'split' as const };
@@ -264,7 +285,7 @@ describe('Pro page gate', () => {
 
   it('stops a message row dropped where it can go nowhere, so no field takes its subject', async () => {
     auth.state.isAuthenticated = true;
-    auth.state.client = {};
+    auth.state.client = { supportsContacts: () => false };
     const main = { id: 'home-mail', kind: 'mail' as const, labelKey: 'mail', closeable: false, paneId: 'main' as const };
     useProTabStore.setState({
       tabs: [main], activeTabId: main.id, activeSplitTabId: null, focusedPaneId: 'main',
@@ -283,7 +304,7 @@ describe('Pro page gate', () => {
 
   it('requires the dragged source to open a tab in the target pane', async () => {
     auth.state.isAuthenticated = true;
-    auth.state.client = {};
+    auth.state.client = { supportsContacts: () => false };
     const main = { id: 'home-mail', kind: 'mail' as const, labelKey: 'mail', closeable: false, paneId: 'main' as const };
     const split = { id: 'cal', kind: 'calendar' as const, labelKey: 'calendar', closeable: true, paneId: 'split' as const };
     useProTabStore.setState({
@@ -323,7 +344,7 @@ describe('Pro page gate', () => {
 
   it('opens ten of more messages dropped at once, and says so', async () => {
     auth.state.isAuthenticated = true;
-    auth.state.client = {};
+    auth.state.client = { supportsContacts: () => false };
     const main = { id: 'home-mail', kind: 'mail' as const, labelKey: 'mail', closeable: false, paneId: 'main' as const };
     const split = { id: 'cal', kind: 'calendar' as const, labelKey: 'calendar', closeable: true, paneId: 'split' as const };
     useProTabStore.setState({
@@ -354,7 +375,7 @@ describe('Pro page gate', () => {
 
   it('leaves a tab dropped on a tab strip to the strip', async () => {
     auth.state.isAuthenticated = true;
-    auth.state.client = {};
+    auth.state.client = { supportsContacts: () => false };
     const main = { id: 'home-mail', kind: 'mail' as const, labelKey: 'mail', closeable: false, paneId: 'main' as const };
     const other = { id: 'cal', kind: 'calendar' as const, labelKey: 'calendar', closeable: true, paneId: 'main' as const };
     const split = { id: 'files', kind: 'files' as const, labelKey: 'files', closeable: true, paneId: 'split' as const };

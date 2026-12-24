@@ -1,5 +1,6 @@
 "use client";
 
+import { RailFoldButton } from "./rail-fold";
 import { StorageQuotaCircle } from "./storage-quota-circle";
 import { getPathPrefix } from "@/lib/browser-navigation";
 import { interceptLeave } from "@/lib/leave-guard";
@@ -40,6 +41,8 @@ export interface RailFooterProps {
   onShowShortcuts: (() => void) | undefined;
   prefetchLinks: false | undefined;
   quota: StorageQuota | null | undefined;
+  /** The shell can go without its rail: the footer has the button that folds it away. */
+  foldable?: boolean;
   /** The storage ring's place is kept while its numbers load (the last session had one). */
   quotaHeld?: boolean;
   quotaUsagePercent: number;
@@ -57,7 +60,7 @@ export interface RailFooterProps {
 
 /** The rail's footer: admin, settings, help, accessibility, storage, the accounts and sign out. */
 export function renderRailFooter({
-  accounts, activeAccountId, activeAppId, adminActive, handleNavClick, hasUpdate, isSettingsActive, isStalwartAdmin, logout,
+  accounts, activeAccountId, activeAppId, adminActive, foldable, handleNavClick, hasUpdate, isSettingsActive, isStalwartAdmin, logout,
   logoutAll, logoutMenu, logoutMenuOpen, onCloseInlineApp, onLogout, onShowShortcuts, prefetchLinks, quota, quotaHeld, quotaUsagePercent,
   router, setShowShortcutsModal, showAccessibilityButton, showRailAccountList, showShortcutsModal, simpleMode,
   switchAccount, t, updateImportant, updateLabel,
@@ -249,6 +252,8 @@ export function renderRailFooter({
       {onLogout && !showRailAccountList && (
         <AccountSwitcher variant="rail" />
       )}
+
+      {foldable && <RailFoldButton />}
     </div>
   );
 }

@@ -44,6 +44,7 @@ import {
 } from "@/components/icons";
 import { useRouter } from "@/i18n/navigation";
 import { TagPicker } from "./tag-picker";
+import { useActivity } from "@/lib/activity";
 import { getEmailTagIds } from "@/lib/thread-utils";
 import { tagScopeOf } from "@/hooks/use-account-tags";
 import { ComposerPluginFormatButtons, useFormatToolbarActions } from "@/components/email/composer-toolbar-menu";
@@ -3211,6 +3212,8 @@ export function EmailComposer({
   // a synchronous re-entry guard - state updates are async and wouldn't block a
   // second click in the same tick - and isSending drives button disabling.
   const [isSending, setIsSending] = useState(false);
+  useActivity("sending", isSending);
+  useActivity("saving", saveStatus === "saving");
   // A pre-send check is waiting for the user (send-pipeline).
   const preSendCheckingRef = useRef(false);
 
