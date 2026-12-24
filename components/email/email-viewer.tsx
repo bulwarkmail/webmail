@@ -60,6 +60,7 @@ import { QuickReplyBox } from "./quick-reply-box";
 import { DraftBanner, RemoteContentNotice, ScheduledBanner } from "./reader-banners";
 import { useQuickReply } from "@/hooks/use-quick-reply";
 import { deliveryAddresses, findReplyIdentityId, resolveSharedMailboxEmail } from "@/lib/reply-identity";
+import { ownReplyAddresses, replyAllReachesMore } from "@/lib/reply-recipients";
 import { cn } from "@/lib/cn";
 import { flagColorOf, flagStarClass } from "@/lib/flag-colors";
 import { rememberBodyHeight, rememberedBodyHeight } from "@/lib/reader-body-height";
@@ -428,6 +429,7 @@ export function EmailViewer({
   const t = useTranslations('email_viewer');
   const archiveActionEnabled = useArchiveActionEnabled();
   const tWindows = useTranslations('pwaWindows');
+  const tSidebar = useTranslations('sidebar');
   const tComposer = useTranslations('email_composer');
   const tNotes = useTranslations('offlineConflicts');
   const tList = useTranslations('email_list');
@@ -1688,8 +1690,10 @@ export function EmailViewer({
     onNavigateNext,
     teamNote: teamNoteAllowed ? () => requestNoteField(teamOfEmail!.ref.key, email.id) : undefined,
   });
+  // The buttons in the header are few: Reply all is one of them where it reaches somebody besides the sender.
+  const replyAllReaches = headerButtons && !!email && replyAllReachesMore({ ...email, replyToAddresses: email.replyTo }, ownReplyAddresses(identities.map((identity) => identity.email), [currentUserEmail]));
   const toolbarProps: ReaderToolbarProps = {
-    t, tActions, tP3, tWindows, email, barActions, withShortcut, toolbarRef, toolbarPosition, liftToolbar, showToolbarLabels,
+    t, tActions, tP3, tWindows, tSidebar, email, barActions: headerButtons && !replyAllReaches ? { ...barActions, replies: barActions.replies.filter(({ key }) => key !== 'reply_all') } : barActions, withShortcut, toolbarRef, toolbarPosition, liftToolbar, showToolbarLabels,
     interfaceLayout, isMobile, isFocusedMailLayout, mvViewer, mvMobileViewer, mvPosition, onBack, onNavigatePrev, onNavigateNext, listSteps,
     isScheduled, canCancelScheduled, isDraft, savedFile, isUnread, isInJunkFolder, isInTrashFolder, isFullscreen,
     currentMailboxRole, rescheduleScheduled, setRescheduleOpen, onCancelScheduledForEdit, onCancelScheduledSend,
@@ -1703,13 +1707,16 @@ export function EmailViewer({
     setReaderMenuPluginKeys, panelToggle,
   };
   const topToolbar = toolbarPosition === 'top' ? renderReaderTopToolbar(toolbarProps) : null;
+  // With its buttons the header stands above the subject and stays while the message scrolls. A
+  // conversation has a header per message, below the subject they share.
+  const headerAboveSubject = headerButtons && !inConversation;
   const headerActions = headerButtons ? renderReaderHeaderActions(mvOpenFolded ? { ...toolbarProps, showToolbarLabels: false } : toolbarProps) : null;
   const senderHeaders = renderReaderSenderHeaders({
     t, email, sender, shownSenderTitle, senderVerification, senderVerificationLabel, brandDomain, brandExact: !shouldBlockExternal, identities, timeFormat,
     currentUserEmail, viewContact, barActions, onReplyAll, onForward, onToggleStar, isStarred, isDraft, isScheduled,
     savedFile, mvViewer, mvMobileViewer, inConversation, conversationPane, mvOpenIndex, mvBefore, mvAfter, setMvOpenFolded,
     showFullHeaders, setShowFullHeaders, listHeaders, shouldShowUnsubBanner, handleSendMailtoUnsubscribe,
-    dismissUnsubBanner, blobSource, devices, handlePrint, headerDrag, headerActions,
+    dismissUnsubBanner, blobSource, devices, handlePrint, headerDrag, headerActions, aboveSubject: headerAboveSubject,
     onDelete: onDeleteConversationEmail && !isDraft && !isScheduled
       ? () => onDeleteConversationEmail(email, conversationSource(email))
       : undefined,
@@ -1753,6 +1760,7 @@ export function EmailViewer({
         !mvViewer && "border-b border-border",
         toolbarPosition === 'below-subject' && "max-desk:sticky max-desk:top-0 max-desk:z-10"
       )}>
+        {headerAboveSubject && senderHeaders}
         {/* Mountain View lines the subject up with the sender's name below it. */}
         <div className={cn("px-4 lg:px-6", mvViewer && "lg:ps-[80px] pt-3 pb-1")} style={mvViewer ? undefined : { paddingBlock: 'var(--density-header-py)' }}>
           {/* In a narrow pane the date takes its own line instead of squeezing the subject to a column. */}
@@ -1773,7 +1781,7 @@ export function EmailViewer({
               <div className="flex items-start gap-2">
                 {/* h2 under the app's h1 ("Inbox – Mail"); the reader's
                     blocks below are h3 and h4, so no level is skipped. */}
-                <h2 dir="auto" className={cn(
+                <h2 dir="auto" data-reader-subject-text="" className={cn(
                   // The header stays while the message scrolls: a very long subject scrolls by itself.
                   // The padding, taken back by the margin, holds the font's ascent and descent where
                   // they reach past the line height (Segoe UI at Mountain View's 22/28), which
@@ -1791,7 +1799,7 @@ export function EmailViewer({
                 )}
                 {/* Star inline with subject (top toolbar mode). Mountain View
                     has it on the sender's line instead. */}
-                {toolbarPosition !== 'below-subject' && !mvViewer && !savedFile && (
+                {toolbarPosition !== 'below-subject' && !headerAboveSubject && !mvViewer && !savedFile && (
                   <IconButton
                     onClick={onToggleStar}
                     label={isStarred ? t('unstar') : t('star')}
@@ -1876,7 +1884,7 @@ export function EmailViewer({
             {/* Date/time on the right of subject row - hidden on mobile, shown next to sender.
                 Mountain View puts it on the sender's row instead. The size is
                 in the details. */}
-            <div className={cn("hidden flex-shrink-0 text-end", !mvViewer && !inConversation && "sm:block")}>
+            <div className={cn("hidden flex-shrink-0 text-end", !mvViewer && !inConversation && !headerAboveSubject && "sm:block")}>
               <span className="text-xs lg:text-sm text-muted-foreground whitespace-nowrap">
                 {formatDateTime(emailListDate(email), timeFormat, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}
               </span>
@@ -1956,7 +1964,7 @@ export function EmailViewer({
           </div>
         </div>
       ) : (<>
-      {senderHeaders}
+      {!headerAboveSubject && senderHeaders}
 
         <PluginSlot name="reader-below-subject" className="w-full bg-background" extraProps={pluginEmailProps} />
 

@@ -507,7 +507,8 @@ function SidebarImpl({
   // own collapsible group. The active account's tree comes from the
   // `mailboxes` prop (which is the live email-store value); other accounts
   // come from the per-account cache populated by useProMultiAccountMailboxes.
-  const useMultiAccount = multiAccountMode && connectedAccounts.length > 1;
+  // With the bar above the folders each account is a row of the tree, also a single one.
+  const useMultiAccount = multiAccountMode && connectedAccounts.length > (folderHeader ? 0 : 1);
   const accountGroups = useMultiAccount
     ? connectedAccounts.map((account) => {
         const isActive = account.id === activeAccountId;
@@ -1082,7 +1083,7 @@ function SidebarImpl({
                 isCollapsed, isViewing, onAccountMailboxSelect, onLoginSharedMailboxSelect, openFolderSettings,
                 scheduledRows, selectedKeyword, selectedMailbox, shared, sharedSection,
                 showUnified: showUnified && folderModes.includes('unified'), t,
-                toggleAccountGroup, toggleCustomFolders, tree, treeHandlers,
+                toggleAccountGroup, toggleCustomFolders, tree, treeHandlers, asRow: folderHeader,
               })
             );
           })

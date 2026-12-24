@@ -707,8 +707,8 @@ html[data-window-controls-left] [data-window-rail] {
   padding-top: 0;
 }
 
-/* In a right-to-left page the rail is under the controls at the right (Windows, Linux), unless a bar holds those. */
-html[data-window-controls][dir="rtl"]:not([data-window-controls-left]):not([data-menu-bar]):not(:has([data-top-bar])) [data-window-rail] {
+/* In a right-to-left page the rail is under the controls at the right (Windows, Linux), beside the bar above the tabs too. */
+html[data-window-controls][dir="rtl"]:not([data-window-controls-left]):not([data-menu-bar]) [data-window-rail] {
   padding-top: var(--titlebar-row-height);
 }
 

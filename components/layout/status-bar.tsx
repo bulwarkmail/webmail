@@ -69,7 +69,7 @@ export function StatusBar() {
           <StorageQuotaCircle quota={quota} usagePercent={Math.min((quota.used / quota.total) * 100, 100)} asBar />
         </span>
       )}
-      <SidePanelToggle className="h-6 w-6" />
+      <SidePanelToggle labelled className="h-6 w-auto max-w-40 gap-1.5 px-1.5 text-xs font-normal" />
     </footer>
   );
 }

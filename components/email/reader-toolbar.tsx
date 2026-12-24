@@ -377,6 +377,7 @@ export interface ReaderToolbarProps {
   tActions: Translate;
   tP3: Translate;
   tWindows: Translate;
+  tSidebar: Translate;
   email: Email;
   /** Reply, Reply all, Forward, Note, Edit draft and paging, shared with the phone's bottom bar. */
   barActions: ReaderBarActions;
@@ -473,7 +474,7 @@ export interface ReaderToolbarProps {
  */
 export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: boolean) {
   const {
-    t, tActions, tP3, tWindows, email, barActions, withShortcut, toolbarRef, toolbarPosition, showToolbarLabels,
+    t, tActions, tP3, tWindows, tSidebar, email, barActions, withShortcut, toolbarRef, toolbarPosition, showToolbarLabels,
     interfaceLayout, isMobile, isFocusedMailLayout, mvViewer, mvMobileViewer, listSteps, onBack, isScheduled, canCancelScheduled,
     isDraft, savedFile, isUnread, isInJunkFolder, isInTrashFolder, isFullscreen, currentMailboxRole, rescheduleScheduled,
     setRescheduleOpen, onCancelScheduledForEdit, onCancelScheduledSend, readerActionContext, readerActionTarget,
@@ -512,7 +513,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
       ) : (
         <ShieldAlert className={cn("h-4 w-4", !mvViewer && "text-red-600 dark:text-red-400")} />
       )}
-      {showToolbarLabels && <span data-toolbar-label="" className="text-[0.625rem] leading-tight sm:hidden sm:text-sm sm:whitespace-nowrap sm:@[30rem]/reader-toolbar:inline">{isInJunkFolder ? t('spam.not_spam_title') : t('spam.button_title')}</span>}
+      {showToolbarLabels && <span data-toolbar-label="" className="text-[0.625rem] leading-tight sm:hidden sm:text-sm sm:whitespace-nowrap sm:@[30rem]/reader-toolbar:inline">{isInJunkFolder ? t('spam.not_spam_title') : header ? tSidebar('mailboxes.spam') : t('spam.button_title')}</span>}
     </Button>
   );
   return (
@@ -907,7 +908,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
             {...hook('more')}
             variant="ghost"
             size="sm"
-            className="flex-col items-center gap-0.5 h-auto py-1.5 px-2 sm:flex-row sm:h-8 sm:w-8 sm:gap-0 sm:py-0 sm:px-0"
+            className={cn("flex-col items-center gap-0.5 h-auto py-1.5 px-2 sm:flex-row sm:h-8 sm:py-0", header && showToolbarLabels ? "sm:gap-1.5" : "sm:w-8 sm:gap-0 sm:px-0")}
             title={t('more_actions')}
             aria-label={t('more_actions')}
             aria-haspopup="menu"
@@ -934,6 +935,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
             }}
           >
             <MoreVertical className="w-4 h-4 text-muted-foreground" />
+            {header && showToolbarLabels && <span data-toolbar-label="" className="hidden text-sm whitespace-nowrap @[30rem]/reader-toolbar:inline">{tSidebar('show_more')}</span>}
             {interfaceLayout !== 'mountain-view' && <span className="text-[0.625rem] leading-tight sm:hidden">{t('more_actions')}</span>}
           </Button>
           {readerMenu.contextMenu.isOpen && !isMobile && (

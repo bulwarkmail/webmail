@@ -8,6 +8,7 @@ import type { ResolvedSender } from "@/lib/plugin-sandbox/sender-resolve";
 import type { EmailBlobContext } from "@/stores/email/types";
 import type { extractListHeaders } from "@/lib/email-headers";
 import { Avatar } from "@/components/ui/avatar";
+import { IconButton } from "@/components/ui/icon-button";
 import { breakableAddress } from "@/components/ui/breakable-address";
 import { BrandVerifiedBadge } from "@/components/email/brand-verified-badge";
 import { cn } from "@/lib/cn";
@@ -80,6 +81,8 @@ export interface ReaderSenderHeaderProps {
   onDelete?: () => void;
   /** The toolbar's buttons, when they sit at the end of the sender's line: in place of the line's own. */
   headerActions?: ReactNode;
+  /** The header stands above the subject, with the date on the recipients' line and the star after the buttons. */
+  aboveSubject?: boolean;
 }
 
 /** A round icon button on the sender's line: answering from the top of the message. */
@@ -110,7 +113,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
     currentUserEmail, viewContact, barActions, onReplyAll, onForward, onToggleStar, isStarred, isDraft, isScheduled,
     savedFile, mvViewer, mvMobileViewer, inConversation, conversationPane, mvOpenIndex, mvBefore, mvAfter, setMvOpenFolded,
     showFullHeaders, setShowFullHeaders, listHeaders, shouldShowUnsubBanner, handleSendMailtoUnsubscribe,
-    dismissUnsubBanner, blobSource, devices, handlePrint, onDelete, headerActions,
+    dismissUnsubBanner, blobSource, devices, handlePrint, onDelete, headerActions, aboveSubject,
   } = p;
   const [reply, replyAll, forward] = barActions.replies;
   // In a conversation, a click on the sender line folds the open
@@ -169,6 +172,60 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
     />
   );
 
+  const recipientsAndDate = (
+    <div className="flex items-baseline gap-2">
+      <div className="min-w-0 flex-1">{recipients()}</div>
+      <ConversationDate date={emailListDate(email)} timeFormat={timeFormat} variant={aboveSubject ? 'list' : 'short'} className="shrink-0" />
+    </div>
+  );
+
+  if (aboveSubject) {
+    return (
+      <div
+        className="hidden desk:block bg-background px-6"
+        style={{ paddingTop: 'var(--density-header-py)' }}
+        {...p.headerDrag}
+        data-reader-header=""
+      >
+        <div className="flex items-start" style={{ gap: 'var(--density-item-gap)' }}>
+          {avatar}
+          <div className="@container/reader-toolbar flex min-w-0 flex-1 flex-wrap items-start gap-2">
+            <div className="min-w-0" data-reader-sender="">
+              <div className="flex flex-wrap items-center gap-2">
+                {sender?.email ? (
+                  <RecipientPopover name={sender.name} email={sender.email} onViewContact={viewContact} className="font-semibold text-start" />
+                ) : (
+                  <span className="font-semibold text-foreground">{t('unknown_sender')}</span>
+                )}
+                <BrandVerifiedBadge domain={brandDomain} exact={brandExact} />
+                {chips}
+                {unsubscribe()}
+              </div>
+              {sender?.email && sender.name && sender.name !== sender.email && (
+                <div className="text-sm text-muted-foreground break-words"><AddressText name={sender.name} email={sender.email} onViewContact={viewContact} /></div>
+              )}
+            </div>
+            {headerActions}
+            {!savedFile && (
+              <IconButton
+                onClick={onToggleStar}
+                label={isStarred ? t('unstar') : t('star')}
+                title={isStarred ? t('tooltips.unstar') : t('tooltips.star')}
+                aria-pressed={!!isStarred}
+                data-testid="subject-star"
+                data-reader-star=""
+                className="shrink-0"
+              >
+                <Star className={cn("w-4 h-4", isStarred ? flagStarClass(flagColorOf(email.keywords)) : "text-muted-foreground")} />
+              </IconButton>
+            )}
+          </div>
+        </div>
+        {recipientsAndDate}
+      </div>
+    );
+  }
+
   return (
     <>
       {/* === SENDER INFO (Desktop) === */}
@@ -177,6 +234,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
         style={mvViewer ? { paddingBlock: '0.75rem 0.5rem' } : { paddingBlock: 'var(--density-header-py)' }}
         {...p.headerDrag}
         data-mv-open-header={mvOpenIndex >= 0 ? "" : undefined}
+        data-reader-header=""
         data-plugin-list-avoid=""
         onClick={foldOnClick}
       >
@@ -265,13 +323,8 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
               </div>
 
               {/* Row 2: Recipients + Show details */}
-              {headerActions && inConversation ? (
-                // The buttons have the end of the sender's line, so the date goes to the end of this one.
-                <div className="flex items-baseline gap-2">
-                  <div className="min-w-0 flex-1">{recipients()}</div>
-                  <ConversationDate date={emailListDate(email)} timeFormat={timeFormat} variant="short" className="shrink-0" />
-                </div>
-              ) : recipients()}
+              {/* The buttons have the end of the sender's line, so the date goes to the end of this one. */}
+              {headerActions && inConversation ? recipientsAndDate : recipients()}
 
               </div>
             </div>

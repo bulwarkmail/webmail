@@ -23,6 +23,7 @@ const LAYOUT_CHECKS = {
   listHeader: isBoolean,
   quickFilter: isBoolean,
   showPreview: isBoolean,
+  dateFormat: oneOf('smart', 'relative', 'full'),
   groupListByDate: isBoolean,
   disableThreading: isBoolean,
   showConversationInReader: isBoolean,
@@ -92,7 +93,7 @@ export function readThemeLayout(value: unknown): { layout: ThemeLayout | undefin
 const PARTS = {
   tabs: ['proInterface', 'hideSingleTab'],
   layout: ['mailLayout', 'topBar', 'statusBar', 'folderHeader', 'railFolded', 'listHeader', 'quickFilter', 'toolbarPosition', 'showToolbarLabels', 'attachmentsBelow', 'emptyPane', 'paneSizes', 'sidebarAccountSwitcher', 'showTasksApp', 'showFolderTotalCount', 'messageMenuIcons', 'selectionSummary'],
-  list: ['listColumns', 'tableColumns', 'cardLines', 'showPreview', 'hoverActions', 'groupListByDate', 'disableThreading', 'messageListOrder', 'messageListOrderScope', 'desktopClicks'],
+  list: ['listColumns', 'tableColumns', 'cardLines', 'showPreview', 'dateFormat', 'hoverActions', 'groupListByDate', 'disableThreading', 'messageListOrder', 'messageListOrderScope', 'desktopClicks'],
   spacing: ['density'],
   reading: ['showConversationInReader', 'markAsReadDelay', 'quickReplyEnabled'],
   writing: ['composeInWindow'],

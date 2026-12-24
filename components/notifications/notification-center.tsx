@@ -270,6 +270,7 @@ export function NotificationBell({ placement, className }: { placement: "side" |
         aria-haspopup="dialog"
         aria-expanded={open}
         data-notification-bell=""
+        data-rail-button={placement === "side" ? "" : undefined}
       >
         <Bell className={placement === "side" ? "w-[18px] h-[18px]" : "w-5 h-5"} />
         {unread > 0 && (

@@ -147,7 +147,7 @@ function SidebarRowCounts({
   // scope that stayed and broke later searches (usability test 2026-11-04).
   const unreadNode = unreadCount > 0 ? (
     // Said with the folder's name already.
-    <span className={unreadCountStyle === 'dot' ? undefined : unreadClass} aria-hidden="true">{unreadCountStyle === 'dot' ? unreadDot : unreadCount}</span>
+    <span data-folder-unread="" className={unreadCountStyle === 'dot' ? undefined : unreadClass} aria-hidden="true">{unreadCountStyle === 'dot' ? unreadDot : unreadCount}</span>
   ) : null;
 
   return (
@@ -336,6 +336,7 @@ export function SidebarRow({
       data-testid={rowTestId}
       title={rowTitle}
       data-mv-nav-row=""
+      data-folder-row=""
       // How deep the row sits in its tree (0 at the top), for themes: the indent
       // itself is an inline padding, which a stylesheet cannot read.
       data-depth={depth}

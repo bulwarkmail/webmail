@@ -96,6 +96,8 @@ interface MailboxTreeItemProps {
    *  shared account it stands for, next to the folder-to-tab drag. */
   onRowDragStart?: (e: React.DragEvent) => void;
   onRowDragEnd?: () => void;
+  /** The rows hang under a row of their own (their account's): so much deeper. */
+  baseDepth?: number;
 }
 
 const MAILBOX_ROW_BATCH = 250;
@@ -157,7 +159,7 @@ export function MailboxTreeRows({
       <SidebarRow
         icon={<ChevronDown className="w-4 h-4 text-muted-foreground" />}
         label={t('show_more')}
-        depth={0}
+        depth={props.baseDepth ?? 0}
         isSelected={false}
         isCollapsed={props.isCollapsed}
         onClick={() => setLimit(visibleCount + MAILBOX_ROW_BATCH)}
@@ -205,6 +207,7 @@ function MailboxTreeItemRow({
   initials = false,
   onRowDragStart,
   onRowDragEnd,
+  baseDepth = 0,
 }: MailboxTreeItemProps) {
   const tSidebar = useTranslations('sidebar');
   const moveToasts = useFolderMoveToasts();
@@ -287,7 +290,7 @@ function MailboxTreeItemRow({
         testName={node.name}
         testMailboxId={node.id}
         testShared={node.isShared}
-        depth={node.depth}
+        depth={node.depth + baseDepth}
         isSelected={isSelected}
         isVirtual={isVirtualNode}
         unread={node.unreadEmails}

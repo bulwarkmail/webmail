@@ -556,24 +556,20 @@ export default function ProHome() {
   // would land, driven by the same resolver that performs the drop.
   const dropZone = bodyDropTarget ? <DropZone side={bodyDropTarget.side} ratio={splitRatio} /> : null;
 
+  // Once for the whole shell: email and folder tabs have no app strip, and split panes would show it twice.
+  const notices = (
+    <>
+      <OrgAnnouncement />
+      <PolicyMissingNotice />
+      <ImpersonationReturnBar />
+    </>
+  );
+
   return (
     <EmbeddedContext.Provider value={true}>
       {/* data-pro-shell: a page skeleton inside a pane draws its own frame, not the Pro one. */}
       <div data-pro-shell="" className="flex flex-col h-dvh bg-background overflow-hidden pt-[var(--app-top-inset)]">
-        {topBar && (
-          <MvTopBar
-            pro={{
-              onSearch: () => useGlobalSearchStore.getState().openPalette(),
-              railFolded,
-              start: statusBar ? undefined : <RailUnfoldButton className="h-9 w-9" />,
-              end: statusBar ? undefined : <SidePanelToggle className="h-9 w-9" />,
-            }}
-          />
-        )}
-        {/* Once for the whole shell: email and folder tabs have no app strip, and split panes would show it twice. */}
-        <OrgAnnouncement />
-        <PolicyMissingNotice />
-        <ImpersonationReturnBar />
+        {!topBar && notices}
         <div className="flex flex-1 overflow-hidden">
           {/* Leftmost Navigation Rail - identical to the standard layout */}
           {!railFolded && <div
@@ -599,6 +595,20 @@ export default function ProHome() {
             />
           </div>}
 
+          {/* The bars stand beside the rail, which has the window's whole height. */}
+          <div className="flex flex-1 flex-col min-w-0">
+          {topBar && (
+            <MvTopBar
+              pro={{
+                onSearch: () => useGlobalSearchStore.getState().openPalette(),
+                railFolded,
+                start: statusBar ? undefined : <RailUnfoldButton className="h-9 w-9" />,
+                end: statusBar ? undefined : <SidePanelToggle className="h-9 w-9" />,
+              }}
+            />
+          )}
+          {topBar && notices}
+          <div className="flex flex-1 overflow-hidden min-h-0">
           {/* The split's side and the drop zones are physical (left, right), so the row must
               not flip in RTL: a drop on the right went left. */}
           <div
@@ -656,8 +666,10 @@ export default function ProHome() {
           </div>
           {/* One for both panes, as beside the mail in the standard layout. */}
           <MvSidePanel pro />
+          </div>
+          {statusBar && <StatusBar />}
+          </div>
         </div>
-        {statusBar && <StatusBar />}
 
         <KeyboardShortcutsModal
           isOpen={showShortcutsModal}

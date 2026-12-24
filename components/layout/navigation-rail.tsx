@@ -429,6 +429,7 @@ export function NavigationRail({
 
       <nav
         ref={railNavRef}
+        data-rail-list="top"
         className={cn(
           "flex flex-col flex-1 min-h-0 overflow-y-auto scroll-hidden [@media(max-height:32rem)]:flex-none [@media(max-height:32rem)]:overflow-visible",
           collapsed ? "items-center gap-1 py-3 px-1" : "gap-0.5 py-2 px-2",
