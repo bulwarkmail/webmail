@@ -1905,16 +1905,17 @@
       "admin_enforced": "Påtvinga av administrator",
       "show_all": "Vis alle {count} tema",
       "show_fewer": "Vis færre",
-      "changes": "Endrar òg {parts}. Dine eigne innstillingar kjem tilbake med eit anna tema.",
+      "changes": "Endrar òg {parts}. Dine eigne innstillingar kjem tilbake når du vel eit anna tema.",
       "part": {
         "tabs": "faner",
         "layout": "oppsettet",
         "list": "meldingslista",
         "spacing": "avstanden",
-        "reading": "korleis meldingar blir lesne",
-        "writing": "kvar meldingar blir skrivne",
+        "reading": "lesinga",
+        "writing": "skrivinga",
         "keys": "tastatursnarvegane"
-      }
+      },
+      "changes_much": "Endrar òg oppsettet av vindauget, meldingslista og tastatursnarvegane. Dine eigne innstillingar kjem tilbake når du vel eit anna tema."
     },
     "tab_groups": {
       "apps": "Appar",
@@ -2005,7 +2006,8 @@
         "description": "Kvar søk, navigasjon og verktøylinjer ligg",
         "default": "Standard",
         "mountain_view": "Søkefelt øvst",
-        "tabs": "Faner"
+        "tabs": "Faner",
+        "tabs_narrow": "Krev eit breiare vindauge"
       },
       "animations": {
         "label": "Slå på animasjonar",
@@ -2688,7 +2690,7 @@
         "description": "Legg til ein retningsknapp i verktøylinja for skriving, slik at du kan setje avsnitt frå venstre mot høgre eller frå høgre mot venstre"
       },
       "group_by_date": {
-        "label": "Grupper lista",
+        "label": "Gruppeoverskrifter",
         "description": "Vis overskrifter som følgjer sorteringa, til dømes I dag og I går, eller namnet til avsendaren."
       },
       "group_conversations": {
@@ -4101,7 +4103,8 @@
       "reading_pane": "leseflate førehandsvisingsflate delt visning",
       "week_start": "vekestart start på veka måndag søndag",
       "empty_trash": "tøm papirkorg papirkorga sletta element",
-      "do_not_disturb": "rolege timar demp stille"
+      "do_not_disturb": "rolege timar demp stille",
+      "tabs": "Pro-grensesnitt Tabs faner side om side delt vising Thunderbird"
     },
     "desktop_notifications": {
       "title": "På denne datamaskinen",
@@ -4127,7 +4130,7 @@
   "layout_preview": {
     "default_description": "Appar og mapper til venstre, søk over lista",
     "mountain_view_description": "Søk øvst, meldingar opnar full breidde",
-    "tabs_description": "Meldingar og appar opnar i faner på denne eininga, to side om side om du vil"
+    "tabs_description": "Meldingar, mapper og appar opnar i faner, to side om side om du vil. Berre på denne eininga."
   },
   "setup": {
     "title": "Oppsett av Bulwark Webmail",
@@ -6803,7 +6806,7 @@
     "email_list_desc_phone": "E-post dukkar opp her. Trykk på ein for å lese han, eller hald fingeren nede for fleire handlingar.",
     "contacts_list_desc_phone": "Her er kontaktane dine. Trykk på ein kontakt for å sjå alle detaljane. Du kan òg opprette nye kontaktar, importere vCard-ar eller organisere kontaktar i grupper.",
     "tabs_title": "Fanene dine",
-    "tabs_desc": "Dobbeltklikk på ei melding eller vel ein app til venstre for å opne i ei fane. Dra ei fane til sida av vindauget for å sjå to samtidig."
+    "tabs_desc": "Dobbeltklikk på ei melding for å halde henne open i ei fane. Appar opnar òg i faner. Dra ei fane til venstre eller høgre kant av vindauget for å sjå to samtidig."
   },
   "unified_mailbox": {
     "search_unavailable": "Søk er ikkje tilgjengeleg i den samla visinga"
@@ -11874,7 +11877,7 @@
     "setting_title": "Dokument",
     "open_in": {
       "label": "Opne dokument",
-      "here": "Her",
+      "here": "I gjeldande vising",
       "tab": "I ei fane",
       "browser_tab": "I ei ny nettlesarfane",
       "window": "I eit nytt vindauge"
@@ -11937,7 +11940,7 @@
     "selected": "{count, plural, one {# vald} other {# valde}}",
     "replies": "{count, plural, one {# svar} other {# svar}}",
     "display": "Visingsval",
-    "group_by_sort": "Grupper etter sorteringa",
+    "group_by_sort": "Gruppeoverskrifter",
     "view": {
       "cards": "Kort",
       "right": "Til høgre",
@@ -11953,15 +11956,15 @@
       "pin": "Behald filteret når ei anna mappe blir opna",
       "placeholder": "Filtrer desse meldingane",
       "where": "Søk i:",
-      "tags_match": "Etikettar meldinga har",
+      "tags_match": "Samsvar for etikettar",
       "match": {
-        "any": "Minst éin av",
-        "all": "Alle",
-        "none": "Ingen av"
+        "any": "Ein av desse",
+        "all": "Alle desse",
+        "none": "Ingen av desse"
       },
       "unread": "Ulesne",
       "starred": "Stjernemerkt",
-      "contact": "Kontakt",
+      "contact": "Frå mine kontaktar",
       "tags": "Etikettar",
       "attachment": "Vedlegg",
       "count": "{count, plural, one {# melding} other {# meldingar}}",
@@ -11971,7 +11974,7 @@
         "subject": "Emne",
         "body": "Meldingstekst"
       },
-      "more": "Filter"
+      "more": "Filtrer etter …"
     },
     "status": {
       "read": "Lesen",
@@ -12006,7 +12009,7 @@
     "scroll": "Rull, og gå så til ulesen e-post",
     "panes": "Neste / førre felt",
     "reading_pane": "Vis eller gøym lesefeltet",
-    "side_panel": "Vis eller gøym dagsvisinga",
+    "side_panel": "Vis eller gøym sidepanelet",
     "toggle_read": "Merk som lesen eller ulesen",
     "tag": "Legg til eller fjern etikett 1 til 9",
     "remove_tags": "Fjern alle etikettar",
@@ -12029,14 +12032,11 @@
     "app_menu": "Appmeny",
     "new": "Ny",
     "go_to": "Gå til",
-    "cards": "Kort",
-    "layout_wide": "Meldinga i full breidd nedst",
     "status_bar": "Statuslinje",
     "online": "Tilkopla",
     "reconnecting": "Koplar til på nytt …",
     "hide_rail": "Gøym navigasjonsfeltet",
     "show_rail": "Vis navigasjonsfeltet",
-    "table": "Tabell",
     "offline": "Fråkopla"
   }
 }

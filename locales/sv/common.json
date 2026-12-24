@@ -1912,16 +1912,17 @@
       "admin_enforced": "Påtvingat av administratören",
       "show_all": "Visa alla {count} teman",
       "show_fewer": "Visa färre",
-      "changes": "Ändrar även {parts}. Dina egna inställningar kommer tillbaka med ett annat tema.",
+      "changes": "Ändrar även {parts}. Dina egna inställningar kommer tillbaka när du väljer ett annat tema.",
       "part": {
         "tabs": "flikarna",
         "layout": "layouten",
         "list": "meddelandelistan",
         "spacing": "avstånden",
-        "reading": "hur meddelanden läses",
-        "writing": "var meddelanden skrivs",
+        "reading": "läsningen",
+        "writing": "skrivandet",
         "keys": "tangentbordsgenvägarna"
-      }
+      },
+      "changes_much": "Arrangerar även om fönstret, meddelandelistan och tangentbordsgenvägarna. Dina egna inställningar kommer tillbaka när du väljer ett annat tema."
     },
     "tab_groups": {
       "apps": "Appar",
@@ -2012,7 +2013,8 @@
         "description": "Var sökfältet, navigeringen och verktygsfälten ligger",
         "default": "Standard",
         "mountain_view": "Sökfält högst upp",
-        "tabs": "Flikar"
+        "tabs": "Flikar",
+        "tabs_narrow": "Kräver ett bredare fönster"
       },
       "animations": {
         "label": "Aktivera animeringar",
@@ -2695,7 +2697,7 @@
         "description": "Lägger till en riktningsknapp i skrivfönstrets verktygsfält så att du kan ställa in stycken från vänster till höger eller höger till vänster"
       },
       "group_by_date": {
-        "label": "Gruppera listan",
+        "label": "Grupprubriker",
         "description": "Visa rubriker som följer sorteringen, till exempel I dag och I går, eller avsändarens namn."
       },
       "group_conversations": {
@@ -4108,7 +4110,8 @@
       "reading_pane": "läsfönster förhandsgranskningsfönster delad vy",
       "week_start": "veckostart veckans början måndag söndag",
       "empty_trash": "töm papperskorgen papperskorg raderade objekt",
-      "do_not_disturb": "tysta timmar tyst ljudlös"
+      "do_not_disturb": "tysta timmar tyst ljudlös",
+      "tabs": "Pro-gränssnitt Tabs flikar sida vid sida delad vy Thunderbird"
     },
     "desktop_notifications": {
       "title": "På den här datorn",
@@ -4134,7 +4137,7 @@
   "layout_preview": {
     "default_description": "Appar och mappar till vänster, sökning ovanför listan",
     "mountain_view_description": "Sökning överst, meddelanden öppnas i full bredd",
-    "tabs_description": "Meddelanden och appar öppnas i flikar på den här enheten, två sida vid sida om du vill"
+    "tabs_description": "Meddelanden, mappar och appar öppnas i flikar, två sida vid sida om du vill. Endast på den här enheten."
   },
   "setup": {
     "title": "Installation av Bulwark Webmail",
@@ -6810,7 +6813,7 @@
     "email_list_desc_phone": "E-post visas här. Tryck på ett för att läsa det, eller håll kvar på det för fler åtgärder.",
     "contacts_list_desc_phone": "Här är dina kontakter. Tryck på en kontakt för att se alla uppgifter. Du kan också skapa nya kontakter, importera vCard-filer eller organisera kontakter i grupper.",
     "tabs_title": "Dina flikar",
-    "tabs_desc": "Dubbelklicka på ett meddelande eller välj en app till vänster för att öppna det i en flik. Dra en flik till fönstrets kant för att se två samtidigt."
+    "tabs_desc": "Dubbelklicka på ett meddelande för att hålla det öppet i en flik. Appar öppnas också i flikar. Dra en flik till fönstrets vänstra eller högra kant för att se två samtidigt."
   },
   "unified_mailbox": {
     "search_unavailable": "Sökning är inte tillgänglig i den enhetliga vyn"
@@ -11881,7 +11884,7 @@
     "setting_title": "Dokument",
     "open_in": {
       "label": "Öppna dokument",
-      "here": "Här",
+      "here": "I den aktuella vyn",
       "tab": "I en flik",
       "browser_tab": "I en ny webbläsarflik",
       "window": "I ett nytt fönster"
@@ -11944,7 +11947,7 @@
     "selected": "{count, plural, one {# markerat} other {# markerade}}",
     "replies": "{count, plural, one {# svar} other {# svar}}",
     "display": "Visningsalternativ",
-    "group_by_sort": "Gruppera efter sorteringsordning",
+    "group_by_sort": "Grupprubriker",
     "view": {
       "cards": "Kort",
       "right": "Till höger",
@@ -11960,15 +11963,15 @@
       "pin": "Behåll filtret när en annan mapp öppnas",
       "placeholder": "Filtrera dessa meddelanden",
       "where": "Sök i:",
-      "tags_match": "Etiketter på ett meddelande",
+      "tags_match": "Matcha etiketter",
       "match": {
-        "any": "Någon av",
-        "all": "Alla",
-        "none": "Ingen av"
+        "any": "Någon av dessa",
+        "all": "Alla dessa",
+        "none": "Ingen av dessa"
       },
       "unread": "Olästa",
       "starred": "Stjärnmärkt",
-      "contact": "Kontakt",
+      "contact": "Från mina kontakter",
       "tags": "Etiketter",
       "attachment": "Bilaga",
       "count": "{count, plural, one {# meddelande} other {# meddelanden}}",
@@ -11978,7 +11981,7 @@
         "subject": "Ämne",
         "body": "Brödtext"
       },
-      "more": "Filter"
+      "more": "Filtrera efter…"
     },
     "status": {
       "read": "Läst",
@@ -12013,7 +12016,7 @@
     "scroll": "Bläddra, gå sedan till oläst e-postmeddelande",
     "panes": "Nästa / föregående ruta",
     "reading_pane": "Visa eller dölj läsrutan",
-    "side_panel": "Visa eller dölj Idag-vyn",
+    "side_panel": "Visa eller dölj sidopanelen",
     "toggle_read": "Markera som läst eller oläst",
     "tag": "Ange eller ta bort etikett 1 till 9",
     "remove_tags": "Ta bort alla etiketter",
@@ -12036,14 +12039,11 @@
     "app_menu": "Appmeny",
     "new": "Nytt",
     "go_to": "Gå till",
-    "cards": "Kort",
-    "layout_wide": "Meddelandet nedanför i full bredd",
     "status_bar": "Statusfält",
     "online": "Ansluten",
     "reconnecting": "Återansluter…",
     "hide_rail": "Dölj navigeringsfältet",
     "show_rail": "Visa navigeringsfältet",
-    "table": "Tabell",
     "offline": "Offline"
   }
 }

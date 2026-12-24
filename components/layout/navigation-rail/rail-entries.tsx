@@ -134,7 +134,7 @@ export function renderRailEntries({
                 collapsed ? "top-1 end-1" : "end-2.5"
               )} />
             ) : (
-              <span aria-hidden="true" className={cn(
+              <span aria-hidden="true" data-rail-badge="" className={cn(
                 "absolute flex items-center justify-center min-w-[16px] h-4 text-[0.625rem] font-bold rounded-full bg-red-600 text-white px-1",
                 collapsed ? "-top-0.5 -end-0.5" : "end-1.5"
               )}>

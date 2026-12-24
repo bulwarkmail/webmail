@@ -119,19 +119,21 @@ export function MvSidePanel({ pluginsOnly = false, pro = false }: { pluginsOnly?
   const open = active !== null || pluginOpen !== null;
   const available = open || buttons.length > 0 || pluginButtons.length > 0;
 
+  const next = buttons.find((b) => b.id === panel.view) ?? buttons[0];
+  const view = pluginOpen?.title ?? next?.label ?? pluginButtons[0]?.title ?? "";
   const toggle = () => {
     if (pluginOpen) closePlugin();
     else if (active) close();
-    else if (buttons.length > 0) openApp(buttons.find((b) => b.id === panel.view)?.id ?? buttons[0].id);
+    else if (next) openApp(next.id);
     else if (pluginButtons.length > 0) openPlugin(pluginButtons[0].pluginId);
   };
   const latestToggle = useRef(toggle);
   useEffect(() => { latestToggle.current = toggle; });
   useEffect(() => (available ? onLayoutCommand("side-panel", () => latestToggle.current()) : undefined), [available]);
   useEffect(() => {
-    useSidePanelState.setState({ available, open });
-    return () => useSidePanelState.setState({ available: false, open: false });
-  }, [available, open]);
+    useSidePanelState.setState({ available, open, view });
+    return () => useSidePanelState.setState({ available: false, open: false, view: "" });
+  }, [available, open, view]);
 
   if (!available) return null;
 

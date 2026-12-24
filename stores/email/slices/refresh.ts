@@ -3,6 +3,7 @@ import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore, getMessageListOrderFor } from "@/stores/settings-store";
 import { orderKeywords, placeHeldRows } from "@/lib/message-list-order";
 import { buildJMAPFilter, isFilterEmpty, textFilter } from "@/lib/jmap/search-utils";
+import { askedFilters } from "@/stores/email/asked-filters";
 import { knownTagIds } from "@/lib/known-tag-ids";
 import { threadKeyFor } from "@/lib/thread-utils";
 import { fetchTagEmails, advancedSearchAcrossAccounts } from "@/lib/unified-mailbox";
@@ -59,7 +60,8 @@ type RefreshView = Pick<EmailStore, 'selectedMailbox' | 'selectedKeyword' | 'sea
  * views don't raise.
  */
 async function queryRefreshPage(client: IJMAPClient, view: RefreshView, get: StoreGet): Promise<RefreshQuery> {
-  const { selectedMailbox, selectedKeyword, searchQuery, searchFilters, isUnifiedView, unifiedRole, crossView } = view;
+  const { selectedMailbox, selectedKeyword, searchQuery, isUnifiedView, unifiedRole, crossView } = view;
+  const searchFilters = askedFilters(get, view.searchFilters);
   const emailsPerPage = useSettingsStore.getState().emailsPerPage;
   const hasFilters = !isFilterEmpty(searchFilters);
   const query: RefreshQuery = {

@@ -617,11 +617,18 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     if (!target) return;
     if (emailHooks.onBeforeEmailSpamToggle.size > 0
       && !(await emailHooks.onBeforeEmailSpamToggle.intercept({ emailIds: [email.id], spam }))) return;
-    const restore = restoreBatchesFor(useEmailStore.getState, [email], client, restoreSource);
+    const restore = restoreBatchesFor(useEmailStore.getState, [email], client, restoreSource, { spam: true });
     const source = { ...actionSource, email };
+    const mark = (junk: boolean, notJunk: boolean) => patchEmailKeywords(client, email.id, { $junk: junk, $notjunk: notJunk }, emailKeyFor(email), source);
     try {
-      if (!(await moveToMailbox(client, email.id, target.id, emailKeyFor(email), source))) return;
-      await patchEmailKeywords(client, email.id, { $junk: spam, $notjunk: !spam }, emailKeyFor(email), source);
+      // The mark first: a message that has moved without it would have no way back.
+      if (!(await mark(spam, !spam))) return;
+      const moved = await moveToMailbox(client, email.id, target.id, emailKeyFor(email), source).catch(() => null);
+      if (!moved) {
+        await mark(!!email.keywords?.$junk, !!email.keywords?.$notjunk);
+        if (moved === null) throw new Error('not moved');
+        return;
+      }
       void emailHooks.onEmailSpamToggle.emit({ emailIds: [email.id], spam });
       await offerMoveUndo('move', client, restore, t, isPopoutWindow());
       onClose();
@@ -939,9 +946,9 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       </ErrorBoundary>
       <ConfirmDialog {...confirmDialogProps} />
       {inOwnWindow && showShortcuts && <KeyboardShortcutsModal isOpen={showShortcuts} onClose={() => setShowShortcuts(false)} />}
-      {inOwnWindow && (
+      {moveDialogOpen && (
         <MoveToDialog
-          emails={moveDialogOpen && email ? [email] : []}
+          emails={email ? [email] : []}
           mailboxes={sourceFolders}
           selectedMailbox=""
           onClose={() => setMoveDialogOpen(false)}

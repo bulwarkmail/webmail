@@ -1910,16 +1910,17 @@
       "admin_enforced": "Impuesto por el administrador",
       "show_all": "Mostrar los {count} temas",
       "show_fewer": "Mostrar menos",
-      "changes": "También cambia {parts}. Tus propios ajustes vuelven con otro tema.",
+      "changes": "También cambia {parts}. Tus propios ajustes vuelven cuando eliges otro tema.",
       "part": {
         "tabs": "las pestañas",
         "layout": "el diseño",
         "list": "la lista de mensajes",
         "spacing": "el espaciado",
-        "reading": "la forma de leer los mensajes",
-        "writing": "dónde se escriben los mensajes",
+        "reading": "la lectura",
+        "writing": "la redacción",
         "keys": "los atajos de teclado"
-      }
+      },
+      "changes_much": "También reorganiza la ventana, la lista de mensajes y los atajos de teclado. Tus propios ajustes vuelven cuando eliges otro tema."
     },
     "tab_groups": {
       "apps": "Aplicaciones",
@@ -2010,7 +2011,8 @@
         "description": "Dónde se sitúan la búsqueda, la navegación y las barras de herramientas",
         "default": "Predeterminado",
         "mountain_view": "Barra de búsqueda arriba",
-        "tabs": "Pestañas"
+        "tabs": "Pestañas",
+        "tabs_narrow": "Requiere una ventana más ancha"
       },
       "animations": {
         "label": "Habilitar Animaciones",
@@ -2693,7 +2695,7 @@
         "description": "Añade un botón de dirección a la barra de herramientas del editor para configurar los párrafos de izquierda a derecha o de derecha a izquierda"
       },
       "group_by_date": {
-        "label": "Agrupar la lista",
+        "label": "Encabezados de grupo",
         "description": "Muestra encabezados según la ordenación, como Hoy y Ayer, o el nombre del remitente."
       },
       "group_conversations": {
@@ -4109,7 +4111,8 @@
       "reading_pane": "panel de lectura panel de vista previa vista dividida",
       "week_start": "inicio de semana primer día lunes domingo",
       "empty_trash": "vaciar la papelera papelera elementos eliminados",
-      "do_not_disturb": "horas de silencio silenciar silencio"
+      "do_not_disturb": "horas de silencio silenciar silencio",
+      "tabs": "interfaz Pro Tabs pestañas en paralelo vista dividida Thunderbird"
     },
     "desktop_notifications": {
       "title": "En este ordenador",
@@ -4135,7 +4138,7 @@
   "layout_preview": {
     "default_description": "Aplicaciones y carpetas a la izquierda, búsqueda sobre la lista",
     "mountain_view_description": "Búsqueda en la parte superior, los mensajes se abren a todo el ancho",
-    "tabs_description": "Los mensajes y las aplicaciones se abren en pestañas en este dispositivo, dos en paralelo si quieres"
+    "tabs_description": "Los mensajes, las carpetas y las aplicaciones se abren en pestañas, dos en paralelo si quieres. Solo en este dispositivo."
   },
   "setup": {
     "title": "Configuración de Bulwark Webmail",
@@ -6453,7 +6456,7 @@
     "email_list_desc_phone": "Aquí aparecen tus correos. Toca uno para leerlo o mantenlo pulsado para ver más acciones.",
     "contacts_list_desc_phone": "Aquí están tus contactos. Toca cualquier contacto para ver todos sus detalles. También puedes crear contactos nuevos, importar vCards u organizar los contactos en grupos.",
     "tabs_title": "Tus pestañas",
-    "tabs_desc": "Haz doble clic en un mensaje o elige una aplicación a la izquierda para abrirla en una pestaña. Arrastra una pestaña al lado de la ventana para ver dos a la vez."
+    "tabs_desc": "Haz doble clic en un mensaje para mantenerlo abierto en una pestaña. Las aplicaciones también se abren en pestañas. Arrastra una pestaña al borde izquierdo o derecho de la ventana para ver dos a la vez."
   },
   "unified_mailbox": {
     "search_unavailable": "La búsqueda no está disponible en la vista unificada"
@@ -11882,7 +11885,7 @@
     "setting_title": "Documentos",
     "open_in": {
       "label": "Abrir documentos",
-      "here": "Aquí",
+      "here": "La vista actual",
       "tab": "En una pestaña",
       "browser_tab": "En una pestaña nueva del navegador",
       "window": "En una ventana nueva"
@@ -11945,7 +11948,7 @@
     "selected": "{count, plural, one {# seleccionado} other {# seleccionados}}",
     "replies": "{count, plural, one {# respuesta} other {# respuestas}}",
     "display": "Opciones de visualización",
-    "group_by_sort": "Agrupar según la ordenación",
+    "group_by_sort": "Encabezados de grupo",
     "view": {
       "cards": "Tarjetas",
       "right": "A la derecha",
@@ -11961,15 +11964,15 @@
       "pin": "Mantener el filtro al abrir otra carpeta",
       "placeholder": "Filtrar estos mensajes",
       "where": "Buscar en:",
-      "tags_match": "Etiquetas de un mensaje",
+      "tags_match": "Coincidencia de etiquetas",
       "match": {
-        "any": "Cualquiera de",
-        "all": "Todas",
-        "none": "Ninguna de"
+        "any": "Cualquiera de estas",
+        "all": "Todas estas",
+        "none": "Ninguna de estas"
       },
       "unread": "No leídos",
       "starred": "Destacados",
-      "contact": "Contacto",
+      "contact": "De mis contactos",
       "tags": "Etiquetas",
       "attachment": "Adjunto",
       "count": "{count, plural, one {# mensaje} other {# mensajes}}",
@@ -11979,7 +11982,7 @@
         "subject": "Asunto",
         "body": "Cuerpo"
       },
-      "more": "Filtros"
+      "more": "Filtrar por…"
     },
     "status": {
       "read": "Leído",
@@ -12014,7 +12017,7 @@
     "scroll": "Desplazar y después ir al correo no leído",
     "panes": "Panel siguiente / anterior",
     "reading_pane": "Mostrar u ocultar el panel de lectura",
-    "side_panel": "Mostrar u ocultar la vista de hoy",
+    "side_panel": "Mostrar u ocultar el panel lateral",
     "toggle_read": "Marcar como leído o no leído",
     "tag": "Poner o quitar la etiqueta 1 a 9",
     "remove_tags": "Quitar todas las etiquetas",
@@ -12037,14 +12040,11 @@
     "app_menu": "Menú de aplicaciones",
     "new": "Nuevo",
     "go_to": "Ir a",
-    "cards": "Tarjetas",
-    "layout_wide": "Mensaje abajo a todo el ancho",
     "status_bar": "Barra de estado",
     "online": "Conectado",
     "reconnecting": "Reconectando…",
     "hide_rail": "Ocultar la barra de navegación",
     "show_rail": "Mostrar la barra de navegación",
-    "table": "Tabla",
     "offline": "Sin conexión"
   }
 }

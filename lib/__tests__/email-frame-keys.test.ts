@@ -90,6 +90,17 @@ describe('keys pressed in a message body', () => {
     expect(handlers.onCloseEmail).not.toHaveBeenCalled();
   });
 
+  it('Escape goes to the list of the tab the message is in, not to Mail\'s', () => {
+    mountShortcuts();
+    document.body.insertAdjacentHTML('beforeend', '<div id="message-list"><div role="row" tabindex="0">Mail</div></div><div data-pro-tab-body="f"><div data-tour="email-list"><div role="row" tabindex="0" aria-current="true">Folder</div></div></div>');
+    const { doc, frame } = frameWith('<p>Text</p>');
+    document.querySelector('[data-pro-tab-body]')!.append(frame);
+    const inTab = frame.contentDocument!;
+    if (inTab !== doc) { inTab.body.innerHTML = '<p>Text</p>'; forwardFrameKeys(inTab, frame); }
+    pressIn(inTab, inTab.querySelector('p')!, 'Escape', 'Escape');
+    expect(document.activeElement?.textContent).toBe('Folder');
+  });
+
   it('Escape without a list (a message window) is the app\'s Escape', () => {
     const handlers = mountShortcuts();
     const { doc } = frameWith('<p>Text</p>');

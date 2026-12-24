@@ -10,7 +10,7 @@ import { CheckboxRow, SettingsSection, SettingItem, RadioGroup, ToggleSwitch } f
 import { LayoutPreview, useOptionPreview } from './layout-preview';
 import { cn } from '@/lib/cn';
 import { askForTabsIntro } from '@/lib/tabs-intro';
-import { useIsDesktop } from '@/hooks/use-media-query';
+import { useIsDesktop, useMediaQuery } from '@/hooks/use-media-query';
 import { buildMailboxTree } from '@/lib/mailbox-tree';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAccountStore } from '@/stores/account-store';
@@ -40,8 +40,11 @@ export function LayoutSection() {
   const { isSettingLocked, isSettingHidden } = usePolicyStore();
   const tabsLocked = isSettingLocked('proInterface');
   const layoutLocked = isSettingLocked('interfaceLayout');
-  // Tabs need a desktop's width. An operator can turn them off, or on for everybody.
-  const tabsOffered = useIsDesktop() && !isSettingHidden('proInterface') && !(tabsLocked && !proInterface);
+  // Tabs need a desktop's width: a narrower window says so, a phone doesn't have them. An
+  // operator can turn them off, or on for everybody.
+  const narrow = !useIsDesktop();
+  const touch = useMediaQuery('(pointer: coarse)');
+  const tabsOffered = !(narrow && touch) && !isSettingHidden('proInterface') && !(tabsLocked && !proInterface);
   const choice: InterfaceChoice = tabsOffered && proInterface ? 'tabs' : interfaceLayout;
   const choose = (value: InterfaceChoice) => {
     if (value === 'tabs') askForTabsIntro();
@@ -68,7 +71,11 @@ export function LayoutSection() {
             <RadioGroup
               value={choice}
               onChange={(value) => choose(value as InterfaceChoice)}
-              options={interfaceChoices.map((value) => ({ value, label: t(`interface_layout.${INTERFACE_LAYOUT_KEYS[value]}`) }))}
+              options={interfaceChoices.map((value) => ({
+                value,
+                label: t(`interface_layout.${INTERFACE_LAYOUT_KEYS[value]}`),
+                ...(value === 'tabs' && narrow ? { disabled: true, title: t('interface_layout.tabs_narrow') } : {}),
+              }))}
             />
           </div>
           {/* Drawn with the mail layout each option would use: the saved one
@@ -77,7 +84,7 @@ export function LayoutSection() {
             testId="interface-layout-preview"
             option={interfacePreview.shown}
             title={t(`interface_layout.${interfaceKey}`)}
-            description={tPreview(`${interfaceKey}_description`)}
+            description={interfacePreview.shown === 'tabs' && narrow ? t('interface_layout.tabs_narrow') : tPreview(`${interfaceKey}_description`)}
             selectedTitle={t(`interface_layout.${INTERFACE_LAYOUT_KEYS[choice]}`)}
             shell={interfacePreview.shown}
             mail={effectiveMailLayout(mailLayout, interfacePreview.shown === 'mountain-view' ? 'mountain-view' : 'default')}

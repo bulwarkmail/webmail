@@ -1904,16 +1904,17 @@
       "admin_enforced": "Gennemtvunget af administrator",
       "show_all": "Vis alle {count} temaer",
       "show_fewer": "Vis færre",
-      "changes": "Ændrer også {parts}. Dine egne indstillinger vender tilbage med et andet tema.",
+      "changes": "Ændrer også {parts}. Dine egne indstillinger vender tilbage, når du vælger et andet tema.",
       "part": {
         "tabs": "faner",
         "layout": "layoutet",
         "list": "beskedlisten",
         "spacing": "afstanden",
-        "reading": "hvordan beskeder læses",
-        "writing": "hvor beskeder skrives",
+        "reading": "læsningen",
+        "writing": "skrivningen",
         "keys": "tastaturgenvejene"
-      }
+      },
+      "changes_much": "Omarrangerer også vinduet, beskedlisten og tastaturgenvejene. Dine egne indstillinger vender tilbage, når du vælger et andet tema."
     },
     "tab_groups": {
       "apps": "Apps",
@@ -2004,7 +2005,8 @@
         "description": "Hvor søgning, navigation og værktøjslinjer er placeret",
         "default": "Standard",
         "mountain_view": "Søgefelt øverst",
-        "tabs": "Faner"
+        "tabs": "Faner",
+        "tabs_narrow": "Kræver et bredere vindue"
       },
       "animations": {
         "label": "Aktivér animationer",
@@ -2687,7 +2689,7 @@
         "description": "Tilføjer en retningsknap til værktøjslinjen i editoren, så afsnit kan sættes venstre-mod-højre eller højre-mod-venstre"
       },
       "group_by_date": {
-        "label": "Gruppér listen",
+        "label": "Gruppeoverskrifter",
         "description": "Vis overskrifter, der følger sorteringen, f.eks. I dag og I går eller afsenderens navn."
       },
       "group_conversations": {
@@ -4100,7 +4102,8 @@
       "reading_pane": "læserude eksempelrude opdelt visning",
       "week_start": "ugestart første ugedag mandag søndag",
       "empty_trash": "tøm papirkurven papirkurv slettede elementer",
-      "do_not_disturb": "stille timer lydløs stilhed"
+      "do_not_disturb": "stille timer lydløs stilhed",
+      "tabs": "Pro-grænseflade Tabs faner side om side opdelt visning Thunderbird"
     },
     "desktop_notifications": {
       "title": "På denne computer",
@@ -4126,7 +4129,7 @@
   "layout_preview": {
     "default_description": "Apps og mapper til venstre, søgning over listen",
     "mountain_view_description": "Søgning hen over toppen, beskeder åbner i fuld bredde",
-    "tabs_description": "Beskeder og apps åbner i faner på denne enhed, to side om side, hvis du vil"
+    "tabs_description": "Beskeder, mapper og apps åbner i faner, to side om side, hvis du vil. Kun på denne enhed."
   },
   "setup": {
     "title": "Opsætning af Bulwark Webmail",
@@ -6802,7 +6805,7 @@
     "email_list_desc_phone": "Dine e-mails vises her. Tryk på en for at læse den, eller hold fingeren på den for flere handlinger.",
     "contacts_list_desc_phone": "Her er dine kontakter. Tryk på en kontakt for at se alle detaljer. Du kan også oprette nye kontakter, importere vCards eller ordne kontakter i grupper.",
     "tabs_title": "Dine faner",
-    "tabs_desc": "Dobbeltklik på en besked, eller vælg en app til venstre for at åbne den i en fane. Træk en fane ud til siden af vinduet for at se to på én gang."
+    "tabs_desc": "Dobbeltklik på en besked for at holde den åben i en fane. Apps åbner også i faner. Træk en fane ud til venstre eller højre kant af vinduet for at se to på én gang."
   },
   "unified_mailbox": {
     "search_unavailable": "Søgning er ikke tilgængelig i den samlede visning"
@@ -11873,7 +11876,7 @@
     "setting_title": "Dokumenter",
     "open_in": {
       "label": "Åbn dokumenter",
-      "here": "Her",
+      "here": "Den aktuelle visning",
       "tab": "I en fane",
       "browser_tab": "I en ny browserfane",
       "window": "I et nyt vindue"
@@ -11936,7 +11939,7 @@
     "selected": "{count, plural, one {# valgt} other {# valgt}}",
     "replies": "{count, plural, one {# svar} other {# svar}}",
     "display": "Visningsindstillinger",
-    "group_by_sort": "Gruppér efter sortering",
+    "group_by_sort": "Gruppeoverskrifter",
     "view": {
       "cards": "Kort",
       "right": "Til højre",
@@ -11952,15 +11955,15 @@
       "pin": "Behold filteret, når en anden mappe åbnes",
       "placeholder": "Filtrer disse beskeder",
       "where": "Søg i:",
-      "tags_match": "Tags på en besked",
+      "tags_match": "Matchning af tags",
       "match": {
-        "any": "En af",
-        "all": "Alle",
-        "none": "Ingen af"
+        "any": "En af disse",
+        "all": "Alle disse",
+        "none": "Ingen af disse"
       },
       "unread": "Ulæste",
       "starred": "Stjernemarkerede",
-      "contact": "Kontakt",
+      "contact": "Fra mine kontakter",
       "tags": "Tags",
       "attachment": "Vedhæftet fil",
       "count": "{count, plural, one {# besked} other {# beskeder}}",
@@ -11970,7 +11973,7 @@
         "subject": "Emne",
         "body": "Brødtekst"
       },
-      "more": "Filtre"
+      "more": "Filtrer efter…"
     },
     "status": {
       "read": "Læst",
@@ -12005,7 +12008,7 @@
     "scroll": "Rul, og gå derefter til ulæst e-mail",
     "panes": "Næste / forrige rude",
     "reading_pane": "Vis eller skjul læseruden",
-    "side_panel": "Vis eller skjul dagens overblik",
+    "side_panel": "Vis eller skjul sidepanelet",
     "toggle_read": "Markér som læst eller ulæst",
     "tag": "Sæt eller fjern tag 1 til 9",
     "remove_tags": "Fjern alle tags",
@@ -12028,14 +12031,11 @@
     "app_menu": "Appmenu",
     "new": "Ny",
     "go_to": "Gå til",
-    "cards": "Kort",
-    "layout_wide": "Beskeden nedenunder i fuld bredde",
     "status_bar": "Statuslinje",
     "online": "Forbundet",
     "reconnecting": "Genopretter forbindelse…",
     "hide_rail": "Skjul navigationslinjen",
     "show_rail": "Vis navigationslinjen",
-    "table": "Tabel",
     "offline": "Offline"
   }
 }

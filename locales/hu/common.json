@@ -1903,16 +1903,17 @@
       "admin_enforced": "Rendszergazda által előírva",
       "show_all": "Mind a(z) {count} téma megjelenítése",
       "show_fewer": "Kevesebb megjelenítése",
-      "changes": "A következőket is módosítja: {parts}. A saját beállításai egy másik témával visszatérnek.",
+      "changes": "A következőket is módosítja: {parts}. A saját beállításai visszatérnek, ha másik témát választ.",
       "part": {
         "tabs": "lapok",
         "layout": "elrendezés",
         "list": "üzenetlista",
         "spacing": "térközök",
-        "reading": "üzenetek olvasásának módja",
-        "writing": "üzenetek írásának helye",
+        "reading": "olvasás",
+        "writing": "írás",
         "keys": "billentyűparancsok"
-      }
+      },
+      "changes_much": "Az ablakot, az üzenetlistát és a billentyűparancsokat is átrendezi. A saját beállításai visszatérnek, ha másik témát választ."
     },
     "tab_groups": {
       "apps": "Alkalmazások",
@@ -2003,7 +2004,8 @@
         "description": "Hol helyezkedik el a keresés, a navigáció és az eszköztárak",
         "default": "Alapértelmezett",
         "mountain_view": "Keresősáv felül",
-        "tabs": "Lapok"
+        "tabs": "Lapok",
+        "tabs_narrow": "Szélesebb ablak szükséges"
       },
       "animations": {
         "label": "Animációk engedélyezése",
@@ -2686,7 +2688,7 @@
         "description": "Iránygombot ad a szerkesztő eszköztárához, amellyel a bekezdések balról jobbra vagy jobbról balra állíthatók"
       },
       "group_by_date": {
-        "label": "A lista csoportosítása",
+        "label": "Csoportfejlécek",
         "description": "A rendezést követő fejlécek megjelenítése, például Ma és Tegnap, vagy a feladó neve."
       },
       "group_conversations": {
@@ -4099,7 +4101,8 @@
       "reading_pane": "olvasóablak előnézeti ablak osztott nézet",
       "week_start": "hét kezdete első nap hétfő vasárnap",
       "empty_trash": "kuka ürítése kuka törölt elemek",
-      "do_not_disturb": "csendes órák némítás csend"
+      "do_not_disturb": "csendes órák némítás csend",
+      "tabs": "Pro felület Tabs lapok egymás mellett osztott nézet Thunderbird"
     },
     "desktop_notifications": {
       "title": "Ezen a számítógépen",
@@ -4125,7 +4128,7 @@
   "layout_preview": {
     "default_description": "Alkalmazások és mappák bal oldalt, keresés a lista felett",
     "mountain_view_description": "Keresés felül, az üzenetek teljes szélességben nyílnak meg",
-    "tabs_description": "Az üzenetek és alkalmazások lapokon nyílnak meg ezen az eszközön, igény szerint kettő egymás mellett"
+    "tabs_description": "Az üzenetek, mappák és alkalmazások lapokon nyílnak meg, igény szerint kettő egymás mellett. Csak ezen az eszközön."
   },
   "setup": {
     "title": "A Bulwark Webmail beállítása",
@@ -6801,7 +6804,7 @@
     "email_list_desc_phone": "Itt jelennek meg a leveleid. Koppints egyre az elolvasásához, vagy tartsd rajta az ujjad a további műveletekhez.",
     "contacts_list_desc_phone": "Itt vannak a névjegyeid. Koppints egy névjegyre az összes adatának megtekintéséhez. Új névjegyeket is létrehozhatsz, vCardokat importálhatsz, vagy csoportokba rendezheted a névjegyeket.",
     "tabs_title": "A lapjaid",
-    "tabs_desc": "Kattints duplán egy üzenetre, vagy válassz egy alkalmazást a bal oldalon, hogy lapon nyíljon meg. Húzz egy lapot az ablak szélére, ha egyszerre kettőt szeretnél látni."
+    "tabs_desc": "Kattints duplán egy üzenetre, hogy lapon nyitva maradjon. Az alkalmazások is lapokon nyílnak meg. Húzz egy lapot az ablak bal vagy jobb szélére, ha egyszerre kettőt szeretnél látni."
   },
   "unified_mailbox": {
     "search_unavailable": "A keresés nem érhető el az egységes nézetben"
@@ -11872,7 +11875,7 @@
     "setting_title": "Dokumentumok",
     "open_in": {
       "label": "Dokumentumok megnyitása",
-      "here": "Itt",
+      "here": "A jelenlegi nézet",
       "tab": "Lapon",
       "browser_tab": "Új böngészőlapon",
       "window": "Új ablakban"
@@ -11935,7 +11938,7 @@
     "selected": "{count, plural, one {# kijelölve} other {# kijelölve}}",
     "replies": "{count, plural, one {# válasz} other {# válasz}}",
     "display": "Megjelenítési beállítások",
-    "group_by_sort": "Csoportosítás a rendezés szerint",
+    "group_by_sort": "Csoportfejlécek",
     "view": {
       "cards": "Kártyák",
       "right": "Jobbra",
@@ -11951,15 +11954,15 @@
       "pin": "Szűrő megtartása másik mappa megnyitásakor",
       "placeholder": "Ezen üzenetek szűrése",
       "where": "Keresés itt:",
-      "tags_match": "Az üzenet címkéi",
+      "tags_match": "Címkék egyeztetése",
       "match": {
-        "any": "Bármelyik",
-        "all": "Mindegyik",
-        "none": "Egyik sem"
+        "any": "Ezek bármelyike",
+        "all": "Ezek mindegyike",
+        "none": "Ezek egyike sem"
       },
       "unread": "Olvasatlan",
       "starred": "Csillagozott",
-      "contact": "Névjegy",
+      "contact": "A névjegyeimtől",
       "tags": "Címkék",
       "attachment": "Melléklet",
       "count": "{count, plural, one {# üzenet} other {# üzenet}}",
@@ -11969,7 +11972,7 @@
         "subject": "Tárgy",
         "body": "Törzs"
       },
-      "more": "Szűrők"
+      "more": "Szűrés…"
     },
     "status": {
       "read": "Olvasott",
@@ -12004,7 +12007,7 @@
     "scroll": "Görgetés, majd ugrás az olvasatlan e-mailre",
     "panes": "Következő / előző panel",
     "reading_pane": "Olvasóablak megjelenítése vagy elrejtése",
-    "side_panel": "A Mai nézet megjelenítése vagy elrejtése",
+    "side_panel": "Az oldalsó panel megjelenítése vagy elrejtése",
     "toggle_read": "Megjelölés olvasottként vagy olvasatlanként",
     "tag": "1–9. címke beállítása vagy eltávolítása",
     "remove_tags": "Összes címke eltávolítása",
@@ -12027,14 +12030,11 @@
     "app_menu": "Alkalmazás menüje",
     "new": "Új",
     "go_to": "Ugrás",
-    "cards": "Kártyák",
-    "layout_wide": "Üzenet alul, teljes szélességben",
     "status_bar": "Állapotsor",
     "online": "Csatlakozva",
     "reconnecting": "Újracsatlakozás…",
     "hide_rail": "Navigációs sáv elrejtése",
     "show_rail": "Navigációs sáv megjelenítése",
-    "table": "Táblázat",
     "offline": "Offline"
   }
 }

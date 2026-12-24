@@ -1904,16 +1904,17 @@
       "admin_enforced": "管理者により固定",
       "show_all": "すべてのテーマ（{count}件）を表示",
       "show_fewer": "表示を減らす",
-      "changes": "{parts}も変更されます。別のテーマにすると、ご自身の設定に戻ります。",
+      "changes": "{parts}も変更されます。別のテーマを選ぶと、ご自身の設定に戻ります。",
       "part": {
         "tabs": "タブ",
         "layout": "レイアウト",
         "list": "メッセージ一覧",
         "spacing": "間隔",
-        "reading": "メッセージの読み方",
-        "writing": "メッセージを書く場所",
+        "reading": "読み方",
+        "writing": "書き方",
         "keys": "キーボードショートカット"
-      }
+      },
+      "changes_much": "ウィンドウ、メッセージ一覧、キーボードショートカットの配置も変わります。別のテーマを選ぶと、ご自身の設定に戻ります。"
     },
     "tab_groups": {
       "apps": "アプリ",
@@ -2004,7 +2005,8 @@
         "description": "検索・ナビゲーション・ツールバーの配置",
         "default": "デフォルト",
         "mountain_view": "検索バーを上に配置",
-        "tabs": "タブ"
+        "tabs": "タブ",
+        "tabs_narrow": "より幅の広いウィンドウが必要です"
       },
       "animations": {
         "label": "アニメーションを有効にする",
@@ -2687,7 +2689,7 @@
         "description": "エディターのツールバーに文字方向ボタンを追加し、段落を左から右または右から左に設定できます"
       },
       "group_by_date": {
-        "label": "一覧をグループ化",
+        "label": "グループの見出し",
         "description": "今日や昨日、送信者名など、並べ替え順に応じた見出しを表示します。"
       },
       "group_conversations": {
@@ -4103,7 +4105,8 @@
       "reading_pane": "閲覧ウィンドウ プレビューウィンドウ 分割表示",
       "week_start": "週の始まり 週の最初の日 月曜日 日曜日",
       "empty_trash": "ごみ箱を空にする ごみ箱 削除済み",
-      "do_not_disturb": "おやすみ時間 ミュート 消音"
+      "do_not_disturb": "おやすみ時間 ミュート 消音",
+      "tabs": "Pro インターフェース Tabs タブ 並べて表示 分割表示 Thunderbird"
     },
     "desktop_notifications": {
       "title": "このコンピューター",
@@ -4129,7 +4132,7 @@
   "layout_preview": {
     "default_description": "アプリとフォルダーは左、検索はリストの上",
     "mountain_view_description": "検索は上部に表示、メッセージは全幅で開きます",
-    "tabs_description": "この端末ではメッセージやアプリがタブで開き、2つを並べて表示することもできます"
+    "tabs_description": "メッセージ、フォルダー、アプリがタブで開き、2つを並べて表示することもできます。この端末のみ。"
   },
   "setup": {
     "title": "Bulwark Webmail のセットアップ",
@@ -6447,7 +6450,7 @@
     "email_list_desc_phone": "ここにメールが表示されます。タップすると読めます。長押しするとその他の操作が表示されます。",
     "contacts_list_desc_phone": "ここに連絡先が表示されます。連絡先をタップすると詳細がすべて表示されます。新しい連絡先の作成、vCard のインポート、グループでの整理もできます。",
     "tabs_title": "タブ",
-    "tabs_desc": "メッセージをダブルクリックするか、左側でアプリを選ぶとタブで開きます。タブをウィンドウの端にドラッグすると、2つを同時に表示できます。"
+    "tabs_desc": "メッセージをダブルクリックすると、タブで開いたままになります。アプリもタブで開きます。タブをウィンドウの左端か右端にドラッグすると、2つを同時に表示できます。"
   },
   "unified_mailbox": {
     "search_unavailable": "統合ビューでは検索を利用できません"
@@ -11876,7 +11879,7 @@
     "setting_title": "ドキュメント",
     "open_in": {
       "label": "ドキュメントを開く場所",
-      "here": "この画面",
+      "here": "現在の画面",
       "tab": "タブ",
       "browser_tab": "ブラウザーの新しいタブ",
       "window": "新しいウィンドウ"
@@ -11939,7 +11942,7 @@
     "selected": "{count, plural, other {#件選択中}}",
     "replies": "{count, plural, other {返信#件}}",
     "display": "表示オプション",
-    "group_by_sort": "並べ替え順でグループ化",
+    "group_by_sort": "グループの見出し",
     "view": {
       "cards": "カード",
       "right": "右",
@@ -11955,15 +11958,15 @@
       "pin": "別のフォルダーを開いてもフィルターを維持",
       "placeholder": "これらのメッセージを絞り込む",
       "where": "検索対象:",
-      "tags_match": "メッセージに付いているタグ",
+      "tags_match": "タグの一致条件",
       "match": {
-        "any": "いずれか",
-        "all": "すべて",
+        "any": "いずれかを含む",
+        "all": "すべてを含む",
         "none": "いずれも含まない"
       },
       "unread": "未読",
       "starred": "スター付き",
-      "contact": "連絡先",
+      "contact": "連絡先からのメール",
       "tags": "タグ",
       "attachment": "添付ファイル",
       "count": "{count, plural, other {# 件のメッセージ}}",
@@ -11973,7 +11976,7 @@
         "subject": "件名",
         "body": "本文"
       },
-      "more": "フィルター"
+      "more": "絞り込み条件…"
     },
     "status": {
       "read": "既読",
@@ -12008,7 +12011,7 @@
     "scroll": "スクロールして、次に未読メールへ移動",
     "panes": "次 / 前のペイン",
     "reading_pane": "閲覧ペインの表示/非表示",
-    "side_panel": "今日ビューの表示/非表示",
+    "side_panel": "サイドパネルの表示/非表示",
     "toggle_read": "既読または未読にする",
     "tag": "タグ1～9を付ける/外す",
     "remove_tags": "すべてのタグを削除",
@@ -12031,14 +12034,11 @@
     "app_menu": "アプリメニュー",
     "new": "新規作成",
     "go_to": "移動",
-    "cards": "カード",
-    "layout_wide": "メッセージを下に全幅で表示",
     "status_bar": "ステータスバー",
     "online": "接続済み",
     "reconnecting": "再接続中…",
     "hide_rail": "ナビゲーションバーを隠す",
     "show_rail": "ナビゲーションバーを表示",
-    "table": "表",
     "offline": "オフライン"
   }
 }

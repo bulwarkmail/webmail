@@ -464,7 +464,8 @@ export function CheckboxRow({ checked, onChange, icon, children }: CheckboxRowPr
 interface RadioGroupProps {
   value: string;
   onChange: (value: string) => void;
-  options: { value: string; label: string }[];
+  /** `disabled`: can't be picked now, `title` says why. */
+  options: { value: string; label: string; disabled?: boolean; title?: string }[];
 }
 
 export function RadioGroup({ value, onChange, options }: RadioGroupProps) {
@@ -478,12 +479,15 @@ export function RadioGroup({ value, onChange, options }: RadioGroupProps) {
           aria-pressed={value === option.value}
           // Read by useOptionPreview, which draws the option under the pointer.
           data-option-value={option.value}
-          onClick={() => onChange(option.value)}
+          aria-disabled={option.disabled || undefined}
+          title={option.title}
+          onClick={() => { if (!option.disabled) onChange(option.value); }}
           className={cn(
             'px-3 py-1.5 text-xs rounded-md transition-colors duration-150',
             value === option.value
               ? 'bg-primary text-primary-foreground font-medium'
-              : 'bg-muted hover:bg-accent text-foreground'
+              : 'bg-muted hover:bg-accent text-foreground',
+            option.disabled && 'cursor-not-allowed opacity-60',
           )}
         >
           {option.label}

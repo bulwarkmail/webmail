@@ -363,7 +363,7 @@ export function MvListToolbar({
         return;
       }
       const ids = messages.map((email) => email.id);
-      const restore = restoreBatchesFor(emailStore.getState, messages, client);
+      const restore = restoreBatchesFor(emailStore.getState, messages, client, undefined, { spam: true });
       try {
         if (isInJunk) {
           if (await batchUndoSpam(client, ids)) toastWithUndo(tSpam("toast_not_spam_batch", { count: ids.length }), undoMoveAction(emailStore.getState, client, restore, undo));

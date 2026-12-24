@@ -1908,16 +1908,17 @@
       "admin_enforced": "Imposé par l'administrateur",
       "show_all": "Afficher les {count} thèmes",
       "show_fewer": "Afficher moins",
-      "changes": "Modifie aussi {parts}. Vos propres réglages reviennent avec un autre thème.",
+      "changes": "Modifie aussi {parts}. Vos propres réglages reviennent quand vous choisissez un autre thème.",
       "part": {
         "tabs": "les onglets",
         "layout": "la disposition",
         "list": "la liste des messages",
         "spacing": "l'espacement",
-        "reading": "la lecture des messages",
-        "writing": "l'endroit où les messages sont rédigés",
+        "reading": "la lecture",
+        "writing": "la rédaction",
         "keys": "les raccourcis clavier"
-      }
+      },
+      "changes_much": "Réorganise aussi la fenêtre, la liste des messages et les raccourcis clavier. Vos propres réglages reviennent quand vous choisissez un autre thème."
     },
     "tab_groups": {
       "apps": "Applications",
@@ -2008,7 +2009,8 @@
         "description": "Où se trouvent la recherche, la navigation et les barres d'outils",
         "default": "Par défaut",
         "mountain_view": "Recherche en haut",
-        "tabs": "Onglets"
+        "tabs": "Onglets",
+        "tabs_narrow": "Nécessite une fenêtre plus large"
       },
       "animations": {
         "label": "Activer les animations",
@@ -2691,7 +2693,7 @@
         "description": "Ajoute un bouton de direction à la barre d'outils de l'éditeur pour mettre les paragraphes de gauche à droite ou de droite à gauche"
       },
       "group_by_date": {
-        "label": "Grouper la liste",
+        "label": "Titres de groupe",
         "description": "Affiche des en-têtes qui suivent le tri, comme Aujourd'hui et Hier, ou le nom de l'expéditeur."
       },
       "group_conversations": {
@@ -4107,7 +4109,8 @@
       "reading_pane": "volet de lecture volet d’aperçu vue partagée",
       "week_start": "début de semaine premier jour lundi dimanche",
       "empty_trash": "vider la corbeille corbeille éléments supprimés",
-      "do_not_disturb": "heures calmes muet silence"
+      "do_not_disturb": "heures calmes muet silence",
+      "tabs": "interface Pro Tabs onglets côte à côte vue partagée Thunderbird"
     },
     "desktop_notifications": {
       "title": "Sur cet ordinateur",
@@ -4133,7 +4136,7 @@
   "layout_preview": {
     "default_description": "Applications et dossiers à gauche, recherche au-dessus de la liste",
     "mountain_view_description": "Recherche en haut, les messages s'ouvrent en pleine largeur",
-    "tabs_description": "Les messages et les applications s'ouvrent dans des onglets sur cet appareil, deux côte à côte si vous le souhaitez"
+    "tabs_description": "Les messages, les dossiers et les applications s'ouvrent dans des onglets, deux côte à côte si vous le souhaitez. Sur cet appareil uniquement."
   },
   "setup": {
     "title": "Configuration de Bulwark Webmail",
@@ -6451,7 +6454,7 @@
     "email_list_desc_phone": "Vos e-mails s'affichent ici. Touchez-en un pour le lire, ou maintenez le doigt dessus pour plus d'actions.",
     "contacts_list_desc_phone": "Voici vos contacts. Touchez un contact pour voir tous ses détails. Vous pouvez aussi créer des contacts, importer des vCards ou organiser vos contacts en groupes.",
     "tabs_title": "Vos onglets",
-    "tabs_desc": "Double-cliquez sur un message ou choisissez une application à gauche pour l'ouvrir dans un onglet. Faites glisser un onglet vers le bord de la fenêtre pour en voir deux à la fois."
+    "tabs_desc": "Double-cliquez sur un message pour le garder ouvert dans un onglet. Les applications s'ouvrent aussi dans des onglets. Faites glisser un onglet vers le bord gauche ou droit de la fenêtre pour en voir deux à la fois."
   },
   "unified_mailbox": {
     "search_unavailable": "La recherche n'est pas disponible dans la vue unifiée"
@@ -11880,7 +11883,7 @@
     "setting_title": "Documents",
     "open_in": {
       "label": "Ouvrir les documents",
-      "here": "Ici",
+      "here": "La vue actuelle",
       "tab": "Dans un onglet",
       "browser_tab": "Dans un nouvel onglet du navigateur",
       "window": "Dans une nouvelle fenêtre"
@@ -11943,7 +11946,7 @@
     "selected": "{count, plural, one {# sélectionné} other {# sélectionnés}}",
     "replies": "{count, plural, one {# réponse} other {# réponses}}",
     "display": "Options d'affichage",
-    "group_by_sort": "Grouper selon le tri",
+    "group_by_sort": "Titres de groupe",
     "view": {
       "cards": "Cartes",
       "right": "À droite",
@@ -11959,15 +11962,15 @@
       "pin": "Conserver le filtre en ouvrant un autre dossier",
       "placeholder": "Filtrer ces messages",
       "where": "Rechercher dans :",
-      "tags_match": "Étiquettes d'un message",
+      "tags_match": "Correspondance des étiquettes",
       "match": {
-        "any": "Au moins une",
-        "all": "Toutes",
-        "none": "Aucune"
+        "any": "L'une de celles-ci",
+        "all": "Toutes celles-ci",
+        "none": "Aucune de celles-ci"
       },
       "unread": "Non lus",
       "starred": "Suivis",
-      "contact": "Contact",
+      "contact": "De mes contacts",
       "tags": "Étiquettes",
       "attachment": "Pièce jointe",
       "count": "{count, plural, one {# message} other {# messages}}",
@@ -11977,7 +11980,7 @@
         "subject": "Objet",
         "body": "Corps"
       },
-      "more": "Filtres"
+      "more": "Filtrer par…"
     },
     "status": {
       "read": "Lu",
@@ -12012,7 +12015,7 @@
     "scroll": "Faire défiler, puis aller à l'e-mail non lu",
     "panes": "Volet suivant / précédent",
     "reading_pane": "Afficher ou masquer le volet de lecture",
-    "side_panel": "Afficher ou masquer la vue Aujourd'hui",
+    "side_panel": "Afficher ou masquer le panneau latéral",
     "toggle_read": "Marquer comme lu ou non lu",
     "tag": "Ajouter ou retirer l'étiquette 1 à 9",
     "remove_tags": "Retirer toutes les étiquettes",
@@ -12035,14 +12038,11 @@
     "app_menu": "Menu de l'application",
     "new": "Nouveau",
     "go_to": "Aller à",
-    "cards": "Cartes",
-    "layout_wide": "Message en bas sur toute la largeur",
     "status_bar": "Barre d'état",
     "online": "Connecté",
     "reconnecting": "Reconnexion…",
     "hide_rail": "Masquer la barre de navigation",
     "show_rail": "Afficher la barre de navigation",
-    "table": "Tableau",
     "offline": "Hors ligne"
   }
 }

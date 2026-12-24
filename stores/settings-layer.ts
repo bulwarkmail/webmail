@@ -2,8 +2,7 @@ import type { StateCreator } from 'zustand';
 import { LAYOUT_CACHE_KEY } from '@/lib/boot-skeleton/keys';
 import { LAYOUT_SETTING_KEYS, readThemeLayout, type LayoutSettingKey, type OwnLayout, type ThemeLayout } from '@/lib/theme-layout';
 import { usePolicyStore } from './policy-store';
-import { normalizeStoredSettings } from './settings-migrations';
-import { useThemeStore } from './theme-store';
+import { currentThemes, whenThemesLoad } from './theme-source';
 import type { SettingsState } from './settings-state';
 
 /**
@@ -30,11 +29,14 @@ export function ownSettings(state: SettingsState): SettingsState {
     : { ...state, ...state.ownLayout, ownLayout: {}, themeLayerId: null };
 }
 
-/** Stored values of another build are put right under the theme's layer as well. */
-export function normalizeOwnLayout(state: SettingsState): void {
+/**
+ * Stored values of another build are put right under the theme's layer as well. `normalize`
+ * comes from the store: importing it here would lead back to the store (settings-migrations.ts).
+ */
+export function normalizeOwnLayout(state: SettingsState, normalize: (own: SettingsState) => void): void {
   if (Object.keys(state.ownLayout).length === 0) return;
   const own = ownSettings(state);
-  normalizeStoredSettings(own);
+  normalize(own);
   Object.assign(state.ownLayout, Object.fromEntries(Object.keys(state.ownLayout).map((key) => [key, own[key as keyof OwnLayout]])));
 }
 
@@ -44,8 +46,8 @@ const isWide = () => typeof window === 'undefined' || typeof window.matchMedia !
 
 /** The active theme's layout block, checked again: it may have been installed by another version. */
 function activeLayout(): { id: string; layout: ThemeLayout } | null {
-  const { activeThemeId, installedThemes } = useThemeStore.getState();
-  const theme = activeThemeId ? installedThemes.find(({ id }) => id === activeThemeId) : undefined;
+  const themes = currentThemes();
+  const theme = themes?.activeThemeId ? themes.installedThemes.find(({ id }) => id === themes.activeThemeId) : undefined;
   const { layout } = readThemeLayout(theme?.layout);
   return theme && layout ? { id: theme.id, layout } : null;
 }
@@ -131,13 +133,20 @@ export function withThemeLayer(
 
 /**
  * Works the layer out again whenever the theme, the policy or the window's width changes
- * it. `uninstalled`: what was changed under a theme goes with it.
+ * it. `uninstalled`: what was changed under a theme goes with it. `overridden`: the themes
+ * something was changed under.
  */
-export function followThemeLayer(relayer: () => void, uninstalled: (id: string) => void): void {
-  useThemeStore.subscribe((state, prev) => {
-    if (state.activeThemeId === prev.activeThemeId && state.installedThemes === prev.installedThemes) return;
-    for (const { id } of prev.installedThemes) if (!state.installedThemes.some((theme) => theme.id === id)) uninstalled(id);
+export function followThemeLayer(relayer: () => void, uninstalled: (id: string) => void, overridden: () => string[]): void {
+  whenThemesLoad((themes) => {
+    // Another window can have written back what was changed under a theme that is gone.
+    const { installedThemes } = themes.getState();
+    for (const id of overridden()) if (!installedThemes.some((theme) => theme.id === id)) uninstalled(id);
     relayer();
+    themes.subscribe((state, prev) => {
+      if (state.activeThemeId === prev.activeThemeId && state.installedThemes === prev.installedThemes) return;
+      for (const { id } of prev.installedThemes) if (!state.installedThemes.some((theme) => theme.id === id)) uninstalled(id);
+      relayer();
+    });
   });
   usePolicyStore.subscribe((state, prev) => {
     if (state.policy !== prev.policy) relayer();

@@ -11,7 +11,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { cn } from "@/lib/cn";
 import { defaultDirection, type SortLevel } from "@/lib/message-list-order";
 import {
-  TABLE_COLUMN_IDS, clampColumnWidth, columnSort, gridOfColumns, isIconColumn, moveColumn, toggleColumn,
+  TABLE_COLUMN_IDS, clampColumnWidth, columnSort, gridOfColumns, isFillingColumn, isIconColumn, moveColumn, toggleColumn,
   type TableColumn, type TableColumnId,
 } from "@/lib/table-columns";
 
@@ -147,7 +147,7 @@ export function TableHeader({ columns, order, sortable, onSort, threaded, onTogg
                 {Icon ? <Icon className="h-3.5 w-3.5 shrink-0" /> : <span className="truncate">{name}</span>}
                 {sorted && !Icon && <Arrow className="h-3 w-3 shrink-0" />}
               </button>
-              {!isIconColumn(id) && !locked && (
+              {!isIconColumn(id) && !isFillingColumn(columns, id) && !locked && (
                 <span
                   data-column-resize=""
                   aria-hidden="true"

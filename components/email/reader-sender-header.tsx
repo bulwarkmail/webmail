@@ -205,20 +205,23 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
                 <div className="text-sm text-muted-foreground break-words"><AddressText name={sender.name} email={sender.email} onViewContact={viewContact} /></div>
               )}
             </div>
-            {headerActions}
-            {!savedFile && (
-              <IconButton
-                onClick={onToggleStar}
-                label={isStarred ? t('unstar') : t('star')}
-                title={isStarred ? t('tooltips.unstar') : t('tooltips.star')}
-                aria-pressed={!!isStarred}
-                data-testid="subject-star"
-                data-reader-star=""
-                className="shrink-0"
-              >
-                <Star className={cn("w-4 h-4", isStarred ? flagStarClass(flagColorOf(email.keywords)) : "text-muted-foreground")} />
-              </IconButton>
-            )}
+            {/* One group, so the star never wraps to a line of its own. */}
+            <div className="ms-auto flex min-w-0 max-w-full items-start gap-2">
+              {headerActions}
+              {!savedFile && (
+                <IconButton
+                  onClick={onToggleStar}
+                  label={isStarred ? t('unstar') : t('star')}
+                  title={isStarred ? t('tooltips.unstar') : t('tooltips.star')}
+                  aria-pressed={!!isStarred}
+                  data-testid="subject-star"
+                  data-reader-star=""
+                  className="shrink-0"
+                >
+                  <Star className={cn("w-4 h-4", isStarred ? flagStarClass(flagColorOf(email.keywords)) : "text-muted-foreground")} />
+                </IconButton>
+              )}
+            </div>
           </div>
         </div>
         {recipientsAndDate}

@@ -1911,16 +1911,17 @@
       "admin_enforced": "Določil skrbnik",
       "show_all": "Pokaži vse teme ({count})",
       "show_fewer": "Pokaži manj",
-      "changes": "Spremeni tudi {parts}. Vaše nastavitve se vrnejo z drugo temo.",
+      "changes": "Spremeni tudi {parts}. Vaše nastavitve se vrnejo, ko izberete drugo temo.",
       "part": {
         "tabs": "zavihke",
         "layout": "postavitev",
         "list": "seznam sporočil",
         "spacing": "razmike",
-        "reading": "način branja sporočil",
-        "writing": "mesto pisanja sporočil",
+        "reading": "branje",
+        "writing": "pisanje",
         "keys": "bližnjice na tipkovnici"
-      }
+      },
+      "changes_much": "Spremeni tudi razporeditev okna, seznama sporočil in bližnjic na tipkovnici. Vaše nastavitve se vrnejo, ko izberete drugo temo."
     },
     "tab_groups": {
       "apps": "Aplikacije",
@@ -2011,7 +2012,8 @@
         "description": "Kje so iskanje, navigacija in orodne vrstice",
         "default": "Privzeto",
         "mountain_view": "Iskalna vrstica na vrhu",
-        "tabs": "Zavihki"
+        "tabs": "Zavihki",
+        "tabs_narrow": "Potrebuje širše okno"
       },
       "animations": {
         "label": "Vklopi animacije",
@@ -2694,7 +2696,7 @@
         "description": "Orodni vrstici urejevalnika doda gumb za smer, s katerim lahko odstavke nastavite od leve proti desni ali od desne proti levi"
       },
       "group_by_date": {
-        "label": "Združevanje seznama",
+        "label": "Naslovi skupin",
         "description": "Prikaži glave, ki sledijo razvrščanju, na primer Danes in Včeraj ali ime pošiljatelja."
       },
       "group_conversations": {
@@ -4107,7 +4109,8 @@
       "reading_pane": "bralno okno okno za predogled razdeljeni pogled",
       "week_start": "začetek tedna prvi dan v tednu ponedeljek nedelja",
       "empty_trash": "izprazni koš koš izbrisani elementi",
-      "do_not_disturb": "tihe ure utišaj tišina ne moti"
+      "do_not_disturb": "tihe ure utišaj tišina ne moti",
+      "tabs": "vmesnik Pro Tabs zavihki drug ob drugem razdeljen pogled Thunderbird"
     },
     "desktop_notifications": {
       "title": "Na tem računalniku",
@@ -4133,7 +4136,7 @@
   "layout_preview": {
     "default_description": "Aplikacije in mape na levi, iskanje nad seznamom",
     "mountain_view_description": "Iskanje na vrhu, sporočila se odprejo čez celo širino",
-    "tabs_description": "Sporočila in aplikacije se na tej napravi odpirajo v zavihkih, po želji dva drug ob drugem"
+    "tabs_description": "Sporočila, mape in aplikacije se odpirajo v zavihkih, po želji dva drug ob drugem. Samo na tej napravi."
   },
   "setup": {
     "title": "Namestitev Bulwark Webmail",
@@ -6809,7 +6812,7 @@
     "email_list_desc_phone": "Tukaj so prikazana sporočila. Tapnite sporočilo, da ga preberete, ali se ga dotaknite in pridržite za več dejanj.",
     "contacts_list_desc_phone": "To so vaši stiki. Tapnite katerikoli stik, da vidite vse njegove podrobnosti. Ustvarjate lahko tudi nove stike, uvažate vCard ali stike razvrščate v skupine.",
     "tabs_title": "Vaši zavihki",
-    "tabs_desc": "Dvokliknite sporočilo ali na levi izberite aplikacijo, da jo odprete v zavihku. Povlecite zavihek ob rob okna, da vidite dva hkrati."
+    "tabs_desc": "Dvokliknite sporočilo, da ostane odprto v zavihku. Tudi aplikacije se odpirajo v zavihkih. Povlecite zavihek ob levi ali desni rob okna, da vidite dva hkrati."
   },
   "unified_mailbox": {
     "search_unavailable": "Iskanje v združenem pogledu ni na voljo"
@@ -11880,7 +11883,7 @@
     "setting_title": "Dokumenti",
     "open_in": {
       "label": "Odpiranje dokumentov",
-      "here": "Tukaj",
+      "here": "V trenutnem pogledu",
       "tab": "V zavihku",
       "browser_tab": "V novem zavihku brskalnika",
       "window": "V novem oknu"
@@ -11943,7 +11946,7 @@
     "selected": "{count, plural, one {# izbrano} two {# izbrani} few {# izbrana} other {# izbranih}}",
     "replies": "{count, plural, one {# odgovor} two {# odgovora} few {# odgovori} other {# odgovorov}}",
     "display": "Možnosti prikaza",
-    "group_by_sort": "Združi po vrstnem redu razvrščanja",
+    "group_by_sort": "Naslovi skupin",
     "view": {
       "cards": "Kartice",
       "right": "Desno",
@@ -11959,15 +11962,15 @@
       "pin": "Ohrani filter ob odpiranju druge mape",
       "placeholder": "Filtriraj ta sporočila",
       "where": "Išči v:",
-      "tags_match": "Oznake sporočila",
+      "tags_match": "Ujemanje oznak",
       "match": {
-        "any": "Katera koli od",
-        "all": "Vse od",
-        "none": "Nobena od"
+        "any": "Katera koli od teh",
+        "all": "Vse te",
+        "none": "Nobena od teh"
       },
       "unread": "Neprebrano",
       "starred": "Z zvezdico",
-      "contact": "Stik",
+      "contact": "Od mojih stikov",
       "tags": "Oznake",
       "attachment": "Priloga",
       "count": "{count, plural, one {# sporočilo} two {# sporočili} few {# sporočila} other {# sporočil}}",
@@ -11977,7 +11980,7 @@
         "subject": "Zadeva",
         "body": "Besedilo"
       },
-      "more": "Filtri"
+      "more": "Filtriraj po …"
     },
     "status": {
       "read": "Prebrano",
@@ -12012,7 +12015,7 @@
     "scroll": "Pomik, nato na neprebrano sporočilo",
     "panes": "Naslednje / prejšnje podokno",
     "reading_pane": "Pokaži ali skrij bralno okno",
-    "side_panel": "Pokaži ali skrij pogled Danes",
+    "side_panel": "Pokaži ali skrij stransko ploščo",
     "toggle_read": "Označi kot prebrano ali neprebrano",
     "tag": "Nastavi ali odstrani oznako od 1 do 9",
     "remove_tags": "Odstrani vse oznake",
@@ -12035,14 +12038,11 @@
     "app_menu": "Meni aplikacije",
     "new": "Novo",
     "go_to": "Pojdi na",
-    "cards": "Kartice",
-    "layout_wide": "Sporočilo spodaj čez celotno širino",
     "status_bar": "Vrstica stanja",
     "online": "Povezano",
     "reconnecting": "Ponovno povezovanje …",
     "hide_rail": "Skrij navigacijsko vrstico",
     "show_rail": "Pokaži navigacijsko vrstico",
-    "table": "Tabela",
     "offline": "Brez povezave"
   }
 }

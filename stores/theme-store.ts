@@ -18,6 +18,7 @@ import { fetchServerPluginList } from '@/lib/server-plugin-list';
 import { themeHooks } from '@/lib/plugin-hooks';
 import { syncThemeColorMeta } from '@/lib/theme-color-meta';
 import { IS_LITE, IS_LITE_STALWART, LITE_THEMES_PATH, withLiteBuildId } from '@/lib/lite';
+import { provideThemes } from './theme-source';
 
 type Theme = 'light' | 'dark' | 'system';
 
@@ -945,3 +946,6 @@ useThemeStore.subscribe((state, prev) => {
     void themeHooks.onCustomThemeChange.emit({ themeId: state.activeThemeId });
   }
 });
+
+// The settings' layer reads the active theme's layout from here (stores/settings-layer.ts).
+provideThemes(useThemeStore);

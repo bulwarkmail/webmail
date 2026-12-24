@@ -373,7 +373,7 @@ export function useMailShortcuts({
           return;
         }
         const ids = messages.map(e => e.id);
-        const restore = restoreBatchesFor(emailStore.getState, messages, client);
+        const restore = restoreBatchesFor(emailStore.getState, messages, client, undefined, { spam: true });
         try {
           if (isInJunk) {
             if (await batchUndoSpam(client, ids)) toastWithUndo(t('email_viewer.spam.toast_not_spam_batch', { count: ids.length }), undoMoveAction(emailStore.getState, client, restore, undo));

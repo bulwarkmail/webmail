@@ -17,8 +17,8 @@ import { isIconColumn, type TableColumn, type TableColumnId } from "@/lib/table-
 import type { RowFacts } from "./row-facts";
 
 /** A mark that is a button for the mouse; the keyboard has the row's keys and its menu (SR-01). */
-function MarkButton({ icon: Icon, label, on, onClick, className, part }: {
-  icon: AppIcon; label: string; on?: boolean; onClick?: () => void; className?: string; part: string;
+function MarkButton({ icon: Icon, label, on, onClick, iconClassName, part }: {
+  icon: AppIcon; label: string; on?: boolean; onClick?: () => void; iconClassName?: string; part: string;
 }) {
   return (
     <button
@@ -35,10 +35,9 @@ function MarkButton({ icon: Icon, label, on, onClick, className, part }: {
       className={cn(
         "flex h-full w-full items-center justify-center text-muted-foreground/40 enabled:hover:text-foreground",
         on && "text-muted-foreground",
-        className,
       )}
     >
-      <Icon className="h-3.5 w-3.5" />
+      <Icon className={cn("h-3.5 w-3.5", iconClassName)} />
     </button>
   );
 }
@@ -107,9 +106,9 @@ function TableCell({ id, facts, tagsHere }: { id: TableColumnId; facts: RowFacts
     case "thread": return facts.total > 1 && facts.level === 1
       ? <MarkButton part="thread" icon={MessagesSquare} on label={facts.thread?.label ?? t("messages", { count: facts.total })} onClick={facts.thread?.onToggle} />
       : null;
-    case "star": return <MarkButton part="star" icon={Star} on={facts.starred} label={tList("starred")} onClick={facts.onToggleStar} className={facts.starred ? flagStarClass(facts.flagColor) : undefined} />;
+    case "star": return <MarkButton part="star" icon={Star} on={facts.starred} label={tList("starred")} onClick={facts.onToggleStar} iconClassName={facts.starred ? flagStarClass(facts.flagColor) : undefined} />;
     case "attachment": return facts.attachment ? <span data-mark="attachment" title={tList("has_attachment")} className="flex w-full justify-center"><Paperclip className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" /></span> : null;
-    case "unread": return <MarkButton part="unread" icon={facts.unread ? Mail : MailOpen} on={facts.unread} label={facts.unread ? t("mark_read") : t("mark_unread")} onClick={facts.onMarkAsRead && (() => facts.onMarkAsRead!(facts.unread))} className={facts.unread ? "text-unread" : undefined} />;
+    case "unread": return <MarkButton part="unread" icon={facts.unread ? Mail : MailOpen} on={facts.unread} label={facts.unread ? t("mark_read") : t("mark_unread")} onClick={facts.onMarkAsRead && (() => facts.onMarkAsRead!(facts.unread))} iconClassName={facts.unread ? "text-unread" : undefined} />;
     case "junk": return <MarkButton part="junk" icon={facts.inJunk ? ShieldCheck : ShieldAlert} on={facts.inJunk} label={facts.inJunk ? t("not_junk") : t("junk")} onClick={facts.onToggleJunk} />;
     case "delete": return <MarkButton part="delete" icon={Trash2} label={t("delete")} onClick={facts.onDelete} />;
     case "subject": return (
@@ -173,7 +172,7 @@ export function CardLines({ facts, lines }: { facts: RowFacts; lines: 2 | 3 }) {
       <PluginRowBadges email={facts.email} />
       <TeamRowBadges email={facts.email} />
       <Marks facts={facts} icons={{ attachment: true, junk: true }} />
-      <span data-card-star="" className="flex h-4 w-4 shrink-0"><MarkButton part="star" icon={Star} on={facts.starred} label={tList("starred")} onClick={facts.onToggleStar} className={facts.starred ? flagStarClass(facts.flagColor) : undefined} /></span>
+      <span data-card-star="" className="flex h-4 w-4 shrink-0"><MarkButton part="star" icon={Star} on={facts.starred} label={tList("starred")} onClick={facts.onToggleStar} iconClassName={facts.starred ? flagStarClass(facts.flagColor) : undefined} /></span>
     </>
   );
   const replies = facts.total > 1 && facts.level === 1 && (

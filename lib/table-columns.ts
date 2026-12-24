@@ -16,8 +16,8 @@ export const TABLE_COLUMNS = {
   sender: { width: 180, sort: 'from' },
   recipient: { width: 180 },
   junk: { width: 28, icon: true },
-  date: { width: 116, sort: 'receivedAt' },
-  received: { width: 116, sort: 'receivedAt' },
+  date: { width: 132, sort: 'receivedAt' },
+  received: { width: 132, sort: 'receivedAt' },
   status: { width: 90 },
   size: { width: 72, sort: 'size' },
   tags: { width: 140 },
@@ -57,22 +57,31 @@ export function readTableColumns(value: unknown): TableColumn[] {
   return columns.length > 0 ? columns : DEFAULT_TABLE_COLUMNS;
 }
 
+/** Whether `value` is a list of columns as it stands, for a theme's manifest: nothing unknown, nothing twice, no width out of range. */
+export function areTableColumns(value: unknown): boolean {
+  if (!Array.isArray(value) || value.length === 0) return false;
+  const read = readTableColumns(value);
+  return read.length === value.length && read.every(({ id, width }, at) => id === value[at]?.id && width === value[at]?.width);
+}
+
 export function clampColumnWidth(width: number): number {
   return Math.round(Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, width)));
 }
+
+/** The column that takes the room that is left: the subject, or without it the last one. Its width isn't the user's. */
+export const isFillingColumn = (columns: readonly TableColumn[], id: TableColumnId): boolean =>
+  id === (columns.some((column) => column.id === 'subject') ? 'subject' : columns.at(-1)?.id);
 
 /**
  * The columns as a CSS grid, the same for the titles and the rows. The subject takes the
  * room that is left; in a narrow list the wide columns give way before anything is cut off.
  */
 export function gridOfColumns(columns: readonly TableColumn[]): string {
-  const hasSubject = columns.some(({ id }) => id === 'subject');
-  return columns.map(({ id, width }, at) => {
+  return columns.map(({ id, width }) => {
     const size = width ?? TABLE_COLUMNS[id].width;
     // The variable is for a theme.
     if (isIconColumn(id)) return `var(--list-icon-column, ${TABLE_COLUMNS[id].width}px)`;
-    // Without a subject the last column fills the row.
-    if (id === 'subject' || (!hasSubject && at === columns.length - 1)) return `minmax(${Math.min(100, size)}px, 1fr)`;
+    if (isFillingColumn(columns, id)) return `minmax(${Math.min(100, size)}px, 1fr)`;
     return `minmax(${Math.min(56, size)}px, ${size}px)`;
   }).join(' ');
 }

@@ -1905,16 +1905,17 @@
       "admin_enforced": "Yönetici tarafından zorunlu",
       "show_all": "Tüm {count} temayı göster",
       "show_fewer": "Daha az göster",
-      "changes": "Şunlar da değişir: {parts}. Kendi ayarlarınız başka bir temayla geri gelir.",
+      "changes": "Şunlar da değişir: {parts}. Başka bir tema seçtiğinizde kendi ayarlarınız geri gelir.",
       "part": {
         "tabs": "sekmeler",
         "layout": "düzen",
         "list": "ileti listesi",
         "spacing": "boşluklar",
-        "reading": "iletilerin okunma biçimi",
-        "writing": "iletilerin yazıldığı yer",
+        "reading": "okuma",
+        "writing": "yazma",
         "keys": "klavye kısayolları"
-      }
+      },
+      "changes_much": "Pencere, ileti listesi ve klavye kısayolları da yeniden düzenlenir. Başka bir tema seçtiğinizde kendi ayarlarınız geri gelir."
     },
     "tab_groups": {
       "apps": "Uygulamalar",
@@ -2005,7 +2006,8 @@
         "description": "Arama, gezinme ve araç çubuklarının konumu",
         "default": "Varsayılan",
         "mountain_view": "Arama üstte",
-        "tabs": "Sekmeler"
+        "tabs": "Sekmeler",
+        "tabs_narrow": "Daha geniş bir pencere gerekir"
       },
       "animations": {
         "label": "Animasyonları Etkinleştir",
@@ -2688,7 +2690,7 @@
         "description": "Düzenleyici araç çubuğuna paragrafları soldan sağa veya sağdan sola ayarlayabileceğiniz bir yön düğmesi ekler"
       },
       "group_by_date": {
-        "label": "Listeyi grupla",
+        "label": "Grup başlıkları",
         "description": "Sıralamaya uyan başlıkları gösterir; örneğin Bugün ve Dün ya da gönderenin adı."
       },
       "group_conversations": {
@@ -4104,7 +4106,8 @@
       "reading_pane": "okuma bölmesi önizleme bölmesi bölünmüş görünüm",
       "week_start": "hafta başlangıcı ilk gün pazartesi pazar",
       "empty_trash": "çöp kutusunu boşalt çöp kutusu silinen öğeler",
-      "do_not_disturb": "sessiz saatler sessize al sessizlik"
+      "do_not_disturb": "sessiz saatler sessize al sessizlik",
+      "tabs": "Pro arayüzü Tabs sekmeler yan yana bölünmüş görünüm Thunderbird"
     },
     "desktop_notifications": {
       "title": "Bu bilgisayarda",
@@ -4130,7 +4133,7 @@
   "layout_preview": {
     "default_description": "Uygulamalar ve klasörler solda, arama listenin üstünde",
     "mountain_view_description": "Arama en üstte, iletiler tam genişlikte açılır",
-    "tabs_description": "İletiler ve uygulamalar bu cihazda sekmelerde açılır, isterseniz ikisi yan yana"
+    "tabs_description": "İletiler, klasörler ve uygulamalar sekmelerde açılır, isterseniz ikisi yan yana. Yalnızca bu cihazda."
   },
   "setup": {
     "title": "Bulwark Webmail kurulumu",
@@ -6806,7 +6809,7 @@
     "email_list_desc_phone": "E-postalarınız burada görünür. Okumak için birine dokunun ya da daha fazla işlem için basılı tutun.",
     "contacts_list_desc_phone": "Kişileriniz burada. Tüm ayrıntılarını görmek için bir kişiye dokunun. Ayrıca yeni kişiler oluşturabilir, vCard içe aktarabilir veya kişileri gruplara ayırabilirsiniz.",
     "tabs_title": "Sekmeleriniz",
-    "tabs_desc": "Bir iletiyi sekmede açmak için çift tıklayın veya soldan bir uygulama seçin. İkisini aynı anda görmek için bir sekmeyi pencerenin kenarına sürükleyin."
+    "tabs_desc": "Bir iletiyi sekmede açık tutmak için çift tıklayın. Uygulamalar da sekmelerde açılır. İkisini aynı anda görmek için bir sekmeyi pencerenin sol veya sağ kenarına sürükleyin."
   },
   "unified_mailbox": {
     "search_unavailable": "Birleşik görünümde arama kullanılamaz"
@@ -11877,7 +11880,7 @@
     "setting_title": "Belgeler",
     "open_in": {
       "label": "Belgeleri açma yeri",
-      "here": "Burada",
+      "here": "Geçerli görünümde",
       "tab": "Bir sekmede",
       "browser_tab": "Yeni bir tarayıcı sekmesinde",
       "window": "Yeni bir pencerede"
@@ -11940,7 +11943,7 @@
     "selected": "{count, plural, one {# seçili} other {# seçili}}",
     "replies": "{count, plural, one {# yanıt} other {# yanıt}}",
     "display": "Görüntüleme seçenekleri",
-    "group_by_sort": "Sıralamaya göre grupla",
+    "group_by_sort": "Grup başlıkları",
     "view": {
       "cards": "Kartlar",
       "right": "Sağda",
@@ -11956,15 +11959,15 @@
       "pin": "Başka bir klasör açılınca filtreyi koru",
       "placeholder": "Bu iletileri filtrele",
       "where": "Arama yeri:",
-      "tags_match": "İletideki etiketler",
+      "tags_match": "Etiket eşleştirme",
       "match": {
-        "any": "Herhangi biri",
-        "all": "Tümü",
-        "none": "Hiçbiri"
+        "any": "Bunlardan herhangi biri",
+        "all": "Bunların tümü",
+        "none": "Bunların hiçbiri"
       },
       "unread": "Okunmamış",
       "starred": "Yıldızlı",
-      "contact": "Kişi",
+      "contact": "Kişilerimden",
       "tags": "Etiketler",
       "attachment": "Ek",
       "count": "{count, plural, one {# ileti} other {# ileti}}",
@@ -11974,7 +11977,7 @@
         "subject": "Konu",
         "body": "Gövde"
       },
-      "more": "Filtreler"
+      "more": "Şuna göre filtrele…"
     },
     "status": {
       "read": "Okundu",
@@ -12009,7 +12012,7 @@
     "scroll": "Kaydır, sonra okunmamış e-postaya git",
     "panes": "Sonraki / önceki bölme",
     "reading_pane": "Okuma bölmesini göster veya gizle",
-    "side_panel": "Bugün görünümünü göster veya gizle",
+    "side_panel": "Yan paneli göster veya gizle",
     "toggle_read": "Okundu veya okunmadı olarak işaretle",
     "tag": "1-9 arası etiketi ekle veya kaldır",
     "remove_tags": "Tüm etiketleri kaldır",
@@ -12032,14 +12035,11 @@
     "app_menu": "Uygulama menüsü",
     "new": "Yeni",
     "go_to": "Git",
-    "cards": "Kartlar",
-    "layout_wide": "İleti altta, tam genişlikte",
     "status_bar": "Durum çubuğu",
     "online": "Bağlı",
     "reconnecting": "Yeniden bağlanılıyor…",
     "hide_rail": "Gezinme çubuğunu gizle",
     "show_rail": "Gezinme çubuğunu göster",
-    "table": "Tablo",
     "offline": "Çevrimdışı"
   }
 }

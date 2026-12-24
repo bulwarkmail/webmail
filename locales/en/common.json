@@ -1909,16 +1909,17 @@
       "admin_enforced": "Admin enforced",
       "show_all": "Show all {count} themes",
       "show_fewer": "Show fewer",
-      "changes": "Also changes {parts}. Your own settings come back with another theme.",
+      "changes": "Also changes {parts}. Your own settings return when you pick another theme.",
       "part": {
         "tabs": "tabs",
         "layout": "the layout",
         "list": "the message list",
         "spacing": "the spacing",
-        "reading": "how messages are read",
-        "writing": "where messages are written",
+        "reading": "reading",
+        "writing": "writing",
         "keys": "the keyboard shortcuts"
-      }
+      },
+      "changes_much": "Also rearranges the window, the message list and the keyboard shortcuts. Your own settings return when you pick another theme."
     },
     "tab_groups": {
       "apps": "Apps",
@@ -2009,7 +2010,8 @@
         "description": "Where search, navigation and toolbars sit",
         "default": "Default",
         "mountain_view": "Search bar on top",
-        "tabs": "Tabs"
+        "tabs": "Tabs",
+        "tabs_narrow": "Needs a wider window"
       },
       "animations": {
         "label": "Enable animations",
@@ -2692,7 +2694,7 @@
         "description": "Adds a direction button to the composer toolbar so you can set paragraphs left-to-right or right-to-left"
       },
       "group_by_date": {
-        "label": "Group the list",
+        "label": "Group headings",
         "description": "Show headers that follow the sort order, such as Today and Yesterday, or the sender's name."
       },
       "group_conversations": {
@@ -4105,7 +4107,8 @@
       "reading_pane": "reading pane preview pane split view",
       "week_start": "week start start of week Monday Sunday",
       "empty_trash": "empty trash trash bin deleted items",
-      "do_not_disturb": "quiet hours mute silence"
+      "do_not_disturb": "quiet hours mute silence",
+      "tabs": "Pro interface tabs side by side split view Thunderbird"
     },
     "desktop_notifications": {
       "title": "On this computer",
@@ -4131,7 +4134,7 @@
   "layout_preview": {
     "default_description": "Apps and folders on the left, search above the list",
     "mountain_view_description": "Search across the top, messages open full width",
-    "tabs_description": "Messages and apps open in tabs on this device, two side by side if you like"
+    "tabs_description": "Messages, folders and apps open in tabs, two side by side if you like. On this device only."
   },
   "setup": {
     "title": "Bulwark Webmail setup",
@@ -6807,7 +6810,7 @@
     "email_list_desc_phone": "Emails appear here. Tap one to read it, or touch and hold it for more actions.",
     "contacts_list_desc_phone": "Here are your contacts. Tap any contact to see their full details. You can also create new contacts, import vCards, or organize contacts into groups.",
     "tabs_title": "Your tabs",
-    "tabs_desc": "Double-click a message or pick an app on the left to open it in a tab. Drag a tab to the side of the window to see two at once."
+    "tabs_desc": "Double-click a message to keep it open in a tab. Apps open in tabs too. Drag a tab to the left or right edge of the window to see two at once."
   },
   "unified_mailbox": {
     "search_unavailable": "Search is not available in the unified view"
@@ -11872,13 +11875,13 @@
     "opened_behind": "{title} opened in a tab in the background",
     "closed": "Tab closed. Now in front: {title}",
     "draft_elsewhere_title": "This draft is open in another window",
-    "draft_elsewhere_body": "Go on writing there, or close it there first."
+    "draft_elsewhere_body": "Continue there, or close it there first."
   },
   "documents": {
     "setting_title": "Documents",
     "open_in": {
       "label": "Open documents in",
-      "here": "Here",
+      "here": "The current view",
       "tab": "A tab",
       "browser_tab": "A new browser tab",
       "window": "A new window"
@@ -11889,9 +11892,9 @@
     "view_in_window": "View in new window",
     "blocked_here": "The browser blocked the new window, so this opened here.",
     "elsewhere_title": "“{name}” is open in another window",
-    "elsewhere_body": "Go on there, or close it there first.",
-    "access_ends": "Editing ends at {time}. Save and reopen the document to go on.",
-    "access_over": "The editing session has ended. Reopen the document to go on.",
+    "elsewhere_body": "Continue there, or close it there first.",
+    "access_ends": "Editing ends at {time}. Save and reopen the document to keep editing.",
+    "access_over": "The editing session has ended. Reopen the document to keep editing.",
     "save_reopen": "Save and reopen",
     "reopen": "Reopen",
     "close_title": "Close “{name}”?",
@@ -11953,7 +11956,7 @@
     "selected": "{count, plural, one {# selected} other {# selected}}",
     "replies": "{count, plural, one {# reply} other {# replies}}",
     "display": "Display options",
-    "group_by_sort": "Group by sort order",
+    "group_by_sort": "Group headings",
     "view": {
       "cards": "Cards",
       "table": "Table",
@@ -11969,7 +11972,7 @@
       "pin": "Keep the filter when opening another folder",
       "unread": "Unread",
       "starred": "Starred",
-      "contact": "Contact",
+      "contact": "From my contacts",
       "tags": "Tags",
       "attachment": "Attachment",
       "count": "{count, plural, one {# message} other {# messages}}",
@@ -11981,13 +11984,13 @@
         "subject": "Subject",
         "body": "Body"
       },
-      "tags_match": "Tags a message has",
+      "tags_match": "Match tags",
       "match": {
-        "any": "Any of",
-        "all": "All of",
-        "none": "None of"
+        "any": "Any of these",
+        "all": "All of these",
+        "none": "None of these"
       },
-      "more": "Filters"
+      "more": "Filter by…"
     }
   },
   "mail_parts": {
@@ -12010,7 +12013,7 @@
     "scroll": "Scroll, then go to unread email",
     "panes": "Next / previous pane",
     "reading_pane": "Show or hide the reading pane",
-    "side_panel": "Show or hide the Today view",
+    "side_panel": "Show or hide the side panel",
     "toggle_read": "Mark as read or unread",
     "conversation_read": "Mark conversation as read",
     "tag": "Set or remove tag 1 to 9",
@@ -12033,9 +12036,6 @@
     "app_menu": "App menu",
     "new": "New",
     "go_to": "Go to",
-    "cards": "Cards",
-    "table": "Table",
-    "layout_wide": "Message across the full width below",
     "status_bar": "Status bar",
     "online": "Connected",
     "offline": "Offline",

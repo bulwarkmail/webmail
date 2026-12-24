@@ -128,6 +128,17 @@ describe('a manifest\'s layout block', () => {
   });
 });
 
+describe('a setting the theme says nothing about', () => {
+  it('goes back to its default under the theme alone, and stays the user\'s own', () => {
+    settings().updateSetting('tableColumns', [{ id: 'subject' }, { id: 'date' }]);
+    activate('bolt');
+    settings().resetSettings(['tableColumns']);
+    expect(settings().tableColumns).toHaveLength(8);
+    activate(null);
+    expect(settings().tableColumns).toEqual([{ id: 'subject' }, { id: 'date' }]);
+  });
+});
+
 describe('tabs over "Search bar on top"', () => {
   it('take its place on this device, and the choice every device shares stays', () => {
     settings().updateSetting('interfaceLayout', 'mountain-view');

@@ -43,6 +43,8 @@ export interface EmailRestorePoint {
   /** The server's own folder ids, not the list's `account:id` names. */
   mailboxIds: Record<string, boolean>;
   seen: boolean;
+  /** The spam keywords as they were, for an action that changes them. */
+  spam?: { $junk: boolean; $notjunk: boolean };
 }
 
 /** Restore points of one login and JMAP account, as the action reached them. */

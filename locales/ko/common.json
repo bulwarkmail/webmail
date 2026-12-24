@@ -1908,10 +1908,11 @@
         "layout": "레이아웃",
         "list": "메시지 목록",
         "spacing": "간격",
-        "reading": "메시지 읽기 방식",
-        "writing": "메시지 작성 위치",
+        "reading": "읽기",
+        "writing": "작성",
         "keys": "단축키"
-      }
+      },
+      "changes_much": "창, 메시지 목록, 단축키 구성도 바뀝니다. 다른 테마를 선택하면 내 설정이 다시 적용됩니다."
     },
     "tab_groups": {
       "apps": "앱",
@@ -2002,7 +2003,8 @@
         "description": "검색, 탐색, 도구 모음의 위치",
         "default": "기본",
         "mountain_view": "검색창은 위",
-        "tabs": "탭"
+        "tabs": "탭",
+        "tabs_narrow": "더 넓은 창이 필요합니다"
       },
       "animations": {
         "label": "애니메이션 켜기",
@@ -2685,7 +2687,7 @@
         "description": "편집기 도구 모음에 방향 버튼을 추가하여 단락을 왼쪽에서 오른쪽 또는 오른쪽에서 왼쪽으로 설정할 수 있습니다"
       },
       "group_by_date": {
-        "label": "목록 그룹화",
+        "label": "그룹 제목",
         "description": "오늘, 어제 또는 보낸 사람 이름처럼 정렬 순서에 맞는 머리글을 표시합니다."
       },
       "group_conversations": {
@@ -4101,7 +4103,8 @@
       "reading_pane": "읽기 창 미리 보기 창 분할 보기",
       "week_start": "주 시작 첫째 요일 월요일 일요일",
       "empty_trash": "휴지통 비우기 휴지통 삭제된 항목",
-      "do_not_disturb": "방해 금지 시간 음소거 무음"
+      "do_not_disturb": "방해 금지 시간 음소거 무음",
+      "tabs": "Pro 인터페이스 Tabs 탭 나란히 보기 분할 보기 Thunderbird"
     },
     "desktop_notifications": {
       "title": "이 컴퓨터에서",
@@ -4127,7 +4130,7 @@
   "layout_preview": {
     "default_description": "앱과 폴더는 왼쪽, 검색은 목록 위",
     "mountain_view_description": "검색은 맨 위에, 메시지는 전체 너비로 열림",
-    "tabs_description": "이 기기에서 메시지와 앱이 탭으로 열리며, 원하면 두 개를 나란히 볼 수 있습니다"
+    "tabs_description": "메시지, 폴더, 앱이 탭으로 열리며, 원하면 두 개를 나란히 볼 수 있습니다. 이 기기에만 적용됩니다."
   },
   "setup": {
     "title": "Bulwark Webmail 설정",
@@ -6445,7 +6448,7 @@
     "email_list_desc_phone": "여기에 이메일이 표시돼요. 탭하면 읽을 수 있고, 길게 누르면 더 많은 작업이 표시돼요.",
     "contacts_list_desc_phone": "여기에 연락처가 있어요. 연락처를 탭하면 모든 세부 정보를 볼 수 있어요. 새 연락처를 만들거나 vCard를 가져오거나 연락처를 그룹으로 정리할 수도 있어요.",
     "tabs_title": "내 탭",
-    "tabs_desc": "메시지를 두 번 클릭하거나 왼쪽에서 앱을 고르면 탭에서 열려요. 탭을 창 옆쪽으로 끌면 두 개를 한 번에 볼 수 있어요."
+    "tabs_desc": "메시지를 두 번 클릭하면 탭에 계속 열려 있어요. 앱도 탭에서 열려요. 탭을 창의 왼쪽이나 오른쪽 가장자리로 끌면 두 개를 한 번에 볼 수 있어요."
   },
   "unified_mailbox": {
     "search_unavailable": "통합 보기에서는 검색을 사용할 수 없습니다"
@@ -11874,7 +11877,7 @@
     "setting_title": "문서",
     "open_in": {
       "label": "문서를 열 위치",
-      "here": "여기",
+      "here": "현재 보기",
       "tab": "탭",
       "browser_tab": "브라우저의 새 탭",
       "window": "새 창"
@@ -11937,7 +11940,7 @@
     "selected": "{count, plural, other {#개 선택됨}}",
     "replies": "{count, plural, other {답장 #개}}",
     "display": "표시 옵션",
-    "group_by_sort": "정렬 순서로 그룹화",
+    "group_by_sort": "그룹 제목",
     "view": {
       "cards": "카드",
       "right": "오른쪽",
@@ -11953,7 +11956,7 @@
       "pin": "다른 폴더를 열어도 필터 유지",
       "placeholder": "이 메시지 필터링",
       "where": "검색 위치:",
-      "tags_match": "메시지에 있는 태그",
+      "tags_match": "태그 일치 조건",
       "match": {
         "any": "하나라도 포함",
         "all": "모두 포함",
@@ -11961,7 +11964,7 @@
       },
       "unread": "읽지 않음",
       "starred": "별표 있음",
-      "contact": "연락처",
+      "contact": "내 연락처에서 보낸 메일",
       "tags": "태그",
       "attachment": "첨부 파일",
       "count": "{count, plural, other {메시지 #개}}",
@@ -11971,7 +11974,7 @@
         "subject": "제목",
         "body": "본문"
       },
-      "more": "필터"
+      "more": "필터 기준…"
     },
     "status": {
       "read": "읽음",
@@ -12006,7 +12009,7 @@
     "scroll": "스크롤한 다음 읽지 않은 메일로 이동",
     "panes": "다음 / 이전 창",
     "reading_pane": "읽기 창 표시 또는 숨기기",
-    "side_panel": "오늘 보기 표시 또는 숨기기",
+    "side_panel": "측면 패널 표시 또는 숨기기",
     "toggle_read": "읽음 또는 읽지 않음으로 표시",
     "tag": "태그 1~9 설정 또는 제거",
     "remove_tags": "모든 태그 제거",
@@ -12029,14 +12032,11 @@
     "app_menu": "앱 메뉴",
     "new": "새로 만들기",
     "go_to": "이동",
-    "cards": "카드",
-    "layout_wide": "메시지를 아래에 전체 너비로 표시",
     "status_bar": "상태 표시줄",
     "online": "연결됨",
     "reconnecting": "다시 연결 중…",
     "hide_rail": "탐색 막대 숨기기",
     "show_rail": "탐색 막대 표시",
-    "table": "표",
     "offline": "오프라인"
   }
 }

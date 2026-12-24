@@ -33,8 +33,9 @@ export function emailRestorePoint(email: Email, accountId?: string): EmailRestor
  * the action, routed the way the action is (resolveEmailActionContext).
  * `source`: the client and JMAP account (undefined: the client's own) of
  * messages read outside the list (EmailActionSource), whatever is listed.
+ * `spam`: the action marks the mail as spam or not spam, and Undo takes that back too.
  */
-export function restoreBatchesFor(get: StoreGet, emails: Email[], client: IJMAPClient, source?: { client: IJMAPClient; accountId?: string }): EmailRestoreBatch[] {
+export function restoreBatchesFor(get: StoreGet, emails: Email[], client: IJMAPClient, source?: { client: IJMAPClient; accountId?: string }, { spam = false }: { spam?: boolean } = {}): EmailRestoreBatch[] {
   const batches: EmailRestoreBatch[] = [];
   for (const email of emails) {
     if (!email.mailboxIds) continue;
@@ -45,6 +46,7 @@ export function restoreBatchesFor(get: StoreGet, emails: Email[], client: IJMAPC
       continue;
     }
     const point = emailRestorePoint(email, context.accountId);
+    if (spam) point.spam = { $junk: !!email.keywords?.$junk, $notjunk: !!email.keywords?.$notjunk };
     if (Object.keys(point.mailboxIds).length === 0) continue;
     let batch = batches.find(b => b.client === context.client && b.accountId === context.accountId);
     if (!batch) {

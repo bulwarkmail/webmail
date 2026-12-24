@@ -1904,16 +1904,17 @@
       "admin_enforced": "Administraatori määratud",
       "show_all": "Kuva kõik {count} teemat",
       "show_fewer": "Kuva vähem",
-      "changes": "Muudab ka {parts}. Sinu enda seaded tulevad teise teemaga tagasi.",
+      "changes": "Muudab ka {parts}. Sinu enda seaded tulevad tagasi, kui valid teise teema.",
       "part": {
         "tabs": "vahekaarte",
         "layout": "paigutust",
         "list": "kirjade loendit",
         "spacing": "vahekaugusi",
-        "reading": "kirjade lugemise viisi",
-        "writing": "kirjade kirjutamise kohta",
+        "reading": "lugemist",
+        "writing": "kirjutamist",
         "keys": "kiirklahve"
-      }
+      },
+      "changes_much": "Korraldab ümber ka akna, kirjade loendi ja kiirklahvid. Sinu enda seaded tulevad tagasi, kui valid teise teema."
     },
     "tab_groups": {
       "apps": "Rakendused",
@@ -2004,7 +2005,8 @@
         "description": "Kus asuvad otsing, navigeerimine ja tööriistaribad",
         "default": "Vaikimisi",
         "mountain_view": "Otsinguriba üleval",
-        "tabs": "Vahelehed"
+        "tabs": "Vahelehed",
+        "tabs_narrow": "Vajab laiemat akent"
       },
       "animations": {
         "label": "Luba animatsioonid",
@@ -2687,7 +2689,7 @@
         "description": "Lisab koostamise tööriistaribale suunanupu, millega saad määrata lõigud vasakult paremale või paremalt vasakule"
       },
       "group_by_date": {
-        "label": "Rühmita loend",
+        "label": "Rühmade pealkirjad",
         "description": "Näitab sortimisjärjestusele vastavaid pealkirju, näiteks Täna ja Eile või saatja nimi."
       },
       "group_conversations": {
@@ -4100,7 +4102,8 @@
       "reading_pane": "lugemispaan eelvaatepaan jagatud vaade",
       "week_start": "nädala algus esimene päev esmaspäev pühapäev",
       "empty_trash": "tühjenda prügikast prügikast kustutatud üksused",
-      "do_not_disturb": "vaikne aeg vaigista vaikus"
+      "do_not_disturb": "vaikne aeg vaigista vaikus",
+      "tabs": "Pro-liides Tabs vahekaardid kõrvuti jagatud vaade Thunderbird"
     },
     "desktop_notifications": {
       "title": "Selles arvutis",
@@ -4126,7 +4129,7 @@
   "layout_preview": {
     "default_description": "Rakendused ja kaustad vasakul, otsing loendi kohal",
     "mountain_view_description": "Otsing üleval üle kogu laiuse, kirjad avanevad täislaiuses",
-    "tabs_description": "Kirjad ja rakendused avanevad selles seadmes vahekaartidel, soovi korral kaks kõrvuti"
+    "tabs_description": "Kirjad, kaustad ja rakendused avanevad vahekaartidel, soovi korral kaks kõrvuti. Ainult selles seadmes."
   },
   "setup": {
     "title": "Bulwark Webmaili seadistamine",
@@ -6802,7 +6805,7 @@
     "email_list_desc_phone": "Siin kuvatakse sinu kirjad. Toksa kirja lugemiseks või hoia sõrme kirjal, et näha rohkem toiminguid.",
     "contacts_list_desc_phone": "Siin on sinu kontaktid. Toksa kontakti, et näha kõiki selle andmeid. Saad ka luua uusi kontakte, importida vCard-faile või jagada kontakte gruppidesse.",
     "tabs_title": "Sinu vahekaardid",
-    "tabs_desc": "Topeltklõpsa kirjal või vali vasakult rakendus, et see vahekaardil avada. Lohista vahekaart akna serva, et näha kahte korraga."
+    "tabs_desc": "Topeltklõpsa kirjal, et see jääks vahekaardil avatuks. Ka rakendused avanevad vahekaartidel. Lohista vahekaart akna vasakusse või paremasse serva, et näha kahte korraga."
   },
   "unified_mailbox": {
     "search_unavailable": "Otsing pole ühendatud vaates saadaval"
@@ -11873,7 +11876,7 @@
     "setting_title": "Dokumendid",
     "open_in": {
       "label": "Ava dokumendid",
-      "here": "Siin",
+      "here": "Praegune vaade",
       "tab": "Vahelehes",
       "browser_tab": "Uues brauseri vahelehes",
       "window": "Uues aknas"
@@ -11936,7 +11939,7 @@
     "selected": "{count, plural, one {# valitud} other {# valitud}}",
     "replies": "{count, plural, one {# vastus} other {# vastust}}",
     "display": "Kuvamisvalikud",
-    "group_by_sort": "Rühmita sortimisjärjestuse järgi",
+    "group_by_sort": "Rühmade pealkirjad",
     "view": {
       "cards": "Kaardid",
       "right": "Paremal",
@@ -11952,15 +11955,15 @@
       "pin": "Säilita filter teise kausta avamisel",
       "placeholder": "Filtreeri neid kirju",
       "where": "Otsi väljalt:",
-      "tags_match": "Kirja sildid",
+      "tags_match": "Siltide sobitamine",
       "match": {
         "any": "Mõni neist",
-        "all": "Kõik neist",
+        "all": "Kõik need",
         "none": "Mitte ükski neist"
       },
       "unread": "Lugemata",
       "starred": "Tähistatud",
-      "contact": "Kontakt",
+      "contact": "Minu kontaktidelt",
       "tags": "Sildid",
       "attachment": "Manus",
       "count": "{count, plural, one {# kiri} other {# kirja}}",
@@ -11970,7 +11973,7 @@
         "subject": "Teema",
         "body": "Sisu"
       },
-      "more": "Filtrid"
+      "more": "Filtreeri…"
     },
     "status": {
       "read": "Loetud",
@@ -12005,7 +12008,7 @@
     "scroll": "Keri, seejärel liigu lugemata e-kirjale",
     "panes": "Järgmine / eelmine paan",
     "reading_pane": "Näita või peida lugemispaan",
-    "side_panel": "Näita või peida tänane vaade",
+    "side_panel": "Näita või peida külgpaneel",
     "toggle_read": "Märgi loetuks või lugemata",
     "tag": "Lisa või eemalda silt 1 kuni 9",
     "remove_tags": "Eemalda kõik sildid",
@@ -12028,14 +12031,11 @@
     "app_menu": "Rakenduste menüü",
     "new": "Uus",
     "go_to": "Liigu",
-    "cards": "Kaardid",
-    "layout_wide": "Kiri all kogu laiuses",
     "status_bar": "Olekuriba",
     "online": "Ühendatud",
     "reconnecting": "Ühenduse taastamine…",
     "hide_rail": "Peida navigeerimisriba",
     "show_rail": "Näita navigeerimisriba",
-    "table": "Tabel",
     "offline": "Võrguta"
   }
 }

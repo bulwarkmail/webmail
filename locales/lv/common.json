@@ -1903,16 +1903,17 @@
       "admin_enforced": "Noteicis administrators",
       "show_all": "Rādīt visas {count} tēmas",
       "show_fewer": "Rādīt mazāk",
-      "changes": "Maina arī: {parts}. Jūsu iestatījumi atgriežas ar citu tēmu.",
+      "changes": "Maina arī: {parts}. Jūsu iestatījumi atgriežas, kad izvēlaties citu tēmu.",
       "part": {
         "tabs": "cilnes",
         "layout": "izkārtojums",
         "list": "ziņojumu saraksts",
         "spacing": "atstarpes",
-        "reading": "ziņojumu lasīšanas veids",
-        "writing": "ziņojumu rakstīšanas vieta",
+        "reading": "lasīšana",
+        "writing": "rakstīšana",
         "keys": "īsinājumtaustiņi"
-      }
+      },
+      "changes_much": "Pārkārto arī logu, ziņojumu sarakstu un īsinājumtaustiņus. Jūsu iestatījumi atgriežas, kad izvēlaties citu tēmu."
     },
     "tab_groups": {
       "apps": "Lietotnes",
@@ -2003,7 +2004,8 @@
         "description": "Kur atrodas meklēšana, navigācija un rīkjoslas",
         "default": "Noklusējuma",
         "mountain_view": "Meklēšana augšā",
-        "tabs": "Cilnes"
+        "tabs": "Cilnes",
+        "tabs_narrow": "Nepieciešams platāks logs"
       },
       "animations": {
         "label": "Iespējot animācijas",
@@ -2686,7 +2688,7 @@
         "description": "Pievieno redaktora rīkjoslai virziena pogu, ar kuru rindkopas var iestatīt no kreisās uz labo vai no labās uz kreiso"
       },
       "group_by_date": {
-        "label": "Grupēt sarakstu",
+        "label": "Grupu virsraksti",
         "description": "Rādīt virsrakstus atbilstoši kārtošanas secībai, piemēram, Šodien un Vakar vai sūtītāja vārdu."
       },
       "group_conversations": {
@@ -4102,7 +4104,8 @@
       "reading_pane": "lasīšanas rūts priekšskatījuma rūts dalīts skats",
       "week_start": "nedēļas sākums pirmā diena pirmdiena svētdiena",
       "empty_trash": "iztukšot atkritni atkritne dzēstie vienumi",
-      "do_not_disturb": "klusuma stundas izslēgt skaņu klusums"
+      "do_not_disturb": "klusuma stundas izslēgt skaņu klusums",
+      "tabs": "Pro saskarne Tabs cilnes blakus dalīts skats Thunderbird"
     },
     "desktop_notifications": {
       "title": "Šajā datorā",
@@ -4128,7 +4131,7 @@
   "layout_preview": {
     "default_description": "Lietotnes un mapes pa kreisi, meklēšana virs saraksta",
     "mountain_view_description": "Meklēšana augšā visā platumā, ziņojumi atveras pilnā platumā",
-    "tabs_description": "Šajā ierīcē ziņojumi un lietotnes atveras cilnēs, ja vēlaties, divas blakus"
+    "tabs_description": "Ziņojumi, mapes un lietotnes atveras cilnēs, ja vēlaties, divas blakus. Tikai šajā ierīcē."
   },
   "setup": {
     "title": "Bulwark Webmail iestatīšana",
@@ -6446,7 +6449,7 @@
     "email_list_desc_phone": "Šeit parādās jūsu e-pasti. Pieskarieties vēstulei, lai to lasītu, vai turiet to nospiestu, lai redzētu citas darbības.",
     "contacts_list_desc_phone": "Šeit ir jūsu kontakti. Pieskarieties kontaktam, lai redzētu visu tā informāciju. Varat arī izveidot jaunus kontaktus, importēt vCard vai sakārtot kontaktus grupās.",
     "tabs_title": "Jūsu cilnes",
-    "tabs_desc": "Veiciet dubultklikšķi uz vēstules vai izvēlieties lietotni kreisajā pusē, lai to atvērtu cilnē. Velciet cilni uz loga malu, lai redzētu divas vienlaikus."
+    "tabs_desc": "Veiciet dubultklikšķi uz ziņojuma, lai tas paliktu atvērts cilnē. Arī lietotnes atveras cilnēs. Velciet cilni uz loga kreiso vai labo malu, lai redzētu divas vienlaikus."
   },
   "unified_mailbox": {
     "search_unavailable": "Meklēšana nav pieejama apvienotajā skatā"
@@ -11875,7 +11878,7 @@
     "setting_title": "Dokumenti",
     "open_in": {
       "label": "Atvērt dokumentus",
-      "here": "Šeit",
+      "here": "Pašreizējais skats",
       "tab": "Cilnē",
       "browser_tab": "Jaunā pārlūka cilnē",
       "window": "Jaunā logā"
@@ -11938,7 +11941,7 @@
     "selected": "{count, plural, zero {# atlasīti} one {# atlasīts} other {# atlasīti}}",
     "replies": "{count, plural, zero {# atbilžu} one {# atbilde} other {# atbildes}}",
     "display": "Attēlošanas opcijas",
-    "group_by_sort": "Grupēt pēc kārtošanas secības",
+    "group_by_sort": "Grupu virsraksti",
     "view": {
       "cards": "Kartītes",
       "right": "Pa labi",
@@ -11954,15 +11957,15 @@
       "pin": "Paturēt filtru, atverot citu mapi",
       "placeholder": "Filtrēt šos ziņojumus",
       "where": "Meklēt:",
-      "tags_match": "Ziņojuma tagi",
+      "tags_match": "Tagu atbilstība",
       "match": {
-        "any": "Jebkurš no",
-        "all": "Visi no",
-        "none": "Neviens no"
+        "any": "Jebkurš no šiem",
+        "all": "Visi šie",
+        "none": "Neviens no šiem"
       },
       "unread": "Nelasītie",
       "starred": "Ar zvaigznīti",
-      "contact": "Kontaktpersona",
+      "contact": "No manām kontaktpersonām",
       "tags": "Tagi",
       "attachment": "Pielikums",
       "count": "{count, plural, zero {# ziņojumu} one {# ziņojums} other {# ziņojumi}}",
@@ -11972,7 +11975,7 @@
         "subject": "Temats",
         "body": "Teksts"
       },
-      "more": "Filtri"
+      "more": "Filtrēt pēc…"
     },
     "status": {
       "read": "Lasīts",
@@ -12007,7 +12010,7 @@
     "scroll": "Ritināt, pēc tam pāriet uz nelasītu vēstuli",
     "panes": "Nākamā / iepriekšējā rūts",
     "reading_pane": "Rādīt vai paslēpt lasīšanas rūti",
-    "side_panel": "Rādīt vai paslēpt skatu Šodien",
+    "side_panel": "Rādīt vai paslēpt sānu paneli",
     "toggle_read": "Atzīmēt kā izlasītu vai nelasītu",
     "tag": "Pievienot vai noņemt tagu no 1 līdz 9",
     "remove_tags": "Noņemt visus tagus",
@@ -12030,14 +12033,11 @@
     "app_menu": "Lietotnes izvēlne",
     "new": "Jauns",
     "go_to": "Doties uz",
-    "cards": "Kartītes",
-    "layout_wide": "Ziņojums apakšā pilnā platumā",
     "status_bar": "Statusa josla",
     "online": "Savienots",
     "reconnecting": "Atjauno savienojumu…",
     "hide_rail": "Paslēpt navigācijas joslu",
     "show_rail": "Rādīt navigācijas joslu",
-    "table": "Tabula",
     "offline": "Bezsaistē"
   }
 }

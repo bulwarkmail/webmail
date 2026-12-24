@@ -205,7 +205,8 @@ interface ThemeCardProps {
 
 function ThemeCard({ name, author, preview, css, isDark, isDefaultTheme, isActive, isDefault, isForceEnabled, disabled, variants, layout, onActivate }: ThemeCardProps) {
   const t = useTranslations('settings.themes');
-  const parts = new Intl.ListFormat(useLocale(), { type: 'conjunction' }).format(themeParts(layout).map((part) => t(`part.${part}`)));
+  const changed = themeParts(layout);
+  const parts = new Intl.ListFormat(useLocale(), { type: 'conjunction' }).format(changed.map((part) => t(`part.${part}`)));
   const tVariant = useTranslations('settings.appearance.theme');
   const colors = resolveThemeColors({ css, variants, isDark: !!isDark, isDefaultTheme: !!isDefaultTheme });
   return (
@@ -250,7 +251,7 @@ function ThemeCard({ name, author, preview, css, isDark, isDefaultTheme, isActiv
             </div>
           </div>
           <span className="text-xs text-muted-foreground truncate block">{author}</span>
-          {parts && <span data-theme-changes="" className="mt-1 block text-xs text-foreground">{t('changes', { parts })}</span>}
+          {parts && <span data-theme-changes="" className="mt-1 block text-xs text-foreground">{changed.length > 3 ? t('changes_much') : t('changes', { parts })}</span>}
           {variants && (
             <div className="flex gap-1 mt-1">
               {variants.map(v => (

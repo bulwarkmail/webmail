@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TABLE_COLUMNS, gridOfColumns, moveColumn, readTableColumns, toggleColumn, type TableColumn } from '@/lib/table-columns';
+import { areTableColumns, DEFAULT_TABLE_COLUMNS, gridOfColumns, moveColumn, readTableColumns, toggleColumn, type TableColumn } from '@/lib/table-columns';
 
 const ids = (columns: readonly TableColumn[]) => columns.map(({ id }) => id);
 
@@ -25,5 +25,15 @@ describe('table columns', () => {
   it('give the room left to the subject, or to the last one without it', () => {
     expect(gridOfColumns([{ id: 'star' }, { id: 'subject' }, { id: 'date', width: 100 }])).toBe('var(--list-icon-column, 28px) minmax(100px, 1fr) minmax(56px, 100px)');
     expect(gridOfColumns([{ id: 'sender' }, { id: 'size' }])).toBe('minmax(56px, 180px) minmax(72px, 1fr)');
+  });
+});
+
+describe('columns from a theme', () => {
+  it('count only as they stand', () => {
+    expect(areTableColumns([{ id: 'star' }, { id: 'subject', width: 200 }])).toBe(true);
+    // Eight unknown ones are not the eight a table starts with.
+    expect(areTableColumns(Array.from({ length: 8 }, (_, i) => ({ id: `x${i}` })))).toBe(false);
+    expect(areTableColumns([{ id: 'subject' }, { id: 'subject' }])).toBe(false);
+    expect(areTableColumns([{ id: 'subject', width: 9000 }])).toBe(false);
   });
 });

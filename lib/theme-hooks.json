@@ -16,6 +16,7 @@
     "data-pane-strip": "One pane's strip",
     "data-pro-tab": "A tab",
     "data-active": "On the tab in front",
+    "data-tab-close": "A tab's close button",
     "data-tab-line": "The line that marks the tab in front"
   },
   "rail": {
@@ -24,6 +25,7 @@
     "data-rail-entry": "An app: app:mail, app:calendar, app:tasks, app:contacts, app:files, page:…, sidebar-app:… or separator",
     "data-rail-fixed": "An entry that never moves into the More menu",
     "data-rail-button": "A button below the apps",
+    "data-rail-badge": "The number of unread messages on an app",
     "data-rail-line": "A line between them",
     "data-rail-accounts": "The accounts below the apps",
     "data-rail-fold": "The button that folds the rail away"
@@ -47,6 +49,7 @@
     "data-list-header": "The bar above the list",
     "data-list-header-name": "The folder's name",
     "data-list-header-count": "The number of messages",
+    "data-list-header-selected": "How many are selected",
     "data-list-header-options": "The display options",
     "data-quick-filter-button": "The Quick Filter button",
     "data-quick-filter-bar": "The quick filter's bar",

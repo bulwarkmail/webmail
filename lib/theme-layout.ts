@@ -3,7 +3,7 @@ import { isDensity } from '@/lib/density';
 import { isFolderModes } from '@/lib/folder-modes';
 import { isHoverEntryList } from '@/lib/hover-actions';
 import { sanitizeSortLevels } from '@/lib/message-list-order';
-import { readTableColumns } from '@/lib/table-columns';
+import { areTableColumns } from '@/lib/table-columns';
 
 /**
  * What the `layout` block of a theme's manifest may set: how the mail is laid out, the
@@ -16,7 +16,7 @@ const LAYOUT_CHECKS = {
   mailLayout: oneOf('split', 'horizontal', 'wide', 'focus'),
   density: isDensity,
   listColumns: isBoolean,
-  tableColumns: (value: unknown) => Array.isArray(value) && value.length > 0 && readTableColumns(value).length === value.length,
+  tableColumns: areTableColumns,
   cardLines: oneOf(0, 2, 3),
   desktopClicks: isBoolean,
   hoverActions: (value: unknown) => Array.isArray(value) && isHoverEntryList(value),

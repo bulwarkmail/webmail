@@ -36,6 +36,8 @@ export interface QuickFilter {
   attachment?: boolean;
   /** Only mail from these addresses: the ones of the address book. */
   contacts?: string[];
+  /** Whose address book that is (stores/email/asked-filters.ts). */
+  contactsLogin?: string;
   tags?: { ids: string[]; match: "any" | "all" | "none" };
   text?: string;
   where?: QuickFilterField[];

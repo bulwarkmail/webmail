@@ -8,6 +8,7 @@ import { isUnifiedMailboxId, isCrossViewId } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore, getMessageListOrderFor } from "@/stores/settings-store";
 import { buildJMAPFilter, isFilterEmpty, textFilter } from "@/lib/jmap/search-utils";
+import { askedFilters } from "@/stores/email/asked-filters";
 import { knownTagIds } from "@/lib/known-tag-ids";
 import { emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
 import { positionsByAccount, fetchTagEmails, trashAndJunkIds, searchAcrossAccounts, advancedSearchAcrossAccounts } from "@/lib/unified-mailbox";
@@ -58,7 +59,8 @@ interface ListPage {
  * empties the list (#791).
  */
 async function fetchAggregateFirstPage(isCurrentView: () => boolean, set: StoreSet, get: StoreGet): Promise<void> {
-  const { crossView, unifiedRole, searchQuery, searchFilters } = get();
+  const { crossView, unifiedRole, searchQuery } = get();
+  const searchFilters = askedFilters(get, get().searchFilters);
   // View state not resolved yet: don't send a virtual id and don't wipe
   // the current list - just stop the loading state.
   if (!crossView && !unifiedRole) {
@@ -104,7 +106,8 @@ async function fetchTagFirstPage(client: IJMAPClient, selectedKeyword: string, i
   // clear it), and the search paths narrow the tag rather than replace
   // it — so honour the query here too, or the list would flip between
   // narrowed and whole depending on which path last ran.
-  const { searchQuery: tagQuery, searchFilters: tagFilters } = get();
+  const { searchQuery: tagQuery } = get();
+  const tagFilters = askedFilters(get, get().searchFilters);
   const tagFilter = !isFilterEmpty(tagFilters)
     ? buildJMAPFilter(tagQuery, tagFilters, undefined, knownTagIds())
     : tagQuery
@@ -367,7 +370,7 @@ async function loadMoreAggregate(view: ListSnapshot, isCurrentView: () => boolea
     const emailsPerPage = useSettingsStore.getState().emailsPerPage;
     const position = positionsByAccount(emails);
     const built = await buildUnifiedAccountClients(unifiedScopeOptions());
-    const { searchFilters } = get();
+    const searchFilters = askedFilters(get, get().searchFilters);
     const result = await loadAggregatePage(built, { crossView, unifiedRole, searchQuery, searchFilters }, emailsPerPage, position);
     const currentEmails = get().emails;
     // By row key: ids repeat across the accounts of the view.
@@ -402,7 +405,7 @@ async function loadMoreAggregate(view: ListSnapshot, isCurrentView: () => boolea
  */
 async function nextSearchPage(client: IJMAPClient, effectiveClient: IJMAPClient, view: ListSnapshot, emailsPerPage: number, isCurrentView: () => boolean, set: StoreSet, get: StoreGet): Promise<ListPage | undefined> {
   const { emails, searchQuery, selectedKeyword } = view;
-  const { searchFilters } = get();
+  const searchFilters = askedFilters(get, get().searchFilters);
   const hasFilters = !isFilterEmpty(searchFilters);
   if (selectedKeyword) {
     const result = await fetchTagEmails(

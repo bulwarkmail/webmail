@@ -2325,8 +2325,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
               toggleAdvancedSearch,
             })}
 
-            {/* No hits: the list's empty state already says so. */}
-            {(searchQuery || !isFilterEmpty(searchFilters)) && !activeIsLoading && !isScheduledView && activeEmails.length > 0 && (
+            {/* No hits: the list's empty state already says so. The quick filter counts in its own bar. */}
+            {(searchQuery || !isFilterEmpty({ ...searchFilters, quick: null })) && !activeIsLoading && !isScheduledView && activeEmails.length > 0 && (
               <div className="px-4 py-1.5 text-xs text-muted-foreground border-b border-border bg-muted/20">
                 <SearchResultCount emails={activeEmails} hasMore={activeHasMore} />
               </div>

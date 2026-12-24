@@ -1910,10 +1910,11 @@
         "layout": "układ",
         "list": "listę wiadomości",
         "spacing": "odstępy",
-        "reading": "sposób czytania wiadomości",
-        "writing": "miejsce pisania wiadomości",
+        "reading": "czytanie",
+        "writing": "pisanie",
         "keys": "skróty klawiszowe"
-      }
+      },
+      "changes_much": "Zmienia też układ okna, listy wiadomości i skrótów klawiszowych. Twoje ustawienia wrócą po wybraniu innego motywu."
     },
     "tab_groups": {
       "apps": "Aplikacje",
@@ -2004,7 +2005,8 @@
         "description": "Gdzie znajdują się wyszukiwarka, nawigacja i paski narzędzi",
         "default": "Domyślny",
         "mountain_view": "Wyszukiwanie u góry",
-        "tabs": "Karty"
+        "tabs": "Karty",
+        "tabs_narrow": "Wymaga szerszego okna"
       },
       "animations": {
         "label": "Włącz animacje",
@@ -2687,7 +2689,7 @@
         "description": "Dodaje przycisk kierunku do paska narzędzi edytora, pozwalający ustawić akapity od lewej do prawej lub od prawej do lewej"
       },
       "group_by_date": {
-        "label": "Grupuj listę",
+        "label": "Nagłówki grup",
         "description": "Pokazuj nagłówki zgodne z sortowaniem, np. Dzisiaj i Wczoraj albo nazwę nadawcy."
       },
       "group_conversations": {
@@ -4103,7 +4105,8 @@
       "reading_pane": "okienko odczytu okienko podglądu widok dzielony",
       "week_start": "początek tygodnia pierwszy dzień poniedziałek niedziela",
       "empty_trash": "opróżnij kosz kosz usunięte elementy",
-      "do_not_disturb": "godziny ciszy wycisz cisza"
+      "do_not_disturb": "godziny ciszy wycisz cisza",
+      "tabs": "interfejs Pro Tabs karty obok siebie widok dzielony Thunderbird"
     },
     "desktop_notifications": {
       "title": "Na tym komputerze",
@@ -4129,7 +4132,7 @@
   "layout_preview": {
     "default_description": "Aplikacje i foldery po lewej, wyszukiwanie nad listą",
     "mountain_view_description": "Wyszukiwanie u góry, wiadomości otwierają się na całą szerokość",
-    "tabs_description": "Wiadomości i aplikacje otwierają się w kartach na tym urządzeniu, w razie potrzeby dwie obok siebie"
+    "tabs_description": "Wiadomości, foldery i aplikacje otwierają się w kartach, w razie potrzeby dwie obok siebie. Tylko na tym urządzeniu."
   },
   "setup": {
     "title": "Konfiguracja Bulwark Webmail",
@@ -6447,7 +6450,7 @@
     "email_list_desc_phone": "Tutaj pojawiają się Twoje e-maile. Stuknij wiadomość, aby ją przeczytać, lub przytrzymaj ją, aby zobaczyć więcej działań.",
     "contacts_list_desc_phone": "Oto Twoje kontakty. Stuknij kontakt, aby zobaczyć wszystkie jego szczegóły. Możesz też tworzyć nowe kontakty, importować pliki vCard lub porządkować kontakty w grupy.",
     "tabs_title": "Twoje karty",
-    "tabs_desc": "Kliknij dwukrotnie wiadomość lub wybierz aplikację po lewej, aby otworzyć ją w karcie. Przeciągnij kartę do boku okna, aby widzieć dwie naraz."
+    "tabs_desc": "Kliknij dwukrotnie wiadomość, aby pozostała otwarta w karcie. Aplikacje też otwierają się w kartach. Przeciągnij kartę do lewej lub prawej krawędzi okna, aby widzieć dwie naraz."
   },
   "unified_mailbox": {
     "search_unavailable": "Wyszukiwanie jest niedostępne w widoku ujednoliconym"
@@ -11876,7 +11879,7 @@
     "setting_title": "Dokumenty",
     "open_in": {
       "label": "Otwieraj dokumenty",
-      "here": "Tutaj",
+      "here": "W bieżącym widoku",
       "tab": "W karcie",
       "browser_tab": "W nowej karcie przeglądarki",
       "window": "W nowym oknie"
@@ -11939,7 +11942,7 @@
     "selected": "{count, plural, one {# zaznaczona} few {# zaznaczone} many {# zaznaczonych} other {# zaznaczonej}}",
     "replies": "{count, plural, one {# odpowiedź} few {# odpowiedzi} many {# odpowiedzi} other {# odpowiedzi}}",
     "display": "Opcje wyświetlania",
-    "group_by_sort": "Grupuj według sortowania",
+    "group_by_sort": "Nagłówki grup",
     "view": {
       "cards": "Karty",
       "right": "Po prawej",
@@ -11955,15 +11958,15 @@
       "pin": "Zachowaj filtr po otwarciu innego folderu",
       "placeholder": "Filtruj te wiadomości",
       "where": "Szukaj w:",
-      "tags_match": "Etykiety wiadomości",
+      "tags_match": "Dopasowanie etykiet",
       "match": {
-        "any": "Dowolna z",
-        "all": "Wszystkie",
-        "none": "Żadna z"
+        "any": "Dowolna z tych",
+        "all": "Wszystkie te",
+        "none": "Żadna z tych"
       },
       "unread": "Nieprzeczytane",
       "starred": "Z gwiazdką",
-      "contact": "Kontakt",
+      "contact": "Od moich kontaktów",
       "tags": "Etykiety",
       "attachment": "Załącznik",
       "count": "{count, plural, one {# wiadomość} few {# wiadomości} many {# wiadomości} other {# wiadomości}}",
@@ -11973,7 +11976,7 @@
         "subject": "Temat",
         "body": "Treść"
       },
-      "more": "Filtry"
+      "more": "Filtruj według…"
     },
     "status": {
       "read": "Przeczytane",
@@ -12008,7 +12011,7 @@
     "scroll": "Przewiń, a potem przejdź do nieprzeczytanej wiadomości",
     "panes": "Następny / poprzedni panel",
     "reading_pane": "Pokaż lub ukryj panel czytania",
-    "side_panel": "Pokaż lub ukryj widok dzisiejszego dnia",
+    "side_panel": "Pokaż lub ukryj panel boczny",
     "toggle_read": "Oznacz jako przeczytane lub nieprzeczytane",
     "tag": "Ustaw lub usuń etykietę od 1 do 9",
     "remove_tags": "Usuń wszystkie etykiety",
@@ -12031,14 +12034,11 @@
     "app_menu": "Menu aplikacji",
     "new": "Nowe",
     "go_to": "Przejdź do",
-    "cards": "Karty",
-    "layout_wide": "Wiadomość na dole na całą szerokość",
     "status_bar": "Pasek stanu",
     "online": "Połączono",
     "reconnecting": "Ponowne łączenie…",
     "hide_rail": "Ukryj pasek nawigacyjny",
     "show_rail": "Pokaż pasek nawigacyjny",
-    "table": "Tabela",
     "offline": "Offline"
   }
 }

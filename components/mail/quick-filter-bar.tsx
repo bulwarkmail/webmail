@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Mail, Paperclip, Pin, SlidersHorizontal, Star, Tag, User, type AppIcon } from "@/components/icons";
+import { Filter, Mail, Paperclip, Pin, Star, Tag, User, type AppIcon } from "@/components/icons";
 import { TagBadge } from "@/components/email/tag-badge";
 import { ContextMenu, ContextMenuCheckItem } from "@/components/ui/context-menu";
 import { ToolbarButton, ToolbarSearch } from "@/components/ui/toolbar";
@@ -20,8 +20,13 @@ import { useEmailStore } from "@/stores/email-store";
 const MAX_CONTACT_ADDRESSES = 1000;
 const TYPING_PAUSE_MS = 300;
 
-function contactAddresses(): string[] {
-  const all = useContactStore.getState().contacts.flatMap((contact) => Object.values(contact.emails ?? {}).map(({ address }) => address?.toLowerCase()));
+/**
+ * The addresses of one login's contacts. They go to its server as conditions, so another
+ * login's address book has no place in them.
+ */
+function contactAddresses(login: string | null): string[] {
+  const { activeAccountId } = useAuthStore.getState();
+  const all = useContactStore.getState().contacts.filter((contact) => (contact.localAccountId ?? activeAccountId) === login).flatMap((contact) => Object.values(contact.emails ?? {}).map(({ address }) => address?.toLowerCase()));
   return [...new Set(all.filter((address): address is string => !!address))].slice(0, MAX_CONTACT_ADDRESSES);
 }
 
@@ -53,6 +58,7 @@ export function QuickFilterBar({ onClose }: { onClose: () => void }) {
   const t = useTranslations("mail_list.quick_filter");
   const emailStore = useEmailStoreApi();
   const client = useAuthStore((s) => s.client);
+  const activeAccountId = useAuthStore((s) => s.activeAccountId);
   const quick = useEmailStore((s) => s.searchFilters.quick) ?? null;
   const shown = useEmailStore((s) => (isQuickFilterOn(s.searchFilters.quick) && !s.isLoading ? { count: s.totalEmails || s.emails.length } : null)?.count);
   const { definitions: tags } = useAccountTags(null);
@@ -61,13 +67,20 @@ export function QuickFilterBar({ onClose }: { onClose: () => void }) {
   const root = useRef<HTMLDivElement>(null);
   // Cleared elsewhere, or by opening another folder.
   const kept = quick?.text ?? "";
+  // A list over several accounts asks several servers, each of which would get everybody's contacts.
+  const oneLogin = useEmailStore((s) => !s.isUnifiedView && !s.crossView);
+  const login = useEmailStore((s) => s.viewingAccountId) ?? activeAccountId;
+  const ofContacts = !!quick?.contacts && quick.contactsLogin === login;
   useEffect(() => { setText(kept); }, [kept]);
   useEffect(() => () => { if (typing.current) clearTimeout(typing.current); }, []);
 
   const apply = (patch: Partial<QuickFilter>) => {
+    // What was typed a moment ago goes along with a button that is pressed right after.
+    const typed = typing.current ? { text } : null;
     if (typing.current) clearTimeout(typing.current);
+    typing.current = null;
     const { searchFilters, setSearchFilters, scopeSearchToOpenFolder, isUnifiedView, advancedSearch } = emailStore.getState();
-    setSearchFilters({ quick: { ...searchFilters.quick, ...patch } });
+    setSearchFilters({ quick: { ...searchFilters.quick, ...typed, ...patch } });
     if (!isUnifiedView) scopeSearchToOpenFolder();
     if (client) void advancedSearch(client);
   };
@@ -82,7 +95,7 @@ export function QuickFilterBar({ onClose }: { onClose: () => void }) {
   const toggles = [
     { part: "unread", icon: Mail, on: !!quick?.unread, run: () => toggle("unread") },
     { part: "starred", icon: Star, on: !!quick?.starred, run: () => toggle("starred") },
-    { part: "contact", icon: User, on: !!quick?.contacts, run: () => apply({ contacts: quick?.contacts ? undefined : contactAddresses() }) },
+    ...(oneLogin ? [{ part: "contact" as const, icon: User, on: ofContacts, run: () => apply(ofContacts || !login ? { contacts: undefined } : { contacts: contactAddresses(login), contactsLogin: login }) }] : []),
     { part: "tags", icon: Tag, on: !!picked, run: () => apply({ tags: picked ? undefined : { ids: knownTagIds(), match: "any" } }) },
     { part: "attachment", icon: Paperclip, on: !!quick?.attachment, run: () => toggle("attachment") },
   ] as const;
@@ -139,7 +152,7 @@ export function QuickFilterBar({ onClose }: { onClose: () => void }) {
           className="@min-[31rem]/quick-filter:hidden"
           onClick={(e) => menu.openContextMenuFrom(e.currentTarget, null, "end")}
         >
-          <SlidersHorizontal />
+          <Filter />
         </ToolbarButton>
         <ContextMenu ref={menu.menuRef} isOpen={menu.contextMenu.isOpen} position={menu.contextMenu.position} onClose={menu.closeContextMenu} label={t("more")}>
           {toggles.map(({ part, icon, on, run }) => <ContextMenuCheckItem key={part} icon={icon} label={t(part)} checked={on} onClick={run} />)}

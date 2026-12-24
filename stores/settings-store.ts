@@ -211,7 +211,10 @@ export const useSettingsStore = create<SettingsState>()(
           if (kept.themeOverrides !== themeOverrides) set(kept);
           applyVisualSettings();
         }
-        const own = keys.filter((key) => !covered.includes(key)).filter((key) => hasOwn(DEFAULT_SETTINGS, key) && key !== 'explicitSettings' && !BOOKKEEPING_SETTING_KEYS.has(key));
+        // What the theme says nothing about is the user's own there, too: the default counts under the theme alone.
+        const underTheme = get().themeLayerId === null ? [] : keys.filter((key) => isLayoutSetting(key) && !covered.includes(key) && !usePolicyStore.getState().isSettingLocked(key));
+        for (const key of underTheme) get().updateSetting(key as keyof SettingsState, builtInDefault(key) as never);
+        const own = keys.filter((key) => !covered.includes(key) && !underTheme.includes(key)).filter((key) => hasOwn(DEFAULT_SETTINGS, key) && key !== 'explicitSettings' && !BOOKKEEPING_SETTING_KEYS.has(key));
         if (own.length === 0) return;
         const before = get() as unknown as Record<string, unknown>;
         const previous = Object.fromEntries(own.map((key) => [key, before[key]]));
@@ -352,7 +355,7 @@ export const useSettingsStore = create<SettingsState>()(
         return (state) => {
           if (state) {
             normalizeStoredSettings(state);
-            normalizeOwnLayout(state);
+            normalizeOwnLayout(state, normalizeStoredSettings);
             applyAccessibility(state);
             applyDensity(state.density, state.interfaceLayout);
             applyInterfaceLayout(state.interfaceLayout, state.density);
@@ -388,7 +391,7 @@ if (typeof window !== 'undefined') {
   followThemeLayer(relayer, (id) => {
     const { [id]: gone, ...themeOverrides } = useSettingsStore.getState().themeOverrides;
     if (gone) useSettingsStore.setState({ themeOverrides });
-  });
+  }, () => Object.keys(useSettingsStore.getState().themeOverrides));
   cacheLayer(store);
   useSettingsStore.subscribe((state, prev) => {
     if (state.ownLayout !== prev.ownLayout) cacheLayer(state);

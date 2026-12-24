@@ -1,6 +1,7 @@
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { SearchFilters } from "@/lib/jmap/search-utils";
+import { askedFilters } from "@/stores/email/asked-filters";
 import type { DeferredSnippetBatch } from "@/lib/search-snippet";
 import { afterRequestDispatch } from "@/lib/after-request-dispatch";
 import { useSettingsStore, getMessageListOrderFor } from "@/stores/settings-store";
@@ -92,7 +93,7 @@ async function findSearchPage(
   const { isUnifiedView, unifiedRole, crossView, searchMailboxId, selectedKeyword } = view;
   const { query, filters, advanced } = terms;
   const emailsPerPage = useSettingsStore.getState().emailsPerPage;
-  const fieldFilter = (mailboxId?: string) => buildJMAPFilter(query, filters, mailboxId, knownTagIds());
+  const fieldFilter = (mailboxId?: string) => buildJMAPFilter(query, askedFilters(get, filters), mailboxId, knownTagIds());
   if (isUnifiedView && crossView) {
     const built = await buildUnifiedAccountClients(unifiedScopeOptions());
     if (!isCurrentSearch()) return undefined;

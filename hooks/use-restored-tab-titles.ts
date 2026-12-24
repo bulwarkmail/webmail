@@ -36,6 +36,7 @@ export function useRestoredTabTitles(tabs: readonly ProTab[]): void {
   const updateTabTitle = useProTabStore((s) => s.updateTabTitle);
   const client = useAuthStore((s) => s.client);
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
+  const revision = useAuthStore((s) => s.connectedAccountsRevision);
   const mailboxes = useEmailStore((s) => s.mailboxes);
   const accountMailboxes = useEmailStore((s) => s.accountMailboxes);
   const accountSharedMailboxes = useEmailStore((s) => s.accountSharedMailboxes);
@@ -53,7 +54,7 @@ export function useRestoredTabTitles(tabs: readonly ProTab[]): void {
       // message in each of them.
       const login = tabLogin(message.login);
       const owner = tabLoginClient(login);
-      // Its login is gone or not back yet. The next render asks again.
+      // Its login is gone or not back yet: asked again once one connects.
       if (!owner) continue;
       const groupKey = JSON.stringify([login, message.accountId]);
       const group = groups.get(groupKey) ?? { owner, accountId: message.accountId, tabs: [] };
@@ -73,11 +74,10 @@ export function useRestoredTabTitles(tabs: readonly ProTab[]): void {
     return () => { stale = true; };
     // `waiting` follows `key`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, client, updateTabTitle]);
+  }, [key, client, revision, updateTabTitle]);
 
   // Documents one by one: there are few, and each names its own drive or message.
   const nameDocumentTab = useProTabStore((s) => s.nameDocumentTab);
-  const revision = useAuthStore((s) => s.connectedAccountsRevision);
   const unnamed = tabs.filter((tab) => tab.documentData && tab.documentData.name === undefined).map((tab) => tab.id).join(' ');
   const asked = useRef(new Set<string>());
   useEffect(() => {

@@ -89,6 +89,19 @@ function TasksApp() {
   return <CalendarApp surface="tasks" />;
 }
 
+/** The app on the rail a tab belongs to: messages, folders and drafts are Mail's. */
+const RAIL_ITEM_OF_TAB: Partial<Record<ProTabKind, RailItemId>> = {
+  mail: 'mail',
+  email: 'mail',
+  folder: 'mail',
+  compose: 'mail',
+  calendar: 'calendar',
+  tasks: 'tasks',
+  contacts: 'contacts',
+  files: 'files',
+  settings: 'settings',
+};
+
 const APP_TAB_COMPONENTS: Partial<Record<ProTabKind, ComponentType>> = {
   mail: MailApp,
   calendar: CalendarApp,
@@ -382,12 +395,7 @@ export default function ProHome() {
     return true;
   };
 
-  const railActiveItemId: RailItemId | null =
-    focusedActiveTab && (
-      focusedActiveTab.kind === 'mail' || focusedActiveTab.kind === 'calendar' || focusedActiveTab.kind === 'tasks'
-      || focusedActiveTab.kind === 'contacts' || focusedActiveTab.kind === 'files'
-      || focusedActiveTab.kind === 'settings'
-    ) ? focusedActiveTab.kind : null;
+  const railActiveItemId = (focusedActiveTab && RAIL_ITEM_OF_TAB[focusedActiveTab.kind]) || null;
 
   // ---- Body-level drop targets (tab drags and email drags) ----
 

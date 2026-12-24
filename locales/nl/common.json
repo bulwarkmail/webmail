@@ -1904,16 +1904,17 @@
       "admin_enforced": "Afgedwongen door beheerder",
       "show_all": "Alle {count} thema's tonen",
       "show_fewer": "Minder tonen",
-      "changes": "Wijzigt ook {parts}. Je eigen instellingen komen terug met een ander thema.",
+      "changes": "Wijzigt ook {parts}. Je eigen instellingen komen terug als je een ander thema kiest.",
       "part": {
         "tabs": "tabbladen",
         "layout": "de indeling",
         "list": "de berichtenlijst",
         "spacing": "de witruimte",
-        "reading": "hoe berichten worden gelezen",
-        "writing": "waar berichten worden geschreven",
+        "reading": "het lezen",
+        "writing": "het schrijven",
         "keys": "de sneltoetsen"
-      }
+      },
+      "changes_much": "Deelt ook het venster, de berichtenlijst en de sneltoetsen anders in. Je eigen instellingen komen terug als je een ander thema kiest."
     },
     "tab_groups": {
       "apps": "Apps",
@@ -2004,7 +2005,8 @@
         "description": "Waar zoeken, navigatie en werkbalken staan",
         "default": "Standaard",
         "mountain_view": "Zoekbalk boven",
-        "tabs": "Tabbladen"
+        "tabs": "Tabbladen",
+        "tabs_narrow": "Vereist een breder venster"
       },
       "animations": {
         "label": "Animaties inschakelen",
@@ -2687,7 +2689,7 @@
         "description": "Voegt een richtingsknop toe aan de werkbalk van de editor waarmee alinea's links-naar-rechts of rechts-naar-links kunnen worden ingesteld"
       },
       "group_by_date": {
-        "label": "Lijst groeperen",
+        "label": "Groepskoppen",
         "description": "Koppen tonen die de sorteervolgorde volgen, zoals Vandaag en Gisteren, of de naam van de afzender."
       },
       "group_conversations": {
@@ -4103,7 +4105,8 @@
       "reading_pane": "leesvenster voorbeeldvenster gesplitste weergave",
       "week_start": "begin van de week eerste dag maandag zondag",
       "empty_trash": "prullenbak legen prullenbak verwijderde items",
-      "do_not_disturb": "stille uren dempen stilte"
+      "do_not_disturb": "stille uren dempen stilte",
+      "tabs": "Pro-interface Tabs tabbladen naast elkaar gesplitste weergave Thunderbird"
     },
     "desktop_notifications": {
       "title": "Op deze computer",
@@ -4129,7 +4132,7 @@
   "layout_preview": {
     "default_description": "Apps en mappen links, zoeken boven de lijst",
     "mountain_view_description": "Zoeken bovenaan, berichten openen over de volle breedte",
-    "tabs_description": "Berichten en apps openen in tabbladen op dit apparaat, desgewenst twee naast elkaar"
+    "tabs_description": "Berichten, mappen en apps openen in tabbladen, desgewenst twee naast elkaar. Alleen op dit apparaat."
   },
   "setup": {
     "title": "Bulwark Webmail instellen",
@@ -6447,7 +6450,7 @@
     "email_list_desc_phone": "Hier verschijnen je e-mails. Tik op een e-mail om hem te lezen, of houd hem vast voor meer acties.",
     "contacts_list_desc_phone": "Hier staan je contacten. Tik op een contact om alle gegevens te zien. Je kunt ook nieuwe contacten maken, vCards importeren of contacten in groepen ordenen.",
     "tabs_title": "Uw tabbladen",
-    "tabs_desc": "Dubbelklik op een bericht of kies links een app om deze in een tabblad te openen. Sleep een tabblad naar de zijkant van het venster om er twee tegelijk te zien."
+    "tabs_desc": "Dubbelklik op een bericht om het in een tabblad open te houden. Ook apps openen in tabbladen. Sleep een tabblad naar de linker- of rechterrand van het venster om er twee tegelijk te zien."
   },
   "unified_mailbox": {
     "search_unavailable": "Zoeken is niet beschikbaar in de gecombineerde weergave"
@@ -11876,7 +11879,7 @@
     "setting_title": "Documenten",
     "open_in": {
       "label": "Documenten openen",
-      "here": "Hier",
+      "here": "In de huidige weergave",
       "tab": "In een tabblad",
       "browser_tab": "In een nieuw browsertabblad",
       "window": "In een nieuw venster"
@@ -11939,7 +11942,7 @@
     "selected": "{count, plural, one {# geselecteerd} other {# geselecteerd}}",
     "replies": "{count, plural, one {# antwoord} other {# antwoorden}}",
     "display": "Weergaveopties",
-    "group_by_sort": "Groeperen op sorteervolgorde",
+    "group_by_sort": "Groepskoppen",
     "view": {
       "cards": "Kaarten",
       "right": "Rechts",
@@ -11955,15 +11958,15 @@
       "pin": "Filter behouden bij openen van een andere map",
       "placeholder": "Deze berichten filteren",
       "where": "Zoeken in:",
-      "tags_match": "Labels van een bericht",
+      "tags_match": "Labels vergelijken",
       "match": {
-        "any": "Een van",
-        "all": "Alle",
-        "none": "Geen van"
+        "any": "Een van deze",
+        "all": "Al deze",
+        "none": "Geen van deze"
       },
       "unread": "Ongelezen",
       "starred": "Met ster",
-      "contact": "Contact",
+      "contact": "Van mijn contacten",
       "tags": "Labels",
       "attachment": "Bijlage",
       "count": "{count, plural, one {# bericht} other {# berichten}}",
@@ -11973,7 +11976,7 @@
         "subject": "Onderwerp",
         "body": "Inhoud"
       },
-      "more": "Filters"
+      "more": "Filteren op…"
     },
     "status": {
       "read": "Gelezen",
@@ -12008,7 +12011,7 @@
     "scroll": "Scrollen, daarna naar ongelezen e-mail",
     "panes": "Volgend / vorig deelvenster",
     "reading_pane": "Leesvenster tonen of verbergen",
-    "side_panel": "De weergave Vandaag tonen of verbergen",
+    "side_panel": "Zijpaneel tonen of verbergen",
     "toggle_read": "Markeren als gelezen of ongelezen",
     "tag": "Label 1 tot 9 toevoegen of verwijderen",
     "remove_tags": "Alle labels verwijderen",
@@ -12031,14 +12034,11 @@
     "app_menu": "Appmenu",
     "new": "Nieuw",
     "go_to": "Ga naar",
-    "cards": "Kaarten",
-    "layout_wide": "Bericht onderaan over de volle breedte",
     "status_bar": "Statusbalk",
     "online": "Verbonden",
     "reconnecting": "Opnieuw verbinden…",
     "hide_rail": "Navigatiebalk verbergen",
     "show_rail": "Navigatiebalk tonen",
-    "table": "Tabel",
     "offline": "Offline"
   }
 }

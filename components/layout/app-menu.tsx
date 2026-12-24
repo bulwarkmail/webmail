@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { Folder, Keyboard, LayoutGrid, LogOut, Menu, PanelRight, Plus, Rows3, Shield, SquarePen, Type, Upload } from "@/components/icons";
-import { MENU_BAR_ICONS } from "@/components/layout/window-menu-bar";
+import { MENU_BAR_ICONS } from "@/components/layout/menu-bar-icons";
 import {
   ContextMenu, ContextMenuCheckItem, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu,
 } from "@/components/ui/context-menu";
@@ -31,9 +31,9 @@ function runInApp(kind: ProAppTabKind, command: AppCommand): void {
   setTimeout(() => { if (!requestAppCommand(command)) parkAppCommand(command); });
 }
 
+/** The names the list's own menu has for them (mail-list-menus.tsx). */
 const LAYOUT_LABELS = {
-  split: "settings.email_behavior.mail_layout.split", horizontal: "settings.email_behavior.mail_layout.horizontal",
-  wide: "shell_bars.layout_wide", focus: "settings.email_behavior.mail_layout.focus",
+  split: "mail_list.view.right", horizontal: "mail_list.view.below", wide: "mail_list.view.wide", focus: "mail_list.view.off",
 } as const satisfies Record<MailLayout, string>;
 const DENSITY_LABELS = {
   "extra-compact": "extra_compact", compact: "compact", regular: "regular", "regular-no-avatars": "regular_no_avatars", comfortable: "comfortable",
@@ -103,11 +103,11 @@ export function AppMenu({ className }: { className?: string }) {
         </ContextMenuSubMenu>
         <ContextMenuSeparator />
         {!isSettingHidden("mailLayout") && (
-          <ContextMenuSubMenu icon={PanelRight} label={t("settings.email_behavior.mail_layout.label")} testId="app-menu-layout">
+          <ContextMenuSubMenu icon={PanelRight} label={t("mail_list.view.pane")} testId="app-menu-layout">
             {(Object.keys(LAYOUT_LABELS) as MailLayout[]).map((value) => choice("mailLayout", value, t(LAYOUT_LABELS[value]), mailLayout === value))}
             <ContextMenuSeparator />
-            {choice("listColumns", false, t("shell_bars.cards"), !listColumns)}
-            {choice("listColumns", true, t("shell_bars.table"), listColumns)}
+            {choice("listColumns", false, t("mail_list.view.cards"), !listColumns)}
+            {choice("listColumns", true, t("mail_list.view.table"), listColumns)}
           </ContextMenuSubMenu>
         )}
         <ContextMenuSubMenu icon={Folder} label={t("sidebar.folders")} testId="app-menu-folders">

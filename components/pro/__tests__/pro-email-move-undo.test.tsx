@@ -27,7 +27,7 @@ vi.mock('@/lib/mail-removal-confirm', () => ({ confirmMailRemoval: async () => t
 vi.mock('@/hooks/use-confirm-dialog', () => ({ useConfirmDialog: () => ({ dialogProps: {}, confirm: async () => true }) }));
 vi.mock('@/components/ui/confirm-dialog', () => ({ ConfirmDialog: () => null }));
 
-const calls = vi.hoisted(() => ({ order: [] as string[], offer: [] as unknown[][] }));
+const calls = vi.hoisted(() => ({ order: [] as string[], offer: [] as unknown[][], refuseMove: false }));
 vi.mock('@/lib/popout/moved-undo', () => ({
   offerMoveUndo: async (...args: unknown[]) => {
     calls.order.push(`offer:${args[0]}`);
@@ -67,7 +67,7 @@ vi.mock('@/stores/email-store', () => ({
   useEmailStore: selectorStore({
     fetchEmailContent: async () => MESSAGE,
     deleteEmail: async () => { calls.order.push('deleted'); return true; },
-    moveToMailbox: async (_client: unknown, _id: string, target: string) => { calls.order.push(target === 'junk' ? 'to junk' : 'moved'); return true; },
+    moveToMailbox: async (_client: unknown, _id: string, target: string) => { if (calls.refuseMove) return false; calls.order.push(target === 'junk' ? 'to junk' : 'moved'); return true; },
     patchEmailKeywords: async (_client: unknown, _id: string, changes: Record<string, boolean>) => { calls.order.push(JSON.stringify(changes)); return true; },
     markAsRead: async () => true,
     toggleStar: async () => true,
@@ -101,6 +101,7 @@ beforeEach(() => {
   viewerProps.current = null;
   calls.order = [];
   calls.offer = [];
+  calls.refuseMove = false;
   role.popout = true;
 });
 
@@ -124,7 +125,15 @@ describe('a move out of a message window', () => {
   it('Report spam moves it to Spam, says so to the filter, and can be undone', async () => {
     await open();
     (viewerProps.current!.onMarkAsSpam as () => void)();
-    await waitFor(() => expect(calls.order).toEqual(['to junk', '{"$junk":true,"$notjunk":false}', 'offer:move', 'closed']));
+    // The mark first: moved without it, the message would have no way back.
+    await waitFor(() => expect(calls.order).toEqual(['{"$junk":true,"$notjunk":false}', 'to junk', 'offer:move', 'closed']));
+  });
+
+  it('a report that can not be moved leaves no mark behind', async () => {
+    await open();
+    calls.refuseMove = true;
+    (viewerProps.current!.onMarkAsSpam as () => void)();
+    await waitFor(() => expect(calls.order).toEqual(['{"$junk":true,"$notjunk":false}', '{"$junk":false,"$notjunk":false}']));
   });
 
   it('in a tab of the main window the Undo stays in this window', async () => {

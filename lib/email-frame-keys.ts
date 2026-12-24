@@ -61,8 +61,10 @@ export function isFrameKeyForApp(event: KeyboardEvent, doc: Document): boolean {
  * The open message's row in the message list, or the list itself when no row
  * is open. Null where there is no list (a message window).
  */
-function listFocusTarget(doc: Document): HTMLElement | null {
-  const list = doc.getElementById("message-list");
+function listFocusTarget(frame: HTMLIFrameElement): HTMLElement | null {
+  // With tabs each folder has a list of its own, and a message's tab has none.
+  const tab = frame.closest("[data-pro-tab-body]");
+  const list = tab ? tab.querySelector<HTMLElement>('[data-tour="email-list"]') : frame.ownerDocument.getElementById("message-list");
   if (!list) return null;
   return (
     list.querySelector<HTMLElement>('[role="row"][aria-current="true"]') ??
@@ -79,7 +81,7 @@ export function forwardFrameKeys(doc: Document, frame: HTMLIFrameElement): () =>
   const onKeyDown = (event: KeyboardEvent) => {
     if (!isFrameKeyForApp(event, doc)) return;
     if (event.key === "Escape") {
-      const target = listFocusTarget(frame.ownerDocument);
+      const target = listFocusTarget(frame);
       if (target) {
         event.preventDefault();
         focusTemporarily(target, { preventScroll: true });

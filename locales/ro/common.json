@@ -1907,16 +1907,17 @@
       "admin_enforced": "Impusă de administrator",
       "show_all": "Afișează toate cele {count} teme",
       "show_fewer": "Afișează mai puține",
-      "changes": "Schimbă și {parts}. Setările dvs. revin odată cu altă temă.",
+      "changes": "Schimbă și {parts}. Setările dvs. revin când alegeți altă temă.",
       "part": {
         "tabs": "filele",
         "layout": "aspectul",
         "list": "lista de mesaje",
         "spacing": "spațierea",
-        "reading": "modul de citire a mesajelor",
-        "writing": "locul unde se scriu mesajele",
+        "reading": "citirea",
+        "writing": "scrierea",
         "keys": "comenzile rapide de la tastatură"
-      }
+      },
+      "changes_much": "Rearanjează și fereastra, lista de mesaje și comenzile rapide de la tastatură. Setările dvs. revin când alegeți altă temă."
     },
     "tab_groups": {
       "apps": "Aplicații",
@@ -2007,7 +2008,8 @@
         "description": "Unde se află căutarea, navigarea și barele de instrumente",
         "default": "Implicit",
         "mountain_view": "Căutarea sus",
-        "tabs": "File"
+        "tabs": "File",
+        "tabs_narrow": "Necesită o fereastră mai lată"
       },
       "animations": {
         "label": "Activați animațiile",
@@ -2690,7 +2692,7 @@
         "description": "Adaugă un buton de direcție în bara de instrumente a editorului, cu care paragrafele pot fi setate de la stânga la dreapta sau de la dreapta la stânga"
       },
       "group_by_date": {
-        "label": "Grupați lista",
+        "label": "Titluri de grup",
         "description": "Afișează anteturi care urmează ordinea de sortare, precum Astăzi și Ieri, sau numele expeditorului."
       },
       "group_conversations": {
@@ -4103,7 +4105,8 @@
       "reading_pane": "panou de citire panou de previzualizare vizualizare împărțită",
       "week_start": "începutul săptămânii prima zi luni duminică",
       "empty_trash": "golire coș de gunoi coș de gunoi elemente șterse",
-      "do_not_disturb": "ore de liniște fără sunet liniște"
+      "do_not_disturb": "ore de liniște fără sunet liniște",
+      "tabs": "interfața Pro Tabs file alăturate vizualizare divizată Thunderbird"
     },
     "desktop_notifications": {
       "title": "Pe acest computer",
@@ -4129,7 +4132,7 @@
   "layout_preview": {
     "default_description": "Aplicații și dosare în stânga, căutare deasupra listei",
     "mountain_view_description": "Căutare sus, mesajele se deschid pe toată lățimea",
-    "tabs_description": "Mesajele și aplicațiile se deschid în file pe acest dispozitiv, două alăturate dacă doriți"
+    "tabs_description": "Mesajele, dosarele și aplicațiile se deschid în file, două alăturate dacă doriți. Numai pe acest dispozitiv."
   },
   "setup": {
     "title": "Configurarea Bulwark Webmail",
@@ -6805,7 +6808,7 @@
     "email_list_desc_phone": "E-mailurile tale apar aici. Atinge unul pentru a-l citi sau ține apăsat pe el pentru mai multe acțiuni.",
     "contacts_list_desc_phone": "Iată contactele tale. Atinge un contact pentru a vedea toate detaliile. Poți crea și contacte noi, importa fișiere vCard sau organiza contactele în grupuri.",
     "tabs_title": "Filele dvs.",
-    "tabs_desc": "Faceți dublu clic pe un mesaj sau alegeți o aplicație din stânga pentru a o deschide într-o filă. Trageți o filă spre marginea ferestrei pentru a vedea două deodată."
+    "tabs_desc": "Faceți dublu clic pe un mesaj pentru a-l păstra deschis într-o filă. Și aplicațiile se deschid în file. Trageți o filă spre marginea stângă sau dreaptă a ferestrei pentru a vedea două deodată."
   },
   "unified_mailbox": {
     "search_unavailable": "Funcția de căutare nu este disponibilă în vizualizarea unificată"
@@ -11876,7 +11879,7 @@
     "setting_title": "Documente",
     "open_in": {
       "label": "Deschide documentele",
-      "here": "Aici",
+      "here": "În vizualizarea curentă",
       "tab": "Într-o filă",
       "browser_tab": "Într-o filă nouă a browserului",
       "window": "Într-o fereastră nouă"
@@ -11939,7 +11942,7 @@
     "selected": "{count, plural, one {# selectat} few {# selectate} other {# de selectate}}",
     "replies": "{count, plural, one {# răspuns} few {# răspunsuri} other {# de răspunsuri}}",
     "display": "Opțiuni de afișare",
-    "group_by_sort": "Grupați după ordinea de sortare",
+    "group_by_sort": "Titluri de grup",
     "view": {
       "cards": "Carduri",
       "right": "În dreapta",
@@ -11955,15 +11958,15 @@
       "pin": "Păstrați filtrul la deschiderea altui dosar",
       "placeholder": "Filtrați aceste mesaje",
       "where": "Căutați în:",
-      "tags_match": "Etichetele unui mesaj",
+      "tags_match": "Potrivirea etichetelor",
       "match": {
-        "any": "Oricare dintre",
-        "all": "Toate",
-        "none": "Niciuna dintre"
+        "any": "Oricare dintre acestea",
+        "all": "Toate acestea",
+        "none": "Niciuna dintre acestea"
       },
       "unread": "Necitite",
       "starred": "Cu stea",
-      "contact": "Contact",
+      "contact": "De la contactele mele",
       "tags": "Etichete",
       "attachment": "Atașament",
       "count": "{count, plural, one {# mesaj} few {# mesaje} other {# de mesaje}}",
@@ -11973,7 +11976,7 @@
         "subject": "Subiect",
         "body": "Corpul mesajului"
       },
-      "more": "Filtre"
+      "more": "Filtrare după…"
     },
     "status": {
       "read": "Citiți",
@@ -12008,7 +12011,7 @@
     "scroll": "Derulați, apoi mergeți la e-mailul necitit",
     "panes": "Panoul următor / anterior",
     "reading_pane": "Afișați sau ascundeți panoul de citire",
-    "side_panel": "Afișați sau ascundeți vizualizarea zilei de azi",
+    "side_panel": "Afișați sau ascundeți panoul lateral",
     "toggle_read": "Marcați ca citit sau necitit",
     "tag": "Setați sau eliminați eticheta 1–9",
     "remove_tags": "Eliminați toate etichetele",
@@ -12031,14 +12034,11 @@
     "app_menu": "Meniul aplicației",
     "new": "Nou",
     "go_to": "Mergeți la",
-    "cards": "Carduri",
-    "layout_wide": "Mesajul jos, pe toată lățimea",
     "status_bar": "Bara de stare",
     "online": "Conectat",
     "reconnecting": "Se reconectează…",
     "hide_rail": "Ascundeți bara de navigare",
     "show_rail": "Afișați bara de navigare",
-    "table": "Tabel",
     "offline": "Offline"
   }
 }

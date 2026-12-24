@@ -652,7 +652,7 @@ export function useEmailActions({
   };
   const runSpamRow = async (members: Email[], spam: boolean) => {
     if (!client) return;
-    const restore = restoreBatchesFor(emailStore.getState, members, client);
+    const restore = restoreBatchesFor(emailStore.getState, members, client, undefined, { spam: true });
     const { leave, reopen } = leavingConversation(members);
     leave();
     const ids = members.map((member) => member.id);
@@ -743,7 +743,7 @@ export function useEmailActions({
 
     // Undo puts it back in its own folders, read state included, as every
     // other Undo does.
-    const restore = restoreBatchesFor(emailStore.getState, [emailToMark], client);
+    const restore = restoreBatchesFor(emailStore.getState, [emailToMark], client, undefined, { spam: true });
     leaveIfOpen(emailToMark);
     try {
       if (!(await markAsSpam(client, emailToMark.id, emailKeyFor(emailToMark)))) return;
@@ -757,7 +757,7 @@ export function useEmailActions({
   const handleUndoSpam = async (emailToRestore: Email | null = selectedEmail) => {
     if (!client || !emailToRestore) return;
 
-    const restore = restoreBatchesFor(emailStore.getState, [emailToRestore], client);
+    const restore = restoreBatchesFor(emailStore.getState, [emailToRestore], client, undefined, { spam: true });
     leaveIfOpen(emailToRestore);
     try {
       if (!(await undoSpam(client, emailToRestore.id, emailKeyFor(emailToRestore)))) return;

@@ -1909,16 +1909,17 @@
       "admin_enforced": "Do quản trị viên áp dụng",
       "show_all": "Hiển thị cả {count} tiêu đề",
       "show_fewer": "Thu gọn",
-      "changes": "Cũng thay đổi {parts}. Cài đặt riêng của bạn sẽ trở lại khi dùng chủ đề khác.",
+      "changes": "Cũng thay đổi {parts}. Cài đặt riêng của bạn sẽ trở lại khi bạn chọn chủ đề khác.",
       "part": {
         "tabs": "tab",
         "layout": "bố cục",
         "list": "danh sách thư",
         "spacing": "khoảng cách",
-        "reading": "cách đọc thư",
-        "writing": "nơi soạn thư",
+        "reading": "cách đọc",
+        "writing": "cách soạn",
         "keys": "phím tắt"
-      }
+      },
+      "changes_much": "Cũng sắp xếp lại cửa sổ, danh sách thư và phím tắt. Cài đặt riêng của bạn sẽ trở lại khi bạn chọn chủ đề khác."
     },
     "tab_groups": {
       "apps": "Ứng dụng",
@@ -2009,7 +2010,8 @@
         "description": "Vị trí của tìm kiếm, điều hướng và thanh công cụ",
         "default": "Mặc định",
         "mountain_view": "Thanh tìm kiếm ở trên",
-        "tabs": "Tab"
+        "tabs": "Tab",
+        "tabs_narrow": "Cần cửa sổ rộng hơn"
       },
       "animations": {
         "label": "Bật hiệu ứng chuyển động",
@@ -2692,7 +2694,7 @@
         "description": "Thêm nút chọn hướng vào thanh công cụ soạn thư để đặt hướng đoạn văn từ trái sang phải hoặc từ phải sang trái"
       },
       "group_by_date": {
-        "label": "Nhóm danh sách",
+        "label": "Tiêu đề nhóm",
         "description": "Hiện tiêu đề theo thứ tự sắp xếp, chẳng hạn Hôm nay và Hôm qua, hoặc tên người gửi."
       },
       "group_conversations": {
@@ -4105,7 +4107,8 @@
       "reading_pane": "ngăn đọc ngăn xem trước chia đôi màn hình",
       "week_start": "đầu tuần ngày đầu tiên thứ Hai Chủ nhật",
       "empty_trash": "dọn sạch thùng rác thùng rác mục đã xóa",
-      "do_not_disturb": "giờ yên lặng tắt tiếng im lặng"
+      "do_not_disturb": "giờ yên lặng tắt tiếng im lặng",
+      "tabs": "giao diện Pro Tabs tab cạnh nhau chế độ xem chia đôi Thunderbird"
     },
     "desktop_notifications": {
       "title": "Trên máy tính này",
@@ -4131,7 +4134,7 @@
   "layout_preview": {
     "default_description": "Ứng dụng và thư mục ở bên trái, tìm kiếm phía trên danh sách",
     "mountain_view_description": "Tìm kiếm ở trên cùng, thư mở rộng toàn màn hình",
-    "tabs_description": "Thư và ứng dụng mở trong các tab trên thiết bị này, có thể đặt hai tab cạnh nhau"
+    "tabs_description": "Thư, thư mục và ứng dụng mở trong các tab, có thể đặt hai tab cạnh nhau. Chỉ trên thiết bị này."
   },
   "setup": {
     "title": "Thiết lập webmail Bulwark",
@@ -6807,7 +6810,7 @@
     "email_list_desc_phone": "Email xuất hiện ở đây. Nhấn vào một mục để đọc hoặc chạm và giữ nút đó để thực hiện thêm hành động.",
     "contacts_list_desc_phone": "Đây là địa chỉ liên lạc của bạn. Nhấn vào bất kỳ liên hệ nào để xem chi tiết đầy đủ của họ. Bạn cũng có thể tạo liên hệ mới, nhập vCard hoặc sắp xếp liên hệ thành nhóm.",
     "tabs_title": "Các tab của bạn",
-    "tabs_desc": "Nhấp đúp vào một thư hoặc chọn một ứng dụng ở bên trái để mở trong tab. Kéo một tab sang cạnh cửa sổ để xem hai tab cùng lúc."
+    "tabs_desc": "Nhấp đúp vào một thư để giữ thư mở trong tab. Ứng dụng cũng mở trong tab. Kéo một tab sang cạnh trái hoặc phải của cửa sổ để xem hai tab cùng lúc."
   },
   "unified_mailbox": {
     "search_unavailable": "Tìm kiếm không có sẵn trong chế độ xem hợp nhất"
@@ -11878,7 +11881,7 @@
     "setting_title": "Tài liệu",
     "open_in": {
       "label": "Mở tài liệu",
-      "here": "Tại đây",
+      "here": "Trong chế độ xem hiện tại",
       "tab": "Trong một tab",
       "browser_tab": "Trong tab trình duyệt mới",
       "window": "Trong cửa sổ mới"
@@ -11941,7 +11944,7 @@
     "selected": "{count, plural, other {Đã chọn #}}",
     "replies": "{count, plural, other {# thư trả lời}}",
     "display": "Tùy chọn hiển thị",
-    "group_by_sort": "Nhóm theo thứ tự sắp xếp",
+    "group_by_sort": "Tiêu đề nhóm",
     "view": {
       "cards": "Dạng thẻ",
       "right": "Bên phải",
@@ -11957,15 +11960,15 @@
       "pin": "Giữ bộ lọc khi mở thư mục khác",
       "placeholder": "Lọc các thư này",
       "where": "Tìm trong:",
-      "tags_match": "Thẻ của thư",
+      "tags_match": "Cách khớp thẻ",
       "match": {
-        "any": "Bất kỳ thẻ nào trong",
-        "all": "Tất cả các thẻ",
-        "none": "Không thẻ nào trong"
+        "any": "Bất kỳ thẻ nào trong số này",
+        "all": "Tất cả các thẻ này",
+        "none": "Không thẻ nào trong số này"
       },
       "unread": "Chưa đọc",
       "starred": "Đã gắn dấu sao",
-      "contact": "Liên hệ",
+      "contact": "Từ danh bạ của tôi",
       "tags": "Thẻ",
       "attachment": "Tệp đính kèm",
       "count": "{count, plural, other {# thư}}",
@@ -11975,7 +11978,7 @@
         "subject": "Tiêu đề",
         "body": "Nội dung thư"
       },
-      "more": "Bộ lọc"
+      "more": "Lọc theo…"
     },
     "status": {
       "read": "Đã đọc",
@@ -12010,7 +12013,7 @@
     "scroll": "Cuộn, rồi đến thư chưa đọc",
     "panes": "Khung tiếp theo / trước đó",
     "reading_pane": "Hiện hoặc ẩn khung đọc",
-    "side_panel": "Hiện hoặc ẩn chế độ xem Hôm nay",
+    "side_panel": "Hiện hoặc ẩn bảng bên",
     "toggle_read": "Đánh dấu là đã đọc hoặc chưa đọc",
     "tag": "Gắn hoặc gỡ thẻ từ 1 đến 9",
     "remove_tags": "Gỡ tất cả thẻ",
@@ -12033,14 +12036,11 @@
     "app_menu": "Menu ứng dụng",
     "new": "Mới",
     "go_to": "Đi tới",
-    "cards": "Dạng thẻ",
-    "layout_wide": "Thư ở phía dưới, trải toàn chiều rộng",
     "status_bar": "Thanh trạng thái",
     "online": "Đã kết nối",
     "reconnecting": "Đang kết nối lại…",
     "hide_rail": "Ẩn thanh điều hướng",
     "show_rail": "Hiện thanh điều hướng",
-    "table": "Bảng",
     "offline": "Ngoại tuyến"
   }
 }

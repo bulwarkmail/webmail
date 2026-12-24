@@ -1912,10 +1912,11 @@
         "layout": "版面配置",
         "list": "郵件清單",
         "spacing": "間距",
-        "reading": "郵件閱讀方式",
-        "writing": "郵件撰寫位置",
+        "reading": "閱讀方式",
+        "writing": "撰寫方式",
         "keys": "鍵盤快速鍵"
-      }
+      },
+      "changes_much": "同時重新排列視窗、郵件清單和鍵盤快速鍵。改用其他主題後，您自己的設定會恢復。"
     },
     "tab_groups": {
       "apps": "應用程式",
@@ -2006,7 +2007,8 @@
         "description": "搜尋、導覽與工具列的位置",
         "default": "預設",
         "mountain_view": "搜尋列在上方",
-        "tabs": "分頁"
+        "tabs": "分頁",
+        "tabs_narrow": "需要更寬的視窗"
       },
       "animations": {
         "label": "啟用動畫",
@@ -2689,7 +2691,7 @@
         "description": "在編輯器工具列中新增方向按鈕，可將段落設定為從左到右或從右到左"
       },
       "group_by_date": {
-        "label": "清單分組",
+        "label": "群組標題",
         "description": "顯示隨排序方式變化的分組標題，例如「今天」和「昨天」，或寄件者名稱。"
       },
       "group_conversations": {
@@ -4102,7 +4104,8 @@
       "reading_pane": "閱讀窗格 預覽窗格 分割檢視",
       "week_start": "每週開始 第一天 星期一 星期日",
       "empty_trash": "清空垃圾桶 垃圾桶 已刪除",
-      "do_not_disturb": "安靜時段 靜音 安靜"
+      "do_not_disturb": "安靜時段 靜音 安靜",
+      "tabs": "Pro 介面Tabs分頁並排分割檢視Thunderbird"
     },
     "desktop_notifications": {
       "title": "在這台電腦上",
@@ -4128,7 +4131,7 @@
   "layout_preview": {
     "default_description": "應用程式和資料夾在左側，搜尋在清單上方",
     "mountain_view_description": "搜尋列橫跨頂端，郵件以全寬開啟",
-    "tabs_description": "郵件和應用程式在此裝置上以分頁開啟，也可兩個並排"
+    "tabs_description": "郵件、信件匣和應用程式以分頁開啟，也可兩個並排。僅限此裝置。"
   },
   "setup": {
     "title": "Bulwark Webmail 設定",
@@ -6804,7 +6807,7 @@
     "email_list_desc_phone": "你的郵件會顯示在這裡。點一下郵件即可閱讀，長按可查看更多動作。",
     "contacts_list_desc_phone": "這裡是你的聯絡人。點一下任一聯絡人即可查看完整詳細資料。你也可以新增聯絡人、匯入 vCard，或將聯絡人整理成群組。",
     "tabs_title": "您的分頁",
-    "tabs_desc": "點兩下郵件或在左側選擇應用程式，即可在分頁中開啟。將分頁拖曳到視窗側邊，可同時檢視兩個。"
+    "tabs_desc": "點兩下郵件，即可讓它在分頁中保持開啟。應用程式也會在分頁中開啟。將分頁拖曳到視窗左側或右側邊緣，可同時檢視兩個。"
   },
   "unified_mailbox": {
     "search_unavailable": "整合檢視中無法使用搜尋"
@@ -11875,7 +11878,7 @@
     "setting_title": "文件",
     "open_in": {
       "label": "文件開啟方式",
-      "here": "在目前頁面",
+      "here": "在目前檢視中",
       "tab": "在分頁中",
       "browser_tab": "在新的瀏覽器分頁中",
       "window": "在新視窗中"
@@ -11938,7 +11941,7 @@
     "selected": "{count, plural, other {已選取 # 個}}",
     "replies": "{count, plural, other {# 則回覆}}",
     "display": "顯示選項",
-    "group_by_sort": "依排序方式分組",
+    "group_by_sort": "群組標題",
     "view": {
       "cards": "卡片",
       "right": "右側",
@@ -11954,15 +11957,15 @@
       "pin": "開啟其他信件匣時保留篩選條件",
       "placeholder": "篩選這些郵件",
       "where": "搜尋範圍：",
-      "tags_match": "郵件具有的標籤",
+      "tags_match": "標籤比對方式",
       "match": {
-        "any": "任一",
-        "all": "全部",
-        "none": "皆不含"
+        "any": "其中任一",
+        "all": "全部包含",
+        "none": "全部不含"
       },
       "unread": "未讀",
       "starred": "已加星號",
-      "contact": "聯絡人",
+      "contact": "來自我的聯絡人",
       "tags": "標籤",
       "attachment": "附件",
       "count": "{count, plural, other {# 封郵件}}",
@@ -11972,7 +11975,7 @@
         "subject": "主旨",
         "body": "內文"
       },
-      "more": "篩選"
+      "more": "篩選依據…"
     },
     "status": {
       "read": "已讀",
@@ -12007,7 +12010,7 @@
     "scroll": "捲動，然後前往未讀郵件",
     "panes": "下一個/上一個窗格",
     "reading_pane": "顯示或隱藏閱讀窗格",
-    "side_panel": "顯示或隱藏今日檢視",
+    "side_panel": "顯示或隱藏側邊面板",
     "toggle_read": "標示為已讀或未讀",
     "tag": "加上或移除標籤 1 至 9",
     "remove_tags": "移除所有標籤",
@@ -12030,14 +12033,11 @@
     "app_menu": "應用程式選單",
     "new": "新增",
     "go_to": "前往",
-    "cards": "卡片",
-    "layout_wide": "郵件在下方以全寬顯示",
     "status_bar": "狀態列",
     "online": "已連線",
     "reconnecting": "正在重新連線…",
     "hide_rail": "隱藏導覽列",
     "show_rail": "顯示導覽列",
-    "table": "表格",
     "offline": "離線"
   }
 }

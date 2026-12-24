@@ -43,8 +43,9 @@ export function ListHeader({ name, total, menu }: { name: string; total: number 
     <>
       <div data-list-header="" className="flex h-11 shrink-0 items-center gap-2 border-b border-border bg-background px-3">
         <h3 dir="auto" data-list-header-name="" className="min-w-0 truncate text-sm font-semibold text-foreground">{name}</h3>
-        <span data-list-header-count="" className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-          {selected > 0 ? t("selected", { count: selected }) : total === undefined ? null : t("messages", { count: total })}
+        <span className="flex min-w-0 flex-1 items-baseline gap-2 text-xs text-muted-foreground">
+          {total !== undefined && <span data-list-header-count="" className="min-w-0 truncate">{t("messages", { count: total })}</span>}
+          {selected > 0 && <span data-list-header-selected="" className="shrink-0">{t("selected", { count: selected })}</span>}
         </span>
         <button
           type="button"

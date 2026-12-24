@@ -1907,16 +1907,17 @@
       "admin_enforced": "Imposat per l'administrador",
       "show_all": "Mostra els {count} temes",
       "show_fewer": "Mostra'n menys",
-      "changes": "També canvia {parts}. La vostra configuració torna amb un altre tema.",
+      "changes": "També canvia {parts}. La vostra configuració torna quan trieu un altre tema.",
       "part": {
         "tabs": "les pestanyes",
         "layout": "la disposició",
         "list": "la llista de missatges",
         "spacing": "l'espaiat",
-        "reading": "la manera de llegir els missatges",
-        "writing": "el lloc on s'escriuen els missatges",
+        "reading": "la lectura",
+        "writing": "la redacció",
         "keys": "les dreceres de teclat"
-      }
+      },
+      "changes_much": "També reorganitza la finestra, la llista de missatges i les dreceres de teclat. La vostra configuració torna quan trieu un altre tema."
     },
     "tab_groups": {
       "apps": "Aplicacions",
@@ -2007,7 +2008,8 @@
         "description": "On se situen la cerca, la navegació i les barres d'eines",
         "default": "Predeterminat",
         "mountain_view": "Barra de cerca a dalt",
-        "tabs": "Pestanyes"
+        "tabs": "Pestanyes",
+        "tabs_narrow": "Cal una finestra més ampla"
       },
       "animations": {
         "label": "Activa les animacions",
@@ -2690,7 +2692,7 @@
         "description": "Afegeix un botó de direcció a la barra d'eines del redactor perquè pugueu establir els paràgrafs d'esquerra a dreta o de dreta a esquerra"
       },
       "group_by_date": {
-        "label": "Agrupa la llista",
+        "label": "Encapçalaments de grup",
         "description": "Mostra capçaleres que segueixen l'ordenació, com ara Avui i Ahir, o el nom del remitent."
       },
       "group_conversations": {
@@ -4103,7 +4105,8 @@
       "reading_pane": "panell de lectura panell de previsualització vista dividida",
       "week_start": "inici de la setmana primer dia dilluns diumenge",
       "empty_trash": "buidar la paperera paperera elements suprimits",
-      "do_not_disturb": "hores de silenci silenci mut"
+      "do_not_disturb": "hores de silenci silenci mut",
+      "tabs": "interfície Pro Tabs pestanyes de costat vista dividida Thunderbird"
     },
     "desktop_notifications": {
       "title": "En aquest ordinador",
@@ -4129,7 +4132,7 @@
   "layout_preview": {
     "default_description": "Aplicacions i carpetes a l'esquerra, cerca sobre la llista",
     "mountain_view_description": "Cerca a dalt de tot, els missatges s'obren a tota l'amplada",
-    "tabs_description": "Els missatges i les aplicacions s'obren en pestanyes en aquest dispositiu, dues de costat si voleu"
+    "tabs_description": "Els missatges, les carpetes i les aplicacions s'obren en pestanyes, dues de costat si voleu. Només en aquest dispositiu."
   },
   "setup": {
     "title": "Configuració de Bulwark Webmail",
@@ -6805,7 +6808,7 @@
     "email_list_desc_phone": "Els correus apareixen aquí. Toca'n un per llegir-lo, o mantén-lo premut per veure més accions.",
     "contacts_list_desc_phone": "Aquests són els teus contactes. Toca qualsevol contacte per veure'n tots els detalls. També pots crear contactes nous, importar vCards o organitzar els contactes en grups.",
     "tabs_title": "Les vostres pestanyes",
-    "tabs_desc": "Feu doble clic en un missatge o trieu una aplicació a l'esquerra per obrir-la en una pestanya. Arrossegueu una pestanya al costat de la finestra per veure'n dues alhora."
+    "tabs_desc": "Feu doble clic en un missatge per mantenir-lo obert en una pestanya. Les aplicacions també s'obren en pestanyes. Arrossegueu una pestanya a la vora esquerra o dreta de la finestra per veure'n dues alhora."
   },
   "unified_mailbox": {
     "search_unavailable": "La cerca no està disponible a la vista unificada"
@@ -11876,7 +11879,7 @@
     "setting_title": "Documents",
     "open_in": {
       "label": "Obre els documents",
-      "here": "Aquí",
+      "here": "La vista actual",
       "tab": "En una pestanya",
       "browser_tab": "En una pestanya nova del navegador",
       "window": "En una finestra nova"
@@ -11939,7 +11942,7 @@
     "selected": "{count, plural, one {# seleccionat} other {# seleccionats}}",
     "replies": "{count, plural, one {# resposta} other {# respostes}}",
     "display": "Opcions de visualització",
-    "group_by_sort": "Agrupa segons l'ordenació",
+    "group_by_sort": "Encapçalaments de grup",
     "view": {
       "cards": "Targetes",
       "right": "A la dreta",
@@ -11955,15 +11958,15 @@
       "pin": "Mantén el filtre en obrir una altra carpeta",
       "placeholder": "Filtra aquests missatges",
       "where": "Cerca a:",
-      "tags_match": "Etiquetes d'un missatge",
+      "tags_match": "Coincidència d'etiquetes",
       "match": {
-        "any": "Qualsevol de",
-        "all": "Totes",
-        "none": "Cap de"
+        "any": "Qualsevol d'aquestes",
+        "all": "Totes aquestes",
+        "none": "Cap d'aquestes"
       },
       "unread": "No llegits",
       "starred": "Destacat",
-      "contact": "Contacte",
+      "contact": "Dels meus contactes",
       "tags": "Etiquetes",
       "attachment": "Fitxer adjunt",
       "count": "{count, plural, one {# missatge} other {# missatges}}",
@@ -11973,7 +11976,7 @@
         "subject": "Assumpte",
         "body": "Cos"
       },
-      "more": "Filtres"
+      "more": "Filtra per…"
     },
     "status": {
       "read": "Llegit",
@@ -12008,7 +12011,7 @@
     "scroll": "Desplaça i després vés al correu no llegit",
     "panes": "Panell següent / anterior",
     "reading_pane": "Mostra o amaga la subfinestra de lectura",
-    "side_panel": "Mostra o amaga la vista d'avui",
+    "side_panel": "Mostra o amaga el tauler lateral",
     "toggle_read": "Marca com a llegit o no llegit",
     "tag": "Posa o treu l'etiqueta 1 a 9",
     "remove_tags": "Elimina totes les etiquetes",
@@ -12031,14 +12034,11 @@
     "app_menu": "Menú d'aplicacions",
     "new": "Nou",
     "go_to": "Vés a",
-    "cards": "Targetes",
-    "layout_wide": "Missatge a sota, a tota l'amplada",
     "status_bar": "Barra d'estat",
     "online": "Connectat",
     "reconnecting": "S'està reconnectant…",
     "hide_rail": "Amaga la barra de navegació",
     "show_rail": "Mostra la barra de navegació",
-    "table": "Taula",
     "offline": "Sense connexió"
   }
 }

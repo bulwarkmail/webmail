@@ -155,7 +155,7 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
     try {
       const messages = messagesOf(keysFor('notSpam'));
       const emailIds = messages.map(e => e.id);
-      const restore = restoreBatchesFor(emailStore.getState, messages, client);
+      const restore = restoreBatchesFor(emailStore.getState, messages, client, undefined, { spam: true });
       if (await batchUndoSpam(client, emailIds)) {
         toastWithUndo(tSpam('toast_not_spam_batch', { count: emailIds.length }), undoMoveAction(emailStore.getState, client, restore, undo));
       }
@@ -176,7 +176,7 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
         return;
       }
       const emailIds = messages.map(e => e.id);
-      const restore = restoreBatchesFor(emailStore.getState, messages, client);
+      const restore = restoreBatchesFor(emailStore.getState, messages, client, undefined, { spam: true });
       if (await batchMarkAsSpam(client, emailIds)) {
         toastWithUndo(tSpam('toast_batch', { count: emailIds.length }), undoMoveAction(emailStore.getState, client, restore, undo));
       }

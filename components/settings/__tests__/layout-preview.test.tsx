@@ -126,9 +126,25 @@ describe('tabs as the third layout', () => {
   const choices = (view: ReturnType<typeof setup>) => [...view.preview('interface-layout-preview').parentElement!.querySelectorAll('[data-option-value]')].map((el) => (el as HTMLElement).dataset.optionValue);
   const lock = (settings: Record<string, unknown>) => usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, restrictions: Object.fromEntries(Object.keys(settings).map((key) => [key, { locked: true }])) } as never });
 
+  const onScreen = (wide: boolean, touch: boolean) => {
+    window.matchMedia = vi.fn((query: string) => ({ matches: query.includes('coarse') ? touch : query.includes('min-width') ? wide : !wide, media: query, addEventListener: () => {}, removeEventListener: () => {} })) as never;
+  };
+
   beforeEach(() => {
-    window.matchMedia = vi.fn((query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} })) as never;
+    onScreen(true, false);
     useSettingsStore.setState({ proInterface: false });
+  });
+
+  it('says in a narrow window why tabs cannot be picked, and leaves them out on a phone', () => {
+    onScreen(false, false);
+    const narrow = setup();
+    fireEvent.click(narrow.getByRole('button', { name: TABS_LABEL }));
+    expect(useSettingsStore.getState().proInterface).toBe(false);
+    expect(narrow.getByRole('button', { name: TABS_LABEL })).toHaveAttribute('aria-disabled', 'true');
+    expect(narrow.getByRole('button', { name: TABS_LABEL })).toHaveAttribute('title', 'settings.appearance.interface_layout.tabs_narrow');
+    narrow.unmount();
+    onScreen(false, true);
+    expect(choices(setup())).toEqual(['default', 'mountain-view']);
   });
 
   it('turns tabs on for this device and leaves the layout every device shares alone', () => {

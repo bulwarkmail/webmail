@@ -1903,18 +1903,19 @@
       "default_name": "Standard",
       "default_badge": "Standard",
       "admin_enforced": "Vom Administrator erzwungen",
-      "show_all": "Alle {count} Themes anzeigen",
+      "show_all": "Alle {count} Designs anzeigen",
       "show_fewer": "Weniger anzeigen",
-      "changes": "Ändert auch {parts}. Ihre eigenen Einstellungen sind mit einem anderen Design wieder da.",
+      "changes": "Ändert auch {parts}. Mit einem anderen Design gelten wieder Ihre eigenen Einstellungen.",
       "part": {
         "tabs": "Tabs",
         "layout": "den Aufbau",
         "list": "die Nachrichtenliste",
         "spacing": "die Abstände",
-        "reading": "das Lesen von Nachrichten",
-        "writing": "wo Nachrichten geschrieben werden",
+        "reading": "das Lesen",
+        "writing": "das Schreiben",
         "keys": "die Tastenkürzel"
-      }
+      },
+      "changes_much": "Ordnet auch Fenster, Nachrichtenliste und Tastenkürzel neu an. Mit einem anderen Design gelten wieder Ihre eigenen Einstellungen."
     },
     "tab_groups": {
       "apps": "Apps",
@@ -2005,7 +2006,8 @@
         "description": "Wo Suche, Navigation und Symbolleisten liegen",
         "default": "Standard",
         "mountain_view": "Suchleiste oben",
-        "tabs": "Tabs"
+        "tabs": "Tabs",
+        "tabs_narrow": "Braucht ein breiteres Fenster"
       },
       "animations": {
         "label": "Animationen aktivieren",
@@ -2688,7 +2690,7 @@
         "description": "Fügt der Editor-Symbolleiste eine Schreibrichtungs-Schaltfläche hinzu, mit der Absätze auf links-nach-rechts oder rechts-nach-links gestellt werden können"
       },
       "group_by_date": {
-        "label": "Liste gruppieren",
+        "label": "Gruppenüberschriften",
         "description": "Zeigt Überschriften, die der Sortierung folgen, etwa Heute und Gestern oder den Namen des Absenders."
       },
       "group_conversations": {
@@ -4104,7 +4106,8 @@
       "reading_pane": "Lesebereich Vorschaufenster Vorschau geteilte Ansicht",
       "week_start": "Wochenbeginn Wochenanfang Montag Sonntag",
       "empty_trash": "Papierkorb leeren Papierkorb gelöschte Elemente",
-      "do_not_disturb": "Ruhezeiten stumm Stille"
+      "do_not_disturb": "Ruhezeiten stumm Stille",
+      "tabs": "Pro-Oberfläche Tabs Registerkarten nebeneinander geteilte Ansicht Thunderbird"
     },
     "desktop_notifications": {
       "title": "Auf diesem Computer",
@@ -4130,7 +4133,7 @@
   "layout_preview": {
     "default_description": "Apps und Ordner links, Suche über der Liste",
     "mountain_view_description": "Suche oben über die ganze Breite, Nachrichten öffnen in voller Breite",
-    "tabs_description": "Nachrichten und Apps öffnen sich auf diesem Gerät in Tabs, auf Wunsch zwei nebeneinander"
+    "tabs_description": "Nachrichten, Ordner und Apps öffnen sich in Tabs, auf Wunsch zwei nebeneinander. Nur auf diesem Gerät."
   },
   "setup": {
     "title": "Einrichtung von Bulwark Webmail",
@@ -6448,7 +6451,7 @@
     "email_list_desc_phone": "Hier erscheinen Ihre E-Mails. Tippen Sie auf eine, um sie zu lesen, oder halten Sie sie gedrückt für weitere Aktionen.",
     "contacts_list_desc_phone": "Hier sind Ihre Kontakte. Tippen Sie auf einen Kontakt, um alle Details zu sehen. Sie können auch neue Kontakte anlegen, vCards importieren oder Kontakte in Gruppen ordnen.",
     "tabs_title": "Ihre Tabs",
-    "tabs_desc": "Doppelklicken Sie auf eine Nachricht oder wählen Sie links eine App, um sie in einem Tab zu öffnen. Ziehen Sie einen Tab an den Fensterrand, um zwei nebeneinander zu sehen."
+    "tabs_desc": "Mit einem Doppelklick bleibt eine Nachricht in einem Tab offen. Auch Apps öffnen sich in Tabs. Ziehen Sie einen Tab an den linken oder rechten Fensterrand, um zwei nebeneinander zu sehen."
   },
   "unified_mailbox": {
     "search_unavailable": "Die Suche ist in der vereinheitlichten Ansicht nicht verfügbar"
@@ -11877,7 +11880,7 @@
     "setting_title": "Dokumente",
     "open_in": {
       "label": "Dokumente öffnen",
-      "here": "Hier",
+      "here": "In der aktuellen Ansicht",
       "tab": "In einem Tab",
       "browser_tab": "In einem neuen Browser-Tab",
       "window": "In einem neuen Fenster"
@@ -11916,7 +11919,7 @@
     },
     "column": {
       "select": "Auswahl",
-      "thread": "Konversationen",
+      "thread": "Unterhaltungen",
       "star": "Stern",
       "attachment": "Anhang",
       "subject": "Betreff",
@@ -11932,8 +11935,8 @@
       "tags": "Tags",
       "account": "Konto",
       "priority": "Priorität",
-      "unreadCount": "Ungelesen in der Konversation",
-      "total": "Nachrichten in der Konversation",
+      "unreadCount": "Ungelesen in der Unterhaltung",
+      "total": "Nachrichten in der Unterhaltung",
       "folder": "Ordner",
       "delete": "Löschen"
     },
@@ -11952,7 +11955,7 @@
     "selected": "{count, plural, one {# ausgewählt} other {# ausgewählt}}",
     "replies": "{count, plural, one {# Antwort} other {# Antworten}}",
     "display": "Ansichtsoptionen",
-    "group_by_sort": "Nach Sortierung gruppieren",
+    "group_by_sort": "Gruppenüberschriften",
     "view": {
       "cards": "Karten",
       "table": "Tabelle",
@@ -11961,14 +11964,14 @@
       "below": "Unter der Liste",
       "wide": "Unten, volle Breite",
       "off": "Aus",
-      "conversations": "Konversationen gruppieren"
+      "conversations": "Unterhaltungen gruppieren"
     },
     "quick_filter": {
       "label": "Schnellfilter",
       "pin": "Filter beim Wechsel des Ordners behalten",
       "unread": "Ungelesen",
-      "starred": "Markiert",
-      "contact": "Kontakt",
+      "starred": "Mit Stern",
+      "contact": "Von meinen Kontakten",
       "tags": "Tags",
       "attachment": "Anhang",
       "count": "{count, plural, one {# Nachricht} other {# Nachrichten}}",
@@ -11980,13 +11983,13 @@
         "subject": "Betreff",
         "body": "Text"
       },
-      "tags_match": "Tags einer Nachricht",
+      "tags_match": "Tags abgleichen",
       "match": {
-        "any": "Mindestens eines",
-        "all": "Alle",
-        "none": "Keines"
+        "any": "Eines davon",
+        "all": "Alle davon",
+        "none": "Keines davon"
       },
-      "more": "Filter"
+      "more": "Filtern nach…"
     }
   },
   "mail_parts": {
@@ -12003,17 +12006,17 @@
     "thunderbird_on": "Die Tasten von Thunderbird sind aktiv.",
     "use_bulwark": "Tasten von Bulwark verwenden",
     "use_thunderbird": "Tasten von Thunderbird verwenden",
-    "previous_unread": "Vorherige ungelesene E-Mail",
-    "no_unread_above": "Weiter oben in der Liste gibt es keine ungelesene E-Mail",
+    "previous_unread": "Vorherige ungelesene Nachricht",
+    "no_unread_above": "Weiter oben in der Liste gibt es keine ungelesene Nachricht",
     "next_unread_conversation": "Nächste ungelesene Unterhaltung",
-    "scroll": "Blättern, dann zu ungelesener E-Mail",
+    "scroll": "Blättern, dann zu ungelesener Nachricht",
     "panes": "Nächster / vorheriger Bereich",
     "reading_pane": "Lesebereich ein- oder ausblenden",
-    "side_panel": "Heute-Ansicht ein- oder ausblenden",
+    "side_panel": "Seitenleiste ein- oder ausblenden",
     "toggle_read": "Als gelesen oder ungelesen markieren",
     "conversation_read": "Unterhaltung als gelesen markieren",
-    "tag": "Schlagwort 1 bis 9 setzen oder entfernen",
-    "remove_tags": "Alle Schlagwörter entfernen",
+    "tag": "Tag 1 bis 9 setzen oder entfernen",
+    "remove_tags": "Alle Tags entfernen",
     "quick_filter": "Schnellfilter",
     "search_filters": "Suche mit Filtern",
     "select_conversation": "Unterhaltung auswählen",
@@ -12032,9 +12035,6 @@
     "app_menu": "App-Menü",
     "new": "Neu",
     "go_to": "Gehe zu",
-    "cards": "Karten",
-    "table": "Tabelle",
-    "layout_wide": "E-Mail unten über die ganze Breite",
     "status_bar": "Statusleiste",
     "online": "Verbunden",
     "offline": "Offline",

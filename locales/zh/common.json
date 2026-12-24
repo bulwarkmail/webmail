@@ -1909,10 +1909,11 @@
         "layout": "布局",
         "list": "邮件列表",
         "spacing": "间距",
-        "reading": "邮件阅读方式",
-        "writing": "邮件撰写位置",
+        "reading": "阅读方式",
+        "writing": "撰写方式",
         "keys": "键盘快捷键"
-      }
+      },
+      "changes_much": "同时重新排布窗口、邮件列表和键盘快捷键。换用其他主题后，您自己的设置会恢复。"
     },
     "tab_groups": {
       "apps": "应用",
@@ -2003,7 +2004,8 @@
         "description": "搜索、导航和工具栏的位置",
         "default": "默认",
         "mountain_view": "搜索栏在上",
-        "tabs": "标签页"
+        "tabs": "标签页",
+        "tabs_narrow": "需要更宽的窗口"
       },
       "animations": {
         "label": "启用动画",
@@ -2686,7 +2688,7 @@
         "description": "在编辑器工具栏中添加方向按钮，可将段落设置为从左到右或从右到左"
       },
       "group_by_date": {
-        "label": "列表分组",
+        "label": "分组标题",
         "description": "显示随排序方式变化的分组标题，例如“今天”和“昨天”，或发件人姓名。"
       },
       "group_conversations": {
@@ -4102,7 +4104,8 @@
       "reading_pane": "阅读窗格 预览窗格 分栏视图",
       "week_start": "每周开始 第一天 星期一 星期日",
       "empty_trash": "清空废纸篓 清空回收站 已删除",
-      "do_not_disturb": "安静时段 静音 安静"
+      "do_not_disturb": "安静时段 静音 安静",
+      "tabs": "Pro 界面Tabs标签页并排分屏视图Thunderbird"
     },
     "desktop_notifications": {
       "title": "在这台电脑上",
@@ -4128,7 +4131,7 @@
   "layout_preview": {
     "default_description": "应用和文件夹在左侧，搜索在列表上方",
     "mountain_view_description": "搜索栏横跨顶部，邮件以全宽打开",
-    "tabs_description": "邮件和应用在此设备上以标签页打开，可两个并排显示"
+    "tabs_description": "邮件、文件夹和应用以标签页打开，可两个并排显示。仅限此设备。"
   },
   "setup": {
     "title": "Bulwark Webmail 设置",
@@ -6446,7 +6449,7 @@
     "email_list_desc_phone": "你的邮件显示在这里。轻点一封邮件即可阅读，长按可查看更多操作。",
     "contacts_list_desc_phone": "这里是你的联系人。轻点任一联系人即可查看全部详细信息。你还可以新建联系人、导入 vCard，或将联系人整理成组。",
     "tabs_title": "你的标签页",
-    "tabs_desc": "双击邮件或在左侧选择应用，即可在标签页中打开。将标签页拖到窗口侧边，可同时查看两个。"
+    "tabs_desc": "双击邮件，即可让它在标签页中保持打开。应用也在标签页中打开。将标签页拖到窗口左侧或右侧边缘，可同时查看两个。"
   },
   "unified_mailbox": {
     "search_unavailable": "统一视图中无法使用搜索"
@@ -11875,7 +11878,7 @@
     "setting_title": "文档",
     "open_in": {
       "label": "文档打开方式",
-      "here": "在当前页面",
+      "here": "在当前视图中",
       "tab": "在标签页中",
       "browser_tab": "在新的浏览器标签页中",
       "window": "在新窗口中"
@@ -11938,7 +11941,7 @@
     "selected": "{count, plural, other {已选择 # 项}}",
     "replies": "{count, plural, other {# 条回复}}",
     "display": "显示选项",
-    "group_by_sort": "按排序方式分组",
+    "group_by_sort": "分组标题",
     "view": {
       "cards": "卡片",
       "right": "右侧",
@@ -11954,15 +11957,15 @@
       "pin": "打开其他文件夹时保留筛选",
       "placeholder": "筛选这些邮件",
       "where": "搜索范围：",
-      "tags_match": "邮件带有的标签",
+      "tags_match": "标签匹配方式",
       "match": {
-        "any": "任一",
-        "all": "全部",
-        "none": "都不含"
+        "any": "其中任一",
+        "all": "全部包含",
+        "none": "全都不含"
       },
       "unread": "未读",
       "starred": "加星标",
-      "contact": "联系人",
+      "contact": "来自我的联系人",
       "tags": "标签",
       "attachment": "附件",
       "count": "{count, plural, other {# 封邮件}}",
@@ -11972,7 +11975,7 @@
         "subject": "主题",
         "body": "正文"
       },
-      "more": "筛选"
+      "more": "筛选依据…"
     },
     "status": {
       "read": "已读",
@@ -12007,7 +12010,7 @@
     "scroll": "滚动，然后转到未读邮件",
     "panes": "下一个/上一个窗格",
     "reading_pane": "显示或隐藏阅读窗格",
-    "side_panel": "显示或隐藏今日视图",
+    "side_panel": "显示或隐藏侧边栏",
     "toggle_read": "标记为已读或未读",
     "tag": "添加或移除标签 1 到 9",
     "remove_tags": "移除所有标签",
@@ -12030,14 +12033,11 @@
     "app_menu": "应用菜单",
     "new": "新建",
     "go_to": "前往",
-    "cards": "卡片",
-    "layout_wide": "邮件在下方全宽显示",
     "status_bar": "状态栏",
     "online": "已连接",
     "reconnecting": "正在重新连接…",
     "hide_rail": "隐藏导航栏",
     "show_rail": "显示导航栏",
-    "table": "表格",
     "offline": "离线"
   }
 }

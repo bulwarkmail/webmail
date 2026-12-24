@@ -390,6 +390,7 @@ export function ProTabBar({
               {tab.closeable && (
                 <button
                   type="button"
+                  data-tab-close=""
                   onClick={() => onClose(tab.id)}
                   className={cn(
                     "absolute end-2.5 top-1/2 -translate-y-1/2 items-center justify-center w-4 h-4 rounded-sm transition-colors",

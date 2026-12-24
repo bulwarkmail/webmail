@@ -1904,16 +1904,17 @@
       "admin_enforced": "Vynuceno správcem",
       "show_all": "Zobrazit všechny motivy ({count})",
       "show_fewer": "Zobrazit méně",
-      "changes": "Mění také {parts}. Vaše vlastní nastavení se vrátí s jiným motivem.",
+      "changes": "Mění také {parts}. Vaše vlastní nastavení se vrátí, když vyberete jiný motiv.",
       "part": {
         "tabs": "karty",
         "layout": "rozvržení",
         "list": "seznam zpráv",
         "spacing": "rozestupy",
-        "reading": "způsob čtení zpráv",
-        "writing": "místo, kde se píšou zprávy",
+        "reading": "čtení",
+        "writing": "psaní",
         "keys": "klávesové zkratky"
-      }
+      },
+      "changes_much": "Také nově uspořádá okno, seznam zpráv a klávesové zkratky. Vaše vlastní nastavení se vrátí, když vyberete jiný motiv."
     },
     "tab_groups": {
       "apps": "Aplikace",
@@ -2004,7 +2005,8 @@
         "description": "Kde se nachází hledání, navigace a panely nástrojů",
         "default": "Výchozí",
         "mountain_view": "Vyhledávání nahoře",
-        "tabs": "Karty"
+        "tabs": "Karty",
+        "tabs_narrow": "Vyžaduje širší okno"
       },
       "animations": {
         "label": "Povolit animace",
@@ -2687,7 +2689,7 @@
         "description": "Přidá do panelu nástrojů editoru tlačítko směru textu, kterým lze odstavce nastavit zleva doprava nebo zprava doleva"
       },
       "group_by_date": {
-        "label": "Seskupit seznam",
+        "label": "Nadpisy skupin",
         "description": "Zobrazí záhlaví podle řazení, například Dnes a Včera nebo jméno odesílatele."
       },
       "group_conversations": {
@@ -4103,7 +4105,8 @@
       "reading_pane": "podokno čtení náhled rozdělené zobrazení",
       "week_start": "začátek týdne první den pondělí neděle",
       "empty_trash": "vysypat koš koš smazané položky",
-      "do_not_disturb": "tiché hodiny ztlumit ticho"
+      "do_not_disturb": "tiché hodiny ztlumit ticho",
+      "tabs": "rozhraní Pro Tabs karty vedle sebe rozdělené zobrazení Thunderbird"
     },
     "desktop_notifications": {
       "title": "Na tomto počítači",
@@ -4129,7 +4132,7 @@
   "layout_preview": {
     "default_description": "Aplikace a složky vlevo, hledání nad seznamem",
     "mountain_view_description": "Hledání přes celou horní lištu, zprávy se otevírají na celou šířku",
-    "tabs_description": "Zprávy a aplikace se na tomto zařízení otevírají v kartách, chcete-li i dvě vedle sebe"
+    "tabs_description": "Zprávy, složky a aplikace se otevírají v kartách, chcete-li i dvě vedle sebe. Jen na tomto zařízení."
   },
   "setup": {
     "title": "Nastavení Bulwark Webmail",
@@ -6447,7 +6450,7 @@
     "email_list_desc_phone": "Zde se zobrazují e-maily. Klepnutím e-mail otevřete, podržením zobrazíte další akce.",
     "contacts_list_desc_phone": "Zde jsou vaše kontakty. Klepnutím na kontakt zobrazíte všechny jeho údaje. Můžete také vytvářet nové kontakty, importovat vCard nebo kontakty třídit do skupin.",
     "tabs_title": "Vaše karty",
-    "tabs_desc": "Dvojklikem na zprávu nebo výběrem aplikace vlevo ji otevřete v kartě. Přetažením karty k okraji okna uvidíte dvě najednou."
+    "tabs_desc": "Dvojklikem necháte zprávu otevřenou v kartě. V kartách se otevírají i aplikace. Přetažením karty k levému nebo pravému okraji okna uvidíte dvě najednou."
   },
   "unified_mailbox": {
     "search_unavailable": "Vyhledávání není ve sjednoceném zobrazení k dispozici"
@@ -11876,7 +11879,7 @@
     "setting_title": "Dokumenty",
     "open_in": {
       "label": "Otevírat dokumenty",
-      "here": "Zde",
+      "here": "Aktuální zobrazení",
       "tab": "Na kartě",
       "browser_tab": "Na nové kartě prohlížeče",
       "window": "V novém okně"
@@ -11939,7 +11942,7 @@
     "selected": "{count, plural, one {# vybraná} few {# vybrané} many {# vybrané} other {# vybraných}}",
     "replies": "{count, plural, one {# odpověď} few {# odpovědi} many {# odpovědi} other {# odpovědí}}",
     "display": "Možnosti zobrazení",
-    "group_by_sort": "Seskupit podle řazení",
+    "group_by_sort": "Nadpisy skupin",
     "view": {
       "cards": "Karty",
       "right": "Vpravo",
@@ -11955,15 +11958,15 @@
       "pin": "Ponechat filtr při otevření jiné složky",
       "placeholder": "Filtrovat tyto zprávy",
       "where": "Hledat v:",
-      "tags_match": "Štítky zprávy",
+      "tags_match": "Shoda štítků",
       "match": {
-        "any": "Některý z",
-        "all": "Všechny z",
-        "none": "Žádný z"
+        "any": "Některý z těchto",
+        "all": "Všechny tyto",
+        "none": "Žádný z těchto"
       },
       "unread": "Nepřečtené",
       "starred": "S hvězdičkou",
-      "contact": "Kontakt",
+      "contact": "Od mých kontaktů",
       "tags": "Štítky",
       "attachment": "Příloha",
       "count": "{count, plural, one {# zpráva} few {# zprávy} many {# zprávy} other {# zpráv}}",
@@ -11973,7 +11976,7 @@
         "subject": "Předmět",
         "body": "Tělo zprávy"
       },
-      "more": "Filtry"
+      "more": "Filtrovat podle…"
     },
     "status": {
       "read": "Přečtené",
@@ -12008,7 +12011,7 @@
     "scroll": "Posunout a pak přejít na nepřečtený e-mail",
     "panes": "Další / předchozí panel",
     "reading_pane": "Zobrazit nebo skrýt čtecí panel",
-    "side_panel": "Zobrazit nebo skrýt dnešní přehled",
+    "side_panel": "Zobrazit nebo skrýt boční panel",
     "toggle_read": "Označit jako přečtené nebo nepřečtené",
     "tag": "Přidat nebo odebrat štítek 1 až 9",
     "remove_tags": "Odebrat všechny štítky",
@@ -12031,14 +12034,11 @@
     "app_menu": "Nabídka aplikací",
     "new": "Nový",
     "go_to": "Přejít na",
-    "cards": "Karty",
-    "layout_wide": "Zpráva dole na celou šířku",
     "status_bar": "Stavový řádek",
     "online": "Připojeno",
     "reconnecting": "Obnovování připojení…",
     "hide_rail": "Skrýt navigační panel",
     "show_rail": "Zobrazit navigační panel",
-    "table": "Tabulka",
     "offline": "Offline"
   }
 }
