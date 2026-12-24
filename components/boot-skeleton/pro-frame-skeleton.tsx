@@ -16,6 +16,8 @@ const STRIP_BORDER: CSSProperties = { borderBottom: LINE };
 const DIVIDER: CSSProperties = { borderInlineStart: LINE };
 /** Most tabs a strip draws; the boot script caps its count to match. */
 const MAX_TABS = 8;
+/** Most buttons the strip at the end draws; the boot script caps its count to match. */
+const MAX_SIDE_BUTTONS = 8;
 const BODIES: BootSurface[] = ["mail", "calendar", "tasks", "contacts", "files", "settings"];
 
 /** ProTabBar: up to eight tabs, shown by CSS from the stored count. */
@@ -80,6 +82,27 @@ function StatusBarSkeleton() {
     <div aria-hidden="true" data-status-bar="" className="hidden boot-status-bar:flex h-7 shrink-0 items-center border-t border-border bg-secondary px-1 text-muted-foreground">
       <Cloud className="ms-1 h-4 w-4" />
     </div>
+  );
+}
+
+/** The side panel's column and its strip of icons at the window's end (MvSidePanel with `pro`). */
+function SideStripSkeleton() {
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        data-side-panel=""
+        className="hidden boot-side-panel:block shrink-0 border-s border-border bg-background"
+        style={{ width: "var(--boot-side-panel-w, 300px)" }}
+      />
+      <div aria-hidden="true" data-side-rail="" className="hidden boot-side-strip:flex w-12 shrink-0 flex-col items-center gap-1 border-s border-border bg-background pt-2">
+        {repeat(MAX_SIDE_BUTTONS, () => (
+          <span data-sk-side-button="" className="hidden h-9 w-9 place-items-center">
+            <Block className="h-5 w-5 rounded" />
+          </span>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -154,6 +177,7 @@ export function ProFrameSkeleton({
               style={DIVIDER}
             />
             <PaneSkeleton pane="split" bodies={bodies} renderBody={renderBody} className="hidden boot-pro-split:flex boot-pro-split-left:order-first" />
+            <SideStripSkeleton />
           </div>
           <StatusBarSkeleton />
         </div>
