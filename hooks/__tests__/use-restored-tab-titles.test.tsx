@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { TITLE_UNTIL_LOADED, useProTabStore, type ProTab } from '@/stores/pro-tab-store';
+import { useEmailStore } from '@/stores/email-store';
 import { useRestoredTabTitles } from '../use-restored-tab-titles';
 
 const stored = (id: string, title = TITLE_UNTIL_LOADED): ProTab => ({
@@ -47,6 +48,22 @@ describe('tabs restored without their subjects', () => {
     rerender();
     await waitFor(() => expect(getEmailFields).toHaveBeenCalled());
     expect(current('a')?.title).toBe(TITLE_UNTIL_LOADED);
+  });
+
+  it('a folder gets its name although neither Mail nor a folder is in front to read the folders', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const getAllMailboxes = vi.fn(async () => [{ id: 'f1', name: 'Projects', role: null }]);
+    useAuthStore.setState({ client: { getEmailFields, getAllMailboxes, getAccountId: () => 'j' } as never, getClientForAccount: (() => undefined) as never });
+    useEmailStore.setState({ mailboxes: [], accountMailboxes: {}, accountSharedMailboxes: {} });
+    const tab: ProTab = { id: 'f', kind: 'folder', labelKey: '', title: TITLE_UNTIL_LOADED, closeable: true, paneId: 'main', folderData: { accountId: 'login-a', mailboxId: 'f1', title: TITLE_UNTIL_LOADED } as never };
+    useProTabStore.setState({ tabs: [tab] });
+    renderHook(() => useRestoredTabTitles(useProTabStore((s) => s.tabs)));
+    // Mail would have asked by itself.
+    expect(getAllMailboxes).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(3000);
+    vi.useRealTimers();
+    await waitFor(() => expect(current('f')?.title).toBe('Projects'));
+    expect(getAllMailboxes).toHaveBeenCalledTimes(1);
   });
 
   // Ids repeat across logins: a tab that names its login is read through

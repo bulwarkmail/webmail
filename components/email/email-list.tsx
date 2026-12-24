@@ -675,7 +675,9 @@ export const EmailList = memo(function EmailList({
     if (!toolbar || typeof ResizeObserver === 'undefined') return;
     let lastHeight = toolbar.getBoundingClientRect().height;
     const observer = new ResizeObserver((entries) => {
-      const height = entries[0]?.contentRect.height ?? toolbar.getBoundingClientRect().height;
+      const { width, height } = entries[0]?.contentRect ?? toolbar.getBoundingClientRect();
+      // Behind another tab nothing has a size: the bar didn't close, and the list keeps its place.
+      if (width === 0) return;
       const delta = height - lastHeight;
       lastHeight = height;
       const list = parentRef.current;

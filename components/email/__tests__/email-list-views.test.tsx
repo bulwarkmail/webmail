@@ -488,10 +488,10 @@ describe('date groups', () => {
       expect(rowKeys()).toEqual(['T1', 'T2', 'Y1', 'M1', 'W1', 'L1', 'O1']);
     });
 
-    it('shows no headers sorted by sender', () => {
+    it('shows the senders as headers when sorted by them', () => {
       useEmailStore.setState({ listOrder: [{ criterion: 'from', direction: 'asc' }] });
       const { container } = render(<EmailList emails={EMAILS} />);
-      expect(headers(container)).toEqual([]);
+      expect(headers(container)).toEqual(['Alice']);
     });
 
     it('shows headers for search results whatever the folder order', () => {
@@ -649,5 +649,38 @@ describe('the Unread first inbox', () => {
       expect(rowKeys()).toEqual(['R2', 'U2', 'R1', 'U1']);
       expect(container.querySelector('[data-mv-list-section]')).toBeNull();
     });
+  });
+});
+
+describe('the bar for a selection, above the rows', () => {
+  // The rows keep their place when the bar opens. Behind another tab everything has no
+  // size, which is not the bar closing: each return moved the list by the bar's height.
+  it('moves the list when it opens, not when its tab goes away and comes back', () => {
+    const watched: { target: Element; run: (width: number, height: number) => void }[] = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(private callback: (entries: unknown[]) => void) {}
+      observe(target: Element) { watched.push({ target, run: (width, height) => this.callback([{ target, contentRect: { width, height } }]) }); }
+      unobserve() {}
+      disconnect() {}
+    });
+    try {
+      const email = { id: 'm1', threadId: 't1', mailboxIds: { inbox: true }, keywords: { $seen: true }, size: 1, receivedAt: '2026-10-01T00:00:00Z', from: [{ email: 'a@example.com' }], subject: 'One', hasAttachment: false } as Email;
+      const { container } = render(<EmailList emails={[email]} />);
+      const list = container.querySelector<HTMLElement>('[data-tour="email-list"]')!;
+      const bar = watched.filter(({ target }) => target !== list && target.contains(list) === false && target.parentElement === list.parentElement);
+      const resize = (width: number, height: number) => act(() => bar.forEach(({ run }) => run(width, height)));
+      list.scrollTop = 600;
+      resize(400, 49);
+      expect(list.scrollTop).toBe(649);
+      resize(0, 0);
+      // A browser ignores a scroll position set while the list isn't shown.
+      list.scrollTop = 649;
+      resize(400, 49);
+      expect(list.scrollTop).toBe(649);
+      resize(400, 0);
+      expect(list.scrollTop).toBe(600);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

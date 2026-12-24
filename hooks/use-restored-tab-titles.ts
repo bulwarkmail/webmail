@@ -7,6 +7,7 @@ import { resolveDocument } from '@/lib/documents/resolve-document';
 import { localizeMailboxName } from '@/lib/mailbox-label';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
+import { loadAccountMailboxes } from '@/stores/email/account-clients';
 import { TITLE_UNTIL_LOADED, useProTabStore, type ProTab } from '@/stores/pro-tab-store';
 import { tabLogin, tabLoginClient } from '@/components/pro/pro-tab-login';
 
@@ -21,6 +22,9 @@ function messageOf(tab: ProTab): { login?: string; accountId?: string; id: strin
   return null;
 }
 
+/** Mail reads the folders itself when it is in front: it gets this long before they are asked for here. */
+const FOLDERS_WAIT_MS = 2500;
+
 /**
  * Stored tabs have no subjects and no folder names (storedTabs). A tab's body puts its
  * title back, but only a tab that was opened has a body, so the others are asked for
@@ -34,6 +38,7 @@ export function useRestoredTabTitles(tabs: readonly ProTab[]): void {
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
   const mailboxes = useEmailStore((s) => s.mailboxes);
   const accountMailboxes = useEmailStore((s) => s.accountMailboxes);
+  const accountSharedMailboxes = useEmailStore((s) => s.accountSharedMailboxes);
 
   const waiting = tabs.filter((tab) => tab.title === TITLE_UNTIL_LOADED && messageOf(tab));
   const key = waiting.map((tab) => tab.id).join(' ');
@@ -88,15 +93,29 @@ export function useRestoredTabTitles(tabs: readonly ProTab[]): void {
     }
   }, [unnamed, client, revision, nameDocumentTab]);
 
+  // Without Mail or a folder in front nothing else reads the folders after a reload.
+  const nameless = [...new Set(tabs.flatMap((tab) => (tab.kind === 'folder' && tab.title === TITLE_UNTIL_LOADED ? tabLogin(tab.folderData?.accountId) ?? [] : [])))].join('\n');
+  useEffect(() => {
+    if (!nameless || !client) return;
+    const timer = window.setTimeout(() => {
+      for (const login of nameless.split('\n')) {
+        const owner = tabLoginClient(login);
+        if (owner) void loadAccountMailboxes(owner, login, { withShared: true });
+      }
+    }, FOLDERS_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [nameless, client, revision]);
+
   useEffect(() => {
     for (const tab of tabs) {
       if (tab.kind !== 'folder' || tab.title !== TITLE_UNTIL_LOADED || !tab.folderData) continue;
       const login = tabLogin(tab.folderData.accountId);
-      const list = login === activeAccountId ? mailboxes : (login ? accountMailboxes[login] : undefined) ?? [];
+      if (!login) continue;
+      const list = [...(login === activeAccountId ? mailboxes : []), ...(accountMailboxes[login] ?? []), ...(accountSharedMailboxes[login] ?? [])];
       const mailbox = list.find((candidate) => candidate.id === tab.folderData!.mailboxId);
       if (mailbox) updateTabTitle(tab.id, localizeMailboxName(mailbox.role, mailbox.name, (role) => tFolder(role)));
     }
     // tFolder is stable per locale.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tabs, mailboxes, accountMailboxes, activeAccountId, updateTabTitle]);
+  }, [tabs, mailboxes, accountMailboxes, accountSharedMailboxes, activeAccountId, updateTabTitle]);
 }

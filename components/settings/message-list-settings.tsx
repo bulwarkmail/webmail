@@ -71,7 +71,6 @@ export function MessageListSettings() {
     hoverActionsMode,
     hoverActionsCorner,
     listColumns,
-    mailLayout,
     interfaceLayout,
     mvInboxType,
     mvUnreadSectionSize,
