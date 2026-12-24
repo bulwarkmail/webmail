@@ -207,7 +207,9 @@ export function renderMailReader(get: StoreGet, {
         // A row that is only marked was not opened: no read receipt, nothing of it is read.
         email={selectionTakesReader || cursorOnly ? null : selectedEmail}
         blobSource={resolveEmailBlobContext(get, selectedEmail, client)}
-        isLoading={!selectionTakesReader && (isLoadingEmail || deepLinkPane !== null)}
+        // Not over a message on screen: that one stays as it is while another loads.
+        isLoading={!selectionTakesReader && !selectedEmail?.bodyValues && (isLoadingEmail || deepLinkPane !== null)}
+        loadingNext={isLoadingEmail}
         onReply={handleReply}
         onReplyAll={handleReplyAll}
         // Some of its buttons hand on their click event.

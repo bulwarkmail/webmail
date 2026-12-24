@@ -47,7 +47,6 @@ const viewer = (email: Email, extra: Record<string, unknown> = {}) => (
 );
 
 /** Runs the reader's 300 ms "loading is slow" timer (fake timers on). */
-const slowLoad = () => act(() => { vi.advanceTimersByTime(300); });
 
 beforeEach(() => clearAllHooks());
 afterEach(() => { cleanup(); act(() => { resetActions(); setActionDispatcher(null); }); });
@@ -95,18 +94,11 @@ describe('generic quick-reply composer actions', () => {
     expect(input).toHaveValue('First replacement third');
   });
 
-  it('unregisters the handle when quick reply is hidden by a slow load', async () => {
+  it('unregisters the handle when quick reply is hidden while a body loads', async () => {
     const { id, view } = await quickComposer();
-    vi.useFakeTimers();
-    try {
-      view.rerender(viewer(textEmail(), { isLoading: true }));
-      expect(screen.getByRole('textbox')).toBeInTheDocument();
-      slowLoad();
-      expect(screen.queryByRole('textbox')).toBeNull();
-      expect(composerHandle(id)).toBeNull();
-    } finally {
-      vi.useRealTimers();
-    }
+    view.rerender(viewer({ ...textEmail(), bodyValues: undefined } as Email, { isLoading: true }));
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(composerHandle(id)).toBeNull();
   });
 
   it('gives a new message its own capability instead of reusing the previous id', async () => {
@@ -122,22 +114,18 @@ describe('generic quick-reply composer actions', () => {
 });
 
 describe('switching messages', () => {
-  it('keeps the loaded message on screen while the next one loads, until loading is slow', async () => {
+  it('keeps the loaded message on screen while the next one loads, however long that takes', async () => {
     const view = render(viewer(textEmail()));
     expect(await screen.findByText('Hello there')).toBeInTheDocument();
     vi.useFakeTimers();
     try {
       view.rerender(viewer(textEmail(), { isLoading: true }));
-      // No skeleton for a quick load: the body and the quick reply stay.
+      act(() => { vi.advanceTimersByTime(5000); });
       expect(screen.getByText('Hello there')).toBeInTheDocument();
       expect(screen.getByRole('textbox')).toBeInTheDocument();
-      slowLoad();
-      expect(screen.queryByText('Hello there')).toBeNull();
     } finally {
       vi.useRealTimers();
     }
-    view.rerender(viewer(textEmail('e2')));
-    expect(await screen.findByText('Hello there')).toBeInTheDocument();
   });
 });
 

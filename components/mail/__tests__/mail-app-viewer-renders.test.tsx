@@ -136,7 +136,7 @@ describe('the reading pane around an unchanged message', () => {
   it('draws again when another message opens', async () => {
     render(<MailApp />);
     await screen.findByText('stub delete Hello', {}, { timeout: 5000 });
-    act(() => { useEmailStore.setState({ selectedEmail: other }); });
+    act(() => { useEmailStore.setState({ selectedEmail: { ...other, bodyValues: {} } }); });
     expect(await screen.findByText('stub delete Other')).toBeTruthy();
   });
 });

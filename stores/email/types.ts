@@ -309,6 +309,13 @@ export interface EmailStore {
    * body, headers or attachments to show them.
    */
   beginOpenEmail: (row: Email) => void;
+  /**
+   * The same over a message on screen: that one stays there and is the one every action is on
+   * until the next is in. Only the list's mark moves at once, and what steps from it.
+   */
+  holdForOpenEmail: (row: Email) => void;
+  /** The row picked last and the message it was picked over (its key); see pickedEmail. */
+  opening: { email: Email; over: string } | null;
   /** The fetched message replaces the row beginOpenEmail showed (one write). */
   finishOpenEmail: (email: Email) => void;
   /** The fetch failed: back to what was open before, without the loading state. */

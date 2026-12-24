@@ -79,6 +79,7 @@ export interface MailListProps {
   searchMailboxId: string;
   searchQuery: string;
   selectEmail: (email: Email | null) => void;
+  /** The marked row's message: the one on its way to the reader, else the open one. */
   selectedEmail: Email | null;
   selectedMailbox: string;
   selectionPaneHost: HTMLDivElement | null;

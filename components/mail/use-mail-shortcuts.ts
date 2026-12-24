@@ -40,6 +40,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { useProTabStore } from "@/stores/pro-tab-store";
 import { ArchiveMailboxNotFoundError } from "@/stores/email/archive";
 import { moveFoldersFor } from "@/stores/email/routing";
+import { pickedEmail } from "@/stores/email/slices/selection";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import { restoreBatchesFor, restoreBatchesForSelection } from "@/stores/email/restore-points";
 import { ruleSelection } from "@/stores/email/row-where";
@@ -239,7 +240,7 @@ export function useMailShortcuts({
     // the list has loaded. Only the loaded rows count; say so when none is
     // left instead of wrapping to the top. (#514)
     onNextUnread: () => {
-      const nextIndex = findNextUnreadIndex(activeEmails, selectedEmail?.id);
+      const nextIndex = findNextUnreadIndex(activeEmails, pickedEmail(emailStore.getState())?.id);
       if (nextIndex === -1) {
         toast.info(t('shortcuts.navigation.no_more_unread'));
         return;
@@ -548,7 +549,7 @@ export function useMailShortcuts({
     ? resolveSelectedEmails(emailStore.getState())
     : cursorRow ?? (selectedRowEmails.length > 0 ? selectedRowEmails : selectedEmail ? [selectedEmail] : []);
   const openUnread = (direction: 1 | -1, skip?: (email: Email) => boolean) => {
-    const index = findNextUnreadIndex(activeEmails, selectedEmail?.id, direction, skip);
+    const index = findNextUnreadIndex(activeEmails, pickedEmail(emailStore.getState())?.id, direction, skip);
     if (index === -1) toast.info(t(direction === 1 ? 'shortcuts.navigation.no_more_unread' : 'key_sets.no_unread_above'));
     else void handleEmailSelect(activeEmails[index]);
   };

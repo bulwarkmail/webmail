@@ -18,6 +18,7 @@ export function initialEmailState(): EmailStoreData {
     accountSharedMailboxes: {},
     viewingAccountId: null,
     selectedEmail: null,
+    opening: null,
     selectedMailbox: "",
     isLoading: false,
     isLoadingEmail: false,
