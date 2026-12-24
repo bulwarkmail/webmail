@@ -16,21 +16,51 @@ export interface ViewConversation {
   markRead: (target: Email) => Promise<void>;
 }
 
+/** A conversation as it was fetched for one of its messages. `emails` is null when that is its only one. */
+export interface LoadedConversation {
+  threadId: string;
+  openId: string;
+  emails: Email[] | null;
+}
+
+/** Every message of `open`'s conversation, oldest first: drafts are left out except the open one. */
+export async function loadConversation(source: EmailBlobContext, open: Pick<Email, 'id' | 'threadId'>): Promise<LoadedConversation> {
+  const { client, accountId } = source;
+  const fetchAll = async () => {
+    const thread = client && open.threadId ? await client.getThread(open.threadId, accountId) : null;
+    const ids = thread?.emailIds ?? [];
+    if (!client || ids.length < 2) return null;
+    const emails = (await client.getSomeEmails(ids, accountId))
+      .filter((e) => e.id === open.id || !e.keywords?.$draft)
+      .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
+    return emails.length > 1 ? emails : null;
+  };
+  return { threadId: open.threadId, openId: open.id, emails: await fetchAll().catch(() => null) };
+}
+
 /**
  * The conversation around a message read outside the mail page (a message
  * window), fetched the way the mail page's reading pane fetches it: the
  * thread's ids, then their list properties, drafts left out except the open
- * one, oldest first. A conversation of one message is none.
+ * one, oldest first. A conversation of one message is none. `loaded` is the
+ * one that came with the message: nothing is fetched or pending then.
  */
-export function useViewConversation({ enabled, email, source, onChanged }: {
+export function useViewConversation({ enabled, email, source, loaded, onChanged }: {
   enabled: boolean;
   email: Email | null;
   source: EmailBlobContext;
+  loaded?: LoadedConversation;
   onChanged?: () => void;
 }): ViewConversation {
   const threadId = enabled ? email?.threadId ?? null : null;
   const openId = email?.id ?? null;
-  const [result, setResult] = useState<{ threadId: string; emails: Email[] } | null>(null);
+  const [result, setResult] = useState<LoadedConversation | null>(null);
+  const cameWith = threadId && loaded?.threadId === threadId && loaded.openId === openId ? loaded : undefined;
+  const [taken, setTaken] = useState<LoadedConversation | undefined>();
+  if (taken !== cameWith) {
+    setTaken(cameWith);
+    if (cameWith) setResult(cameWith);
+  }
   const [pending, setPending] = useState(false);
   const seqRef = useRef(0);
   const onChangedRef = useRef(onChanged);
@@ -44,24 +74,20 @@ export function useViewConversation({ enabled, email, source, onChanged }: {
       setPending(false);
       return;
     }
+    if (cameWith) {
+      setPending(false);
+      return;
+    }
     setPending(true);
-    void (async () => {
-      const thread = await client.getThread(threadId, source.accountId);
-      const ids = thread?.emailIds ?? [];
-      if (ids.length < 2) return null;
-      const emails = await client.getSomeEmails(ids, source.accountId);
-      return emails
-        .filter((e) => e.id === openId || !e.keywords?.$draft)
-        .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
-    })().catch(() => null).then((emails) => {
+    void loadConversation({ client, accountId: source.accountId }, { id: openId!, threadId }).then((conversation) => {
       if (seq !== seqRef.current) return;
-      setResult(emails && emails.length > 1 ? { threadId, emails } : null);
+      setResult(conversation);
       setPending(false);
     });
-  }, [threadId, openId, source.client, source.accountId]);
+  }, [threadId, openId, source.client, source.accountId, cameWith]);
 
   const patch = useCallback((id: string, change: (e: Email) => Email) => {
-    setResult((prev) => (prev ? { ...prev, emails: prev.emails.map((e) => (e.id === id ? change(e) : e)) } : prev));
+    setResult((prev) => (prev?.emails ? { ...prev, emails: prev.emails.map((e) => (e.id === id ? change(e) : e)) } : prev));
   }, []);
 
   const loadBody = useCallback(async (target: Email) => {
@@ -92,8 +118,8 @@ export function useViewConversation({ enabled, email, source, onChanged }: {
   }, [source.client, source.accountId, patch]);
 
   return {
-    emails: result && result.threadId === threadId ? result.emails : undefined,
-    pending: pending && !!threadId,
+    emails: result && result.threadId === threadId ? result.emails ?? undefined : undefined,
+    pending: pending && !!threadId && !cameWith,
     loadBody,
     markRead,
   };
