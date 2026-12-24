@@ -104,6 +104,7 @@ import {
   Pencil,
   FilePen,
 } from "@/components/icons";
+import { SLOW_BODY_LOAD_MS } from "@/lib/slow-load";
 import { MailMessageSkeleton, MailMessageToolbarSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import { useTranslations } from "next-intl";
 
@@ -359,8 +360,6 @@ function isShownOnScreen(el: HTMLElement): boolean {
 }
 
 const NO_BODY_SELECTION = { text: '' };
-/** How long a loaded message stays on screen while the next one loads, before the skeleton. */
-const SLOW_BODY_LOAD_MS = 300;
 
 export function EmailViewer({
   email,

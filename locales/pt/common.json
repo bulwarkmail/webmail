@@ -11876,7 +11876,8 @@
     "opened_behind": "Aberto em uma aba em segundo plano: {title}",
     "closed": "Aba fechada. Agora na frente: {title}",
     "draft_elsewhere_title": "Este rascunho está aberto noutra janela",
-    "draft_elsewhere_body": "Continue a escrever lá ou feche-o primeiro lá."
+    "draft_elsewhere_body": "Continue a escrever lá ou feche-o primeiro lá.",
+    "open_in_browser_tab": "Abrir em nova aba do navegador"
   },
   "documents": {
     "setting_title": "Documentos",

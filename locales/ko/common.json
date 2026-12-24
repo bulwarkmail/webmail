@@ -11871,7 +11871,8 @@
     "opened_behind": "백그라운드 탭에서 열림: {title}",
     "closed": "탭을 닫았습니다. 지금 앞에 있는 탭: {title}",
     "draft_elsewhere_title": "이 임시 보관 메일은 다른 창에서 열려 있습니다",
-    "draft_elsewhere_body": "그 창에서 계속 작성하거나 먼저 그 창에서 닫으세요."
+    "draft_elsewhere_body": "그 창에서 계속 작성하거나 먼저 그 창에서 닫으세요.",
+    "open_in_browser_tab": "새 브라우저 탭에서 열기"
   },
   "documents": {
     "setting_title": "문서",

@@ -422,6 +422,23 @@ describe('closeTab', () => {
     assertInvariants();
   });
 
+  it('puts Mail back to the others when it is closed alone on its side', () => {
+    seed({ tabs: [appTab('a', 'calendar'), emailTab('e1'), { ...homeTab(), paneId: 'split' }], activeTabId: 'e1', activeSplitTabId: HOME_ID, focusedPaneId: 'split' });
+    useProTabStore.setState({ closedTabs: [] });
+    useProTabStore.getState().requestCloseTab(HOME_ID);
+    const s = useProTabStore.getState();
+    expect(s.tabs.map((t) => [t.id, t.paneId])).toEqual([[HOME_ID, 'main'], ['a', 'main'], ['e1', 'main']]);
+    expect([s.activeTabId, s.activeSplitTabId, s.focusedPaneId]).toEqual(['e1', null, 'main']);
+    expect(s.closedTabs).toEqual([]);
+  });
+
+  it('keeps Mail first in its strip', () => {
+    seed({ tabs: [homeTab(), appTab('a', 'calendar'), appTab('b', 'contacts')] });
+    useProTabStore.getState().reorderTab('b', HOME_ID, 'before');
+    useProTabStore.getState().reorderTab(HOME_ID, 'a', 'after');
+    expect(useProTabStore.getState().tabs.map((t) => t.id)).toEqual([HOME_ID, 'b', 'a']);
+  });
+
   it('never closes the pinned home tab', () => {
     useProTabStore.getState().closeTab(HOME_ID);
     expect(useProTabStore.getState().tabs.some((t) => t.id === HOME_ID)).toBe(true);

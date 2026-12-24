@@ -516,6 +516,25 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
       {showToolbarLabels && <span data-toolbar-label="" className="text-3xs leading-tight sm:hidden sm:text-sm sm:whitespace-nowrap sm:@[30rem]/reader-toolbar:inline">{isInJunkFolder ? t('spam.not_spam_title') : header ? tSidebar('mailboxes.spam') : t('spam.button_title')}</span>}
     </Button>
   );
+  const steps = ((showBackButton && mvMobileViewer) || (listSteps && (barActions.previous.run || barActions.next.run))) && (
+    <>
+      {[barActions.previous, barActions.next].map(({ key, icon: Icon, title, run }) => (
+        <Button
+          key={key}
+          {...hook(key)}
+          variant="ghost"
+          size="icon"
+          onClick={run}
+          disabled={!run}
+          className="h-9 w-9 flex-shrink-0"
+          aria-label={title}
+          title={title}
+        >
+          <Icon className="w-5 h-5" />
+        </Button>
+      ))}
+    </>
+  );
   return (
     <>
       {/* Left: Reply actions */}
@@ -531,25 +550,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
             <ArrowLeft className="w-5 h-5" />
           </Button>
         )}
-        {((showBackButton && mvMobileViewer) || (listSteps && (barActions.previous.run || barActions.next.run))) && (
-          <>
-            {[barActions.previous, barActions.next].map(({ key, icon: Icon, title, run }) => (
-              <Button
-                key={key}
-                {...hook(key)}
-                variant="ghost"
-                size="icon"
-                onClick={run}
-                disabled={!run}
-                className="h-9 w-9 flex-shrink-0"
-                aria-label={title}
-                title={title}
-              >
-                <Icon className="w-5 h-5" />
-              </Button>
-            ))}
-          </>
-        )}
+        {((showBackButton && mvMobileViewer) || !header) && steps}
         {isScheduled && canCancelScheduled && (
           <>
             <Button
@@ -967,6 +968,9 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
       )}
       {/* A scheduled message has no organize actions; the panel button still ends the row. */}
       {isScheduled && toolbarPosition !== 'below-subject' && panelToggle}
+      {/* In the header the row ends at the same place for every message, and its start moves with the
+          buttons a message has: at the end the arrows stay under the pointer. */}
+      {header && steps}
     </>
   );
 }

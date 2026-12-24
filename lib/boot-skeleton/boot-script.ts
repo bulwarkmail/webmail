@@ -235,6 +235,13 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
     else activeMain = opened.id;
     proFocus = opened.pane;
   }
+  // Mail is the first of its strip and, beside others, its icon alone; alone on its side it can be closed.
+  var mailAt = -1;
+  for (var f = 0; f < proTabs.length; f++) if (proTabs[f].kind === 'mail' && mailAt < 0) mailAt = f;
+  var mailTab = mailAt < 0 ? null : proTabs.splice(mailAt, 1)[0];
+  if (mailTab) proTabs.unshift(mailTab);
+  mark('pro-mail', proOn && mailTab ? mailTab.pane : null);
+  mark('pro-mail-icon', !proOn || !mailTab || proTabs.length < 2 ? null : inPane(mailTab.pane).length < 2 ? 'close' : 'only');
   var proPane = function (which: string, activeId: unknown): string {
     var list = inPane(which);
     if (!proOn || !list.length) {

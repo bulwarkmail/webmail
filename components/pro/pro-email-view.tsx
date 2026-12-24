@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState, useMemo, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState, useMemo, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { EmailViewer } from "@/components/email/email-viewer";
+import { SLOW_BODY_LOAD_MS } from "@/lib/slow-load";
 import { MoveToDialog } from "@/components/email/move-to-dialog";
 import { ErrorBoundary, EmailViewerErrorFallback } from "@/components/error";
 import { useAuthStore } from "@/stores/auth-store";
@@ -58,7 +59,9 @@ import { useAccountTags, useEmailTagScope } from '@/hooks/use-account-tags';
 import { useDesktopCommands } from '@/lib/desktop/commands';
 import { isPopoutWindow } from '@/lib/popout/window-role';
 import { offerMoveUndo } from '@/lib/popout/moved-undo';
-import { useViewConversation } from './use-view-conversation';
+import { dataIsDear } from '@/hooks/use-prefetch-mail-view';
+import { prefetchEmailContent, requestEmailContent } from '@/lib/email-prefetch';
+import { loadConversation, useViewConversation, type LoadedConversation } from './use-view-conversation';
 import dynamic from 'next/dynamic';
 import { mainMailView } from "@/stores/email/store-handle";
 
@@ -66,6 +69,29 @@ import { mainMailView } from "@/stores/email/store-handle";
 const FilePreviewModal = dynamic(() => import('@/components/files/file-preview-modal').then((m) => m.FilePreviewModal), { ssr: false });
 // Only a message window opens the shortcuts help from here.
 const KeyboardShortcutsModal = dynamic(() => import('@/components/keyboard-shortcuts-modal').then((m) => m.KeyboardShortcutsModal), { ssr: false });
+
+/** A message by where it is read. */
+export interface MessagePlace {
+  client: IJMAPClient;
+  emailId: string;
+  accountId?: string;
+}
+
+/** The message on screen and what it was read through: every action goes by this, not by the message asked for next. */
+interface Shown {
+  key: string;
+  email: Email;
+  source: EmailBlobContext;
+  /** The host's login and account it was asked for with (the props of the same name). */
+  login: string | undefined;
+  accountId: string | undefined;
+  conversation: LoadedConversation | undefined;
+}
+
+/** How long a message waits for its conversation, so that both come in one go. */
+const CONVERSATION_WAIT_MS = 3_000;
+const NO_SOURCE: EmailBlobContext = { client: null };
+const NO_NEIGHBOURS: readonly MessagePlace[] = [];
 
 interface ProEmailViewProps {
   emailId: string;
@@ -90,6 +116,10 @@ interface ProEmailViewProps {
   accountId?: string;
   /** Fires once the full message is loaded (tab retitling, sidebar highlight). */
   onLoaded?: (email: Email) => void;
+  /** Another message than the one on screen was asked for and did not come: gone from the server, or not to be had now. */
+  onLoadFailed?: (reason: 'missing' | 'failed') => void;
+  /** The messages one step away, fetched ahead. */
+  neighbours?: readonly MessagePlace[];
   /**
    * Opens a reply, forward or draft somewhere else than a Pro tab: a pop-out
    * window (components/popout) has no tabs. Resolves true once it is on screen
@@ -186,6 +216,30 @@ function partsSource(target: Email, source: EmailWriteSource) {
   };
 }
 
+/** The message's conversation, or undefined when it takes too long to wait for. */
+function conversationInTime(source: EmailBlobContext, email: Email): Promise<LoadedConversation | undefined> {
+  return Promise.race([
+    loadConversation(source, email),
+    new Promise<undefined>((resolve) => { setTimeout(() => resolve(undefined), CONVERSATION_WAIT_MS); }),
+  ]);
+}
+
+/** Says that the message asked for is still on its way, over the one on screen: nothing moves for it. */
+function SlowLoadLine() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_BODY_LOAD_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <div
+      aria-hidden="true"
+      data-loading-next={slow ? '' : undefined}
+      className={cn("pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 bg-primary transition-opacity duration-500", slow ? "opacity-60" : "opacity-0")}
+    />
+  );
+}
+
 /**
  * Self-sufficient single-message view for Pro surfaces. Fetches the email on
  * mount via `email-store.fetchEmailContent`, so it doesn't depend on what the
@@ -193,7 +247,7 @@ function partsSource(target: Email, source: EmailWriteSource) {
  * Hosted by `ProEmailTabBody` (a dedicated email tab), a message window and the
  * search's preview.
  */
-export function ProEmailView({ emailId, client: clientOverride, clientAccountId, accountId, onLoaded, onOpenCompose, liveState, onMailChanged, noAutomaticActions, conversation, onNext, onPrevious, replying, onClose, className }: ProEmailViewProps) {
+export function ProEmailView({ emailId, client: clientOverride, clientAccountId, accountId, onLoaded, onLoadFailed, neighbours = NO_NEIGHBOURS, onOpenCompose, liveState, onMailChanged, noAutomaticActions, conversation, onNext, onPrevious, replying, onClose, className }: ProEmailViewProps) {
   const t = useTranslations();
   const tNotifications = useTranslations('notifications');
   const tRemove = useTranslations('remove_questions');
@@ -202,11 +256,24 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   const archiveActionEnabled = useArchiveActionEnabled();
 
   const activeClient = useAuthStore((s) => s.client);
-  const client = clientOverride ?? activeClient;
+  // Another message asked for in this view leaves the one on screen there until it is loaded
+  // (the next one in a tab), and may be another login's.
+  const [shown, setShown] = useState<Shown | null>(null);
+  const email = shown?.email ?? null;
+  const setEmail = useCallback((change: (prev: Email) => Email) => {
+    setShown((prev) => {
+      if (!prev) return prev;
+      const next = change(prev.email);
+      return next === prev.email ? prev : { ...prev, email: next };
+    });
+  }, []);
+  const askedClient = clientOverride ?? activeClient;
+  const askedKey = [clientOverride ? clientAccountId ?? '' : '', accountId ?? '', emailId].join('|');
+  const client = clientOverride && shown?.source.client && shown.login !== clientAccountId ? shown.source.client : askedClient;
   // Only a login the host names: without one the message is read through
   // fetchEmailContent, which routes by the main list (the login browsed
   // there, a row with the same id) - not necessarily the active login.
-  const localAccountId = clientOverride ? clientAccountId : undefined;
+  const localAccountId = clientOverride ? (shown ? shown.login : clientAccountId) : undefined;
   const fetchEmailContent = useEmailStore((s) => s.fetchEmailContent);
   const deleteEmail = useEmailStore((s) => s.deleteEmail);
   const markAsRead = useEmailStore((s) => s.markAsRead);
@@ -219,10 +286,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
 
   const openComposeTabNow = useProTabStore((s) => s.openComposeTab);
 
-  const [loadedEmail, setEmail] = useState<Email | null>(null);
-  // Going on to the next message, the last one is not what the buttons and keys act on.
-  const email = loadedEmail?.id === emailId ? loadedEmail : null;
-  const [blobSource, setBlobSource] = useState<EmailBlobContext>({ client: null });
+  const blobSource = shown?.source ?? NO_SOURCE;
   // The login and account the message was read in, for its $answered /
   // $forwarded flag once a reply or forward from here is sent.
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
@@ -258,11 +322,9 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   // A reader owns its load, including an in-flight one across account switches.
   // Only a different message or explicit tab context starts a new load.
   const loadRef = useRef<{
-    emailId: string;
+    key: string;
     clientOverride: typeof clientOverride;
-    accountId: typeof accountId;
-    blobSource: EmailBlobContext;
-    promise: Promise<Email | null>;
+    promise: Promise<Shown | null>;
     applied: boolean;
   } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -302,14 +364,48 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
 
   // Held in a ref so a host passing an inline callback doesn't refetch the
   // message on every render.
-  const onLoadedRef = useRef(onLoaded);
-  onLoadedRef.current = onLoaded;
+  const hostRef = useRef({ onLoaded, onLoadFailed, onClose, askedKey });
+  hostRef.current = { onLoaded, onLoadFailed, onClose, askedKey };
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
+
+  // A message window reads the message in its conversation (mail-p2-5).
+  const disableThreading = useSettingsStore((s) => s.disableThreading);
+  const showConversationInReader = useSettingsStore((s) => s.showConversationInReader);
+  const conversationView = !!conversation && !disableThreading && showConversationInReader;
+  const conversationViewRef = useRef(conversationView);
+  conversationViewRef.current = conversationView;
+
+  // A question about the message on screen is open: the next one waits until it is answered.
+  const [moveDialogOpen, setMoveDialogOpen] = useState(false);
+  const asking = !!confirmDialogProps.isOpen || moveDialogOpen;
+  const askingRef = useRef(asking);
+  askingRef.current = asking;
+  const [arrived, setArrived] = useState<Shown | null>(null);
+  const show = useCallback((next: Shown) => {
+    setArrived(null);
+    setIsLoading(false);
+    setShown(next);
+    hostRef.current.onLoaded?.(next.email);
+  }, []);
+  useEffect(() => {
+    if (!arrived || asking) return;
+    if (arrived.key === hostRef.current.askedKey) show(arrived);
+    else setArrived(null);
+  }, [arrived, asking, show]);
 
   useEffect(() => {
     let cancelled = false;
-    if (!client) return;
+    if (!askedClient) return;
     let load = loadRef.current;
-    if (!load || load.emailId !== emailId || load.clientOverride !== clientOverride || load.accountId !== accountId) {
+    if (!load || load.key !== askedKey || load.clientOverride !== clientOverride) {
+      const onScreen = shownRef.current;
+      if (onScreen?.key === askedKey && onScreen.source.client === askedClient) {
+        // Back to the message on screen before the other one came.
+        loadRef.current = { key: askedKey, clientOverride, promise: Promise.resolve(onScreen), applied: true };
+        setIsLoading(false);
+        return;
+      }
       const state = useEmailStore.getState();
       const ref = state.selectedEmail?.id === emailId
         ? state.selectedEmail
@@ -321,59 +417,95 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       // row with the same id.
       const source: EmailBlobContext = accountId || clientOverride
         ? {
-            client, accountId: accountId ?? client.getAccountId(),
+            client: askedClient, accountId: accountId ?? askedClient.getAccountId(),
             ...(clientOverride && clientAccountId ? { clientAccountId } : {}),
           }
-        : resolveEmailBlobContext(mainMailView(), ref ?? null, client);
+        : resolveEmailBlobContext(mainMailView(), ref ?? null, askedClient);
+      const login = clientOverride ? clientAccountId : undefined;
+      const read = accountId || clientOverride
+        ? requestEmailContent(askedClient, emailId, source.accountId)
+        // Read only: the Mail tab's open message stays as it is.
+        : fetchEmailContent(askedClient, emailId, undefined, { select: false });
+      // In place of another message this one comes with its conversation; the first one shows at once.
+      const withConversation = !!onScreen && conversationViewRef.current;
       load = {
-        emailId, clientOverride, accountId, blobSource: source, applied: false,
-        promise: accountId || clientOverride
-          ? client.getEmail(emailId, source.accountId)
-          // Read only: the Mail tab's open message stays as it is.
-          : fetchEmailContent(client, emailId, undefined, { select: false }),
+        key: askedKey, clientOverride, applied: false,
+        promise: read.then(async (loaded) => (loaded ? {
+          key: askedKey, email: stampProSource(loaded, source, login), source, login, accountId,
+          conversation: withConversation ? await conversationInTime(source, loaded) : undefined,
+        } : null)),
       };
       loadRef.current = load;
     }
     const pending = load;
     if (pending.applied) return;
     setIsLoading(true);
+    const failed = (reason: 'missing' | 'failed') => {
+      pending.applied = true;
+      setIsLoading(false);
+      if (shownRef.current && shownRef.current.key !== pending.key) hostRef.current.onLoadFailed?.(reason);
+    };
     pending.promise
       .then((loaded) => {
         if (cancelled) return;
+        if (!loaded) {
+          failed('missing');
+          return;
+        }
         pending.applied = true;
-        setEmail(loaded ? stampProSource(loaded, pending.blobSource, clientOverride ? clientAccountId : undefined) : loaded);
-        setBlobSource(pending.blobSource);
-        if (loaded) onLoadedRef.current?.(loaded);
-      })
-      .catch((err) => {
+        if (askingRef.current && shownRef.current) setArrived(loaded);
+        else show(loaded);
+      }, (err) => {
         console.error('Failed to fetch email for Pro tab:', err);
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
+        if (!cancelled) failed('failed');
       });
     return () => {
       cancelled = true;
     };
-  }, [client, clientOverride, clientAccountId, emailId, accountId, fetchEmailContent]);
+  }, [askedClient, askedKey, clientOverride, clientAccountId, emailId, accountId, fetchEmailContent, show]);
+
+  // The next message starts at its top, as one opened does.
+  const viewRef = useRef<HTMLDivElement>(null);
+  const shownKey = shown?.key;
+  useLayoutEffect(() => {
+    viewRef.current?.querySelectorAll('[data-reader-scroll]').forEach((pane) => { pane.scrollTop = 0; });
+  }, [shownKey]);
+
+  // The messages a step away, once this one is on screen. Reading them marks nothing: that is
+  // for a message on screen. Asked again after this one was marked read, which outdates what was kept.
+  const seen = !!email?.keywords?.$seen;
+  useEffect(() => {
+    if (!shownKey || isLoading || dataIsDear()) return;
+    for (const place of neighbours) {
+      const account = place.accountId ?? place.client.getAccountId();
+      prefetchEmailContent(place.client, place.emailId, account);
+    }
+  }, [shownKey, isLoading, seen, neighbours]);
+
+  /** After a message left: closes the host, unless that is on its way to another message or there already. */
+  const leave = useCallback((key: string | undefined) => {
+    if (key === hostRef.current.askedKey) hostRef.current.onClose();
+  }, []);
 
   useEffect(() => {
     if (!liveState) return;
-    setEmail((prev) => (prev && prev.id === emailId
+    setEmail((prev) => (prev.id === emailId
       ? { ...prev, keywords: liveState.keywords ?? prev.keywords, mailboxIds: liveState.mailboxIds ?? prev.mailboxIds }
       : prev));
-  }, [liveState, emailId]);
+  }, [liveState, emailId, setEmail]);
 
   // Where the message is, for the copies of it elsewhere: Mail's list and other tabs.
   const messageLogin = actionSource?.clientAccountId;
   const messageAccount = actionSource?.accountId ?? sourceClient?.getAccountId?.();
+  const messageId = email?.id;
   const [self] = useState(() => ({}));
   // Its row in Mail was starred, read or tagged, there or on another device: this copy too.
   // Only as the row changes: when this tab opens, the row can be older than what it read.
-  useEffect(() => {
-    if (!messageLogin || !messageAccount) return;
+  useLayoutEffect(() => {
+    if (!messageId || !messageLogin || !messageAccount) return;
     // By id first: most lists don't have this message, and every open tab asks.
-    const rowIn = (state: ReturnType<typeof useEmailStore.getState>) => (state.emails.some((row) => row.id === emailId)
-      ? state.emails.find(sourceRowMatcher(state, emailId, messageLogin, messageAccount))
+    const rowIn = (state: ReturnType<typeof useEmailStore.getState>) => (state.emails.some((row) => row.id === messageId)
+      ? state.emails.find(sourceRowMatcher(state, messageId, messageLogin, messageAccount))
       : undefined);
     let known = rowIn(useEmailStore.getState())?.keywords;
     return useEmailStore.subscribe((state, prev) => {
@@ -381,11 +513,11 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       const row = rowIn(state);
       if (!row) return;
       if (known && !sameFlags(known, row.keywords)) {
-        setEmail((shown) => (shown?.id === emailId && !sameFlags(shown.keywords, row.keywords) ? { ...shown, keywords: { ...row.keywords } } : shown));
+        setEmail((prev) => (prev.id === messageId && !sameFlags(prev.keywords, row.keywords) ? { ...prev, keywords: { ...row.keywords } } : prev));
       }
       known = row.keywords ?? {};
     });
-  }, [emailId, messageLogin, messageAccount]);
+  }, [messageId, messageLogin, messageAccount, setEmail]);
   // And the other way round: what changes here goes to the other tabs that show it.
   const toldRef = useRef<{ id: string; keywords: Email['keywords'] } | null>(null);
   useEffect(() => {
@@ -396,14 +528,14 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     announceMessageFlags({ login: messageLogin, accountId: messageAccount, emailId: email.id, keywords: { ...email.keywords } }, self);
   }, [email, messageLogin, messageAccount, self]);
   useEffect(() => onMessageFlags((flags, from) => {
-    if (from === self || flags.emailId !== emailId || flags.login !== messageLogin || flags.accountId !== messageAccount) return;
-    setEmail((shown) => {
-      if (shown?.id !== emailId || sameFlags(shown.keywords, flags.keywords)) return shown;
+    if (from === self || flags.emailId !== messageId || flags.login !== messageLogin || flags.accountId !== messageAccount) return;
+    setEmail((prev) => {
+      if (prev.id !== flags.emailId || sameFlags(prev.keywords, flags.keywords)) return prev;
       // Heard, not done here: not to be said again.
-      toldRef.current = { id: emailId, keywords: flags.keywords };
-      return { ...shown, keywords: { ...flags.keywords } };
+      toldRef.current = { id: flags.emailId, keywords: flags.keywords };
+      return { ...prev, keywords: { ...flags.keywords } };
     });
-  }), [emailId, messageLogin, messageAccount, self]);
+  }), [messageId, messageLogin, messageAccount, self, setEmail]);
 
   const currentMailboxRole = useMemo(() => {
     if (!email) return undefined;
@@ -460,11 +592,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     }, { source: email });
   }, [email, openComposeTab, t, writeSource]);
 
-  // A message window reads the message in its conversation (mail-p2-5).
-  const disableThreading = useSettingsStore((s) => s.disableThreading);
-  const showConversationInReader = useSettingsStore((s) => s.showConversationInReader);
-  const conversationView = !!conversation && !disableThreading && showConversationInReader;
-  const viewConversation = useViewConversation({ enabled: conversationView, email, source: blobSource, onChanged: onMailChanged });
+  const viewConversation = useViewConversation({ enabled: conversationView, email, source: blobSource, loaded: shown?.conversation, onChanged: onMailChanged });
 
   const forwardMessage = useCallback((target: Email) => {
     openComposeTab({
@@ -567,13 +695,13 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       // false: not deleted (a plugin stopped it), so the tab stays open.
       if (await deleteEmail(client, email.id, forGood ? 'anywhere' : destroying, emailKeyFor(email), { ...actionSource, email })) {
         await offerMoveUndo('delete', client, restore, t, isPopoutWindow(), leftFolder ? { leftFolder } : undefined);
-        onClose();
+        leave(shownKey);
       }
     } catch (err) {
       console.error('Delete failed:', err);
       toast.error(tNotifications('error_deleting'));
     }
-  }, [client, email, actionSource, sourceFolders, restoreSource, deleteEmail, onClose, t, tNotifications, tActions, confirmDialog, tRemove]);
+  }, [client, email, actionSource, sourceFolders, restoreSource, deleteEmail, leave, shownKey, t, tNotifications, tActions, confirmDialog, tRemove]);
 
   const handleArchive = useCallback(async () => {
     if (!client || !email) return;
@@ -589,7 +717,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       try {
         if (!(await moveToMailbox(client, email.id, archiveInbox.id, emailKeyFor(email), { ...actionSource, email }))) return;
         await offerMoveUndo('move', client, restore, t, isPopoutWindow());
-        onClose();
+        leave(shownKey);
       } catch (err) {
         console.error('Move to Inbox failed:', err);
       }
@@ -602,11 +730,11 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     try {
       if (!(await moveToMailbox(client, email.id, archiveMb.id, emailKeyFor(email), { ...actionSource, email }))) return;
       await offerMoveUndo('archive', client, restore, t, isPopoutWindow());
-      onClose();
+      leave(shownKey);
     } catch (err) {
       console.error('Archive failed:', err);
     }
-  }, [client, email, actionSource, sourceFolders, restoreSource, moveToMailbox, onClose, t, confirmDialog, tRemove]);
+  }, [client, email, actionSource, sourceFolders, restoreSource, moveToMailbox, leave, shownKey, t, confirmDialog, tRemove]);
 
   // To Spam, and from there back to the Inbox. The main list's own action looks the message
   // up in the list on screen, where a tab's message need not be.
@@ -631,12 +759,12 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       }
       void emailHooks.onEmailSpamToggle.emit({ emailIds: [email.id], spam });
       await offerMoveUndo('move', client, restore, t, isPopoutWindow());
-      onClose();
+      leave(shownKey);
     } catch (err) {
       console.error('Spam failed:', err);
       toast.error(t(spam ? 'email_viewer.spam.error' : 'email_viewer.spam.error_not_spam'));
     }
-  }, [client, email, actionSource, currentMailboxRole, sourceFolders, restoreSource, moveToMailbox, patchEmailKeywords, onClose, t]);
+  }, [client, email, actionSource, currentMailboxRole, sourceFolders, restoreSource, moveToMailbox, patchEmailKeywords, leave, shownKey, t]);
 
   const handleToggleStar = useCallback(async () => {
     if (!client || !email || !actionSource) return;
@@ -647,7 +775,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       // shape only for the mail tab; here we update our local copy too, as
       // long as it is still this message (a folder tab's reader may have
       // moved on to another one meanwhile).
-      setEmail((prev) => prev && prev.id === email.id ? {
+      setEmail((prev) => prev.id === email.id ? {
         ...prev,
         keywords: withStar(prev.keywords, !prev.keywords?.$flagged),
       } : prev);
@@ -655,11 +783,10 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       console.error('Toggle star failed:', err);
       toast.error(tNotifications('error_updating'));
     }
-  }, [client, email, actionSource, toggleStar, tNotifications, onMailChanged]);
+  }, [client, email, actionSource, toggleStar, tNotifications, onMailChanged, setEmail]);
 
   // The message as shown, for Mark read without a new callback on every
   // change: the reader's delayed mark restarts when its callback changes.
-  const viewRef = useRef<HTMLDivElement>(null);
   const shownEmailRef = useRef(email);
   shownEmailRef.current = email;
   const handleMarkAsRead = useCallback(async (emailIdToMark: string, read: boolean, opts?: { automatic?: boolean }) => {
@@ -668,7 +795,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       const shown = shownEmailRef.current?.id === emailIdToMark ? shownEmailRef.current : undefined;
       if (!(await markAsRead(client, emailIdToMark, read, undefined, { ...actionSource, email: shown }))) return;
       onMailChanged?.();
-      setEmail((prev) => prev && prev.id === emailIdToMark ? {
+      setEmail((prev) => prev.id === emailIdToMark ? {
         ...prev,
         keywords: { ...prev.keywords, $seen: read },
       } : prev);
@@ -677,7 +804,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       // A refused mark-as-read on opening needs no notice (see EmailViewer).
       if (!opts?.automatic) toast.error(tNotifications('error_updating'));
     }
-  }, [client, actionSource, markAsRead, tNotifications, onMailChanged]);
+  }, [client, actionSource, markAsRead, tNotifications, onMailChanged, setEmail]);
 
   const handleSetTag = useCallback((emailIdToTag: string, tagId: string | null) => {
     if (!client || !email || email.id !== emailIdToTag || !actionSource) return;
@@ -707,19 +834,16 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       .then((done) => {
         if (!done) return;
         onMailChanged?.();
-        setEmail((prev) => (prev && prev.id === tagged.id ? { ...prev, keywords: tagged.keywords } : prev));
+        setEmail((prev) => (prev.id === tagged.id ? { ...prev, keywords: tagged.keywords } : prev));
       })
       .catch((err) => {
         console.error('Tagging failed:', err);
         toast.error(tNotifications('tag_failed'));
       });
-  }, [client, email, actionSource, patchEmailKeywords, onMailChanged, tNotifications]);
+  }, [client, email, actionSource, patchEmailKeywords, onMailChanged, tNotifications, setEmail]);
 
   // In a pop-out this message is all there is, so the menu bar's Message menu means it.
   const inOwnWindow = typeof window !== 'undefined' && isPopoutWindow();
-  const seen = !!email?.keywords?.$seen;
-  // Message > Move to… in a pop-out: the same folder list the command palette opens.
-  const [moveDialogOpen, setMoveDialogOpen] = useState(false);
   // File > Save as…: this message as an .eml, as its ⋮ menu's Save as does.
   const exportEmail = useEmailExport();
   const canSave = !!email?.blobId && canExport(email);
@@ -764,12 +888,12 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     try {
       if (await moveToMailbox(client, email.id, mailboxId, emailKeyFor(email), { ...actionSource, email })) {
         await offerMoveUndo('move', client, restore, t, isPopoutWindow());
-        onClose();
+        leave(shownKey);
       }
     } catch (err) {
       console.error('Move failed:', err);
     }
-  }, [client, email, actionSource, restoreSource, moveToMailbox, onClose, t]);
+  }, [client, email, actionSource, restoreSource, moveToMailbox, leave, shownKey, t]);
 
   // This view's message answers the same keys as a message in the mail tab,
   // while its tab is the one in front. c comes from the mail page, as on any tab.
@@ -875,7 +999,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
         // A draft in a shared or group folder is removed there when the
         // composer replaces, sends or discards it, through the login this
         // view names (see ComposerDraftData).
-        draftAccountId: accountId,
+        draftAccountId: shown?.accountId,
         draftLocalAccountId: localAccountId,
         composerLogin: localAccountId,
         // The draft's already-uploaded parts - the classic path carries them
@@ -885,11 +1009,12 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
         priority: messagePriorityFromHeaders(email.headers),
         classification: reopenedLabelChoice(email.headers, localAccountId),
       },
-    }, { to: addresses(email.to), cc: addresses(email.cc), subject: draftSubject, body: bodyText }, onClose);
-  }, [email, accountId, localAccountId, identities, multiAccountIdentities, openComposeTab, onClose, t]);
+    }, { to: addresses(email.to), cc: addresses(email.cc), subject: draftSubject, body: bodyText }, () => leave(shownKey));
+  }, [email, shown?.accountId, localAccountId, identities, multiAccountIdentities, openComposeTab, leave, shownKey, t]);
 
   return (
-    <div ref={viewRef} className={cn("flex h-full flex-col bg-background", className)}>
+    <div ref={viewRef} aria-busy={(isLoading && !!shown) || undefined} className={cn("relative flex h-full flex-col bg-background", className)}>
+      {isLoading && shown && <SlowLoadLine />}
       <ErrorBoundary fallback={EmailViewerErrorFallback}>
         <EmailViewer
           noAutomaticActions={noAutomaticActions}
@@ -913,7 +1038,8 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
             forwardMessage(full ?? e);
           } : undefined}
           blobSource={blobSource}
-          isLoading={isLoading}
+          // Only for the first one: a message on screen stays while another loads.
+          isLoading={isLoading && !shown}
           onReply={handleReply}
           onReplyAll={handleReplyAll}
           onForward={handleForward}

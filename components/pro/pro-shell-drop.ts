@@ -19,8 +19,10 @@ export interface MailboxDragPayload {
   accountId: string | null;
 }
 
-/** Fraction of the body width on each side that acts as a "create split" edge zone. */
-export const SPLIT_EDGE_FRACTION = 0.2;
+/** Fraction of the body width on each side where a message or a folder makes a split. */
+export const SPLIT_EDGE_FRACTION = 1 / 3;
+/** How far past the middle a dragged tab goes before its half changes, so that it doesn't flicker there. */
+export const MIDDLE_PLAY_PX = 8;
 
 export type ShellDragKind = "tab" | "email" | "folder";
 
@@ -50,8 +52,9 @@ export function paneOnSide(side: ProSplitSide, splitSide: ProSplitSide): ProPane
  *  - Split active: each side of the divider targets the pane rendered there.
  *    A tab hovering its own pane resolves to null (moving a tab onto the
  *    pane it's already in is a no-op, so no drop affordance is shown).
- *  - No split: only the left/right edge zones are live - dropping there
- *    creates a split on that side. `canCreateSplit` is false when the drag
+ *  - No split: a tab lands on the half it is over, a message or a folder only
+ *    on the outer thirds - dropping there creates a split on that side, half
+ *    and half. `canCreateSplit` is false when the drag
  *    could never produce two non-empty panes (e.g. dragging the only tab),
  *    which resolves to null so the browser shows no-drop feedback instead
  *    of silently ignoring the gesture.
@@ -67,6 +70,9 @@ export function resolveBodyDropTarget(args: {
   canCreateSplit: boolean;
   /** For tab drags: the pane the dragged tab currently lives in. */
   draggedTabPane?: ProPaneId | null;
+  /** The half shown so far, and how far past the middle it holds (0..1). */
+  shownSide?: ProSplitSide | null;
+  play?: number;
 }): BodyDropTarget {
   const x = Math.min(1, Math.max(0, args.xFrac));
 
@@ -78,7 +84,10 @@ export function resolveBodyDropTarget(args: {
   }
 
   let side: ProSplitSide | null = null;
-  if (x <= SPLIT_EDGE_FRACTION) side = "left";
+  if (args.kind === "tab") {
+    const play = args.play ?? 0;
+    side = x < 0.5 + (args.shownSide === "left" ? play : args.shownSide === "right" ? -play : 0) ? "left" : "right";
+  } else if (x <= SPLIT_EDGE_FRACTION) side = "left";
   else if (x >= 1 - SPLIT_EDGE_FRACTION) side = "right";
   if (!side) return null;
   if (!args.canCreateSplit) return null;

@@ -11873,7 +11873,8 @@
     "opened_behind": "S'ha obert en una pestanya en segon pla: {title}",
     "closed": "Pestanya tancada. Ara al davant: {title}",
     "draft_elsewhere_title": "Aquest esborrany és obert en una altra finestra",
-    "draft_elsewhere_body": "Continueu escrivint allà o tanqueu-lo primer allà."
+    "draft_elsewhere_body": "Continueu escrivint allà o tanqueu-lo primer allà.",
+    "open_in_browser_tab": "Obre en una pestanya nova del navegador"
   },
   "documents": {
     "setting_title": "Documents",

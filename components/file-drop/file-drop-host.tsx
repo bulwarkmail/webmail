@@ -40,6 +40,7 @@ import { useEmailStore } from "@/stores/email-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { toast } from "@/stores/toast-store";
+import { watchTabDrags } from "@/components/pro/pro-tab-drag";
 import { useZoneText, ZoneCard, zoneGridClass } from "./file-drop-zones";
 import { cn } from "@/lib/cn";
 
@@ -138,6 +139,9 @@ export function FileDropHost() {
   const [active, setActive] = useState<FileDropZoneId | null>(null);
   const [choice, setChoice] = useState<ChoiceState | null>(null);
   const [pendingChoices, setPendingChoices] = useState<FileChoiceRequest[]>([]);
+
+  // Here because every window has this host, and a tab can be dragged from one to the other.
+  useEffect(watchTabDrags, []);
   const defaultRef = useRef<HTMLButtonElement & HTMLDivElement>(null);
 
   const ctx = useRef({ pathname, router, t, tSidebar, label });

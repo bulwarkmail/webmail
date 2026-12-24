@@ -2,19 +2,22 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type ReactNode, type WheelEvent } from "react";
 import { useTranslations } from "next-intl";
-import { X, ChevronDown, Columns2, CopyX, ExternalLink, History } from "@/components/icons";
+import { X, AppWindow, ChevronDown, Columns2, CopyX, ExternalLink, History } from "@/components/icons";
 import { ContextMenu, ContextMenuCheckItem, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { proPanelElementId, proTabElementId } from "@/components/pro/pro-tab-bodies";
 import { ProTabIcon, useTabName } from "@/components/pro/pro-tab-looks";
+import { tabUrl } from "@/components/pro/pro-tab-address";
 import { moveTabToWindow, useTabWindows } from "@/components/pro/pro-tab-windows";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useAccountStore } from "@/stores/account-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { cn } from "@/lib/cn";
+import { isDesktopApp } from "@/lib/desktop/bridge";
+import { isStandaloneDisplayMode } from "@/lib/standalone-display";
 import { useRestoredTabTitles } from "@/hooks/use-restored-tab-titles";
-import { loginOfTab, useProTabStore, type ProTab, type ProPaneId } from "@/stores/pro-tab-store";
+import { canCloseTab, loginOfTab, useProTabStore, type ProTab, type ProPaneId } from "@/stores/pro-tab-store";
 import { EMAIL_SOURCES_DRAG_MIME, parseEmailSourcesPayload, type EmailDragSource } from "@/lib/email-drag-payload";
 import {
   PRO_TAB_DRAG_MIME,
@@ -80,7 +83,8 @@ export function ProTabBar({
   const labelOf = useTabName();
   const loadedTabIds = useProTabStore((s) => s.loadedTabIds);
   const closedTabs = useProTabStore((s) => s.closedTabs);
-  const severalTabs = useProTabStore((s) => s.tabs.length > 1);
+  const allTabs = useProTabStore((s) => s.tabs);
+  const severalTabs = allTabs.length > 1;
   const { contextMenu, openContextMenu, closeContextMenu, menuRef } = useContextMenu<ProTab>();
   const allTabsMenu = useContextMenu<true>();
   const tabWindows = useTabWindows();
@@ -134,11 +138,18 @@ export function ProTabBar({
     e.currentTarget.scrollLeft += rtl ? -e.deltaY : e.deltaY;
   };
 
+  const linkOf = (tab: ProTab) => tabUrl(tab, tab.id === activeTabId && isFocused);
   const dragKind = (e: DragEvent) => dragKindFromTypes(e.dataTransfer.types);
 
   const handleDragStart = (e: DragEvent<HTMLDivElement>, tab: ProTab) => {
     e.dataTransfer.setData(PRO_TAB_DRAG_MIME, tab.id);
-    e.dataTransfer.effectAllowed = "move";
+    // Its address, for the browser's own tab bar: that opens a copy, and this tab stays.
+    const url = isDesktopApp() ? null : linkOf(tab);
+    if (url) {
+      e.dataTransfer.setData("text/uri-list", url);
+      e.dataTransfer.setData("text/plain", url);
+    }
+    e.dataTransfer.effectAllowed = url ? "copyMove" : "move";
     onDragStateChange?.(true, tab.id);
   };
 
@@ -162,7 +173,8 @@ export function ProTabBar({
     const rect = e.currentTarget.getBoundingClientRect();
     const inFirstHalf = e.clientX < rect.left + rect.width / 2;
     const rtl = getComputedStyle(e.currentTarget).direction === "rtl";
-    const edge: "before" | "after" = inFirstHalf !== rtl ? "before" : "after";
+    // Nothing goes before Mail.
+    const edge: "before" | "after" = inFirstHalf !== rtl && tab.kind !== "mail" ? "before" : "after";
     setDropIndicator((prev) =>
       prev && prev.targetId === tab.id && prev.edge === edge
         ? prev
@@ -253,7 +265,7 @@ export function ProTabBar({
       return;
     }
     if (e.ctrlKey || e.metaKey) return;
-    if (e.key === "Delete" && tab.closeable && !e.altKey && !e.shiftKey) {
+    if (e.key === "Delete" && canCloseTab(tab, allTabs) && !e.altKey && !e.shiftKey) {
       e.preventDefault();
       // The tab in front afterwards takes the focus, as this one goes.
       onClose(tab.id);
@@ -301,6 +313,8 @@ export function ProTabBar({
 
   const menuTab = contextMenu.data;
   const canMoveToWindow = menuTab ? tabWindows(menuTab) : false;
+  // An app in a window of its own has no browser tabs beside it.
+  const menuLink = menuTab && !isDesktopApp() && !isStandaloneDisplayMode() ? linkOf(menuTab) : null;
 
   return (
     <div
@@ -328,6 +342,10 @@ export function ProTabBar({
           const isFocusedActive = isActive && isFocused;
           const label = labelOf(tab);
           const account = accountOf(tab);
+          const closeable = canCloseTab(tab, allTabs);
+          // Mail beside others is a pinned tab: always there, always first, so its icon says it.
+          const pinned = tab.kind === "mail" && severalTabs;
+          const tip = account ? `${label}\n${accountName(account)}` : label;
           const showBefore = dropIndicator?.targetId === tab.id && dropIndicator.edge === "before";
           const showAfter = dropIndicator?.targetId === tab.id && dropIndicator.edge === "after";
           return (
@@ -336,18 +354,18 @@ export function ProTabBar({
               data-pro-tab=""
               data-active={isActive ? "" : undefined}
               className={cn(
-                "group relative h-9 min-w-24 flex-1 basis-0 max-w-[200px] text-sm select-none transition-colors",
+                "relative h-9 min-w-24 flex-1 basis-0 max-w-[200px] text-sm select-none transition-colors",
                 "border-e border-border first:border-s",
                 isActive
                   ? "bg-background text-foreground"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 isFocusedActive && "font-medium",
               )}
-              style={
-                isActive
-                  ? { borderRightColor: 'rgba(128, 128, 128, 0.3)', borderLeftColor: 'rgba(128, 128, 128, 0.3)' }
-                  : undefined
-              }
+              style={{
+                ...(isActive ? { borderRightColor: 'rgba(128, 128, 128, 0.3)', borderLeftColor: 'rgba(128, 128, 128, 0.3)' } : {}),
+                // Here and not in a class: a theme gives its tabs a least width. As in the skeleton (app/boot-skeleton.css).
+                ...(pinned ? { flex: 'none', minWidth: 0, width: closeable ? 68 : 44 } : {}),
+              }}
             >
               <div
                 role="tab"
@@ -355,17 +373,20 @@ export function ProTabBar({
                 aria-selected={isActive}
                 aria-controls={loadedTabIds.includes(tab.id) ? proPanelElementId(tab.id) : undefined}
                 tabIndex={isActive ? 0 : -1}
-                aria-keyshortcuts={tab.closeable ? "Alt+Shift+ArrowLeft Alt+Shift+ArrowRight Delete" : "Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"}
+                aria-keyshortcuts={closeable ? "Alt+Shift+ArrowLeft Alt+Shift+ArrowRight Delete" : "Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"}
                 onKeyDown={(e) => handleTabKeyDown(e, tab, index)}
                 data-tab-id={tab.id}
                 data-pane-id={tab.paneId}
                 draggable
-                title={account ? `${label}\n${accountName(account)}` : label}
+                title={tip}
+                // A press has answered what the tooltip is for: it goes, until the pointer comes back.
+                onPointerDown={(e) => e.currentTarget.removeAttribute("title")}
+                onPointerLeave={(e) => e.currentTarget.setAttribute("title", tip)}
                 onClick={() => onActivate(tab.id)}
                 onMouseDown={(e) => {
                   if (e.button === 1) {
                     e.preventDefault();
-                    if (tab.closeable) onClose(tab.id);
+                    if (closeable) onClose(tab.id);
                   }
                 }}
                 onContextMenu={(e) => openContextMenu(e, tab)}
@@ -375,28 +396,25 @@ export function ProTabBar({
                 onDragEnd={handleDragEnd}
                 className={cn(
                   "flex h-full w-full items-center gap-1.5 ps-3 cursor-pointer",
-                  tab.closeable && isActive ? "pe-8" : "pe-3",
-                  tab.closeable && "group-hover:pe-8",
+                  closeable ? "pe-8" : "pe-3",
                 )}
               >
                 <ProTabIcon tab={tab} className={cn("w-4 h-4 flex-shrink-0", isFocusedActive && "text-primary")} />
                 {account && showAccountDot && (
                   <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: cvd(account.avatarColor) }} data-account-dot="" aria-hidden="true" />
                 )}
-                <span className="truncate flex-1 min-w-0">{label}</span>
+                <span className={pinned ? "sr-only" : "truncate flex-1 min-w-0"}>{label}</span>
                 {account && <span className="sr-only">{`, ${accountName(account)}`}</span>}
               </div>
 
-              {tab.closeable && (
+              {closeable && (
                 <button
                   type="button"
                   data-tab-close=""
                   onClick={() => onClose(tab.id)}
                   className={cn(
-                    "absolute end-1.5 top-1/2 -translate-y-1/2 items-center justify-center w-6 h-6 rounded-sm transition-colors",
+                    "absolute end-1.5 top-1/2 -translate-y-1/2 flex items-center justify-center w-6 h-6 rounded-sm transition-colors",
                     "text-muted-foreground hover:bg-muted-foreground/20 hover:text-foreground",
-                    // Takes no room until wanted: in a full strip the label needs it.
-                    isActive ? "flex" : "hidden group-hover:flex",
                   )}
                   aria-label={t("close_tab", { title: label })}
                   tabIndex={isActive ? 0 : -1}
@@ -486,7 +504,7 @@ export function ProTabBar({
       <ContextMenu ref={menuRef} isOpen={contextMenu.isOpen} position={contextMenu.position} onClose={closeContextMenu} label={menuTab ? labelOf(menuTab) : undefined}>
         {menuTab && (
           <>
-            <ContextMenuItem icon={X} label={t("close")} disabled={!menuTab.closeable} onClick={() => { closeContextMenu(); onClose(menuTab.id); }} testId="pro-tab-close" />
+            <ContextMenuItem icon={X} label={t("close")} disabled={!canCloseTab(menuTab, allTabs)} onClick={() => { closeContextMenu(); onClose(menuTab.id); }} testId="pro-tab-close" />
             <ContextMenuItem
               icon={CopyX}
               label={t("close_others")}
@@ -507,6 +525,10 @@ export function ProTabBar({
               onClick={() => { closeContextMenu(); useProTabStore.getState().moveTabToPane(menuTab.id, menuTab.paneId === "main" ? "split" : "main"); }}
               testId="pro-tab-move-side"
             />
+            {menuLink && (
+              // Without an opener, or the browser hands the new one this window's session storage.
+              <ContextMenuItem icon={AppWindow} label={t("open_in_browser_tab")} onClick={() => { closeContextMenu(); window.open(menuLink, "_blank", "noopener"); }} testId="pro-tab-browser-tab" />
+            )}
             {canMoveToWindow && (
               <ContextMenuItem icon={ExternalLink} label={t("move_to_window")} onClick={() => { closeContextMenu(); moveTabToWindow(menuTab); }} testId="pro-tab-move-window" />
             )}

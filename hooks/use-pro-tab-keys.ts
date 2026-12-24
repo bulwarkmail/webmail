@@ -8,7 +8,7 @@ import { isKeyboardLayerOpen, shortcutKey } from "@/lib/keyboard";
 import { shortcutHost } from "@/lib/keyboard-shortcuts/key-table";
 import { useSettingsStore } from "@/stores/settings-store";
 import { proTabElementId } from "@/components/pro/pro-tab-bodies";
-import { useProTabStore, type ProPaneId, type ProTab } from "@/stores/pro-tab-store";
+import { canCloseTab, useProTabStore, type ProPaneId, type ProTab } from "@/stores/pro-tab-store";
 
 function frontTab(): ProTab | undefined {
   const { tabs, focusedPaneId, activeTabId, activeSplitTabId } = useProTabStore.getState();
@@ -62,8 +62,8 @@ export function useProTabKeys(enabled: boolean): void {
 
   const closeFront = () => {
     const front = frontTab();
-    // The fixed Mail tab stays.
-    if (front?.closeable) useProTabStore.getState().requestCloseTab(front.id);
+    // The fixed Mail tab stays, unless it is alone on its side.
+    if (front && canCloseTab(front, useProTabStore.getState().tabs)) useProTabStore.getState().requestCloseTab(front.id);
   };
 
   useEffect(() => {

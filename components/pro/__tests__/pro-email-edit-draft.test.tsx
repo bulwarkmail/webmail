@@ -258,7 +258,7 @@ describe('Pro email view - editing a draft', () => {
     await waitFor(() => expect(viewerProps.current?.email).toBeTruthy());
 
     // Its own account of that login: the view names no other.
-    expect(client.getEmail).toHaveBeenCalledWith('eaaaaab', 'e');
+    expect(client.getEmail).toHaveBeenCalledWith('eaaaaab', 'e', { throwOnError: true });
     expect(store.fetchEmailContent).not.toHaveBeenCalled();
     (viewerProps.current!.onEditDraft as () => void)();
     expect(openComposeTab.mock.calls[0][0].initialData).toMatchObject({ draftLocalAccountId: 'userb@v10', draftAccountId: undefined });

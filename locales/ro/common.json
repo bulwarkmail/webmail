@@ -11873,7 +11873,8 @@
     "opened_behind": "S-a deschis într-o filă în fundal: {title}",
     "closed": "Fila a fost închisă. Acum în față: {title}",
     "draft_elsewhere_title": "Această ciornă este deschisă în altă fereastră",
-    "draft_elsewhere_body": "Continuați să scrieți acolo sau închideți-o mai întâi acolo."
+    "draft_elsewhere_body": "Continuați să scrieți acolo sau închideți-o mai întâi acolo.",
+    "open_in_browser_tab": "Deschide într-o filă nouă a browserului"
   },
   "documents": {
     "setting_title": "Documente",

@@ -11875,7 +11875,8 @@
     "opened_behind": "Aperto in una scheda in background: {title}",
     "closed": "Scheda chiusa. Ora in primo piano: {title}",
     "draft_elsewhere_title": "Questa bozza è aperta in un'altra finestra",
-    "draft_elsewhere_body": "Continui a scrivere lì oppure la chiuda prima lì."
+    "draft_elsewhere_body": "Continui a scrivere lì oppure la chiuda prima lì.",
+    "open_in_browser_tab": "Apri in una nuova scheda del browser"
   },
   "documents": {
     "setting_title": "Documenti",
