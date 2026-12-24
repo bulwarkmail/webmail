@@ -43,6 +43,7 @@ import {
   MAILBOX_DRAG_MIME,
   dragKindFromTypes,
   MIDDLE_PLAY_PX,
+  paneOnSide,
   parseMailboxDragPayload,
   resolveBodyDropTarget,
   type BodyDropTarget,
@@ -408,8 +409,11 @@ export default function ProHome() {
     if (!kind) return null;
     const rect = e.currentTarget.getBoundingClientRect();
     const xFrac = rect.width > 0 ? (e.clientX - rect.left) / rect.width : 0.5;
+    // A drag of a message or a folder starts in the focused pane.
+    const from = kind === 'tab' ? null : (e.target as Element).closest?.('[data-tour="email-list"], [data-tour="sidebar"]');
     return resolveBodyDropTarget({
       xFrac,
+      overSource: !!from && (!isSplit || paneOnSide(xFrac < splitRatio ? 'left' : 'right', splitSide) === focusedPaneId),
       isSplit,
       splitSide,
       splitRatio,

@@ -76,6 +76,13 @@ describe('resolveBodyDropTarget - no split', () => {
       .toEqual({ type: 'create-split', side: 'left' });
   });
 
+  it('a message let go over the list it came from goes nowhere, and to a side as ever', () => {
+    const over = { ...base, kind: 'email' as const, overSource: true };
+    expect(resolveBodyDropTarget({ ...over, xFrac: 0.5 })).toBeNull();
+    expect(resolveBodyDropTarget({ ...over, xFrac: 0.1 })).toEqual({ type: 'create-split', side: 'left' });
+    expect(resolveBodyDropTarget({ ...over, isSplit: true, xFrac: 0.2 })).toBeNull();
+  });
+
   it('the middle third opens a message or a folder here', () => {
     expect(resolveBodyDropTarget({ ...base, xFrac: 0.3, kind: 'email' })).toEqual({ type: 'create-split', side: 'left' });
     expect(resolveBodyDropTarget({ ...base, xFrac: 0.35, kind: 'email' })).toEqual({ type: 'here' });

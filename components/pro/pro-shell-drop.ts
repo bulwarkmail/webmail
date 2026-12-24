@@ -70,6 +70,8 @@ export function resolveBodyDropTarget(args: {
   splitRatio?: number;
   kind: ShellDragKind;
   canCreateSplit: boolean;
+  /** Over the list or the folders the drag came from: letting go there breaks it off. */
+  overSource?: boolean;
   /** For tab drags: the pane the dragged tab currently lives in. */
   draggedTabPane?: ProPaneId | null;
   /** The half shown so far, and how far past the middle it holds (0..1). */
@@ -82,6 +84,7 @@ export function resolveBodyDropTarget(args: {
     const side: ProSplitSide = x < (args.splitRatio ?? 0.5) ? "left" : "right";
     const pane = paneOnSide(side, args.splitSide);
     if (args.kind === "tab" && args.draggedTabPane === pane) return null;
+    if (args.overSource) return null;
     return { type: "pane", pane, side };
   }
 
@@ -91,7 +94,7 @@ export function resolveBodyDropTarget(args: {
     side = x < 0.5 + (args.shownSide === "left" ? play : args.shownSide === "right" ? -play : 0) ? "left" : "right";
   } else if (x <= SPLIT_EDGE_FRACTION) side = "left";
   else if (x >= 1 - SPLIT_EDGE_FRACTION) side = "right";
-  if (!side) return { type: "here" };
+  if (!side) return args.overSource ? null : { type: "here" };
   if (!args.canCreateSplit) return null;
   return { type: "create-split", side };
 }
