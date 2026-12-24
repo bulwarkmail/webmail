@@ -375,6 +375,12 @@ export interface BookingEventOptions {
   mailSubjectOrProvider?: string;
   /** Translated description lines; English by default. */
   labels?: Partial<BookingEventLabels>;
+  /**
+   * Uids that two or more cards of the same mail produce (sharedCardUids).
+   * One uid holds one event, so slots with these uids offer nothing, like
+   * transport legs of one card that share a uid.
+   */
+  sharedUids?: ReadonlySet<string>;
 }
 
 /** One event the booking wants in the calendar, or, for a cancelled leg, one it wants gone. */
@@ -449,6 +455,14 @@ function legEvent(booking: TransportBooking, leg: TransportLeg, uid: string, tai
 }
 
 function slotsOf(booking: Booking, options: BookingEventOptions): BookingEventSlot[] {
+  const slots = slotsFor(booking, options);
+  const { sharedUids } = options;
+  if (!sharedUids || sharedUids.size === 0) return slots;
+  // Another card of the mail has the same uid: neither can have its own event, so offer nothing for them.
+  return slots.map((slot) => (sharedUids.has(slot.uid) ? { uid: slot.uid, cancelled: false, event: null } : slot));
+}
+
+function slotsFor(booking: Booking, options: BookingEventOptions): BookingEventSlot[] {
   const labels: BookingEventLabels = { ...ENGLISH_LABELS, ...options.labels };
   const domain = organizationalDomain(senderDomainOf(options.senderDomain));
   const tail = [labels.addedFrom(domain, options.mailSubjectOrProvider?.trim() || undefined)];
@@ -565,6 +579,26 @@ function slotsOf(booking: Booking, options: BookingEventOptions): BookingEventSl
 export function bookingEventSlots(card: StructuredCard, options: BookingEventOptions): BookingEventSlot[] {
   if (card.kind === 'shipment') return [];
   return slotsOf(card, options);
+}
+
+/**
+ * The uids that two or more cards of one mail produce: the same order and
+ * name on different days (a two-day festival ticket) gives each day the same
+ * uid, since with a reference the date is not part of it. One uid holds one
+ * event, so pass the result as `sharedUids` and those slots offer nothing.
+ * Only the cards of one mail count: a later mail that lists one of the days
+ * must still find its event.
+ */
+export function sharedCardUids(cards: readonly StructuredCard[], senderDomain: string): Set<string> {
+  const seen = new Set<string>();
+  const shared = new Set<string>();
+  for (const card of cards) {
+    for (const uid of new Set(bookingEventSlots(card, { senderDomain }).map((slot) => slot.uid))) {
+      if (seen.has(uid)) shared.add(uid);
+      else seen.add(uid);
+    }
+  }
+  return shared;
 }
 
 /**
