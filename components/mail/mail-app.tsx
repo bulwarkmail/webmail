@@ -55,6 +55,7 @@ import { useContactStore } from "@/stores/contact-store";
 import { useIdentityStore } from "@/stores/identity-store";
 import { useUIStore, sidebarFolded, listPaneCssSize, EMAIL_LIST_MIN, EMAIL_LIST_MAX, EMAIL_LIST_HEIGHT_MIN, EMAIL_LIST_HEIGHT_MAX, READING_PANE_MIN_WIDTH, READING_PANE_MIN_HEIGHT, COMPOSER_PANE_MIN_HEIGHT } from "@/stores/ui-store";
 import { atLeast, PHONE_BELOW, useDeviceDetection } from "@/hooks/use-media-query";
+import { useCloseOnBack } from "@/hooks/use-close-on-back";
 import { useEdgeDrawer } from "@/hooks/use-edge-drawer";
 import { usePaneSize } from "@/hooks/use-pane-size";
 import { useIsTabInFront, usePaneId } from "@/hooks/use-pane-context";
@@ -88,7 +89,7 @@ import { PluginSidePanel } from "@/components/plugins/plugin-side-panels";
 import { useSidebarApps } from "@/hooks/use-sidebar-apps";
 import { useIdentitySync } from "@/hooks/use-identity-sync";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
-import { takeHandedOffComposeDraft, useProTabStore } from "@/stores/pro-tab-store";
+import { handOffComposeTab, takeHandedOffComposeDraft, useProTabStore, type ProComposeTabData } from "@/stores/pro-tab-store";
 import { useProMultiAccountMailboxes } from "@/hooks/use-pro-multi-account-mailboxes";
 import { phishingMarkedNow } from "@/hooks/use-phishing-report";
 import { senderCheckFailed } from "@/lib/sender-doubt";
@@ -145,6 +146,9 @@ import { renderMailSearchBar } from "@/components/mail/mail-search-bar";
 import { StableResizeHandle, renderMailFolderColumn } from "@/components/mail/mail-folder-column";
 import { renderMailTopBars, resolveMvTopBarScope } from "@/components/mail/mail-top-bars";
 import { renderMailComposer } from "@/components/mail/mail-page-composer";
+
+/** The window is wide enough for Pro, which takes the standard pages over. */
+const proTakesOver = () => useSettingsStore.getState().proInterface && window.matchMedia(atLeast(PHONE_BELOW)).matches;
 
 export interface MailAppProps {
   /**
@@ -895,8 +899,12 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // we hoist every "show composer" intent into its own Pro tab and reset
   // the in-page state so the inline composer never appears in the Mail tab.
   // This makes the Pro composer behave like Thunderbird's pop-out window.
+  // A reply docks under its message there as it does in the standard layout, and
+  // "Open in tab" moves it out.
+  const opensDocked = !isMobile && replyUnderMessage && !!selectedEmail && !selectedEmail.keywords?.$draft
+    && ((pendingDraft?.mode ?? composerMode) !== 'compose' || resumedReplySession === composerSessionId);
   useEffect(() => {
-    if (!isEmbedded || !showComposer) return;
+    if (!isEmbedded || !showComposer || opensDocked) return;
     const selectedSource = selectedEmail ? emailWriteSource(selectedEmail, client) : null;
     // pendingDraft.replyTo, when set, was built by the opener (e.g.
     // handleForwardAsAttachment) with intent that must survive the hop into
@@ -968,10 +976,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // variables read above are captured-but-stale-safe because the next
     // open will fire a fresh effect with new values.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isEmbedded, showComposer]);
+  }, [isEmbedded, showComposer, composerSessionId]);
 
   // The window narrowed below Pro's width with a compose tab in front: go on
-  // with its draft here. And the way back further down, in onSaveState.
+  // with its draft here. And the way back further down (carryToTab).
   useEffect(() => {
     if (isEmbedded) return;
     const handedOff = takeHandedOffComposeDraft();
@@ -985,16 +993,27 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The way back when the window widens and nothing was written meanwhile: the composer
-  // reports only what is new (onSaveState there), so this page takes the message along.
-  const wentToTabRef = useRef(false);
-  const openMessageRef = useRef<(() => void) | null>(null);
-  useEffect(() => () => {
-    const carry = openMessageRef.current;
-    if (!carry || !useSettingsStore.getState().proInterface || !window.matchMedia(atLeast(PHONE_BELOW)).matches) return;
-    // After the composer's own goodbye, which has the newer text if there is any.
-    queueMicrotask(() => { if (!wentToTabRef.current) carry(); });
-  }, []);
+  // This page goes away with a message open on it, which goes on in a compose tab: the
+  // window widened into Pro's width; or this is Pro's Mail tab with a reply docked in it,
+  // and the standard page coming next takes it over from there (above).
+  // React says goodbye to the page before the composer in it. That one reports only what
+  // it has not reported before, so the page opens the tab and the composer adds to it.
+  const pageGoneRef = useRef(false);
+  const carriedTabRef = useRef<string | null>(null);
+  const openMessageRef = useRef<((state?: ComposerDraftData) => string | null) | null>(null);
+  const carryToTab = (state: ComposerDraftData): boolean => {
+    if (isEmbedded ? !pageGoneRef.current || !useAuthStore.getState().isAuthenticated : !proTakesOver()) return false;
+    if (carriedTabRef.current) useProTabStore.getState().updateComposeDraft(carriedTabRef.current, state);
+    else carriedTabRef.current = openMessageRef.current?.(state) ?? null;
+    return true;
+  };
+  useEffect(() => {
+    pageGoneRef.current = false;
+    return () => {
+      pageGoneRef.current = true;
+      if (isEmbedded ? useAuthStore.getState().isAuthenticated : proTakesOver()) carriedTabRef.current = openMessageRef.current?.() ?? null;
+    };
+  }, [isEmbedded]);
 
   // Without a session so far, going to the login is a client-side
   // navigation: reloading would download and start the whole app again just
@@ -1054,6 +1073,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     },
   });
 
+  useCloseOnBack({ active: isEmbedded && fullscreenReading, onBack: () => setFullscreenReading(false) });
   useFullscreenAddress({
     addressHeld: startLinkPending, conversationThread, fullscreenReading, isEmbedded, proInterfaceActive, selectedEmail,
     setFullscreenReading, showComposer,
@@ -1308,17 +1328,33 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const handedOffToSession = handedOffSource?.session === composerSessionId ? handedOffSource : null;
   const answeredEmailId = handedOffToSession ? handedOffToSession.emailId : composerSourceEmail?.id;
   const answeredEmailSource = handedOffToSession ? handedOffToSession.source : composerSource;
-  openMessageRef.current = !isEmbedded && showComposer && pendingDraft ? () => {
-    useProTabStore.getState().openComposeTab({
-      sessionId: composerSessionId + 1,
-      mode: pendingDraft.mode,
-      replyTo: pendingDraft.replyTo,
-      initialData: pendingDraft,
-      sourceEmailId: answeredEmailId ?? null,
-      sourceEmailSource: answeredEmailSource ?? null,
-      title: pendingDraft.subject?.trim() || t('email_composer.new_message'),
-    });
+  const composeTabOf = (state: ComposerDraftData): ProComposeTabData => ({
+    sessionId: composerSessionId + 1,
+    mode: state.mode,
+    replyTo: state.replyTo,
+    initialData: state,
+    sourceEmailId: answeredEmailId ?? null,
+    sourceEmailSource: answeredEmailSource ?? null,
+    title: state.subject?.trim() || t('email_composer.new_message'),
+  });
+  openMessageRef.current = showComposer ? (state = pendingDraft ?? undefined) => {
+    if (!state) return null;
+    const { openComposeTab, openComposeTabHere } = useProTabStore.getState();
+    if (!isEmbedded) return openComposeTab(composeTabOf(state));
+    // In front of what comes next only when the Mail tab was in front here.
+    const { focusedPaneId, activeTabId, activeSplitTabId, tabs } = useProTabStore.getState();
+    const front = tabs.find((tab) => tab.id === (focusedPaneId === 'split' ? activeSplitTabId : activeTabId));
+    const id = openComposeTabHere(composeTabOf(state));
+    if (front?.kind === 'mail') handOffComposeTab(id);
+    return id;
   } : null;
+  const openInTab = () => ({
+    cancel: () => {},
+    handOver: async (state: ComposerDraftData) => {
+      useProTabStore.getState().openComposeTabHere(composeTabOf(state));
+      return true;
+    },
+  });
 
   // "File in folder" (lib/outgoing/file-with-original.ts): the folders of
   // the answered message's account, offered in a reply or forward.
@@ -1380,7 +1416,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       composerHereSessionRef.current = null;
       return;
     }
-    if (isEmbedded) return;
+    if (isEmbedded && !opensDocked) return;
     const session = composerSessionId;
     if (composerStaysHereRef.current) {
       composerStaysHereRef.current = false;
@@ -1796,7 +1832,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // Decided as it opens and kept for the session: moving it would mount it
   // anew when the message goes away (another folder opened meanwhile) or
   // the setting changes while it is open.
-  const dockCandidate = !mvShell && !isMobile && showComposer && !isEmbedded && !floatingComposer
+  const dockCandidate = !mvShell && !isMobile && showComposer && !floatingComposer
     && ((pendingDraft?.mode ?? composerMode) !== 'compose' || resumedReplySession === composerSessionId);
   const dockWanted = dockCandidate && Boolean(selectedEmail) && !selectedEmail?.keywords?.$draft;
   if (dockWanted && !replyUnderMessage && dockedSession !== composerSessionId && paneSession !== composerSessionId) {
@@ -2039,7 +2075,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // The composer, rendered in the reading pane - or, under Mountain View on
   // desktop, in a window docked over the list (see MvComposeWindow).
   const composerNode = renderMailComposer({
-    activeAccountId, answeredEmailId, answeredEmailSource, clearComposer, client, closeOpenComposer,
+    activeAccountId, answeredEmailId, clearComposer, client, closeOpenComposer,
     composerDraftText, composerFileTargets, composerHost, composerHostRef, composerInitialFiles, composerMode,
     composerPopOut, composerPrefill, composerRemount, composerRemountRef, composerRequestCloseRef,
     composerSessionId, composerSessionRef, composerSourceEmail, fetchScheduledEmails, forgetDiscardingDraft,
@@ -2047,7 +2083,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     isScheduledView, mailboxes, noteDiscardingDraft, openFreshComposer, pendingDraft, popoutsOn,
     refreshScheduledMetadata, revealComposer, scanReplyDrafts, selectedEmail, selectedMailbox, setActiveView,
     setComposerMode, setComposerPrefill, setComposerQuoteHeader, setComposerRemount, setPendingDraft,
-    setShowComposer, showComposerRef, suppressComposerStateSaveSessionRef, t, viewingAccountId, wentToTabRef,
+    setShowComposer, showComposerRef, suppressComposerStateSaveSessionRef, viewingAccountId, carryToTab, openInTab,
   });
 
   if (!isAuthenticated) {
@@ -2336,7 +2372,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                   handleMarkConversationEmailRead, handleMobileBack, handleMoveToMailbox, handleMvPopOut,
                   handleNavigateNext, handleNavigatePrev, handleQuickReply, handleReply, handleReplyAll, handleReplyWithAttachments,
                   handleSaveQuickReplyDraft, handleSetTag, handleTogglePinned, handleToggleStar,
-                  handleUndoSpam, isEmbedded, isLoadingEmail, isMobile, isScheduledView, isUnifiedView,
+                  handleUndoSpam, isLoadingEmail, isMobile, isScheduledView, isUnifiedView,
                   leaveIfOpen, listQueryTotal, mailboxes: viewMailboxes, markAsRead, moveUnavailableHint, mvConversation,
                   mvConversationLoading, mvInlineReply, mvShell, openEmailCanLeaveFolder, openEmailInWindow,
                   openFailure, paneConversationView, readerConversationView, readerMove, removeFromFolder,

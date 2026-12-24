@@ -7780,7 +7780,6 @@
     "recent_searches": "Pesquisas recentes",
     "recurring": "Recorrente",
     "no_subject": "(sem assunto)",
-    "empty_hint": "Pesquise e-mails, contatos, eventos e arquivos em todas as contas. Experimente from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Lista por data",
     "grouped": "Agrupado",
     "load_more": "Carregar mais",
@@ -7872,11 +7871,8 @@
   "command_palette": {
     "title": "Paleta de comandos",
     "open": "Abrir a paleta de comandos",
-    "placeholder": "Digite um comando",
-    "placeholder_folders": "Escreva um comando ou uma pasta",
     "group_general": "Geral",
     "in_place": "em {name}",
-    "no_results": "Nenhum comando correspondente",
     "go_to": "Ir para {name}",
     "go_to_settings_page": "Ir para configurações de {name}",
     "compose": "Escrever",
@@ -7888,7 +7884,8 @@
     "group_actions": "Ações",
     "group_plugins": "Plugins",
     "group_account": "Conta",
-    "switch_to": "Alternar para {account}"
+    "switch_to": "Alternar para {account}",
+    "placeholder_search": "Pesquise ou escreva um comando"
   },
   "menuAudit": {
     "offline_header": "Você está offline. Algumas ações precisam de conexão.",
@@ -11856,6 +11853,8 @@
     "divider": "Dividir o espaço entre os dois lados",
     "opened": "Aberto em uma aba: {title}",
     "opened_behind": "Aberto em uma aba em segundo plano: {title}",
-    "closed": "Aba fechada. Agora na frente: {title}"
+    "closed": "Aba fechada. Agora na frente: {title}",
+    "draft_elsewhere_title": "Este rascunho está aberto noutra janela",
+    "draft_elsewhere_body": "Continue a escrever lá ou feche-o primeiro lá."
   }
 }

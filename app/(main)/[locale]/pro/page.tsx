@@ -1,13 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ComponentType, type DragEvent } from "react";
-import { shortcutKey } from "@/lib/keyboard";
 import { useTranslations } from "next-intl";
 import { NavigationRail } from "@/components/layout/navigation-rail";
 import { type RailItemId } from "@/components/layout/navigation-rail/rail-items";
 import { KeyboardShortcutsModal } from "@/components/keyboard-shortcuts-modal";
 import { SidebarAppsModal } from "@/components/layout/sidebar-apps-modal";
-import { InlineAppView } from "@/components/layout/inline-app-view";
 import { useSidebarApps } from "@/hooks/use-sidebar-apps";
 import { useAuthStore } from "@/stores/auth-store";
 import { redirectToLogin } from "@/stores/auth/login-redirect";
@@ -27,8 +25,11 @@ import { useProHistory } from "@/hooks/use-pro-history";
 import { useProTabLogins } from "@/hooks/use-pro-tab-logins";
 import { useProTabAnnouncements, useProTabKeys } from "@/hooks/use-pro-tab-keys";
 import { ResizeHandle } from "@/components/layout/resize-handle";
-import { appPath, buildMailPath } from "@/lib/deep-links";
-import { GlobalSearchPalette } from "@/components/global-search/global-search-palette";
+import { appPath, buildMailPath, matchSurface } from "@/lib/deep-links";
+import { setPendingDeepLink } from "@/lib/deep-link-handoff";
+import { onPageNavigation } from "@/lib/plugin-sandbox/page-navigation";
+import { findPage } from "@/lib/plugin-sandbox/pages";
+import { pluginPageHref, pluginPageOf } from "@/hooks/use-plugin-pages";
 import { SearchTabBody } from "@/components/global-search/search-tab-body";
 import { useGlobalSearchStore } from "@/stores/global-search-store";
 import { ProTabBar } from "@/components/pro/pro-tab-bar";
@@ -61,6 +62,9 @@ import { SettingsApp } from "@/components/settings/settings-app";
 import { ProComposeTabBody } from "@/components/pro/pro-compose-tab-body";
 import { ProEmailTabBody } from "@/components/pro/pro-email-tab-body";
 import { ProFolderTabBody } from "@/components/pro/pro-folder-tab-body";
+import { ProSidebarAppTabBody } from "@/components/pro/pro-sidebar-app-tab-body";
+import { PluginPageApp } from "@/components/plugins/plugin-page-app";
+import { PluginSidePanel } from "@/components/plugins/plugin-side-panels";
 
 // Pro runs wherever the desktop layout does, the compact one included.
 const DESKTOP_MIN_WIDTH = PHONE_BELOW;
@@ -97,6 +101,13 @@ function renderTabBody(tab: ProTab): React.ReactNode {
   }
   if (tab.kind === 'search' && tab.searchData) {
     return <SearchTabBody tabId={tab.id} data={tab.searchData} />;
+  }
+  if (tab.kind === 'sidebar-app' && tab.appData) {
+    return <ProSidebarAppTabBody tabId={tab.id} appId={tab.appData.appId} />;
+  }
+  if (tab.kind === 'plugin-page' && tab.pageData) {
+    const { pluginId, pageId, path } = tab.pageData;
+    return <PluginPageApp linkSegments={[pluginId, pageId, ...(path ? path.split('/') : [])]} />;
   }
   const Component = APP_TAB_COMPONENTS[tab.kind];
   return Component ? <Component /> : null;
@@ -150,12 +161,10 @@ export default function ProHome() {
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
   const {
     showAppsModal,
-    inlineApp,
     handleManageApps,
     handleInlineApp,
-    closeInlineApp,
     closeAppsModal,
-  } = useSidebarApps();
+  } = useSidebarApps({ onOpen: (app) => useProTabStore.getState().openSidebarAppTab(app.id, app.name) });
 
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const client = useAuthStore((s) => s.client);
@@ -291,9 +300,14 @@ export default function ProHome() {
         const list = login === activeAccountId ? mailboxes : accountMailboxes[login] ?? [];
         return appPath(buildMailPath({ mailboxId: data.mailboxId, emailId: null, threadId: null, loginId: login }, list));
       }
+      case 'plugin-page':
+        return focusedActiveTab.pageData
+          ? appPath([pluginPageHref({ pluginId: focusedActiveTab.pageData.pluginId, id: focusedActiveTab.pageData.pageId }), focusedActiveTab.pageData.path].filter(Boolean).join('/'))
+          : null;
       case 'compose':
       case 'search':
-        // Neither a draft nor a search-results tab has a permalink - fall
+      case 'sidebar-app':
+        // Neither a draft nor a search-results tab nor an app has a permalink - fall
         // back to the shell's own route so the bar never shows a message the
         // user is no longer looking at.
         return appPath('/pro');
@@ -306,34 +320,31 @@ export default function ProHome() {
   useDeepLinkUrl(reflectedPath);
   useProHistory(isAuthenticated && !!client && isDesktop);
   useProTabLogins(isAuthenticated);
-  useProTabKeys(isAuthenticated && !inlineApp);
+  useProTabKeys(isAuthenticated);
   useProTabAnnouncements(isAuthenticated);
-
-  // Global search shortcuts: Ctrl/⌘+K toggles the palette, Ctrl+Shift+F
-  // opens it (features doc §"Focus global search"). Window-level so they fire
-  // from inside inputs; shortcutKey keeps them on non-Latin layouts. Not when
-  // something closer took the key: Ctrl+K in the composer's text is Insert link.
-  useEffect(() => {
-    const onSearchShortcut = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
-      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
-      if (shortcutKey(event) === 'k' && !event.shiftKey) {
-        event.preventDefault();
-        useGlobalSearchStore.getState().togglePalette();
-      } else if (shortcutKey(event) === 'f' && event.shiftKey) {
-        event.preventDefault();
-        useGlobalSearchStore.getState().openPalette();
-      }
-    };
-    window.addEventListener('keydown', onSearchShortcut);
-    return () => window.removeEventListener('keydown', onSearchShortcut);
-  }, []);
 
   // A plugin opening a message (api.ui.openEmail) gets an email tab, as a
   // message link does here: the mail tab stays mounted while hidden, so its
   // reader is not one the user would see.
   const loadingTitle = t('common.loading');
   useEffect(() => onOpenEmail(proEmailTabOpener(loadingTitle)), [loadingTitle]);
+
+  // A plugin asking for one of its pages, or for a view of the calendar: a tab, too. The
+  // router would leave the shell for the page's own route and come back.
+  useEffect(() => onPageNavigation((href) => {
+    const page = pluginPageOf(href);
+    if (page) {
+      useProTabStore.getState().openPluginPageTab(page, findPage(page.pluginId, page.pageId)?.title ?? '');
+      return;
+    }
+    const match = matchSurface(href);
+    if (!match) {
+      router.push(href as never);
+      return;
+    }
+    openTab(match.surface);
+    if (match.segments.length > 0) setPendingDeepLink(match.surface, match.segments);
+  }), [openTab, router]);
 
   const handleRailNavigate = (itemId: RailItemId) => {
     openTab(itemId);
@@ -525,79 +536,69 @@ export default function ProHome() {
               onShowShortcuts={() => setShowShortcutsModal(true)}
               onManageApps={handleManageApps}
               onInlineApp={handleInlineApp}
-              onCloseInlineApp={closeInlineApp}
-              activeAppId={inlineApp?.id ?? null}
+              activeAppId={focusedActiveTab?.appData?.appId ?? null}
               onNavigate={handleRailNavigate}
               activeItemId={railActiveItemId}
+              onOpenPage={(page) => useProTabStore.getState().openPluginPageTab({ pluginId: page.pluginId, pageId: page.id }, page.title)}
+              activePagePath={focusedActiveTab?.pageData ? pluginPageHref({ pluginId: focusedActiveTab.pageData.pluginId, id: focusedActiveTab.pageData.pageId }) : null}
               onOpenSearch={() => useGlobalSearchStore.getState().openPalette()}
             />
           </div>
 
-          {inlineApp && (
-            <InlineAppView
-              app={inlineApp}
-              onClose={closeInlineApp}
-              className="flex-1"
-            />
-          )}
-
-          {/* Under an open sidebar app the tabs stay as they are, only out of sight: unmounted,
-              they lost their scroll position, selection and unsaved fields. The split's side and
-              the drop zones are physical (left, right), so the row must not flip in RTL: a drop
-              on the right went left. */}
-            <div
-              ref={areaRef}
-              className={cn("relative flex flex-col flex-1 overflow-hidden min-w-0", inlineApp && "hidden")}
-              onDragOverCapture={handleBodyDragOverCapture}
-              onDropCapture={handleBodyDropCapture}
-              onDragOver={handleBodyDragOver}
-              onDragLeave={handleBodyDragLeave}
-              onDrop={handleBodyDrop}
-            >
-              <div className="flex flex-row rtl:flex-row-reverse flex-shrink-0">
-                {isSplit
-                  ? (splitSide === 'left'
-                      ? <>{renderStrip('split')}{renderStrip('main')}</>
-                      : <>{renderStrip('main')}{renderStrip('split')}</>)
-                  : renderStrip('main')}
-              </div>
-              <ProTabBodies
-                tabs={tabs}
-                activeTabId={activeMainTabId}
-                activeSplitTabId={activeSplitTabId}
-                focusedPaneId={focusedPaneId}
-                splitSide={splitSide}
-                splitRatio={splitRatio}
-                loadedTabIds={loadedTabIds}
-                covered={!!inlineApp}
-                onPaneFocus={setFocusedPane}
-                renderBody={renderTabBody}
-              />
-              {isSplit && (
-                <div className="absolute inset-y-0 w-0" style={{ left: `${splitRatio * 100}%` }}>
-                  <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 -left-px w-px" style={{ background: 'rgba(128, 128, 128, 0.3)' }} />
-                  <ResizeHandle
-                    label={t('pro_tabs.divider')}
-                    className="absolute inset-y-0 -left-0.5 mx-0"
-                    testId="pro-divider"
-                    value={splitRatio * 100}
-                    min={MIN_SPLIT_RATIO * 100}
-                    max={(1 - MIN_SPLIT_RATIO) * 100}
-                    onResizeStart={() => { dividerStart.current = { ratio: useProTabStore.getState().splitRatio, width: areaRef.current?.clientWidth ?? 0 }; }}
-                    onResize={(delta) => {
-                      const { ratio, width } = dividerStart.current;
-                      if (width > 0) useProTabStore.getState().setSplitRatio(ratio + delta / width);
-                    }}
-                    onDoubleClick={() => useProTabStore.getState().setSplitRatio(0.5)}
-                  />
-                </div>
-              )}
-
-              {dropZone}
+          {/* The split's side and the drop zones are physical (left, right), so the row must
+              not flip in RTL: a drop on the right went left. */}
+          <div
+            ref={areaRef}
+            className="relative flex flex-col flex-1 overflow-hidden min-w-0"
+            onDragOverCapture={handleBodyDragOverCapture}
+            onDropCapture={handleBodyDropCapture}
+            onDragOver={handleBodyDragOver}
+            onDragLeave={handleBodyDragLeave}
+            onDrop={handleBodyDrop}
+          >
+            <div className="flex flex-row rtl:flex-row-reverse flex-shrink-0">
+              {isSplit
+                ? (splitSide === 'left'
+                    ? <>{renderStrip('split')}{renderStrip('main')}</>
+                    : <>{renderStrip('main')}{renderStrip('split')}</>)
+                : renderStrip('main')}
             </div>
-        </div>
+            <ProTabBodies
+              tabs={tabs}
+              activeTabId={activeMainTabId}
+              activeSplitTabId={activeSplitTabId}
+              focusedPaneId={focusedPaneId}
+              splitSide={splitSide}
+              splitRatio={splitRatio}
+              loadedTabIds={loadedTabIds}
+              onPaneFocus={setFocusedPane}
+              renderBody={renderTabBody}
+            />
+            {isSplit && (
+              <div className="absolute inset-y-0 w-0" style={{ left: `${splitRatio * 100}%` }}>
+                <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 -left-px w-px" style={{ background: 'rgba(128, 128, 128, 0.3)' }} />
+                <ResizeHandle
+                  label={t('pro_tabs.divider')}
+                  className="absolute inset-y-0 -left-0.5 mx-0"
+                  testId="pro-divider"
+                  value={splitRatio * 100}
+                  min={MIN_SPLIT_RATIO * 100}
+                  max={(1 - MIN_SPLIT_RATIO) * 100}
+                  onResizeStart={() => { dividerStart.current = { ratio: useProTabStore.getState().splitRatio, width: areaRef.current?.clientWidth ?? 0 }; }}
+                  onResize={(delta) => {
+                    const { ratio, width } = dividerStart.current;
+                    if (width > 0) useProTabStore.getState().setSplitRatio(ratio + delta / width);
+                  }}
+                  onDoubleClick={() => useProTabStore.getState().setSplitRatio(0.5)}
+                />
+              </div>
+            )}
 
-        <GlobalSearchPalette />
+            {dropZone}
+          </div>
+          {/* One for both panes, as beside the mail in the standard layout. */}
+          <PluginSidePanel />
+        </div>
 
         <KeyboardShortcutsModal
           isOpen={showShortcutsModal}

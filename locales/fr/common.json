@@ -7781,7 +7781,6 @@
     "recent_searches": "Recherches récentes",
     "recurring": "Récurrent",
     "no_subject": "(no subject)",
-    "empty_hint": "Recherchez courriels, contacts, événements et fichiers sur tous les comptes. Essayez from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "À plat par date",
     "grouped": "Groupé",
     "load_more": "Charger plus",
@@ -7873,11 +7872,8 @@
   "command_palette": {
     "title": "Palette de commandes",
     "open": "Ouvrir la palette de commandes",
-    "placeholder": "Tapez une commande",
-    "placeholder_folders": "Tapez une commande ou un dossier",
     "group_general": "Général",
     "in_place": "dans {name}",
-    "no_results": "Aucune commande correspondante",
     "go_to": "Aller à {name}",
     "go_to_settings_page": "Aller aux paramètres : {name}",
     "compose": "Composer",
@@ -7889,7 +7885,8 @@
     "group_actions": "Actions",
     "group_plugins": "Plugins",
     "group_account": "Compte",
-    "switch_to": "Passer à {account}"
+    "switch_to": "Passer à {account}",
+    "placeholder_search": "Rechercher ou saisir une commande"
   },
   "menuAudit": {
     "offline_header": "Vous êtes hors ligne. Certaines actions ont besoin d’une connexion.",
@@ -11857,6 +11854,8 @@
     "divider": "Répartir l'espace entre les deux côtés",
     "opened": "Ouvert dans un onglet : {title}",
     "opened_behind": "Ouvert dans un onglet en arrière-plan : {title}",
-    "closed": "Onglet fermé. Maintenant au premier plan : {title}"
+    "closed": "Onglet fermé. Maintenant au premier plan : {title}",
+    "draft_elsewhere_title": "Ce brouillon est ouvert dans une autre fenêtre",
+    "draft_elsewhere_body": "Continuez à écrire là-bas ou fermez-le d'abord là-bas."
   }
 }

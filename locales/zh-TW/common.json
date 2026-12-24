@@ -7776,7 +7776,6 @@
     "recent_searches": "最近搜尋",
     "recurring": "重複",
     "no_subject": "(no subject)",
-    "empty_hint": "在所有帳戶中搜尋郵件、聯絡人、行事和檔案。可試試 from:、subject:、has:attachment、after:2026-01-01。",
     "flat_by_date": "依日期平列",
     "grouped": "分組",
     "load_more": "載入更多",
@@ -7868,11 +7867,8 @@
   "command_palette": {
     "title": "命令面板",
     "open": "開啟命令面板",
-    "placeholder": "輸入命令",
-    "placeholder_folders": "輸入指令或資料夾",
     "group_general": "一般",
     "in_place": "位於 {name}",
-    "no_results": "沒有相符的命令",
     "go_to": "前往{name}",
     "go_to_settings_page": "前往{name}設定",
     "compose": "寫郵件",
@@ -7884,7 +7880,8 @@
     "group_actions": "動作",
     "group_plugins": "外掛程式",
     "group_account": "帳戶",
-    "switch_to": "切換到 {account}"
+    "switch_to": "切換到 {account}",
+    "placeholder_search": "搜尋或輸入命令"
   },
   "menuAudit": {
     "offline_header": "您已離線。部分操作需要連線。",
@@ -11852,6 +11849,8 @@
     "divider": "分配兩側之間的空間",
     "opened": "已在分頁中開啟 {title}",
     "opened_behind": "已在背景分頁中開啟 {title}",
-    "closed": "分頁已關閉。目前在最前面的是：{title}"
+    "closed": "分頁已關閉。目前在最前面的是：{title}",
+    "draft_elsewhere_title": "此草稿已在另一個視窗中開啟",
+    "draft_elsewhere_body": "請在那裡繼續撰寫，或先在那裡關閉它。"
   }
 }

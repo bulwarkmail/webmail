@@ -7771,7 +7771,6 @@
     "recent_searches": "جستجوهای اخیر",
     "recurring": "تکرارشونده",
     "no_subject": "(no subject)",
-    "empty_hint": "در ایمیل، مخاطبین، رویدادها و فایل‌های همه حساب‌ها جستجو کنید. امتحان کنید: from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "تخت بر اساس تاریخ",
     "grouped": "گروه‌بندی‌شده",
     "load_more": "بارگذاری بیشتر",
@@ -7863,11 +7862,8 @@
   "command_palette": {
     "title": "پالت فرمان",
     "open": "باز کردن پالت فرمان",
-    "placeholder": "یک فرمان بنویسید",
-    "placeholder_folders": "یک فرمان یا پوشه بنویسید",
     "group_general": "عمومی",
     "in_place": "در {name}",
-    "no_results": "فرمان منطبقی پیدا نشد",
     "go_to": "رفتن به {name}",
     "go_to_settings_page": "رفتن به تنظیمات {name}",
     "compose": "ایمیل جدید",
@@ -7879,7 +7875,8 @@
     "group_actions": "کارها",
     "group_plugins": "افزونه‌ها",
     "group_account": "حساب",
-    "switch_to": "رفتن به {account}"
+    "switch_to": "رفتن به {account}",
+    "placeholder_search": "جستجو کنید یا فرمانی بنویسید"
   },
   "menuAudit": {
     "offline_header": "آفلاین هستید. برخی کارها به اتصال نیاز دارند.",
@@ -11847,6 +11844,8 @@
     "divider": "تقسیم فضا بین دو سمت",
     "opened": "در یک تب باز شد: {title}",
     "opened_behind": "در یک تب در پس‌زمینه باز شد: {title}",
-    "closed": "تب بسته شد. اکنون در جلو: {title}"
+    "closed": "تب بسته شد. اکنون در جلو: {title}",
+    "draft_elsewhere_title": "این پیش‌نویس در پنجرهٔ دیگری باز است",
+    "draft_elsewhere_body": "نوشتن را همان‌جا ادامه دهید یا ابتدا آن را همان‌جا ببندید."
   }
 }

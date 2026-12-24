@@ -7777,7 +7777,6 @@
     "recent_searches": "最近の検索",
     "recurring": "繰り返し",
     "no_subject": "(no subject)",
-    "empty_hint": "すべてのアカウントのメール、連絡先、予定、ファイルを検索できます。from:、subject:、has:attachment、after:2026-01-01 なども試せます。",
     "flat_by_date": "日付順のフラット表示",
     "grouped": "グループ表示",
     "load_more": "さらに読み込む",
@@ -7869,11 +7868,8 @@
   "command_palette": {
     "title": "コマンドパレット",
     "open": "コマンドパレットを開く",
-    "placeholder": "コマンドを入力",
-    "placeholder_folders": "コマンドまたはフォルダーを入力",
     "group_general": "一般",
     "in_place": "{name} 内",
-    "no_results": "一致するコマンドはありません",
     "go_to": "{name}に移動",
     "go_to_settings_page": "{name}の設定に移動",
     "compose": "作成",
@@ -7885,7 +7881,8 @@
     "group_actions": "操作",
     "group_plugins": "プラグイン",
     "group_account": "アカウント",
-    "switch_to": "{account} に切り替え"
+    "switch_to": "{account} に切り替え",
+    "placeholder_search": "検索またはコマンドを入力"
   },
   "menuAudit": {
     "offline_header": "オフラインです。一部の操作には接続が必要です。",
@@ -11853,6 +11850,8 @@
     "divider": "左右の領域の配分",
     "opened": "{title}をタブで開きました",
     "opened_behind": "{title}をバックグラウンドのタブで開きました",
-    "closed": "タブを閉じました。現在前面にあるタブ: {title}"
+    "closed": "タブを閉じました。現在前面にあるタブ: {title}",
+    "draft_elsewhere_title": "この下書きは別のウィンドウで開いています",
+    "draft_elsewhere_body": "そのウィンドウで続きを書くか、先にそこで閉じてください。"
   }
 }

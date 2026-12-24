@@ -19,8 +19,6 @@ interface ProTabBodiesProps {
   /** The left side's share of the width (stores/pro-tab-store.ts). */
   splitRatio: number;
   loadedTabIds: string[];
-  /** Something else is shown over all of them (a sidebar app): none is in front. */
-  covered?: boolean;
   onPaneFocus: (paneId: ProPaneId) => void;
   renderBody: (tab: ProTab) => ReactNode;
 }
@@ -70,7 +68,7 @@ function useMeasuredWidth(): [(el: HTMLDivElement | null) => void, number | null
  * position, and a frame its document (one that moves in the page loads again).
  */
 export function ProTabBodies({
-  tabs, activeTabId, activeSplitTabId, focusedPaneId, splitSide, splitRatio, loadedTabIds, covered = false, onPaneFocus, renderBody,
+  tabs, activeTabId, activeSplitTabId, focusedPaneId, splitSide, splitRatio, loadedTabIds, onPaneFocus, renderBody,
 }: ProTabBodiesProps) {
   const isSplit = tabs.some((tab) => tab.paneId === "split");
   const [mainFrame, mainWidth] = useMeasuredWidth();
@@ -86,7 +84,7 @@ export function ProTabBodies({
   // A tab that comes to the front takes the focus along when what had it is gone or behind
   // it now: else the next key would go to the page, and a screen reader start at its top.
   // A body that puts the focus somewhere itself (a composer) comes first.
-  const frontId = covered ? null : focusedPaneId === "split" ? activeSplitTabId : activeTabId;
+  const frontId = focusedPaneId === "split" ? activeSplitTabId : activeTabId;
   const shownBefore = useRef(frontId);
   useEffect(() => {
     if (shownBefore.current === frontId) return;
@@ -109,7 +107,7 @@ export function ProTabBodies({
         <div ref={splitFrame} aria-hidden="true" className="absolute inset-y-0 pointer-events-none" style={paneStyle("split", isSplit, splitSide, splitRatio)} />
       )}
       {bodies.map((tab) => {
-        const inFront = !covered && tab.id === (tab.paneId === "split" ? activeSplitTabId : activeTabId);
+        const inFront = tab.id === (tab.paneId === "split" ? activeSplitTabId : activeTabId);
         const paneFocused = focusedPaneId === tab.paneId;
         const takeFocus = () => { if (!paneFocused) onPaneFocus(tab.paneId); };
         return (

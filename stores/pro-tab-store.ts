@@ -13,9 +13,9 @@ import { PRO_TABS_KEY, proTabStorage } from '@/lib/pro-tab-storage';
 
 export type ProTabKind =
   | 'mail' | 'calendar' | 'tasks' | 'contacts' | 'files' | 'settings'
-  | 'compose' | 'email' | 'folder' | 'search';
+  | 'compose' | 'email' | 'folder' | 'search' | 'sidebar-app' | 'plugin-page';
 
-export type ProAppTabKind = Exclude<ProTabKind, 'compose' | 'email' | 'folder' | 'search'>;
+export type ProAppTabKind = Exclude<ProTabKind, 'compose' | 'email' | 'folder' | 'search' | 'sidebar-app' | 'plugin-page'>;
 
 export type ProPaneId = 'main' | 'split';
 
@@ -138,6 +138,18 @@ export interface ProSearchTabData {
   title: string;
 }
 
+/** An app of the user's or the organisation's from the rail, by its id there. */
+export interface ProSidebarAppTabData {
+  appId: string;
+}
+
+/** A page a plugin adds, and the path in it a link asked for. */
+export interface ProPluginPageTabData {
+  pluginId: string;
+  pageId: string;
+  path?: string;
+}
+
 export interface ProTab {
   id: string;
   kind: ProTabKind;
@@ -149,6 +161,8 @@ export interface ProTab {
   emailData?: ProEmailTabData;
   folderData?: ProFolderTabData;
   searchData?: ProSearchTabData;
+  appData?: ProSidebarAppTabData;
+  pageData?: ProPluginPageTabData;
   /**
    * The saved draft a compose tab is on. It is all that is stored of the tab: after a
    * reload the tab has no composeData, and its body reads this draft again.
@@ -185,6 +199,11 @@ export function storedTabs(tabs: ProTab[]): ProTab[] {
         return tab.searchData && !encrypted ? [{ ...base, title: tab.searchData.query, searchData: { ...tab.searchData, title: tab.searchData.query } }] : [];
       case 'compose':
         return tab.draft ? [{ ...base, title, draft: tab.draft }] : [];
+      case 'sidebar-app':
+        return tab.appData ? [{ ...base, title, appData: tab.appData }] : [];
+      case 'plugin-page':
+        // Not the path: it can name a record of the plugin's.
+        return tab.pageData ? [{ ...base, title, pageData: { pluginId: tab.pageData.pluginId, pageId: tab.pageData.pageId } }] : [];
       default:
         return [base];
     }
@@ -212,7 +231,7 @@ function splitRatioWithin(ratio: unknown): number {
 export const MAX_CLOSED_TABS = 10;
 
 /** A closed tab as it can be opened again: what it showed, never a text of its own. */
-export type ClosedTab = Pick<ProTab, 'id' | 'kind' | 'labelKey' | 'title' | 'paneId' | 'emailData' | 'folderData' | 'searchData'>;
+export type ClosedTab = Pick<ProTab, 'id' | 'kind' | 'labelKey' | 'title' | 'paneId' | 'emailData' | 'folderData' | 'searchData' | 'appData' | 'pageData'>;
 
 /**
  * The data half of the store - everything `normalizeProTabState` operates on.
@@ -311,6 +330,9 @@ interface ProTabState extends ProTabCoreState {
    * signed out, its drafts are saved by then and nothing in them loads any more.
    */
   closeLoginTabs: (login: string) => void;
+  /** An app from the rail and a plugin's page have one tab each: opening them again goes there. */
+  openSidebarAppTab: (appId: string, name: string) => string;
+  openPluginPageTab: (page: ProPluginPageTabData, name: string) => string;
   /** Closes an app's tab, if it is open: a policy turned the app off. */
   closeAppTab: (kind: ProAppTabKind) => void;
 }
@@ -788,8 +810,8 @@ export const useProTabStore = create<ProTabState>()(
           closeInterceptors.delete(id);
           // Not a message being written: its text is in Drafts, or was discarded.
           if (tab.kind !== 'compose') {
-            const { kind, labelKey, title, paneId, emailData, folderData, searchData } = tab;
-            set({ closedTabs: [{ id, kind, labelKey, title, paneId, emailData, folderData, searchData }, ...get().closedTabs].slice(0, MAX_CLOSED_TABS) });
+            const { kind, labelKey, title, paneId, emailData, folderData, searchData, appData, pageData } = tab;
+            set({ closedTabs: [{ id, kind, labelKey, title, paneId, emailData, folderData, searchData, appData, pageData }, ...get().closedTabs].slice(0, MAX_CLOSED_TABS) });
           }
 
           commit((s) => ({
@@ -826,6 +848,8 @@ export const useProTabStore = create<ProTabState>()(
           if (closed.emailData) get().openEmailTab(closed.emailData, { pane });
           else if (closed.folderData) get().openFolderTab(closed.folderData, { pane });
           else if (closed.searchData) get().openSearchTab(closed.searchData, { pane });
+          else if (closed.appData) get().openSidebarAppTab(closed.appData.appId, closed.title ?? '');
+          else if (closed.pageData) get().openPluginPageTab(closed.pageData, closed.title ?? '');
           else get().openTab(closed.kind as ProAppTabKind);
           return true;
         },
@@ -960,6 +984,31 @@ export const useProTabStore = create<ProTabState>()(
               return { ...candidate, folderData: { ...candidate.folderData!, accountId: login } };
             }),
           });
+        },
+
+        openSidebarAppTab: (appId, name) => {
+          const existing = get().tabs.find((tab) => tab.appData?.appId === appId);
+          if (existing) {
+            commit((s) => withTabActivated(s, existing));
+            return existing.id;
+          }
+          const newTab: ProTab = { id: makeId(), kind: 'sidebar-app', labelKey: '', title: name, closeable: true, appData: { appId }, paneId: get().focusedPaneId };
+          addTab(newTab);
+          return newTab.id;
+        },
+
+        openPluginPageTab: (page, name) => {
+          const existing = get().tabs.find((tab) => tab.pageData?.pluginId === page.pluginId && tab.pageData.pageId === page.pageId);
+          if (existing) {
+            if (page.path !== undefined && page.path !== existing.pageData?.path) {
+              set({ tabs: get().tabs.map((tab) => (tab.id === existing.id ? { ...tab, pageData: page } : tab)) });
+            }
+            commit((s) => withTabActivated(s, existing));
+            return existing.id;
+          }
+          const newTab: ProTab = { id: makeId(), kind: 'plugin-page', labelKey: '', title: name, closeable: true, pageData: page, paneId: get().focusedPaneId };
+          addTab(newTab);
+          return newTab.id;
         },
 
         closeAppTab: (kind) => {

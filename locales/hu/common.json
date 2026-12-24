@@ -7773,7 +7773,6 @@
     "recent_searches": "Legutóbbi keresések",
     "recurring": "Ismétlődő",
     "no_subject": "(no subject)",
-    "empty_hint": "Keressen levelet, névjegyet, eseményt és fájlt minden fiókban. Próbálja ki: from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Lapos, dátum szerint",
     "grouped": "Csoportosított",
     "load_more": "Továbbiak betöltése",
@@ -7865,11 +7864,8 @@
   "command_palette": {
     "title": "Parancspaletta",
     "open": "Parancspaletta megnyitása",
-    "placeholder": "Írjon be egy parancsot",
-    "placeholder_folders": "Írjon be egy parancsot vagy mappát",
     "group_general": "Általános",
     "in_place": "itt: {name}",
-    "no_results": "Nincs egyező parancs",
     "go_to": "Ugrás ide: {name}",
     "go_to_settings_page": "Ugrás ide: {name} beállításai",
     "compose": "Új levél",
@@ -7881,7 +7877,8 @@
     "group_actions": "Műveletek",
     "group_plugins": "Bővítmények",
     "group_account": "Fiók",
-    "switch_to": "Váltás erre: {account}"
+    "switch_to": "Váltás erre: {account}",
+    "placeholder_search": "Keressen, vagy írjon be egy parancsot"
   },
   "menuAudit": {
     "offline_header": "Nincs kapcsolat. Néhány művelethez kapcsolat kell.",
@@ -11849,6 +11846,8 @@
     "divider": "A hely elosztása a két oldal között",
     "opened": "Megnyitva egy lapon: {title}",
     "opened_behind": "Megnyitva egy lapon a háttérben: {title}",
-    "closed": "Lap bezárva. Most elöl: {title}"
+    "closed": "Lap bezárva. Most elöl: {title}",
+    "draft_elsewhere_title": "Ez a piszkozat egy másik ablakban van megnyitva",
+    "draft_elsewhere_body": "Folytassa ott az írást, vagy előbb zárja be ott."
   }
 }

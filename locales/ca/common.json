@@ -7777,7 +7777,6 @@
     "recent_searches": "Cerques recents",
     "recurring": "Periòdic",
     "no_subject": "(no subject)",
-    "empty_hint": "Cerca correu, contactes, esdeveniments i fitxers a tots els comptes. Prova from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Pla per data",
     "grouped": "Agrupat",
     "load_more": "Carrega'n més",
@@ -7869,11 +7868,8 @@
   "command_palette": {
     "title": "Paleta d'ordres",
     "open": "Obre la paleta d'ordres",
-    "placeholder": "Escriviu una ordre",
-    "placeholder_folders": "Escriu una ordre o una carpeta",
     "group_general": "General",
     "in_place": "a {name}",
-    "no_results": "Cap ordre coincident",
     "go_to": "Ves a {name}",
     "go_to_settings_page": "Ves a la configuració de {name}",
     "compose": "Redacta",
@@ -7885,7 +7881,8 @@
     "group_actions": "Accions",
     "group_plugins": "Connectors",
     "group_account": "Compte",
-    "switch_to": "Canvia a {account}"
+    "switch_to": "Canvia a {account}",
+    "placeholder_search": "Cerqueu o escriviu una ordre"
   },
   "menuAudit": {
     "offline_header": "No teniu connexió. Algunes accions la necessiten.",
@@ -11853,6 +11850,8 @@
     "divider": "Reparteix l'espai entre els dos costats",
     "opened": "S'ha obert en una pestanya: {title}",
     "opened_behind": "S'ha obert en una pestanya en segon pla: {title}",
-    "closed": "Pestanya tancada. Ara al davant: {title}"
+    "closed": "Pestanya tancada. Ara al davant: {title}",
+    "draft_elsewhere_title": "Aquest esborrany és obert en una altra finestra",
+    "draft_elsewhere_body": "Continueu escrivint allà o tanqueu-lo primer allà."
   }
 }

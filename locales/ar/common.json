@@ -7772,7 +7772,6 @@
     "recent_searches": "عمليات البحث الأخيرة",
     "recurring": "متكرر",
     "no_subject": "(no subject)",
-    "empty_hint": "ابحث في البريد وجهات الاتصال والأحداث والملفات في جميع الحسابات. جرّب from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "مسطح حسب التاريخ",
     "grouped": "مجمّع",
     "load_more": "تحميل المزيد",
@@ -7864,11 +7863,8 @@
   "command_palette": {
     "title": "لوحة الأوامر",
     "open": "فتح لوحة الأوامر",
-    "placeholder": "اكتب أمرًا",
-    "placeholder_folders": "اكتب أمرًا أو مجلدًا",
     "group_general": "عام",
     "in_place": "في {name}",
-    "no_results": "لا توجد أوامر مطابقة",
     "go_to": "الانتقال إلى {name}",
     "go_to_settings_page": "الانتقال إلى إعدادات {name}",
     "compose": "إنشاء رسالة",
@@ -7880,7 +7876,8 @@
     "group_actions": "إجراءات",
     "group_plugins": "الإضافات",
     "group_account": "الحساب",
-    "switch_to": "التبديل إلى {account}"
+    "switch_to": "التبديل إلى {account}",
+    "placeholder_search": "ابحث أو اكتب أمراً"
   },
   "menuAudit": {
     "offline_header": "أنت غير متصل. بعض الإجراءات تحتاج إلى اتصال.",
@@ -11848,6 +11845,8 @@
     "divider": "تقسيم المساحة بين الجانبين",
     "opened": "تم الفتح في علامة تبويب: {title}",
     "opened_behind": "تم الفتح في علامة تبويب في الخلفية: {title}",
-    "closed": "تم إغلاق علامة التبويب. في المقدمة الآن: {title}"
+    "closed": "تم إغلاق علامة التبويب. في المقدمة الآن: {title}",
+    "draft_elsewhere_title": "هذه المسودة مفتوحة في نافذة أخرى",
+    "draft_elsewhere_body": "تابع الكتابة هناك، أو أغلقها هناك أولاً."
   }
 }

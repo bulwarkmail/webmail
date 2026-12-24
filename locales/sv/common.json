@@ -7782,7 +7782,6 @@
     "recent_searches": "Senaste sökningar",
     "recurring": "Återkommande",
     "no_subject": "(inget ämne)",
-    "empty_hint": "Sök e-post, kontakter, händelser och filer i alla konton. Prova from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Platt efter datum",
     "grouped": "Grupperat",
     "load_more": "Läs in fler",
@@ -7874,11 +7873,8 @@
   "command_palette": {
     "title": "Kommandopalett",
     "open": "Öppna kommandopaletten",
-    "placeholder": "Skriv ett kommando",
-    "placeholder_folders": "Skriv ett kommando eller en mapp",
     "group_general": "Allmänt",
     "in_place": "i {name}",
-    "no_results": "Inga matchande kommandon",
     "go_to": "Gå till {name}",
     "go_to_settings_page": "Gå till inställningarna för {name}",
     "compose": "Skriv",
@@ -7890,7 +7886,8 @@
     "group_actions": "Åtgärder",
     "group_plugins": "Insticksprogram",
     "group_account": "Konto",
-    "switch_to": "Byt till {account}"
+    "switch_to": "Byt till {account}",
+    "placeholder_search": "Sök eller skriv ett kommando"
   },
   "menuAudit": {
     "offline_header": "Du är offline. Vissa åtgärder kräver en anslutning.",
@@ -11858,6 +11855,8 @@
     "divider": "Fördela utrymmet mellan de två sidorna",
     "opened": "Öppnades i en flik: {title}",
     "opened_behind": "Öppnades i en flik i bakgrunden: {title}",
-    "closed": "Fliken stängdes. Nu längst fram: {title}"
+    "closed": "Fliken stängdes. Nu längst fram: {title}",
+    "draft_elsewhere_title": "Det här utkastet är öppet i ett annat fönster",
+    "draft_elsewhere_body": "Fortsätt skriva där eller stäng det där först."
   }
 }

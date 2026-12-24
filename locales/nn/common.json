@@ -7775,7 +7775,6 @@
     "recent_searches": "Nylege søk",
     "recurring": "Gjentakande",
     "no_subject": "(ingen emne)",
-    "empty_hint": "Søk i e-post, kontaktar, hendingar og filer på tvers av alle kontoar. Prøv frå:, emne:, har:vedlegg, etter:2026-01-01.",
     "flat_by_date": "Flatt etter dato",
     "grouped": "Gruppert",
     "load_more": "Last meir",
@@ -7867,11 +7866,8 @@
   "command_palette": {
     "title": "Kommando-palett",
     "open": "Opne kommando-paletten",
-    "placeholder": "Skriv inn ein kommando",
-    "placeholder_folders": "Skriv ein kommando eller ei mappe",
     "group_general": "Generelt",
     "in_place": "i {name}",
-    "no_results": "Ingen treffande kommandoar",
     "go_to": "Gå til {name}",
     "go_to_settings_page": "Gå til {name} innstillingar",
     "compose": "Skriv",
@@ -7883,7 +7879,8 @@
     "group_actions": "Handlingar",
     "group_plugins": "Tillegg",
     "group_account": "Konto",
-    "switch_to": "Byt til {account}"
+    "switch_to": "Byt til {account}",
+    "placeholder_search": "Søk eller skriv ein kommando"
   },
   "menuAudit": {
     "offline_header": "Du er offline. Somme handlingar krev tilkopling.",
@@ -11851,6 +11848,8 @@
     "divider": "Fordel plassen mellom dei to sidene",
     "opened": "Opna i ei fane: {title}",
     "opened_behind": "Opna i ei fane i bakgrunnen: {title}",
-    "closed": "Fana vart lukka. No fremst: {title}"
+    "closed": "Fana vart lukka. No fremst: {title}",
+    "draft_elsewhere_title": "Dette utkastet er ope i eit anna vindauge",
+    "draft_elsewhere_body": "Skriv vidare der, eller lukk det der først."
   }
 }

@@ -7777,7 +7777,6 @@
     "recent_searches": "Ostatnie wyszukiwania",
     "recurring": "Cykliczne",
     "no_subject": "(no subject)",
-    "empty_hint": "Szukaj poczty, kontaktów, wydarzeń i plików na wszystkich kontach. Wypróbuj from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Płasko według daty",
     "grouped": "Pogrupowane",
     "load_more": "Wczytaj więcej",
@@ -7869,11 +7868,8 @@
   "command_palette": {
     "title": "Paleta poleceń",
     "open": "Otwórz paletę poleceń",
-    "placeholder": "Wpisz polecenie",
-    "placeholder_folders": "Wpisz polecenie lub folder",
     "group_general": "Ogólne",
     "in_place": "w {name}",
-    "no_results": "Brak pasujących poleceń",
     "go_to": "Przejdź do: {name}",
     "go_to_settings_page": "Przejdź do ustawień: {name}",
     "compose": "Napisz",
@@ -7885,7 +7881,8 @@
     "group_actions": "Działania",
     "group_plugins": "Wtyczki",
     "group_account": "Konto",
-    "switch_to": "Przełącz na {account}"
+    "switch_to": "Przełącz na {account}",
+    "placeholder_search": "Wyszukaj lub wpisz polecenie"
   },
   "menuAudit": {
     "offline_header": "Jesteś offline. Niektóre działania wymagają połączenia.",
@@ -11853,6 +11850,8 @@
     "divider": "Podziel miejsce między obie strony",
     "opened": "Otwarto w karcie: {title}",
     "opened_behind": "Otwarto w karcie w tle: {title}",
-    "closed": "Karta zamknięta. Teraz na wierzchu: {title}"
+    "closed": "Karta zamknięta. Teraz na wierzchu: {title}",
+    "draft_elsewhere_title": "Ta wersja robocza jest otwarta w innym oknie",
+    "draft_elsewhere_body": "Pisz dalej tam albo najpierw ją tam zamknij."
   }
 }

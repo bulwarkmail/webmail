@@ -7779,7 +7779,6 @@
     "recent_searches": "Tìm kiếm gần đây",
     "recurring": "Định kỳ",
     "no_subject": "(không có tiêu đề)",
-    "empty_hint": "Tìm kiếm thư, danh bạ, sự kiện và tệp trên tất cả các tài khoản. Hãy thử from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Danh sách theo ngày",
     "grouped": "Được nhóm",
     "load_more": "Tải thêm",
@@ -7871,11 +7870,8 @@
   "command_palette": {
     "title": "Bảng lệnh",
     "open": "Mở bảng lệnh",
-    "placeholder": "Nhập lệnh",
-    "placeholder_folders": "Nhập lệnh hoặc thư mục",
     "group_general": "Chung",
     "in_place": "trong {name}",
-    "no_results": "Không có lệnh phù hợp",
     "go_to": "Đi đến {name}",
     "go_to_settings_page": "Đi tới cài đặt {name}",
     "compose": "Soạn thư",
@@ -7887,7 +7883,8 @@
     "group_actions": "Thao tác",
     "group_plugins": "Plugin",
     "group_account": "Tài khoản",
-    "switch_to": "Chuyển sang {account}"
+    "switch_to": "Chuyển sang {account}",
+    "placeholder_search": "Tìm kiếm hoặc nhập lệnh"
   },
   "menuAudit": {
     "offline_header": "Bạn đang ngoại tuyến. Một số thao tác cần kết nối.",
@@ -11855,6 +11852,8 @@
     "divider": "Chia không gian giữa hai bên",
     "opened": "Đã mở trong tab: {title}",
     "opened_behind": "Đã mở trong tab ở nền: {title}",
-    "closed": "Đã đóng tab. Hiện đang ở phía trước: {title}"
+    "closed": "Đã đóng tab. Hiện đang ở phía trước: {title}",
+    "draft_elsewhere_title": "Bản nháp này đang mở trong một cửa sổ khác",
+    "draft_elsewhere_body": "Hãy viết tiếp ở đó hoặc đóng nó ở đó trước."
   }
 }

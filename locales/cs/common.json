@@ -7777,7 +7777,6 @@
     "recent_searches": "Nedávná hledání",
     "recurring": "Opakovaná",
     "no_subject": "(bez předmětu)",
-    "empty_hint": "Hledejte poštu, kontakty, události a soubory ve všech účtech. Zkuste from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Ploše podle data",
     "grouped": "Seskupené",
     "load_more": "Načíst další",
@@ -7869,11 +7868,8 @@
   "command_palette": {
     "title": "Paleta příkazů",
     "open": "Otevřít paletu příkazů",
-    "placeholder": "Zadejte příkaz",
-    "placeholder_folders": "Zadejte příkaz nebo složku",
     "group_general": "Obecné",
     "in_place": "v {name}",
-    "no_results": "Žádné odpovídající příkazy",
     "go_to": "Přejít na {name}",
     "go_to_settings_page": "Přejít na nastavení: {name}",
     "compose": "Napsat",
@@ -7885,7 +7881,8 @@
     "group_actions": "Akce",
     "group_plugins": "Pluginy",
     "group_account": "Účet",
-    "switch_to": "Přepnout na {account}"
+    "switch_to": "Přepnout na {account}",
+    "placeholder_search": "Hledejte nebo zadejte příkaz"
   },
   "menuAudit": {
     "offline_header": "Jste offline. Některé akce potřebují připojení.",
@@ -11853,6 +11850,8 @@
     "divider": "Rozdělit místo mezi obě strany",
     "opened": "Otevřeno na kartě: {title}",
     "opened_behind": "Otevřeno na kartě na pozadí: {title}",
-    "closed": "Karta zavřena. Nyní v popředí: {title}"
+    "closed": "Karta zavřena. Nyní v popředí: {title}",
+    "draft_elsewhere_title": "Tento koncept je otevřený v jiném okně",
+    "draft_elsewhere_body": "Pokračujte v psaní tam, nebo ho tam nejdřív zavřete."
   }
 }

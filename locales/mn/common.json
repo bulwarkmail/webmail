@@ -7772,7 +7772,6 @@
     "recent_searches": "Сүүлийн хайлтууд",
     "recurring": "Давтагдах",
     "no_subject": "(no subject)",
-    "empty_hint": "Бүх бүртгэлийн шуудан, харилцагч, үйл явдал, файлаас хайгаарай. from:, subject:, has:attachment, after:2026-01-01 гэж туршиж үзээрэй.",
     "flat_by_date": "Огноогоор жагсаах",
     "grouped": "Бүлэглэсэн",
     "load_more": "Цааш ачаалах",
@@ -7864,11 +7863,8 @@
   "command_palette": {
     "title": "Командын самбар",
     "open": "Командын самбарыг нээх",
-    "placeholder": "Команд бичнэ үү",
-    "placeholder_folders": "Тушаал эсвэл хавтас бичнэ үү",
     "group_general": "Ерөнхий",
     "in_place": "{name} дотор",
-    "no_results": "Тохирох команд алга",
     "go_to": "{name} руу очих",
     "go_to_settings_page": "{name} тохиргоо руу очих",
     "compose": "Бичилэх",
@@ -7880,7 +7876,8 @@
     "group_actions": "Үйлдлүүд",
     "group_plugins": "Залгаасууд",
     "group_account": "Бүртгэл",
-    "switch_to": "{account} руу шилжих"
+    "switch_to": "{account} руу шилжих",
+    "placeholder_search": "Хайх эсвэл команд бичих"
   },
   "menuAudit": {
     "offline_header": "Та офлайн байна. Зарим үйлдэлд холболт хэрэгтэй.",
@@ -11848,6 +11845,8 @@
     "divider": "Хоёр талын хооронд зайг хуваарилах",
     "opened": "Табад нээлээ: {title}",
     "opened_behind": "Арын табад нээлээ: {title}",
-    "closed": "Таб хаагдлаа. Одоо урд байгаа: {title}"
+    "closed": "Таб хаагдлаа. Одоо урд байгаа: {title}",
+    "draft_elsewhere_title": "Энэ ноорог өөр цонхонд нээлттэй байна",
+    "draft_elsewhere_body": "Тэнд үргэлжлүүлэн бичих эсвэл эхлээд тэнд хаана уу."
   }
 }

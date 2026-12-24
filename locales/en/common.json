@@ -7779,7 +7779,6 @@
     "recent_searches": "Recent searches",
     "recurring": "Recurring",
     "no_subject": "(no subject)",
-    "empty_hint": "Search mail, contacts, events and files across all accounts. Try from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Flat by date",
     "grouped": "Grouped",
     "load_more": "Load more",
@@ -7871,11 +7870,8 @@
   "command_palette": {
     "title": "Command palette",
     "open": "Open the command palette",
-    "placeholder": "Type a command",
-    "placeholder_folders": "Type a command or a folder",
     "group_general": "General",
     "in_place": "in {name}",
-    "no_results": "No matching commands",
     "go_to": "Go to {name}",
     "go_to_settings_page": "Go to {name} settings",
     "compose": "Compose",
@@ -7887,7 +7883,8 @@
     "group_actions": "Actions",
     "group_plugins": "Plugins",
     "group_account": "Account",
-    "switch_to": "Switch to {account}"
+    "switch_to": "Switch to {account}",
+    "placeholder_search": "Search or type a command"
   },
   "menuAudit": {
     "offline_header": "You're offline. Some actions need a connection.",
@@ -11855,6 +11852,8 @@
     "divider": "Divide the space between the two sides",
     "opened": "{title} opened in a tab",
     "opened_behind": "{title} opened in a tab in the background",
-    "closed": "Tab closed. Now in front: {title}"
+    "closed": "Tab closed. Now in front: {title}",
+    "draft_elsewhere_title": "This draft is open in another window",
+    "draft_elsewhere_body": "Go on writing there, or close it there first."
   }
 }

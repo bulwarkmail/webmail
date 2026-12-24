@@ -7776,7 +7776,6 @@
     "recent_searches": "Pēdējie meklējumi",
     "recurring": "Period isks",
     "no_subject": "(no subject)",
-    "empty_hint": "Meklējiet pastu, kontaktus, notikumus un failus visos kontos. Izmēģiniet from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Plakani pēc datuma",
     "grouped": "Grupēts",
     "load_more": "Ielādēt vairāk",
@@ -7868,11 +7867,8 @@
   "command_palette": {
     "title": "Komandu palete",
     "open": "Atvērt komandu paleti",
-    "placeholder": "Ierakstiet komandu",
-    "placeholder_folders": "Ierakstiet komandu vai mapi",
     "group_general": "Vispārīgi",
     "in_place": "mapē {name}",
-    "no_results": "Nav atbilstošu komandu",
     "go_to": "Pāriet uz: {name}",
     "go_to_settings_page": "Pāriet uz iestatījumiem: {name}",
     "compose": "Rakstīt",
@@ -7884,7 +7880,8 @@
     "group_actions": "Darbības",
     "group_plugins": "Spraudņi",
     "group_account": "Konts",
-    "switch_to": "Pārslēgties uz {account}"
+    "switch_to": "Pārslēgties uz {account}",
+    "placeholder_search": "Meklējiet vai ievadiet komandu"
   },
   "menuAudit": {
     "offline_header": "Jūs esat bezsaistē. Dažām darbībām vajag savienojumu.",
@@ -11852,6 +11849,8 @@
     "divider": "Sadalīt vietu starp abām pusēm",
     "opened": "Atvērts cilnē: {title}",
     "opened_behind": "Atvērts cilnē fonā: {title}",
-    "closed": "Cilne aizvērta. Tagad priekšplānā: {title}"
+    "closed": "Cilne aizvērta. Tagad priekšplānā: {title}",
+    "draft_elsewhere_title": "Šis melnraksts ir atvērts citā logā",
+    "draft_elsewhere_body": "Turpiniet rakstīt tur vai vispirms aizveriet to tur."
   }
 }

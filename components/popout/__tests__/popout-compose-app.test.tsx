@@ -230,7 +230,7 @@ describe('a composer coming back on its draft', () => {
   });
 
   describe('with several accounts', () => {
-    const OTHER = { id: 'other@x@h::id-9', email: 'other@example.org', name: 'Other', localAccountId: LOGIN };
+    const OTHER = { id: `${LOGIN}::id-9`, email: 'other@example.org', name: 'Other', localAccountId: LOGIN };
 
     it('waits for the identity that wrote it, however late it loads, and starts on that', async () => {
       identityMocks.multi = { enabled: true, allIdentities: [], groups: [] };

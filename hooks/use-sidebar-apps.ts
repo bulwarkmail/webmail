@@ -36,7 +36,8 @@ function takePendingInlineApp(): InlineAppState | null {
 
 let nextHost = 0;
 
-export function useSidebarApps() {
+/** `onOpen`: shows an app somewhere else than in the page's own pane (a tab in Pro). */
+export function useSidebarApps({ onOpen }: { onOpen?: (app: InlineAppState) => void } = {}) {
   const [showAppsModal, setShowAppsModal] = useState(false);
   const [inlineApp, setInlineApp] = useState<InlineAppState | null>(null);
   const keepAppsLoaded = useSettingsStore((s) => s.keepAppsLoaded);
@@ -66,21 +67,27 @@ export function useSidebarApps() {
   // (openLinkInSidebarApp). A page embedded in another (a Pro pane) is not
   // one: the page around it shows the app.
   const [hostId] = useState(() => ++nextHost);
+  const onOpenRef = useRef(onOpen);
+  onOpenRef.current = onOpen;
+  const showApp = useCallback((app: InlineAppState) => {
+    if (onOpenRef.current) onOpenRef.current(app);
+    else setInlineApp(app);
+  }, []);
   const embedded = useIsEmbedded();
   useEffect(() => {
     if (embedded) return;
     const store = useSidebarAppFramesStore.getState();
-    store.addHost({ id: hostId, show: (app) => setInlineApp({ id: app.id, url: app.url, name: app.name }) });
+    store.addHost({ id: hostId, show: (app) => showApp({ id: app.id, url: app.url, name: app.name }) });
     return () => useSidebarAppFramesStore.getState().removeHost(hostId);
-  }, [embedded, hostId]);
+  }, [embedded, hostId, showApp]);
 
   // The frames themselves live in the layout (SidebarAppFramesHost), so an app
   // keeps its document when the user moves to another page. Each page starts
   // with no app open.
   const openInlineApp = useCallback((app: InlineAppState) => {
-    setInlineApp(app);
+    showApp(app);
     useSidebarAppFramesStore.getState().open(app, useSettingsStore.getState().keepAppsLoaded);
-  }, []);
+  }, [showApp]);
 
   useEffect(() => {
     if (appliedOriginsRef.current === null) {

@@ -38,7 +38,13 @@ vi.mock('@/stores/account-store', () => {
   return { useAccountStore: hook };
 });
 
-import { GlobalSearchPalette } from '../global-search-palette';
+import { CommandPalette } from '../command-palette-modal';
+
+/** As the host draws it in Pro (`proShell`), where a search has a tab of its own. */
+function GlobalSearchPalette({ proShell = true }: { proShell?: boolean }) {
+  const open = useGlobalSearchStore((s) => s.isOpen);
+  return open ? <CommandPalette proShell={proShell} onClose={useGlobalSearchStore.getState().closePalette} onShowShortcuts={() => {}} /> : null;
+}
 
 function mailHit(id: string, title: string): MailHit {
   return {
@@ -56,7 +62,7 @@ function contactHit(id: string, title: string): ContactHit {
   };
 }
 
-describe('GlobalSearchPalette', () => {
+describe('searching in the palette', () => {
   beforeEach(() => {
     openHit.mockReset();
     useGlobalSearchStore.setState({ isOpen: true, query: '', scope: 'all', accountId: null });
@@ -65,12 +71,6 @@ describe('GlobalSearchPalette', () => {
     searchState.parsed = parseSearchQuery('');
     searchState.isSearching = false;
     searchState.isEmpty = true;
-  });
-
-  it('renders nothing while closed', () => {
-    useGlobalSearchStore.setState({ isOpen: false });
-    render(<GlobalSearchPalette />);
-    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('shows recent searches for an empty query and re-fills the input from one', () => {
@@ -121,7 +121,7 @@ describe('GlobalSearchPalette', () => {
     searchState.parsed = parseSearchQuery('zebra report');
     searchState.isEmpty = false;
     render(<GlobalSearchPalette />);
-    const input = screen.getByPlaceholderText('placeholder') as HTMLInputElement;
+    const input = screen.getByRole('combobox', { name: 'title' });
     fireEvent.keyDown(input, { key: 'Enter' });
     const tab = useProTabStore.getState().tabs.find((t) => t.kind === 'search');
     expect(tab?.searchData).toMatchObject({ query: 'zebra report', scope: 'mail', accountId: null });
@@ -143,7 +143,10 @@ describe('GlobalSearchPalette', () => {
     const listbox = screen.getByRole('listbox');
     expect(input).toHaveAttribute('aria-controls', listbox.id);
     expect(screen.getByRole('group', { name: 'scope_mail' })).toBeInTheDocument();
-    const [first, second] = within(listbox).getAllByRole('option');
+    // All results come first, so Enter never opens one that has just moved there.
+    const [all, first, second] = within(listbox).getAllByRole('option');
+    expect(all).toHaveTextContent('show_all');
+    expect(all).toHaveAttribute('aria-selected', 'true');
     expect(first).toHaveAttribute('aria-selected', 'false');
 
     input.focus();
@@ -159,6 +162,25 @@ describe('GlobalSearchPalette', () => {
 
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(openHit).toHaveBeenCalledWith(expect.objectContaining({ id: 'm2' }), expect.anything());
+  });
+
+  it('highlights no result by itself in the standard layout, which has no tab for all of them', () => {
+    useGlobalSearchStore.setState({ query: 'zeb' });
+    searchState.parsed = parseSearchQuery('zeb');
+    const outcome = emptyOutcome();
+    outcome.hits.mail = [mailHit('m1', 'Zebra subject')];
+    outcome.status.mail.status = 'done';
+    searchState.outcome = outcome;
+    render(<GlobalSearchPalette proShell={false} />);
+    const input = screen.getByRole('combobox', { name: 'title' });
+    const [only] = within(screen.getByRole('listbox')).getAllByRole('option');
+    expect(only).toHaveTextContent('Zebra subject');
+    expect(input).not.toHaveAttribute('aria-activedescendant');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(openHit).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(openHit).toHaveBeenCalledWith(expect.objectContaining({ id: 'm1' }), expect.objectContaining({ proShell: false }));
   });
 
   it('keeps the focus inside and gives it back on close', () => {
@@ -187,8 +209,11 @@ describe('GlobalSearchPalette', () => {
     expect(useGlobalSearchStore.getState().isOpen).toBe(false);
   });
 
-  it('scope chips update the store scope', () => {
-    render(<GlobalSearchPalette />);
+  it('scope chips come with something typed, and update the store scope', () => {
+    const { rerender } = render(<GlobalSearchPalette />);
+    expect(screen.queryByRole('radio')).toBeNull();
+    act(() => useGlobalSearchStore.setState({ query: 'zeb' }));
+    rerender(<GlobalSearchPalette />);
     fireEvent.click(screen.getByRole('radio', { name: 'scope_files' }));
     expect(useGlobalSearchStore.getState().scope).toBe('files');
   });

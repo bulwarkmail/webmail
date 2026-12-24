@@ -7774,7 +7774,6 @@
     "recent_searches": "Hiljutised otsingud",
     "recurring": "Korduv",
     "no_subject": "(teema puudub)",
-    "empty_hint": "Otsi e-kirju, kontakte, sündmusi ja faile kõigist kontodest. Proovi from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Kuupäeva järgi",
     "grouped": "Rühmitatud",
     "load_more": "Laadi rohkem",
@@ -7866,11 +7865,8 @@
   "command_palette": {
     "title": "Käsupalett",
     "open": "Ava käsupalett",
-    "placeholder": "Trüki käsk",
-    "placeholder_folders": "Sisesta käsk või kaust",
     "group_general": "Üldine",
     "in_place": "asukohas {name}",
-    "no_results": "Sobivaid käske pole",
     "go_to": "Mine: {name}",
     "go_to_settings_page": "Mine seadetesse: {name}",
     "compose": "Koosta",
@@ -7882,7 +7878,8 @@
     "group_actions": "Toimingud",
     "group_plugins": "Pistikprogrammid",
     "group_account": "Konto",
-    "switch_to": "Lülitu kontole {account}"
+    "switch_to": "Lülitu kontole {account}",
+    "placeholder_search": "Otsige või sisestage käsk"
   },
   "menuAudit": {
     "offline_header": "Olete võrguühenduseta. Mõni toiming vajab ühendust.",
@@ -11850,6 +11847,8 @@
     "divider": "Jaga ruum kahe poole vahel",
     "opened": "Avati vahelehes: {title}",
     "opened_behind": "Avati taustal vahelehes: {title}",
-    "closed": "Vaheleht suleti. Nüüd on ees: {title}"
+    "closed": "Vaheleht suleti. Nüüd on ees: {title}",
+    "draft_elsewhere_title": "See mustand on avatud teises aknas",
+    "draft_elsewhere_body": "Jätkake kirjutamist seal või sulgege see esmalt seal."
   }
 }

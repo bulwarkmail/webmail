@@ -7778,7 +7778,6 @@
     "recent_searches": "Letzte Suchen",
     "recurring": "Wiederkehrend",
     "no_subject": "(kein Betreff)",
-    "empty_hint": "Mail, Kontakte, Termine und Dateien aller Konten durchsuchen. Zum Beispiel from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Flach nach Datum",
     "grouped": "Gruppiert",
     "load_more": "Mehr laden",
@@ -7870,11 +7869,8 @@
   "command_palette": {
     "title": "Befehlspalette",
     "open": "Befehlspalette öffnen",
-    "placeholder": "Befehl eingeben",
-    "placeholder_folders": "Befehl oder Ordner eingeben",
     "group_general": "Allgemein",
     "in_place": "in {name}",
-    "no_results": "Keine passenden Befehle",
     "go_to": "Zu {name} wechseln",
     "go_to_settings_page": "Zu den Einstellungen für {name} wechseln",
     "compose": "Verfassen",
@@ -7886,7 +7882,8 @@
     "group_actions": "Aktionen",
     "group_plugins": "Plugins",
     "group_account": "Konto",
-    "switch_to": "Zu {account} wechseln"
+    "switch_to": "Zu {account} wechseln",
+    "placeholder_search": "Suchen oder Befehl eingeben"
   },
   "menuAudit": {
     "offline_header": "Sie sind offline. Manche Aktionen brauchen eine Verbindung.",
@@ -11854,6 +11851,8 @@
     "divider": "Platz zwischen den beiden Seiten aufteilen",
     "opened": "{title} in einem Tab geöffnet",
     "opened_behind": "{title} in einem Tab im Hintergrund geöffnet",
-    "closed": "Tab geschlossen. Jetzt vorne: {title}"
+    "closed": "Tab geschlossen. Jetzt vorne: {title}",
+    "draft_elsewhere_title": "Dieser Entwurf ist in einem anderen Fenster geöffnet",
+    "draft_elsewhere_body": "Schreiben Sie dort weiter oder schließen Sie ihn dort zuerst."
   }
 }

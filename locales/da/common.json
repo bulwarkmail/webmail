@@ -7774,7 +7774,6 @@
     "recent_searches": "Seneste søgninger",
     "recurring": "Tilbagevendende",
     "no_subject": "(no subject)",
-    "empty_hint": "Søg i mail, kontakter, begivenheder og filer på alle konti. Prøv from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Fladt efter dato",
     "grouped": "Grupperet",
     "load_more": "Indlæs flere",
@@ -7866,11 +7865,8 @@
   "command_palette": {
     "title": "Kommandopalet",
     "open": "Åbn kommandopaletten",
-    "placeholder": "Skriv en kommando",
-    "placeholder_folders": "Skriv en kommando eller en mappe",
     "group_general": "Generelt",
     "in_place": "i {name}",
-    "no_results": "Ingen matchende kommandoer",
     "go_to": "Gå til {name}",
     "go_to_settings_page": "Gå til indstillinger for {name}",
     "compose": "Ny besked",
@@ -7882,7 +7878,8 @@
     "group_actions": "Handlinger",
     "group_plugins": "Plugins",
     "group_account": "Konto",
-    "switch_to": "Skift til {account}"
+    "switch_to": "Skift til {account}",
+    "placeholder_search": "Søg, eller skriv en kommando"
   },
   "menuAudit": {
     "offline_header": "Du er offline. Nogle handlinger kræver forbindelse.",
@@ -11850,6 +11847,8 @@
     "divider": "Fordel pladsen mellem de to sider",
     "opened": "Åbnet i en fane: {title}",
     "opened_behind": "Åbnet i en fane i baggrunden: {title}",
-    "closed": "Fanen blev lukket. Nu forrest: {title}"
+    "closed": "Fanen blev lukket. Nu forrest: {title}",
+    "draft_elsewhere_title": "Denne kladde er åben i et andet vindue",
+    "draft_elsewhere_body": "Skriv videre der, eller luk den der først."
   }
 }

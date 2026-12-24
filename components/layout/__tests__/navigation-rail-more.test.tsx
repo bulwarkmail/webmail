@@ -79,7 +79,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   useSettingsStore.setState({ sidebarApps: [], showAccessibilityButton: false } as never);
-  useSidebarAppFramesStore.setState({ frames: [], shown: null, badges: {} });
+  useSidebarAppFramesStore.setState({ frames: [], shown: [], badges: {} });
   document.documentElement.dir = '';
 });
 
@@ -241,7 +241,7 @@ describe('sidebar apps in More', () => {
   beforeEach(() => {
     act(() => pages.resetPages());
     useSettingsStore.setState({ sidebarApps: [chat, wiki] });
-    useSidebarAppFramesStore.setState({ frames: [{ id: chat.id, url: chat.url, name: chat.name }], shown: null, badges: {} });
+    useSidebarAppFramesStore.setState({ frames: [{ id: chat.id, url: chat.url, name: chat.name }], shown: [], badges: {} });
     room = 160; // Mail and the separator, then More: the separator is not left last
   });
 

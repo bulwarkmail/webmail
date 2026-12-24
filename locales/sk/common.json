@@ -7776,7 +7776,6 @@
     "recent_searches": "Nedávne hľadania",
     "recurring": "Opakovaná",
     "no_subject": "(no subject)",
-    "empty_hint": "Hľadajte poštu, kontakty, udalosti a súbory vo všetkých účtoch. Skúste from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Plocho podľa dátumu",
     "grouped": "Zoskupené",
     "load_more": "Načítať ďalšie",
@@ -7868,11 +7867,8 @@
   "command_palette": {
     "title": "Paleta príkazov",
     "open": "Otvoriť paletu príkazov",
-    "placeholder": "Zadajte príkaz",
-    "placeholder_folders": "Zadajte príkaz alebo priečinok",
     "group_general": "Všeobecné",
     "in_place": "v {name}",
-    "no_results": "Žiadne zodpovedajúce príkazy",
     "go_to": "Prejsť na {name}",
     "go_to_settings_page": "Prejsť na nastavenia: {name}",
     "compose": "Napísať",
@@ -7884,7 +7880,8 @@
     "group_actions": "Akcie",
     "group_plugins": "Doplnky",
     "group_account": "Účet",
-    "switch_to": "Prepnúť na {account}"
+    "switch_to": "Prepnúť na {account}",
+    "placeholder_search": "Hľadajte alebo zadajte príkaz"
   },
   "menuAudit": {
     "offline_header": "Ste offline. Niektoré akcie potrebujú pripojenie.",
@@ -11852,6 +11849,8 @@
     "divider": "Rozdeliť miesto medzi obe strany",
     "opened": "Otvorené na karte: {title}",
     "opened_behind": "Otvorené na karte na pozadí: {title}",
-    "closed": "Karta zatvorená. Teraz v popredí: {title}"
+    "closed": "Karta zatvorená. Teraz v popredí: {title}",
+    "draft_elsewhere_title": "Tento koncept je otvorený v inom okne",
+    "draft_elsewhere_body": "Pokračujte v písaní tam alebo ho tam najprv zatvorte."
   }
 }

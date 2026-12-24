@@ -238,11 +238,8 @@
   "command_palette": {
     "title": "แถบคำสั่งด่วน (Command palette)",
     "open": "เปิดแถบคำสั่งด่วน",
-    "placeholder": "พิมพ์คำสั่งหรือค้นหา...",
-    "placeholder_folders": "พิมพ์คำสั่งหรือโฟลเดอร์",
     "group_general": "ทั่วไป",
     "in_place": "ใน {name}",
-    "no_results": "ไม่พบคำสั่งที่ตรงกัน",
     "go_to": "ไปยัง {name}",
     "go_to_settings_page": "ไปยังการตั้งค่า{name}",
     "compose": "เขียนจดหมาย",
@@ -254,7 +251,8 @@
     "group_actions": "การดำเนินการ",
     "group_plugins": "ปลั๊กอิน",
     "group_account": "บัญชี",
-    "switch_to": "สลับไปที่ {account}"
+    "switch_to": "สลับไปที่ {account}",
+    "placeholder_search": "ค้นหาหรือพิมพ์คำสั่ง"
   },
   "menuAudit": {
     "offline_header": "คุณออฟไลน์อยู่ บางการทำงานต้องใช้การเชื่อมต่อ",
@@ -1656,7 +1654,6 @@
     "recent_searches": "การค้นหาล่าสุด",
     "recurring": "เกิดซ้ำ",
     "no_subject": "(ไม่มีหัวข้อเรื่อง)",
-    "empty_hint": "ค้นหาจดหมาย ผู้ติดต่อ กิจกรรม และไฟล์ในทุกบัญชีของคุณ ลองใช้ from:, subject:, has:attachment, after:2026-01-01",
     "flat_by_date": "เรียงตามวันที่",
     "grouped": "จัดกลุ่มตามประเภท",
     "load_more": "โหลดเพิ่มเติม",
@@ -11851,6 +11848,8 @@
     "divider": "แบ่งพื้นที่ระหว่างสองด้าน",
     "opened": "เปิดในแท็บแล้ว: {title}",
     "opened_behind": "เปิดในแท็บที่อยู่เบื้องหลังแล้ว: {title}",
-    "closed": "ปิดแท็บแล้ว ตอนนี้อยู่ด้านหน้า: {title}"
+    "closed": "ปิดแท็บแล้ว ตอนนี้อยู่ด้านหน้า: {title}",
+    "draft_elsewhere_title": "ฉบับร่างนี้เปิดอยู่ในหน้าต่างอื่น",
+    "draft_elsewhere_body": "เขียนต่อที่หน้าต่างนั้น หรือปิดที่นั่นก่อน"
   }
 }

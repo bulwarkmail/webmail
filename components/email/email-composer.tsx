@@ -40,7 +40,7 @@ import {
   Lock,
   CloudOff,
   UserPlus,
-  Tag, WindowMinimize, Folder, Signature,
+  Tag, WindowMinimize, AppWindow, Folder, Signature,
 } from "@/components/icons";
 import { useRouter } from "@/i18n/navigation";
 import { TagPicker } from "./tag-picker";
@@ -405,6 +405,8 @@ export interface EmailComposerProps {
    * hands the draft over under the same draft id, and closes here.
    */
   popOut?: (login: string | null) => ComposerPopOut | null;
+  /** Moves the message to a tab of its own (a reply docked in Pro's Mail tab), as `popOut` does to a window. */
+  openInTab?: () => ComposerPopOut | null;
   /** Set to what the "Open in new window" button does, for a host that offers it elsewhere too (a tab's menu). */
   popOutRef?: React.MutableRefObject<(() => void) | null>;
   /** The move goes back to the main window: the button says that, and shows at any width. */
@@ -597,6 +599,7 @@ export function EmailComposer({
   onRestoreDiscarded,
   onDiscardStarted,
   popOut,
+  openInTab,
   popOutRef,
   popOutToMainLabel,
   docked = false,
@@ -620,6 +623,7 @@ export function EmailComposer({
   const tNotifications = useTranslations('notifications');
   const tCommon = useTranslations('common');
   const tWindows = useTranslations('pwaWindows');
+  const tTabs = useTranslations('pro_tabs');
   const tQuote = useTranslations('quote_header');
   const tViewer = useTranslations('email_viewer');
   const uploadRateLimitText = useUploadRateLimitText();
@@ -3902,9 +3906,9 @@ export function EmailComposer({
   // gives it the draft under the same id, and closes the composer here.
   const [isPoppingOut, setIsPoppingOut] = useState(false);
   const poppingOutRef = useRef(false);
-  const handlePopOut = async () => {
-    if (!popOut || poppingOutRef.current || isSendingRef.current || saveCloseAttemptRef.current) return;
-    const target = popOut(composerAccountId ?? null);
+  const handlePopOut = async (open = popOut) => {
+    if (!open || poppingOutRef.current || isSendingRef.current || saveCloseAttemptRef.current) return;
+    const target = open(composerAccountId ?? null);
     if (!target) {
       toast.error(tWindows('popup_blocked'));
       return;
@@ -3969,8 +3973,21 @@ export function EmailComposer({
     </IconButton>
   );
 
-  const popOutButton = (className: string, iconClassName: string) => popOut && (
-    <button
+  const popOutButton = (className: string, iconClassName: string) => (<>
+    {openInTab && (
+      <button
+        type="button"
+        onClick={(event) => { event.stopPropagation(); void handlePopOut(openInTab); }}
+        disabled={isPoppingOut || isSending}
+        className={className}
+        aria-label={tTabs('open_in_tab')}
+        title={tTabs('open_in_tab')}
+        data-testid="composer-open-in-tab"
+      >
+        <AppWindow className={iconClassName} />
+      </button>
+    )}
+    {popOut && (<button
       type="button"
       onClick={(event) => { event.stopPropagation(); void handlePopOut(); }}
       disabled={isPoppingOut || isSending}
@@ -3981,8 +3998,8 @@ export function EmailComposer({
     >
       {/* Into the main window: an arrow going in, not the inward arrows of leaving full screen. */}
       {popOutToMainLabel ? <WindowMinimize className={iconClassName} /> : <ExternalLink className={iconClassName} />}
-    </button>
-  );
+    </button>)}
+  </>);
 
   // The window buttons, before Discard and Send in the header row. With the right
   // panel open they end its head instead, at the far end of the composer.

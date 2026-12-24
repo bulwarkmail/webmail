@@ -7781,7 +7781,6 @@
     "recent_searches": "Nedavna iskanja",
     "recurring": "Ponavljajoče",
     "no_subject": "(brez zadeve)",
-    "empty_hint": "Iščite po pošti, stikih, dogodkih in datotekah v vseh računih. Poskusite from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Ploščato po datumu",
     "grouped": "Združeno",
     "load_more": "Naloži več",
@@ -7873,11 +7872,8 @@
   "command_palette": {
     "title": "Paleta ukazov",
     "open": "Odpri paleto ukazov",
-    "placeholder": "Vnesite ukaz",
-    "placeholder_folders": "Vnesite ukaz ali mapo",
     "group_general": "Splošno",
     "in_place": "v {name}",
-    "no_results": "Ni ustreznih ukazov",
     "go_to": "Pojdi na {name}",
     "go_to_settings_page": "Pojdi na nastavitve: {name}",
     "compose": "Novo sporočilo",
@@ -7889,7 +7885,8 @@
     "group_actions": "Dejanja",
     "group_plugins": "Vtičniki",
     "group_account": "Račun",
-    "switch_to": "Preklopi na {account}"
+    "switch_to": "Preklopi na {account}",
+    "placeholder_search": "Iščite ali vpišite ukaz"
   },
   "menuAudit": {
     "offline_header": "Niste povezani. Nekatera dejanja zahtevajo povezavo.",
@@ -11857,6 +11854,8 @@
     "divider": "Razdeli prostor med obe strani",
     "opened": "Odprto v zavihku: {title}",
     "opened_behind": "Odprto v zavihku v ozadju: {title}",
-    "closed": "Zavihek je zaprt. Zdaj je spredaj: {title}"
+    "closed": "Zavihek je zaprt. Zdaj je spredaj: {title}",
+    "draft_elsewhere_title": "Ta osnutek je odprt v drugem oknu",
+    "draft_elsewhere_body": "Nadaljujte s pisanjem tam ali ga najprej zaprite tam."
   }
 }

@@ -7779,7 +7779,6 @@
     "recent_searches": "Останні запити",
     "recurring": "Повторювана",
     "no_subject": "(no subject)",
-    "empty_hint": "Шукайте пошту, контакти, події та файли в усіх облікових записах. Спробуйте from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Списком за датою",
     "grouped": "За групами",
     "load_more": "Завантажити ще",
@@ -7871,11 +7870,8 @@
   "command_palette": {
     "title": "Палітра команд",
     "open": "Відкрити палітру команд",
-    "placeholder": "Введіть команду",
-    "placeholder_folders": "Введіть команду або теку",
     "group_general": "Загальні",
     "in_place": "у {name}",
-    "no_results": "Немає відповідних команд",
     "go_to": "Перейти: {name}",
     "go_to_settings_page": "Перейти до налаштувань: {name}",
     "compose": "Скласти",
@@ -7887,7 +7883,8 @@
     "group_actions": "Дії",
     "group_plugins": "Плагіни",
     "group_account": "Обліковий запис",
-    "switch_to": "Перейти до {account}"
+    "switch_to": "Перейти до {account}",
+    "placeholder_search": "Введіть запит або команду"
   },
   "menuAudit": {
     "offline_header": "Немає з’єднання. Для деяких дій потрібна мережа.",
@@ -11855,6 +11852,8 @@
     "divider": "Розподілити місце між двома боками",
     "opened": "Відкрито у вкладці: {title}",
     "opened_behind": "Відкрито у фоновій вкладці: {title}",
-    "closed": "Вкладку закрито. Тепер на передньому плані: {title}"
+    "closed": "Вкладку закрито. Тепер на передньому плані: {title}",
+    "draft_elsewhere_title": "Ця чернетка відкрита в іншому вікні",
+    "draft_elsewhere_body": "Продовжуйте писати там або спершу закрийте її там."
   }
 }

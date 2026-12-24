@@ -66,6 +66,9 @@ interface NavigationRailProps {
    * active app).
    */
   activeItemId?: RailItemId | null;
+  /** With `onNavigate`: opens a plugin's page, and the address of the one in front. */
+  onOpenPage?: (page: RegisteredPage) => void;
+  activePagePath?: string | null;
   /**
    * The admin panel's own rail: shows the Admin entry as the current one,
    * for password admins too, who are not Stalwart admins.
@@ -97,6 +100,8 @@ export function NavigationRail({
   activeAppId,
   onNavigate,
   activeItemId,
+  onOpenPage,
+  activePagePath,
   onOpenSearch,
   onCompose,
   adminActive = false,
@@ -105,9 +110,11 @@ export function NavigationRail({
   const tGlobalSearch = useTranslations("global_search");
   // The phone tab bar: toasts sit above it.
   const tabBarRef = useBottomControls(orientation === "horizontal");
-  const pathname = usePathname();
+  const routePath = usePathname();
+  // In the Pro shell the route is always /pro: the tab in front says which page is shown.
+  const pathname = onNavigate ? activePagePath ?? "" : routePath;
   // Not while the page starts on "/" (see the hook).
-  const prefetchLinks = usePrefetchAfterStart(pathname) ? undefined : false;
+  const prefetchLinks = usePrefetchAfterStart(routePath) ? undefined : false;
   const tabBarScrollRef = useRef<HTMLDivElement>(null);
   const [tabBarWidth, setTabBarWidth] = useState(0);
   useEffect(() => {
@@ -370,7 +377,7 @@ export function NavigationRail({
     const tabOn = tabBarFit(tabKeys, tabBarWidth, activeEntryKey, (key) => key.startsWith("page:") || key.startsWith("sidebar-app:"));
     const onBar = (key: string) => tabOn === null || tabOn.has(key);
     const tabMore = moreMenuEntries({
-      activeAppId, appBadge, badgeShown, getIsActive, onCloseInlineApp, onInlineApp, onManageApps: undefined, onNavigate,
+      activeAppId, appBadge, badgeShown, getIsActive, onCloseInlineApp, onInlineApp, onManageApps: undefined, onNavigate, onOpenPage,
       onRail: onBar, pageBadgeShown, pathname, pluginPages, router, sidebarAppsEnabled, t, unreadCountStyle,
       visibleItems, visibleSidebarApps: mobileApps,
     });
@@ -386,7 +393,7 @@ export function NavigationRail({
   const quotaUsagePercent = quota && quota.total > 0 ? Math.min((quota.used / quota.total) * 100, 100) : 0;
 
   const { openSidebarApp, moreEntries, moreMarked, moreCurrent } = moreMenuEntries({
-    activeAppId, appBadge, badgeShown, getIsActive, onCloseInlineApp, onInlineApp, onManageApps, onNavigate,
+    activeAppId, appBadge, badgeShown, getIsActive, onCloseInlineApp, onInlineApp, onManageApps, onNavigate, onOpenPage,
     onRail, pageBadgeShown, pathname, pluginPages, router, sidebarAppsEnabled, t, unreadCountStyle,
     visibleItems, visibleSidebarApps,
   });
@@ -426,7 +433,7 @@ export function NavigationRail({
         {renderRailEntries({
           activeAppId, appBadge, badgeShown, collapsed, composeOnRail, getIsActive, handleNavClick,
           handleRailCompose, itemName, moreCurrent, moreEntries, moreMarked, moreMenu, moreMenuOpen,
-          onCloseInlineApp, onManageApps, onOpenSearch, onRail, openSidebarApp, pageBadgeShown, pageName,
+          onCloseInlineApp, onManageApps, onOpenPage, onOpenSearch, onRail, openSidebarApp, pageBadgeShown, pageName,
           pathname, pluginPages, prefetchLinks, sidebarAppsEnabled, t, tGlobalSearch, unreadCountStyle,
           visibleItems, visibleSidebarApps,
         })}

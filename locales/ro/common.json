@@ -7777,7 +7777,6 @@
     "recent_searches": "Căutări recente",
     "recurring": "Recurent",
     "no_subject": "(no subject)",
-    "empty_hint": "Caută mail, contacte, evenimente și fișiere în toate conturile. Încearcă from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Plat după dată",
     "grouped": "Grupat",
     "load_more": "Încarcă mai multe",
@@ -7869,11 +7868,8 @@
   "command_palette": {
     "title": "Paleta de comenzi",
     "open": "Deschide paleta de comenzi",
-    "placeholder": "Tastați o comandă",
-    "placeholder_folders": "Tastați o comandă sau un dosar",
     "group_general": "General",
     "in_place": "în {name}",
-    "no_results": "Nicio comandă potrivită",
     "go_to": "Mergi la {name}",
     "go_to_settings_page": "Mergi la setări: {name}",
     "compose": "Compune",
@@ -7885,7 +7881,8 @@
     "group_actions": "Acțiuni",
     "group_plugins": "Pluginuri",
     "group_account": "Cont",
-    "switch_to": "Comută la {account}"
+    "switch_to": "Comută la {account}",
+    "placeholder_search": "Căutați sau scrieți o comandă"
   },
   "menuAudit": {
     "offline_header": "Sunteți offline. Unele acțiuni au nevoie de conexiune.",
@@ -11853,6 +11850,8 @@
     "divider": "Împarte spațiul între cele două părți",
     "opened": "S-a deschis într-o filă: {title}",
     "opened_behind": "S-a deschis într-o filă în fundal: {title}",
-    "closed": "Fila a fost închisă. Acum în față: {title}"
+    "closed": "Fila a fost închisă. Acum în față: {title}",
+    "draft_elsewhere_title": "Această ciornă este deschisă în altă fereastră",
+    "draft_elsewhere_body": "Continuați să scrieți acolo sau închideți-o mai întâi acolo."
   }
 }

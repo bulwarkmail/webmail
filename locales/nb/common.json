@@ -7774,7 +7774,6 @@
     "recent_searches": "Nylige søk",
     "recurring": "Gjentakende",
     "no_subject": "(uten emne)",
-    "empty_hint": "Søk i e-post, kontakter, hendelser og filer på alle kontoer. Prøv from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Flatt etter dato",
     "grouped": "Gruppert",
     "load_more": "Last inn flere",
@@ -7866,11 +7865,8 @@
   "command_palette": {
     "title": "Kommandopalett",
     "open": "Åpne kommandopaletten",
-    "placeholder": "Skriv en kommando",
-    "placeholder_folders": "Skriv en kommando eller en mappe",
     "group_general": "Generelt",
     "in_place": "i {name}",
-    "no_results": "Ingen samsvarende kommandoer",
     "go_to": "Gå til {name}",
     "go_to_settings_page": "Gå til innstillinger for {name}",
     "compose": "Skriv",
@@ -7882,7 +7878,8 @@
     "group_actions": "Handlinger",
     "group_plugins": "Tillegg",
     "group_account": "Konto",
-    "switch_to": "Bytt til {account}"
+    "switch_to": "Bytt til {account}",
+    "placeholder_search": "Søk eller skriv en kommando"
   },
   "menuAudit": {
     "offline_header": "Du er frakoblet. Noen handlinger trenger tilkobling.",
@@ -11850,6 +11847,8 @@
     "divider": "Fordel plassen mellom de to sidene",
     "opened": "Åpnet i en fane: {title}",
     "opened_behind": "Åpnet i en fane i bakgrunnen: {title}",
-    "closed": "Fanen ble lukket. Nå fremst: {title}"
+    "closed": "Fanen ble lukket. Nå fremst: {title}",
+    "draft_elsewhere_title": "Dette utkastet er åpent i et annet vindu",
+    "draft_elsewhere_body": "Skriv videre der, eller lukk det der først."
   }
 }

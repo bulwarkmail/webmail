@@ -24,7 +24,7 @@ function Body({ tab }: { tab: ProTab }) {
   );
 }
 
-function Shell({ covered }: { covered?: boolean }) {
+function Shell() {
   const state = useProTabStore();
   return (
     <ProTabBodies
@@ -35,7 +35,6 @@ function Shell({ covered }: { covered?: boolean }) {
       splitSide={state.splitSide}
       splitRatio={state.splitRatio}
       loadedTabIds={state.loadedTabIds}
-      covered={covered}
       onPaneFocus={state.setFocusedPane}
       renderBody={(tab) => <Body tab={tab} />}
     />
@@ -94,19 +93,6 @@ describe('ProTabBodies', () => {
     expect(at('home')).toMatchObject({ inFront: 'true', focused: 'true', keys: 'true' });
     expect(at('msg')).toMatchObject({ inFront: 'true', focused: 'false', keys: 'false' });
     expect(at('files')).toMatchObject({ inFront: 'false', focused: 'false', keys: 'false' });
-  });
-
-  it('keeps every tab under a sidebar app, none of them in front', () => {
-    setTabs([tab('home', 'mail'), tab('draft', 'compose')], 'draft');
-    const { rerender } = render(<Shell />);
-    const field = screen.getByLabelText('draft') as HTMLInputElement;
-    fireEvent.change(field, { target: { value: 'Half a sentence' } });
-    rerender(<Shell covered />);
-    expect(screen.getByTestId('body-draft').dataset).toMatchObject({ inFront: 'false', focused: 'false', keys: 'false' });
-    rerender(<Shell />);
-    expect(screen.getByLabelText('draft')).toBe(field);
-    expect(field.value).toBe('Half a sentence');
-    expect(unmounted).not.toHaveBeenCalled();
   });
 
   it('makes the pane active that the keyboard focus moves into', () => {

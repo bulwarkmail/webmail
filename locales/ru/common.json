@@ -7780,7 +7780,6 @@
     "recent_searches": "Недавние запросы",
     "recurring": "Повторяющееся",
     "no_subject": "(no subject)",
-    "empty_hint": "Ищите почту, контакты, события и файлы во всех аккаунтах. Попробуйте from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Списком по дате",
     "grouped": "По группам",
     "load_more": "Загрузить ещё",
@@ -7872,11 +7871,8 @@
   "command_palette": {
     "title": "Палитра команд",
     "open": "Открыть палитру команд",
-    "placeholder": "Введите команду",
-    "placeholder_folders": "Введите команду или папку",
     "group_general": "Общие",
     "in_place": "в {name}",
-    "no_results": "Нет подходящих команд",
     "go_to": "Перейти: {name}",
     "go_to_settings_page": "Перейти к настройкам: {name}",
     "compose": "Создать",
@@ -7888,7 +7884,8 @@
     "group_actions": "Действия",
     "group_plugins": "Плагины",
     "group_account": "Аккаунт",
-    "switch_to": "Переключиться на {account}"
+    "switch_to": "Переключиться на {account}",
+    "placeholder_search": "Введите запрос или команду"
   },
   "menuAudit": {
     "offline_header": "Нет подключения. Для некоторых действий нужна сеть.",
@@ -11856,6 +11853,8 @@
     "divider": "Распределить место между двумя сторонами",
     "opened": "Открыто во вкладке: {title}",
     "opened_behind": "Открыто в фоновой вкладке: {title}",
-    "closed": "Вкладка закрыта. Теперь на переднем плане: {title}"
+    "closed": "Вкладка закрыта. Теперь на переднем плане: {title}",
+    "draft_elsewhere_title": "Этот черновик открыт в другом окне",
+    "draft_elsewhere_body": "Продолжите писать там или сначала закройте его там."
   }
 }

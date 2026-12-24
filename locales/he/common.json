@@ -7776,7 +7776,6 @@
     "recent_searches": "חיפושים אחרונים",
     "recurring": "חוזר",
     "no_subject": "(no subject)",
-    "empty_hint": "חפשו דואר, אנשי קשר, אירועים וקבצים בכל החשבונות. נסו: from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "שטוח לפי תאריך",
     "grouped": "מקובץ",
     "load_more": "טען עוד",
@@ -7868,11 +7867,8 @@
   "command_palette": {
     "title": "לוח פקודות",
     "open": "פתיחת לוח הפקודות",
-    "placeholder": "הקלידו פקודה",
-    "placeholder_folders": "הקלידו פקודה או תיקייה",
     "group_general": "כללי",
     "in_place": "ב-{name}",
-    "no_results": "אין פקודות תואמות",
     "go_to": "מעבר אל {name}",
     "go_to_settings_page": "מעבר להגדרות {name}",
     "compose": "כתיבה",
@@ -7884,7 +7880,8 @@
     "group_actions": "פעולות",
     "group_plugins": "תוספים",
     "group_account": "חשבון",
-    "switch_to": "מעבר אל {account}"
+    "switch_to": "מעבר אל {account}",
+    "placeholder_search": "חיפוש או הקלדת פקודה"
   },
   "menuAudit": {
     "offline_header": "אין חיבור. חלק מהפעולות צריכות חיבור.",
@@ -11852,6 +11849,8 @@
     "divider": "חלוקת השטח בין שני הצדדים",
     "opened": "נפתח בלשונית: {title}",
     "opened_behind": "נפתח בלשונית ברקע: {title}",
-    "closed": "הלשונית נסגרה. כעת בחזית: {title}"
+    "closed": "הלשונית נסגרה. כעת בחזית: {title}",
+    "draft_elsewhere_title": "הטיוטה הזאת פתוחה בחלון אחר",
+    "draft_elsewhere_body": "אפשר להמשיך לכתוב שם, או לסגור אותה שם קודם."
   }
 }

@@ -7778,7 +7778,6 @@
     "recent_searches": "Son aramalar",
     "recurring": "Yinelenen",
     "no_subject": "(no subject)",
-    "empty_hint": "Tüm hesaplarda posta, kişi, etkinlik ve dosya arayın. Şunları deneyin: from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Tarihe göre düz",
     "grouped": "Gruplandırılmış",
     "load_more": "Daha fazla yükle",
@@ -7870,11 +7869,8 @@
   "command_palette": {
     "title": "Komut paleti",
     "open": "Komut paletini aç",
-    "placeholder": "Bir komut yazın",
-    "placeholder_folders": "Bir komut veya klasör yazın",
     "group_general": "Genel",
     "in_place": "{name} içinde",
-    "no_results": "Eşleşen komut yok",
     "go_to": "{name} bölümüne git",
     "go_to_settings_page": "{name} ayarlarına git",
     "compose": "Yeni E-posta",
@@ -7886,7 +7882,8 @@
     "group_actions": "Eylemler",
     "group_plugins": "Eklentiler",
     "group_account": "Hesap",
-    "switch_to": "{account} hesabına geç"
+    "switch_to": "{account} hesabına geç",
+    "placeholder_search": "Arayın veya bir komut yazın"
   },
   "menuAudit": {
     "offline_header": "Çevrimdışısınız. Bazı işlemler bağlantı gerektirir.",
@@ -11854,6 +11851,8 @@
     "divider": "İki taraf arasındaki alanı paylaştır",
     "opened": "Sekmede açıldı: {title}",
     "opened_behind": "Arka plandaki sekmede açıldı: {title}",
-    "closed": "Sekme kapatıldı. Şimdi önde: {title}"
+    "closed": "Sekme kapatıldı. Şimdi önde: {title}",
+    "draft_elsewhere_title": "Bu taslak başka bir pencerede açık",
+    "draft_elsewhere_body": "Yazmaya orada devam edin veya önce orada kapatın."
   }
 }

@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type WheelEvent } from "react";
 import { useTranslations } from "next-intl";
-import { Mail, Calendar, Users, Settings, PenSquare, MailOpen, Folder, Search, X, type AppIcon, ListCheck, ChevronDown, Columns2, ExternalLink, History } from "@/components/icons";
+import { X, ChevronDown, Columns2, ExternalLink, History } from "@/components/icons";
 import { ContextMenu, ContextMenuCheckItem, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { proPanelElementId, proTabElementId } from "@/components/pro/pro-tab-bodies";
+import { ProTabIcon, useTabName } from "@/components/pro/pro-tab-looks";
 import { moveTabToWindow, useTabWindows } from "@/components/pro/pro-tab-windows";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useCvdColor } from "@/hooks/use-cvd-color";
@@ -13,7 +14,7 @@ import { useAccountStore } from "@/stores/account-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { cn } from "@/lib/cn";
 import { useRestoredTabTitles } from "@/hooks/use-restored-tab-titles";
-import { loginOfTab, useProTabStore, type ProTab, type ProTabKind, type ProPaneId } from "@/stores/pro-tab-store";
+import { loginOfTab, useProTabStore, type ProTab, type ProPaneId } from "@/stores/pro-tab-store";
 import { EMAIL_SOURCES_DRAG_MIME, parseEmailSourcesPayload, type EmailDragSource } from "@/lib/email-drag-payload";
 import {
   PRO_TAB_DRAG_MIME,
@@ -46,19 +47,6 @@ interface ProTabBarProps {
   style?: CSSProperties;
 }
 
-const TAB_ICONS: Record<ProTabKind, AppIcon> = {
-  mail: Mail,
-  calendar: Calendar,
-  tasks: ListCheck,
-  contacts: Users,
-  files: Folder,
-  settings: Settings,
-  compose: PenSquare,
-  email: MailOpen,
-  folder: Folder,
-  search: Search,
-};
-
 type DropIndicator = { targetId: string; edge: "before" | "after" } | null;
 
 /** Scrolls the strip by the least that shows the whole tab. Rects are physical, so this holds in RTL too. */
@@ -83,9 +71,8 @@ export function ProTabBar({
   className,
   style,
 }: ProTabBarProps) {
-  const tSidebar = useTranslations("sidebar");
   const t = useTranslations("pro_tabs");
-  const labelOf = (tab: Pick<ProTab, "title" | "labelKey">) => tab.title ?? tSidebar(tab.labelKey);
+  const labelOf = useTabName();
   const loadedTabIds = useProTabStore((s) => s.loadedTabIds);
   const closedTabs = useProTabStore((s) => s.closedTabs);
   const severalTabs = useProTabStore((s) => s.tabs.length > 1);
@@ -331,7 +318,6 @@ export function ProTabBar({
       />
       <div ref={stripRef} onWheel={handleStripWheel} data-tab-scroller="" className="flex flex-1 min-w-0 items-stretch px-1 overflow-x-auto scroll-hidden">
         {tabs.map((tab, index) => {
-          const Icon = TAB_ICONS[tab.kind];
           const isActive = tab.id === activeTabId;
           const isFocusedActive = isActive && isFocused;
           const label = labelOf(tab);
@@ -387,7 +373,7 @@ export function ProTabBar({
                   tab.closeable && "group-hover:pe-8",
                 )}
               >
-                <Icon className={cn("w-4 h-4 flex-shrink-0", isFocusedActive && "text-primary")} />
+                <ProTabIcon tab={tab} className={cn("w-4 h-4 flex-shrink-0", isFocusedActive && "text-primary")} />
                 {account && showAccountDot && (
                   <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: cvd(account.avatarColor) }} data-account-dot="" aria-hidden="true" />
                 )}
@@ -478,7 +464,7 @@ export function ProTabBar({
           return (
             <ContextMenuCheckItem
               key={tab.id}
-              icon={TAB_ICONS[tab.kind]}
+              icon={({ className: size }) => <ProTabIcon tab={tab} className={size} />}
               kind="radio"
               label={labelOf(tab)}
               hint={account ? accountName(account) : undefined}
@@ -501,7 +487,7 @@ export function ProTabBar({
             />
             <ContextMenuSubMenu icon={History} label={t("recently_closed")} disabled={closedTabs.length === 0} testId="pro-tab-closed">
               {closedTabs.map((tab) => (
-                <ContextMenuItem key={tab.id} icon={TAB_ICONS[tab.kind]} label={labelOf(tab)} onClick={() => { closeContextMenu(); useProTabStore.getState().reopenClosedTab(tab.id); }} />
+                <ContextMenuItem key={tab.id} icon={({ className: size }) => <ProTabIcon tab={tab} className={size} />} label={labelOf(tab)} onClick={() => { closeContextMenu(); useProTabStore.getState().reopenClosedTab(tab.id); }} />
               ))}
             </ContextMenuSubMenu>
             <ContextMenuSeparator />

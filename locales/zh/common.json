@@ -7776,7 +7776,6 @@
     "recent_searches": "最近搜索",
     "recurring": "重复",
     "no_subject": "（无主题）",
-    "empty_hint": "在所有账户中搜索邮件、联系人、日程和文件。可尝试 from:、subject:、has:attachment、after:2026-01-01。",
     "flat_by_date": "按日期平铺",
     "grouped": "分组",
     "load_more": "加载更多",
@@ -7868,11 +7867,8 @@
   "command_palette": {
     "title": "命令面板",
     "open": "打开命令面板",
-    "placeholder": "输入命令",
-    "placeholder_folders": "输入命令或文件夹",
     "group_general": "常规",
     "in_place": "位于 {name}",
-    "no_results": "没有匹配的命令",
     "go_to": "前往{name}",
     "go_to_settings_page": "前往{name}设置",
     "compose": "写邮件",
@@ -7884,7 +7880,8 @@
     "group_actions": "操作",
     "group_plugins": "插件",
     "group_account": "账户",
-    "switch_to": "切换到 {account}"
+    "switch_to": "切换到 {account}",
+    "placeholder_search": "搜索或输入命令"
   },
   "menuAudit": {
     "offline_header": "您已离线。部分操作需要联网。",
@@ -11852,6 +11849,8 @@
     "divider": "分配两侧之间的空间",
     "opened": "已在标签页中打开 {title}",
     "opened_behind": "已在后台标签页中打开 {title}",
-    "closed": "标签页已关闭。当前在前面的是：{title}"
+    "closed": "标签页已关闭。当前在前面的是：{title}",
+    "draft_elsewhere_title": "此草稿已在另一个窗口中打开",
+    "draft_elsewhere_body": "请在那里继续编写，或先在那里关闭它。"
   }
 }

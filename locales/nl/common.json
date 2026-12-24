@@ -7777,7 +7777,6 @@
     "recent_searches": "Recente zoekopdrachten",
     "recurring": "Terugkerend",
     "no_subject": "(no subject)",
-    "empty_hint": "Doorzoek mail, contacten, afspraken en bestanden van alle accounts. Probeer from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Plat op datum",
     "grouped": "Gegroepeerd",
     "load_more": "Meer laden",
@@ -7869,11 +7868,8 @@
   "command_palette": {
     "title": "Opdrachtenpalet",
     "open": "Opdrachtenpalet openen",
-    "placeholder": "Typ een opdracht",
-    "placeholder_folders": "Typ een opdracht of een map",
     "group_general": "Algemeen",
     "in_place": "in {name}",
-    "no_results": "Geen overeenkomende opdrachten",
     "go_to": "Naar {name}",
     "go_to_settings_page": "Naar instellingen voor {name}",
     "compose": "Nieuw bericht",
@@ -7885,7 +7881,8 @@
     "group_actions": "Acties",
     "group_plugins": "Plug-ins",
     "group_account": "Account",
-    "switch_to": "Overschakelen naar {account}"
+    "switch_to": "Overschakelen naar {account}",
+    "placeholder_search": "Zoek of typ een opdracht"
   },
   "menuAudit": {
     "offline_header": "U bent offline. Sommige acties hebben een verbinding nodig.",
@@ -11853,6 +11850,8 @@
     "divider": "De ruimte over de twee kanten verdelen",
     "opened": "Geopend in een tabblad: {title}",
     "opened_behind": "Geopend in een tabblad op de achtergrond: {title}",
-    "closed": "Tabblad gesloten. Nu vooraan: {title}"
+    "closed": "Tabblad gesloten. Nu vooraan: {title}",
+    "draft_elsewhere_title": "Dit concept is geopend in een ander venster",
+    "draft_elsewhere_body": "Schrijf daar verder of sluit het daar eerst."
   }
 }

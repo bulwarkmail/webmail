@@ -7783,7 +7783,6 @@
     "recent_searches": "Búsquedas recientes",
     "recurring": "Periódico",
     "no_subject": "(no subject)",
-    "empty_hint": "Busca correo, contactos, eventos y archivos en todas las cuentas. Prueba from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Plano por fecha",
     "grouped": "Agrupado",
     "load_more": "Cargar más",
@@ -7875,11 +7874,8 @@
   "command_palette": {
     "title": "Paleta de comandos",
     "open": "Abrir la paleta de comandos",
-    "placeholder": "Escribe un comando",
-    "placeholder_folders": "Escribe un comando o una carpeta",
     "group_general": "General",
     "in_place": "en {name}",
-    "no_results": "No hay comandos que coincidan",
     "go_to": "Ir a {name}",
     "go_to_settings_page": "Ir a la configuración de {name}",
     "compose": "Redactar",
@@ -7891,7 +7887,8 @@
     "group_actions": "Acciones",
     "group_plugins": "Complementos",
     "group_account": "Cuenta",
-    "switch_to": "Cambiar a {account}"
+    "switch_to": "Cambiar a {account}",
+    "placeholder_search": "Busque o escriba un comando"
   },
   "menuAudit": {
     "offline_header": "No tiene conexión. Algunas acciones la necesitan.",
@@ -11859,6 +11856,8 @@
     "divider": "Repartir el espacio entre los dos lados",
     "opened": "Abierto en una pestaña: {title}",
     "opened_behind": "Abierto en una pestaña en segundo plano: {title}",
-    "closed": "Pestaña cerrada. Ahora en primer plano: {title}"
+    "closed": "Pestaña cerrada. Ahora en primer plano: {title}",
+    "draft_elsewhere_title": "Este borrador está abierto en otra ventana",
+    "draft_elsewhere_body": "Siga escribiendo allí o ciérrelo primero allí."
   }
 }

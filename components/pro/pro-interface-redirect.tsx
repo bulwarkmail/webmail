@@ -6,7 +6,8 @@ import { usePathname, useRouter } from "@/i18n/navigation";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useIsDesktop } from "@/hooks/use-media-query";
 import { historyEntryTab } from "@/hooks/use-browser-navigation";
-import { useProTabStore, type ProAppTabKind } from "@/stores/pro-tab-store";
+import { pluginPageOf } from "@/hooks/use-plugin-pages";
+import { TITLE_UNTIL_LOADED, useProTabStore, type ProAppTabKind } from "@/stores/pro-tab-store";
 import { matchSurface, type AppSurface } from "@/lib/deep-links";
 import { setPendingDeepLink } from "@/lib/deep-link-handoff";
 import { ProSkeleton } from "@/components/boot-skeleton/pro-skeleton";
@@ -61,10 +62,17 @@ export function ProInterfaceRedirect() {
   // Browser Back onto a URL the shell wrote by hand: the path says Calendar
   // but the route is still /pro, with the shell mounted. Nothing to cover.
   const shellIsUp = useSelectedLayoutSegment() === 'pro';
-  const takingOver = proInterface && isDesktop && !shellIsUp && matchSurface(pathname) !== null;
+  const takingOver = proInterface && isDesktop && !shellIsUp && (matchSurface(pathname) !== null || pluginPageOf(pathname) !== null);
 
   useEffect(() => {
     if (!proInterface || !isDesktop) return;
+    const page = pluginPageOf(pathname);
+    if (page) {
+      if (shellIsUp && historyEntryTab()) return;
+      useProTabStore.getState().openPluginPageTab(page, TITLE_UNTIL_LOADED);
+      router.replace('/pro');
+      return;
+    }
     const match = matchSurface(pathname);
     if (!match) return;
     // An entry the shell wrote (hooks/use-pro-history.ts) names its tab. With the shell up,

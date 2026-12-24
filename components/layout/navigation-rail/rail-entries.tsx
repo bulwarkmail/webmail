@@ -32,6 +32,7 @@ export interface RailEntriesProps {
   moreMenuOpen: boolean;
   onCloseInlineApp: (() => void) | undefined;
   onManageApps: (() => void) | undefined;
+  onOpenPage: ((page: RegisteredPage) => void) | undefined;
   onOpenSearch: (() => void) | undefined;
   onRail: (key: string) => boolean;
   openSidebarApp: (app: ResolvedSidebarApp) => void;
@@ -56,7 +57,7 @@ export interface RailEntriesProps {
 export function renderRailEntries({
   activeAppId, appBadge, badgeShown, collapsed, composeOnRail, getIsActive, handleNavClick, handleRailCompose,
   itemName, moreCurrent, moreEntries, moreMarked, moreMenu, moreMenuOpen, onCloseInlineApp, onManageApps,
-  onOpenSearch, onRail, openSidebarApp, pageBadgeShown, pageName, pathname, pluginPages, prefetchLinks,
+  onOpenPage, onOpenSearch, onRail, openSidebarApp, pageBadgeShown, pageName, pathname, pluginPages, prefetchLinks,
   sidebarAppsEnabled, t, tGlobalSearch, unreadCountStyle, visibleItems, visibleSidebarApps,
 }: RailEntriesProps) {
   return (
@@ -152,7 +153,15 @@ export function renderRailEntries({
             prefetch={prefetchLinks}
             key={`plugin-page:${page.pluginId}:${page.id}`}
             href={pluginPageHref(page)}
-            onClick={(e) => { if (interceptLeave(e)) return; if (activeAppId) onCloseInlineApp?.(); }}
+            onClick={(e) => {
+              if (interceptLeave(e)) return;
+              if (onOpenPage && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+                e.preventDefault();
+                onOpenPage(page);
+                return;
+              }
+              if (activeAppId) onCloseInlineApp?.();
+            }}
             data-plugin-page-link={`${page.pluginId}/${page.id}`}
             data-rail-entry={`page:${page.pluginId}/${page.id}`}
             className={cn(

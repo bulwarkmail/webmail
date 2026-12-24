@@ -7779,7 +7779,6 @@
     "recent_searches": "Ricerche recenti",
     "recurring": "Ricorrente",
     "no_subject": "(no subject)",
-    "empty_hint": "Cerca email, contatti, eventi e file in tutti gli account. Prova from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Piatto per data",
     "grouped": "Raggruppato",
     "load_more": "Carica altri",
@@ -7871,11 +7870,8 @@
   "command_palette": {
     "title": "Tavolozza comandi",
     "open": "Apri la tavolozza comandi",
-    "placeholder": "Digita un comando",
-    "placeholder_folders": "Digita un comando o una cartella",
     "group_general": "Generale",
     "in_place": "in {name}",
-    "no_results": "Nessun comando corrispondente",
     "go_to": "Vai a {name}",
     "go_to_settings_page": "Vai alle impostazioni di {name}",
     "compose": "Scrivi",
@@ -7887,7 +7883,8 @@
     "group_actions": "Azioni",
     "group_plugins": "Plugin",
     "group_account": "Account",
-    "switch_to": "Passa a {account}"
+    "switch_to": "Passa a {account}",
+    "placeholder_search": "Cerchi o digiti un comando"
   },
   "menuAudit": {
     "offline_header": "Sei offline. Alcune azioni richiedono una connessione.",
@@ -11855,6 +11852,8 @@
     "divider": "Dividi lo spazio tra i due lati",
     "opened": "Aperto in una scheda: {title}",
     "opened_behind": "Aperto in una scheda in background: {title}",
-    "closed": "Scheda chiusa. Ora in primo piano: {title}"
+    "closed": "Scheda chiusa. Ora in primo piano: {title}",
+    "draft_elsewhere_title": "Questa bozza è aperta in un'altra finestra",
+    "draft_elsewhere_body": "Continui a scrivere lì oppure la chiuda prima lì."
   }
 }
