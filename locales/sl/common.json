@@ -12044,5 +12044,11 @@
     "hide_rail": "Skrij navigacijsko vrstico",
     "show_rail": "Pokaži navigacijsko vrstico",
     "offline": "Brez povezave"
+  },
+  "first_run": {
+    "layout_title": "Izberite postavitev",
+    "change_later": "To lahko pozneje spremenite v Nastavitve > Videz.",
+    "skip": "Preskoči",
+    "continue": "Nadaljuj"
   }
 }

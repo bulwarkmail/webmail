@@ -12042,5 +12042,11 @@
     "reconnecting": "Reconnecting…",
     "hide_rail": "Hide the navigation bar",
     "show_rail": "Show the navigation bar"
+  },
+  "first_run": {
+    "layout_title": "Choose a layout",
+    "change_later": "You can change this later in Settings > Appearance.",
+    "skip": "Skip",
+    "continue": "Continue"
   }
 }

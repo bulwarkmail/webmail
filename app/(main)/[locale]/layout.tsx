@@ -46,6 +46,7 @@ import {
   DeferredFileDropHost,
   DeferredFilesSyncHost,
   DeferredFilesSyncPrompts,
+  DeferredFirstRunHost,
   DeferredFreeBusyAutoShare,
   DeferredMailToasters,
   DeferredMailTransferHost,
@@ -127,6 +128,7 @@ export default async function LocaleLayout({
                     {!IS_LITE && <DeferredEditedFilesHost />}
                     {!IS_LITE && <DeferredFilesSyncHost />}
                     <DeferredFreeBusyAutoShare />
+                    {!IS_LITE && <DeferredFirstRunHost />}
                     {!IS_LITE && <DeferredPopoutHost />}
                     {!IS_LITE && <DeferredFilesSyncPrompts />}
                   </MainWindowOnly>

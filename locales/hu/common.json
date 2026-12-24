@@ -12036,5 +12036,11 @@
     "hide_rail": "Navigációs sáv elrejtése",
     "show_rail": "Navigációs sáv megjelenítése",
     "offline": "Offline"
+  },
+  "first_run": {
+    "layout_title": "Válasszon elrendezést",
+    "change_later": "Ezt később a Beállítások > Megjelenés alatt módosíthatja.",
+    "skip": "Kihagyás",
+    "continue": "Tovább"
   }
 }

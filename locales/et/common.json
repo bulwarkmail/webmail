@@ -12037,5 +12037,11 @@
     "hide_rail": "Peida navigeerimisriba",
     "show_rail": "Näita navigeerimisriba",
     "offline": "Võrguta"
+  },
+  "first_run": {
+    "layout_title": "Valige paigutus",
+    "change_later": "Saate seda hiljem muuta jaotises Seaded > Välimus.",
+    "skip": "Jäta vahele",
+    "continue": "Jätka"
   }
 }

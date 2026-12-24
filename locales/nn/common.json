@@ -12038,5 +12038,11 @@
     "hide_rail": "Gøym navigasjonsfeltet",
     "show_rail": "Vis navigasjonsfeltet",
     "offline": "Fråkopla"
+  },
+  "first_run": {
+    "layout_title": "Vel eit oppsett",
+    "change_later": "Du kan endre dette seinare i Innstillingar > Utsjånad.",
+    "skip": "Hopp over",
+    "continue": "Hald fram"
   }
 }

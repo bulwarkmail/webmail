@@ -12040,5 +12040,11 @@
     "hide_rail": "Navigatiebalk verbergen",
     "show_rail": "Navigatiebalk tonen",
     "offline": "Offline"
+  },
+  "first_run": {
+    "layout_title": "Kies een indeling",
+    "change_later": "Je kunt dit later wijzigen in Instellingen > Uiterlijk.",
+    "skip": "Overslaan",
+    "continue": "Doorgaan"
   }
 }

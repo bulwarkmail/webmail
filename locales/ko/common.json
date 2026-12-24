@@ -12038,5 +12038,11 @@
     "hide_rail": "탐색 막대 숨기기",
     "show_rail": "탐색 막대 표시",
     "offline": "오프라인"
+  },
+  "first_run": {
+    "layout_title": "레이아웃 선택",
+    "change_later": "나중에 설정 > 화면 설정에서 바꿀 수 있습니다.",
+    "skip": "건너뛰기",
+    "continue": "계속"
   }
 }

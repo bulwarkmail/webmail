@@ -12041,5 +12041,11 @@
     "hide_rail": "Gezinme çubuğunu gizle",
     "show_rail": "Gezinme çubuğunu göster",
     "offline": "Çevrimdışı"
+  },
+  "first_run": {
+    "layout_title": "Bir düzen seçin",
+    "change_later": "Bunu daha sonra Ayarlar > Görünüm bölümünden değiştirebilirsiniz.",
+    "skip": "Atla",
+    "continue": "Devam"
   }
 }

@@ -12042,5 +12042,11 @@
     "hide_rail": "Ẩn thanh điều hướng",
     "show_rail": "Hiện thanh điều hướng",
     "offline": "Ngoại tuyến"
+  },
+  "first_run": {
+    "layout_title": "Chọn bố cục",
+    "change_later": "Bạn có thể đổi sau trong Cài đặt > Giao diện.",
+    "skip": "Bỏ qua",
+    "continue": "Tiếp tục"
   }
 }

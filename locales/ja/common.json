@@ -12040,5 +12040,11 @@
     "hide_rail": "ナビゲーションバーを隠す",
     "show_rail": "ナビゲーションバーを表示",
     "offline": "オフライン"
+  },
+  "first_run": {
+    "layout_title": "レイアウトを選ぶ",
+    "change_later": "あとから「設定 > 外観」で変更できます。",
+    "skip": "スキップ",
+    "continue": "続行"
   }
 }

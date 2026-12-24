@@ -12039,5 +12039,11 @@
     "hide_rail": "Paslēpt navigācijas joslu",
     "show_rail": "Rādīt navigācijas joslu",
     "offline": "Bezsaistē"
+  },
+  "first_run": {
+    "layout_title": "Izvēlieties izkārtojumu",
+    "change_later": "Vēlāk to varat mainīt sadaļā Iestatījumi > Izskats.",
+    "skip": "Izlaist",
+    "continue": "Turpināt"
   }
 }

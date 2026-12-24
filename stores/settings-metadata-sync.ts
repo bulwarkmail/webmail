@@ -62,6 +62,8 @@ export type SettingsMetadataSyncStatus = 'off' | 'syncing' | 'synced' | 'unsuppo
 interface SettingsMetadataSyncState {
   status: SettingsMetadataSyncStatus;
   lastSyncedAt: number | null;
+  /** Whether the account held settings before this page's first round, so somebody uses Bulwark elsewhere. Null until then. */
+  hadSettings: boolean | null;
   /**
    * Values chosen in this browser before it kept stamps that a round
    * replaced with the account's, by name, until the user takes them back
@@ -75,6 +77,7 @@ interface SettingsMetadataSyncState {
 export const useSettingsMetadataSyncStore = create<SettingsMetadataSyncState>((set, get) => ({
   status: 'off',
   lastSyncedAt: null,
+  hadSettings: null,
   replaced: null,
   keepReplaced: () => {
     const replaced = get().replaced ?? {};
@@ -247,6 +250,7 @@ async function round(): Promise<void> {
     return;
   }
   const remote = readRemoteSettings(entries);
+  if (store.getState().hadSettings === null) store.setState({ hadSettings: remote.settings.size > 0 });
   const plan = planSettingsSync(localSettings(), remote);
 
   // What the account has newer comes in first.
@@ -413,7 +417,7 @@ export function resetSettingsMetadataSyncForTests(): void {
   retriedPatch = false;
   registerMetadataSyncHooks(null);
   started = false;
-  useSettingsMetadataSyncStore.setState({ status: 'off', lastSyncedAt: null, replaced: null });
+  useSettingsMetadataSyncStore.setState({ status: 'off', lastSyncedAt: null, hadSettings: null, replaced: null });
 }
 
 /** Test hook: run one round now and wait for it. */

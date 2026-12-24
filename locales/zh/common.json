@@ -12039,5 +12039,11 @@
     "hide_rail": "隐藏导航栏",
     "show_rail": "显示导航栏",
     "offline": "离线"
+  },
+  "first_run": {
+    "layout_title": "选择布局",
+    "change_later": "之后可在“设置 > 外观”中更改。",
+    "skip": "跳过",
+    "continue": "继续"
   }
 }

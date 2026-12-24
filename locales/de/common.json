@@ -12041,5 +12041,11 @@
     "reconnecting": "Verbindung wird wiederhergestellt…",
     "hide_rail": "Navigationsleiste ausblenden",
     "show_rail": "Navigationsleiste einblenden"
+  },
+  "first_run": {
+    "layout_title": "Wählen Sie ein Layout",
+    "change_later": "Sie können das später unter Einstellungen > Darstellung ändern.",
+    "skip": "Überspringen",
+    "continue": "Weiter"
   }
 }
