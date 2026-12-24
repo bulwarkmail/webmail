@@ -133,7 +133,8 @@ export function ConversationDate({ date, timeFormat, variant, className }: { dat
   const shown = variant === 'mv' ? mvSenderDate(date, timeFormat) : variant === 'list' ? formatDate(date) : conversationShortDate(date, timeFormat);
   return (
     <time dateTime={date} title={conversationFullDate(date, timeFormat)} className={cn("text-xs text-muted-foreground whitespace-nowrap", className ?? "ms-auto ps-2")} data-conversation-date="">
-      {shown}
+      {/* In the browser's language, which can run the other way than the interface's. */}
+      <bdi>{shown}</bdi>
     </time>
   );
 }
@@ -177,7 +178,7 @@ export function MvConversationCard({ email, onOpen, timeFormat, compact, shortDa
           )}
           <ConversationDate date={emailListDate(email)} timeFormat={timeFormat} variant={compact ? 'list' : shortDates ? 'short' : 'mv'} />
         </span>
-        <span className="block text-sm text-muted-foreground truncate">{cleanMailListPreview(email.preview)}</span>
+        <span dir="auto" className="block text-sm text-muted-foreground truncate text-start">{cleanMailListPreview(email.preview)}</span>
       </span>
     </button>
   );
