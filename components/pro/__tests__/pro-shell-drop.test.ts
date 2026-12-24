@@ -72,13 +72,23 @@ describe('resolveBodyDropTarget - no split', () => {
     expect(resolveBodyDropTarget({ ...base, xFrac: 0.95, kind: 'email' }))
       .toEqual({ type: 'create-split', side: 'right' });
     // Exactly on the threshold still counts as the edge.
-    expect(resolveBodyDropTarget({ ...base, xFrac: SPLIT_EDGE_FRACTION, kind: 'tab' }))
+    expect(resolveBodyDropTarget({ ...base, xFrac: SPLIT_EDGE_FRACTION, kind: 'folder' }))
       .toEqual({ type: 'create-split', side: 'left' });
   });
 
-  it('the middle of the body is not a target', () => {
-    expect(resolveBodyDropTarget({ ...base, xFrac: 0.5, kind: 'tab' })).toBeNull();
-    expect(resolveBodyDropTarget({ ...base, xFrac: 0.5, kind: 'email' })).toBeNull();
+  it('the middle third is no target for a message', () => {
+    expect(resolveBodyDropTarget({ ...base, xFrac: 0.3, kind: 'email' })).toEqual({ type: 'create-split', side: 'left' });
+    expect(resolveBodyDropTarget({ ...base, xFrac: 0.35, kind: 'email' })).toBeNull();
+    expect(resolveBodyDropTarget({ ...base, xFrac: 0.65, kind: 'email' })).toBeNull();
+    expect(resolveBodyDropTarget({ ...base, xFrac: 0.7, kind: 'email' })).toEqual({ type: 'create-split', side: 'right' });
+  });
+
+  it('a tab lands on the half it is over, and holds it a little past the middle', () => {
+    const side = (xFrac: number, shownSide: 'left' | 'right' | null = null) => resolveBodyDropTarget({ ...base, xFrac, kind: 'tab', shownSide, play: 0.01 })?.side;
+    expect([side(0.02), side(0.4), side(0.499)]).toEqual(['left', 'left', 'left']);
+    expect([side(0.5), side(0.6), side(0.98)]).toEqual(['right', 'right', 'right']);
+    expect([side(0.505, 'left'), side(0.515, 'left')]).toEqual(['left', 'right']);
+    expect([side(0.495, 'right'), side(0.485, 'right')]).toEqual(['right', 'left']);
   });
 
   it('refuses to create an impossible split (dragging the only tab)', () => {
