@@ -1,5 +1,6 @@
 import type { SettingsState } from '@/stores/settings-state';
 import { isDensity } from '@/lib/density';
+import { isFolderModes } from '@/lib/folder-modes';
 import { sanitizeSortLevels } from '@/lib/message-list-order';
 
 /**
@@ -26,6 +27,7 @@ const LAYOUT_CHECKS = {
   statusBar: isBoolean,
   hideSingleTab: isBoolean,
   folderHeader: isBoolean,
+  folderModes: isFolderModes,
   railFolded: isBoolean,
   showFolderTotalCount: isBoolean,
   sidebarAccountSwitcher: isBoolean,

@@ -1,5 +1,6 @@
 "use client";
 
+import { useFolderHeaderShown } from "@/hooks/use-folder-header-shown";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Mail, Calendar, ListCheck, Users, Folder } from "@/components/icons";
 import { useConfig } from "@/hooks/use-config";
@@ -141,7 +142,9 @@ export function NavigationRail({
   // floats Compose over the list), under Mountain View, whose folder column
   // has its own, on the Pro shell's rail, whose panes have their own button,
   // or on the admin panel's rail when no webmail account is signed in.
-  const composeOnRail = !mountainView && !onNavigate && (!adminActive || !!onLogout || !!onCompose);
+  // Nor beside the mail's folder pane while that has New message in its bar.
+  const folderHeaderShown = useFolderHeaderShown();
+  const composeOnRail = !mountainView && !onNavigate && (!adminActive || !!onLogout || !!onCompose) && !(folderHeaderShown && !!onCompose && !adminActive);
   const handleRailCompose = useCallback(() => {
     if (onCompose) {
       onCompose();

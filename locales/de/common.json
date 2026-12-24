@@ -11885,5 +11885,14 @@
     "gone": "Dieses Dokument gibt es nicht mehr",
     "not_confirmed": "Speichern nicht bestätigt: {names}",
     "locked_unconfirmed": "Die App wurde gesperrt, bevor das Speichern eines offenen Dokuments bestätigt war. Prüfen Sie Ihre letzten Änderungen."
+  },
+  "mail_parts": {
+    "get_messages": "Nachrichten abrufen",
+    "get_messages_for": "Nachrichten abrufen für…",
+    "folder_options": "Optionen der Ordnerliste",
+    "total_messages": "Gesamtzahl der Nachrichten",
+    "hide_folder_header": "Diese Leiste ausblenden",
+    "show_folder_header": "Leiste über den Ordnern einblenden",
+    "selection_more": "{count, plural, one {# weitere} other {# weitere}}"
   }
 }

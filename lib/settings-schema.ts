@@ -502,7 +502,7 @@ export const NOT_YET_SETTINGS: readonly string[] = [
   // A plugin's print style: offered only while that plugin runs.
   'printTheme',
   // Only a theme sets these, and what it lays over the settings (lib/theme-layout.ts).
-  'cardLines', 'listHeader', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'railFolded', 'attachmentsBelow',
+  'cardLines', 'listHeader', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'folderModes', 'railFolded', 'attachmentsBelow',
   'messageMenuIcons', 'selectionSummary', 'composeInWindow', 'keySet', 'themeLayerId', 'ownLayout', 'themeOverrides',
 ];
 

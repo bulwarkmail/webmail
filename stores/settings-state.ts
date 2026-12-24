@@ -8,6 +8,7 @@ import type { BirthdayAddressBookChoices } from '@/lib/birthday-address-books';
 import { DEFAULT_EVENT_LENGTH, type EventLength } from '@/lib/calendar-event-length';
 import type { MapsProvider } from '@/lib/event-links';
 import type { FolderCountMode } from '@/lib/folder-counts';
+import type { FolderMode } from '@/lib/folder-modes';
 import { DEFAULT_FILES_SETTINGS, type FilesSettings } from '@/lib/files-settings';
 import type { MessageListOrderScope, SortLevel } from '@/lib/message-list-order';
 import type { SearchDefaultScope } from '@/lib/search-default-scope';
@@ -136,7 +137,7 @@ export type StartApp = typeof START_APPS[number];
 export const DEVICE_LOCAL_SETTING_KEYS = new Set<string>([
   'proInterface', 'themeOverrides', 'themeLayerId', 'ownLayout',
   // What only a theme sets (lib/theme-layout.ts).
-  'cardLines', 'listHeader', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'railFolded', 'attachmentsBelow',
+  'cardLines', 'listHeader', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'folderModes', 'railFolded', 'attachmentsBelow',
   'messageMenuIcons', 'selectionSummary', 'composeInWindow', 'keySet',
 ]);
 
@@ -441,6 +442,7 @@ export interface SettingsState extends AccessibilitySettings {
   statusBar: boolean;
   hideSingleTab: boolean; // No tab strip while Mail is the only tab
   folderHeader: boolean; // Get messages, New message and the folder modes above the folders
+  folderModes: FolderMode[] | null; // The sections of the folder pane; null: Bulwark's own arrangement (lib/folder-modes.ts)
   railFolded: boolean;
   attachmentsBelow: boolean; // Attachments in a bar below the message
   messageMenuIcons: boolean; // The main actions as a row of icons on top of a message's menu
@@ -873,6 +875,7 @@ export const DEFAULT_SETTINGS = {
   statusBar: false,
   hideSingleTab: false,
   folderHeader: false,
+  folderModes: null as FolderMode[] | null,
   railFolded: false,
   attachmentsBelow: false,
   messageMenuIcons: false,
