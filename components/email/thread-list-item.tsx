@@ -554,7 +554,7 @@ interface SingleEmailItemProps {
 
 /** The red "Draft" of a row whose conversation has a reply saved as a draft (#1798). */
 function DraftMarker({ label }: { label: string }) {
-  return <span className="shrink-0 text-sm font-medium text-destructive" data-testid="row-reply-draft">{label}</span>;
+  return <span className="shrink-0 text-sm font-medium text-[color-mix(in_oklab,var(--color-destructive)_80%,var(--color-foreground))]" data-testid="row-reply-draft">{label}</span>;
 }
 
 const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(

@@ -279,6 +279,19 @@ describe('openEmailTab', () => {
     assertInvariants();
   });
 
+  it('leaves a message that is open where it is when asked behind, and brings it over when asked to the side', () => {
+    const { openEmailTab, setActiveTab } = useProTabStore.getState();
+    const mail = useProTabStore.getState().tabs[0].id;
+    const open = openEmailTab(data(3), { background: true });
+    expect(openEmailTab(data(3), { background: true })).toBe(open);
+    expect(useProTabStore.getState().activeTabId).toBe(mail);
+    expect(openEmailTab(data(3), { pane: 'split' })).toBe(open);
+    expect(useProTabStore.getState()).toMatchObject({ activeTabId: mail, activeSplitTabId: open });
+    setActiveTab(mail);
+    expect(openEmailTab(data(3), { pane: 'main' })).toBe(open);
+    expect(useProTabStore.getState().activeSplitTabId).toBe(open);
+    assertInvariants();
+  });
 });
 
 describe('openFolderTab', () => {

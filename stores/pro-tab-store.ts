@@ -671,6 +671,14 @@ export const useProTabStore = create<ProTabState>()(
         set(normalizeProTabState(mutate(core(get()))));
       };
 
+      /** What to open has a tab already: it comes to the front where it is, or over to the side it was asked for. Behind the tab in front, it stays there. */
+      const showExisting = (tab: ProTab, opts?: OpenTabOptions) => {
+        if (opts?.background) return tab.id;
+        if (opts?.pane && opts.pane !== tab.paneId && opts.pane !== get().focusedPaneId) get().moveTabToPane(tab.id, opts.pane);
+        else commit((s) => withTabActivated(s, tab));
+        return tab.id;
+      };
+
       /** Adds a tab at the end of the strip, in front unless it opens in the background. */
       const addTab = (tab: ProTab, opts?: OpenTabOptions) => {
         // Behind the others only where there are others: a new pane shows its first tab.
@@ -751,10 +759,7 @@ export const useProTabStore = create<ProTabState>()(
           const existing = state.tabs.find(
             (tab) => tab.kind === 'email' && tab.emailData && isSameEmailTab(tab.emailData, data),
           );
-          if (existing) {
-            commit((s) => withTabActivated(s, existing));
-            return existing.id;
-          }
+          if (existing) return showExisting(existing, opts);
 
           const newTab: ProTab = {
             id: makeId(),
@@ -778,10 +783,7 @@ export const useProTabStore = create<ProTabState>()(
               && tab.folderData?.mailboxId === data.mailboxId
               && (tab.folderData?.accountId ?? null) === (data.accountId ?? null)
           );
-          if (existing) {
-            commit((s) => withTabActivated(s, existing));
-            return existing.id;
-          }
+          if (existing) return showExisting(existing, opts);
 
           const newTab: ProTab = {
             id: makeId(),
@@ -806,10 +808,7 @@ export const useProTabStore = create<ProTabState>()(
               && tab.searchData?.scope === data.scope
               && (tab.searchData?.accountId ?? null) === (data.accountId ?? null)
           );
-          if (existing) {
-            commit((s) => withTabActivated(s, existing));
-            return existing.id;
-          }
+          if (existing) return showExisting(existing, opts);
 
           const newTab: ProTab = {
             id: makeId(),
@@ -1074,10 +1073,7 @@ export const useProTabStore = create<ProTabState>()(
 
         openDocumentTab: (doc, opts) => {
           const existing = get().tabs.find((tab) => tab.documentData && documentKey(tab.documentData) === documentKey(doc));
-          if (existing) {
-            commit((s) => withTabActivated(s, existing));
-            return existing.id;
-          }
+          if (existing) return showExisting(existing, opts);
           const newTab: ProTab = {
             id: makeId(), kind: 'document', labelKey: '', title: doc.name, closeable: true, documentData: doc,
             paneId: opts?.pane ?? get().focusedPaneId,

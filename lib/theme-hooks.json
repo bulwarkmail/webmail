@@ -9,7 +9,8 @@
     "data-status-part": "A part of it: connection, activity or quota",
     "data-side-panel": "The panel at the end: today, calendar, tasks, contacts or plugin",
     "data-side-panel-head": "Its first line",
-    "data-side-rail": "The strip of panel icons beside it"
+    "data-side-rail": "The strip of panel icons beside it",
+    "data-side-panel-toggle": "The button that opens and closes it"
   },
   "tabs": {
     "data-tab-strips": "The row of the tab strips",
@@ -86,6 +87,7 @@
     "data-message-recipients": "The recipients",
     "data-conversation-date": "The date",
     "data-attachment-bar": "The attachments below the message: folded or open",
+    "data-selection-summary": "The reading pane while several messages are selected",
     "data-selection-summary-list": "The list shown for several selected messages",
     "data-selection-summary-line": "A message in it",
     "data-menu-icon-row": "The row of icons at the top of a message's menu"

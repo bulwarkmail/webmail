@@ -393,7 +393,7 @@ export function ProTabBar({
                   data-tab-close=""
                   onClick={() => onClose(tab.id)}
                   className={cn(
-                    "absolute end-2.5 top-1/2 -translate-y-1/2 items-center justify-center w-4 h-4 rounded-sm transition-colors",
+                    "absolute end-1.5 top-1/2 -translate-y-1/2 items-center justify-center w-6 h-6 rounded-sm transition-colors",
                     "text-muted-foreground hover:bg-muted-foreground/20 hover:text-foreground",
                     // Takes no room until wanted: in a full strip the label needs it.
                     isActive ? "flex" : "hidden group-hover:flex",
