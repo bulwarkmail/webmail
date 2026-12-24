@@ -79,7 +79,8 @@ function openTagFlyout(entryLeft: number, direction = 'ltr'): HTMLElement {
   vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     if (this === entry) return rect(entryLeft, 120, 192, 32);
-    if (this.getAttribute('aria-label') === 'tag') return rect(0, 0, 288, 200);
+    // It is put at the right edge once, to see where that is.
+    if (this.getAttribute('aria-label') === 'tag') return rect(this.style.right === '0px' ? 1280 - 288 : 0, 0, 288, 200);
     return rect(0, 0, 0, 0);
   });
   fireEvent.click(screen.getByTestId('ctx-tag'));
@@ -100,11 +101,13 @@ describe('reader More menu flyouts (#1261)', () => {
 
   it('opens on the left when both sides have room in a right-to-left layout', () => {
     const flyout = openTagFlyout(600, 'rtl');
-    expect(flyout.style.left).toBe('312px');
+    // Held by its right edge, at the entry's left one.
+    expect(flyout.style.right).toBe('680px');
   });
 
   it('opens on the left when there is no room on the right', () => {
     const flyout = openTagFlyout(1000);
-    expect(flyout.style.left).toBe('712px');
+    // Held by its right edge, at the entry's left one.
+    expect(flyout.style.right).toBe('280px');
   });
 });
