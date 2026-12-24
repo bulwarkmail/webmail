@@ -53,7 +53,7 @@ import { PhishingMarkBanner } from "./phishing-mark-banner";
 import { OwnResponseBanner, hasOwnResponse } from "./own-response-banner";
 import { turnOffLinks } from "@/lib/phishing-links";
 import { usePhishingMarked } from "@/hooks/use-phishing-report";
-import { openEmailPrintWindow, useEmailExport, usePrintRequestStore } from "@/hooks/use-message-file-actions";
+import { openEmailPrintWindow, useEmailExport, usePrintRequestStore, useSourceRequestStore } from "@/hooks/use-message-file-actions";
 import { useBottomControls } from "@/hooks/use-bottom-controls";
 import { ReaderSelectionMenu, useReaderSelectionMenu, watchElementSelection } from "./reader-selection-menu";
 import { QuickReplyBox } from "./quick-reply-box";
@@ -122,7 +122,7 @@ import { senderCheckFailed } from "@/lib/sender-doubt";
 import { shownSender } from "@/lib/sender-name";
 import { SubmissionQuotaError } from "@/lib/jmap/email-submission";
 import { useDeviceDetection } from "@/hooks/use-media-query";
-import { useIsPaneScoped } from "@/hooks/use-pane-context";
+import { useIsPaneScoped, useOwnsKeyboard } from "@/hooks/use-pane-context";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
 import { useEmailStore } from "@/stores/email-store";
@@ -1461,6 +1461,14 @@ export function EmailViewer({
     usePrintRequestStore.getState().setRequest(null);
     if (!printRequest.win.closed) handlePrintRef.current(printRequest.win);
   }, [printReady, printRequest]);
+
+  const sourceRequest = useSourceRequestStore((state) => state.key);
+  const ownsKeyboard = useOwnsKeyboard();
+  useEffect(() => {
+    if (!sourceRequest || !ownsKeyboard || !email || sourceRequest !== emailKeyFor(email)) return;
+    useSourceRequestStore.setState({ key: null });
+    if (!devices.noExport) setShowSourceModal(true);
+  }, [sourceRequest, ownsKeyboard, email, devices.noExport, setShowSourceModal]);
 
   // Ctrl+P and the browser's Print menu print the message alone (app/print.css),
   // not the app around it with its plugin panels and fixed heights. Only a

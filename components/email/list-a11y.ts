@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
+import { useSettingsStore } from "@/stores/settings-store";
 
 /**
  * The message list as one widget for keyboards and screen readers (SR-01,
@@ -57,7 +58,8 @@ export function rowA11yProps({ rowKey, label, selected, expanded, level = 1, che
     onKeyDown: (e: ReactKeyboardEvent<HTMLElement>) => {
       // Keys from a control inside the row are that control's.
       if (e.target !== e.currentTarget) return;
-      if (e.key === " ") {
+      // Under Thunderbird's keys Space reads on, and Ctrl+Space ticks.
+      if (e.key === " " && (e.ctrlKey || useSettingsStore.getState().keySet !== "thunderbird")) {
         e.preventDefault();
         onToggleCheck();
       } else if (e.key === "Enter" && !e.ctrlKey && !e.metaKey && !e.altKey) {

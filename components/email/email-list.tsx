@@ -1813,7 +1813,7 @@ export const EmailList = memo(function EmailList({
             setMenuSection('rules');
             openMenuFrom(button, anchor, 'start');
           }}
-          shortcutOf={(entry) => (entry.key === 'star' ? undefined : shortcutOf(entry.key, entry.testId === 'ctx-mark-read'))}
+          shortcutOf={(entry) => (entry.key === 'star' ? undefined : shortcutOf(entry.key, entry.testId === 'ctx-mark-read', entry.testId === 'ctx-not-spam'))}
           onMove={(button) => moveMenu.openContextMenuFrom(button, null, 'start')}
           onMore={(button) => {
             const anchor = selectedEmailsForRemoval[0];

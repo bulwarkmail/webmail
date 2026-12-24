@@ -3,19 +3,20 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Keyboard } from "@/components/icons";
+import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import {
   SHORTCUT_APPS,
+  sectionsOf,
   sectionsWithGeneral,
   shortcutAppForPath,
   shortcutKeyFor,
   type ShortcutAppId,
   type ShortcutEntry,
-  type ShortcutHost,
   type ShortcutSection,
 } from "@/lib/keyboard-shortcuts";
-import { isApplePlatform, shortcutAlternatives } from "@/lib/shortcut-keys";
-import { getDesktopBridge } from "@/lib/desktop/bridge";
+import { shortcutHost } from "@/lib/keyboard-shortcuts/key-table";
+import { shortcutAlternatives } from "@/lib/shortcut-keys";
 import { useSettingsStore } from "@/stores/settings-store";
 import { cn } from "@/lib/cn";
 import { usePathname } from "@/i18n/navigation";
@@ -23,6 +24,8 @@ import { useTour } from "@/components/tour/tour-provider";
 import { useProInterfaceActive } from "@/components/pro/pro-interface-redirect";
 import { usePluginActions } from "@/components/plugins/plugin-actions";
 import { usePolicyStore } from "@/stores/policy-store";
+import { useThemeStore } from "@/stores/theme-store";
+import { readThemeLayout } from "@/lib/theme-layout";
 
 interface KeyboardShortcutsModalProps {
   isOpen: boolean;
@@ -46,6 +49,12 @@ export function KeyboardShortcutsModal({ isOpen, onClose, app }: KeyboardShortcu
   const contentRef = useRef<HTMLDivElement>(null);
   const interfaceLayout = useSettingsStore((state) => state.interfaceLayout);
   const singleKeyShortcuts = useSettingsStore((state) => state.singleKeyShortcuts);
+  const keySet = useSettingsStore((state) => state.keySet);
+  const updateSetting = useSettingsStore((state) => state.updateSetting);
+  // The other set comes with a theme only: nothing to choose without one.
+  const themeKeySet = useThemeKeySet();
+  const keySetLocked = usePolicyStore((s) => s.isSettingLocked("keySet"));
+  const otherKeySet = keySet === "thunderbird" ? "bulwark" : themeKeySet === "thunderbird" ? "thunderbird" : null;
   const shell = useProInterfaceActive() ? "pro" : "standard";
   const features = usePolicyStore((s) => s.policy.features);
   // Plugin buttons in the composer that have a shortcut (composer-toolbar-actions).
@@ -60,7 +69,7 @@ export function KeyboardShortcutsModal({ isOpen, onClose, app }: KeyboardShortcu
       && (!entry.shell || entry.shell === shell)
       && (!entry.feature || (features[entry.feature] ?? true)));
 
-  const apps = SHORTCUT_APPS.filter((a) => a.sections.some((s) => shown(s.entries).length > 0));
+  const apps = SHORTCUT_APPS.filter((a) => sectionsOf(a, keySet).some((s) => shown(s.entries).length > 0));
   const currentApp = app ?? shortcutAppForPath(pathname ?? "/");
   const initial = apps.some((a) => a.id === currentApp) ? currentApp : apps[0]?.id ?? "mail";
   const [selected, setSelected] = useState<ShortcutAppId>(initial);
@@ -70,7 +79,7 @@ export function KeyboardShortcutsModal({ isOpen, onClose, app }: KeyboardShortcu
   }, [isOpen, initial]);
 
   const selectedApp = SHORTCUT_APPS.find((a) => a.id === selected);
-  const sections = sectionsWithGeneral(selectedApp?.sections ?? []);
+  const sections = sectionsWithGeneral(selectedApp ? sectionsOf(selectedApp, keySet) : [], keySet);
 
   const extraRows = (section: ShortcutSection) =>
     selected === "mail" && section.id === "composer"
@@ -97,6 +106,16 @@ export function KeyboardShortcutsModal({ isOpen, onClose, app }: KeyboardShortcu
       initialFocus={contentRef}
     >
       <div ref={contentRef} tabIndex={-1} className="outline-none">
+        {otherKeySet && (
+          <div data-key-set={keySet} className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
+            <span className="text-foreground">{t(`key_sets.${keySet}_on`)}</span>
+            {!keySetLocked && (
+              <Button data-key-set-switch="" variant="outline" size="sm" onClick={() => updateSetting("keySet", otherKeySet)}>
+                {t(`key_sets.use_${otherKeySet}`)}
+              </Button>
+            )}
+          </div>
+        )}
         {!singleKeyShortcuts && (
           <p className="mt-4 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-foreground" data-testid="single-keys-off">
             {t("shortcuts.single_keys_off")}
@@ -178,11 +197,9 @@ export function KeyboardShortcutsModal({ isOpen, onClose, app }: KeyboardShortcu
   );
 }
 
-/** The desktop app has keys of its own (its menus), and they differ by system. */
-function shortcutHost(): ShortcutHost {
-  if (!getDesktopBridge()) return "browser";
-  if (isApplePlatform()) return "mac";
-  return typeof navigator !== "undefined" && /windows/i.test(navigator.userAgent) ? "windows" : "linux";
+/** The keys the active theme brings, whatever the user chose since. */
+function useThemeKeySet() {
+  return useThemeStore((state) => readThemeLayout(state.installedThemes.find((theme) => theme.id === state.activeThemeId)?.layout).layout?.keySet);
 }
 
 function ShortcutRow({

@@ -5,6 +5,8 @@ import { useTranslations } from "next-intl";
 import { announce } from "@/lib/announce";
 import { useDesktopCommands } from "@/lib/desktop/commands";
 import { isKeyboardLayerOpen, shortcutKey } from "@/lib/keyboard";
+import { shortcutHost } from "@/lib/keyboard-shortcuts/key-table";
+import { useSettingsStore } from "@/stores/settings-store";
 import { proTabElementId } from "@/components/pro/pro-tab-bodies";
 import { useProTabStore, type ProPaneId, type ProTab } from "@/stores/pro-tab-store";
 
@@ -24,6 +26,19 @@ function moveFrontTab(by: 1 | -1): void {
   const strip = tabs.filter((tab) => tab.paneId === front.paneId);
   const next = strip[strip.findIndex((tab) => tab.id === front.id) + by];
   if (next) reorderTab(front.id, next.id, by > 0 ? "after" : "before");
+}
+
+/**
+ * The tab a press of Ctrl+1 to 9 (Windows) or ⌘1 to 9 (macOS) goes to, counted from 0, the
+ * last one for 9: Thunderbird's keys, in the desktop app only, as a browser keeps them. On
+ * Linux Thunderbird has Alt+1 to 9 for it, which switches accounts here (#2021).
+ */
+function tabByNumber(event: KeyboardEvent, count: number): number | null {
+  if (event.altKey || event.shiftKey || useSettingsStore.getState().keySet !== "thunderbird") return null;
+  const host = shortcutHost();
+  if (host === "windows" ? !event.ctrlKey || event.metaKey : host === "mac" ? !event.metaKey || event.ctrlKey : true) return null;
+  const digit = Number(/^Digit([1-9])$/.exec(event.code ?? "")?.[1] ?? 0);
+  return digit === 0 ? null : digit === 9 ? count - 1 : digit - 1;
 }
 
 function goToOtherPane(): void {
@@ -54,6 +69,16 @@ export function useProTabKeys(enabled: boolean): void {
   useEffect(() => {
     if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (!event.defaultPrevented && !isKeyboardLayerOpen()) {
+        const { tabs, focusedPaneId, setActiveTab } = useProTabStore.getState();
+        const strip = tabs.filter((tab) => tab.paneId === focusedPaneId);
+        const at = tabByNumber(event, strip.length);
+        if (at !== null) {
+          event.preventDefault();
+          if (strip[at]) setActiveTab(strip[at].id);
+          return;
+        }
+      }
       if (event.defaultPrevented || !event.altKey || event.ctrlKey || event.metaKey) return;
       if (isKeyboardLayerOpen()) return;
       const store = useProTabStore.getState();

@@ -63,6 +63,7 @@ import { useDesktopPrefs } from "@/lib/desktop/preferences";
 import { hasDesktopWindows } from "@/lib/popout/support";
 import { doubleClickOpensWindow } from "@/lib/popout/double-click";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
+import { mailKeyHint } from "@/lib/keyboard-shortcuts/key-table";
 import { useRefreshGesture } from "@/hooks/use-refresh-gesture";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { usePromptDialog } from "@/hooks/use-prompt-dialog";
@@ -770,7 +771,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       handleForward: () => handleForward(),
       handleToggleStar: () => handleToggleStar(),
       handleArchive: () => handleArchive(),
-      handleDelete: () => handleDelete(),
+      handleDelete: (forGood) => handleDelete(undefined, forGood),
       handleCancelScheduledSend: (email) => handleCancelScheduledSend(email),
       handleMarkAsSpam: () => handleMarkAsSpam(),
       handleUndoSpam: () => handleUndoSpam(),
@@ -780,9 +781,13 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       handleSearch: (query) => handleSearch(query),
       markReadWithUndo: (target, read) => markReadWithUndo(target, read),
       toastUpdateFailure: (error) => toastUpdateFailure(error),
-      deleteSelectedRows: () => deleteSelectedRows(),
+      deleteSelectedRows: (forGood) => deleteSelectedRows({ forGood }),
       handleManualRefresh: () => handleManualRefresh(),
-      handleDeleteRow: (email, conversation) => handleDeleteRow(email, conversation),
+      handleDeleteRow: (email, conversation, forGood) => handleDeleteRow(email, conversation, forGood),
+      setTagRow: (emailId, tagId, emailKey, conversation) => setTagRow(emailId, tagId, emailKey, conversation),
+      handleEditAsNew: (email) => handleEditAsNew(email).catch(reportEditAsNewFailure),
+      handleMarkFolderRead: (mailboxId) => handleMarkFolderRead(mailboxId),
+      handleRenameFolder: (mailboxId) => handleRenameFolderFromContextMenu(mailboxId),
       handleArchiveRow: (email, conversation) => handleArchiveRow(email, conversation),
       handleSpamRow: (email, conversation) => handleSpamRow(email, conversation),
       handleUndoSpamRow: (email, conversation) => handleUndoSpamRow(email, conversation),
@@ -1751,41 +1756,42 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
 
   // Mail's commands in the palette (Ctrl/⌘+K), on the open message, plus a
   // "Go to" for every folder. Compose is the palette's own.
+  const keySet = useSettingsStore((state) => state.keySet);
   const paletteEmail = isScheduledView ? null : selectedEmail;
   const hasPaletteEmail = () => !!paletteEmail;
   const paletteMailboxesById = new Map(mailboxes.map((mb) => [mb.id, mb]));
   const paletteMailboxName = (mb: Mailbox) => localizeMailboxName(mb.role, mb.name, (k) => t(`sidebar.mailboxes.${k}`));
   useRegisterCommands(t('sidebar.mail'), [
-    { id: 'reply', label: t('context_menu.reply'), icon: Reply, shortcut: 'r', when: hasPaletteEmail, run: () => void handleReply() },
-    { id: 'reply-all', label: t('context_menu.reply_all'), icon: ReplyAll, shortcut: 'a', when: hasPaletteEmail, run: () => void handleReplyAll() },
-    { id: 'forward', label: t('context_menu.forward'), icon: Forward, shortcut: 'f', when: hasPaletteEmail, run: () => void handleForward() },
+    { id: 'reply', label: t('context_menu.reply'), icon: Reply, shortcut: mailKeyHint('reply', keySet), when: hasPaletteEmail, run: () => void handleReply() },
+    { id: 'reply-all', label: t('context_menu.reply_all'), icon: ReplyAll, shortcut: mailKeyHint('reply-all', keySet), when: hasPaletteEmail, run: () => void handleReplyAll() },
+    { id: 'forward', label: t('context_menu.forward'), icon: Forward, shortcut: mailKeyHint('forward', keySet), when: hasPaletteEmail, run: () => void handleForward() },
     {
-      id: 'archive', label: t('context_menu.archive'), icon: Archive, shortcut: 'e',
+      id: 'archive', label: t('context_menu.archive'), icon: Archive, shortcut: mailKeyHint('archive', keySet),
       when: () => !!paletteEmail && archiveActionEnabled && conversationRole !== 'archive',
       run: () => void handleArchive(paletteEmail),
     },
-    { id: 'delete', label: t('context_menu.delete'), icon: Trash2, shortcut: '#', when: hasPaletteEmail, run: () => void handleDelete(paletteEmail) },
+    { id: 'delete', label: t('context_menu.delete'), icon: Trash2, shortcut: mailKeyHint('delete', keySet), when: hasPaletteEmail, run: () => void handleDelete(paletteEmail) },
     {
       id: 'move', label: t('context_menu.move_to_dialog'), icon: FolderInput, keywords: [t('context_menu.move_to')],
       when: hasPaletteEmail, run: () => { if (paletteEmail) openMoveDialogFor(paletteEmail); },
     },
     {
-      id: 'mark-unread', label: t('context_menu.mark_unread'), icon: Mail, shortcut: 'u',
+      id: 'mark-unread', label: t('context_menu.mark_unread'), icon: Mail, shortcut: mailKeyHint('mark-as-unread', keySet) ?? mailKeyHint('toggle-read', keySet),
       when: () => !!paletteEmail?.keywords?.$seen,
       run: () => { if (client && paletteEmail) void markReadWithUndo(paletteEmail, false).catch(toastUpdateFailure); },
     },
     {
-      id: 'mark-read', label: t('context_menu.mark_read'), icon: MailOpen, shortcut: 'Shift + I',
+      id: 'mark-read', label: t('context_menu.mark_read'), icon: MailOpen, shortcut: mailKeyHint('mark-as-read', keySet) ?? mailKeyHint('toggle-read', keySet),
       when: () => !!paletteEmail && !paletteEmail.keywords?.$seen,
       run: () => { if (client && paletteEmail) void markReadWithUndo(paletteEmail, true).catch(toastUpdateFailure); },
     },
     {
-      id: 'star', label: paletteEmail?.keywords?.$flagged ? t('context_menu.unstar') : t('context_menu.star'), icon: Star, shortcut: 's',
+      id: 'star', label: paletteEmail?.keywords?.$flagged ? t('context_menu.unstar') : t('context_menu.star'), icon: Star, shortcut: mailKeyHint('toggle-star', keySet),
       when: hasPaletteEmail, run: () => void handleToggleStar(),
     },
     {
       id: 'spam', label: conversationInJunk ? t('context_menu.not_spam') : t('context_menu.mark_as_spam'),
-      icon: conversationInJunk ? ShieldCheck : ShieldAlert, shortcut: '!',
+      icon: conversationInJunk ? ShieldCheck : ShieldAlert, shortcut: mailKeyHint('toggle-spam', keySet) ?? mailKeyHint(conversationInJunk ? 'mark-not-spam' : 'mark-spam', keySet),
       when: () => !!paletteEmail && conversationSpamApplicable,
       run: () => void (conversationInJunk
         ? (paletteEmail && selectedEmail && paletteEmail.id === selectedEmail.id && selectedRowEmails.length > 1

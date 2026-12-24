@@ -143,7 +143,7 @@ export function useEmailActions({
   // settings say, with Undo. False when the user said no. `oneConversation`:
   // the rows are one conversation row's messages, asked about as that one
   // item (confirmConversationRemoval), never with the batch question.
-  const deleteSelectedRows = async (opts: { beforeDelete?: () => void; reopen?: () => void; oneConversation?: boolean; sentCopies?: number; keys?: Set<string> } = {}): Promise<boolean> => {
+  const deleteSelectedRows = async (opts: { beforeDelete?: () => void; reopen?: () => void; oneConversation?: boolean; sentCopies?: number; keys?: Set<string>; forGood?: boolean } = {}): Promise<boolean> => {
     if (!client) return false;
     return deleteMessages(emailStore.getState, emailStore.setState, { client, confirm: confirmDialog, t, tRemove, undo, disableThreading, ...opts });
   };
@@ -222,7 +222,8 @@ export function useEmailActions({
     };
   };
 
-  const handleDelete = async (emailToDelete: Email | null = selectedEmail) => {
+  // `forGood`: destroyed wherever it is (Shift+Delete), asked first like every destroy.
+  const handleDelete = async (emailToDelete: Email | null = selectedEmail, forGood = false) => {
     if (!client || !emailToDelete) return;
 
     // The trash destination and current-folder check come from the email's own
@@ -241,7 +242,7 @@ export function useEmailActions({
     // list it was opened from is Trash (a search there lists other folders'
     // mail). So ask first, as the batch delete does; a move to Trash gets
     // Undo instead.
-    const permanent = deleteDestroys(emailStore.getState, emailToDelete, client);
+    const permanent = forGood || deleteDestroys(emailStore.getState, emailToDelete, client);
     const restore = permanent ? null : restoreBatchesFor(emailStore.getState, [emailToDelete], client);
     // In the Trash or Junk on screen and another folder too: it leaves that
     // folder (folderToLeaveOnDelete), said so in the question and the toast.
@@ -269,7 +270,7 @@ export function useEmailActions({
     // it. In Trash it always destroys. (#281 for the account routing)
     try {
       // false: a plugin stopped it and said why, so no "deleted" here.
-      if (await deleteEmail(client, emailToDelete.id, permanent, emailKeyFor(emailToDelete))) {
+      if (await deleteEmail(client, emailToDelete.id, forGood ? 'anywhere' : permanent, emailKeyFor(emailToDelete))) {
         toastWithUndo(
           permanent ? t('notifications.email_deleted')
             : leaving ? t('notifications.left_folder', { count: 1, folder: shownMailboxName(leaving, t) })
@@ -296,9 +297,9 @@ export function useEmailActions({
   // conversation's row in the list and Delete do, for the messages of it the
   // list holds (`members`), with the batch delete's question and Undo. Once
   // the user said yes, `leave` moves on as after Delete.
-  const handleDeleteConversation = async (members: Email[], leave: () => void, reopen?: () => void, opts: { oneConversation?: boolean; sentCopies?: number } = {}) => {
+  const handleDeleteConversation = async (members: Email[], leave: () => void, reopen?: () => void, opts: { oneConversation?: boolean; sentCopies?: number; forGood?: boolean } = {}) => {
     if (!client || members.length < 2) return;
-    await deleteSelectedRows({ beforeDelete: leave, reopen, oneConversation: opts.oneConversation, sentCopies: opts.sentCopies, keys: keysOf(members) });
+    await deleteSelectedRows({ beforeDelete: leave, reopen, oneConversation: opts.oneConversation, sentCopies: opts.sentCopies, keys: keysOf(members), forGood: opts.forGood });
   };
 
   // Delete in one conversation message's menu (#2124): that message alone,
@@ -606,12 +607,12 @@ export function useEmailActions({
     const drafts = (conversation ?? []).every((e) => e.keywords?.$draft === true || where.inDrafts(e));
     toast.info(drafts ? t('notifications.row_only_drafts', { count }) : t('notifications.archive_own_copies', { count }));
   };
-  const handleDeleteRow = async (email: Email, conversation?: Email[]) => {
+  const handleDeleteRow = async (email: Email, conversation?: Email[], forGood = false) => {
     const members = rowTargets(email, conversation, 'delete');
     if (members.length === 0) return onlyDrafts(conversation);
-    if (members.length < 2) return handleDelete(members[0]);
+    if (members.length < 2) return handleDelete(members[0], forGood);
     const { leave, reopen } = leavingConversation(members);
-    await handleDeleteConversation(members, leave, reopen, { oneConversation: true, sentCopies: sentCopiesOutsideFolder(members, rowWhere()) });
+    await handleDeleteConversation(members, leave, reopen, { oneConversation: true, sentCopies: sentCopiesOutsideFolder(members, rowWhere()), forGood });
   };
   const handleMoveRow = async (emailId: string, mailboxId: string, emailKey?: string, conversation?: Email[]) => {
     const newest = conversation?.find((member) => (emailKey ? emailKeyFor(member) === emailKey : member.id === emailId));

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useProTabAnnouncements, useProTabKeys } from '@/hooks/use-pro-tab-keys';
 import { mergedDesktopState, resetDesktopCommands, runDesktopCommand } from '@/lib/desktop/commands';
 import type { BulwarkDesktopBridge } from '@/lib/desktop/types';
+import { useSettingsStore } from '@/stores/settings-store';
 import { useProTabStore, type ProTab } from '@/stores/pro-tab-store';
 
 const said = vi.hoisted(() => vi.fn());
@@ -62,6 +63,26 @@ describe('the tabs from the keyboard', () => {
     expect(store().tabs).toHaveLength(4);
     expect(store().activeTabId).toBe('mail');
     field.remove();
+  });
+
+  it('goes to a tab by its number under Thunderbird\'s keys, in the desktop app on Windows only', () => {
+    const ctrl = (digit: number) => press(String(digit), { code: `Digit${digit}`, altKey: false, ctrlKey: true });
+    const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0)');
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Win32');
+    ctrl(2);
+    useSettingsStore.setState({ keySet: 'thunderbird' });
+    ctrl(2);
+    expect(store().activeTabId).toBe('mail');
+    window.bulwarkDesktop = { version: 1, platform: 'win32' } as unknown as BulwarkDesktopBridge;
+    ctrl(2);
+    expect(store().activeTabId).toBe('a');
+    ctrl(9);
+    expect(store().activeTabId).toBe('b');
+    agent.mockReturnValue('Mozilla/5.0 (X11; Linux x86_64)');
+    ctrl(1);
+    expect(store().activeTabId).toBe('b');
+    useSettingsStore.setState({ keySet: 'bulwark' });
+    vi.restoreAllMocks();
   });
 
   it('keeps out while a dialog is open', () => {

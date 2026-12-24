@@ -48,11 +48,13 @@ import { takeTabReply, useNotificationTabReply } from '@/lib/pwa-notify/tab-repl
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { saveQuickReplyDraft } from '@/lib/outgoing/quick-reply-envelope';
 import { canExport } from '@/lib/device-policy';
-import { useEmailExport } from '@/hooks/use-message-file-actions';
+import { useEmailExport, useSourceRequestStore } from '@/hooks/use-message-file-actions';
 import { phishingMarkedNow } from '@/hooks/use-phishing-report';
 import { senderCheckFailed } from '@/lib/sender-doubt';
 import { useOpenEmailInWindow } from '@/hooks/use-popouts-available';
 import { isPhishingMarked } from '@/lib/phishing-links';
+import { scrollVisibleReaderPane } from '@/components/mail/use-mail-shortcuts';
+import { useAccountTags, useEmailTagScope } from '@/hooks/use-account-tags';
 import { useDesktopCommands } from '@/lib/desktop/commands';
 import { isPopoutWindow } from '@/lib/popout/window-role';
 import { offerMoveUndo } from '@/lib/popout/moved-undo';
@@ -528,7 +530,8 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     }, { subject: payload.subject });
   }, [email, openComposeTab, t, writeSource]);
 
-  const handleDelete = useCallback(async () => {
+  // `forGood`: destroyed wherever it is (Shift+Delete), asked first like every destroy.
+  const handleDelete = useCallback(async (forGood = false) => {
     if (!client || !email) return;
     if (!actionSource) return;
     // The folder the message is in: the one browsed when it is there, else
@@ -542,7 +545,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     // it "moves" the message to the Trash it is already in.
     // A copy in another folder too is taken out of the folder on screen, not destroyed.
     const destroying = bulkDeleteIsPermanent(current);
-    const permanent = destroying && deleteDestroysIn(email, sourceFolders);
+    const permanent = forGood || (destroying && deleteDestroysIn(email, sourceFolders));
     // The folder it leaves instead, as the store decides it (folderToLeave).
     const leaving = permanent ? undefined : folderToLeave(email, sourceFolders, currentLeaveView(useEmailStore.getState, useEmailStore.getState()), () => false);
     if ((permanent || leaving) && !isFullCatalogReady()) await waitForFullCatalog();
@@ -562,7 +565,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const restore = permanent ? null : restoreBatchesFor(useEmailStore.getState, [email], client, restoreSource);
     try {
       // false: not deleted (a plugin stopped it), so the tab stays open.
-      if (await deleteEmail(client, email.id, destroying, emailKeyFor(email), { ...actionSource, email })) {
+      if (await deleteEmail(client, email.id, forGood ? 'anywhere' : destroying, emailKeyFor(email), { ...actionSource, email })) {
         await offerMoveUndo('delete', client, restore, t, isPopoutWindow(), leftFolder ? { leftFolder } : undefined);
         onClose();
       }
@@ -626,6 +629,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
 
   // The message as shown, for Mark read without a new callback on every
   // change: the reader's delayed mark restarts when its callback changes.
+  const viewRef = useRef<HTMLDivElement>(null);
   const shownEmailRef = useRef(email);
   shownEmailRef.current = email;
   const handleMarkAsRead = useCallback(async (emailIdToMark: string, read: boolean, opts?: { automatic?: boolean }) => {
@@ -689,10 +693,12 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   // File > Save as…: this message as an .eml, as its ⋮ menu's Save as does.
   const exportEmail = useEmailExport();
   const canSave = !!email?.blobId && canExport(email);
+  const saveMessage = useCallback(async () => {
+    if (email && canSave) await exportEmail(email, { onArchive: () => void handleArchive(), onDelete: () => void handleDelete(), archiveEnabled: archiveActionEnabled }, blobSource.client ? blobSource : undefined);
+  }, [email, canSave, exportEmail, handleArchive, handleDelete, archiveActionEnabled, blobSource]);
+  const tags = useAccountTags(useEmailTagScope(email)).definitions;
   useDesktopCommands({
-    'file.saveAs': () => {
-      if (email && canSave) void exportEmail(email, { onArchive: () => void handleArchive(), onDelete: () => void handleDelete(), archiveEnabled: archiveActionEnabled }, blobSource.client ? blobSource : undefined);
-    },
+    'file.saveAs': () => void saveMessage(),
     'message.reply': () => handleReply(),
     'message.replyAll': handleReplyAll,
     'message.forward': handleForward,
@@ -752,7 +758,16 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     onShowHelp: inOwnWindow ? () => setShowShortcuts(true) : undefined,
     onNextEmail: onNext,
     onPreviousEmail: onPrevious,
-  }), [onNext, onPrevious, email, handleReply, handleReplyAll, handleForward, handleToggleStar, archiveActionEnabled, handleArchive, handleDelete, handleMarkAsRead, inOwnWindow]);
+    // Only Thunderbird's keys have these.
+    onDeleteForever: () => void handleDelete(true),
+    onPageOrUnread: (direction: 1 | -1) => { scrollVisibleReaderPane(direction, viewRef.current ?? document); },
+    onViewSource: () => { if (email) useSourceRequestStore.setState({ key: emailKeyFor(email) }); },
+    onSaveAs: canSave ? () => void saveMessage() : undefined,
+    onTag: (place: number | null) => {
+      const tagId = place === null ? null : tags[place - 1]?.id;
+      if (email && tagId !== undefined) handleSetTag(email.id, tagId);
+    },
+  }), [canSave, saveMessage, tags, handleSetTag, onNext, onPrevious, email, handleReply, handleReplyAll, handleForward, handleToggleStar, archiveActionEnabled, handleArchive, handleDelete, handleMarkAsRead, inOwnWindow]);
   // A Pro tab answers while it is the one in front; a message window is
   // always in front of itself (it has no tabs).
   useKeyboardShortcuts({
@@ -841,7 +856,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   }, [email, accountId, localAccountId, identities, multiAccountIdentities, openComposeTab, onClose, t]);
 
   return (
-    <div className={cn("flex h-full flex-col bg-background", className)}>
+    <div ref={viewRef} className={cn("flex h-full flex-col bg-background", className)}>
       <ErrorBoundary fallback={EmailViewerErrorFallback}>
         <EmailViewer
           noAutomaticActions={noAutomaticActions}
