@@ -67,11 +67,12 @@ vi.mock('@/stores/email-store', () => ({
   useEmailStore: selectorStore({
     fetchEmailContent: async () => MESSAGE,
     deleteEmail: async () => { calls.order.push('deleted'); return true; },
-    moveToMailbox: async () => { calls.order.push('moved'); return true; },
+    moveToMailbox: async (_client: unknown, _id: string, target: string) => { calls.order.push(target === 'junk' ? 'to junk' : 'moved'); return true; },
+    patchEmailKeywords: async (_client: unknown, _id: string, changes: Record<string, boolean>) => { calls.order.push(JSON.stringify(changes)); return true; },
     markAsRead: async () => true,
     toggleStar: async () => true,
     setEmailKeywordsLocal: () => {},
-    mailboxes: [{ id: 'inbox', role: 'inbox', name: 'Inbox' }, { id: 'archive', role: 'archive', name: 'Archive' }],
+    mailboxes: [{ id: 'inbox', role: 'inbox', name: 'Inbox' }, { id: 'archive', role: 'archive', name: 'Archive' }, { id: 'junk', role: 'junk', name: 'Spam' }],
     emails: [],
     selectedEmail: null,
     selectedMailbox: 'inbox',
@@ -118,6 +119,12 @@ describe('a move out of a message window', () => {
     await open();
     await (viewerProps.current!.onMoveToMailbox as (id: string) => Promise<void>)('archive');
     await waitFor(() => expect(calls.order).toEqual(['moved', 'offer:move', 'closed']));
+  });
+
+  it('Report spam moves it to Spam, says so to the filter, and can be undone', async () => {
+    await open();
+    (viewerProps.current!.onMarkAsSpam as () => void)();
+    await waitFor(() => expect(calls.order).toEqual(['to junk', '{"$junk":true,"$notjunk":false}', 'offer:move', 'closed']));
   });
 
   it('in a tab of the main window the Undo stays in this window', async () => {

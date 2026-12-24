@@ -1422,6 +1422,9 @@ export const EmailList = memo(function EmailList({
   // a phone, which would otherwise sit on that row's actions. On a desktop
   // Compose heads the app rail. A spacer and not padding on the list: padding
   // is a minimum height the list can't go under.
+  // The reading pane that lists the selection has the same actions above it: no second set over the list.
+  const actionsInPane = selectionListed && !!selectionPaneHost && !offerSelectAll && !selectingAll;
+  const batchBarShown = hasSelection && !isScheduledView && !hideBatchToolbar && !actionsInPane;
   const composeButtonRoom = isMobile || (!mountainViewList && isEmbeddedList)
     ? <div aria-hidden="true" className="h-20" /> : null;
 
@@ -1434,14 +1437,14 @@ export const EmailList = memo(function EmailList({
         ref={batchToolbarRef}
         // Collapsed it is still in the page: keep its buttons out of the Tab
         // order and away from screen readers.
-        inert={!(hasSelection && !isScheduledView && !hideBatchToolbar)}
+        inert={!batchBarShown}
         className={cn(
           "transition-all duration-300 ease-in-out overflow-hidden",
-          hasSelection && !isScheduledView && !hideBatchToolbar ? (offerSelectAll || selectingAll ? "max-h-28 opacity-100" : "max-h-16 opacity-100") : "max-h-0 opacity-0"
+          batchBarShown ? (offerSelectAll || selectingAll ? "max-h-28 opacity-100" : "max-h-16 opacity-100") : "max-h-0 opacity-0"
         )}
       >
         {/* Only drawn while shown: collapsed it would still render every button. */}
-        {hasSelection && !isScheduledView && !hideBatchToolbar && (
+        {batchBarShown && (
         <div ref={batchBarRef} data-batch-bar="" className={cn("py-2 border-b bg-accent/30 border-border flex items-center justify-between gap-2", batchNarrow ? "px-2" : "px-4")} data-batch-narrow={batchNarrow ? "" : undefined}>
           <div className="flex items-center gap-2 min-w-0 animate-in fade-in slide-in-from-left-3 duration-300">
             {/* "5 conversations": the bar is narrow beside its buttons. */}
@@ -1534,7 +1537,7 @@ export const EmailList = memo(function EmailList({
           </div>
         </div>
         )}
-        {hasSelection && !isScheduledView && !hideBatchToolbar && (offerSelectAll || selectingAll) && (
+        {batchBarShown && (offerSelectAll || selectingAll) && (
           <div className="px-4 py-1.5 border-b border-border bg-accent/20 text-center text-sm" data-testid="select-all-in-view">
             <button
               type="button"

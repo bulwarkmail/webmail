@@ -608,6 +608,29 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     }
   }, [client, email, actionSource, sourceFolders, restoreSource, moveToMailbox, onClose, t, confirmDialog, tRemove]);
 
+  // To Spam, and from there back to the Inbox. The main list's own action looks the message
+  // up in the list on screen, where a tab's message need not be.
+  const handleSpam = useCallback(async () => {
+    if (!client || !email || !actionSource) return;
+    const spam = currentMailboxRole !== 'junk';
+    const target = sourceFolders.find((m) => m.role === (spam ? 'junk' : 'inbox'));
+    if (!target) return;
+    if (emailHooks.onBeforeEmailSpamToggle.size > 0
+      && !(await emailHooks.onBeforeEmailSpamToggle.intercept({ emailIds: [email.id], spam }))) return;
+    const restore = restoreBatchesFor(useEmailStore.getState, [email], client, restoreSource);
+    const source = { ...actionSource, email };
+    try {
+      if (!(await moveToMailbox(client, email.id, target.id, emailKeyFor(email), source))) return;
+      await patchEmailKeywords(client, email.id, { $junk: spam, $notjunk: !spam }, emailKeyFor(email), source);
+      void emailHooks.onEmailSpamToggle.emit({ emailIds: [email.id], spam });
+      await offerMoveUndo('move', client, restore, t, isPopoutWindow());
+      onClose();
+    } catch (err) {
+      console.error('Spam failed:', err);
+      toast.error(t(spam ? 'email_viewer.spam.error' : 'email_viewer.spam.error_not_spam'));
+    }
+  }, [client, email, actionSource, currentMailboxRole, sourceFolders, restoreSource, moveToMailbox, patchEmailKeywords, onClose, t]);
+
   const handleToggleStar = useCallback(async () => {
     if (!client || !email || !actionSource) return;
     try {
@@ -707,6 +730,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     'message.star': () => void handleToggleStar(),
     'message.archive': archiveActionEnabled ? () => void handleArchive() : undefined,
     'message.delete': () => void handleDelete(),
+    'message.spam': () => void handleSpam(),
     'message.move': () => { if (email) setMoveDialogOpen(true); },
     'go.nextMessage': onNext,
     'go.previousMessage': onPrevious,
@@ -720,6 +744,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     'message.star': !!email,
     'message.archive': !!email && archiveActionEnabled,
     'message.delete': !!email,
+    'message.spam': !!email,
     'message.move': !!email,
     'go.nextMessage': !!onNext && !replying,
     'go.previousMessage': !!onPrevious && !replying,
@@ -752,6 +777,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     onToggleStar: () => void handleToggleStar(),
     onArchive: archiveActionEnabled ? () => void handleArchive() : undefined,
     onDelete: () => void handleDelete(),
+    onToggleSpam: () => void handleSpam(),
     onMarkAsUnread: email ? () => void handleMarkAsRead(email.id, false) : undefined,
     onMarkAsRead: email ? () => void handleMarkAsRead(email.id, true) : undefined,
     // A message window has no mail page behind it to answer ?.
@@ -767,7 +793,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       const tagId = place === null ? null : tags[place - 1]?.id;
       if (email && tagId !== undefined) handleSetTag(email.id, tagId);
     },
-  }), [canSave, saveMessage, tags, handleSetTag, onNext, onPrevious, email, handleReply, handleReplyAll, handleForward, handleToggleStar, archiveActionEnabled, handleArchive, handleDelete, handleMarkAsRead, inOwnWindow]);
+  }), [canSave, saveMessage, tags, handleSetTag, onNext, onPrevious, email, handleReply, handleReplyAll, handleForward, handleToggleStar, archiveActionEnabled, handleArchive, handleDelete, handleSpam, handleMarkAsRead, inOwnWindow]);
   // A Pro tab answers while it is the one in front; a message window is
   // always in front of itself (it has no tabs).
   useKeyboardShortcuts({
@@ -888,6 +914,8 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
           onForwardAsAttachment={handleForwardAsAttachment}
           onDelete={handleDelete}
           onArchive={archiveActionEnabled ? handleArchive : undefined}
+          onMarkAsSpam={() => void handleSpam()}
+          onUndoSpam={() => void handleSpam()}
           onToggleStar={handleToggleStar}
           onMarkAsRead={handleMarkAsRead}
           onSetTag={handleSetTag}

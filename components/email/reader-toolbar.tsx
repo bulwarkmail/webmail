@@ -908,7 +908,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
             {...hook('more')}
             variant="ghost"
             size="sm"
-            className={cn("flex-col items-center gap-0.5 h-auto py-1.5 px-2 sm:flex-row sm:h-8 sm:py-0", header && showToolbarLabels ? "sm:gap-1.5" : "sm:w-8 sm:gap-0 sm:px-0")}
+            className={header && showToolbarLabels ? "h-8 gap-1.5 px-2" : "flex-col items-center gap-0.5 h-auto py-1.5 px-2 sm:flex-row sm:h-8 sm:w-8 sm:gap-0 sm:py-0 sm:px-0"}
             title={t('more_actions')}
             aria-label={t('more_actions')}
             aria-haspopup="menu"
