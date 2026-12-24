@@ -1631,6 +1631,15 @@ export const EmailList = memo(function EmailList({
           e.preventDefault();
           onOpenInTab(email, e.shiftKey ? "front" : "background");
         } : undefined}
+        // Before the row, whose Enter is a click. The message is in the reading pane already.
+        onKeyDownCapture={onOpenInTab ? (e) => {
+          if (e.key !== "Enter" || e.ctrlKey || e.metaKey || e.altKey || !(e.target as Element).hasAttribute(ROW_KEY_ATTR)) return;
+          const email = emailOfRowAt(e.target);
+          if (!email) return;
+          e.preventDefault();
+          e.stopPropagation();
+          onOpenInTab(email, "front");
+        } : undefined}
         // The column header above keeps the same gutter, so its titles stay over the columns.
         style={listColumns ? { scrollbarGutter: 'stable' } : undefined}
       >

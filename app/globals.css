@@ -693,6 +693,12 @@ html[data-window-controls-left] [data-window-rail] {
   padding-top: 0;
 }
 
+/* Pro's tab strip under that strip: its empty part drags the window as well. */
+html[data-window-controls-left] [data-pane-strip] {
+  app-region: drag;
+  -webkit-app-region: drag;
+}
+
 html[data-window-controls-left][data-window-controls]:not([data-interface-layout="mountain-view"]) [data-window-end-column] {
   padding-top: 0;
 }
