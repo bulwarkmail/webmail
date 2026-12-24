@@ -1905,7 +1905,17 @@
       "default_badge": "Standard",
       "admin_enforced": "Vom Administrator erzwungen",
       "show_all": "Alle {count} Themes anzeigen",
-      "show_fewer": "Weniger anzeigen"
+      "show_fewer": "Weniger anzeigen",
+      "changes": "Ändert auch {parts}. Ihre eigenen Einstellungen sind mit einem anderen Design wieder da.",
+      "part": {
+        "tabs": "Tabs",
+        "layout": "den Aufbau",
+        "list": "die Nachrichtenliste",
+        "spacing": "die Abstände",
+        "reading": "das Lesen von Nachrichten",
+        "writing": "wo Nachrichten geschrieben werden",
+        "keys": "die Tastenkürzel"
+      }
     },
     "tab_groups": {
       "apps": "Apps",

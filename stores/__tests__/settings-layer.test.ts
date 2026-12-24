@@ -4,7 +4,7 @@ vi.mock('@/lib/plugin-storage', () => ({ pluginStorage: { deleteThemeCSS: vi.fn(
 import { bootConfig, bootSkeletonScript } from '@/lib/boot-skeleton/boot-script';
 import { DEFAULT_POLICY, type SettingsPolicy } from '@/lib/admin/types';
 import type { InstalledTheme } from '@/lib/plugin-types';
-import { readThemeLayout, type ThemeLayout } from '@/lib/theme-layout';
+import { LAYOUT_SETTING_KEYS, readThemeLayout, themeParts, type ThemeLayout } from '@/lib/theme-layout';
 import { usePolicyStore } from '../policy-store';
 import { useSettingsStore } from '../settings-store';
 import { useThemeStore } from '../theme-store';
@@ -120,5 +120,10 @@ describe('a manifest\'s layout block', () => {
   it('can set nothing about privacy, security, the network, sync or deleting', () => {
     const asked = { externalContentPolicy: 'allow', trustedSenders: ['a@b'], deleteAction: 'permanent', permanentlyDeleteJunk: true, settingsSyncDisabled: true, sendReadReceipts: 'always', debugMode: true, themeOverrides: {} };
     expect(readThemeLayout(asked).layout).toBeUndefined();
+  });
+
+  it('is told before the theme is chosen, whatever it sets', () => {
+    expect(themeParts({ proInterface: true, density: 'compact' })).toEqual(['tabs', 'spacing']);
+    for (const key of LAYOUT_SETTING_KEYS) expect(themeParts({ [key]: true } as never), key).toHaveLength(1);
   });
 });

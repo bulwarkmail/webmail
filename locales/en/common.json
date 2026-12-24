@@ -1909,7 +1909,17 @@
       "default_badge": "Default",
       "admin_enforced": "Admin enforced",
       "show_all": "Show all {count} themes",
-      "show_fewer": "Show fewer"
+      "show_fewer": "Show fewer",
+      "changes": "Also changes {parts}. Your own settings come back with another theme.",
+      "part": {
+        "tabs": "tabs",
+        "layout": "the layout",
+        "list": "the message list",
+        "spacing": "the spacing",
+        "reading": "how messages are read",
+        "writing": "where messages are written",
+        "keys": "the keyboard shortcuts"
+      }
     },
     "tab_groups": {
       "apps": "Apps",

@@ -709,6 +709,7 @@ export const EmailList = memo(function EmailList({
   const { oneLine: isFocusedMailLayout, table, cardLines } = useListRowShape();
   const rowShape = table ? 'table' : cardLines ? `card-${cardLines}` : isFocusedMailLayout ? 'line' : 'stacked';
   const tableColumns = useSettingsStore((state) => state.tableColumns);
+  const desktopClicks = useSettingsStore((state) => state.desktopClicks);
   const footerHasMore = hasMore ?? hasMoreEmails;
   const footerIsLoadingMore = isLoadingMoreItems ?? isLoadingMore;
   const isMobile = useUIStore((state) => state.isMobile);
@@ -1660,7 +1661,15 @@ export const EmailList = memo(function EmailList({
           if (!email) return;
           e.preventDefault();
           e.stopPropagation();
-          onOpenInTab(email, "front");
+          onOpenInTab(email, e.shiftKey ? "background" : "front");
+        } : undefined}
+        // Where a click opens a row alone, Shift and a double click open it behind this tab.
+        onDoubleClickCapture={onOpenInTab && desktopClicks ? (e) => {
+          const email = e.shiftKey ? emailOfRowAt(e.target) : undefined;
+          if (!email) return;
+          e.preventDefault();
+          e.stopPropagation();
+          onOpenInTab(email, "background");
         } : undefined}
         // The titles above end where the rows do.
         style={table ? { scrollbarGutter: 'stable' } : undefined}

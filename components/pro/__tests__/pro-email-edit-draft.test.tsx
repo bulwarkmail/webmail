@@ -163,7 +163,7 @@ describe('Pro email view - editing a draft', () => {
   describe('in a window of its own', () => {
     async function editIn({ onOpenCompose, onClose }: { onOpenCompose: () => Promise<boolean>; onClose: () => void }) {
       const client = { getEmail: vi.fn().mockResolvedValue(DRAFT), getUsername: () => 'userb@example.org', getAccountId: () => 'e' };
-      render(<ProEmailView emailId="d1" client={client as never} onOpenCompose={onOpenCompose} onClose={onClose} />);
+      render(<ProEmailView emailId="eaaaaab" client={client as never} onOpenCompose={onOpenCompose} onClose={onClose} />);
       await waitFor(() => expect(viewerProps.current?.email).toBeTruthy());
       (viewerProps.current!.onEditDraft as () => void)();
     }

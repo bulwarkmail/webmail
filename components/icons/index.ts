@@ -27,6 +27,7 @@ export {
   IconArrowBigUpLine as ArrowBigUpDash,
   IconArrowDown as ArrowDown,
   IconArrowLeft as ArrowLeft,
+  IconCopyX as CopyX,
   IconArrowLeftRight as ArrowLeftRight,
   IconArrowRight as ArrowRight,
   IconArrowUp as ArrowUp,

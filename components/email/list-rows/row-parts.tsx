@@ -71,7 +71,7 @@ function ThreadToggle({ thread }: { thread: NonNullable<RowFacts["thread"]> }) {
       onClick={(e) => { e.stopPropagation(); thread.onToggle(); }}
       className="-my-1 shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted/50 hover:text-foreground"
     >
-      <Icon className={cn("h-3.5 w-3.5", thread.loading && "animate-spin", !thread.loading && !thread.expanded && "rtl:rotate-180")} />
+      <Icon className={cn("h-3.5 w-3.5", thread.loading && "animate-spin")} />
     </button>
   );
 }
@@ -189,7 +189,7 @@ export function CardLines({ facts, lines }: { facts: RowFacts; lines: 2 | 3 }) {
     >
       {facts.thread && (facts.thread.loading
         ? <Loader2 className="h-3 w-3 animate-spin" />
-        : facts.thread.expanded ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3 rtl:rotate-180" />)}
+        : facts.thread.expanded ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />)}
       {t("replies", { count: facts.total - 1 })}
     </button>
   );

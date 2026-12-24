@@ -5,6 +5,7 @@
  */
 
 import { composeInWindowNow } from '@/lib/desktop/preferences';
+import { useSettingsStore } from '@/stores/settings-store';
 import { useAuthStore } from '@/stores/auth-store';
 import type { ComposePopoutPayload } from './compose-payload';
 import { openComposerWindow } from './open';
@@ -13,10 +14,11 @@ import { isPopoutWindow } from './window-role';
 
 /** The setting is on, and this window can hand a composer to another. */
 export function composeInWindowHere(): boolean {
-  if (!hasDesktopWindows() || !popoutsAvailable() || isPopoutWindow()) return false;
+  if (!popoutsAvailable() || isPopoutWindow()) return false;
   // The demo's client has no session a window could share.
   if (useAuthStore.getState().isDemoMode) return false;
-  return composeInWindowNow();
+  // The setting is the desktop app's. A theme can ask for windows in a browser, too.
+  return useSettingsStore.getState().composeInWindow || (hasDesktopWindows() && composeInWindowNow());
 }
 
 /**

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type WheelEvent } from "react";
 import { useTranslations } from "next-intl";
-import { X, ChevronDown, Columns2, ExternalLink, History } from "@/components/icons";
+import { X, ChevronDown, Columns2, CopyX, ExternalLink, History } from "@/components/icons";
 import { ContextMenu, ContextMenuCheckItem, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { proPanelElementId, proTabElementId } from "@/components/pro/pro-tab-bodies";
@@ -480,6 +480,7 @@ export function ProTabBar({
           <>
             <ContextMenuItem icon={X} label={t("close")} disabled={!menuTab.closeable} onClick={() => { closeContextMenu(); onClose(menuTab.id); }} testId="pro-tab-close" />
             <ContextMenuItem
+              icon={CopyX}
               label={t("close_others")}
               disabled={!tabs.some((tab) => tab.closeable && tab.id !== menuTab.id)}
               onClick={() => { closeContextMenu(); useProTabStore.getState().requestCloseOthers(menuTab.id); }}

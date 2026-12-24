@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { themeParts, type ThemeLayout } from '@/lib/theme-layout';
 import { useThemeStore } from '@/stores/theme-store';
 import { SettingsSection } from './settings-section';
 import { cn } from '@/lib/cn';
@@ -142,6 +143,7 @@ export function ThemesSettings({ embedded }: { embedded?: boolean } = {}) {
               isForceEnabled={isForceEnabled}
               disabled={Boolean(forcedThemeId) && !isForceEnabled}
               variants={theme.variants}
+              layout={theme.layout}
               onActivate={() => handleActivate(theme.id)}
             />
           );
@@ -196,11 +198,14 @@ interface ThemeCardProps {
   isForceEnabled?: boolean;
   disabled?: boolean;
   variants?: ('light' | 'dark')[];
+  /** What it changes besides colours, told before it is chosen. */
+  layout?: ThemeLayout;
   onActivate: () => void;
 }
 
-function ThemeCard({ name, author, preview, css, isDark, isDefaultTheme, isActive, isDefault, isForceEnabled, disabled, variants, onActivate }: ThemeCardProps) {
+function ThemeCard({ name, author, preview, css, isDark, isDefaultTheme, isActive, isDefault, isForceEnabled, disabled, variants, layout, onActivate }: ThemeCardProps) {
   const t = useTranslations('settings.themes');
+  const parts = new Intl.ListFormat(useLocale(), { type: 'conjunction' }).format(themeParts(layout).map((part) => t(`part.${part}`)));
   const tVariant = useTranslations('settings.appearance.theme');
   const colors = resolveThemeColors({ css, variants, isDark: !!isDark, isDefaultTheme: !!isDefaultTheme });
   return (
@@ -245,6 +250,7 @@ function ThemeCard({ name, author, preview, css, isDark, isDefaultTheme, isActiv
             </div>
           </div>
           <span className="text-xs text-muted-foreground truncate block">{author}</span>
+          {parts && <span data-theme-changes="" className="mt-1 block text-xs text-foreground">{t('changes', { parts })}</span>}
           {variants && (
             <div className="flex gap-1 mt-1">
               {variants.map(v => (

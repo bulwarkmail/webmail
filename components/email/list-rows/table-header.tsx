@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronDown, ChevronUp, Columns3, Mail, MessagesSquare, Paperclip, ShieldAlert, Square, Star, Trash2, type AppIcon } from "@/components/icons";
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, Columns3, Mail, MessagesSquare, Paperclip, RotateCcw, ShieldAlert, Square, Star, Trash2, type AppIcon } from "@/components/icons";
 import { ContextMenu, ContextMenuCheckItem, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { ToolbarButton } from "@/components/ui/toolbar";
 import { useContextMenu } from "@/hooks/use-context-menu";
@@ -179,8 +179,8 @@ export function TableHeader({ columns, order, sortable, onSort, threaded, onTogg
       <ContextMenu ref={menu.menuRef} isOpen={menu.contextMenu.isOpen && !locked} position={menu.contextMenu.position} onClose={menu.closeContextMenu} label={t("choose_columns")}>
         {chosen && (
           <>
-            <ContextMenuItem label={t("move_earlier")} disabled={at <= 0} onClick={() => step(-1)} />
-            <ContextMenuItem label={t("move_later")} disabled={at < 0 || at >= columns.length - 1} onClick={() => step(1)} />
+            <ContextMenuItem icon={ArrowLeft} label={t("move_earlier")} disabled={at <= 0} onClick={() => step(-1)} />
+            <ContextMenuItem icon={ArrowRight} label={t("move_later")} disabled={at < 0 || at >= columns.length - 1} onClick={() => step(1)} />
             <ContextMenuSeparator />
           </>
         )}
@@ -193,7 +193,7 @@ export function TableHeader({ columns, order, sortable, onSort, threaded, onTogg
           />
         ))}
         <ContextMenuSeparator />
-        <ContextMenuItem label={t("reset_columns")} onClick={() => { menu.closeContextMenu(); useSettingsStore.getState().resetSettings(["tableColumns"]); }} />
+        <ContextMenuItem icon={RotateCcw} label={t("reset_columns")} onClick={() => { menu.closeContextMenu(); useSettingsStore.getState().resetSettings(["tableColumns"]); }} />
       </ContextMenu>
     </div>
   );

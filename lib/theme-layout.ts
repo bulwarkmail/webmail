@@ -85,3 +85,20 @@ export function readThemeLayout(value: unknown): { layout: ThemeLayout | undefin
   }
   return { layout: Object.keys(layout).length > 0 ? (layout as ThemeLayout) : undefined, warnings };
 }
+
+/** What a theme changes besides colours, in the words of its card (settings.themes.part). */
+const PARTS = {
+  tabs: ['proInterface', 'hideSingleTab'],
+  layout: ['mailLayout', 'topBar', 'statusBar', 'folderHeader', 'railFolded', 'listHeader', 'quickFilter', 'toolbarPosition', 'showToolbarLabels', 'attachmentsBelow', 'emptyPane', 'paneSizes', 'sidebarAccountSwitcher', 'showTasksApp', 'showFolderTotalCount', 'messageMenuIcons', 'selectionSummary'],
+  list: ['listColumns', 'tableColumns', 'cardLines', 'showPreview', 'hoverActions', 'groupListByDate', 'disableThreading', 'messageListOrder', 'messageListOrderScope', 'desktopClicks'],
+  spacing: ['density'],
+  reading: ['showConversationInReader', 'markAsReadDelay', 'quickReplyEnabled'],
+  writing: ['composeInWindow'],
+  keys: ['keySet'],
+} satisfies Record<string, LayoutSettingKey[]>;
+
+export type ThemePart = keyof typeof PARTS;
+
+export function themeParts(layout: ThemeLayout | undefined): ThemePart[] {
+  return (Object.keys(PARTS) as ThemePart[]).filter((part) => PARTS[part].some((key) => layout?.[key as LayoutSettingKey] !== undefined));
+}
