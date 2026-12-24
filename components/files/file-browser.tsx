@@ -1174,6 +1174,7 @@ export function FileBrowser({
       onRemoveRecent={onRemoveRecent}
       trashCount={trashCount}
       onOpenTrash={fromDrawer(() => onNavigate(TRASH_PATH, TRASH_LOCATION))}
+      onEmptyTrash={onEmptyTrash ? fromDrawer(onEmptyTrash) : undefined}
       onDropToTrash={(names) => deleteNames(names)}
     />
   );
