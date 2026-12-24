@@ -194,6 +194,7 @@ export {
   IconPalette as Palette,
   IconBeach as Palmtree,
   IconBeach as PalmtreeIcon,
+  IconLayoutNavbar as PanelTop,
   IconLayoutSidebarLeftCollapse as PanelLeftClose,
   IconLayoutSidebarLeftExpand as PanelLeftOpen,
   IconLayoutSidebarRight as PanelRight,

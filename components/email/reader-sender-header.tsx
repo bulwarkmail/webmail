@@ -78,6 +78,8 @@ export interface ReaderSenderHeaderProps {
   handlePrint: () => void;
   /** Delete in the open message's ⋮ in a conversation: this message alone (#2124). */
   onDelete?: () => void;
+  /** The toolbar's buttons, when they sit at the end of the sender's line: in place of the line's own. */
+  headerActions?: ReactNode;
 }
 
 /** A round icon button on the sender's line: answering from the top of the message. */
@@ -108,7 +110,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
     currentUserEmail, viewContact, barActions, onReplyAll, onForward, onToggleStar, isStarred, isDraft, isScheduled,
     savedFile, mvViewer, mvMobileViewer, inConversation, conversationPane, mvOpenIndex, mvBefore, mvAfter, setMvOpenFolded,
     showFullHeaders, setShowFullHeaders, listHeaders, shouldShowUnsubBanner, handleSendMailtoUnsubscribe,
-    dismissUnsubBanner, blobSource, devices, handlePrint, onDelete,
+    dismissUnsubBanner, blobSource, devices, handlePrint, onDelete, headerActions,
   } = p;
   const [reply, replyAll, forward] = barActions.replies;
   // In a conversation, a click on the sender line folds the open
@@ -182,14 +184,16 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
             {avatar}
 
             <div className="flex-1 min-w-0 flex gap-4">
-              <div className="flex-1 min-w-0">
+              <div className={cn("flex-1 min-w-0", headerActions && "@container/reader-toolbar")}>
               {/* Row 1: Sender name + badges */}
               <div>
                 <div className="min-w-0">
                   {/* In a conversation one line, as the other messages'
                       headers: the address beside the name, and the date and
                       actions at its end. */}
-                  <div className={cn("flex items-center gap-2", mvViewer || inConversation ? "flex-wrap min-w-0 [&>*:not([data-sender-line])]:shrink-0" : "flex-wrap")}>
+                  <div className={cn("flex items-center gap-2", mvViewer || inConversation
+                    ? headerActions ? "flex-wrap min-w-0" : "flex-wrap min-w-0 [&>*:not([data-sender-line])]:shrink-0"
+                    : "flex-wrap")}>
                     {sender?.email && (mvViewer || inConversation) ? (
                       <SenderNameLine
                         name={sender.name || sender.email}
@@ -222,7 +226,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
                     )}
                     {chips}
                     {unsubscribe()}
-                    {(mvViewer || inConversation) && (
+                    {(mvViewer || inConversation) && !headerActions && (
                       <span className="ms-auto ps-2 flex items-center gap-1 -my-2 -me-2" data-mv-sender-actions="">
                         <span className="me-1" data-mv-sender-date="">
                           <ConversationDate date={emailListDate(email)} timeFormat={timeFormat} variant={mvViewer ? 'mv' : 'short'} className="" />
@@ -251,6 +255,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
                         )}
                       </span>
                     )}
+                    {headerActions}
                   </div>
                   {/* Email address under name (on the name's line under Mountain View and in a conversation) */}
                   {!mvViewer && !inConversation && sender?.email && sender?.name && sender.name !== sender.email && (
@@ -260,7 +265,13 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
               </div>
 
               {/* Row 2: Recipients + Show details */}
-              {recipients()}
+              {headerActions && inConversation ? (
+                // The buttons have the end of the sender's line, so the date goes to the end of this one.
+                <div className="flex items-baseline gap-2">
+                  <div className="min-w-0 flex-1">{recipients()}</div>
+                  <ConversationDate date={emailListDate(email)} timeFormat={timeFormat} variant="short" className="shrink-0" />
+                </div>
+              ) : recipients()}
 
               </div>
             </div>

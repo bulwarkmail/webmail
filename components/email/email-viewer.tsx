@@ -195,7 +195,7 @@ import { renderDemoWelcome, renderEmptyReader } from "./reader-empty-pane";
 import { useReaderContactCards } from "./use-reader-contact-cards";
 import { useReaderMenus } from "./use-reader-menus";
 import { useReaderConversationFolds } from "./use-reader-conversation-folds";
-import { renderReaderToolbarItems, renderReaderTopToolbar, useReaderToolbarOverflow, type ReaderToolbarProps, type ToolbarCompact } from "./reader-toolbar";
+import { renderReaderHeaderActions, renderReaderToolbarItems, renderReaderTopToolbar, useReaderToolbarOverflow, type ReaderToolbarProps, type ToolbarCompact } from "./reader-toolbar";
 import { noteMailContentPainted } from "@/lib/plugin-sandbox/start-gate";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
@@ -438,9 +438,9 @@ export function EmailViewer({
   const tWelcome = useTranslations('welcome');
   const {
     quickReplyEnabled, externalContentPolicy, messageSpacing, plainTextFont, mailAttachmentAction, addTrustedSender,
-    isSenderTrusted, trustedSendersAddressBook, toolbarPosition, showToolbarLabelsSetting, interfaceLayout,
+    isSenderTrusted, trustedSendersAddressBook, toolbarPositionSetting, showToolbarLabelsSetting, interfaceLayout,
     calendarInvitationParsingEnabled, hideInlineImageAttachments, showVerificationCodes, timeFormat, simpleMode,
-    mailViewMode, readingMaskOn, emailAlwaysLightMode, attachmentActions,
+    mailViewMode, readingMaskOn, emailAlwaysLightMode, attachmentActions, attachmentsBelowSetting,
   } = useReaderSettings();
   // No third-party traffic (#903), or the organisation locked "block": remote
   // content never loads, whatever trust says, and nothing offers to load it.
@@ -525,6 +525,11 @@ export function EmailViewer({
   // and has no bar fixed at the bottom; previous / next move to the top bar.
   const mvMobileViewer = interfaceLayout === 'mountain-view' && isMobile;
   const mvReplyRow = mvViewer || mvMobileViewer;
+  // Buttons in the message's header and the attachment bar below it are for a desktop
+  // window: phones and Mountain View keep their own toolbar.
+  const toolbarPosition = toolbarPositionSetting === 'header' && (isMobile || mvViewer) ? 'top' : toolbarPositionSetting;
+  const headerButtons = toolbarPosition === 'header';
+  const attachmentsBelow = attachmentsBelowSetting && !isMobile;
   // Where the open message is read inside its conversation.
   const conversationViewer = mvViewer || mvMobileViewer || (!!conversationPane && !isMobile);
   // The phone's bottom action bar: toasts sit above it.
@@ -878,6 +883,7 @@ export function EmailViewer({
     currentColor,
     isInJunkFolder,
     isFocusedMailLayout,
+    place: headerButtons ? `${mvOpenFolded}|${mvAwaitingConversation}` : undefined,
     onBack,
     onMarkAsSpam,
     onUndoSpam,
@@ -1514,7 +1520,8 @@ export function EmailViewer({
   // The toolbar row with only the panel button: over the empty or loading
   // reader, and on top when the user put the toolbar below the subject. Same
   // height and place as the full toolbar, so the button never moves.
-  const toggleOnlyToolbar = panelToggle && liftToolbar ? (
+  // With the buttons in the message's header, the panel's is there too.
+  const toggleOnlyToolbar = panelToggle && liftToolbar && !headerButtons ? (
     <div
       data-viewer-top-toolbar="full-width"
       data-toolbar-toggle-only=""
@@ -1567,7 +1574,7 @@ export function EmailViewer({
   if (isLoading && !email) {
     const lifted = toolbarPosition === 'top' && liftToolbar;
     return shell(
-      <MailMessageSkeleton toolbar={!lifted} />,
+      <MailMessageSkeleton toolbar={!lifted && !headerButtons} />,
       lifted ? (
         <div data-viewer-top-toolbar="full-width" className="flex-shrink-0">
           <MailMessageToolbarSkeleton end={panelToggle} />
@@ -1687,13 +1694,14 @@ export function EmailViewer({
     setMoreMenuSub, readerMenu, closeReaderMenu, readerActionOptions, readerMenuPluginKeys, setReaderMenuOmit,
     setReaderMenuPluginKeys, panelToggle,
   };
-  const topToolbar = renderReaderTopToolbar(toolbarProps);
+  const topToolbar = toolbarPosition === 'top' ? renderReaderTopToolbar(toolbarProps) : null;
+  const headerActions = headerButtons ? renderReaderHeaderActions(mvOpenFolded ? { ...toolbarProps, showToolbarLabels: false } : toolbarProps) : null;
   const senderHeaders = renderReaderSenderHeaders({
     t, email, sender, shownSenderTitle, senderVerification, senderVerificationLabel, brandDomain, brandExact: !shouldBlockExternal, identities, timeFormat,
     currentUserEmail, viewContact, barActions, onReplyAll, onForward, onToggleStar, isStarred, isDraft, isScheduled,
     savedFile, mvViewer, mvMobileViewer, inConversation, conversationPane, mvOpenIndex, mvBefore, mvAfter, setMvOpenFolded,
     showFullHeaders, setShowFullHeaders, listHeaders, shouldShowUnsubBanner, handleSendMailtoUnsubscribe,
-    dismissUnsubBanner, blobSource, devices, handlePrint, headerDrag,
+    dismissUnsubBanner, blobSource, devices, handlePrint, headerDrag, headerActions,
     onDelete: onDeleteConversationEmail && !isDraft && !isScheduled
       ? () => onDeleteConversationEmail(email, conversationSource(email))
       : undefined,
@@ -1742,7 +1750,7 @@ export function EmailViewer({
           {/* In a narrow pane the date takes its own line instead of squeezing the subject to a column. */}
           <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1 lg:gap-x-4">
             {/* Back button (for below-subject mode on tablet) */}
-            {toolbarPosition === 'below-subject' && (isMobile || isFocusedMailLayout) && onBack && (
+            {toolbarPosition !== 'top' && (isMobile || isFocusedMailLayout) && onBack && (
               <Button
                 variant="ghost"
                 size="icon"
@@ -1775,7 +1783,7 @@ export function EmailViewer({
                 )}
                 {/* Star inline with subject (top toolbar mode). Mountain View
                     has it on the sender's line instead. */}
-                {toolbarPosition === 'top' && !mvViewer && !savedFile && (
+                {toolbarPosition !== 'below-subject' && !mvViewer && !savedFile && (
                   <IconButton
                     onClick={onToggleStar}
                     label={isStarred ? t('unstar') : t('star')}
@@ -1914,8 +1922,10 @@ export function EmailViewer({
 
       {/* Mountain View: the open message folded like the rest of the conversation. */}
       {mvOpenFolded && email ? (
-        <div className="bg-background" data-mv-open-folded="">
+        <div className={cn("bg-background", headerActions && "flex items-center border-t border-border pe-6 [&>button]:min-w-0 [&>button]:flex-1 [&>button]:border-t-0")} data-mv-open-folded="">
           <MvConversationCard email={email} blobSource={messageSource ?? undefined} onOpen={() => setMvOpenFolded(false)} timeFormat={timeFormat} compact={mvMobileViewer} shortDates={!mvViewer} />
+          {/* Folded, the open message keeps its buttons: nothing else in the reader has them. */}
+          {headerActions}
         </div>
       ) : mvAwaitingConversation ? (
         // The open message's own header, invisible and out of reach, gives
@@ -1972,7 +1982,7 @@ export function EmailViewer({
             above the other notices (remote content, invitations, drafts)
             and the body, in every layout. Inline images stay in the body;
             a message with only those draws no strip. === */}
-        {effectiveAttachments.length > 0 && (
+        {effectiveAttachments.length > 0 && !attachmentsBelow && (
           <div className={cn("bg-background border-b border-border px-4 lg:px-6 py-3", mvViewer && "lg:ps-[80px]")} data-reader-attachments-strip="">
             <ReaderAttachments {...readerAttachmentProps} />
           </div>
@@ -2262,6 +2272,11 @@ export function EmailViewer({
         </div>
       </div>
       </div>
+
+      {/* The same attachments as a bar at the foot of the pane. */}
+      {attachmentsBelow && effectiveAttachments.length > 0 && !mvOpenFolded && !mvAwaitingConversation && (
+        <ReaderAttachments {...readerAttachmentProps} bar />
+      )}
 
       {/* Mounted only while open: the reader renders on every message it opens. */}
       {isScheduled && rescheduleOpen && (

@@ -9,6 +9,7 @@ import type { BirthdayAddressBookChoices } from '@/lib/birthday-address-books';
 import { DEFAULT_EVENT_LENGTH, type EventLength } from '@/lib/calendar-event-length';
 import type { MapsProvider } from '@/lib/event-links';
 import type { FolderCountMode } from '@/lib/folder-counts';
+import type { FolderMode } from '@/lib/folder-modes';
 import { DEFAULT_FILES_SETTINGS, type FilesSettings } from '@/lib/files-settings';
 import type { MessageListOrderScope, SortLevel } from '@/lib/message-list-order';
 import type { SearchDefaultScope } from '@/lib/search-default-scope';
@@ -140,7 +141,7 @@ export const DEVICE_LOCAL_SETTING_KEYS = new Set<string>([
   // The columns fit this screen.
   'proInterface', 'tableColumns', 'themeOverrides', 'themeLayerId', 'ownLayout',
   // What only a theme sets (lib/theme-layout.ts).
-  'cardLines', 'desktopClicks', 'listHeader', 'quickFilter', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'railFolded', 'paneSizes', 'emptyPane', 'attachmentsBelow',
+  'cardLines', 'desktopClicks', 'listHeader', 'quickFilter', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'folderModes', 'railFolded', 'paneSizes', 'emptyPane', 'attachmentsBelow',
   'messageMenuIcons', 'selectionSummary', 'composeInWindow', 'keySet',
 ]);
 
@@ -448,6 +449,7 @@ export interface SettingsState extends AccessibilitySettings {
   statusBar: boolean;
   hideSingleTab: boolean; // No tab strip while Mail is the only tab
   folderHeader: boolean; // Get messages, New message and the folder modes above the folders
+  folderModes: FolderMode[] | null; // The sections of the folder pane; null: Bulwark's own arrangement (lib/folder-modes.ts)
   railFolded: boolean;
   paneSizes: PaneSizes | null; // A theme's own (hooks/use-column-widths.ts); null for the user's
   emptyPane: boolean; // The reading pane below the list stays while no message is open
@@ -885,6 +887,7 @@ export const DEFAULT_SETTINGS = {
   statusBar: false,
   hideSingleTab: false,
   folderHeader: false,
+  folderModes: null as FolderMode[] | null,
   railFolded: false,
   paneSizes: null as PaneSizes | null,
   emptyPane: false,

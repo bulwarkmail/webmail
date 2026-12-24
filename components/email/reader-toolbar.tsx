@@ -184,6 +184,7 @@ export function useReaderToolbarOverflow({
   currentColor,
   isInJunkFolder,
   isFocusedMailLayout,
+  place,
   onBack,
   onMarkAsSpam,
   onUndoSpam,
@@ -206,6 +207,8 @@ export function useReaderToolbarOverflow({
   currentColor: string | null;
   isInJunkFolder: boolean;
   isFocusedMailLayout: boolean;
+  /** Where in the message's header the buttons are: changes when they are drawn anew. */
+  place?: string;
   onBack?: () => void;
   onMarkAsSpam?: () => void;
   onUndoSpam?: () => void;
@@ -319,6 +322,7 @@ export function useReaderToolbarOverflow({
     currentColor,
     isInJunkFolder,
     isFocusedMailLayout,
+    place,
     onBack,
     onMarkAsSpam,
     onUndoSpam,
@@ -343,7 +347,7 @@ function toolbarShownActions(toolbar: HTMLElement | null, { toolbarPosition, mvV
 }): ReadonlySet<MessageActionKey> {
   const shown = new Set<MessageActionKey>(['delete', 'edit_draft']);
   // The star sits by the subject, or on the sender's line in Mountain View.
-  if (toolbarPosition === 'top' || mvViewer) shown.add('star');
+  if (toolbarPosition !== 'below-subject' || mvViewer) shown.add('star');
   toolbar?.querySelectorAll<HTMLElement>('[data-overflow-item]').forEach((item) => {
     // A button standing in for another (Not spam in Archive's place) says which entry it is.
     const key = item.dataset.overflowAction !== undefined
@@ -483,6 +487,34 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
   } = p;
   const shownActions = () => toolbarShownActions(toolbarRef.current, { toolbarPosition, mvViewer, isMobile, mvMobileViewer });
   const hiddenPluginActions = () => toolbarHiddenPluginActions(toolbarRef.current);
+  // Inside the message's header: the main actions only, the rest under ⋮.
+  const header = toolbarPosition === 'header';
+  // What a theme's styles know a button by there.
+  const hook = (action: string) => (header ? { 'data-reader-action': action } : {});
+  const spamButton = spamApplicable && !savedFile && !isInJunkFolder && onMarkAsSpam && (
+    <Button
+      {...hook('spam')}
+      variant="ghost"
+      size="sm"
+      onClick={isInJunkFolder ? onUndoSpam : onMarkAsSpam}
+      data-overflow-item
+      data-overflow-priority="7"
+      className={cn(
+        "flex-col items-center gap-0.5 h-auto py-1.5 px-2 sm:flex-row sm:h-8 sm:gap-1.5 sm:py-0",
+        mvViewer
+          ? "order-2"
+          : isInJunkFolder ? "hover:bg-emerald-50 dark:hover:bg-emerald-950/30" : "hover:bg-red-50 dark:hover:bg-red-950/30"
+      )}
+      title={isInJunkFolder ? t('spam.not_spam_title') : t('spam.button_title')}
+    >
+      {isInJunkFolder ? (
+        <ShieldCheck className={cn("h-4 w-4", !mvViewer && "text-emerald-600 dark:text-emerald-400")} />
+      ) : (
+        <ShieldAlert className={cn("h-4 w-4", !mvViewer && "text-red-600 dark:text-red-400")} />
+      )}
+      {showToolbarLabels && <span data-toolbar-label="" className="text-[0.625rem] leading-tight sm:hidden sm:text-sm sm:whitespace-nowrap sm:@[30rem]/reader-toolbar:inline">{isInJunkFolder ? t('spam.not_spam_title') : t('spam.button_title')}</span>}
+    </Button>
+  );
   return (
     <>
       {/* Left: Reply actions */}
@@ -503,6 +535,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
             {[barActions.previous, barActions.next].map(({ key, icon: Icon, title, run }) => (
               <Button
                 key={key}
+                {...hook(key)}
                 variant="ghost"
                 size="icon"
                 onClick={run}
@@ -511,7 +544,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
                 aria-label={title}
                 title={title}
               >
-                <Icon className="w-5 h-5 rtl:-scale-x-100" />
+                <Icon className="w-5 h-5" />
               </Button>
             ))}
           </>
@@ -559,6 +592,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
             data-filled=""
             size="sm"
             onClick={barActions.editDraft.run}
+            {...hook('edit_draft')}
             data-testid="edit-draft"
             className="sm:flex sm:flex-row sm:h-8 sm:gap-1.5 sm:py-0"
             title={barActions.editDraft.title}
@@ -570,6 +604,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
         {!isScheduled && !isDraft && !mvViewer && barActions.replies.map(({ key, icon: Icon, label, title, run }) => (
           <Button
             key={key}
+            {...hook(key.replace('extra:', ''))}
             variant="ghost"
             size="sm"
             onClick={run}
@@ -590,7 +625,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
           <PluginSlot name="toolbar-actions" className="flex-shrink-0 flex-nowrap" />
         </div>
         {/* Phones get these in the More panel. */}
-        {!isMobile && email && (
+        {!header && !isMobile && email && (
           <PluginActions
             surface="reader-actions"
             context={readerActionContext}
@@ -611,6 +646,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
             variant="ghost"
             size="sm"
             onClick={onUndoSpam}
+            {...hook('spam')}
             data-overflow-item
             data-overflow-priority="4"
             data-overflow-action="spam"
@@ -627,6 +663,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
             variant="ghost"
             size="sm"
             onClick={() => onMoveToMailbox(restoreTarget.id)}
+            {...hook('restore')}
             data-overflow-item
             data-overflow-priority="4"
             data-overflow-action=""
@@ -644,6 +681,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
             variant="ghost"
             size="sm"
             onClick={() => onMoveToMailbox(archiveInbox.id)}
+            {...hook('archive')}
             data-overflow-item
             data-overflow-priority="4"
             data-testid="reader-move-to-inbox"
@@ -659,6 +697,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
             variant="ghost"
             size="sm"
             onClick={onArchive}
+            {...hook('archive')}
             data-overflow-item
             data-overflow-priority="4"
             className={cn("flex-col items-center gap-0.5 h-auto py-1.5 px-2 sm:flex-row sm:h-8 sm:gap-1.5 sm:py-0", mvViewer && "order-1")}
@@ -668,11 +707,13 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
             {showToolbarLabels && <span data-toolbar-label="primary" className="text-[0.625rem] leading-tight sm:hidden sm:text-sm sm:whitespace-nowrap sm:@[30rem]/reader-toolbar:inline">{t('archive')}</span>}
           </Button>
         )}
+        {header && spamButton}
         {/* Delete */}
         {!savedFile && (<Button
           variant="ghost"
           size="sm"
           onClick={onDelete}
+          {...hook('delete')}
           className={cn("flex-col items-center gap-0.5 h-auto py-1.5 px-2 sm:flex-row sm:h-8 sm:gap-1.5 sm:py-0", mvViewer && "order-3")}
           title={deleteIsPermanent ? tActions('delete_forever') : withShortcut(t('delete'), 'delete')}
           data-testid="reader-delete"
@@ -681,7 +722,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
           {showToolbarLabels && <span data-toolbar-label="primary" className="text-[0.625rem] leading-tight sm:hidden sm:text-sm sm:whitespace-nowrap sm:@[30rem]/reader-toolbar:inline">{deleteIsPermanent ? tActions('delete_forever') : t('delete')}</span>}
         </Button>)}
         {/* Move to folder */}
-        {canMoveAnywhere && onMoveToMailbox && (
+        {!header && canMoveAnywhere && onMoveToMailbox && (
           <div data-overflow-item data-overflow-priority="5" className={cn("relative", mvViewer && "order-6")}>
             <Button
               variant="ghost"
@@ -712,7 +753,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
           </div>
         )}
         {/* Move, unavailable: the host says why (moveUnavailableHint) */}
-        {!onMoveToMailbox && moveUnavailableHint && (
+        {!header && !onMoveToMailbox && moveUnavailableHint && (
           <div data-overflow-item data-overflow-priority="5" className={cn("relative", mvViewer && "order-6")}>
             <Button
               variant="ghost"
@@ -729,7 +770,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
           </div>
         )}
         {/* Tag Picker - hidden on mobile, overflows to More menu */}
-        {!savedFile && (<div data-overflow-item data-overflow-priority="6" className={cn("hidden sm:flex items-center", mvViewer && "order-7")}>
+        {!header && !savedFile && (<div data-overflow-item data-overflow-priority="6" className={cn("hidden sm:flex items-center", mvViewer && "order-7")}>
         {!mvViewer && <div className="w-px h-5 bg-border mx-0.5" />}
         <div className="relative">
           <Button
@@ -761,30 +802,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
         </div>
         </div>)}
 
-        {/* Spam */}
-        {spamApplicable && !savedFile && !isInJunkFolder && onMarkAsSpam && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={isInJunkFolder ? onUndoSpam : onMarkAsSpam}
-            data-overflow-item
-            data-overflow-priority="7"
-            className={cn(
-              "flex-col items-center gap-0.5 h-auto py-1.5 px-2 sm:flex-row sm:h-8 sm:gap-1.5 sm:py-0",
-              mvViewer
-                ? "order-2"
-                : isInJunkFolder ? "hover:bg-emerald-50 dark:hover:bg-emerald-950/30" : "hover:bg-red-50 dark:hover:bg-red-950/30"
-            )}
-            title={isInJunkFolder ? t('spam.not_spam_title') : t('spam.button_title')}
-          >
-            {isInJunkFolder ? (
-              <ShieldCheck className={cn("h-4 w-4", !mvViewer && "text-emerald-600 dark:text-emerald-400")} />
-            ) : (
-              <ShieldAlert className={cn("h-4 w-4", !mvViewer && "text-red-600 dark:text-red-400")} />
-            )}
-            {showToolbarLabels && <span data-toolbar-label="" className="text-[0.625rem] leading-tight sm:hidden sm:text-sm sm:whitespace-nowrap sm:@[30rem]/reader-toolbar:inline">{isInJunkFolder ? t('spam.not_spam_title') : t('spam.button_title')}</span>}
-          </Button>
-        )}
+        {!header && spamButton}
 
         {/* Toggle read state.
             Both "Read" and "Unread" labels are rendered stacked in one grid cell
@@ -793,7 +811,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
             the overflow calculation and the toolbar buttons jump around (#864). */}
         {/* Mountain View groups the actions as Gmail does, with a rule between groups. */}
         {mvViewer && <div className="order-4 w-px h-5 bg-border mx-1" aria-hidden />}
-        {!savedFile && (<Button
+        {!header && !savedFile && (<Button
           variant="ghost"
           size="sm"
           onClick={() => onMarkAsRead?.(email.id, isUnread)}
@@ -813,7 +831,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
 
         {/* Print - hidden on mobile, overflows to More menu. Mountain View
             has it on the subject line. */}
-        {!mvViewer && !devices.noPrint && (
+        {!header && !mvViewer && !devices.noPrint && (
         <Button
           variant="ghost"
           size="sm"
@@ -832,6 +850,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
             flips from false to true once the body arrives, and mounting the
             button then changes the toolbar width and re-runs the overflow
             calculation, so the other buttons jump. Disable it instead. (#964) */}
+        {!header && (
         <Button
           variant="ghost"
           size="sm"
@@ -845,8 +864,9 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
         >
           {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
         </Button>
+        )}
 
-        {onOpenInWindow && !mvViewer && (
+        {!header && onOpenInWindow && !mvViewer && (
         <Button
           variant="ghost"
           size="sm"
@@ -865,7 +885,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
         {/* Fullscreen toggle - hidden on mobile (already fullscreen there).
             The first to give way to the More menu, but never in fullscreen:
             there this button is the way back out, so it must stay visible. */}
-        {onToggleFullscreen && !mvViewer && (
+        {onToggleFullscreen && !mvViewer && (!header || isFullscreen) && (
         <Button
           variant="ghost"
           size="sm"
@@ -884,6 +904,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
         <div ref={moreMenuRef} className={cn("relative", mvViewer && "order-9")}>
           <Button
             ref={moreButtonRef}
+            {...hook('more')}
             variant="ghost"
             size="sm"
             className="flex-col items-center gap-0.5 h-auto py-1.5 px-2 sm:flex-row sm:h-8 sm:w-8 sm:gap-0 sm:py-0 sm:px-0"
@@ -925,13 +946,13 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
               selectedMailbox={selectedMailbox}
               onMoveToMailbox={onMoveToMailbox}
               onSetTag={onSetTag ? (tagId) => onSetTag(email.id, tagId) : undefined}
-              pluginEntries={readerMenuPluginKeys.size > 0 ? (
+              pluginEntries={header || readerMenuPluginKeys.size > 0 ? (
                 <PluginMenuSection
                   surface="reader-actions"
                   context={readerActionContext}
                   target={readerActionTarget}
                   mailboxRole={currentMailboxRole ?? null}
-                  only={readerMenuPluginKeys}
+                  only={header ? undefined : readerMenuPluginKeys}
                   onRan={closeReaderMenu}
                 />
               ) : undefined}
@@ -939,12 +960,29 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
           )}
         </div>
         {/* The plugin side panel: shown or hidden for every message alike. */}
-        {toolbarPosition === 'top' && panelToggle}
+        {toolbarPosition !== 'below-subject' && panelToggle}
       </div>
       )}
       {/* A scheduled message has no organize actions; the panel button still ends the row. */}
-      {isScheduled && toolbarPosition === 'top' && panelToggle}
+      {isScheduled && toolbarPosition !== 'below-subject' && panelToggle}
     </>
+  );
+}
+
+/**
+ * The toolbar's main buttons at the end of the open message's sender line. It wraps
+ * under the name where the line is too short, and in a narrow pane drops its labels and
+ * then its buttons as the toolbar does (the header around it is the container the labels go by).
+ */
+export function renderReaderHeaderActions(p: ReaderToolbarProps) {
+  return (
+    <div
+      ref={p.toolbarRef}
+      data-reader-header-actions=""
+      className="ms-auto flex min-w-0 max-w-full items-center justify-end gap-0.5"
+    >
+      {renderReaderToolbarItems(p, false)}
+    </div>
   );
 }
 

@@ -45,6 +45,8 @@ const SIGNED_OUT_STORAGE_KEYS = [
   // Where messages were before they went to Trash (lib/trash-origin.ts): ids.
   'bulwark.trashOrigin.v1',
   'bulwark.trashOrigin.v2',
+  // The folders opened last (lib/folder-modes.ts): ids.
+  'bulwark.foldersRecent.v1',
   'files-last-parent-id',
   'files-path-stack',
   // Names of the people the user gave access to (Settings > Sharing).

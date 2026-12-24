@@ -151,6 +151,18 @@ export function menuLevelItems(level: HTMLElement): HTMLElement[] {
   return all.filter((el) => !all.some((other) => other !== el && other.contains(el)) && isUsable(level, el));
 }
 
+/** The row of icons a menu item sits in (ContextMenuIconRow), if any. */
+const iconRowOf = (el: Element) => el.closest<HTMLElement>("[data-menu-icon-row]");
+
+/** What ↑ and ↓ step through: a row of icons is one stop, the icon that has the focus or its first. */
+function verticalStops(items: HTMLElement[], active: HTMLElement): HTMLElement[] {
+  return items.filter((el, i) => {
+    const row = iconRowOf(el);
+    if (!row || el === active) return true;
+    return iconRowOf(active) !== row && (i === 0 || iconRowOf(items[i - 1]) !== row);
+  });
+}
+
 /** A row's words for type-ahead: its label, else its text. */
 function itemText(el: HTMLElement): string {
   return (el.querySelector<HTMLElement>("[data-menu-label]")?.textContent ?? el.textContent ?? "").trim().toLowerCase();
@@ -521,12 +533,19 @@ export const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
         const forwardKey = rtl ? "ArrowLeft" : "ArrowRight";
         const backKey = rtl ? "ArrowRight" : "ArrowLeft";
         const submenuTrigger = submenuTriggerOf(active);
+        const iconRow = iconRowOf(active);
+        if (iconRow && (e.key === forwardKey || e.key === backKey)) {
+          consume();
+          const icons = menuLevelItems(current).filter((el) => iconRowOf(el) === iconRow);
+          focusEl(icons[(icons.indexOf(active) + (e.key === forwardKey ? 1 : -1) + icons.length) % icons.length]);
+          return;
+        }
 
         switch (e.key) {
           case "ArrowDown":
           case "ArrowUp": {
             consume();
-            const items = menuLevelItems(current);
+            const items = verticalStops(menuLevelItems(current), active);
             if (items.length === 0) return;
             const index = items.indexOf(active);
             const delta = e.key === "ArrowDown" ? 1 : -1;
@@ -697,6 +716,13 @@ interface ContextMenuItemProps {
   hint?: string;
   /** The open page's entry, in a menu of places to go: marked as the rail marks it. */
   current?: boolean;
+  /** In a ContextMenuIconRow, by what the item does: only its icon shows, the label is its name and tooltip. */
+  iconOnly?: string;
+}
+
+/** A row of icons on top of a menu, one stop for ↑ and ↓; ← and → move along it. */
+export function ContextMenuIconRow({ children }: { children: React.ReactNode }) {
+  return <div role="group" data-menu-icon-row="" className="flex items-center gap-0.5 px-1.5 pb-0.5">{children}</div>;
 }
 
 export function ContextMenuItem({
@@ -711,6 +737,7 @@ export function ContextMenuItem({
   title,
   hint,
   current = false,
+  iconOnly,
 }: ContextMenuItemProps) {
   const level = useContext(MenuLevelContext);
   return (
@@ -719,11 +746,13 @@ export function ContextMenuItem({
       role="menuitem"
       data-testid={testId}
       disabled={disabled}
-      title={title}
+      title={iconOnly ? (shortcut ? `${label} (${formatShortcutCombo(shortcut)})` : label) : title}
+      data-menu-icon={iconOnly}
       aria-current={current ? "page" : undefined}
       className={cn(
         // 44px rows on a touch screen (R7); the desktop keeps its density.
         "w-full px-3 py-1.5 text-sm text-start flex items-center gap-2 pointer-coarse:min-h-11",
+        iconOnly && "h-8 flex-1 justify-center rounded-md px-0 pointer-coarse:min-w-11",
         current && "text-primary font-medium",
         "transition-colors duration-150",
         "focus:outline-none focus-visible:bg-muted",
@@ -754,9 +783,9 @@ export function ContextMenuItem({
           <span className="block text-xs text-muted-foreground">{hint}</span>
         </span>
       ) : (
-        <span className="flex-1 min-w-0 [overflow-wrap:anywhere]" data-menu-label="">{label}</span>
+        <span className={iconOnly ? "sr-only" : "flex-1 min-w-0 [overflow-wrap:anywhere]"} data-menu-label="">{label}</span>
       )}
-      {shortcut && <MenuShortcut keys={shortcut} />}
+      {shortcut && !iconOnly && <MenuShortcut keys={shortcut} />}
       {badge && <MenuBadge text={badge} />}
     </button>
   );

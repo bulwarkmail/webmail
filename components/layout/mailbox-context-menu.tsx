@@ -31,6 +31,7 @@ import {
   StarOff, TrashX, CursorText, Share, Icons,
   AppWindow,
   Columns2,
+  PanelTop,
 } from "@/components/icons";
 import type { FolderRef } from "@/components/layout/sidebar/folder-tabs";
 import { FolderRulesSubMenu, UnifiedRulesSubMenu } from "@/components/email/rules-menu";
@@ -150,6 +151,8 @@ interface MailboxContextMenuProps {
   onShareFolder?: (mailboxId: string) => void;
   onImportEmail?: (mailboxId: string) => void;
   onRefresh?: () => void;
+  /** Set while the user has the bar above the folders hidden: brings it back. */
+  onShowFolderHeader?: () => void;
   /** Hide a shared account's mail folders from the sidebar (#1228). */
   onHideSharedAccount?: (accountId: string) => void;
   /** Choose a custom icon or image for a shared account, saved in contacts. */
@@ -196,6 +199,7 @@ export function MailboxContextMenu({
   onShareFolder,
   onImportEmail,
   onRefresh,
+  onShowFolderHeader,
   onHideSharedAccount,
   onChangeSharedAccountIcon,
   onHideFolder,
@@ -215,6 +219,7 @@ export function MailboxContextMenu({
   const { offline, canChangeMail } = useConnectionState();
   const tMenu = useTranslations("menuAudit");
   const tTabs = useTranslations("pro_tabs");
+  const tParts = useTranslations("mail_parts");
   const offlineHeader = offline ? <ContextMenuHeader>{tMenu("offline_header")}</ContextMenuHeader> : null;
 
   const handleAction = (action: () => void) => {
@@ -370,6 +375,9 @@ export function MailboxContextMenu({
           onClick={() => handleAction(onRefresh!)}
           disabled={!onRefresh || offline}
         />
+        {onShowFolderHeader && (
+          <ContextMenuItem icon={PanelTop} label={tParts("show_folder_header")} onClick={() => handleAction(onShowFolderHeader)} testId="folder-header-show" />
+        )}
         {accountItems(target.accountId)}
       </ContextMenu>
     );

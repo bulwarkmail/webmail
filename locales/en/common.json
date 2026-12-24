@@ -11993,5 +11993,14 @@
       },
       "more": "Filters"
     }
+  },
+  "mail_parts": {
+    "get_messages": "Get messages",
+    "get_messages_for": "Get messages for…",
+    "folder_options": "Folder pane options",
+    "total_messages": "Total number of messages",
+    "hide_folder_header": "Hide this bar",
+    "show_folder_header": "Show the bar above the folders",
+    "selection_more": "{count, plural, one {# more} other {# more}}"
   }
 }
