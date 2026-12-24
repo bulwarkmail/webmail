@@ -85,7 +85,7 @@ const MAX_VISIBLE_CRUMBS = 3;
 /** What a part of the path keeps before the parts in front of it fold away. */
 const CRUMB_MIN = "7rem";
 /** What the path keeps before the buttons beside it fold. */
-const PATH_MIN = "10rem";
+const PATH_MIN = "12rem";
 
 // What the header leaves out as its room gets smaller (useFoldLevel).
 const FOLD_WORDS = 1;
@@ -175,7 +175,7 @@ export function FilesHeader({
     if (!path || !measure) return;
     const check = () => {
       if (path.clientWidth === 0) return;
-      const [separator, more, ...widths] = Array.from(measure.children, (el) => (el as HTMLElement).offsetWidth);
+      const [separator, more, ...widths] = Array.from(measure.children, (el) => Math.ceil(el.getBoundingClientRect().width));
       const next = { widths, separator, more, room: path.clientWidth };
       setMeasured((prev) => (prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
     };
