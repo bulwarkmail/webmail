@@ -23,7 +23,7 @@ describe('table columns', () => {
   });
 
   it('give the room left to the subject, or to the last one without it', () => {
-    expect(gridOfColumns([{ id: 'star' }, { id: 'subject' }, { id: 'date', width: 100 }])).toBe('28px minmax(120px, 1fr) minmax(56px, 100px)');
+    expect(gridOfColumns([{ id: 'star' }, { id: 'subject' }, { id: 'date', width: 100 }])).toBe('var(--list-icon-column, 28px) minmax(100px, 1fr) minmax(56px, 100px)');
     expect(gridOfColumns([{ id: 'sender' }, { id: 'size' }])).toBe('minmax(56px, 180px) minmax(72px, 1fr)');
   });
 });

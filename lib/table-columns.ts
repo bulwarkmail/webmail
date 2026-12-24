@@ -69,9 +69,10 @@ export function gridOfColumns(columns: readonly TableColumn[]): string {
   const hasSubject = columns.some(({ id }) => id === 'subject');
   return columns.map(({ id, width }, at) => {
     const size = width ?? TABLE_COLUMNS[id].width;
-    if (isIconColumn(id)) return `${TABLE_COLUMNS[id].width}px`;
+    // The variable is for a theme.
+    if (isIconColumn(id)) return `var(--list-icon-column, ${TABLE_COLUMNS[id].width}px)`;
     // Without a subject the last column fills the row.
-    if (id === 'subject' || (!hasSubject && at === columns.length - 1)) return `minmax(${Math.min(120, size)}px, 1fr)`;
+    if (id === 'subject' || (!hasSubject && at === columns.length - 1)) return `minmax(${Math.min(100, size)}px, 1fr)`;
     return `minmax(${Math.min(56, size)}px, ${size}px)`;
   }).join(' ');
 }

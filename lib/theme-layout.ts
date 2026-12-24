@@ -38,6 +38,7 @@ const LAYOUT_CHECKS = {
   showTasksApp: isBoolean,
   toolbarPosition: oneOf('top', 'below-subject', 'header'),
   showToolbarLabels: isBoolean,
+  paneSizes: isPaneSizes,
   emptyPane: isBoolean,
   attachmentsBelow: isBoolean,
   messageMenuIcons: isBoolean,
@@ -60,6 +61,11 @@ function isBoolean(value: unknown): boolean {
 
 function oneOf(...values: readonly unknown[]): (value: unknown) => boolean {
   return (value) => values.includes(value);
+}
+
+function isPaneSizes(value: unknown): boolean {
+  return !!value && typeof value === 'object' && !Array.isArray(value) && Object.entries(value)
+    .every(([key, size]) => ['folders', 'list', 'listHeight'].includes(key) && typeof size === 'number' && size >= 100 && size <= 800);
 }
 
 function isSortOrder(value: unknown): boolean {

@@ -179,6 +179,7 @@ export function ThreadEmailItem({
       onToggleStar: onToggleStar && (() => onToggleStar(email)),
       onMarkAsRead: onMarkAsRead && ((read: boolean) => onMarkAsRead(email, read)),
       onDelete: onDelete && (() => onDelete(email)),
+      onMenu: onContextMenu ? handleContextMenu : undefined,
       onToggleJunk: onToggleJunk && (() => onToggleJunk(email)),
       inJunk,
     };

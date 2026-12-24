@@ -39,6 +39,8 @@ export interface RowFacts {
   onToggleStar?: () => void;
   onMarkAsRead?: (read: boolean) => void;
   onDelete?: () => void;
+  /** The row's menu, from a button of the card. */
+  onMenu?: (e: React.MouseEvent) => void;
   /** Junk or not junk, by the folder the list shows. */
   onToggleJunk?: () => void;
   inJunk: boolean;

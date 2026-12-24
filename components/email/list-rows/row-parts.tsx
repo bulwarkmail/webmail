@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { CheckSquare, ChevronDown, ChevronRight, Forward, Loader2, Mail, MailOpen, MessagesSquare, Paperclip, Pin, Reply, ShieldAlert, ShieldCheck, Square, Star, Trash2, type AppIcon } from "@/components/icons";
+import { CheckSquare, ChevronDown, ChevronRight, Forward, Loader2, Mail, MailOpen, MessagesSquare, MoreVertical, Paperclip, Pin, Reply, ShieldAlert, ShieldCheck, Square, Star, Trash2, type AppIcon } from "@/components/icons";
 import { PluginRowBadges } from "@/components/email/plugin-row-badges";
 import { TagBadge } from "@/components/email/tag-badge";
 import { TeamRowBadges } from "@/components/team-mailboxes/team-row-badges";
@@ -43,14 +43,13 @@ function MarkButton({ icon: Icon, label, on, onClick, className, part }: {
   );
 }
 
-function Marks({ facts, icons }: { facts: RowFacts; icons: { attachment?: boolean; star?: boolean; junk?: boolean } }) {
+function Marks({ facts, icons }: { facts: RowFacts; icons: { attachment?: boolean; junk?: boolean } }) {
   const t = useTranslations("email_list");
   const list: [string, AppIcon, string, boolean | undefined, string?][] = [
     ["pinned", Pin, t("pinned"), facts.pinned, "text-primary"],
     ["replied", Reply, t("replied"), facts.answered],
     ["forwarded", Forward, t("forwarded"), facts.forwarded],
     ["attachment", Paperclip, t("has_attachment"), icons.attachment && facts.attachment],
-    ["starred", Star, t("starred"), icons.star && facts.starred, flagStarClass(facts.flagColor)],
     ["junk", ShieldAlert, "", icons.junk && facts.inJunk],
   ];
   return list.map(([part, Icon, label, on, className]) => on && (
@@ -173,7 +172,8 @@ export function CardLines({ facts, lines }: { facts: RowFacts; lines: 2 | 3 }) {
       <Tags facts={facts} />
       <PluginRowBadges email={facts.email} />
       <TeamRowBadges email={facts.email} />
-      <Marks facts={facts} icons={{ attachment: true, star: true, junk: true }} />
+      <Marks facts={facts} icons={{ attachment: true, junk: true }} />
+      <span data-card-star="" className="flex h-4 w-4 shrink-0"><MarkButton part="star" icon={Star} on={facts.starred} label={tList("starred")} onClick={facts.onToggleStar} className={facts.starred ? flagStarClass(facts.flagColor) : undefined} /></span>
     </>
   );
   const replies = facts.total > 1 && facts.level === 1 && (
@@ -205,12 +205,17 @@ export function CardLines({ facts, lines }: { facts: RowFacts; lines: 2 | 3 }) {
       {facts.unread && <span aria-hidden="true" data-card-unread="" className="absolute start-1.5 top-3 h-2 w-2 rounded-full bg-unread" />}
       <div data-card-line="sender" className="flex min-w-0 items-baseline gap-2">
         {facts.account?.color && <span aria-hidden="true" data-card-account="" className="h-2 w-2 shrink-0 self-center rounded-full" style={{ backgroundColor: facts.account.color }} title={facts.account.label} />}
-        <span dir="auto" className={cn("min-w-0 flex-1 truncate", facts.unread ? "font-semibold text-foreground" : "text-foreground/90")}>{facts.names}</span>
+        <span dir="auto" data-card-name="" className={cn("min-w-0 flex-1 truncate", facts.unread ? "font-semibold text-foreground" : "text-foreground/90")}>{facts.names}</span>
         <span data-card-date="" className="shrink-0 text-xs tabular-nums text-muted-foreground">{facts.date}</span>
+        {facts.onMenu && (
+          <button type="button" tabIndex={-1} data-card-menu="" aria-label={tList("row_actions")} title={tList("row_actions")} onClick={(e) => { e.stopPropagation(); facts.onMenu!(e); }} className="-me-1 shrink-0 self-center rounded text-muted-foreground hover:bg-muted hover:text-foreground">
+            <MoreVertical className="h-4 w-4" />
+          </button>
+        )}
       </div>
       <div data-card-line="subject" className="flex min-w-0 items-center gap-1.5">
         {facts.draft && <span className="shrink-0 text-destructive">{tList("draft")}</span>}
-        <span dir="auto" className={cn("min-w-0 flex-1 truncate", facts.unread ? "font-semibold text-foreground" : "text-muted-foreground")}><bdi>{facts.subject}</bdi></span>
+        <span dir="auto" data-card-subject="" className={cn("min-w-0 flex-1 truncate", facts.unread ? "font-semibold text-foreground" : "text-muted-foreground")}><bdi>{facts.subject}</bdi></span>
         {lines === 2 && <>{replies}{info}</>}
       </div>
       {lines === 3 && (

@@ -73,6 +73,8 @@ export type MailLayout = 'split' | 'focus' | 'horizontal' | 'wide';
 /** Lines of a stacked row: 0 is Bulwark's own row, 2 and 3 are cards. */
 export type CardLines = 0 | 2 | 3;
 export type KeySet = 'bulwark' | 'thunderbird';
+/** Pixels: the width of the folders and of the list, and the list's height above a reading pane. */
+export interface PaneSizes { folders?: number; list?: number; listHeight?: number }
 
 /**
  * The mail layout the mail view actually uses.
@@ -138,7 +140,7 @@ export const DEVICE_LOCAL_SETTING_KEYS = new Set<string>([
   // The columns fit this screen.
   'proInterface', 'tableColumns', 'themeOverrides', 'themeLayerId', 'ownLayout',
   // What only a theme sets (lib/theme-layout.ts).
-  'cardLines', 'desktopClicks', 'listHeader', 'quickFilter', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'railFolded', 'emptyPane', 'attachmentsBelow',
+  'cardLines', 'desktopClicks', 'listHeader', 'quickFilter', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'railFolded', 'paneSizes', 'emptyPane', 'attachmentsBelow',
   'messageMenuIcons', 'selectionSummary', 'composeInWindow', 'keySet',
 ]);
 
@@ -447,6 +449,7 @@ export interface SettingsState extends AccessibilitySettings {
   hideSingleTab: boolean; // No tab strip while Mail is the only tab
   folderHeader: boolean; // Get messages, New message and the folder modes above the folders
   railFolded: boolean;
+  paneSizes: PaneSizes | null; // A theme's own (hooks/use-column-widths.ts); null for the user's
   emptyPane: boolean; // The reading pane below the list stays while no message is open
   attachmentsBelow: boolean; // Attachments in a bar below the message
   messageMenuIcons: boolean; // The main actions as a row of icons on top of a message's menu
@@ -883,6 +886,7 @@ export const DEFAULT_SETTINGS = {
   hideSingleTab: false,
   folderHeader: false,
   railFolded: false,
+  paneSizes: null as PaneSizes | null,
   emptyPane: false,
   attachmentsBelow: false,
   messageMenuIcons: false,

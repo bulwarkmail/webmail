@@ -116,11 +116,11 @@ describe('message list rows under the bottom reading pane (#262)', () => {
       expect(screen.queryAllByTestId('thread-email-row')).toHaveLength(0);
     });
 
-    it('lists each message of an unfolded conversation under it with its own sender and size', () => {
+    it('lists the other messages of an unfolded conversation under it with their own sender and size', () => {
       const { container } = renderEmails(conversation(), true);
-      expect(screen.getAllByTestId('thread-email-row')).toHaveLength(2);
-      expect(cells(container, 'correspondent').slice(1).sort()).toEqual(['Alice', 'Bob']);
-      expect(cells(container, 'size').sort()).toEqual(['1 KB', '3 KB', '4 KB']);
+      expect(screen.getAllByTestId('thread-email-row')).toHaveLength(1);
+      expect(cells(container, 'correspondent')[1]).toBe('Alice');
+      expect(cells(container, 'size')).toEqual(['4 KB', '1 KB']);
     });
 
     it('leaves Mountain View rows and phones alone', () => {

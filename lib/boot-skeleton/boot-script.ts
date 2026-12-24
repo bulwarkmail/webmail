@@ -365,6 +365,9 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
 
   // --- Sizes the user dragged ------------------------------------------
   var widths = parse(readLocal('column-widths')) || {};
+  // A theme can have its own (hooks/use-column-widths.ts).
+  var sizes = s.paneSizes as { folders?: number; list?: number; listHeight?: number } | null | undefined;
+  if (sizes) widths = { sidebarWidth: sizes.folders || widths.sidebarWidth, emailListWidth: sizes.list || widths.emailListWidth, emailListHeight: sizes.listHeight || widths.emailListHeight };
   size('mail-sidebar-w', widths.sidebarWidth, 256, 180, 400);
   size('mail-list-w', widths.emailListWidth, 384, 240, 600);
   size('mail-list-h', widths.emailListHeight, 320, 160, 800);

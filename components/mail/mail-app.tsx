@@ -149,6 +149,7 @@ import { renderMailSearchBar } from "@/components/mail/mail-search-bar";
 import { StableResizeHandle, renderMailFolderColumn } from "@/components/mail/mail-folder-column";
 import { renderMailTopBars, resolveMvTopBarScope } from "@/components/mail/mail-top-bars";
 import { renderMailComposer } from "@/components/mail/mail-page-composer";
+import { useColumnWidths } from "@/hooks/use-column-widths";
 import { useEmailStoreApi, useIsFolderTab } from "@/hooks/use-email-store-api";
 import { useMailDuty } from "@/hooks/use-mail-duty";
 
@@ -406,24 +407,18 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // after a split closes and reopens at a different size.
   const clampEmailListWidth = (width: number) =>
     paneWidth !== null ? Math.min(width, Math.max(220, Math.floor(paneWidth * 0.55))) : width;
-  const { activeView: pageView, sidebarOpen: pageSidebarOpen, setSidebarOpen, setActiveView: setPageView, sidebarWidth, emailListWidth, emailListHeight, setSidebarWidth, setEmailListWidth, setEmailListHeight, persistColumnWidths, sidebarCollapsed, resetSidebarWidth, resetEmailListWidth, resetEmailListHeight } = useUIStore(useShallow((state) => ({
+  const { activeView: pageView, sidebarOpen: pageSidebarOpen, setSidebarOpen, setActiveView: setPageView, sidebarCollapsed } = useUIStore(useShallow((state) => ({
     activeView: state.activeView,
     sidebarOpen: state.sidebarOpen,
     setSidebarOpen: state.setSidebarOpen,
     setActiveView: state.setActiveView,
-    sidebarWidth: state.sidebarWidth,
-    emailListWidth: state.emailListWidth,
-    emailListHeight: state.emailListHeight,
-    setSidebarWidth: state.setSidebarWidth,
-    setEmailListWidth: state.setEmailListWidth,
-    setEmailListHeight: state.setEmailListHeight,
-    persistColumnWidths: state.persistColumnWidths,
     // On a compact desktop the folders show as icons until opened.
     sidebarCollapsed: sidebarFolded(state, isCompact),
-    resetSidebarWidth: state.resetSidebarWidth,
-    resetEmailListWidth: state.resetEmailListWidth,
-    resetEmailListHeight: state.resetEmailListHeight,
   })));
+  const {
+    sidebarWidth, emailListWidth, emailListHeight, setSidebarWidth, setEmailListWidth, setEmailListHeight,
+    persistColumnWidths, resetSidebarWidth, resetEmailListWidth, resetEmailListHeight,
+  } = useColumnWidths();
   // List or reader, where only one has room: a folder's own tab decides for itself. It
   // has no folder column to open.
   const [tabView, setTabView] = useState<ActiveView>('list');
@@ -1071,12 +1066,12 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       const stored = localStorage.getItem("column-widths");
       if (stored) {
         const parsed = JSON.parse(stored);
+        const { setSidebarWidth, setEmailListWidth, setEmailListHeight } = useUIStore.getState();
         if (parsed.sidebarWidth) setSidebarWidth(parsed.sidebarWidth);
         if (parsed.emailListWidth) setEmailListWidth(parsed.emailListWidth);
         if (parsed.emailListHeight) setEmailListHeight(parsed.emailListHeight);
       }
     } catch { /* ignore parse errors */ }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
 

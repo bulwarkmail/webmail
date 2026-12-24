@@ -11979,7 +11979,8 @@
         "any": "Mindestens eines",
         "all": "Alle",
         "none": "Keines"
-      }
+      },
+      "more": "Filter"
     }
   }
 }

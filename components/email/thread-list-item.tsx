@@ -776,6 +776,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
       onToggleStar,
       onMarkAsRead,
       onDelete,
+      onMenu: onContextMenu ? handleContextMenu : undefined,
       onToggleJunk: currentMailboxRole === 'junk' ? onUndoSpam : onMarkAsSpam,
       inJunk: currentMailboxRole === 'junk',
     } : null;
@@ -1338,7 +1339,9 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
     const announceRowPreview = useSettingsStore((state) => state.announceRowPreview);
     const showRowActionButton = useSettingsStore((state) => state.showRowActionButton);
 
-    const emailsToShow = expandedEmails || thread.emails;
+    // A table's or a card's row is the newest message itself; the others hang below it.
+    const newestKey = emailKeyFor(latestEmail);
+    const emailsToShow = (expandedEmails || thread.emails).filter((e) => !(table || cardLines) || emailKeyFor(e) !== newestKey);
 
     // Toggle selection for all emails in this thread.
     const toggleThreadSelection = () => {
@@ -1467,6 +1470,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
       onToggleStar: onToggleStar && (() => onToggleStar(latestEmail, thread.emails)),
       onMarkAsRead: onMarkAsRead && ((read) => onMarkAsRead(latestEmail, read, thread.emails)),
       onDelete: onDelete && (() => onDelete(latestEmail, thread.emails)),
+      onMenu: onContextMenu ? handleContextMenu : undefined,
       onToggleJunk: currentMailboxRole === 'junk'
         ? onUndoSpam && (() => onUndoSpam(latestEmail, thread.emails))
         : onMarkAsSpam && (() => onMarkAsSpam(latestEmail, thread.emails)),

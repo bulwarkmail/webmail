@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Mail, Paperclip, Pin, Star, Tag, User, type AppIcon } from "@/components/icons";
+import { Mail, Paperclip, Pin, SlidersHorizontal, Star, Tag, User, type AppIcon } from "@/components/icons";
 import { TagBadge } from "@/components/email/tag-badge";
-import { ToolbarSearch } from "@/components/ui/toolbar";
+import { ContextMenu, ContextMenuCheckItem } from "@/components/ui/context-menu";
+import { ToolbarButton, ToolbarSearch } from "@/components/ui/toolbar";
+import { useContextMenu } from "@/hooks/use-context-menu";
 import { useAccountTags } from "@/hooks/use-account-tags";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 import { cn } from "@/lib/cn";
@@ -34,10 +36,11 @@ function Toggle({ icon: Icon, label, on, onClick, part }: { icon?: AppIcon; labe
       className={cn(
         "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground",
         on && "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary",
+        Icon && "hidden @min-[31rem]/quick-filter:inline-flex",
       )}
     >
       {Icon && <Icon className="h-3.5 w-3.5 shrink-0" />}
-      <span data-quick-filter-label="" className={cn(Icon && "hidden @min-[32rem]/quick-filter:inline")}>{label}</span>
+      {label}
     </button>
   );
 }
@@ -76,6 +79,14 @@ export function QuickFilterBar({ onClose }: { onClose: () => void }) {
     const ids = pickedIds.includes(id) ? pickedIds.filter((other) => other !== id) : [...pickedIds, id];
     apply({ tags: { ids: ids.length > 0 ? ids : knownTagIds(), match: picked?.match ?? "any" } });
   };
+  const toggles = [
+    { part: "unread", icon: Mail, on: !!quick?.unread, run: () => toggle("unread") },
+    { part: "starred", icon: Star, on: !!quick?.starred, run: () => toggle("starred") },
+    { part: "contact", icon: User, on: !!quick?.contacts, run: () => apply({ contacts: quick?.contacts ? undefined : contactAddresses() }) },
+    { part: "tags", icon: Tag, on: !!picked, run: () => apply({ tags: picked ? undefined : { ids: knownTagIds(), match: "any" } }) },
+    { part: "attachment", icon: Paperclip, on: !!quick?.attachment, run: () => toggle("attachment") },
+  ] as const;
+  const menu = useContextMenu<null>();
   const where = quick?.where ?? [...QUICK_FILTER_FIELDS];
 
   return (
@@ -92,12 +103,6 @@ export function QuickFilterBar({ onClose }: { onClose: () => void }) {
         >
           <Pin className="h-3.5 w-3.5" />
         </button>
-        <Toggle part="unread" icon={Mail} label={t("unread")} on={!!quick?.unread} onClick={() => toggle("unread")} />
-        <Toggle part="starred" icon={Star} label={t("starred")} on={!!quick?.starred} onClick={() => toggle("starred")} />
-        <Toggle part="contact" icon={User} label={t("contact")} on={!!quick?.contacts} onClick={() => apply({ contacts: quick?.contacts ? undefined : contactAddresses() })} />
-        <Toggle part="tags" icon={Tag} label={t("tags")} on={!!picked} onClick={() => apply({ tags: picked ? undefined : { ids: knownTagIds(), match: "any" } })} />
-        <Toggle part="attachment" icon={Paperclip} label={t("attachment")} on={!!quick?.attachment} onClick={() => toggle("attachment")} />
-        {shown !== undefined && <span role="status" data-quick-filter-count="" className="shrink-0 px-1 text-xs text-muted-foreground">{t("count", { count: shown })}</span>}
         <div className="min-w-32 flex-1">
           <ToolbarSearch
             data-quick-filter-text=""
@@ -121,6 +126,25 @@ export function QuickFilterBar({ onClose }: { onClose: () => void }) {
             }}
           />
         </div>
+        {toggles.map(({ part, icon, on, run }) => (
+          <Toggle key={part} part={part} icon={icon} label={t(part)} on={on} onClick={run} />
+        ))}
+        {/* In a list too narrow for them the buttons are in a menu. */}
+        <ToolbarButton
+          label={t("more")}
+          data-quick-filter-more=""
+          aria-haspopup="menu"
+          aria-expanded={menu.contextMenu.isOpen}
+          active={toggles.some(({ on }) => on)}
+          className="@min-[31rem]/quick-filter:hidden"
+          onClick={(e) => menu.openContextMenuFrom(e.currentTarget, null, "end")}
+        >
+          <SlidersHorizontal />
+        </ToolbarButton>
+        <ContextMenu ref={menu.menuRef} isOpen={menu.contextMenu.isOpen} position={menu.contextMenu.position} onClose={menu.closeContextMenu} label={t("more")}>
+          {toggles.map(({ part, icon, on, run }) => <ContextMenuCheckItem key={part} icon={icon} label={t(part)} checked={on} onClick={run} />)}
+        </ContextMenu>
+        {shown !== undefined && <span role="status" data-quick-filter-count="" className="shrink-0 px-1 text-xs text-muted-foreground">{t("count", { count: shown })}</span>}
       </div>
       {text.trim() && (
         <div data-quick-filter-where="" className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">

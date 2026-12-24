@@ -11980,7 +11980,8 @@
         "any": "Any of",
         "all": "All of",
         "none": "None of"
-      }
+      },
+      "more": "Filters"
     }
   }
 }
