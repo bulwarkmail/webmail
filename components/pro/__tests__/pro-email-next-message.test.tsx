@@ -1,14 +1,15 @@
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 
 // "Next" in a message's tab emptied the whole pane until the next message had loaded.
 
-type ViewerProps = { email: { id: string; subject: string } | null; isLoading: boolean; mvConversation?: { id: string }[]; mvConversationPending?: boolean; onDelete: () => Promise<void>; onToggleStar: () => Promise<void>; onReply: () => void };
+type ViewerProps = { email: { id: string; subject: string } | null; isLoading: boolean; mvConversation?: { id: string }[]; mvConversationPending?: boolean; emptyPaneContent?: React.ReactNode; onDelete: () => Promise<void>; onToggleStar: () => Promise<void>; onReply: () => void };
 const viewer = vi.hoisted(() => ({ props: null as unknown, seen: [] as string[] }));
 vi.mock('@/components/email/email-viewer', () => ({
   EmailViewer: (props: ViewerProps) => {
     viewer.props = props;
+    if (!props.email && !props.isLoading) return <>{props.emptyPaneContent}</>;
     viewer.seen.push(props.email && !props.isLoading && !props.mvConversationPending ? props.email.id : 'nothing');
     return null;
   },
@@ -142,5 +143,22 @@ describe('the next message in a tab', () => {
     await answer('b', null);
     await waitFor(() => expect(tab()?.emailData?.emailId).toBe('c'));
     expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('says so when the first one cannot be loaded, and Retry asks again', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    cleanup();
+    answers.clear();
+    forgetEmailPrefetches();
+    useProTabStore.setState({ tabs: [{ ...tab()!, emailData: toTab(mail('x')) }] });
+    render(<Tab />);
+    await waitFor(() => expect(answers.has('x')).toBe(true));
+    await act(async () => { answers.get('x')!.reject(new Error('502')); });
+    expect(await screen.findByText('reader_failed')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'retry' }));
+    await waitFor(() => expect(client.getEmail.mock.calls.filter(([id]) => id === 'x')).toHaveLength(2));
+    await answer('x');
+    await waitFor(() => expect(shown().email?.id).toBe('x'));
+    quiet.mockRestore();
   });
 });

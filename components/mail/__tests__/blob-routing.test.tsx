@@ -892,7 +892,7 @@ describe('Pro blob routing', () => {
         await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
         expectProBlob(route, route.action);
       }
-      if (route.owner === 'nrichmond') expect(origin.getEmail).toHaveBeenCalledWith('email', route.owner);
+      if (route.owner === 'nrichmond') expect(origin.getEmail).toHaveBeenCalledWith('email', route.owner, { throwOnError: true });
     },
   );
 
@@ -923,7 +923,7 @@ describe('Pro blob routing', () => {
     const wrongClient = vi.spyOn(a, 'getEmail');
     useEmailStore.setState({ emails: [message({ sourceClientAccountId: 'login-other', sourceAccountId: 'nrichmond' })], selectedEmail: null, isUnifiedView: true });
     render(<ProEmailTabBody tabId="reader" data={{ accountId: 'nrichmond', clientAccountId: 'login-other', emailId: 'email', mailboxId: null, title: 'Loading' }} />);
-    await waitFor(() => expect(b.getEmail).toHaveBeenCalledWith('email', 'nrichmond'));
+    await waitFor(() => expect(b.getEmail).toHaveBeenCalledWith('email', 'nrichmond', { throwOnError: true }));
     act(() => {
       useEmailStore.setState({ emails: [], selectedEmail: message({ id: 'unrelated' }), isUnifiedView: false, selectedMailbox: 'inbox' });
       useAuthStore.setState({ client: b, activeAccountId: 'login-other' });
