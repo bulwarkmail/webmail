@@ -12040,5 +12040,11 @@
     "hide_rail": "Skryť navigačnú lištu",
     "show_rail": "Zobraziť navigačnú lištu",
     "offline": "Offline"
+  },
+  "first_run": {
+    "layout_title": "Vyberte rozloženie",
+    "change_later": "Neskôr to môžete zmeniť v Nastavenia > Vzhľad.",
+    "skip": "Preskočiť",
+    "continue": "Pokračovať"
   }
 }

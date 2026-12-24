@@ -12041,5 +12041,11 @@
     "hide_rail": "Amaga la barra de navegació",
     "show_rail": "Mostra la barra de navegació",
     "offline": "Sense connexió"
+  },
+  "first_run": {
+    "layout_title": "Trieu una disposició",
+    "change_later": "Podeu canviar-ho més tard a Configuració > Aparença.",
+    "skip": "Omet",
+    "continue": "Continua"
   }
 }

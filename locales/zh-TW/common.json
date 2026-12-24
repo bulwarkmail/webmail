@@ -12040,5 +12040,11 @@
     "hide_rail": "隱藏導覽列",
     "show_rail": "顯示導覽列",
     "offline": "離線"
+  },
+  "first_run": {
+    "layout_title": "選擇版面配置",
+    "change_later": "之後可在「設定 > 外觀」中變更。",
+    "skip": "略過",
+    "continue": "繼續"
   }
 }

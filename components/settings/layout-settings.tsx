@@ -5,12 +5,12 @@ import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { Folder } from '@/components/icons';
 import { useSettingsStore } from '@/stores/settings-store';
-import { effectiveMailLayout, type ToolbarPosition, type MailLayout, type InterfaceLayout } from '@/stores/settings-state';
+import { effectiveMailLayout, type ToolbarPosition, type MailLayout } from '@/stores/settings-state';
 import { CheckboxRow, SettingsSection, SettingItem, RadioGroup, ToggleSwitch } from './settings-section';
 import { LayoutPreview, useOptionPreview } from './layout-preview';
+import { INTERFACE_LAYOUT_KEYS, useInterfaceLayoutChoice, type InterfaceChoice } from './use-interface-layout';
 import { cn } from '@/lib/cn';
 import { askForTabsIntro } from '@/lib/tabs-intro';
-import { useIsDesktop, useMediaQuery } from '@/hooks/use-media-query';
 import { buildMailboxTree } from '@/lib/mailbox-tree';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAccountStore } from '@/stores/account-store';
@@ -18,15 +18,6 @@ import { useEmailStore } from '@/stores/email-store';
 import { hiddenSharedMailIds, setSharedMailAccountHidden } from '@/lib/shared-mail-visibility';
 import { sharedMailOrderIds, sortSharedMailAccounts } from '@/lib/shared-mail-order';
 import { localizeMailboxName } from '@/lib/mailbox-label';
-
-/** Tabs are a setting of their own (`proInterface`), since they are on this device alone. To the user they are the third layout. */
-type InterfaceChoice = InterfaceLayout | 'tabs';
-
-const INTERFACE_LAYOUT_KEYS: Record<InterfaceChoice, string> = {
-  default: 'default',
-  'mountain-view': 'mountain_view',
-  tabs: 'tabs',
-};
 
 /**
  * The Appearance page's Layout section: where the interface, the reading
@@ -36,23 +27,14 @@ export function LayoutSection() {
   const t = useTranslations('settings.appearance');
   const tEmail = useTranslations('settings.email_behavior');
   const tPreview = useTranslations('layout_preview');
-  const { toolbarPosition, showToolbarLabels, mailLayout, interfaceLayout, proInterface, updateSetting } = useSettingsStore();
+  const { toolbarPosition, showToolbarLabels, mailLayout, interfaceLayout, updateSetting } = useSettingsStore();
   const { isSettingLocked, isSettingHidden } = usePolicyStore();
-  const tabsLocked = isSettingLocked('proInterface');
-  const layoutLocked = isSettingLocked('interfaceLayout');
-  // Tabs need a desktop's width: a narrower window says so, a phone doesn't have them. An
-  // operator can turn them off, or on for everybody.
-  const narrow = !useIsDesktop();
-  const touch = useMediaQuery('(pointer: coarse)');
-  const tabsOffered = !(narrow && touch) && !isSettingHidden('proInterface') && !(tabsLocked && !proInterface);
-  const choice: InterfaceChoice = tabsOffered && proInterface ? 'tabs' : interfaceLayout;
+  const { choice, choices: interfaceChoices, narrow, locked: interfaceLocked, setLayout, setTabs } = useInterfaceLayoutChoice();
   const choose = (value: InterfaceChoice) => {
     if (value === 'tabs') askForTabsIntro();
-    if ((value === 'tabs') !== proInterface && tabsOffered) updateSetting('proInterface', value === 'tabs');
-    if (value !== 'tabs') updateSetting('interfaceLayout', value);
+    setTabs(value === 'tabs');
+    if (value !== 'tabs') setLayout(value);
   };
-  const interfaceChoices = (Object.keys(INTERFACE_LAYOUT_KEYS) as InterfaceChoice[]).filter((value) => value === choice
-    || (value === 'tabs' ? tabsOffered : !layoutLocked && !(tabsLocked && proInterface)));
   const mountainView = interfaceLayout === 'mountain-view';
   // Each preview draws the option under the pointer or focus, so people can
   // compare before they choose, and the selected one otherwise.
@@ -65,7 +47,7 @@ export function LayoutSection() {
       {/* The interface layout decides where search, navigation and toolbars
           go - a layout choice, so it leads the section. */}
       {!isSettingHidden('interfaceLayout') && (
-      <SettingItem label={t('interface_layout.label')} description={t('interface_layout.description')} locked={interfaceChoices.length === 1 && (layoutLocked || tabsLocked)}>
+      <SettingItem label={t('interface_layout.label')} description={t('interface_layout.description')} locked={interfaceLocked}>
         <div className="w-[22rem] max-w-full">
           <div {...interfacePreview.handlers}>
             <RadioGroup

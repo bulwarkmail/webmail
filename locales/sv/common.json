@@ -12046,5 +12046,11 @@
     "hide_rail": "Dölj navigeringsfältet",
     "show_rail": "Visa navigeringsfältet",
     "offline": "Offline"
+  },
+  "first_run": {
+    "layout_title": "Välj en layout",
+    "change_later": "Du kan ändra det senare i Inställningar > Utseende.",
+    "skip": "Hoppa över",
+    "continue": "Fortsätt"
   }
 }

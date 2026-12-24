@@ -1979,7 +1979,7 @@
       "theme": {
         "label": "Luminos sau întunecat",
         "description": "Sistem urmează setarea dispozitivului",
-        "light": "Ușor",
+        "light": "Luminos",
         "dark": "Întunecat",
         "system": "Sistem"
       },
@@ -12041,5 +12041,11 @@
     "hide_rail": "Ascundeți bara de navigare",
     "show_rail": "Afișați bara de navigare",
     "offline": "Offline"
+  },
+  "first_run": {
+    "layout_title": "Alegeți un aspect",
+    "change_later": "Puteți schimba asta mai târziu în Setări > Aspect.",
+    "skip": "Omite",
+    "continue": "Continuați"
   }
 }

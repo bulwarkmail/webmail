@@ -11,6 +11,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useDeviceDetection } from "@/hooks/use-media-query";
 import { isDesktopApp } from "@/lib/desktop/bridge";
+import { useFirstRunStore } from "@/lib/desktop/first-run";
 import { mailKeyHint } from "@/lib/keyboard-shortcuts/key-table";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
 
@@ -77,6 +78,7 @@ export function WelcomeBanner({ variant = "list" }: { variant?: "list" | "pane" 
   const updateSetting = useSettingsStore((s) => s.updateSetting);
   const thunderbirdKeys = useSettingsStore((s) => s.keySet === "thunderbird");
   const composeKeys = isDesktopApp() ? "Mod + N" : thunderbirdKeys ? mailKeyHint("compose", "thunderbird") : undefined;
+  const firstRun = useFirstRunStore((s) => s.phase);
   const [visible, setVisible] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   // A phone has no keyboard shortcuts and keeps the apps in the bottom bar.
@@ -110,7 +112,8 @@ export function WelcomeBanner({ variant = "list" }: { variant?: "list" | "pane" 
   // dialog, a selection) and must not hide these tips for good (R8). The X
   // and "Got it" dismiss them.
 
-  if (!visible) return null;
+  // The desktop app's first run asks its questions first.
+  if (!visible || firstRun !== "over") return null;
 
   return (
     <div

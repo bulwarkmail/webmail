@@ -12041,5 +12041,11 @@
     "hide_rail": "Skrýt navigační panel",
     "show_rail": "Zobrazit navigační panel",
     "offline": "Offline"
+  },
+  "first_run": {
+    "layout_title": "Vyberte rozvržení",
+    "change_later": "Později to můžete změnit v Nastavení > Vzhled.",
+    "skip": "Přeskočit",
+    "continue": "Pokračovat"
   }
 }

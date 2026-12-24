@@ -12043,5 +12043,11 @@
     "hide_rail": "Nascondi la barra di navigazione",
     "show_rail": "Mostra la barra di navigazione",
     "offline": "Offline"
+  },
+  "first_run": {
+    "layout_title": "Scegli un layout",
+    "change_later": "Puoi cambiarlo in seguito in Impostazioni > Aspetto.",
+    "skip": "Salta",
+    "continue": "Continua"
   }
 }

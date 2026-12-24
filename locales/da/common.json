@@ -12038,5 +12038,11 @@
     "hide_rail": "Skjul navigationslinjen",
     "show_rail": "Vis navigationslinjen",
     "offline": "Offline"
+  },
+  "first_run": {
+    "layout_title": "Vælg et layout",
+    "change_later": "Du kan ændre det senere under Indstillinger > Udseende.",
+    "skip": "Spring over",
+    "continue": "Fortsæt"
   }
 }

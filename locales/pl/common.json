@@ -12041,5 +12041,11 @@
     "hide_rail": "Ukryj pasek nawigacyjny",
     "show_rail": "Pokaż pasek nawigacyjny",
     "offline": "Offline"
+  },
+  "first_run": {
+    "layout_title": "Wybierz układ",
+    "change_later": "Możesz to zmienić później w Ustawienia > Wygląd.",
+    "skip": "Pomiń",
+    "continue": "Dalej"
   }
 }

@@ -6252,7 +6252,7 @@
     "incorrect_passphrase": "ביטוי סיסמה שגוי"
   },
   "tour": {
-    "step_counter": "שלב{current}של{total}",
+    "step_counter": "שלב {current} של {total}",
     "skip": "דלג על סיור",
     "back": "חזרה",
     "next": "הבא",
@@ -12040,5 +12040,11 @@
     "hide_rail": "הסתרת סרגל הניווט",
     "show_rail": "הצגת סרגל הניווט",
     "offline": "אין חיבור"
+  },
+  "first_run": {
+    "layout_title": "בחירת פריסה",
+    "change_later": "אפשר לשנות זאת מאוחר יותר בהגדרות > מראה.",
+    "skip": "דילוג",
+    "continue": "המשך"
   }
 }

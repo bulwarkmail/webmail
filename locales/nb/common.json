@@ -12038,5 +12038,11 @@
     "hide_rail": "Skjul navigasjonsfeltet",
     "show_rail": "Vis navigasjonsfeltet",
     "offline": "Frakoblet"
+  },
+  "first_run": {
+    "layout_title": "Velg et oppsett",
+    "change_later": "Du kan endre dette senere under Innstillinger > Utseende.",
+    "skip": "Hopp over",
+    "continue": "Fortsett"
   }
 }

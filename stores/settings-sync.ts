@@ -18,7 +18,7 @@ import { nextStamp } from '@/lib/settings-metadata-sync';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { forgetSignedOutChoices, signedOutChoices } from '@/lib/signed-out-choices';
 import { ownSettings } from './settings-layer';
-import { readSettingsOwner, settleSettingsLoad, writeSettingsOwner } from './settings-owner';
+import { readSettingsOwner, settleSettingsLoad, writeSettingsOwner, type SettingsLoadOutcome } from './settings-owner';
 import {
   CROSS_ACCOUNT_VIEW_KEYS,
   DEFAULT_SETTINGS,
@@ -623,6 +623,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         return false;
       };
       blockedSyncAccountId = null;
+      let outcome: SettingsLoadOutcome = 'failed';
       try {
         syncLog('Loading settings from server for', username);
         pushAfterLoad = false;
@@ -648,6 +649,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         }
         if (!settings) {
           syncLog('No server settings found yet');
+          outcome = 'none';
           takeOver(keepCrossAccountViews);
           forgetSignedOutChoices();
           pushAfterLoad = localTemplatesAhead(null, accountId) || hasUnsyncedChanges() || themePickAhead(null);
@@ -668,6 +670,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
           // Changes kept over the server copy go up now.
           pushAfterLoad = localTemplatesAhead(settings, accountId) || hasUnsyncedChanges() || themePickAhead(settings);
           syncLog('Settings loaded from server successfully');
+          outcome = 'copy';
           void settingsHooks.onSettingsSync.emit({ direction: 'pulled' });
           // The per-account preferred sender identity (#507) is re-applied by
           // applyPreferredIdentity() in auth-store, invoked from the
@@ -682,7 +685,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         isLoadingFromServer = false;
         return failWithoutForeignState();
       } finally {
-        if (!superseded()) settleSettingsLoad(accountId);
+        if (!superseded()) settleSettingsLoad(accountId, outcome);
       }
     },
 

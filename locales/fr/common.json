@@ -12045,5 +12045,11 @@
     "hide_rail": "Masquer la barre de navigation",
     "show_rail": "Afficher la barre de navigation",
     "offline": "Hors ligne"
+  },
+  "first_run": {
+    "layout_title": "Choisissez une disposition",
+    "change_later": "Vous pourrez changer cela plus tard dans Paramètres > Apparence.",
+    "skip": "Ignorer",
+    "continue": "Continuer"
   }
 }

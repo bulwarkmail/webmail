@@ -12047,5 +12047,11 @@
     "hide_rail": "Ocultar la barra de navegación",
     "show_rail": "Mostrar la barra de navegación",
     "offline": "Sin conexión"
+  },
+  "first_run": {
+    "layout_title": "Elige un diseño",
+    "change_later": "Puedes cambiarlo más tarde en Configuración > Apariencia.",
+    "skip": "Omitir",
+    "continue": "Continuar"
   }
 }
