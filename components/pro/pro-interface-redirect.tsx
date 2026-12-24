@@ -5,6 +5,7 @@ import { useSelectedLayoutSegment } from "next/navigation";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useIsDesktop } from "@/hooks/use-media-query";
+import { historyEntryTab } from "@/hooks/use-browser-navigation";
 import { useProTabStore, type ProAppTabKind } from "@/stores/pro-tab-store";
 import { matchSurface, type AppSurface } from "@/lib/deep-links";
 import { setPendingDeepLink } from "@/lib/deep-link-handoff";
@@ -19,6 +20,8 @@ const SURFACE_TO_TAB: Record<AppSurface, ProAppTabKind> = {
   files: 'files',
   settings: 'settings',
 };
+
+const KIND_TO_SURFACE = Object.fromEntries(Object.entries(SURFACE_TO_TAB).map(([surface, kind]) => [kind, surface]));
 
 /**
  * Whether the Pro shell is currently taking over the standard routes. Surfaces
@@ -64,6 +67,20 @@ export function ProInterfaceRedirect() {
     if (!proInterface || !isDesktop) return;
     const match = matchSurface(pathname);
     if (!match) return;
+    // An entry the shell wrote (hooks/use-pro-history.ts) names its tab. With the shell up,
+    // Back landed on it and the shell goes there itself. After a reload the shell opens on
+    // that tab: a folder's or a message's own one, which the address alone sent to Mail.
+    const entry = historyEntryTab();
+    if (entry) {
+      if (shellIsUp) return;
+      const { tabs, setActiveTab } = useProTabStore.getState();
+      const tab = tabs.find((candidate) => candidate.id === entry.id);
+      if (tab && !(tab.kind in KIND_TO_SURFACE)) {
+        setActiveTab(tab.id);
+        router.replace('/pro');
+        return;
+      }
+    }
     // Focus the tab before handing over the link: when the surface is already
     // mounted the handoff delivers live, and its handler may itself open a
     // tab (a message permalink opens an email tab) that must keep focus.
@@ -77,7 +94,7 @@ export function ProInterfaceRedirect() {
       setPendingDeepLink(match.surface, match.segments, search || undefined);
     }
     router.replace('/pro');
-  }, [proInterface, isDesktop, pathname, router]);
+  }, [proInterface, isDesktop, pathname, router, shellIsUp]);
 
   if (!takingOver) return null;
   return (

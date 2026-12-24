@@ -23,6 +23,8 @@ import { OrgAnnouncement } from "@/components/org/org-announcement";
 import { PolicyMissingNotice } from "@/components/org/policy-missing-notice";
 import { ImpersonationReturnBar } from "@/components/impersonation/impersonation-return-bar";
 import { useDeepLinkUrl } from "@/hooks/use-deep-link-url";
+import { useProHistory } from "@/hooks/use-pro-history";
+import { useDesktopCommands } from "@/lib/desktop/commands";
 import { appPath, buildMailPath } from "@/lib/deep-links";
 import { GlobalSearchPalette } from "@/components/global-search/global-search-palette";
 import { SearchTabBody } from "@/components/global-search/search-tab-body";
@@ -98,21 +100,27 @@ function renderTabBody(tab: ProTab): React.ReactNode {
   return Component ? <Component /> : null;
 }
 
+/** How many messages one drop opens. */
+const MAX_DROPPED = 10;
+
 /**
  * Open dragged emails as Pro tabs in `pane`. A single email reuses the
  * shared reader tab (so repeated drags/double-clicks drive one tab); a
- * multi-selection opens one tab per message, capped so a stray
- * select-all drag can't explode the tab strip.
+ * multi-selection opens one tab per message, up to MAX_DROPPED so a stray
+ * select-all drag can't explode the tab strip. `onCut` hears when that left some out.
  */
 function openDroppedEmails(
   sources: EmailDragSource[],
   pane: ProPaneId,
   side: ProSplitSide | undefined,
   fallbackTitle: string,
+  onCut: (opened: number, total: number) => void,
 ) {
   const { setSplitSide, openEmailTab } = useProTabStore.getState();
-  const targets = droppedEmailTabs(sources, fallbackTitle).slice(0, 10);
+  const dropped = droppedEmailTabs(sources, fallbackTitle);
+  const targets = dropped.slice(0, MAX_DROPPED);
   if (targets.length === 0) return;
+  if (dropped.length > targets.length) onCut(targets.length, dropped.length);
   if (side) setSplitSide(side);
   const reuseReader = targets.length === 1;
   for (const data of targets) openEmailTab(data, { pane, reuseReader });
@@ -291,6 +299,13 @@ export default function ProHome() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, client, focusedActiveTab, selectedMailbox, selectedEmail, viewingAccountId, activeAccountId, mailboxes, accountMailboxes]);
   useDeepLinkUrl(reflectedPath);
+  useProHistory(isAuthenticated && !!client && isDesktop);
+
+  // File > Close in the desktop app (Ctrl+W): the tab in front. The fixed Mail tab stays.
+  // Said only while there are other tabs: with Mail alone the app closes the window.
+  useDesktopCommands({
+    'file.close': () => { if (focusedActiveTab?.closeable) requestCloseTab(focusedActiveTab.id); },
+  }, { 'file.close': true }, isAuthenticated && tabs.length > 1);
 
   // Global search shortcuts: Ctrl/⌘+K toggles the palette, Ctrl+Shift+F
   // opens it (features doc §"Focus global search"). Window-level so they fire
@@ -333,6 +348,7 @@ export default function ProHome() {
   // ---- Body-level drop targets (tab drags and email drags) ----
 
   const emailFallbackTitle = t('email_composer.new_message');
+  const sayCut = (opened: number, total: number) => toast.info(t('pro_tabs.opened_some', { opened, total }));
 
   const resolveTargetForEvent = (e: DragEvent<HTMLDivElement>): BodyDropTarget => {
     const kind = dragKindFromTypes(e.dataTransfer.types);
@@ -421,9 +437,9 @@ export default function ProHome() {
     const sources = parseEmailSourcesPayload(e.dataTransfer.getData(EMAIL_SOURCES_DRAG_MIME));
     if (sources.length === 0) return;
     if (target.type === 'create-split') {
-      openDroppedEmails(sources, 'split', target.side, emailFallbackTitle);
+      openDroppedEmails(sources, 'split', target.side, emailFallbackTitle, sayCut);
     } else {
-      openDroppedEmails(sources, target.pane, undefined, emailFallbackTitle);
+      openDroppedEmails(sources, target.pane, undefined, emailFallbackTitle, sayCut);
     }
   };
 
@@ -472,7 +488,7 @@ export default function ProHome() {
       onActivate={setActiveTab}
       onClose={requestCloseTab}
       onDragStateChange={(dragging, tabId) => setDraggedTabId(dragging ? tabId : null)}
-      onEmailDrop={(sources) => openDroppedEmails(sources, paneId, undefined, emailFallbackTitle)}
+      onEmailDrop={(sources) => openDroppedEmails(sources, paneId, undefined, emailFallbackTitle, sayCut)}
       onFolderDrop={(payload) => openDroppedFolder(payload, paneId, undefined)}
     />
   );
@@ -519,11 +535,12 @@ export default function ProHome() {
             />
           )}
 
-          {!inlineApp && (
-            // The split's side and the drop zones are physical (left, right),
-            // so the row must not flip in RTL: a drop on the right went left.
+          {/* Under an open sidebar app the tabs stay as they are, only out of sight: unmounted,
+              they lost their scroll position, selection and unsaved fields. The split's side and
+              the drop zones are physical (left, right), so the row must not flip in RTL: a drop
+              on the right went left. */}
             <div
-              className="relative flex flex-col flex-1 overflow-hidden min-w-0"
+              className={cn("relative flex flex-col flex-1 overflow-hidden min-w-0", inlineApp && "hidden")}
               onDragOverCapture={handleBodyDragOverCapture}
               onDropCapture={handleBodyDropCapture}
               onDragOver={handleBodyDragOver}
@@ -544,6 +561,7 @@ export default function ProHome() {
                 focusedPaneId={focusedPaneId}
                 splitSide={splitSide}
                 loadedTabIds={loadedTabIds}
+                covered={!!inlineApp}
                 onPaneFocus={setFocusedPane}
                 renderBody={renderTabBody}
               />
@@ -557,7 +575,6 @@ export default function ProHome() {
 
               {dropZone}
             </div>
-          )}
         </div>
 
         <GlobalSearchPalette />

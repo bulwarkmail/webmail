@@ -1,0 +1,122 @@
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useCloseOnBack } from '@/hooks/use-close-on-back';
+import { historyEntryTab, useBrowserNavigation } from '@/hooks/use-browser-navigation';
+import { useProHistory } from '@/hooks/use-pro-history';
+import { registerProMailRestore, useProMailPlaceStore } from '@/stores/pro-mail-place-store';
+import { useProTabStore, type ProTab } from '@/stores/pro-tab-store';
+
+// Back and Forward belong to the Pro shell: they go to the tab the user was on, and in
+// the Mail tab to the folder and message that was open. Before, a hidden Mail tab moved.
+
+const tab = (id: string, kind: ProTab['kind'], paneId: ProTab['paneId'] = 'main'): ProTab => ({ id, kind, labelKey: kind, closeable: kind !== 'mail', paneId });
+const restoreMail = vi.fn();
+let stop = () => {};
+
+const front = () => {
+  const s = useProTabStore.getState();
+  return s.focusedPaneId === 'split' ? s.activeSplitTabId : s.activeTabId;
+};
+const mailAt = (mailboxId: string, emailId: string | null = null) => act(() => useProMailPlaceStore.getState().setPlace({ mailboxId, emailId, login: 'a', emailKey: emailId }));
+const go = async (direction: 'back' | 'forward') => {
+  await act(async () => {
+    const landed = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
+    window.history[direction]();
+    await landed;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  });
+};
+
+beforeEach(() => {
+  restoreMail.mockReset();
+  window.history.replaceState(null, '', '/pro');
+  useProTabStore.setState({
+    tabs: [tab('mail', 'mail'), tab('cal', 'calendar'), tab('msg', 'email', 'split')],
+    activeTabId: 'mail', activeSplitTabId: 'msg', focusedPaneId: 'main', splitOrientation: 'vertical', splitSide: 'right',
+    readerTabId: null, loadedTabIds: ['mail', 'cal', 'msg'], tabHistory: ['mail'],
+  });
+  useProMailPlaceStore.setState({ place: null });
+  stop = registerProMailRestore(restoreMail);
+});
+afterEach(() => {
+  stop();
+  cleanup();
+});
+
+describe('Back and Forward in the Pro shell', () => {
+  it('go through the tabs the user was on, in either pane', async () => {
+    mailAt('inbox');
+    renderHook(() => useProHistory(true));
+    act(() => useProTabStore.getState().setActiveTab('cal'));
+    act(() => useProTabStore.getState().setActiveTab('msg'));
+    await go('back');
+    expect(front()).toBe('cal');
+    await go('back');
+    expect(front()).toBe('mail');
+    await go('forward');
+    expect(front()).toBe('cal');
+    await go('forward');
+    expect(front()).toBe('msg');
+    expect(useProTabStore.getState().focusedPaneId).toBe('split');
+  });
+
+  it('go to the folder and message the Mail tab had, with its login', async () => {
+    mailAt('inbox');
+    renderHook(() => useProHistory(true));
+    mailAt('inbox', 'm1');
+    mailAt('archive');
+    await go('back');
+    expect(restoreMail).toHaveBeenLastCalledWith(expect.objectContaining({ mailboxId: 'inbox', emailId: 'm1', login: 'a' }));
+    await go('back');
+    expect(restoreMail).toHaveBeenLastCalledWith(expect.objectContaining({ mailboxId: 'inbox', emailId: null }));
+  });
+
+  it('add nothing while the hidden Mail tab changes', async () => {
+    mailAt('inbox');
+    renderHook(() => useProHistory(true));
+    act(() => useProTabStore.getState().setActiveTab('cal'));
+    const entries = window.history.length;
+    mailAt('inbox', 'arrived');
+    mailAt('archive');
+    expect(window.history.length).toBe(entries);
+    expect(historyEntryTab()).toEqual({ id: 'cal', pane: 'main' });
+  });
+
+  it('stay put on an entry whose tab was closed', async () => {
+    mailAt('inbox');
+    renderHook(() => useProHistory(true));
+    act(() => useProTabStore.getState().setActiveTab('cal'));
+    act(() => useProTabStore.getState().setActiveTab('mail'));
+    act(() => useProTabStore.getState().closeTab('cal'));
+    await go('back');
+    expect(front()).toBe('mail');
+    expect(restoreMail).not.toHaveBeenCalled();
+  });
+
+  it('close an open layer first and leave the tab where it is', async () => {
+    mailAt('inbox');
+    renderHook(() => useProHistory(true));
+    act(() => useProTabStore.getState().setActiveTab('cal'));
+    const onBack = vi.fn();
+    renderHook(() => useCloseOnBack({ onBack }));
+    await waitFor(() => expect((window.history.state as Record<string, unknown>).__closeOnBack).toBeTruthy());
+    await go('back');
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(front()).toBe('cal');
+  });
+});
+
+describe('a page inside a Pro tab', () => {
+  it('writes no entry of its own and does not hear Back', async () => {
+    const onRestore = vi.fn();
+    const props = { mailboxId: 'inbox', emailId: null as string | null, threadId: null, composerOpen: false, sidebarOpen: false, onRestore, owner: false };
+    window.history.pushState({ __mailNav: { ...props, onRestore: undefined, navId: 1 } }, '');
+    window.history.pushState(null, '');
+    const entries = window.history.length;
+    const { rerender } = renderHook((p: typeof props) => useBrowserNavigation(p), { initialProps: props });
+    rerender({ ...props, emailId: 'm1' });
+    expect(window.history.length).toBe(entries);
+    await go('back');
+    expect(onRestore).not.toHaveBeenCalled();
+  });
+});

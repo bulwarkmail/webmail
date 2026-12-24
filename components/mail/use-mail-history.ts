@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useCallback, useState } from "react";
+import { useEffect, useRef, useCallback, useState } from "react";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { type NavSnapshot, useBrowserNavigation } from "@/hooks/use-browser-navigation";
 import { useEmailStore } from "@/stores/email-store";
 import { useAuthStore } from "@/stores/auth-store";
+import { registerProMailRestore, useProMailPlaceStore } from "@/stores/pro-mail-place-store";
 import { soleLogin, severalLogins } from "@/lib/sole-login";
 import { SCHEDULED_MAILBOX_ID, appPath, buildMailPath } from "@/lib/deep-links";
 import { debug } from "@/lib/debug";
@@ -248,21 +249,41 @@ export function useMailHistory({
     );
   }, [isEmbedded, proInterfaceActive, fullscreenReading]);
 
-  useBrowserNavigation({
+  // Not before the link the page was loaded on is applied: the folder and
+  // message on screen until then are not the link's yet, and the address
+  // would show them in between. Turned on with the linked message open, the
+  // first entry is its folder's list and the message is pushed on top.
+  const placeKnown = isAuthenticated && mailboxes.length > 0 && !startLinkPending;
+  const place = {
     mailboxId: selectedMailbox,
     emailId: mvShell && cursorOnly ? null : (selectedEmail?.id ?? null),
-    threadId: conversationThread?.threadId ?? null,
-    composerOpen: showComposer,
-    sidebarOpen,
     // Whose folder and message the entry names (see handleNavRestore).
     login: viewingAccountId ?? activeAccountId ?? null,
     emailKey: selectedEmail && !(mvShell && cursorOnly) ? emailKeyFor(selectedEmail) : null,
+  };
+  // In the Pro shell the shell has the history (hooks/use-pro-history.ts): this tab
+  // says where it is, and goes where it is sent.
+  const { mailboxId, emailId, login, emailKey } = place;
+  useEffect(() => {
+    if (!isEmbedded || !placeKnown) return;
+    useProMailPlaceStore.getState().setPlace({ mailboxId, emailId, login, emailKey });
+  }, [isEmbedded, placeKnown, mailboxId, emailId, login, emailKey]);
+  useEffect(() => {
+    if (!isEmbedded) return;
+    const stop = registerProMailRestore(handleNavRestore);
+    return () => {
+      stop();
+      useProMailPlaceStore.getState().setPlace(null);
+    };
+  }, [isEmbedded, handleNavRestore]);
+  useBrowserNavigation({
+    ...place,
+    threadId: conversationThread?.threadId ?? null,
+    composerOpen: showComposer,
+    sidebarOpen,
     onRestore: handleNavRestore,
-    // Not before the link the page was loaded on is applied: the folder and
-    // message on screen until then are not the link's yet, and the address
-    // would show them in between. Turned on with the linked message open, the
-    // first entry is its folder's list and the message is pushed on top.
-    enabled: isAuthenticated && mailboxes.length > 0 && !startLinkPending,
+    enabled: placeKnown,
+    owner: !isEmbedded,
     buildUrl: buildMailUrl,
   });
   return { proInterfaceActive, fullscreenReading, setFullscreenReading };
