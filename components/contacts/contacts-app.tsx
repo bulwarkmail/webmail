@@ -292,7 +292,8 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
                   isMobile ? "w-full" : "",
                   !listPane.isResizing && !isMobile && "transition-[width] duration-300"
                 )}
-                style={!isMobile ? { width: `${listPane.width}px` } : undefined}
+                // The contact beside it keeps 18rem in a narrow window or pane.
+                style={!isMobile ? { width: `${listPane.width}px`, maxWidth: "calc(100% - 18rem)" } : undefined}
               >
                 {activeCategory === "directory" ? (
                   <>

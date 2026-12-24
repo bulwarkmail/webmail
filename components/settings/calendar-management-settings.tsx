@@ -816,7 +816,7 @@ export function CalendarManagementSettings() {
               onDragEnd={() => setDraggingId(null)}
               onContextMenu={(e) => openContextMenu(e, cal)}
               className={cn(
-                "flex items-center gap-2 sm:gap-3 py-2.5 px-3 rounded-md border border-border bg-background group",
+                "flex items-center gap-2 @lg:gap-3 py-2.5 px-3 rounded-md border border-border bg-background group",
                 draggingId === cal.id && "opacity-50",
               )}
             >
@@ -899,7 +899,7 @@ export function CalendarManagementSettings() {
                     ? t('subscribe_named', { name: calName(cal) })
                     : t('unsubscribe_named', { name: calName(cal) })}
                   onClick={() => toggleSubscribed(cal)}
-                  className="hidden sm:inline-flex flex-shrink-0 text-muted-foreground"
+                  className="hidden @lg:inline-flex flex-shrink-0 text-muted-foreground"
                 >
                   {cal.isSubscribed === false ? <EyeOff /> : <Eye />}
                 </IconButton>
@@ -938,7 +938,7 @@ export function CalendarManagementSettings() {
         ) : (
           // Stacked on a phone: side by side the three labels wrapped. Too
           // narrow for all three in a row (800 px), the last one goes under.
-          <div data-testid="calendar-create-buttons" className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
+          <div data-testid="calendar-create-buttons" className="flex flex-col @lg:flex-row @lg:flex-wrap gap-2">
             {mayCreateCalendar && (
               <button
                 type="button"

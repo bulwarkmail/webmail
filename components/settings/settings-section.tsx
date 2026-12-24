@@ -305,7 +305,8 @@ export function SettingsSection({ title, description, children, advanced, id, te
         </div>
         {action}
       </div>
-      <div className="space-y-4">{children}</div>
+      {/* Rows go by the width of the page and not of the window: it may stand in one half of it. */}
+      <div className="@container space-y-4">{children}</div>
     </div>
   );
 }
@@ -364,7 +365,7 @@ export function SettingItem({ label, description, children, locked, advanced, ne
         // last:border-b-0, not last:border-0: a nested row that is the last
         // in its wrapper keeps its bar on the start side.
         "flex gap-2 sm:items-start sm:justify-between sm:gap-4 py-3 border-b border-border last:border-b-0",
-        inlineSwitch ? "flex-row items-start justify-between gap-4" : "flex-col sm:flex-row",
+        inlineSwitch ? "flex-row items-start justify-between gap-4" : "flex-col sm:flex-row @max-lg:flex-col @max-lg:items-start @max-lg:gap-2",
         nested && "ms-4 ps-3 border-s-2 border-s-border border-b-transparent py-2",
       )}
     >
@@ -382,7 +383,7 @@ export function SettingItem({ label, description, children, locked, advanced, ne
       </div>
       <SettingLabelContext.Provider value={labelId}>
         {/* The admin's value stays readable; inert keeps mouse and keyboard off it. */}
-        <div ref={controlsRef} className={cn("flex-shrink-0 min-w-0 max-w-full sm:max-w-[70%] wrap-anywhere", locked && "opacity-60")} inert={locked || undefined}>{children}</div>
+        <div ref={controlsRef} className={cn("flex-shrink-0 min-w-0 max-w-full sm:max-w-[70%] @max-lg:max-w-full wrap-anywhere", locked && "opacity-60")} inert={locked || undefined}>{children}</div>
       </SettingLabelContext.Provider>
     </div>
   );

@@ -189,15 +189,15 @@ function KeywordRow({
       {...dragProps}
       className={cn(
         // A plain row like the folder list above it, not a box.
-        "flex flex-wrap items-center gap-x-3 gap-y-2 py-1.5 px-3 rounded-md group transition-opacity sm:flex-nowrap hover:bg-muted/50",
+        "flex flex-wrap items-center gap-x-3 gap-y-2 py-1.5 px-3 rounded-md group transition-opacity @lg:flex-nowrap hover:bg-muted/50",
         isDragging ? "opacity-40" : "opacity-100",
         isDragOver && "bg-accent"
       )}
     >
-      <GripVertical className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-50 cursor-grab max-sm:hidden" />
+      <GripVertical className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-50 cursor-grab @max-lg:hidden" />
       {/* On a phone the name gets a line of its own, the controls wrap under it. */}
       <div
-        className="flex min-w-0 flex-1 max-sm:basis-full"
+        className="flex min-w-0 flex-1 @max-lg:basis-full"
         title={showAdvanced ? KEYWORD_PREFIX + keyword.id : undefined}
       >
         <TagBadge tagId={keyword.id} variant="badge" className="text-xs" />
