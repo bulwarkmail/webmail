@@ -15,6 +15,7 @@ import { listRowShowsChips } from "./attachment-chips";
 import { listVerificationCode } from "@/lib/verification-code";
 import { EmailContextMenu } from "./email-context-menu";
 import { SelectionView } from "./selection-view";
+import { SelectionSummary } from "./selection-summary";
 import { restoreTargetForAll } from "@/lib/trash-origin";
 import { useSelectionActionList } from "./message-actions";
 import { useMessageActionShortcut } from "./message-action-shortcuts";
@@ -54,6 +55,7 @@ import { useShallow } from "zustand/react/shallow";
 import { useAuthStore } from "@/stores/auth-store";
 import { useOpenEmailInWindow } from "@/hooks/use-popouts-available";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
+import { formatFileSize } from "@/lib/file-size";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useListRowShape } from "@/hooks/use-list-row-shape";
 import { MailListRowsSkeleton, type MailRowShape } from "@/components/boot-skeleton/mail-skeleton";
@@ -1007,6 +1009,19 @@ export const EmailList = memo(function EmailList({
     ? t('batch_actions.selected_messages', { count: selectedEmailKeys.size })
     : tListExtra('selected_conversations', { count: selectionRows });
 
+  // With several messages selected, the reading pane lists them under the actions.
+  const selectionListed = useSettingsStore((state) => state.selectionSummary) && selectedEmailsForRemoval.length > 1;
+  const withSelectionSummary = (view: React.ReactElement) => (selectionListed ? (
+    <SelectionSummary
+      emails={selectedEmailsForRemoval}
+      disableThreading={disableThreading}
+      recipients={showRecipientColumn}
+      onOpen={(email) => { clearSelection(); rowHandlers.onEmailSelect(email); }}
+    >
+      {view}
+    </SelectionSummary>
+  ) : view);
+
   const currentMailbox = viewMailboxes.find(m => m.id === selectedMailbox);
   const isEmptyableFolder = currentMailbox?.role === 'trash' || currentMailbox?.role === 'junk';
 
@@ -1802,8 +1817,9 @@ export const EmailList = memo(function EmailList({
 
       {/* The reading pane for a selection: the selection menu's actions as buttons. */}
       {selectionPaneHost && hasSelection && !isScheduledView && createPortal(
-        <SelectionView
+        withSelectionSummary(<SelectionView
           title={selectionTitle}
+          size={selectionListed ? formatFileSize(selectedEmailsForRemoval.reduce((sum, email) => sum + (email.size || 0), 0)) : undefined}
           unread={selectionUnread}
           entries={selectionActions.top}
           more={selectionMoreInline}
@@ -1824,7 +1840,7 @@ export const EmailList = memo(function EmailList({
           onClear={clearSelection}
           tags={{ selectedIds: selectionTags.all, partialIds: selectionTags.some, scope: selectionTags.scope, onToggle: handleBatchToggleTag }}
           disabled={isProcessing || selectedEmailsForRemoval.length === 0}
-        />,
+        />),
         selectionPaneHost,
       )}
 

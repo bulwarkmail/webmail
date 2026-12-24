@@ -16,11 +16,12 @@ export function useReaderSettings() {
   const addTrustedSender = useSettingsStore((state) => state.addTrustedSender);
   const isSenderTrusted = useSettingsStore((state) => state.isSenderTrusted);
   const trustedSendersAddressBook = useSettingsStore((state) => state.trustedSendersAddressBook);
-  const toolbarPosition = useSettingsStore((state) => state.toolbarPosition);
+  const toolbarPositionSetting = useSettingsStore((state) => state.toolbarPosition);
   const showToolbarLabelsSetting = useSettingsStore((state) => state.showToolbarLabels);
   const interfaceLayout = useSettingsStore((state) => state.interfaceLayout);
   const calendarInvitationParsingEnabled = useSettingsStore((state) => state.calendarInvitationParsingEnabled);
   const hideInlineImageAttachments = useSettingsStore((state) => state.hideInlineImageAttachments);
+  const attachmentsBelowSetting = useSettingsStore((state) => state.attachmentsBelow);
   const attachmentActions = useSettingsStore((state) => state.attachmentActions);
   const showVerificationCodes = useSettingsStore((state) => state.showVerificationCodes);
   const timeFormat = useSettingsStore((state) => state.timeFormat);
@@ -38,11 +39,12 @@ export function useReaderSettings() {
     addTrustedSender,
     isSenderTrusted,
     trustedSendersAddressBook,
-    toolbarPosition,
+    toolbarPositionSetting,
     showToolbarLabelsSetting,
     interfaceLayout,
     calendarInvitationParsingEnabled,
     hideInlineImageAttachments,
+    attachmentsBelowSetting,
     attachmentActions,
     showVerificationCodes,
     timeFormat,

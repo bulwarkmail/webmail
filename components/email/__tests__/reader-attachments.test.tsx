@@ -311,3 +311,31 @@ describe('the tile buttons the user picked (Settings > Reading)', () => {
     expect(labels).toEqual(['open', 'save_as', 'rename_menu', 'copy']);
   });
 });
+
+describe('as a bar below the message', () => {
+  const bar = () => document.querySelector('[data-attachment-bar]')!;
+
+  it('is folded at first and unfolds to every file', () => {
+    renderBar([file('1', 'a.pdf'), file('2', 'b.pdf')], { bar: true });
+    expect(screen.queryAllByTestId('attachment')).toHaveLength(0);
+    fireEvent.click(bar().querySelector('[data-attachment-bar-toggle]')!);
+    expect(screen.getAllByTestId('attachment')).toHaveLength(2);
+    expect(bar().getAttribute('data-attachment-bar')).toBe('open');
+  });
+
+  it('names a single file and saves it alone, all of several together', () => {
+    const one = renderBar([file('1', 'report.pdf')], { bar: true });
+    expect(bar().querySelector('[data-attachment-bar-name]')?.textContent).toBe('report.pdf');
+    fireEvent.click(bar().querySelector('[data-attachment-bar-save]')!);
+    expect(one.onDownload).toHaveBeenCalledWith(one.attachments[0]);
+    cleanup();
+    const two = renderBar([file('1', 'a.pdf'), file('2', 'b.pdf')], { bar: true });
+    fireEvent.click(bar().querySelector('[data-attachment-bar-save]')!);
+    expect(two.onDownloadAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('has nothing to save while downloads are off', () => {
+    renderBar([file('1', 'report.pdf')], { bar: true, downloadsOff: true });
+    expect(bar().querySelector('[data-attachment-bar-save]')).toBeNull();
+  });
+});

@@ -278,6 +278,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   useIdentitySync(onDuty);
   const trustedSendersAddressBook = useSettingsStore((state) => state.trustedSendersAddressBook);
   const sendDelaySeconds = useSettingsStore((state) => state.sendDelaySeconds);
+  const selectionSummary = useSettingsStore((state) => state.selectionSummary);
   const { loadTrustedSendersBook, trustedSendersLoaded } = useContactStore(useShallow((state) => ({ loadTrustedSendersBook: state.loadTrustedSendersBook, trustedSendersLoaded: state.trustedSendersLoaded })));
 
   // Load trusted senders address book when feature is enabled
@@ -1895,7 +1896,10 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const selectionTakesReader = !isMobile && !isFocusedMailLayout && !mvShell && !isScheduledView
     && selectedEmailKeys.size > 0
     && !(openRowKeys && [...selectedEmailKeys].every((key) => openRowKeys.has(key)));
-  const hasViewerContent = (showComposer && !floatingComposer) || Boolean(conversationThread)
+  // Below the list the reading pane only opens for a selection that is listed in it.
+  const selectionListedBelow = selectionSummary
+    && selectionTakesReader && isHorizontalMailLayout && selectedEmailKeys.size > 1;
+  const hasViewerContent = (showComposer && !floatingComposer) || Boolean(conversationThread) || selectionListedBelow
     || Boolean(selectedEmail && !(mvShell && cursorOnly) && !selectionTakesReader) || deepLinkPane !== null;
   // A linked message on a phone opens over the list, as one picked there does.
   const mobileView = deepLinkPane !== null && isMobile ? 'viewer' : activeView;
@@ -2284,7 +2288,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
             <div {...messageListPanelProps} className="flex-1 min-h-0 flex flex-col overflow-hidden">
             {renderMailList(emailStore.getState, {
               activeAccountId, activeEmails, activeHasMore, activeIsLoading, archiveActionEnabled,
-              cancelScheduledForEdit, client, cursorOnly, emptyPaneBesideList, handleArchive: handleArchiveRow,
+              cancelScheduledForEdit, client, cursorOnly, emptyPaneBesideList: emptyPaneBesideList || selectionListedBelow, handleArchive: handleArchiveRow,
               handleBatchForwardAsAttachment, handleCancelScheduledSend, handleClearSearch, handleCompose,
               handleDelete: handleDeleteRow, handleEditAsNew, handleEditDraft, handleEmailPrefetch, handleEmailSelect,
               handleForward, handleForwardAsAttachment, handleMarkAsSpam: handleSpamRow, handleMoveToMailbox: handleMoveRow,
@@ -2395,7 +2399,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
                 {renderMailReader(emailStore.getState, {
                   activeAccountId, activeEmails, announceRescheduled, archiveActionEnabled,
                   cancelScheduledForEdit, client, composerNode, currentMailboxName, cursorOnly, deepLinkPane,
-                  discardReplyDraft, discardingDraftIds, dockedReply, emptyPaneBesideList, fullscreenReading,
+                  discardReplyDraft, discardingDraftIds, dockedReply, emptyPaneBesideList: emptyPaneBesideList || selectionListedBelow, fullscreenReading,
                   handleArchive, handleCancelScheduledSend, handleCompose, handleDelete, handleDeleteConversation, handleMoveConversation,
                   deleteReaderConversationEmail, handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect, handleForward,
                   handleForwardAsAttachment, handleLoadConversationEmail, handleMarkAsSpam, handleSpamRow, handleUndoSpamRow,
