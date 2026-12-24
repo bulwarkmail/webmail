@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useState, useMemo, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { EmailViewer } from "@/components/email/email-viewer";
+import { ReaderOpenFailure } from "@/components/email/reader-open-failure";
 import { SlowLoadLine } from "@/components/email/slow-load-line";
 import { HELD_CONVERSATION_WAIT_MS } from "@/lib/slow-load";
 import { MoveToDialog } from "@/components/email/move-to-dialog";
@@ -365,6 +366,18 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   const askingRef = useRef(asking);
   askingRef.current = asking;
   const [arrived, setArrived] = useState<Shown | null>(null);
+  // Nothing is on screen and the message did not come: the pane says so, with Retry.
+  const [firstFailed, setFirstFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const retryPane = useMemo(() => (firstFailed ? (
+    <ReaderOpenFailure
+      offline={!navigator.onLine}
+      onRetry={() => {
+        loadRef.current = null;
+        setAttempt((n) => n + 1);
+      }}
+    />
+  ) : undefined), [firstFailed]);
   const show = useCallback((next: Shown) => {
     setArrived(null);
     setIsLoading(false);
@@ -423,10 +436,12 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const pending = load;
     if (pending.applied) return;
     setIsLoading(true);
+    setFirstFailed(false);
     const failed = (reason: 'missing' | 'failed') => {
       pending.applied = true;
       setIsLoading(false);
-      if (shownRef.current && shownRef.current.key !== pending.key) hostRef.current.onLoadFailed?.(reason);
+      if (!shownRef.current) setFirstFailed(true);
+      else if (shownRef.current.key !== pending.key) hostRef.current.onLoadFailed?.(reason);
     };
     pending.promise
       .then((loaded) => {
@@ -445,7 +460,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     return () => {
       cancelled = true;
     };
-  }, [askedClient, askedKey, clientOverride, clientAccountId, emailId, accountId, fetchEmailContent, show]);
+  }, [askedClient, askedKey, clientOverride, clientAccountId, emailId, accountId, fetchEmailContent, show, attempt]);
 
   const viewRef = useRef<HTMLDivElement>(null);
   const shownKey = shown?.key;
@@ -1019,6 +1034,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
           blobSource={blobSource}
           // Only for the first one: a message on screen stays while another loads.
           isLoading={isLoading && !shown}
+          emptyPaneContent={retryPane}
           onReply={handleReply}
           onReplyAll={handleReplyAll}
           onForward={handleForward}
