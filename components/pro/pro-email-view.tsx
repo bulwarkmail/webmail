@@ -942,6 +942,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
           mailboxes={sourceFolders}
           className="flex-1"
           withListSelection={false}
+          replyDocked={replying}
         />
       </ErrorBoundary>
       <ConfirmDialog {...confirmDialogProps} />
