@@ -43,6 +43,7 @@ import {
   registerMetadataSyncHooks,
   settingsSyncTarget,
 } from './settings-sync';
+import { ownSettings } from './settings-layer';
 import { useSettingsStore } from './settings-store';
 import { CROSS_ACCOUNT_VIEW_KEYS } from './settings-state';
 import { useThemeStore } from './theme-store';
@@ -81,7 +82,7 @@ export const useSettingsMetadataSyncStore = create<SettingsMetadataSyncState>((s
     // Changes made now: they get a stamp and go to the account and the other devices.
     for (const [name, value] of Object.entries(replaced)) {
       if (name === 'theme') useThemeStore.getState().setTheme(value as 'light' | 'dark' | 'system');
-      else useSettingsStore.getState().updateSetting(name as never, value as never);
+      else useSettingsStore.getState().updateSetting(name as never, value as never, { own: true });
     }
   },
   dismissReplaced: () => set({ replaced: null }),
@@ -140,7 +141,7 @@ function accept(name: string, value: unknown): unknown {
 
 /** This browser's side of every setting the app shares. */
 function localSettings(): LocalSetting[] {
-  const state = useSettingsStore.getState() as unknown as Record<string, unknown> & { explicitSettings: string[] };
+  const state = ownSettings(useSettingsStore.getState()) as unknown as Record<string, unknown> & { explicitSettings: string[] };
   const theme = useThemeStore.getState();
   const stamps = readLocalSettingStamps();
   const explicit = new Set(state.explicitSettings);

@@ -1,3 +1,4 @@
+import type { ThemeLayout } from '@/lib/theme-layout';
 import type { Density } from '@/lib/density';
 import type { SettingsPolicy } from '@/lib/admin/types';
 import type { NotificationSoundChoice } from '@/lib/notification-sound';
@@ -65,9 +66,12 @@ export type FirstDayOfWeek = 0 | 1 | 6; // 0 = Sunday, 1 = Monday, 6 = Saturday
 type TimeZoneSetting = 'auto' | (string & {});
 type ExternalContentPolicy = 'ask' | 'block' | 'allow';
 type MailAttachmentAction = 'preview' | 'download';
-export type ToolbarPosition = 'top' | 'below-subject';
+export type ToolbarPosition = 'top' | 'below-subject' | 'header';
 export type ArchiveMode = 'single' | 'year' | 'month';
-export type MailLayout = 'split' | 'focus' | 'horizontal';
+export type MailLayout = 'split' | 'focus' | 'horizontal' | 'wide';
+/** Lines of a stacked row: 0 is Bulwark's own row, 2 and 3 are cards. */
+export type CardLines = 0 | 2 | 3;
+export type KeySet = 'bulwark' | 'thunderbird';
 
 /**
  * The mail layout the mail view actually uses.
@@ -129,7 +133,12 @@ export type StartApp = typeof START_APPS[number];
  * a value already stored on the server (from a prior build) is ignored on
  * import.
  */
-export const DEVICE_LOCAL_SETTING_KEYS = new Set<string>(['proInterface']);
+export const DEVICE_LOCAL_SETTING_KEYS = new Set<string>([
+  'proInterface', 'themeOverrides', 'themeLayerId', 'ownLayout',
+  // What only a theme sets (lib/theme-layout.ts).
+  'cardLines', 'listHeader', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'railFolded', 'attachmentsBelow',
+  'messageMenuIcons', 'selectionSummary', 'composeInWindow', 'keySet',
+]);
 
 /**
  * Maps keyed by account id. Every account's server copy carries one, and a
@@ -425,6 +434,25 @@ export interface SettingsState extends AccessibilitySettings {
   sidebarAccountSwitcher: boolean;
   showRailAccountList: boolean;
   proInterface: boolean;
+  // Parts of the layout that have no switch in Settings: a theme's layout block turns them on (lib/theme-layout.ts).
+  cardLines: CardLines;
+  listHeader: boolean; // Folder name, counts, quick filter and display menu above the list
+  topBar: boolean; // Search and the app menu above the tabs
+  statusBar: boolean;
+  hideSingleTab: boolean; // No tab strip while Mail is the only tab
+  folderHeader: boolean; // Get messages, New message and the folder modes above the folders
+  railFolded: boolean;
+  attachmentsBelow: boolean; // Attachments in a bar below the message
+  messageMenuIcons: boolean; // The main actions as a row of icons on top of a message's menu
+  selectionSummary: boolean; // Several selected messages are listed in the reading pane
+  composeInWindow: boolean;
+  keySet: KeySet;
+  /** The active theme whose layout block is in force, null without one (stores/settings-layer.ts). */
+  themeLayerId: string | null;
+  /** The user's own values of the settings the theme's layer covers. In memory only. */
+  ownLayout: ThemeLayout;
+  /** Layout settings changed while a theme was on, by theme. They stay on this device and go with the theme. */
+  themeOverrides: Record<string, ThemeLayout>;
   // Settings marked `advanced` (power-user and integrator rows) stay hidden
   // until this is on. Synced like the rest: it is a preference, not a device.
   showAdvancedSettings: boolean;
@@ -605,7 +633,8 @@ export interface SettingsState extends AccessibilitySettings {
   updateSetting: <K extends keyof SettingsState>(
     key: K,
     value: SettingsState[K],
-    opts?: { internal?: boolean }
+    /** `own`: the user's own value, also while a theme's layout is over it. */
+    opts?: { internal?: boolean; own?: boolean }
   ) => void;
   resetToDefaults: () => void;
   /**
@@ -838,6 +867,21 @@ export const DEFAULT_SETTINGS = {
   sidebarAccountSwitcher: true,
   showRailAccountList: false,
   proInterface: false,
+  cardLines: 0 as CardLines,
+  listHeader: false,
+  topBar: false,
+  statusBar: false,
+  hideSingleTab: false,
+  folderHeader: false,
+  railFolded: false,
+  attachmentsBelow: false,
+  messageMenuIcons: false,
+  selectionSummary: false,
+  composeInWindow: false,
+  keySet: 'bulwark' as KeySet,
+  themeLayerId: null as string | null,
+  ownLayout: {} as ThemeLayout,
+  themeOverrides: {} as Record<string, ThemeLayout>,
   showAdvancedSettings: false,
 
   // Unified Mailbox

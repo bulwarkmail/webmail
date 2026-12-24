@@ -7,6 +7,7 @@ import { announceChange } from '@/lib/shared-store/changes';
 import { assertWritable, isConfigReadOnly } from './paths';
 import { isStoreUnavailable } from './admin-store';
 import { cacheBundle, getCachedBundle } from './bundle-cache';
+import type { ThemeLayout } from '@/lib/theme-layout';
 import { deleteDocIfThere, pluginDocs, themeDocs } from './extension-store';
 import { forgetVersion, purgeHistory, snapshotPlugin, snapshotTheme } from './extension-history';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
@@ -125,6 +126,8 @@ export interface ServerTheme {
   changelog?: string;
   /** True when a Theme API v2 skin.css is stored next to the CSS. */
   hasSkin?: boolean;
+  /** What the theme sets of the layout, as its manifest was checked (lib/theme-layout.ts). */
+  layout?: ThemeLayout;
   /**
    * SHA-256 of the CSS and skin. Clients use it to notice a re-upload of
    * the same version and as a cache key on the CSS and skin URLs.

@@ -1,4 +1,5 @@
 import type { CredentialSpec } from './plugin-secrets/credentials';
+import type { ThemeLayout } from './theme-layout';
 import type { CatalogSlotName } from './plugin-slot-catalog';
 import { ASSISTANT_PERMISSIONS, type AssistantHostFeatures } from './plugin-sandbox/assistant/types';
 import type { AttachmentExtrasB, EmailReadViewExtrasB } from './plugin-sandbox/assistant/b.types';
@@ -123,6 +124,8 @@ export interface ThemeManifest {
   typography?: ThemeTypography;
   /** Fonts, colours and margins of printouts, emitted as `--print-*` vars. */
   print?: ThemePrintTokens;
+  /** How the mail is laid out while the theme is on, by the names of the settings (lib/theme-layout.ts). */
+  layout?: ThemeLayout;
 }
 
 export interface PluginManifest {
@@ -287,6 +290,7 @@ export interface InstalledTheme {
   density?: ThemeDensity;
   radii?: ThemeRadii;
   typography?: ThemeTypography;
+  layout?: ThemeLayout;
 }
 
 /** Error codes on a stopped admin's plugin, shown through plugins.settings.error_* (plugins-settings.tsx). */

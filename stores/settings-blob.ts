@@ -37,6 +37,7 @@ import {
   type SettingsActionDeps,
   type SettingsState,
 } from './settings-state';
+import { ownSettings } from './settings-layer';
 import { migrateImportedSettings } from './settings-migrations';
 import { legacyExplicitSettings } from './settings-policy';
 import { getLocalStamps, readThemePick, saveLocalStamps, syncBridges, syncedAccountId, withUnstampedWrites } from './settings-sync';
@@ -103,7 +104,7 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
   const { applyAdminPolicyPatch, applyVisualSettings } = deps;
 
   const buildExport = (opts?: { forSync?: boolean; subscriptionOwner?: string }): string => {
-    const state = get();
+    const state = ownSettings(get());
     const { templateSyncBridge, calendarSubscriptionSyncBridge, calendarViewSyncBridge } = syncBridges();
     const accountId = opts?.forSync ? syncedAccountId() : undefined;
     const templateSync = templateSyncBridge?.getSyncedState({ accountId });

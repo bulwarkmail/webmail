@@ -89,6 +89,7 @@ export async function POST(request: NextRequest) {
       author: manifest.author,
       description: manifest.description || '',
       variants: manifest.variants,
+      ...(manifest.layout ? { layout: manifest.layout } : {}),
       enabled: existing?.enabled ?? true,
       ...(existing?.forceEnabled !== undefined ? { forceEnabled: existing.forceEnabled } : {}),
       installedAt: existing?.installedAt ?? now,

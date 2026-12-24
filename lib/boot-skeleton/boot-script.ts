@@ -24,7 +24,7 @@ import { DEFAULT_DENSITY, MOUNTAIN_VIEW_DENSITY } from '@/lib/density';
 import { IS_LITE, LITE_MOUNT_GLOBAL, LITE_PENDING_PATH_KEY } from '@/lib/lite';
 import { LEGACY_TAB_MAP, MOVED_SECTIONS, SETTINGS_TAB_IDS } from '@/lib/settings-tabs';
 import { CALENDAR_VIEWS, CONNECTOR_SURFACES, PROTOCOL_SURFACES, PRO_SURFACES, SIGNED_IN_SURFACES } from './surfaces';
-import { BOOT_HINTS_KEY, THEME_CACHE_KEY } from './keys';
+import { BOOT_HINTS_KEY, LAYOUT_CACHE_KEY, THEME_CACHE_KEY } from './keys';
 import { SIDEBAR_SHAPE_ROWS } from './hints';
 import { storedWidth } from './stored-width';
 
@@ -48,6 +48,7 @@ export interface BootLayoutConfig {
   pro: string[];
   signedIn: string[];
   hintsKey: string;
+  layoutKey: string;
   /** How many lines of the folder column the skeleton has slots for. */
   sidebarRows: number;
 }
@@ -70,6 +71,7 @@ export function bootConfig(): BootLayoutConfig {
     pro: [...PRO_SURFACES],
     signedIn: [...SIGNED_IN_SURFACES],
     hintsKey: BOOT_HINTS_KEY,
+    layoutKey: LAYOUT_CACHE_KEY,
     sidebarRows: SIDEBAR_SHAPE_ROWS,
   };
 }
@@ -166,6 +168,12 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
 
   // --- Settings the layout depends on ----------------------------------
   var s = stateOf('settings-storage');
+  var desktop = false;
+  // The desktop layout, compact included (PHONE_BELOW in hooks/use-media-query).
+  try { desktop = w.matchMedia('(min-width: 37.5rem)').matches; } catch { /* assume not */ }
+  // What the active theme lays over them (stores/settings-layer.ts).
+  var over = desktop ? parse(readLocal(c.layoutKey)) : null;
+  if (over) for (var name in over) s[name] = over[name];
   var layout = s.interfaceLayout === 'mountain-view' ? 'mountain-view' : 'default';
   // The same attribute and variables applyInterfaceLayout/applyDensity write
   // once JS runs (stores/settings-dom.ts), set before the first paint.
@@ -183,9 +191,6 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
   // The folder sidebar's head without its account switcher.
   mark('sidebar-switcher', s.sidebarAccountSwitcher === false ? 'off' : null);
 
-  var desktop = false;
-  // The desktop layout, compact included (PHONE_BELOW in hooks/use-media-query).
-  try { desktop = w.matchMedia('(min-width: 37.5rem)').matches; } catch { /* assume not */ }
   var proOn = s.proInterface === true && desktop && (surface === 'pro' || has(c.pro, surface));
   mark('pro', proOn ? 'on' : null);
 

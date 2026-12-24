@@ -25,6 +25,7 @@ export async function signInThemeFor(policy: SettingsPolicy): Promise<SignInThem
     variants: theme.variants,
     forceEnabled: theme.forceEnabled || false,
     hasSkin: theme.hasSkin || false,
+    ...(theme.layout ? { layout: theme.layout } : {}),
     contentHash: theme.contentHash,
   };
 }

@@ -10,6 +10,7 @@ import {
   injectThemeSkinCSS,
   removeThemeSkinCSS,
 } from '@/lib/theme-loader';
+import { readThemeLayout } from '@/lib/theme-layout';
 import { BUILTIN_THEMES } from '@/lib/builtin-themes';
 import { usePolicyStore } from '@/stores/policy-store';
 import { apiFetch } from '@/lib/browser-navigation';
@@ -323,6 +324,7 @@ export const useThemeStore = create<ThemeState>()(
           density: manifest.density,
           radii: manifest.radii,
           typography: manifest.typography,
+          layout: manifest.layout,
         };
 
         // A package for an installed id updates that theme.
@@ -679,6 +681,7 @@ async function applyServerThemes(serverThemes: ServerThemeInfo[], complete: bool
         managed: true,
         forceEnabled: st.forceEnabled,
         contentHash: st.contentHash,
+        layout: readThemeLayout(st.layout).layout,
         ...(sanitizedSkin ? { skin: sanitizedSkin } : {}),
       };
 
@@ -731,6 +734,7 @@ async function applyServerThemes(serverThemes: ServerThemeInfo[], complete: bool
         managed: true,
         forceEnabled: st.forceEnabled,
         contentHash: st.contentHash,
+        layout: readThemeLayout(st.layout).layout,
       };
 
       set(state => ({
@@ -811,6 +815,7 @@ interface ServerThemeInfo {
   variants: string[];
   forceEnabled: boolean;
   hasSkin?: boolean;
+  layout?: unknown;
   contentHash?: string;
 }
 
@@ -888,6 +893,7 @@ export function parseLiteThemes(data: unknown): ServerThemeInfo[] {
       variants: variants.length > 0 ? [...new Set(variants)] : [...THEME_VARIANTS],
       forceEnabled: raw.forceEnabled === true,
       hasSkin: raw.hasSkin === true,
+      layout: raw.layout,
       ...(text(raw.contentHash, 128) ? { contentHash: text(raw.contentHash, 128) } : {}),
     });
   }
