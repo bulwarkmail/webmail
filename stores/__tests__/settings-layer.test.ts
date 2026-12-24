@@ -139,7 +139,7 @@ describe('a setting the theme says nothing about', () => {
   });
 });
 
-describe('tabs over "Search bar on top"', () => {
+describe('tabs over "Full width"', () => {
   it('take its place on this device, and the choice every device shares stays', () => {
     settings().updateSetting('interfaceLayout', 'mountain-view');
     settings().updateSetting('proInterface', true);

@@ -217,8 +217,8 @@ export function ContactsSkeletonBody({ embedded = false }: { embedded?: boolean 
             className={cn(
               "relative border-e border-border bg-background flex flex-col flex-shrink-0",
               embedded
-                ? "w-[var(--boot-contacts-list-w,384px)]"
-                : "max-desk:w-full max-desk:boot-open:hidden desk:w-[var(--boot-contacts-list-w,384px)]",
+                ? "w-[var(--boot-contacts-list-w,384px)] max-w-[calc(100%-18rem)]"
+                : "max-desk:w-full max-desk:boot-open:hidden desk:w-[var(--boot-contacts-list-w,384px)] desk:max-w-[calc(100%-18rem)]",
             )}
           >
             <ContactListToolbarSkeleton embedded={embedded} />

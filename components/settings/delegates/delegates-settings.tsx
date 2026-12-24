@@ -214,7 +214,7 @@ export function DelegatesSettings() {
               const display = principal ? principalDisplay(principal) : { name: t("unknown_person"), detail: summary.principalId };
               const busy = removingId === summary.principalId;
               return (
-                <li key={summary.principalId} className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center" data-testid="delegate-row">
+                <li key={summary.principalId} className="flex flex-col gap-2 px-3 py-3 @lg:flex-row @lg:items-center" data-testid="delegate-row">
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <Avatar name={principal?.name} email={principal?.email ?? undefined} size="sm" className="shrink-0" />
                     <div className="min-w-0 flex-1">
@@ -228,7 +228,7 @@ export function DelegatesSettings() {
                       <div className="text-xs text-muted-foreground">{describeSummary(summary, t)}</div>
                     </div>
                   </div>
-                  <div className="flex flex-wrap shrink-0 gap-2 ps-11 sm:ps-0">
+                  <div className="flex flex-wrap shrink-0 gap-2 ps-11 @lg:ps-0">
                     <Button variant="outline" size="sm" onClick={() => setDialog({ mode: "change", summary })} disabled={busy || incomplete}>
                       {t("change")}
                     </Button>

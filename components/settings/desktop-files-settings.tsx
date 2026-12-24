@@ -494,7 +494,7 @@ function FolderRow({ root, onRemove }: { root: FilesRoot; onRemove: () => void }
   const open = () => { void controller?.openRoot(root.id); };
   return (
     <li className="p-3" data-files-sync-root={root.id}>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-2 @lg:flex-row @lg:items-start @lg:justify-between">
         <div className="flex items-start gap-2.5 min-w-0">
           <FolderSync className="w-4 h-4 mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <div className="min-w-0 space-y-0.5">

@@ -598,7 +598,7 @@ export function FilterSettings() {
       >
         {/* The whole script was written by hand: it stays a script, opened in its editor. */}
         {isOpaque && (
-          <div className="flex flex-col gap-3 py-3 border-y border-border sm:flex-row sm:items-start sm:justify-between" data-testid="filters-script-mode">
+          <div className="flex flex-col gap-3 py-3 border-y border-border @lg:flex-row @lg:items-start @lg:justify-between" data-testid="filters-script-mode">
             <div className="min-w-0">
               <p className="text-sm font-medium text-foreground">{t("script_mode_title")}</p>
               <p className="text-sm text-muted-foreground">{t("opaque_warning")}</p>
@@ -628,7 +628,7 @@ export function FilterSettings() {
           <div
             {...rawEditor.marker}
             data-search-label={t("raw_editor")}
-            className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
+            className="flex flex-col gap-2 py-3 @lg:flex-row @lg:items-start @lg:justify-between @lg:gap-4"
           >
             <div className="min-w-0">
               <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
@@ -667,7 +667,7 @@ export function FilterSettings() {
                     ? <RuleSummary rule={rule} primary={unnamed} />
                     : <span className="block text-sm text-muted-foreground">{t("script_rule")}</span>}
                   {/* On a phone under the rule, where there is no room beside it. */}
-                  {readonly && <span className="block text-xs text-muted-foreground sm:hidden">{app ?? t("made_elsewhere")}</span>}
+                  {readonly && <span className="block text-xs text-muted-foreground @lg:hidden">{app ?? t("made_elsewhere")}</span>}
                 </>
               );
               return (
@@ -682,9 +682,9 @@ export function FilterSettings() {
                   )}
                 >
                   {readonly ? (
-                    anyEditable && <span className="w-4 flex-shrink-0 max-sm:hidden" aria-hidden="true" />
+                    anyEditable && <span className="w-4 flex-shrink-0 @max-lg:hidden" aria-hidden="true" />
                   ) : (
-                    <span className="flex-shrink-0 cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground max-sm:hidden" title={t("drag_to_reorder")} aria-hidden="true">
+                    <span className="flex-shrink-0 cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground @max-lg:hidden" title={t("drag_to_reorder")} aria-hidden="true">
                       <GripVertical className="w-4 h-4" />
                     </span>
                   )}
@@ -700,7 +700,7 @@ export function FilterSettings() {
                     <div className="min-w-0 flex-1">{body}</div>
                   )}
                   {readonly ? (
-                    <span className="flex-shrink-0 text-xs text-muted-foreground max-sm:hidden" title={managedBy}>
+                    <span className="flex-shrink-0 text-xs text-muted-foreground @max-lg:hidden" title={managedBy}>
                       {app ?? t("made_elsewhere")}
                     </span>
                   ) : (
@@ -712,7 +712,7 @@ export function FilterSettings() {
                         name={rule.name}
                         onMove={reorder.move}
                         toEnds
-                        className="sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                        className="@lg:opacity-0 @lg:group-hover:opacity-100 @lg:group-focus-within:opacity-100"
                       />
                       <ToggleSwitch checked={rule.enabled} onChange={() => void handleToggle(rule.id)} ariaLabel={rule.name} />
                     </>
@@ -724,7 +724,7 @@ export function FilterSettings() {
             {/* Shown so nothing in the filters script runs out of the user's sight. */}
             {serverRules && (
               <li className="flex items-center gap-3 py-3 border-b border-border" data-testid="server-rules">
-                {anyEditable && <span className="w-4 flex-shrink-0 max-sm:hidden" aria-hidden="true" />}
+                {anyEditable && <span className="w-4 flex-shrink-0 @max-lg:hidden" aria-hidden="true" />}
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-foreground">{t("server_rules")}</p>
                   <p className="text-sm text-muted-foreground">{t("server_rules_description")}</p>
@@ -742,7 +742,7 @@ export function FilterSettings() {
 
             {orphanSections.map((section) => (
               <li key={section.id} className="flex items-center gap-3 py-3 border-b border-border" data-testid="plugin-section" data-section-id={section.id}>
-                {anyEditable && <span className="w-4 flex-shrink-0 max-sm:hidden" aria-hidden="true" />}
+                {anyEditable && <span className="w-4 flex-shrink-0 @max-lg:hidden" aria-hidden="true" />}
                 <button
                   type="button"
                   className="min-w-0 flex-1 text-start rounded-sm"
