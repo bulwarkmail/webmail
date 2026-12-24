@@ -2011,7 +2011,7 @@
         "label": "Postavitev vmesnika",
         "description": "Kje so iskanje, navigacija in orodne vrstice",
         "default": "Privzeto",
-        "mountain_view": "Iskalna vrstica na vrhu",
+        "mountain_view": "Polna širina",
         "tabs": "Zavihki",
         "tabs_narrow": "Potrebuje širše okno"
       },
@@ -4110,6 +4110,7 @@
       "week_start": "začetek tedna prvi dan v tednu ponedeljek nedelja",
       "empty_trash": "izprazni koš koš izbrisani elementi",
       "do_not_disturb": "tihe ure utišaj tišina ne moti",
+      "search_bar_top": "Iskalna vrstica na vrhu",
       "tabs": "vmesnik Pro Tabs zavihki drug ob drugem razdeljen pogled Thunderbird"
     },
     "desktop_notifications": {
@@ -4135,7 +4136,7 @@
   },
   "layout_preview": {
     "default_description": "Aplikacije in mape na levi, iskanje nad seznamom",
-    "mountain_view_description": "Iskanje na vrhu, sporočila se odprejo čez celo širino",
+    "mountain_view_description": "Seznam zapolni okno, sporočilo se odpre na njegovem mestu, iskanje je na vrhu",
     "tabs_description": "Sporočila, mape in aplikacije se odpirajo v zavihkih, po želji dva drug ob drugem. Samo na tej napravi."
   },
   "setup": {

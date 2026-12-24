@@ -2007,7 +2007,7 @@
         "label": "Aspectul interfeței",
         "description": "Unde se află căutarea, navigarea și barele de instrumente",
         "default": "Implicit",
-        "mountain_view": "Căutarea sus",
+        "mountain_view": "Lățime completă",
         "tabs": "File",
         "tabs_narrow": "Necesită o fereastră mai lată"
       },
@@ -4106,6 +4106,7 @@
       "week_start": "începutul săptămânii prima zi luni duminică",
       "empty_trash": "golire coș de gunoi coș de gunoi elemente șterse",
       "do_not_disturb": "ore de liniște fără sunet liniște",
+      "search_bar_top": "Căutarea sus",
       "tabs": "interfața Pro Tabs file alăturate vizualizare divizată Thunderbird"
     },
     "desktop_notifications": {
@@ -4131,7 +4132,7 @@
   },
   "layout_preview": {
     "default_description": "Aplicații și dosare în stânga, căutare deasupra listei",
-    "mountain_view_description": "Căutare sus, mesajele se deschid pe toată lățimea",
+    "mountain_view_description": "Lista umple fereastra, un mesaj se deschide în locul ei, iar căutarea este sus",
     "tabs_description": "Mesajele, dosarele și aplicațiile se deschid în file, două alăturate dacă doriți. Numai pe acest dispozitiv."
   },
   "setup": {

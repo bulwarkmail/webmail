@@ -2005,7 +2005,7 @@
         "label": "Oberflächen-Layout",
         "description": "Wo Suche, Navigation und Symbolleisten liegen",
         "default": "Standard",
-        "mountain_view": "Suchleiste oben",
+        "mountain_view": "Volle Breite",
         "tabs": "Tabs",
         "tabs_narrow": "Braucht ein breiteres Fenster"
       },
@@ -4107,6 +4107,7 @@
       "week_start": "Wochenbeginn Wochenanfang Montag Sonntag",
       "empty_trash": "Papierkorb leeren Papierkorb gelöschte Elemente",
       "do_not_disturb": "Ruhezeiten stumm Stille",
+      "search_bar_top": "Suchleiste oben",
       "tabs": "Pro-Oberfläche Tabs Registerkarten nebeneinander geteilte Ansicht Thunderbird"
     },
     "desktop_notifications": {
@@ -4132,7 +4133,7 @@
   },
   "layout_preview": {
     "default_description": "Apps und Ordner links, Suche über der Liste",
-    "mountain_view_description": "Suche oben über die ganze Breite, Nachrichten öffnen in voller Breite",
+    "mountain_view_description": "Die Liste füllt das Fenster, eine E-Mail öffnet sich an ihrer Stelle, die Suche ist oben",
     "tabs_description": "Nachrichten, Ordner und Apps öffnen sich in Tabs, auf Wunsch zwei nebeneinander. Nur auf diesem Gerät."
   },
   "setup": {

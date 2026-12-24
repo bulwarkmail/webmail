@@ -16,7 +16,7 @@ import type { SettingsState } from './settings-state';
  * therefore only takes the layer away: nothing was written that needs putting back.
  *
  * Tabs do the same without a theme: they are a layout of their own, on this device alone,
- * so "Search bar on top", which every device shares, waits under them.
+ * so "Full width", which every device shares, waits under them.
  */
 
 /** The settings the layer can cover. */

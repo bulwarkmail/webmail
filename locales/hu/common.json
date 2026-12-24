@@ -2003,7 +2003,7 @@
         "label": "Felület elrendezése",
         "description": "Hol helyezkedik el a keresés, a navigáció és az eszköztárak",
         "default": "Alapértelmezett",
-        "mountain_view": "Keresősáv felül",
+        "mountain_view": "Teljes szélesség",
         "tabs": "Lapok",
         "tabs_narrow": "Szélesebb ablak szükséges"
       },
@@ -4102,6 +4102,7 @@
       "week_start": "hét kezdete első nap hétfő vasárnap",
       "empty_trash": "kuka ürítése kuka törölt elemek",
       "do_not_disturb": "csendes órák némítás csend",
+      "search_bar_top": "Keresősáv felül",
       "tabs": "Pro felület Tabs lapok egymás mellett osztott nézet Thunderbird"
     },
     "desktop_notifications": {
@@ -4127,7 +4128,7 @@
   },
   "layout_preview": {
     "default_description": "Alkalmazások és mappák bal oldalt, keresés a lista felett",
-    "mountain_view_description": "Keresés felül, az üzenetek teljes szélességben nyílnak meg",
+    "mountain_view_description": "A lista kitölti az ablakot, az üzenet a helyén nyílik meg, a keresés felül van",
     "tabs_description": "Az üzenetek, mappák és alkalmazások lapokon nyílnak meg, igény szerint kettő egymás mellett. Csak ezen az eszközön."
   },
   "setup": {

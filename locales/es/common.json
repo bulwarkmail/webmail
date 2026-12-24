@@ -2010,7 +2010,7 @@
         "label": "Diseño de la interfaz",
         "description": "Dónde se sitúan la búsqueda, la navegación y las barras de herramientas",
         "default": "Predeterminado",
-        "mountain_view": "Barra de búsqueda arriba",
+        "mountain_view": "Ancho completo",
         "tabs": "Pestañas",
         "tabs_narrow": "Requiere una ventana más ancha"
       },
@@ -4112,6 +4112,7 @@
       "week_start": "inicio de semana primer día lunes domingo",
       "empty_trash": "vaciar la papelera papelera elementos eliminados",
       "do_not_disturb": "horas de silencio silenciar silencio",
+      "search_bar_top": "Barra de búsqueda arriba",
       "tabs": "interfaz Pro Tabs pestañas en paralelo vista dividida Thunderbird"
     },
     "desktop_notifications": {
@@ -4137,7 +4138,7 @@
   },
   "layout_preview": {
     "default_description": "Aplicaciones y carpetas a la izquierda, búsqueda sobre la lista",
-    "mountain_view_description": "Búsqueda en la parte superior, los mensajes se abren a todo el ancho",
+    "mountain_view_description": "La lista ocupa la ventana, un mensaje se abre en su lugar y la búsqueda está arriba",
     "tabs_description": "Los mensajes, las carpetas y las aplicaciones se abren en pestañas, dos en paralelo si quieres. Solo en este dispositivo."
   },
   "setup": {

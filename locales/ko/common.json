@@ -2002,7 +2002,7 @@
         "label": "인터페이스 레이아웃",
         "description": "검색, 탐색, 도구 모음의 위치",
         "default": "기본",
-        "mountain_view": "검색창은 위",
+        "mountain_view": "전체 너비",
         "tabs": "탭",
         "tabs_narrow": "더 넓은 창이 필요합니다"
       },
@@ -4104,6 +4104,7 @@
       "week_start": "주 시작 첫째 요일 월요일 일요일",
       "empty_trash": "휴지통 비우기 휴지통 삭제된 항목",
       "do_not_disturb": "방해 금지 시간 음소거 무음",
+      "search_bar_top": "검색창은 위",
       "tabs": "Pro 인터페이스 Tabs 탭 나란히 보기 분할 보기 Thunderbird"
     },
     "desktop_notifications": {
@@ -4129,7 +4130,7 @@
   },
   "layout_preview": {
     "default_description": "앱과 폴더는 왼쪽, 검색은 목록 위",
-    "mountain_view_description": "검색은 맨 위에, 메시지는 전체 너비로 열림",
+    "mountain_view_description": "목록이 창을 채우고, 메일은 그 자리에서 열리며, 검색은 맨 위에 있음",
     "tabs_description": "메시지, 폴더, 앱이 탭으로 열리며, 원하면 두 개를 나란히 볼 수 있습니다. 이 기기에만 적용됩니다."
   },
   "setup": {

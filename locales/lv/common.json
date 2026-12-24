@@ -2003,7 +2003,7 @@
         "label": "Saskarnes izkārtojums",
         "description": "Kur atrodas meklēšana, navigācija un rīkjoslas",
         "default": "Noklusējuma",
-        "mountain_view": "Meklēšana augšā",
+        "mountain_view": "Pilns platums",
         "tabs": "Cilnes",
         "tabs_narrow": "Nepieciešams platāks logs"
       },
@@ -4105,6 +4105,7 @@
       "week_start": "nedēļas sākums pirmā diena pirmdiena svētdiena",
       "empty_trash": "iztukšot atkritni atkritne dzēstie vienumi",
       "do_not_disturb": "klusuma stundas izslēgt skaņu klusums",
+      "search_bar_top": "Meklēšana augšā",
       "tabs": "Pro saskarne Tabs cilnes blakus dalīts skats Thunderbird"
     },
     "desktop_notifications": {
@@ -4130,7 +4131,7 @@
   },
   "layout_preview": {
     "default_description": "Lietotnes un mapes pa kreisi, meklēšana virs saraksta",
-    "mountain_view_description": "Meklēšana augšā visā platumā, ziņojumi atveras pilnā platumā",
+    "mountain_view_description": "Saraksts aizpilda logu, ziņojums atveras tā vietā, meklēšana ir augšā",
     "tabs_description": "Ziņojumi, mapes un lietotnes atveras cilnēs, ja vēlaties, divas blakus. Tikai šajā ierīcē."
   },
   "setup": {

@@ -2008,7 +2008,7 @@
         "label": "Disposition de l'interface",
         "description": "Où se trouvent la recherche, la navigation et les barres d'outils",
         "default": "Par défaut",
-        "mountain_view": "Recherche en haut",
+        "mountain_view": "Pleine largeur",
         "tabs": "Onglets",
         "tabs_narrow": "Nécessite une fenêtre plus large"
       },
@@ -4110,6 +4110,7 @@
       "week_start": "début de semaine premier jour lundi dimanche",
       "empty_trash": "vider la corbeille corbeille éléments supprimés",
       "do_not_disturb": "heures calmes muet silence",
+      "search_bar_top": "Recherche en haut",
       "tabs": "interface Pro Tabs onglets côte à côte vue partagée Thunderbird"
     },
     "desktop_notifications": {
@@ -4135,7 +4136,7 @@
   },
   "layout_preview": {
     "default_description": "Applications et dossiers à gauche, recherche au-dessus de la liste",
-    "mountain_view_description": "Recherche en haut, les messages s'ouvrent en pleine largeur",
+    "mountain_view_description": "La liste remplit la fenêtre, un message s'ouvre à sa place, la recherche est en haut",
     "tabs_description": "Les messages, les dossiers et les applications s'ouvrent dans des onglets, deux côte à côte si vous le souhaitez. Sur cet appareil uniquement."
   },
   "setup": {

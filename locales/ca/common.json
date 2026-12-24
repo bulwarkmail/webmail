@@ -2007,7 +2007,7 @@
         "label": "Disposició de la interfície",
         "description": "On se situen la cerca, la navegació i les barres d'eines",
         "default": "Predeterminat",
-        "mountain_view": "Barra de cerca a dalt",
+        "mountain_view": "Amplada completa",
         "tabs": "Pestanyes",
         "tabs_narrow": "Cal una finestra més ampla"
       },
@@ -4106,6 +4106,7 @@
       "week_start": "inici de la setmana primer dia dilluns diumenge",
       "empty_trash": "buidar la paperera paperera elements suprimits",
       "do_not_disturb": "hores de silenci silenci mut",
+      "search_bar_top": "Barra de cerca a dalt",
       "tabs": "interfície Pro Tabs pestanyes de costat vista dividida Thunderbird"
     },
     "desktop_notifications": {
@@ -4131,7 +4132,7 @@
   },
   "layout_preview": {
     "default_description": "Aplicacions i carpetes a l'esquerra, cerca sobre la llista",
-    "mountain_view_description": "Cerca a dalt de tot, els missatges s'obren a tota l'amplada",
+    "mountain_view_description": "La llista omple la finestra, un missatge s'obre al seu lloc i la cerca és a dalt",
     "tabs_description": "Els missatges, les carpetes i les aplicacions s'obren en pestanyes, dues de costat si voleu. Només en aquest dispositiu."
   },
   "setup": {

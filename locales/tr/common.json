@@ -2005,7 +2005,7 @@
         "label": "Arayüz düzeni",
         "description": "Arama, gezinme ve araç çubuklarının konumu",
         "default": "Varsayılan",
-        "mountain_view": "Arama üstte",
+        "mountain_view": "Tam genişlik",
         "tabs": "Sekmeler",
         "tabs_narrow": "Daha geniş bir pencere gerekir"
       },
@@ -4107,6 +4107,7 @@
       "week_start": "hafta başlangıcı ilk gün pazartesi pazar",
       "empty_trash": "çöp kutusunu boşalt çöp kutusu silinen öğeler",
       "do_not_disturb": "sessiz saatler sessize al sessizlik",
+      "search_bar_top": "Arama üstte",
       "tabs": "Pro arayüzü Tabs sekmeler yan yana bölünmüş görünüm Thunderbird"
     },
     "desktop_notifications": {
@@ -4132,7 +4133,7 @@
   },
   "layout_preview": {
     "default_description": "Uygulamalar ve klasörler solda, arama listenin üstünde",
-    "mountain_view_description": "Arama en üstte, iletiler tam genişlikte açılır",
+    "mountain_view_description": "Liste pencereyi doldurur, ileti listenin yerinde açılır, arama üsttedir",
     "tabs_description": "İletiler, klasörler ve uygulamalar sekmelerde açılır, isterseniz ikisi yan yana. Yalnızca bu cihazda."
   },
   "setup": {

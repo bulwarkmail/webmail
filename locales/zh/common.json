@@ -2003,7 +2003,7 @@
         "label": "界面布局",
         "description": "搜索、导航和工具栏的位置",
         "default": "默认",
-        "mountain_view": "搜索栏在上",
+        "mountain_view": "全宽",
         "tabs": "标签页",
         "tabs_narrow": "需要更宽的窗口"
       },
@@ -4105,6 +4105,7 @@
       "week_start": "每周开始 第一天 星期一 星期日",
       "empty_trash": "清空废纸篓 清空回收站 已删除",
       "do_not_disturb": "安静时段 静音 安静",
+      "search_bar_top": "搜索栏在上",
       "tabs": "Pro 界面Tabs标签页并排分屏视图Thunderbird"
     },
     "desktop_notifications": {
@@ -4130,7 +4131,7 @@
   },
   "layout_preview": {
     "default_description": "应用和文件夹在左侧，搜索在列表上方",
-    "mountain_view_description": "搜索栏横跨顶部，邮件以全宽打开",
+    "mountain_view_description": "列表占满窗口，邮件在原位置打开，搜索栏在顶部",
     "tabs_description": "邮件、文件夹和应用以标签页打开，可两个并排显示。仅限此设备。"
   },
   "setup": {

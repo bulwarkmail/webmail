@@ -2004,7 +2004,7 @@
         "label": "Liidese paigutus",
         "description": "Kus asuvad otsing, navigeerimine ja tööriistaribad",
         "default": "Vaikimisi",
-        "mountain_view": "Otsinguriba üleval",
+        "mountain_view": "Täislaius",
         "tabs": "Vahelehed",
         "tabs_narrow": "Vajab laiemat akent"
       },
@@ -4103,6 +4103,7 @@
       "week_start": "nädala algus esimene päev esmaspäev pühapäev",
       "empty_trash": "tühjenda prügikast prügikast kustutatud üksused",
       "do_not_disturb": "vaikne aeg vaigista vaikus",
+      "search_bar_top": "Otsinguriba üleval",
       "tabs": "Pro-liides Tabs vahekaardid kõrvuti jagatud vaade Thunderbird"
     },
     "desktop_notifications": {
@@ -4128,7 +4129,7 @@
   },
   "layout_preview": {
     "default_description": "Rakendused ja kaustad vasakul, otsing loendi kohal",
-    "mountain_view_description": "Otsing üleval üle kogu laiuse, kirjad avanevad täislaiuses",
+    "mountain_view_description": "Loend täidab akna, kiri avaneb selle asemel ja otsing on üleval",
     "tabs_description": "Kirjad, kaustad ja rakendused avanevad vahekaartidel, soovi korral kaks kõrvuti. Ainult selles seadmes."
   },
   "setup": {

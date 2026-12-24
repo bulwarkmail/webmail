@@ -290,7 +290,7 @@ const RESTRICTION_KEY_OPTIONS: Record<string, PolicySettingOption[]> = {
   ],
   interfaceLayout: [
     { value: 'default', label: 'Default', labelKey: `${AP}.interface_layout.default` },
-    { value: 'mountain-view', label: 'Search bar on top', labelKey: `${AP}.interface_layout.mountain_view` },
+    { value: 'mountain-view', label: 'Full width', labelKey: `${AP}.interface_layout.mountain_view` },
   ],
   messageDoubleClick: [
     { value: 'reading-pane', label: 'Open in reading pane', labelKey: `${EB}.message_double_click.reading_pane` },

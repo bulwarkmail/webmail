@@ -2004,7 +2004,7 @@
         "label": "Interface-indeling",
         "description": "Waar zoeken, navigatie en werkbalken staan",
         "default": "Standaard",
-        "mountain_view": "Zoekbalk boven",
+        "mountain_view": "Volledige breedte",
         "tabs": "Tabbladen",
         "tabs_narrow": "Vereist een breder venster"
       },
@@ -4106,6 +4106,7 @@
       "week_start": "begin van de week eerste dag maandag zondag",
       "empty_trash": "prullenbak legen prullenbak verwijderde items",
       "do_not_disturb": "stille uren dempen stilte",
+      "search_bar_top": "Zoekbalk boven",
       "tabs": "Pro-interface Tabs tabbladen naast elkaar gesplitste weergave Thunderbird"
     },
     "desktop_notifications": {
@@ -4131,7 +4132,7 @@
   },
   "layout_preview": {
     "default_description": "Apps en mappen links, zoeken boven de lijst",
-    "mountain_view_description": "Zoeken bovenaan, berichten openen over de volle breedte",
+    "mountain_view_description": "De lijst vult het venster, een bericht opent op die plek, zoeken staat bovenaan",
     "tabs_description": "Berichten, mappen en apps openen in tabbladen, desgewenst twee naast elkaar. Alleen op dit apparaat."
   },
   "setup": {

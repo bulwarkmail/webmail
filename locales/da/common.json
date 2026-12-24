@@ -2004,7 +2004,7 @@
         "label": "Grænsefladelayout",
         "description": "Hvor søgning, navigation og værktøjslinjer er placeret",
         "default": "Standard",
-        "mountain_view": "Søgefelt øverst",
+        "mountain_view": "Fuld bredde",
         "tabs": "Faner",
         "tabs_narrow": "Kræver et bredere vindue"
       },
@@ -4103,6 +4103,7 @@
       "week_start": "ugestart første ugedag mandag søndag",
       "empty_trash": "tøm papirkurven papirkurv slettede elementer",
       "do_not_disturb": "stille timer lydløs stilhed",
+      "search_bar_top": "Søgefelt øverst",
       "tabs": "Pro-grænseflade Tabs faner side om side opdelt visning Thunderbird"
     },
     "desktop_notifications": {
@@ -4128,7 +4129,7 @@
   },
   "layout_preview": {
     "default_description": "Apps og mapper til venstre, søgning over listen",
-    "mountain_view_description": "Søgning hen over toppen, beskeder åbner i fuld bredde",
+    "mountain_view_description": "Listen fylder vinduet, en besked åbner i stedet for den, og søgningen er øverst",
     "tabs_description": "Beskeder, mapper og apps åbner i faner, to side om side, hvis du vil. Kun på denne enhed."
   },
   "setup": {

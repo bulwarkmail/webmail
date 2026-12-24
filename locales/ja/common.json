@@ -2004,7 +2004,7 @@
         "label": "インターフェースのレイアウト",
         "description": "検索・ナビゲーション・ツールバーの配置",
         "default": "デフォルト",
-        "mountain_view": "検索バーを上に配置",
+        "mountain_view": "全幅表示",
         "tabs": "タブ",
         "tabs_narrow": "より幅の広いウィンドウが必要です"
       },
@@ -4106,6 +4106,7 @@
       "week_start": "週の始まり 週の最初の日 月曜日 日曜日",
       "empty_trash": "ごみ箱を空にする ごみ箱 削除済み",
       "do_not_disturb": "おやすみ時間 ミュート 消音",
+      "search_bar_top": "検索バーを上に配置",
       "tabs": "Pro インターフェース Tabs タブ 並べて表示 分割表示 Thunderbird"
     },
     "desktop_notifications": {
@@ -4131,7 +4132,7 @@
   },
   "layout_preview": {
     "default_description": "アプリとフォルダーは左、検索はリストの上",
-    "mountain_view_description": "検索は上部に表示、メッセージは全幅で開きます",
+    "mountain_view_description": "一覧がウィンドウ全体に広がり、メールは同じ場所で開きます。検索は上部にあります",
     "tabs_description": "メッセージ、フォルダー、アプリがタブで開き、2つを並べて表示することもできます。この端末のみ。"
   },
   "setup": {

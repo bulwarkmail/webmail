@@ -2009,7 +2009,7 @@
         "label": "Bố cục giao diện",
         "description": "Vị trí của tìm kiếm, điều hướng và thanh công cụ",
         "default": "Mặc định",
-        "mountain_view": "Thanh tìm kiếm ở trên",
+        "mountain_view": "Toàn chiều rộng",
         "tabs": "Tab",
         "tabs_narrow": "Cần cửa sổ rộng hơn"
       },
@@ -4108,6 +4108,7 @@
       "week_start": "đầu tuần ngày đầu tiên thứ Hai Chủ nhật",
       "empty_trash": "dọn sạch thùng rác thùng rác mục đã xóa",
       "do_not_disturb": "giờ yên lặng tắt tiếng im lặng",
+      "search_bar_top": "Thanh tìm kiếm ở trên",
       "tabs": "giao diện Pro Tabs tab cạnh nhau chế độ xem chia đôi Thunderbird"
     },
     "desktop_notifications": {
@@ -4133,7 +4134,7 @@
   },
   "layout_preview": {
     "default_description": "Ứng dụng và thư mục ở bên trái, tìm kiếm phía trên danh sách",
-    "mountain_view_description": "Tìm kiếm ở trên cùng, thư mở rộng toàn màn hình",
+    "mountain_view_description": "Danh sách lấp đầy cửa sổ, thư mở ngay tại chỗ đó, ô tìm kiếm ở trên cùng",
     "tabs_description": "Thư, thư mục và ứng dụng mở trong các tab, có thể đặt hai tab cạnh nhau. Chỉ trên thiết bị này."
   },
   "setup": {

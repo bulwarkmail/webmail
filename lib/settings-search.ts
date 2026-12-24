@@ -170,7 +170,10 @@ export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
     { label: 'settings.appearance.sections.text' },
     { label: 'settings.appearance.list_density.label' },
     { label: 'settings.appearance.sections.layout' },
-    { label: 'settings.appearance.interface_layout.label', synonyms: syn2('tabs') },
+    {
+      label: 'settings.appearance.interface_layout.label',
+      synonyms: [syn2('tabs'), 'settings.appearance.interface_layout.mountain_view', syn2('search_bar_top')],
+    },
     { label: 'settings.email_behavior.mail_layout.label', synonyms: syn2('reading_pane'), when: 'notMountainView' },
     { label: 'settings.appearance.toolbar_position.label' },
     { label: 'settings.appearance.toolbar_labels.label', when: 'notMountainView' },

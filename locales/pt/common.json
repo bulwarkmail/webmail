@@ -2007,7 +2007,7 @@
         "label": "Layout da interface",
         "description": "Onde ficam a pesquisa, a navegação e as barras de ferramentas",
         "default": "Padrão",
-        "mountain_view": "Pesquisa em cima",
+        "mountain_view": "Largura total",
         "tabs": "Abas",
         "tabs_narrow": "Precisa de uma janela mais larga"
       },
@@ -4109,6 +4109,7 @@
       "week_start": "início da semana primeiro dia segunda-feira domingo",
       "empty_trash": "esvaziar lixeira lixeira itens excluídos",
       "do_not_disturb": "horário silencioso silenciar silêncio",
+      "search_bar_top": "Pesquisa em cima",
       "tabs": "interface Pro Tabs abas lado a lado visualização dividida Thunderbird"
     },
     "desktop_notifications": {
@@ -4134,7 +4135,7 @@
   },
   "layout_preview": {
     "default_description": "Apps e pastas à esquerda, pesquisa acima da lista",
-    "mountain_view_description": "Pesquisa no topo, as mensagens abrem em largura total",
+    "mountain_view_description": "A lista preenche a janela, uma mensagem abre no lugar dela e a pesquisa fica no topo",
     "tabs_description": "Mensagens, pastas e apps abrem em abas, duas lado a lado se quiser. Somente neste dispositivo."
   },
   "setup": {

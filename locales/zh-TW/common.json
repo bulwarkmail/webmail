@@ -2006,7 +2006,7 @@
         "label": "介面版面配置",
         "description": "搜尋、導覽與工具列的位置",
         "default": "預設",
-        "mountain_view": "搜尋列在上方",
+        "mountain_view": "全寬",
         "tabs": "分頁",
         "tabs_narrow": "需要更寬的視窗"
       },
@@ -4105,6 +4105,7 @@
       "week_start": "每週開始 第一天 星期一 星期日",
       "empty_trash": "清空垃圾桶 垃圾桶 已刪除",
       "do_not_disturb": "安靜時段 靜音 安靜",
+      "search_bar_top": "搜尋列在上方",
       "tabs": "Pro 介面Tabs分頁並排分割檢視Thunderbird"
     },
     "desktop_notifications": {
@@ -4130,7 +4131,7 @@
   },
   "layout_preview": {
     "default_description": "應用程式和資料夾在左側，搜尋在清單上方",
-    "mountain_view_description": "搜尋列橫跨頂端，郵件以全寬開啟",
+    "mountain_view_description": "清單佔滿視窗，郵件在原位置開啟，搜尋列在頂端",
     "tabs_description": "郵件、信件匣和應用程式以分頁開啟，也可兩個並排。僅限此裝置。"
   },
   "setup": {

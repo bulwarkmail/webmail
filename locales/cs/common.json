@@ -2004,7 +2004,7 @@
         "label": "Rozvržení rozhraní",
         "description": "Kde se nachází hledání, navigace a panely nástrojů",
         "default": "Výchozí",
-        "mountain_view": "Vyhledávání nahoře",
+        "mountain_view": "Celá šířka",
         "tabs": "Karty",
         "tabs_narrow": "Vyžaduje širší okno"
       },
@@ -4106,6 +4106,7 @@
       "week_start": "začátek týdne první den pondělí neděle",
       "empty_trash": "vysypat koš koš smazané položky",
       "do_not_disturb": "tiché hodiny ztlumit ticho",
+      "search_bar_top": "Vyhledávání nahoře",
       "tabs": "rozhraní Pro Tabs karty vedle sebe rozdělené zobrazení Thunderbird"
     },
     "desktop_notifications": {
@@ -4131,7 +4132,7 @@
   },
   "layout_preview": {
     "default_description": "Aplikace a složky vlevo, hledání nad seznamem",
-    "mountain_view_description": "Hledání přes celou horní lištu, zprávy se otevírají na celou šířku",
+    "mountain_view_description": "Seznam vyplňuje okno, zpráva se otevře na jeho místě a hledání je nahoře",
     "tabs_description": "Zprávy, složky a aplikace se otevírají v kartách, chcete-li i dvě vedle sebe. Jen na tomto zařízení."
   },
   "setup": {

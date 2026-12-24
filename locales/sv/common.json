@@ -2012,7 +2012,7 @@
         "label": "Gränssnittslayout",
         "description": "Var sökfältet, navigeringen och verktygsfälten ligger",
         "default": "Standard",
-        "mountain_view": "Sökfält högst upp",
+        "mountain_view": "Full bredd",
         "tabs": "Flikar",
         "tabs_narrow": "Kräver ett bredare fönster"
       },
@@ -4111,6 +4111,7 @@
       "week_start": "veckostart veckans början måndag söndag",
       "empty_trash": "töm papperskorgen papperskorg raderade objekt",
       "do_not_disturb": "tysta timmar tyst ljudlös",
+      "search_bar_top": "Sökfält högst upp",
       "tabs": "Pro-gränssnitt Tabs flikar sida vid sida delad vy Thunderbird"
     },
     "desktop_notifications": {
@@ -4136,7 +4137,7 @@
   },
   "layout_preview": {
     "default_description": "Appar och mappar till vänster, sökning ovanför listan",
-    "mountain_view_description": "Sökning överst, meddelanden öppnas i full bredd",
+    "mountain_view_description": "Listan fyller fönstret, ett meddelande öppnas på dess plats och sökningen är överst",
     "tabs_description": "Meddelanden, mappar och appar öppnas i flikar, två sida vid sida om du vill. Endast på den här enheten."
   },
   "setup": {

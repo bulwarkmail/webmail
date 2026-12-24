@@ -2004,7 +2004,7 @@
         "label": "Układ interfejsu",
         "description": "Gdzie znajdują się wyszukiwarka, nawigacja i paski narzędzi",
         "default": "Domyślny",
-        "mountain_view": "Wyszukiwanie u góry",
+        "mountain_view": "Pełna szerokość",
         "tabs": "Karty",
         "tabs_narrow": "Wymaga szerszego okna"
       },
@@ -4106,6 +4106,7 @@
       "week_start": "początek tygodnia pierwszy dzień poniedziałek niedziela",
       "empty_trash": "opróżnij kosz kosz usunięte elementy",
       "do_not_disturb": "godziny ciszy wycisz cisza",
+      "search_bar_top": "Wyszukiwanie u góry",
       "tabs": "interfejs Pro Tabs karty obok siebie widok dzielony Thunderbird"
     },
     "desktop_notifications": {
@@ -4131,7 +4132,7 @@
   },
   "layout_preview": {
     "default_description": "Aplikacje i foldery po lewej, wyszukiwanie nad listą",
-    "mountain_view_description": "Wyszukiwanie u góry, wiadomości otwierają się na całą szerokość",
+    "mountain_view_description": "Lista wypełnia okno, wiadomość otwiera się na jej miejscu, wyszukiwanie jest u góry",
     "tabs_description": "Wiadomości, foldery i aplikacje otwierają się w kartach, w razie potrzeby dwie obok siebie. Tylko na tym urządzeniu."
   },
   "setup": {
