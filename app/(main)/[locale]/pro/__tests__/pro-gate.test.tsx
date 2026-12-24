@@ -67,6 +67,7 @@ const { useSettingsStore } = await import('@/stores/settings-store');
 const { useEmailStore } = await import('@/stores/email-store');
 const { useProTabStore, takeHandedOffComposeDraft } = await import('@/stores/pro-tab-store');
 const { PRO_TAB_DRAG_MIME } = await import('@/components/pro/pro-shell-drop');
+const { registerComposeFlush } = await import('@/lib/compose-flush-registry');
 
 const replace = vi.fn();
 
@@ -159,6 +160,19 @@ describe('Pro page gate', () => {
       expect(useProTabStore.getState().tabs.some((t) => t.id === 'c1')).toBe(false);
     });
 
+    it('saves every open composer before it leaves', async () => {
+      setWindowWide(false);
+      let finish = () => {};
+      const slow = registerComposeFlush(() => new Promise<void>((resolve) => { finish = resolve; }));
+      render(<ProHome />);
+      await act(async () => {});
+      expect(routerReplace).not.toHaveBeenCalled();
+      await act(async () => { finish(); });
+      expect(routerReplace).toHaveBeenCalledWith('/');
+      slow();
+      takeHandedOffComposeDraft();
+    });
+
     it('stays when the window is wide and only the flags are behind', async () => {
       setWindowWide(true);
       render(<ProHome />);
@@ -175,6 +189,34 @@ describe('Pro page gate', () => {
       render(<ProHome />);
       await act(async () => {});
       expect(routerReplace).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('turned off with a message open', () => {
+    beforeEach(() => {
+      auth.state.isAuthenticated = true;
+      auth.state.client = {};
+    });
+
+    it('goes to the standard page once the message is saved', async () => {
+      const save = vi.fn(async () => {});
+      const stop = registerComposeFlush(save);
+      render(<ProHome />);
+      await act(async () => {});
+      await act(async () => { useSettingsStore.setState({ proInterface: false }); });
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(replace).toHaveBeenCalledTimes(1);
+      stop();
+    });
+
+    it('stays on when the message could not be saved', async () => {
+      const stop = registerComposeFlush(async () => { throw new Error('refused'); });
+      render(<ProHome />);
+      await act(async () => {});
+      await act(async () => { useSettingsStore.setState({ proInterface: false }); });
+      expect(replace).not.toHaveBeenCalled();
+      expect(useSettingsStore.getState().proInterface).toBe(true);
+      stop();
     });
   });
 

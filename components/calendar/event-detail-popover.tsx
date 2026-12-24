@@ -38,6 +38,7 @@ import { ParticipantStatusBadge } from "./rsvp-buttons";
 import { AnswerBars, useAnswerView } from "./answer-bars";
 import type { AnswerTarget } from "@/lib/calendar-delegate";
 import { isEditableEventTarget, shortcutKey } from "@/lib/keyboard";
+import { useOwnsKeyboard } from "@/hooks/use-pane-context";
 import { isSingleKeyShortcutOff } from "@/lib/single-key-shortcuts";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
@@ -405,7 +406,9 @@ function EventDetailCard({
     return () => cancelAnimationFrame(frame);
   }, [pinned, placed]);
 
+  const ownsKeyboard = useOwnsKeyboard();
   useEffect(() => {
+    if (!ownsKeyboard) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
       if (isEditableEventTarget(e)) return;
@@ -418,7 +421,7 @@ function EventDetailCard({
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [onClose, onEdit, noteExpanded, canEditBody]);
+  }, [ownsKeyboard, onClose, onEdit, noteExpanded, canEditBody]);
 
   useOutsidePress(true, [popoverRef], (e) => {
     const target = e.target as Element | null;

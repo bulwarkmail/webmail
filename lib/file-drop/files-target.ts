@@ -17,6 +17,8 @@ interface FilesTarget {
   take: (upload: FilesUpload) => unknown;
   /** The Pro shell keeps Files mounted on a tab out of sight. */
   visible: () => boolean;
+  /** The Files screen's element, to tell which pane it is in. */
+  root?: () => Element | null;
 }
 
 let target: FilesTarget | null = null;
@@ -30,9 +32,12 @@ export function setFilesDropTarget(next: FilesTarget | null): () => void {
   };
 }
 
-/** The Files screen on view, if it can take files where it is. */
-export function filesDropTarget(): FilesTarget | null {
-  return target?.visible() ? target : null;
+/** The Files screen on view, if it can take files where it is. With a pane, only the one in it. */
+export function filesDropTarget(pane?: Element | null): FilesTarget | null {
+  if (!target?.visible()) return null;
+  if (!pane) return target;
+  const root = target.root?.();
+  return root && pane.contains(root) ? target : null;
 }
 
 /** Files for the Files screen to upload when it's ready. A newer drop replaces an older one nobody took. */

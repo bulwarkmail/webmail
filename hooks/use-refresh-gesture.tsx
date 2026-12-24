@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { useDesktopCommands } from "@/lib/desktop/commands";
+import { useOwnsKeyboard } from "@/hooks/use-pane-context";
 import {
   PullToRefreshIndicator,
   createPullToRefreshStore,
@@ -12,6 +13,8 @@ import {
 export interface UseRefreshGestureOptions {
   onRefresh: () => void | Promise<void>;
   enabled?: boolean;
+  /** Also while another Pro tab is in front: that one has nothing of its own to refresh. */
+  forTabsWithout?: boolean;
 }
 
 export interface UseRefreshGestureResult {
@@ -90,7 +93,10 @@ function isAtTop(target: EventTarget | null): boolean {
  * an indicator follows the finger down from the top edge and keeps spinning
  * until the refresh resolves.
  */
-export function useRefreshGesture({ onRefresh, enabled = true }: UseRefreshGestureOptions): UseRefreshGestureResult {
+export function useRefreshGesture({ onRefresh, enabled: wanted = true, forTabsWithout = false }: UseRefreshGestureOptions): UseRefreshGestureResult {
+  // In the Pro shell every open tab is mounted, and F5 refreshed them all.
+  const ownsKeyboard = useOwnsKeyboard();
+  const enabled = wanted && (ownsKeyboard || forTabsWithout);
   const t = useTranslations("common");
   const onRefreshRef = useRef(onRefresh);
   const runningRef = useRef(false);

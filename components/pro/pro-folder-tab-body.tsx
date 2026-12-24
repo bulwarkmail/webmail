@@ -26,7 +26,7 @@ import { getMessageListOrderFor, useSettingsStore } from "@/stores/settings-stor
 import { useProTabStore, type ProFolderTabData } from "@/stores/pro-tab-store";
 import { useTabLogin } from "@/components/pro/pro-tab-login";
 import { useDeviceDetection } from "@/hooks/use-media-query";
-import { usePaneId } from "@/hooks/use-pane-context";
+import { useIsTabInFront, usePaneId } from "@/hooks/use-pane-context";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import { toast } from "@/stores/toast-store";
 import { toastWithUndo, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
@@ -258,6 +258,27 @@ export function ProFolderTabBody({ tabId, data }: ProFolderTabBodyProps) {
       rowReads.pending.delete(email.id);
     }
   }, [client, jmapAccountId, rowReads]);
+
+  // Behind another tab the open row is not on screen: its delay stops, and starts
+  // again when this tab is back in front.
+  const tabInFront = useIsTabInFront();
+  useEffect(() => {
+    if (!tabInFront) return;
+    const intent = rowReads.selected;
+    if (intent && !intent.email.keywords?.$seen && !rowReads.pending.has(intent.email.id)) {
+      cancelRowReadRef.current?.();
+      cancelRowReadRef.current = scheduleAutoMarkAsRead(
+        useSettingsStore.getState().markAsReadDelay,
+        () => void markRowAsRead(intent),
+      );
+    }
+    return () => {
+      cancelRowReadRef.current?.();
+      cancelRowReadRef.current = null;
+    };
+    // Coming to the front is what counts: a click on a row starts its own delay.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tabInFront]);
 
   const openAsEmailTab = useCallback((email: Email, reuseReader: boolean) => {
     useProTabStore.getState().openEmailTab(

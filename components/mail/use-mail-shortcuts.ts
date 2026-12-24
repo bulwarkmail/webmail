@@ -482,6 +482,11 @@ export function useMailShortcuts({
     const id = state.focusedPaneId === 'split' ? state.activeSplitTabId : state.activeTabId;
     return state.tabs.find((tab) => tab.id === id)?.kind === 'calendar';
   });
+  const mailKindInFront = useProTabStore((state) => {
+    const id = state.focusedPaneId === 'split' ? state.activeSplitTabId : state.activeTabId;
+    const kind = state.tabs.find((tab) => tab.id === id)?.kind;
+    return kind === 'mail' || kind === 'email' || kind === 'folder' || kind === 'search';
+  });
   const mailShortcutsApply = !isEmbedded || isFocusedProTab;
   // Offline with no mail kept on this device, a key that changes mail can't
   // run: say so rather than do nothing (mail-p2-7).
@@ -515,8 +520,9 @@ export function useMailShortcuts({
     emails: NO_EMAILS,
     handlers: anyTabHandlers,
   });
-  // Ctrl+Z / z: undo the last mail actions, newest first.
-  useUndoShortcut({ enabled: isAuthenticated && !showComposer, signedIn: isAuthenticated });
+  // Ctrl+Z / z: undo the last mail actions, newest first. In the Pro shell from any tab
+  // that shows mail: the undo history is one for all of them.
+  useUndoShortcut({ enabled: isAuthenticated && !showComposer && (!isEmbedded || mailKindInFront), signedIn: isAuthenticated });
 
   // Compose and search from the command palette (components/command-palette);
   // the tour closes the phone's folder drawer and reader to point at the list
@@ -682,7 +688,7 @@ export function useMailShortcuts({
     'go.nextMessage': !showComposer,
     'go.previousMessage': !showComposer,
     'go.nextUnread': !showComposer,
-  }, isAuthenticated && !isEmbedded);
+  }, isAuthenticated);
 
   return { replyHandlersRef, openEmailInWindow };
 }

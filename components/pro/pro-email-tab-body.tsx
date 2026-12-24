@@ -688,7 +688,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     'message.archive': !!email && archiveActionEnabled,
     'message.delete': !!email,
     'message.move': !!email,
-  }, inOwnWindow);
+  });
 
   const handleMoveToMailbox = useCallback(async (mailboxId: string) => {
     if (!client || !email) return;

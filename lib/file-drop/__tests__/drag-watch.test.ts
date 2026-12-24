@@ -16,13 +16,13 @@ function drag(type: string, options: { files?: number; types?: string[]; itemTyp
 }
 
 describe('noticing files dragged in from outside', () => {
-  let enter: Mock<(files: DropFiles) => boolean>;
+  let enter: Mock<(files: DropFiles, at: { x: number }) => boolean>;
   let leave: Mock<() => void>;
   let stop: () => void;
 
   beforeEach(() => {
     vi.useFakeTimers();
-    enter = vi.fn((_files: DropFiles) => true);
+    enter = vi.fn((_files: DropFiles, _at: { x: number }) => true);
     leave = vi.fn(() => {});
     stop = startDragWatch({ enter, leave });
   });
@@ -35,7 +35,7 @@ describe('noticing files dragged in from outside', () => {
 
   it('tells how many files and what kind, as far as the drag shows', () => {
     drag('dragenter', { files: 2, itemTypes: ['text/calendar', 'application/pdf'] });
-    expect(enter).toHaveBeenCalledWith({ count: 2, kinds: ['calendar', 'other'], bytes: null });
+    expect(enter).toHaveBeenCalledWith({ count: 2, kinds: ['calendar', 'other'], bytes: null }, expect.anything());
   });
 
   it('a drag that started in the page is the app\'s own, not files from outside', () => {

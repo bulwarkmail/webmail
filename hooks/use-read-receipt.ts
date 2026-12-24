@@ -9,6 +9,7 @@ import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
 import { useQuietState } from "@/hooks/use-quiet-state";
+import { useIsTabInFront } from "@/hooks/use-pane-context";
 import { cachedIdentitiesForAccount, stripCrossAccountIdentityPrefix } from "@/hooks/use-pro-multi-account-identities";
 import { sendFailureMessage } from "@/lib/send-failure-message";
 import { senderInDoubt } from "@/lib/sender-doubt";
@@ -241,12 +242,14 @@ export function useReadReceipt({ email, messageSource, client, identities, curre
   // hands the viewer a new `email`, and clearing the guard on failure made
   // that one more attempt and error toast per refresh - without end once the
   // submission quota is full. Opening the message again retries.
+  // Not from a Pro tab behind another one: nobody has seen that message yet.
+  const tabInFront = useIsTabInFront();
   const autoMdnRef = useRef<string | null>(null);
   useEffect(() => {
     autoMdnRef.current = null;
   }, [receiptKey, receiptClient]);
   useEffect(() => {
-    if (readReceiptResponse !== 'always' || noAutomaticActions || askForReadReceipt) return;
+    if (readReceiptResponse !== 'always' || noAutomaticActions || askForReadReceipt || !tabInFront) return;
     if (!shouldOfferReadReceipt || !email) return;
     if (autoMdnRef.current === receiptKey) return;
     autoMdnRef.current = receiptKey;
@@ -254,7 +257,7 @@ export function useReadReceipt({ email, messageSource, client, identities, curre
     // email is already captured via email?.id and sendReadReceiptNow (which
     // depends on `email`); the autoMdnRef guard prevents a double send.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readReceiptResponse, receiptKey, askForReadReceipt, shouldOfferReadReceipt, email?.id, sendReadReceiptNow]);
+  }, [readReceiptResponse, receiptKey, askForReadReceipt, shouldOfferReadReceipt, email?.id, sendReadReceiptNow, tabInFront]);
 
   return {
     requestedBy: readReceiptRequestedBy,

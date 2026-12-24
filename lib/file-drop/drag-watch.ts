@@ -18,7 +18,9 @@ export const DRAG_STALE_MS = 1000;
 
 export interface DragWatchHandlers {
   /** Files came in from outside. Return false to leave the drag alone (locked, a dialog open). */
-  enter: (files: DropFiles) => boolean;
+  enter: (files: DropFiles, at: { x: number }) => boolean;
+  /** The pointer is somewhere else in the window while the files are over it. */
+  move?: (files: DropFiles, at: { x: number }) => void;
   /** Out of the window, Esc, a drop, or no word for a while. */
   leave: () => void;
 }
@@ -68,7 +70,7 @@ export function startDragWatch(handlers: DragWatchHandlers): () => void {
       keepAlive();
       return;
     }
-    if (handlers.enter(draggedFiles(event.dataTransfer)!)) {
+    if (handlers.enter(draggedFiles(event.dataTransfer)!, { x: event.clientX })) {
       active = true;
       // The component under the pointer would start its own highlight for a moment.
       event.stopPropagation();
@@ -79,7 +81,9 @@ export function startDragWatch(handlers: DragWatchHandlers): () => void {
     if (!fromOutside(event)) return;
     // Without this a drop anywhere opens the file in place of the app.
     event.preventDefault();
-    if (active) keepAlive();
+    if (!active) return;
+    keepAlive();
+    handlers.move?.(draggedFiles(event.dataTransfer)!, { x: event.clientX });
   };
   const onDragLeave = (event: DragEvent) => {
     // Leaving the window, or the drag cancelled with Esc: no element is next.

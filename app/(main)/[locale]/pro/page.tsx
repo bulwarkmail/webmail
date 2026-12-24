@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ComponentType, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentType, type DragEvent } from "react";
 import { shortcutKey } from "@/lib/keyboard";
 import { useTranslations } from "next-intl";
 import { NavigationRail } from "@/components/layout/navigation-rail";
@@ -14,19 +14,21 @@ import { redirectToLogin } from "@/stores/auth/login-redirect";
 import { useAuthGate } from "@/hooks/use-auth-gate";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
+import { usePolicyStore } from "@/stores/policy-store";
+import { toast } from "@/stores/toast-store";
+import { flushComposers } from "@/lib/compose-flush-registry";
 import { atLeast, PHONE_BELOW, useDeviceDetection } from "@/hooks/use-media-query";
 import { EmbeddedContext } from "@/hooks/use-is-embedded";
 import { OrgAnnouncement } from "@/components/org/org-announcement";
 import { PolicyMissingNotice } from "@/components/org/policy-missing-notice";
 import { ImpersonationReturnBar } from "@/components/impersonation/impersonation-return-bar";
-import { PaneSizeContext } from "@/hooks/use-pane-size";
-import { PaneIdContext, ProTabFocusContext } from "@/hooks/use-pane-context";
 import { useDeepLinkUrl } from "@/hooks/use-deep-link-url";
 import { appPath, buildMailPath } from "@/lib/deep-links";
 import { GlobalSearchPalette } from "@/components/global-search/global-search-palette";
 import { SearchTabBody } from "@/components/global-search/search-tab-body";
 import { useGlobalSearchStore } from "@/stores/global-search-store";
 import { ProTabBar } from "@/components/pro/pro-tab-bar";
+import { ProTabBodies } from "@/components/pro/pro-tab-bodies";
 import { droppedEmailTabs, droppedFolderTab, emailTabPath, mailTabPath, standardPathLeavingPro } from "@/components/pro/pro-tab-address";
 import { tabLogin } from "@/components/pro/pro-tab-login";
 import { EMAIL_SOURCES_DRAG_MIME, parseEmailSourcesPayload, type EmailDragSource } from "@/lib/email-drag-payload";
@@ -59,6 +61,9 @@ import { ProFolderTabBody } from "@/components/pro/pro-folder-tab-body";
 // Pro runs wherever the desktop layout does, the compact one included.
 const DESKTOP_MIN_WIDTH = PHONE_BELOW;
 
+/** How long leaving the shell waits for the open composers to save. */
+const LEAVE_FLUSH_MS = 5000;
+
 // Each surface renders the same component the standard routes do. Deep links
 // reach them through the handoff ProInterfaceRedirect parks (#733), not as
 // props - Pro tabs have no route of their own.
@@ -77,8 +82,8 @@ const APP_TAB_COMPONENTS: Partial<Record<ProTabKind, ComponentType>> = {
 };
 
 function renderTabBody(tab: ProTab): React.ReactNode {
-  if (tab.kind === 'compose' && tab.composeData) {
-    return <ProComposeTabBody tabId={tab.id} data={tab.composeData} />;
+  if (tab.kind === 'compose' && (tab.composeData || tab.draft)) {
+    return <ProComposeTabBody tabId={tab.id} data={tab.composeData} draft={tab.draft} />;
   }
   if (tab.kind === 'email' && tab.emailData) {
     return <ProEmailTabBody tabId={tab.id} data={tab.emailData} />;
@@ -127,71 +132,6 @@ function openDroppedFolder(
   openFolderTab(data, { pane });
 }
 
-interface PaneProps {
-  paneId: ProPaneId;
-  tabs: ProTab[];
-  activeTabId: string | null;
-  loadedTabIds: string[];
-  onPaneFocus: (paneId: ProPaneId) => void;
-  isFocused: boolean;
-}
-
-function Pane({ paneId, tabs, activeTabId, loadedTabIds, onPaneFocus, isFocused }: PaneProps) {
-  // Held in state (not a ref) so the ResizeObserver effect re-runs once the
-  // element exists.
-  const [paneEl, setPaneEl] = useState<HTMLDivElement | null>(null);
-  // Measured pane width, published to children via PaneSizeContext so that
-  // useDeviceDetection / useIsMobile / etc. branch on pane width - not full
-  // viewport - and inner pages collapse to their mobile/tablet layouts when
-  // the pane is narrow.
-  const [paneWidth, setPaneWidth] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (!paneEl || typeof ResizeObserver === "undefined") return;
-    const initialRect = paneEl.getBoundingClientRect();
-    if (initialRect.width > 0) setPaneWidth(initialRect.width);
-    const ro = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (!entry) return;
-      const w = entry.contentRect.width;
-      setPaneWidth((prev) => (prev !== null && Math.abs(prev - w) < 0.5 ? prev : w));
-    });
-    ro.observe(paneEl);
-    return () => ro.disconnect();
-  }, [paneEl]);
-
-  return (
-    <div
-      ref={setPaneEl}
-      className="relative flex flex-1 flex-col overflow-hidden min-w-0 min-h-0"
-      onMouseDownCapture={() => { if (!isFocused) onPaneFocus(paneId); }}
-    >
-      <PaneIdContext.Provider value={paneId}>
-        <PaneSizeContext.Provider value={paneWidth}>
-          {tabs
-            .filter((tab) => loadedTabIds.includes(tab.id))
-            .map((tab) => {
-              const isActive = tab.id === activeTabId;
-              return (
-                <div
-                  key={tab.id}
-                  className={cn("absolute inset-0 overflow-hidden", !isActive && "hidden")}
-                  aria-hidden={!isActive}
-                >
-                  {/* Exactly one tab across both panes is "focused" - it owns
-                      shared single-instance concerns like the address bar. */}
-                  <ProTabFocusContext.Provider value={isActive && isFocused}>
-                    {renderTabBody(tab)}
-                  </ProTabFocusContext.Provider>
-                </div>
-              );
-            })}
-        </PaneSizeContext.Provider>
-      </PaneIdContext.Provider>
-    </div>
-  );
-}
-
 export default function ProHome() {
   const t = useTranslations();
   const { label: skeletonLabel } = useSkeletonLabels();
@@ -228,11 +168,15 @@ export default function ProHome() {
   const setFocusedPane = useProTabStore((s) => s.setFocusedPane);
   const moveTabToPane = useProTabStore((s) => s.moveTabToPane);
 
+  /** The shell has been on screen: see the gate above its markup. */
+  const shownRef = useRef(false);
   /** Tab id currently being dragged from either strip, if any. */
   const [draggedTabId, setDraggedTabId] = useState<string | null>(null);
   const [bodyDropTarget, setBodyDropTarget] = useState<BodyDropTarget>(null);
 
   const initialCheckDone = useAuthGate(redirectToLogin);
+  const tUnsaved = useTranslations('session_limits');
+  const leavingRef = useRef(false);
 
   useEffect(() => {
     if (!initialCheckDone || typeof window === "undefined") return;
@@ -249,8 +193,30 @@ export default function ProHome() {
       const surface = kind === 'calendar' || kind === 'tasks' || kind === 'contacts' || kind === 'files' || kind === 'settings'
         ? `/${kind}`
         : '/';
+      // The composers go with the shell. They save first, all of them, and the shell
+      // stays on screen until they have (see `shown` below).
+      const leave = (go: () => void, stay?: () => void) => {
+        if (leavingRef.current) return;
+        leavingRef.current = true;
+        void flushComposers(LEAVE_FLUSH_MS).then((result) => {
+          leavingRef.current = false;
+          if (result.failed > 0 || result.timedOut) {
+            toast.error(tUnsaved('drafts_not_saved'));
+            if (stay) {
+              stay();
+              return;
+            }
+          }
+          go();
+        });
+      };
       if (!proInterface) {
-        window.location.replace(standardPathLeavingPro(kind, `${getPathPrefix()}${surface}`));
+        const locked = usePolicyStore.getState().isSettingLocked('proInterface');
+        leave(
+          () => window.location.replace(standardPathLeavingPro(kind, `${getPathPrefix()}${surface}`)),
+          // Its text is nowhere else: Pro stays on. Not against a policy, which decides.
+          locked ? undefined : () => useSettingsStore.getState().updateSetting('proInterface', true),
+        );
         return;
       }
       // The flags come from a store that a standard page may have left behind
@@ -260,9 +226,15 @@ export default function ProHome() {
       // A narrower window (snapped to half a screen, say) is no reason to
       // reload: compose tabs live in memory, and they come back when the window
       // widens again. The one in front goes along to the standard composer.
-      if (kind === 'compose' && focusedId) handOffComposeTab(focusedId);
-      router.replace(surface);
+      leave(() => {
+        // Wide again meanwhile: nothing to leave for.
+        if (window.matchMedia(atLeast(DESKTOP_MIN_WIDTH)).matches) return;
+        if (kind === 'compose' && focusedId) handOffComposeTab(focusedId);
+        router.replace(surface);
+      });
     }
+    // tUnsaved is stable per locale.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialCheckDone, isMobile, proInterface, router]);
 
   const mainTabs = useMemo(() => tabs.filter((t) => t.paneId === 'main'), [tabs]);
@@ -322,9 +294,11 @@ export default function ProHome() {
 
   // Global search shortcuts: Ctrl/⌘+K toggles the palette, Ctrl+Shift+F
   // opens it (features doc §"Focus global search"). Window-level so they fire
-  // from inside inputs; shortcutKey keeps them on non-Latin layouts.
+  // from inside inputs; shortcutKey keeps them on non-Latin layouts. Not when
+  // something closer took the key: Ctrl+K in the composer's text is Insert link.
   useEffect(() => {
     const onSearchShortcut = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
       if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
       if (shortcutKey(event) === 'k' && !event.shiftKey) {
         event.preventDefault();
@@ -478,52 +452,30 @@ export default function ProHome() {
   // matches and nothing moves. Below desktop width the effect above is about
   // to send the visitor to the standard page; keep the skeleton up meanwhile
   // rather than a blank page.
-  if (!initialCheckDone || authLoading || !isAuthenticated || !client || !isDesktop) {
+  // Once it has been up it stays until that page takes over: its composers save meanwhile.
+  if (!initialCheckDone || authLoading || !isAuthenticated || !client || (!isDesktop && !shownRef.current)) {
     return <ProSkeleton label={skeletonLabel} />;
   }
+  shownRef.current = true;
 
-  // Each pane renders as a column: its own tab strip directly above its
-  // body, so a tab visibly belongs to the pane beneath it and clicking a
-  // tab only ever changes that pane.
-  //
-  // Stable keys are essential: when the split collapses, the row's child
-  // list changes shape. Without keys, React would reuse the column at
-  // index 0 - repurposing the *split* pane's instance into the main pane,
-  // which strands the main pane's ResizeObserver/paneWidth on a now-
-  // unmounted DOM node and reparents the mail tab body (causing remount
-  // + stale "still-narrow" measurements after the split is closed).
-  const renderColumn = (paneId: ProPaneId) => (
-    <div key={`col-${paneId}`} className="flex flex-1 flex-col overflow-hidden min-w-0 min-h-0">
-      <ProTabBar
-        paneId={paneId}
-        tabs={paneId === 'main' ? mainTabs : splitTabs}
-        activeTabId={paneId === 'main' ? activeMainTabId : activeSplitTabId}
-        isFocused={focusedPaneId === paneId}
-        onActivate={setActiveTab}
-        onClose={requestCloseTab}
-        onDragStateChange={(dragging, tabId) => setDraggedTabId(dragging ? tabId : null)}
-        onEmailDrop={(sources) => openDroppedEmails(sources, paneId, undefined, emailFallbackTitle)}
-        onFolderDrop={(payload) => openDroppedFolder(payload, paneId, undefined)}
-      />
-      <Pane
-        paneId={paneId}
-        tabs={paneId === 'main' ? mainTabs : splitTabs}
-        activeTabId={paneId === 'main' ? activeMainTabId : activeSplitTabId}
-        loadedTabIds={loadedTabIds}
-        onPaneFocus={setFocusedPane}
-        isFocused={focusedPaneId === paneId}
-      />
-    </div>
-  );
-
-  const splitDivider = isSplit ? (
-    <div
-      key="pane-divider"
-      aria-hidden="true"
-      className="flex-shrink-0 w-px bg-transparent"
-      style={{ borderLeft: '1px solid rgba(128, 128, 128, 0.3)' }}
+  // Each pane has its own tab strip above its half of the bodies, so a tab
+  // visibly belongs to the pane beneath it and clicking a tab only ever
+  // changes that pane. The bodies are one list for both panes (ProTabBodies).
+  const renderStrip = (paneId: ProPaneId) => (
+    <ProTabBar
+      key={`strip-${paneId}`}
+      className="flex-1 basis-0 min-w-0"
+      paneId={paneId}
+      tabs={paneId === 'main' ? mainTabs : splitTabs}
+      activeTabId={paneId === 'main' ? activeMainTabId : activeSplitTabId}
+      isFocused={focusedPaneId === paneId}
+      onActivate={setActiveTab}
+      onClose={requestCloseTab}
+      onDragStateChange={(dragging, tabId) => setDraggedTabId(dragging ? tabId : null)}
+      onEmailDrop={(sources) => openDroppedEmails(sources, paneId, undefined, emailFallbackTitle)}
+      onFolderDrop={(payload) => openDroppedFolder(payload, paneId, undefined)}
     />
-  ) : null;
+  );
 
   // Drop-zone overlay: a half-body preview of where the dragged tab/email
   // would land, driven by the same resolver that performs the drop.
@@ -571,18 +523,37 @@ export default function ProHome() {
             // The split's side and the drop zones are physical (left, right),
             // so the row must not flip in RTL: a drop on the right went left.
             <div
-              className="relative flex flex-row rtl:flex-row-reverse flex-1 overflow-hidden min-w-0"
+              className="relative flex flex-col flex-1 overflow-hidden min-w-0"
               onDragOverCapture={handleBodyDragOverCapture}
               onDropCapture={handleBodyDropCapture}
               onDragOver={handleBodyDragOver}
               onDragLeave={handleBodyDragLeave}
               onDrop={handleBodyDrop}
             >
-              {isSplit
-                ? (splitSide === 'left'
-                    ? <>{renderColumn('split')}{splitDivider}{renderColumn('main')}</>
-                    : <>{renderColumn('main')}{splitDivider}{renderColumn('split')}</>)
-                : renderColumn('main')}
+              <div className="flex flex-row rtl:flex-row-reverse flex-shrink-0">
+                {isSplit
+                  ? (splitSide === 'left'
+                      ? <>{renderStrip('split')}{renderStrip('main')}</>
+                      : <>{renderStrip('main')}{renderStrip('split')}</>)
+                  : renderStrip('main')}
+              </div>
+              <ProTabBodies
+                tabs={tabs}
+                activeTabId={activeMainTabId}
+                activeSplitTabId={activeSplitTabId}
+                focusedPaneId={focusedPaneId}
+                splitSide={splitSide}
+                loadedTabIds={loadedTabIds}
+                onPaneFocus={setFocusedPane}
+                renderBody={renderTabBody}
+              />
+              {isSplit && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2"
+                  style={{ borderLeft: '1px solid rgba(128, 128, 128, 0.3)' }}
+                />
+              )}
 
               {dropZone}
             </div>

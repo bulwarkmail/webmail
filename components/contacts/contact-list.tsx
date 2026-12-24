@@ -21,6 +21,7 @@ import { getContactDisplayName, getContactSortName, hasContactPhoto } from "@/st
 import { useSettingsStore } from "@/stores/settings-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { isAppShortcutBlocked, shortcutKey } from "@/lib/keyboard";
+import { useOwnsKeyboard } from "@/hooks/use-pane-context";
 import { isSingleKeyShortcutOff } from "@/lib/single-key-shortcuts";
 import { useDesktopCommands } from "@/lib/desktop/commands";
 import { ContactRowsSkeleton } from "@/components/boot-skeleton/contacts-skeleton";
@@ -391,7 +392,9 @@ export function ContactList({
   };
 
   // "/" goes to the search from anywhere in Contacts, as in Mail.
+  const ownsKeyboard = useOwnsKeyboard();
   useEffect(() => {
+    if (!ownsKeyboard) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
       if (isAppShortcutBlocked(e) || isSingleKeyShortcutOff(e)) return;
@@ -401,7 +404,7 @@ export function ContactList({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [ownsKeyboard]);
   // Edit > Search contacts in the desktop app's menus.
   useDesktopCommands({ "edit.search": () => searchRef.current?.focus() }, { "edit.search": true });
 

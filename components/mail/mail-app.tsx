@@ -57,7 +57,7 @@ import { useUIStore, sidebarFolded, listPaneCssSize, EMAIL_LIST_MIN, EMAIL_LIST_
 import { useDeviceDetection } from "@/hooks/use-media-query";
 import { useEdgeDrawer } from "@/hooks/use-edge-drawer";
 import { usePaneSize } from "@/hooks/use-pane-size";
-import { usePaneId } from "@/hooks/use-pane-context";
+import { useIsTabInFront, usePaneId } from "@/hooks/use-pane-context";
 import { useDesktopPrefs } from "@/lib/desktop/preferences";
 import { hasDesktopWindows } from "@/lib/popout/support";
 import { doubleClickOpensWindow } from "@/lib/popout/double-click";
@@ -365,6 +365,13 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // to the pane instead (`paneMobile` below).
   const paneWidth = usePaneSize();
   const proPaneId = usePaneId();
+  const tabInFront = useIsTabInFront();
+  // The apps that refresh themselves; F5 on any other Pro tab refreshes the mail.
+  const refreshIsMails = useProTabStore((state) => {
+    const id = state.focusedPaneId === "split" ? state.activeSplitTabId : state.activeTabId;
+    const kind = state.tabs.find((tab) => tab.id === id)?.kind;
+    return kind !== "calendar" && kind !== "tasks" && kind !== "contacts" && kind !== "files";
+  });
   const isPaneScoped = paneWidth !== null;
   const paneMobile = isPaneScoped && isMobile;
   // Persisted column widths are viewport-sized; inside a (possibly split)
@@ -780,6 +787,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const { indicator: refreshIndicator } = useRefreshGesture({
     enabled: isAuthenticated && !!client,
     onRefresh: handleManualRefresh,
+    // A message, folder, search or compose tab has none of its own.
+    forTabsWithout: isEmbedded && refreshIsMails,
   });
 
   useEffect(() => {
@@ -1178,6 +1187,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     if (!selectedEmail || !client || selectedEmail.keywords?.$seen || isScheduledView) {
       return;
     }
+    // Behind another Pro tab nobody sees it: the delay starts when Mail is back in front.
+    if (!tabInFront) return;
 
     // A Mountain View cursor is not a read receipt: the mail is only marked once it is
     // actually opened. Leaving Mountain View's width drops the cursor below, so it
@@ -1222,7 +1233,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedEmail?.id, isScheduledView, mvShell, cursorOnly]);
+  }, [selectedEmail?.id, isScheduledView, mvShell, cursorOnly, tabInFront]);
 
   // New mail: the sound, the screen reader count and the visual alert, all
   // silenced by Do not disturb.
