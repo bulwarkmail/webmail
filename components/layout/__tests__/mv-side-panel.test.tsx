@@ -1,6 +1,8 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { MvSidePanel } from '../mv-side-panel';
+import { runLayoutCommand } from '@/lib/layout-commands';
+import { usePolicyStore } from '@/stores/policy-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useTaskStore } from '@/stores/task-store';
@@ -8,6 +10,7 @@ import type { CalendarTask } from '@/lib/jmap/types';
 
 describe('MvSidePanel', () => {
   beforeEach(() => {
+    localStorage.clear();
     useCalendarStore.setState({ supportsCalendar: true, calendars: [], events: [] } as never);
     useSettingsStore.setState({ enableCalendarTasks: false } as never);
     useTaskStore.setState({ tasks: [] } as never);
@@ -63,5 +66,36 @@ describe('MvSidePanel', () => {
     useCalendarStore.setState({ supportsCalendar: false } as never);
     const { container } = render(<MvSidePanel />);
     expect(container.firstChild).toBeNull();
+  });
+
+  it('leaves Tasks out when the policy turns them off', () => {
+    useSettingsStore.setState({ enableCalendarTasks: true } as never);
+    const before = usePolicyStore.getState().isFeatureEnabled;
+    usePolicyStore.setState({ isFeatureEnabled: ((name: string) => name !== 'calendarTasksEnabled') as never });
+    render(<MvSidePanel />);
+    expect(screen.queryByRole('button', { name: 'mv_tasks' })).toBeNull();
+    usePolicyStore.setState({ isFeatureEnabled: before });
+  });
+
+  it('in the Pro shell starts closed without a strip, opens on Today by the command, and is open again next time', () => {
+    const first = render(<MvSidePanel pro />);
+    expect(first.container.firstChild).toBeNull();
+    let answered = false;
+    act(() => { answered = runLayoutCommand('side-panel'); });
+    expect(answered).toBe(true);
+    expect(first.container.querySelector('[data-side-panel="today"]')).not.toBeNull();
+    fireEvent.click(first.container.querySelector('[data-side-panel-button="calendar"]')!);
+    first.unmount();
+
+    const second = render(<MvSidePanel pro />);
+    expect(second.container.querySelector('[data-side-panel="calendar"]')).not.toBeNull();
+    act(() => { runLayoutCommand('side-panel'); });
+    expect(second.container.firstChild).toBeNull();
+  });
+
+  it('answers no command with nothing to show', () => {
+    useCalendarStore.setState({ supportsCalendar: false } as never);
+    render(<MvSidePanel pro />);
+    expect(runLayoutCommand('side-panel')).toBe(false);
   });
 });

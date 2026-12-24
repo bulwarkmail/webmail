@@ -19,6 +19,8 @@ interface ProTabBodiesProps {
   /** The left side's share of the width (stores/pro-tab-store.ts). */
   splitRatio: number;
   loadedTabIds: string[];
+  /** There is a strip with their tabs. Without one a body is no tab panel. */
+  hasStrip?: boolean;
   onPaneFocus: (paneId: ProPaneId) => void;
   renderBody: (tab: ProTab) => ReactNode;
 }
@@ -68,7 +70,7 @@ function useMeasuredWidth(): [(el: HTMLDivElement | null) => void, number | null
  * position, and a frame its document (one that moves in the page loads again).
  */
 export function ProTabBodies({
-  tabs, activeTabId, activeSplitTabId, focusedPaneId, splitSide, splitRatio, loadedTabIds, onPaneFocus, renderBody,
+  tabs, activeTabId, activeSplitTabId, focusedPaneId, splitSide, splitRatio, loadedTabIds, hasStrip = true, onPaneFocus, renderBody,
 }: ProTabBodiesProps) {
   const isSplit = tabs.some((tab) => tab.paneId === "split");
   const [mainFrame, mainWidth] = useMeasuredWidth();
@@ -118,9 +120,9 @@ export function ProTabBodies({
             className={cn("absolute inset-y-0 overflow-hidden outline-none", !inFront && "hidden")}
             style={paneStyle(tab.paneId, isSplit, splitSide, splitRatio)}
             aria-hidden={!inFront}
-            role="tabpanel"
+            role={hasStrip ? "tabpanel" : undefined}
             id={proPanelElementId(tab.id)}
-            aria-labelledby={proTabElementId(tab.id)}
+            aria-labelledby={hasStrip ? proTabElementId(tab.id) : undefined}
             onMouseDownCapture={takeFocus}
             // The keyboard too: Tab into the other pane makes it the active one.
             onFocusCapture={takeFocus}

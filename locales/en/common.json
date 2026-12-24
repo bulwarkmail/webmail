@@ -12032,5 +12032,19 @@
     "find_next": "Next match",
     "find_previous": "Previous match",
     "find_close": "Close search"
+  },
+  "shell_bars": {
+    "app_menu": "App menu",
+    "new": "New",
+    "go_to": "Go to",
+    "cards": "Cards",
+    "table": "Table",
+    "layout_wide": "Message across the full width below",
+    "status_bar": "Status bar",
+    "online": "Connected",
+    "offline": "Offline",
+    "reconnecting": "Reconnecting…",
+    "hide_rail": "Hide the navigation bar",
+    "show_rail": "Show the navigation bar"
   }
 }

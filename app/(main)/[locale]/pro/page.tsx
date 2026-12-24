@@ -67,7 +67,12 @@ import { ProFolderTabBody } from "@/components/pro/pro-folder-tab-body";
 import { ProDocumentTabBody } from "@/components/pro/pro-document-tab-body";
 import { ProSidebarAppTabBody } from "@/components/pro/pro-sidebar-app-tab-body";
 import { PluginPageApp } from "@/components/plugins/plugin-page-app";
-import { PluginSidePanel } from "@/components/plugins/plugin-side-panels";
+import { MvSidePanel } from "@/components/layout/mv-side-panel";
+import { MvTopBar } from "@/components/layout/mv-top-bar";
+import { SidePanelToggle } from "@/components/layout/side-panel-toggle";
+import { StatusBar } from "@/components/layout/status-bar";
+import { RailUnfoldButton } from "@/components/layout/navigation-rail/rail-fold";
+import { isDocumentRTL } from "@/i18n/direction";
 
 // Pro runs wherever the desktop layout does, the compact one included.
 const DESKTOP_MIN_WIDTH = PHONE_BELOW;
@@ -179,6 +184,10 @@ export default function ProHome() {
   const quota = useEmailStore((s) => s.quota);
   const isPushConnected = useEmailStore((s) => s.isPushConnected);
   const proInterface = useSettingsStore((s) => s.proInterface);
+  const topBar = useSettingsStore((s) => s.topBar);
+  const statusBar = useSettingsStore((s) => s.statusBar);
+  const hideSingleTab = useSettingsStore((s) => s.hideSingleTab);
+  const railFolded = useSettingsStore((s) => s.railFolded);
 
   const tabs = useProTabStore((s) => s.tabs);
   const activeMainTabId = useProTabStore((s) => s.activeTabId);
@@ -362,7 +371,9 @@ export default function ProHome() {
       return;
     }
     openTab(match.surface);
-    if (match.segments.length > 0) setPendingDeepLink(match.surface, match.segments);
+    // The query names the account an event or a file is in.
+    const query = href.indexOf('?');
+    if (match.segments.length > 0) setPendingDeepLink(match.surface, match.segments, query < 0 ? '' : href.slice(query).split('#')[0]);
   }), [openTab, router]);
 
   const handleRailNavigate = (itemId: RailItemId) => {
@@ -511,8 +522,19 @@ export default function ProHome() {
   // Each pane has its own tab strip above its half of the bodies, so a tab
   // visibly belongs to the pane beneath it and clicking a tab only ever
   // changes that pane. The bodies are one list for both panes (ProTabBodies).
-  const renderStrip = (paneId: ProPaneId) => (
+  // The button of the side panel and the one that brings the folded rail back: in the status
+  // bar, else in the bar above the tabs, else at the strip's ends, beside what they open.
+  const buttonsInStrip = !statusBar && !topBar;
+  // With neither bar the strip stays: it holds those buttons and is the row the window is dragged by.
+  const stripHidden = hideSingleTab && !buttonsInStrip && tabs.length === 1;
+  const renderStrip = (paneId: ProPaneId) => {
+    const onLeft = !isSplit || (paneId === 'split') === (splitSide === 'left');
+    const onRight = !isSplit || !onLeft;
+    const [first, last] = isDocumentRTL() ? [onRight, onLeft] : [onLeft, onRight];
+    return (
     <ProTabBar
+      start={buttonsInStrip && first ? <RailUnfoldButton className="h-9 w-9 rounded-none" /> : undefined}
+      end={buttonsInStrip && last ? <SidePanelToggle className="h-9 w-9 rounded-none" /> : undefined}
       key={`strip-${paneId}`}
       className="min-w-0"
       style={{ width: paneStyle(paneId, isSplit, splitSide, splitRatio).width }}
@@ -527,7 +549,8 @@ export default function ProHome() {
       onEmailDrop={(sources) => openDroppedEmails(sources, paneId, undefined, emailFallbackTitle, sayCut)}
       onFolderDrop={(payload) => openDroppedFolder(payload, paneId, undefined)}
     />
-  );
+    );
+  };
 
   // Drop-zone overlay: a half-body preview of where the dragged tab/email
   // would land, driven by the same resolver that performs the drop.
@@ -537,18 +560,30 @@ export default function ProHome() {
     <EmbeddedContext.Provider value={true}>
       {/* data-pro-shell: a page skeleton inside a pane draws its own frame, not the Pro one. */}
       <div data-pro-shell="" className="flex flex-col h-dvh bg-background overflow-hidden pt-[var(--app-top-inset)]">
+        {topBar && (
+          <MvTopBar
+            pro={{
+              onSearch: () => useGlobalSearchStore.getState().openPalette(),
+              railFolded,
+              start: statusBar ? undefined : <RailUnfoldButton className="h-9 w-9" />,
+              end: statusBar ? undefined : <SidePanelToggle className="h-9 w-9" />,
+            }}
+          />
+        )}
         {/* Once for the whole shell: email and folder tabs have no app strip, and split panes would show it twice. */}
         <OrgAnnouncement />
         <PolicyMissingNotice />
         <ImpersonationReturnBar />
         <div className="flex flex-1 overflow-hidden">
           {/* Leftmost Navigation Rail - identical to the standard layout */}
-          <div
+          {!railFolded && <div
+            data-pro-rail=""
             className="w-14 bg-secondary flex flex-col flex-shrink-0"
             style={{ borderInlineEnd: '1px solid rgba(128, 128, 128, 0.3)' }}
           >
             <NavigationRail
               collapsed
+              foldable
               quota={quota}
               isPushConnected={isPushConnected}
               onLogout={logout}
@@ -562,7 +597,7 @@ export default function ProHome() {
               activePagePath={focusedActiveTab?.pageData ? pluginPageHref({ pluginId: focusedActiveTab.pageData.pluginId, id: focusedActiveTab.pageData.pageId }) : null}
               onOpenSearch={() => useGlobalSearchStore.getState().openPalette()}
             />
-          </div>
+          </div>}
 
           {/* The split's side and the drop zones are physical (left, right), so the row must
               not flip in RTL: a drop on the right went left. */}
@@ -575,13 +610,13 @@ export default function ProHome() {
             onDragLeave={handleBodyDragLeave}
             onDrop={handleBodyDrop}
           >
-            <div className="flex flex-row rtl:flex-row-reverse flex-shrink-0">
+            {!stripHidden && <div data-tab-strips="" className="flex flex-row rtl:flex-row-reverse flex-shrink-0">
               {isSplit
                 ? (splitSide === 'left'
                     ? <>{renderStrip('split')}{renderStrip('main')}</>
                     : <>{renderStrip('main')}{renderStrip('split')}</>)
                 : renderStrip('main')}
-            </div>
+            </div>}
             {/* One drag for all of them: a message goes from a folder's tab to Mail's folders. */}
             <DragDropProvider>
             <ProTabBodies
@@ -592,6 +627,7 @@ export default function ProHome() {
               splitSide={splitSide}
               splitRatio={splitRatio}
               loadedTabIds={loadedTabIds}
+              hasStrip={!stripHidden}
               onPaneFocus={setFocusedPane}
               renderBody={renderTabBody}
             />
@@ -619,8 +655,9 @@ export default function ProHome() {
             {dropZone}
           </div>
           {/* One for both panes, as beside the mail in the standard layout. */}
-          <PluginSidePanel />
+          <MvSidePanel pro />
         </div>
+        {statusBar && <StatusBar />}
 
         <KeyboardShortcutsModal
           isOpen={showShortcutsModal}

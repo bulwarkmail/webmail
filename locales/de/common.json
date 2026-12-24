@@ -12031,5 +12031,19 @@
     "find_next": "Nächster Treffer",
     "find_previous": "Vorheriger Treffer",
     "find_close": "Suche schließen"
+  },
+  "shell_bars": {
+    "app_menu": "App-Menü",
+    "new": "Neu",
+    "go_to": "Gehe zu",
+    "cards": "Karten",
+    "table": "Tabelle",
+    "layout_wide": "E-Mail unten über die ganze Breite",
+    "status_bar": "Statusleiste",
+    "online": "Verbunden",
+    "offline": "Offline",
+    "reconnecting": "Verbindung wird wiederhergestellt…",
+    "hide_rail": "Navigationsleiste ausblenden",
+    "show_rail": "Navigationsleiste einblenden"
   }
 }
