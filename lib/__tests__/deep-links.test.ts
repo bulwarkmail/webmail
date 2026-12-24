@@ -29,7 +29,7 @@ import {
   type CalendarEvent,
   type Mailbox,
 } from '@/lib/jmap/types';
-import { expandRecurringEvents } from '@/lib/recurrence-expansion';
+import { expandRecurringEvents, occurrenceOf } from '@/lib/recurrence-expansion';
 
 function mailbox(partial: Partial<Mailbox> & { id: string }): Mailbox {
   return {
@@ -367,7 +367,15 @@ describe('calendar paths', () => {
     const occurrence = expandRecurringEvents([series], '2026-08-09T00:00:00', '2026-08-16T00:00:00')[0];
     expect(occurrence.id).toBe('evt-1:2026-08-10T10:00:00');
     const path = buildCalendarPath({ view: 'month', date: null, ...calendarEventLinkState(occurrence) });
-    expect(path).toBe('/calendar/event/evt-1');
+    expect(path).toBe('/calendar/event/evt-1?on=2026-08-10T10%3A00%3A00');
+    // Read back, it is that occurrence again and not the series at its first date.
+    const link = parseCalendarPath(['event', 'evt-1'], new URLSearchParams(path.split('?')[1]));
+    expect(link).toMatchObject({ kind: 'event', id: 'evt-1', recurrenceId: '2026-08-10T10:00:00' });
+    expect(occurrenceOf(series, '2026-08-10T10:00:00')).toMatchObject({ id: occurrence.id, start: '2026-08-10T10:00:00' });
+    // One that was moved is found by the time it was planned for; one that was taken out is not there.
+    const changed = { ...series, recurrenceOverrides: { '2026-08-10T10:00:00': { start: '2026-08-12T15:00:00' }, '2026-08-17T10:00:00': { excluded: true } } } as unknown as CalendarEvent;
+    expect(occurrenceOf(changed, '2026-08-10T10:00:00')?.start).toBe('2026-08-12T15:00:00');
+    expect(occurrenceOf(changed, '2026-08-17T10:00:00')).toBeNull();
   });
 
   it('links a shared or other login\'s event by its own id, with its account and login', () => {
