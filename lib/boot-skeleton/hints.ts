@@ -33,6 +33,7 @@ function writeHints(patch: {
   logo?: string;
   sidebar?: SidebarShape;
   mail?: MailViewShape;
+  side?: SideStripShape;
 }): void {
   let stored: Record<string, unknown> = {};
   try {
@@ -71,6 +72,17 @@ export function writePluginPageHints(count: number): void {
  */
 export function writeSettingsHints(tabs: string[]): void {
   writeHints({ settings: tabs });
+}
+
+/** The strip of icons at the window's end in the Pro shell: how many it has (0: no strip), and whether a panel stands beside it. */
+export interface SideStripShape {
+  buttons: number;
+  panel: boolean;
+}
+
+/** The boot script turns it into `data-boot-side-strip` and `data-boot-side-panel`. */
+export function writeSideStripHint(side: SideStripShape): void {
+  writeHints({ side });
 }
 
 /** The stored hints, or null when there are none or they cannot be read. */

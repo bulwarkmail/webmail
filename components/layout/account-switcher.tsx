@@ -475,7 +475,7 @@ export function AccountSwitcher({
                 <div
                   key={account.id}
                   data-menu-row=""
-                  {...accountTarget(account)}
+                  {...(severalAccounts ? accountTarget(account) : {})}
                   draggable={isDraggable}
                   onDragStart={isDraggable ? (e) => handleDragStart(e, account.id) : undefined}
                   onDragOver={isDraggable ? (e) => handleDragOver(e, account.id) : undefined}

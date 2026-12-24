@@ -13,6 +13,7 @@ const { MvSidePanel } = await import('@/components/layout/mv-side-panel');
 const registry = await import('@/lib/plugin-sandbox/registry');
 const { dispatchApiCall } = await import('@/lib/plugin-sandbox/host-api');
 const { clearSidePanel } = await import('@/lib/plugin-sandbox/side-panels');
+const { runLayoutCommand } = await import('@/lib/layout-commands');
 const { useCalendarStore } = await import('@/stores/calendar-store');
 const { useSettingsStore } = await import('@/stores/settings-store');
 
@@ -225,6 +226,32 @@ describe('MvSidePanel with plugin panels', () => {
     expect(container.querySelector('[data-mv-side-rail]')).toBeNull();
     await act(async () => { await dispatchApiCall(plugin, 'ui.setPanel', ['side-panel', 'open']); });
     expect(container.querySelector('[data-plugin-side-panel="fu"]')).not.toBeNull();
+  });
+
+  it('in the Pro shell shows the strip for a plugin\'s button, until the user hides it', async () => {
+    const plugin = offer('fu', 'Follow-ups');
+    const strip = () => document.querySelector('[data-side-rail]');
+    const open = () => document.querySelector('[data-plugin-side-panel]');
+    const toggle = () => act(() => { runLayoutCommand('side-panel'); });
+    const { unmount } = render(<MvSidePanel pro />);
+    expect(strip()).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Follow-ups' }));
+    toggle();
+    expect([strip(), open()]).toEqual([null, null]);
+    unmount();
+    render(<MvSidePanel pro />);
+    expect([strip(), open()]).toEqual([null, null]);
+    // As it was, with the plugin's panel.
+    toggle();
+    expect(open()).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Follow-ups' }));
+    expect(open()).toBeNull();
+    expect(strip()).not.toBeNull();
+    // The plugin asks for its panel: that brings the strip back too.
+    toggle();
+    await act(async () => { await dispatchApiCall(plugin, 'ui.setPanel', ['side-panel', 'open']); });
+    expect(strip()).not.toBeNull();
+    expect(open()).not.toBeNull();
   });
 
   it('shows the rail for a plugin panel alone', () => {

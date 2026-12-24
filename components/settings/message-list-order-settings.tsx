@@ -141,7 +141,7 @@ export function MessageListOrderSettings() {
   return (
     <>
       <SettingItem label={t('label')} description={t('description')} locked={locked}>
-        <div className="flex flex-col items-start sm:items-end gap-2">
+        <div className="flex flex-col items-start @lg:items-end gap-2">
           <Select value={preset} onChange={onPresetChange} options={presetOptions} disabled={locked} />
           {preset === 'tagged_first' && !advanced && tagOptions.length > 0 && (
             <Select

@@ -529,6 +529,27 @@ describe('boot script: Pro interface', () => {
     localStorage.removeItem('bulwark-layout-cache');
   });
 
+  it('has the strip at the end and its panel as the last session left them, in Pro only', () => {
+    settings({ proInterface: true });
+    const hint = (side: unknown) => localStorage.setItem('bulwark-boot-hints', JSON.stringify({ v: 1, side }));
+    const drawn = () => [attr('side-strip'), attr('side-panel')];
+    boot('/en/pro');
+    expect(drawn()).toEqual([null, null]);
+    hint({ buttons: 4, panel: true });
+    boot('/en/pro');
+    expect(drawn()).toEqual(['4', 'on']);
+    hint({ buttons: 12, panel: false });
+    boot('/en/pro');
+    expect(drawn()).toEqual(['8', null]);
+    hint({ buttons: 0, panel: false });
+    boot('/en/pro');
+    expect(drawn()).toEqual([null, null]);
+    hint({ buttons: 4, panel: true });
+    settings({ proInterface: false });
+    boot('/en/mail/folder/inbox');
+    expect(drawn()).toEqual([null, null]);
+  });
+
   it('not on a narrow screen, not without the setting, not for other pages', () => {
     settings({ proInterface: true });
     desktop(false);

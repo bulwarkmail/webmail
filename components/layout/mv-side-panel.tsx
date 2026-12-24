@@ -28,6 +28,7 @@ import { cn } from "@/lib/cn";
 import { readableTextOn } from "@/lib/color-transform";
 import { Avatar } from "@/components/ui/avatar";
 import type { CalendarEvent } from "@/lib/jmap/types";
+import { writeSideStripHint } from "@/lib/boot-skeleton/hints";
 import { onLayoutCommand } from "@/lib/layout-commands";
 import { openAppLink } from "@/lib/open-from-panel";
 import { navigateInApp } from "@/lib/plugin-sandbox/page-navigation";
@@ -47,30 +48,55 @@ export type MvSidePanelId = (typeof PANEL_IDS)[number];
 
 const HOUR_PX = 48;
 
-/** The view last open and whether it still is, on this device. */
+/**
+ * What the panel showed last on this device. `view` is the app's view last open.
+ * `shown`: that view is `open`, the strip stands alone (`strip`), or the user hid both
+ * (`hidden`), with what was there in `back`: the view, the strip alone, or a plugin's panel.
+ * `shut` is the start, and what earlier versions stored for a closed panel: no strip unless a
+ * plugin has a button in it, and the button opens the view.
+ */
+interface StoredPanel {
+  view: MvSidePanelId;
+  shown: "open" | "strip" | "shut" | "hidden";
+  back?: string;
+}
+const BACK_TO_VIEW = "view";
+const BACK_TO_STRIP = "strip";
+const BACK_TO_PLUGIN = "plugin/";
+
 const PANEL_KEY = "sidePanelView";
-const PANEL_FORMAT: StoredFormat<{ view: MvSidePanelId; open: boolean }> = {
+/** `view:shown`, and `view:hidden:back`. */
+const PANEL_FORMAT: StoredFormat<StoredPanel> = {
   parse: (raw) => {
-    const [view, open] = raw.split(":");
-    return (PANEL_IDS as readonly string[]).includes(view) ? { view: view as MvSidePanelId, open: open === "open" } : undefined;
+    const [view, shown, ...back] = raw.split(":");
+    if (!(PANEL_IDS as readonly string[]).includes(view)) return undefined;
+    if (shown === "hidden") return { view: view as MvSidePanelId, shown, back: back.join(":") };
+    return { view: view as MvSidePanelId, shown: shown === "open" || shown === "strip" ? shown : "shut" };
   },
-  serialize: ({ view, open }) => `${view}:${open ? "open" : "shut"}`,
+  serialize: ({ view, shown, back }) => (shown === "hidden" ? `${view}:${shown}:${back ?? BACK_TO_VIEW}` : `${view}:${shown}`),
 };
 
-/** The focus goes back to a button that opens the panel when what had it went with the panel. */
-function keepFocus(): void {
-  requestAnimationFrame(() => {
-    if (document.activeElement !== document.body) return;
-    document.querySelector<HTMLElement>("[data-side-panel-toggle], [data-side-rail] button")?.focus({ preventScroll: true });
+/** When what had the focus went with the panel, it goes to the panel's icon, or to the button that shows the strip. */
+let focusFrame = 0;
+function keepFocus(icon?: string): void {
+  // The last one closed decides.
+  cancelAnimationFrame(focusFrame);
+  focusFrame = requestAnimationFrame(() => {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const target = (icon && document.querySelector<HTMLElement>(icon)) || document.querySelector<HTMLElement>("[data-side-panel-toggle], [data-side-rail] button");
+    target?.focus({ preventScroll: true });
   });
 }
+const appIcon = (view: MvSidePanelId) => `[data-side-panel-button="${view}"]`;
+const pluginIcon = (pluginId: string) => `[data-plugin-side-panel-button="${CSS.escape(pluginId)}"]`;
 
 /**
  * The one side panel, at the window's end next to the mail: today, the calendar, the task
  * list, the address book and the plugins' panels, one at a time. Mountain View always has
  * its strip of buttons, as Gmail does. In the Pro shell (`pro`) the panel stands beside both
- * panes and is opened by a button of its own (side-panel-toggle.tsx); the strip is there
- * while the panel is open or a plugin has a button in it.
+ * panes, and a button of its own (side-panel-toggle.tsx) shows and hides it with its strip.
+ * Closing the panel leaves the strip. A plugin with a button in it shows the strip too,
+ * unless the user hid it.
  * `pluginsOnly` leaves the apps' panels out (a plugin page: they act on
  * the mail view, which isn't there) and keeps the plugins' side panels.
  */
@@ -85,21 +111,27 @@ export function MvSidePanel({ pluginsOnly = false, pro = false }: { pluginsOnly?
   const tasksEnabled = useSettingsStore((s) => s.enableCalendarTasks);
   // Simple mode hides the apps' panels (app/accessibility.css): no button for them either.
   const simpleMode = useSettingsStore((s) => s.simpleMode);
-  const [panel, setPanel] = usePersistedState(PANEL_KEY, { view: "today" as MvSidePanelId, open: false }, PANEL_FORMAT);
-  const close = () => { setPanel((now) => ({ ...now, open: false })); keepFocus(); };
+  const [panel, setPanel] = usePersistedState<StoredPanel>(PANEL_KEY, { view: "today", shown: "shut" }, PANEL_FORMAT);
+  // Without its panel: in the Pro shell the strip stays, Mountain View has it anyway.
+  const withoutPanel = (now: StoredPanel): StoredPanel => ({ view: now.view, shown: pro ? "strip" : "shut" });
+  const close = () => { setPanel(withoutPanel); keepFocus(appIcon(panel.view)); };
   // Plugins' panels (the side-panel slot), their buttons below the apps'.
   // A plugin's panel opening (a click, or the plugin's openPanel) shuts the app's, and the other way round.
-  const plugins = usePluginSidePanel(() => setPanel((now) => ({ ...now, open: false })));
+  const plugins = usePluginSidePanel(() => setPanel(withoutPanel));
   // One width for the apps' and the plugins' panels: they open in the same place.
   const { width, handle } = useSidePanelWidth();
   const pluginOpen = plugins.entries.find((e) => e.pluginId === plugins.open) ?? null;
-  const closePlugin = () => { plugins.choose(null); keepFocus(); };
+  const closePlugin = () => {
+    if (pluginOpen) keepFocus(pluginIcon(pluginOpen.pluginId));
+    plugins.choose(null);
+    if (pro) setPanel(withoutPanel);
+  };
   const openApp = (view: MvSidePanelId) => {
     plugins.choose(null);
-    setPanel({ view, open: true });
+    setPanel({ view, shown: "open" });
   };
   const openPlugin = (pluginId: string) => {
-    setPanel((now) => ({ ...now, open: false }));
+    setPanel(withoutPanel);
     plugins.choose(pluginId);
   };
 
@@ -117,29 +149,53 @@ export function MvSidePanel({ pluginsOnly = false, pro = false }: { pluginsOnly?
   // A plugin's panel without a rail button (setSidePanel's rail: false) opens on its request only.
   const pluginButtons = plugins.entries.filter((e) => e.inRail);
   // A panel whose app went away (policy change, account switch) stays shut.
-  const active = panel.open && !pluginOpen && buttons.some((b) => b.id === panel.view) ? panel.view : null;
+  const active = panel.shown === "open" && !pluginOpen && buttons.some((b) => b.id === panel.view) ? panel.view : null;
   const open = active !== null || pluginOpen !== null;
   const available = open || buttons.length > 0 || pluginButtons.length > 0;
 
+  const hasButtons = buttons.length + pluginButtons.length > 0;
+  const railShown = hasButtons && (!pro || open || panel.shown === "strip" || panel.shown === "open" || (panel.shown === "shut" && pluginButtons.length > 0));
+
   const next = buttons.find((b) => b.id === panel.view) ?? buttons[0];
-  const view = pluginOpen?.title ?? next?.label ?? pluginButtons[0]?.title ?? "";
-  const toggle = () => {
+  const showView = () => { if (next) openApp(next.id); else setPanel({ view: panel.view, shown: "strip" }); };
+  // Mountain View has its strip always: there it opens and closes the panel alone.
+  const togglePanel = () => {
     if (pluginOpen) closePlugin();
     else if (active) close();
     else if (next) openApp(next.id);
     else if (pluginButtons.length > 0) openPlugin(pluginButtons[0].pluginId);
   };
+  const toggleStrip = () => {
+    if (open || railShown) {
+      setPanel({ view: panel.view, shown: "hidden", back: pluginOpen ? `${BACK_TO_PLUGIN}${pluginOpen.pluginId}` : active ? BACK_TO_VIEW : BACK_TO_STRIP });
+      if (pluginOpen) plugins.choose(null);
+      keepFocus();
+      return;
+    }
+    const back = panel.shown === "hidden" ? panel.back ?? BACK_TO_VIEW : BACK_TO_VIEW;
+    const plugin = back.startsWith(BACK_TO_PLUGIN) ? plugins.entries.find((e) => e.pluginId === back.slice(BACK_TO_PLUGIN.length)) : undefined;
+    if (plugin) openPlugin(plugin.pluginId);
+    else if (back === BACK_TO_VIEW) showView();
+    else setPanel({ view: panel.view, shown: "strip" });
+  };
+  const toggle = pro ? toggleStrip : togglePanel;
   const latestToggle = useRef(toggle);
   useEffect(() => { latestToggle.current = toggle; });
   useEffect(() => (available ? onLayoutCommand("side-panel", () => latestToggle.current()) : undefined), [available]);
+  const shown = open || (pro && railShown);
+  const name = showCalendar ? tCal("views.today") : t("mv_side_panel");
   useEffect(() => {
-    useSidePanelState.setState({ available, open, view });
-    return () => useSidePanelState.setState({ available: false, open: false, view: "" });
-  }, [available, open, view]);
+    useSidePanelState.setState({ available, shown, name });
+    return () => useSidePanelState.setState({ available: false, shown: false, name: "" });
+  }, [available, shown, name]);
+  // What the next page load's skeleton draws at the window's end.
+  const drawnButtons = railShown ? buttons.length + pluginButtons.length : 0;
+  useEffect(() => {
+    if (pro && available) writeSideStripHint({ buttons: drawnButtons, panel: open });
+  }, [pro, available, drawnButtons, open]);
 
   if (!available) return null;
 
-  const railShown = buttons.length + pluginButtons.length > 0 && (!pro || open || pluginButtons.length > 0);
   const panelProps = {
     "data-pane": "",
     "data-window-end-column": pro ? "" : undefined,

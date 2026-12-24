@@ -392,6 +392,7 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
   size('contacts-sidebar-w', readLocal('contacts-sidebar-width'), 256, 180, 400);
   size('contacts-list-w', readLocal('contacts-list-width'), 384, 220, 500);
   size('files-sidebar-w', readLocal('files-sidebar-width'), 256, 180, 400);
+  size('side-panel-w', readLocal('pluginSidePanelWidth'), 300, 200, 500);
   size('settings-nav-w', readLocal('settings-sidebar-width'), 256, 180, 400);
   mark('collapsed', readLocal('calendar-sidebar-collapsed') === '1' ? 'calendar' : null);
   var files = s.filesSettings as Record<string, unknown> | undefined;
@@ -416,6 +417,12 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
   mark('rail-plugins', typeof pluginPages === 'number' && pluginPages >= 1 && Math.floor(pluginPages) === pluginPages
     ? String(Math.min(pluginPages, 12))
     : null);
+  // The strip of icons at the Pro window's end, and the panel beside it
+  // (components/layout/mv-side-panel.tsx): up to eight of its buttons.
+  var strip = proOn && hints && hints.side && typeof hints.side === 'object' ? (hints.side as Record<string, unknown>) : null;
+  var stripButtons = strip ? strip.buttons : null;
+  mark('side-strip', typeof stripButtons === 'number' && stripButtons >= 1 && Math.floor(stripButtons) === stripButtons ? String(Math.min(stripButtons, 8)) : null);
+  mark('side-panel', strip && strip.panel === true ? 'on' : null);
   // The logo above the rail's entries: its place, and the picture itself,
   // which the browser has cached. Only an address of this site or an https
   // one, in characters that cannot leave the url("…") it is put in.

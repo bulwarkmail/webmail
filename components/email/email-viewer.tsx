@@ -348,6 +348,8 @@ export interface EmailViewerProps {
   className?: string;
   /** The side panel hears of the messages ticked in the main list (false: a Pro tab, whose message isn't from that list). */
   withListSelection?: boolean;
+  /** A reply stands under the message: the phone's bottom bar, which would lie over the message, stays away. */
+  replyDocked?: boolean;
 }
 
 /** Whether the element takes up room on screen (not in a hidden tab or a display: none pane). */
@@ -426,6 +428,7 @@ export function EmailViewer({
   selectedMailbox = "",
   className,
   withListSelection = true,
+  replyDocked = false,
 }: EmailViewerProps) {
   const emailStore = useEmailStoreApi();
   const t = useTranslations('email_viewer');
@@ -2377,7 +2380,7 @@ export function EmailViewer({
 
     </div>
 
-    {isMobile && !mvMobileViewer && renderReaderPhoneBar({ barActions, isDraft, isPaneScoped, bottomBarRef })}
+    {isMobile && !mvMobileViewer && !replyDocked && renderReaderPhoneBar({ barActions, isDraft, isPaneScoped, bottomBarRef })}
 
     <ReaderSelectionMenu menu={selectionMenu} />
     </>

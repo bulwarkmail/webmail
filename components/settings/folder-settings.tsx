@@ -734,12 +734,12 @@ export function FolderSettings() {
               name, so they sit behind a ⋮ (right-click opens it too). */}
           <IconButton
             label={t('actions', { name: folderName(mb) })}
-            className="sm:hidden flex-shrink-0 text-muted-foreground"
+            className="@lg:hidden flex-shrink-0 text-muted-foreground"
             onClick={(e) => openContextMenuFrom(e.currentTarget, mb, 'end')}
           >
             <MoreVertical />
           </IconButton>
-          <div className="hidden sm:flex items-center gap-0.5 flex-shrink-0">
+          <div className="hidden @lg:flex items-center gap-0.5 flex-shrink-0">
             <Select
               value={folderCountModes?.[mb.id] ?? ''}
               onChange={(value) => setCountMode(mb.id, value)}

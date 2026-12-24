@@ -170,6 +170,18 @@
   display: flex;
 }
 
+/* The buttons in the strip at the Pro window's end (components/boot-skeleton/pro-frame-skeleton.tsx). */
+:root[data-boot-side-strip="1"] [data-sk-side-button]:nth-child(-n+1),
+:root[data-boot-side-strip="2"] [data-sk-side-button]:nth-child(-n+2),
+:root[data-boot-side-strip="3"] [data-sk-side-button]:nth-child(-n+3),
+:root[data-boot-side-strip="4"] [data-sk-side-button]:nth-child(-n+4),
+:root[data-boot-side-strip="5"] [data-sk-side-button]:nth-child(-n+5),
+:root[data-boot-side-strip="6"] [data-sk-side-button]:nth-child(-n+6),
+:root[data-boot-side-strip="7"] [data-sk-side-button]:nth-child(-n+7),
+:root[data-boot-side-strip="8"] [data-sk-side-button]:nth-child(-n+8) {
+  display: grid;
+}
+
 /* The phone bar's apps and plugin entries take the free width when there are
    plugin pages, so Settings is 52px wide at the end, as in the real bar. */
 :root[data-boot-rail-plugins] [data-sk-tab-scroll] { flex-grow: 99; }
@@ -183,6 +195,8 @@
 
 /* The Pro split pane, on its stored side. */
 /* Parts of the window beside the mail, and the forms of the list, that a setting or a theme turns on (data-boot-parts). */
+@custom-variant boot-side-strip (&:where([data-boot-side-strip] *));
+@custom-variant boot-side-panel (&:where([data-boot-side-panel="on"] *));
 @custom-variant boot-top-bar (&:where([data-boot-parts~="top-bar"] *));
 @custom-variant boot-status-bar (&:where([data-boot-parts~="status-bar"] *));
 @custom-variant boot-no-pro-rail (&:where([data-boot-parts~="no-rail"] *));
