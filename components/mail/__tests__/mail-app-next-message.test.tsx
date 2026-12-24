@@ -2,6 +2,7 @@ import React, { Suspense, lazy } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
+import { emailKeyFor } from '@/lib/thread-utils';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 
 // Every step to another message emptied the reading pane until its body was there.
@@ -125,6 +126,20 @@ describe('another message in the reading pane', () => {
     await waitFor(() => expect(viewer().email?.id).toBe('c'));
     await answer('b');
     expect(viewer().email?.id).toBe('c');
+  });
+
+  it('is the next row with Thunderbird\'s keys: a folded conversation is one', async () => {
+    const emails = ['a', 'b', 'b0', 'c'].map(row);
+    const rows = [['a'], ['b', 'b0'], ['c']].map((ids) => ({ key: emailKeyFor(row(ids[0])), members: ids.map((id) => emailKeyFor(row(id))) }));
+    await act(async () => {
+      useSettingsStore.setState({ keySet: 'thunderbird' } as never);
+      useEmailStore.setState({ emails, listRows: rows, listRowsEmails: emails } as never);
+    });
+    await act(async () => { viewer().onNavigateNext!(); });
+    expect(marked()).toBe(emailKeyFor(row('b')));
+    await act(async () => { viewer().onNavigateNext!(); });
+    expect(marked()).toBe(emailKeyFor(row('c')));
+    useSettingsStore.setState({ keySet: 'bulwark' } as never);
   });
 
   it('leaves the last one there, and says so, when it cannot be loaded', async () => {

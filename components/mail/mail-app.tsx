@@ -735,7 +735,9 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // reading pane (the default layout's, Mountain View's) they step by
   // conversation, in the order the list's rows are drawn (#1904). Rows
   // folded away under a list header (a date group) are passed by.
-  const stepByRows = paneConversationView || (mvConversationView && !isScheduledView);
+  // So they do with Thunderbird's keys: folded, a conversation is one row there.
+  const thunderbirdKeys = useSettingsStore((s) => s.keySet === 'thunderbird');
+  const stepByRows = paneConversationView || (mvConversationView && !isScheduledView) || (thunderbirdKeys && !isScheduledView);
   const stepFrom = (direction: 1 | -1) => {
     const listRows = emailStore.getState().listRows;
     return stepListEmail(
