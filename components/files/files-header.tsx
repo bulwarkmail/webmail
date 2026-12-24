@@ -1,16 +1,17 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import {
-  Menu, ChevronRight, ChevronDown, Search, ArrowUpDown, LayoutGrid, LayoutList,
+  Menu, MoreVertical, ChevronRight, ChevronDown, Search, ArrowUpDown, LayoutGrid, LayoutList,
   PanelRight, Eye, EyeOff, Clipboard, MoreHorizontal, FolderOpen, Folder, RefreshCw, TrashX, Info, Plus, Upload, SortAscending, SortDescending,
 } from "@/components/icons";
 import { Button, TOUCH_HIT_AREA } from "@/components/ui/button";
 import { ToolbarButton, ToolbarSearch, TOOLBAR_ACTIVE } from "@/components/ui/toolbar";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuCheckItem } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
-import { useMediaQuery } from "@/hooks/use-media-query";
+import { useFoldLevel } from "@/hooks/use-fold-level";
+import { foldPath } from "@/lib/fold-path";
 import { PhoneHeaderActions } from "@/components/layout/phone-header-actions";
 import { cn } from "@/lib/cn";
 import { isInternalDrag, readDraggedNames } from "@/components/files/file-item-parts";
@@ -81,6 +82,25 @@ interface FilesHeaderProps {
 
 const MAX_VISIBLE_CRUMBS = 3;
 
+/** What a part of the path keeps before the parts in front of it fold away. */
+const CRUMB_MIN = "7rem";
+/** What the path keeps before the buttons beside it fold. */
+const PATH_MIN = "10rem";
+
+// What the header leaves out as its room gets smaller (useFoldLevel).
+const FOLD_WORDS = 1;
+const FOLD_SEARCH = 2;
+const FOLD_TOOLS = 3;
+
+/** One part of the path: a folder, or the account whose folders these are. */
+interface PathPart {
+  key: string;
+  name: string;
+  /** Missing for the account. */
+  crumb?: Crumb;
+  open: () => void;
+}
+
 export function FilesHeader({
   crumbs,
   accountLabel,
@@ -114,28 +134,71 @@ export function FilesHeader({
   panelToggle,
 }: FilesHeaderProps) {
   const t = useTranslations("files");
+  const tTopBar = useTranslations("top_bar");
   const sortMenu = useContextMenu<null>();
   const newMenu = useContextMenu<null>();
-  const overflowMenu = useContextMenu<Crumb[]>();
+  const moreMenu = useContextMenu<null>();
+  const overflowMenu = useContextMenu<PathPart[]>();
   const [searchOpen, setSearchOpen] = useState(false);
   const [dropCrumb, setDropCrumb] = useState<string | null>(null);
-  // A phone's row has no room for the path next to every tool: sort, view and details go in the ⋮.
-  const narrow = useMediaQuery("(max-width: 30rem)") && compact;
   const toolsRef = useRef<HTMLDivElement>(null);
 
   const headerClass = "flex items-center gap-1 px-3 h-14 box-content border-b border-border min-w-0 flex-shrink-0";
   // The row is px-3; the margin puts the button where the reader has it (px-4, lg:px-6).
   const toggleSlot = panelToggle ? <div className="flex items-center shrink-0 me-1 lg:me-3" data-panel-toggle-slot="">{panelToggle}</div> : null;
 
-  // Deep paths keep the root and the last folders; the rest go in a menu.
-  // A phone only fits the folder you are in, with the way up in the menu.
-  const onlyLast = narrow ? crumbs.length > 1 : compact && crumbs.length > 2;
-  const hidden = onlyLast
-    ? crumbs.slice(0, -1)
-    : crumbs.length > MAX_VISIBLE_CRUMBS + 1 ? crumbs.slice(1, crumbs.length - MAX_VISIBLE_CRUMBS + 1) : [];
-  const visible = onlyLast
-    ? crumbs.slice(-1)
-    : hidden.length > 0 ? [crumbs[0], ...crumbs.slice(crumbs.length - MAX_VISIBLE_CRUMBS + 1)] : crumbs;
+  const rowRef = useRef<HTMLDivElement>(null);
+  const showCreate = !!create && !compact;
+  const fold = useFoldLevel(rowRef, toolsRef, FOLD_TOOLS, [
+    compact, toolsHidden, !!selection, selectionBar, showCreate, !!emptyTrash, clipboardCount, viewMode, !!panelToggle, searchOpen, crumbs.map((c) => c.path).join("\n"), accountLabel,
+  ].join("|"));
+  const words = !compact && fold < FOLD_WORDS;
+  const searchFolded = compact || fold >= FOLD_SEARCH;
+  // A phone has neither words nor a field, so its first step is the ⋮.
+  const toolsFolded = fold >= (compact ? FOLD_WORDS : FOLD_TOOLS);
+
+  // Deep paths keep the root and the last folders, a phone the folder you are
+  // in; the rest go in a menu. So does what the row has no room for.
+  const parts: PathPart[] = crumbs.map((crumb) => ({ key: `${crumb.id ?? "root"}:${crumb.path}`, name: crumb.name, crumb, open: () => onNavigateCrumb(crumb) }));
+  if (accountLabel) parts.splice(1, 0, { key: "account", name: accountLabel, open: () => onNavigateAccountRoot?.() });
+  const firstFolder = accountLabel ? 2 : 1;
+  const foldedAnyway = compact && crumbs.length > (toolsFolded ? 1 : 2)
+    ? { from: 0, to: parts.length - 1 }
+    : { from: firstFolder, to: firstFolder + (crumbs.length > MAX_VISIBLE_CRUMBS + 1 ? crumbs.length - MAX_VISIBLE_CRUMBS : 0) };
+  const measureRef = useRef<HTMLDivElement>(null);
+  const pathRef = useRef<HTMLElement>(null);
+  const [measured, setMeasured] = useState<{ widths: number[]; separator: number; more: number; room: number } | null>(null);
+  const names = parts.map((part) => part.name).join("\n");
+  useLayoutEffect(() => {
+    const path = pathRef.current;
+    const measure = measureRef.current;
+    if (!path || !measure) return;
+    const check = () => {
+      if (path.clientWidth === 0) return;
+      const [separator, more, ...widths] = Array.from(measure.children, (el) => (el as HTMLElement).offsetWidth);
+      const next = { widths, separator, more, room: path.clientWidth };
+      setMeasured((prev) => (prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    };
+    check();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(check);
+    observer.observe(path);
+    observer.observe(measure);
+    return () => observer.disconnect();
+  }, [names, toolsHidden, searchOpen]);
+  const usable = measured && measured.widths.length === parts.length ? measured : null;
+  // At the root there is nothing to fold: the account after it is a way in, not a parent.
+  const folded = crumbs.length < 2
+    ? { from: 0, to: 0 }
+    : foldPath(foldedAnyway, usable ?? { widths: parts.map(() => 0), separator: 0, more: 0, room: null });
+  const hidden = parts.slice(folded.from, folded.to);
+  // "/" and Edit > Search focus the field; while it is folded away that opens it.
+  useEffect(() => {
+    if (!searchFolded || searchOpen || toolsHidden) return;
+    const opener = { focus: () => setSearchOpen(true) } as HTMLInputElement;
+    searchInputRef.current = opener;
+    return () => { if (searchInputRef.current === opener) searchInputRef.current = null; };
+  }, [searchFolded, searchOpen, toolsHidden, searchInputRef]);
 
   const crumbDropProps = (crumb: Crumb, isLast: boolean) => isLast ? {} : {
     onDragOver: (e: React.DragEvent) => {
@@ -153,24 +216,32 @@ export function FilesHeader({
     },
   };
 
-  const renderCrumb = (crumb: Crumb, index: number) => {
-    const isLast = crumb === crumbs[crumbs.length - 1];
+  const arrow = <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" aria-hidden />;
+  const renderPart = (part: PathPart, first: boolean) => {
+    const { crumb } = part;
+    const isLast = !!crumb && crumb === crumbs[crumbs.length - 1];
     return (
-      <li key={`${crumb.id ?? "root"}:${crumb.path}`} className="flex items-center min-w-0 shrink first:shrink-0 last:shrink-[0.25]">
-        {index > 0 && <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" aria-hidden />}
+      // It gives way down to what foldPath counted for it; the folder on screen
+      // further when it stands alone. At the root the account's name gives way.
+      <li
+        key={part.key}
+        className={cn("flex items-center min-w-0", crumbs.length < 2 && first ? "shrink-0" : "shrink")}
+        style={usable && crumbs.length > 1 && parts.length - hidden.length > 1 ? { minWidth: usable.widths[parts.indexOf(part)] + (first ? 0 : usable.separator) } : undefined}
+      >
+        {!first && arrow}
         <button
           type="button"
-          onClick={() => onNavigateCrumb(crumb)}
+          onClick={part.open}
           aria-current={isLast ? "page" : undefined}
-          title={crumb.name}
+          title={part.name}
           className={cn(
             "px-1.5 py-1 rounded-md transition-colors truncate max-w-[16rem]",
             isLast ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-muted",
-            dropCrumb === crumb.path && "bg-primary/10 text-foreground ring-1 ring-primary/40",
+            crumb && dropCrumb === crumb.path && "bg-primary/10 text-foreground ring-1 ring-primary/40",
           )}
-          {...crumbDropProps(crumb, isLast)}
+          {...(crumb ? crumbDropProps(crumb, isLast) : {})}
         >
-          {crumb.name}
+          {part.name}
         </button>
       </li>
     );
@@ -178,15 +249,27 @@ export function FilesHeader({
 
   const overflowMenuEl = (
     <ContextMenu ref={overflowMenu.menuRef} isOpen={overflowMenu.contextMenu.isOpen} position={overflowMenu.contextMenu.position} onClose={overflowMenu.closeContextMenu}>
-      {(overflowMenu.contextMenu.data ?? []).map((crumb) => (
+      {(overflowMenu.contextMenu.data ?? []).map((part) => (
         <ContextMenuItem
-          key={crumb.path}
+          key={part.key}
           icon={Folder}
-          label={crumb.name}
-          onClick={() => { overflowMenu.closeContextMenu(); onNavigateCrumb(crumb); }}
+          label={part.name}
+          onClick={() => { overflowMenu.closeContextMenu(); part.open(); }}
         />
       ))}
     </ContextMenu>
+  );
+
+  // What stands in the ⋮ once the row has no room for it.
+  const foldedItems = (close: () => void) => (
+    <>
+      <ContextMenuItem icon={ArrowUpDown} label={t("sort_by")} onClick={() => { close(); if (toolsRef.current) sortMenu.openContextMenuFrom(toolsRef.current, null, "end"); }} />
+      {viewMode === "list"
+        ? <ContextMenuItem icon={LayoutGrid} label={t("grid_view")} onClick={() => { close(); onViewModeChange("grid"); }} />
+        : <ContextMenuItem icon={LayoutList} label={t("list_view")} onClick={() => { close(); onViewModeChange("list"); }} />}
+      <ContextMenuCheckItem icon={showHidden ? Eye : EyeOff} label={t("show_hidden_files")} checked={showHidden} onClick={() => { close(); onToggleShowHidden(); }} />
+      <ContextMenuItem icon={PanelRight} label={t("details")} onClick={() => { close(); onToggleDetails(); }} />
+    </>
   );
 
   const treeButton = onMenuClick && (
@@ -202,7 +285,7 @@ export function FilesHeader({
   const searchField = (
     <ToolbarSearch
       ref={searchInputRef}
-      className={compact ? "flex-1" : "w-56"}
+      className={searchOpen ? "flex-1" : "w-56 min-w-32 shrink"}
       role="searchbox"
       aria-label={t("search_placeholder")}
       placeholder={t("search_placeholder")}
@@ -213,19 +296,19 @@ export function FilesHeader({
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           onSearchChange("");
-          if (compact) setSearchOpen(false);
+          setSearchOpen(false);
           (e.target as HTMLInputElement).blur();
         }
       }}
-      autoFocus={compact}
-      onClear={() => { onSearchChange(""); if (compact) setSearchOpen(false); }}
+      autoFocus={searchOpen}
+      onClear={() => { onSearchChange(""); setSearchOpen(false); }}
       clearLabel={t("clear_search")}
-      alwaysShowClear={compact}
+      alwaysShowClear={searchOpen}
     />
   );
 
 
-  if (compact && searchOpen && !toolsHidden) {
+  if (searchOpen && !toolsHidden) {
     return (
       <div className={headerClass}>
         {searchField}
@@ -234,27 +317,15 @@ export function FilesHeader({
   }
 
   return (
-    <div role="toolbar" aria-label={t("toolbar")} className={headerClass}>
+    <div ref={rowRef} role="toolbar" aria-label={t("toolbar")} className={headerClass}>
       {treeButton}
 
-      <nav aria-label={t("breadcrumbs")} className="flex-1 min-w-0">
+      <nav ref={pathRef} aria-label={t("breadcrumbs")} className="relative flex-1" style={{ minWidth: `min(${PATH_MIN}, 100%)` }}>
         <ol className="flex items-center text-sm min-w-0">
-          {!onlyLast && visible.slice(0, 1).map((c) => renderCrumb(c, 0))}
-          {accountLabel && !onlyLast && (
-            <li className="flex items-center min-w-0 shrink-0">
-              <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" aria-hidden />
-              <button
-                type="button"
-                onClick={onNavigateAccountRoot}
-                className="px-1.5 py-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted truncate max-w-[12rem]"
-              >
-                {accountLabel}
-              </button>
-            </li>
-          )}
+          {parts.slice(0, folded.from).map((part, index) => renderPart(part, index === 0))}
           {hidden.length > 0 && (
             <li className="flex items-center shrink-0">
-              {!onlyLast && <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" aria-hidden />}
+              {folded.from > 0 && arrow}
               <button
                 type="button"
                 className="px-1.5 py-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted"
@@ -266,8 +337,23 @@ export function FilesHeader({
               </button>
             </li>
           )}
-          {(onlyLast ? visible : visible.slice(1)).map((c, i) => renderCrumb(c, i + 1))}
+          {parts.slice(folded.to).map((part, index) => renderPart(part, folded.to === 0 && index === 0))}
         </ol>
+        {/* What the arrow, the menu's button and each part need, for foldPath. */}
+        <div className="absolute inset-0 h-0 overflow-hidden invisible" aria-hidden="true">
+          <div ref={measureRef} className="flex w-max items-center text-sm">
+            <span className="w-3.5" />
+            <span className="px-1.5"><MoreHorizontal className="w-4 h-4" /></span>
+            {parts.map((part, index) => (
+              <span
+                key={part.key}
+                data-name={part.name}
+                className={cn("block overflow-hidden whitespace-nowrap px-1.5 before:content-[attr(data-name)]", index === parts.length - 1 && "font-semibold")}
+                style={{ maxWidth: CRUMB_MIN }}
+              />
+            ))}
+          </div>
+        </div>
       </nav>
 
       {/* The selection in words; its actions and Clear are in the side pane. Where
@@ -282,23 +368,24 @@ export function FilesHeader({
       )}
       {!toolsHidden && selection && selectionBar && (
         <div className="flex items-center gap-1 shrink-0">
-          {!narrow && <DetailsToggle showDetails={showDetails} onToggle={onToggleDetails} label={t("details")} />}
+          {!toolsFolded && <DetailsToggle showDetails={showDetails} onToggle={onToggleDetails} label={t("details")} />}
           {toggleSlot}
         </div>
       )}
 
       {!toolsHidden && !selection && (
-        <div ref={toolsRef} className="flex items-center gap-1 shrink-0">
-          {create && !compact && (
+        <div ref={toolsRef} className="flex items-center gap-1 min-w-0">
+          {create && showCreate && (
             <>
-              <Button size="xs" className="gap-1.5" onClick={create.onUpload} data-testid="files-upload">
+              <Button size="xs" className="gap-1.5 shrink-0" onClick={create.onUpload} title={words ? undefined : t("upload")} data-testid="files-upload">
                 <Upload className="w-4 h-4" />
-                {t("upload")}
+                <span className={cn(!words && "sr-only")}>{t("upload")}</span>
               </Button>
               <Button
                 variant="outline"
                 size="xs"
-                className="gap-1"
+                className="gap-1 shrink-0"
+                title={words ? undefined : t("new")}
                 aria-haspopup="menu"
                 aria-expanded={newMenu.contextMenu.isOpen}
                 onMouseDown={(e) => { if (newMenu.contextMenu.isOpen) e.stopPropagation(); }}
@@ -309,7 +396,7 @@ export function FilesHeader({
                 data-testid="files-new"
               >
                 <Plus className="w-4 h-4" />
-                {t("new")}
+                <span className={cn(!words && "sr-only")}>{t("new")}</span>
                 <ChevronDown className="w-4 h-4 text-muted-foreground" />
               </Button>
             </>
@@ -318,28 +405,28 @@ export function FilesHeader({
             <Button
               variant="outline"
               size="xs"
-              className="gap-1.5 text-destructive hover:text-destructive"
+              className="gap-1.5 shrink-0 text-destructive hover:text-destructive"
               onClick={emptyTrash.onEmpty}
               disabled={emptyTrash.disabled}
               title={t("empty_trash")}
             >
               <TrashX className="w-4 h-4" />
-              <span className={cn(compact && "sr-only")}>{t("empty_trash")}</span>
+              <span className={cn("whitespace-nowrap", !words && "sr-only")}>{t("empty_trash")}</span>
             </Button>
           )}
           {clipboardCount > 0 && (
-            <Button variant="outline" size="xs" className="gap-1.5" onClick={onPaste} title={t("paste_here")}>
+            <Button variant="outline" size="xs" className="gap-1.5 shrink-0" onClick={onPaste} title={t("paste_here")}>
               <Clipboard className="w-4 h-4" />
-              <span className={cn(compact && "sr-only")}>{t("paste_count", { count: clipboardCount })}</span>
+              <span className={cn("whitespace-nowrap", !words && "sr-only")}>{t("paste_count", { count: clipboardCount })}</span>
             </Button>
           )}
-          {compact ? (
+          {searchFolded ? (
             <ToolbarButton label={t("search_placeholder")} onClick={() => setSearchOpen(true)}>
               <Search />
             </ToolbarButton>
           ) : searchField}
           {/* The list sorts by its column headings; the grid has none. */}
-          {!narrow && viewMode === "grid" && <ToolbarButton
+          {!toolsFolded && viewMode === "grid" && <ToolbarButton
             label={t("sort_by")}
             active={sortMenu.contextMenu.isOpen}
             aria-haspopup="menu"
@@ -352,7 +439,7 @@ export function FilesHeader({
           >
             <ArrowUpDown />
           </ToolbarButton>}
-          {!narrow && <div className="flex items-center h-8 rounded-md border border-input p-0.5 shrink-0" role="radiogroup" aria-label={t("view_mode")}>
+          {!toolsFolded && <div className="flex items-center h-8 rounded-md border border-input p-0.5 shrink-0" role="radiogroup" aria-label={t("view_mode")}>
             {([["list", LayoutList, t("list_view")], ["grid", LayoutGrid, t("grid_view")]] as const).map(([mode, Icon, label]) => (
               <button
                 key={mode}
@@ -373,22 +460,28 @@ export function FilesHeader({
               </button>
             ))}
           </div>}
-          {!narrow && <ToolbarButton label={t("show_hidden_files")} active={showHidden} onClick={onToggleShowHidden} aria-pressed={showHidden}>
+          {!toolsFolded && <ToolbarButton label={t("show_hidden_files")} active={showHidden} onClick={onToggleShowHidden} aria-pressed={showHidden}>
             {showHidden ? <Eye /> : <EyeOff />}
           </ToolbarButton>}
           {!compact && !toolsHidden && <ShowFolderOnScreen />}
-          {!narrow && <DetailsToggle showDetails={showDetails} onToggle={onToggleDetails} label={t("details")} />}
+          {!toolsFolded && <DetailsToggle showDetails={showDetails} onToggle={onToggleDetails} label={t("details")} />}
+          {!compact && toolsFolded && (
+            <ToolbarButton
+              label={tTopBar("more")}
+              active={moreMenu.contextMenu.isOpen}
+              aria-haspopup="menu"
+              aria-expanded={moreMenu.contextMenu.isOpen}
+              onClick={(e) => moreMenu.openContextMenuFrom(e.currentTarget, null, "end")}
+            >
+              <MoreVertical />
+            </ToolbarButton>
+          )}
           {toggleSlot}
           <PhoneHeaderActions
             below="md"
             menuItems={(close) => (
               <>
-                {narrow && <ContextMenuItem icon={ArrowUpDown} label={t("sort_by")} onClick={() => { close(); if (toolsRef.current) sortMenu.openContextMenuFrom(toolsRef.current, null, "end"); }} />}
-                {narrow && (viewMode === "list"
-                  ? <ContextMenuItem icon={LayoutGrid} label={t("grid_view")} onClick={() => { close(); onViewModeChange("grid"); }} />
-                  : <ContextMenuItem icon={LayoutList} label={t("list_view")} onClick={() => { close(); onViewModeChange("list"); }} />)}
-                {narrow && <ContextMenuCheckItem icon={showHidden ? Eye : EyeOff} label={t("show_hidden_files")} checked={showHidden} onClick={() => { close(); onToggleShowHidden(); }} />}
-                {narrow && <ContextMenuItem icon={PanelRight} label={t("details")} onClick={() => { close(); onToggleDetails(); }} />}
+                {toolsFolded && foldedItems(close)}
                 {/* The phone header has no room for Refresh as a button. */}
                 <ContextMenuItem icon={RefreshCw} label={t("refresh")} onClick={() => { close(); onRefresh(); }} disabled={isLoading} />
               </>
@@ -425,6 +518,10 @@ export function FilesHeader({
           checked={sortDir === "desc"}
           onClick={() => { onSortChange(sortKey, "desc"); sortMenu.closeContextMenu(); }}
         />
+      </ContextMenu>
+
+      <ContextMenu ref={moreMenu.menuRef} isOpen={moreMenu.contextMenu.isOpen} position={moreMenu.contextMenu.position} onClose={moreMenu.closeContextMenu}>
+        {foldedItems(moreMenu.closeContextMenu)}
       </ContextMenu>
 
       {overflowMenuEl}
