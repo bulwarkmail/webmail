@@ -29,6 +29,7 @@ const { useAuthStore } = await import('@/stores/auth-store');
 const { useAccountStore } = await import('@/stores/account-store');
 const { useFileStore } = await import('@/stores/file-store');
 const { useToastStore } = await import('@/stores/toast-store');
+const { setPendingDeepLink } = await import('@/lib/deep-link-handoff');
 
 const file = (id: string, name: string): FileNode =>
   ({ id, name, parentId: null, blobId: `b-${id}`, type: 'text/plain', size: 12, created: '', modified: '' }) as FileNode;
@@ -106,5 +107,49 @@ describe('Files with several logins in the Pro shell', () => {
     act(() => useFileStore.getState().clearClient());
     await pick('a@x');
     expect(await screen.findByTitle('paste_here')).toBeInTheDocument();
+  });
+
+  it('opens the only login by itself, also next to one that has to sign in again', async () => {
+    act(() => useAccountStore.setState({
+      accounts: [
+        { id: 'a@x', email: 'a@x', label: 'a@x', isConnected: true, avatarColor: '#123456', cookieSlot: 0 },
+        { id: 'b@x', email: 'b@x', label: 'b@x', isConnected: false, awaitingSignIn: true, avatarColor: '#123456', cookieSlot: 1 },
+      ] as never,
+    }));
+    render(<FilesApp />);
+    expect(await screen.findAllByText('offer.txt')).not.toHaveLength(0);
+  });
+
+  it('keeps the choice while a second login is still connecting', async () => {
+    act(() => useAccountStore.setState({
+      accounts: [
+        { id: 'a@x', email: 'a@x', label: 'a@x', isConnected: true, avatarColor: '#123456', cookieSlot: 0 },
+        { id: 'b@x', email: 'b@x', label: 'b@x', isConnected: false, avatarColor: '#123456', cookieSlot: 1 },
+      ] as never,
+    }));
+    render(<FilesApp />);
+    expect(await screen.findByRole('button', { name: /a@x/ })).toBeInTheDocument();
+    expect(screen.queryByText('offer.txt')).toBeNull();
+  });
+
+  it('opens the drive of the login a link names, on opening the tab and while it is open', async () => {
+    setPendingDeepLink('files', [], '?login=b%40x');
+    render(<FilesApp />);
+    expect(await screen.findAllByText('salaries.txt')).not.toHaveLength(0);
+    expect(useFileStore.getState().currentAccountId).toBe('b@x');
+
+    act(() => setPendingDeepLink('files', [], '?login=a%40x'));
+    expect(await screen.findAllByText('offer.txt')).not.toHaveLength(0);
+    expect(useFileStore.getState().currentAccountId).toBe('a@x');
+  });
+
+  it('stays in the login picked when another one becomes the active one', async () => {
+    render(<FilesApp />);
+    await pick('b@x');
+    expect(await screen.findAllByText('salaries.txt')).not.toHaveLength(0);
+    act(() => useAuthStore.setState({ activeAccountId: 'b@x', client: clients['b@x'] as never }));
+    act(() => useAuthStore.setState({ activeAccountId: 'a@x', client: clients['a@x'] as never }));
+    expect(useFileStore.getState().currentAccountId).toBe('b@x');
+    expect(screen.queryAllByText('salaries.txt')).not.toHaveLength(0);
   });
 });

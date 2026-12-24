@@ -6,11 +6,11 @@ import {
   buildFilesPath,
   buildMailPath,
   sharedFilesSearch,
+  withFilesLogin,
 } from '@/lib/deep-links';
 import type { GlobalSearchHit } from '@/lib/global-search/types';
 import { severalLogins } from '@/lib/sole-login';
 import { useAuthStore } from '@/stores/auth-store';
-import { useFileStore } from '@/stores/file-store';
 import { useProTabStore, type ProPaneId } from '@/stores/pro-tab-store';
 
 export interface OpenHitOptions {
@@ -75,19 +75,12 @@ export async function openHit(hit: GlobalSearchHit, options: OpenHitOptions): Pr
         );
         return;
       case 'files': {
-        // The Files surface browses one login at a time - switch its client
-        // to the owning login before handing over the path.
-        const fileStore = useFileStore.getState();
-        if (fileStore.currentAccountId !== hit.localAccountId) {
-          const client = auth.getClientForAccount(hit.localAccountId);
-          if (client) {
-            fileStore.initClient(client, hit.localAccountId);
-            useFileStore.setState({ supportsFiles: null });
-          }
-        }
+        // The Files tab shows one login at a time: the link names the hit's,
+        // and Files goes to that drive before it follows the path. A tab that
+        // only opens now would drop a login picked for it here.
         tabs.openTab('files');
         const link = fileLinkFor(hit);
-        setPendingDeepLink('files', link.segments, link.search);
+        setPendingDeepLink('files', link.segments, withFilesLogin(link.search, hit.localAccountId));
         return;
       }
     }

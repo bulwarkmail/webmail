@@ -593,6 +593,17 @@ export interface FilesDeepLink {
    * the user's own root; the Files app opens where it is listed instead.
    */
   shared?: string;
+  /**
+   * The login whose drive the link is into, in the Pro shell, which shows one
+   * of several there: the same path or id is another file in every other login.
+   */
+  login?: string;
+}
+
+/** Adds the login to a Files address (see FilesDeepLink.login). */
+export function withFilesLogin(path: string, login: string | null | undefined): string {
+  if (!login) return path;
+  return `${path}${path.includes('?') ? '&' : '?'}login=${encodeURIComponent(login)}`;
 }
 
 export function buildFilesPath(currentPath: string, preview?: string | null): string {
@@ -618,8 +629,9 @@ export function parseFilesPath(
   const parts = segments.map(decodeSegment).filter(Boolean);
   const preview = search?.get('preview') ?? undefined;
   const shared = search?.get('shared') || undefined;
-  if (parts.length === 0 && !preview && !shared) return null;
-  return { path: `/${parts.join('/')}`, preview, ...(shared ? { shared } : {}) };
+  const login = search?.get('login') || undefined;
+  if (parts.length === 0 && !preview && !shared && !login) return null;
+  return { path: `/${parts.join('/')}`, preview, ...(shared ? { shared } : {}), ...(login ? { login } : {}) };
 }
 
 // ---------------------------------------------------------------------------
