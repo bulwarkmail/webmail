@@ -184,6 +184,7 @@ export function useMailShortcuts({
   const t = useTranslations();
   const tNotifications = useTranslations('notifications');
   const undo = undoLabels(tNotifications);
+  const thunderbirdKeys = useSettingsStore((s) => s.keySet === 'thunderbird');
   const tRemove = useTranslations('remove_questions');
   const tP2Desk = useTranslations('mail_p2_desk');
   const {
@@ -215,19 +216,22 @@ export function useMailShortcuts({
   /** Opens a message in a Pro tab; set by the message list (mail-list.tsx), which knows where a row is from. */
   const openInTabRef = useRef<((email: Email, where: "front") => void) | null>(null);
   const replyHandlersRef = useRef<{ reply: () => void; replyAll: () => void; editDraft: () => void }>({ reply: () => {}, replyAll: () => {}, editDraft: () => {} });
+  // Without a reading pane the arrows of Thunderbird's keys move along the rows and open
+  // none. From an open message they go on to the next one, as every other key set does.
+  const keysMoveCursor = mvShell || (cursorList && thunderbirdKeys && (cursorOnly || !selectedEmail));
   const keyboardHandlers = useMemo(() => ({
     onNextEmail: () => {
       const next = stepFrom(1);
       if (next) {
-        void handleEmailSelect(next, { cursor: cursorList });
-        if (cursorList) setCursorOnly(true);
+        void handleEmailSelect(next, { cursor: keysMoveCursor });
+        if (keysMoveCursor) setCursorOnly(true);
       }
     },
     onPreviousEmail: () => {
       const previous = stepFrom(-1);
       if (previous) {
-        void handleEmailSelect(previous, { cursor: cursorList });
-        if (cursorList) setCursorOnly(true);
+        void handleEmailSelect(previous, { cursor: keysMoveCursor });
+        if (keysMoveCursor) setCursorOnly(true);
       }
     },
     // `n`: open the next unread message below the current one, in the order
@@ -258,8 +262,13 @@ export function useMailShortcuts({
     onCloseEmail: () => {
       // Escape with nothing open or ticked leaves a search (mail-p3-3).
       const { selectedEmailKeys: ticked } = emailStore.getState();
-      if (!selectedEmail && ticked.size === 0 && (searchQuery || !isFilterEmpty(searchFilters))) {
+      const onlyMarked = cursorOnly && !mvShell;
+      if ((!selectedEmail || onlyMarked) && ticked.size === 0 && (searchQuery || !isFilterEmpty(searchFilters))) {
         void handleClearSearch();
+        return;
+      }
+      if (cursorList && !mvShell && !cursorOnly) {
+        handleMobileBack();
         return;
       }
       setCursorOnly(false);
@@ -498,7 +507,7 @@ export function useMailShortcuts({
       }
     },
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [activeEmails, selectedEmail, selectedRowEmails, client, selectedMailbox, isMobile, selectedEmailKeys, mailboxes, viewMailboxes, isScheduledView, mvShell, cursorOnly, showCrossStarred, isUnifiedView, unifiedRole, archiveActionEnabled, deepLinkPane, disableThreading]);
+  }), [activeEmails, selectedEmail, selectedRowEmails, client, selectedMailbox, isMobile, selectedEmailKeys, mailboxes, viewMailboxes, isScheduledView, mvShell, cursorOnly, cursorList, keysMoveCursor, showCrossStarred, isUnifiedView, unifiedRole, archiveActionEnabled, deepLinkPane, disableThreading]);
 
   // Initialize keyboard shortcuts
   // Mountain View keeps the ticked rows while a message is read (#1231). The
@@ -531,7 +540,6 @@ export function useMailShortcuts({
   const connection = useConnectionState();
   const canChangeMailRef = useRef(connection.canChangeMail);
   canChangeMailRef.current = connection.canChangeMail;
-  const thunderbirdKeys = useSettingsStore((s) => s.keySet === 'thunderbird');
   const tagTarget = shortcutsTargetSelection ? activeEmails.find((email) => selectedEmailKeys.has(emailKeyFor(email))) : selectedEmail;
   const tags = useAccountTags(useEmailTagScope(tagTarget)).definitions;
   /** What the keys act on: the ticked messages, the cursor's row, or what the open row holds. */

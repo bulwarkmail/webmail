@@ -49,6 +49,16 @@ describe('a row of the list in Pro', () => {
     expect(onEmailSelect).not.toHaveBeenCalled();
   });
 
+  it('opens behind with Shift and a double click, and leaves the ticks as they were', () => {
+    const { row, onOpenInTab, onEmailSelect } = show(true);
+    fireEvent.click(row, { shiftKey: true, detail: 1 });
+    fireEvent.click(row, { shiftKey: true, detail: 2 });
+    fireEvent.doubleClick(row, { shiftKey: true, detail: 2 });
+    expect(onOpenInTab.mock.calls.map(([email, where]) => [(email as Email).id, where])).toEqual([['m1', 'background']]);
+    expect(useEmailStore.getState().selectedEmailKeys.size).toBe(0);
+    expect(onEmailSelect).not.toHaveBeenCalled();
+  });
+
   it('leaves Enter to a button in the row, and with a modifier', () => {
     const { row, onOpenInTab } = show(true);
     fireEvent.keyDown(row, { key: 'Enter', ctrlKey: true });

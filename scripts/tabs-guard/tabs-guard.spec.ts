@@ -150,3 +150,35 @@ test("a message dragged to a folder moves there", async () => {
   await page.keyboard.press("Control+z");
   await expect.poll(() => subject(page, 1)).toBe(title);
 });
+
+test.describe("a narrow half, where no reading pane fits", () => {
+  // The other half has a message, so Mail stays alone in its own.
+  test.beforeEach(async () => {
+    await place(page, 7).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Open to the side" }).click();
+    await expect(strip(page)).toHaveCount(2);
+    await place(page, 1).click({ trial: true });
+  });
+
+  /** The message shown over the list; the other half has one of its own. */
+  const over = () => page.locator('[data-pro-tab-body]:has([data-tour="email-list"]) [data-reader-subject-text]:visible');
+  const list = () => page.locator(`${LIST}:visible`);
+
+  test("a click opens the message over the list, and Back returns to its row", async () => {
+    const title = await subject(page, 2);
+    await place(page, 2).click();
+    await expect(over()).toHaveText(title);
+    await expect(list()).toHaveCount(0);
+    await page.getByRole("button", { name: "Back to list" }).first().click();
+    await expect(over()).toHaveCount(0);
+    await expect(row(page, 2)).toHaveAttribute("aria-current", "true");
+  });
+
+  test("a double click opens a tab, and Mail shows its list again", async () => {
+    await place(page, 3).dblclick({ delay: 60 });
+    await expect(strip(page)).toHaveCount(3);
+    await strip(page).first().click();
+    await expect(list()).toHaveCount(1);
+    await expect(over()).toHaveCount(0);
+  });
+});

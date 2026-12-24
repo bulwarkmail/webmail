@@ -27,6 +27,11 @@ export interface MailHistoryInput {
   fetchScheduledEmails: (client: IJMAPClient) => Promise<void>;
   isAuthenticated: boolean;
   isEmbedded: boolean;
+  /** Going back to the list leaves the message's row marked. */
+  keepsRow: boolean;
+  setCursorOnly: (cursorOnly: boolean) => void;
+  /** What shows may change again at once: nothing is noted yet. */
+  settling: boolean;
   mailboxes: Mailbox[];
   selectEmail: (email: Email | null) => void;
   selectMailbox: (mailboxId: string) => void;
@@ -49,7 +54,7 @@ export interface MailHistoryInput {
  */
 export function useMailHistory({
   activeAccountId, activeEmails, client, closePhoneConversation, conversationThread, cursorOnly, emails,
-  fetchEmails, fetchScheduledEmails, isAuthenticated, isEmbedded, mailboxes, selectEmail,
+  fetchEmails, fetchScheduledEmails, isAuthenticated, isEmbedded, keepsRow, setCursorOnly, settling, mailboxes, selectEmail,
   selectMailbox, selectedEmail, selectedMailbox, setActiveView, setScheduledView, setShowComposer,
   setSidebarOpen, showComposer, sidebarOpen, startLinkPending, viewingAccountId,
 }: MailHistoryInput) {
@@ -65,16 +70,19 @@ export function useMailHistory({
     emails,
     mailboxes,
     selectedMailbox,
-    selectedEmailId: selectedEmail?.id ?? null,
-    selectedEmailKey: selectedEmail ? emailKeyFor(selectedEmail) : null,
+    keepsRow,
+    // The open message: a row that is only marked is none.
+    selectedEmailId: null as string | null,
+    selectedEmailKey: null as string | null,
     conversationThreadId: null as string | null,
   });
   navRestoreStateRef.current.client = client;
   navRestoreStateRef.current.emails = activeEmails;
   navRestoreStateRef.current.mailboxes = mailboxes;
   navRestoreStateRef.current.selectedMailbox = selectedMailbox;
-  navRestoreStateRef.current.selectedEmailId = selectedEmail?.id ?? null;
-  navRestoreStateRef.current.selectedEmailKey = selectedEmail ? emailKeyFor(selectedEmail) : null;
+  navRestoreStateRef.current.keepsRow = keepsRow;
+  navRestoreStateRef.current.selectedEmailId = selectedEmail && !cursorOnly ? selectedEmail.id : null;
+  navRestoreStateRef.current.selectedEmailKey = selectedEmail && !cursorOnly ? emailKeyFor(selectedEmail) : null;
   navRestoreStateRef.current.conversationThreadId = conversationThread?.threadId ?? null;
 
   const navRestoreSeqRef = useRef(0);
@@ -180,14 +188,20 @@ export function useMailHistory({
     const entryKey = state.emailKey ?? null;
     const alreadyOpen = entryKey !== null ? entryKey === ctx.selectedEmailKey : state.emailId === ctx.selectedEmailId;
     if (!alreadyOpen) {
+      const open = (email: Email) => {
+        const marked = emailStore.getState().selectedEmail;
+        if (!marked || emailKeyFor(marked) !== emailKeyFor(email)) selectEmail(email);
+        setCursorOnly(false);
+      };
       if (state.emailId === null) {
-        selectEmail(null);
+        if (ctx.keepsRow && emailStore.getState().selectedEmail) setCursorOnly(true);
+        else selectEmail(null);
       } else {
         // Try the in-memory list first; the existing useEffect will fetch
         // body content if it's missing.
         const found = restoredEmails.find(e => (entryKey !== null ? emailKeyFor(e) === entryKey : e.id === state.emailId));
         if (found) {
-          selectEmail(found);
+          open(found);
         } else if (ctx.client && !emailStore.getState().isUnifiedView && (entryKey === null || entryKey === state.emailId)) {
           // Email isn't in the current list (e.g. mailbox just changed).
           // Fetch it directly, where the list is read: through the login
@@ -197,7 +211,7 @@ export function useMailHistory({
             const { client: source, accountId } = resolveEmailBlobContext(emailStore.getState, null, ctx.client);
             const before = shownNow();
             const fullEmail = source ? await source.getEmail(state.emailId, accountId) : null;
-            if (fullEmail && stillWanted(before)) selectEmail(fullEmail);
+            if (fullEmail && stillWanted(before)) open(fullEmail);
           } catch (error) {
             debug.error('Failed to fetch email on history restore:', error);
           }
@@ -268,9 +282,9 @@ export function useMailHistory({
   // says where it is, and goes where it is sent.
   const { mailboxId, emailId, login, emailKey } = place;
   useEffect(() => {
-    if (!isMailTab || !placeKnown) return;
+    if (!isMailTab || !placeKnown || settling) return;
     useProMailPlaceStore.getState().setPlace({ mailboxId, emailId, login, emailKey });
-  }, [isMailTab, placeKnown, mailboxId, emailId, login, emailKey]);
+  }, [isMailTab, placeKnown, settling, mailboxId, emailId, login, emailKey]);
   useEffect(() => {
     if (!isMailTab) return;
     const stop = registerProMailRestore(handleNavRestore);
@@ -285,7 +299,7 @@ export function useMailHistory({
     composerOpen: showComposer,
     sidebarOpen,
     onRestore: handleNavRestore,
-    enabled: placeKnown,
+    enabled: placeKnown && !settling,
     owner: !isEmbedded,
     buildUrl: buildMailUrl,
   });

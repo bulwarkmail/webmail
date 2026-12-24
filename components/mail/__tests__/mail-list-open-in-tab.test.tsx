@@ -18,7 +18,7 @@ const mail = (id: string, keywords = {}): Email => ({ id, subject: `Subject ${id
 const handleEditDraft = vi.fn(async () => {});
 const openInTabRef = { current: null as null | ((email: Email, where: 'front') => void) };
 const show = (proPaneId: 'main' | 'split' = 'main', isEmbedded = true) => render(renderMailList(useEmailStore.getState, {
-  openInTabRef,
+  openInTabRef, onOpenedElsewhere: vi.fn(),
   activeEmails: [], isEmbedded, proPaneId, handleEditDraft, reportDraftOpenFailure: vi.fn(), viewMailboxes: [], selectedMailbox: 'in', searchQuery: '',
   searchFilters: {}, t: (key: string) => key, activeAccountId: 'login', viewingAccountId: null, isScheduledView: false, windowDoubleClick: false,
 } as never));

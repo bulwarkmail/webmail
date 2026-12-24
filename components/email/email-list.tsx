@@ -45,6 +45,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useEmailStore } from "@/stores/email-store";
+import type { EmailStore } from "@/stores/email/types";
 import { reloadCurrentEmailList } from "@/stores/email/reload-list";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
@@ -587,6 +588,7 @@ export const EmailList = memo(function EmailList({
   // view the bare id is also another account's message, and every action of
   // the menu would go to that namesake instead.
   // The message of the row an element is in: of a conversation its newest, as a double click opens.
+  const tickedBeforeShift = useRef<Pick<EmailStore, "selectedEmailKeys" | "lastSelectedEmailKey" | "selectionFocus"> | null>(null);
   const emailOfRowAt = (target: EventTarget): Email | undefined => {
     const key = target instanceof Element ? target.closest(`[${ROW_KEY_ATTR}]`)?.getAttribute(ROW_KEY_ATTR) : null;
     if (!key) return undefined;
@@ -713,7 +715,6 @@ export const EmailList = memo(function EmailList({
   const { oneLine: isFocusedMailLayout, table, cardLines } = useListRowShape();
   const rowShape = table ? 'table' : cardLines ? `card-${cardLines}` : isFocusedMailLayout ? 'line' : 'stacked';
   const tableColumns = useSettingsStore((state) => state.tableColumns);
-  const desktopClicks = useSettingsStore((state) => state.desktopClicks);
   const showRecipientColumn = listFolder.role === 'sent' || listFolder.role === 'drafts';
   const footerHasMore = hasMore ?? hasMoreEmails;
   const footerIsLoadingMore = isLoadingMoreItems ?? isLoadingMore;
@@ -1684,12 +1685,19 @@ export const EmailList = memo(function EmailList({
           e.stopPropagation();
           onOpenInTab(email, e.shiftKey ? "background" : "front");
         } : undefined}
-        // Where a click opens a row alone, Shift and a double click open it behind this tab.
-        onDoubleClickCapture={onOpenInTab && desktopClicks ? (e) => {
+        // Shift and a double click open the row behind this tab. The clicks of it picked rows
+        // as Shift does: what was ticked before is ticked again.
+        onClickCapture={onOpenInTab ? (e) => {
+          if (!e.shiftKey || e.detail !== 1) return;
+          const { selectedEmailKeys: keys, lastSelectedEmailKey, selectionFocus } = emailStore.getState();
+          tickedBeforeShift.current = { selectedEmailKeys: keys, lastSelectedEmailKey, selectionFocus };
+        } : undefined}
+        onDoubleClickCapture={onOpenInTab ? (e) => {
           const email = e.shiftKey ? emailOfRowAt(e.target) : undefined;
           if (!email) return;
           e.preventDefault();
           e.stopPropagation();
+          if (tickedBeforeShift.current) emailStore.setState(tickedBeforeShift.current);
           onOpenInTab(email, "background");
         } : undefined}
         // The titles above end where the rows do.

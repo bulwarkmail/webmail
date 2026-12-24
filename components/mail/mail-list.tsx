@@ -24,13 +24,14 @@ export interface MailListProps {
   activeAccountId: string | null;
   /** Loads the open list again after it failed to load. */
   onRetry: () => void;
+  /** A double click opened the row in a tab or a window of its own. */
+  onOpenedElsewhere: (email: Email) => void;
   activeEmails: Email[];
   activeHasMore: boolean;
   activeIsLoading: boolean;
   archiveActionEnabled: boolean;
   cancelScheduledForEdit: (email: Email) => Promise<Email | null | undefined>;
   client: IJMAPClient | null;
-  cursorList: boolean;
   cursorOnly: boolean;
   emptyPaneBesideList: boolean;
   handleArchive: (email: Email, conversation?: Email[]) => Promise<void>;
@@ -96,7 +97,7 @@ export interface MailListProps {
  */
 export function renderMailList(get: StoreGet, {
   activeAccountId, activeEmails, activeHasMore, activeIsLoading, archiveActionEnabled, cancelScheduledForEdit,
-  client, cursorList, cursorOnly, emptyPaneBesideList, handleArchive, handleBatchForwardAsAttachment,
+  client, cursorOnly, emptyPaneBesideList, handleArchive, handleBatchForwardAsAttachment,
   handleCancelScheduledSend, handleClearSearch, handleCompose, handleDelete, handleEditAsNew, handleEditDraft,
   handleEmailPrefetch, handleEmailSelect, handleForward, handleForwardAsAttachment, handleMarkAsSpam,
   handleMoveToMailbox, handleOpenConversation, handleOpenListAttachment, handleReply, handleReplyAll, handleReplyWithAttachments,
@@ -106,7 +107,7 @@ export function renderMailList(get: StoreGet, {
   reportEditAsNewFailure, revealComposer, searchFilters, searchMailboxId, searchQuery, selectEmail,
   selectedEmail, selectedMailbox, selectionPaneHost, setComposerMode, setCursorOnly, setPendingDraft,
   setRescheduleTarget, t, toastUpdateFailure, toggleStarWithUndo, viewMailboxes, viewingAccountId,
-  windowDoubleClick, onRetry,
+  windowDoubleClick, onRetry, onOpenedElsewhere,
 }: MailListProps) {
   // Tabs: a message in a tab of its own, or the tab it has already. A draft is written on
   // in the composer. "side" is the pane beside this list, made when there is only one.
@@ -188,16 +189,17 @@ export function renderMailList(get: StoreGet, {
         onEmailSelect={!mvShell && !isScheduledView && !isEmbedded ? (email) => {
           if (email.keywords?.$draft) void handleEditDraft(email).catch(reportDraftOpenFailure);
           else void handleEmailSelect(email);
-        } : cursorList && !mvShell && !isScheduledView ? (email) => {
-          void handleEmailSelect(email, { cursor: true });
-          setCursorOnly(true);
         } : handleEmailSelect}
         onOpenSearchResult={handleEmailSelect}
         onEmailPrefetch={handleEmailPrefetch}
-        onEmailDoubleClick={isEmbedded ? (email) => openInTab(email, "front") : (windowDoubleClick ? (email) => {
+        onEmailDoubleClick={isEmbedded ? (email) => {
+          openInTab(email, "front");
+          onOpenedElsewhere(email);
+        } : (windowDoubleClick ? (email) => {
           // A draft goes back in the composer, as it does from a single click.
           if (email.keywords?.$draft) void handleEditDraft(email);
           else openEmailInWindow?.(email);
+          onOpenedElsewhere(email);
         } : undefined)}
         onOpenInTab={isEmbedded ? openInTab : undefined}
         onOpenConversation={handleOpenConversation}
