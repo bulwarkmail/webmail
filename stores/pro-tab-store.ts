@@ -526,6 +526,7 @@ function nextActiveInPane(
  *       main pane (pane merge) - callers never have to special-case it.
  *   I5  `focusedPaneId` points at an existing pane.
  *   I6  `loadedTabIds` contains both active tabs and only existing tabs.
+ *   I7  The Mail tab is the first of its pane.
  *
  * Pure function - exported for direct unit/property testing.
  */
@@ -556,6 +557,11 @@ export function normalizeProTabState(input: ProTabCoreState): ProTabCoreState {
     if (activeSplitTabId) activeTabId = activeSplitTabId;
     activeSplitTabId = null;
   }
+
+  // I7: Mail stands first in its strip.
+  const mail = tabs.find((t) => t.kind === 'mail');
+  const first = mail && tabs.find((t) => t.paneId === mail.paneId);
+  if (mail && first && first !== mail) tabs = tabs.flatMap((t) => (t === first ? [mail, first] : t === mail ? [] : [t]));
 
   const mainTabs = tabs.filter((t) => t.paneId === 'main');
   const splitTabs = tabs.filter((t) => t.paneId === 'split');
@@ -615,6 +621,14 @@ export function normalizeProTabState(input: ProTabCoreState): ProTabCoreState {
     loadedTabIds,
     tabHistory,
   };
+}
+
+/**
+ * Whether a tab has something to close. Mail always stays, but alone beside another pane it
+ * can be put back there, and its side closes.
+ */
+export function canCloseTab(tab: Pick<ProTab, 'id' | 'closeable' | 'paneId'>, tabs: ProTab[]): boolean {
+  return tab.closeable || (tabs.length > 1 && tabs.every((other) => other.id === tab.id || other.paneId !== tab.paneId));
 }
 
 /** True when the (normalized) state currently renders two panes. */
@@ -845,7 +859,18 @@ export const useProTabStore = create<ProTabState>()(
         closeTab: (id) => {
           const state = core(get());
           const tab = state.tabs.find((t) => t.id === id);
-          if (!tab || !tab.closeable) return;
+          if (!tab || !canCloseTab(tab, state.tabs)) return;
+          if (!tab.closeable) {
+            // Mail alone on its side: back to the others, behind the one in front there.
+            commit((s) => ({
+              ...s,
+              tabs: s.tabs.map((t) => ({ ...t, paneId: 'main' as const })),
+              activeTabId: (tab.paneId === 'main' ? s.activeSplitTabId : s.activeTabId) ?? s.activeTabId,
+              activeSplitTabId: null,
+              focusedPaneId: 'main',
+            }));
+            return;
+          }
 
           // Drop any registered close interceptor for this tab.
           closeInterceptors.delete(id);

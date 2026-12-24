@@ -574,6 +574,18 @@ describe('boot script: Pro tabs', () => {
     expect(pro().main).toEqual(['1', '0', 'mail']);
   });
 
+  it('draws Mail first, as its icon beside other tabs, and with a close button alone on its side', () => {
+    const mail = () => [attr('pro-mail'), attr('pro-mail-icon'), attr('pro-main-active')];
+    boot('/en/pro');
+    expect(mail()).toEqual(['main', null, '0']);
+    proTabs({ tabs: [tab('c', 'calendar'), tab('home-mail', 'mail')], activeTabId: 'c' });
+    boot('/en/pro');
+    expect(mail()).toEqual(['main', 'only', '1']);
+    proTabs({ tabs: [tab('c', 'calendar'), tab('home-mail', 'mail', 'split')], activeTabId: 'c', activeSplitTabId: 'home-mail' });
+    boot('/en/pro');
+    expect(mail()).toEqual(['split', 'close', '0']);
+  });
+
   it('reads the tab count, the active tab and the split', () => {
     proTabs({
       tabs: [tab('home-mail', 'mail'), tab('c', 'calendar'), tab('f', 'folder'), tab('s', 'settings', 'split'), tab('e', 'email', 'split')],
