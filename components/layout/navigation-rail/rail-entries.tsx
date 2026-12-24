@@ -21,6 +21,8 @@ export interface RailEntriesProps {
   badgeShown: (item: NavItem) => boolean;
   collapsed: boolean;
   composeOnRail: boolean;
+  /** The right-click menu of an entry, by its rail key (useRailMenu). */
+  entryMenu: (key: string) => React.HTMLAttributes<HTMLElement> | undefined;
   getIsActive: (href: string, itemId: string) => boolean;
   handleNavClick: (itemId: RailItemId) => (e: React.MouseEvent<Element, MouseEvent>) => void;
   handleRailCompose: () => void;
@@ -55,7 +57,7 @@ export interface RailEntriesProps {
  * (#1932).
  */
 export function renderRailEntries({
-  activeAppId, appBadge, badgeShown, collapsed, composeOnRail, getIsActive, handleNavClick, handleRailCompose,
+  activeAppId, appBadge, badgeShown, collapsed, composeOnRail, entryMenu, getIsActive, handleNavClick, handleRailCompose,
   itemName, moreCurrent, moreEntries, moreMarked, moreMenu, moreMenuOpen, onCloseInlineApp, onManageApps,
   onOpenPage, onOpenSearch, onRail, openSidebarApp, pageBadgeShown, pageName, pathname, pluginPages, prefetchLinks,
   sidebarAppsEnabled, t, tGlobalSearch, unreadCountStyle, visibleItems, visibleSidebarApps,
@@ -111,6 +113,7 @@ export function renderRailEntries({
             onClick={handleNavClick(item.id as RailItemId)}
             data-tour={`nav-${item.id}`}
             data-rail-entry={`app:${item.id}`}
+            {...entryMenu(`app:${item.id}`)}
             className={cn(
               "relative flex shrink-0 items-center gap-2.5 rounded-md transition-colors duration-150",
               collapsed
@@ -164,6 +167,7 @@ export function renderRailEntries({
             }}
             data-plugin-page-link={`${page.pluginId}/${page.id}`}
             data-rail-entry={`page:${page.pluginId}/${page.id}`}
+            {...entryMenu(`page:${page.pluginId}/${page.id}`)}
             className={cn(
               "relative flex shrink-0 items-center gap-2.5 rounded-md transition-colors duration-150",
               collapsed
@@ -217,6 +221,7 @@ export function renderRailEntries({
             key={app.id}
             onClick={() => openSidebarApp(app)}
             data-rail-entry={`sidebar-app:${app.id}`}
+            {...entryMenu(`sidebar-app:${app.id}`)}
             className={cn(
               "relative flex shrink-0 items-center gap-2.5 rounded-md transition-colors duration-150",
               collapsed

@@ -22,7 +22,7 @@ import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { useStalwartAdmin } from "@/hooks/use-stalwart-admin";
 import { withBasePath } from "@/lib/browser-navigation";
 import { interceptLeave, leaveWhenAllowed } from "@/lib/leave-guard";
-import { usePluginPages } from "@/hooks/use-plugin-pages";
+import { pluginPageHref, usePluginPages } from "@/hooks/use-plugin-pages";
 import type { RegisteredPage } from "@/lib/plugin-sandbox/pages";
 import { useBottomControls } from "@/hooks/use-bottom-controls";
 import { useAllInboxesUnread } from "@/hooks/use-all-inboxes-unread";
@@ -37,6 +37,8 @@ import { renderRailFooter } from "@/components/layout/navigation-rail/rail-foote
 import { renderRailEntries } from "@/components/layout/navigation-rail/rail-entries";
 import { renderPhoneTabBar, tabBarFit } from "@/components/layout/navigation-rail/tab-bar";
 import { isPluginPageActive } from "@/hooks/use-plugin-pages";
+import { useRailMenu } from "@/components/layout/navigation-rail/rail-menu";
+import { useProTabStore, type ProAppTabKind } from "@/stores/pro-tab-store";
 import { moreMenuEntries } from "@/components/layout/navigation-rail/more-entries";
 
 /** How long the rail keeps a place for an answer from the server that has not come. */
@@ -281,6 +283,7 @@ export function NavigationRail({
   }
   const onRail = (key: string) => railOn === null || railOn.has(key);
   const moreMenu = useContextMenu<null>();
+  const railMenu = useRailMenu(onManageApps);
   // The phone tab bar's More, for the plugin pages and apps that don't fit it.
   const tabMoreMenu = useContextMenu<null>();
   const moreMenuOpen = moreMenu.contextMenu.isOpen;
@@ -407,6 +410,29 @@ export function NavigationRail({
     visibleItems, visibleSidebarApps,
   });
 
+  // What an entry's menu opens: the entry itself, by the way a click on it takes.
+  const everyEntry = moreMenuEntries({
+    activeAppId, appBadge, badgeShown, getIsActive, onCloseInlineApp, onInlineApp, onManageApps, onNavigate, onOpenPage,
+    onRail: () => false, pageBadgeShown, pathname, pluginPages, router, sidebarAppsEnabled, t, unreadCountStyle,
+    visibleItems, visibleSidebarApps,
+  }).moreEntries;
+  const entryMenu = (key: string) => {
+    const open = everyEntry.find((entry) => entry.key === key)?.open;
+    if (!open) return undefined;
+    const item = visibleItems.find(({ id }) => key === `app:${id}`);
+    const page = pluginPages.find((p) => key === `page:${p.pluginId}/${p.id}`);
+    const app = visibleSidebarApps.find(({ id }) => key === `sidebar-app:${id}`);
+    const tabs = useProTabStore.getState();
+    return railMenu.entry({
+      app: item?.id,
+      open,
+      href: item?.href ?? (page ? pluginPageHref(page) : app?.url),
+      openTab: item ? () => tabs.openTab(item.id as ProAppTabKind)
+        : page ? () => tabs.openPluginPageTab({ pluginId: page.pluginId, pageId: page.id }, page.title)
+          : app && app.openMode !== 'tab' ? () => tabs.openSidebarAppTab(app.id, app.name) : undefined,
+    });
+  };
+
   return (
     <div
       // The whole column, logo included: on macOS it makes room for the traffic
@@ -441,7 +467,7 @@ export function NavigationRail({
         aria-label={t("nav_label")}
       >
         {renderRailEntries({
-          activeAppId, appBadge, badgeShown, collapsed, composeOnRail, getIsActive, handleNavClick,
+          activeAppId, appBadge, badgeShown, collapsed, composeOnRail, entryMenu, getIsActive, handleNavClick,
           handleRailCompose, itemName, moreCurrent, moreEntries, moreMarked, moreMenu, moreMenuOpen,
           onCloseInlineApp, onManageApps, onOpenPage, onOpenSearch, onRail, openSidebarApp, pageBadgeShown, pageName,
           pathname, pluginPages, prefetchLinks, sidebarAppsEnabled, t, tGlobalSearch, unreadCountStyle,
@@ -466,6 +492,8 @@ export function NavigationRail({
           />
         ))}
       </ContextMenu>
+
+      {railMenu.menu}
 
       <PluginSlot name="navigation-rail-bottom" />
 

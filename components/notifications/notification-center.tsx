@@ -16,6 +16,9 @@ import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { ContextMenu, ContextMenuItem, ContextMenuSeparator, isContextMenuOpen } from "@/components/ui/context-menu";
+import { useContextMenu } from "@/hooks/use-context-menu";
+import { useMenuTarget } from "@/hooks/use-menu-target";
 import {
   selectUnreadCount,
   useNotificationCenterStore,
@@ -46,6 +49,7 @@ function EntryIcon({ entry }: { entry: CenterEntry }) {
  */
 export function NotificationPanel({ onClose, className, sheet = false }: { onClose: () => void; className?: string; sheet?: boolean }) {
   const t = useTranslations("notification_center");
+  const tCommon = useTranslations("files");
   const format = useFormatter();
   const router = useRouter();
   const { appName } = useConfig();
@@ -56,6 +60,10 @@ export function NotificationPanel({ onClose, className, sheet = false }: { onClo
   const dismiss = useNotificationCenterStore((s) => s.dismiss);
   const clear = useNotificationCenterStore((s) => s.clear);
   const [now] = useState(() => Date.now());
+  const entryMenu = useContextMenu<CenterEntry>();
+  const target = useMenuTarget(entryMenu);
+  const menuEntry = entryMenu.contextMenu.data;
+  const pick = (run: () => void) => () => { entryMenu.closeContextMenu(); run(); };
 
   // The router adds the locale and the mount prefix itself, so it gets the
   // bare path. A mail link goes to the mail page as the mention's Show does:
@@ -134,7 +142,7 @@ export function NotificationPanel({ onClose, className, sheet = false }: { onClo
               </>
             );
             return (
-              <li key={entry.id} data-entry-source={entry.pluginId ?? "app"} data-entry-path={entry.path}>
+              <li key={entry.id} data-menu-row="" {...target(entry)} data-entry-source={entry.pluginId ?? "app"} data-entry-path={entry.path}>
                 <div className="flex items-start">
                   <button
                     type="button"
@@ -173,6 +181,18 @@ export function NotificationPanel({ onClose, className, sheet = false }: { onClo
           })}
         </ul>
       )}
+      {/* Over the panel, which is a dialog of its own kind. */}
+      <ContextMenu ref={entryMenu.menuRef} isOpen={entryMenu.contextMenu.isOpen} position={entryMenu.contextMenu.position} onClose={entryMenu.closeContextMenu} overDialog>
+        {menuEntry && (
+          <>
+            {(menuEntry.path || menuEntry.pluginId) && <ContextMenuItem icon={ExternalLink} label={tCommon("open")} onClick={pick(() => openEntry(menuEntry))} />}
+            <ContextMenuItem icon={X} label={t("dismiss")} onClick={pick(() => dismiss(menuEntry.id))} />
+            <ContextMenuSeparator />
+            <ContextMenuItem icon={CheckCheck} label={t("mark_all_read")} disabled={unread === 0} onClick={pick(markAllRead)} />
+            <ContextMenuItem icon={ClearAll} label={t("clear")} onClick={pick(clear)} />
+          </>
+        )}
+      </ContextMenu>
     </div>
   );
 }
@@ -246,7 +266,8 @@ export function NotificationBell({ placement, className }: { placement: "side" |
     window.addEventListener("resize", position);
     return () => window.removeEventListener("resize", position);
   }, [open, position]);
-  useOutsidePress(open, [buttonRef, panelRef], () => setOpen(false));
+  // A press on or beside the menu of an entry is the menu's.
+  useOutsidePress(open, [buttonRef, panelRef], () => { if (!isContextMenuOpen()) setOpen(false); });
   useEscapeKey(open, () => {
     setOpen(false);
     buttonRef.current?.focus();

@@ -3,6 +3,9 @@
 import { useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { format } from "date-fns";
+import { useTaskMenu } from "@/components/calendar/task-list-view";
+import { dueFor } from "@/components/calendar/task-context-menu";
+import { isRecurringTask } from "@/lib/calendar-task-scope";
 import { useBuiltInAppsShown } from "@/hooks/use-built-in-apps-shown";
 import { asListedTask, taskDueDisplayDate } from "@/lib/calendar-tasks";
 import type { CalendarTask } from "@/lib/jmap/types";
@@ -34,6 +37,20 @@ export function PanelTaskRows() {
     if (client) void fetchTasks(client);
   }, [client, fetchTasks]);
 
+  const updateTask = useTaskStore((s) => s.updateTask);
+  const updateFailed = () => toast.error(t("notifications.task_update_error"));
+  const toggle = (task: CalendarTask) => { if (client) toggleTaskComplete(client, task).catch(updateFailed); };
+  // By the id the calendar's own list has it under: a series, not the occurrence shown here.
+  const open = (task: CalendarTask) => {
+    void openPanelTask(task.seriesId ?? task.id, tasksApp).then((opened) => { if (!opened) toast.error(t("status.tasks_load_failed")); });
+  };
+  const taskMenu = useTaskMenu(tasks, {
+    onSelectTask: open,
+    onToggleComplete: toggle,
+    // A series asks which of its dates are meant: its editor does that.
+    onSetDue: client ? (task, choice) => { if (isRecurringTask(task)) open(task); else updateTask(client, task.id, dueFor(task, choice)).catch(updateFailed); } : undefined,
+  });
+
   const rows = openTasks(tasks);
   if (rows.length === 0) {
     return <p className="px-2 py-1 text-sm text-muted-foreground">{t(failed ? "status.tasks_load_failed" : "tasks.no_tasks")}</p>;
@@ -41,23 +58,21 @@ export function PanelTaskRows() {
   return (
     <>
       {rows.map(({ task, due }) => (
-        <div key={task.id} className="flex items-start gap-3 rounded-lg px-2 py-2 hover:bg-muted/50" data-mv-panel-task="" data-panel-task="">
+        <div key={task.id} className="flex items-start gap-3 rounded-lg px-2 py-2 hover:bg-muted/50" data-mv-panel-task="" data-panel-task="" data-menu-row="" {...taskMenu.task(task)}>
           <button
             type="button"
-            onClick={() => { if (client) toggleTaskComplete(client, task).catch(() => toast.error(t("notifications.task_update_error"))); }}
+            onClick={() => toggle(task)}
             className="mt-0.5 h-5 w-5 shrink-0 rounded-full border-2 border-muted-foreground/60 hover:border-primary"
             aria-label={t("tasks.mark_complete")}
             title={t("tasks.mark_complete")}
           />
-          {/* By the id the calendar's own list has it under: a series, not the occurrence shown here. */}
-          <button type="button" className="min-w-0 flex-1 text-start" onClick={() => {
-            void openPanelTask(task.seriesId ?? task.id, tasksApp).then((opened) => { if (!opened) toast.error(t("status.tasks_load_failed")); });
-          }}>
+          <button type="button" className="min-w-0 flex-1 text-start" onClick={() => open(task)}>
             <span className="block text-sm">{task.title || t("tasks.no_title")}</span>
             {due && <span className="block text-xs text-muted-foreground">{format(due, "PP")}</span>}
           </button>
         </div>
       ))}
+      {taskMenu.menu}
     </>
   );
 }

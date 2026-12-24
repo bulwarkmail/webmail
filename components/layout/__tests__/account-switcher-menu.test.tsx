@@ -228,6 +228,18 @@ describe('reordering with the keyboard', () => {
       expect(ids()).toEqual(['a', 'c', 'd', 'b']);
     });
 
+    it('does the same from the right-click menu, which keeps the list open', () => {
+      render(<AccountSwitcher variant="expanded" />);
+      fireEvent.click(screen.getByTestId('account-switcher'));
+      const order = () => screen.getAllByTestId('account-option').map((row) => row.getAttribute('data-account-id'));
+      const before = order();
+      fireEvent.contextMenu(screen.getAllByTestId('account-option')[1], { clientX: 5, clientY: 5 });
+      const down = screen.getByRole('menuitem', { name: 'move_down' });
+      fireEvent.mouseDown(down);
+      fireEvent.click(down);
+      expect(order()).toEqual([before[0], before[2], before[1], ...before.slice(3)]);
+    });
+
     it('leaves plain arrows to the menu', () => {
       render(<AccountSwitcher variant="rail" />);
       fireEvent.click(screen.getByTestId('account-switcher'));
