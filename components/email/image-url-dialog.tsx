@@ -45,10 +45,7 @@ export function ImageUrlDialog({ isOpen, onClose, onSubmit, anchorRect, anchorRe
     setAddress("");
     setAlt("");
     setTouched(false);
-    if (anchorRect && !isMobile) {
-      requestAnimationFrame(() => addressRef.current?.focus({ preventScroll: true }));
-    }
-  }, [isOpen, anchorRect, isMobile]);
+  }, [isOpen]);
 
   const src = pictureAddress(address);
   const error = touched && address.trim() && !src ? t("invalid") : null;
@@ -72,6 +69,7 @@ export function ImageUrlDialog({ isOpen, onClose, onSubmit, anchorRect, anchorRe
         anchorRect={anchorRect}
         anchorRef={anchorRef}
         onClose={onClose}
+        initialFocus={addressRef}
         label={t("title")}
         testId="image-url-popover"
         width={316}

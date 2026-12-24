@@ -62,10 +62,7 @@ export function LinkDialog({ isOpen, onClose, onSubmit, defaultText, defaultHref
     if (!isOpen) return;
     setText(defaultText);
     setHref(defaultHref);
-    if (anchorRect && !isMobile) {
-      requestAnimationFrame(() => firstField.current?.focus({ preventScroll: true }));
-    }
-  }, [isOpen, defaultText, defaultHref, anchorRect, isMobile, firstField]);
+  }, [isOpen, defaultText, defaultHref]);
 
   // Addresses copied from file shares often keep their spaces: send them as
   // %20, as a browser does. Tabs and line breaks still can't be in a link.
@@ -94,6 +91,7 @@ export function LinkDialog({ isOpen, onClose, onSubmit, defaultText, defaultHref
         anchorRect={anchorRect}
         anchorRef={anchorRef}
         onClose={onClose}
+        initialFocus={firstField}
         label={title}
         testId="link-popover"
         width={316}
