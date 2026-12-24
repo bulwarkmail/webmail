@@ -11854,5 +11854,36 @@
     "closed": "Sekme kapatıldı. Şimdi önde: {title}",
     "draft_elsewhere_title": "Bu taslak başka bir pencerede açık",
     "draft_elsewhere_body": "Yazmaya orada devam edin veya önce orada kapatın."
+  },
+  "documents": {
+    "setting_title": "Belgeler",
+    "open_in": {
+      "label": "Belgeleri açma yeri",
+      "here": "Burada",
+      "tab": "Bir sekmede",
+      "browser_tab": "Yeni bir tarayıcı sekmesinde",
+      "window": "Yeni bir pencerede"
+    },
+    "edit_in_browser_tab": "Yeni tarayıcı sekmesinde düzenle",
+    "view_in_browser_tab": "Yeni tarayıcı sekmesinde görüntüle",
+    "edit_in_window": "Yeni pencerede düzenle",
+    "view_in_window": "Yeni pencerede görüntüle",
+    "blocked_here": "Tarayıcı yeni pencereyi engellediği için burada açıldı.",
+    "elsewhere_title": "“{name}” başka bir pencerede açık",
+    "elsewhere_body": "Orada devam edin veya önce orada kapatın.",
+    "access_ends": "Düzenleme saat {time} itibarıyla sona erecek. Devam etmek için belgeyi kaydedip yeniden açın.",
+    "access_over": "Düzenleme oturumu sona erdi. Devam etmek için belgeyi yeniden açın.",
+    "save_reopen": "Kaydet ve yeniden aç",
+    "reopen": "Yeniden aç",
+    "close_title": "“{name}” kapatılsın mı?",
+    "unsaved_failed": "Son değişiklikleriniz kaydedilemedi.",
+    "unsaved_unknown": "Bu düzenleyici son değişikliklerinizin kaydedilip kaydedilmediğini bildirmiyor.",
+    "close_anyway": "Yine de kapat",
+    "keep_open": "Açık tut",
+    "try_again": "Yeniden dene",
+    "not_loaded": "Bu belge şu anda açılamıyor",
+    "gone": "Bu belge artık yok",
+    "not_confirmed": "Kaydedildiği doğrulanmadı: {names}",
+    "locked_unconfirmed": "Uygulama, açık bir belgenin kaydedildiği doğrulanmadan kilitlendi. Son değişikliklerinizi kontrol edin."
   }
 }

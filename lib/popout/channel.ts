@@ -129,7 +129,14 @@ export type PopoutMessage =
   /** A sign-out is about to end every window (lib/save-drafts-everywhere.ts). */
   | { type: 'save-drafts'; requestId: string; timeoutMs: number }
   | { type: 'drafts-saving'; requestId: string; windowId: string }
-  | { type: 'drafts-saved'; requestId: string; windowId: string; ok: boolean };
+  /** `documents`: by name, the ones that weren't confirmed. */
+  | { type: 'drafts-saved'; requestId: string; windowId: string; ok: boolean; documents?: string[] }
+  /** Another window was asked for a document that is open here (lib/documents/across-windows.ts). */
+  | { type: 'document-show'; key: string }
+  | { type: 'document-closed'; key: string }
+  /** The address for a window that was opened in the click, before it was known (lib/documents/open-document.ts). */
+  | { type: 'document-address-request'; waitId: string }
+  | { type: 'document-address'; waitId: string; url: string | null };
 
 /** A pop-out closed and kept its draft: the main window says so, with Discard. */
 export interface DraftKeptNotice {

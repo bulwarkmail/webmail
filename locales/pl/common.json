@@ -11853,5 +11853,36 @@
     "closed": "Karta zamknięta. Teraz na wierzchu: {title}",
     "draft_elsewhere_title": "Ta wersja robocza jest otwarta w innym oknie",
     "draft_elsewhere_body": "Pisz dalej tam albo najpierw ją tam zamknij."
+  },
+  "documents": {
+    "setting_title": "Dokumenty",
+    "open_in": {
+      "label": "Otwieraj dokumenty",
+      "here": "Tutaj",
+      "tab": "W karcie",
+      "browser_tab": "W nowej karcie przeglądarki",
+      "window": "W nowym oknie"
+    },
+    "edit_in_browser_tab": "Edytuj w nowej karcie przeglądarki",
+    "view_in_browser_tab": "Wyświetl w nowej karcie przeglądarki",
+    "edit_in_window": "Edytuj w nowym oknie",
+    "view_in_window": "Wyświetl w nowym oknie",
+    "blocked_here": "Przeglądarka zablokowała nowe okno, więc otwarto tutaj.",
+    "elsewhere_title": "„{name}” jest otwarty w innym oknie",
+    "elsewhere_body": "Pracuj dalej tam albo najpierw go tam zamknij.",
+    "access_ends": "Edycja zakończy się o {time}. Aby kontynuować, zapisz i otwórz dokument ponownie.",
+    "access_over": "Sesja edycji się zakończyła. Aby kontynuować, otwórz dokument ponownie.",
+    "save_reopen": "Zapisz i otwórz ponownie",
+    "reopen": "Otwórz ponownie",
+    "close_title": "Zamknąć „{name}”?",
+    "unsaved_failed": "Nie udało się zapisać ostatnich zmian.",
+    "unsaved_unknown": "Ten edytor nie informuje, czy ostatnie zmiany zostały zapisane.",
+    "close_anyway": "Zamknij mimo to",
+    "keep_open": "Zostaw otwarty",
+    "try_again": "Spróbuj ponownie",
+    "not_loaded": "Nie można teraz otworzyć tego dokumentu",
+    "gone": "Ten dokument już nie istnieje",
+    "not_confirmed": "Zapis niepotwierdzony: {names}",
+    "locked_unconfirmed": "Aplikacja została zablokowana, zanim potwierdzono zapisanie otwartego dokumentu. Sprawdź ostatnie zmiany."
   }
 }

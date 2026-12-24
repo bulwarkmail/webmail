@@ -11850,5 +11850,36 @@
     "closed": "Fanen blev lukket. Nu forrest: {title}",
     "draft_elsewhere_title": "Denne kladde er åben i et andet vindue",
     "draft_elsewhere_body": "Skriv videre der, eller luk den der først."
+  },
+  "documents": {
+    "setting_title": "Dokumenter",
+    "open_in": {
+      "label": "Åbn dokumenter",
+      "here": "Her",
+      "tab": "I en fane",
+      "browser_tab": "I en ny browserfane",
+      "window": "I et nyt vindue"
+    },
+    "edit_in_browser_tab": "Rediger i ny browserfane",
+    "view_in_browser_tab": "Vis i ny browserfane",
+    "edit_in_window": "Rediger i nyt vindue",
+    "view_in_window": "Vis i nyt vindue",
+    "blocked_here": "Browseren blokerede det nye vindue, så det blev åbnet her.",
+    "elsewhere_title": "“{name}” er åbent i et andet vindue",
+    "elsewhere_body": "Fortsæt dér, eller luk det dér først.",
+    "access_ends": "Redigeringen slutter kl. {time}. Gem og åbn dokumentet igen for at fortsætte.",
+    "access_over": "Redigeringssessionen er slut. Åbn dokumentet igen for at fortsætte.",
+    "save_reopen": "Gem og åbn igen",
+    "reopen": "Åbn igen",
+    "close_title": "Luk “{name}”?",
+    "unsaved_failed": "Dine seneste ændringer kunne ikke gemmes.",
+    "unsaved_unknown": "Denne editor oplyser ikke, om dine seneste ændringer er gemt.",
+    "close_anyway": "Luk alligevel",
+    "keep_open": "Hold åbent",
+    "try_again": "Prøv igen",
+    "not_loaded": "Dette dokument kan ikke åbnes lige nu",
+    "gone": "Dette dokument findes ikke længere",
+    "not_confirmed": "Ikke bekræftet som gemt: {names}",
+    "locked_unconfirmed": "Appen blev låst, før et åbent dokument var bekræftet gemt. Tjek dine seneste ændringer."
   }
 }

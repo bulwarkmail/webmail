@@ -104,9 +104,12 @@ interface FilePreviewModalProps {
    * ("Opened by the plugin X", for a file a plugin opened or printed).
    */
   source?: string;
-  /** Over plugin dialogs, for a file a plugin opened (PreviewShell's `layer`). */
+  /** Over plugin dialogs, for a file a plugin opened, or in a pane of its own (PreviewShell's `layer`). */
   layer?: PreviewLayer;
+  nested?: boolean;
 }
+
+const noClose = () => {};
 
 function SimpleMarkdown({ content, containerRef }: { content: string; containerRef?: React.Ref<HTMLDivElement> }) {
   const lines = content.split("\n");
@@ -166,7 +169,7 @@ function processInline(text: string): React.ReactNode {
   return parts.length === 1 ? parts[0] : <>{parts}</>;
 }
 
-export function FilePreviewModal({ name, onClose, onDownload, getFileContent, file, neighbours, linksOff, policyAccount, extraAction, autoPrint, source, layer }: FilePreviewModalProps) {
+export function FilePreviewModal({ name, onClose, onDownload, getFileContent, file, neighbours, linksOff, policyAccount, extraAction, autoPrint, source, layer, nested }: FilePreviewModalProps) {
   const t = useTranslations("files");
   const tCommon = useTranslations("common");
   const tViewer = useTranslations("email_viewer");
@@ -239,8 +242,8 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
   }, []);
 
   // Back closes the preview instead of leaving Files.
-  useCloseOnBack({ onBack: onClose });
-  const closeFromBackdrop = useBackdropClose(onClose);
+  useCloseOnBack({ onBack: onClose, active: layer !== "pane" || nested === true });
+  const closeFromBackdrop = useBackdropClose(layer === "pane" ? noClose : onClose);
 
   const fileType = resolvedFileType;
   // The browser's own PDF viewer has Download and Print buttons of its own.
@@ -386,6 +389,8 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
         getFileContent={nestedContent}
         linksOff={linksOff}
         policyAccount={policyAccount}
+        layer={layer}
+        nested
       />
     );
   }
@@ -433,6 +438,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
       neighbours={neighbours}
       source={source}
       layer={layer}
+      nested={nested}
       // An installed app hands the new window to the system browser, which
       // cannot load our blob: URL (#865): no dead button there.
       actions={(

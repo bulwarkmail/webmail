@@ -1,3 +1,7 @@
+import { canWopiOpen, knownWopiStatus } from '@/hooks/use-wopi-status';
+import { documentsOpenIn, openDocument, openPreview } from '@/lib/documents/open-document';
+import type { OpenableDocument } from '@/lib/documents/types';
+import { splitScopedId } from '@/lib/jmap/scoped-ids';
 import { deliverDeepLink, setPendingDeepLink } from '@/lib/deep-link-handoff';
 import {
   appPath,
@@ -8,7 +12,7 @@ import {
   sharedFilesSearch,
   withFilesLogin,
 } from '@/lib/deep-links';
-import type { GlobalSearchHit } from '@/lib/global-search/types';
+import type { FileHit, GlobalSearchHit } from '@/lib/global-search/types';
 import { severalLogins } from '@/lib/sole-login';
 import { useAuthStore } from '@/stores/auth-store';
 import { useProTabStore, type ProPaneId } from '@/stores/pro-tab-store';
@@ -20,6 +24,8 @@ export interface OpenHitOptions {
   pane?: ProPaneId;
   /** Standard layout: navigate to an app path (the palette passes `router.push`). */
   navigate?: (path: string) => void;
+  /** What to say when the browser blocked a document's window. */
+  blockedText?: string;
 }
 
 function fileLinkFor(hit: Extract<GlobalSearchHit, { kind: 'files' }>): { segments: string[]; search: string } {
@@ -41,10 +47,27 @@ function fileLinkFor(hit: Extract<GlobalSearchHit, { kind: 'files' }>): { segmen
  * Opens a search hit on its surface, in the right account. Every hit carries
  * login + owner + raw id (#847), so nothing here re-resolves by bare id.
  */
+/** A document, a PDF or an image in a tab or window of its own. False when it opens over the page. */
+function opensFileElsewhere(hit: FileHit, { proShell, pane, blockedText = '' }: OpenHitOptions): boolean {
+  const doc: OpenableDocument = {
+    kind: 'file', id: splitScopedId(hit.node.id)?.id ?? hit.node.id, login: hit.localAccountId, owner: hit.jmapAccountId,
+    name: hit.node.name, type: hit.node.type, size: hit.node.size,
+  };
+  const options = { blockedText, ...(pane ? { tab: { pane } } : {}) };
+  if (!canWopiOpen(knownWopiStatus(), doc.name)) return openPreview(doc, options);
+  if (!proShell && documentsOpenIn() === 'here') return false;
+  openDocument(doc, options);
+  return true;
+}
+
 export async function openHit(hit: GlobalSearchHit, options: OpenHitOptions): Promise<void> {
   const { proShell, pane, navigate } = options;
   const auth = useAuthStore.getState();
   const isActiveLogin = hit.localAccountId === auth.activeAccountId;
+
+  // A document opens where documents open, in the click. One that opens over the page
+  // opens in Files, which has the folder behind it.
+  if (hit.kind === 'files' && !hit.isFolder && opensFileElsewhere(hit, options)) return;
 
   if (proShell) {
     const tabs = useProTabStore.getState();

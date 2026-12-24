@@ -11853,5 +11853,36 @@
     "closed": "Fila a fost închisă. Acum în față: {title}",
     "draft_elsewhere_title": "Această ciornă este deschisă în altă fereastră",
     "draft_elsewhere_body": "Continuați să scrieți acolo sau închideți-o mai întâi acolo."
+  },
+  "documents": {
+    "setting_title": "Documente",
+    "open_in": {
+      "label": "Deschide documentele",
+      "here": "Aici",
+      "tab": "Într-o filă",
+      "browser_tab": "Într-o filă nouă a browserului",
+      "window": "Într-o fereastră nouă"
+    },
+    "edit_in_browser_tab": "Editează într-o filă nouă a browserului",
+    "view_in_browser_tab": "Vizualizează într-o filă nouă a browserului",
+    "edit_in_window": "Editează într-o fereastră nouă",
+    "view_in_window": "Vizualizează într-o fereastră nouă",
+    "blocked_here": "Browserul a blocat fereastra nouă, așa că s-a deschis aici.",
+    "elsewhere_title": "„{name}” este deschis în altă fereastră",
+    "elsewhere_body": "Continuă acolo sau închide-l mai întâi acolo.",
+    "access_ends": "Editarea se încheie la {time}. Salvează și redeschide documentul pentru a continua.",
+    "access_over": "Sesiunea de editare s-a încheiat. Redeschide documentul pentru a continua.",
+    "save_reopen": "Salvează și redeschide",
+    "reopen": "Redeschide",
+    "close_title": "Închizi „{name}”?",
+    "unsaved_failed": "Ultimele tale modificări nu au putut fi salvate.",
+    "unsaved_unknown": "Acest editor nu indică dacă ultimele tale modificări sunt salvate.",
+    "close_anyway": "Închide oricum",
+    "keep_open": "Păstrează deschis",
+    "try_again": "Încearcă din nou",
+    "not_loaded": "Acest document nu poate fi deschis acum",
+    "gone": "Acest document nu mai există",
+    "not_confirmed": "Salvare neconfirmată: {names}",
+    "locked_unconfirmed": "Aplicația s-a blocat înainte să fie confirmată salvarea unui document deschis. Verifică ultimele modificări."
   }
 }

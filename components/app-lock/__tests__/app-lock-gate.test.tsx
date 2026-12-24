@@ -64,6 +64,7 @@ vi.mock("@/lib/app-lock/controller", () => ({
     return () => lock.listeners.delete(listener);
   },
   takeDraftsSavedNotice: () => false,
+  takeDocumentUnconfirmedNotice: () => false,
   takeClassicalSealNotice: () => {
     const due = lock.classicalNotice;
     lock.classicalNotice = false;

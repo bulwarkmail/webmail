@@ -11858,5 +11858,36 @@
     "closed": "Fliken stängdes. Nu längst fram: {title}",
     "draft_elsewhere_title": "Det här utkastet är öppet i ett annat fönster",
     "draft_elsewhere_body": "Fortsätt skriva där eller stäng det där först."
+  },
+  "documents": {
+    "setting_title": "Dokument",
+    "open_in": {
+      "label": "Öppna dokument",
+      "here": "Här",
+      "tab": "I en flik",
+      "browser_tab": "I en ny webbläsarflik",
+      "window": "I ett nytt fönster"
+    },
+    "edit_in_browser_tab": "Redigera i ny webbläsarflik",
+    "view_in_browser_tab": "Visa i ny webbläsarflik",
+    "edit_in_window": "Redigera i nytt fönster",
+    "view_in_window": "Visa i nytt fönster",
+    "blocked_here": "Webbläsaren blockerade det nya fönstret, så det öppnades här.",
+    "elsewhere_title": "”{name}” är öppet i ett annat fönster",
+    "elsewhere_body": "Fortsätt där, eller stäng det där först.",
+    "access_ends": "Redigeringen avslutas kl. {time}. Spara och öppna dokumentet igen för att fortsätta.",
+    "access_over": "Redigeringssessionen har avslutats. Öppna dokumentet igen för att fortsätta.",
+    "save_reopen": "Spara och öppna igen",
+    "reopen": "Öppna igen",
+    "close_title": "Stäng ”{name}”?",
+    "unsaved_failed": "Dina senaste ändringar kunde inte sparas.",
+    "unsaved_unknown": "Den här redigeraren anger inte om dina senaste ändringar har sparats.",
+    "close_anyway": "Stäng ändå",
+    "keep_open": "Behåll öppet",
+    "try_again": "Försök igen",
+    "not_loaded": "Det här dokumentet kan inte öppnas just nu",
+    "gone": "Det här dokumentet finns inte längre",
+    "not_confirmed": "Inte bekräftade som sparade: {names}",
+    "locked_unconfirmed": "Appen låstes innan ett öppet dokument hade bekräftats som sparat. Kontrollera dina senaste ändringar."
   }
 }

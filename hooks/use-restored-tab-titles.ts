@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { displayText } from '@/lib/bidi';
+import { resolveDocument } from '@/lib/documents/resolve-document';
 import { localizeMailboxName } from '@/lib/mailbox-label';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -68,6 +69,21 @@ export function useRestoredTabTitles(tabs: readonly ProTab[]): void {
     // `waiting` follows `key`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, client, updateTabTitle]);
+
+  // Documents one by one: there are few, and each names its own drive or message.
+  const nameDocumentTab = useProTabStore((s) => s.nameDocumentTab);
+  const revision = useAuthStore((s) => s.connectedAccountsRevision);
+  const unnamed = tabs.filter((tab) => tab.documentData && tab.documentData.name === undefined).map((tab) => tab.id).join(' ');
+  useEffect(() => {
+    if (!unnamed || !client) return;
+    let stale = false;
+    for (const tab of useProTabStore.getState().tabs) {
+      if (!tab.documentData || tab.documentData.name !== undefined || !tabLoginClient(tab.documentData.login)) continue;
+      // Gone, or no answer: the tab says so when it is opened.
+      void resolveDocument(tab.documentData).then((doc) => { if (doc && !stale) nameDocumentTab(tab.id, doc); }, () => {});
+    }
+    return () => { stale = true; };
+  }, [unnamed, client, revision, nameDocumentTab]);
 
   useEffect(() => {
     for (const tab of tabs) {

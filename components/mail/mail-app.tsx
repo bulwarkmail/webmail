@@ -1669,7 +1669,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const {
     handleOpenListAttachment, loadListAttachments, handleDownloadAttachment, handleDownloadConversationAttachment,
     previewAttachment, setPreviewAttachment, handlePreviewAttachmentDownload, getPreviewAttachmentContent,
-    officeAttachment, setOfficeAttachment,
   } = useMailAttachments({
     client, selectedEmail, viewingAccountId, viewMailboxes, selectedMailbox, searchQuery, searchFilters, searchMailboxId,
   });
@@ -2415,9 +2414,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         {renderMailDialogs({
           activeAccountId, client, closeAppsModal, confirmDialogProps, getMailtoProtocolAccounts,
           getPreviewAttachmentContent, handleMoveToMailbox, handlePreviewAttachmentDownload,
-          isProtocolAccountSwitching, moveDialogEmail, officeAttachment, openMailtoForAccount,
+          isProtocolAccountSwitching, moveDialogEmail, openMailtoForAccount,
           pendingMailtoAccountChoice, previewAttachment, promptDialogProps, rescheduleListEmail,
-          rescheduleTarget, selectedMailbox, setMoveDialogEmail, setOfficeAttachment,
+          rescheduleTarget, selectedMailbox, setMoveDialogEmail,
           setPendingMailtoAccountChoice, setPreviewAttachment, setRescheduleTarget, setSharingMailboxId,
           setShowShortcutsModal, sharingMailbox, showAppsModal, showShortcutsModal, t,
         })}

@@ -1,16 +1,19 @@
 /**
- * Opens pop-out windows: one message, or a composer. The desktop app's quick
+ * Opens pop-out windows: one message, a composer, or a document. The desktop app's quick
  * compose opens the same address from the shell.
  */
 
 import { appPath } from '@/lib/deep-links';
 import '@/lib/desktop/types';
+import { documentWindowUrl } from '@/lib/documents/window-url';
+import { documentKey, type OpenableDocument } from '@/lib/documents/types';
 import { createComposeHandoff, type ComposeHandoff } from './compose-handoff';
 import type { ComposePopoutPayload } from './compose-payload';
 
 const SIZES = {
   message: { width: 960, height: 820 },
   compose: { width: 760, height: 780 },
+  document: { width: 1200, height: 900 },
 } as const;
 
 type PopoutKind = keyof typeof SIZES;
@@ -87,6 +90,23 @@ export function savedMessagePopoutUrl(target: { blobId: string; name?: string; l
 /** The same file twice focuses the same window. */
 export function openSavedMessageWindow(target: { blobId: string; name?: string; localAccountId?: string | null }): boolean {
   return focused(openWindow(savedMessagePopoutUrl(target), `bulwark-message-file-${target.blobId.replace(/\W/g, '_')}`, 'message'));
+}
+
+/**
+ * A document in a window or a browser tab of its own (lib/documents/open-document.ts). The
+ * same document twice focuses the same one. With a `waitId` it isn't known yet: the window
+ * waits for its address.
+ */
+export function openDocumentWindow(target: OpenableDocument | { waitId: string }, place: 'window' | 'browser-tab'): boolean {
+  const waiting = 'waitId' in target;
+  const url = waiting ? `${appPath('/popout/document')}?wait=${target.waitId}` : documentWindowUrl(target);
+  const name = `bulwark-document-${(waiting ? target.waitId : documentKey(target)).replace(/\W/g, '_')}`;
+  if (place === 'window') return focused(openWindow(url, name, 'document'));
+  const existing = openedWindows.get(name);
+  if (existing && !existing.closed) return focused(existing);
+  const opened = window.open(url, name);
+  if (opened) openedWindows.set(name, opened);
+  return !!opened;
 }
 
 /** A new message in its own window, with nothing to hand over. */

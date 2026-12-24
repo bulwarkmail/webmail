@@ -11853,5 +11853,36 @@
     "closed": "タブを閉じました。現在前面にあるタブ: {title}",
     "draft_elsewhere_title": "この下書きは別のウィンドウで開いています",
     "draft_elsewhere_body": "そのウィンドウで続きを書くか、先にそこで閉じてください。"
+  },
+  "documents": {
+    "setting_title": "ドキュメント",
+    "open_in": {
+      "label": "ドキュメントを開く場所",
+      "here": "この画面",
+      "tab": "タブ",
+      "browser_tab": "ブラウザーの新しいタブ",
+      "window": "新しいウィンドウ"
+    },
+    "edit_in_browser_tab": "ブラウザーの新しいタブで編集",
+    "view_in_browser_tab": "ブラウザーの新しいタブで表示",
+    "edit_in_window": "新しいウィンドウで編集",
+    "view_in_window": "新しいウィンドウで表示",
+    "blocked_here": "ブラウザーが新しいウィンドウをブロックしたため、ここで開きました。",
+    "elsewhere_title": "「{name}」は別のウィンドウで開いています",
+    "elsewhere_body": "そちらで作業を続けるか、先にそちらで閉じてください。",
+    "access_ends": "編集は{time}に終了します。続けるには、保存してドキュメントを開き直してください。",
+    "access_over": "編集セッションが終了しました。続けるには、ドキュメントを開き直してください。",
+    "save_reopen": "保存して開き直す",
+    "reopen": "開き直す",
+    "close_title": "「{name}」を閉じますか？",
+    "unsaved_failed": "最後の変更を保存できませんでした。",
+    "unsaved_unknown": "このエディターからは、最後の変更が保存されたかどうかがわかりません。",
+    "close_anyway": "このまま閉じる",
+    "keep_open": "開いたままにする",
+    "try_again": "再試行",
+    "not_loaded": "このドキュメントは今は開けません",
+    "gone": "このドキュメントはもう存在しません",
+    "not_confirmed": "保存を確認できていません: {names}",
+    "locked_unconfirmed": "開いているドキュメントの保存が確認される前に、アプリがロックされました。最後の変更を確認してください。"
   }
 }

@@ -11850,5 +11850,36 @@
     "closed": "Fanen ble lukket. Nå fremst: {title}",
     "draft_elsewhere_title": "Dette utkastet er åpent i et annet vindu",
     "draft_elsewhere_body": "Skriv videre der, eller lukk det der først."
+  },
+  "documents": {
+    "setting_title": "Dokumenter",
+    "open_in": {
+      "label": "Åpne dokumenter",
+      "here": "Her",
+      "tab": "I en fane",
+      "browser_tab": "I en ny nettleserfane",
+      "window": "I et nytt vindu"
+    },
+    "edit_in_browser_tab": "Rediger i ny nettleserfane",
+    "view_in_browser_tab": "Vis i ny nettleserfane",
+    "edit_in_window": "Rediger i nytt vindu",
+    "view_in_window": "Vis i nytt vindu",
+    "blocked_here": "Nettleseren blokkerte det nye vinduet, så det ble åpnet her.",
+    "elsewhere_title": "«{name}» er åpent i et annet vindu",
+    "elsewhere_body": "Fortsett der, eller lukk det der først.",
+    "access_ends": "Redigeringen avsluttes kl. {time}. Lagre og åpne dokumentet på nytt for å fortsette.",
+    "access_over": "Redigeringsøkten er avsluttet. Åpne dokumentet på nytt for å fortsette.",
+    "save_reopen": "Lagre og åpne på nytt",
+    "reopen": "Åpne på nytt",
+    "close_title": "Vil du lukke «{name}»?",
+    "unsaved_failed": "De siste endringene dine kunne ikke lagres.",
+    "unsaved_unknown": "Dette redigeringsprogrammet oppgir ikke om de siste endringene dine er lagret.",
+    "close_anyway": "Lukk likevel",
+    "keep_open": "Hold åpent",
+    "try_again": "Prøv igjen",
+    "not_loaded": "Dette dokumentet kan ikke åpnes akkurat nå",
+    "gone": "Dette dokumentet finnes ikke lenger",
+    "not_confirmed": "Ikke bekreftet lagret: {names}",
+    "locked_unconfirmed": "Appen ble låst før et åpent dokument var bekreftet lagret. Kontroller de siste endringene dine."
   }
 }

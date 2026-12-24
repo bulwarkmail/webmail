@@ -20,6 +20,7 @@ import { PaneCycleHost } from "@/components/layout/pane-cycle";
 import { SidebarAppFramesHost } from "@/components/layout/sidebar-app-frames-host";
 import { FocusRescueHost } from "@/components/layout/focus-rescue";
 import { NavigationProgress } from "@/components/layout/navigation-progress";
+import { LazyDocumentHost } from "@/components/documents/lazy-document-host";
 import { CommandPaletteHost } from "@/components/command-palette/command-palette";
 import { AccountShortcutsHost } from "@/components/layout/account-shortcuts";
 import { PluginConnectDialog } from "@/components/plugins/plugin-connect-dialog";
@@ -139,6 +140,7 @@ export default async function LocaleLayout({
                   {/* After the page, so the open app's frame lies over its pane. */}
                   <MainWindowOnly>
                     <SidebarAppFramesHost />
+                    <LazyDocumentHost />
                   </MainWindowOnly>
                   <DeferredFileDropHost />
                   <DeferredPluginDialogHost />

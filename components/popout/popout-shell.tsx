@@ -20,7 +20,7 @@ const STILL_HELD_MS = 800;
 
 /** The session gate and page frame of a pop-out window. Takes the session from the main window (lib/popout). */
 export function PopoutShell({ kind, accountId, children }: {
-  kind: "message" | "compose";
+  kind: "message" | "compose" | "document";
   /** The login to open; left out, the main window's active one. */
   accountId?: string;
   children: React.ReactNode;
@@ -44,7 +44,7 @@ export function PopoutShell({ kind, accountId, children }: {
   // whose text didn't make it stays, as the only place that text still is.
   const endSession = useCallback(async () => {
     const flushed = await flushComposers(CLOSE_FLUSH_MS);
-    if (kind === "compose" && (flushed.failed > 0 || flushed.timedOut)) setStatus("no-session");
+    if (kind !== "message" && (flushed.failed > 0 || flushed.timedOut)) setStatus("no-session");
     else closePopoutWindow();
   }, [kind]);
 
@@ -88,7 +88,7 @@ export function PopoutShell({ kind, accountId, children }: {
       {status === "no-session" && kind === "message" && (
         <PopoutNotice title={t("session_ended_title")} body={t("session_ended_body")}>{actions}</PopoutNotice>
       )}
-      {status === "no-session" && kind === "compose" && (
+      {status === "no-session" && kind !== "message" && (
         // The window's top row: room for the window's controls, and no second close beside its own.
         <div role="alert" data-popout-session-ended="" data-window-top-row="" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border bg-muted px-4 py-2 text-sm text-foreground">
           <span className="min-w-0 flex-1">{t("session_ended_title")}. {t("session_ended_body")}</span>
@@ -97,7 +97,7 @@ export function PopoutShell({ kind, accountId, children }: {
         </div>
       )}
       {/* One place in the tree, so a composer stays mounted, text and all, when the session ends. */}
-      {(status === "ready" || (status === "no-session" && kind === "compose")) && children}
+      {(status === "ready" || (status === "no-session" && kind !== "message")) && children}
     </div>
   );
 }

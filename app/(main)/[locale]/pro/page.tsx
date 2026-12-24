@@ -49,6 +49,7 @@ import {
 import { handOffComposeTab, MIN_SPLIT_RATIO, useProTabStore, type ProTab, type ProTabKind, type ProPaneId, type ProSplitSide } from "@/stores/pro-tab-store";
 import { useRouter } from "@/i18n/navigation";
 import { cn } from "@/lib/cn";
+import { noteProShell } from "@/lib/pro-shell";
 import { getPathPrefix } from "@/lib/browser-navigation";
 import { onOpenEmail, proEmailTabOpener } from "@/lib/plugin-sandbox/open-email";
 import { ProSkeleton } from "@/components/boot-skeleton/pro-skeleton";
@@ -62,6 +63,7 @@ import { SettingsApp } from "@/components/settings/settings-app";
 import { ProComposeTabBody } from "@/components/pro/pro-compose-tab-body";
 import { ProEmailTabBody } from "@/components/pro/pro-email-tab-body";
 import { ProFolderTabBody } from "@/components/pro/pro-folder-tab-body";
+import { ProDocumentTabBody } from "@/components/pro/pro-document-tab-body";
 import { ProSidebarAppTabBody } from "@/components/pro/pro-sidebar-app-tab-body";
 import { PluginPageApp } from "@/components/plugins/plugin-page-app";
 import { PluginSidePanel } from "@/components/plugins/plugin-side-panels";
@@ -101,6 +103,9 @@ function renderTabBody(tab: ProTab): React.ReactNode {
   }
   if (tab.kind === 'search' && tab.searchData) {
     return <SearchTabBody tabId={tab.id} data={tab.searchData} />;
+  }
+  if (tab.kind === 'document' && tab.documentData) {
+    return <ProDocumentTabBody tabId={tab.id} doc={tab.documentData} />;
   }
   if (tab.kind === 'sidebar-app' && tab.appData) {
     return <ProSidebarAppTabBody tabId={tab.id} appId={tab.appData.appId} />;
@@ -306,8 +311,9 @@ export default function ProHome() {
           : null;
       case 'compose':
       case 'search':
+      case 'document':
       case 'sidebar-app':
-        // Neither a draft nor a search-results tab nor an app has a permalink - fall
+        // A draft, a search, a document in its editor and an app have no permalink - fall
         // back to the shell's own route so the bar never shows a message the
         // user is no longer looking at.
         return appPath('/pro');
@@ -322,6 +328,9 @@ export default function ProHome() {
   useProTabLogins(isAuthenticated);
   useProTabKeys(isAuthenticated);
   useProTabAnnouncements(isAuthenticated);
+  // Documents and pages opened from anywhere go to a tab while the shell is up.
+  const shellUp = isAuthenticated && isDesktop;
+  useEffect(() => (shellUp ? noteProShell() : undefined), [shellUp]);
 
   // A plugin opening a message (api.ui.openEmail) gets an email tab, as a
   // message link does here: the mail tab stays mounted while hidden, so its

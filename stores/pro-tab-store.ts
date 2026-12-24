@@ -9,13 +9,14 @@ import { openComposerInWindow } from '@/lib/popout/compose-in-window';
 import type { ComposePopoutPayload } from '@/lib/popout/compose-payload';
 import { useAuthStore } from '@/stores/auth-store';
 import type { OpenDraft } from '@/lib/desktop/window-restore';
+import { documentKey, type DocumentRef, type OpenableDocument } from '@/lib/documents/types';
 import { PRO_TABS_KEY, proTabStorage } from '@/lib/pro-tab-storage';
 
 export type ProTabKind =
   | 'mail' | 'calendar' | 'tasks' | 'contacts' | 'files' | 'settings'
-  | 'compose' | 'email' | 'folder' | 'search' | 'sidebar-app' | 'plugin-page';
+  | 'compose' | 'email' | 'folder' | 'search' | 'sidebar-app' | 'plugin-page' | 'document';
 
-export type ProAppTabKind = Exclude<ProTabKind, 'compose' | 'email' | 'folder' | 'search' | 'sidebar-app' | 'plugin-page'>;
+export type ProAppTabKind = Exclude<ProTabKind, 'compose' | 'email' | 'folder' | 'search' | 'sidebar-app' | 'plugin-page' | 'document'>;
 
 export type ProPaneId = 'main' | 'split';
 
@@ -163,6 +164,8 @@ export interface ProTab {
   searchData?: ProSearchTabData;
   appData?: ProSidebarAppTabData;
   pageData?: ProPluginPageTabData;
+  /** Without a name after a reload, until it is read again. */
+  documentData?: DocumentRef & Partial<Pick<OpenableDocument, 'name' | 'type' | 'size'>>;
   /**
    * The saved draft a compose tab is on. It is all that is stored of the tab: after a
    * reload the tab has no composeData, and its body reads this draft again.
@@ -201,6 +204,13 @@ export function storedTabs(tabs: ProTab[]): ProTab[] {
         return tab.draft ? [{ ...base, title, draft: tab.draft }] : [];
       case 'sidebar-app':
         return tab.appData ? [{ ...base, title, appData: tab.appData }] : [];
+      case 'document': {
+        if (!tab.documentData) return [];
+        const { kind: documentKind, id: documentId, login, owner, messageId, preview } = tab.documentData;
+        // An attachment's name is part of the mail: it is read from its message again.
+        if (documentKind === 'attachment' && !messageId) return [];
+        return [{ ...base, title, documentData: { kind: documentKind, id: documentId, login, owner, messageId, preview } }];
+      }
       case 'plugin-page':
         // Not the path: it can name a record of the plugin's.
         return tab.pageData ? [{ ...base, title, pageData: { pluginId: tab.pageData.pluginId, pageId: tab.pageData.pageId } }] : [];
@@ -231,7 +241,7 @@ function splitRatioWithin(ratio: unknown): number {
 export const MAX_CLOSED_TABS = 10;
 
 /** A closed tab as it can be opened again: what it showed, never a text of its own. */
-export type ClosedTab = Pick<ProTab, 'id' | 'kind' | 'labelKey' | 'title' | 'paneId' | 'emailData' | 'folderData' | 'searchData' | 'appData' | 'pageData'>;
+export type ClosedTab = Pick<ProTab, 'id' | 'kind' | 'labelKey' | 'title' | 'paneId' | 'emailData' | 'folderData' | 'searchData' | 'appData' | 'pageData' | 'documentData'>;
 
 /**
  * The data half of the store - everything `normalizeProTabState` operates on.
@@ -333,16 +343,21 @@ interface ProTabState extends ProTabCoreState {
   /** An app from the rail and a plugin's page have one tab each: opening them again goes there. */
   openSidebarAppTab: (appId: string, name: string) => string;
   openPluginPageTab: (page: ProPluginPageTabData, name: string) => string;
+  /** A document has one tab: opening it again goes there. */
+  openDocumentTab: (doc: OpenableDocument, opts?: OpenTabOptions) => string;
+  /** Its name and type, read again after a reload. */
+  nameDocumentTab: (id: string, doc: OpenableDocument) => void;
   /** Closes an app's tab, if it is open: a policy turned the app off. */
   closeAppTab: (kind: ProAppTabKind) => void;
 }
 
 /** The login a tab's content belongs to. Null for apps, which show whichever login is picked in them. */
-export function loginOfTab(tab: Pick<ProTab, 'kind' | 'emailData' | 'folderData' | 'searchData' | 'composeData' | 'draft' | 'login'>): string | null {
+export function loginOfTab(tab: Pick<ProTab, 'kind' | 'emailData' | 'folderData' | 'searchData' | 'composeData' | 'draft' | 'login' | 'documentData'>): string | null {
   switch (tab.kind) {
     case 'email': return tab.emailData?.clientAccountId ?? null;
     case 'folder': return tab.folderData?.accountId ?? null;
     case 'search': return tab.searchData?.accountId ?? null;
+    case 'document': return tab.documentData?.login ?? null;
     case 'compose': {
       const data = tab.composeData;
       return tab.login
@@ -810,8 +825,8 @@ export const useProTabStore = create<ProTabState>()(
           closeInterceptors.delete(id);
           // Not a message being written: its text is in Drafts, or was discarded.
           if (tab.kind !== 'compose') {
-            const { kind, labelKey, title, paneId, emailData, folderData, searchData, appData, pageData } = tab;
-            set({ closedTabs: [{ id, kind, labelKey, title, paneId, emailData, folderData, searchData, appData, pageData }, ...get().closedTabs].slice(0, MAX_CLOSED_TABS) });
+            const { kind, labelKey, title, paneId, emailData, folderData, searchData, appData, pageData, documentData } = tab;
+            set({ closedTabs: [{ id, kind, labelKey, title, paneId, emailData, folderData, searchData, appData, pageData, documentData }, ...get().closedTabs].slice(0, MAX_CLOSED_TABS) });
           }
 
           commit((s) => ({
@@ -849,6 +864,7 @@ export const useProTabStore = create<ProTabState>()(
           else if (closed.folderData) get().openFolderTab(closed.folderData, { pane });
           else if (closed.searchData) get().openSearchTab(closed.searchData, { pane });
           else if (closed.appData) get().openSidebarAppTab(closed.appData.appId, closed.title ?? '');
+          else if (closed.documentData) get().openDocumentTab({ ...closed.documentData, name: closed.documentData.name ?? closed.title ?? '' }, { pane });
           else if (closed.pageData) get().openPluginPageTab(closed.pageData, closed.title ?? '');
           else get().openTab(closed.kind as ProAppTabKind);
           return true;
@@ -1009,6 +1025,24 @@ export const useProTabStore = create<ProTabState>()(
           const newTab: ProTab = { id: makeId(), kind: 'plugin-page', labelKey: '', title: name, closeable: true, pageData: page, paneId: get().focusedPaneId };
           addTab(newTab);
           return newTab.id;
+        },
+
+        openDocumentTab: (doc, opts) => {
+          const existing = get().tabs.find((tab) => tab.documentData && documentKey(tab.documentData) === documentKey(doc));
+          if (existing) {
+            commit((s) => withTabActivated(s, existing));
+            return existing.id;
+          }
+          const newTab: ProTab = {
+            id: makeId(), kind: 'document', labelKey: '', title: doc.name, closeable: true, documentData: doc,
+            paneId: opts?.pane ?? get().focusedPaneId,
+          };
+          addTab(newTab, opts);
+          return newTab.id;
+        },
+
+        nameDocumentTab: (id, doc) => {
+          set({ tabs: get().tabs.map((tab) => (tab.id === id && tab.kind === 'document' ? { ...tab, title: doc.name, documentData: doc } : tab)) });
         },
 
         closeAppTab: (kind) => {

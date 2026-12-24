@@ -1,5 +1,6 @@
 "use client";
 
+import type { DocumentPlaceEntry } from "@/hooks/use-document-places";
 import { useEffect, useState, type DragEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronDown, ChevronUp, CloudUpload, Copy, Download, FolderInput, Loader2, Paperclip, Eye, Pencil, Save, CursorText } from "@/components/icons";
@@ -48,8 +49,8 @@ interface ReaderAttachmentsProps<T extends ReaderAttachmentItem> {
   /** Object URLs of image attachments, keyed by attachment id. */
   thumbUrls: Record<string, string>;
   /**
-   * Copies the file to the clipboard. Comes with the right-click menu the desktop app
-   * has on an attachment; a browser has its own menu there and never gets this one.
+   * Copies the file to the clipboard, from the right-click menu the desktop app has on an
+   * attachment. A browser's own menu stays, except where `placesOf` has something to offer.
    */
   onCopyFile?: (attachment: T) => void;
   /**
@@ -58,6 +59,9 @@ interface ReaderAttachmentsProps<T extends ReaderAttachmentItem> {
    */
   onEdit?: (attachment: T) => void;
   canEdit?: (attachment: T) => boolean;
+  /** Where else a document, a PDF or an image opens: a tab, the other side, a window. */
+  placesOf?: (attachment: T) => DocumentPlaceEntry[];
+  onOpenAt?: (attachment: T, options: DocumentPlaceEntry["options"]) => void;
   /** Whether a click on the attachment previews it instead of downloading it. */
   opensPreview: (attachment: T) => boolean;
   onOpen: (attachment: T) => void;
@@ -116,6 +120,8 @@ export function ReaderAttachments<T extends ReaderAttachmentItem>({
   onCopyFile,
   onEdit,
   canEdit,
+  placesOf,
+  onOpenAt,
   downloadingAll,
   downloadsOff = false,
   onSaveToFiles,
@@ -275,7 +281,7 @@ export function ReaderAttachments<T extends ReaderAttachmentItem>({
 
       <div ref={row.ref} className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2" data-testid="reader-attachments-row">
         {shown.map((attachment) => (
-          <div key={attachment.id} {...{ [ROW_ITEM_ATTR]: "" }} className="flex min-w-0 flex-col gap-1" onContextMenu={desktopMenu ? (event) => menu.openContextMenu(event, attachment) : undefined}>
+          <div key={attachment.id} {...{ [ROW_ITEM_ATTR]: "" }} className="flex min-w-0 flex-col gap-1" onContextMenu={desktopMenu || placesOf?.(attachment).length ? (event) => menu.openContextMenu(event, attachment) : undefined}>
             {renderItem
               ? renderItem(attachment, (drag) => tile(attachment, drag))
               : tile(attachment, NO_DRAG)}
@@ -308,11 +314,14 @@ export function ReaderAttachments<T extends ReaderAttachmentItem>({
           </button>
         )}
       </div>
-      {desktopMenu && menuTarget && (
+      {menuTarget && (
         <ContextMenu ref={menu.menuRef} isOpen={menu.contextMenu.isOpen} position={menu.contextMenu.position} onClose={menu.closeContextMenu}>
           {!locked(menuTarget) && (
             <ContextMenuItem icon={Eye} label={tDesktop("open")} onClick={() => { menu.closeContextMenu(); onOpen(menuTarget); }} />
           )}
+          {placesOf?.(menuTarget).map((entry) => (
+            <ContextMenuItem key={entry.key} icon={entry.icon} label={entry.label} onClick={() => { menu.closeContextMenu(); onOpenAt?.(menuTarget, entry.options); }} testId={`attachment-open-${entry.key}`} />
+          ))}
           {!downloadsOff && (
             <ContextMenuItem icon={Save} label={tDesktop("save_as")} onClick={() => { menu.closeContextMenu(); onDownload(menuTarget); }} />
           )}

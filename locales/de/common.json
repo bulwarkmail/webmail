@@ -11854,5 +11854,36 @@
     "closed": "Tab geschlossen. Jetzt vorne: {title}",
     "draft_elsewhere_title": "Dieser Entwurf ist in einem anderen Fenster geöffnet",
     "draft_elsewhere_body": "Schreiben Sie dort weiter oder schließen Sie ihn dort zuerst."
+  },
+  "documents": {
+    "setting_title": "Dokumente",
+    "open_in": {
+      "label": "Dokumente öffnen",
+      "here": "Hier",
+      "tab": "In einem Tab",
+      "browser_tab": "In einem neuen Browser-Tab",
+      "window": "In einem neuen Fenster"
+    },
+    "edit_in_browser_tab": "In neuem Browser-Tab bearbeiten",
+    "view_in_browser_tab": "In neuem Browser-Tab ansehen",
+    "edit_in_window": "In neuem Fenster bearbeiten",
+    "view_in_window": "In neuem Fenster ansehen",
+    "blocked_here": "Der Browser hat das neue Fenster blockiert, deshalb wurde es hier geöffnet.",
+    "elsewhere_title": "„{name}“ ist in einem anderen Fenster geöffnet",
+    "elsewhere_body": "Arbeiten Sie dort weiter oder schließen Sie es dort zuerst.",
+    "access_ends": "Die Bearbeitung endet um {time}. Speichern und öffnen Sie das Dokument erneut, um weiterzuarbeiten.",
+    "access_over": "Die Bearbeitung ist beendet. Öffnen Sie das Dokument erneut, um weiterzuarbeiten.",
+    "save_reopen": "Speichern und erneut öffnen",
+    "reopen": "Erneut öffnen",
+    "close_title": "„{name}“ schließen?",
+    "unsaved_failed": "Ihre letzten Änderungen konnten nicht gespeichert werden.",
+    "unsaved_unknown": "Dieser Editor meldet nicht, ob Ihre letzten Änderungen gespeichert sind.",
+    "close_anyway": "Trotzdem schließen",
+    "keep_open": "Geöffnet lassen",
+    "try_again": "Erneut versuchen",
+    "not_loaded": "Dieses Dokument kann gerade nicht geöffnet werden",
+    "gone": "Dieses Dokument gibt es nicht mehr",
+    "not_confirmed": "Speichern nicht bestätigt: {names}",
+    "locked_unconfirmed": "Die App wurde gesperrt, bevor das Speichern eines offenen Dokuments bestätigt war. Prüfen Sie Ihre letzten Änderungen."
   }
 }

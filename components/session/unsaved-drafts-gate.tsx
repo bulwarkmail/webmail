@@ -21,15 +21,19 @@ export function UnsavedDraftsGate() {
   const tSession = useTranslations("session_limits");
   const tSignOut = useTranslations("offline.signout");
   const { dialogProps, confirm } = useConfirmDialog();
-  const ask = useRef(() => Promise.resolve(true));
-  ask.current = () => confirm({
+  const tDocuments = useTranslations("documents");
+  const ask = useRef((_documents: string[]) => Promise.resolve(true));
+  ask.current = (documents) => confirm({
     title: tClosing("unsaved_title"),
-    message: tSession("drafts_not_saved"),
+    message: documents.length > 0 ? tDocuments("not_confirmed", { names: documents.join(", ") }) : tSession("drafts_not_saved"),
     confirmText: tSignOut("confirm"),
     variant: "destructive",
   });
 
-  useEffect(() => addSignOutGate(async () => await saveDraftsEverywhere(SIGN_OUT_FLUSH_MS) || ask.current()), []);
+  useEffect(() => addSignOutGate(async () => {
+    const { ok, documents } = await saveDraftsEverywhere(SIGN_OUT_FLUSH_MS);
+    return ok || ask.current(documents);
+  }), []);
   useEffect(() => answerSaveRequests(), []);
 
   return <ConfirmDialog {...dialogProps} />;

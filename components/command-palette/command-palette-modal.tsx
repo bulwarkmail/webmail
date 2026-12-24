@@ -138,6 +138,7 @@ export function CommandPalette({ proShell = false, onClose, onShowShortcuts }: {
   const tCommon = useTranslations("common");
   const tSidebar = useTranslations("sidebar");
   const tGlobalSearch = useTranslations("global_search");
+  const tDocuments = useTranslations("documents");
   const router = useRouter();
   const pathname = usePathname();
   const listId = useId();
@@ -347,7 +348,7 @@ export function CommandPalette({ proShell = false, onClose, onShowShortcuts }: {
     }
     addRecentSearch(needle);
     if (option.kind === "all") useProTabStore.getState().openSearchTab({ query: needle, scope, accountId, title: needle });
-    else void openHit(option.hit, { proShell, navigate: (path) => router.push(path) });
+    else void openHit(option.hit, { proShell, navigate: (path) => router.push(path), blockedText: tDocuments("blocked_here") });
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {

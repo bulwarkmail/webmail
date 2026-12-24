@@ -11855,5 +11855,36 @@
     "closed": "Tab closed. Now in front: {title}",
     "draft_elsewhere_title": "This draft is open in another window",
     "draft_elsewhere_body": "Go on writing there, or close it there first."
+  },
+  "documents": {
+    "setting_title": "Documents",
+    "open_in": {
+      "label": "Open documents in",
+      "here": "Here",
+      "tab": "A tab",
+      "browser_tab": "A new browser tab",
+      "window": "A new window"
+    },
+    "edit_in_browser_tab": "Edit in new browser tab",
+    "view_in_browser_tab": "View in new browser tab",
+    "edit_in_window": "Edit in new window",
+    "view_in_window": "View in new window",
+    "blocked_here": "The browser blocked the new window, so this opened here.",
+    "elsewhere_title": "“{name}” is open in another window",
+    "elsewhere_body": "Go on there, or close it there first.",
+    "access_ends": "Editing ends at {time}. Save and reopen the document to go on.",
+    "access_over": "The editing session has ended. Reopen the document to go on.",
+    "save_reopen": "Save and reopen",
+    "reopen": "Reopen",
+    "close_title": "Close “{name}”?",
+    "unsaved_failed": "Your last changes couldn't be saved.",
+    "unsaved_unknown": "This editor doesn't say whether your last changes are saved.",
+    "close_anyway": "Close anyway",
+    "keep_open": "Keep open",
+    "try_again": "Try again",
+    "not_loaded": "This document can't be opened right now",
+    "gone": "This document no longer exists",
+    "not_confirmed": "Not confirmed as saved: {names}",
+    "locked_unconfirmed": "The app locked before an open document was confirmed as saved. Check your last changes."
   }
 }

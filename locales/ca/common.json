@@ -11853,5 +11853,36 @@
     "closed": "Pestanya tancada. Ara al davant: {title}",
     "draft_elsewhere_title": "Aquest esborrany és obert en una altra finestra",
     "draft_elsewhere_body": "Continueu escrivint allà o tanqueu-lo primer allà."
+  },
+  "documents": {
+    "setting_title": "Documents",
+    "open_in": {
+      "label": "Obre els documents",
+      "here": "Aquí",
+      "tab": "En una pestanya",
+      "browser_tab": "En una pestanya nova del navegador",
+      "window": "En una finestra nova"
+    },
+    "edit_in_browser_tab": "Edita en una pestanya nova del navegador",
+    "view_in_browser_tab": "Mostra en una pestanya nova del navegador",
+    "edit_in_window": "Edita en una finestra nova",
+    "view_in_window": "Mostra en una finestra nova",
+    "blocked_here": "El navegador ha blocat la finestra nova, per això s’ha obert aquí.",
+    "elsewhere_title": "«{name}» està obert en una altra finestra",
+    "elsewhere_body": "Continua allà, o tanca’l allà primer.",
+    "access_ends": "L’edició acaba a les {time}. Desa i torna a obrir el document per continuar.",
+    "access_over": "La sessió d’edició ha acabat. Torna a obrir el document per continuar.",
+    "save_reopen": "Desa i torna a obrir",
+    "reopen": "Torna a obrir",
+    "close_title": "Vols tancar «{name}»?",
+    "unsaved_failed": "No s’han pogut desar els darrers canvis.",
+    "unsaved_unknown": "Aquest editor no indica si els darrers canvis estan desats.",
+    "close_anyway": "Tanca igualment",
+    "keep_open": "Deixa obert",
+    "try_again": "Torna-ho a provar",
+    "not_loaded": "Aquest document no es pot obrir ara",
+    "gone": "Aquest document ja no existeix",
+    "not_confirmed": "No s’ha confirmat que s’hagin desat: {names}",
+    "locked_unconfirmed": "L’aplicació s’ha blocat abans que es confirmés que un document obert s’havia desat. Comprova els darrers canvis."
   }
 }

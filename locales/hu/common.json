@@ -11849,5 +11849,36 @@
     "closed": "Lap bezárva. Most elöl: {title}",
     "draft_elsewhere_title": "Ez a piszkozat egy másik ablakban van megnyitva",
     "draft_elsewhere_body": "Folytassa ott az írást, vagy előbb zárja be ott."
+  },
+  "documents": {
+    "setting_title": "Dokumentumok",
+    "open_in": {
+      "label": "Dokumentumok megnyitása",
+      "here": "Itt",
+      "tab": "Lapon",
+      "browser_tab": "Új böngészőlapon",
+      "window": "Új ablakban"
+    },
+    "edit_in_browser_tab": "Szerkesztés új böngészőlapon",
+    "view_in_browser_tab": "Megtekintés új böngészőlapon",
+    "edit_in_window": "Szerkesztés új ablakban",
+    "view_in_window": "Megtekintés új ablakban",
+    "blocked_here": "A böngésző letiltotta az új ablakot, ezért itt nyílt meg.",
+    "elsewhere_title": "A(z) „{name}” egy másik ablakban van megnyitva",
+    "elsewhere_body": "Folytassa ott, vagy előbb zárja be ott.",
+    "access_ends": "A szerkesztés ekkor ér véget: {time}. A folytatáshoz mentse, majd nyissa meg újra a dokumentumot.",
+    "access_over": "A szerkesztési munkamenet véget ért. A folytatáshoz nyissa meg újra a dokumentumot.",
+    "save_reopen": "Mentés és újranyitás",
+    "reopen": "Újranyitás",
+    "close_title": "Bezárja ezt: „{name}”?",
+    "unsaved_failed": "A legutóbbi módosításokat nem sikerült menteni.",
+    "unsaved_unknown": "Ez a szerkesztő nem jelzi, hogy a legutóbbi módosítások mentve vannak-e.",
+    "close_anyway": "Bezárás mindenképp",
+    "keep_open": "Maradjon nyitva",
+    "try_again": "Újrapróbálás",
+    "not_loaded": "Ez a dokumentum most nem nyitható meg",
+    "gone": "Ez a dokumentum már nem létezik",
+    "not_confirmed": "Nincs megerősítve a mentés: {names}",
+    "locked_unconfirmed": "Az alkalmazás zárolódott, mielőtt egy megnyitott dokumentum mentése megerősítést kapott volna. Ellenőrizze a legutóbbi módosításokat."
   }
 }

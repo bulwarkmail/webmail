@@ -11852,5 +11852,36 @@
     "closed": "分頁已關閉。目前在最前面的是：{title}",
     "draft_elsewhere_title": "此草稿已在另一個視窗中開啟",
     "draft_elsewhere_body": "請在那裡繼續撰寫，或先在那裡關閉它。"
+  },
+  "documents": {
+    "setting_title": "文件",
+    "open_in": {
+      "label": "文件開啟方式",
+      "here": "在目前頁面",
+      "tab": "在分頁中",
+      "browser_tab": "在新的瀏覽器分頁中",
+      "window": "在新視窗中"
+    },
+    "edit_in_browser_tab": "在新的瀏覽器分頁中編輯",
+    "view_in_browser_tab": "在新的瀏覽器分頁中檢視",
+    "edit_in_window": "在新視窗中編輯",
+    "view_in_window": "在新視窗中檢視",
+    "blocked_here": "瀏覽器封鎖了新視窗，因此已在此開啟。",
+    "elsewhere_title": "「{name}」已在另一個視窗中開啟",
+    "elsewhere_body": "請在那裡繼續，或先在那裡關閉它。",
+    "access_ends": "編輯將於 {time} 結束。請儲存並重新開啟文件以繼續。",
+    "access_over": "編輯工作階段已結束。請重新開啟文件以繼續。",
+    "save_reopen": "儲存並重新開啟",
+    "reopen": "重新開啟",
+    "close_title": "要關閉「{name}」嗎？",
+    "unsaved_failed": "無法儲存你最新的變更。",
+    "unsaved_unknown": "此編輯器未說明你最新的變更是否已儲存。",
+    "close_anyway": "仍要關閉",
+    "keep_open": "保持開啟",
+    "try_again": "重試",
+    "not_loaded": "目前無法開啟此文件",
+    "gone": "此文件已不存在",
+    "not_confirmed": "尚未確認已儲存：{names}",
+    "locked_unconfirmed": "在確認開啟中的文件已儲存之前，應用程式已鎖定。請檢查你最新的變更。"
   }
 }

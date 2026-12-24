@@ -11855,5 +11855,36 @@
     "closed": "Đã đóng tab. Hiện đang ở phía trước: {title}",
     "draft_elsewhere_title": "Bản nháp này đang mở trong một cửa sổ khác",
     "draft_elsewhere_body": "Hãy viết tiếp ở đó hoặc đóng nó ở đó trước."
+  },
+  "documents": {
+    "setting_title": "Tài liệu",
+    "open_in": {
+      "label": "Mở tài liệu",
+      "here": "Tại đây",
+      "tab": "Trong một tab",
+      "browser_tab": "Trong tab trình duyệt mới",
+      "window": "Trong cửa sổ mới"
+    },
+    "edit_in_browser_tab": "Chỉnh sửa trong tab trình duyệt mới",
+    "view_in_browser_tab": "Xem trong tab trình duyệt mới",
+    "edit_in_window": "Chỉnh sửa trong cửa sổ mới",
+    "view_in_window": "Xem trong cửa sổ mới",
+    "blocked_here": "Trình duyệt đã chặn cửa sổ mới nên tài liệu được mở tại đây.",
+    "elsewhere_title": "“{name}” đang mở trong một cửa sổ khác",
+    "elsewhere_body": "Hãy tiếp tục ở đó hoặc đóng tài liệu ở đó trước.",
+    "access_ends": "Phiên chỉnh sửa kết thúc lúc {time}. Lưu và mở lại tài liệu để tiếp tục.",
+    "access_over": "Phiên chỉnh sửa đã kết thúc. Mở lại tài liệu để tiếp tục.",
+    "save_reopen": "Lưu và mở lại",
+    "reopen": "Mở lại",
+    "close_title": "Đóng “{name}”?",
+    "unsaved_failed": "Không thể lưu các thay đổi mới nhất của bạn.",
+    "unsaved_unknown": "Trình chỉnh sửa này không cho biết các thay đổi mới nhất của bạn đã được lưu hay chưa.",
+    "close_anyway": "Vẫn đóng",
+    "keep_open": "Giữ mở",
+    "try_again": "Thử lại",
+    "not_loaded": "Hiện không thể mở tài liệu này",
+    "gone": "Tài liệu này không còn tồn tại",
+    "not_confirmed": "Chưa xác nhận đã lưu: {names}",
+    "locked_unconfirmed": "Ứng dụng đã khóa trước khi xác nhận một tài liệu đang mở được lưu. Hãy kiểm tra các thay đổi mới nhất của bạn."
   }
 }

@@ -17,6 +17,8 @@ import { type EmailActionSource, type EmailBlobContext, type EmailWriteSource } 
 import { useIdentityStore } from "@/stores/identity-store";
 import { useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
+import { useOpenAttachment } from "@/components/mail/use-open-attachment";
+import type { DocumentPlaceEntry } from "@/hooks/use-document-places";
 import { useIsFocusedProTab } from "@/hooks/use-pane-context";
 import { findDraftIdentityIdForLogin } from "@/lib/draft-source";
 import { deliveryAddresses, resolveSharedMailboxEmail } from "@/lib/reply-identity";
@@ -47,12 +49,12 @@ import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { takeTabReply, useNotificationTabReply } from '@/lib/pwa-notify/tab-reply';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { saveQuickReplyDraft } from '@/lib/outgoing/quick-reply-envelope';
-import { canDownload, canExport } from '@/lib/device-policy';
+import { canExport } from '@/lib/device-policy';
 import { useEmailExport } from '@/hooks/use-message-file-actions';
 import { phishingMarkedNow } from '@/hooks/use-phishing-report';
 import { senderCheckFailed } from '@/lib/sender-doubt';
 import { useOpenEmailInWindow } from '@/hooks/use-popouts-available';
-import { isFilePreviewable } from '@/lib/file-preview';
+import { isPhishingMarked } from '@/lib/phishing-links';
 import { useDesktopCommands } from '@/lib/desktop/commands';
 import { isPopoutWindow } from '@/lib/popout/window-role';
 import { offerMoveUndo } from '@/lib/popout/moved-undo';
@@ -779,29 +781,13 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     handlers: shortcutHandlers,
   });
 
-  // An attachment shown in the preview because the message's account turned
-  // downloads off (Organisation > Devices); the tab downloads otherwise.
-  const [preview, setPreview] = useState<{ blobId: string; name: string; type?: string; context: EmailBlobContext; policyAccount: string | null } | null>(null);
-  const handleDownloadAttachment = useCallback(async (blobId: string, name: string, type?: string, forceDownload?: boolean, source?: EmailBlobContext) => {
-    const context = source ?? blobSource;
-    if (!context.client) return;
-    const policyAccount = context.clientAccountId ?? localAccountId ?? email?.sourceClientAccountId ?? null;
-    if (!forceDownload && !canDownload(policyAccount ?? { client: context.client }) && isFilePreviewable(name, type)) {
-      setPreview({ blobId, name, type, context, policyAccount });
-      return;
-    }
-    try {
-      // Refused (and said so) by the device policy when downloads are off.
-      await context.client.downloadBlob(blobId, name, type, context.accountId);
-    } catch (err) {
-      console.error('Download failed:', err);
-    }
-  }, [blobSource, localAccountId, email?.sourceClientAccountId]);
-  const getPreviewContent = useCallback(async () => {
-    if (!preview?.context.client) throw new Error('No attachment selected');
-    const blob = await preview.context.client.fetchBlob(preview.blobId, preview.name, preview.type, preview.context.accountId);
-    return { blob, contentType: preview.type || blob.type };
-  }, [preview]);
+  const { openAttachment, previewAttachment, setPreviewAttachment, handlePreviewAttachmentDownload, getPreviewAttachmentContent } = useOpenAttachment();
+  const handleDownloadAttachment = useCallback((blobId: string, name: string, type?: string, forceDownload?: boolean, source?: EmailBlobContext, place?: DocumentPlaceEntry["options"]) => {
+    const messageId = email?.attachments?.some((attachment) => attachment.blobId === blobId) ? email.id : undefined;
+    return openAttachment({ blobId, name, type, messageId }, { ...(source ?? blobSource), policyAccount: localAccountId ?? email?.sourceClientAccountId ?? null }, {
+      forceDownload, linksOff: !!email && isPhishingMarked(email), place,
+    });
+  }, [openAttachment, blobSource, localAccountId, email]);
 
   const openInWindow = useOpenEmailInWindow();
 
@@ -909,6 +895,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
           onMarkAsRead={handleMarkAsRead}
           onSetTag={handleSetTag}
           onDownloadAttachment={handleDownloadAttachment}
+          attachmentPlaces
           onOpenInWindow={openInWindow && email ? () => openInWindow(email) : undefined}
           onQuickReply={handleQuickReply}
           onSaveQuickReplyDraft={handleSaveQuickReplyDraft}
@@ -933,13 +920,14 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
           onMove={(mailboxId) => void handleMoveToMailbox(mailboxId)}
         />
       )}
-      {preview && (
+      {previewAttachment && (
         <FilePreviewModal
-          name={preview.name}
-          onClose={() => setPreview(null)}
-          onDownload={() => void handleDownloadAttachment(preview.blobId, preview.name, preview.type, true, preview.context)}
-          getFileContent={getPreviewContent}
-          policyAccount={preview.policyAccount}
+          name={previewAttachment.name}
+          onClose={() => setPreviewAttachment(null)}
+          onDownload={handlePreviewAttachmentDownload}
+          getFileContent={getPreviewAttachmentContent}
+          linksOff={previewAttachment.linksOff}
+          policyAccount={previewAttachment.policyAccount ?? null}
         />
       )}
     </div>

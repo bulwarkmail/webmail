@@ -11856,5 +11856,36 @@
     "closed": "Aba fechada. Agora na frente: {title}",
     "draft_elsewhere_title": "Este rascunho está aberto noutra janela",
     "draft_elsewhere_body": "Continue a escrever lá ou feche-o primeiro lá."
+  },
+  "documents": {
+    "setting_title": "Documentos",
+    "open_in": {
+      "label": "Abrir documentos",
+      "here": "Aqui",
+      "tab": "Em uma aba",
+      "browser_tab": "Em uma nova aba do navegador",
+      "window": "Em uma nova janela"
+    },
+    "edit_in_browser_tab": "Editar em nova aba do navegador",
+    "view_in_browser_tab": "Ver em nova aba do navegador",
+    "edit_in_window": "Editar em nova janela",
+    "view_in_window": "Ver em nova janela",
+    "blocked_here": "O navegador bloqueou a nova janela, então o documento foi aberto aqui.",
+    "elsewhere_title": "“{name}” está aberto em outra janela",
+    "elsewhere_body": "Continue lá ou feche-o lá primeiro.",
+    "access_ends": "A edição termina às {time}. Salve e reabra o documento para continuar.",
+    "access_over": "A sessão de edição terminou. Reabra o documento para continuar.",
+    "save_reopen": "Salvar e reabrir",
+    "reopen": "Reabrir",
+    "close_title": "Fechar “{name}”?",
+    "unsaved_failed": "Não foi possível salvar suas últimas alterações.",
+    "unsaved_unknown": "Este editor não informa se suas últimas alterações foram salvas.",
+    "close_anyway": "Fechar mesmo assim",
+    "keep_open": "Manter aberto",
+    "try_again": "Tentar novamente",
+    "not_loaded": "Este documento não pode ser aberto agora",
+    "gone": "Este documento não existe mais",
+    "not_confirmed": "Salvamento não confirmado: {names}",
+    "locked_unconfirmed": "O aplicativo foi bloqueado antes que o salvamento de um documento aberto fosse confirmado. Verifique suas últimas alterações."
   }
 }

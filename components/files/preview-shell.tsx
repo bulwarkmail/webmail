@@ -55,30 +55,34 @@ interface PreviewShellProps {
    * previews (attachments, Files), at `z-50`.
    */
   layer?: PreviewLayer;
+  /** In a pane: opened from the preview there, which closing it goes back to. */
+  nested?: boolean;
   children: ReactNode;
 }
 
-export type PreviewLayer = "page" | "over-dialogs";
+/** `pane`: in a tab or window of its own, which has the name and the close. No dialog. */
+export type PreviewLayer = "page" | "over-dialogs" | "pane";
 
 // Over plugin dialogs: the z-index of a plugin dialog and its popover
 // (plugin-dialog-host.tsx). PluginFileViewerHost comes after PluginDialogHost
 // in the layout, so at the same z-index the preview is painted over them. Not
 // higher: what sits at z-[100001] stays over the preview, the lock screen, the
 // session timeout dialog and a confirm or prompt the plugin opens on top.
-const LAYER_CLASS: Record<PreviewLayer, string> = { page: "z-50", "over-dialogs": "z-[100000]" };
+const LAYER_CLASS: Record<Exclude<PreviewLayer, "pane">, string> = { page: "z-50", "over-dialogs": "z-[100000]" };
 
 /**
  * The one frame both file previews use (images and everything else): the
  * same dim backdrop, a header with the name, Download and Close, ←/→ to the
  * previous and next file of the folder, Escape to close.
  */
-export function PreviewShell({ name, onClose, onDownload, actions, neighbours, closeOnBackdrop = true, source, layer = "page", children }: PreviewShellProps) {
+export function PreviewShell({ name, onClose, onDownload, actions, neighbours, closeOnBackdrop = true, source, layer = "page", nested = false, children }: PreviewShellProps) {
+  const inPane = layer === "pane";
   const t = useTranslations("files");
   const sourceId = useId();
   const closeFromBackdrop = useBackdropClose(onClose);
   // Tab stays in the preview and the focus goes back to the file that was
   // opened when it closes. Escape is the listener below.
-  const shellRef = useFocusTrap({ isActive: true, restoreFocus: true });
+  const shellRef = useFocusTrap({ isActive: !inPane, restoreFocus: true });
   // Its own close goes to the bar's start when the window's close is at its end.
   const [bar, setBar] = useState<HTMLDivElement | null>(null);
   const closeFirst = useCloseBesideControls(bar);
@@ -89,6 +93,7 @@ export function PreviewShell({ name, onClose, onDownload, actions, neighbours, c
   );
 
   useEffect(() => {
+    if (inPane) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         // A dialog opened from the preview (Import to a mail folder…) sits on top
@@ -124,7 +129,21 @@ export function PreviewShell({ name, onClose, onDownload, actions, neighbours, c
       window.removeEventListener("keydown", onKey, { capture: true });
       window.removeEventListener("keydown", onArrow);
     };
-  }, [onClose, neighbours, shellRef]);
+  }, [inPane, onClose, neighbours, shellRef]);
+
+  if (inPane) {
+    return (
+      <div className="relative flex h-full min-h-0 flex-col bg-muted">
+        <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border bg-background px-3">
+          {nested && <IconButton label={t("close_preview")} onClick={onClose}><X /></IconButton>}
+          <span className="min-w-0 flex-1 truncate text-sm font-medium">{nested ? name : ""}</span>
+          {actions}
+          {onDownload && <IconButton label={t("download")} onClick={onDownload}><Download /></IconButton>}
+        </div>
+        {children}
+      </div>
+    );
+  }
 
   return (
     <div

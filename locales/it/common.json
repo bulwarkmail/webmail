@@ -11855,5 +11855,36 @@
     "closed": "Scheda chiusa. Ora in primo piano: {title}",
     "draft_elsewhere_title": "Questa bozza è aperta in un'altra finestra",
     "draft_elsewhere_body": "Continui a scrivere lì oppure la chiuda prima lì."
+  },
+  "documents": {
+    "setting_title": "Documenti",
+    "open_in": {
+      "label": "Apri i documenti",
+      "here": "Qui",
+      "tab": "In una scheda",
+      "browser_tab": "In una nuova scheda del browser",
+      "window": "In una nuova finestra"
+    },
+    "edit_in_browser_tab": "Modifica in una nuova scheda del browser",
+    "view_in_browser_tab": "Visualizza in una nuova scheda del browser",
+    "edit_in_window": "Modifica in una nuova finestra",
+    "view_in_window": "Visualizza in una nuova finestra",
+    "blocked_here": "Il browser ha bloccato la nuova finestra, quindi è stato aperto qui.",
+    "elsewhere_title": "“{name}” è aperto in un’altra finestra",
+    "elsewhere_body": "Continua lì, oppure prima chiudilo lì.",
+    "access_ends": "La modifica termina alle {time}. Salva e riapri il documento per continuare.",
+    "access_over": "La sessione di modifica è terminata. Riapri il documento per continuare.",
+    "save_reopen": "Salva e riapri",
+    "reopen": "Riapri",
+    "close_title": "Chiudere “{name}”?",
+    "unsaved_failed": "Non è stato possibile salvare le tue ultime modifiche.",
+    "unsaved_unknown": "Questo editor non indica se le tue ultime modifiche sono salvate.",
+    "close_anyway": "Chiudi comunque",
+    "keep_open": "Lascia aperto",
+    "try_again": "Riprova",
+    "not_loaded": "Questo documento non può essere aperto ora",
+    "gone": "Questo documento non esiste più",
+    "not_confirmed": "Salvataggio non confermato: {names}",
+    "locked_unconfirmed": "L’app si è bloccata prima che il salvataggio di un documento aperto fosse confermato. Controlla le tue ultime modifiche."
   }
 }

@@ -11852,5 +11852,36 @@
     "closed": "Cilne aizvērta. Tagad priekšplānā: {title}",
     "draft_elsewhere_title": "Šis melnraksts ir atvērts citā logā",
     "draft_elsewhere_body": "Turpiniet rakstīt tur vai vispirms aizveriet to tur."
+  },
+  "documents": {
+    "setting_title": "Dokumenti",
+    "open_in": {
+      "label": "Atvērt dokumentus",
+      "here": "Šeit",
+      "tab": "Cilnē",
+      "browser_tab": "Jaunā pārlūka cilnē",
+      "window": "Jaunā logā"
+    },
+    "edit_in_browser_tab": "Rediģēt jaunā pārlūka cilnē",
+    "view_in_browser_tab": "Skatīt jaunā pārlūka cilnē",
+    "edit_in_window": "Rediģēt jaunā logā",
+    "view_in_window": "Skatīt jaunā logā",
+    "blocked_here": "Pārlūks bloķēja jauno logu, tāpēc tas tika atvērts šeit.",
+    "elsewhere_title": "“{name}” ir atvērts citā logā",
+    "elsewhere_body": "Turpiniet tur vai vispirms aizveriet to tur.",
+    "access_ends": "Rediģēšana beigsies plkst. {time}. Lai turpinātu, saglabājiet un atveriet dokumentu vēlreiz.",
+    "access_over": "Rediģēšanas sesija ir beigusies. Lai turpinātu, atveriet dokumentu vēlreiz.",
+    "save_reopen": "Saglabāt un atvērt vēlreiz",
+    "reopen": "Atvērt vēlreiz",
+    "close_title": "Vai aizvērt “{name}”?",
+    "unsaved_failed": "Jūsu pēdējās izmaiņas neizdevās saglabāt.",
+    "unsaved_unknown": "Šis redaktors neziņo, vai jūsu pēdējās izmaiņas ir saglabātas.",
+    "close_anyway": "Tomēr aizvērt",
+    "keep_open": "Atstāt atvērtu",
+    "try_again": "Mēģināt vēlreiz",
+    "not_loaded": "Šo dokumentu pašlaik nevar atvērt",
+    "gone": "Šī dokumenta vairs nav",
+    "not_confirmed": "Saglabāšana nav apstiprināta: {names}",
+    "locked_unconfirmed": "Lietotne tika bloķēta, pirms tika apstiprināta atvērta dokumenta saglabāšana. Pārbaudiet savas pēdējās izmaiņas."
   }
 }

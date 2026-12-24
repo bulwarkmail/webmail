@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { useManagedSidebarApps, useResolvedSidebarApps } from '@/hooks/use-resolved-sidebar-apps';
 import { useStrictestDevices } from '@/hooks/use-device-policy';
+import { useViewportBox } from '@/hooks/use-viewport-box';
 import { appFrameRights } from '@/lib/sidebar-apps';
 import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
@@ -14,42 +15,6 @@ import {
   useSidebarAppFramesStore,
   type AppBadgeStatus,
 } from '@/stores/sidebar-app-frames-store';
-
-interface Box {
-  top: number;
-  left: number;
-  width: number;
-  height: number;
-}
-
-/** Follows an element's place in the viewport while there is one. */
-function useViewportBox(el: HTMLElement | null): Box | null {
-  const [box, setBox] = useState<Box | null>(null);
-  useLayoutEffect(() => {
-    if (!el) {
-      setBox(null);
-      return;
-    }
-    const measure = () => {
-      const r = el.getBoundingClientRect();
-      setBox((prev) =>
-        prev && prev.top === r.top && prev.left === r.left && prev.width === r.width && prev.height === r.height
-          ? prev
-          : { top: r.top, left: r.left, width: r.width, height: r.height }
-      );
-    };
-    measure();
-    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
-    observer?.observe(el);
-    observer?.observe(document.documentElement);
-    window.addEventListener('resize', measure);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, [el]);
-  return box;
-}
 
 /** Lays an app's frame over its place on the page, out of sight while it has none. */
 function FramePlace({ appId, slot, children }: { appId: string; slot: HTMLElement | null; children: ReactNode }) {

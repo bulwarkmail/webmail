@@ -1,4 +1,4 @@
-import { composerIsOpen, flushComposers } from '@/lib/compose-flush-registry';
+import { flushComposers, hasOpenWork } from '@/lib/compose-flush-registry';
 import { newPopoutId, openPopoutChannel } from '@/lib/popout/channel';
 
 /**
@@ -16,28 +16,37 @@ const asked = new Set<string>();
 /** Answers other windows for as long as this one is open. Returns the unsubscribe. */
 export function answerSaveRequests(): () => void {
   const channel = openPopoutChannel((message) => {
-    if (message.type !== 'save-drafts' || !composerIsOpen()) return;
+    if (message.type !== 'save-drafts' || !hasOpenWork()) return;
     const { requestId, timeoutMs } = message;
     if (asked.has(requestId)) return;
     const windowId = newPopoutId();
     channel?.post({ type: 'drafts-saving', requestId, windowId });
-    void flushComposers(timeoutMs).then(({ failed, timedOut }) => {
-      channel?.post({ type: 'drafts-saved', requestId, windowId, ok: failed === 0 && !timedOut });
+    void flushComposers(timeoutMs).then(({ failed, timedOut, documents }) => {
+      channel?.post({ type: 'drafts-saved', requestId, windowId, ok: failed === 0 && !timedOut, documents });
     });
   });
   return () => channel?.close();
 }
 
-/** Saves the open messages of this window and of every other one. False when one isn't saved in time. */
-export async function saveDraftsEverywhere(timeoutMs: number): Promise<boolean> {
+export interface SavedEverywhere {
+  /** Every message and document is saved. */
+  ok: boolean;
+  /** The documents that aren't, or whose editor doesn't say, by name. */
+  documents: string[];
+}
+
+/** Saves the open messages and documents of this window and of every other one. */
+export async function saveDraftsEverywhere(timeoutMs: number): Promise<SavedEverywhere> {
   const requestId = newPopoutId();
   asked.add(requestId);
   const answers = new Map<string, boolean | null>();
+  const documents = new Set<string>();
   let heard: () => void = () => {};
   const channel = openPopoutChannel((message) => {
     if (message.type !== 'drafts-saving' && message.type !== 'drafts-saved') return;
     if (message.requestId !== requestId) return;
     answers.set(message.windowId, message.type === 'drafts-saved' ? message.ok : null);
+    if (message.type === 'drafts-saved') for (const name of message.documents ?? []) documents.add(name);
     heard();
   });
   channel?.post({ type: 'save-drafts', requestId, timeoutMs });
@@ -53,7 +62,8 @@ export async function saveDraftsEverywhere(timeoutMs: number): Promise<boolean> 
         heard = () => { clearTimeout(timer); resolve(); };
       });
     }
-    return own.failed === 0 && !own.timedOut && ![...answers.values()].some((ok) => !ok);
+    for (const name of own.documents ?? []) documents.add(name);
+    return { ok: own.failed === 0 && !own.timedOut && ![...answers.values()].some((ok) => !ok), documents: [...documents] };
   } finally {
     asked.delete(requestId);
     channel?.close();

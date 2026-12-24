@@ -1,7 +1,9 @@
 import { render, renderHook, waitFor, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useWopiStatus } from '@/hooks/use-wopi-status';
-import { WopiEditor } from '@/components/files/wopi-editor';
+import { DocumentHost } from '@/components/documents/document-host';
+import { useAccountStore } from '@/stores/account-store';
+import { useOpenDocumentsStore } from '@/stores/open-documents-store';
 import { useAuthStore } from '@/stores/auth-store';
 
 // Behind a reverse proxy at a sub-path (e.g. /webmail) a bare
@@ -9,7 +11,7 @@ import { useAuthStore } from '@/stores/auth-store';
 // back 404, which left office editing permanently "unavailable" there. Both
 // WOPI requests have to carry the mount prefix.
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key, useLocale: () => 'de' }));
+vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key, useLocale: () => 'de', useFormatter: () => ({ dateTime: () => '' }) }));
 
 let fetchMock: ReturnType<typeof vi.fn>;
 
@@ -33,7 +35,9 @@ describe('WOPI requests under a sub-path mount', () => {
   });
 
   it('launches the editor under the mount prefix', async () => {
-    render(<WopiEditor target={{ kind: 'file', id: 'f1', name: 'report.docx' }} onClose={() => {}} />);
+    useAccountStore.setState({ accounts: [{ id: 'a', cookieSlot: 0 }] as never });
+    useOpenDocumentsStore.getState().open({ kind: 'file', id: 'f1', login: 'a', owner: 'acc', name: 'report.docx' }, { place: 'overlay' });
+    render(<DocumentHost />);
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect(fetchMock.mock.calls[0][0]).toBe('/webmail/api/wopi/launch');
   });

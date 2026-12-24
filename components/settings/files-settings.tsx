@@ -1,5 +1,9 @@
 "use client";
 
+import { useIsEmbedded } from "@/hooks/use-is-embedded";
+import { usePopoutsAvailable } from "@/hooks/use-popouts-available";
+import { getDesktopBridge } from "@/lib/desktop/bridge";
+import { documentWindowsAvailable } from "@/lib/popout/support";
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { Folder, FileText, FileCode, ImageIcon, FileAudio, File } from "@/components/icons";
@@ -160,9 +164,27 @@ function FilesSettingsPreview({ settings }: { settings: FilesSettings }) {
   );
 }
 
+/**
+ * Where documents can open here: only with an editor to open them, or with windows for
+ * the PDFs and images, too. The desktop app has no browser tabs.
+ */
+function useDocumentPlaceChoices(): { value: FilesSettings["openDocumentsIn"]; label: string }[] {
+  const t = useTranslations("documents.open_in");
+  const inPro = useIsEmbedded();
+  const windows = usePopoutsAvailable("compose");
+  if (!windows || !documentWindowsAvailable()) return [];
+  return [
+    { value: "here", label: t(inPro ? "tab" : "here") },
+    ...(getDesktopBridge() ? [] : [{ value: "browser-tab" as const, label: t("browser_tab") }]),
+    { value: "window", label: t("window") },
+  ];
+}
+
 export function FilesSettingsComponent() {
   const t = useTranslations("settings.files");
+  const tDocuments = useTranslations("documents");
   const [settings, update] = useFilesSettings();
+  const places = useDocumentPlaceChoices();
 
   return (
     <div>
@@ -205,6 +227,18 @@ export function FilesSettingsComponent() {
           />
         </SettingItem>
       </SettingsSection>
+
+      {places.length > 1 && (
+        <SettingsSection id="documents" title={tDocuments("setting_title")}>
+          <SettingItem label={tDocuments("open_in.label")}>
+            <RadioGroup
+              value={places.some((place) => place.value === settings.openDocumentsIn) ? settings.openDocumentsIn : places[places.length - 1].value}
+              onChange={(v) => update({ openDocumentsIn: v as FilesSettings["openDocumentsIn"] })}
+              options={places}
+            />
+          </SettingItem>
+        </SettingsSection>
+      )}
 
       <SettingsSection id="icons" title={t("icons.title")} description={t("icons.description")}>
         <SettingItem label={t("show_icons.label")} description={t("show_icons.description")}>

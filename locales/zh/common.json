@@ -11852,5 +11852,36 @@
     "closed": "标签页已关闭。当前在前面的是：{title}",
     "draft_elsewhere_title": "此草稿已在另一个窗口中打开",
     "draft_elsewhere_body": "请在那里继续编写，或先在那里关闭它。"
+  },
+  "documents": {
+    "setting_title": "文档",
+    "open_in": {
+      "label": "文档打开方式",
+      "here": "在当前页面",
+      "tab": "在标签页中",
+      "browser_tab": "在新的浏览器标签页中",
+      "window": "在新窗口中"
+    },
+    "edit_in_browser_tab": "在新的浏览器标签页中编辑",
+    "view_in_browser_tab": "在新的浏览器标签页中查看",
+    "edit_in_window": "在新窗口中编辑",
+    "view_in_window": "在新窗口中查看",
+    "blocked_here": "浏览器阻止了新窗口，因此已在此处打开。",
+    "elsewhere_title": "“{name}”已在另一个窗口中打开",
+    "elsewhere_body": "请在那里继续，或先在那里关闭它。",
+    "access_ends": "编辑将于 {time} 结束。请保存并重新打开文档以继续。",
+    "access_over": "编辑会话已结束。请重新打开文档以继续。",
+    "save_reopen": "保存并重新打开",
+    "reopen": "重新打开",
+    "close_title": "要关闭“{name}”吗？",
+    "unsaved_failed": "无法保存你的最新更改。",
+    "unsaved_unknown": "此编辑器未说明你的最新更改是否已保存。",
+    "close_anyway": "仍然关闭",
+    "keep_open": "保持打开",
+    "try_again": "重试",
+    "not_loaded": "目前无法打开此文档",
+    "gone": "此文档已不存在",
+    "not_confirmed": "未确认已保存：{names}",
+    "locked_unconfirmed": "在确认打开的文档已保存之前，应用已锁定。请检查你的最新更改。"
   }
 }

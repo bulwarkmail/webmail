@@ -16,7 +16,6 @@ import { lazyComponent } from "@/lib/lazy-component";
 // What only opens on request (an attachment preview, the dialogs) stays out of
 // the first script; the preview is warmed with the viewer.
 const FilePreviewModal = lazyComponent(() => import("@/components/files/file-preview-modal").then((m) => m.FilePreviewModal));
-const WopiEditor = lazyComponent(() => import("@/components/files/wopi-editor").then((m) => m.WopiEditor));
 const SidebarAppsModal = lazyComponent(() => import("@/components/layout/sidebar-apps-modal").then((m) => m.SidebarAppsModal));
 const ProtocolAccountPicker = lazyComponent(() => import("@/components/protocol/protocol-account-picker").then((m) => m.ProtocolAccountPicker));
 const ScheduleSendDialog = lazyComponent(() => import("@/components/email/schedule-send-dialog").then((m) => m.ScheduleSendDialog));
@@ -33,7 +32,6 @@ export interface MailDialogsProps {
   handlePreviewAttachmentDownload: () => Promise<void>;
   isProtocolAccountSwitching: boolean;
   moveDialogEmail: Email | null;
-  officeAttachment: { blobId: string; name: string; type?: string | undefined; size?: number | undefined; accountId: string; slot: number | null; } | null;
   openMailtoForAccount: (pending: DraftRequest, accountId: string) => Promise<void>;
   pendingMailtoAccountChoice: DraftRequest | null;
   previewAttachment: { blobId: string; name: string; type?: string | undefined; accountId?: string | undefined; client: IJMAPClient; linksOff?: boolean | undefined; policyAccount?: string | null | undefined; } | null;
@@ -42,7 +40,6 @@ export interface MailDialogsProps {
   rescheduleTarget: Email | null;
   selectedMailbox: string;
   setMoveDialogEmail: React.Dispatch<React.SetStateAction<Email | null>>;
-  setOfficeAttachment: React.Dispatch<React.SetStateAction<{ blobId: string; name: string; type?: string | undefined; size?: number | undefined; accountId: string; slot: number | null; } | null>>;
   setPendingMailtoAccountChoice: React.Dispatch<React.SetStateAction<DraftRequest | null>>;
   setPreviewAttachment: React.Dispatch<React.SetStateAction<{ blobId: string; name: string; type?: string | undefined; accountId?: string | undefined; client: IJMAPClient; linksOff?: boolean | undefined; policyAccount?: string | null | undefined; } | null>>;
   setRescheduleTarget: React.Dispatch<React.SetStateAction<Email | null>>;
@@ -61,9 +58,9 @@ export interface MailDialogsProps {
 export function renderMailDialogs({
   activeAccountId, client, closeAppsModal, confirmDialogProps, getMailtoProtocolAccounts,
   getPreviewAttachmentContent, handleMoveToMailbox, handlePreviewAttachmentDownload,
-  isProtocolAccountSwitching, moveDialogEmail, officeAttachment, openMailtoForAccount,
+  isProtocolAccountSwitching, moveDialogEmail, openMailtoForAccount,
   pendingMailtoAccountChoice, previewAttachment, promptDialogProps, rescheduleListEmail, rescheduleTarget,
-  selectedMailbox, setMoveDialogEmail, setOfficeAttachment, setPendingMailtoAccountChoice,
+  selectedMailbox, setMoveDialogEmail, setPendingMailtoAccountChoice,
   setPreviewAttachment, setRescheduleTarget, setSharingMailboxId, setShowShortcutsModal, sharingMailbox,
   showAppsModal, showShortcutsModal, t,
 }: MailDialogsProps) {
@@ -83,15 +80,6 @@ export function renderMailDialogs({
           getFileContent={getPreviewAttachmentContent}
           linksOff={previewAttachment.linksOff}
           policyAccount={previewAttachment.policyAccount ?? null}
-        />
-      )}
-
-      {officeAttachment && (
-        <WopiEditor
-          target={{ kind: "attachment", blobId: officeAttachment.blobId, name: officeAttachment.name, type: officeAttachment.type, size: officeAttachment.size }}
-          accountId={officeAttachment.accountId}
-          slot={officeAttachment.slot}
-          onClose={() => setOfficeAttachment(null)}
         />
       )}
 

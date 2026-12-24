@@ -201,6 +201,7 @@ export function shellLabels(t: (key: string, values?: Record<string, string>) =>
     contextCopyImage: t('desktopUi.context.copy_image'),
     contextSearchMail: t('desktop_mail.context_search_mail', { text: '{text}' }),
     unsavedTitle: t('desktopUi.closing.unsaved_title'),
+    unsavedDocuments: t('documents.not_confirmed', { names: '{names}' }),
     unsavedDetail: t('desktopUi.closing.unsaved_detail'),
     closeAnyway: t('desktopUi.closing.close_anyway'),
     unsentTitle: t('desktopUi.closing.unsent_title'),

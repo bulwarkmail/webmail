@@ -11857,5 +11857,36 @@
     "closed": "Onglet fermé. Maintenant au premier plan : {title}",
     "draft_elsewhere_title": "Ce brouillon est ouvert dans une autre fenêtre",
     "draft_elsewhere_body": "Continuez à écrire là-bas ou fermez-le d'abord là-bas."
+  },
+  "documents": {
+    "setting_title": "Documents",
+    "open_in": {
+      "label": "Ouvrir les documents",
+      "here": "Ici",
+      "tab": "Dans un onglet",
+      "browser_tab": "Dans un nouvel onglet du navigateur",
+      "window": "Dans une nouvelle fenêtre"
+    },
+    "edit_in_browser_tab": "Modifier dans un nouvel onglet du navigateur",
+    "view_in_browser_tab": "Afficher dans un nouvel onglet du navigateur",
+    "edit_in_window": "Modifier dans une nouvelle fenêtre",
+    "view_in_window": "Afficher dans une nouvelle fenêtre",
+    "blocked_here": "Le navigateur a bloqué la nouvelle fenêtre, le document s’est donc ouvert ici.",
+    "elsewhere_title": "« {name} » est ouvert dans une autre fenêtre",
+    "elsewhere_body": "Continuez là-bas, ou fermez-le d’abord là-bas.",
+    "access_ends": "La modification se termine à {time}. Enregistrez et rouvrez le document pour continuer.",
+    "access_over": "La session de modification est terminée. Rouvrez le document pour continuer.",
+    "save_reopen": "Enregistrer et rouvrir",
+    "reopen": "Rouvrir",
+    "close_title": "Fermer « {name} » ?",
+    "unsaved_failed": "Vos dernières modifications n’ont pas pu être enregistrées.",
+    "unsaved_unknown": "Cet éditeur n’indique pas si vos dernières modifications sont enregistrées.",
+    "close_anyway": "Fermer quand même",
+    "keep_open": "Laisser ouvert",
+    "try_again": "Réessayer",
+    "not_loaded": "Ce document ne peut pas être ouvert pour le moment",
+    "gone": "Ce document n’existe plus",
+    "not_confirmed": "Enregistrement non confirmé : {names}",
+    "locked_unconfirmed": "L’application s’est verrouillée avant que l’enregistrement d’un document ouvert soit confirmé. Vérifiez vos dernières modifications."
   }
 }

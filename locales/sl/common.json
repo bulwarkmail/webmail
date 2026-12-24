@@ -11857,5 +11857,36 @@
     "closed": "Zavihek je zaprt. Zdaj je spredaj: {title}",
     "draft_elsewhere_title": "Ta osnutek je odprt v drugem oknu",
     "draft_elsewhere_body": "Nadaljujte s pisanjem tam ali ga najprej zaprite tam."
+  },
+  "documents": {
+    "setting_title": "Dokumenti",
+    "open_in": {
+      "label": "Odpiranje dokumentov",
+      "here": "Tukaj",
+      "tab": "V zavihku",
+      "browser_tab": "V novem zavihku brskalnika",
+      "window": "V novem oknu"
+    },
+    "edit_in_browser_tab": "Uredi v novem zavihku brskalnika",
+    "view_in_browser_tab": "Prikaži v novem zavihku brskalnika",
+    "edit_in_window": "Uredi v novem oknu",
+    "view_in_window": "Prikaži v novem oknu",
+    "blocked_here": "Brskalnik je blokiral novo okno, zato se je odprlo tukaj.",
+    "elsewhere_title": "»{name}« je odprt v drugem oknu",
+    "elsewhere_body": "Nadaljujte tam ali ga najprej zaprite tam.",
+    "access_ends": "Urejanje se konča ob {time}. Za nadaljevanje shranite in znova odprite dokument.",
+    "access_over": "Seja urejanja se je končala. Za nadaljevanje znova odprite dokument.",
+    "save_reopen": "Shrani in znova odpri",
+    "reopen": "Znova odpri",
+    "close_title": "Želite zapreti »{name}«?",
+    "unsaved_failed": "Vaših zadnjih sprememb ni bilo mogoče shraniti.",
+    "unsaved_unknown": "Ta urejevalnik ne sporoča, ali so vaše zadnje spremembe shranjene.",
+    "close_anyway": "Vseeno zapri",
+    "keep_open": "Pusti odprto",
+    "try_again": "Poskusi znova",
+    "not_loaded": "Tega dokumenta trenutno ni mogoče odpreti",
+    "gone": "Ta dokument ne obstaja več",
+    "not_confirmed": "Shranjevanje ni potrjeno: {names}",
+    "locked_unconfirmed": "Aplikacija se je zaklenila, preden je bilo potrjeno shranjevanje odprtega dokumenta. Preverite svoje zadnje spremembe."
   }
 }

@@ -11851,5 +11851,36 @@
     "closed": "Fana vart lukka. No fremst: {title}",
     "draft_elsewhere_title": "Dette utkastet er ope i eit anna vindauge",
     "draft_elsewhere_body": "Skriv vidare der, eller lukk det der først."
+  },
+  "documents": {
+    "setting_title": "Dokument",
+    "open_in": {
+      "label": "Opne dokument",
+      "here": "Her",
+      "tab": "I ei fane",
+      "browser_tab": "I ei ny nettlesarfane",
+      "window": "I eit nytt vindauge"
+    },
+    "edit_in_browser_tab": "Rediger i ny nettlesarfane",
+    "view_in_browser_tab": "Vis i ny nettlesarfane",
+    "edit_in_window": "Rediger i nytt vindauge",
+    "view_in_window": "Vis i nytt vindauge",
+    "blocked_here": "Nettlesaren blokkerte det nye vindauget, så det vart opna her.",
+    "elsewhere_title": "«{name}» er ope i eit anna vindauge",
+    "elsewhere_body": "Hald fram der, eller lukk det der først.",
+    "access_ends": "Redigeringa sluttar kl. {time}. Lagre og opne dokumentet på nytt for å halde fram.",
+    "access_over": "Redigeringsøkta er slutt. Opne dokumentet på nytt for å halde fram.",
+    "save_reopen": "Lagre og opne på nytt",
+    "reopen": "Opne på nytt",
+    "close_title": "Vil du lukke «{name}»?",
+    "unsaved_failed": "Dei siste endringane dine kunne ikkje lagrast.",
+    "unsaved_unknown": "Dette redigeringsprogrammet melder ikkje om dei siste endringane dine er lagra.",
+    "close_anyway": "Lukk likevel",
+    "keep_open": "Hald ope",
+    "try_again": "Prøv på nytt",
+    "not_loaded": "Dette dokumentet kan ikkje opnast akkurat no",
+    "gone": "Dette dokumentet finst ikkje lenger",
+    "not_confirmed": "Ikkje stadfesta lagra: {names}",
+    "locked_unconfirmed": "Appen vart låst før eit ope dokument var stadfesta lagra. Kontroller dei siste endringane dine."
   }
 }

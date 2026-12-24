@@ -11851,5 +11851,36 @@
     "closed": "탭을 닫았습니다. 지금 앞에 있는 탭: {title}",
     "draft_elsewhere_title": "이 임시 보관 메일은 다른 창에서 열려 있습니다",
     "draft_elsewhere_body": "그 창에서 계속 작성하거나 먼저 그 창에서 닫으세요."
+  },
+  "documents": {
+    "setting_title": "문서",
+    "open_in": {
+      "label": "문서를 열 위치",
+      "here": "여기",
+      "tab": "탭",
+      "browser_tab": "브라우저의 새 탭",
+      "window": "새 창"
+    },
+    "edit_in_browser_tab": "새 브라우저 탭에서 편집",
+    "view_in_browser_tab": "새 브라우저 탭에서 보기",
+    "edit_in_window": "새 창에서 편집",
+    "view_in_window": "새 창에서 보기",
+    "blocked_here": "브라우저가 새 창을 차단하여 여기에서 열었습니다.",
+    "elsewhere_title": "“{name}” 문서가 다른 창에서 열려 있습니다",
+    "elsewhere_body": "그 창에서 계속하거나 먼저 그 창에서 닫으세요.",
+    "access_ends": "편집은 {time}에 종료됩니다. 계속하려면 저장한 후 문서를 다시 여세요.",
+    "access_over": "편집 세션이 종료되었습니다. 계속하려면 문서를 다시 여세요.",
+    "save_reopen": "저장 후 다시 열기",
+    "reopen": "다시 열기",
+    "close_title": "“{name}” 문서를 닫을까요?",
+    "unsaved_failed": "마지막 변경 사항을 저장하지 못했습니다.",
+    "unsaved_unknown": "이 편집기는 마지막 변경 사항이 저장되었는지 알려주지 않습니다.",
+    "close_anyway": "그래도 닫기",
+    "keep_open": "열어 두기",
+    "try_again": "다시 시도",
+    "not_loaded": "지금은 이 문서를 열 수 없습니다",
+    "gone": "이 문서는 더 이상 없습니다",
+    "not_confirmed": "저장이 확인되지 않음: {names}",
+    "locked_unconfirmed": "열려 있는 문서의 저장이 확인되기 전에 앱이 잠겼습니다. 마지막 변경 사항을 확인하세요."
   }
 }

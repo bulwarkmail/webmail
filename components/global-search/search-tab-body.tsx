@@ -36,6 +36,7 @@ export interface SearchTabBodyProps {
  */
 export function SearchTabBody({ tabId, data }: SearchTabBodyProps) {
   const t = useTranslations('global_search');
+  const tDocuments = useTranslations('documents');
   const updateSearchTab = useProTabStore((s) => s.updateSearchTab);
   const addRecentSearch = useSearchHistoryStore((s) => s.addRecentSearch);
 
@@ -93,7 +94,7 @@ export function SearchTabBody({ tabId, data }: SearchTabBodyProps) {
 
   const setScope = (scope: SearchScope) => updateSearchTab(tabId, { scope });
   const setAccountId = (accountId: string | null) => updateSearchTab(tabId, { accountId });
-  const handleOpen = (hit: GlobalSearchHit) => { void openHit(hit, { proShell: true }); };
+  const handleOpen = (hit: GlobalSearchHit) => { void openHit(hit, { proShell: true, blockedText: tDocuments("blocked_here") }); };
 
   // The tab lives in a pane, which a split can make far narrower than the
   // window, so the pane's width decides and not a viewport breakpoint.

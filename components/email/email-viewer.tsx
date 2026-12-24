@@ -157,6 +157,7 @@ import { canPickFolder } from "@/lib/attachments/save-to-folder";
 import { useDevicePolicy } from "@/hooks/use-device-policy";
 import { Watermark, useWatermarkText } from "@/components/device/watermark";
 import { useWopiStatus, canWopiOpen } from "@/hooks/use-wopi-status";
+import { useDocumentPlaces, type DocumentPlaceEntry } from "@/hooks/use-document-places";
 import { findVerificationCode, verificationCodeBodyText } from "@/lib/verification-code";
 import { VerificationCodeChip } from "./verification-code-chip";
 import { StructuredMailCards } from "./structured-mail/structured-mail-cards";
@@ -228,7 +229,9 @@ export interface EmailViewerProps {
    */
   onMarkAsRead?: (emailId: string, read: boolean, opts?: { automatic?: boolean }) => void;
   onSetTag?: (emailId: string, tagId: string | null) => void;
-  onDownloadAttachment?: (blobId: string, name: string, type?: string, forceDownload?: boolean, source?: EmailBlobContext) => void;
+  onDownloadAttachment?: (blobId: string, name: string, type?: string, forceDownload?: boolean, source?: EmailBlobContext, place?: DocumentPlaceEntry['options']) => void;
+  /** The host opens a document, a PDF or an image where a menu says (`place` above). */
+  attachmentPlaces?: boolean;
   /** Resolves false when nothing was sent (the user went back), so the text stays. */
   /** `composerId`: the id plugins know the quick reply by, for its send checks. */
   /** `identityId`: the identity a plugin picked for it (onSelectReplyIdentity). */
@@ -368,6 +371,7 @@ export function EmailViewer({
   onMarkAsRead,
   onSetTag,
   onDownloadAttachment,
+  attachmentPlaces = false,
   onQuickReply,
   onSaveQuickReplyDraft,
   onOpenQuickReplyDraft,
@@ -1032,7 +1036,15 @@ export function EmailViewer({
   const tDesktopUi = useTranslations('desktopUi.attachment');
   const editAccount = editAccountOf(email);
   const { canEdit: canEditAttachment, edit: editAttachment } = useEditAttachment(editAccount);
+  const placesOf = useDocumentPlaces();
   const readerAttachmentProps = {
+    placesOf: attachmentPlaces ? (attachment: EffectiveAttachment) => {
+      const name = attachment.name || '';
+      return attachment.blobId ? placesOf({ name, type: attachment.type, inEditor: !isFilePreviewable(name, attachment.type) && canWopiOpen(wopiStatus, name), readOnly: true }) : [];
+    } : undefined,
+    onOpenAt: (attachment: EffectiveAttachment, options: DocumentPlaceEntry['options']) => {
+      if (attachment.blobId) onDownloadAttachment?.(attachment.blobId, resolveAttachmentName(attachment), attachment.type, false, undefined, options);
+    },
     attachments: listedAttachments,
     thumbUrls: imageThumbUrls,
     opensPreview: (attachment: EffectiveAttachment) => isAttachmentPreviewable(attachment) && (mailAttachmentAction === 'preview' || downloadsOff),

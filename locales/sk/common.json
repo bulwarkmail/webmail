@@ -11852,5 +11852,36 @@
     "closed": "Karta zatvorená. Teraz v popredí: {title}",
     "draft_elsewhere_title": "Tento koncept je otvorený v inom okne",
     "draft_elsewhere_body": "Pokračujte v písaní tam alebo ho tam najprv zatvorte."
+  },
+  "documents": {
+    "setting_title": "Dokumenty",
+    "open_in": {
+      "label": "Otvárať dokumenty",
+      "here": "Tu",
+      "tab": "Na karte",
+      "browser_tab": "Na novej karte prehliadača",
+      "window": "V novom okne"
+    },
+    "edit_in_browser_tab": "Upraviť na novej karte prehliadača",
+    "view_in_browser_tab": "Zobraziť na novej karte prehliadača",
+    "edit_in_window": "Upraviť v novom okne",
+    "view_in_window": "Zobraziť v novom okne",
+    "blocked_here": "Prehliadač zablokoval nové okno, preto sa otvorilo tu.",
+    "elsewhere_title": "„{name}“ je otvorený v inom okne",
+    "elsewhere_body": "Pokračujte tam alebo ho tam najprv zavrite.",
+    "access_ends": "Úpravy sa skončia o {time}. Ak chcete pokračovať, dokument uložte a znova otvorte.",
+    "access_over": "Relácia úprav sa skončila. Ak chcete pokračovať, otvorte dokument znova.",
+    "save_reopen": "Uložiť a znova otvoriť",
+    "reopen": "Znova otvoriť",
+    "close_title": "Zavrieť „{name}“?",
+    "unsaved_failed": "Vaše posledné zmeny sa nepodarilo uložiť.",
+    "unsaved_unknown": "Tento editor neuvádza, či sú vaše posledné zmeny uložené.",
+    "close_anyway": "Aj tak zavrieť",
+    "keep_open": "Nechať otvorené",
+    "try_again": "Skúsiť znova",
+    "not_loaded": "Tento dokument sa teraz nedá otvoriť",
+    "gone": "Tento dokument už neexistuje",
+    "not_confirmed": "Uloženie nepotvrdené: {names}",
+    "locked_unconfirmed": "Aplikácia sa uzamkla skôr, než bolo potvrdené uloženie otvoreného dokumentu. Skontrolujte svoje posledné zmeny."
   }
 }

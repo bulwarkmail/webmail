@@ -11850,5 +11850,36 @@
     "closed": "Vaheleht suleti. Nüüd on ees: {title}",
     "draft_elsewhere_title": "See mustand on avatud teises aknas",
     "draft_elsewhere_body": "Jätkake kirjutamist seal või sulgege see esmalt seal."
+  },
+  "documents": {
+    "setting_title": "Dokumendid",
+    "open_in": {
+      "label": "Ava dokumendid",
+      "here": "Siin",
+      "tab": "Vahelehes",
+      "browser_tab": "Uues brauseri vahelehes",
+      "window": "Uues aknas"
+    },
+    "edit_in_browser_tab": "Muuda uues brauseri vahelehes",
+    "view_in_browser_tab": "Vaata uues brauseri vahelehes",
+    "edit_in_window": "Muuda uues aknas",
+    "view_in_window": "Vaata uues aknas",
+    "blocked_here": "Brauser blokeeris uue akna, seega avati see siin.",
+    "elsewhere_title": "„{name}“ on avatud teises aknas",
+    "elsewhere_body": "Jätka seal või sulge see kõigepealt seal.",
+    "access_ends": "Muutmine lõpeb kell {time}. Jätkamiseks salvesta ja ava dokument uuesti.",
+    "access_over": "Muutmisseanss on lõppenud. Jätkamiseks ava dokument uuesti.",
+    "save_reopen": "Salvesta ja ava uuesti",
+    "reopen": "Ava uuesti",
+    "close_title": "Kas sulgeda „{name}“?",
+    "unsaved_failed": "Sinu viimaseid muudatusi ei õnnestunud salvestada.",
+    "unsaved_unknown": "See redaktor ei teata, kas sinu viimased muudatused on salvestatud.",
+    "close_anyway": "Sulge siiski",
+    "keep_open": "Jäta avatuks",
+    "try_again": "Proovi uuesti",
+    "not_loaded": "Seda dokumenti ei saa praegu avada",
+    "gone": "Seda dokumenti enam ei ole",
+    "not_confirmed": "Salvestamine kinnitamata: {names}",
+    "locked_unconfirmed": "Rakendus lukustati enne, kui avatud dokumendi salvestamine oli kinnitatud. Kontrolli oma viimaseid muudatusi."
   }
 }

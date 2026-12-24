@@ -15,6 +15,7 @@ import { usePaneWidth } from "@/hooks/use-pane-width";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useKeepFileOffline } from "@/hooks/use-keep-file-offline";
 import { useRegisterCommands } from "@/lib/command-registry";
+import { useDocumentPlaces, type DocumentPlaceEntry } from "@/hooks/use-document-places";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
@@ -128,6 +129,10 @@ interface FileBrowserProps {
   /** WOPI document editing (#425): whether a file can open in the document editor. */
   isOfficeEditable?: (name: string) => boolean;
   onEditFile?: (name: string) => void;
+  /** Opens a PDF or an image in a tab or window of its own; false where its preview opens over the page. */
+  onOpenElsewhere?: (resource: FileResource) => boolean;
+  /** Opens a document, a PDF or an image in the place its menu names. */
+  onOpenAt?: (resource: FileResource, options: DocumentPlaceEntry["options"]) => void;
   /** "New file": empty text, or a blank document of a format in `newFileFormats`. */
   onCreateFile: (name: string) => Promise<void>;
   /** Document formats a WOPI editor can create besides .txt (#1393). */
@@ -232,6 +237,8 @@ export function FileBrowser({
   onPreviewFile,
   isOfficeEditable,
   onEditFile,
+  onOpenElsewhere,
+  onOpenAt,
   onCreateFile,
   newFileFormats = NO_FORMATS,
   onDuplicate,
@@ -556,6 +563,7 @@ export function FileBrowser({
     scrollAreaRef.current?.querySelector<HTMLElement>(`[data-resource="${CSS.escape(next)}"]`)?.focus({ preventScroll: true });
   }, [displayResources, currentPath, focusedName, onSetSelection]);
 
+  const placesOf = useDocumentPlaces();
   // ---- Opening ---------------------------------------------------------------
   const openResource = useCallback((resource: FileResource) => {
     // A symlink has nothing to open (Stalwart 1.0).
@@ -566,6 +574,8 @@ export function FileBrowser({
       onNavigate(pathOf(resource), resource.id);
     } else if (isOfficeEditable?.(resource.name) && onEditFile) {
       onEditFile(resource.name);
+    } else if (onOpenElsewhere?.(resource)) {
+      return;
     } else if (isImageFile(resource.name)) {
       onPreviewImage(resource.name);
     } else if (isPreviewable(resource.name)) {
@@ -575,7 +585,7 @@ export function FileBrowser({
     } else {
       void onDownload(resource.name);
     }
-  }, [onNavigate, pathOf, isOfficeEditable, onEditFile, onPreviewImage, onPreviewFile, onShowFileInfo, onDownload]);
+  }, [onNavigate, pathOf, isOfficeEditable, onEditFile, onOpenElsewhere, onPreviewImage, onPreviewFile, onShowFileInfo, onDownload]);
 
   const previewResource = useCallback((resource: FileResource) => {
     if (isImageFile(resource.name)) onPreviewImage(resource.name);
@@ -1000,6 +1010,11 @@ export function FileBrowser({
             {isOfficeEditable?.(resource.name) && onEditFile && (
               <ContextMenuItem icon={Pencil} label={t("office_edit")} onClick={() => { closeMenu(); onEditFile(resource.name); }} />
             )}
+            {onOpenAt && placesOf({
+              name: resource.name, type: resource.contentType, inEditor: !!isOfficeEditable?.(resource.name), readOnly: resource.myRights?.mayModifyContent === false,
+            }).map((entry) => (
+              <ContextMenuItem key={entry.key} icon={entry.icon} label={entry.label} onClick={() => { closeMenu(); onOpenAt(resource, entry.options); }} testId={`files-open-${entry.key}`} />
+            ))}
             {/* Neither previewed nor edited here: Open shows what there is (pim-16). */}
             {!isPreviewable(resource.name) && !(isOfficeEditable?.(resource.name) && onEditFile) && onShowFileInfo && (
               <ContextMenuItem icon={File} label={t("open")} onClick={() => { closeMenu(); onShowFileInfo(resource.name); }} />

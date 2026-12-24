@@ -11853,5 +11853,36 @@
     "closed": "Tabblad gesloten. Nu vooraan: {title}",
     "draft_elsewhere_title": "Dit concept is geopend in een ander venster",
     "draft_elsewhere_body": "Schrijf daar verder of sluit het daar eerst."
+  },
+  "documents": {
+    "setting_title": "Documenten",
+    "open_in": {
+      "label": "Documenten openen",
+      "here": "Hier",
+      "tab": "In een tabblad",
+      "browser_tab": "In een nieuw browsertabblad",
+      "window": "In een nieuw venster"
+    },
+    "edit_in_browser_tab": "Bewerken in nieuw browsertabblad",
+    "view_in_browser_tab": "Bekijken in nieuw browsertabblad",
+    "edit_in_window": "Bewerken in nieuw venster",
+    "view_in_window": "Bekijken in nieuw venster",
+    "blocked_here": "De browser heeft het nieuwe venster geblokkeerd, daarom is het hier geopend.",
+    "elsewhere_title": "“{name}” is geopend in een ander venster",
+    "elsewhere_body": "Ga daar verder of sluit het daar eerst.",
+    "access_ends": "Het bewerken eindigt om {time}. Sla het document op en open het opnieuw om verder te gaan.",
+    "access_over": "De bewerksessie is beëindigd. Open het document opnieuw om verder te gaan.",
+    "save_reopen": "Opslaan en opnieuw openen",
+    "reopen": "Opnieuw openen",
+    "close_title": "“{name}” sluiten?",
+    "unsaved_failed": "Je laatste wijzigingen konden niet worden opgeslagen.",
+    "unsaved_unknown": "Deze editor meldt niet of je laatste wijzigingen zijn opgeslagen.",
+    "close_anyway": "Toch sluiten",
+    "keep_open": "Open houden",
+    "try_again": "Probeer opnieuw",
+    "not_loaded": "Dit document kan nu niet worden geopend",
+    "gone": "Dit document bestaat niet meer",
+    "not_confirmed": "Opslaan niet bevestigd: {names}",
+    "locked_unconfirmed": "De app is vergrendeld voordat was bevestigd dat een geopend document was opgeslagen. Controleer je laatste wijzigingen."
   }
 }
