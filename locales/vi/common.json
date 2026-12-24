@@ -5987,7 +5987,10 @@
     "updated": "{name} đã cập nhật \"{title}\"",
     "cancelled": "{name} đã hủy \"{title}\"",
     "untitled": "Sự kiện không có tiêu đề",
-    "summary": "Thay đổi trong các sự kiện bạn tham gia: {count}"
+    "summary": "Thay đổi trong các sự kiện bạn tham gia: {count}",
+    "added": "{name} đã thêm \"{title}\"",
+    "calendar_of": "Lịch: {owner}",
+    "shared_summary": "Thay đổi trong các lịch được chia sẻ với bạn: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Đã chọn từ {start} đến {end}.",

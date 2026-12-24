@@ -18,7 +18,7 @@ export function calendarEventNotificationPath(n: CalendarEventNotification): str
     view: "month",
     date: n.event?.start ? new Date(n.event.start) : null,
     eventId: n.calendarEventId,
-    accountId: n.event?.accountId,
+    accountId: n.accountId ?? n.event?.accountId,
   });
 }
 
@@ -46,22 +46,29 @@ export function CalendarEventNotificationToaster({ client }: { client: IJMAPClie
     for (const n of fresh) handled.current.add(n.id);
     // Drafts are the user's own unsent scheduling changes - nothing to announce.
     const announced = fresh.filter((n) => !n.isDraft);
-    // A script that writes into many calendars leaves hundreds of these at
-    // once: one line for all of them instead of a toast each.
-    const summed = announced.length > MAX_SEPARATE_TOASTS;
-    if (summed) toast.info(t("summary", { count: announced.length }));
-    for (const n of summed ? [] : announced) {
-      const kind = n.type === "created" ? "invited" : n.type === "destroyed" ? "cancelled" : "updated";
-      const message = t(kind, {
-        name: n.changedBy?.name || n.changedBy?.email || t("someone"),
-        title: n.event?.title || t("untitled"),
-      });
-      const path = calendarEventNotificationPath(n);
-      const options = { message: n.comment || undefined, path };
-      if (kind === "cancelled") toast.warning(message, options);
-      else {
-        toast.info(message, options);
-        recordNotification({ level: "info", title: message, body: n.comment ?? "", path });
+    // The user's own events and those in calendars shared with them, worded apart.
+    for (const shared of [false, true]) {
+      const group = announced.filter((n) => !!n.isShared === shared);
+      // A script that writes into many calendars leaves hundreds of these at
+      // once: one line for all of them instead of a toast each.
+      const summed = group.length > MAX_SEPARATE_TOASTS;
+      if (summed) toast.info(t(shared ? "shared_summary" : "summary", { count: group.length }));
+      for (const n of summed ? [] : group) {
+        const created = shared ? "added" : "invited";
+        const kind = n.type === "created" ? created : n.type === "destroyed" ? "cancelled" : "updated";
+        const message = t(kind, {
+          name: n.changedBy?.name || n.changedBy?.email || t("someone"),
+          title: n.event?.title || t("untitled"),
+        });
+        const path = calendarEventNotificationPath(n);
+        const owner = shared && n.accountName ? t("calendar_of", { owner: n.accountName }) : null;
+        const body = [owner, n.comment].filter(Boolean).join(" · ");
+        const options = { message: body || undefined, path };
+        if (kind === "cancelled") toast.warning(message, options);
+        else {
+          toast.info(message, options);
+          recordNotification({ level: "info", title: message, body, path });
+        }
       }
     }
     const calendarStore = useCalendarStore.getState();

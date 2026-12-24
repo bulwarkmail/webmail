@@ -6648,7 +6648,10 @@
     "updated": "{name} hat „{title}“ aktualisiert",
     "cancelled": "{name} hat „{title}“ abgesagt",
     "untitled": "Unbenannter Termin",
-    "summary": "Änderungen an Terminen, an denen Sie teilnehmen: {count}"
+    "summary": "Änderungen an Terminen, an denen Sie teilnehmen: {count}",
+    "added": "{name} hat „{title}“ hinzugefügt",
+    "calendar_of": "Kalender: {owner}",
+    "shared_summary": "Änderungen in für Sie freigegebenen Kalendern: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} bis {end} ausgewählt.",

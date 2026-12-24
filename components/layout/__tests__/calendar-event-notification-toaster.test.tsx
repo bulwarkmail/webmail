@@ -65,6 +65,32 @@ describe('CalendarEventNotificationToaster', () => {
     expect(warning).not.toHaveBeenCalled();
   });
 
+  describe('in a calendar shared with the user (#2156)', () => {
+    const shared = (id: string, over: Partial<CalendarEventNotification> = {}) =>
+      note(`jean:${id}`, { calendarEventId: `e-${id}`, accountId: 'jean', accountName: 'jean@example.com', isShared: true, ...over });
+
+    it('says whose calendar it is and links to the event there', () => {
+      show([shared('1', { comment: 'Moved' })]);
+      expect(info).toHaveBeenCalledWith('updated {"name":"Alice","title":"Event jean:1"}', {
+        message: 'calendar_of {"owner":"jean@example.com"} · Moved',
+        path: '/calendar/event/e-1?account=jean',
+      });
+    });
+
+    it('does not call a new event an invitation', () => {
+      show([shared('1', { type: 'created' })]);
+      expect(info).toHaveBeenCalledWith(expect.stringMatching(/^added /), expect.anything());
+    });
+
+    it('sums them up apart from the user\'s own events', () => {
+      show([note('1'), ...Array.from({ length: 4 }, (_, i) => shared(String(i)))]);
+      expect(info.mock.calls.map(([message]) => message)).toEqual([
+        'updated {"name":"Alice","title":"Event 1"}',
+        'shared_summary {"count":4}',
+      ]);
+    });
+  });
+
   it('does not count the user\'s own drafts', () => {
     show([note('1'), note('2'), note('3'), note('4', { isDraft: true }), note('5', { isDraft: true })]);
     expect(info).toHaveBeenCalledTimes(3);

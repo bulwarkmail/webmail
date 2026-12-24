@@ -6647,7 +6647,10 @@
     "updated": "{name} aktualizoval(a) „{title}“",
     "cancelled": "{name} zrušil(a) „{title}“",
     "untitled": "Událost bez názvu",
-    "summary": "Změny událostí, kterých se účastníte: {count}"
+    "summary": "Změny událostí, kterých se účastníte: {count}",
+    "added": "{name} přidal(a) „{title}“",
+    "calendar_of": "Kalendář: {owner}",
+    "shared_summary": "Změny v kalendářích, které s vámi někdo sdílí: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Vybráno {start} až {end}.",

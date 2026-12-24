@@ -5990,7 +5990,10 @@
     "updated": "{name} uppdaterade ”{title}”",
     "cancelled": "{name} ställde in ”{title}”",
     "untitled": "Namnlös händelse",
-    "summary": "Ändringar i händelser du deltar i: {count}"
+    "summary": "Ändringar i händelser du deltar i: {count}",
+    "added": "{name} lade till ”{title}”",
+    "calendar_of": "Kalender: {owner}",
+    "shared_summary": "Ändringar i kalendrar som delas med dig: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} till {end} markerat.",

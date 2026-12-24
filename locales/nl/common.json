@@ -6647,7 +6647,10 @@
     "updated": "{name} heeft \"{title}\" bijgewerkt",
     "cancelled": "{name} heeft \"{title}\" geannuleerd",
     "untitled": "Afspraak zonder titel",
-    "summary": "Wijzigingen in afspraken waaraan je deelneemt: {count}"
+    "summary": "Wijzigingen in afspraken waaraan je deelneemt: {count}",
+    "added": "{name} heeft \"{title}\" toegevoegd",
+    "calendar_of": "Agenda: {owner}",
+    "shared_summary": "Wijzigingen in agenda's die met je zijn gedeeld: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} tot {end} geselecteerd.",

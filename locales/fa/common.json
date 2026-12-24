@@ -5979,7 +5979,10 @@
     "updated": "{name} «{title}» را به‌روزرسانی کرد",
     "cancelled": "{name} «{title}» را لغو کرد",
     "untitled": "رویداد بدون عنوان",
-    "summary": "تغییرات در رویدادهایی که در آن‌ها شرکت دارید: {count}"
+    "summary": "تغییرات در رویدادهایی که در آن‌ها شرکت دارید: {count}",
+    "added": "{name} «{title}» را اضافه کرد",
+    "calendar_of": "تقویم: {owner}",
+    "shared_summary": "تغییرات در تقویم‌های به‌اشتراک‌گذاشته‌شده با شما: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} تا {end} انتخاب شد.",

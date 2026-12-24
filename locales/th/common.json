@@ -3336,7 +3336,10 @@
     "updated": "{name} อัปเดตกิจกรรม “{title}”",
     "cancelled": "{name} ยกเลิกกิจกรรม “{title}”",
     "untitled": "กิจกรรมที่ไม่มีชื่อ",
-    "summary": "การเปลี่ยนแปลงในกิจกรรมที่คุณเข้าร่วม: {count}"
+    "summary": "การเปลี่ยนแปลงในกิจกรรมที่คุณเข้าร่วม: {count}",
+    "added": "{name} เพิ่มกิจกรรม “{title}”",
+    "calendar_of": "ปฏิทิน: {owner}",
+    "shared_summary": "การเปลี่ยนแปลงในปฏิทินที่แชร์กับคุณ: {count}"
   },
   "calendar_month_select": {
     "selected_range": "เลือก {start} ถึง {end} แล้ว",

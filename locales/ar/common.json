@@ -5980,7 +5980,10 @@
     "updated": "حدّث {name} \"{title}\"",
     "cancelled": "ألغى {name} \"{title}\"",
     "untitled": "حدث بدون عنوان",
-    "summary": "تغييرات على أحداث تشارك فيها: {count}"
+    "summary": "تغييرات على أحداث تشارك فيها: {count}",
+    "added": "أضاف {name} \"{title}\"",
+    "calendar_of": "التقويم: {owner}",
+    "shared_summary": "تغييرات في التقاويم المشتركة معك: {count}"
   },
   "calendar_month_select": {
     "selected_range": "تم تحديد {start} إلى {end}.",

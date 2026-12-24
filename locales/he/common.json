@@ -6457,7 +6457,10 @@
     "updated": "{name} עדכן/ה את \"{title}\"",
     "cancelled": "{name} ביטל/ה את \"{title}\"",
     "untitled": "אירוע ללא כותרת",
-    "summary": "שינויים באירועים שבהם את/ה משתתף/ת: {count}"
+    "summary": "שינויים באירועים שבהם את/ה משתתף/ת: {count}",
+    "added": "{name} הוסיף/ה את \"{title}\"",
+    "calendar_of": "לוח שנה: {owner}",
+    "shared_summary": "שינויים בלוחות שנה ששותפו איתך: {count}"
   },
   "calendar_month_select": {
     "selected_range": "נבחרו {start} עד {end}.",

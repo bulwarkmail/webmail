@@ -6646,7 +6646,10 @@
     "updated": "{name} atjaunināja “{title}”",
     "cancelled": "{name} atcēla “{title}”",
     "untitled": "Notikums bez nosaukuma",
-    "summary": "Izmaiņas notikumos, kuros piedalāties: {count}"
+    "summary": "Izmaiņas notikumos, kuros piedalāties: {count}",
+    "added": "{name} pievienoja “{title}”",
+    "calendar_of": "Kalendārs: {owner}",
+    "shared_summary": "Izmaiņas ar jums kopīgotajos kalendāros: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Atlasīts no {start} līdz {end}.",

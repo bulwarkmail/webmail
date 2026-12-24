@@ -5987,7 +5987,10 @@
     "updated": "{name} updated \"{title}\"",
     "cancelled": "{name} cancelled \"{title}\"",
     "untitled": "Untitled event",
-    "summary": "Changes to events you take part in: {count}"
+    "summary": "Changes to events you take part in: {count}",
+    "added": "{name} added \"{title}\"",
+    "calendar_of": "Calendar: {owner}",
+    "shared_summary": "Changes in calendars shared with you: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} to {end} selected.",
