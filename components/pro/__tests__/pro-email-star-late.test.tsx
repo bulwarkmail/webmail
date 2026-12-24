@@ -50,7 +50,7 @@ vi.mock('@/stores/identity-store', () => ({ useIdentityStore: selectorStore({ id
 vi.mock('@/stores/settings-store', () => ({ useSettingsStore: selectorStore({}) }));
 vi.mock('@/stores/pro-tab-store', () => ({ useProTabStore: selectorStore({ openComposeTab: () => {}, closeTab: () => {}, updateTabTitle: () => {} }) }));
 
-import { ProEmailView } from '../pro-email-tab-body';
+import { ProEmailView } from '../pro-email-view';
 
 const message = (id: string) => ({
   id, threadId: `t-${id}`, mailboxIds: { inbox: true }, keywords: { $seen: true },

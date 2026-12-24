@@ -37,10 +37,11 @@ export function useTabWindows(): (tab: ProTab) => boolean {
 
 /** In the click, as a browser opens a window for nothing else. The tab goes once the window is there. */
 export function moveTabToWindow(tab: ProTab): void {
-  const { closeTab } = useProTabStore.getState();
+  const { closeTab, requestCloseTab } = useProTabStore.getState();
   if (tab.kind === "email" && tab.emailData) {
     const { emailId, accountId, clientAccountId } = tab.emailData;
-    if (openMessageWindow({ emailId, localAccountId: tabLogin(clientAccountId), ownerAccountId: accountId || null })) closeTab(tab.id);
+    // Asked, not told: a reply docked in it is kept as a draft first.
+    if (openMessageWindow({ emailId, localAccountId: tabLogin(clientAccountId), ownerAccountId: accountId || null })) requestCloseTab(tab.id);
     return;
   }
   if (tab.kind === "document" && tab.documentData?.name !== undefined) {

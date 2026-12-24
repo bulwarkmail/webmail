@@ -168,10 +168,11 @@ export interface ProTab {
   documentData?: DocumentRef & Partial<Pick<OpenableDocument, 'name' | 'type' | 'size'>>;
   /**
    * The saved draft a compose tab is on. It is all that is stored of the tab: after a
-   * reload the tab has no composeData, and its body reads this draft again.
+   * reload the tab has no composeData, and its body reads this draft again. A message's
+   * tab has both for a reply docked under the message.
    */
   draft?: OpenDraft;
-  /** The login a compose tab's message is saved and sent through, as its composer says. */
+  /** The login a message written in this tab is saved and sent through, as its composer says. */
   login?: string;
   /** Which pane this tab lives in. Defaults to 'main' for the single-pane case. */
   paneId: ProPaneId;
@@ -195,7 +196,7 @@ export function storedTabs(tabs: ProTab[]): ProTab[] {
     const title = TITLE_UNTIL_LOADED;
     switch (kind) {
       case 'email':
-        return tab.emailData ? [{ ...base, title, emailData: { ...tab.emailData, title } }] : [];
+        return tab.emailData ? [{ ...base, title, emailData: { ...tab.emailData, title }, ...(tab.draft ? { draft: tab.draft } : {}) }] : [];
       case 'folder':
         return tab.folderData ? [{ ...base, title, folderData: { ...tab.folderData, title } }] : [];
       case 'search':
@@ -324,6 +325,11 @@ interface ProTabState extends ProTabCoreState {
   collapseSplit: () => void;
 
   updateTabTitle: (id: string, title: string) => void;
+  /** "Next" in a message's tab: the tab shows that one. */
+  showMessageInTab: (id: string, data: ProEmailTabData) => void;
+  /** A reply under the message of its tab, and the end of it: sent, discarded or in a tab of its own. */
+  dockReply: (id: string, data: ProComposeTabData) => void;
+  undockReply: (id: string) => void;
   /** A folder's tab went to another folder of its account: "Go to Sent". */
   showFolderInTab: (id: string, mailboxId: string, title: string) => void;
   /**
@@ -360,21 +366,23 @@ export function loginOfTab(tab: Pick<ProTab, 'kind' | 'emailData' | 'folderData'
     case 'folder': return tab.folderData?.accountId ?? null;
     case 'search': return tab.searchData?.accountId ?? null;
     case 'document': return tab.documentData?.login ?? null;
-    case 'compose': {
-      const data = tab.composeData;
-      return tab.login
-        ?? tab.draft?.localAccountId
-        ?? data?.initialData?.draftLocalAccountId
-        ?? data?.sourceEmailSource?.clientAccountId
-        ?? data?.replyTo?.sourceClientAccountId
-        ?? null;
-    }
+    case 'compose': return loginOfReply(tab);
     default: return null;
   }
 }
 
+/** The login a message being written is saved and sent through. Null for a tab without one. */
+function loginOfReply({ login, draft, composeData: data }: Pick<ProTab, 'composeData' | 'draft' | 'login'>): string | null {
+  return login
+    ?? draft?.localAccountId
+    ?? data?.initialData?.draftLocalAccountId
+    ?? data?.sourceEmailSource?.clientAccountId
+    ?? data?.replyTo?.sourceClientAccountId
+    ?? null;
+}
+
 /**
- * The compose tab that already has the draft `opening` starts from. Two composers on one
+ * The tab that already has the draft `opening` starts from. Two composers on one
  * draft replace each other's version of it, and the one left over can still send it.
  */
 function tabOnDraft(tabs: ProTab[], opening: ComposerDraftData | null | undefined): ProTab | undefined {
@@ -382,7 +390,7 @@ function tabOnDraft(tabs: ProTab[], opening: ComposerDraftData | null | undefine
   // Unnamed says nothing, rather than that it is another one.
   const same = (a: string | null | undefined, b: string | null | undefined) => !a || !b || a === b;
   return tabs.find((tab) => {
-    if (tab.kind !== 'compose') return false;
+    if (tab.kind !== 'compose' && !(tab.kind === 'email' && (tab.composeData || tab.draft))) return false;
     const started = tab.composeData?.initialData;
     const on = tab.draft ?? (started?.draftId ? { draftId: started.draftId, localAccountId: started.draftLocalAccountId, ownerAccountId: started.draftAccountId } : null);
     return !!on && on.draftId === opening.draftId
@@ -641,7 +649,7 @@ function withTabActivated(state: ProTabCoreState, tab: ProTab): ProTabCoreState 
   };
 }
 
-function isSameEmailTab(a: ProEmailTabData, b: ProEmailTabData): boolean {
+export function isSameEmailTab(a: ProEmailTabData, b: ProEmailTabData): boolean {
   if (a.emailId !== b.emailId || a.clientAccountId !== b.clientAccountId) return false;
   if (a.accountId === b.accountId) return true;
 
@@ -998,6 +1006,18 @@ export const useProTabStore = create<ProTabState>()(
           }));
         },
 
+        showMessageInTab: (id, data) => {
+          set({ tabs: get().tabs.map((tab) => (tab.id === id && tab.kind === 'email' ? { ...tab, title: data.title, emailData: data } : tab)) });
+        },
+
+        dockReply: (id, data) => {
+          set({ tabs: get().tabs.map((tab) => (tab.id === id && tab.kind === 'email' ? { ...tab, composeData: data, draft: undefined, login: undefined } : tab)) });
+        },
+
+        undockReply: (id) => {
+          set({ tabs: get().tabs.map((tab) => (tab.id === id && tab.kind === 'email' ? { ...tab, composeData: undefined, draft: undefined, login: undefined } : tab)) });
+        },
+
         showFolderInTab: (id, mailboxId, title) => {
           const tab = get().tabs.find((candidate) => candidate.id === id);
           if (!tab?.folderData || (tab.folderData.mailboxId === mailboxId && tab.title === title)) return;
@@ -1081,6 +1101,8 @@ export const useProTabStore = create<ProTabState>()(
             set({ closedTabs: get().closedTabs.filter((tab) => loginOfTab(tab) !== login) });
           }
           const gone = new Set(get().tabs.filter((tab) => tab.closeable && loginOfTab(tab) === login).map((tab) => tab.id));
+          // A reply sent through it, under a message of another account.
+          for (const tab of get().tabs) if (!gone.has(tab.id) && tab.kind === 'email' && loginOfReply(tab) === login) get().undockReply(tab.id);
           if (gone.size === 0) return;
           for (const id of gone) closeInterceptors.delete(id);
           commit((s) => {
@@ -1098,7 +1120,7 @@ export const useProTabStore = create<ProTabState>()(
 
         noteComposeDraft: (id, draft) => {
           const tab = get().tabs.find((candidate) => candidate.id === id);
-          if (!tab || tab.kind !== 'compose') return;
+          if (!tab || (tab.kind !== 'compose' && !tab.composeData)) return;
           const { draftId, localAccountId, ownerAccountId } = tab.draft ?? {};
           if (draftId === draft.draftId && localAccountId === draft.localAccountId && ownerAccountId === draft.ownerAccountId) return;
           set({ tabs: get().tabs.map((candidate) => (candidate.id === id ? { ...candidate, draft } : candidate)) });
@@ -1106,14 +1128,14 @@ export const useProTabStore = create<ProTabState>()(
 
         noteComposeLogin: (id, login) => {
           const tab = get().tabs.find((candidate) => candidate.id === id);
-          if (tab?.kind !== 'compose' || (tab.login ?? null) === login) return;
+          if (!tab || (tab.kind !== 'compose' && !tab.composeData) || (tab.login ?? null) === login) return;
           set({ tabs: get().tabs.map((candidate) => (candidate.id === id ? { ...candidate, login: login ?? undefined } : candidate)) });
         },
 
         restoreComposeTab: (id, data) => {
           set({
-            tabs: get().tabs.map((tab) => (tab.id === id && tab.kind === 'compose' && !tab.composeData
-              ? { ...tab, title: data.title, composeData: data }
+            tabs: get().tabs.map((tab) => (tab.id === id && !!tab.draft && !tab.composeData
+              ? { ...tab, ...(tab.kind === 'compose' ? { title: data.title } : {}), composeData: data }
               : tab)),
           });
         },
@@ -1121,7 +1143,7 @@ export const useProTabStore = create<ProTabState>()(
         updateComposeDraft: (id, draft) => {
           set({
             tabs: get().tabs.map((tab) => {
-              if (tab.id !== id || tab.kind !== 'compose' || !tab.composeData) return tab;
+              if (tab.id !== id || !tab.composeData) return tab;
               // The draft now carries the user's own text: a remount must not
               // apply the plugin's prefill over it again.
               return { ...tab, composeData: { ...tab.composeData, initialData: draft, prefill: null } };

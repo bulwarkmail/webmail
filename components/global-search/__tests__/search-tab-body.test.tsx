@@ -57,7 +57,7 @@ vi.mock('@/stores/auth-store', () => {
   return { useAuthStore: hook };
 });
 // The mail preview embeds the full email view; not under test here.
-vi.mock('@/components/pro/pro-email-tab-body', () => ({
+vi.mock('@/components/pro/pro-email-view', () => ({
   ProEmailView: () => React.createElement('div', { 'data-testid': 'mail-preview' }),
 }));
 

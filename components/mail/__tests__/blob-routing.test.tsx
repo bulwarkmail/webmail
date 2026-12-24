@@ -59,6 +59,7 @@ vi.mock('@/hooks/use-pro-multi-account-mailboxes', () => ({ useProMultiAccountMa
 vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => null, canWopiOpen: () => false }));
 vi.mock('@/hooks/use-browser-navigation', () => ({ useBrowserNavigation: () => {} }));
 vi.mock('@/hooks/use-media-query', () => ({
+  useIsMobile: () => false,
   useDeviceDetection: () => ({ isMobile: device.mobile, isTablet: false, isDesktop: !device.mobile }),
   useMediaQuery: () => false,
   useIsDesktop: () => true,
@@ -862,23 +863,24 @@ describe('Pro blob routing', () => {
   });
   afterEach(() => shellGone());
 
-  it("opens a compose tab with the typed text for a notification's Reply, once, when the message is in", async () => {
+  it("opens the reply with the typed text for a notification's Reply, once, when the message is in", async () => {
     const { requestTabReply } = await import('@/lib/pwa-notify/tab-reply');
     const { useProTabStore } = await import('@/stores/pro-tab-store');
     const { a } = await conversationClients();
     vi.spyOn(a, 'getEmail').mockResolvedValue(message());
     useEmailStore.setState({ emails: [], selectedEmail: null, isUnifiedView: false, selectedMailbox: 'inbox' });
     useAuthStore.setState({ client: a, activeAccountId: 'login-primary' });
-    const composeTabs = () => useProTabStore.getState().tabs.filter((tab) => tab.kind === 'compose');
-    const before = composeTabs().length;
+    const data = { accountId: '', emailId: 'email', mailboxId: null, title: 'Loading' };
+    useProTabStore.setState({ tabs: [{ id: 'reader', kind: 'email', labelKey: '', closeable: true, paneId: 'main', emailData: data }] });
+    const reply = () => useProTabStore.getState().tabs.find((tab) => tab.id === 'reader')?.composeData;
 
     requestTabReply('email', 'Typed on the toast');
-    const view = render(<ProEmailTabBody tabId="reader" data={{ accountId: '', emailId: 'email', mailboxId: null, title: 'Loading' }} />);
-    await waitFor(() => expect(composeTabs()).toHaveLength(before + 1));
-    expect(composeTabs().at(-1)?.composeData).toMatchObject({ mode: 'reply', sourceEmailId: 'email', initialDraftText: 'Typed on the toast' });
+    const view = render(<ProEmailTabBody tabId="reader" data={data} />);
+    await waitFor(() => expect(reply()).toMatchObject({ mode: 'reply', sourceEmailId: 'email', initialDraftText: 'Typed on the toast' }));
 
-    view.rerender(<ProEmailTabBody tabId="reader" data={{ accountId: '', emailId: 'email', mailboxId: null, title: 'Hello' }} />);
-    expect(composeTabs()).toHaveLength(before + 1);
+    act(() => useProTabStore.getState().undockReply('reader'));
+    view.rerender(<ProEmailTabBody tabId="reader" data={{ ...data, title: 'Hello' }} />);
+    expect(reply()).toBeUndefined();
   });
 
   it.each(proRoutes.flatMap(route => proBlobActions.map(action => ({ ...route, action }))))(

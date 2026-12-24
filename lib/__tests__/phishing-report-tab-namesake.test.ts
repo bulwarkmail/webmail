@@ -17,7 +17,7 @@ vi.mock('@/lib/phishing-report', async (importOriginal) => ({
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
-import { stampProSource } from '@/components/pro/pro-email-tab-body';
+import { stampProSource } from '@/components/pro/pro-email-view';
 import { reportEmailsAsPhishing } from '@/lib/phishing-report-flow';
 
 const OWN = 'ee';

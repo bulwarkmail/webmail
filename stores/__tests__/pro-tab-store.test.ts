@@ -748,6 +748,14 @@ describe('closed tabs', () => {
     expect(store().reopenClosedTab()).toBe(false);
   });
 
+  it('leave a message of another account open, without the reply written through the one gone', () => {
+    const id = store().openEmailTab({ ...data(1), clientAccountId: 'login-a' });
+    store().dockReply(id, { sessionId: 1, mode: 'reply', title: 'Re' });
+    store().noteComposeLogin(id, 'login-b');
+    store().closeLoginTabs('login-b');
+    expect(store().tabs.find((tab) => tab.id === id)).toMatchObject({ kind: 'email', composeData: undefined, login: undefined });
+  });
+
   it('are never written to storage', () => {
     store().closeTab(store().openEmailTab({ ...data(1), title: 'Secret subject' }));
     expect(`${localStorage.getItem('pro-tabs')}${sessionStorage.getItem('pro-tabs')}`).not.toMatch(/Secret|closedTabs/);

@@ -36,16 +36,28 @@ export function captureEmailListRequest(get: StoreGet): () => boolean {
   return () => request === listRequestOf(get) && isCurrentView();
 }
 
+function captureSearch(get: StoreGet): () => boolean {
+  const { searchQuery, searchFilters, searchMailboxId } = get();
+  return () => {
+    const current = get();
+    return current.searchQuery === searchQuery
+      && current.searchFilters === searchFilters && current.searchMailboxId === searchMailboxId;
+  };
+}
+
 // Passive reads must still describe the query they dispatched. In particular,
 // quick search writes its query later, after a refresh/page may have started.
 export function captureEmailListQuery(get: StoreGet): () => boolean {
   const isCurrentRequest = captureEmailListRequest(get);
-  const { searchQuery, searchFilters, searchMailboxId } = get();
-  return () => {
-    const current = get();
-    return isCurrentRequest() && current.searchQuery === searchQuery
-      && current.searchFilters === searchFilters && current.searchMailboxId === searchMailboxId;
-  };
+  const isCurrentSearch = captureSearch(get);
+  return () => isCurrentRequest() && isCurrentSearch();
+}
+
+/** Whether the view still shows this folder or search, however often it was read again since. */
+export function captureShownList(get: StoreGet): () => boolean {
+  const isCurrentView = captureEmailListView(get);
+  const isCurrentSearch = captureSearch(get);
+  return () => isCurrentView() && isCurrentSearch();
 }
 
 export function beginEmailListRequest(get: StoreGet): () => boolean {

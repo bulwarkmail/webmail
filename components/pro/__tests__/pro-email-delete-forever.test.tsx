@@ -101,7 +101,7 @@ vi.mock('@/stores/identity-store', () => ({ useIdentityStore: selectorStore({ id
 vi.mock('@/stores/settings-store', () => ({ useSettingsStore: selectorStore({}) }));
 vi.mock('@/stores/pro-tab-store', () => ({ useProTabStore: selectorStore({ openComposeTab: () => {}, closeTab: () => {}, updateTabTitle: () => {} }) }));
 
-import { ProEmailView } from '../pro-email-tab-body';
+import { ProEmailView } from '../pro-email-view';
 
 async function open() {
   const client = { getEmail: vi.fn().mockResolvedValue(MESSAGE), getUsername: () => 'me@example.org', getAccountId: () => 'a' };

@@ -9,7 +9,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { resetAccountSubjects, useAccountSubjects } from '@/lib/org/account-subjects';
 import { requestPhishingReport } from '@/hooks/use-phishing-report';
 import { htmlAttachmentDocument } from '@/components/files/file-preview-modal';
-import { stampProSource } from '@/components/pro/pro-email-tab-body';
+import { stampProSource } from '@/components/pro/pro-email-view';
 import { useEmailStore } from '@/stores/email-store';
 
 // Where "Report phishing" shows: the row menu, the reader's ⋮ and a

@@ -25,7 +25,7 @@ type ViewProps = {
 };
 let view: ViewProps;
 
-vi.mock('@/components/pro/pro-email-tab-body', () => ({
+vi.mock('@/components/pro/pro-email-view', () => ({
   ProEmailView: (props: ViewProps) => {
     view = props;
     return <div data-testid="message-view" />;

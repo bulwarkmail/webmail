@@ -6,7 +6,7 @@ import { emailKeyFor, threadKeyFor } from '@/lib/thread-utils';
 import { makeClientDouble, type ClientDouble } from '@/lib/__tests__/helpers/client-double';
 import { resolveEmailActionContext, emailLinkSource } from '@/stores/email/routing';
 import { type EmailActionSource } from '@/stores/email/types';
-import { stampProSource } from '@/components/pro/pro-email-tab-body';
+import { stampProSource } from '@/components/pro/pro-email-view';
 import { findArchiveMailbox, ArchiveMailboxNotFoundError, refreshMailboxesForViewingAccount } from '@/stores/email/archive';
 import { jmapError } from '@/lib/jmap/core/errors';
 import { CROSS_ALL } from '@/lib/jmap/types';
@@ -612,7 +612,7 @@ describe('tab message namesake', () => {
   // A Pro message tab holds a message of the active login's OWN account. The
   // Mail tab meanwhile lists another account's folder that holds a message with
   // the same JMAP id. The tab's actions call the store the way
-  // components/pro/pro-email-tab-body.tsx does: (client, email.id, ...,
+  // components/pro/pro-email-view.tsx does: (client, email.id, ...,
   // emailKeyFor(email), source), where the source is the login and JMAP account
   // the tab read the message from.
 

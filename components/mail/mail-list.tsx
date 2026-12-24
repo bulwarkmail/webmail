@@ -3,7 +3,7 @@
 import { ErrorBoundary, EmailListErrorFallback } from "@/components/error";
 import { EmailList } from "@/components/email/email-list";
 import { emailKeyFor } from "@/lib/thread-utils";
-import { useProTabStore, type ProPaneId } from "@/stores/pro-tab-store";
+import { useProTabStore, type ProEmailTabData, type ProPaneId } from "@/stores/pro-tab-store";
 import { listRowSource, type DraftSource } from "@/lib/draft-source";
 import { resolveUnstampedEmailAccountId } from "@/stores/email/routing";
 import { isFilterEmpty, type SearchFilters } from "@/lib/jmap/search-utils";
@@ -17,6 +17,8 @@ import { type ComposerMode } from "@/components/mail/use-composer-session";
 import { type ComposerDraftData } from "@/components/email/email-composer";
 import { type useTranslations } from "next-intl";
 import type { StoreGet } from "@/stores/email/types";
+import { emailStoreOf } from "@/stores/email/store-handle";
+import { noteListOfTab } from "@/stores/email/tab-lists";
 
 export interface MailListProps {
   activeAccountId: string | null;
@@ -113,25 +115,26 @@ export function renderMailList(get: StoreGet, {
       return;
     }
     // The tab reads the row again through the login and account it was listed from.
-    const source = listRowSource(email, {
-      isScheduledView,
-      viewingAccountId,
-      activeAccountId,
-      accountId: resolveUnstampedEmailAccountId({
-        mailboxes: viewMailboxes,
-        selectedMailbox,
-        searchActive: !!searchQuery || !isFilterEmpty(searchFilters),
-        searchMailboxId,
-      }),
+    const accountId = resolveUnstampedEmailAccountId({
+      mailboxes: viewMailboxes,
+      selectedMailbox,
+      searchActive: !!searchQuery || !isFilterEmpty(searchFilters),
+      searchMailboxId,
     });
+    const toTab = (row: Email): ProEmailTabData => {
+      const source = listRowSource(row, { isScheduledView, viewingAccountId, activeAccountId, accountId });
+      return {
+        accountId: source.accountId ?? "",
+        clientAccountId: source.localAccountId,
+        emailId: row.id,
+        mailboxId: selectedMailbox,
+        title: row.subject?.trim() || t("email_composer.new_message"),
+      };
+    };
     const here = proPaneId ?? "main";
-    useProTabStore.getState().openEmailTab({
-      accountId: source.accountId ?? "",
-      clientAccountId: source.localAccountId,
-      emailId: email.id,
-      mailboxId: selectedMailbox,
-      title: email.subject?.trim() || t("email_composer.new_message"),
-    }, { pane: where === "side" ? (here === "main" ? "split" : "main") : here, background: where === "background" });
+    const tabId = useProTabStore.getState().openEmailTab(toTab(email), { pane: where === "side" ? (here === "main" ? "split" : "main") : here, background: where === "background" });
+    const view = emailStoreOf(get);
+    if (view) noteListOfTab(tabId, view, paneConversationView, toTab);
   };
   openInTabRef.current = isEmbedded ? openInTab : null;
   return (

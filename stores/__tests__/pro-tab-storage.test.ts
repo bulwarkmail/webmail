@@ -38,6 +38,17 @@ describe('the stored tab list', () => {
     }
   });
 
+  it('names the draft of a reply docked in a message\'s tab, never its text', () => {
+    open([home, message]);
+    useProTabStore.getState().dockReply('m', compose.composeData!);
+    useProTabStore.getState().noteComposeDraft('m', { draftId: 'd2', localAccountId: 'login' });
+    expect(stored().local).toContain('d2');
+    expect(stored().local).not.toContain('resign');
+    useProTabStore.getState().undockReply('m');
+    expect(stored().local).not.toContain('d2');
+    expect(stored().local).toContain('e1');
+  });
+
   it('keeps a search, but not where mail is stored encrypted', () => {
     open([home, search]);
     expect(stored().local).toContain('from:lawyer');

@@ -72,7 +72,7 @@ vi.mock('@/stores/pro-tab-store', () => ({
   useProTabStore: selectorStore({ openComposeTab: () => {}, closeTab: () => {}, updateTabTitle: () => {} }),
 }));
 
-import { ProEmailView } from '../pro-email-tab-body';
+import { ProEmailView } from '../pro-email-view';
 
 const OLDER = {
   id: 'm1', threadId: 't1', mailboxIds: { inbox: true }, keywords: { $seen: true },

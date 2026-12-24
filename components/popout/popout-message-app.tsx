@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { ProEmailView } from "@/components/pro/pro-email-tab-body";
+import { ProEmailView } from "@/components/pro/pro-email-view";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useDesktopWindowName } from "@/lib/desktop/window-name";
 import { displayText } from "@/lib/bidi";
@@ -212,7 +212,6 @@ function PopoutMessage({ emailId, accountId, ownerAccountId, fromLink }: { email
       cancelled = true;
     };
     // Once per client: an account without folders shouldn't ask forever.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client]);
 
   const { presence, mailboxIds, liveState } = useMessagePresence(emailId, ownerAccountId, client);

@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { EmailViewer } from "@/components/email/email-viewer";
 import { ErrorBoundary, EmailViewerErrorFallback } from "@/components/error";
-import { buildReplyContext } from "@/components/pro/pro-email-tab-body";
+import { buildReplyContext } from "@/components/pro/pro-email-view";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useDesktopCommands } from "@/lib/desktop/commands";
 import { displayText } from "@/lib/bidi";

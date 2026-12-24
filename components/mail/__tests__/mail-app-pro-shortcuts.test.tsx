@@ -114,7 +114,7 @@ function withTabInFront(kind: ProTabKind) {
 }
 
 describe('mail shortcuts under the Pro shell', () => {
-  it.each(['files', 'settings', 'contacts', 'folder', 'search', 'email', 'compose'] as ProTabKind[])(
+  it.each(['files', 'settings', 'contacts', 'search', 'email', 'compose'] as ProTabKind[])(
     'leaves the help and a new message on while a %s tab is in front, and nothing that acts on mail',
     (kind) => {
       withTabInFront(kind);
@@ -124,6 +124,12 @@ describe('mail shortcuts under the Pro shell', () => {
       expect(Object.keys(active[0].handlers).sort()).toEqual(['onCompose', 'onShowHelp']);
     },
   );
+
+  it('leaves every key to a folder tab in front, which has a list of its own', () => {
+    withTabInFront('folder');
+    renderPro(false);
+    expect(activeShortcuts()).toHaveLength(0);
+  });
 
   it('opens the message in the reading pane in a tab with Enter', () => {
     useProTabStore.setState({ tabs: [{ id: 'home-mail', kind: 'mail', labelKey: 'mail', closeable: false, paneId: 'main' }], activeTabId: 'home-mail', activeSplitTabId: null, focusedPaneId: 'main' } as never);

@@ -219,7 +219,6 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         // Read outside the list: its own login and account, whatever is listed.
         const context = source ? resolveSourceActionContext(get, source, emailId) : null;
         if (context) isTarget = context.isTarget;
-        if (context && source?.listedOnly && !context.row) return false;
 
         // Get the email to check its current state and mailboxes
         const email = context ? source?.email ?? context.row : get().emails.find(isTarget);
