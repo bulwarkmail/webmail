@@ -151,7 +151,8 @@ export function TableHeader({ columns, order, sortable, onSort, threaded, onTogg
                 <span
                   data-column-resize=""
                   aria-hidden="true"
-                  className="absolute inset-y-0 -end-1 z-10 w-2 cursor-col-resize touch-none after:absolute after:inset-y-1.5 after:start-1 after:w-px after:bg-border"
+                  // The last one's edge is under the column picker: its handle is beside that.
+                  className={cn("absolute inset-y-0 z-10 w-2 cursor-col-resize touch-none after:absolute after:inset-y-1.5 after:start-1 after:w-px after:bg-border", id === columns.at(-1)?.id ? "end-4" : "-end-1")}
                   draggable
                   onDragStart={(e) => { e.preventDefault(); e.stopPropagation(); }}
                   onPointerDown={(e) => startResize(e, id)}

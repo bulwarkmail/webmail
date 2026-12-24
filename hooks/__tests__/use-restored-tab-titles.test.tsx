@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -35,6 +35,20 @@ describe('tabs restored without their subjects', () => {
     // One request for both, not one per tab.
     expect(getEmailFields).toHaveBeenCalledTimes(1);
     expect(getEmailFields).toHaveBeenCalledWith(['m-a', 'm-empty'], ['id', 'subject'], 'j');
+  });
+
+  it('are asked for once while other logins connect, and an answer that comes late changes no other title', async () => {
+    const tabs = [stored('a'), stored('b')];
+    useProTabStore.setState({ tabs });
+    let answer = () => {};
+    getEmailFields.mockImplementationOnce((ids: string[]) => new Promise((resolve) => { answer = () => resolve(ids.map((id) => ({ id, subject: `Late ${id}` }))); }));
+    renderHook(() => useRestoredTabTitles(tabs));
+    act(() => useAuthStore.setState((s) => ({ connectedAccountsRevision: s.connectedAccountsRevision + 1 })));
+    act(() => useProTabStore.getState().updateTabTitle('b', 'Opened meanwhile'));
+    answer();
+    await waitFor(() => expect(current('a')?.title).toBe('Late m-a'));
+    expect(current('b')?.title).toBe('Opened meanwhile');
+    expect(getEmailFields).toHaveBeenCalledTimes(1);
   });
 
   it('wait for a client, and keep their mark if the message can\'t be read', async () => {

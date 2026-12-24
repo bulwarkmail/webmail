@@ -43,11 +43,13 @@ export function useRestoredTabTitles(tabs: readonly ProTab[]): void {
 
   const waiting = tabs.filter((tab) => tab.title === TITLE_UNTIL_LOADED && messageOf(tab));
   const key = waiting.map((tab) => tab.id).join(' ');
+  // Asked for and not answered yet: another login that connects meanwhile is no reason to ask again.
+  const askedTitles = useRef(new Set<string>());
   useEffect(() => {
     if (!key || !client) return;
-    let stale = false;
     const groups = new Map<string, { owner: NonNullable<ReturnType<typeof tabLoginClient>>; accountId?: string; tabs: { tabId: string; id: string }[] }>();
     for (const tab of waiting) {
+      if (askedTitles.current.has(tab.id)) continue;
       const message = messageOf(tab)!;
       // Through the tab's own login only. A tab that names none while
       // several logins are signed in is asked nothing: its id is another
@@ -62,16 +64,18 @@ export function useRestoredTabTitles(tabs: readonly ProTab[]): void {
       groups.set(groupKey, group);
     }
     for (const group of groups.values()) {
+      for (const { tabId } of group.tabs) askedTitles.current.add(tabId);
       void group.owner.getEmailFields([...new Set(group.tabs.map((tab) => tab.id))], ['id', 'subject'], group.accountId).then((rows) => {
-        if (stale) return;
         const subjects = new Map(rows.map((row) => [row.id, typeof row.subject === 'string' ? row.subject : '']));
         for (const { tabId, id } of group.tabs) {
+          // It may have been opened, or gone on to another message, meanwhile.
+          const tab = useProTabStore.getState().tabs.find((open) => open.id === tabId);
+          if (tab?.title !== TITLE_UNTIL_LOADED || messageOf(tab)?.id !== id) continue;
           const subject = subjects.get(id);
           if (subject !== undefined) updateTabTitle(tabId, displayText(subject) || t('no_subject'));
         }
-      }).catch(() => {});
+      }).catch(() => {}).finally(() => { for (const { tabId } of group.tabs) askedTitles.current.delete(tabId); });
     }
-    return () => { stale = true; };
     // `waiting` follows `key`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, client, revision, updateTabTitle]);
