@@ -1,8 +1,10 @@
 "use client";
 
-import { memo, useMemo, useRef, type ComponentType } from "react";
+import { memo, useMemo, useRef, type ComponentType, type ReactElement } from "react";
 import type { EmailViewerProps } from "@/components/email/email-viewer";
+import { SlowLoadLine } from "@/components/email/slow-load-line";
 import { ReaderOpenFailure } from "@/components/email/reader-open-failure";
+import type { Email } from "@/lib/jmap/types";
 import { WelcomeBanner } from "@/components/ui/welcome-banner";
 import { useStableEach } from "@/hooks/use-stable-each";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
@@ -19,6 +21,8 @@ export type StableEmailViewerProps = Omit<EmailViewerProps, "emptyPaneContent" |
   /** The viewer component (loaded on demand by the mail page). */
   viewer: ComponentType<EmailViewerProps>;
   emptyPane?: EmptyReadingPane;
+  /** Another message is on its way to the pane. */
+  loadingNext?: boolean;
   /** The welcome banner under the empty pane. */
   welcomeFooter?: boolean;
 };
@@ -48,6 +52,28 @@ function useSameShallow<T extends object | null | undefined>(next: T): T {
   return kept.current;
 }
 
+/** What still works on a message that has left, while the next one is on its way: going on from it. */
+const ON_THE_WAY: ReadonlySet<string> = new Set(["onNavigateNext", "onNavigatePrev", "onBack", "onToggleFullscreen", "onCompose"]);
+const nothing: Handler = () => undefined;
+
+/**
+ * Whether the message drawn last stays on screen: another one took its place before its body or
+ * its conversation was there, as after a delete, an archive or a move. Not across logins, and
+ * not once the loading ended without it.
+ */
+function useHeld({ email, isLoading, mvConversationPending, login }: { email: Email | null; isLoading?: boolean; mvConversationPending?: boolean; login: string | undefined }) {
+  const last = useRef<{ element: ReactElement; login: string | undefined } | null>(null);
+  const wasLoading = useRef(false);
+  const ready = !!email?.bodyValues && !mvConversationPending;
+  if (!email || ready) wasLoading.current = false;
+  else if (isLoading) wasLoading.current = true;
+  if (!email || (!ready && ((wasLoading.current && !isLoading && !mvConversationPending) || last.current?.login !== login))) last.current = null;
+  return {
+    held: ready ? null : last.current?.element ?? null,
+    drawn: (element: ReactElement) => { if (ready) last.current = { element, login }; },
+  };
+}
+
 /**
  * The reading pane's viewer, drawn again only when something it shows has
  * changed. The mail page re-renders for every search, folder switch and list
@@ -57,12 +83,13 @@ function useSameShallow<T extends object | null | undefined>(next: T): T {
  * identity (they forward to the latest ones) and objects are kept while
  * their fields are the same.
  */
-export function StableEmailViewer({ viewer, emptyPane = null, welcomeFooter = false, replyDraft, blobSource, mvPosition, ...rest }: StableEmailViewerProps) {
+export function StableEmailViewer({ viewer, emptyPane = null, welcomeFooter = false, loadingNext = false, replyDraft, blobSource, mvPosition, ...rest }: StableEmailViewerProps) {
   const Viewer = memoOf(viewer);
+  const { held, drawn } = useHeld({ email: rest.email, isLoading: rest.isLoading, mvConversationPending: rest.mvConversationPending, login: blobSource?.clientAccountId });
   const handlers: Record<string, Handler> = {};
   const values: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(rest)) {
-    if (typeof value === "function") handlers[key] = value as Handler;
+    if (typeof value === "function") handlers[key] = held && !ON_THE_WAY.has(key) ? nothing : value as Handler;
     else values[key] = value;
   }
   const stable = useStableEach(handlers);
@@ -100,7 +127,7 @@ export function StableEmailViewer({ viewer, emptyPane = null, welcomeFooter = fa
   );
   const emptyPaneFooter = useMemo(() => (welcomeFooter ? <WelcomeBanner variant="pane" /> : undefined), [welcomeFooter]);
 
-  return (
+  const element = held ?? (
     <Viewer
       {...(values as unknown as EmailViewerProps)}
       {...(stable as Partial<EmailViewerProps>)}
@@ -110,5 +137,12 @@ export function StableEmailViewer({ viewer, emptyPane = null, welcomeFooter = fa
       emptyPaneContent={emptyPaneContent}
       emptyPaneFooter={emptyPaneFooter}
     />
+  );
+  drawn(element);
+  return (
+    <>
+      {element}
+      {loadingNext && (held || rest.email?.bodyValues) && <SlowLoadLine />}
+    </>
   );
 }

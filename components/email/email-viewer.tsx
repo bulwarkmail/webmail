@@ -104,7 +104,6 @@ import {
   Pencil,
   FilePen,
 } from "@/components/icons";
-import { SLOW_BODY_LOAD_MS } from "@/lib/slow-load";
 import { MailMessageSkeleton, MailMessageToolbarSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import { useTranslations } from "next-intl";
 
@@ -822,6 +821,14 @@ export function EmailViewer({
   // message; the body documents report changes a moment after they happen.
   const [bodySelection, setBodySelection] = useQuietState<{ text: string }>(NO_BODY_SELECTION);
   useEffect(() => { setBodySelection(NO_BODY_SELECTION); }, [email?.id, setBodySelection]);
+  // The next message starts at its top, whatever the last one was scrolled to.
+  const paneKey = email ? emailKeyFor(email) : null;
+  useLayoutEffect(() => {
+    const pane = viewerRootEl?.querySelector('[data-reader-scroll]');
+    if (pane && pane.scrollTop !== 0) pane.scrollTop = 0;
+    // Only as the message changes: the root element is there by then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paneKey]);
   // A page opened on a message: the plugins start once it is drawn (start-gate.ts).
   useEffect(() => { if (email && !isLoading) noteMailContentPainted(); }, [email, isLoading]);
   const onBodySelection = useCallback((text: string) => {
@@ -1221,22 +1228,9 @@ export function EmailViewer({
   // (e.g. calendar-only invites) - not "still loading".
   const hasBodyParts = (email?.textBody?.length ?? 0) > 0 || (email?.htmlBody?.length ?? 0) > 0;
   const hasBody = !!email?.bodyValues && Object.keys(email.bodyValues).length > 0;
-  // A message that is loaded stays on screen while the next one loads (the
-  // conversation layout keeps it selected until the new one arrives), and
-  // gives way to the skeleton only when loading is slow: swapping its body
-  // for a skeleton on every click made the reader flicker.
-  const loadCountRef = useRef(0);
-  const wasLoadingRef = useRef(false);
-  if (isLoading && !wasLoadingRef.current) loadCountRef.current++;
-  wasLoadingRef.current = isLoading;
-  const loadCount = loadCountRef.current;
-  const [slowLoad, setSlowLoad] = useState(0);
-  useEffect(() => {
-    if (!isLoading) return;
-    const timer = window.setTimeout(() => setSlowLoad(loadCount), SLOW_BODY_LOAD_MS);
-    return () => window.clearTimeout(timer);
-  }, [isLoading, loadCount]);
-  const isBodyLoading = (isLoading && (!hasBody || slowLoad === loadCount)) || (hasBodyParts && !hasBody);
+  // A message that is loaded stays on screen while the next one loads: the host hands that one
+  // over once it is in.
+  const isBodyLoading = (isLoading || hasBodyParts) && !hasBody;
   // The blocks' heights, for the skeleton of the next load of this address.
   useReaderShapeHint(viewerRootEl, !!email && !isBodyLoading && !mvAwaitingConversation, email?.id ?? null);
 

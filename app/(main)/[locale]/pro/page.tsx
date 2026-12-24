@@ -420,13 +420,14 @@ export default function ProHome() {
       draggedTabPane: kind === 'tab'
         ? (tabs.find((t) => t.id === draggedTabId)?.paneId ?? null)
         : null,
-      shownSide: bodyDropTarget?.side ?? null,
+      shownSide: sideOf(bodyDropTarget),
       play: rect.width > 0 ? MIDDLE_PLAY_PX / rect.width : 0,
     });
   };
 
+  const sideOf = (target: BodyDropTarget) => (target && target.type !== 'here' ? target.side : null);
   const sameTarget = (a: BodyDropTarget, b: BodyDropTarget) =>
-    a === b || (!!a && !!b && a.type === b.type && a.side === b.side
+    a === b || (!!a && !!b && a.type === b.type && sideOf(a) === sideOf(b)
       && (a.type !== 'pane' || b.type !== 'pane' || a.pane === b.pane));
 
   const handleBodyDragOver = (e: DragEvent<HTMLDivElement>) => {
@@ -479,7 +480,7 @@ export default function ProHome() {
       if (!draggedId) return;
       if (target.type === 'create-split') {
         moveTabToPane(draggedId, 'split', { side: target.side });
-      } else {
+      } else if (target.type === 'pane') {
         moveTabToPane(draggedId, target.pane);
       }
       return;
@@ -491,7 +492,7 @@ export default function ProHome() {
       if (target.type === 'create-split') {
         openDroppedFolder(payload, 'split', target.side);
       } else {
-        openDroppedFolder(payload, target.pane, undefined);
+        openDroppedFolder(payload, target.type === 'here' ? 'main' : target.pane, undefined);
       }
       return;
     }
@@ -501,7 +502,7 @@ export default function ProHome() {
     if (target.type === 'create-split') {
       openDroppedEmails(sources, 'split', target.side, emailFallbackTitle, sayCut);
     } else {
-      openDroppedEmails(sources, target.pane, undefined, emailFallbackTitle, sayCut);
+      openDroppedEmails(sources, target.type === 'here' ? 'main' : target.pane, undefined, emailFallbackTitle, sayCut);
     }
   };
 
@@ -572,7 +573,7 @@ export default function ProHome() {
 
   // Drop-zone overlay: a half-body preview of where the dragged tab/email
   // would land, driven by the same resolver that performs the drop.
-  const dropZone = bodyDropTarget ? <DropZone area={areaRef} side={bodyDropTarget.side} ratio={bodyDropTarget.type === 'pane' ? splitRatio : 0.5} /> : null;
+  const dropZone = bodyDropTarget ? <DropZone area={areaRef} side={sideOf(bodyDropTarget)} ratio={bodyDropTarget.type === 'pane' ? splitRatio : 0.5} /> : null;
 
   // Once for the whole shell: email and folder tabs have no app strip, and split panes would show it twice.
   const notices = (
@@ -703,16 +704,16 @@ export default function ProHome() {
   );
 }
 
-function DropZone({ area, side, ratio }: { area: RefObject<HTMLElement | null>; side: 'left' | 'right'; ratio: number }) {
+function DropZone({ area, side, ratio }: { area: RefObject<HTMLElement | null>; /** Null for the whole width. */ side: 'left' | 'right' | null; ratio: number }) {
   const place = (zone: HTMLDivElement | null) => {
     const box = area.current?.getBoundingClientRect();
     if (!zone || !box) return;
-    const width = box.width * (side === 'left' ? ratio : 1 - ratio);
-    Object.assign(zone.style, { top: `${box.top}px`, height: `${box.height}px`, width: `${width}px`, left: `${side === 'left' ? box.left : box.right - width}px` });
+    const width = box.width * (!side ? 1 : side === 'left' ? ratio : 1 - ratio);
+    Object.assign(zone.style, { top: `${box.top}px`, height: `${box.height}px`, width: `${width}px`, left: `${side === 'right' ? box.right - width : box.left}px` });
   };
   // Over the page: an app's or a document's frame is drawn above the panes (SidebarAppFramesHost, DocumentHost).
   return createPortal(
-    <div ref={place} aria-hidden="true" data-drop-preview={side} className="pointer-events-none fixed z-50 bg-primary/15 ring-2 ring-primary/40 ring-inset" />,
+    <div ref={place} aria-hidden="true" data-drop-preview={side ?? 'whole'} className="pointer-events-none fixed z-50 bg-primary/15 ring-2 ring-primary/40 ring-inset" />,
     document.body,
   );
 }

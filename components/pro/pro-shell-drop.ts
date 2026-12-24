@@ -29,6 +29,8 @@ export type ShellDragKind = "tab" | "email" | "folder";
 export type BodyDropTarget =
   | { type: "pane"; pane: ProPaneId; side: ProSplitSide }
   | { type: "create-split"; side: ProSplitSide }
+  /** The one pane there is, as a tab in front: the whole of it is the target. */
+  | { type: "here" }
   | null;
 
 /** Classify a drag by its payload types. Tab drags win over folder/email drags. */
@@ -54,7 +56,7 @@ export function paneOnSide(side: ProSplitSide, splitSide: ProSplitSide): ProPane
  *    pane it's already in is a no-op, so no drop affordance is shown).
  *  - No split: a tab lands on the half it is over, a message or a folder only
  *    on the outer thirds - dropping there creates a split on that side, half
- *    and half. `canCreateSplit` is false when the drag
+ *    and half. In the middle third those open here, as a tab in front. `canCreateSplit` is false when the drag
  *    could never produce two non-empty panes (e.g. dragging the only tab),
  *    which resolves to null so the browser shows no-drop feedback instead
  *    of silently ignoring the gesture.
@@ -89,7 +91,7 @@ export function resolveBodyDropTarget(args: {
     side = x < 0.5 + (args.shownSide === "left" ? play : args.shownSide === "right" ? -play : 0) ? "left" : "right";
   } else if (x <= SPLIT_EDGE_FRACTION) side = "left";
   else if (x >= 1 - SPLIT_EDGE_FRACTION) side = "right";
-  if (!side) return null;
+  if (!side) return { type: "here" };
   if (!args.canCreateSplit) return null;
   return { type: "create-split", side };
 }

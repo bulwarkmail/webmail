@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useLayoutEffect, useState, useMemo, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { EmailViewer } from "@/components/email/email-viewer";
-import { SLOW_BODY_LOAD_MS } from "@/lib/slow-load";
+import { SlowLoadLine } from "@/components/email/slow-load-line";
+import { HELD_CONVERSATION_WAIT_MS } from "@/lib/slow-load";
 import { MoveToDialog } from "@/components/email/move-to-dialog";
 import { ErrorBoundary, EmailViewerErrorFallback } from "@/components/error";
 import { useAuthStore } from "@/stores/auth-store";
@@ -88,8 +89,6 @@ interface Shown {
   conversation: LoadedConversation | undefined;
 }
 
-/** How long a message waits for its conversation, so that both come in one go. */
-const CONVERSATION_WAIT_MS = 3_000;
 const NO_SOURCE: EmailBlobContext = { client: null };
 const NO_NEIGHBOURS: readonly MessagePlace[] = [];
 
@@ -220,24 +219,8 @@ function partsSource(target: Email, source: EmailWriteSource) {
 function conversationInTime(source: EmailBlobContext, email: Email): Promise<LoadedConversation | undefined> {
   return Promise.race([
     loadConversation(source, email),
-    new Promise<undefined>((resolve) => { setTimeout(() => resolve(undefined), CONVERSATION_WAIT_MS); }),
+    new Promise<undefined>((resolve) => { setTimeout(() => resolve(undefined), HELD_CONVERSATION_WAIT_MS); }),
   ]);
-}
-
-/** Says that the message asked for is still on its way, over the one on screen: nothing moves for it. */
-function SlowLoadLine() {
-  const [slow, setSlow] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setSlow(true), SLOW_BODY_LOAD_MS);
-    return () => clearTimeout(timer);
-  }, []);
-  return (
-    <div
-      aria-hidden="true"
-      data-loading-next={slow ? '' : undefined}
-      className={cn("pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 bg-primary transition-opacity duration-500", slow ? "opacity-60" : "opacity-0")}
-    />
-  );
 }
 
 /**
@@ -464,12 +447,8 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     };
   }, [askedClient, askedKey, clientOverride, clientAccountId, emailId, accountId, fetchEmailContent, show]);
 
-  // The next message starts at its top, as one opened does.
   const viewRef = useRef<HTMLDivElement>(null);
   const shownKey = shown?.key;
-  useLayoutEffect(() => {
-    viewRef.current?.querySelectorAll('[data-reader-scroll]').forEach((pane) => { pane.scrollTop = 0; });
-  }, [shownKey]);
 
   // The messages a step away, once this one is on screen. Reading them marks nothing: that is
   // for a message on screen. Asked again after this one was marked read, which outdates what was kept.

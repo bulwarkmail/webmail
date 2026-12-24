@@ -143,6 +143,8 @@ import { useMailDeepLinks } from "@/components/mail/use-mail-deep-links";
 import { renderMailDialogs } from "@/components/mail/mail-dialogs";
 import { preloadEmailViewer, renderMailReader } from "@/components/mail/mail-reader";
 import { settleStartMailLink } from "@/stores/email/snapshot";
+import { pickedEmail } from "@/stores/email/slices/selection";
+import { HELD_CONVERSATION_WAIT_MS } from "@/lib/slow-load";
 import { renderPhoneConversation } from "@/components/mail/mail-phone-conversation";
 import { renderContinueDraftBanner } from "@/components/mail/mail-continue-draft-banner";
 import { renderMailList } from "@/components/mail/mail-list";
@@ -487,8 +489,10 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     searchQuery,
     isLoading,
     isLoadingEmail,
+    picked,
     setLoadingEmail,
     beginOpenEmail,
+    holdForOpenEmail,
     finishOpenEmail,
     abandonOpenEmail,
     searchFilters,
@@ -543,6 +547,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     isLoadingEmail: state.isLoadingEmail,
     setLoadingEmail: state.setLoadingEmail,
     beginOpenEmail: state.beginOpenEmail,
+    holdForOpenEmail: state.holdForOpenEmail,
+    picked: pickedEmail(state),
     finishOpenEmail: state.finishOpenEmail,
     abandonOpenEmail: state.abandonOpenEmail,
     searchFilters: state.searchFilters,
@@ -721,20 +727,22 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // The open message's list key, kept after the reader closes.
   const lastOpenedKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (selectedEmail) lastOpenedKeyRef.current = emailKeyFor(selectedEmail);
-  }, [selectedEmail]);
+    if (picked) lastOpenedKeyRef.current = emailKeyFor(picked);
+  }, [picked]);
   // Keyboard shortcuts handlers
   // j / k go on from the open message, or from the last one opened once the
   // reader is closed (Escape), not from the top. With the conversation in the
   // reading pane (the default layout's, Mountain View's) they step by
   // conversation, in the order the list's rows are drawn (#1904). Rows
   // folded away under a list header (a date group) are passed by.
-  const stepByRows = paneConversationView || (mvConversationView && !isScheduledView);
+  // So they do with Thunderbird's keys: folded, a conversation is one row there.
+  const thunderbirdKeys = useSettingsStore((s) => s.keySet === 'thunderbird');
+  const stepByRows = paneConversationView || (mvConversationView && !isScheduledView) || (thunderbirdKeys && !isScheduledView);
   const stepFrom = (direction: 1 | -1) => {
     const listRows = emailStore.getState().listRows;
     return stepListEmail(
       shownListEmails(activeEmails, listRows),
-      selectedEmail ? emailKeyFor(selectedEmail) : lastOpenedKeyRef.current,
+      picked ? emailKeyFor(picked) : lastOpenedKeyRef.current,
       direction,
       stepByRows ? listRows : null,
     );
@@ -749,8 +757,9 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // or a cleared search arriving, new mail, a date group folded).
   const selectedEmailIndex = selectedEmail ? activeEmails.findIndex(e => emailKeyFor(e) === emailKeyFor(selectedEmail)) : -1;
   const readerStep = (direction: 1 | -1, listRows: ListRow[] | null): Email | null => {
-    if (!selectedEmail || selectedEmailIndex < 0) return null;
-    const key = emailKeyFor(selectedEmail);
+    // From the one on its way: a second press goes on from there.
+    if (!picked || (picked === selectedEmail ? selectedEmailIndex < 0 : !activeEmails.includes(picked))) return null;
+    const key = emailKeyFor(picked);
     const target = stepListEmail(shownListEmails(activeEmails, listRows), key, direction, stepByRows ? listRows : null);
     return target && emailKeyFor(target) !== key ? target : null;
   };
@@ -1193,6 +1202,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     const shownBack = offline ? null : back;
     abandonOpenEmail(shownBack);
     if (offline || !shownBack) setOpenFailure({ target, offline });
+    // The one before is still there to read, so the pane doesn't say it.
+    else toast.error(t('mail_p2_desk.reader_failed'));
     return offline ? 'offline' : 'failed';
   };
 
@@ -1288,6 +1299,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
 
   // Only its source is on screen: the message itself was not shown yet.
   const openForSource = useSourceRequestStore((state) => state.unread !== null && !!selectedEmail && state.unread === emailKeyFor(selectedEmail));
+  const messageShown = !!selectedEmail?.bodyValues && !(readerConversationView && mvConversationLoading === selectedEmail.threadId);
   // Handle mark-as-read with delay based on settings
   useEffect(() => {
     // Clear any existing timeout when email changes
@@ -1298,7 +1310,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     }
 
     // Only set timeout if there's a selected email, it's unread, and we have a client
-    if (!selectedEmail || !client || selectedEmail.keywords?.$seen || isScheduledView) {
+    // Nor before the message itself is on screen, with its conversation: its row alone is not read.
+    if (!selectedEmail || !client || selectedEmail.keywords?.$seen || isScheduledView || !messageShown) {
       return;
     }
     // Behind another Pro tab nobody sees it: the delay starts when Mail is back in front.
@@ -1348,7 +1361,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedEmail?.id, isScheduledView, mvShell, cursorOnly, openForSource, tabInFront]);
+  }, [selectedEmail?.id, messageShown, isScheduledView, mvShell, cursorOnly, openForSource, tabInFront]);
 
   // New mail: the sound, the screen reader count and the visual alert, all
   // silenced by Do not disturb.
@@ -2050,7 +2063,14 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     // The cursor's row was never opened: it must not show while this one is on its way.
     const cursorOn = cursorOnly && !rowEmail ? emailStore.getState().selectedEmail : null;
     if (cursorOn && emailKeyFor(cursorOn) !== emailKeyFor(openRef as Email)) selectEmail(null);
-    if (rowEmail) {
+    // Over a message on screen nothing is painted ahead: that one stays, and is the one every
+    // action is on, until this one is in. The row is marked at once.
+    const readerOnScreen = !cursorOnly && !selectionTakesReader && (!isMobile || activeView === "viewer")
+      && !(showComposer && composerHost === "pane");
+    const held = readerOnScreen && !opts?.cursor && !!previousEmail?.bodyValues && !!listEmail && 'receivedAt' in listEmail;
+    if (held) {
+      holdForOpenEmail(listEmail as Email);
+    } else if (rowEmail) {
       beginOpenEmail(rowEmail);
     } else {
       setLoadingEmail(true);
@@ -2101,7 +2121,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
           // viewer shows a placeholder until it arrives.
           const conversation = await Promise.race([
             conversationPrefetch,
-            new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), MV_CONVERSATION_WAIT_MS)),
+            new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), held ? HELD_CONVERSATION_WAIT_MS : MV_CONVERSATION_WAIT_MS)),
           ]);
           if (openSeq !== emailOpenSeqRef.current) return 'opened';
           if (!openStillHolds()) {
@@ -2458,7 +2478,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
               initialMailLoadDone, isEmbedded, isLoadingScheduled, isScheduledView, loadListAttachments,
               loadMoreScheduledEmails, markReadWithUndo: markReadRow, mvShell, openEmailInWindow, openInTabRef, paneConversationView,
               proPaneId, reportDraftOpenFailure, reportEditAsNewFailure, revealComposer, searchFilters,
-              searchMailboxId, searchQuery, selectEmail, selectedEmail, selectedMailbox, selectionPaneHost,
+              searchMailboxId, searchQuery, selectEmail, selectedEmail: picked, selectedMailbox, selectionPaneHost,
               setComposerMode, setCursorOnly, setPendingDraft, setRescheduleTarget, t, toastUpdateFailure,
               toggleStarWithUndo: toggleStarRow, viewMailboxes, viewingAccountId, windowDoubleClick,
               onRetry: () => reloadCurrentList(), onOpenedElsewhere: uncoverList, showSource,
