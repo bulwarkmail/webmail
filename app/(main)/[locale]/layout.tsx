@@ -28,6 +28,7 @@ import { PluginOAuthCallbackListener } from "@/components/providers/plugin-oauth
 import { DevicePolicyHost } from "@/components/device/device-policy-host";
 import { SessionTimeoutGuard } from "@/components/session/session-timeout-guard";
 import { MainWindowOnly } from "@/components/popout/main-window-only";
+import { UnsavedDraftsGate } from "@/components/session/unsaved-drafts-gate";
 import { WindowSyncHost } from "@/components/popout/window-sync-host";
 import { AccessibilityQuickPanelHost } from "@/components/accessibility/accessibility-quick-panel";
 import {
@@ -120,6 +121,7 @@ export default async function LocaleLayout({
                     <ImpersonationReconciler />
                     <PushBindingsHost />
                     <DeferredDesktopOsHost />
+                    <UnsavedDraftsGate />
                     {!IS_LITE && <DeferredEditedFilesHost />}
                     {!IS_LITE && <DeferredFilesSyncHost />}
                     <DeferredFreeBusyAutoShare />
