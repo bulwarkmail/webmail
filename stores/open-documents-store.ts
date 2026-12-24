@@ -78,6 +78,19 @@ export function documentHandle(key: string): DocumentHandle | undefined {
 /** How long a close waits for the editor to say that it has saved. */
 const CLOSE_SAVE_MS = 10_000;
 
+/** Has the editor save. Where it can't, or doesn't say, the user decides whether its frame may go. */
+export async function mayCloseDocument(key: string, saveMs: number): Promise<boolean> {
+  const outcome = await (handles.get(key)?.save(saveMs) ?? 'saved');
+  if (outcome === 'saved') return true;
+  const name = useOpenDocumentsStore.getState().documents.find((entry) => entry.key === key)?.doc.name ?? '';
+  const close = await new Promise<boolean>((resolve) => {
+    useOpenDocumentsStore.getState().question?.answer(false);
+    useOpenDocumentsStore.setState({ question: { key, name, outcome, answer: resolve } });
+  });
+  useOpenDocumentsStore.setState({ question: null });
+  return close;
+}
+
 /** Closes that are waiting, so a second click doesn't ask twice. */
 const closing = new Map<string, Promise<boolean>>();
 
@@ -91,15 +104,7 @@ export function requestCloseDocument(key: string): Promise<boolean> {
   const run = (async () => {
     const entry = useOpenDocumentsStore.getState().documents.find((candidate) => candidate.key === key);
     if (!entry) return true;
-    const outcome = await (handles.get(key)?.save(CLOSE_SAVE_MS) ?? 'saved');
-    if (outcome !== 'saved') {
-      const close = await new Promise<boolean>((resolve) => {
-        useOpenDocumentsStore.getState().question?.answer(false);
-        useOpenDocumentsStore.setState({ question: { key, name: entry.doc.name, outcome, answer: resolve } });
-      });
-      useOpenDocumentsStore.setState({ question: null });
-      if (!close) return false;
-    }
+    if (!await mayCloseDocument(key, CLOSE_SAVE_MS)) return false;
     useOpenDocumentsStore.getState().close(key);
     return true;
   })().finally(() => closing.delete(key));

@@ -2,10 +2,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DocumentHost } from '../document-host';
 import { flushComposers, resetComposeFlushRegistry } from '@/lib/compose-flush-registry';
+import { claimDocument } from '@/lib/documents/across-windows';
 import { documentKey, type OpenableDocument } from '@/lib/documents/types';
 import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
-import { requestCloseDocument, useOpenDocumentsStore } from '@/stores/open-documents-store';
+import { documentHandle, requestCloseDocument, useOpenDocumentsStore } from '@/stores/open-documents-store';
 
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string, values?: Record<string, string>) => (values ? `${key}(${Object.values(values).join()})` : key),
@@ -104,30 +105,28 @@ describe('opening a document', () => {
 });
 
 // Only its own frame is heard, and only while it still shows the editor.
-describe('an editor that takes the focus once it has loaded', () => {
-  const field = () => {
-    const input = document.body.appendChild(document.createElement('input'));
-    input.focus();
-    return input;
-  };
+describe('an editor that takes the focus while it loads', () => {
   afterEach(() => { document.body.querySelectorAll('body > input').forEach((el) => el.remove()); });
 
-  it('gives it back to somebody typing elsewhere', async () => {
-    await open(report, 'pane');
-    const input = field();
-    await goInside();
-    expect(document.activeElement).toBe(input);
-  });
-
-  it('keeps it when the user went there with Tab or the mouse', async () => {
+  it("can't while somebody types elsewhere, until they come over", async () => {
+    const input = document.body.appendChild(document.createElement('input'));
+    input.focus();
     const frame = await open(report, 'pane');
-    fireEvent.keyDown(field(), { key: 'Tab' });
-    await goInside();
-    expect(document.activeElement).toBe(frame);
-    field();
-    vi.spyOn(frame, 'matches').mockReturnValue(true);
-    await new Promise((r) => setTimeout(r, 520));
-    await goInside();
+    expect(frame.inert).toBe(true);
+    vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue(new DOMRect(700, 0, 700, 900));
+    fireEvent.pointerMove(document.body, { clientX: 300, clientY: 50 });
+    expect(frame.inert).toBe(true);
+    fireEvent.pointerMove(document.body, { clientX: 800, clientY: 50 });
+    expect(frame.inert).toBe(false);
+    // The pointer rests there, and they go on typing.
+    fireEvent.keyDown(input, { key: 'a' });
+    expect(frame.inert).toBe(true);
+    fireEvent.keyDown(input, { key: 'Tab' });
+    expect(frame.inert).toBe(false);
+    fireEvent.keyDown(input, { key: 'b' });
+    // With the keyboard: the tab's pane hands it over.
+    act(() => documentHandle(documentKey(report))!.focus());
+    expect(frame.inert).toBe(false);
     expect(document.activeElement).toBe(frame);
   });
 });
@@ -193,6 +192,22 @@ describe('closing with something unsaved', () => {
     expect(store().documents).toHaveLength(left);
   });
 
+  it('saves again what changed while it was saving', async () => {
+    await open();
+    await goInside();
+    editorSays({ MessageId: 'Doc_ModifiedStatus', Values: { Modified: true } });
+    let closed: boolean | null = null;
+    void requestCloseDocument(documentKey(report)).then((ok) => { closed = ok; });
+    const saves = () => posted.filter((m) => m.MessageId === 'Action_Save').length;
+    await waitFor(() => expect(saves()).toBe(1));
+    editorSays({ MessageId: 'Doc_ModifiedStatus', Values: { Modified: true } });
+    editorSays({ MessageId: 'Action_Save_Resp', Values: { success: true } });
+    await waitFor(() => expect(saves()).toBe(2));
+    expect(closed).toBeNull();
+    editorSays({ MessageId: 'Action_Save_Resp', Values: { success: true } });
+    await waitFor(() => expect(closed).toBe(true));
+  });
+
   it('asks where the editor does not say, once somebody was in it', async () => {
     await open();
     await goInside();
@@ -239,9 +254,35 @@ describe('when the access of the editor ends', () => {
     expect(frameOf()).not.toBe(frame);
     await waitFor(() => expect(screen.queryByText('access_ends(14:05)')).toBeNull());
   });
+
+  it('asks before it opens one again whose editor does not say whether it saved', async () => {
+    launch.accessTokenTtl = Date.now() + 60_000;
+    const frame = await open();
+    await goInside();
+    fireEvent.click(await screen.findByText('save_reopen'));
+    expect(await screen.findByText('unsaved_unknown')).toBeInTheDocument();
+    expect(frameOf()).toBe(frame);
+    fireEvent.click(screen.getByText('keep_open'));
+    await waitFor(() => expect(screen.queryByText('unsaved_unknown')).toBeNull());
+    expect(frameOf()).toBe(frame);
+    fireEvent.click(screen.getByText('save_reopen'));
+    fireEvent.click(await screen.findByText('close_anyway'));
+    await waitFor(() => expect(submits).toHaveLength(2));
+  });
 });
 
 describe('the same document in another window', () => {
+  it('is not opened a second time on a plain http address either, which has no locks', async () => {
+    const other = claimDocument(documentKey(report));
+    expect(await other.claimed).toBe(true);
+    act(() => store().open(report, { place: 'overlay' }));
+    expect(await screen.findByText('elsewhere_title(report.docx)', undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
+    other.release();
+    fireEvent.click(screen.getByText('try_again'));
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+  });
+
   it('is not opened a second time', async () => {
     Object.defineProperty(navigator, 'locks', {
       configurable: true,

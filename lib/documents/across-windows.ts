@@ -1,16 +1,17 @@
-import { claimForWindow } from '@/lib/tab-claim';
+import { canClaim, claimByAsking, claimForWindow } from '@/lib/tab-claim';
 import { openPopoutChannel } from '@/lib/popout/channel';
 
 /**
  * One editor per document, over all windows of this browser: the server has no locks, so
- * two would write over each other. A Web Lock says who has it. A window that is asked for
- * a document another one has asks that one to come to the front.
+ * two would write over each other. A Web Lock says who has it, or on a plain http address
+ * the other windows themselves. A window that is asked for a document another one has asks
+ * that one to come to the front.
  */
 const lockName = (key: string) => `bulwark-document:${key}`;
 
 /** Asks for the document for as long as it is open here. False: another window has it, and was told. */
 export function claimDocument(key: string): ReturnType<typeof claimForWindow> {
-  const claim = claimForWindow(lockName(key));
+  const claim = canClaim() ? claimForWindow(lockName(key)) : claimByAsking(lockName(key));
   void claim.claimed.then((ok) => {
     if (ok) return;
     const channel = openPopoutChannel(() => {});

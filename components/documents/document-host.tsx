@@ -9,6 +9,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { useCloseOnBack } from "@/hooks/use-close-on-back";
 import { useStrictestDevices } from "@/hooks/use-device-policy";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { quietWhileTyping, useQuietFrames, wakeFrame } from "@/hooks/use-quiet-frames";
 import { useViewportBox } from "@/hooks/use-viewport-box";
 import { isAppLockedNow } from "@/lib/app-lock/state";
 import { apiFetch } from "@/lib/browser-navigation";
@@ -17,9 +18,8 @@ import { registerDocumentFlush } from "@/lib/compose-flush-registry";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { announceDocumentClosed, claimDocument, onShowDocument } from "@/lib/documents/across-windows";
 import { EditorLink } from "@/lib/documents/editor-link";
-import { isEditableEventTarget } from "@/lib/keyboard";
 import { useAccountStore } from "@/stores/account-store";
-import { registerDocumentHandle, requestCloseDocument, useOpenDocumentsStore, type OpenDocument } from "@/stores/open-documents-store";
+import { mayCloseDocument, registerDocumentHandle, requestCloseDocument, useOpenDocumentsStore, type OpenDocument } from "@/stores/open-documents-store";
 
 /** How long a sign-out, a closing window or the lock waits; whoever calls has a limit of its own, too. */
 const FLUSH_SAVE_MS = 5000;
@@ -45,6 +45,7 @@ export function DocumentHost() {
   const documents = useOpenDocumentsStore((s) => s.documents);
   const question = useOpenDocumentsStore((s) => s.question);
   const t = useTranslations("documents");
+  useQuietFrames("[data-document-frame] iframe");
   return (
     <>
       {/* By key, not by when they were opened: React moves nodes to follow a list's order. */}
@@ -95,6 +96,11 @@ function DocumentFrame({ entry }: { entry: OpenDocument }) {
   const frameName = `bulwark-document${frameId.replace(/\W/g, "")}-${generation}`;
 
   const close = useCallback(() => void requestCloseDocument(key), [key]);
+  const focusFrame = useCallback(() => {
+    if (!frameRef.current) return;
+    wakeFrame(frameRef.current);
+    frameRef.current.focus();
+  }, []);
 
   // One editor per document, over all windows: the server has no locks, and two would
   // write over each other.
@@ -153,31 +159,15 @@ function DocumentFrame({ entry }: { entry: OpenDocument }) {
     if (!launch) return;
     const onMessage = (event: MessageEvent) => { linkRef.current?.receive(event); };
     let check: ReturnType<typeof setTimeout> | undefined;
-    let left: { field: HTMLElement; at: number } | null = null;
-    let tabbedAt = -Infinity;
-    const onFocusOut = (event: FocusEvent) => { left = isEditableEventTarget(event) ? { field: event.target as HTMLElement, at: event.timeStamp } : null; };
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Tab") tabbedAt = event.timeStamp; };
-    const onBlur = (event: FocusEvent) => {
-      const from = left && event.timeStamp - left.at < 100 ? left.field : null;
-      const wanted = event.timeStamp - tabbedAt < 500 || frameRef.current?.matches(":hover");
-      check = setTimeout(() => {
-        if (document.activeElement !== frameRef.current) return;
-        // An editor takes the focus once it has loaded. Whoever types somewhere else by
-        // then goes on there, not in the document.
-        if (from?.isConnected && !wanted) from.focus({ preventScroll: true });
-        else linkRef.current?.noteFocus();
-      }, 0);
+    const onBlur = () => {
+      check = setTimeout(() => { if (document.activeElement === frameRef.current) linkRef.current?.noteFocus(); }, 0);
     };
     window.addEventListener("message", onMessage);
     window.addEventListener("blur", onBlur);
-    document.addEventListener("focusout", onFocusOut);
-    document.addEventListener("keydown", onKeyDown, true);
     return () => {
       clearTimeout(check);
       window.removeEventListener("message", onMessage);
       window.removeEventListener("blur", onBlur);
-      document.removeEventListener("focusout", onFocusOut);
-      document.removeEventListener("keydown", onKeyDown, true);
     };
   }, [launch]);
 
@@ -187,7 +177,7 @@ function DocumentFrame({ entry }: { entry: OpenDocument }) {
   useEffect(() => {
     if (!launch) return;
     const save = (timeoutMs: number) => linkRef.current?.save(timeoutMs) ?? Promise.resolve("saved" as const);
-    const stopHandle = registerDocumentHandle(key, { save, focus: () => frameRef.current?.focus() });
+    const stopHandle = registerDocumentHandle(key, { save, focus: focusFrame });
     const stopFlush = launch.readOnly ? () => {} : registerDocumentFlush(() => nameRef.current, async () => {
       if (await save(FLUSH_SAVE_MS) !== "saved") throw new Error("The document was not saved");
     });
@@ -203,7 +193,7 @@ function DocumentFrame({ entry }: { entry: OpenDocument }) {
       stopFlush();
       window.removeEventListener("beforeunload", onBeforeUnload);
     };
-  }, [key, launch]);
+  }, [key, launch, focusFrame]);
 
   // The editor's access ends some hours after opening. It is never opened anew by itself:
   // that would drop what isn't saved.
@@ -221,9 +211,9 @@ function DocumentFrame({ entry }: { entry: OpenDocument }) {
   const [reopening, setReopening] = useState(false);
   const reopen = async () => {
     setReopening(true);
-    const outcome = await (linkRef.current?.save(FLUSH_SAVE_MS) ?? "saved");
+    const mayClose = await mayCloseDocument(key, FLUSH_SAVE_MS);
     setReopening(false);
-    if (outcome === "failed" && ending !== "over") return;
+    if (!mayClose) return;
     linkRef.current = null;
     setLaunch(null);
     setStage("claiming");
@@ -232,10 +222,10 @@ function DocumentFrame({ entry }: { entry: OpenDocument }) {
 
   // Another window was asked for this document: it is here, so this one comes to the front.
   useEffect(() => onShowDocument(key, () => {
-    frameRef.current?.focus();
+    focusFrame();
     getDesktopBridge()?.windows?.focus?.();
     window.focus();
-  }), [key]);
+  }), [key, focusFrame]);
 
   const trapRef = useFocusTrap({ isActive: overlay, restoreFocus: true, ...(overlay ? { onEscape: close } : {}) });
   useCloseOnBack({ onBack: close, active: overlay && entry.closeOnBack === true, shouldHold: () => (linkRef.current?.status() ?? "clean") !== "clean" });
@@ -285,7 +275,11 @@ function DocumentFrame({ entry }: { entry: OpenDocument }) {
               name={frameName}
               title={name}
               className={cn("h-full w-full border-0", stage !== "shown" && "invisible")}
-              onLoad={() => { if (submittedRef.current) setStage("shown"); }}
+              onLoad={(event) => {
+                if (!submittedRef.current) return;
+                quietWhileTyping(event.currentTarget);
+                setStage("shown");
+              }}
               sandbox={`allow-scripts allow-same-origin allow-forms allow-popups${downloadsOff ? "" : " allow-downloads"} allow-modals`}
               referrerPolicy="no-referrer"
               allow="clipboard-read; clipboard-write"

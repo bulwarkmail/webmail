@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { DocumentPane } from "@/components/documents/document-pane";
 import { DocumentPreview } from "@/components/documents/document-preview";
@@ -26,7 +26,12 @@ const ASK_AGAIN_MS = 500;
 export function PopoutDocumentApp() {
   const t = useTranslations("documents");
   const tWindows = useTranslations("pwaWindows");
-  const [address] = useState(() => (typeof window === "undefined" ? null : { waitId: new URLSearchParams(window.location.search).get("wait"), named: documentOfWindowUrl(window.location.search) }));
+  // Read in the page only: the server draws the skeleton, and the page starts with the same.
+  const [address, setAddress] = useState<{ waitId: string | null; named: ReturnType<typeof documentOfWindowUrl> } | null>(null);
+  useLayoutEffect(() => {
+    const { search } = window.location;
+    setAddress({ waitId: new URLSearchParams(search).get("wait"), named: documentOfWindowUrl(search) });
+  }, []);
   const waitId = address?.waitId;
   const [waitedTooLong, setWaitedTooLong] = useState(false);
 
@@ -49,8 +54,8 @@ export function PopoutDocumentApp() {
     };
   }, [waitId]);
 
-  if (waitId && !waitedTooLong) return <PopoutSkeleton label={tWindows("opening")} />;
-  if (!address?.named) {
+  if (!address || (waitId && !waitedTooLong)) return <PopoutSkeleton label={tWindows("opening")} />;
+  if (!address.named) {
     return (
       <div className="flex h-dvh flex-col pt-[var(--app-top-inset)]">
         <PopoutNotice title={t("not_loaded")}><Button onClick={closePopoutWindow}>{tWindows("close_window")}</Button></PopoutNotice>

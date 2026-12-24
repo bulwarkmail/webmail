@@ -28,6 +28,8 @@ export class EditorLink {
   private modified = false;
   /** Somebody has been in the editor: before that, nothing can be unsaved. */
   private touched = false;
+  /** Something changed after the save that is running began: its answer doesn't cover that. */
+  private changedSince = false;
   private waiting: ((outcome: SaveOutcome) => void) | null = null;
 
   constructor(private readonly options: EditorLinkOptions) {}
@@ -65,13 +67,15 @@ export class EditorLink {
         this.reports = true;
         this.modified = values.Modified === true;
         // It can only be modified by somebody using it, also one the page didn't notice.
-        if (this.modified) this.touched = true;
+        if (this.modified) this.touched = this.changedSince = true;
         this.options.onChange?.();
         break;
       case 'Action_Save_Resp':
         this.reports = true;
         // Nothing to save is an answer, too.
-        this.settle(values.success === true || values.result === 'unmodified' ? 'saved' : 'failed');
+        if (values.success !== true && values.result !== 'unmodified') this.settle('failed');
+        else if (this.waiting && this.changedSince) this.requestSave();
+        else if (!this.changedSince) this.settle('saved');
         break;
       case 'close':
       case 'UI_Close':
@@ -94,8 +98,13 @@ export class EditorLink {
         this.waiting = null;
         resolve(outcome);
       };
-      this.post('Action_Save', { DontTerminateEdit: true, DontSaveIfUnmodified: true, Notify: true });
+      this.requestSave();
     });
+  }
+
+  private requestSave(): void {
+    this.changedSince = false;
+    this.post('Action_Save', { DontTerminateEdit: true, DontSaveIfUnmodified: true, Notify: true });
   }
 
   private settle(outcome: SaveOutcome): void {

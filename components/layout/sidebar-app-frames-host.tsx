@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { useManagedSidebarApps, useResolvedSidebarApps } from '@/hooks/use-resolved-sidebar-apps';
 import { useStrictestDevices } from '@/hooks/use-device-policy';
+import { quietWhileTyping, useQuietFrames } from '@/hooks/use-quiet-frames';
 import { useViewportBox } from '@/hooks/use-viewport-box';
 import { appFrameRights } from '@/lib/sidebar-apps';
 import { useAuthStore } from '@/stores/auth-store';
@@ -84,6 +85,7 @@ function useWindowReturn(onReturn: () => void) {
  * message. Only the app's own frame is heard, and only from the app's origin.
  */
 export function SidebarAppFramesHost() {
+  useQuietFrames('[data-sidebar-app-frames] iframe');
   const frames = useSidebarAppFramesStore((s) => s.frames);
   const shown = useSidebarAppFramesStore((s) => s.shown);
   const managedApps = useManagedSidebarApps();
@@ -285,7 +287,10 @@ export function SidebarAppFramesHost() {
               sandbox={rights.sandbox}
               allow={rights.allow}
               referrerPolicy="no-referrer"
-              onLoad={() => markLoaded(app.id)}
+              onLoad={(event) => {
+                quietWhileTyping(event.currentTarget);
+                markLoaded(app.id);
+              }}
             />
           </FramePlace>
         );

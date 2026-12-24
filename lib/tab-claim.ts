@@ -52,3 +52,46 @@ export function claimForWindow(name: string, waitMs = CLAIM_WAIT_MS): { claimed:
   });
   return { claimed, release: () => { giveUp.abort(); letGo(); } };
 }
+
+/** Long enough for the pages of one browser to answer each other. */
+const ANSWER_MS = 200;
+
+/**
+ * The same without locks, for what must never be open twice: asks the other pages whether
+ * one of them has `name`. Of two that ask at once, the lower id gets it.
+ */
+export function claimByAsking(name: string, waitMs = CLAIM_WAIT_MS): ReturnType<typeof claimForWindow> {
+  if (typeof BroadcastChannel === 'undefined') return { claimed: Promise.resolve(true), release: () => {} };
+  const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  const channel = new BroadcastChannel('bulwark:claims');
+  const deadline = Date.now() + waitMs;
+  let holds = false;
+  let taken = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  channel.onmessage = ({ data }: MessageEvent<{ name?: string; from?: string; to?: string } | null>) => {
+    if (data?.name !== name || !data.from) return;
+    if (data.to === id) taken = true;
+    else if (!data.to && (holds || id < data.from)) channel.postMessage({ name, from: id, to: data.from });
+  };
+  const release = () => {
+    clearTimeout(timer);
+    channel.close();
+  };
+  const claimed = new Promise<boolean>((resolve) => {
+    const ask = () => {
+      taken = false;
+      channel.postMessage({ name, from: id });
+      timer = setTimeout(() => {
+        holds = !taken;
+        if (holds) resolve(true);
+        else if (Date.now() < deadline) ask();
+        else {
+          release();
+          resolve(false);
+        }
+      }, ANSWER_MS);
+    };
+    ask();
+  });
+  return { claimed, release };
+}

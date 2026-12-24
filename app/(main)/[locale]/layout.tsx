@@ -140,8 +140,9 @@ export default async function LocaleLayout({
                   {/* After the page, so the open app's frame lies over its pane. */}
                   <MainWindowOnly>
                     <SidebarAppFramesHost />
-                    <LazyDocumentHost />
                   </MainWindowOnly>
+                  {/* In every window: a document has one of its own, and a message's opens from its window. */}
+                  {!IS_LITE && <LazyDocumentHost />}
                   <DeferredFileDropHost />
                   <DeferredPluginDialogHost />
                   <DeferredPluginNoticeHost />
