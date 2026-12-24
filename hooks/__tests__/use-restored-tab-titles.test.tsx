@@ -10,17 +10,17 @@ const stored = (id: string, title = TITLE_UNTIL_LOADED): ProTab => ({
   emailData: { accountId: 'j', emailId: `m-${id}`, mailboxId: null, title },
 });
 
-const getEmail = vi.fn(async (id: string) => ({ subject: id === 'm-empty' ? '' : `Subject of ${id}` }));
+const getEmailFields = vi.fn(async (ids: string[]) => ids.map((id) => ({ id, subject: id === 'm-empty' ? '' : `Subject of ${id}` })));
 
 function current(id: string) {
   return useProTabStore.getState().tabs.find((tab) => tab.id === id);
 }
 
 beforeEach(() => {
-  getEmail.mockClear();
+  getEmailFields.mockClear();
   // One login, signed in: tabs stored without a login are its tabs.
   useAccountStore.setState({ accounts: [] });
-  useAuthStore.setState({ client: { getEmail } as never, activeAccountId: 'login-a' });
+  useAuthStore.setState({ client: { getEmailFields } as never, activeAccountId: 'login-a' });
 });
 
 describe('tabs restored without their subjects', () => {
@@ -31,7 +31,9 @@ describe('tabs restored without their subjects', () => {
     await waitFor(() => expect(current('a')?.title).toBe('Subject of m-a'));
     expect(current('a')?.emailData?.title).toBe('Subject of m-a');
     await waitFor(() => expect(current('empty')?.title).toBe('no_subject'));
-    expect(getEmail).toHaveBeenCalledTimes(2);
+    // One request for both, not one per tab.
+    expect(getEmailFields).toHaveBeenCalledTimes(1);
+    expect(getEmailFields).toHaveBeenCalledWith(['m-a', 'm-empty'], ['id', 'subject'], 'j');
   });
 
   it('wait for a client, and keep their mark if the message can\'t be read', async () => {
@@ -39,11 +41,11 @@ describe('tabs restored without their subjects', () => {
     useProTabStore.setState({ tabs });
     useAuthStore.setState({ client: null });
     const { rerender } = renderHook(() => useRestoredTabTitles(tabs));
-    expect(getEmail).not.toHaveBeenCalled();
-    getEmail.mockRejectedValueOnce(new Error('offline'));
-    useAuthStore.setState({ client: { getEmail } as never });
+    expect(getEmailFields).not.toHaveBeenCalled();
+    getEmailFields.mockRejectedValueOnce(new Error('offline'));
+    useAuthStore.setState({ client: { getEmailFields } as never });
     rerender();
-    await waitFor(() => expect(getEmail).toHaveBeenCalled());
+    await waitFor(() => expect(getEmailFields).toHaveBeenCalled());
     expect(current('a')?.title).toBe(TITLE_UNTIL_LOADED);
   });
 
@@ -51,14 +53,14 @@ describe('tabs restored without their subjects', () => {
   // that login only, and one that names none is read only where a single
   // login can own it.
   describe('with two logins signed in', () => {
-    const other = vi.fn(async (id: string) => ({ subject: `Other login's ${id}` }));
+    const other = vi.fn(async (ids: string[]) => ids.map((id) => ({ id, subject: `Other login's ${id}` })));
     const entry = (id: string) => ({ id, label: id, email: id, username: id, serverUrl: 'https://mail.example', isConnected: true }) as never;
 
     beforeEach(() => {
       other.mockClear();
       useAccountStore.setState({ accounts: [entry('login-a'), entry('login-b')] });
       useAuthStore.setState({
-        getClientForAccount: ((id: string) => (id === 'login-a' ? { getEmail } : id === 'login-b' ? { getEmail: other } : undefined)) as never,
+        getClientForAccount: ((id: string) => (id === 'login-a' ? { getEmailFields } : id === 'login-b' ? { getEmailFields: other } : undefined)) as never,
       });
     });
     afterEach(() => {
@@ -72,7 +74,7 @@ describe('tabs restored without their subjects', () => {
       useProTabStore.setState({ tabs: [tab] });
       renderHook(() => useRestoredTabTitles([tab]));
       await waitFor(() => expect(current('a')?.title).toBe("Other login's m-a"));
-      expect(getEmail).not.toHaveBeenCalled();
+      expect(getEmailFields).not.toHaveBeenCalled();
     });
 
     it('a tab that names none is not read through the active login', async () => {
@@ -80,7 +82,7 @@ describe('tabs restored without their subjects', () => {
       useProTabStore.setState({ tabs });
       renderHook(() => useRestoredTabTitles(tabs));
       await new Promise((resolve) => setTimeout(resolve, 20));
-      expect(getEmail).not.toHaveBeenCalled();
+      expect(getEmailFields).not.toHaveBeenCalled();
       expect(other).not.toHaveBeenCalled();
       expect(current('a')?.title).toBe(TITLE_UNTIL_LOADED);
     });

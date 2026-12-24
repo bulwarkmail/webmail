@@ -13,6 +13,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { useDiscardChanges } from "@/components/settings/use-discard-changes";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { useComposingSurface } from "@/hooks/use-composing-surface";
+import { useIsTabInFront, useOwnsKeyboard } from "@/hooks/use-pane-context";
 import { useTimeoutWhileMounted } from "@/hooks/use-timeout-while-mounted";
 import { usePersistedState, type StoredFormat } from "@/hooks/use-persisted-state";
 import { Input } from "@/components/ui/input";
@@ -216,6 +217,7 @@ import { useDesktopCommands } from "@/lib/desktop/commands";
 import { noteComposerLanguage } from "@/lib/desktop/languages";
 import { toUnicodeEmail } from "@/lib/idn";
 import { setComposerFileTarget } from "@/lib/desktop/window-files";
+import type { OpenDraft } from "@/lib/desktop/window-restore";
 import { useComposerEdits } from "@/hooks/use-composer-edits";
 import { useUploadRateLimitText } from "@/hooks/use-upload-rate-limit-text";
 
@@ -440,6 +442,12 @@ export interface EmailComposerProps {
      */
     onDraftDiscarded?: (draftId: string | null, where: { accountId?: string; localAccountId?: string }, state: ComposerDraftData) => void;
   };
+  /**
+   * The draft this composer was opened on or saved as, each time it changes. A host that
+   * takes it brings the composer back itself after a reload or a restart (a Pro tab), so
+   * the desktop app doesn't open a window on the same draft as well.
+   */
+  onOpenDraft?: (draft: OpenDraft) => void;
   /** The subject as typed, for a host that shows it (a Pro compose tab's title). */
   onSubjectChange?: (subject: string) => void;
   className?: string;
@@ -575,6 +583,7 @@ export function EmailComposer({
   requestCloseRef,
   onDiscardDraft,
   onSaveState,
+  onOpenDraft,
   onRestoreDiscarded,
   onDiscardStarted,
   popOut,
@@ -2000,7 +2009,7 @@ export function EmailComposer({
   }, [onSubjectChange, subject]);
 
   const draftSession = useDraftSession(draftVersion, {
-    effectiveSessionKey, ownWindow, onSaveState, initialData, explicitCloseRef, hasEditsRef,
+    effectiveSessionKey, ownWindow, onSaveState, onOpenDraft, initialData, explicitCloseRef, hasEditsRef,
     uneditedRef, sentRef, closedRef, isDirtyRef, snapshotStateRef, changeVersionRef, savedVersionRef,
   });
   const { ownWindowRef } = draftSession;
@@ -2386,7 +2395,9 @@ export function EmailComposer({
     notifyTemplateApplied(template);
   }, [mode, plainTextMode, signatureIdentity, signatureSeparatorEnabled, handleImageUpload, markSenderEdited, identities]);
 
+  const ownsKeyboard = useOwnsKeyboard();
   useEffect(() => {
+    if (!ownsKeyboard) return;
     const handleTemplateKey = (e: KeyboardEvent) => {
       // composedPath-based check so editing inside the QuotedHtml shadow
       // island doesn't trigger the picker (#654).
@@ -2400,7 +2411,7 @@ export function EmailComposer({
     };
     window.addEventListener('keydown', handleTemplateKey);
     return () => window.removeEventListener('keydown', handleTemplateKey);
-  }, [templatesEnabled, openTemplatePicker]);
+  }, [ownsKeyboard, templatesEnabled, openTemplatePicker]);
 
   const addFiles = useCallback(async (files: File[], opts?: { handedIn?: boolean }) => {
     if (!client || files.length === 0) return;
@@ -2772,6 +2783,7 @@ export function EmailComposer({
         editor.view.dom.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, cancelable: true }));
       },
     },
+    () => composerRootEl,
   ), [addFiles, composerRootEl]);
   // The id plugins know this composer by (registered below, with the handle).
   const [pluginComposerId, setPluginComposerId] = useState<string | null>(null);
@@ -3194,8 +3206,9 @@ export function EmailComposer({
 
   // Toasts and the install/push cards sit in the bottom corner, right over
   // the composer's Send button. Toasts lift clear while a composer is open
-  // (see toast.tsx), the cards hide.
-  useComposingSurface();
+  // (see toast.tsx), the cards hide. A composer behind another Pro tab is not on
+  // screen, and doesn't hold Alt+1 to 9 back either (#2021).
+  useComposingSurface(useIsTabInFront());
 
   // "Back to editing" from the placeholder warning selects the first
   // placeholder, so the user can type over it.

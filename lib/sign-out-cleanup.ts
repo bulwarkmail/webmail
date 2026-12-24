@@ -33,7 +33,7 @@ const SIGNED_OUT_STORAGE_KEYS = [
   'calendar-kept-view',
   'calendar-notification-storage',
   'calendar-alert-claims',
-  // Open tabs name messages and their subjects.
+  // Open tabs name messages, folders and searches.
   'pro-tabs',
   'search-history-storage',
   'files-favorites',
@@ -102,9 +102,10 @@ export const SIGNED_OUT_STORAGE_PREFIXES = ['webdav-', 'bulwark-team-seen:'];
  * provider's answer, and an event made from a message on its way to the calendar
  * (lib/event-from-mail.ts). `redirect_after_login` stays: the app's own sign-out at an
  * expired session writes it right before, so that signing in again comes back to
- * the same page. Rescued drafts go through their own module (clearRescuedDrafts).
+ * the same page. Rescued drafts go through their own module (clearRescuedDrafts). And
+ * this window's copy of the Pro tabs (lib/pro-tab-storage.ts).
  */
-const SIGNED_OUT_SESSION_KEYS = ['bulwark:pending-mailto', 'bulwark:pending-webcal', 'plugin-oauth-callback', 'bulwark:pending-event-draft'];
+const SIGNED_OUT_SESSION_KEYS = ['pro-tabs', 'bulwark:pending-mailto', 'bulwark:pending-webcal', 'plugin-oauth-callback', 'bulwark:pending-event-draft'];
 
 const SIGNED_OUT_SIGNAL = 'bulwark:signed-out';
 export { SIGNED_OUT_SIGNAL as SIGNED_OUT_KEY };

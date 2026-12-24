@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { JMAPClient } from '@/lib/jmap/client';
-import { useOfflineStore } from '@/lib/offline/state';
 import { useAuthStore } from '@/stores/auth-store';
 import {
   useProTabStore,
@@ -640,29 +639,20 @@ describe('property: random operation sequences never violate the invariants', ()
   });
 });
 
-describe('stored tabs with the local store on', () => {
-  const stored = () => localStorage.getItem('pro-tabs') ?? '';
-  const open = () => useProTabStore.getState().openEmailTab({ accountId: 'acc', emailId: 'm9', mailboxId: null, title: 'Secret subject' });
-
-  it('hold the subject without it', () => {
-    useOfflineStore.setState({ enabled: [] });
-    open();
-    expect(stored()).toContain('Secret subject');
-  });
-
-  it('lose it the moment it is turned on, and the open tab keeps its title', () => {
-    useOfflineStore.setState({ enabled: [] });
-    open();
-    useOfflineStore.setState({ enabled: ['acc'] });
-    expect(stored()).not.toContain('Secret subject');
-    expect(stored()).toContain('m9');
+describe('stored tabs', () => {
+  it('never hold a subject, and the open tab keeps its title', () => {
+    useProTabStore.getState().openEmailTab({ accountId: 'acc', emailId: 'm9', mailboxId: null, title: 'Secret subject' });
+    const stored = localStorage.getItem('pro-tabs') ?? '';
+    expect(stored).toContain('m9');
+    expect(stored).not.toContain('Secret subject');
     expect(useProTabStore.getState().tabs.some((tab) => tab.title === 'Secret subject')).toBe(true);
-    useOfflineStore.setState({ enabled: [] });
   });
 });
 
 describe('a stored copy from before 1.9.0 (version 3)', () => {
   it('comes back with the split on the right and no reader tab, without throwing', async () => {
+    // A start: this window has no list of its own yet.
+    sessionStorage.removeItem('pro-tabs');
     localStorage.setItem('pro-tabs', JSON.stringify({
       version: 3,
       state: { tabs: [homeTab(), emailTab('a', 'split')], activeTabId: HOME_ID, activeSplitTabId: 'a', focusedPaneId: 'main', splitOrientation: 'vertical', loadedTabIds: [] },

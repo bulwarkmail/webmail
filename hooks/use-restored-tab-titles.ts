@@ -3,38 +3,81 @@
 import { useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { displayText } from '@/lib/bidi';
+import { localizeMailboxName } from '@/lib/mailbox-label';
 import { useAuthStore } from '@/stores/auth-store';
+import { useEmailStore } from '@/stores/email-store';
 import { TITLE_UNTIL_LOADED, useProTabStore, type ProTab } from '@/stores/pro-tab-store';
 import { tabLogin, tabLoginClient } from '@/components/pro/pro-tab-login';
 
+/** The message a tab is named after: the one it shows, or the draft being written. */
+function messageOf(tab: ProTab): { login?: string; accountId?: string; id: string } | null {
+  if (tab.kind === 'email' && tab.emailData) {
+    return { login: tab.emailData.clientAccountId, accountId: tab.emailData.accountId || undefined, id: tab.emailData.emailId };
+  }
+  if (tab.kind === 'compose' && tab.draft) {
+    return { login: tab.draft.localAccountId ?? undefined, accountId: tab.draft.ownerAccountId ?? undefined, id: tab.draft.draftId };
+  }
+  return null;
+}
+
 /**
- * With the local store on, stored tabs have no subjects. A tab's body puts its
- * title back, but only an open tab has a body, so the others are asked for here.
+ * Stored tabs have no subjects and no folder names (storedTabs). A tab's body puts its
+ * title back, but only a tab that was opened has a body, so the others are asked for
+ * here: the subjects of one account in one request, the folders from the lists there are.
  */
 export function useRestoredTabTitles(tabs: readonly ProTab[]): void {
   const t = useTranslations('email_composer');
+  const tFolder = useTranslations('sidebar.mailboxes');
   const updateTabTitle = useProTabStore((s) => s.updateTabTitle);
   const client = useAuthStore((s) => s.client);
-  const waiting = tabs.filter((tab) => tab.kind === 'email' && tab.title === TITLE_UNTIL_LOADED && tab.emailData);
-  const key = waiting.map((tab) => tab.id).join(' ');
+  const activeAccountId = useAuthStore((s) => s.activeAccountId);
+  const mailboxes = useEmailStore((s) => s.mailboxes);
+  const accountMailboxes = useEmailStore((s) => s.accountMailboxes);
 
+  const waiting = tabs.filter((tab) => tab.title === TITLE_UNTIL_LOADED && messageOf(tab));
+  const key = waiting.map((tab) => tab.id).join(' ');
   useEffect(() => {
     if (!key || !client) return;
     let stale = false;
+    const groups = new Map<string, { owner: NonNullable<ReturnType<typeof tabLoginClient>>; accountId?: string; tabs: { tabId: string; id: string }[] }>();
     for (const tab of waiting) {
-      const data = tab.emailData!;
+      const message = messageOf(tab)!;
       // Through the tab's own login only. A tab that names none while
       // several logins are signed in is asked nothing: its id is another
       // message in each of them.
-      const owner = tabLoginClient(tabLogin(data.clientAccountId));
+      const login = tabLogin(message.login);
+      const owner = tabLoginClient(login);
       // Its login is gone or not back yet. The next render asks again.
       if (!owner) continue;
-      void owner.getEmail(data.emailId, data.accountId).then((email) => {
-        if (!stale && email) updateTabTitle(tab.id, displayText(email.subject) || t('no_subject'));
+      const groupKey = JSON.stringify([login, message.accountId]);
+      const group = groups.get(groupKey) ?? { owner, accountId: message.accountId, tabs: [] };
+      group.tabs.push({ tabId: tab.id, id: message.id });
+      groups.set(groupKey, group);
+    }
+    for (const group of groups.values()) {
+      void group.owner.getEmailFields([...new Set(group.tabs.map((tab) => tab.id))], ['id', 'subject'], group.accountId).then((rows) => {
+        if (stale) return;
+        const subjects = new Map(rows.map((row) => [row.id, typeof row.subject === 'string' ? row.subject : '']));
+        for (const { tabId, id } of group.tabs) {
+          const subject = subjects.get(id);
+          if (subject !== undefined) updateTabTitle(tabId, displayText(subject) || t('no_subject'));
+        }
       }).catch(() => {});
     }
     return () => { stale = true; };
     // `waiting` follows `key`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, client, updateTabTitle]);
+
+  useEffect(() => {
+    for (const tab of tabs) {
+      if (tab.kind !== 'folder' || tab.title !== TITLE_UNTIL_LOADED || !tab.folderData) continue;
+      const login = tabLogin(tab.folderData.accountId);
+      const list = login === activeAccountId ? mailboxes : (login ? accountMailboxes[login] : undefined) ?? [];
+      const mailbox = list.find((candidate) => candidate.id === tab.folderData!.mailboxId);
+      if (mailbox) updateTabTitle(tab.id, localizeMailboxName(mailbox.role, mailbox.name, (role) => tFolder(role)));
+    }
+    // tFolder is stable per locale.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tabs, mailboxes, accountMailboxes, activeAccountId, updateTabTitle]);
 }

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import type { ComposerDraftData } from '@/components/email/email-composer';
 import type { ComposePrefill } from '@/lib/plugin-compose-gate';
 import type { EmailWriteSource } from '@/stores/email/types';
@@ -7,7 +7,10 @@ import type { SearchScope } from '@/lib/global-search/query-parser';
 import { useOfflineStore } from '@/lib/offline/state';
 import { openComposerInWindow } from '@/lib/popout/compose-in-window';
 import type { ComposePopoutPayload } from '@/lib/popout/compose-payload';
+import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
+import type { OpenDraft } from '@/lib/desktop/window-restore';
+import { PRO_TABS_KEY, proTabStorage } from '@/lib/pro-tab-storage';
 
 export type ProTabKind =
   | 'mail' | 'calendar' | 'tasks' | 'contacts' | 'files' | 'settings'
@@ -147,22 +150,44 @@ export interface ProTab {
   emailData?: ProEmailTabData;
   folderData?: ProFolderTabData;
   searchData?: ProSearchTabData;
+  /**
+   * The saved draft a compose tab is on. It is all that is stored of the tab: after a
+   * reload the tab has no composeData, and its body reads this draft again.
+   */
+  draft?: OpenDraft;
   /** Which pane this tab lives in. Defaults to 'main' for the single-pane case. */
   paneId: ProPaneId;
 }
 
-/**
- * With the local store on, mail is encrypted on this device, and a subject in
- * localStorage would give it away. The tab's body puts the title back when it
- * has read the message.
- */
+/** The name of a tab after a reload, until it is read again (use-restored-tab-titles). */
 export const TITLE_UNTIL_LOADED = '…';
 
-function withoutSubjects(tabs: ProTab[]): ProTab[] {
-  if (useOfflineStore.getState().enabled.length === 0) return tabs;
-  return tabs.map((tab) => (tab.kind === 'email' && tab.emailData
-    ? { ...tab, title: TITLE_UNTIL_LOADED, emailData: { ...tab.emailData, title: TITLE_UNTIL_LOADED } }
-    : tab));
+/**
+ * The tabs as browser storage may have them: which message, folder or draft each one
+ * is, never a subject, a folder's name or any text of a mail. A search is what the
+ * user typed, so it is kept, but not on a device whose mail is stored encrypted:
+ * there it would stand in the clear beside it. A compose tab with nothing saved yet
+ * has nothing to come back from.
+ */
+export function storedTabs(tabs: ProTab[]): ProTab[] {
+  const encrypted = useOfflineStore.getState().enabled.length > 0;
+  return tabs.flatMap((tab): ProTab[] => {
+    const { id, kind, labelKey, closeable, paneId } = tab;
+    const base = { id, kind, labelKey, closeable, paneId };
+    const title = TITLE_UNTIL_LOADED;
+    switch (kind) {
+      case 'email':
+        return tab.emailData ? [{ ...base, title, emailData: { ...tab.emailData, title } }] : [];
+      case 'folder':
+        return tab.folderData ? [{ ...base, title, folderData: { ...tab.folderData, title } }] : [];
+      case 'search':
+        return tab.searchData && !encrypted ? [{ ...base, title: tab.searchData.query, searchData: { ...tab.searchData, title: tab.searchData.query } }] : [];
+      case 'compose':
+        return tab.draft ? [{ ...base, title, draft: tab.draft }] : [];
+      default:
+        return [base];
+    }
+  });
 }
 
 export interface OpenEmailTabOptions {
@@ -258,6 +283,35 @@ interface ProTabState extends ProTabCoreState {
    */
   nameTabLogin: (id: string, login: string) => void;
   updateComposeDraft: (id: string, draft: ComposerDraftData) => void;
+  /** The draft a compose tab was last saved as, for the tab to come back from. */
+  noteComposeDraft: (id: string, draft: OpenDraft) => void;
+  /** A compose tab brought back by a reload has read its draft: what its composer starts from. */
+  restoreComposeTab: (id: string, data: ProComposeTabData) => void;
+  /**
+   * Closes every tab that shows something of `login`, without asking: it was
+   * signed out, its drafts are saved by then and nothing in them loads any more.
+   */
+  closeLoginTabs: (login: string) => void;
+  /** Closes an app's tab, if it is open: a policy turned the app off. */
+  closeAppTab: (kind: ProAppTabKind) => void;
+}
+
+/** The login a tab's content belongs to. Null for apps, which show whichever login is picked in them. */
+export function loginOfTab(tab: ProTab): string | null {
+  switch (tab.kind) {
+    case 'email': return tab.emailData?.clientAccountId ?? null;
+    case 'folder': return tab.folderData?.accountId ?? null;
+    case 'search': return tab.searchData?.accountId ?? null;
+    case 'compose': {
+      const data = tab.composeData;
+      return tab.draft?.localAccountId
+        ?? data?.initialData?.draftLocalAccountId
+        ?? data?.sourceEmailSource?.clientAccountId
+        ?? data?.replyTo?.sourceClientAccountId
+        ?? null;
+    }
+    default: return null;
+  }
 }
 
 const TAB_BLUEPRINTS: Record<ProAppTabKind, { labelKey: string }> = {
@@ -851,6 +905,44 @@ export const useProTabStore = create<ProTabState>()(
           });
         },
 
+        closeAppTab: (kind) => {
+          const tab = get().tabs.find((candidate) => candidate.kind === kind);
+          if (tab) get().closeTab(tab.id);
+        },
+
+        closeLoginTabs: (login) => {
+          const gone = new Set(get().tabs.filter((tab) => tab.closeable && loginOfTab(tab) === login).map((tab) => tab.id));
+          if (gone.size === 0) return;
+          for (const id of gone) closeInterceptors.delete(id);
+          commit((s) => {
+            const tabs = s.tabs.filter((tab) => !gone.has(tab.id));
+            // The tab used before it comes to the front, as when one is closed.
+            const next = (pane: ProPaneId) => (s.tabHistory ?? []).find((id) => tabs.some((tab) => tab.id === id && tab.paneId === pane)) ?? null;
+            return {
+              ...s,
+              tabs,
+              activeTabId: gone.has(s.activeTabId) ? next('main') ?? s.activeTabId : s.activeTabId,
+              activeSplitTabId: s.activeSplitTabId && gone.has(s.activeSplitTabId) ? next('split') : s.activeSplitTabId,
+            };
+          });
+        },
+
+        noteComposeDraft: (id, draft) => {
+          const tab = get().tabs.find((candidate) => candidate.id === id);
+          if (!tab || tab.kind !== 'compose') return;
+          const { draftId, localAccountId, ownerAccountId } = tab.draft ?? {};
+          if (draftId === draft.draftId && localAccountId === draft.localAccountId && ownerAccountId === draft.ownerAccountId) return;
+          set({ tabs: get().tabs.map((candidate) => (candidate.id === id ? { ...candidate, draft } : candidate)) });
+        },
+
+        restoreComposeTab: (id, data) => {
+          set({
+            tabs: get().tabs.map((tab) => (tab.id === id && tab.kind === 'compose' && !tab.composeData
+              ? { ...tab, title: data.title, composeData: data }
+              : tab)),
+          });
+        },
+
         updateComposeDraft: (id, draft) => {
           set({
             tabs: get().tabs.map((tab) => {
@@ -864,20 +956,19 @@ export const useProTabStore = create<ProTabState>()(
       };
     },
     {
-      name: 'pro-tabs',
-      version: 4,
-      // Don't persist transient compose drafts in tab metadata - the composer's
-      // own draft-store already handles that. Persisted email tabs are fine to
-      // restore (the tab body refetches the email by id).
+      name: PRO_TABS_KEY,
+      version: 5,
+      storage: createJSONStorage(() => proTabStorage),
+      // Which tabs were loaded is not stored: after a reload only the ones in
+      // front are, and the others when they are opened.
       partialize: (state) => ({
-        tabs: withoutSubjects(state.tabs.filter((tab) => tab.kind !== 'compose')),
+        tabs: storedTabs(state.tabs),
         activeTabId: state.activeTabId,
         activeSplitTabId: state.activeSplitTabId,
         focusedPaneId: state.focusedPaneId,
         splitOrientation: state.splitOrientation,
         splitSide: state.splitSide,
         readerTabId: state.readerTabId,
-        loadedTabIds: state.loadedTabIds,
         tabHistory: state.tabHistory,
       }),
       // Any stored copy is taken as it is: normalize() on rehydrate repairs
@@ -894,7 +985,7 @@ export const useProTabStore = create<ProTabState>()(
           splitOrientation: state.splitOrientation ?? null,
           splitSide: state.splitSide ?? 'right',
           readerTabId: state.readerTabId ?? null,
-          loadedTabIds: Array.isArray(state.loadedTabIds) ? state.loadedTabIds : [],
+          loadedTabIds: [],
           tabHistory: Array.isArray(state.tabHistory) ? state.tabHistory : [],
         });
         state.tabs = normalized.tabs;
@@ -911,7 +1002,17 @@ export const useProTabStore = create<ProTabState>()(
   ),
 );
 
-// Turned on just now: the stored copy loses its subjects at once, not at the next tab change.
+// Turned on just now: the stored copy loses its searches at once, not at the next tab change.
 useOfflineStore.subscribe((state, prev) => {
   if (state.enabled !== prev.enabled && state.enabled.length > 0) useProTabStore.setState({});
+});
+
+// Signed out, by hand or by an admin: the login's tabs have nothing to show any more. One
+// that only has to sign in again stays in the account list, and so do its tabs.
+useAccountStore.subscribe((state, prev) => {
+  if (state.accounts === prev.accounts) return;
+  const left = new Set(state.accounts.map((account) => account.id));
+  for (const account of prev.accounts) {
+    if (!left.has(account.id)) useProTabStore.getState().closeLoginTabs(account.id);
+  }
 });

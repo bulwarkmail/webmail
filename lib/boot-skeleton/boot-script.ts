@@ -93,8 +93,8 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
       return v && typeof v === 'object' ? v : null;
     } catch { return null; }
   };
-  var stateOf = function (key: string): Record<string, unknown> {
-    var v = parse(readLocal(key));
+  var stateOf = function (key: string, ownWindow?: boolean): Record<string, unknown> {
+    var v = (ownWindow && parse(readSession(key))) || parse(readLocal(key));
     var s = v && v.state;
     return s && typeof s === 'object' ? (s as Record<string, unknown>) : {};
   };
@@ -195,7 +195,8 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
   // page has opened or focused that page's tab (ProInterfaceRedirect, openTab).
   var proShows: string[] = [];
   var proTabs: { id: unknown; kind: string; pane: string }[] = [];
-  var proState = proOn ? stateOf('pro-tabs') : {};
+  // This window's own list first, as the store reads it (lib/pro-tab-storage.ts).
+  var proState = proOn ? stateOf('pro-tabs', true) : {};
   var rawTabs = Array.isArray(proState.tabs) ? (proState.tabs as unknown[]) : [];
   for (var t = 0; t < rawTabs.length; t++) {
     var rt = rawTabs[t] as Record<string, unknown> | null;

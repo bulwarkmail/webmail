@@ -20,10 +20,73 @@ import { clientForLogin } from "@/lib/login-client";
 import { discardSavedDraft } from "@/lib/compose/discard-saved-draft";
 import { usePopoutsAvailable } from "@/hooks/use-popouts-available";
 import { openComposerWindow } from "@/lib/popout/open";
+import { Button } from "@/components/ui/button";
+import { useSavedDraft } from "@/hooks/use-saved-draft";
+import type { OpenDraft } from "@/lib/desktop/window-restore";
+import { claimForWindow } from "@/lib/tab-claim";
 
 interface ProComposeTabBodyProps {
   tabId: string;
-  data: ProComposeTabData;
+  /** What the composer starts from. Absent after a reload: then `draft` is read again. */
+  data?: ProComposeTabData;
+  draft?: OpenDraft;
+}
+
+/**
+ * A compose tab. Its text lives in the composer and, saved, in Drafts; the stored tab
+ * only names the draft. So after a reload the tab reads that draft and goes on with it,
+ * unless it was sent or deleted meanwhile or another window has the tab: then it closes.
+ */
+export function ProComposeTabBody({ tabId, data, draft }: ProComposeTabBodyProps) {
+  const closeTab = useProTabStore((s) => s.closeTab);
+  // Decided once: a tab opened here is this window's, one that came back may be another's.
+  const [cameBack] = useState(!data);
+  const [mine, setMine] = useState(!cameBack);
+  useEffect(() => {
+    let gone = false;
+    const { claimed, release } = claimForWindow(`bulwark-pro-compose:${tabId}`);
+    void claimed.then((ok) => {
+      if (gone || !cameBack) return;
+      if (ok) setMine(true);
+      else closeTab(tabId);
+    });
+    return () => {
+      gone = true;
+      release();
+    };
+  }, [tabId, cameBack, closeTab]);
+
+  if (data) return <ComposeTab tabId={tabId} data={data} />;
+  if (!mine || !draft) return <ComposeTabSkeleton />;
+  return <RestoredComposeTab tabId={tabId} draft={draft} />;
+}
+
+function ComposeTabSkeleton() {
+  return <div className="h-full w-full bg-background" aria-busy="true" data-testid="pro-compose-restoring" />;
+}
+
+function RestoredComposeTab({ tabId, draft }: { tabId: string; draft: OpenDraft }) {
+  const t = useTranslations("desktopUi.restore");
+  const tComposer = useTranslations("email_composer");
+  const closeTab = useProTabStore((s) => s.closeTab);
+  const restoreComposeTab = useProTabStore((s) => s.restoreComposeTab);
+  const { failed, retry } = useSavedDraft(draft, {
+    onReady: (initialData) => restoreComposeTab(tabId, {
+      sessionId: Date.now(),
+      mode: "compose",
+      initialData,
+      title: initialData.subject.trim() || tComposer("new_message"),
+    }),
+    onGone: () => closeTab(tabId),
+  });
+  if (!failed) return <ComposeTabSkeleton />;
+  return (
+    <div role="alert" className="flex h-full flex-col items-center justify-center gap-3 bg-background p-6 text-center">
+      <p className="text-base font-medium text-foreground">{t("unavailable_title")}</p>
+      <p className="max-w-md text-sm text-muted-foreground">{t("unavailable_body")}</p>
+      <Button onClick={retry}>{t("try_again")}</Button>
+    </div>
+  );
 }
 
 /**
@@ -32,7 +95,7 @@ interface ProComposeTabBodyProps {
  * the result is identical to composing inline in the mail page - the
  * composer is just hosted in its own tab instead of in the right pane.
  */
-export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
+function ComposeTab({ tabId, data }: { tabId: string; data: ProComposeTabData }) {
   const t = useTranslations();
   const settleReply = useReplySettlement();
   const client = useAuthStore((s) => s.client);
@@ -178,6 +241,11 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
     await discardSavedDraft(draftId, draft, client, () => toast.error(t('email_composer.discard_signed_out')));
   }, [client, t]);
 
+  const noteComposeDraft = useProTabStore((s) => s.noteComposeDraft);
+  const handleOpenDraft = useCallback((saved: OpenDraft) => {
+    noteComposeDraft(tabIdRef.current, saved);
+  }, [noteComposeDraft]);
+
   const handleSaveState = useCallback((state: ComposerDraftData) => {
     updateComposeDraft(tabIdRef.current, state);
   }, [updateComposeDraft]);
@@ -250,6 +318,7 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
           requestCloseRef={requestCloseRef}
           onDiscardDraft={handleDiscardDraft}
           onSaveState={handleSaveState}
+          onOpenDraft={handleOpenDraft}
           popOut={popoutsOn ? popOut : undefined}
           onSubjectChange={handleSubjectChange}
           className="flex-1"
