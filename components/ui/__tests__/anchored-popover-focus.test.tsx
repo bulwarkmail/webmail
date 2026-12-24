@@ -31,12 +31,17 @@ describe('AnchoredPopover', () => {
     expect(frame).not.toHaveBeenCalled();
   });
 
-  it('never hides its fields with visibility, which they would animate', () => {
-    const styles: string[] = [];
-    const set = vi.spyOn(CSSStyleDeclaration.prototype, 'setProperty').mockImplementation(function (this: CSSStyleDeclaration, name: string) { styles.push(name); });
-    const before = Object.getOwnPropertyDescriptor(CSSStyleDeclaration.prototype, 'visibility');
-    const assigned: unknown[] = [];
-    Object.defineProperty(CSSStyleDeclaration.prototype, 'visibility', { configurable: true, get: () => '', set: (value) => { assigned.push(value); } });
+  it('is not hidden with visibility while it looks for its place', () => {
+    // It measures its own height before it is placed: how it is hidden then is what counts.
+    const unplaced: string[] = [];
+    const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!;
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (this.getAttribute('role') === 'dialog') unplaced.push(this.getAttribute('style') ?? '');
+        return 100;
+      },
+    });
     try {
       render(
         <AnchoredPopover anchorRect={{ top: 10, bottom: 20, left: 10, right: 20, width: 10, height: 10 }} onClose={() => {}} label="Info">
@@ -44,12 +49,10 @@ describe('AnchoredPopover', () => {
         </AnchoredPopover>,
       );
     } finally {
-      if (before) Object.defineProperty(CSSStyleDeclaration.prototype, 'visibility', before);
-      else delete (CSSStyleDeclaration.prototype as { visibility?: string }).visibility;
-      set.mockRestore();
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', height);
     }
-    expect(assigned.filter(Boolean)).toEqual([]);
-    expect(styles).not.toContain('visibility');
+    expect(unplaced[0]).toContain('opacity: 0');
+    expect(unplaced[0]).not.toContain('visibility');
   });
 
   it('leaves the focus alone when no field is named', () => {
