@@ -49,7 +49,6 @@ interface EmailActionsOptions {
   isUnifiedView: boolean;
   disableThreading: boolean;
   isMobile: boolean;
-  mvShell: boolean;
   /** Mountain View's list cursor is on a row that isn't open. */
   cursorOnly: boolean;
   /** The reading pane shows the open message's conversation. */
@@ -74,7 +73,7 @@ interface EmailActionsOptions {
  */
 export function useEmailActions({
   client, selectedEmail, emails, viewMailboxes, selectedMailbox, isUnifiedView,
-  disableThreading, isMobile, mvShell, cursorOnly, paneConversationView, fullscreenReading, mailLayout,
+  disableThreading, isMobile, cursorOnly, paneConversationView, fullscreenReading, mailLayout,
   interfaceLayout, conversationThread, closePhoneConversation, confirmDialog, moveUnavailableHint,
   backToList, openEmail,
 }: EmailActionsOptions) {
@@ -169,7 +168,7 @@ export function useEmailActions({
   const leaveIfOpen = (email: Email) => {
     const { selectedEmail: open, emails: rows, listRows } = emailStore.getState();
     const key = emailKeyFor(email);
-    if (!open || emailKeyFor(open) !== key || (mvShell && cursorOnly)) return;
+    if (!open || emailKeyFor(open) !== key || cursorOnly) return;
     if (!rows.some((row) => emailKeyFor(row) === key)) return;
     if (returnsToList()) {
       backToList();

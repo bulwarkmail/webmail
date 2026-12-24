@@ -28,7 +28,6 @@ export interface MailHistoryInput {
   isAuthenticated: boolean;
   isEmbedded: boolean;
   mailboxes: Mailbox[];
-  mvShell: boolean;
   selectEmail: (email: Email | null) => void;
   selectMailbox: (mailboxId: string) => void;
   selectedEmail: Email | null;
@@ -50,7 +49,7 @@ export interface MailHistoryInput {
  */
 export function useMailHistory({
   activeAccountId, activeEmails, client, closePhoneConversation, conversationThread, cursorOnly, emails,
-  fetchEmails, fetchScheduledEmails, isAuthenticated, isEmbedded, mailboxes, mvShell, selectEmail,
+  fetchEmails, fetchScheduledEmails, isAuthenticated, isEmbedded, mailboxes, selectEmail,
   selectMailbox, selectedEmail, selectedMailbox, setActiveView, setScheduledView, setShowComposer,
   setSidebarOpen, showComposer, sidebarOpen, startLinkPending, viewingAccountId,
 }: MailHistoryInput) {
@@ -260,10 +259,10 @@ export function useMailHistory({
   const placeKnown = isAuthenticated && mailboxes.length > 0 && !startLinkPending;
   const place = {
     mailboxId: selectedMailbox,
-    emailId: mvShell && cursorOnly ? null : (selectedEmail?.id ?? null),
+    emailId: cursorOnly ? null : (selectedEmail?.id ?? null),
     // Whose folder and message the entry names (see handleNavRestore).
     login: viewingAccountId ?? activeAccountId ?? null,
-    emailKey: selectedEmail && !(mvShell && cursorOnly) ? emailKeyFor(selectedEmail) : null,
+    emailKey: selectedEmail && !cursorOnly ? emailKeyFor(selectedEmail) : null,
   };
   // In the Pro shell the shell has the history (hooks/use-pro-history.ts): this tab
   // says where it is, and goes where it is sent.

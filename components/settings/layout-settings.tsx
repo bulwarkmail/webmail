@@ -84,6 +84,7 @@ export function LayoutSection() {
                 { value: 'split', label: tEmail('mail_layout.split') },
                 { value: 'focus', label: tEmail('mail_layout.focus') },
                 { value: 'horizontal', label: tEmail('mail_layout.horizontal') },
+                { value: 'wide', label: tEmail('mail_layout.wide') },
               ]}
             />
           </div>

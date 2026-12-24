@@ -58,7 +58,8 @@ import { atLeast, PHONE_BELOW, useDeviceDetection } from "@/hooks/use-media-quer
 import { useCloseOnBack } from "@/hooks/use-close-on-back";
 import { useEdgeDrawer } from "@/hooks/use-edge-drawer";
 import { usePaneSize } from "@/hooks/use-pane-size";
-import { useIsTabInFront, usePaneId } from "@/hooks/use-pane-context";
+import { useIsTabInFront, useOwnsKeyboard, usePaneId } from "@/hooks/use-pane-context";
+import type { MailLayout } from "@/stores/settings-state";
 import { useDesktopPrefs } from "@/lib/desktop/preferences";
 import { hasDesktopWindows } from "@/lib/popout/support";
 import { doubleClickOpensWindow } from "@/lib/popout/double-click";
@@ -75,7 +76,9 @@ import { conversationInList, emailKeyFor, threadKeyFor } from "@/lib/thread-util
 import { shownListEmails, stepListEmail } from "@/lib/list-step";
 import { clientForLogin } from "@/lib/login-client";
 import { refreshMailView } from "@/lib/manual-mail-refresh";
-import { MailFolderMenuItems } from "@/components/email/mail-list-menus";
+import { MailFolderMenu, MailFolderMenuItems } from "@/components/email/mail-list-menus";
+import { ListHeader } from "@/components/mail/list-header";
+import { onLayoutCommand } from "@/lib/layout-commands";
 import { ContextMenuItem } from "@/components/ui/context-menu";
 import { DragDropProvider } from "@/contexts/drag-drop-context";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
@@ -97,7 +100,7 @@ import { labelSourceHeaders } from "@/lib/outgoing/classification";
 import { openMailImport } from "@/stores/mail-transfer-store";
 import { deliveryAddresses, resolveComposeAccountEmail, resolveSharedMailboxEmail } from "@/lib/reply-identity";
 import { useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
-import { Mail, MailOpen, CheckSquare, RefreshCw, Reply, ReplyAll, Forward, Archive, Trash2, FolderInput, ShieldAlert, ShieldCheck, Upload, Star } from "@/components/icons";
+import { Mail, MailOpen, CheckSquare, RefreshCw, Reply, ReplyAll, Forward, Archive, Trash2, FolderInput, ShieldAlert, ShieldCheck, SlidersHorizontal, Upload, Star } from "@/components/icons";
 import { useRegisterCommands } from "@/lib/command-registry";
 import { moveMailboxIcon } from "@/components/email/move-target-list";
 import { useDesktopWindowName } from "@/lib/desktop/window-name";
@@ -370,6 +373,13 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // one-pane flow, with Mountain View's own app chrome.
   const mvShell = interfaceLayout === 'mountain-view' && !isMobile && !isEmbedded;
   const mvMobile = interfaceLayout === 'mountain-view' && isMobile && !isEmbedded;
+  // With the reading pane off, a click in a desktop mail program only picks the row, and
+  // Enter or a double click opens it in a tab: the row's cursor is Mountain View's.
+  const { desktopClicks, emptyPane, folderHeader, listHeader, topBar } = useSettingsStore(useShallow((state) => ({
+    desktopClicks: state.desktopClicks, emptyPane: state.emptyPane, folderHeader: state.folderHeader, listHeader: state.listHeader, topBar: state.topBar,
+  })));
+  const mailLayoutKeys = useOwnsKeyboard();
+  const cursorList = mvShell || (desktopClicks && isEmbedded && !isMobile && mailLayout === 'focus');
   // Mountain View reads a thread as one conversation in the viewer, on the
   // phone as on the desktop, so both show the same order and details. (#1224)
   // With "Show the whole conversation" off the reader shows the opened
@@ -691,7 +701,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
 
   const { proInterfaceActive, fullscreenReading, setFullscreenReading } = useMailHistory({
     activeAccountId, activeEmails, client, closePhoneConversation, conversationThread, cursorOnly, emails,
-    fetchEmails, fetchScheduledEmails, isAuthenticated, isEmbedded, mailboxes, mvShell, selectEmail,
+    fetchEmails, fetchScheduledEmails, isAuthenticated, isEmbedded, mailboxes, selectEmail,
     selectMailbox, selectedEmail, selectedMailbox, setActiveView, setScheduledView, setShowComposer,
     setSidebarOpen, showComposer, sidebarOpen, startLinkPending, viewingAccountId,
   });
@@ -755,7 +765,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const handleNavigatePrev = hasPreviousNeighbour ? () => stepReader(-1) : undefined;
   const { replyHandlersRef, openInTabRef, openEmailInWindow } = useMailShortcuts({
     activeEmails, activeView, archiveActionEnabled, client, composerRequestCloseRef, confirmDialog,
-    cursorOnly, deepLinkPane, disableThreading, interfaceLayout, isAuthenticated, isEmbedded,
+    cursorList, cursorOnly, deepLinkPane, disableThreading, interfaceLayout, isAuthenticated, isEmbedded,
     isMobile, isScheduledView, isUnifiedView, onDuty, rootRef: appRootRef, mailboxes, viewMailboxes, mvShell, openFailure,
     openMoveDialogFor, paneConversationView, searchFilters, searchQuery, selectedEmail, selectedEmailKeys,
     selectedMailbox, selectedRowEmails, setActiveView, setCursorOnly, setMobileSearchOpen, setOpenFailure,
@@ -1106,13 +1116,29 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     linkSegments, mailboxes, proTakingOver: proTakingOver || isFolderTab, selectEmail, settleStartLink,
   });
 
-  // The cursor only exists in Mountain View's desktop list. Narrower, the row it
-  // is on would open in the reading pane as if it had been picked.
+  // The key that shows or hides the reading pane: it comes back where it was.
+  const paneBefore = useRef<MailLayout>('split');
   useEffect(() => {
-    if (mvShell || !cursorOnly) return;
+    if (!mailLayoutKeys || isMobile || mvShell) return;
+    return onLayoutCommand('reading-pane', () => {
+      const { mailLayout: now, updateSetting } = useSettingsStore.getState();
+      if (usePolicyStore.getState().isSettingLocked('mailLayout')) return;
+      if (now !== 'focus') paneBefore.current = now;
+      updateSetting('mailLayout', now === 'focus' ? paneBefore.current : 'focus');
+    });
+  }, [mailLayoutKeys, isMobile, mvShell]);
+
+  // The cursor only exists in Mountain View's desktop list and in one without a reading
+  // pane. Elsewhere the row it is on would open in the pane as if it had been picked.
+  useEffect(() => {
+    if (cursorList || !cursorOnly) return;
     setCursorOnly(false);
     selectEmail(null);
-  }, [mvShell, cursorOnly, selectEmail, setCursorOnly]);
+  }, [cursorList, cursorOnly, selectEmail, setCursorOnly]);
+  // The pane goes: its message stays the picked row, rather than opening over the list.
+  useEffect(() => {
+    if (cursorList && !mvShell && emailStore.getState().selectedEmail) setCursorOnly(true);
+  }, [cursorList, mvShell, emailStore, setCursorOnly]);
 
   // What the reader does when a message's body did not come, for a click and
   // for a message the store put in the reader alike (getEmail's throwOnError
@@ -1640,7 +1666,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     handleMarkAsSpam, handleUndoSpam, handleTogglePinned, handleSetTag,
   } = useEmailActions({
     client, selectedEmail, emails, viewMailboxes, selectedMailbox, isUnifiedView,
-    disableThreading, isMobile, mvShell, cursorOnly, paneConversationView, fullscreenReading, mailLayout,
+    disableThreading, isMobile, cursorOnly, paneConversationView, fullscreenReading, mailLayout,
     interfaceLayout, conversationThread, closePhoneConversation, confirmDialog, moveUnavailableHint,
     // Defined further down, with the reader's open and back.
     backToList: () => handleMobileBack(),
@@ -1845,7 +1871,9 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
         return t('sidebar.mailboxes.inbox');
       })();
   const isFocusedMailLayout = mailLayout === 'focus';
-  const isHorizontalMailLayout = mailLayout === 'horizontal' && !isMobile;
+  // Below the list; in the wide one below the folders too.
+  const isWideMailLayout = mailLayout === 'wide' && !isMobile && !isFolderTab;
+  const isHorizontalMailLayout = (mailLayout === 'horizontal' || mailLayout === 'wide') && !isMobile;
   // Under Mountain View on desktop the composer floats over the list in a
   // docked window instead of taking the reading pane. A reply, and a reply
   // draft resumed on its message (#1937), opens in the conversation.
@@ -1896,15 +1924,16 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     && selectedEmailKeys.size > 0
     && !(openRowKeys && [...selectedEmailKeys].every((key) => openRowKeys.has(key)));
   const hasViewerContent = (showComposer && !floatingComposer) || Boolean(conversationThread)
-    || Boolean(selectedEmail && !(mvShell && cursorOnly) && !selectionTakesReader) || deepLinkPane !== null;
+    || Boolean(selectedEmail && !(cursorList && cursorOnly) && !selectionTakesReader) || deepLinkPane !== null;
   // A linked message on a phone opens over the list, as one picked there does.
   const mobileView = deepLinkPane !== null && isMobile ? 'viewer' : activeView;
   const shouldCollapseListPane = !isMobile && isFocusedMailLayout && hasViewerContent;
+  const showListHeader = listHeader && !isMobile && !mvShell;
   const shouldHideViewerPane = !isMobile && !hasViewerContent && isFocusedMailLayout;
-  const shouldHideHorizontalViewerPane = isHorizontalMailLayout && !hasViewerContent;
+  const shouldHideHorizontalViewerPane = isHorizontalMailLayout && !hasViewerContent && !emptyPane;
   // Where the empty reading pane shows beside the list, it holds the
   // first-run tips (mail-15) and a selection's actions (mail-10).
-  const emptyPaneBesideList = !isMobile && !isFocusedMailLayout && !isHorizontalMailLayout;
+  const emptyPaneBesideList = !isMobile && !isFocusedMailLayout && (!isHorizontalMailLayout || emptyPane);
 
   // Handle email selection with mobile view switching
   // A mouse pressed on a row: the click that follows opens the message, so
@@ -2142,7 +2171,15 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
           mvShell, rateLimitSecondsLeft, searchFilters, searchQuery, setFilterAnchor, setSearchQuery: handleSearchQueryChange,
           setShowShortcutsModal, spansAccounts: listSpansAccounts, browsedAccountLabel, tCommon, toggleAdvancedSearch,
         })}
-        <div className="flex flex-1 overflow-hidden">
+        <div
+          // Wide: a grid with the folders and the list in the first row and the message in
+          // the last. What stands between them in the page gives way (`contents`), so
+          // changing the layout draws nothing anew.
+          className={cn("flex-1 overflow-hidden", isWideMailLayout ? "grid grid-cols-[auto_minmax(0,1fr)]" : "flex")}
+          data-mail-layout={isMobile ? undefined : mailLayout}
+          style={isWideMailLayout ? { gridTemplateRows: shouldHideHorizontalViewerPane || fullscreenReading ? "minmax(0,1fr)" : `${listPaneCssSize(emailListHeight, EMAIL_LIST_HEIGHT_MIN, showComposer ? COMPOSER_PANE_MIN_HEIGHT : READING_PANE_MIN_HEIGHT)} auto minmax(0,1fr)` } : undefined}
+        >
+        <div className={isWideMailLayout ? cn("flex min-h-0", fullscreenReading && "hidden") : "contents"}>
         {!isFolderTab && renderMailFolderColumn({
           accountMailboxes, accountSharedMailboxes, closeFolderDrawer, closeInlineApp, closeSidebarDrawer,
           crossAccountActive, crossUnreadCount, delayedSendSupported, dragStartWidth, fullscreenReading,
@@ -2153,6 +2190,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
           setSidebarWidth, showCrossAll, showCrossStarred, showCrossUnread, sidebarCollapsed,
           sidebarContainerRef, sidebarHandlers, sidebarId, sidebarOpen, sidebarWidth, viewingAccountId,
         })}
+        </div>
 
         {/* Main Content Area. Under Mountain View it is the rounded card
             inset from the canvas. */}
@@ -2162,9 +2200,9 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
           pane={false}
           heading={t('shell.heading', { place: currentMailboxName, app: t('sidebar.mail') })}
           data-mv-card={mvShell ? "" : undefined}
-          className={cn("flex flex-col flex-1 min-w-0", mvShell ? "mb-4 me-4" : "h-full", inlineApp && "hidden")}
+          className={cn("flex-col flex-1 min-w-0", mvShell ? "mb-4 me-4" : "h-full", inlineApp ? "hidden" : isWideMailLayout ? "contents" : "flex")}
         >
-          <div className={cn("relative flex flex-1 min-h-0", isHorizontalMailLayout && "desk:flex-col")}>
+          <div className={cn("relative flex-1 min-h-0", isWideMailLayout ? "contents" : "flex", isHorizontalMailLayout && "desk:flex-col")}>
           {/* Email List - full width on mobile, fixed width/height on tablet/desktop */}
           <section
             ref={listPaneRef}
@@ -2201,7 +2239,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
               isMobile
                 ? undefined
                 : isHorizontalMailLayout
-                  ? (!shouldHideHorizontalViewerPane ? { height: listPaneCssSize(emailListHeight, EMAIL_LIST_HEIGHT_MIN, showComposer ? COMPOSER_PANE_MIN_HEIGHT : READING_PANE_MIN_HEIGHT) } : undefined)
+                  ? (isWideMailLayout ? undefined : !shouldHideHorizontalViewerPane ? { height: listPaneCssSize(emailListHeight, EMAIL_LIST_HEIGHT_MIN, showComposer ? COMPOSER_PANE_MIN_HEIGHT : READING_PANE_MIN_HEIGHT) } : undefined)
                   : (!shouldCollapseListPane && !shouldHideViewerPane ? { width: listPaneCssSize(clampEmailListWidth(emailListWidth), EMAIL_LIST_MIN, READING_PANE_MIN_WIDTH) } : undefined)
             }
           >
@@ -2247,7 +2285,28 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
               )}
             />
 
-            {renderMailSearchBar({
+            {showListHeader && (
+              <ListHeader
+                name={currentMailboxName}
+                total={isUnifiedView || isScheduledView || selectedKeyword ? undefined : viewMailboxes.find((mb) => mb.id === selectedMailbox)?.totalEmails}
+                menu={(
+                  <MailFolderMenu
+                    viewItems
+                    icon={SlidersHorizontal}
+                    label={t('mail_list.display')}
+                    disabled={isScheduledView}
+                    folderRole={conversationRole}
+                    onRefresh={() => void handleManualRefresh()}
+                    refreshDisabled={!client || isManualRefreshing}
+                    onMarkFolderRead={selectedMailbox && selectedFolderHasUnread ? folderMenuMarkRead : undefined}
+                    onMarkAllFoldersRead={folderMenuMarkAllRead}
+                    onEmptyFolder={folderIsEmptyable && selectedMailbox ? folderMenuEmpty : undefined}
+                  />
+                )}
+              />
+            )}
+            {/* With search in the bar above the tabs, the list has the quick filter instead. */}
+            {!(showListHeader && topBar && !isAdvancedSearchOpen) && renderMailSearchBar({
               activeEmails, advancedSearch, advancedSearchDebounceRef, clearSearchFilters, clearSelection,
               client, conversationRole, filterAnchor, folderIsEmptyable, folderMenuEmpty,
               folderMenuMarkAllRead, folderMenuMarkRead, handleAdvancedSearch, handleAdvancedSearchDebounced,
@@ -2284,7 +2343,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
             <div {...messageListPanelProps} className="flex-1 min-h-0 flex flex-col overflow-hidden">
             {renderMailList(emailStore.getState, {
               activeAccountId, activeEmails, activeHasMore, activeIsLoading, archiveActionEnabled,
-              cancelScheduledForEdit, client, cursorOnly, emptyPaneBesideList, handleArchive: handleArchiveRow,
+              cancelScheduledForEdit, client, cursorList, cursorOnly, emptyPaneBesideList, handleArchive: handleArchiveRow,
               handleBatchForwardAsAttachment, handleCancelScheduledSend, handleClearSearch, handleCompose,
               handleDelete: handleDeleteRow, handleEditAsNew, handleEditDraft, handleEmailPrefetch, handleEmailSelect,
               handleForward, handleForwardAsAttachment, handleMarkAsSpam: handleSpamRow, handleMoveToMailbox: handleMoveRow,
@@ -2303,7 +2362,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
             </div>
 
             {/* Floating Compose Button (see floatingComposeShown). */}
-            {floatingComposeShown({ mvShell, phone: isMobile && !isEmbedded, composerOpen: showComposer, isEmbedded }) && (
+            {!folderHeader && floatingComposeShown({ mvShell, phone: isMobile && !isEmbedded, composerOpen: showComposer, isEmbedded }) && (
               <FloatingComposeButton
                 kind={isMobile && !isEmbedded ? 'phone' : 'pane'}
                 onCompose={() => {
@@ -2327,6 +2386,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
             />
           )}
           {!isMobile && isHorizontalMailLayout && !shouldHideHorizontalViewerPane && !fullscreenReading && (
+            <div className={isWideMailLayout ? "col-span-full" : "contents"}>
             <StableResizeHandle
               orientation="horizontal"
               pane="messageList"
@@ -2338,6 +2398,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
               onResizeEnd={() => { setIsResizing(false); persistColumnWidths(); }}
               onDoubleClick={resetEmailListHeight}
             />
+            </div>
           )}
 
           {/* Email Viewer / Composer - full screen on mobile, flex on tablet/desktop */}
@@ -2347,6 +2408,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
             className={cn(
               "flex flex-col bg-background flex-1 min-w-0",
               isHorizontalMailLayout ? "min-h-0" : "h-full",
+              isWideMailLayout && "col-span-full",
               // Mobile: full screen overlay when active
               "max-desk:fixed max-desk:inset-0 max-desk:z-30",
               "max-desk:h-full max-desk:pt-[var(--app-top-inset)]",

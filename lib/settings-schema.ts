@@ -172,7 +172,7 @@ const ENTRIES: SettingSchemaEntry[] = [
     opts(`${AP}list_density.`, ['extra-compact', 'compact', 'regular', 'regular-no-avatars', 'comfortable'], { 'extra-compact': 'extra_compact', 'regular-no-avatars': 'regular_no_avatars' })),
   choice('interfaceLayout', 'appearance', `${AP}interface_layout.label`,
     opts(`${AP}interface_layout.`, ['default', 'mountain-view'], { 'mountain-view': 'mountain_view' })),
-  choice('mailLayout', 'appearance', `${EB}mail_layout.label`, opts(`${EB}mail_layout.`, ['split', 'focus', 'horizontal'])),
+  choice('mailLayout', 'appearance', `${EB}mail_layout.label`, opts(`${EB}mail_layout.`, ['split', 'focus', 'horizontal', 'wide'])),
   choice('toolbarPosition', 'appearance', `${AP}toolbar_position.label`,
     opts(`${AP}toolbar_position.`, ['top', 'below-subject'], { 'below-subject': 'below_subject' })),
   bool('showToolbarLabels', 'appearance', `${AP}toolbar_labels.label`),
@@ -501,8 +501,10 @@ export const NOT_YET_SETTINGS: readonly string[] = [
   'writingLanguage', 'calendarNarrowWeekAllDays',
   // A plugin's print style: offered only while that plugin runs.
   'printTheme',
+  // Set where it is used: the table's header.
+  'tableColumns',
   // Only a theme sets these, and what it lays over the settings (lib/theme-layout.ts).
-  'cardLines', 'listHeader', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'railFolded', 'attachmentsBelow',
+  'cardLines', 'desktopClicks', 'listHeader', 'quickFilter', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'railFolded', 'emptyPane', 'attachmentsBelow',
   'messageMenuIcons', 'selectionSummary', 'composeInWindow', 'keySet', 'themeLayerId', 'ownLayout', 'themeOverrides',
 ];
 

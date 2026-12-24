@@ -1,6 +1,8 @@
 import type { SettingsState } from '@/stores/settings-state';
 import { isDensity } from '@/lib/density';
+import { isHoverEntryList } from '@/lib/hover-actions';
 import { sanitizeSortLevels } from '@/lib/message-list-order';
+import { readTableColumns } from '@/lib/table-columns';
 
 /**
  * What the `layout` block of a theme's manifest may set: how the mail is laid out, the
@@ -13,8 +15,12 @@ const LAYOUT_CHECKS = {
   mailLayout: oneOf('split', 'horizontal', 'wide', 'focus'),
   density: isDensity,
   listColumns: isBoolean,
+  tableColumns: (value: unknown) => Array.isArray(value) && value.length > 0 && readTableColumns(value).length === value.length,
   cardLines: oneOf(0, 2, 3),
+  desktopClicks: isBoolean,
+  hoverActions: (value: unknown) => Array.isArray(value) && isHoverEntryList(value),
   listHeader: isBoolean,
+  quickFilter: isBoolean,
   showPreview: isBoolean,
   groupListByDate: isBoolean,
   disableThreading: isBoolean,
@@ -32,6 +38,7 @@ const LAYOUT_CHECKS = {
   showTasksApp: isBoolean,
   toolbarPosition: oneOf('top', 'below-subject', 'header'),
   showToolbarLabels: isBoolean,
+  emptyPane: isBoolean,
   attachmentsBelow: isBoolean,
   messageMenuIcons: isBoolean,
   selectionSummary: isBoolean,

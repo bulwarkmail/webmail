@@ -181,11 +181,13 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
   var density = typeof s.density === 'string' && c.density[s.density] ? s.density : 'regular';
   var vars = (layout === 'mountain-view' ? c.mvDensity : c.density)[density];
   for (var prop in vars) root.style.setProperty(prop, vars[prop]);
+  root.setAttribute('data-density', density);
   // Which rows the mail list draws: avatars and previews depend on these.
   mark('density', density);
   mark('preview', s.showPreview === false ? 'off' : null);
 
-  var mailLayout = s.mailLayout === 'focus' || s.mailLayout === 'horizontal' ? s.mailLayout : 'split';
+  // Until a message opens, the wide layout is the one with the message below the list.
+  var mailLayout = s.mailLayout === 'focus' ? 'focus' : s.mailLayout === 'horizontal' || s.mailLayout === 'wide' ? 'horizontal' : 'split';
   if (layout === 'mountain-view' || s.simpleMode === true) mailLayout = 'focus';
   mark('mail-layout', mailLayout);
   // The folder sidebar's head without its account switcher.

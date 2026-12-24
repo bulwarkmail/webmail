@@ -104,6 +104,8 @@ interface MailShortcutsOptions {
   client: IJMAPClient | null;
   composerRequestCloseRef: { current: ((afterClose?: () => void) => void) | null };
   confirmDialog: ConfirmFn;
+  /** A list where picking a row doesn't open it: Mountain View's, or one without a reading pane. */
+  cursorList: boolean;
   cursorOnly: boolean;
   deepLinkPane: 'message' | 'thread' | null;
   disableThreading: boolean;
@@ -153,7 +155,7 @@ interface MailShortcutsOptions {
  */
 export function useMailShortcuts({
     activeEmails, activeView, archiveActionEnabled, client, composerRequestCloseRef, confirmDialog,
-    cursorOnly, deepLinkPane, disableThreading, interfaceLayout, isAuthenticated, isEmbedded,
+    cursorList, cursorOnly, deepLinkPane, disableThreading, interfaceLayout, isAuthenticated, isEmbedded,
     isMobile, isScheduledView, isUnifiedView, onDuty, rootRef, mailboxes, viewMailboxes, mvShell, openFailure,
     openMoveDialogFor, paneConversationView, searchFilters, searchQuery, selectedEmail, selectedEmailKeys,
     selectedMailbox, selectedRowEmails, setActiveView, setCursorOnly, setMobileSearchOpen, setOpenFailure,
@@ -185,7 +187,7 @@ export function useMailShortcuts({
   // A Mountain View cursor on a row that isn't open is that row: its keys
   // act on the messages the row holds, as its buttons do. An open message
   // is the reader's, and its keys act on that message.
-  const cursorRow = mvShell && cursorOnly && selectedEmail && !disableThreading && !isScheduledView
+  const cursorRow = cursorOnly && selectedEmail && !disableThreading && !isScheduledView
     ? conversationInList(selectedEmail, activeEmails)
     : null;
 
@@ -199,15 +201,15 @@ export function useMailShortcuts({
     onNextEmail: () => {
       const next = stepFrom(1);
       if (next) {
-        void handleEmailSelect(next, { cursor: mvShell });
-        if (mvShell) setCursorOnly(true);
+        void handleEmailSelect(next, { cursor: cursorList });
+        if (cursorList) setCursorOnly(true);
       }
     },
     onPreviousEmail: () => {
       const previous = stepFrom(-1);
       if (previous) {
-        void handleEmailSelect(previous, { cursor: mvShell });
-        if (mvShell) setCursorOnly(true);
+        void handleEmailSelect(previous, { cursor: cursorList });
+        if (cursorList) setCursorOnly(true);
       }
     },
     // `n`: open the next unread message below the current one, in the order

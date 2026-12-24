@@ -18,6 +18,8 @@ export function applyDensity(density: Density, layout: InterfaceLayout) {
   if (typeof document === 'undefined') return;
 
   const root = document.documentElement;
+  // For a theme's stylesheet, which can't undo what is written here as a style.
+  root.dataset.density = density;
   for (const [prop, val] of Object.entries(densityVarsFor(density, layout))) {
     root.style.setProperty(prop, val);
   }

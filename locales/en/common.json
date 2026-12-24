@@ -484,7 +484,18 @@
       "yesterday": "Yesterday",
       "last_week": "Last week",
       "last_month": "Last month",
-      "older": "Older"
+      "older": "Older",
+      "unread": "Unread",
+      "read": "Read",
+      "starred": "Starred",
+      "not_starred": "Not starred",
+      "tagged": "Tagged",
+      "untagged": "Not tagged",
+      "size_small": "Under 100 KB",
+      "size_medium": "100 KB to 1 MB",
+      "size_large": "1 to 10 MB",
+      "size_huge": "Over 10 MB",
+      "none": "None"
     },
     "group_by_date": "Group by date",
     "sections": {
@@ -2414,7 +2425,8 @@
         "focus": "Focused list",
         "focus_description": "List, then the message full width",
         "horizontal": "Reading pane at bottom",
-        "horizontal_description": "Message below the list"
+        "horizontal_description": "Message below the list",
+        "wide": "Reading pane at bottom, full width"
       },
       "list_columns": {
         "label": "Show the list as columns",
@@ -11886,5 +11898,89 @@
     "gone": "This document no longer exists",
     "not_confirmed": "Not confirmed as saved: {names}",
     "locked_unconfirmed": "The app locked before an open document was confirmed as saved. Check your last changes."
+  },
+  "mail_list": {
+    "columns": "Columns",
+    "choose_columns": "Choose columns",
+    "reset_columns": "Reset columns",
+    "move_earlier": "Move towards the start",
+    "move_later": "Move towards the end",
+    "sorted": {
+      "asc": "{column}, sorted ascending",
+      "desc": "{column}, sorted descending"
+    },
+    "column": {
+      "select": "Selection",
+      "thread": "Conversations",
+      "star": "Star",
+      "attachment": "Attachment",
+      "subject": "Subject",
+      "unread": "Unread",
+      "correspondent": "Correspondents",
+      "sender": "From",
+      "recipient": "To",
+      "junk": "Spam",
+      "date": "Date",
+      "received": "Received",
+      "status": "Status",
+      "size": "Size",
+      "tags": "Tags",
+      "account": "Account",
+      "priority": "Priority",
+      "unreadCount": "Unread in conversation",
+      "total": "Messages in conversation",
+      "folder": "Folder",
+      "delete": "Delete"
+    },
+    "status": {
+      "read": "Read",
+      "unread": "Unread",
+      "replied": "Replied",
+      "forwarded": "Forwarded"
+    },
+    "mark_read": "Mark as read",
+    "mark_unread": "Mark as unread",
+    "junk": "Mark as spam",
+    "not_junk": "Not spam",
+    "delete": "Delete",
+    "messages": "{count, plural, one {# message} other {# messages}}",
+    "selected": "{count, plural, one {# selected} other {# selected}}",
+    "replies": "{count, plural, one {# reply} other {# replies}}",
+    "display": "Display options",
+    "group_by_sort": "Group by sort order",
+    "view": {
+      "cards": "Cards",
+      "table": "Table",
+      "pane": "Reading pane",
+      "right": "Right",
+      "below": "Below the list",
+      "wide": "Below, full width",
+      "off": "Off",
+      "conversations": "Group conversations"
+    },
+    "quick_filter": {
+      "label": "Quick filter",
+      "pin": "Keep the filter when opening another folder",
+      "unread": "Unread",
+      "starred": "Starred",
+      "contact": "Contact",
+      "tags": "Tags",
+      "attachment": "Attachment",
+      "count": "{count, plural, one {# message} other {# messages}}",
+      "placeholder": "Filter these messages",
+      "where": "Search in:",
+      "field": {
+        "sender": "Sender",
+        "recipients": "Recipients",
+        "subject": "Subject",
+        "body": "Body"
+      },
+      "tags_match": "Tags a message has",
+      "match": {
+        "any": "Any of",
+        "all": "All of",
+        "none": "None of"
+      }
+    }
   }
 }

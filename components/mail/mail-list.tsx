@@ -30,6 +30,7 @@ export interface MailListProps {
   archiveActionEnabled: boolean;
   cancelScheduledForEdit: (email: Email) => Promise<Email | null | undefined>;
   client: IJMAPClient | null;
+  cursorList: boolean;
   cursorOnly: boolean;
   emptyPaneBesideList: boolean;
   handleArchive: (email: Email, conversation?: Email[]) => Promise<void>;
@@ -95,7 +96,7 @@ export interface MailListProps {
  */
 export function renderMailList(get: StoreGet, {
   activeAccountId, activeEmails, activeHasMore, activeIsLoading, archiveActionEnabled, cancelScheduledForEdit,
-  client, cursorOnly, emptyPaneBesideList, handleArchive, handleBatchForwardAsAttachment,
+  client, cursorList, cursorOnly, emptyPaneBesideList, handleArchive, handleBatchForwardAsAttachment,
   handleCancelScheduledSend, handleClearSearch, handleCompose, handleDelete, handleEditAsNew, handleEditDraft,
   handleEmailPrefetch, handleEmailSelect, handleForward, handleForwardAsAttachment, handleMarkAsSpam,
   handleMoveToMailbox, handleOpenConversation, handleOpenListAttachment, handleReply, handleReplyAll, handleReplyWithAttachments,
@@ -187,6 +188,9 @@ export function renderMailList(get: StoreGet, {
         onEmailSelect={!mvShell && !isScheduledView && !isEmbedded ? (email) => {
           if (email.keywords?.$draft) void handleEditDraft(email).catch(reportDraftOpenFailure);
           else void handleEmailSelect(email);
+        } : cursorList && !mvShell && !isScheduledView ? (email) => {
+          void handleEmailSelect(email, { cursor: true });
+          setCursorOnly(true);
         } : handleEmailSelect}
         onOpenSearchResult={handleEmailSelect}
         onEmailPrefetch={handleEmailPrefetch}

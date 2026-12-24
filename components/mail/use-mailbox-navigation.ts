@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { isUnifiedMailboxId, UNIFIED_ROLE_BY_ID, crossViewForId, isCrossViewId } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { UnifiedAccountClient } from "@/lib/unified-mailbox";
-import { isFilterEmpty, isPluginMessageList, type SearchFilters } from "@/lib/jmap/search-utils";
+import { isFilterEmpty, isPluginMessageList, isQuickFilterOn, type SearchFilters } from "@/lib/jmap/search-utils";
 import { SCHEDULED_MAILBOX_ID, parseScheduledMailboxId } from "@/lib/deep-links";
 import { loginClientOf } from "@/lib/login-client";
 import { useAuthStore } from "@/stores/auth-store";
@@ -79,6 +79,13 @@ export function useMailboxNavigation({
   // the folder, as in Gmail, Outlook and Thunderbird (mail-p3-3); another
   // folder keeps the search unless the user chose to reset it.
   const clearSearchIfFolderChangeResets = (sameFolder = false): boolean => {
+    // The quick filter is about the folder it was set in, unless it is pinned.
+    const { quick, ...others } = searchFilters;
+    if (isQuickFilterOn(quick) && !searchQuery && isFilterEmpty(others)) {
+      if (quick.pinned) return false;
+      clearSearchFilters();
+      return true;
+    }
     // A plugin's list of messages has no folder to follow: another folder ends it (#954).
     if (!sameFolder && !useSettingsStore.getState().clearSearchOnFolderChange && !isPluginMessageList(searchFilters)) return false;
     if (isFilterEmpty(searchFilters) && !searchQuery) return false;

@@ -1,4 +1,5 @@
 import type { ThemeLayout } from '@/lib/theme-layout';
+import { DEFAULT_TABLE_COLUMNS, type TableColumn } from '@/lib/table-columns';
 import type { Density } from '@/lib/density';
 import type { SettingsPolicy } from '@/lib/admin/types';
 import type { NotificationSoundChoice } from '@/lib/notification-sound';
@@ -134,9 +135,10 @@ export type StartApp = typeof START_APPS[number];
  * import.
  */
 export const DEVICE_LOCAL_SETTING_KEYS = new Set<string>([
-  'proInterface', 'themeOverrides', 'themeLayerId', 'ownLayout',
+  // The columns fit this screen.
+  'proInterface', 'tableColumns', 'themeOverrides', 'themeLayerId', 'ownLayout',
   // What only a theme sets (lib/theme-layout.ts).
-  'cardLines', 'listHeader', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'railFolded', 'attachmentsBelow',
+  'cardLines', 'desktopClicks', 'listHeader', 'quickFilter', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'railFolded', 'emptyPane', 'attachmentsBelow',
   'messageMenuIcons', 'selectionSummary', 'composeInWindow', 'keySet',
 ]);
 
@@ -271,7 +273,8 @@ export interface SettingsState extends AccessibilitySettings {
   showTagChips: boolean; // Show tag badges in the message list
   groupListByDate: boolean; // Date headers (Today, Yesterday, Last week...) while the list is sorted by date
   mailLayout: MailLayout;
-  listColumns: boolean; // One-line list rows as a table: From, Subject, Date and Size columns under a header (#262)
+  listColumns: boolean; // The list as a table, under a header with a title per column (#262)
+  tableColumns: TableColumn[]; // The table's columns in their order, with the widths they were given
   emailsPerPage: number;
   externalContentPolicy: ExternalContentPolicy;
   messageSpacing: MessageSpacing; // Gutter around the message body in the reader
@@ -436,12 +439,15 @@ export interface SettingsState extends AccessibilitySettings {
   proInterface: boolean;
   // Parts of the layout that have no switch in Settings: a theme's layout block turns them on (lib/theme-layout.ts).
   cardLines: CardLines;
+  desktopClicks: boolean; // As in a desktop mail program: a click opens a row alone, unticks the others and unfolds no conversation
   listHeader: boolean; // Folder name, counts, quick filter and display menu above the list
+  quickFilter: boolean; // The quick filter bar is open below that header
   topBar: boolean; // Search and the app menu above the tabs
   statusBar: boolean;
   hideSingleTab: boolean; // No tab strip while Mail is the only tab
   folderHeader: boolean; // Get messages, New message and the folder modes above the folders
   railFolded: boolean;
+  emptyPane: boolean; // The reading pane below the list stays while no message is open
   attachmentsBelow: boolean; // Attachments in a bar below the message
   messageMenuIcons: boolean; // The main actions as a row of icons on top of a message's menu
   selectionSummary: boolean; // Several selected messages are listed in the reading pane
@@ -748,6 +754,7 @@ export const DEFAULT_SETTINGS = {
   groupListByDate: false,
   mailLayout: 'split' as MailLayout,
   listColumns: false,
+  tableColumns: DEFAULT_TABLE_COLUMNS as TableColumn[],
   emailsPerPage: 50,
   externalContentPolicy: 'ask' as ExternalContentPolicy,
   messageSpacing: 'auto' as MessageSpacing,
@@ -868,12 +875,15 @@ export const DEFAULT_SETTINGS = {
   showRailAccountList: false,
   proInterface: false,
   cardLines: 0 as CardLines,
+  desktopClicks: false,
   listHeader: false,
+  quickFilter: false,
   topBar: false,
   statusBar: false,
   hideSingleTab: false,
   folderHeader: false,
   railFolded: false,
+  emptyPane: false,
   attachmentsBelow: false,
   messageMenuIcons: false,
   selectionSummary: false,

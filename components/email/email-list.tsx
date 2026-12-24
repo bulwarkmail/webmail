@@ -5,7 +5,7 @@ import { useSelectionBatchActions } from "@/components/email/use-selection-batch
 import { Email, ThreadGroup } from "@/lib/jmap/types";
 import { MemoizedThreadListItem, type ListFolder } from "./thread-list-item";
 import { useRowSlots } from "./list-row-slots";
-import { ListColumnsHeader } from "./list-columns";
+import { TableHeader, gridStyle } from "./list-rows/table-header";
 import { useListboxFocus, ROW_KEY_ATTR } from "./list-a11y";
 import { useListHeadHint } from "./use-list-head-hint";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
@@ -57,7 +57,8 @@ import { useIsEmbedded } from "@/hooks/use-is-embedded";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useListRowShape } from "@/hooks/use-list-row-shape";
 import { MailListRowsSkeleton, type MailRowShape } from "@/components/boot-skeleton/mail-skeleton";
-import { densityShowsAttachmentChips, type Density } from "@/lib/density";
+import { DEFAULT_DENSITY, densityShowsAttachmentChips, type Density } from "@/lib/density";
+import type { SortLevel } from "@/lib/message-list-order";
 import { useUIStore } from "@/stores/ui-store";
 import { useMessageListTabsStore } from "@/stores/message-list-tabs-store";
 import { emailKeyFor, groupEmailsByThread, sortThreadGroups, threadKeyFor, getThreadTagIds } from "@/lib/thread-utils";
@@ -89,8 +90,8 @@ import { unreadSectionRowCount, unreadSectionSize, unreadSectionStep } from "@/l
 import type { OpenableEmail } from "@/lib/plugin-sandbox/open-email";
 import { MvListSectionHeader } from "./mv-list-section-header";
 import { ListDateGroupHeader, LIST_DATE_GROUP_HEADER_HEIGHT } from "./list-date-group-header";
-import { sortChoiceFor } from "./mail-list-menus";
-import { listDateGroupLabel, sectionThreadsByDate, type ListDateSection } from "@/lib/list-date-groups";
+import { applyListOrder, useListSortable } from "./mail-list-menus";
+import { listGroupLabel, sectionThreads, type ListSection } from "@/lib/list-date-groups";
 import { getEffectiveTimeZone, getWallClock } from "@/lib/timezone";
 import { getEffectiveLocale } from "@/i18n/detect-locale";
 import { resolveDateLocale } from "@/lib/date-format";
@@ -190,7 +191,7 @@ type ListItem =
   | { kind: 'row'; thread: ThreadGroup }
   | { kind: 'header'; section: 'unread' | 'rest' }
   // `id` tells apart two runs of the same group, should the order ever split one.
-  | { kind: 'date-header'; group: ListDateSection['key']; id: string }
+  | { kind: 'date-header'; group: ListSection['key']; label?: string; id: string }
   | { kind: 'unread-empty' };
 
 /** The most messages "Select all N conversations" loads to tick them (mail-p2-11). */
@@ -212,6 +213,9 @@ function LoadingSkeleton({ shape, density, preview }: { shape: MailRowShape; den
   // draws while it loads is the one the server painted before it started.
   return <MailListRowsSkeleton shape={shape} density={density} preview={preview} className="contents" />;
 }
+
+/** Newest first. */
+const NO_ORDER: SortLevel[] = [];
 
 /** No folded date groups. */
 const NO_GROUPS: ReadonlySet<string> = new Set();
@@ -494,17 +498,17 @@ export const EmailList = memo(function EmailList({
   const showSkeleton = isLoading && (emails.length === 0 || (switchingPlace && skeletonPlaceKey === placeKey));
   const showLoadingOverlay = isLoading && emails.length > 0 && !switchingPlace;
 
-  // "Group by date": headers for Today, Yesterday, the weekdays, Last week,
-  // Last month and Older, only while the list runs by date. Search, filter
-  // and cross-account lists are always newest first. The "Unread first"
-  // sections, the Scheduled view and simple mode's paged list keep their rows.
+  // "Group by sort order": headers for Today, Yesterday, the weekdays, Last week,
+  // Last month and Older while the list runs by date, else for each sender, subject,
+  // size or state it is sorted by. Search, filter and cross-account lists are always
+  // newest first. The "Unread first" sections, the Scheduled view and simple mode's
+  // paged list keep their rows.
   const groupListByDate = useSettingsStore((state) => state.groupListByDate);
   const paged = useSettingsStore((state) => state.simpleMode && state.simpleModePagedList);
   const timeZoneSetting = useSettingsStore((state) => state.timeZone);
   const dateLocale = useSettingsStore((state) => state.dateLocale);
-  const listDateOrder = searchQuery || crossView || !isFilterEmpty(searchFilters) ? 'newest' : sortChoiceFor(fetchedListOrder);
-  const dateGrouped = groupListByDate && !unreadSection && !isScheduledView && !paged
-    && (listDateOrder === 'newest' || listDateOrder === 'oldest');
+  const listOrder = searchQuery || crossView || !isFilterEmpty(searchFilters) ? NO_ORDER : fetchedListOrder;
+  const dateGrouped = groupListByDate && !unreadSection && !isScheduledView && !paged;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- follows the setting
   const dateTimeZone = useMemo(() => getEffectiveTimeZone(), [timeZoneSetting]);
   // Weekday names follow the date locale setting, else the UI language.
@@ -514,10 +518,10 @@ export const EmailList = memo(function EmailList({
   const today = dateGrouped ? Object.values(getWallClock(new Date(), dateTimeZone)).slice(0, 3).join('-') : '';
   const dateSections = useMemo(
     () => (dateGrouped
-      ? sectionThreadsByDate(allThreadGroups, { now: new Date(), timeZone: dateTimeZone, oldestFirst: listDateOrder === 'oldest' })
+      ? sectionThreads(allThreadGroups, { now: new Date(), timeZone: dateTimeZone, order: listOrder })
       : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `today` stands for the date taken inside
-    [dateGrouped, allThreadGroups, dateTimeZone, listDateOrder, today],
+    [dateGrouped, allThreadGroups, dateTimeZone, listOrder, today],
   );
   // Folded date groups, for the view they were folded in: another folder,
   // search or tab opens with every group open.
@@ -549,7 +553,7 @@ export const EmailList = memo(function EmailList({
       for (const section of dateSections) {
         const run = runs.get(section.key) ?? 0;
         runs.set(section.key, run + 1);
-        items.push({ kind: 'date-header', group: section.key, id: run ? `${section.key}:${run}` : section.key });
+        items.push({ kind: 'date-header', group: section.key, label: section.label, id: run ? `${section.key}:${run}` : section.key });
         if (!collapsedDateGroups.has(section.key)) addRows(section.threads);
       }
       return { items, itemOfThread };
@@ -652,6 +656,8 @@ export const EmailList = memo(function EmailList({
   }, [contextMenu.isOpen]);
   const later = useTimeoutWhileMounted();
   const parentRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const sortableColumn = useListSortable(effectiveMailboxRole);
   const batchToolbarRef = useRef<HTMLDivElement>(null);
   // The batch toolbar sits above the scroll container, so as it animates
   // open it shrinks the list and would shove every row downwards. Feed each
@@ -700,8 +706,9 @@ export const EmailList = memo(function EmailList({
   const showPreview = useSettingsStore((state) => state.showPreview);
   const showVerificationCodes = useSettingsStore((state) => state.showVerificationCodes);
   const showAttachmentChips = useSettingsStore((state) => state.showAttachmentChips);
-  const { oneLine: isFocusedMailLayout, columns: listColumns } = useListRowShape();
-  const showRecipientColumn = listFolder.role === 'sent' || listFolder.role === 'drafts';
+  const { oneLine: isFocusedMailLayout, table, cardLines } = useListRowShape();
+  const rowShape = table ? 'table' : cardLines ? `card-${cardLines}` : isFocusedMailLayout ? 'line' : 'stacked';
+  const tableColumns = useSettingsStore((state) => state.tableColumns);
   const footerHasMore = hasMore ?? hasMoreEmails;
   const footerIsLoadingMore = isLoadingMoreItems ?? isLoadingMore;
   const isMobile = useUIStore((state) => state.isMobile);
@@ -737,8 +744,8 @@ export const EmailList = memo(function EmailList({
     const codeOnChipLine = !(mountainViewList && isFocusedMailLayout && !densityShowsAttachmentChips(density));
     const hasCode = codeOnChipLine && showVerificationCodes && !!listVerificationCode(latest);
     const chips = hasCode || (showAttachmentChips && densityShowsAttachmentChips(density) && !!onOpenAttachment && listRowShowsChips(latest, loadAttachments));
-    return { key: `${isFocusedMailLayout}|${density}|${fontSize}|${showPreview}|${emptyPreview}|${chips}`, emptyPreview, chips };
-  }, [density, fontSize, isFocusedMailLayout, mountainViewList, showPreview, showVerificationCodes, showAttachmentChips, items, onOpenAttachment, loadAttachments]);
+    return { key: `${rowShape}|${density}|${fontSize}|${showPreview}|${emptyPreview}|${chips}`, emptyPreview, chips };
+  }, [density, fontSize, rowShape, isFocusedMailLayout, mountainViewList, showPreview, showVerificationCodes, showAttachmentChips, items, onOpenAttachment, loadAttachments]);
   // The height rows of each kind measured at last. A new list (another
   // folder, a search) is placed with them, so its rows need no correction
   // when they are measured: a guess a pixel off moved every row and drew
@@ -752,6 +759,9 @@ export const EmailList = memo(function EmailList({
     const shape = rowShapeOf(index);
     const measured = shape ? measuredRowHeights.current.get(shape.key) : undefined;
     if (measured !== undefined) return measured;
+    // With the line below the row.
+    if (table) return Number.parseInt(DEFAULT_DENSITY[density]['--list-table-row'], 10) + 1;
+    if (cardLines) return Number.parseInt(DEFAULT_DENSITY[density]['--list-card-row'], 10) + 1;
     if (isFocusedMailLayout) {
       return { 'extra-compact': 28, compact: 40, regular: 56, 'regular-no-avatars': 56, comfortable: 64 }[density];
     }
@@ -770,7 +780,7 @@ export const EmailList = memo(function EmailList({
     // The chip row (attachments, verification code).
     if (shape?.chips) size += 24;
     return size;
-  }, [density, isFocusedMailLayout, showPreview, items, rowShapeOf]);
+  }, [density, isFocusedMailLayout, table, cardLines, showPreview, items, rowShapeOf]);
 
   const measureRow = useCallback((element: HTMLDivElement, entry: ResizeObserverEntry | undefined, instance: Parameters<typeof measureVisibleRow<HTMLDivElement>>[2]) => {
     const size = measureVisibleRow(element, entry, instance);
@@ -1276,7 +1286,7 @@ export const EmailList = memo(function EmailList({
   useEffect(() => {
     virtualizer.measure();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [density, isFocusedMailLayout, showPreview]);
+  }, [density, rowShape, showPreview]);
 
   // One list item's content, for the virtual list and the paged one.
   const renderItemContent = (index: number) => {
@@ -1309,7 +1319,7 @@ export const EmailList = memo(function EmailList({
         )}
         {listItem?.kind === 'date-header' && (
           <ListDateGroupHeader
-            title={listDateGroupLabel(listItem.group, t, dateGroupLocale)}
+            title={listItem.label || listGroupLabel(listItem.group, t, dateGroupLocale)}
             collapsed={collapsedDateGroups.has(listItem.group)}
             onToggle={() => toggleDateGroup(listItem.group)}
           />
@@ -1401,7 +1411,7 @@ export const EmailList = memo(function EmailList({
   return (
     <RowTranslatorsProvider>
     <TagDisplaySourceContext.Provider value={tagDisplay}>
-    <div className={cn("flex flex-col min-h-0", className)}>
+    <div ref={rootRef} className={cn("flex flex-col min-h-0", className)} style={table ? gridStyle(tableColumns) : undefined}>
       {/* Batch Actions Toolbar */}
       <div
         ref={batchToolbarRef}
@@ -1588,8 +1598,16 @@ export const EmailList = memo(function EmailList({
 
       <PluginSearchResults surface="search-results" onOpenEmail={onOpenSearchResult} />
 
-      {listColumns && (
-        <ListColumnsHeader density={density} selecting={hasSelection} showRecipient={showRecipientColumn} />
+      {table && (
+        <TableHeader
+          columns={tableColumns}
+          order={listOrder}
+          sortable={sortableColumn}
+          onSort={(level) => applyListOrder(emailStore.getState, [level], effectiveMailboxRole)}
+          threaded={!disableThreading}
+          onToggleThreads={() => updateSetting('disableThreading', !disableThreading)}
+          listRef={rootRef}
+        />
       )}
 
       {listError && emails.length > 0 && !isLoading && (
@@ -1644,8 +1662,8 @@ export const EmailList = memo(function EmailList({
           e.stopPropagation();
           onOpenInTab(email, "front");
         } : undefined}
-        // The column header above keeps the same gutter, so its titles stay over the columns.
-        style={listColumns ? { scrollbarGutter: 'stable' } : undefined}
+        // The titles above end where the rows do.
+        style={table ? { scrollbarGutter: 'stable' } : undefined}
       >
         {/* Loading overlay */}
         {showLoadingOverlay && (
