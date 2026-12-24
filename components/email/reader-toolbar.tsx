@@ -390,6 +390,8 @@ export interface ReaderToolbarProps {
   onBack?: () => void;
   onNavigatePrev?: () => void;
   onNavigateNext?: () => void;
+  /** No list beside the message (its own tab): the bar has the buttons to the one before and after. */
+  listSteps?: boolean;
   isScheduled: boolean;
   canCancelScheduled: boolean;
   isDraft: boolean;
@@ -468,7 +470,7 @@ export interface ReaderToolbarProps {
 export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: boolean) {
   const {
     t, tActions, tP3, tWindows, email, barActions, withShortcut, toolbarRef, toolbarPosition, showToolbarLabels,
-    interfaceLayout, isMobile, isFocusedMailLayout, mvViewer, mvMobileViewer, onBack, isScheduled, canCancelScheduled,
+    interfaceLayout, isMobile, isFocusedMailLayout, mvViewer, mvMobileViewer, listSteps, onBack, isScheduled, canCancelScheduled,
     isDraft, savedFile, isUnread, isInJunkFolder, isInTrashFolder, isFullscreen, currentMailboxRole, rescheduleScheduled,
     setRescheduleOpen, onCancelScheduledForEdit, onCancelScheduledSend, readerActionContext, readerActionTarget,
     onUndoSpam, onMarkAsSpam, spamApplicable, restoreTarget, archiveInbox, archiveActionEnabled, onArchive, onDelete,
@@ -496,7 +498,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
             <ArrowLeft className="w-5 h-5" />
           </Button>
         )}
-        {showBackButton && mvMobileViewer && (
+        {((showBackButton && mvMobileViewer) || (listSteps && (barActions.previous.run || barActions.next.run))) && (
           <>
             {[barActions.previous, barActions.next].map(({ key, icon: Icon, title, run }) => (
               <Button
@@ -509,7 +511,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
                 aria-label={title}
                 title={title}
               >
-                <Icon className="w-5 h-5" />
+                <Icon className="w-5 h-5 rtl:-scale-x-100" />
               </Button>
             ))}
           </>

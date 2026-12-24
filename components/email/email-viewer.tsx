@@ -262,6 +262,8 @@ export interface EmailViewerProps {
   onBack?: () => void;
   onNavigateNext?: () => void;
   onNavigatePrev?: () => void;
+  /** No list beside the message: the bar has buttons for those two. */
+  listSteps?: boolean;
   /** Mountain View: where the open message sits in the list, for the "1 of N" pager. */
   mvPosition?: { index: number; total: number };
   /** Mountain View: the folder the message is in, shown as a chip by the subject. */
@@ -386,6 +388,7 @@ export function EmailViewer({
   onBack,
   onNavigateNext,
   onNavigatePrev,
+  listSteps,
   mvPosition,
   mvFolderName,
   mvConversation,
@@ -1672,7 +1675,7 @@ export function EmailViewer({
   });
   const toolbarProps: ReaderToolbarProps = {
     t, tActions, tP3, tWindows, email, barActions, withShortcut, toolbarRef, toolbarPosition, liftToolbar, showToolbarLabels,
-    interfaceLayout, isMobile, isFocusedMailLayout, mvViewer, mvMobileViewer, mvPosition, onBack, onNavigatePrev, onNavigateNext,
+    interfaceLayout, isMobile, isFocusedMailLayout, mvViewer, mvMobileViewer, mvPosition, onBack, onNavigatePrev, onNavigateNext, listSteps,
     isScheduled, canCancelScheduled, isDraft, savedFile, isUnread, isInJunkFolder, isInTrashFolder, isFullscreen,
     currentMailboxRole, rescheduleScheduled, setRescheduleOpen, onCancelScheduledForEdit, onCancelScheduledSend,
     readerActionContext, readerActionTarget, onUndoSpam, onMarkAsSpam, spamApplicable, restoreTarget, archiveInbox,

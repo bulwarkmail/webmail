@@ -884,6 +884,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
           onEditDraft={handleEditDraft}
           onNavigateNext={onNext}
           onNavigatePrev={onPrevious}
+          listSteps
           onMoveToMailbox={handleMoveToMailbox}
           currentUserEmail={client?.getUsername()}
           currentUserName={client?.getUsername()?.split('@')[0]}
