@@ -1,7 +1,6 @@
 "use client";
 
 import { ChevronDown, ChevronRight } from "@/components/icons";
-import { cn } from "@/lib/cn";
 
 /** The list's row height for a date header; estimateSize in EmailList returns it. */
 export const LIST_DATE_GROUP_HEADER_HEIGHT = 36;
@@ -23,7 +22,7 @@ export function ListDateGroupHeader({ title, collapsed, onToggle }: ListDateGrou
         aria-expanded={!collapsed}
         className="flex min-w-0 items-center gap-2 rounded-md py-1 ps-2 pe-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
       >
-        <Chevron className={cn("h-4 w-4 shrink-0", collapsed && "rtl:rotate-180")} />
+        <Chevron className="h-4 w-4 shrink-0" />
         <span className="truncate">{title}</span>
       </button>
     </div>

@@ -197,7 +197,7 @@ export function AddressesSection({ children }: { children?: ReactNode }) {
                           <Star className="w-4 h-4 flex-shrink-0 fill-current text-muted-foreground" aria-label={t('default_label')} data-testid="address-default-star" />
                         )}
                         {/* On a phone the address opens as a screen of its own. */}
-                        {isPhone && <ChevronRight className="w-4 h-4 flex-shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true" />}
+                        {isPhone && <ChevronRight className="w-4 h-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />}
                       </button>
                     </li>
                   );
@@ -251,7 +251,7 @@ function PhoneScreen({ title, subtitle, backLabel, onBack, children }: {
     >
       <div className="flex items-center gap-2 px-2 h-14 border-b border-border flex-shrink-0">
         <IconButton ref={backRef} label={backLabel} size="icon-lg" onClick={onBack}>
-          <ArrowLeft className="rtl:-scale-x-100" />
+          <ArrowLeft />
         </IconButton>
         <div className="min-w-0 flex-1">
           <h2 id={titleId} className="text-base font-semibold text-foreground truncate" dir="auto">{title}</h2>

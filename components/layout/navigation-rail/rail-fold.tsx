@@ -21,7 +21,7 @@ export function RailFoldButton() {
   if (!offered || locked) return null;
   return (
     <IconButton label={t("hide_rail")} data-rail-fold="" onClick={() => setRailFolded(true)} className="h-9 w-9 text-muted-foreground">
-      <PanelLeftClose className="rtl:-scale-x-100" />
+      <PanelLeftClose />
     </IconButton>
   );
 }
@@ -34,7 +34,7 @@ export function RailUnfoldButton({ className }: { className?: string }) {
   if (!folded || locked) return null;
   return (
     <IconButton label={t("show_rail")} data-rail-unfold="" onClick={() => setRailFolded(false)} className={cn("shrink-0 text-muted-foreground", className)}>
-      <PanelLeftOpen className="rtl:-scale-x-100" />
+      <PanelLeftOpen />
     </IconButton>
   );
 }

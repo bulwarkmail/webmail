@@ -144,7 +144,7 @@ export function RuleSummary({ rule, primary = false }: { rule: FilterRule; prima
   return (
     <p className={cn("text-sm break-words", primary ? "text-foreground" : "text-muted-foreground")} data-testid="rule-summary">
       {rule.conditions.map(condition).join(joiner)}
-      {" "}<ArrowRight className="mx-0.5 inline w-3.5 h-3.5 rtl:-scale-x-100" aria-label={t("then")} />{" "}
+      {" "}<ArrowRight className="mx-0.5 inline w-3.5 h-3.5" aria-label={t("then")} />{" "}
       {shownActions.map((a, i) => (
         <span key={i}>
           {i > 0 && ", "}

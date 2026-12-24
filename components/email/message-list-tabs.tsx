@@ -268,8 +268,8 @@ export function MessageListTabs({ panelId }: { panelId: string }) {
         data-testid={`category-tabs-scroll-${side}`}
       >
         {side === 'start'
-          ? <ChevronLeft className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
-          : <ChevronRight className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />}
+          ? <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          : <ChevronRight className="h-4 w-4" aria-hidden="true" />}
       </button>
     </div>
   );

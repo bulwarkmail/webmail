@@ -707,7 +707,7 @@ export function RuleEditor({
                     <span className="block text-sm font-medium text-foreground">{tEditor(`intent_${id}`)}</span>
                     <span className="block text-xs text-muted-foreground">{tEditor(`intent_${id}_hint`)}</span>
                   </span>
-                  <ChevronRight className="w-4 h-4 flex-shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
+                  <ChevronRight className="w-4 h-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
                 </button>
               </li>
             ))}
@@ -757,7 +757,7 @@ export function RuleEditor({
             )}
             {!isEdit && (
               <Button variant="ghost" className="me-auto" onClick={() => setStep("pick")}>
-                <ArrowLeft className="w-4 h-4 me-2 rtl:-scale-x-100" />
+                <ArrowLeft className="w-4 h-4 me-2" />
                 {tEditor("back")}
               </Button>
             )}

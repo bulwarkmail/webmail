@@ -23,7 +23,7 @@ export function SidePanelToggle({ className }: { className?: string }) {
       onClick={() => runLayoutCommand("side-panel")}
       className={cn("shrink-0 text-muted-foreground", open && "bg-muted text-foreground", className)}
     >
-      <PanelRight className="rtl:-scale-x-100" />
+      <PanelRight />
     </IconButton>
   );
 }
