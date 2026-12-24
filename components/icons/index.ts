@@ -136,6 +136,7 @@ export {
   IconHandLoveYou as HandLoveYou,
   IconH1 as Heading1,
   IconH2 as Heading2,
+  IconHash as Hash,
   IconHeart as Heart,
   IconHeartRateMonitor as HeartRateMonitor,
   IconHelpCircle as HelpCircle,

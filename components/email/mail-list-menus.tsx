@@ -3,7 +3,7 @@
 import { memo, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useTranslations } from "next-intl";
-import { ArrowUpDown, CheckCheck, MoreVertical, Columns2, RefreshCw, TrashX, type AppIcon } from "@/components/icons";
+import { ArrowUpDown, CheckCheck, MoreVertical, Columns2, Layers, LayoutList, MessagesSquare, RefreshCw, Table, TrashX, type AppIcon } from "@/components/icons";
 import { ToolbarButton } from "@/components/ui/toolbar";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu, ContextMenuCheckItem } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
@@ -148,6 +148,7 @@ export function MailGroupByDateItem({ onPicked }: { onPicked: () => void }) {
   if (hidden) return null;
   return (
     <ContextMenuCheckItem
+      icon={Layers}
       label={tList("group_by_sort")}
       checked={checked}
       disabled={locked}
@@ -181,8 +182,8 @@ export function MailViewItems({ onPicked }: { onPicked: () => void }) {
   const pick = (run: () => void) => () => { onPicked(); run(); };
   return (
     <>
-      {!hidden("listColumns") && ([[false, "cards"], [true, "table"]] as const).map(([table, key]) => (
-        <ContextMenuCheckItem key={key} kind="radio" label={t(key)} checked={listColumns === table} disabled={locked("listColumns")} testId={`mail-view-${key}`} onClick={pick(() => updateSetting("listColumns", table))} />
+      {!hidden("listColumns") && ([[false, "cards", LayoutList], [true, "table", Table]] as const).map(([table, key, icon]) => (
+        <ContextMenuCheckItem key={key} icon={icon} kind="radio" label={t(key)} checked={listColumns === table} disabled={locked("listColumns")} testId={`mail-view-${key}`} onClick={pick(() => updateSetting("listColumns", table))} />
       ))}
       {!hidden("mailLayout") && (
         <ContextMenuSubMenu icon={Columns2} label={t("pane")} disabled={locked("mailLayout")} testId="mail-view-pane">
@@ -192,7 +193,7 @@ export function MailViewItems({ onPicked }: { onPicked: () => void }) {
         </ContextMenuSubMenu>
       )}
       {!hidden("disableThreading") && (
-        <ContextMenuCheckItem label={t("conversations")} checked={!disableThreading} disabled={locked("disableThreading")} testId="mail-view-conversations" onClick={pick(() => updateSetting("disableThreading", !disableThreading))} />
+        <ContextMenuCheckItem icon={MessagesSquare} label={t("conversations")} checked={!disableThreading} disabled={locked("disableThreading")} testId="mail-view-conversations" onClick={pick(() => updateSetting("disableThreading", !disableThreading))} />
       )}
     </>
   );

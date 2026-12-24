@@ -54,6 +54,20 @@ describe('the folder pane\'s sections', () => {
     expect(useSettingsStore.getState().folderModes).toEqual(['unified', 'unread', 'favorites', 'tags']);
   });
 
+  it('every entry of that menu has an icon, and the only section shown says it is on without being greyed out', () => {
+    useSettingsStore.setState({ folderModes: ['all'] } as never);
+    render(<Sidebar mailboxes={mailboxes()} selectedMailbox="inbox" onCompose={vi.fn()} />);
+    fireEvent.click(document.querySelector('[data-folder-header-options]')!);
+    const rows = [...document.querySelectorAll('[role="menu"] [role^="menuitem"]')];
+    expect(rows.length).toBeGreaterThan(4);
+    expect(rows.filter((row) => row.firstElementChild?.tagName !== 'svg')).toEqual([]);
+    const all = screen.getByTestId('folder-mode-all');
+    expect(all).toBeChecked();
+    expect(all).toBeEnabled();
+    fireEvent.click(all);
+    expect(useSettingsStore.getState().folderModes).toEqual(['all']);
+  });
+
   it('Unread keeps the open folder until another one is opened', () => {
     useSettingsStore.setState({ folderModes: ['unread'] } as never);
     const { rerender } = render(<Sidebar mailboxes={mailboxes()} selectedMailbox="news" />);
