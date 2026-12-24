@@ -117,9 +117,11 @@ export function getLuminance(r: number, g: number, b: number): number {
 /**
  * Text colour for a label on a solid fill: white while white reaches the
  * 4.5:1 that small text needs, otherwise whichever of white and near-black
- * (#111827) contrasts more with the fill.
+ * (#111827) contrasts more with the fill. On the theme's primary, which only the
+ * stylesheet knows, the colour the theme has for text on it.
  */
 export function readableTextOn(colorString: string): string {
+  if (colorString === 'var(--color-primary)') return 'var(--color-primary-foreground)';
   const rgb = parseColor(colorString);
   if (!rgb) return '#ffffff';
   const fill = getLuminance(rgb.r, rgb.g, rgb.b);
