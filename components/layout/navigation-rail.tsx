@@ -139,6 +139,7 @@ export function NavigationRail({
   const showRailAccountList = useSettingsStore((s) => s.showRailAccountList);
   const showAccessibilityButton = useSettingsStore((s) => s.showAccessibilityButton);
   const simpleMode = useSettingsStore((s) => s.simpleMode);
+  const statusBar = useSettingsStore((s) => s.statusBar);
   const mountainView = useSettingsStore((s) => s.interfaceLayout === 'mountain-view');
   // Compose heads the desktop rail as the first action of every page. Not on
   // the phone's tab bar, which keeps its width for the apps (the mail page
@@ -396,6 +397,8 @@ export function NavigationRail({
     });
   }
 
+  // The Pro shell's status bar has the storage already.
+  const quotaInStatusBar = !!foldable && statusBar;
   const quotaUsagePercent = quota && quota.total > 0 ? Math.min((quota.used / quota.total) * 100, 100) : 0;
 
   const { openSidebarApp, moreEntries, moreMarked, moreCurrent } = moreMenuEntries({
@@ -469,8 +472,8 @@ export function NavigationRail({
       {/* Footer: Admin + Settings + Help + Storage Quota + Sign Out + Push Status */}
       {renderRailFooter({
         accounts, activeAccountId, activeAppId, adminActive, foldable, handleNavClick, hasUpdate, isSettingsActive,
-        isStalwartAdmin: isStalwartAdmin || adminHeld, quotaHeld,
-        logout, logoutAll, logoutMenu, logoutMenuOpen, onCloseInlineApp, onLogout, onShowShortcuts, prefetchLinks, quota,
+        isStalwartAdmin: isStalwartAdmin || adminHeld, quotaHeld: quotaHeld && !quotaInStatusBar,
+        logout, logoutAll, logoutMenu, logoutMenuOpen, onCloseInlineApp, onLogout, onShowShortcuts, prefetchLinks, quota: quotaInStatusBar ? null : quota,
         quotaUsagePercent, router, setShowShortcutsModal, showAccessibilityButton, showRailAccountList,
         showShortcutsModal, simpleMode, switchAccount, t, updateImportant, updateLabel,
       })}

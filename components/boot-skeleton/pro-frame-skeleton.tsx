@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { Cloud, Menu, Search } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import type { BootSurface } from "@/lib/boot-skeleton/surfaces";
 import { Bar, Block, SkeletonRegion, repeat, textWidth } from "./kit";
@@ -24,12 +25,13 @@ function TabStripSkeleton() {
       aria-hidden="true"
       data-pane-strip=""
       data-window-row-right=""
-      className="relative flex items-stretch h-9 bg-secondary px-1 overflow-hidden flex-shrink-0"
+      className="relative flex items-stretch h-9 bg-secondary px-1 overflow-hidden flex-shrink-0 boot-no-strip:hidden"
       style={STRIP_BORDER}
     >
       {repeat(MAX_TABS, (i) => (
         <span
           data-sk-pro-tab=""
+          data-pro-tab=""
           className={cn(
             "relative flex items-center gap-1.5 px-3 h-9 text-sm",
             "min-w-0 flex-1 basis-0 max-w-[200px] [min-width:80px]",
@@ -50,6 +52,33 @@ function TabStripSkeleton() {
         </span>
       ))}
       <span className="flex-1 min-w-[8px]" />
+    </div>
+  );
+}
+
+/** The bar above the tabs (MvTopBar with `pro`). */
+function TopBarSkeleton() {
+  return (
+    <div aria-hidden="true" data-top-bar="" className="hidden boot-top-bar:flex h-11 shrink-0 items-center gap-2 border-b border-border bg-secondary px-2">
+      <span className="flex-1 basis-0" />
+      <span data-top-bar-search="" className="flex h-8 min-w-24 flex-[0_1_36rem] items-center gap-2 rounded-md bg-background px-3 text-sm text-muted-foreground">
+        <Search className="h-4 w-4 shrink-0" />
+        <Bar className="h-3" w="8rem" />
+      </span>
+      <span className="flex flex-1 basis-0 items-center justify-end">
+        <span data-app-menu-button="" className="flex h-9 w-9 items-center justify-center text-muted-foreground">
+          <Menu className="h-5 w-5" />
+        </span>
+      </span>
+    </div>
+  );
+}
+
+/** The bar at the window's foot (StatusBar). */
+function StatusBarSkeleton() {
+  return (
+    <div aria-hidden="true" data-status-bar="" className="hidden boot-status-bar:flex h-7 shrink-0 items-center border-t border-border bg-secondary px-1 text-muted-foreground">
+      <Cloud className="ms-1 h-4 w-4" />
     </div>
   );
 }
@@ -114,15 +143,19 @@ export function ProFrameSkeleton({
       className={cn("flex flex-col h-dvh bg-background overflow-hidden pt-[var(--app-top-inset)]", className)}
     >
       <div data-pro-shell="" className="flex flex-1 overflow-hidden">
-        <RailSkeleton search className="flex" />
-        <div className="relative flex flex-row flex-1 overflow-hidden min-w-0">
-          <PaneSkeleton pane="main" bodies={bodies} renderBody={renderBody} />
-          <div
-            aria-hidden="true"
-            className="hidden boot-pro-split:block boot-pro-split-left:-order-1 flex-shrink-0 w-px"
-            style={DIVIDER}
-          />
-          <PaneSkeleton pane="split" bodies={bodies} renderBody={renderBody} className="hidden boot-pro-split:flex boot-pro-split-left:order-first" />
+        <RailSkeleton pro className="flex boot-no-pro-rail:hidden" />
+        <div className="flex flex-1 flex-col min-w-0">
+          <TopBarSkeleton />
+          <div className="relative flex flex-row flex-1 overflow-hidden min-h-0 min-w-0">
+            <PaneSkeleton pane="main" bodies={bodies} renderBody={renderBody} />
+            <div
+              aria-hidden="true"
+              className="hidden boot-pro-split:block boot-pro-split-left:-order-1 flex-shrink-0 w-px"
+              style={DIVIDER}
+            />
+            <PaneSkeleton pane="split" bodies={bodies} renderBody={renderBody} className="hidden boot-pro-split:flex boot-pro-split-left:order-first" />
+          </div>
+          <StatusBarSkeleton />
         </div>
       </div>
     </SkeletonRegion>

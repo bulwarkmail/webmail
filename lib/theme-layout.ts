@@ -92,7 +92,7 @@ export function readThemeLayout(value: unknown): { layout: ThemeLayout | undefin
 /** What a theme changes besides colours, in the words of its card (settings.themes.part). */
 const PARTS = {
   tabs: ['proInterface', 'hideSingleTab'],
-  layout: ['mailLayout', 'topBar', 'statusBar', 'folderHeader', 'railFolded', 'listHeader', 'quickFilter', 'toolbarPosition', 'showToolbarLabels', 'attachmentsBelow', 'emptyPane', 'paneSizes', 'sidebarAccountSwitcher', 'showTasksApp', 'showFolderTotalCount', 'messageMenuIcons', 'selectionSummary'],
+  layout: ['mailLayout', 'topBar', 'statusBar', 'folderHeader', 'folderModes', 'railFolded', 'listHeader', 'quickFilter', 'toolbarPosition', 'showToolbarLabels', 'attachmentsBelow', 'emptyPane', 'paneSizes', 'sidebarAccountSwitcher', 'showTasksApp', 'showFolderTotalCount', 'messageMenuIcons', 'selectionSummary'],
   list: ['listColumns', 'tableColumns', 'cardLines', 'showPreview', 'dateFormat', 'hoverActions', 'groupListByDate', 'disableThreading', 'messageListOrder', 'messageListOrderScope', 'desktopClicks'],
   spacing: ['density'],
   reading: ['showConversationInReader', 'markAsReadDelay', 'quickReplyEnabled'],

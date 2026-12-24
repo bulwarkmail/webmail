@@ -515,6 +515,20 @@ describe('boot script: Pro interface', () => {
     expect(attr('pro')).toBe('on');
   });
 
+  it('says which bars and which list the window has, from the settings and the theme over them', () => {
+    settings({ proInterface: true, hideSingleTab: true, statusBar: false });
+    boot('/en/pro');
+    // Without a bar the strip holds its buttons, so it stays.
+    expect(attr('parts')).toBeNull();
+    localStorage.setItem('bulwark-layout-cache', JSON.stringify({ topBar: true, statusBar: true, folderHeader: true, listHeader: true, cardLines: 3 }));
+    boot('/en/pro');
+    expect(attr('parts')).toBe('top-bar status-bar no-strip folder-header list-header cards');
+    // The page opens a second tab, so the strip is there.
+    boot('/en/calendar');
+    expect(attr('parts')).not.toContain('no-strip');
+    localStorage.removeItem('bulwark-layout-cache');
+  });
+
   it('not on a narrow screen, not without the setting, not for other pages', () => {
     settings({ proInterface: true });
     desktop(false);

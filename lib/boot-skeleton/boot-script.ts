@@ -259,6 +259,22 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
   mark('pro-focus', proOn ? proFocus : null);
   mark('pro-kind', proOn ? (proFocus === 'split' ? splitKind : mainKind) : null);
 
+  // What else the window has, mostly because the theme says so (app/boot-skeleton.css, "parts").
+  var shownParts: string[] = [];
+  if (proOn) {
+    if (s.topBar === true) shownParts.push('top-bar');
+    if (s.statusBar === true) shownParts.push('status-bar');
+    if (s.railFolded === true) shownParts.push('no-rail');
+    // As the page: the strip stays while no bar can hold its buttons.
+    if (s.hideSingleTab === true && proTabs.length === 1 && (s.topBar === true || s.statusBar === true)) shownParts.push('no-strip');
+    if (s.folderHeader === true) shownParts.push('folder-header');
+    if (s.listHeader === true) shownParts.push('list-header');
+    if (s.emptyPane === true) shownParts.push('empty-pane');
+    if (s.listColumns === true) shownParts.push('table');
+    else if (s.cardLines === 2 || s.cardLines === 3) shownParts.push('cards');
+  }
+  mark('parts', shownParts.join(' ') || null);
+
   // --- Which pane is open ----------------------------------------------
   var pane = '';
   if (surface === 'mail') {

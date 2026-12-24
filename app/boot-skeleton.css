@@ -182,6 +182,16 @@
 @custom-variant boot-pro-frame (&:where([data-boot-pro="on"]:not([data-boot-auth="out"]) *):not(:where([data-pro-shell] *)));
 
 /* The Pro split pane, on its stored side. */
+/* Parts of the window beside the mail, and the forms of the list, that a setting or a theme turns on (data-boot-parts). */
+@custom-variant boot-top-bar (&:where([data-boot-parts~="top-bar"] *));
+@custom-variant boot-status-bar (&:where([data-boot-parts~="status-bar"] *));
+@custom-variant boot-no-pro-rail (&:where([data-boot-parts~="no-rail"] *));
+@custom-variant boot-no-strip (&:where([data-boot-parts~="no-strip"] *));
+@custom-variant boot-folder-header (&:where([data-boot-parts~="folder-header"] *));
+@custom-variant boot-list-header (&:where([data-boot-parts~="list-header"] *));
+@custom-variant boot-empty-pane (&:where([data-boot-parts~="empty-pane"] *));
+@custom-variant boot-table (&:where([data-boot-parts~="table"] *));
+@custom-variant boot-cards (&:where([data-boot-parts~="cards"] *));
 @custom-variant boot-pro-split (&:where([data-boot-pro-split] *));
 @custom-variant boot-pro-split-left (&:where([data-boot-pro-split="left"] *));
 

@@ -591,7 +591,8 @@ export default function ProHome() {
               activeItemId={railActiveItemId}
               onOpenPage={(page) => useProTabStore.getState().openPluginPageTab({ pluginId: page.pluginId, pageId: page.id }, page.title)}
               activePagePath={focusedActiveTab?.pageData ? pluginPageHref({ pluginId: focusedActiveTab.pageData.pluginId, id: focusedActiveTab.pageData.pageId }) : null}
-              onOpenSearch={() => useGlobalSearchStore.getState().openPalette()}
+              // With the bar above the tabs the search is there.
+              onOpenSearch={topBar ? undefined : () => useGlobalSearchStore.getState().openPalette()}
             />
           </div>}
 

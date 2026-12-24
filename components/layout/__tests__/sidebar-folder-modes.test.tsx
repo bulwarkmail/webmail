@@ -70,6 +70,17 @@ describe('the folder pane\'s sections', () => {
     expect(listed('recent')).toEqual(['inbox', 'receipts']);
   });
 
+  it('with the bar, one account is a row and all its folders are one tree under it', () => {
+    useAccountStore.setState({ accounts: [{ id: 'login-a', label: 'me@example.com', email: 'me@example.com', isConnected: true }] } as never);
+    render(<Sidebar mailboxes={mailboxes()} selectedMailbox="inbox" multiAccountMode />);
+    const account = screen.getByTestId('account-row');
+    expect(account).toHaveTextContent('me@example.com');
+    expect(screen.queryByTestId('section-your-folders-header-login-a')).toBeNull();
+    expect([...document.querySelectorAll('[data-mailbox-id][data-depth="1"]')].map((row) => row.getAttribute('data-mailbox-id'))).toEqual(expect.arrayContaining(['inbox', 'trash', 'news', 'receipts']));
+    fireEvent.click(account);
+    expect(document.querySelector('[data-mailbox-id="news"]')).toBeNull();
+  });
+
   it('never leave the pane empty', () => {
     useSettingsStore.setState({ folderModes: ['favorites'] } as never);
     render(<Sidebar mailboxes={mailboxes()} selectedMailbox="inbox" />);
