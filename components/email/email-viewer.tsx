@@ -2,7 +2,7 @@
 
 import { useConversationDrag } from "@/hooks/use-email-file-drag";
 import "./email-content.css";
-import { useState, useEffect, useMemo, useRef, useCallback, type ComponentProps, type CSSProperties } from "react";
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, type ComponentProps, type CSSProperties } from "react";
 import { useReaderShapeHint } from "./use-reader-shape-hint";
 import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
 import { spamApplicableIn } from "@/lib/spam-applicable";
@@ -76,7 +76,8 @@ import { useAccountTags, useEmailTagScope } from "@/hooks/use-account-tags";
 import { getEmailTagIds, emailKeyFor } from "@/lib/thread-utils";
 import { extractListHeaders } from "@/lib/email-headers";
 import { emailToReadView, readViewWith } from "@/lib/plugin-projection";
-import { ViewSourceDialog } from "./view-source-dialog";
+import { EmailSourceView } from "./email-source-view";
+import { SourceViewContext, useSourceViewState } from "@/hooks/use-source-view";
 import { moveMenuIsEmpty, useMoveMenu } from "./move-target-list";
 import { useChooseMoveFolder } from "./move-to-dialog";
 import { SaveToFilesDialog, type SaveableAttachment } from "./save-to-files-dialog";
@@ -720,7 +721,29 @@ export function EmailViewer({
   // next: also the first draw of another message is without what this one was allowed.
   const allowExternalContent = externalContentPolicy === 'allow' || (externalLoadedFor !== null && externalLoadedFor === quickReply.key);
   const loadExternalContent = () => setExternalLoadedFor(quickReply.key);
-  const [showSourceModal, setShowSourceModal] = useQuietState(false);
+  // "View source": in the place of one message's body, the open one's or another of its conversation.
+  const readerScrollRef = useRef<HTMLDivElement>(null);
+  const scrolledTo = useRef(0);
+  const sourceView = useSourceViewState(() => { scrolledTo.current = readerScrollRef.current?.scrollTop ?? 0; });
+  const { shownId: sourceId, toggle: toggleSource, close: closeSource } = sourceView;
+  const openSource = !!email && sourceId === email.id && !devices.noExport && !mvOpenFolded && !mvAwaitingConversation;
+  // Alone in the reader it has the whole area below the header.
+  const sourceFills = openSource && mvOpenIndex < 0;
+  const sourceFilled = useRef(false);
+  useLayoutEffect(() => {
+    if (sourceFilled.current && !sourceFills && readerScrollRef.current) readerScrollRef.current.scrollTop = scrolledTo.current;
+    sourceFilled.current = sourceFills;
+  }, [sourceFills]);
+  // Opened for its source alone (useSourceRequestStore): nobody has read it yet.
+  const sourceRequest = useSourceRequestStore((state) => state.key);
+  const openForSource = useSourceRequestStore((state) => state.unread !== null && !!email && state.unread === emailKeyFor(email));
+  const sourceShownFor = useRef<string | null>(null);
+  const openId = email?.id ?? null;
+  useEffect(() => {
+    // Back from its source: now the message itself is on screen.
+    if (!openSource && openForSource && sourceShownFor.current === openId) useSourceRequestStore.setState({ unread: null });
+    sourceShownFor.current = openSource ? openId : null;
+  }, [openForSource, openSource, openId]);
   const [moreMenuOpen, setMoreMenuOpen] = useQuietState(false);
   // "Save to Files" for an attachment: where the Files app is on and the
   // message is in the login's own account, whose files hold the blob too.
@@ -897,11 +920,11 @@ export function EmailViewer({
   const dismissUnsubBanner = () => setDismissedUnsubBanners((prev) => new Set(prev).add(email?.messageId || ''));
 
   // Mark as read when the message is shown, respecting the delay setting.
-  useMarkReadWhenShown(email, true, noAutomaticActions ? undefined : onMarkAsRead);
+  useMarkReadWhenShown(email, true, noAutomaticActions || openForSource ? undefined : onMarkAsRead);
 
   // Reset what belongs to one message when another opens.
   useEffect(() => {
-    setShowSourceModal(false);
+    closeSource();
     setEmailViewDarkOverride(null);
     setPlainViewOverride(null);
     setReaderViewOpen(false);
@@ -1470,13 +1493,17 @@ export function EmailViewer({
     if (!printRequest.win.closed) handlePrintRef.current(printRequest.win);
   }, [printReady, printRequest]);
 
-  const sourceRequest = useSourceRequestStore((state) => state.key);
   const ownsKeyboard = useOwnsKeyboard();
   useEffect(() => {
     if (!sourceRequest || !ownsKeyboard || !email || sourceRequest !== emailKeyFor(email)) return;
     useSourceRequestStore.setState({ key: null });
-    if (!devices.noExport) setShowSourceModal(true);
-  }, [sourceRequest, ownsKeyboard, email, devices.noExport, setShowSourceModal]);
+    if (devices.noExport) {
+      useSourceRequestStore.setState({ unread: null });
+      return;
+    }
+    setMvOpenCollapsed(false);
+    toggleSource(email.id);
+  }, [sourceRequest, ownsKeyboard, email, devices.noExport, setMvOpenCollapsed, toggleSource]);
 
   // Ctrl+P and the browser's Print menu print the message alone (app/print.css),
   // not the app around it with its plugin panels and fixed heights. Only a
@@ -1525,7 +1552,7 @@ export function EmailViewer({
     ask: askForReadReceipt,
     send: sendReadReceiptNow,
     ignore: ignoreReadReceipt,
-  } = useReadReceipt({ email, messageSource, client, identities, currentMailboxRole, isDraft, noAutomaticActions });
+  } = useReadReceipt({ email, messageSource, client, identities, currentMailboxRole, isDraft, noAutomaticActions: noAutomaticActions || openForSource });
 
   // The toolbar row with only the panel button: over the empty or loading
   // reader, and on top when the user put the toolbar below the subject. Same
@@ -1556,6 +1583,7 @@ export function EmailViewer({
   // In the same provider as the loaded reader below, so React keeps the row
   // (and the side panel's frame) from no message to a message and back.
   const shell = (content: React.ReactNode, top: React.ReactNode = toggleOnlyToolbar) => (
+    <SourceViewContext.Provider value={sourceView}>
     <TeamNotesProvider email={null} messages={teamMessages}>
     <div
       ref={setViewerRootEl}
@@ -1573,6 +1601,7 @@ export function EmailViewer({
       </div>
     </div>
     </TeamNotesProvider>
+    </SourceViewContext.Provider>
   );
 
   // Show loading skeleton while email is being fetched: the page skeleton's
@@ -1660,7 +1689,11 @@ export function EmailViewer({
     // Hidden by the device policies of the message's account.
     onExport: devices.noExport ? undefined : () => void handleExportEmail(),
     onPrint: devices.noPrint ? undefined : () => handlePrint(),
-    onViewSource: devices.noExport ? undefined : () => setShowSourceModal(true),
+    onViewSource: devices.noExport ? undefined : () => {
+      if (mvOpenFolded) setMvOpenFolded(false);
+      if (!openSource) closeSource();
+      toggleSource(email.id);
+    },
     // Only while the toolbar has no room for its button (see toolbarShownActions).
     onOpenInWindow: onOpenInWindow && !mvViewer && !isMobile ? onOpenInWindow : undefined,
     // The phone panel's Restore; the ⋮ menu works it out from onMoveToMailbox.
@@ -1726,6 +1759,7 @@ export function EmailViewer({
     : null;
 
   return (
+    <SourceViewContext.Provider value={sourceView}>
     <TeamNotesProvider email={email} messages={teamMessages}>
     <div
       ref={setViewerRootEl}
@@ -1771,7 +1805,7 @@ export function EmailViewer({
                 variant="ghost"
                 size="icon"
                 onClick={onBack}
-                className="h-11 w-11 lg:h-10 lg:w-10 flex-shrink-0 -ms-2"
+                className={cn("h-11 w-11 lg:h-10 lg:w-10 flex-shrink-0 -ms-2", headerAboveSubject && "-my-2 lg:-my-1.5")}
                 aria-label={t('back_to_list')}
               >
                 <ArrowLeft className="w-5 h-5" />
@@ -1907,19 +1941,19 @@ export function EmailViewer({
       {/* Email Content Area. Mountain View reads the conversation on one plain
           sheet, so the reply buttons under the message sit on the page colour
           rather than on a tinted strip. */}
-      <div data-reader-scroll="" className={cn("flex-1 overflow-auto overscroll-contain", mvViewer || mvMobileViewer ? "bg-background" : "bg-muted/30", isMobile && !mvMobileViewer && "pb-[calc(3.25rem+env(safe-area-inset-bottom)/2)] sm:pb-0", readingCard && "px-4")}>
+      <div ref={readerScrollRef} data-reader-scroll={sourceFills ? undefined : ""} className={cn("flex-1 overflow-auto overscroll-contain", mvViewer || mvMobileViewer ? "bg-background" : "bg-muted/30", isMobile && !mvMobileViewer && "pb-[calc(3.25rem+env(safe-area-inset-bottom)/2)] sm:pb-0", readingCard && !sourceFills && "px-4")}>
       {/* The card takes its surface, border, corners and shadow from the
           theme. Inside it the page colour is the card colour, so the
           message's sections and the element hosting the mail body are
           painted in the card colour too: the colour a dark mail's canvas
           has to match. */}
       <div
-        className={cn("min-h-full flex flex-col", readingCard && "min-h-0 max-w-(--reading-card-width) mx-auto my-4 overflow-clip rounded-xl border border-border bg-card shadow-sm [--color-background:var(--color-card)]")}
+        className={cn("min-h-full flex flex-col", sourceFills && "h-full", readingCard && !sourceFills && "min-h-0 max-w-(--reading-card-width) mx-auto my-4 overflow-clip rounded-xl border border-border bg-card shadow-sm [--color-background:var(--color-card)]")}
         // Mountain View indents the bodies under the sender's name (60px for
         // the open message, 80px for the others); the card makes room for it
         // so their lines still hold about 80 characters.
         style={readingCard ? { '--reading-card-width': mvViewer && reading.comfortableWidth ? `calc(${reading.cardWidth} + 4rem)` : reading.cardWidth } as CSSProperties : undefined}
-        data-reading-card={readingCard ? "" : undefined}
+        data-reading-card={readingCard && !sourceFills ? "" : undefined}
       >
 
       {/* Above the messages of the open conversation. */}
@@ -1966,6 +2000,8 @@ export function EmailViewer({
       ) : (<>
       {!headerAboveSubject && senderHeaders}
 
+      {/* The body's banners and attachments step aside with it, and stay as they are. */}
+      <div className={openSource ? "hidden" : "contents"}>
         <PluginSlot name="reader-below-subject" className="w-full bg-background" extraProps={pluginEmailProps} />
 
         {/* Expandable Details (shared across mobile/tablet/desktop) */}
@@ -2100,15 +2136,19 @@ export function EmailViewer({
           </div>
         )}
 
+      </div>
       </>)}
 
-        <div className="grow shrink-0 flex flex-col">
+        {openSource && messageSource && (
+          <EmailSourceView email={email} source={messageSource} fill={sourceFills} onClose={closeSource} onExport={() => void handleExportEmail()} />
+        )}
+        <div className={cn("grow shrink-0 flex flex-col", sourceFills && "hidden")}>
 
           {/* Email Body. data-reader-body: a reply dock keeps some of it in view (compose-p3-7). */}
           <div ref={bodyWrapRef} data-reader-body="" className={cn(
             "email-content-wrapper overflow-x-auto relative",
             // Folded, the body stays mounted so unfolding does not reload it.
-            (mvOpenFolded || mvAwaitingConversation) && "hidden",
+            (mvOpenFolded || mvAwaitingConversation || openSource) && "hidden",
             // Mountain View indents the body under the sender's name, as Gmail does.
             mvViewer && "lg:ps-[60px]",
             !isDark && resolvedTheme === 'dark' ? "bg-white email-content-light" : "bg-background",
@@ -2290,7 +2330,7 @@ export function EmailViewer({
       </div>
 
       {/* The same attachments as a bar at the foot of the pane. */}
-      {attachmentsBelow && effectiveAttachments.length > 0 && !mvOpenFolded && !mvAwaitingConversation && (
+      {attachmentsBelow && effectiveAttachments.length > 0 && !mvOpenFolded && !mvAwaitingConversation && !openSource && (
         <ReaderAttachments {...readerAttachmentProps} bar />
       )}
 
@@ -2320,15 +2360,6 @@ export function EmailViewer({
         <SaveToFilesDialog attachment={saveToFilesTarget} client={client} blobAccountId={blobAccountId} onClose={() => setSaveToFilesTarget(null)} />
       )}
 
-      {/* View source: the raw message the server holds. */}
-      {showSourceModal && email && <ViewSourceDialog
-        isOpen={showSourceModal && !!email}
-        onClose={() => setShowSourceModal(false)}
-        blobId={email?.blobId}
-        client={blobSource ? blobSource.client : client}
-        accountId={blobSource?.accountId}
-        onDownload={() => void handleExportEmail()}
-      />}
     </div>
 
     {isMobile && !mvMobileViewer && renderReaderPhoneBar({ barActions, isDraft, isPaneScoped, bottomBarRef })}
@@ -2373,6 +2404,7 @@ export function EmailViewer({
     </div>
     </div>
     </TeamNotesProvider>
+    </SourceViewContext.Provider>
   );
 }
 

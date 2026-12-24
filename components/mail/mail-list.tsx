@@ -24,6 +24,7 @@ export interface MailListProps {
   activeAccountId: string | null;
   /** Loads the open list again after it failed to load. */
   onRetry: () => void;
+  showSource: (email: Email) => void;
   /** A double click opened the row in a tab or a window of its own. */
   onOpenedElsewhere: (email: Email) => void;
   activeEmails: Email[];
@@ -107,7 +108,7 @@ export function renderMailList(get: StoreGet, {
   reportEditAsNewFailure, revealComposer, searchFilters, searchMailboxId, searchQuery, selectEmail,
   selectedEmail, selectedMailbox, selectionPaneHost, setComposerMode, setCursorOnly, setPendingDraft,
   setRescheduleTarget, t, toastUpdateFailure, toggleStarWithUndo, viewMailboxes, viewingAccountId,
-  windowDoubleClick, onRetry, onOpenedElsewhere,
+  windowDoubleClick, onRetry, onOpenedElsewhere, showSource,
 }: MailListProps) {
   // Tabs: a message in a tab of its own, or the tab it has already. A draft is written on
   // in the composer. "side" is the pane beside this list, made when there is only one.
@@ -191,6 +192,7 @@ export function renderMailList(get: StoreGet, {
           else void handleEmailSelect(email);
         } : handleEmailSelect}
         onOpenSearchResult={handleEmailSelect}
+        onViewSource={showSource}
         onEmailPrefetch={handleEmailPrefetch}
         onEmailDoubleClick={isEmbedded ? (email) => {
           openInTab(email, "front");

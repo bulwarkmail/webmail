@@ -732,7 +732,6 @@
     "source_load_failed": "Meddelelsens kilde kunne ikke indlæses. Prøv igen, eller eksporter den som .eml.",
     "source_copy_failed": "Kilden kunne ikke kopieres",
     "source_truncated": "Viser de første {size}. Eksporter meddelelsen for at se resten.",
-    "source_copied": "Kilde kopieret til udklipsholder",
     "attachments": "Vedhæftninger",
     "attachments_count": "{count, plural, one {# vedhæftet fil} other {# vedhæftede filer}}",
     "attachments_show_more": "Vis {count} mere",

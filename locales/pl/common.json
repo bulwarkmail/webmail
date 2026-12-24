@@ -732,7 +732,6 @@
     "source_load_failed": "Nie udało się wczytać źródła wiadomości. Spróbuj ponownie lub wyeksportuj ją jako .eml.",
     "source_copy_failed": "Nie udało się skopiować źródła",
     "source_truncated": "Wyświetlono pierwsze {size}. Wyeksportuj wiadomość, aby zobaczyć resztę.",
-    "source_copied": "Źródło skopiowane do schowka",
     "attachments": "Załączniki",
     "attachments_count": "{count, plural, one {# załącznik} few {# załączniki} many {# załączników} other {# załącznika}}",
     "attachments_show_more": "Pokaż {count} więcej",

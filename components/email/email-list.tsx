@@ -19,7 +19,6 @@ import { SelectionSummary } from "./selection-summary";
 import { restoreTargetForAll } from "@/lib/trash-origin";
 import { useSelectionActionList } from "./message-actions";
 import { useMessageActionShortcut } from "./message-action-shortcuts";
-import { ViewSourceDialog } from "./view-source-dialog";
 import { useCopyToAccount, useEmailExport, requestPrint } from "@/hooks/use-message-file-actions";
 import { BatchTagButton } from "./batch-tag-button";
 import { cn } from "@/lib/cn";
@@ -47,7 +46,6 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useEmailStore } from "@/stores/email-store";
 import type { EmailStore } from "@/stores/email/types";
 import { reloadCurrentEmailList } from "@/stores/email/reload-list";
-import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
 import { type ListRow } from "@/stores/email/types";
@@ -113,6 +111,8 @@ interface EmailListProps {
   onEmailSelect?: (email: Email) => void;
   /** Opens a message a plugin's search result names (PluginSearchResults). */
   onOpenSearchResult?: (email: OpenableEmail) => void;
+  /** Opens the message on its source. */
+  onViewSource?: (email: Email) => void;
   /** A mouse was pressed on a row: the click that follows will open it. */
   onEmailPrefetch?: (email: Email) => void;
   onEmailDoubleClick?: (email: Email) => void;
@@ -237,6 +237,7 @@ export const EmailList = memo(function EmailList({
   selectedEmailKey,
   onEmailSelect,
   onOpenSearchResult,
+  onViewSource,
   onEmailPrefetch,
   onEmailDoubleClick,
   onOpenInTab,
@@ -647,7 +648,6 @@ export const EmailList = memo(function EmailList({
   const { ownTarget, copyTargets, copyToAccount } = useCopyToAccount(contextMenuEmail, contextMenu.isOpen);
   // Export, Print and View source from the row (R6), as the reader has them.
   const exportEmail = useEmailExport();
-  const [sourceEmail, setSourceEmail] = useState<Email | null>(null);
 
   const [isProcessing, setIsProcessing] = useState(false);
   // The selection view's More actions opens only that part of the selection's menu.
@@ -1954,7 +1954,7 @@ export const EmailList = memo(function EmailList({
             const target = contextMenuEmail!;
             if (requestPrint(emailKeyFor(target), deviceSubjectOf(target, emailStore.getState))) onEmailSelect(target);
           } : undefined}
-          onViewSource={contextMenuEmail && !canExport(deviceSubjectOf(contextMenuEmail, emailStore.getState)) ? undefined : () => setSourceEmail(contextMenuEmail)}
+          onViewSource={contextMenuEmail && !canExport(deviceSubjectOf(contextMenuEmail, emailStore.getState)) ? undefined : onViewSource && (() => onViewSource(contextMenuEmail!))}
           onBatchMarkAsRead={(read) => markSelectionRead(read)}
           onBatchSetStarred={(starred) => void handleBatchSetStarred(starred)}
           section={menuSection}
@@ -1987,23 +1987,6 @@ export const EmailList = memo(function EmailList({
       )}
 
       <ConfirmDialog {...confirmDialogProps} />
-      {sourceEmail && (() => {
-        const source = resolveEmailBlobContext(emailStore.getState, sourceEmail, client);
-        return (
-          <ViewSourceDialog
-            isOpen
-            onClose={() => setSourceEmail(null)}
-            blobId={sourceEmail.blobId}
-            client={source.client}
-            accountId={source.accountId}
-            onDownload={() => void exportEmail(sourceEmail, {
-              onArchive: onArchive ? () => onArchive(sourceEmail) : undefined,
-              onDelete: onDelete ? () => onDelete(sourceEmail) : undefined,
-              archiveEnabled: archiveActionEnabled,
-            }, source)}
-          />
-        );
-      })()}
     </div>
     </TagDisplaySourceContext.Provider>
     </RowTranslatorsProvider>

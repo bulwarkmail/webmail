@@ -732,7 +732,6 @@
     "source_load_failed": "No s'ha pogut carregar el codi font del missatge. Torna-ho a provar o exporta'l com a .eml.",
     "source_copy_failed": "No s'ha pogut copiar el codi font",
     "source_truncated": "Es mostren els primers {size}. Exporta el missatge per veure la resta.",
-    "source_copied": "S'ha copiat el codi font al porta-retalls",
     "attachments": "Fitxers adjunts",
     "attachments_count": "{count, plural, one {# fitxer adjunt} other {# fitxers adjunts}}",
     "attachments_show_more": "Mostra'n {count} més",

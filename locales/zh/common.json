@@ -732,7 +732,6 @@
     "source_load_failed": "无法加载邮件源代码。请重试，或将其导出为 .eml。",
     "source_copy_failed": "无法复制源代码",
     "source_truncated": "仅显示前 {size}。导出邮件可查看其余部分。",
-    "source_copied": "源码已复制到剪贴板",
     "attachments": "附件",
     "attachments_count": "{count, plural, other {# 个附件}}",
     "attachments_show_more": "再显示 {count} 个",

@@ -732,7 +732,6 @@
     "source_load_failed": "無法載入郵件原始碼。請再試一次，或將其匯出為 .eml。",
     "source_copy_failed": "無法複製原始碼",
     "source_truncated": "僅顯示前 {size}。匯出郵件可查看其餘部分。",
-    "source_copied": "原始碼已複製到剪貼簿",
     "attachments": "附件",
     "attachments_count": "{count, plural, other {# 個附件}}",
     "attachments_show_more": "再顯示 {count} 個",

@@ -732,7 +732,6 @@
     "source_load_failed": "تعذّر تحميل مصدر الرسالة. حاول مرة أخرى أو صدّرها كملف ‎.eml.",
     "source_copy_failed": "تعذّر نسخ المصدر",
     "source_truncated": "يُعرض أول {size}. صدّر الرسالة لرؤية الباقي.",
-    "source_copied": "تم نسخ المصدر إلى الحافظة",
     "attachments": "المرفقات",
     "attachments_count": "{count, plural, zero {لا توجد مرفقات} one {مرفق واحد} two {مرفقان} few {# مرفقات} many {# مرفقًا} other {# مرفق}}",
     "attachments_show_more": "عرض {count} أخرى",

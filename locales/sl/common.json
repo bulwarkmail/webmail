@@ -732,7 +732,6 @@
     "source_load_failed": "Izvorne kode sporočila ni bilo mogoče naložiti. Poskusite znova ali sporočilo izvozite kot .eml.",
     "source_copy_failed": "Izvorne kode ni bilo mogoče kopirati",
     "source_truncated": "Prikazanih je prvih {size}. Za preostanek izvozite sporočilo.",
-    "source_copied": "Izvorna koda je kopirana v odložišče",
     "attachments": "Priponke",
     "attachments_count": "{count, plural, one {# priponka} two {# priponki} few {# priponke} other {# priponk}}",
     "attachments_show_more": "Pokaži še {count}",

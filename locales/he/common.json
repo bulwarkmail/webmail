@@ -658,7 +658,6 @@
     "source_load_failed": "לא ניתן היה לטעון את מקור ההודעה. נסו שוב או ייצאו אותה כ‑.eml.",
     "source_copy_failed": "לא ניתן היה להעתיק את המקור",
     "source_truncated": "מוצגים {size} הראשונים. ייצאו את ההודעה כדי לראות את השאר.",
-    "source_copied": "המקור הועתק ללוח",
     "attachments": "קבצים מצורפים",
     "attachments_count": "{count, plural, one {קובץ מצורף אחד} two {# קבצים מצורפים} other {# קבצים מצורפים}}",
     "attachments_show_more": "הצג עוד {count}",

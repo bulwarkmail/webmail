@@ -7,6 +7,7 @@ import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePluginStore } from '@/stores/plugin-store';
 import { useThemeStore } from '@/stores/theme-store';
+import { useSourceRequestStore } from '@/hooks/use-message-file-actions';
 import { useProTabStore } from '@/stores/pro-tab-store';
 import { openInMailTab, useProMailPlaceStore, restoreProMailPlace } from '@/stores/pro-mail-place-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
@@ -51,10 +52,11 @@ vi.mock('@/hooks/use-media-query', () => ({
   useMediaQuery: () => false, useIsDesktop: () => true, atLeast: (px: number) => `(width >= ${px}px)`,
 }));
 vi.mock('@/lib/push-bindings', () => ({ reconcilePushBindings: () => {}, releasePushBindings: () => {} }));
-type ListProps = { emails: Email[]; onEmailSelect: (email: Email) => void; onEmailDoubleClick: (email: Email) => void; selectedEmailKey?: string };
+type ListProps = { emails: Email[]; onEmailSelect: (email: Email) => void; onEmailDoubleClick: (email: Email) => void; onViewSource: (email: Email) => void; selectedEmailKey?: string };
 vi.mock('@/components/email/email-list', () => ({
-  EmailList: ({ emails, onEmailSelect, onEmailDoubleClick, selectedEmailKey }: ListProps) => (
+  EmailList: ({ emails, onEmailSelect, onEmailDoubleClick, onViewSource, selectedEmailKey }: ListProps) => (
     <div data-message-list="" tabIndex={-1}>
+      <button onClick={() => onViewSource(emails[1])}>stub source</button>
       <output aria-label="marked">{selectedEmailKey ?? ''}</output>
       {emails.map((email) => (
         <div key={email.id} role="row" onClick={() => onEmailSelect(email)} onDoubleClick={() => onEmailDoubleClick(email)}>{`row ${email.id}`}</div>
@@ -208,6 +210,18 @@ describe('a list without a reading pane', () => {
     await click('m2');
     expect(reader()).toBe('m2');
     expect(markAsRead).toHaveBeenCalled();
+  });
+
+  it('opens a message on its source from the menu, and reads it only once its body shows', async () => {
+    await show();
+    fireEvent.click(screen.getByText('stub source'));
+    await settle();
+    expect(reader()).toBe('m2');
+    expect(useSourceRequestStore.getState().key).toBe('m2');
+    expect(markAsRead).not.toHaveBeenCalled();
+    // The reader says so when the source gives way to the message.
+    act(() => useSourceRequestStore.setState({ key: null, unread: null }));
+    expect(markAsRead).toHaveBeenCalledTimes(1);
   });
 
   it('goes from an open message to the next one with the same key', async () => {

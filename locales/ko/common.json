@@ -732,7 +732,6 @@
     "source_load_failed": "메시지 원본을 불러오지 못했어요. 다시 시도하거나 .eml로 내보내세요.",
     "source_copy_failed": "원본을 복사하지 못했어요",
     "source_truncated": "처음 {size}만 표시해요. 나머지는 메시지를 내보내세요.",
-    "source_copied": "원본이 클립보드에 복사되었어요",
     "attachments": "첨부파일",
     "attachments_count": "{count, plural, other {첨부파일 #개}}",
     "attachments_show_more": "{count}개 더 보기",

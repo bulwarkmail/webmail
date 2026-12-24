@@ -732,7 +732,6 @@
     "source_load_failed": "Kon de bron van het bericht niet laden. Probeer het opnieuw of exporteer het als .eml.",
     "source_copy_failed": "Kon de bron niet kopiëren",
     "source_truncated": "De eerste {size} worden getoond. Exporteer het bericht voor de rest.",
-    "source_copied": "Bron gekopieerd naar klembord",
     "attachments": "Bijlagen",
     "attachments_count": "{count, plural, one {# bijlage} other {# bijlagen}}",
     "attachments_show_more": "Nog {count} tonen",

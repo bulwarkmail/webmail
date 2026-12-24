@@ -732,7 +732,6 @@
     "source_load_failed": "Nem sikerült betölteni az üzenet forrását. Próbálja újra, vagy exportálja .eml fájlként.",
     "source_copy_failed": "Nem sikerült másolni a forrást",
     "source_truncated": "Az első {size} látható. A többihez exportálja az üzenetet.",
-    "source_copied": "Forrás a vágólapra másolva",
     "attachments": "Csatolmányok",
     "attachments_count": "{count, plural, one {# melléklet} other {# melléklet}}",
     "attachments_show_more": "{count} további megjelenítése",

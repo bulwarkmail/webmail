@@ -32,7 +32,7 @@ import { useUndoShortcut } from "@/hooks/use-undo-shortcut";
 import { useOpenEmailInWindow } from "@/hooks/use-popouts-available";
 import { useIsFocusedProTab } from "@/hooks/use-pane-context";
 import { useConnectionState } from "@/hooks/use-connection-state";
-import { useSaveEmails, useSourceRequestStore } from "@/hooks/use-message-file-actions";
+import { useSaveEmails } from "@/hooks/use-message-file-actions";
 import { useMoveDialogStore } from "@/components/email/move-to-dialog";
 import { useEmailStore } from "@/stores/email-store";
 import type { ActiveView } from "@/stores/ui-store";
@@ -82,6 +82,7 @@ const EXPAND_AT_ONCE = 4;
 interface LaterHandlers {
   handleEmailSelect: (email: Email, opts?: { cursor?: boolean }) => Promise<OpenEmailOutcome>;
   handleMobileBack: () => void;
+  showSource: (email: Email) => void;
   handleClearSearch: () => Promise<void>;
   handleCompose: () => Promise<void>;
   handleForward: () => Promise<void>;
@@ -195,7 +196,7 @@ export function useMailShortcuts({
     toggleEmailSelection: state.toggleEmailSelection,
   })));
   const {
-    handleEmailSelect, handleMobileBack, handleClearSearch, handleCompose,
+    handleEmailSelect, handleMobileBack, showSource, handleClearSearch, handleCompose,
     handleForward, handleToggleStar, handleArchive, handleDelete,
     handleCancelScheduledSend, handleMarkAsSpam, handleUndoSpam, goToStarred,
     handleMailboxSelect, handleSelectContactSuggestion, handleSearch, markReadWithUndo,
@@ -606,7 +607,7 @@ export function useMailShortcuts({
       else void handleEditAsNew(selectedEmail);
     },
     onSaveAs: () => saveSelectionFromMenu(),
-    onViewSource: () => { if (selectedEmail) useSourceRequestStore.setState({ key: emailKeyFor(selectedEmail) }); },
+    onViewSource: () => { if (selectedEmail) showSource(selectedEmail); },
     // A scheduled message is no mail to destroy: Delete there takes the send back.
     onDeleteForever: isScheduledView ? undefined : () => void keyboardHandlers.onDelete(true),
     onToggleRead: () => {

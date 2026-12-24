@@ -2086,7 +2086,6 @@
     "source_load_failed": "ไม่สามารถโหลดต้นฉบับของข้อความได้ ลองอีกครั้งหรือส่งออกเป็น .eml",
     "source_copy_failed": "ไม่สามารถคัดลอกต้นฉบับได้",
     "source_truncated": "แสดง {size} แรก ส่งออกข้อความเพื่อดูส่วนที่เหลือ",
-    "source_copied": "คัดลอกข้อความต้นฉบับแล้ว",
     "attachments": "ไฟล์แนบ",
     "attachments_count": "{count, plural, other {ไฟล์แนบ # รายการ}}",
     "attachments_show_more": "แสดงเพิ่มอีก {count} รายการ",

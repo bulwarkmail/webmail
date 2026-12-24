@@ -732,7 +732,6 @@
     "source_load_failed": "Det gick inte att läsa in meddelandets källa. Försök igen eller exportera det som .eml.",
     "source_copy_failed": "Det gick inte att kopiera källan",
     "source_truncated": "Visar de första {size}. Exportera meddelandet för resten.",
-    "source_copied": "Källan kopierades till urklipp",
     "attachments": "Bilagor",
     "attachments_count": "{count, plural, one {# bilaga} other {# bilagor}}",
     "attachments_show_more": "Visa {count} till",

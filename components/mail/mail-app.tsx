@@ -153,6 +153,7 @@ import { renderMailComposer } from "@/components/mail/mail-page-composer";
 import { useColumnWidths } from "@/hooks/use-column-widths";
 import { useEmailStoreApi, useIsFolderTab } from "@/hooks/use-email-store-api";
 import { useMailDuty } from "@/hooks/use-mail-duty";
+import { useSourceRequestStore } from "@/hooks/use-message-file-actions";
 import { useDoubleClickHold } from "@/components/mail/use-double-click-hold";
 
 /** The window is wide enough for Pro, which takes the standard pages over. */
@@ -779,6 +780,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     later: {
       handleEmailSelect: (email, opts) => handleEmailSelect(email, opts),
       handleMobileBack: () => handleMobileBack(),
+      showSource: (email) => showSource(email),
       handleClearSearch: () => handleClearSearch(),
       handleCompose: () => handleCompose(),
       handleForward: () => handleForward(),
@@ -1284,6 +1286,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const folderMenuMarkAllRead = useCallback(() => folderMenuLatest.current.markAllRead(), []);
   const folderMenuEmpty = useCallback(() => folderMenuLatest.current.empty(), []);
 
+  // Only its source is on screen: the message itself was not shown yet.
+  const openForSource = useSourceRequestStore((state) => state.unread !== null && !!selectedEmail && state.unread === emailKeyFor(selectedEmail));
   // Handle mark-as-read with delay based on settings
   useEffect(() => {
     // Clear any existing timeout when email changes
@@ -1306,6 +1310,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     if (cursorOnly) {
       return;
     }
+    if (openForSource) return;
 
     // Get current setting value
     const markAsReadDelay = useSettingsStore.getState().markAsReadDelay;
@@ -1343,7 +1348,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedEmail?.id, isScheduledView, mvShell, cursorOnly, tabInFront]);
+  }, [selectedEmail?.id, isScheduledView, mvShell, cursorOnly, openForSource, tabInFront]);
 
   // New mail: the sound, the screen reader count and the visual alert, all
   // silenced by Do not disturb.
@@ -1987,7 +1992,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
 
   const handleEmailSelect = async (
     email: { id: string } & Partial<Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'>>,
-    opts?: { cursor?: boolean },
+    opts?: { cursor?: boolean; source?: boolean },
   ): Promise<OpenEmailOutcome> => {
     if (!client || !email) return new Error('the mail page is not ready');
     setCursorOnly(false);
@@ -2004,6 +2009,10 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
 
     // The list-level email, for metadata (accountId, scheduled flags, etc.).
     const listEmail = listEmailFor(activeEmails, email);
+
+    // Opened for its source, it shows that first and is not read by it.
+    const sourceKey = opts?.source ? emailKeyFor((listEmail ?? email) as Email) : null;
+    useSourceRequestStore.setState({ key: sourceKey, unread: sourceKey });
 
     // Expanding a conversation may have scheduled a delayed "mark read" for
     // it (markAsReadDelay). Moving on to a message outside that conversation
@@ -2123,6 +2132,13 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       }
       return error instanceof Error ? error : new Error(String(error));
     }
+  };
+
+  // "View source" from the list or a key. The open message only turns to its source.
+  const showSource = (email: Email) => {
+    const open = emailStore.getState().selectedEmail;
+    if (open && !cursorOnly && emailKeyFor(open) === emailKeyFor(email)) useSourceRequestStore.setState({ key: emailKeyFor(email) });
+    else void handleEmailSelect(email, { source: true });
   };
 
   pluginOpenEmailRef.current = handleEmailSelect;
@@ -2433,7 +2449,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
               searchMailboxId, searchQuery, selectEmail, selectedEmail, selectedMailbox, selectionPaneHost,
               setComposerMode, setCursorOnly, setPendingDraft, setRescheduleTarget, t, toastUpdateFailure,
               toggleStarWithUndo: toggleStarRow, viewMailboxes, viewingAccountId, windowDoubleClick,
-              onRetry: () => reloadCurrentList(), onOpenedElsewhere: uncoverList,
+              onRetry: () => reloadCurrentList(), onOpenedElsewhere: uncoverList, showSource,
             })}
             </div>
             </div>
