@@ -148,12 +148,14 @@ export function RailSkeleton({
           </span>
           {/* On the admin panel, show quota/account placeholders only when rail hints exist (signed-in webmail user). */}
           <Circle className={cn("hidden boot-rail-quota:block w-8 h-8", pro && "boot-status-bar:hidden")} />
-          <span className={cn(
+          <span data-account-button={pro ? "rail" : undefined} className={cn(
             "items-center justify-center w-10 h-10 pointer-coarse:w-11 pointer-coarse:h-11",
             active === "admin" ? "hidden boot-has-rail:flex" : "flex",
           )}>
-            <Circle className="w-8 h-8" />
+            <span data-avatar={pro ? "" : undefined} className="contents"><Circle className="w-8 h-8" /></span>
           </span>
+          {/* The button that folds the rail is there only under a theme that lays out the window; its stylesheet shows this place for it. */}
+          {pro ? <span {...hook("fold")} className="hidden" /> : null}
         </div>
       </div>
     </div>
@@ -196,7 +198,7 @@ export function BottomBarSkeleton({
         ) : null}
       </span>
       {labels?.[id] ? (
-        <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{labels[id]}</span>
+        <span className="text-3xs font-medium leading-tight truncate max-w-full">{labels[id]}</span>
       ) : (
         <Bar className="h-2 my-px" w="2rem" />
       )}

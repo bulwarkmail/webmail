@@ -149,13 +149,13 @@ export function ProtocolAccountPicker({
                         {text.title}
                       </span>
                       {isActive && (
-                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[0.625rem] font-medium text-primary">
+                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-3xs font-medium text-primary">
                           {t("active_account")}
                         </span>
                       )}
                     </div>
                     {text.subtitle && <p className="truncate text-xs text-muted-foreground">{text.subtitle}</p>}
-                    <p className="truncate text-[0.625rem] text-muted-foreground">{host}</p>
+                    <p className="truncate text-3xs text-muted-foreground">{host}</p>
                   </div>
                 </button>
               );

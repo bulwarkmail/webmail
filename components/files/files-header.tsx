@@ -227,14 +227,14 @@ export function FilesHeader({
 
   if (compact && searchOpen && !toolsHidden) {
     return (
-      <div className={headerClass}>
+      <div data-app-bar="" className={headerClass}>
         {searchField}
       </div>
     );
   }
 
   return (
-    <div role="toolbar" aria-label={t("toolbar")} className={headerClass}>
+    <div data-app-bar="" role="toolbar" aria-label={t("toolbar")} className={headerClass}>
       {treeButton}
 
       <nav aria-label={t("breadcrumbs")} className="flex-1 min-w-0">

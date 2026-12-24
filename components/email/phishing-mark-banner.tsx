@@ -11,10 +11,11 @@ export function PhishingMarkBanner({ className }: { className?: string }) {
     <div
       role="note"
       data-testid="phishing-mark-banner"
+      data-notice-bar=""
       data-plugin-list-avoid=""
-      className={cn('flex items-start gap-2 border-b border-destructive/30 bg-destructive/10 px-6 py-2.5 text-sm text-destructive', className)}
+      className={cn('flex items-start gap-2 border-b border-destructive/30 bg-destructive/10 px-6 py-2.5 text-sm text-foreground', className)}
     >
-      <FishHook className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+      <FishHook className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
       <span className="min-w-0 font-medium">{t('banner')}</span>
     </div>
   );

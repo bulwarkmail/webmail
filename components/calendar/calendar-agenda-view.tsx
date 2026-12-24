@@ -480,13 +480,13 @@ function ListAgendaDay({ agenda, group, index }: AgendaDayProps) {
         </span>
         <span className="min-w-0 leading-tight">
           <span className={cn(
-            "block text-[0.6875rem] font-medium break-words first-letter:uppercase",
+            "block text-2xs font-medium break-words first-letter:uppercase",
             today ? "text-primary" : "text-muted-foreground",
           )}>
             {intlFormatter.dateTime(group.date, { weekday: "short" })}
           </span>
           {/* Today and tomorrow need no month name. */}
-          <span className={cn("block text-[0.6875rem] truncate", today ? "text-primary" : "text-muted-foreground")}>
+          <span className={cn("block text-2xs truncate", today ? "text-primary" : "text-muted-foreground")}>
             {relativeLabel || intlFormatter.dateTime(group.date, { month: "short" })}
           </span>
         </span>

@@ -65,6 +65,7 @@ export function OfflineBanner() {
         role="status"
         data-testid="offline-banner-no-store"
         data-window-top-row=""
+        data-notice-bar=""
         className="flex shrink-0 items-center gap-2 border-b border-border bg-muted px-3 py-2 text-sm text-foreground sm:px-4"
       >
         <CloudOff className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -94,6 +95,7 @@ export function OfflineBanner() {
         ref={setBanner}
         data-testid="offline-banner"
         data-window-top-row=""
+        data-notice-bar=""
         className="flex shrink-0 items-center gap-2 border-b border-border bg-muted px-3 py-2 text-sm text-foreground sm:px-4"
       >
         {closeFirst && close}
@@ -110,6 +112,8 @@ export function OfflineBanner() {
             data-testid="offline-banner-outbox"
             aria-haspopup="dialog"
             onClick={() => setOpen(true)}
+            data-button="outline"
+            data-button-size="sm"
             className="min-h-11 rounded-md px-1 font-medium underline underline-offset-2 hover:bg-foreground/5 sm:min-h-0"
           >
             {t('banner.outbox', { count: waiting })}
@@ -121,6 +125,8 @@ export function OfflineBanner() {
             data-testid="offline-banner-conflicts"
             aria-haspopup="dialog"
             onClick={() => setOpen(true)}
+            data-button="outline"
+            data-button-size="sm"
             className="min-h-11 rounded-md px-1 font-medium underline underline-offset-2 hover:bg-foreground/5 sm:min-h-0"
           >
             {tConflicts('banner', { count: conflicts })}
@@ -132,6 +138,8 @@ export function OfflineBanner() {
             data-testid="offline-banner-drafts-waiting"
             aria-haspopup="dialog"
             onClick={() => setOpen(true)}
+            data-button="outline"
+            data-button-size="sm"
             className="min-h-11 rounded-md px-1 font-medium underline underline-offset-2 hover:bg-foreground/5 sm:min-h-0"
           >
             {tDrafts('banner_waiting', { count: waitingDrafts })}
@@ -143,6 +151,8 @@ export function OfflineBanner() {
             data-testid="offline-banner-drafts"
             aria-haspopup="dialog"
             onClick={() => setOpen(true)}
+            data-button="outline"
+            data-button-size="sm"
             className="min-h-11 rounded-md px-1 font-medium underline underline-offset-2 hover:bg-foreground/5 sm:min-h-0"
           >
             {tDrafts('banner_refused', { count: refusedDrafts })}

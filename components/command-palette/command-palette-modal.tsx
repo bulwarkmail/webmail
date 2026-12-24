@@ -415,7 +415,7 @@ export function CommandPalette({ proShell = false, onClose, onShowShortcuts }: {
           />
           {isSearching && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />}
           <span className="sr-only" role="status">{isSearching ? tGlobalSearch("searching") : ""}</span>
-          <kbd className="hidden sm:inline-flex items-center rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground">Esc</kbd>
+          <kbd className="hidden sm:inline-flex items-center rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-3xs text-muted-foreground">Esc</kbd>
           {/* Full screen on a phone: no backdrop to tap and no Escape key (R4). */}
           <IconButton label={tCommon("close")} size="icon-lg" className="sm:hidden -me-2" onClick={onClose}>
             <X />
@@ -451,7 +451,7 @@ export function CommandPalette({ proShell = false, onClose, onShowShortcuts }: {
             return (
               <li key={command.id} role="presentation">
                 {showGroup && (
-                  <div aria-hidden="true" className="px-3 pt-2 pb-1 text-[0.6875rem] font-semibold text-muted-foreground">
+                  <div aria-hidden="true" className="px-3 pt-2 pb-1 text-2xs font-semibold text-muted-foreground">
                     {command.group}
                   </div>
                 )}
@@ -481,7 +481,7 @@ export function CommandPalette({ proShell = false, onClose, onShowShortcuts }: {
                     // Key hints only where there is a keyboard (R8).
                     <span className="flex-shrink-0 flex items-center gap-1 pointer-coarse:hidden" aria-hidden="true">
                       {hintKeys(command.shortcut).map((key) => (
-                        <kbd key={key} className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground">{key}</kbd>
+                        <kbd key={key} className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-3xs text-muted-foreground">{key}</kbd>
                       ))}
                     </span>
                   )}
@@ -498,7 +498,7 @@ export function CommandPalette({ proShell = false, onClose, onShowShortcuts }: {
             if (hits.length === 0 && !loading) return null;
             return (
               <li key={kind} role="group" aria-label={tGlobalSearch(`scope_${kind}`)}>
-                <div aria-hidden="true" className="flex items-center gap-2 px-3 pt-2 pb-1 text-[0.6875rem] font-semibold text-muted-foreground">
+                <div aria-hidden="true" className="flex items-center gap-2 px-3 pt-2 pb-1 text-2xs font-semibold text-muted-foreground">
                   {tGlobalSearch(`scope_${kind}`)}
                   {loading && <Loader2 className="h-3 w-3 animate-spin" />}
                 </div>
@@ -523,7 +523,7 @@ export function CommandPalette({ proShell = false, onClose, onShowShortcuts }: {
           })}
           {!needle && recentSearches.length > 0 && (
             <li role="group" aria-label={tGlobalSearch("recent_searches")}>
-              <div aria-hidden="true" className="px-3 pt-2 pb-1 text-[0.6875rem] font-semibold text-muted-foreground">{tGlobalSearch("recent_searches")}</div>
+              <div aria-hidden="true" className="px-3 pt-2 pb-1 text-2xs font-semibold text-muted-foreground">{tGlobalSearch("recent_searches")}</div>
               <ul role="none">
                 {recentSearches.map((term, position) => (
                   <Row key={term} index={visible.length + position} {...rowProps} icon={History} onRun={() => run({ kind: "recent", term })}>{term}</Row>

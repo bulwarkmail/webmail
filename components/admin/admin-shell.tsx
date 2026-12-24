@@ -518,7 +518,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
                         {groupIndex > 0 && <div className="mx-1 my-2 border-t border-border" />}
                         {group.label && (
                           <div className="px-3 pb-1 pt-2.5">
-                            <span className="text-[0.6875rem] font-semibold text-muted-foreground">{group.label}</span>
+                            <span className="text-2xs font-semibold text-muted-foreground">{group.label}</span>
                           </div>
                         )}
                         {group.items.map(({ page, sections }) => {

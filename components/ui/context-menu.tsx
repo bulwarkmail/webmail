@@ -885,7 +885,7 @@ export function MenuShortcut({ keys, className, ...rest }: { keys: string; class
       {...rest}
       data-menu-shortcut=""
       className={cn(
-        "ms-auto shrink-0 rounded border border-border px-1.5 font-sans text-[0.6875rem] leading-4 text-muted-foreground pointer-coarse:hidden",
+        "ms-auto shrink-0 rounded border border-border px-1.5 font-sans text-2xs leading-4 text-muted-foreground pointer-coarse:hidden",
         className
       )}
     >

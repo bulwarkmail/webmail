@@ -126,7 +126,7 @@ export function ExternalSenderChip({ from, accountId, className, interactive = t
 
   const chipClass = cn(
     'inline-flex flex-shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-xs font-medium leading-none',
-    'border-warning/30 bg-warning/10 text-warning',
+    'border-warning/30 bg-warning/10 text-foreground',
   );
   const content = (
     <>

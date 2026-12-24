@@ -319,7 +319,7 @@ export function CalendarSidebarPanel({
       {!collapsedAccountGroups.has('__task_lists__') && taskListGroups.map((group) => (
         <div key={group.key} className={cn(group.label && "mt-1")}>
           {group.label && (
-            <div className="ps-5 pe-3 py-0.5 text-[0.6875rem] font-medium text-muted-foreground flex items-center gap-1">
+            <div className="ps-5 pe-3 py-0.5 text-2xs font-medium text-muted-foreground flex items-center gap-1">
               <User className="w-3 h-3" aria-hidden="true" />
               <span className="truncate">{accountLabel(group.label)}</span>
             </div>
@@ -660,7 +660,7 @@ export function CalendarSidebarPanel({
                   <div className="mt-1">
                     {owned.length > 0 && (
                       <div>
-                        <div className="ps-5 pe-3 py-0.5 text-[0.6875rem] font-medium text-muted-foreground">
+                        <div className="ps-5 pe-3 py-0.5 text-2xs font-medium text-muted-foreground">
                           {t('my_calendars')}
                         </div>
                         <div>
@@ -670,7 +670,7 @@ export function CalendarSidebarPanel({
                     )}
                     {sharedGroups.map((sg) => (
                       <div key={`${group.key}-shared-${sg.label}`} className="mt-2">
-                        <div className="ps-5 pe-3 py-0.5 text-[0.6875rem] font-medium text-muted-foreground truncate">
+                        <div className="ps-5 pe-3 py-0.5 text-2xs font-medium text-muted-foreground truncate">
                           {sg.label}
                         </div>
                         <div>
@@ -704,7 +704,7 @@ export function CalendarSidebarPanel({
               {renderSectionHeader('__others__', t('other_calendars'))}
               {!collapsedAccountGroups.has('__others__') && sharedAccountGroups.map((group) => (
                 <div key={group.accountName} className="mt-2">
-                  <div className="ps-5 pe-3 py-0.5 text-[0.6875rem] font-medium text-muted-foreground truncate">
+                  <div className="ps-5 pe-3 py-0.5 text-2xs font-medium text-muted-foreground truncate">
                     {group.accountName}
                   </div>
                   <div>

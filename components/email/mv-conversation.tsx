@@ -171,7 +171,7 @@ export function MvConversationCard({ email, onOpen, timeFormat, compact, shortDa
             {sender?.name || sender?.email || ''}
           </span>
           {email.isScheduled && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[0.6875rem] font-medium bg-primary/10 text-primary shrink-0">
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-2xs font-medium bg-primary/10 text-primary shrink-0">
               <CalendarClock className="w-3 h-3" />
               {email.scheduledSendAt ? formatScheduledSendAt(email.scheduledSendAt, timeFormat) : tSidebar('scheduled')}
             </span>
@@ -310,7 +310,7 @@ export function MvExpandedConversationCard({
               badge={<BrandVerifiedBadge domain={brandDomain} exact={brandExact} />}
             />
             {email.isScheduled && (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[0.6875rem] font-medium bg-primary/10 text-primary shrink-0">
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-2xs font-medium bg-primary/10 text-primary shrink-0">
                 <CalendarClock className="w-3 h-3" />
                 {email.scheduledSendAt ? formatScheduledSendAt(email.scheduledSendAt, timeFormat) : tSidebar('scheduled')}
               </span>

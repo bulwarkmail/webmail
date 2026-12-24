@@ -81,7 +81,7 @@ const FEATURE_GATE_TEXT: Partial<Record<keyof FeatureGates, { label: string; des
   structuredMailEnabled: { label: 'feature_structured_mail', description: 'feature_structured_mail_description' },
 };
 
-const fieldLabelClass = 'mb-1 block text-[0.6875rem] font-medium text-muted-foreground';
+const fieldLabelClass = 'mb-1 block text-2xs font-medium text-muted-foreground';
 const cardClass = 'rounded-md border border-border bg-muted/30 p-3';
 
 /** Mirrors the sanitizer's URL rule so the admin sees the drop before saving. */
@@ -524,7 +524,7 @@ export function PolicyPage() {
                         className={cn(inputClass, 'w-full', urlInvalid && 'border-destructive')}
                       />
                       {urlInvalid && (
-                        <p className="mt-1 text-[0.6875rem] text-destructive">{tApps('url_invalid')}</p>
+                        <p className="mt-1 text-2xs text-destructive">{tApps('url_invalid')}</p>
                       )}
                     </div>
                     <div className="sm:col-span-3">
@@ -552,7 +552,7 @@ export function PolicyPage() {
                           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-muted-foreground"
                           title={AppIcon ? app.icon : t('apps_icon_unknown', { icon: 'Globe' })}
                         >
-                          {AppIcon ? <AppIcon className="h-4 w-4" /> : <span className="text-[0.625rem]">?</span>}
+                          {AppIcon ? <AppIcon className="h-4 w-4" /> : <span className="text-3xs">?</span>}
                         </span>
                       </div>
                     </div>

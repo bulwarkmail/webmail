@@ -145,7 +145,7 @@ export function PluginFloatingMenu({ menu, pluginName, layer, place, onSelect, o
 
   const source = (
     // Whose menu it is, in a row the plugin's text can't change.
-    <div aria-hidden="true" data-plugin-menu-source="" className="flex items-center gap-1 border-b border-border px-3 py-1 mb-1 text-[0.6875rem] text-muted-foreground">
+    <div aria-hidden="true" data-plugin-menu-source="" className="flex items-center gap-1 border-b border-border px-3 py-1 mb-1 text-2xs text-muted-foreground">
       <Puzzle className="h-3 w-3 flex-shrink-0" aria-hidden="true" />
       <span className="min-w-0 truncate">{t('from_plugin', { name: pluginName })}</span>
     </div>

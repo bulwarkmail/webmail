@@ -21,7 +21,7 @@ export function ImportanceChip({ email, className }: { email: Pick<Email, 'heade
       data-priority={priority}
       className={cn(
         'inline-flex flex-shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-xs font-medium leading-none',
-        high ? 'border-destructive/30 bg-destructive/10 text-destructive' : 'border-border bg-muted text-muted-foreground',
+        high ? 'border-destructive/30 bg-destructive/10 text-foreground' : 'border-border bg-muted text-muted-foreground',
         className,
       )}
     >

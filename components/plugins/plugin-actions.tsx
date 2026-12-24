@@ -575,7 +575,7 @@ function PluginActionBarButton({
       {action.badge ? (
         <span
           data-plugin-action-badge=""
-          className="absolute -top-1 -end-1 flex items-center justify-center min-w-4 h-4 px-1 text-[0.625rem] font-bold rounded-full bg-primary text-primary-foreground"
+          className="absolute -top-1 -end-1 flex items-center justify-center min-w-4 h-4 px-1 text-3xs font-bold rounded-full bg-primary text-primary-foreground"
         >
           {badgeText(action.badge)}
         </span>

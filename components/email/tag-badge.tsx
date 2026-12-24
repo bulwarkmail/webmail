@@ -20,7 +20,7 @@ export type TagBadgeVariant = "badge" | "dot";
  * it rather than approximating its padding and text size.
  */
 export const TAG_LOZENGE_CLASS =
-  "inline-flex min-w-0 shrink-0 items-center rounded-full px-2 py-0.5 text-[0.6875rem] font-medium";
+  "inline-flex min-w-0 shrink-0 items-center rounded-full px-2 py-0.5 text-2xs font-medium";
 
 /**
  * The row a group of tags sits in. Using it for neighbouring lozenges too keeps

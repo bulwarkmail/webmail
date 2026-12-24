@@ -157,7 +157,7 @@ function FilesSidebarSkeleton() {
   const row = "w-full flex items-center gap-2 pe-3 text-sm min-h-8 pointer-coarse:min-h-11";
   return (
     <div className="flex flex-col h-full bg-secondary">
-      <div className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
+      <div data-app-bar="" className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
         <Bar className="h-3.5" w="3rem" />
       </div>
       <div className="flex-1 overflow-hidden py-1">
@@ -191,7 +191,7 @@ function FilesSidebarSkeleton() {
 function FilesHeaderSkeleton({ picker }: { picker: boolean }) {
   const on = "bg-primary/10 text-primary";
   return (
-    <div data-window-row-right="" className="flex items-center gap-1 px-3 h-14 box-content border-b border-border min-w-0 flex-shrink-0">
+    <div data-app-bar="" data-window-row-right="" className="flex items-center gap-1 px-3 h-14 box-content border-b border-border min-w-0 flex-shrink-0">
       {picker ? null : <ToolIcon icon={Menu} className="lg:hidden" />}
       <div className="flex-1 min-w-0 flex items-center text-sm">
         <span className="flex items-center px-1.5 py-1 h-7">

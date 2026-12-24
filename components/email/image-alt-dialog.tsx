@@ -64,7 +64,7 @@ export function ImageAltDialog({ isOpen, currentAlt, src, onSave, onClose, ancho
           }}
           className="p-3 space-y-2.5"
         >
-          <div className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
+          <div className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
             {t("title")}
           </div>
           <div className="space-y-1">

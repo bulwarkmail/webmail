@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { PaneSizes } from "@/stores/settings-state";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -12,6 +12,19 @@ import { clampPaneSize, useUIStore } from "@/stores/ui-store";
  * a size dragged there is that theme's, and the user's own come back with the next one.
  */
 export function useColumnWidths() {
+  const widths = useWidths();
+  const { sidebarWidth, emailListWidth } = widths;
+  // The boot script sets both from what is stored; a theme's stylesheet can line up the
+  // bar above the tabs with them, so they follow a drag.
+  useLayoutEffect(() => {
+    const { style } = document.documentElement;
+    style.setProperty("--boot-mail-sidebar-w", `${sidebarWidth}px`);
+    style.setProperty("--boot-mail-list-w", `${emailListWidth}px`);
+  }, [sidebarWidth, emailListWidth]);
+  return widths;
+}
+
+function useWidths() {
   const own = useUIStore(useShallow((state) => ({
     sidebarWidth: state.sidebarWidth, emailListWidth: state.emailListWidth, emailListHeight: state.emailListHeight,
     setSidebarWidth: state.setSidebarWidth, setEmailListWidth: state.setEmailListWidth, setEmailListHeight: state.setEmailListHeight,

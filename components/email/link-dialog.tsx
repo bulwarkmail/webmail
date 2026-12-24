@@ -98,7 +98,7 @@ export function LinkDialog({ isOpen, onClose, onSubmit, defaultText, defaultHref
         align="center"
       >
         <form onSubmit={submit} className="p-3 space-y-2.5">
-          <div className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
+          <div className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
             {title}
           </div>
           <div className="space-y-1">

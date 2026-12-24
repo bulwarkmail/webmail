@@ -417,7 +417,7 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
           {showRightPanel && (
             <div className="flex-1 min-w-0 flex flex-col" data-contacts-side-panel-column="">
               {sidePanel.docks && (
-                <div className="flex items-center gap-2 h-14 box-content border-b border-border px-2 sm:px-4 lg:px-6 shrink-0" data-contacts-panel-row="">
+                <div className="flex items-center gap-2 h-14 box-content border-b border-border px-2 sm:px-4 lg:px-6 shrink-0" data-contacts-panel-row="" data-app-bar="">
                   <div className="flex-1 min-w-0 truncate text-sm font-semibold" title={sidePanelTitle || undefined}>{sidePanelTitle}</div>
                   {sidePanel.toggle}
                 </div>

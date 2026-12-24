@@ -225,7 +225,7 @@ export function DirectoryBrowser({
   return (
     <div className={cn("flex flex-col h-full min-h-0", className)}>
       <div className="border-b border-border bg-background">
-        <div className="px-3 h-14 flex items-center gap-1">
+        <div data-app-bar="" className="px-3 h-14 flex items-center gap-1">
           {onMenuClick && (
             <ToolbarButton label={tContacts("open_categories")} onClick={onMenuClick}>
               <Menu />

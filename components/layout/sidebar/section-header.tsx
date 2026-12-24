@@ -118,7 +118,7 @@ export function SidebarSectionHeader({
       : "relative mx-2 mt-2 px-2 pt-2.5 pb-1 before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-border/60";
   const textClass = sub
     ? "text-xs font-medium text-muted-foreground truncate"
-    : "text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground truncate";
+    : "text-2xs font-semibold uppercase tracking-wider text-muted-foreground truncate";
 
   // The toggle is one button; Add and Settings are buttons beside it, not
   // inside it (a button in a button is one control to the keyboard), drawn

@@ -40,7 +40,7 @@ export function CalendarTaskChip({ task, calendar, onToggleComplete, onSelect, t
       {...menuTarget?.(task)}
       className={cn(
         "start-bar ps-[3px] rounded-xs font-medium flex items-center overflow-hidden",
-        touch ? "min-h-11 text-xs" : "h-full text-[0.625rem]",
+        touch ? "min-h-11 text-xs" : "h-full text-3xs",
         className,
       )}
       style={{ backgroundColor: `${color}20`, "--start-bar": color } as React.CSSProperties}

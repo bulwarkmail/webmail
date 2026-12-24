@@ -144,7 +144,7 @@ export function AdminAccountsSection({ value, source, servers, mode, onChange, o
               </div>
             </div>
             {stale && (
-              <p className="text-[0.6875rem] text-amber-700 dark:text-amber-400">{t('stale')}</p>
+              <p className="text-2xs text-amber-700 dark:text-amber-400">{t('stale')}</p>
             )}
           </div>
         );

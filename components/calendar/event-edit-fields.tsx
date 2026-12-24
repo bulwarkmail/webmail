@@ -51,7 +51,7 @@ import { useTranslations } from "next-intl";
 function FormRow({ icon: Icon, children }: { icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-3">
-      <Icon className="mt-3 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <Icon data-field-icon="" className="mt-3 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );

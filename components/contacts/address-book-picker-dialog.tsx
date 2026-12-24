@@ -52,7 +52,7 @@ export function AddressBookPickerDialog({ isOpen, onClose, addressBooks, current
         <div className="flex items-center justify-between gap-2 px-3 pt-2.5 pb-2 border-b border-border">
           <div className="min-w-0">
             <div className="text-xs font-semibold text-foreground">{t("address_books.move_title")}</div>
-            <div className="text-[0.6875rem] text-muted-foreground truncate">{t("bulk.moving_contacts", { count })}</div>
+            <div className="text-2xs text-muted-foreground truncate">{t("bulk.moving_contacts", { count })}</div>
           </div>
           <button
             type="button"
@@ -67,7 +67,7 @@ export function AddressBookPickerDialog({ isOpen, onClose, addressBooks, current
           {groups.map((group) => (
             <Fragment key={group.key || "own"}>
               {group.label && (
-                <div className="px-2 pt-2 pb-1 text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground truncate" data-testid="address-book-account" title={group.label}>{group.label}</div>
+                <div className="px-2 pt-2 pb-1 text-2xs font-semibold uppercase tracking-wider text-muted-foreground truncate" data-testid="address-book-account" title={group.label}>{group.label}</div>
               )}
               {group.calendars.map((book) => {
                 const isCurrent = book.id === currentId;
@@ -86,7 +86,7 @@ export function AddressBookPickerDialog({ isOpen, onClose, addressBooks, current
                     <Book className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
                     <span className="truncate flex-1" title={shownName.addressBook(book)}>{shownName.addressBook(book)}</span>
                     {book.isShared && book.accountName && (
-                      <span className="text-[0.6875rem] text-muted-foreground truncate max-w-[40%]" title={book.accountName}>{book.accountName}</span>
+                      <span className="text-2xs text-muted-foreground truncate max-w-[40%]" title={book.accountName}>{book.accountName}</span>
                     )}
                     {isCurrent && <Check className="w-3.5 h-3.5 shrink-0 text-primary" />}
                   </button>

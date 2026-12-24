@@ -94,7 +94,7 @@ export function StorageQuotaCircle({ quota, usagePercent, asBar = false }: { quo
               style={{ width: `${usagePercent}%` }}
             />
           </div>
-          <p className="text-[0.625rem] text-muted-foreground mt-1 tabular-nums">
+          <p className="text-3xs text-muted-foreground mt-1 tabular-nums">
             {Math.round(usagePercent)}% {t("storage_used").toLowerCase()}
           </p>
         </div>,

@@ -75,7 +75,7 @@ function AllAccountsAvatar({ accounts, size = "sm" }: { accounts: AccountEntry[]
           size="sm"
           className={cn(
             "absolute",
-            size === "md" ? "!w-6 !h-6 !text-[0.625rem]" : "!w-[22px] !h-[22px] !text-[0.5625rem]",
+            size === "md" ? "!w-6 !h-6 !text-3xs" : "!w-[22px] !h-[22px] !text-[0.5625rem]",
             index === 0 ? "top-0 start-0" : "bottom-0 end-0 ring-2 ring-background",
           )}
           disableFavicon
@@ -314,6 +314,7 @@ export function AccountSwitcher({
         ref={buttonRef}
         onClick={() => setOpen(!open)}
         data-testid="account-switcher"
+        data-account-button={variant}
         data-plugin-list-avoid=""
         data-active-account-id={activeAccountId ?? undefined}
         className={cn(

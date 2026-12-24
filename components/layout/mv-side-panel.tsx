@@ -237,6 +237,8 @@ function PanelHeader({ title, subtitle, href, onClose, children }: {
     <button
       type="button"
       onClick={onClose}
+      data-button="ghost"
+      data-button-size="icon-sm"
       className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
       title={tCommon("close")}
       aria-label={tCommon("close")}
@@ -248,13 +250,15 @@ function PanelHeader({ title, subtitle, href, onClose, children }: {
     <div ref={setHead} data-window-pane-head="" data-side-panel-head="" className={cn("flex items-start gap-1 pt-4 pb-2", closeFirst ? "ps-2 pe-4" : "px-4")}>
       {closeFirst && close}
       <div className="min-w-0 flex-1">
-        <div className={cn(subtitle ? "text-[0.6875rem] font-medium text-muted-foreground" : "text-[1.375rem] leading-7")}>{title}</div>
-        {subtitle && <div className="text-sm font-medium text-primary">{subtitle}</div>}
+        <div data-side-panel-title="" className={cn(subtitle ? "text-2xs font-medium text-muted-foreground" : "text-[1.375rem] leading-7")}>{title}</div>
+        {subtitle && <div data-side-panel-subtitle="" className="text-sm font-medium text-primary">{subtitle}</div>}
       </div>
       {children}
       <Link
         href={href}
         onClick={(e) => openAppLink(e, href)}
+        data-button="ghost"
+        data-button-size="icon-sm"
         className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
         title={t("mv_open_full")}
         aria-label={t("mv_open_full")}
@@ -303,18 +307,20 @@ function CalendarPanel({ onClose }: { onClose: () => void }) {
   return (
     <>
       <PanelHeader title={t("calendar")} subtitle={formatDateTime(day, timeFormat, { weekday: "short", month: "short", day: "numeric", dateOnly: true })} href="/calendar" onClose={onClose} />
-      <div className="flex items-center gap-1 px-3 pb-2">
+      <div data-side-panel-bar="" className="flex items-center gap-1 px-3 pb-2">
         <button
           type="button"
           onClick={() => setDay(startOfDay(new Date()))}
+          data-button="outline"
+          data-button-size="sm"
           className="h-9 rounded-full border border-border px-4 text-sm font-medium hover:bg-muted"
         >
           {tCal("views.today")}
         </button>
-        <button type="button" onClick={() => setDay((d) => addDays(d, -1))} className="grid h-9 w-9 place-items-center rounded-full hover:bg-muted" aria-label={t("mv_previous_day")} title={t("mv_previous_day")}>
+        <button type="button" data-button="ghost" data-button-size="icon-sm" onClick={() => setDay((d) => addDays(d, -1))} className="grid h-9 w-9 place-items-center rounded-full hover:bg-muted" aria-label={t("mv_previous_day")} title={t("mv_previous_day")}>
           <ChevronLeft className="h-5 w-5" />
         </button>
-        <button type="button" onClick={() => setDay((d) => addDays(d, 1))} className="grid h-9 w-9 place-items-center rounded-full hover:bg-muted" aria-label={t("mv_next_day")} title={t("mv_next_day")}>
+        <button type="button" data-button="ghost" data-button-size="icon-sm" onClick={() => setDay((d) => addDays(d, 1))} className="grid h-9 w-9 place-items-center rounded-full hover:bg-muted" aria-label={t("mv_next_day")} title={t("mv_next_day")}>
           <ChevronRight className="h-5 w-5" />
         </button>
       </div>
@@ -331,7 +337,7 @@ function CalendarPanel({ onClose }: { onClose: () => void }) {
         <div className="relative" style={{ height: 24 * HOUR_PX }}>
           {Array.from({ length: 24 }, (_, h) => (
             <div key={h} className="absolute inset-x-0 flex" style={{ top: h * HOUR_PX }}>
-              <span className="w-14 shrink-0 -translate-y-2 pe-2 text-end text-[0.625rem] text-muted-foreground">
+              <span className="w-14 shrink-0 -translate-y-2 pe-2 text-end text-3xs text-muted-foreground">
                 {h === 0 ? "" : new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: "numeric", hour12: timeFormat === "12h" })}
               </span>
               <span className="flex-1 border-t border-border" />
@@ -401,6 +407,7 @@ function TasksPanel({ onClose }: { onClose: () => void }) {
       <PanelHeader title={t("mv_tasks")} href="/calendar" onClose={onClose} />
       {client && taskCalendar && (
         <form
+          data-side-panel-bar=""
           className="px-4 pb-2"
           onSubmit={async (e) => {
             e.preventDefault();
@@ -412,7 +419,7 @@ function TasksPanel({ onClose }: { onClose: () => void }) {
             if (!created) setDraft(title);
           }}
         >
-          <label className="flex items-center gap-3 rounded-full px-1 py-1.5 text-sm text-primary hover:bg-muted/60">
+          <label data-side-panel-add="" className="flex items-center gap-3 rounded-full px-1 py-1.5 text-sm text-primary hover:bg-muted/60">
             <Plus className="h-5 w-5 shrink-0" />
             <input
               value={draft}
@@ -468,6 +475,8 @@ function ContactsPanel({ onClose }: { onClose: () => void }) {
         <button
           type="button"
           onClick={() => setSearching((v) => !v)}
+          data-button="ghost"
+          data-button-size="icon-sm"
           className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
           aria-label={tContacts("search_placeholder")}
           title={tContacts("search_placeholder")}
@@ -476,7 +485,7 @@ function ContactsPanel({ onClose }: { onClose: () => void }) {
         </button>
       </PanelHeader>
       {searching && (
-        <div className="px-4 pb-2">
+        <div data-side-panel-bar="" className="px-4 pb-2">
           <input
             aria-label={tContacts("search_placeholder")}
             autoFocus
@@ -488,7 +497,7 @@ function ContactsPanel({ onClose }: { onClose: () => void }) {
           />
         </div>
       )}
-      <Link href="/contacts" onClick={(e) => openAppLink(e, "/contacts")} className="mx-4 mb-2 flex items-center gap-3 rounded-full py-1.5 text-sm font-medium text-primary hover:bg-muted/60">
+      <Link href="/contacts" data-side-panel-add="" onClick={(e) => openAppLink(e, "/contacts")} className="mx-4 mb-2 flex items-center gap-3 rounded-full py-1.5 text-sm font-medium text-primary hover:bg-muted/60">
         <Plus className="h-5 w-5" />
         {tContacts("create_new")}
       </Link>
@@ -503,6 +512,7 @@ function ContactsPanel({ onClose }: { onClose: () => void }) {
             title={email || undefined}
             data-mv-panel-contact=""
             {...(email ? person({ name, email }) : {})}
+            data-side-panel-person=""
           >
             <Avatar name={name} email={email} size="md" className="h-9 w-9 shrink-0" />
             <span className="min-w-0 flex-1">

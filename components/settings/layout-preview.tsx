@@ -53,7 +53,7 @@ export function useOptionPreview<T extends string>(selected: T) {
 
 function ListRow({ sender, subject, selected, inline }: { sender: string; subject: string; selected: boolean; inline: boolean }) {
   return (
-    <div className={cn('border-b border-border px-2 text-[0.625rem] last:border-b-0', inline ? 'py-1' : 'py-1.5', selected && 'bg-primary/10')}>
+    <div className={cn('border-b border-border px-2 text-3xs last:border-b-0', inline ? 'py-1' : 'py-1.5', selected && 'bg-primary/10')}>
       {inline ? (
         <div className="truncate text-foreground">
           <bdi className="font-medium">{sender}</bdi>

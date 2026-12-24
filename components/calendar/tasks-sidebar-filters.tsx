@@ -39,6 +39,7 @@ export function TasksSidebarFilters({ tasks, hiddenTaskListIds, filter, onFilter
             key={f}
             type="button"
             onClick={() => onFilterChange(f)}
+            data-nav-row=""
             aria-current={active ? "true" : undefined}
             className={cn(
               "w-full flex items-center gap-2 px-3 text-sm transition-colors min-h-8 pointer-coarse:min-h-11",

@@ -194,6 +194,8 @@ export function FilesSidebar({
     return (
       <div key={folder.id} role="listitem">
         <div
+          data-nav-row=""
+          data-selected={active ? "true" : undefined}
           className={rowClass(active, dropTarget === folder.id)}
           style={{ ...ROW_STYLE, paddingInlineStart: `${12 + depth * 14}px` }}
           {...target({ kind: "folder", folder, path })}
@@ -271,10 +273,10 @@ export function FilesSidebar({
   return (
     <div className="flex flex-col h-full bg-secondary">
       {/* Same h-14 box as the mail sidebar's account switcher, so the apps line up. */}
-      <div className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
+      <div data-app-bar="" className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
         {/* Which account it shows, when there are several: the address, which switches. */}
         <div className="flex min-w-0 flex-col">
-          <span className="text-sm font-semibold truncate">{t("title")}</span>
+          <span data-app-title="" className="text-sm font-semibold truncate">{t("title")}</span>
           <AccountScopeLabel />
         </div>
       </div>
@@ -282,6 +284,8 @@ export function FilesSidebar({
       <nav className="flex-1 overflow-y-auto py-1" aria-label={t("folders")} {...target.area({ kind: "root" })}>
         <div>
           <div
+            data-nav-row=""
+            data-selected={currentPath === "/" && currentParentId === null ? "true" : undefined}
             className={rowClass(currentPath === "/" && currentParentId === null, dropTarget === "__root__")}
             style={{ ...ROW_STYLE, paddingInlineStart: "12px" }}
             {...target({ kind: "root" })}
@@ -325,6 +329,8 @@ export function FilesSidebar({
                 onClick={() => onNavigate(path)}
                 {...target({ kind: "favorite", path })}
                 aria-current={currentPath === path ? "page" : undefined}
+                data-nav-row=""
+                data-selected={currentPath === path ? "true" : undefined}
                 className={rowClass(currentPath === path, false)}
                 style={{ ...ROW_STYLE, paddingInlineStart: "26px" }}
                 title={path}
@@ -345,6 +351,7 @@ export function FilesSidebar({
                 type="button"
                 onClick={() => onOpenRecent(entry.id)}
                 {...target({ kind: "recent", id: entry.id })}
+                data-nav-row=""
                 className={rowClass(false, false)}
                 style={{ ...ROW_STYLE, paddingInlineStart: "26px" }}
                 title={entry.name}
@@ -369,7 +376,7 @@ export function FilesSidebar({
               const active = page.id === currentParentId;
               return (
                 <div key={page.id} role="listitem">
-                  <div className={rowClass(active, false)} style={{ ...ROW_STYLE, paddingInlineStart: "26px" }}>
+                  <div data-nav-row="" data-selected={active ? "true" : undefined} className={rowClass(active, false)} style={{ ...ROW_STYLE, paddingInlineStart: "26px" }}>
                     <span aria-hidden="true" className="w-6 -ms-[7px] -me-[3px] shrink-0" />
                     <button
                       type="button"
@@ -397,6 +404,8 @@ export function FilesSidebar({
               onClick={onOpenTrash}
               {...target({ kind: "trash" })}
               aria-current={isTrashLocation(currentParentId) ? "page" : undefined}
+              data-nav-row=""
+              data-selected={isTrashLocation(currentParentId) ? "true" : undefined}
               className={rowClass(isTrashLocation(currentParentId), dropTarget === "__trash__")}
               style={{ ...ROW_STYLE, paddingInlineStart: "12px" }}
               onDragOver={(e) => {

@@ -90,10 +90,10 @@ function AboutFooterSkeleton() {
           <Block className="w-7 h-7 shrink-0" />
           <div className="min-w-0 flex-1">
             <TextLine className="text-xs font-medium" w="5rem" />
-            <TextLine className="text-[0.6875rem]" w="7rem" />
+            <TextLine className="text-2xs" w="7rem" />
           </div>
         </div>
-        <TextLine className="shrink-0 text-[0.6875rem] w-12" w="100%" />
+        <TextLine className="shrink-0 text-2xs w-12" w="100%" />
       </div>
     </div>
   );
@@ -223,7 +223,7 @@ export function AdminSkeleton({ label, page, backLabel, searchLabel, labels, nam
                   {groupIndex > 0 && <div className="mx-1 my-2 border-t border-border" />}
                   {group !== "top" && (
                     <div className="px-3 pb-1 pt-2.5">
-                      <GroupHeading group={group} names={names} className="text-[0.6875rem] font-semibold text-muted-foreground" />
+                      <GroupHeading group={group} names={names} className="text-2xs font-semibold text-muted-foreground" />
                     </div>
                   )}
                   {pages.map((p) => {
