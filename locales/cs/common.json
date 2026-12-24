@@ -732,7 +732,6 @@
     "source_load_failed": "Zdroj zprávy se nepodařilo načíst. Zkuste to znovu nebo ji exportujte jako .eml.",
     "source_copy_failed": "Zdroj se nepodařilo zkopírovat",
     "source_truncated": "Zobrazeno prvních {size}. Zbytek uvidíte po exportu zprávy.",
-    "source_copied": "Zdrojový kód byl zkopírován do schránky",
     "attachments": "Přílohy",
     "attachments_count": "{count, plural, one {# příloha} few {# přílohy} many {# přílohy} other {# příloh}}",
     "attachments_show_more": "Zobrazit dalších {count}",

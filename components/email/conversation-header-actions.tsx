@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import { IconButton } from "@/components/ui/icon-button";
@@ -16,7 +16,7 @@ import { EmailContextMenu } from "./email-context-menu";
 import { MoveFolderList, moveMenuIsEmpty, useMoveMenu } from "./move-target-list";
 import { useChooseMoveFolder } from "./move-to-dialog";
 import { pointAnchorRect } from "@/components/ui/anchored-popover";
-import { ViewSourceDialog } from "./view-source-dialog";
+import { useSourceView } from "@/hooks/use-source-view";
 import { canExport, deviceSubjectOf } from "@/lib/device-policy";
 import type { MessageActionKey } from "./message-actions";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
@@ -64,7 +64,7 @@ export function ConversationHeaderActions({ email, actions }: { email: Email; ac
   const moreMenu = useContextMenu<null>();
   const { ownTarget, copyTargets, copyToAccount } = useCopyToAccount(email, moreMenu.contextMenu.isOpen);
   const exportEmail = useEmailExport();
-  const [showSource, setShowSource] = useState(false);
+  const sourceView = useSourceView();
   const { mailboxes, moveHeading, selectedMailbox, onArchive, onDelete, onMoveToMailbox } = actions;
 
   const ownerAccountId = resolveMoveOwnerAccountId(email, mailboxes, selectedMailbox);
@@ -155,19 +155,9 @@ export function ConversationHeaderActions({ email, actions }: { email: Email; ac
           onCopyToAccount={(accountId, mailboxId) => void copyToAccount([email], accountId, mailboxId)}
           // Not under the device policy "No export" of the message's account.
           onExport={mayExport ? () => void exportEmail(email, exportFollowUp, source) : undefined}
-          onViewSource={mayExport ? () => setShowSource(true) : undefined}
+          onViewSource={mayExport ? () => sourceView.toggle(email.id) : undefined}
           omit={OMIT}
           rowPlugins={false}
-        />
-      )}
-      {showSource && (
-        <ViewSourceDialog
-          isOpen
-          onClose={() => setShowSource(false)}
-          blobId={email.blobId}
-          client={source.client}
-          accountId={source.accountId}
-          onDownload={() => void exportEmail(email, exportFollowUp, source)}
         />
       )}
     </div>

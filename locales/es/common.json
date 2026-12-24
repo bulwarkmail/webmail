@@ -732,7 +732,6 @@
     "source_load_failed": "No se pudo cargar el código fuente del mensaje. Vuelve a intentarlo o expórtalo como .eml.",
     "source_copy_failed": "No se pudo copiar el código fuente",
     "source_truncated": "Se muestran los primeros {size}. Exporta el mensaje para ver el resto.",
-    "source_copied": "Código fuente copiado al portapapeles",
     "attachments": "Archivos adjuntos",
     "attachments_count": "{count, plural, one {# adjunto} other {# adjuntos}}",
     "attachments_show_more": "Mostrar {count} más",

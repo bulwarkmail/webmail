@@ -732,7 +732,6 @@
     "source_load_failed": "İleti kaynağı yüklenemedi. Yeniden deneyin veya .eml olarak dışa aktarın.",
     "source_copy_failed": "Kaynak kopyalanamadı",
     "source_truncated": "İlk {size} gösteriliyor. Gerisi için iletiyi dışa aktarın.",
-    "source_copied": "Kaynak panoya kopyalandı",
     "attachments": "Ekler",
     "attachments_count": "{count, plural, one {# ek} other {# ek}}",
     "attachments_show_more": "{count} tane daha göster",

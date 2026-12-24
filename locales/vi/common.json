@@ -732,7 +732,6 @@
     "source_load_failed": "Không thể tải nguồn thư. Hãy thử lại hoặc xuất dưới dạng .eml.",
     "source_copy_failed": "Không thể sao chép nguồn",
     "source_truncated": "Đang hiển thị {size} đầu tiên. Xuất thư cho phần còn lại.",
-    "source_copied": "Đã sao chép nguồn vào bảng nhớ tạm",
     "attachments": "Tệp đính kèm",
     "attachments_count": "{count, plural, other {# tệp đính kèm}}",
     "attachments_show_more": "Hiện thêm {count}",

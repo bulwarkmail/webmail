@@ -276,14 +276,17 @@ describe('viewing the source of one conversation message (#1833)', () => {
       fireEvent.click(within(card).getByRole('button', { name: 'more_actions' }));
       fireEvent.click(screen.getByText('view_source'));
       expect(await screen.findByTestId('email-source')).toHaveTextContent('First body');
+      // In that message's place alone, with no dialog.
+      expect(card).toContainElement(screen.getByTestId('email-source'));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(fetchBlob).toHaveBeenCalledExactlyOnceWith('b1', 'message.eml', 'message/rfc822', 'shared-owner');
       expect(activeFetch).not.toHaveBeenCalled();
-      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'export_email' }));
+      fireEvent.click(within(card).getByRole('button', { name: 'export_email' }));
       await waitFor(() => expect(downloadBlob).toHaveBeenCalledExactlyOnceWith(
         'b1', expect.stringMatching(/\.eml$/), 'message/rfc822', 'shared-owner', { kind: 'export' },
       ));
-      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByTestId('email-source')).not.toBeInTheDocument();
       expect(card).toBeInTheDocument();
     } finally {
       useAuthStore.setState({ client: oldClient });

@@ -65,6 +65,8 @@ import { useInvitationPrint } from "@/lib/print/invitation-print";
 import { buildMessagePrintFields } from "./message-print-fields";
 import { CONVERSATION_MESSAGE_ATTR, conversationPrintSource, focusedConversationMessageId, printConversationMessage, printLabels, useConversationPrintSource } from "./conversation-print";
 import { ConversationMessageMenu, useConversationMessageSource } from "./conversation-message-menu";
+import { EmailSourceView } from "./email-source-view";
+import { SourceViewContext, useSourceView, useSourceViewState } from "@/hooks/use-source-view";
 import { MessagePrint } from "./message-print";
 import { usePrintListener, usePrinting } from "@/components/print/print-root";
 
@@ -261,6 +263,15 @@ export function ThreadConversationView({
     });
   };
 
+  // The source of one message, in the place of its body. It ends with the conversation.
+  const sourceView = useSourceViewState();
+  const { shownId: sourceId, close: closeSource } = sourceView;
+  useEffect(() => closeSource, [thread.threadKey, closeSource]);
+  // Asked for in the header, for a message that may be folded.
+  useEffect(() => {
+    if (sourceId) setExpandedIds((prev) => (prev.has(sourceId) ? prev : new Set(prev).add(sourceId)));
+  }, [sourceId]);
+
   if (isLoading) {
     // The conversation's shape (the page skeleton's), with one status message.
     return (
@@ -272,6 +283,7 @@ export function ThreadConversationView({
   }
 
   return (
+    <SourceViewContext.Provider value={sourceView}>
     <TeamNotesProvider email={thread.latestEmail} messages={ordered}>
     <div data-reader-pane="" className="relative flex flex-col h-full bg-background">
       {/* Header */}
@@ -336,6 +348,7 @@ export function ThreadConversationView({
       {focusedPrint && !focusedPrint.noPrint && <MessagePrint fields={focusedPrint.fields} />}
     </div>
     </TeamNotesProvider>
+    </SourceViewContext.Provider>
   );
 }
 
@@ -492,6 +505,7 @@ function EmailCard({
   useMarkReadWhenShown(email, isExpanded, onMarkAsRead);
   const { source, canViewSource } = useConversationMessageSource(email, blobSource);
   const drag = useConversationDrag(email, source, canViewSource);
+  const sourceView = useSourceView();
   // Print in its own ⋮: this message alone.
   const devices = useDevicePolicy(email);
   const onPrint = devices.noPrint
@@ -606,6 +620,9 @@ function EmailCard({
           <PluginSlot name="reader-below-subject" className="w-full" extraProps={plugin.emailProps} />
           <PluginSlot name="email-banner" className="w-full" extraProps={plugin.emailProps} />
           {plugin.noticesWanted && <PluginReaderNotices email={email} padding="px-4" />}
+          {canViewSource && sourceView.shownId === email.id ? (
+            <EmailSourceView email={email} source={source} onClose={sourceView.close} />
+          ) : (
           <ConversationEmailBody
             email={email}
             allowExternal={allowExternal}
@@ -616,6 +633,7 @@ function EmailCard({
             onDownloadAttachment={onDownloadAttachment}
             blobSource={blobSource}
           />
+          )}
           <PluginSlot name="email-footer" className="w-full" extraProps={plugin.idProps} />
 
           {/* Action Buttons; plugin reader actions behind a "more" button, as

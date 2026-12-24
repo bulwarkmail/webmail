@@ -732,7 +732,6 @@
     "source_load_failed": "メッセージのソースを読み込めませんでした。もう一度試すか、.eml としてエクスポートしてください。",
     "source_copy_failed": "ソースをコピーできませんでした",
     "source_truncated": "最初の {size} を表示しています。残りはメッセージをエクスポートしてください。",
-    "source_copied": "ソースをクリップボードにコピーしました",
     "attachments": "添付ファイル",
     "attachments_count": "{count, plural, other {# 件の添付ファイル}}",
     "attachments_show_more": "さらに {count} 件を表示",

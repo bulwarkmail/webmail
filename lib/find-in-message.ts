@@ -85,5 +85,14 @@ export function showMatches(ranges: readonly Range[], at: number): void {
     win.CSS.highlights.set(NAMES[1], new win.Highlight(...here.filter((range) => range === ranges[at])));
     marked.add(win);
   }
-  ranges[at]?.startContainer.parentElement?.scrollIntoView({ block: "center" });
+  const current = ranges[at];
+  const block = current?.startContainer.parentElement;
+  if (!block) return;
+  block.scrollIntoView({ block: "center" });
+  // In a block taller than the view (a message's source) the match itself goes to the middle.
+  let view = block.parentElement;
+  while (view && view.scrollHeight <= view.clientHeight) view = view.parentElement;
+  if (!view || block.clientHeight <= view.clientHeight) return;
+  const match = current.getBoundingClientRect();
+  view.scrollTop += match.top + match.height / 2 - view.getBoundingClientRect().top - view.clientHeight / 2;
 }

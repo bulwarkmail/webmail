@@ -732,7 +732,6 @@
     "source_load_failed": "Der Quelltext der Nachricht konnte nicht geladen werden. Versuchen Sie es erneut oder exportieren Sie sie als .eml.",
     "source_copy_failed": "Quelltext konnte nicht kopiert werden",
     "source_truncated": "Angezeigt werden die ersten {size}. Exportieren Sie die Nachricht für den Rest.",
-    "source_copied": "Quelltext in Zwischenablage kopiert",
     "attachments": "Anhänge",
     "attachments_count": "{count, plural, one {# Anhang} other {# Anhänge}}",
     "attachments_show_more": "{count} weitere anzeigen",

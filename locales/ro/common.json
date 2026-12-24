@@ -732,7 +732,6 @@
     "source_load_failed": "Sursa mesajului nu a putut fi încărcată. Încearcă din nou sau exportă-l ca .eml.",
     "source_copy_failed": "Sursa nu a putut fi copiată",
     "source_truncated": "Se afișează primii {size}. Exportă mesajul pentru rest.",
-    "source_copied": "Sursă copiată în clipboard",
     "attachments": "Anexe",
     "attachments_count": "{count, plural, one {# atașament} few {# atașamente} other {# de atașamente}}",
     "attachments_show_more": "Afișează încă {count}",

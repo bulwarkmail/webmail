@@ -121,6 +121,8 @@ export interface MailReaderProps {
   handleUndoSpamRow: (email: Email, conversation?: Email[]) => Promise<void>;
   handleMarkConversationEmailRead: (target: Email) => Promise<void>;
   handleMobileBack: () => void;
+  /** The message takes the list's place. */
+  isFocusedMailLayout: boolean;
   handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined) => Promise<void>;
   handleMvPopOut: () => void;
   handleNavigateNext: (() => Promise<OpenEmailOutcome> | undefined) | undefined;
@@ -183,7 +185,7 @@ export interface MailReaderProps {
 export function renderMailReader(get: StoreGet, {
   activeAccountId, activeEmails, announceRescheduled, archiveActionEnabled, cancelScheduledForEdit, client,
   composerNode, currentMailboxName, cursorOnly, deepLinkPane, discardReplyDraft, discardingDraftIds,
-  dockedReply, emptyPaneBesideList, fullscreenReading, handleArchive, handleCancelScheduledSend, handleCompose, handleDelete,
+  dockedReply, emptyPaneBesideList, fullscreenReading, isFocusedMailLayout, handleArchive, handleCancelScheduledSend, handleCompose, handleDelete,
   handleDeleteConversation, deleteReaderConversationEmail, handleMoveConversation, handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect,
   handleForward, handleForwardAsAttachment, handleLoadConversationEmail, handleMarkAsSpam,
   handleSpamRow, handleUndoSpamRow,
@@ -202,7 +204,8 @@ export function renderMailReader(get: StoreGet, {
     <ErrorBoundary fallback={EmailViewerErrorFallback}>
       <StableEmailViewer
         viewer={EmailViewer}
-        email={selectionTakesReader ? null : selectedEmail}
+        // A row that is only marked was not opened: no read receipt, nothing of it is read.
+        email={selectionTakesReader || cursorOnly ? null : selectedEmail}
         blobSource={resolveEmailBlobContext(get, selectedEmail, client)}
         isLoading={!selectionTakesReader && (isLoadingEmail || deepLinkPane !== null)}
         onReply={handleReply}
@@ -337,7 +340,7 @@ export function renderMailReader(get: StoreGet, {
         emptyPane={emptyPaneBesideList && selectedEmailKeys.size > 0 && !isScheduledView && !mvShell
           ? { kind: 'selection', hostRef: setSelectionPaneHost }
           : openFailure && !isLoadingEmail
-            ? { kind: 'failure', offline: openFailure.offline, onRetry: () => void handleEmailSelect(openFailure.target) }
+            ? { kind: 'failure', offline: openFailure.offline, onRetry: () => void handleEmailSelect(openFailure.target), onBack: isMobile || isFocusedMailLayout ? handleMobileBack : undefined }
             : null}
         welcomeFooter={emptyPaneBesideList}
         currentUserEmail={client?.getUsername()}

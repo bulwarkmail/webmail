@@ -732,7 +732,6 @@
     "source_load_failed": "Kirja lähteteksti ei õnnestunud laadida. Proovige uuesti või eksportige see .eml-failina.",
     "source_copy_failed": "Lähteteksti ei õnnestunud kopeerida",
     "source_truncated": "Kuvatakse esimesed {size}. Ülejäänu nägemiseks eksportige kiri.",
-    "source_copied": "Lähtekood kopeeritud lõikelauale",
     "attachments": "Manused",
     "attachments_count": "{count, plural, one {# manus} other {# manust}}",
     "attachments_show_more": "Näita veel {count}",

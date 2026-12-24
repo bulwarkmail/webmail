@@ -732,7 +732,6 @@
     "source_load_failed": "Не вдалося завантажити джерело листа. Спробуйте ще раз або експортуйте його як .eml.",
     "source_copy_failed": "Не вдалося скопіювати джерело",
     "source_truncated": "Показано перші {size}. Експортуйте лист, щоб побачити решту.",
-    "source_copied": "Джерело скопійовано в буфер обміну",
     "attachments": "Додатки",
     "attachments_count": "{count, plural, one {# вкладення} few {# вкладення} many {# вкладень} other {# вкладення}}",
     "attachments_show_more": "Показати ще {count}",

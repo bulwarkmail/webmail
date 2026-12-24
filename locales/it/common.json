@@ -732,7 +732,6 @@
     "source_load_failed": "Impossibile caricare il sorgente del messaggio. Riprova o esportalo come .eml.",
     "source_copy_failed": "Impossibile copiare il sorgente",
     "source_truncated": "Sono mostrati i primi {size}. Esporta il messaggio per il resto.",
-    "source_copied": "Sorgente copiata negli appunti",
     "attachments": "Allegati",
     "attachments_count": "{count, plural, one {# allegato} other {# allegati}}",
     "attachments_show_more": "Mostra altri {count}",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useTranslations } from "next-intl";
 import { Code, Download, Info, MoreVertical, Printer, Trash2 } from "@/components/icons";
@@ -13,7 +13,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { type EmailBlobContext } from "@/stores/email/types";
-import { ViewSourceDialog } from "./view-source-dialog";
+import { useSourceView } from "@/hooks/use-source-view";
 import { cn } from "@/lib/cn";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
@@ -59,9 +59,7 @@ export function ConversationMessageMenu({ email, blobSource, onPrint, onDelete, 
   const menu = useContextMenu<null>();
   const { source, canViewSource } = useConversationMessageSource(email, blobSource);
   const exportEmail = useEmailExport();
-  const [sourceTarget, setSourceTarget] = useState<{ emailId: string; blobId: string; route: EmailBlobContext } | null>(null);
-  const sourceOpen = canViewSource && sourceTarget?.emailId === email.id
-    && sourceTarget.blobId === email.blobId && sourceTarget.route === source;
+  const sourceView = useSourceView();
   if (!onPrint && !canViewSource && !onDelete && !renderExtraActions && !onToggleDetails) return null;
   return (
     <>
@@ -111,7 +109,7 @@ export function ConversationMessageMenu({ email, blobSource, onPrint, onDelete, 
             label={t("view_source")}
             onClick={() => {
               menu.closeContextMenu();
-              if (email.blobId) setSourceTarget({ emailId: email.id, blobId: email.blobId, route: source });
+              sourceView.toggle(email.id);
             }}
           />
         )}
@@ -126,16 +124,6 @@ export function ConversationMessageMenu({ email, blobSource, onPrint, onDelete, 
           />
         )}
       </ContextMenu>
-      {sourceOpen && (
-        <ViewSourceDialog
-          isOpen
-          onClose={() => setSourceTarget(null)}
-          blobId={sourceTarget.blobId}
-          client={source.client}
-          accountId={source.accountId}
-          onDownload={() => void exportEmail(email, undefined, source)}
-        />
-      )}
     </>
   );
 }

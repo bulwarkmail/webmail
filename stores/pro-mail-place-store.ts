@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { NavSnapshot } from '@/hooks/use-browser-navigation';
+import type { Email } from '@/lib/jmap/types';
 
 /** Which folder and message the Mail tab shows, for the shell's history entries. */
 export type MailPlace = Pick<NavSnapshot, 'mailboxId' | 'emailId' | 'login' | 'emailKey'>;
@@ -19,6 +20,11 @@ export const useProMailPlaceStore = create<ProMailPlaceState>()((set) => ({
   place: null,
   setPlace: (place) => set({ place }),
 }));
+
+/** The message open in the Mail tab. One whose row is only marked in the list is none, and no address names it. */
+export function openInMailTab(place: MailPlace | null, mailboxId: string, selected: Email | null): Email | null {
+  return place?.mailboxId === mailboxId && place.emailId === null ? null : selected;
+}
 
 type Restore = (state: NavSnapshot) => void | Promise<void>;
 let restore: Restore | null = null;

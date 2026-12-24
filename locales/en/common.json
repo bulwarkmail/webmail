@@ -732,7 +732,6 @@
     "source_load_failed": "Couldn't load the message source. Try again, or export it as .eml.",
     "source_copy_failed": "Couldn't copy the source",
     "source_truncated": "Showing the first {size}. Export the message for the rest.",
-    "source_copied": "Source copied to clipboard",
     "attachments": "Attachments",
     "attachments_count": "{count, plural, one {# attachment} other {# attachments}}",
     "attachments_show_more": "Show {count} more",

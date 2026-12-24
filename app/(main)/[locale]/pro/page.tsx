@@ -22,6 +22,7 @@ import { PolicyMissingNotice } from "@/components/org/policy-missing-notice";
 import { ImpersonationReturnBar } from "@/components/impersonation/impersonation-return-bar";
 import { useDeepLinkUrl } from "@/hooks/use-deep-link-url";
 import { useProHistory } from "@/hooks/use-pro-history";
+import { openInMailTab, useProMailPlaceStore } from "@/stores/pro-mail-place-store";
 import { useProTabLogins } from "@/hooks/use-pro-tab-logins";
 import { useProTabAnnouncements, useProTabKeys } from "@/hooks/use-pro-tab-keys";
 import { ResizeHandle } from "@/components/layout/resize-handle";
@@ -315,7 +316,8 @@ export default function ProHome() {
   // A message is named with its login and account (pro-tab-address), so a
   // reload opens that message or nothing.
   const selectedMailbox = useEmailStore((s) => s.selectedMailbox);
-  const selectedEmail = useEmailStore((s) => s.selectedEmail);
+  const mailPlace = useProMailPlaceStore((s) => s.place);
+  const selectedEmail = openInMailTab(mailPlace, selectedMailbox, useEmailStore((s) => s.selectedEmail));
   const viewingAccountId = useEmailStore((s) => s.viewingAccountId);
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
   const mailboxes = useEmailStore((s) => s.mailboxes);

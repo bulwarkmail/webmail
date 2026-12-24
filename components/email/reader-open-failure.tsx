@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
-import { CloudOff, RefreshCw } from "@/components/icons";
+import { ArrowLeft, CloudOff, RefreshCw } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { useConnectionState } from "@/hooks/use-connection-state";
 
@@ -19,8 +19,14 @@ const RETRY_GAP_MS = 1000;
  * (the mail server reachable again). The offline bar went away while the
  * pane still said "You're offline" (mail-p3-2).
  */
-export function ReaderOpenFailure({ offline, onRetry }: { offline: boolean; onRetry: () => void }) {
+export function ReaderOpenFailure({ offline, onRetry, onBack }: {
+  offline: boolean;
+  onRetry: () => void;
+  /** Back to the list, where the pane covers it. */
+  onBack?: () => void;
+}) {
   const t = useTranslations("mail_p2_desk");
+  const tViewer = useTranslations("email_viewer");
   const { offline: connectionOffline } = useConnectionState();
   const retryRef = useRef(onRetry);
   const lastRetry = useRef(0);
@@ -55,10 +61,18 @@ export function ReaderOpenFailure({ offline, onRetry }: { offline: boolean; onRe
     <div role="status" data-reader-open-failure={offline ? "offline" : "failed"} className="m-auto flex max-w-sm flex-col items-center gap-4 p-8 text-center">
       <CloudOff className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
       <p className="text-sm text-foreground">{t(offline ? "reader_offline" : "reader_failed")}</p>
-      <Button variant="outline" size="sm" onClick={onRetry}>
-        <RefreshCw className="me-2 h-4 w-4" aria-hidden="true" />
-        {t("retry")}
-      </Button>
+      <div className="flex flex-wrap justify-center gap-2">
+        {onBack && (
+          <Button variant="ghost" size="sm" onClick={onBack}>
+            <ArrowLeft className="me-2 h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+            {tViewer("back_to_list")}
+          </Button>
+        )}
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          <RefreshCw className="me-2 h-4 w-4" aria-hidden="true" />
+          {t("retry")}
+        </Button>
+      </div>
     </div>
   );
 }

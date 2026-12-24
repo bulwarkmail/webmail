@@ -732,7 +732,6 @@
     "source_load_failed": "Impossible de charger la source du message. Réessayez ou exportez-le en .eml.",
     "source_copy_failed": "Impossible de copier la source",
     "source_truncated": "Affichage des premiers {size}. Exportez le message pour voir la suite.",
-    "source_copied": "Source copiée dans le presse-papiers",
     "attachments": "Pièces jointes",
     "attachments_count": "{count, plural, one {# pièce jointe} other {# pièces jointes}}",
     "attachments_show_more": "Afficher {count} de plus",

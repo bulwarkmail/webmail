@@ -10,7 +10,7 @@ import { useStableHandlers } from "@/hooks/use-stable-handlers";
 /** What the empty reading pane shows instead of a message. */
 export type EmptyReadingPane =
   | { kind: "selection"; hostRef: (element: HTMLDivElement | null) => void }
-  | { kind: "failure"; offline: boolean; onRetry: () => void }
+  | { kind: "failure"; offline: boolean; onRetry: () => void; onBack?: () => void }
   | null;
 
 type Handler = (...args: never[]) => unknown;
@@ -69,6 +69,7 @@ export function StableEmailViewer({ viewer, emptyPane = null, welcomeFooter = fa
   // The pane's own callbacks (the open failure's retry, the reply draft's card).
   const pane = useStableHandlers({
     onRetry: emptyPane?.kind === "failure" ? emptyPane.onRetry : undefined,
+    onBack: emptyPane?.kind === "failure" ? emptyPane.onBack : undefined,
     onEditDraft: replyDraft ? replyDraft.onEdit : undefined,
     onDiscardDraft: replyDraft ? replyDraft.onDiscard : undefined,
   });
@@ -93,7 +94,7 @@ export function StableEmailViewer({ viewer, emptyPane = null, welcomeFooter = fa
     () => (paneKind === "selection" && hostRef
       ? <div ref={hostRef} className="m-auto w-full p-8" />
       : paneKind === "failure" && pane.onRetry
-        ? <ReaderOpenFailure offline={offline} onRetry={pane.onRetry} />
+        ? <ReaderOpenFailure offline={offline} onRetry={pane.onRetry} onBack={pane.onBack} />
         : undefined),
     [paneKind, hostRef, offline, pane],
   );

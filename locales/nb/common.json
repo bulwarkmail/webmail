@@ -732,7 +732,6 @@
     "source_load_failed": "Kunne ikke laste inn meldingskilden. Prøv igjen, eller eksporter den som .eml.",
     "source_copy_failed": "Kunne ikke kopiere kilden",
     "source_truncated": "Viser de første {size}. Eksporter meldingen for resten.",
-    "source_copied": "Meldingskilden er kopiert til utklippstavlen",
     "attachments": "Vedlegg",
     "attachments_count": "{count, plural, one {# vedlegg} other {# vedlegg}}",
     "attachments_show_more": "Vis {count} til",

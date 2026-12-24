@@ -19,7 +19,6 @@ import { SelectionSummary } from "./selection-summary";
 import { restoreTargetForAll } from "@/lib/trash-origin";
 import { useSelectionActionList } from "./message-actions";
 import { useMessageActionShortcut } from "./message-action-shortcuts";
-import { ViewSourceDialog } from "./view-source-dialog";
 import { useCopyToAccount, useEmailExport, requestPrint } from "@/hooks/use-message-file-actions";
 import { BatchTagButton } from "./batch-tag-button";
 import { cn } from "@/lib/cn";
@@ -45,8 +44,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useEmailStore } from "@/stores/email-store";
+import type { EmailStore } from "@/stores/email/types";
 import { reloadCurrentEmailList } from "@/stores/email/reload-list";
-import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
 import { type ListRow } from "@/stores/email/types";
@@ -115,6 +114,8 @@ interface EmailListProps {
   onEmailSelect?: (email: Email) => void;
   /** Opens a message a plugin's search result names (PluginSearchResults). */
   onOpenSearchResult?: (email: OpenableEmail) => void;
+  /** Opens the message on its source. */
+  onViewSource?: (email: Email) => void;
   /** A mouse was pressed on a row: the click that follows will open it. */
   onEmailPrefetch?: (email: Email) => void;
   onEmailDoubleClick?: (email: Email) => void;
@@ -240,6 +241,7 @@ export const EmailList = memo(function EmailList({
   selectedEmailKey,
   onEmailSelect,
   onOpenSearchResult,
+  onViewSource,
   onEmailPrefetch,
   onEmailDoubleClick,
   onOpenInTab,
@@ -591,6 +593,7 @@ export const EmailList = memo(function EmailList({
   // view the bare id is also another account's message, and every action of
   // the menu would go to that namesake instead.
   // The message of the row an element is in: of a conversation its newest, as a double click opens.
+  const tickedBeforeShift = useRef<Pick<EmailStore, "selectedEmailKeys" | "lastSelectedEmailKey" | "selectionFocus"> | null>(null);
   const emailOfRowAt = (target: EventTarget): Email | undefined => {
     const key = target instanceof Element ? target.closest(`[${ROW_KEY_ATTR}]`)?.getAttribute(ROW_KEY_ATTR) : null;
     if (!key) return undefined;
@@ -652,7 +655,6 @@ export const EmailList = memo(function EmailList({
   const { ownTarget, copyTargets, copyToAccount } = useCopyToAccount(contextMenuEmail, contextMenu.isOpen);
   // Export, Print and View source from the row (R6), as the reader has them.
   const exportEmail = useEmailExport();
-  const [sourceEmail, setSourceEmail] = useState<Email | null>(null);
 
   const [isProcessing, setIsProcessing] = useState(false);
   // The selection view's More actions opens only that part of the selection's menu.
@@ -720,7 +722,6 @@ export const EmailList = memo(function EmailList({
   const { oneLine: isFocusedMailLayout, table, cardLines } = useListRowShape();
   const rowShape = table ? 'table' : cardLines ? `card-${cardLines}` : isFocusedMailLayout ? 'line' : 'stacked';
   const tableColumns = useSettingsStore((state) => state.tableColumns);
-  const desktopClicks = useSettingsStore((state) => state.desktopClicks);
   const showRecipientColumn = listFolder.role === 'sent' || listFolder.role === 'drafts';
   const footerHasMore = hasMore ?? hasMoreEmails;
   const footerIsLoadingMore = isLoadingMoreItems ?? isLoadingMore;
@@ -1692,12 +1693,19 @@ export const EmailList = memo(function EmailList({
           e.stopPropagation();
           onOpenInTab(email, e.shiftKey ? "background" : "front");
         } : undefined}
-        // Where a click opens a row alone, Shift and a double click open it behind this tab.
-        onDoubleClickCapture={onOpenInTab && desktopClicks ? (e) => {
+        // Shift and a double click open the row behind this tab. The clicks of it picked rows
+        // as Shift does: what was ticked before is ticked again.
+        onClickCapture={onOpenInTab ? (e) => {
+          if (!e.shiftKey || e.detail !== 1) return;
+          const { selectedEmailKeys: keys, lastSelectedEmailKey, selectionFocus } = emailStore.getState();
+          tickedBeforeShift.current = { selectedEmailKeys: keys, lastSelectedEmailKey, selectionFocus };
+        } : undefined}
+        onDoubleClickCapture={onOpenInTab ? (e) => {
           const email = e.shiftKey ? emailOfRowAt(e.target) : undefined;
           if (!email) return;
           e.preventDefault();
           e.stopPropagation();
+          if (tickedBeforeShift.current) emailStore.setState(tickedBeforeShift.current);
           onOpenInTab(email, "background");
         } : undefined}
         // The titles above end where the rows do.
@@ -1966,7 +1974,7 @@ export const EmailList = memo(function EmailList({
             const target = contextMenuEmail!;
             if (requestPrint(emailKeyFor(target), deviceSubjectOf(target, emailStore.getState))) onEmailSelect(target);
           } : undefined}
-          onViewSource={contextMenuEmail && !canExport(deviceSubjectOf(contextMenuEmail, emailStore.getState)) ? undefined : () => setSourceEmail(contextMenuEmail)}
+          onViewSource={contextMenuEmail && !canExport(deviceSubjectOf(contextMenuEmail, emailStore.getState)) ? undefined : onViewSource && (() => onViewSource(contextMenuEmail!))}
           onBatchMarkAsRead={(read) => markSelectionRead(read)}
           onBatchSetStarred={(starred) => void handleBatchSetStarred(starred)}
           section={menuSection}
@@ -1999,23 +2007,6 @@ export const EmailList = memo(function EmailList({
       )}
 
       <ConfirmDialog {...confirmDialogProps} />
-      {sourceEmail && (() => {
-        const source = resolveEmailBlobContext(emailStore.getState, sourceEmail, client);
-        return (
-          <ViewSourceDialog
-            isOpen
-            onClose={() => setSourceEmail(null)}
-            blobId={sourceEmail.blobId}
-            client={source.client}
-            accountId={source.accountId}
-            onDownload={() => void exportEmail(sourceEmail, {
-              onArchive: onArchive ? () => onArchive(sourceEmail) : undefined,
-              onDelete: onDelete ? () => onDelete(sourceEmail) : undefined,
-              archiveEnabled: archiveActionEnabled,
-            }, source)}
-          />
-        );
-      })()}
     </div>
     </TagDisplaySourceContext.Provider>
     </RowTranslatorsProvider>

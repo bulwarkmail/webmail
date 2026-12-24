@@ -732,7 +732,6 @@
     "source_load_failed": "منبع پیام بارگذاری نشد. دوباره امتحان کنید یا آن را به‌صورت ‎.eml برون‌بری کنید.",
     "source_copy_failed": "کپی منبع ممکن نشد",
     "source_truncated": "{size} نخست نمایش داده می‌شود. برای بقیه، پیام را برون‌بری کنید.",
-    "source_copied": "منبع کپی شد",
     "attachments": "پیوست‌ها",
     "attachments_count": "{count, plural, one {# پیوست} other {# پیوست}}",
     "attachments_show_more": "نمایش {count} مورد دیگر",

@@ -732,7 +732,6 @@
     "source_load_failed": "Захидлын эх бичвэрийг ачаалж чадсангүй. Дахин оролдох эсвэл .eml болгон экспортлоно уу.",
     "source_copy_failed": "Эх бичвэрийг хуулж чадсангүй",
     "source_truncated": "Эхний {size}-г харуулж байна. Үлдсэнийг харахын тулд захидлыг экспортлоно уу.",
-    "source_copied": "Эх сурвалжийг санах ой руу хуулсан",
     "attachments": "Хавсралт",
     "attachments_count": "{count, plural, one {# хавсралт} other {# хавсралт}}",
     "attachments_show_more": "Өөр {count}-г харуулах",

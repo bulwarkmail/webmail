@@ -732,7 +732,6 @@
     "source_load_failed": "Neizdevās ielādēt vēstules avotu. Mēģiniet vēlreiz vai eksportējiet to kā .eml.",
     "source_copy_failed": "Neizdevās nokopēt avotu",
     "source_truncated": "Rāda pirmos {size}. Lai redzētu pārējo, eksportējiet vēstuli.",
-    "source_copied": "Avota kods nokopēts starpliktuvē",
     "attachments": "Pielikumi",
     "attachments_count": "{count, plural, zero {# pielikumu} one {# pielikums} other {# pielikumi}}",
     "attachments_show_more": "Rādīt vēl {count}",

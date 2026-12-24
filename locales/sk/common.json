@@ -732,7 +732,6 @@
     "source_load_failed": "Zdroj správy sa nepodarilo načítať. Skúste to znova alebo ju exportujte ako .eml.",
     "source_copy_failed": "Zdroj sa nepodarilo skopírovať",
     "source_truncated": "Zobrazuje sa prvých {size}. Zvyšok uvidíte po exporte správy.",
-    "source_copied": "Zdrojový kód bol skopírovaný do schránky",
     "attachments": "Prílohy",
     "attachments_count": "{count, plural, one {# príloha} few {# prílohy} many {# prílohy} other {# príloh}}",
     "attachments_show_more": "Zobraziť ďalšie ({count})",

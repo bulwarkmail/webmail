@@ -4,6 +4,8 @@ import { useConversationDrag } from "@/hooks/use-email-file-drag";
 import { Fragment, useState, useEffect, useMemo, useRef } from "react";
 import { Email, ContactCard } from "@/lib/jmap/types";
 import { ConversationMessageMenu, useConversationMessageSource } from "./conversation-message-menu";
+import { EmailSourceView } from "./email-source-view";
+import { useSourceView } from "@/hooks/use-source-view";
 import { CONVERSATION_MESSAGE_ATTR, printConversationMessage, printLabels } from "./conversation-print";
 import { Avatar } from "@/components/ui/avatar";
 import { type MessageActionKey } from "./message-actions";
@@ -268,6 +270,8 @@ export function MvExpandedConversationCard({
   const devices = useDevicePolicy(email);
   const { source, canViewSource } = useConversationMessageSource(email, blobSource);
   const drag = useConversationDrag(email, source, canViewSource);
+  const sourceView = useSourceView();
+  const sourceShown = canViewSource && sourceView.shownId === email.id;
   const onPrint = devices.noPrint || !hasBody
     ? undefined
     : () => { printConversationMessage(email.id, printLabels(t)); };
@@ -394,7 +398,9 @@ export function MvExpandedConversationCard({
       )}
       <SenderCheckNotice email={email} padding={compact ? "px-4" : "ps-[80px] pe-6"} />
       {noticesWanted && <PluginReaderNotices email={email} padding={compact ? "px-4" : "ps-[80px] pe-6"} />}
-      {hasBody ? (
+      {sourceShown ? (
+        <EmailSourceView email={email} source={source} onClose={sourceView.close} />
+      ) : hasBody ? (
         <ConversationEmailBody
           email={email}
           allowExternal={externalContent.isAllowed(email)}

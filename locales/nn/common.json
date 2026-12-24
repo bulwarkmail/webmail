@@ -732,7 +732,6 @@
     "source_load_failed": "Klarte ikkje laste meldingskjelda. Prøv igjen, eller eksporter ho som .eml.",
     "source_copy_failed": "Klarte ikkje kopiere kjelda",
     "source_truncated": "Viser dei første {size}. Eksporter meldinga for å få resten.",
-    "source_copied": "Kjelda er kopiert til utklippstavla",
     "attachments": "Vedlegg",
     "attachments_count": "{count, plural, one {# vedlegg} other {# vedlegg}}",
     "attachments_show_more": "Vis {count} fleire",
