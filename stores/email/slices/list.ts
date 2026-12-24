@@ -266,8 +266,12 @@ async function catchUpShownRows(load: FolderLoad, remembered: FolderList | undef
   await load.showSection();
   if (!isCurrentView()) return undefined;
   rememberFolderList(listKey, folderListState(get()), emailsPerPage);
-  // The boot snapshot carries no conversation sizes.
-  if (get().threadEmailCounts.size === 0) void get().fetchThreadEmailCounts(client);
+  // Any listed conversation whose size the remembered page lacks (a boot
+  // snapshot carries none).
+  const counts = get().threadEmailCounts;
+  if (get().emails.some((e) => e.threadId && !counts.has(threadKeyFor(e)))) {
+    void get().fetchThreadEmailCounts(client);
+  }
   // Nor the drafts' conversations (#1798).
   if (!remembered?.draftThreads) {
     void effectiveClient.getDraftThreads(accountId).then((drafts) => {
@@ -775,7 +779,11 @@ export function followShownFolderList(store: StoreApi<EmailStore>): void {
       return;
     }
     const shownFolderList = shownFolderLists.get(store.getState);
-    if (state.emails === prev.emails || !shownFolderList) return;
+    if (
+      (state.emails === prev.emails && state.threadEmailCounts === prev.threadEmailCounts) ||
+      !shownFolderList
+    )
+      return;
     if (
       state.selectedMailbox !== shownFolderList.mailboxId ||
       state.searchQuery ||
