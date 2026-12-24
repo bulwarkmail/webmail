@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { ComposerDraftData } from "@/components/email/email-composer";
-import { useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
+import { stripCrossAccountIdentityPrefix, useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
 import { debug } from "@/lib/debug";
 import type { OpenDraft } from "@/lib/desktop/window-restore";
 import { composerDataFromDraft, isRestorableDraft } from "@/lib/draft-composer-data";
-import { findDraftIdentityIdForLogin } from "@/lib/draft-source";
 import type { Email } from "@/lib/jmap/types";
+import { findDraftIdentityId } from "@/lib/reply-identity";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { useAuthStore } from "@/stores/auth-store";
 import { useIdentityStore } from "@/stores/identity-store";
@@ -26,7 +26,8 @@ const IDENTITY_WAIT_MS = 4000;
  * accounts, so another login could hold someone else's message under this id.
  *
  * The From stays what it was. With several accounts the other accounts' identities
- * load later, and the composer would otherwise start on the default and save that.
+ * load later, and the composer would otherwise start on the default and save that. An
+ * identity of another login never stands in: the draft would move to that account.
  */
 export function useSavedDraft(
   { draftId, localAccountId, ownerAccountId }: OpenDraft,
@@ -38,7 +39,12 @@ export function useSavedDraft(
   const client = useAuthStore((s) => (login ? s.getClientForAccount(login) : undefined));
   const ownIdentities = useIdentityStore((s) => s.identities);
   const multi = useProMultiAccountIdentities();
-  const identities = multi.enabled ? multi.allIdentities : ownIdentities;
+  const identities = useMemo(
+    () => (multi.enabled
+      ? multi.allIdentities.filter((identity) => stripCrossAccountIdentityPrefix(identity.id).localAccountId === login)
+      : ownIdentities),
+    [multi.enabled, multi.allIdentities, ownIdentities, login],
+  );
   const [draft, setDraft] = useState<Email | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -87,7 +93,7 @@ export function useSavedDraft(
   useEffect(() => {
     if (!draft) return;
     const from = draft.from?.[0];
-    const matched = findDraftIdentityIdForLogin(identities, from, login);
+    const matched = findDraftIdentityId(identities, from);
     // The identity may still be on its way: wait for it, then keep the address as it was.
     if (!matched && from && !waitOver) return;
     const data = composerDataFromDraft(draft, {

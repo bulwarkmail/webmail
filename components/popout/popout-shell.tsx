@@ -10,6 +10,7 @@ import { withBasePath } from "@/lib/browser-navigation";
 import { flushComposers } from "@/lib/compose-flush-registry";
 import { openPopoutChannel, requestWindowSession } from "@/lib/popout/channel";
 import { closePopoutWindow } from "@/lib/popout/window-role";
+import { answerSaveRequests } from "@/lib/save-drafts-everywhere";
 import { onSignedOutElsewhere } from "@/lib/sign-out-cleanup";
 
 /** How long a closing pop-out waits for its composer to save, when the account went away elsewhere. */
@@ -63,6 +64,8 @@ export function PopoutShell({ kind, accountId, children }: {
       stopSignOut();
     };
   }, [endSession]);
+
+  useEffect(() => answerSaveRequests(), []);
 
   // The session can't be renewed and no main window is left to do it. A
   // message stops showing; a composer stays, its text still worth copying.

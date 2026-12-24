@@ -25,6 +25,15 @@ describe('tabs of an account that signs out', () => {
     expect(useProTabStore.getState().activeTabId).toBe('of-a');
   });
 
+  it('close with a message in them that has no draft yet', () => {
+    useProTabStore.setState({ tabs: [...useProTabStore.getState().tabs, { id: 'typed', kind: 'compose', labelKey: '', closeable: true, paneId: 'main', composeData: { sessionId: 1, mode: 'compose', title: 'New message' } }] });
+    useProTabStore.getState().noteComposeLogin('typed', 'b');
+    renderHook(() => useProTabLogins(true));
+    expect(open()).toContain('typed');
+    act(() => useAccountStore.setState({ accounts: [entry('a')] }));
+    expect(open()).toEqual(['mail', 'of-a']);
+  });
+
   it('close as the shell opens when the account left before', () => {
     useAccountStore.setState({ accounts: [entry('a')] });
     renderHook(() => useProTabLogins(true));

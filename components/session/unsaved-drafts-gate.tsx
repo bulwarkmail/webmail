@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
-import { flushComposers } from "@/lib/compose-flush-registry";
+import { answerSaveRequests, saveDraftsEverywhere } from "@/lib/save-drafts-everywhere";
 import { addSignOutGate } from "@/lib/sign-out-cleanup";
 
 /** How long a sign-out waits for the open composers to save. */
@@ -12,7 +12,7 @@ const SIGN_OUT_FLUSH_MS = 5000;
 
 /**
  * Before a sign-out the user asked for, every open composer saves its draft, also the
- * ones on tabs behind others: the sign-out closes them all. One that can't be saved
+ * ones on tabs behind others and in other windows: the sign-out closes them all. One that can't be saved
  * stops it with a question. An automatic sign-out saves by itself (SessionTimeoutGuard,
  * saveDraftsBeforeExpiry) and asks nobody.
  */
@@ -29,10 +29,8 @@ export function UnsavedDraftsGate() {
     variant: "destructive",
   });
 
-  useEffect(() => addSignOutGate(async () => {
-    const result = await flushComposers(SIGN_OUT_FLUSH_MS);
-    return (result.failed === 0 && !result.timedOut) || ask.current();
-  }), []);
+  useEffect(() => addSignOutGate(async () => await saveDraftsEverywhere(SIGN_OUT_FLUSH_MS) || ask.current()), []);
+  useEffect(() => answerSaveRequests(), []);
 
   return <ConfirmDialog {...dialogProps} />;
 }

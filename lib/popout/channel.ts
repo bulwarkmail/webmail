@@ -125,7 +125,11 @@ export type PopoutMessage =
   | { type: 'main-ping' }
   | { type: 'main-pong'; windowId: string; accountIds: string[] }
   | { type: 'main-gone'; windowId: string }
-  | { type: 'account-removed'; accountId: string };
+  | { type: 'account-removed'; accountId: string }
+  /** A sign-out is about to end every window (lib/save-drafts-everywhere.ts). */
+  | { type: 'save-drafts'; requestId: string; timeoutMs: number }
+  | { type: 'drafts-saving'; requestId: string; windowId: string }
+  | { type: 'drafts-saved'; requestId: string; windowId: string; ok: boolean };
 
 /** A pop-out closed and kept its draft: the main window says so, with Discard. */
 export interface DraftKeptNotice {

@@ -861,6 +861,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
         // view names (see ComposerDraftData).
         draftAccountId: accountId,
         draftLocalAccountId: localAccountId,
+        composerLogin: localAccountId,
         // The draft's already-uploaded parts - the classic path carries them
         // since #849; without this the Pro draft tab still opened the
         // composer without its files and the next save stripped them.

@@ -39,7 +39,7 @@ export interface MailComposerProps {
   composerHostRef: React.RefObject<string>;
   composerInitialFiles: File[] | null;
   composerMode: ComposerMode;
-  composerPopOut: () => { cancel: () => void; handOver: (state: ComposerDraftData) => Promise<boolean>; } | null;
+  composerPopOut: (login: string | null) => { cancel: () => void; handOver: (state: ComposerDraftData) => Promise<boolean>; } | null;
   composerPrefill: ComposePrefill | null;
   composerRemount: number;
   composerRemountRef: React.RefObject<number>;

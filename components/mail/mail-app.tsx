@@ -1461,8 +1461,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     adopt();
     return onRescuedDraft(adopt);
   }, [pendingDraft, showComposer, setPendingDraft]);
-  const composerPopOut = () => {
-    const target = openComposerWindow(activeAccountId);
+  const composerPopOut = (login: string | null) => {
+    const target = openComposerWindow(login ?? activeAccountId);
     if (!target) return null;
     return {
       cancel: target.cancel,

@@ -265,6 +265,7 @@ export function useOutgoingMail({
       draftId: restored.id,
       draftAccountId: pending.submissionAccountId,
       draftLocalAccountId: undoLogin,
+      composerLogin: undoLogin,
     };
     // A reply docks under its message again; with that message gone from
     // view it opens in the pane, still as a reply.

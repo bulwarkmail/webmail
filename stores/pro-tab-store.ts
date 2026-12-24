@@ -154,6 +154,8 @@ export interface ProTab {
    * reload the tab has no composeData, and its body reads this draft again.
    */
   draft?: OpenDraft;
+  /** The login a compose tab's message is saved and sent through, as its composer says. */
+  login?: string;
   /** Which pane this tab lives in. Defaults to 'main' for the single-pane case. */
   paneId: ProPaneId;
 }
@@ -301,6 +303,7 @@ interface ProTabState extends ProTabCoreState {
   updateComposeDraft: (id: string, draft: ComposerDraftData) => void;
   /** The draft a compose tab was last saved as, for the tab to come back from. */
   noteComposeDraft: (id: string, draft: OpenDraft) => void;
+  noteComposeLogin: (id: string, login: string | null) => void;
   /** A compose tab brought back by a reload has read its draft: what its composer starts from. */
   restoreComposeTab: (id: string, data: ProComposeTabData) => void;
   /**
@@ -313,14 +316,15 @@ interface ProTabState extends ProTabCoreState {
 }
 
 /** The login a tab's content belongs to. Null for apps, which show whichever login is picked in them. */
-export function loginOfTab(tab: Pick<ProTab, 'kind' | 'emailData' | 'folderData' | 'searchData' | 'composeData' | 'draft'>): string | null {
+export function loginOfTab(tab: Pick<ProTab, 'kind' | 'emailData' | 'folderData' | 'searchData' | 'composeData' | 'draft' | 'login'>): string | null {
   switch (tab.kind) {
     case 'email': return tab.emailData?.clientAccountId ?? null;
     case 'folder': return tab.folderData?.accountId ?? null;
     case 'search': return tab.searchData?.accountId ?? null;
     case 'compose': {
       const data = tab.composeData;
-      return tab.draft?.localAccountId
+      return tab.login
+        ?? tab.draft?.localAccountId
         ?? data?.initialData?.draftLocalAccountId
         ?? data?.sourceEmailSource?.clientAccountId
         ?? data?.replyTo?.sourceClientAccountId
@@ -328,6 +332,23 @@ export function loginOfTab(tab: Pick<ProTab, 'kind' | 'emailData' | 'folderData'
     }
     default: return null;
   }
+}
+
+/**
+ * The compose tab that already has the draft `opening` starts from. Two composers on one
+ * draft replace each other's version of it, and the one left over can still send it.
+ */
+function tabOnDraft(tabs: ProTab[], opening: ComposerDraftData | null | undefined): ProTab | undefined {
+  if (!opening?.draftId) return undefined;
+  // Unnamed says nothing, rather than that it is another one.
+  const same = (a: string | null | undefined, b: string | null | undefined) => !a || !b || a === b;
+  return tabs.find((tab) => {
+    if (tab.kind !== 'compose') return false;
+    const started = tab.composeData?.initialData;
+    const on = tab.draft ?? (started?.draftId ? { draftId: started.draftId, localAccountId: started.draftLocalAccountId, ownerAccountId: started.draftAccountId } : null);
+    return !!on && on.draftId === opening.draftId
+      && same(on.localAccountId, opening.draftLocalAccountId) && same(on.ownerAccountId, opening.draftAccountId);
+  });
 }
 
 const TAB_BLUEPRINTS: Record<ProAppTabKind, { labelKey: string }> = {
@@ -632,6 +653,11 @@ export const useProTabStore = create<ProTabState>()(
         },
 
         openComposeTab: (data) => {
+          const existing = tabOnDraft(get().tabs, data.initialData);
+          if (existing) {
+            commit((s) => withTabActivated(s, existing));
+            return existing.id;
+          }
           // "Always write messages in a new window": the window instead of a tab, and the
           // tab after all when the window doesn't show it.
           const addTab = () => get().openComposeTabHere(data);
@@ -968,6 +994,12 @@ export const useProTabStore = create<ProTabState>()(
           const { draftId, localAccountId, ownerAccountId } = tab.draft ?? {};
           if (draftId === draft.draftId && localAccountId === draft.localAccountId && ownerAccountId === draft.ownerAccountId) return;
           set({ tabs: get().tabs.map((candidate) => (candidate.id === id ? { ...candidate, draft } : candidate)) });
+        },
+
+        noteComposeLogin: (id, login) => {
+          const tab = get().tabs.find((candidate) => candidate.id === id);
+          if (tab?.kind !== 'compose' || (tab.login ?? null) === login) return;
+          set({ tabs: get().tabs.map((candidate) => (candidate.id === id ? { ...candidate, login: login ?? undefined } : candidate)) });
         },
 
         restoreComposeTab: (id, data) => {

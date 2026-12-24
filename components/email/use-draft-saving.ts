@@ -15,6 +15,7 @@ import { emailHooks } from '@/lib/plugin-hooks';
 import { debug } from '@/lib/debug';
 import { announce as announceStatus } from '@/lib/announce';
 import { unnamedAttachmentName } from '@/lib/attachment-name';
+import { holdDraft } from '@/lib/tab-claim';
 import { generateUUID } from '@/lib/uuid';
 import { useTimeoutWhileMounted } from '@/hooks/use-timeout-while-mounted';
 import { KEYWORD_PREFIX } from '@/lib/thread-utils';
@@ -119,13 +120,25 @@ export function useDraftSession(version: Version, session: Session) {
   const onOpenDraftRef = useRef(onOpenDraft);
   onOpenDraftRef.current = onOpenDraft;
   // Each draft comes back in one place: with the host that asked for it, else with the app.
+  // And no other window opens it meanwhile (lib/tab-claim.ts).
+  const heldRef = useRef<{ key: string; release: () => void } | null>(null);
   const noteDraftRef = useRef((draft: OpenDraft) => {
+    const key = `${draft.localAccountId ?? ''} ${draft.draftId}`;
+    if (heldRef.current?.key !== key) {
+      const before = heldRef.current;
+      heldRef.current = { key, release: holdDraft(draft) };
+      before?.release();
+    }
     if (onOpenDraftRef.current) onOpenDraftRef.current(draft);
     else noteOpenDraft(effectiveSessionKey, draft);
   });
   useEffect(() => {
     if (draftIdRef.current) noteDraftRef.current({ draftId: draftIdRef.current, localAccountId: draftLocalAccountIdRef.current ?? useAuthStore.getState().activeAccountId, ownerAccountId: draftAccountIdRef.current });
-    return () => noteOpenDraft(effectiveSessionKey, null);
+    return () => {
+      noteOpenDraft(effectiveSessionKey, null);
+      heldRef.current?.release();
+      heldRef.current = null;
+    };
   }, [effectiveSessionKey, draftIdRef, draftLocalAccountIdRef, draftAccountIdRef]);
 
   // Auto-save draft to server on page close (best-effort)
@@ -201,8 +214,15 @@ export function useDraftSession(version: Version, session: Session) {
       clearTimeout(saveTimeoutRef.current);
       saveTimeoutRef.current = null;
     }
-    await saveDraftRef.current();
-    if (saveFailedRef.current) throw new Error('The draft was not saved');
+    // Typing goes on while a save runs: until the server has the newest text. The caller
+    // limits how long that may take.
+    for (;;) {
+      const before = savedVersionRef.current;
+      await saveDraftRef.current();
+      if (saveFailedRef.current) throw new Error('The draft was not saved');
+      // Nothing newer, or nothing worth a draft.
+      if (changeVersionRef.current === savedVersionRef.current || savedVersionRef.current === before) return;
+    }
   }), [
     changeVersionRef, isSendingRef, saveDraftRef, saveFailedRef, savedVersionRef, saveTimeoutRef, sentRef, uneditedRef,
   ]);
@@ -539,13 +559,17 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
   // by a plugin; saves on close and before send always run, or the text
   // would be lost.
   const saveDraftOnce = async (auto = false): Promise<string | null> => {
-    if (!composerClient) return null;
     const versionAtStart = changeVersionRef.current;
 
     const recipients = draftRecipients();
     const { toAddresses, ccAddresses, bccAddresses } = recipients;
 
     if (!draftHasContent(toAddresses)) {
+      return null;
+    }
+    if (!composerClient) {
+      // Its login has no connection: whoever is about to close this has to know.
+      saveFailedRef.current = true;
       return null;
     }
 

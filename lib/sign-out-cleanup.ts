@@ -182,6 +182,19 @@ export function clearSessionHandoffs(): void {
   }
 }
 
+/**
+ * Everyone signed out in another window: that one's clean-up can't reach what this window
+ * keeps for itself, and this window may have written its tab list again since.
+ */
+export function forgetOpenTabs(): void {
+  clearSessionHandoffs();
+  try {
+    window.localStorage.removeItem('pro-tabs');
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 /** Remove the accounts' leftovers from browser storage. */
 export function purgeSignedOutData(options: SignOutCleanupOptions = {}): void {
   if (typeof window === 'undefined') return;

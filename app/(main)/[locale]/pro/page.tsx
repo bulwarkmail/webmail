@@ -305,7 +305,7 @@ export default function ProHome() {
   }, [isAuthenticated, client, focusedActiveTab, selectedMailbox, selectedEmail, viewingAccountId, activeAccountId, mailboxes, accountMailboxes]);
   useDeepLinkUrl(reflectedPath);
   useProHistory(isAuthenticated && !!client && isDesktop);
-  useProTabLogins(isAuthenticated && !!client);
+  useProTabLogins(isAuthenticated);
   useProTabKeys(isAuthenticated && !inlineApp);
   useProTabAnnouncements(isAuthenticated);
 
@@ -471,8 +471,9 @@ export default function ProHome() {
   // matches and nothing moves. Below desktop width the effect above is about
   // to send the visitor to the standard page; keep the skeleton up meanwhile
   // rather than a blank page.
-  // Once it has been up it stays until that page takes over: its composers save meanwhile.
-  if (!initialCheckDone || authLoading || !isAuthenticated || !client || (!isDesktop && !shownRef.current)) {
+  // Once it has been up it stays, until that page takes over (its composers save meanwhile)
+  // and while another account connects: tabs drawn again would lose what is typed in them.
+  if (!initialCheckDone || !isAuthenticated || (!shownRef.current && (authLoading || !client || !isDesktop))) {
     return <ProSkeleton label={skeletonLabel} />;
   }
   shownRef.current = true;

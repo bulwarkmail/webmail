@@ -8,6 +8,7 @@ import {
 import { useSettingsStore } from '@/stores/settings-store';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
+import { flushComposers } from '@/lib/compose-flush-registry';
 import { replaceWindowLocation, getPathPrefix, getLocaleFromPath } from '@/lib/browser-navigation';
 import { clearDesktopCertificateChoices, clearDesktopCrashFiles, clearKeystoreGrants } from '@/lib/desktop/keystore-grants';
 import { notifyParent } from '@/lib/iframe-bridge';
@@ -114,6 +115,9 @@ function endPushForSignOut(signingOut: Iterable<IJMAPClient>): Promise<void> {
   ]);
 }
 
+/** For what was typed while the sign-out waited: until the login goes, it can still be saved. */
+const LAST_SAVE_MS = 1500;
+
 function beforeLogoutHooks(accountId: string, options: SignOutCleanupOptions = {}): Promise<void> {
   return Promise.race([
     Promise.all([authHooks.onBeforeLogout.emit({ accountId }), runBeforeSignOut(accountId, options)]).then(() => {}),
@@ -214,6 +218,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
       await beforeLogoutHooks(accountId ?? 'all', { keepLocalStore: keepLocalData, userInitiated });
       // A session that only ran out comes back with the next sign-in, push included.
       if (state.client && !wasDemoMode && !keepLocalData) await endPushForSignOut([state.client]);
+      if (userInitiated) await flushComposers(LAST_SAVE_MS);
 
       // From here on nothing may renew this slot's session; the cleanup
       // below reopens it once the credentials are gone.
@@ -353,6 +358,8 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
           new Promise<void>((resolve) => setTimeout(resolve, LOGOUT_HOOK_BUDGET_MS)),
         ]);
       }
+
+      if (userInitiated) await flushComposers(LAST_SAVE_MS);
 
       const accountStore = useAccountStore.getState();
       const allAccounts = [...accountStore.accounts];

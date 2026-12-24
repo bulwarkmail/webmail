@@ -136,6 +136,25 @@ describe('Pro page gate', () => {
     expect(shell?.querySelector('[data-testid="mail-app"]')).not.toBeNull();
   });
 
+  // Drawn again, every tab started anew: a composer without a draft yet then took the
+  // account just switched to as its own.
+  it('keeps its tabs while another account connects', async () => {
+    auth.state.isAuthenticated = true;
+    auth.state.client = {};
+    const { container, rerender } = render(<ProHome />);
+    await act(async () => {});
+    const mail = container.querySelector('[data-testid="mail-app"]');
+    auth.state.client = null;
+    auth.state.isLoading = true;
+    rerender(<ProHome />);
+    await act(async () => {});
+    expect(container.querySelector('[data-testid="mail-app"]')).toBe(mail);
+    auth.state.isAuthenticated = false;
+    rerender(<ProHome />);
+    await act(async () => {});
+    expect(container.querySelector('[data-testid="mail-app"]')).toBeNull();
+  });
+
   describe('when the device flags say the window is not desktop-wide', () => {
     const setWindowWide = (matches: boolean) => {
       window.matchMedia = vi.fn(() => ({ matches, addEventListener: () => {}, removeEventListener: () => {} })) as never;

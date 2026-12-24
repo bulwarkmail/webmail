@@ -23,7 +23,7 @@ import { openComposerWindow } from "@/lib/popout/open";
 import { Button } from "@/components/ui/button";
 import { useSavedDraft } from "@/hooks/use-saved-draft";
 import type { OpenDraft } from "@/lib/desktop/window-restore";
-import { claimForWindow } from "@/lib/tab-claim";
+import { canClaim, claimDraft } from "@/lib/tab-claim";
 import { registerComposerPopOut } from "@/components/pro/pro-tab-windows";
 
 interface ProComposeTabBodyProps {
@@ -36,34 +36,64 @@ interface ProComposeTabBodyProps {
 /**
  * A compose tab. Its text lives in the composer and, saved, in Drafts; the stored tab
  * only names the draft. So after a reload the tab reads that draft and goes on with it,
- * unless it was sent or deleted meanwhile or another window has the tab: then it closes.
+ * unless it was sent or deleted meanwhile or another window has it: then it closes. A
+ * draft the user opens here while another window has it says so instead.
  */
 export function ProComposeTabBody({ tabId, data, draft }: ProComposeTabBodyProps) {
   const closeTab = useProTabStore((s) => s.closeTab);
-  // Decided once: a tab opened here is this window's, one that came back may be another's.
-  const [cameBack] = useState(!data);
-  const [mine, setMine] = useState(!cameBack);
+  // The draft this tab starts on, decided once. None for a new message, nor for text the
+  // server doesn't have yet: that is here and nowhere else.
+  const [start] = useState<{ on: OpenDraft; cameBack: boolean } | null>(() => {
+    if (!canClaim()) return null;
+    if (!data) return draft ? { on: draft, cameBack: true } : null;
+    const opening = data.initialData;
+    return opening?.draftId && !opening.unsaved
+      ? { on: { draftId: opening.draftId, localAccountId: opening.draftLocalAccountId }, cameBack: false }
+      : null;
+  });
+  const [held, setHeld] = useState<"asking" | "here" | "elsewhere">(start ? "asking" : "here");
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    if (!start) return;
     let gone = false;
-    const { claimed, release } = claimForWindow(`bulwark-pro-compose:${tabId}`);
+    const { claimed, release } = claimDraft(start.on);
     void claimed.then((ok) => {
-      if (gone || !cameBack) return;
-      if (ok) setMine(true);
-      else closeTab(tabId);
+      if (gone) return;
+      if (ok) setHeld("here");
+      else if (start.cameBack) closeTab(tabId);
+      else setHeld("elsewhere");
     });
     return () => {
       gone = true;
       release();
     };
-  }, [tabId, cameBack, closeTab]);
+  }, [tabId, start, attempt, closeTab]);
 
+  if (held === "elsewhere") return <DraftElsewhere onRetry={() => { setHeld("asking"); setAttempt((n) => n + 1); }} />;
+  if (held === "asking") return <ComposeTabSkeleton />;
   if (data) return <ComposeTab tabId={tabId} data={data} />;
-  if (!mine || !draft) return <ComposeTabSkeleton />;
+  if (!draft) return <ComposeTabSkeleton />;
   return <RestoredComposeTab tabId={tabId} draft={draft} />;
 }
 
 function ComposeTabSkeleton() {
   return <div className="h-full w-full bg-background" aria-busy="true" data-testid="pro-compose-restoring" />;
+}
+
+function ComposeTabNotice({ title, body, onRetry }: { title: string; body: string; onRetry: () => void }) {
+  const t = useTranslations("desktopUi.restore");
+  return (
+    <div role="alert" className="flex h-full flex-col items-center justify-center gap-3 bg-background p-6 text-center">
+      <p className="text-base font-medium text-foreground">{title}</p>
+      <p className="max-w-md text-sm text-muted-foreground">{body}</p>
+      <Button onClick={onRetry}>{t("try_again")}</Button>
+    </div>
+  );
+}
+
+function DraftElsewhere({ onRetry }: { onRetry: () => void }) {
+  const t = useTranslations("pro_tabs");
+  return <ComposeTabNotice title={t("draft_elsewhere_title")} body={t("draft_elsewhere_body")} onRetry={onRetry} />;
 }
 
 function RestoredComposeTab({ tabId, draft }: { tabId: string; draft: OpenDraft }) {
@@ -81,13 +111,7 @@ function RestoredComposeTab({ tabId, draft }: { tabId: string; draft: OpenDraft 
     onGone: () => closeTab(tabId),
   });
   if (!failed) return <ComposeTabSkeleton />;
-  return (
-    <div role="alert" className="flex h-full flex-col items-center justify-center gap-3 bg-background p-6 text-center">
-      <p className="text-base font-medium text-foreground">{tRestore("unavailable_title")}</p>
-      <p className="max-w-md text-sm text-muted-foreground">{tRestore("unavailable_body")}</p>
-      <Button onClick={retry}>{tRestore("try_again")}</Button>
-    </div>
-  );
+  return <ComposeTabNotice title={tRestore("unavailable_title")} body={tRestore("unavailable_body")} onRetry={retry} />;
 }
 
 /**
@@ -247,6 +271,11 @@ function ComposeTab({ tabId, data }: { tabId: string; data: ProComposeTabData })
     noteComposeDraft(tabIdRef.current, saved);
   }, [noteComposeDraft]);
 
+  const noteComposeLogin = useProTabStore((s) => s.noteComposeLogin);
+  const handleLogin = useCallback((login: string | null) => {
+    noteComposeLogin(tabIdRef.current, login);
+  }, [noteComposeLogin]);
+
   const handleSaveState = useCallback((state: ComposerDraftData) => {
     updateComposeDraft(tabIdRef.current, state);
   }, [updateComposeDraft]);
@@ -288,8 +317,8 @@ function ComposeTab({ tabId, data }: { tabId: string; data: ProComposeTabData })
     );
   });
 
-  const popOut = useCallback(() => {
-    const target = openComposerWindow(useAuthStore.getState().activeAccountId);
+  const popOut = useCallback((login: string | null) => {
+    const target = openComposerWindow(login ?? useAuthStore.getState().activeAccountId);
     if (!target) return null;
     return {
       cancel: target.cancel,
@@ -325,6 +354,7 @@ function ComposeTab({ tabId, data }: { tabId: string; data: ProComposeTabData })
           onDiscardDraft={handleDiscardDraft}
           onSaveState={handleSaveState}
           onOpenDraft={handleOpenDraft}
+          onLogin={handleLogin}
           popOut={popoutsOn ? popOut : undefined}
           popOutRef={popOutRef}
           onSubjectChange={handleSubjectChange}

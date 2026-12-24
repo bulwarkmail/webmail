@@ -9,7 +9,7 @@ import { planForRefusedAccounts } from '@/lib/desktop/refused-accounts';
 import { clearDesktopCrashFiles, clearKeystoreGrants, noteDesktopCertificateAccount } from '@/lib/desktop/keystore-grants';
 import { freshLoginDone } from '@/lib/app-lock/sign-out';
 import { isAppLockOn } from '@/lib/app-lock/state';
-import { onSignedOutElsewhere } from '@/lib/sign-out-cleanup';
+import { forgetOpenTabs, onSignedOutElsewhere } from '@/lib/sign-out-cleanup';
 import { authHooks } from '@/lib/plugin-hooks';
 import { isPopoutWindow, mainWindowStorage } from '@/lib/popout/window-role';
 import type { AuthState } from './auth/types';
@@ -205,6 +205,7 @@ if (typeof window !== 'undefined') {
   onSignedOutElsewhere(() => {
     // A pop-out saves its typing first (components/popout/popout-shell.tsx).
     if (isPopoutWindow()) return;
+    forgetOpenTabs();
     if (useAuthStore.getState().isAuthenticated) navigateToLogin();
   });
 }

@@ -280,6 +280,11 @@ export interface ComposerDraftData {
    */
   draftLocalAccountId?: string;
   /**
+   * The login the composer was opened in. A message that is brought back (another
+   * window, a tab or page drawn again) stays there, whichever login is active by then.
+   */
+  composerLogin?: string;
+  /**
    * Server-side attachments of a re-opened draft (blobId references, no local
    * File). Without these the composer starts with zero attachments and the
    * next save/send rebuilds the draft without them - silent data loss (#849).
@@ -399,7 +404,7 @@ export interface EmailComposerProps {
    * takes the draft, or null when no window opened. The composer then saves,
    * hands the draft over under the same draft id, and closes here.
    */
-  popOut?: () => ComposerPopOut | null;
+  popOut?: (login: string | null) => ComposerPopOut | null;
   /** Set to what the "Open in new window" button does, for a host that offers it elsewhere too (a tab's menu). */
   popOutRef?: React.MutableRefObject<(() => void) | null>;
   /** The move goes back to the main window: the button says that, and shows at any width. */
@@ -450,6 +455,8 @@ export interface EmailComposerProps {
    * the desktop app doesn't open a window on the same draft as well.
    */
   onOpenDraft?: (draft: OpenDraft) => void;
+  /** The login the message is saved and sent through, first and whenever another From changes it. */
+  onLogin?: (login: string | null) => void;
   /** The subject as typed, for a host that shows it (a Pro compose tab's title). */
   onSubjectChange?: (subject: string) => void;
   className?: string;
@@ -586,6 +593,7 @@ export function EmailComposer({
   onDiscardDraft,
   onSaveState,
   onOpenDraft,
+  onLogin,
   onRestoreDiscarded,
   onDiscardStarted,
   popOut,
@@ -698,17 +706,32 @@ export function EmailComposer({
   // account's message with the same id. So the identities (and, below, the
   // client) stop following the active account once it changes.
   const activeAccountIdNow = useAuthStore((s) => s.activeAccountId);
-  const composerAccountIdRef = useRef(activeAccountIdNow);
+  // A message that is brought back keeps its login, unless that one was signed out.
+  const [openedIn] = useState(() => {
+    const login = initialData?.composerLogin;
+    return login && useAccountStore.getState().getAccountById(login) ? login : null;
+  });
+  const composerAccountIdRef = useRef(openedIn ?? activeAccountIdNow);
   if (composerAccountIdRef.current === null) composerAccountIdRef.current = activeAccountIdNow;
   const onComposerAccount = activeAccountIdNow === composerAccountIdRef.current;
-  const liveIdentities = useIdentityStore((s) => s.identities);
-  const composerIdentitiesRef = useRef(liveIdentities);
-  if (onComposerAccount) composerIdentitiesRef.current = liveIdentities;
-  const activeIdentities = composerIdentitiesRef.current;
   // More than one connected account: surface identities from every one,
   // grouped for the From dropdown's <optgroup>s. With a single account this
   // collapses to the active account's identities only.
   const multiAccountIdentities = useProMultiAccountIdentities();
+  const liveIdentities = useIdentityStore((s) => s.identities);
+  const composerIdentitiesRef = useRef(onComposerAccount ? liveIdentities : []);
+  if (onComposerAccount) {
+    composerIdentitiesRef.current = liveIdentities;
+  } else if (composerIdentitiesRef.current.length === 0) {
+    // Brought back while another login is active: its own identities, once they are read.
+    const own = multiAccountIdentities.groups.find((group) => group.localAccountId === composerAccountIdRef.current)?.identities;
+    if (own) composerIdentitiesRef.current = own.map((identity) => ({ ...identity, id: stripCrossAccountIdentityPrefix(identity.id).rawId }));
+  }
+  const activeIdentities = composerIdentitiesRef.current;
+  // The mailbox on screen says where a message was started only while its login is the active one.
+  const startedFromRef = useRef(onComposerAccount ? composeFromAccountEmail : undefined);
+  if (onComposerAccount) startedFromRef.current = composeFromAccountEmail;
+  const startedFromEmail = startedFromRef.current;
   const identities = multiAccountIdentities.enabled
     ? multiAccountIdentities.allIdentities
     : activeIdentities;
@@ -1158,8 +1181,12 @@ export function EmailComposer({
   };
 
   const { client: activeClient } = useAuthStore();
-  const composerOwnClientRef = useRef(activeClient);
-  if (onComposerAccount && activeClient) composerOwnClientRef.current = activeClient;
+  const composerOwnClientRef = useRef(onComposerAccount ? activeClient : null);
+  if (onComposerAccount) {
+    if (activeClient) composerOwnClientRef.current = activeClient;
+  } else if (!composerOwnClientRef.current && composerAccountIdRef.current) {
+    composerOwnClientRef.current = useAuthStore.getState().getClientForAccount(composerAccountIdRef.current) ?? null;
+  }
   const client = composerOwnClientRef.current;
   // The identity the chosen From stands for (resolveComposerFrom). One of
   // another login that left the list (that login was signed out) stays the
@@ -1279,6 +1306,11 @@ export function EmailComposer({
   };
   // Login that owns the blobs uploaded through `composerClient`.
   const composerAccountId = currentIdentityParts.localAccountId ?? activeAccountId ?? undefined;
+  const onLoginRef = useRef(onLogin);
+  onLoginRef.current = onLogin;
+  useEffect(() => {
+    onLoginRef.current?.(composerAccountId ?? null);
+  }, [composerAccountId]);
 
   // Forwarded parts and quoted inline images still on the account that holds
   // the original are copied to the sending one before Email/set
@@ -1518,7 +1550,7 @@ export function EmailComposer({
       mode,
       composeIdentities: identities.filter(offeredForNewMail),
       sourceIdentities: sourceAccountIdentities,
-      composeFromAccountEmail,
+      composeFromAccountEmail: startedFromEmail,
       composerLoginEmail: loginEmailOf(activeAccountId),
       sourceLoginEmail: sourceAccountId && sourceAccountId !== activeAccountId ? loginEmailOf(sourceAccountId) : undefined,
       fromOtherAccount: Boolean(sourceAccountId) && sourceAccountId !== activeAccountId,
@@ -1550,7 +1582,7 @@ export function EmailComposer({
     autoSelectReplyIdentity,
     replyIdentityMatch,
     customFromEnabled,
-    composeFromAccountEmail,
+    startedFromEmail,
     sharedMailboxEmail,
     fromOverrideEnabled,
     identities,
@@ -1986,6 +2018,7 @@ export function EmailComposer({
     draftId: draftIdRef.current,
     draftAccountId: draftAccountIdRef.current,
     draftLocalAccountId: draftLocalAccountIdRef.current,
+    composerLogin: composerAccountIdRef.current ?? undefined,
     mode,
     replyTo,
     priority: priorityRef.current,
@@ -3871,7 +3904,7 @@ export function EmailComposer({
   const poppingOutRef = useRef(false);
   const handlePopOut = async () => {
     if (!popOut || poppingOutRef.current || isSendingRef.current || saveCloseAttemptRef.current) return;
-    const target = popOut();
+    const target = popOut(composerAccountId ?? null);
     if (!target) {
       toast.error(tWindows('popup_blocked'));
       return;
