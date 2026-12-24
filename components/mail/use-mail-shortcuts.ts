@@ -186,6 +186,8 @@ export function useMailShortcuts({
   // The shortcuts are memoised on a few values; Reply reads state that comes
   // later, such as the reply draft found for the open message (#2022). They
   // call the handlers of the latest render, as the reader's buttons do.
+  /** Opens a message in a Pro tab; set by the message list (mail-list.tsx), which knows where a row is from. */
+  const openInTabRef = useRef<((email: Email, where: "front") => void) | null>(null);
   const replyHandlersRef = useRef<{ reply: () => void; replyAll: () => void; editDraft: () => void }>({ reply: () => {}, replyAll: () => {}, editDraft: () => {} });
   const keyboardHandlers = useMemo(() => ({
     onNextEmail: () => {
@@ -218,6 +220,11 @@ export function useMailShortcuts({
       scrollVisibleReaderPane(direction);
     },
     onOpenEmail: () => {
+      // In Pro the reading pane has it already: Enter opens it in a tab, as a double click does.
+      if (isEmbedded) {
+        if (selectedEmail) openInTabRef.current?.(selectedEmail, "front");
+        return;
+      }
       // Outside Mountain View the email is already open by virtue of being
       // selected; under it this is the step that promotes cursor to open.
       setCursorOnly(false);
@@ -690,5 +697,5 @@ export function useMailShortcuts({
     'go.nextUnread': !showComposer,
   }, isAuthenticated);
 
-  return { replyHandlersRef, openEmailInWindow };
+  return { replyHandlersRef, openInTabRef, openEmailInWindow };
 }

@@ -82,9 +82,9 @@ const RESERVED = new Set(['cmd+shift+A', 'cmd+shift+C', 'cmd+shift+V', 'cmd+shif
 /**
  * The app's own keys with two modifiers, which a global key would take from Bulwark itself:
  * the composer's Cc, Bcc and schedule send, and the menus' new message, new window, Save as
- * PDF, reply all and forward. Same list as APP_KEYS in the shell's os-rules.ts.
+ * PDF, reply all, forward and "Reopen closed tab". Same list as APP_KEYS in the shell's os-rules.ts.
  */
-const APP_KEYS = new Set(['cmd+shift+B', 'cmd+shift+C', 'cmd+shift+ENTER', 'cmd+shift+M', 'cmd+shift+N', 'cmd+shift+S', 'cmd+shift+R', 'cmd+shift+F']);
+const APP_KEYS = new Set(['cmd+shift+B', 'cmd+shift+C', 'cmd+shift+ENTER', 'cmd+shift+M', 'cmd+shift+N', 'cmd+shift+S', 'cmd+shift+R', 'cmd+shift+F', 'cmd+shift+T']);
 const RESERVED_ON_MAC = new Set([
   'cmd+shift+3', 'cmd+shift+4', 'cmd+shift+5', 'cmd+shift+Q',
   'cmd+ctrl+Q', 'cmd+ctrl+F',

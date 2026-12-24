@@ -734,7 +734,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   };
   const handleNavigateNext = hasNextNeighbour ? () => stepReader(1) : undefined;
   const handleNavigatePrev = hasPreviousNeighbour ? () => stepReader(-1) : undefined;
-  const { replyHandlersRef, openEmailInWindow } = useMailShortcuts({
+  const { replyHandlersRef, openInTabRef, openEmailInWindow } = useMailShortcuts({
     activeEmails, activeView, archiveActionEnabled, client, composerRequestCloseRef, confirmDialog,
     cursorOnly, deepLinkPane, disableThreading, interfaceLayout, isAuthenticated, isEmbedded,
     isMobile, isScheduledView, isUnifiedView, mailboxes, viewMailboxes, mvShell, openFailure,
@@ -1011,7 +1011,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     pageGoneRef.current = false;
     return () => {
       pageGoneRef.current = true;
-      if (isEmbedded ? useAuthStore.getState().isAuthenticated : proTakesOver()) carriedTabRef.current = openMessageRef.current?.() ?? null;
+      const open = openMessageRef.current;
+      if (open && (isEmbedded ? useAuthStore.getState().isAuthenticated : proTakesOver())) carriedTabRef.current = open();
     };
   }, [isEmbedded]);
 
@@ -2262,7 +2263,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
               handleSelectContactSuggestion, handleSetTag: setTagRow, handleTogglePinned: handleTogglePinnedRow,
               handleUndoSpam: handleUndoSpamRow,
               initialMailLoadDone, isEmbedded, isLoadingScheduled, isScheduledView, loadListAttachments,
-              loadMoreScheduledEmails, markReadWithUndo: markReadRow, mvShell, openEmailInWindow, paneConversationView,
+              loadMoreScheduledEmails, markReadWithUndo: markReadRow, mvShell, openEmailInWindow, openInTabRef, paneConversationView,
               proPaneId, reportDraftOpenFailure, reportEditAsNewFailure, revealComposer, searchFilters,
               searchMailboxId, searchQuery, selectEmail, selectedEmail, selectedMailbox, selectionPaneHost,
               setComposerMode, setCursorOnly, setPendingDraft, setRescheduleTarget, t, toastUpdateFailure,

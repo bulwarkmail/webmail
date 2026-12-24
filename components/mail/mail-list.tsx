@@ -62,6 +62,7 @@ export interface MailListProps {
   markReadWithUndo: (target: Email | Email[], read: boolean) => Promise<void>;
   mvShell: boolean;
   openEmailInWindow: ((email: Email) => void) | null;
+  openInTabRef: React.RefObject<((email: Email, where: "front") => void) | null>;
   paneConversationView: boolean;
   proPaneId: ProPaneId | null;
   reportDraftOpenFailure: (error: unknown) => void;
@@ -98,7 +99,7 @@ export function renderMailList({
   handleMoveToMailbox, handleOpenConversation, handleOpenListAttachment, handleReply, handleReplyAll, handleReplyWithAttachments,
   handleSelectContactSuggestion, handleSetTag, handleTogglePinned, handleUndoSpam, initialMailLoadDone,
   isEmbedded, isLoadingScheduled, isScheduledView, loadListAttachments, loadMoreScheduledEmails,
-  markReadWithUndo, mvShell, openEmailInWindow, paneConversationView, proPaneId, reportDraftOpenFailure,
+  markReadWithUndo, mvShell, openEmailInWindow, openInTabRef, paneConversationView, proPaneId, reportDraftOpenFailure,
   reportEditAsNewFailure, revealComposer, searchFilters, searchMailboxId, searchQuery, selectEmail,
   selectedEmail, selectedMailbox, selectionPaneHost, setComposerMode, setCursorOnly, setPendingDraft,
   setRescheduleTarget, t, toastUpdateFailure, toggleStarWithUndo, viewMailboxes, viewingAccountId,
@@ -132,6 +133,7 @@ export function renderMailList({
       title: email.subject?.trim() || t("email_composer.new_message"),
     }, { pane: where === "side" ? (here === "main" ? "split" : "main") : here, background: where === "background" });
   };
+  openInTabRef.current = isEmbedded ? openInTab : null;
   return (
     <ErrorBoundary fallback={EmailListErrorFallback}>
       <EmailList

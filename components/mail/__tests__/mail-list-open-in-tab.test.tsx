@@ -15,7 +15,9 @@ const { useAuthStore } = await import('@/stores/auth-store');
 
 const mail = (id: string, keywords = {}): Email => ({ id, subject: `Subject ${id}`, keywords, mailboxIds: { in: true }, sourceClientAccountId: 'login', sourceAccountId: 'acc' }) as unknown as Email;
 const handleEditDraft = vi.fn(async () => {});
+const openInTabRef = { current: null as null | ((email: Email, where: 'front') => void) };
 const show = (proPaneId: 'main' | 'split' = 'main', isEmbedded = true) => render(renderMailList({
+  openInTabRef,
   activeEmails: [], isEmbedded, proPaneId, handleEditDraft, reportDraftOpenFailure: vi.fn(), viewMailboxes: [], selectedMailbox: 'in', searchQuery: '',
   searchFilters: {}, t: (key: string) => key, activeAccountId: 'login', viewingAccountId: null, isScheduledView: false, windowDoubleClick: false,
 } as never));
@@ -44,6 +46,15 @@ describe('opening a message from the list', () => {
     expect(tabs()).toHaveLength(2);
     expect(shown()).toBe(tabs()[0].id);
     expect(tabs()[0].emailData).toMatchObject({ clientAccountId: 'login', accountId: 'acc' });
+  });
+
+  it('in front with Enter, which outside Pro has nothing to open', () => {
+    show();
+    act(() => openInTabRef.current!(mail('m1'), 'front'));
+    expect(shown()).toBe(tabs()[0].id);
+    cleanup();
+    show('main', false);
+    expect(openInTabRef.current).toBeNull();
   });
 
   it('to the side of the pane the list is in, whichever that is', () => {
