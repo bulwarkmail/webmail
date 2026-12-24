@@ -4131,6 +4131,9 @@ export function EmailComposer({
 
   const handleComposerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.defaultPrevented) return;
+    // Keys the IME is still composing (Enter to commit, Escape to cancel,
+    // Backspace within the composition) belong to it, not to shortcuts (#2319).
+    if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
     // Keys from a dialog the composer opened (Insert link, ...) reach here
     // through React's tree although the dialog portals to the body: they
     // belong to that dialog, and Escape must close only it.

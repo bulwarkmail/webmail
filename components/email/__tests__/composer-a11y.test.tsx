@@ -582,3 +582,23 @@ describe('a mailto: link that answers a message (#1732)', () => {
     expect(onSend.mock.calls[0][0]).toMatchObject({ inReplyTo: ['abc@example.org'], references: ['abc@example.org'] });
   });
 });
+
+describe('IME composition in composer shortcuts (#2319)', () => {
+  it.each([
+    ['isComposing', { isComposing: true }],
+    ['keyCode 229', { keyCode: 229 }],
+  ])('leaves Escape and Ctrl+Enter to the IME with %s', async (_how, ime) => {
+    const onClose = vi.fn();
+    const onSend = vi.fn();
+    render(<EmailComposer initialData={{ ...DRAFT, to: 'bob@example.com', subject: 'Hi' }} onClose={onClose} onSend={onSend} />);
+    const subject = screen.getByTestId('composer-subject');
+
+    fireEvent.keyDown(subject, { key: 'Enter', ctrlKey: true, ...ime });
+    fireEvent.keyDown(subject, { key: 'Escape', ...ime });
+    await act(async () => {});
+
+    expect(onSend).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+});

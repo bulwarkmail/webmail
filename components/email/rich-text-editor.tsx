@@ -12,6 +12,7 @@ import Underline from "@tiptap/extension-underline";
 import Link from "@tiptap/extension-link";
 import TextAlign from "@tiptap/extension-text-align";
 import { TextDirection } from "@/components/email/text-direction";
+import { ImeComposition } from "@/components/email/ime-composition";
 import { PlainTextPaste } from "@/components/email/plain-text-paste";
 import { handlePlainPasteKey } from "@/components/email/paste-plain-shortcut";
 import { pastedImageFiles } from "@/components/email/paste-images";
@@ -524,6 +525,7 @@ export function RichTextEditor({
       // into editable content (#822).
       SignatureBlock.configure({ editHint: tComposer('signature_edit_hint') }),
       TextDirection,
+      ImeComposition,
       PlainTextPaste,
       TablePaste,
       // "@" offers the recipients and inserts a first name (see
@@ -565,6 +567,9 @@ export function RichTextEditor({
     editorProps: {
       attributes: editorA11yAttributes({ ariaLabel, ariaInvalid, ariaDescribedBy, defaultTextStyle, spellcheck, lang }),
       handleKeyDown: (view, event) => {
+        // Keys the IME is still composing (including its own Backspace) are
+        // the IME's, not shortcuts (#2319).
+        if (event.isComposing || event.keyCode === 229) return false;
         if (handlePlainPasteKey(view, event)) return true;
         if (event.altKey && event.key === "F10") {
           if (focusToolbarRef.current?.()) {
