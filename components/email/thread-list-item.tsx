@@ -563,7 +563,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
     // list draws fourteen or so of these rows at a time.
     const {
       showPreview, showTagChips, tintListRowsByTag, tintListRowsByAccount, density, timeFormat, showAvatarsInJunk,
-      interfaceLayout, announceRowPreview, showRowActionButton, swipeRightAction, swipeLeftAction, tableColumns, desktopClicks,
+      interfaceLayout, announceRowPreview, showRowActionButton, swipeRightAction, swipeLeftAction, tableColumns, desktopClicks, hoverActionsInline,
     } = useSettingsStore(useShallow((state) => ({
       showPreview: state.showPreview,
       showTagChips: state.showTagChips,
@@ -579,6 +579,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
       swipeLeftAction: state.swipeLeftAction,
       tableColumns: state.tableColumns,
       desktopClicks: state.desktopClicks,
+      hoverActionsInline: state.hoverActionsMode !== 'floating',
     })));
     const emailStore = useEmailStoreApi();
     const isUnread = !email.keywords?.$seen;
@@ -640,6 +641,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
     const mvRow = interfaceLayout === 'mountain-view' && oneLineRow;
     const rowLayout = mvRow ? "mv" : table ? "table" : cardLines ? "card" : oneLineRow ? "line" : "stacked";
     const mvMobileRow = interfaceLayout === 'mountain-view' && isMobile;
+    const actionsOnTextLine = hoverActionsInline && rowLayout === 'stacked';
     const trimmedPreview = cleanMailListPreview(email.preview);
     const inlinePreview = showPreview && trimmedPreview ? ` ${trimmedPreview}` : '';
     // Search hits carry server snippets with the matched terms marked; they
@@ -777,6 +779,26 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
       inJunk: currentMailboxRole === 'junk',
     } : null;
 
+    const hoverActions = hoverActionsArmed && !email.isScheduled ? (
+      <EmailHoverActions
+        key={rowLayout + emailKeyFor(email)}
+        email={email}
+        backgroundClassName={resolvedRowTint ? resolvedRowTint : mvRow ? mvHoverBackground(isChecked, isUnread, selected) : ((selected || isChecked) ? "bg-accent" : "bg-muted")}
+        onToggleStar={onToggleStar}
+        onMarkAsRead={onMarkAsRead}
+        onDelete={onDelete}
+        onArchive={onArchive}
+        onSetTag={onSetTag}
+        onMarkAsSpam={onMarkAsSpam}
+        onUndoSpam={onUndoSpam}
+        isInJunk={currentMailboxRole === 'junk'}
+        spamApplicable={spamApplicableIn(currentMailboxRole)}
+        mailboxRole={currentMailboxRole ?? null}
+        pinToFirstLine={mvRow}
+        onTextLine={actionsOnTextLine}
+      />
+    ) : null;
+
     return (
       <div
         ref={ref}
@@ -879,7 +901,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
             <UnreadDot besideAvatar={false} />
           )}
 
-          <div className="flex-1 min-w-0">
+          <div data-row-actions-line={actionsOnTextLine ? "" : undefined} className={cn("flex-1 min-w-0", actionsOnTextLine && "relative")}>
             {oneLineRow ? (
               <>
               <div className={cn("flex items-center justify-between gap-3", mvRow && "min-h-[var(--list-item-height)]")}>
@@ -1033,7 +1055,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                   </div>
                 </div>
 
-                <div className="mb-1 flex min-w-0 items-center gap-1.5">
+                <div data-row-line="" className="mb-1 flex min-w-0 items-center gap-1.5">
                   {showTagChips && tagsBesideSubject && tagIds.length > 0 && (
                       <span className={ROW_TAG_GROUP_CLASS}>
                         {tagIds.map((id) => (
@@ -1056,7 +1078,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
 
                 {showPreview && density !== 'extra-compact' && density !== 'compact' && (
                   <div className={cn("flex min-w-0 items-center gap-1", !mvMobileRow && "contents")}>
-                    <p dir="auto" className={cn(
+                    <p data-row-line="" dir="auto" className={cn(
                       "text-sm leading-relaxed text-muted-foreground",
                       mvMobileRow ? "line-clamp-1 min-w-0 flex-1" : density === 'comfortable' ? "line-clamp-2" : "line-clamp-1",
                     )}>
@@ -1071,35 +1093,19 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                     )}
                   </div>
                 )}
-                <RowChips key={emailKeyFor(email)} email={email} loadAttachments={loadAttachments} onOpenAttachment={onOpenAttachment} mountainView={mvMobileRow} />
+                <div data-row-line="chips"><RowChips key={emailKeyFor(email)} email={email} loadAttachments={loadAttachments} onOpenAttachment={onOpenAttachment} mountainView={mvMobileRow} /></div>
               </>
             )}
+            {actionsOnTextLine && hoverActions}
           </div>
         </div>
 
         )}
 
         {/* Hover Quick Actions */}
-        {hoverActionsArmed && !email.isScheduled && (
+        {!actionsOnTextLine && hoverActions && (
           // A cell of its own: a row holds cells, not buttons (SR-01).
-          <div role="gridcell">
-          <EmailHoverActions
-            key={rowLayout + emailKeyFor(email)}
-            email={email}
-            backgroundClassName={resolvedRowTint ? resolvedRowTint : mvRow ? mvHoverBackground(isChecked, isUnread, selected) : ((selected || isChecked) ? "bg-accent" : "bg-muted")}
-            onToggleStar={onToggleStar}
-            onMarkAsRead={onMarkAsRead}
-            onDelete={onDelete}
-            onArchive={onArchive}
-            onSetTag={onSetTag}
-            onMarkAsSpam={onMarkAsSpam}
-            onUndoSpam={onUndoSpam}
-            isInJunk={currentMailboxRole === 'junk'}
-            spamApplicable={spamApplicableIn(currentMailboxRole)}
-            mailboxRole={currentMailboxRole ?? null}
-            pinToFirstLine={mvRow}
-          />
-          </div>
+          <div role="gridcell">{hoverActions}</div>
         )}
       </div>
     );
@@ -1202,6 +1208,8 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
     const mvRow = interfaceLayout === 'mountain-view' && oneLineRow;
     const rowLayout = mvRow ? "mv" : table ? "table" : cardLines ? "card" : oneLineRow ? "line" : "stacked";
     const mvMobileRow = interfaceLayout === 'mountain-view' && isMobile;
+    const hoverActionsInline = useSettingsStore((state) => state.hoverActionsMode !== 'floating');
+    const actionsOnTextLine = hoverActionsInline && rowLayout === 'stacked';
     // Mountain View's reader shows the conversation around the open message,
     // unless "Show the whole conversation" is off.
     const mvReadsConversation = useSettingsStore((state) => state.showConversationInReader);
@@ -1455,6 +1463,30 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
       inJunk: currentMailboxRole === 'junk',
     } : null;
 
+    const hoverActions = hoverActionsArmed && !latestEmail.isScheduled ? (
+      <EmailHoverActions
+        key={rowLayout}
+        email={latestEmail}
+        unread={hasUnread}
+        starred={hasStarred}
+        flagColor={flagColor}
+        backgroundClassName={rowTint ? rowTint : mvRow ? mvHoverBackground(isChecked, hasUnread, isSelected) : ((isSelected || isChecked) ? "bg-accent" : "bg-muted")}
+        onToggleStar={onToggleStar ? () => onToggleStar(latestEmail, thread.emails) : undefined}
+        onMarkAsRead={onMarkAsRead ? (read) => onMarkAsRead(latestEmail, read, thread.emails) : undefined}
+        onDelete={onDelete ? () => onDelete(latestEmail, thread.emails) : undefined}
+        onArchive={onArchive ? () => onArchive(latestEmail, thread.emails) : undefined}
+        tagIds={tagIds}
+        onSetTag={onSetTag ? (color) => onSetTag(latestEmail.id, color, emailKeyFor(latestEmail), thread.emails) : undefined}
+        onMarkAsSpam={onMarkAsSpam ? () => onMarkAsSpam(latestEmail, thread.emails) : undefined}
+        onUndoSpam={onUndoSpam ? () => onUndoSpam(latestEmail, thread.emails) : undefined}
+        isInJunk={currentMailboxRole === 'junk'}
+        spamApplicable={spamApplicableIn(currentMailboxRole)}
+        mailboxRole={currentMailboxRole ?? null}
+        pinToFirstLine={mvRow}
+        onTextLine={actionsOnTextLine}
+      />
+    ) : null;
+
     return (
       <div ref={ref} role="presentation" className={cn(
         "border-b border-border",
@@ -1584,7 +1616,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
               <UnreadDot besideAvatar={false} />
             )}
 
-            <div className="flex-1 min-w-0">
+            <div data-row-actions-line={actionsOnTextLine ? "" : undefined} className={cn("flex-1 min-w-0", actionsOnTextLine && "relative")}>
               {oneLineRow ? (
                 <>
                 <div className={cn("flex flex-wrap items-center justify-between gap-3", mvRow && "min-h-[var(--list-item-height)]")}>
@@ -1771,7 +1803,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                     </div>
                   </div>
 
-                  <div className="mb-1 flex min-w-0 items-center gap-1.5">
+                  <div data-row-line="" className="mb-1 flex min-w-0 items-center gap-1.5">
                     {showTagChips && tagsBesideSubject && tagIds.length > 0 && (
                         <span className={ROW_TAG_GROUP_CLASS}>
                           {tagIds.map((id) => (
@@ -1794,7 +1826,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
 
                   {showPreview && density !== 'extra-compact' && density !== 'compact' && (
                     <div className={cn("flex min-w-0 items-center gap-1", !mvMobileRow && "contents")}>
-                      <p dir="auto" className={cn(
+                      <p data-row-line="" dir="auto" className={cn(
                         "text-sm leading-relaxed text-muted-foreground",
                         mvMobileRow ? "line-clamp-1 min-w-0 flex-1" : density === 'comfortable' ? "line-clamp-2" : "line-clamp-1",
                       )}>
@@ -1809,44 +1841,24 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                       )}
                     </div>
                   )}
-                  <RowChips
-                    email={latestEmail}
-                    loadAttachments={loadAttachments}
-                    onOpenAttachment={onOpenAttachment ? (a) => onOpenAttachment(latestEmail, a) : undefined}
-                    mountainView={mvMobileRow}
-                  />
+                  <div data-row-line="chips">
+                    <RowChips
+                      email={latestEmail}
+                      loadAttachments={loadAttachments}
+                      onOpenAttachment={onOpenAttachment ? (a) => onOpenAttachment(latestEmail, a) : undefined}
+                      mountainView={mvMobileRow}
+                    />
+                  </div>
                 </>
               )}
+              {actionsOnTextLine && hoverActions}
             </div>
           </div>
 
           )}
 
           {/* Hover Quick Actions for thread header */}
-          {hoverActionsArmed && !latestEmail.isScheduled && (
-            <div role="gridcell">
-            <EmailHoverActions
-              key={rowLayout}
-              email={latestEmail}
-              unread={hasUnread}
-              starred={hasStarred}
-              flagColor={flagColor}
-              backgroundClassName={rowTint ? rowTint : mvRow ? mvHoverBackground(isChecked, hasUnread, isSelected) : ((isSelected || isChecked) ? "bg-accent" : "bg-muted")}
-              onToggleStar={onToggleStar ? () => onToggleStar(latestEmail, thread.emails) : undefined}
-              onMarkAsRead={onMarkAsRead ? (read) => onMarkAsRead(latestEmail, read, thread.emails) : undefined}
-              onDelete={onDelete ? () => onDelete(latestEmail, thread.emails) : undefined}
-              onArchive={onArchive ? () => onArchive(latestEmail, thread.emails) : undefined}
-              tagIds={tagIds}
-              onSetTag={onSetTag ? (color) => onSetTag(latestEmail.id, color, emailKeyFor(latestEmail), thread.emails) : undefined}
-              onMarkAsSpam={onMarkAsSpam ? () => onMarkAsSpam(latestEmail, thread.emails) : undefined}
-              onUndoSpam={onUndoSpam ? () => onUndoSpam(latestEmail, thread.emails) : undefined}
-              isInJunk={currentMailboxRole === 'junk'}
-              spamApplicable={spamApplicableIn(currentMailboxRole)}
-              mailboxRole={currentMailboxRole ?? null}
-              pinToFirstLine={mvRow}
-            />
-            </div>
-          )}
+          {!actionsOnTextLine && hoverActions && <div role="gridcell">{hoverActions}</div>}
         </div>
 
         {isExpanded && !isMobile && (
