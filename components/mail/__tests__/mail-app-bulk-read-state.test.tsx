@@ -176,9 +176,9 @@ it.each([false, true])('shows the inverse reader control after bulk read (partia
   expect(undoHistory()).toHaveLength(partial ? 0 : 1);
   nextRequest(); fireEvent.click(screen.getByTitle('mark_unread')); await tick();
   expect(request).toHaveBeenCalledTimes(2); expectPatch(1, ['a'], false);
-  await finish(['a']); expectConfirmed(partial ? [] : ['b']);
-  expect(useEmailStore.getState().selectedEmail?.keywords.$seen).toBe(false);
-  expect(screen.getByTitle('mark_read')).toBeEnabled();
+  await finish(['a']); await tick(); expectConfirmed(partial ? [] : ['b']);
+  expect(useEmailStore.getState().emails.find((e) => e.id === 'a')?.keywords.$seen).toBe(false);
+  expect(useEmailStore.getState().selectedEmail?.id).toBe('b');
 });
 it('keeps a refused reader unread and permits an explicit reader retry', async () => {
   await openAndSelect(); await finish(['a', 'b'], ['a']);

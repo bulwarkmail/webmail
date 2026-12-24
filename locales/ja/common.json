@@ -2378,6 +2378,16 @@
         "delay_5s": "5秒後",
         "never": "既読にしない"
       },
+      "return_to_list_after_action": {
+        "label": "削除、アーカイブ、移動、または未読にした後に一覧へ戻る"
+      },
+      "after_action": {
+        "label": "削除、アーカイブ、移動、または未読にした後",
+        "automatic": "自動",
+        "automatic_description": "一覧が表示されたままなら次のメッセージを開き、それ以外は一覧に戻ります。",
+        "list": "一覧へ戻る",
+        "next": "次のメッセージを開く"
+      },
       "delete_action": {
         "label": "削除動作",
         "description": "メール削除時の動作",
@@ -2663,10 +2673,6 @@
         "description": "一覧のメッセージをダブルクリックしたときの動作です。",
         "reading_pane": "閲覧ウィンドウで開く",
         "new_window": "新しいウィンドウで開く"
-      },
-      "return_to_list_after_action": {
-        "label": "削除、アーカイブ、移動、または未読にした後に一覧へ戻る",
-        "description": "開いているメッセージを削除、アーカイブ、移動、迷惑メールとして報告、または未読にした後、次のメッセージを開かずにメッセージ一覧へ戻ります。"
       },
       "swipe_right_action": {
         "label": "右スワイプの操作（モバイル）",
@@ -4640,8 +4646,7 @@
     "collapse_named": "会話を折りたたむ: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, other {以前のメッセージを # 件表示}}",
-    "return_to_list_follows_layout": "変更するまでは、レイアウトに合わせて切り替わります。一覧とメッセージが横に並ぶ場合はオフ、それ以外はオンです。"
+    "show_older": "{count, plural, other {以前のメッセージを # 件表示}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "フォルダーの上にアカウント切替を表示します。オフにすると、ナビゲーションレールのアバターでアカウントを切り替えます。"

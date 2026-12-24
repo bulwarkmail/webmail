@@ -2379,6 +2379,16 @@
         "delay_5s": "Etter 5 sekund",
         "never": "Aldri"
       },
+      "return_to_list_after_action": {
+        "label": "Gå tilbake til lista etter sletting, arkivering, flytting eller merking som ulesen"
+      },
+      "after_action": {
+        "label": "Etter sletting, arkivering, flytting eller merking som ulesen",
+        "automatic": "Automatisk",
+        "automatic_description": "Neste melding når lista vert verande synleg, elles tilbake til lista.",
+        "list": "Gå tilbake til lista",
+        "next": "Opne neste melding"
+      },
       "delete_action": {
         "label": "Slettehandling",
         "description": "Kva som skjer når du slettar ein e-post",
@@ -2664,10 +2674,6 @@
         "description": "Kva eit dobbeltklikk på ei melding i lista gjer.",
         "reading_pane": "Opne i leseruta",
         "new_window": "Opne i eit nytt vindauge"
-      },
-      "return_to_list_after_action": {
-        "label": "Gå tilbake til lista etter sletting, arkivering, flytting eller merking som ulesen",
-        "description": "Etter at du slettar, arkiverer, flyttar, rapporterer som søppelpost eller merkjer den opne meldinga som ulesen, går du tilbake til meldingslista i staden for å opne neste melding."
       },
       "swipe_right_action": {
         "label": "Handling ved sveip mot høgre (mobil)",
@@ -4638,8 +4644,7 @@
     "collapse_named": "Fold saman samtalen: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Vis # eldre melding} other {Vis # eldre meldingar}}",
-    "return_to_list_follows_layout": "Til du endrar det, følgjer dette oppsettet: av når lista og meldinga står side om side, elles på."
+    "show_older": "{count, plural, one {Vis # eldre melding} other {Vis # eldre meldingar}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Vis kontobytaren over mappene. Slå av for å byte konto med avataren din i navigasjonsfeltet."

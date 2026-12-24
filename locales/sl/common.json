@@ -2385,6 +2385,16 @@
         "delay_5s": "Po 5 sekundah",
         "never": "Nikoli"
       },
+      "return_to_list_after_action": {
+        "label": "Po brisanju, arhiviranju, premiku ali označitvi kot neprebrano se vrni na seznam"
+      },
+      "after_action": {
+        "label": "Po brisanju, arhiviranju, premiku ali označitvi kot neprebrano",
+        "automatic": "Samodejno",
+        "automatic_description": "Naslednje sporočilo, ko seznam ostane viden, sicer nazaj na seznam.",
+        "list": "Vrni se na seznam",
+        "next": "Odpri naslednje sporočilo"
+      },
       "delete_action": {
         "label": "Dejanje brisanja",
         "description": "Kaj se zgodi, ko izbrišete sporočilo",
@@ -2670,10 +2680,6 @@
         "description": "Kaj naredi dvoklik na sporočilo na seznamu.",
         "reading_pane": "Odpri v bralnem oknu",
         "new_window": "Odpri v novem oknu"
-      },
-      "return_to_list_after_action": {
-        "label": "Po brisanju, arhiviranju, premiku ali označitvi kot neprebrano se vrni na seznam",
-        "description": "Po brisanju, arhiviranju, premiku, prijavi kot neželeno ali označitvi odprtega sporočila kot neprebrano se vrni na seznam sporočil, namesto da se odpre naslednje sporočilo."
       },
       "swipe_right_action": {
         "label": "Dejanje ob podrsanju desno (mobilno)",
@@ -4644,8 +4650,7 @@
     "collapse_named": "Strni pogovor: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Pokaži # starejše sporočilo} two {Pokaži # starejši sporočili} few {Pokaži # starejša sporočila} other {Pokaži # starejših sporočil}}",
-    "return_to_list_follows_layout": "Dokler tega ne spremenite, sledi postavitvi: izklopljeno, ko sta seznam in sporočilo drug ob drugem, sicer vklopljeno."
+    "show_older": "{count, plural, one {Pokaži # starejše sporočilo} two {Pokaži # starejši sporočili} few {Pokaži # starejša sporočila} other {Pokaži # starejših sporočil}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Izbirnik računa pokaži nad mapami. Izklopite, da račun zamenjate z avatarjem v navigacijski vrstici."

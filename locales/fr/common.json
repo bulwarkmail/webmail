@@ -2382,6 +2382,16 @@
         "delay_5s": "Après 5 secondes",
         "never": "Jamais"
       },
+      "return_to_list_after_action": {
+        "label": "Revenir à la liste après suppression, archivage, déplacement ou marquage comme non lu"
+      },
+      "after_action": {
+        "label": "Après suppression, archivage, déplacement ou marquage comme non lu",
+        "automatic": "Automatique",
+        "automatic_description": "Message suivant lorsque la liste reste visible, retour à la liste sinon.",
+        "list": "Revenir à la liste",
+        "next": "Ouvrir le message suivant"
+      },
       "delete_action": {
         "label": "Action de suppression",
         "description": "Que se passe-t-il quand vous supprimez un email",
@@ -2667,10 +2677,6 @@
         "description": "Ce que fait un double-clic sur un message de la liste.",
         "reading_pane": "Ouvrir dans le volet de lecture",
         "new_window": "Ouvrir dans une nouvelle fenêtre"
-      },
-      "return_to_list_after_action": {
-        "label": "Revenir à la liste après suppression, archivage, déplacement ou marquage comme non lu",
-        "description": "Après avoir supprimé, archivé, déplacé, signalé comme spam ou marqué comme non lu le message ouvert, revenir à la liste des messages au lieu d'ouvrir le message suivant."
       },
       "swipe_right_action": {
         "label": "Action du balayage vers la droite (mobile)",
@@ -4644,8 +4650,7 @@
     "collapse_named": "Réduire la conversation: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Afficher # message plus ancien} other {Afficher # messages plus anciens}}",
-    "return_to_list_follows_layout": "Tant que vous ne le modifiez pas, ce réglage suit la disposition : désactivé quand la liste et le message sont côte à côte, activé sinon."
+    "show_older": "{count, plural, one {Afficher # message plus ancien} other {Afficher # messages plus anciens}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Affiche le sélecteur de compte au-dessus des dossiers. Désactivez cette option pour changer de compte avec votre avatar dans la barre de navigation."

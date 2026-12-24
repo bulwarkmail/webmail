@@ -223,7 +223,7 @@ describe('one setting, one place', () => {
     'settings.email_behavior.show_preview.label',
     'settings.advanced.sender_favicons.label',
     'settings.email_behavior.mark_read.label',
-    'settings.email_behavior.return_to_list_after_action.label',
+    'settings.email_behavior.after_action.label',
     'settings.email_behavior.send_delay.label',
     'settings.email_behavior.confirm_bulk_delete.label',
     'settings.notifications.email.sound',

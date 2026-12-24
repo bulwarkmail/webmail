@@ -2381,6 +2381,16 @@
         "delay_5s": "După 5 secunde",
         "never": "Niciodată"
       },
+      "return_to_list_after_action": {
+        "label": "Revenire la listă după ștergere, arhivare, mutare sau marcare ca necitit"
+      },
+      "after_action": {
+        "label": "După ștergere, arhivare, mutare sau marcare ca necitit",
+        "automatic": "Automat",
+        "automatic_description": "Mesajul următor când lista rămâne vizibilă, altfel revenire la listă.",
+        "list": "Revino la listă",
+        "next": "Deschide mesajul următor"
+      },
       "delete_action": {
         "label": "Acțiunea Ștergere",
         "description": "Ce se întâmplă când ștergeți un e-mail",
@@ -2666,10 +2676,6 @@
         "description": "Ce face un dublu clic pe un mesaj din listă.",
         "reading_pane": "Deschide în panoul de citire",
         "new_window": "Deschide într-o fereastră nouă"
-      },
-      "return_to_list_after_action": {
-        "label": "Revenire la listă după ștergere, arhivare, mutare sau marcare ca necitit",
-        "description": "După ștergerea, arhivarea, mutarea, raportarea ca spam sau marcarea mesajului deschis ca necitit, reveniți la lista de mesaje în loc să deschideți mesajul următor."
       },
       "swipe_right_action": {
         "label": "Acțiune la glisare spre dreapta (mobil)",
@@ -4640,8 +4646,7 @@
     "collapse_named": "Ascunde conversația: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Afișează # mesaj mai vechi} few {Afișează # mesaje mai vechi} other {Afișează # de mesaje mai vechi}}",
-    "return_to_list_follows_layout": "Cât timp nu îl modificați, urmează aspectul: dezactivat când lista și mesajul sunt unul lângă altul, activat în rest."
+    "show_older": "{count, plural, one {Afișează # mesaj mai vechi} few {Afișează # mesaje mai vechi} other {Afișează # de mesaje mai vechi}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Afișează comutatorul de conturi deasupra dosarelor. Dezactivați pentru a schimba contul din avatarul de pe bara de navigare."

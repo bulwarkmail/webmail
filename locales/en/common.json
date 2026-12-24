@@ -2670,8 +2670,14 @@
         "new_window": "Open in a new window"
       },
       "return_to_list_after_action": {
-        "label": "Return to list after delete, archive, move or mark unread",
-        "description": "After deleting, archiving, moving, reporting as spam or marking the open message unread, go back to the message list instead of opening the next message."
+        "label": "Return to list after delete, archive, move or mark unread"
+      },
+      "after_action": {
+        "label": "After deleting, archiving, moving or marking unread",
+        "automatic": "Automatic",
+        "automatic_description": "Next message when the list stays visible, back to the list otherwise.",
+        "list": "Go back to the list",
+        "next": "Open the next message"
       },
       "swipe_right_action": {
         "label": "Swipe right action (mobile)",
@@ -4642,8 +4648,7 @@
     "collapse_named": "Collapse conversation: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Show # older message} other {Show # older messages}}",
-    "return_to_list_follows_layout": "Until you change it, this follows the layout: off when the list and the message are side by side, on otherwise."
+    "show_older": "{count, plural, one {Show # older message} other {Show # older messages}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Show the account switcher above the folders. Turn this off to switch accounts with your avatar on the navigation rail."

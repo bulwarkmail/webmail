@@ -2386,6 +2386,16 @@
         "delay_5s": "Efter 5 sekunder",
         "never": "Aldrig"
       },
+      "return_to_list_after_action": {
+        "label": "Återgå till listan efter borttagning, arkivering, flytt eller oläst"
+      },
+      "after_action": {
+        "label": "Efter borttagning, arkivering, flytt eller markering som oläst",
+        "automatic": "Automatiskt",
+        "automatic_description": "Nästa meddelande när listan förblir synlig, annars tillbaka till listan.",
+        "list": "Återgå till listan",
+        "next": "Öppna nästa meddelande"
+      },
       "delete_action": {
         "label": "Åtgärd vid borttagning",
         "description": "Vad som händer när du tar bort ett e-postmeddelande",
@@ -2671,10 +2681,6 @@
         "description": "Vad som händer när du dubbelklickar på ett meddelande i listan.",
         "reading_pane": "Öppna i läsrutan",
         "new_window": "Öppna i ett nytt fönster"
-      },
-      "return_to_list_after_action": {
-        "label": "Återgå till listan efter borttagning, arkivering, flytt eller oläst",
-        "description": "När du har tagit bort, arkiverat, flyttat, rapporterat som skräppost eller markerat det öppna meddelandet som oläst går du tillbaka till meddelandelistan i stället för att öppna nästa meddelande."
       },
       "swipe_right_action": {
         "label": "Åtgärd vid svep åt höger (mobil)",
@@ -4645,8 +4651,7 @@
     "collapse_named": "Fäll ihop konversation: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Visa # äldre meddelande} other {Visa # äldre meddelanden}}",
-    "return_to_list_follows_layout": "Tills du ändrar det följer detta layouten: av när listan och meddelandet visas sida vid sida, annars på."
+    "show_older": "{count, plural, one {Visa # äldre meddelande} other {Visa # äldre meddelanden}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Visa kontoväljaren ovanför mapparna. Stäng av detta för att byta konto med din avatar i navigeringslisten."

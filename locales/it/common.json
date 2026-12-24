@@ -2380,6 +2380,16 @@
         "delay_5s": "Dopo 5 secondi",
         "never": "Mai"
       },
+      "return_to_list_after_action": {
+        "label": "Torna all'elenco dopo l'eliminazione, l'archiviazione, lo spostamento o il contrassegno come non letto"
+      },
+      "after_action": {
+        "label": "Dopo eliminazione, archiviazione, spostamento o contrassegno come non letto",
+        "automatic": "Automatico",
+        "automatic_description": "Messaggio successivo quando l'elenco resta visibile, altrimenti torna all'elenco.",
+        "list": "Torna all'elenco",
+        "next": "Apri il messaggio successivo"
+      },
       "delete_action": {
         "label": "Azione di eliminazione",
         "description": "Cosa accade quando elimini un messaggio",
@@ -2665,10 +2675,6 @@
         "description": "Cosa fa un doppio clic su un messaggio nell'elenco.",
         "reading_pane": "Apri nel riquadro di lettura",
         "new_window": "Apri in una nuova finestra"
-      },
-      "return_to_list_after_action": {
-        "label": "Torna all'elenco dopo l'eliminazione, l'archiviazione, lo spostamento o il contrassegno come non letto",
-        "description": "Dopo aver eliminato, archiviato, spostato, segnalato come spam o segnato come non letto il messaggio aperto, torna all'elenco dei messaggi invece di aprire il messaggio successivo."
       },
       "swipe_right_action": {
         "label": "Azione per lo scorrimento a destra (mobile)",
@@ -4642,8 +4648,7 @@
     "collapse_named": "Comprimi conversazione: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Mostra # messaggio precedente} other {Mostra # messaggi precedenti}}",
-    "return_to_list_follows_layout": "Finché non lo modifichi, segue il layout: disattivato quando l'elenco e il messaggio sono affiancati, attivato negli altri casi."
+    "show_older": "{count, plural, one {Mostra # messaggio precedente} other {Mostra # messaggi precedenti}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Mostra il selettore account sopra le cartelle. Disattivalo per cambiare account con il tuo avatar nella barra di navigazione."

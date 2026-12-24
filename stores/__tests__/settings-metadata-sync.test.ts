@@ -94,6 +94,7 @@ type Modules = {
   policy: typeof import('../policy-store');
   /** The error classes the sync module checks against: the same module graph. */
   errors: typeof import('@/lib/jmap/bulwark-metadata');
+  returnToList: typeof import('@/lib/return-to-list');
 };
 
 const emitPush: typeof import('@/lib/push-events').emitPushStateChange = (...args) => push.emitPushStateChange(...args);
@@ -107,7 +108,8 @@ async function load(): Promise<Modules> {
   const theme = await import('../theme-store');
   const policy = await import('../policy-store');
   const errors = await import('@/lib/jmap/bulwark-metadata');
-  return { settings, sync, theme, policy, errors };
+  const returnToList = await import('@/lib/return-to-list');
+  return { settings, sync, theme, policy, errors, returnToList };
 }
 
 function start(modules: Modules) {
@@ -270,6 +272,34 @@ describe('settings in the account metadata', () => {
     store.getState().resetSettings(['showPreview']);
     await round();
     expect(shard('showPreview').showPreview).not.toHaveProperty('v');
+  });
+
+  it('takes "After deleting…" picked in the app, and Automatic picked there later', async () => {
+    const at = Date.now() + 60_000;
+    entries[shardKey(shardOf('returnToListAfterAction'))] = { returnToListAfterAction: { v: false, at } };
+    await signIn();
+    let state = m.settings.useSettingsStore.getState();
+    expect(state.returnToListAfterAction).toBe(false);
+    expect(state.explicitSettings).toContain('returnToListAfterAction');
+
+    entries[shardKey(shardOf('returnToListAfterAction'))] = { returnToListAfterAction: { at: at + 1000 } };
+    mailboxState++;
+    await round();
+    state = m.settings.useSettingsStore.getState();
+    expect(state.returnToListAfterAction).toBe(true);
+    expect(state.explicitSettings).not.toContain('returnToListAfterAction');
+  });
+
+  it('sends "After deleting…" picked here, and Automatic as a reset', async () => {
+    const { chooseReturnToList } = m.returnToList;
+    await signIn();
+    chooseReturnToList('list');
+    await round();
+    expect(shard('returnToListAfterAction').returnToListAfterAction).toHaveProperty('v', true);
+
+    chooseReturnToList('automatic');
+    await round();
+    expect(shard('returnToListAfterAction').returnToListAfterAction).not.toHaveProperty('v');
   });
 
   it('neither takes nor overwrites a value this build does not know', async () => {
