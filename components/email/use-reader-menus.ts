@@ -40,6 +40,9 @@ export function useReaderMenus({ email, isMobile, moreMenuOpen, setMoreMenuOpen 
   const [readerMenuOmit, setReaderMenuOmit] = useState<ReadonlySet<MessageActionKey>>(NO_ACTION_KEYS);
   // The plugin buttons that had no room on the toolbar when the ⋮ opened.
   const [readerMenuPluginKeys, setReaderMenuPluginKeys] = useState<ReadonlySet<string>>(NO_PLUGIN_KEYS);
+  // The ⋮ opened while the message's text still loads: the entries that need it are there
+  // from the start, greyed until it has loaded, so the open menu keeps its rows.
+  const [menuBeforeBody, setMenuBeforeBody] = useState(false);
   const moreMenuRef = useRef<HTMLDivElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   // The rows that open a sub-view, and the pieces of the mobile panel a
@@ -108,5 +111,5 @@ export function useReaderMenus({ email, isMobile, moreMenuOpen, setMoreMenuOpen 
     });
     return () => cancelAnimationFrame(frame);
   }, [moreMenuSub, moreMenuOpen, isMobile]);
-  return { moreMenuSlideEnabled, setMoreMenuSlideEnabled, moreMenuSub, setMoreMenuSub, moveMenu, tagMenu, readerMenu, moveMenuOpen, tagMenuOpen, readerMenuOmit, setReaderMenuOmit, readerMenuPluginKeys, setReaderMenuPluginKeys, moreMenuRef, moreButtonRef, moreEntryRefs, rulesAvailability, rulesTarget, mobileSubBackRef, mobileSubListRef, moreMenuId, toolbarRef, closeMoreMenu, mobileMoreRef, leaveMoreMenuSub, handleMobileMoreKeyDown };
+  return { moreMenuSlideEnabled, setMoreMenuSlideEnabled, moreMenuSub, setMoreMenuSub, moveMenu, tagMenu, readerMenu, moveMenuOpen, tagMenuOpen, readerMenuOmit, setReaderMenuOmit, menuBeforeBody, setMenuBeforeBody, readerMenuPluginKeys, setReaderMenuPluginKeys, moreMenuRef, moreButtonRef, moreEntryRefs, rulesAvailability, rulesTarget, mobileSubBackRef, mobileSubListRef, moreMenuId, toolbarRef, closeMoreMenu, mobileMoreRef, leaveMoreMenuSub, handleMobileMoreKeyDown };
 }

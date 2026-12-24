@@ -727,7 +727,7 @@ export function EmailViewer({
   const [saveToFilesTarget, setSaveToFilesTarget] = useState<SaveableAttachment | null>(null);
   // Reschedule picks the new time in the composer's Schedule send dialog.
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
-  const { moreMenuSlideEnabled, setMoreMenuSlideEnabled, moreMenuSub, setMoreMenuSub, moveMenu, tagMenu, readerMenu, moveMenuOpen, tagMenuOpen, readerMenuOmit, setReaderMenuOmit, readerMenuPluginKeys, setReaderMenuPluginKeys, moreMenuRef, moreButtonRef, moreEntryRefs, rulesAvailability, rulesTarget, mobileSubBackRef, mobileSubListRef, moreMenuId, toolbarRef, closeMoreMenu, mobileMoreRef, leaveMoreMenuSub, handleMobileMoreKeyDown } = useReaderMenus({ email, isMobile, moreMenuOpen, setMoreMenuOpen });
+  const { moreMenuSlideEnabled, setMoreMenuSlideEnabled, moreMenuSub, setMoreMenuSub, moveMenu, tagMenu, readerMenu, moveMenuOpen, tagMenuOpen, readerMenuOmit, setReaderMenuOmit, menuBeforeBody, setMenuBeforeBody, readerMenuPluginKeys, setReaderMenuPluginKeys, moreMenuRef, moreButtonRef, moreEntryRefs, rulesAvailability, rulesTarget, mobileSubBackRef, mobileSubListRef, moreMenuId, toolbarRef, closeMoreMenu, mobileMoreRef, leaveMoreMenuSub, handleMobileMoreKeyDown } = useReaderMenus({ email, isMobile, moreMenuOpen, setMoreMenuOpen });
   const [hiddenPriorities, setHiddenPriorities] = useState<Set<number>>(new Set());
   // What the overflow measurement last applied. It mostly runs from observer
   // and animation-frame callbacks, where even an updater that returns the
@@ -1616,23 +1616,22 @@ export function EmailViewer({
   // and the keyboard shortcuts are no message's: Import is in the folder's menu,
   // Settings and the command palette, the shortcuts behind ?, the rail and Help.
   const readerViews: MessageActionEntry[] = [
-    ...(readAloud.supported && !isBodyLoading
-      ? [{ kind: 'item' as const, key: 'extra:read_aloud' as const, icon: Volume2, label: t('read_aloud'), run: readAloud.start }]
+    ...(readAloud.supported
+      ? [{ kind: 'item' as const, key: 'extra:read_aloud' as const, icon: Volume2, label: t('read_aloud'), run: readAloud.start, disabled: isBodyLoading }]
       : []),
-    ...(!isBodyLoading
-      ? [{ kind: 'item' as const, key: 'extra:reader_view' as const, icon: BookOpen, label: t('reader_view'), run: () => { readAloud.stop(); setReaderViewOpen(true); } }]
+    { kind: 'item' as const, key: 'extra:reader_view' as const, icon: BookOpen, label: t('reader_view'), run: () => { readAloud.stop(); setReaderViewOpen(true); }, disabled: isBodyLoading },
+    ...(hasHtmlBody || isBodyLoading || menuBeforeBody
+      ? [{ kind: 'item' as const, key: 'extra:plain_text' as const, icon: plainView ? Type : FileText, label: plainView ? t('show_formatted') : t('show_as_plain_text'), run: () => setPlainViewOverride(!plainView), disabled: !hasHtmlBody }]
       : []),
-    ...(hasHtmlBody
-      ? [{ kind: 'item' as const, key: 'extra:plain_text' as const, icon: plainView ? Type : FileText, label: plainView ? t('show_formatted') : t('show_as_plain_text'), run: () => setPlainViewOverride(!plainView) }]
-      : []),
-    ...(effectiveEmailContent.isHtml
-      ? [{ kind: 'item' as const, key: 'extra:view_mode' as const, icon: isDark ? Sun : Moon, label: isDark ? t('view_in_light_mode') : t('view_in_dark_mode'), run: toggleViewMode }]
+    ...(effectiveEmailContent.isHtml || isBodyLoading || menuBeforeBody
+      ? [{ kind: 'item' as const, key: 'extra:view_mode' as const, icon: isDark ? Sun : Moon, label: isDark ? t('view_in_light_mode') : t('view_in_dark_mode'), run: toggleViewMode, disabled: !effectiveEmailContent.isHtml }]
       : []),
     // Only while the toolbar has no room for its button (see toolbarShownActions).
     ...(onToggleFullscreen && !isFullscreen && !mvViewer && !isMobile
       ? [{ kind: 'item' as const, key: 'extra:fullscreen' as const, icon: Maximize2, label: t('fullscreen'), run: onToggleFullscreen }]
       : []),
   ];
+  const openReaderMenuWith = (omit: typeof readerMenuOmit) => { setReaderMenuOmit(omit); setMenuBeforeBody(isBodyLoading); };
   const readerActionOptions: MessageActionOptions = {
     email,
     currentMailboxRole,
@@ -1703,7 +1702,7 @@ export function EmailViewer({
     tagMenu, tagMenuOpen, closeTagMenu, currentTagIds, tagScope, onSetTag, onMarkAsRead, devices, handlePrint,
     effectiveEmailContent, isDark, resolvedTheme, emailViewDarkOverride, setEmailViewDarkOverride, onOpenInWindow,
     onToggleFullscreen, moreMenuRef, moreButtonRef, moreMenuOpen, moreMenuId, setMoreMenuOpen, setMoreMenuSlideEnabled,
-    setMoreMenuSub, readerMenu, closeReaderMenu, readerActionOptions, readerMenuPluginKeys, setReaderMenuOmit,
+    setMoreMenuSub, readerMenu, closeReaderMenu, readerActionOptions, readerMenuPluginKeys, setReaderMenuOmit: openReaderMenuWith,
     setReaderMenuPluginKeys, panelToggle,
   };
   const topToolbar = toolbarPosition === 'top' ? renderReaderTopToolbar(toolbarProps) : null;

@@ -17,7 +17,7 @@ import {
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
 import { Check, ChevronRight } from "@/components/icons";
-import { placeMenu, placeSubmenu, windowTopEdge } from "@/lib/menu-placement";
+import { holdMenu, MENU_LOADING_HEIGHT, placeMenu, placeSubmenu, windowTopEdge, type MenuHold } from "@/lib/menu-placement";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
 import { InDialogContext, useDialogSurfaceContext } from "@/components/ui/dialog-surface";
 
@@ -236,10 +236,23 @@ function revealInMenu(el: HTMLElement) {
   else if (row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom;
 }
 
-/** The height a menu panel would have uncapped: a cap set last time mustn't decide the next. */
-function uncappedHeight(panel: HTMLElement, rect: DOMRect): number {
+/**
+ * The size a menu panel would have in an empty window: neither the caps from the last
+ * time nor its place may decide the next. Entries that still load (`aria-busy`) get room.
+ */
+function naturalSize(panel: HTMLElement): { width: number; height: number } {
   const list = panel.firstElementChild as HTMLElement | null;
-  return list && list.scrollHeight > list.clientHeight ? rect.height + list.scrollHeight - list.clientHeight : rect.height;
+  const { left, right, maxWidth } = panel.style;
+  panel.style.left = "0px";
+  panel.style.right = "auto";
+  panel.style.maxWidth = MENU_MAX_WIDTH;
+  const rect = panel.getBoundingClientRect();
+  const hidden = list && list.scrollHeight > list.clientHeight ? list.scrollHeight - list.clientHeight : 0;
+  panel.style.left = left;
+  panel.style.right = right;
+  panel.style.maxWidth = maxWidth;
+  const height = rect.height + hidden;
+  return { width: rect.width, height: panel.querySelector('[aria-busy="true"]') ? Math.max(MENU_LOADING_HEIGHT, height) : height };
 }
 
 /** The scrolling list's cap for a panel capped at `maxHeight` (its border is 1px each side). */
@@ -248,6 +261,9 @@ function listMaxHeight(maxHeight: number | undefined): string {
     ? `${Math.max(0, maxHeight - 2)}px`
     : `calc(100vh - ${2 * VIEWPORT_MARGIN + 2}px)`;
 }
+
+/** A panel's cap: its widest, or the room to the window's edge where that is less. */
+const panelMaxWidth = (room: number | undefined) => (room === undefined ? MENU_MAX_WIDTH : `min(${MENU_MAX_WIDTH}, ${room}px)`);
 
 /**
  * Focus the first item of a menu level once it can take the focus: entries
@@ -364,7 +380,7 @@ export const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
     const surface = useDialogSurfaceContext();
     const ownerWin: Window = surface?.win ?? (typeof window === "undefined" ? (undefined as unknown as Window) : window);
     const ownerDoc: Document = surface?.doc ?? (typeof document === "undefined" ? (undefined as unknown as Document) : document);
-    const [adjustedPosition, setAdjustedPosition] = useState<(Position & { maxHeight?: number }) | null>(null);
+    const [hold, setHold] = useState<MenuHold | null>(null);
     const localRef = useRef<HTMLDivElement | null>(null);
     const onCloseRef = useRef(onClose);
     useEffect(() => {
@@ -384,55 +400,46 @@ export const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
     const anchor = position.anchor;
     const anchorKey = anchor ? `${anchor.left},${anchor.top},${anchor.right},${anchor.bottom},${anchor.align ?? ""}` : "";
 
-    // Measure the rendered menu and clamp it inside the viewport before the
-    // browser paints. We hide the element until this runs so the user never
-    // sees the menu jump from an unclamped position to a clamped one.
+    // Measure the rendered menu and place it before the browser paints: it
+    // is hidden until this has run, so nobody sees it move there.
     // `mounted` must be a dependency: on the very first open the menu isn't
     // in the DOM yet (mounted is still false), so this effect has to re-run
     // after the mount flip or the menu stays visibility:hidden.
     //
-    // The menu can grow after it opened (a plugin frame in it reports its
-    // height later), so it is clamped again whenever its size changes.
+    // It is placed once. When it grows after it opened (a plugin frame
+    // reports its height, folders load), the edges at its opener stay where
+    // they are and it scrolls past the room it has (holdMenu). Only a window
+    // of another size places it anew.
     useLayoutEffect(() => {
       if (!isOpen) {
-        setAdjustedPosition(null);
+        setHold(null);
         return;
       }
       const node = localRef.current;
       if (!node) return;
 
-      const clamp = () => {
-        const rect = node.getBoundingClientRect();
-        // Next to the button it opened from, or at the pointer (lib/menu-placement.ts).
-        const { x, y, maxHeight } = placeMenu({
+      const place = () => {
+        const input = {
           point: { x: position.x, y: position.y },
           anchor,
-          size: { width: rect.width, height: uncappedHeight(node, rect) },
+          size: naturalSize(node),
           viewport: { width: ownerWin.innerWidth, height: ownerWin.innerHeight },
           rtl: getComputedStyle(node).direction === "rtl",
           margin: VIEWPORT_MARGIN,
           gap: ANCHOR_GAP,
           topEdge: windowTopEdge(ownerDoc),
-        });
-
-        setAdjustedPosition((prev) =>
-          prev && prev.x === x && prev.y === y && prev.maxHeight === maxHeight ? prev : { x, y, maxHeight }
-        );
+        };
+        // Next to the button it opened from, or at the pointer (lib/menu-placement.ts).
+        setHold(holdMenu(placeMenu(input), input));
       };
-      clamp();
-      // A window made smaller (or zoomed) while the menu is open.
-      ownerWin.addEventListener("resize", clamp);
-      const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(clamp);
-      observer?.observe(node);
-      return () => {
-        ownerWin.removeEventListener("resize", clamp);
-        observer?.disconnect();
-      };
+      place();
+      ownerWin.addEventListener("resize", place);
+      return () => ownerWin.removeEventListener("resize", place);
       // anchorKey stands for anchor, which callers build anew on each render.
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen, mounted, position.x, position.y, anchorKey]);
 
-    const isPositioned = adjustedPosition !== null;
+    const isPositioned = hold !== null;
 
     // Opened by a right-click, the menu comes up under the pointer: the item
     // there isn't hovered, and its submenu doesn't open, until the pointer
@@ -635,25 +642,28 @@ export const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
 
     if (!mounted || !isOpen) return null;
 
-    const renderPosition = adjustedPosition ?? position;
-
     return createPortal(
       <MenuLevelContext.Provider value={level}>
         <div
           ref={setRefs}
-          // w-max: before the first clamp the menu sits where it opened,
-          // often near the window's right edge, and would shrink to the room
-          // left there. Clamped by that narrower width, it then grows and
-          // jumps left (the ⋮ menu slid in).
+          // w-max: as wide as its labels, not as the room between the place
+          // it opened at and the window's edge.
           className={cn(
             "fixed w-max min-w-[200px] outline-none",
             zIndex === undefined && (aboveDialog ? "z-[70]" : "z-50"),
             CONTEXT_MENU_PANEL_CLASS
           )}
           style={{
-            left: renderPosition.x,
-            top: renderPosition.y,
-            maxWidth: MENU_MAX_WIDTH,
+            ...(hold
+              ? {
+                  left: hold.side === "left" ? hold.x : undefined,
+                  // Without the scrollbar a page may have: `right` counts from its inner edge.
+                  right: hold.side === "right" ? (ownerDoc.documentElement.clientWidth || ownerWin.innerWidth) - hold.x : undefined,
+                  top: hold.edge === "top" ? hold.y : undefined,
+                  bottom: hold.edge === "bottom" ? ownerWin.innerHeight - hold.y : undefined,
+                }
+              : { left: position.x, top: position.y }),
+            maxWidth: panelMaxWidth(hold?.maxWidth),
             visibility: isPositioned ? "visible" : "hidden",
             zIndex,
           }}
@@ -670,7 +680,7 @@ export const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
           <div
             className="py-1 overflow-y-auto"
             data-menu-scroll=""
-            style={{ maxHeight: listMaxHeight(adjustedPosition?.maxHeight) }}
+            style={{ maxHeight: listMaxHeight(hold?.maxHeight) }}
           >
             {children}
           </div>
@@ -1021,7 +1031,6 @@ export function ContextMenuSubMenu({
             aria-label={label}
             onPlaced={onPanelPlaced}
             className={cn("min-w-[180px]", CONTEXT_MENU_PANEL_CLASS)}
-            style={{ maxWidth: MENU_MAX_WIDTH }}
             role="menu"
           >
             {children}
@@ -1047,14 +1056,16 @@ interface SubMenuPanelProps extends React.HTMLAttributes<HTMLDivElement> {
  * capped and scrolling when it's taller than the window. It is `position:
  * fixed`, so a pane that clips its overflow can't cut it off.
  *
- * Placed again when it changes size (a rules list that loads after it opened),
- * when the window does, and when its entry moves (the menu it's in scrolls).
+ * Placed once. When it grows (a rules list that loads after it opened), its top and
+ * the side at the entry stay and it scrolls past the room it has; while it loads
+ * (`aria-busy`) it keeps room for what comes. It's placed again when the window
+ * changes size, and when its entry moves (the menu it's in scrolls).
  */
 export const SubMenuPanel = forwardRef<HTMLDivElement, SubMenuPanelProps>(function SubMenuPanel(
   { side = "end", onPlaced, className, style, children, ...rest },
   ref
 ) {
-  const [pos, setPos] = useState<(Position & { maxHeight?: number }) | null>(null);
+  const [pos, setPos] = useState<{ left?: number; right?: number; top: number; maxWidth: number; maxHeight: number } | null>(null);
   const surface = useDialogSurfaceContext();
   const ownerWin: Window = surface?.win ?? (typeof window === "undefined" ? (undefined as unknown as Window) : window);
   const ownerDoc: Document = surface?.doc ?? (typeof document === "undefined" ? (undefined as unknown as Document) : document);
@@ -1064,52 +1075,64 @@ export const SubMenuPanel = forwardRef<HTMLDivElement, SubMenuPanelProps>(functi
     const subEl = subMenuRef.current;
     const itemEl = subEl?.parentElement;
     if (!subEl || !itemEl) return;
+    let placedFor = "";
 
     const place = () => {
       const itemRect = itemEl.getBoundingClientRect();
-      const subRect = subEl.getBoundingClientRect();
+      placedFor = `${itemRect.left},${itemRect.top},${itemRect.right}`;
+      const size = naturalSize(subEl);
+      const viewport = { width: ownerWin.innerWidth, height: ownerWin.innerHeight };
       const placed = placeSubmenu({
         item: itemRect,
-        size: { width: subRect.width, height: uncappedHeight(subEl, subRect) },
-        viewport: { width: ownerWin.innerWidth, height: ownerWin.innerHeight },
+        size,
+        viewport,
         rtl: getComputedStyle(itemEl).direction === "rtl",
         side,
         margin: VIEWPORT_MARGIN,
         gap: ANCHOR_GAP,
         topEdge: windowTopEdge(ownerDoc),
       });
-      // Where left/top 0 would put the panel: the origin `position: fixed`
-      // resolves against. That is the viewport, unless a theme gives the
-      // parent menu a backdrop-filter, filter or transform: then the parent is
-      // the containing block and viewport coordinates land offset by the
-      // parent's own position, far from the entry (#1149).
-      const originX = subRect.left - (parseFloat(subEl.style.left) || 0);
-      const originY = subRect.top - (parseFloat(subEl.style.top) || 0);
-      const next = { x: placed.x - originX, y: placed.y - originY, maxHeight: placed.maxHeight };
-      setPos((prev) =>
-        prev && prev.x === next.x && prev.y === next.y && prev.maxHeight === next.maxHeight ? prev : next
-      );
+      // The box `position: fixed` resolves against. That is the viewport,
+      // unless a theme gives the parent menu a backdrop-filter, filter or
+      // transform: then the parent is the containing block and viewport
+      // coordinates land offset by the parent's own position, far from the
+      // entry (#1149).
+      const { left, right, top } = subEl.style;
+      Object.assign(subEl.style, { left: "0px", right: "auto", top: "0px" });
+      const origin = subEl.getBoundingClientRect();
+      Object.assign(subEl.style, { left: "auto", right: "0px" });
+      const end = subEl.getBoundingClientRect().right;
+      Object.assign(subEl.style, { left, right, top });
+      // On the entry's left it is held by its right edge.
+      const byRight = placed.x + size.width <= itemRect.left + 1;
+      setPos({
+        ...(byRight ? { right: end - (placed.x + size.width) } : { left: placed.x - origin.left }),
+        top: placed.y - origin.top,
+        maxWidth: byRight ? placed.x + size.width - VIEWPORT_MARGIN : viewport.width - VIEWPORT_MARGIN - placed.x,
+        maxHeight: viewport.height - VIEWPORT_MARGIN - placed.y,
+      });
     };
     place();
+    const follow = () => {
+      const { left, top, right } = itemEl.getBoundingClientRect();
+      if (`${left},${top},${right}` !== placedFor) place();
+    };
 
     ownerWin.addEventListener("resize", place);
-    // The menu the entry is in scrolls: the entry moves, and the panel with it.
+    // The menu the entry is in scrolls or grows: the entry moves, and the panel with it.
     const parentList = itemEl.closest<HTMLElement>(`[${SCROLL_ATTRIBUTE}]`);
-    parentList?.addEventListener("scroll", place);
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
-    observer?.observe(subEl);
-    // The parent menu moves when it changes size (it's placed again).
+    parentList?.addEventListener("scroll", follow);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(follow);
     const parentMenu = itemEl.closest<HTMLElement>('[role="menu"]');
     if (parentMenu) observer?.observe(parentMenu);
     return () => {
       ownerWin.removeEventListener("resize", place);
-      parentList?.removeEventListener("scroll", place);
+      parentList?.removeEventListener("scroll", follow);
       observer?.disconnect();
     };
   }, [side, ownerDoc, ownerWin]);
 
-  // Placed anew (its rows loaded, the window changed): the row that has the
-  // focus stays in view.
+  // Placed anew (the window changed): the row that has the focus stays in view.
   useLayoutEffect(() => {
     const active = ownerDoc.activeElement;
     if (pos && isElement(active) && subMenuRef.current?.contains(active)) revealInMenu(active);
@@ -1140,8 +1163,10 @@ export const SubMenuPanel = forwardRef<HTMLDivElement, SubMenuPanelProps>(functi
       className={cn("fixed z-50 w-max", className)}
       style={{
         ...style,
-        left: pos?.x ?? 0,
-        top: pos?.y ?? 0,
+        left: pos ? pos.left : 0,
+        right: pos?.right,
+        top: pos?.top ?? 0,
+        maxWidth: panelMaxWidth(pos?.maxWidth),
         visibility: pos ? "visible" : "hidden",
       }}
     >

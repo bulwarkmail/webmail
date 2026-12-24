@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContextMenu, ContextMenuItem, ContextMenuSubMenu } from '../context-menu';
-import { placeSubmenu } from '@/lib/menu-placement';
+import { MENU_LOADING_HEIGHT, placeSubmenu } from '@/lib/menu-placement';
 
 // A submenu stays inside the window: beside its entry, moved up as far as it
 // needs, capped and scrolling when it is taller than the window, on the other
@@ -41,7 +41,8 @@ beforeEach(() => {
     const panel = this.closest<HTMLElement>('[data-submenu-panel]');
     if (panel) {
       // The panel sits where its style puts it (left/top 0 before it's placed).
-      const left = parseFloat(panel.style.left) || 0;
+      const right = parseFloat(panel.style.right);
+      const left = Number.isNaN(right) ? parseFloat(panel.style.left) || 0 : viewport.width - right - sub.width;
       const top = parseFloat(panel.style.top) || 0;
       if (this === panel) return rect(left, top, sub.width, sub.height);
       if (this.dataset.menuScroll !== undefined) return rect(left, top + 1, sub.width, this.clientHeight);
@@ -81,7 +82,8 @@ function openRules(count = 12) {
   return { panel, list: panel.firstElementChild as HTMLElement };
 }
 
-const px = (value: string) => parseFloat(value);
+/** Where a panel held by its right edge ends: `right` counts from the window's edge. */
+const rightEdge = (panel: HTMLElement) => viewport.width - parseFloat(panel.style.right);
 
 /** jsdom has no getComputedStyle direction from dir: answer rtl for every element. */
 function forceRtl() {
@@ -105,12 +107,26 @@ describe('a submenu near the bottom of a short window', () => {
     expect(panel.style.left).toBe('520px');
   });
 
-  it('moves up to stay inside when its rules load after it opened', () => {
-    const { panel } = openRules();
+  it('stays where it opened when its rules load, and scrolls past the room it has', () => {
+    const { panel, list } = openRules();
     sub.height = 400;
     resizeAll();
-    expect(px(panel.style.top) + sub.height).toBeLessThanOrEqual(570 - 10);
-    expect(panel.style.top).toBe(`${570 - 10 - 400}px`);
+    expect(panel.style.top).toBe('480px');
+    expect(list.style.maxHeight).toBe(`${570 - 10 - 480 - 2}px`);
+  });
+
+  it('keeps room for rules that still load', () => {
+    render(
+      <ContextMenu isOpen position={{ x: entry.left, y: 100 }} onClose={() => {}}>
+        <ContextMenuSubMenu label="Rules" testId="rules"><div aria-busy="true">Loading</div></ContextMenuSubMenu>
+      </ContextMenu>,
+    );
+    fireEvent.mouseEnter(screen.getByTestId('rules').parentElement!);
+    const panel = screen.getByRole('menu', { name: 'Rules' });
+    expect(panel.style.top).toBe(`${570 - 10 - MENU_LOADING_HEIGHT}px`);
+    sub.height = 200;
+    resizeAll();
+    expect(panel.style.top).toBe(`${570 - 10 - MENU_LOADING_HEIGHT}px`);
   });
 
   it('moves up when the window gets shorter while it is open', () => {
@@ -164,7 +180,7 @@ describe('a submenu taller than the window', () => {
     expect(list.scrollTop).toBe(0);
   });
 
-  it('keeps the focused row in view when the rows load and it starts to scroll', () => {
+  it('keeps the focused row in view when the window gets smaller and it starts to scroll', () => {
     const { panel, list } = openRules();
     const rows = Array.from(panel.querySelectorAll<HTMLElement>('[role="menuitem"]'));
     rows[rows.length - 1].focus();
@@ -172,7 +188,7 @@ describe('a submenu taller than the window', () => {
     Object.defineProperty(list, 'scrollHeight', { value: 12 * ROW + 8, configurable: true });
     Object.defineProperty(list, 'scrollTop', { value: 0, writable: true, configurable: true });
     sub.height = 12 * ROW + 10;
-    resizeAll();
+    act(() => { window.dispatchEvent(new Event('resize')); });
     expect(list.scrollTop).toBe(12 * ROW + 8 - 548);
   });
 });
@@ -183,14 +199,14 @@ describe('a submenu with no room on its side', () => {
     expect(panel.style.left).toBe('520px');
     viewport.width = 700;
     act(() => { window.dispatchEvent(new Event('resize')); });
-    expect(panel.style.left).toBe(`${300 - 260}px`);
+    expect(rightEdge(panel)).toBe(300);
   });
 
   it('RTL: opens on the left, and on the right once the entry has no room on its left', () => {
     forceRtl();
     entry.left = 400;
     const { panel } = openRules();
-    expect(panel.style.left).toBe(`${400 - 260}px`);
+    expect(rightEdge(panel)).toBe(400);
     entry.left = 200;
     act(() => { window.dispatchEvent(new Event('resize')); });
     expect(panel.style.left).toBe(`${200 + 220}px`);

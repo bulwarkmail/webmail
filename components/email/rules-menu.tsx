@@ -296,7 +296,7 @@ function SenderRuleMenuItems({
   const text = useQuickRuleText();
   const state = useSenderRuleList(target);
   const note = (key: string, testId: string) => (
-    <div className="px-3 py-1.5 text-xs text-muted-foreground" data-testid={testId}>{t(key)}</div>
+    <div className="px-3 py-1.5 text-xs text-muted-foreground" data-testid={testId} aria-busy={key === "rules.loading" || undefined}>{t(key)}</div>
   );
 
   if (state.state === "loading") return note("rules.loading", "rules:add-sender:loading");
@@ -974,7 +974,7 @@ function FolderRuleItems({
 
   const folderName = localizeMailboxName(mailbox.role, mailbox.name, (k) => tSidebar(`mailboxes.${k}`));
   const note = (key: string, testId: string) => (
-    <div className="px-3 py-1.5 text-xs text-muted-foreground" data-testid={testId}>{t(key)}</div>
+    <div className="px-3 py-1.5 text-xs text-muted-foreground" data-testid={testId} aria-busy={key === "rules.loading" || undefined}>{t(key)}</div>
   );
 
   return (
