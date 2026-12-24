@@ -3355,6 +3355,7 @@
       "title": "Filtros de correo",
       "description": "Cree reglas para ordenar, etiquetar y gestionar automáticamente los correos entrantes",
       "add_rule": "Agregar regla",
+      "account_hint": "Las reglas solo se aplican al correo que llega a la cuenta seleccionada.",
       "no_rules": "Sin reglas de filtrado",
       "vacation_active": "El respondedor de vacaciones está activo",
       "vacation_active_description": "La respuesta automática está habilitada para los mensajes entrantes",

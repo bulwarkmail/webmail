@@ -3355,6 +3355,7 @@
       "title": "E-mailové filtre",
       "description": "Vytvárajte pravidlá na automatické triedenie, štítkovanie a správu prichádzajúcich e-mailov",
       "add_rule": "Pridať pravidlo",
+      "account_hint": "Pravidlá sa použijú len na poštu, ktorá príde do vybraného účtu.",
       "no_rules": "Žiadne pravidlá filtrov",
       "no_rules_description": "Vytvárajte pravidlá na automatickú organizáciu prichádzajúcich e-mailov",
       "vacation_active": "Automatická odpoveď je aktívna",

@@ -124,7 +124,8 @@ export function SieveEditorModal({
           <Button variant="outline" onClick={() => void requestClose()}>
             {t("cancel")}
           </Button>
-          <Button onClick={() => void handleSave()} disabled={!script.trim()}>
+          {/* A script that was emptied can be saved: that removes it. */}
+          <Button onClick={() => void handleSave()} disabled={!script.trim() && !content.trim()}>
             {t("save")}
           </Button>
         </>

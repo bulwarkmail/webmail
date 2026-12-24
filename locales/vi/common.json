@@ -3358,6 +3358,7 @@
       "title": "Bộ lọc email",
       "description": "Tạo quy tắc để tự động sắp xếp, gắn nhãn và quản lý email đến",
       "add_rule": "Quy tắc mới",
+      "account_hint": "Quy tắc chỉ áp dụng cho email đến tài khoản đã chọn.",
       "no_rules": "Không có quy tắc lọc",
       "no_rules_description": "Tạo quy tắc để tự động sắp xếp các email đến của bạn",
       "vacation_active": "Đang bật trả lời khi vắng mặt",

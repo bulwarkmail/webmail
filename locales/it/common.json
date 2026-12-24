@@ -3351,6 +3351,7 @@
       "title": "Filtri email",
       "description": "Crea regole per ordinare, etichettare e gestire automaticamente le email in arrivo",
       "add_rule": "Aggiungi regola",
+      "account_hint": "Le regole si applicano solo alla posta che arriva nell'account selezionato.",
       "no_rules": "Nessuna regola di filtro",
       "vacation_active": "Il risponditore automatico è attivo",
       "vacation_active_description": "La risposta automatica è abilitata per i messaggi in arrivo",

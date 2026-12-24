@@ -3348,6 +3348,7 @@
       "title": "邮件过滤器",
       "description": "创建规则，自动整理、标记和管理收到的邮件",
       "add_rule": "添加规则",
+      "account_hint": "规则仅应用于所选账户收到的邮件。",
       "no_rules": "暂无过滤规则",
       "no_rules_description": "创建规则以自动整理收到的邮件",
       "vacation_active": "假期自动回复已开启",

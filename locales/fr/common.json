@@ -3353,6 +3353,7 @@
       "title": "Filtres de courrier",
       "description": "Créez des règles pour trier, étiqueter et gérer automatiquement les courriers entrants",
       "add_rule": "Ajouter une règle",
+      "account_hint": "Les règles ne s'appliquent qu'aux messages reçus sur le compte sélectionné.",
       "no_rules": "Aucune règle de filtrage",
       "vacation_active": "Le répondeur d'absence est actif",
       "vacation_active_description": "La réponse automatique est activée pour les messages entrants",

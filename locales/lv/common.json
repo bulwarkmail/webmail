@@ -3348,6 +3348,7 @@
       "title": "Pasta filtri",
       "description": "Izveidojiet noteikumus automātiskai vēstuļu šķirošanai un pārvaldībai",
       "add_rule": "Pievienot noteikumu",
+      "account_hint": "Noteikumi attiecas tikai uz vēstulēm, kas pienāk izvēlētajā kontā.",
       "no_rules": "Nav filtra noteikumu",
       "vacation_active": "Atvaļinājuma atbilde ir aktīva",
       "vacation_active_description": "Automātiska atbilde ir ieslēgta ienākošajām vēstulēm",

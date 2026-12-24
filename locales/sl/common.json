@@ -3360,6 +3360,7 @@
       "title": "Filtri pošte",
       "description": "Ustvarite pravila za samodejno razvrščanje, označevanje in upravljanje dohodne pošte",
       "add_rule": "Novo pravilo",
+      "account_hint": "Pravila veljajo samo za pošto, ki prispe v izbrani račun.",
       "no_rules": "Ni pravil filtrov",
       "no_rules_description": "Ustvarite pravila za samodejno urejanje dohodne pošte",
       "vacation_active": "Odsotnost je vklopljena",

@@ -4,7 +4,7 @@ import { MoveButtons } from "@/components/ui/move-buttons";
 import { moveItem, useListReorder } from "@/hooks/use-list-reorder";
 import { useState, useEffect, useCallback, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { SettingsSection, ToggleSwitch, useAdvancedVisibility } from "./settings-section";
+import { Select, SettingItem, SettingsSection, ToggleSwitch, useAdvancedVisibility } from "./settings-section";
 import { SettingsLinkRow, goToSettings } from "./privacy-settings";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -188,7 +188,43 @@ function ScriptView({ title, note, script, onEdit, onClose }: {
   );
 }
 
+/**
+ * Whose filters the page edits, for a user with shared or group accounts: a
+ * script runs only on mail arriving in its own account. Picking one scopes
+ * the settings to it, as "Shared with me" on the Account page does.
+ */
+function FilterAccountSelect() {
+  const t = useTranslations("settings");
+  const { client } = useAuthStore();
+  const accounts = useFilterStore((s) => s.availableAccounts);
+  const managedAccountId = useManagedAccountStore((s) => s.managedAccountId);
+  const setManagedAccount = useManagedAccountStore((s) => s.setManagedAccount);
+  const own = accounts.find((a) => a.isPrimary);
+  if (!client || !own || accounts.length < 2) return null;
+  return (
+    <SettingItem label={t("tabs.account")} description={t("filters.account_hint")}>
+      <Select
+        value={managedAccountId ?? own.id}
+        onChange={(id) => setManagedAccount(
+          id === own.id ? null : client.getSharedAccounts().find((a) => a.id === id) ?? null,
+        )}
+        options={accounts.map((a) => ({ value: a.id, label: a.name }))}
+      />
+    </SettingItem>
+  );
+}
+
 export function FilterSettings() {
+  return (
+    <div className="space-y-6">
+      {/* Outside the list, so it keeps the focus while the picked account loads. */}
+      <FilterAccountSelect />
+      <AccountFilters />
+    </div>
+  );
+}
+
+function AccountFilters() {
   const t = useTranslations("settings.filters");
   const tNotifications = useTranslations("notifications");
   const tSafety = useTranslations("plugin_safety");
@@ -221,6 +257,7 @@ export function FilterSettings() {
     sieveCapabilities,
     selectAccount,
     saveFilters,
+    removeScript,
     addRule,
     updateRule,
     deleteRule,
@@ -474,6 +511,16 @@ export function FilterSettings() {
 
   const handleSaveSieve = useCallback(
     async (content: string) => {
+      if (client && !content.trim()) {
+        try {
+          await removeScript(client);
+          toast.success(tNotifications("filters_saved"));
+          setShowSieveEditor(false);
+        } catch {
+          toast.error(tNotifications("filters_save_failed"));
+        }
+        return;
+      }
       setRawScript(content);
       useFilterStore.setState({ isOpaque: true, rules: [] });
       if (client) {
@@ -486,7 +533,7 @@ export function FilterSettings() {
         }
       }
     },
-    [client, setRawScript, saveFilters, tNotifications]
+    [client, setRawScript, saveFilters, removeScript, tNotifications]
   );
 
   const { dialogProps: confirmProps, confirm } = useConfirmDialog();

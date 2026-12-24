@@ -3355,6 +3355,7 @@
       "title": "郵件篩選規則",
       "description": "建立規則，自動整理、標記和管理收到的郵件",
       "add_rule": "新增規則",
+      "account_hint": "規則只會套用到寄達所選帳號的郵件。",
       "no_rules": "尚無篩選規則",
       "no_rules_description": "建立規則以自動整理收到的郵件",
       "vacation_active": "休假自動回覆已開啟",

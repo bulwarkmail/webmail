@@ -3349,6 +3349,7 @@
       "title": "E-mail-filtre",
       "description": "Opret regler til automatisk at sortere, mærke og administrere indkommende e-mails",
       "add_rule": "Tilføj regel",
+      "account_hint": "Regler gælder kun for mail, der ankommer til den valgte konto.",
       "no_rules": "Ingen filterregler",
       "no_rules_description": "Opret regler for automatisk at organisere dine indkommende e-mails",
       "vacation_active": "Fraværsbeskeder er aktive",

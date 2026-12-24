@@ -10,8 +10,8 @@ import {
   supportsSpamGuard, VACATION_SCRIPT_NAME,
 } from '@/lib/sieve/generator';
 import {
-  OpaqueFiltersError, applyScriptTransforms, assertFiltersSaveAllowed, autoReplyIsOff, filterRuleToView, isVacationAudienceIdle,
-  readAccountFilters, renderFiltersScript, supportsInclude, vacationScriptToInclude, writeFiltersScript,
+  OpaqueFiltersError, applyScriptTransforms, assertFiltersSaveAllowed, autoReplyIsOff, deleteFiltersScript, filterRuleToView,
+  isVacationAudienceIdle, readAccountFilters, renderFiltersScript, supportsInclude, vacationScriptToInclude, writeFiltersScript,
 } from '@/lib/filters/account-filters';
 import { countKeywordUses, renameKeywordInRules } from '@/lib/sieve/keyword-rename';
 import { filterHooks } from '@/lib/plugin-hooks';
@@ -87,6 +87,12 @@ interface FilterStore {
   fetchFilters: (client: IJMAPClient, accountId?: string, options?: { background?: boolean }) => Promise<void>;
   selectAccount: (client: IJMAPClient, accountId: string) => Promise<void>;
   saveFilters: (client: IJMAPClient) => Promise<void>;
+  /**
+   * An empty script was saved in the raw editor: delete the script. One that
+   * also carries the auto-reply, its forwarding or the host's server rules is
+   * kept with those alone, since they have their own settings.
+   */
+  removeScript: (client: IJMAPClient) => Promise<void>;
   renameKeywordInFilters: (client: IJMAPClient, oldId: string, newId: string) => Promise<KeywordRenameOutcome>;
   validateScript: (client: IJMAPClient, content: string) => Promise<{ isValid: boolean; errors?: string[] }>;
   addRule: (rule: FilterRule) => void;
@@ -344,6 +350,35 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       });
       throw error;
     }
+  },
+
+  removeScript: async (client) => {
+    const turn = loginTurn;
+    const isOnScreen = watchFilters();
+    const {
+      activeScriptId, selectedAccountId, vacationSettings, includeVacation, vacationForward, vacationAudience, serverRules,
+      rules, isOpaque, externalRequires, pluginSections,
+    } = get();
+    if (vacationSettings?.isEnabled || includeVacation || vacationForward || vacationAudience || serverRules) {
+      set({ rules: [], isOpaque: false, externalRequires: [], pluginSections: [] });
+      try {
+        await get().saveFilters(client);
+      } catch (error) {
+        if (isOnScreen()) set({ rules, isOpaque, externalRequires, pluginSections });
+        throw error;
+      }
+      return;
+    }
+    if (!activeScriptId) return;
+    const accountId = selectedAccountId || client.getSieveAccountId();
+    set({ isSaving: true });
+    try {
+      await deleteFiltersScript(client, accountId, activeScriptId);
+    } finally {
+      if (turn === loginTurn) set({ isSaving: false });
+    }
+    // What the account has now: nothing, or another script that was idle.
+    if (isOnScreen()) await get().selectAccount(client, accountId);
   },
 
   /**
