@@ -17,6 +17,7 @@ import {
   profileKey,
   type DirectoryProfile,
 } from "@/lib/contacts/employee-directory";
+import { useAddressMenu } from "@/components/email/address-context-menu";
 import { useDirectoryProfiles } from "@/hooks/use-directory-profiles";
 import { useContactStore, type DirectoryEntry } from "@/stores/contact-store";
 import { DirectoryListPrint } from "./contact-print-views";
@@ -130,6 +131,7 @@ export function DirectoryBrowser({
   const [pageState, setPageState] = useState({ page: 0, department: departmentValue });
   const page = pageState.department === departmentValue ? pageState.page : 0;
   const setPage = (next: number) => setPageState({ page: next, department: departmentValue });
+  const { person, menu: addressMenu } = useAddressMenu();
   const [typeFilter, setTypeFilter] = useState<DirectoryTypeFilter>("all");
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -325,6 +327,8 @@ export function DirectoryBrowser({
             <div
               key={key}
               role="listitem"
+              data-menu-row=""
+              {...person({ name: entry.name, email: entry.email })}
               onClick={() => (onOpen ? onOpen(entry) : toggle(entry))}
               className={cn(
                 "w-full flex items-center gap-3 px-4 py-2 border-b border-border cursor-pointer select-none transition-colors",
@@ -353,6 +357,7 @@ export function DirectoryBrowser({
             </div>
           );
         })}
+        {addressMenu}
       </div>
 
       {filtered.length > 0 && (

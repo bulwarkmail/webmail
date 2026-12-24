@@ -11,6 +11,7 @@ import { useRouter } from "@/i18n/navigation";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
 import { isContextMenuKey, useContextMenu } from "@/hooks/use-context-menu";
 import { useLongPress } from "@/hooks/use-long-press";
+import { useMenuTarget } from "@/hooks/use-menu-target";
 import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/cn";
 import type { ContactCard, AddressBook } from "@/lib/jmap/types";
@@ -127,6 +128,24 @@ export function ContactsSidebar({
 
   const [collapsed, setCollapsed] = usePersistedState<Record<string, boolean>>(COLLAPSED_KEY, {});
   const newMenu = useContextMenu<null>();
+  // All, Directory, the headings and the space below: what the header's + makes, and the address books' settings.
+  const placeMenu = useContextMenu<null>();
+  const place = useMenuTarget(placeMenu);
+  const createItems = (close: () => void) => (
+    <>
+      <ContextMenuItem icon={UserPlus} label={t("create_new")} onClick={() => { close(); onCreateContact(); }} />
+      <ContextMenuItem icon={UsersPlus} label={t("groups.create")} onClick={() => { close(); onCreateGroup(); }} />
+      {onCreateAddressBook && (
+        <ContextMenuItem icon={Book} label={tx("new_address_book_menu")} onClick={() => { close(); onCreateAddressBook(); }} />
+      )}
+      {onImport && (
+        <>
+          <ContextMenuSeparator />
+          <ContextMenuItem icon={Upload} label={tx("import_menu")} onClick={() => { close(); onImport(); }} />
+        </>
+      )}
+    </>
+  );
 
   const toggleSection = useCallback((key: string) => {
     setCollapsed(prev => ({ ...prev, [key]: !prev[key] }));
@@ -265,23 +284,13 @@ export function ContactsSidebar({
             <Plus />
           </IconButton>
           <ContextMenu ref={newMenu.menuRef} isOpen={newMenu.contextMenu.isOpen} position={newMenu.contextMenu.position} onClose={newMenu.closeContextMenu}>
-            <ContextMenuItem icon={UserPlus} label={t("create_new")} onClick={() => { newMenu.closeContextMenu(); onCreateContact(); }} />
-            <ContextMenuItem icon={UsersPlus} label={t("groups.create")} onClick={() => { newMenu.closeContextMenu(); onCreateGroup(); }} />
-            {onCreateAddressBook && (
-              <ContextMenuItem icon={Book} label={tx("new_address_book_menu")} onClick={() => { newMenu.closeContextMenu(); onCreateAddressBook(); }} />
-            )}
-            {onImport && (
-              <>
-                <ContextMenuSeparator />
-                <ContextMenuItem icon={Upload} label={tx("import_menu")} onClick={() => { newMenu.closeContextMenu(); onImport(); }} />
-              </>
-            )}
+            {createItems(newMenu.closeContextMenu)}
           </ContextMenu>
         </div>
       </div>
 
       {/* Navigation */}
-      <div className="flex-1 overflow-y-auto py-1">
+      <div className="flex-1 overflow-y-auto py-1" {...place.area(null)}>
         {/* All contacts */}
         <button
           onClick={() => onSelectCategory("all")}
@@ -566,6 +575,11 @@ export function ContactsSidebar({
           </div>
         ))}
       </div>
+
+      <ContextMenu ref={placeMenu.menuRef} isOpen={placeMenu.contextMenu.isOpen} position={placeMenu.contextMenu.position} onClose={placeMenu.closeContextMenu}>
+        {createItems(placeMenu.closeContextMenu)}
+        <ContextMenuItem icon={Settings} label={t("address_books.manage")} onClick={() => { placeMenu.closeContextMenu(); router.push('/settings/contacts'); }} />
+      </ContextMenu>
 
       {/* Address book context menu */}
       {bookContextMenu.data && hasBookMenu && (() => {
