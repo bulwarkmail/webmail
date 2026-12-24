@@ -23,6 +23,7 @@ const LIST = [mail('a1', 'a', false), mail('a2', 'a'), mail('b1', 'b', false), m
 
 function setup(selectedEmail: Email, selected = new Set<string>()) {
   const later = Object.fromEntries(['handleEmailSelect', 'deleteSelectedRows', 'handleDelete', 'markReadWithUndo', 'markReadRow', 'setTagRow', 'handleForward'].map((name) => [name, vi.fn().mockResolvedValue(undefined)]));
+  useEmailStore.setState({ selectedEmail });
   const all = new Proxy(later, {
     get: (target, key) => (key in target ? target[key as keyof typeof target] : vi.fn().mockResolvedValue(undefined)),
   });

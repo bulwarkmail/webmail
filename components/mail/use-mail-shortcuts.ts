@@ -595,7 +595,9 @@ export function useMailShortcuts({
   const thunderbirdHandlers: KeyboardShortcutHandlers = {
     onPreviousUnread: () => openUnread(-1),
     onNextUnreadConversation: () => {
-      const here = selectedEmail?.threadId ? threadKeyFor(selectedEmail) : null;
+      // From the row that is marked, as openUnread goes: its message can still be on its way.
+      const from = pickedEmail(emailStore.getState());
+      const here = from?.threadId ? threadKeyFor(from) : null;
       openUnread(1, (email) => here !== null && !!email.threadId && threadKeyFor(email) === here);
     },
     onPageOrUnread: (direction) => {

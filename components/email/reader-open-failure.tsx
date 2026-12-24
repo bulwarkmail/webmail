@@ -64,7 +64,7 @@ export function ReaderOpenFailure({ offline, onRetry, onBack }: {
       <div className="flex flex-wrap justify-center gap-2">
         {onBack && (
           <Button variant="ghost" size="sm" onClick={onBack}>
-            <ArrowLeft className="me-2 h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+            <ArrowLeft className="me-2 h-4 w-4" aria-hidden="true" />
             {tViewer("back_to_list")}
           </Button>
         )}
