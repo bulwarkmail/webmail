@@ -133,12 +133,15 @@ test("the keys: read, star, next, quick filter, reading pane, delete and undo", 
 test("a click on a title sorts, a second one turns it round", async () => {
   const names = () => page.locator(`${LIST} [data-cell="correspondent"]`).allInnerTexts().then((all) => all.slice(0, 6));
   const head = page.locator('[data-column="correspondent"]');
+  const byDate = await names();
   await head.locator("button").first().click();
   await expect(head).toHaveAttribute("data-sorted", "asc");
   await expect.poll(names).toEqual([...(await names())].sort((a, b) => a.localeCompare(b)));
   await head.locator("button").first().click();
   await expect(head).toHaveAttribute("data-sorted", "desc");
   await page.locator('[data-column="date"] button').first().click();
+  // The next test reads the list, and the old order stays until the server has answered.
+  await expect.poll(names).toEqual(byDate);
 });
 
 test("a message dragged to a folder moves there", async () => {
