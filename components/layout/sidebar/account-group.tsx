@@ -61,7 +61,7 @@ export function renderAccountGroup({
 }: AccountGroupProps) {
   const baseDepth = asRow ? 1 : undefined;
   return (
-    <div key={account.id} onContextMenu={isActive ? handleFoldersHeaderContextMenu : undefined}>
+    <div key={account.id} data-other-login={isActive ? undefined : ""} onContextMenu={isActive ? handleFoldersHeaderContextMenu : undefined}>
       {asRow ? (
         <SidebarRow
           rowTestId="account-row"

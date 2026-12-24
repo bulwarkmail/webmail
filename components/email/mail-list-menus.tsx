@@ -242,7 +242,6 @@ export const MailFolderMenu = memo(function MailFolderMenu({
   className?: string;
 }) {
   const t = useTranslations("email_list");
-  const tCommon = useTranslations("common");
   const menu = useContextMenu<null>();
   const barRef = useRef<HTMLElement | null>(null);
   return (
@@ -268,29 +267,14 @@ export const MailFolderMenu = memo(function MailFolderMenu({
         <Icon />
       </ToolbarButton>
       <ContextMenu ref={menu.menuRef} isOpen={menu.contextMenu.isOpen} position={menu.contextMenu.position} onClose={menu.closeContextMenu}>
-        {onRefresh && (
-          <ContextMenuItem
-            icon={RefreshCw}
-            label={tCommon("refresh")}
-            disabled={refreshDisabled}
-            testId="mail-refresh"
-            onClick={() => { menu.closeContextMenu(); onRefresh(); }}
-          />
-        )}
-        <MailSortSubMenu folderRole={folderRole} onPicked={menu.closeContextMenu} />
-        <MailGroupByDateItem onPicked={menu.closeContextMenu} />
-        <ContextMenuSeparator />
-        {viewItems && (
-          <>
-            <MailViewItems onPicked={menu.closeContextMenu} />
-            <ContextMenuSeparator />
-          </>
-        )}
-        <MailFolderMenuItems
+        <MailListMenuEntries
+          folderRole={folderRole}
+          onRefresh={onRefresh}
+          refreshDisabled={refreshDisabled}
           onMarkFolderRead={onMarkFolderRead}
           onMarkAllFoldersRead={onMarkAllFoldersRead}
           onEmptyFolder={onEmptyFolder}
-          folderRole={folderRole}
+          viewItems={viewItems}
           onPicked={menu.closeContextMenu}
         />
         {pluginActions && <PluginMenuSection surface="top-bar-actions" context={NO_CONTEXT} root={barRef} onRan={menu.closeContextMenu} />}
@@ -298,6 +282,51 @@ export const MailFolderMenu = memo(function MailFolderMenu({
     </>
   );
 });
+
+export interface MailListMenuEntriesProps {
+  folderRole?: string | null;
+  onRefresh?: () => void;
+  refreshDisabled?: boolean;
+  onMarkFolderRead?: () => void;
+  onMarkAllFoldersRead?: () => void;
+  onEmptyFolder?: () => void;
+  viewItems?: boolean;
+  onPicked: () => void;
+}
+
+/** What the list's own menu holds: its button in the header and a right-click on the space below the rows. */
+export function MailListMenuEntries({ folderRole, onRefresh, refreshDisabled, onMarkFolderRead, onMarkAllFoldersRead, onEmptyFolder, viewItems, onPicked }: MailListMenuEntriesProps) {
+  const tCommon = useTranslations("common");
+  return (
+    <>
+      {onRefresh && (
+        <ContextMenuItem
+          icon={RefreshCw}
+          label={tCommon("refresh")}
+          disabled={refreshDisabled}
+          testId="mail-refresh"
+          onClick={() => { onPicked(); onRefresh(); }}
+        />
+      )}
+      <MailSortSubMenu folderRole={folderRole} onPicked={onPicked} />
+      <MailGroupByDateItem onPicked={onPicked} />
+      <ContextMenuSeparator />
+      {viewItems && (
+        <>
+          <MailViewItems onPicked={onPicked} />
+          <ContextMenuSeparator />
+        </>
+      )}
+      <MailFolderMenuItems
+        onMarkFolderRead={onMarkFolderRead}
+        onMarkAllFoldersRead={onMarkAllFoldersRead}
+        onEmptyFolder={onEmptyFolder}
+        folderRole={folderRole}
+        onPicked={onPicked}
+      />
+    </>
+  );
+}
 
 /** The folder entries, for the list ⋮ and the phone header's ⋮. */
 export function MailFolderMenuItems({

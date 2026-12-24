@@ -24,7 +24,7 @@ function renderBar(attachments: ReaderAttachmentItem[], overrides: Partial<Param
   return props;
 }
 
-describe('the right-click menu in the desktop app', () => {
+describe('the right-click menu of a file', () => {
   afterEach(() => {
     window.bulwarkDesktop = undefined;
     cleanup();
@@ -72,17 +72,18 @@ describe('the right-click menu in the desktop app', () => {
   });
 
   it('Edit stays out with downloads off, whatever else says yes', async () => {
-    const { labels } = await openMenu({ onEdit: vi.fn(), canEdit: () => true, downloadsOff: true });
+    const { labels } = await openMenu({ onEdit: vi.fn(), canEdit: () => true, downloadsOff: true, opensPreview: () => true });
     expect(labels).not.toContain('edit');
   });
 
-  it('a browser keeps its own menu', async () => {
+  it('in a browser it is the same menu, with Download for Save as', async () => {
     window.bulwarkDesktop = undefined;
-    renderBar([file('1', 'report.pdf')], { onCopyFile: vi.fn() });
-    const event = fireEvent.contextMenu(await screen.findByTestId('attachment'));
-    // Not prevented: the browser's menu shows, and no HTML one opens.
-    expect(event).toBe(true);
-    expect(screen.queryByRole('menu')).toBeNull();
+    const onDownload = vi.fn();
+    renderBar([file('1', 'report.pdf')], { onDownload });
+    expect(fireEvent.contextMenu(await screen.findByTestId('attachment'), { clientX: 5, clientY: 5 })).toBe(false);
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['open', 'download']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'download' }));
+    expect(onDownload.mock.calls[0][0]).toMatchObject({ id: '1' });
   });
 });
 
