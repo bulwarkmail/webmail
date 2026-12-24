@@ -76,15 +76,18 @@ describe('resolveBodyDropTarget - no split', () => {
       .toEqual({ type: 'create-split', side: 'left' });
   });
 
-  it('the middle third is no target for a message', () => {
+  it('the middle third opens a message or a folder here', () => {
     expect(resolveBodyDropTarget({ ...base, xFrac: 0.3, kind: 'email' })).toEqual({ type: 'create-split', side: 'left' });
-    expect(resolveBodyDropTarget({ ...base, xFrac: 0.35, kind: 'email' })).toBeNull();
-    expect(resolveBodyDropTarget({ ...base, xFrac: 0.65, kind: 'email' })).toBeNull();
+    expect(resolveBodyDropTarget({ ...base, xFrac: 0.35, kind: 'email' })).toEqual({ type: 'here' });
+    expect(resolveBodyDropTarget({ ...base, xFrac: 0.65, kind: 'folder' })).toEqual({ type: 'here' });
     expect(resolveBodyDropTarget({ ...base, xFrac: 0.7, kind: 'email' })).toEqual({ type: 'create-split', side: 'right' });
   });
 
   it('a tab lands on the half it is over, and holds it a little past the middle', () => {
-    const side = (xFrac: number, shownSide: 'left' | 'right' | null = null) => resolveBodyDropTarget({ ...base, xFrac, kind: 'tab', shownSide, play: 0.01 })?.side;
+    const side = (xFrac: number, shownSide: 'left' | 'right' | null = null) => {
+      const target = resolveBodyDropTarget({ ...base, xFrac, kind: 'tab', shownSide, play: 0.01 });
+      return target?.type === 'create-split' ? target.side : null;
+    };
     expect([side(0.02), side(0.4), side(0.499)]).toEqual(['left', 'left', 'left']);
     expect([side(0.5), side(0.6), side(0.98)]).toEqual(['right', 'right', 'right']);
     expect([side(0.505, 'left'), side(0.515, 'left')]).toEqual(['left', 'right']);
