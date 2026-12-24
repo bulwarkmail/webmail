@@ -15,6 +15,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
+import { useMenuAim } from "@/hooks/use-menu-aim";
 import { cn } from "@/lib/cn";
 import { Check, ChevronRight } from "@/components/icons";
 import { holdMenu, MENU_LOADING_HEIGHT, placeMenu, placeSubmenu, windowTopEdge, type MenuHold } from "@/lib/menu-placement";
@@ -72,7 +73,6 @@ interface ContextMenuProps {
 
 const VIEWPORT_MARGIN = 10;
 const ANCHOR_GAP = 4;
-const HOVER_CLOSE_DELAY = 150;
 /** Letters typed within this many ms make one type-ahead word. */
 const TYPE_AHEAD_MS = 700;
 /** Every menu and submenu is at most this wide; longer labels wrap. */
@@ -324,8 +324,13 @@ function closeSubmenuPanel(panel: HTMLElement) {
 interface MenuLevel {
   /** The submenu of this level that is open. */
   openId: string | null;
-  /** Open a submenu (or close them all with null), after `delay` ms unless asked again. */
-  request: (id: string | null, delay?: number) => void;
+  /** Open a submenu, or close them all with null: a click or a key. */
+  request: (id: string | null) => void;
+  /** The pointer came onto an entry: the same, unless it is on its way to the open submenu (useMenuAim). */
+  enter: (event: React.MouseEvent, id: string | null) => void;
+  leave: (event: React.MouseEvent) => void;
+  /** The open submenu's panel. */
+  panel: React.RefObject<HTMLElement | null>;
   /** A touch happened just now: the mouse events that follow are emulated. */
   recentTouch: () => boolean;
 }
@@ -335,26 +340,39 @@ const neverTouched = () => false;
 
 function useMenuLevel(recentTouch: () => boolean): MenuLevel {
   const [openId, setOpenId] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => clearTimeout(timer.current ?? undefined), []);
-  const request = useCallback((id: string | null, delay = 0) => {
-    clearTimeout(timer.current ?? undefined);
-    timer.current = null;
-    if (delay <= 0) {
-      setOpenId(id);
-      return;
-    }
-    timer.current = setTimeout(() => {
+  const panel = useRef<HTMLElement | null>(null);
+  const aim = useMenuAim(openId !== null, () => panel.current);
+  const request = useCallback((id: string | null) => {
+    aim.stop();
+    setOpenId(id);
+  }, [aim]);
+  const enter = useCallback((event: React.MouseEvent, id: string | null) => {
+    aim.enter(event, () => {
       // A field in the open submenu has the focus, e.g. a color input whose
       // system dialog is up: closing would drop its answer (#1366). Not an
       // empty list filter: the Move list's takes the focus as the list
       // opens, and would keep the list open over every other entry.
       const active = document.activeElement;
-      if (active?.tagName === "INPUT" && active.closest("[data-submenu-panel]") && !isEmptyMenuFilter(active)) return;
+      if (id === null && active?.tagName === "INPUT" && active.closest("[data-submenu-panel]") && !isEmptyMenuFilter(active)) return;
       setOpenId(id);
-    }, delay);
-  }, []);
-  return useMemo(() => ({ openId, request, recentTouch }), [openId, request, recentTouch]);
+    });
+  }, [aim]);
+  return useMemo(() => ({ openId, request, enter, leave: aim.leave, panel, recentTouch }), [openId, request, enter, aim, recentTouch]);
+}
+
+/** Hovering an entry without a submenu closes the one that is open on its level. */
+function useClosesSubmenu(level: MenuLevel | null) {
+  return {
+    onMouseEnter: (event: React.MouseEvent) => {
+      // With hover opening off, a submenu stays until a click or a key.
+      if (!level || level.openId === null || !hoverOpens() || level.recentTouch()) return;
+      level.enter(event, null);
+    },
+    onMouseLeave: level?.leave,
+    onFocus: () => {
+      if (level && level.openId !== null) level.request(null);
+    },
+  };
 }
 
 // ─── The menu ──────────────────────────────────────────────────
@@ -675,6 +693,12 @@ export const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
           onPointerDownCapture={(e) => {
             if (e.pointerType === "touch" || e.pointerType === "pen") lastTouchAt.current = Date.now();
           }}
+          // A right-click in a menu is not one on what the menu belongs to: React
+          // would pass it on to that. A text field in it keeps the browser's menu.
+          onContextMenu={(e) => {
+            e.stopPropagation();
+            if (!e.shiftKey && !(e.target as Element).closest("input, textarea")) e.preventDefault();
+          }}
         >
           {/* Taller than the window: scroll inside the menu. */}
           <div
@@ -749,7 +773,7 @@ export function ContextMenuItem({
   current = false,
   iconOnly,
 }: ContextMenuItemProps) {
-  const level = useContext(MenuLevelContext);
+  const closesSubmenu = useClosesSubmenu(useContext(MenuLevelContext));
   return (
     <button
       type="button"
@@ -770,16 +794,7 @@ export function ContextMenuItem({
         !disabled && "hover:bg-muted cursor-pointer",
         destructive && !disabled && "hover:bg-destructive/10 hover:text-destructive focus-visible:bg-destructive/10 focus-visible:text-destructive"
       )}
-      // Hovering another entry closes an open submenu of this level, after
-      // a moment, so a diagonal move into the submenu doesn't.
-      onMouseEnter={() => {
-        // With hover opening off, a submenu stays until a click or a key.
-        if (!hoverOpens()) return;
-        if (level && level.openId !== null && !level.recentTouch()) level.request(null, HOVER_CLOSE_DELAY);
-      }}
-      onFocus={() => {
-        if (level && level.openId !== null) level.request(null);
-      }}
+      {...closesSubmenu}
       onClick={(e) => {
         if (disabled) return;
         e.stopPropagation();
@@ -821,7 +836,7 @@ interface ContextMenuCheckItemProps {
  * label lines up with the rows that have icons.
  */
 export function ContextMenuCheckItem({ icon: Icon, label, checked, onClick, kind = "checkbox", disabled = false, shortcut, testId, title, hint }: ContextMenuCheckItemProps) {
-  const level = useContext(MenuLevelContext);
+  const closesSubmenu = useClosesSubmenu(useContext(MenuLevelContext));
   return (
     <button
       type="button"
@@ -831,13 +846,7 @@ export function ContextMenuCheckItem({ icon: Icon, label, checked, onClick, kind
       disabled={disabled}
       title={title}
       className={cn(CONTEXT_MENU_ITEM_CLASS, !disabled && "hover:bg-muted")}
-      onMouseEnter={() => {
-        if (!hoverOpens()) return;
-        if (level && level.openId !== null && !level.recentTouch()) level.request(null, HOVER_CLOSE_DELAY);
-      }}
-      onFocus={() => {
-        if (level && level.openId !== null) level.request(null);
-      }}
+      {...closesSubmenu}
       onClick={(e) => {
         if (disabled) return;
         e.stopPropagation();
@@ -915,7 +924,8 @@ interface ContextMenuSubMenuProps {
 /**
  * An entry with a submenu. It opens on hover (mouse), click or tap, Enter,
  * Space and → (← in RTL), and stays open until another entry of its menu is
- * hovered or chosen, ← or Escape, or the menu closes.
+ * hovered or chosen, ← or Escape, or the menu closes. On the way into it the
+ * entries crossed count for nothing (useMenuAim).
  */
 export function ContextMenuSubMenu({
   icon: Icon,
@@ -938,8 +948,19 @@ export function ContextMenuSubMenu({
     },
     [parent, id]
   );
+  const hoverOpen = (event: React.MouseEvent) => {
+    if (parent) parent.enter(event, id);
+    else setLocalOpen(true);
+  };
   const triggerRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  // The level follows the pointer on its way to this panel.
+  const levelPanel = parent?.panel;
+  useLayoutEffect(() => {
+    if (!isOpen || !levelPanel) return;
+    levelPanel.current = panelRef.current;
+    return () => { levelPanel.current = null; };
+  }, [isOpen, levelPanel]);
   const focusFirstOnOpen = useRef(false);
   const ownLevel = useMenuLevel(parent?.recentTouch ?? neverTouched);
 
@@ -978,14 +999,15 @@ export function ContextMenuSubMenu({
         // Settings > Accessibility can make submenus open on click or
         // Enter only. Not under the pointer that just opened the menu.
         if (e.currentTarget.closest("[data-pointer-unarmed]")) return;
-        if (!disabled && hoverOpens()) setOpen(true);
+        if (!disabled && hoverOpens()) hoverOpen(e);
       }}
+      onMouseLeave={parent?.leave}
       onMouseMove={(e) => {
         // The browser sends mouseenter before the pointermove that arms the
         // menu: a pointer that jumped onto the entry opens it once it moves.
         if (isOpen || disabled || !triggerRef.current?.contains(e.target as Node)) return;
         if (e.currentTarget.closest("[data-pointer-unarmed]")) return;
-        if (hoverOpens()) setOpen(true);
+        if (hoverOpens()) hoverOpen(e);
       }}
     >
       <div

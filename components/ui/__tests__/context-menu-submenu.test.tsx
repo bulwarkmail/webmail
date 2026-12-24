@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { ContextMenu, ContextMenuSubMenu, ContextMenuItem } from '../context-menu';
 
@@ -42,5 +42,78 @@ describe('ContextMenuSubMenu placement', () => {
     const sub = openSubmenu({ left: 400, top: 200 });
     expect(sub.style.left).toBe('200px');
     expect(sub.style.top).toBe('40px');
+  });
+});
+
+describe('on the way into a submenu', () => {
+  // The menu at 400..600, rows of 32px from 200; the submenu on its right, 600..780 x 200..400.
+  const ROWS = ['Move to', 'Tag', 'Delete'];
+  const onDelete = vi.fn();
+  afterEach(() => { vi.useRealTimers(); onDelete.mockClear(); });
+
+  function openMoveTo() {
+    vi.useFakeTimers();
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.submenuPanel !== undefined) return rect(600, 200, 180, 200);
+      const row = ROWS.findIndex((label) => this.querySelector('[data-menu-label]')?.textContent === label);
+      return this.getAttribute('role') === 'menu' || row < 0 ? rect(400, 200, 200, 96) : rect(400, 200 + row * 32, 200, 32);
+    });
+    render(
+      <ContextMenu isOpen position={{ x: 400, y: 200 }} onClose={() => {}}>
+        <ContextMenuSubMenu label="Move to" testId="move"><ContextMenuItem label="Spam" onClick={() => {}} /></ContextMenuSubMenu>
+        <ContextMenuSubMenu label="Tag" testId="tag"><ContextMenuItem label="Work" onClick={() => {}} /></ContextMenuSubMenu>
+        <ContextMenuItem label="Delete" onClick={onDelete} />
+      </ContextMenu>,
+    );
+    fireEvent.mouseEnter(screen.getByTestId('move').parentElement!, { clientX: 420, clientY: 216 });
+    expect(open()).toEqual(['Move to']);
+  }
+  const open = () => ROWS.filter((name) => screen.queryByRole('menu', { name }));
+  const move = (x: number, y: number) => fireEvent.pointerMove(document, { clientX: x, clientY: y });
+  const tag = () => screen.getByTestId('tag').parentElement!;
+  const root = () => screen.getByTestId('tag').closest('[role="menu"]')!;
+
+  it('an entry crossed changes nothing and does not light up; arriving leaves the submenu open', () => {
+    openMoveTo();
+    move(432, 222);
+    move(446, 230);
+    fireEvent.mouseEnter(tag(), { clientX: 450, clientY: 233 });
+    expect(open()).toEqual(['Move to']);
+    expect(root()).toHaveAttribute('data-menu-aiming');
+    move(610, 300);
+    fireEvent.mouseLeave(tag());
+    expect(open()).toEqual(['Move to']);
+    expect(root()).not.toHaveAttribute('data-menu-aiming');
+  });
+
+  it('resting on an entry opens its submenu without another move', () => {
+    openMoveTo();
+    move(432, 222);
+    move(446, 230);
+    fireEvent.mouseEnter(tag(), { clientX: 450, clientY: 233 });
+    act(() => { vi.advanceTimersByTime(250); });
+    expect(open()).toEqual(['Move to']);
+    act(() => { vi.advanceTimersByTime(60); });
+    expect(open()).toEqual(['Tag']);
+  });
+
+  it('straight down the next entry takes over at once', () => {
+    openMoveTo();
+    move(420, 226);
+    fireEvent.mouseEnter(tag(), { clientX: 420, clientY: 234 });
+    expect(open()).toEqual(['Tag']);
+    move(420, 256);
+    fireEvent.mouseEnter(screen.getByText('Delete').closest('button')!, { clientX: 420, clientY: 266 });
+    expect(open()).toEqual([]);
+  });
+
+  it('a click on an entry crossed is a click on that entry', () => {
+    openMoveTo();
+    move(432, 222);
+    move(446, 230);
+    fireEvent.click(screen.getByText('Delete'));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('tag'));
+    expect(open()).toEqual(['Tag']);
   });
 });

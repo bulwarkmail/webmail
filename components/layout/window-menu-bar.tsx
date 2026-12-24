@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { Check, ChevronRight } from "@/components/icons";
 import { MENU_BAR_ICONS } from "@/components/layout/menu-bar-icons";
 import { CONTEXT_MENU_PANEL_CLASS, MenuShortcut } from "@/components/ui/context-menu";
+import { useMenuAim } from "@/hooks/use-menu-aim";
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { MENU_BAR_ATTRIBUTE, cachedMenuBarPinned, menuKeyText, rememberMenuBarPinned } from "@/lib/desktop/menu-bar";
@@ -111,6 +112,7 @@ export function WindowMenuBar() {
   const barRef = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const pendingFocus = useRef<Focus | null>(null);
+  const aim = useMenuAim(sub !== null, () => barRef.current?.querySelector<HTMLElement>("[data-menu-subpanel]") ?? null);
 
   const shown = desktop && hasOverlay && (pinned || active);
   const drawsMenus = desktop && !!getDesktopBridge()?.menu?.bar?.menus;
@@ -379,9 +381,15 @@ export function WindowMenuBar() {
             data-menu-line={index}
             tabIndex={-1}
             onMouseEnter={(event) => {
-              if (level === "panel") setSub(isSub && item.enabled ? index : null);
-              if (item.enabled) event.currentTarget.focus({ preventScroll: true });
+              const line = event.currentTarget;
+              const hover = () => {
+                if (level === "panel") setSub(isSub && item.enabled ? index : null);
+                if (item.enabled) line.focus({ preventScroll: true });
+              };
+              if (level === "panel") aim.enter(event, hover);
+              else hover();
             }}
+            onMouseLeave={level === "panel" ? aim.leave : undefined}
             onClick={() => {
               if (!item.enabled) return;
               if (isSub) openSub(index);

@@ -1310,6 +1310,11 @@ html[dir="rtl"] [data-menu-row][data-hover-actions-shown] [data-row-header] ~ * 
 [data-pointer-unarmed] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):hover {
   background-color: transparent;
 }
+/* On the way to an open submenu (hooks/use-menu-aim.ts) the entries crossed don't light up, whatever the theme. */
+[data-menu-aiming] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):hover:not([aria-expanded="true"]) {
+  background-color: transparent !important;
+  color: inherit !important;
+}
 /* Print root wrapper is hidden outside print media, and device-policy print
    blocking hides the app on Ctrl+P before any PrintRoot mounts. */
 [data-print-root] {
