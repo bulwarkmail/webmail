@@ -46,7 +46,7 @@ import {
   type BodyDropTarget,
   type MailboxDragPayload,
 } from "@/components/pro/pro-shell-drop";
-import { handOffComposeTab, MIN_SPLIT_RATIO, useProTabStore, type ProTab, type ProTabKind, type ProPaneId, type ProSplitSide } from "@/stores/pro-tab-store";
+import { handOffComposeTab, MIN_SPLIT_RATIO, noteTabLeft, useProTabStore, type ProTab, type ProTabKind, type ProPaneId, type ProSplitSide } from "@/stores/pro-tab-store";
 import { useRouter } from "@/i18n/navigation";
 import { cn } from "@/lib/cn";
 import { noteProShell } from "@/lib/pro-shell";
@@ -259,6 +259,13 @@ export default function ProHome() {
         // Wide again meanwhile: nothing to leave for.
         if (window.matchMedia(atLeast(DESKTOP_MIN_WIDTH)).matches) return;
         if (kind === 'compose' && focusedId) handOffComposeTab(focusedId);
+        else if (surface === '/' && kind !== 'mail' && focusedId) {
+          const { selectedMailbox: folder, selectedEmail: open } = useEmailStore.getState();
+          noteTabLeft(focusedId, () => {
+            const now = useEmailStore.getState();
+            return now.selectedMailbox === folder && now.selectedEmail?.id === open?.id;
+          });
+        }
         router.replace(surface);
       });
     }

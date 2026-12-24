@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { displayText } from '@/lib/bidi';
 import { resolveDocument } from '@/lib/documents/resolve-document';
@@ -74,15 +74,18 @@ export function useRestoredTabTitles(tabs: readonly ProTab[]): void {
   const nameDocumentTab = useProTabStore((s) => s.nameDocumentTab);
   const revision = useAuthStore((s) => s.connectedAccountsRevision);
   const unnamed = tabs.filter((tab) => tab.documentData && tab.documentData.name === undefined).map((tab) => tab.id).join(' ');
+  const asked = useRef(new Set<string>());
   useEffect(() => {
     if (!unnamed || !client) return;
-    let stale = false;
     for (const tab of useProTabStore.getState().tabs) {
       if (!tab.documentData || tab.documentData.name !== undefined || !tabLoginClient(tab.documentData.login)) continue;
+      // Once for each time the logins connect, not again with every name that comes in.
+      const question = `${tab.id} ${revision}`;
+      if (asked.current.has(question)) continue;
+      asked.current.add(question);
       // Gone, or no answer: the tab says so when it is opened.
-      void resolveDocument(tab.documentData).then((doc) => { if (doc && !stale) nameDocumentTab(tab.id, doc); }, () => {});
+      void resolveDocument(tab.documentData).then((doc) => { if (doc) nameDocumentTab(tab.id, doc); }, () => {});
     }
-    return () => { stale = true; };
   }, [unnamed, client, revision, nameDocumentTab]);
 
   useEffect(() => {

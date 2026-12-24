@@ -447,6 +447,23 @@ export function takeHandedOffComposeDraft(): { draft: ComposerDraftData; sourceE
   return { draft: data.initialData, sourceEmailId: data.sourceEmailId ?? undefined, sourceEmailSource: data.sourceEmailSource ?? undefined };
 }
 
+/**
+ * The tab that was in front when the window narrowed, where the standard layout has no page
+ * for it: a document, a message, a folder. `untouched` says whether the user has done
+ * nothing there since; then it is in front again once the window is wide.
+ */
+let leftTab: { id: string; untouched: () => boolean } | null = null;
+
+export function noteTabLeft(id: string, untouched: () => boolean): void {
+  leftTab = { id, untouched };
+}
+
+export function takeTabLeft(): string | null {
+  const left = leftTab;
+  leftTab = null;
+  return left && left.untouched() && useProTabStore.getState().tabs.some((tab) => tab.id === left.id) ? left.id : null;
+}
+
 function makeId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();

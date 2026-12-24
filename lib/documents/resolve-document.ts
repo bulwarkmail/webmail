@@ -23,7 +23,9 @@ export async function resolveDocument(ref: DocumentRef): Promise<OpenableDocumen
   }
   if (!ref.messageId) return null;
   const own = client.getAccountId();
-  const [message] = await client.getEmailFields([ref.messageId], ['id', 'attachments'], ref.owner !== own ? ref.owner : undefined);
-  const attachment = (message?.attachments as Attachment[] | undefined)?.find((candidate) => candidate.blobId === ref.id);
+  // A picture without a disposition is part of the body, and shown with the attachments.
+  const [message] = await client.getEmailFields([ref.messageId], ['id', 'attachments', 'htmlBody', 'textBody'], ref.owner !== own ? ref.owner : undefined);
+  const parts = [message?.attachments, message?.htmlBody, message?.textBody].flatMap((list) => (list as Attachment[] | undefined) ?? []);
+  const attachment = parts.find((candidate) => candidate.blobId === ref.id);
   return attachment?.name ? { ...ref, name: attachment.name, type: attachment.type, size: attachment.size } : null;
 }

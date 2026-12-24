@@ -7,7 +7,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { useIsDesktop } from "@/hooks/use-media-query";
 import { historyEntryTab } from "@/hooks/use-browser-navigation";
 import { pluginPageOf } from "@/hooks/use-plugin-pages";
-import { TITLE_UNTIL_LOADED, useProTabStore, type ProAppTabKind } from "@/stores/pro-tab-store";
+import { takeTabLeft, TITLE_UNTIL_LOADED, useProTabStore, type ProAppTabKind } from "@/stores/pro-tab-store";
 import { matchSurface, type AppSurface } from "@/lib/deep-links";
 import { setPendingDeepLink } from "@/lib/deep-link-handoff";
 import { ProSkeleton } from "@/components/boot-skeleton/pro-skeleton";
@@ -88,6 +88,13 @@ export function ProInterfaceRedirect() {
         router.replace('/pro');
         return;
       }
+    }
+    // Wide again after a moment too narrow for tabs: on the tab that was in front.
+    const left = match.surface === 'mail' ? takeTabLeft() : null;
+    if (left) {
+      useProTabStore.getState().setActiveTab(left);
+      router.replace('/pro');
+      return;
     }
     // Focus the tab before handing over the link: when the surface is already
     // mounted the handoff delivers live, and its handler may itself open a

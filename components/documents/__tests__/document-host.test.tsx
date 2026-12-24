@@ -121,6 +121,10 @@ describe('an editor that takes the focus while it loads', () => {
     // The pointer rests there, and they go on typing.
     fireEvent.keyDown(input, { key: 'a' });
     expect(frame.inert).toBe(true);
+    // Its window can still take it, inert or not.
+    await goInside();
+    expect(document.activeElement).toBe(input);
+    expect(await documentHandle(documentKey(report))!.save(10)).toBe('saved');
     fireEvent.keyDown(input, { key: 'Tab' });
     expect(frame.inert).toBe(false);
     fireEvent.keyDown(input, { key: 'b' });

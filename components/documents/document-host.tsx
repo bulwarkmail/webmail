@@ -170,7 +170,7 @@ function DocumentFrame({ entry }: { entry: OpenDocument }) {
     const onMessage = (event: MessageEvent) => { linkRef.current?.receive(event); };
     let check: ReturnType<typeof setTimeout> | undefined;
     const onBlur = () => {
-      check = setTimeout(() => { if (document.activeElement === frameRef.current) linkRef.current?.noteFocus(); }, 0);
+      check = setTimeout(() => { if (document.activeElement === frameRef.current && !frameRef.current?.inert) linkRef.current?.noteFocus(); }, 0);
     };
     window.addEventListener("message", onMessage);
     window.addEventListener("blur", onBlur);
