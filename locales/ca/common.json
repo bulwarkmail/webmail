@@ -4527,7 +4527,8 @@
       "actions": "Accions de correu",
       "global": "Global",
       "threads": "Fils",
-      "composer": "Redactor"
+      "composer": "Redactor",
+      "tabs": "Pestanyes"
     },
     "navigation": {
       "next_email": "Correu següent",
@@ -4572,7 +4573,16 @@
       "template_picker": "Obre el selector de plantilles"
     },
     "single_keys_off": "Les dreceres d'una sola tecla estan desactivades. Les dreceres amb Ctrl, Alt o ⌘ continuen funcionant, igual que Supr, Retorn, Esc i les fletxes.",
-    "tip_single_keys_off": "Les podeu tornar a activar a Configuració > Accessibilitat."
+    "tip_single_keys_off": "Les podeu tornar a activar a Configuració > Accessibilitat.",
+    "tabs": {
+      "next": "Pestanya següent",
+      "previous": "Pestanya anterior",
+      "close": "Tanca la pestanya",
+      "reopen": "Torna a obrir la pestanya tancada",
+      "move": "Mou la pestanya a la dreta o a l'esquerra",
+      "move_side": "Mou la pestanya a l'altre costat",
+      "other_side": "Ves a l'altre costat"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# missatge en aquesta conversa} other {# missatges en aquesta conversa}}",
@@ -11825,5 +11835,24 @@
     "date_of": "{field}: data",
     "time_of": "{field}: hora",
     "invalid": "Introduïu una data com {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "S'han obert {opened} de {total} missatges. Arrossegueu-ne menys alhora per obrir la resta.",
+    "open_in_tab": "Obre en una pestanya nova",
+    "open_to_side": "Obre al costat",
+    "strip": "Pestanyes obertes",
+    "strip_left": "Pestanyes obertes, costat esquerre",
+    "strip_right": "Pestanyes obertes, costat dret",
+    "close_tab": "Tanca {title}",
+    "close": "Tanca",
+    "close_others": "Tanca les altres",
+    "recently_closed": "Tancades recentment",
+    "move_to_side": "Mou a l'altre costat",
+    "move_to_window": "Mou a una finestra nova",
+    "all_tabs": "Totes les pestanyes",
+    "divider": "Reparteix l'espai entre els dos costats",
+    "opened": "S'ha obert en una pestanya: {title}",
+    "opened_behind": "S'ha obert en una pestanya en segon pla: {title}",
+    "closed": "Pestanya tancada. Ara al davant: {title}"
   }
 }

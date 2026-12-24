@@ -2,7 +2,7 @@
 
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
-import { memo, useState, useEffect, useMemo, useRef, useId } from "react";
+import { memo, useCallback, useState, useEffect, useMemo, useRef, useId } from "react";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
@@ -45,6 +45,8 @@ import { toast } from "@/stores/toast-store";
 import { AccountSwitcher } from "./account-switcher";
 import { isAllAccountsMailbox, useAllAccountsReachable } from "@/hooks/use-all-accounts";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
+import { usePaneId } from "@/hooks/use-pane-context";
+import { FolderTabMenuContext, openFolderInTab, type FolderRef } from "@/components/layout/sidebar/folder-tabs";
 import { buildSettingsPath, SCHEDULED_MAILBOX_ID } from "@/lib/deep-links";
 import { hiddenSharedMailIds, isSharedMailAccountVisible, setSharedMailAccountHidden } from "@/lib/shared-mail-visibility";
 import { withoutUnsubscribed } from "@/lib/folder-subscriptions";
@@ -271,6 +273,7 @@ function SidebarImpl({
   const selectedKeywordAccountId = useEmailStore(s => s.selectedKeywordAccountId);
   const personalSelectedKeyword = selectedKeywordAccountId ? null : selectedKeyword;
   const isEmbedded = useIsEmbedded();
+  const paneId = usePaneId();
   const sidebarAccountSwitcher = useSettingsStore(s => s.sidebarAccountSwitcher);
   const enableUnifiedMailbox = useSettingsStore(s => s.enableUnifiedMailbox);
   const includeGroupInUnified = useSettingsStore(s => s.includeGroupInUnified);
@@ -589,6 +592,10 @@ function SidebarImpl({
     openMailboxContextMenu(e, { kind: "mailbox", mailbox, hasChildren: node.children.length > 0 });
   };
 
+  const openFolderTabMenu = useCallback((e: React.MouseEvent, folder: FolderRef) => {
+    openMailboxContextMenu(e, { kind: "account-folder", folder });
+  }, [openMailboxContextMenu]);
+
   const handleFoldersHeaderContextMenu = (e: React.MouseEvent) => {
     openMailboxContextMenu(e, { kind: "folders-section" });
   };
@@ -750,6 +757,7 @@ function SidebarImpl({
     startSharedAccountDrag, t, toggleSharedAccount, treeHandlers,
   };
   return (
+    <FolderTabMenuContext.Provider value={isEmbedded ? openFolderTabMenu : null}>
     <div
       ref={rootRef}
       // The peek of the collapsed rail; not with hover opening turned off.
@@ -1213,6 +1221,7 @@ function SidebarImpl({
         onClose={closeMailboxContextMenu}
         menuRef={mailboxMenuRef}
         mailboxes={mailboxes}
+        onOpenInTab={isEmbedded ? (folder, side) => openFolderInTab(folder, paneId, side ? "side" : "front") : undefined}
         onMarkFolderRead={onMarkFolderRead}
         onMarkFolderTreeRead={onMarkFolderTreeRead}
         onMarkAllFoldersRead={onMarkAllFoldersRead}
@@ -1241,6 +1250,7 @@ function SidebarImpl({
         />
       )}
     </div>
+    </FolderTabMenuContext.Provider>
   );
 }
 

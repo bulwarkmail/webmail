@@ -67,7 +67,8 @@ const { useSettingsStore } = await import('@/stores/settings-store');
 const { useEmailStore } = await import('@/stores/email-store');
 const { useProTabStore, takeHandedOffComposeDraft } = await import('@/stores/pro-tab-store');
 const { PRO_TAB_DRAG_MIME } = await import('@/components/pro/pro-shell-drop');
-const { registerComposeFlush } = await import('@/lib/compose-flush-registry');
+const { registerComposeFlush, resetComposeFlushRegistry } = await import('@/lib/compose-flush-registry');
+const { toast } = await import('@/stores/toast-store');
 
 const replace = vi.fn();
 
@@ -85,6 +86,9 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.clearAllMocks();
+  // Also after a test that failed halfway: the next one would wait for its save.
+  resetComposeFlushRegistry();
+  takeHandedOffComposeDraft();
 });
 
 describe('Pro page gate', () => {
@@ -146,7 +150,7 @@ describe('Pro page gate', () => {
       const compose = { id: 'c1', kind: 'compose' as const, labelKey: '', closeable: true, paneId: 'main' as const, composeData: { sessionId: 1, mode: 'compose' as const, title: 'x', initialData: { subject: 'Typed', mode: 'compose' } as never } };
       useProTabStore.setState({
         tabs: [{ id: 'home-mail', kind: 'mail', labelKey: 'mail', closeable: false, paneId: 'main' }, compose],
-        activeTabId: 'c1', activeSplitTabId: null, focusedPaneId: 'main', splitOrientation: null, splitSide: 'right', readerTabId: null, loadedTabIds: ['home-mail', 'c1'],
+        activeTabId: 'c1', activeSplitTabId: null, focusedPaneId: 'main', splitOrientation: null, splitSide: 'right', loadedTabIds: ['home-mail', 'c1'],
       });
     });
 
@@ -163,14 +167,12 @@ describe('Pro page gate', () => {
     it('saves every open composer before it leaves', async () => {
       setWindowWide(false);
       let finish = () => {};
-      const slow = registerComposeFlush(() => new Promise<void>((resolve) => { finish = resolve; }));
+      registerComposeFlush(() => new Promise<void>((resolve) => { finish = resolve; }));
       render(<ProHome />);
       await act(async () => {});
       expect(routerReplace).not.toHaveBeenCalled();
       await act(async () => { finish(); });
       expect(routerReplace).toHaveBeenCalledWith('/');
-      slow();
-      takeHandedOffComposeDraft();
     });
 
     it('stays when the window is wide and only the flags are behind', async () => {
@@ -200,23 +202,21 @@ describe('Pro page gate', () => {
 
     it('goes to the standard page once the message is saved', async () => {
       const save = vi.fn(async () => {});
-      const stop = registerComposeFlush(save);
+      registerComposeFlush(save);
       render(<ProHome />);
       await act(async () => {});
       await act(async () => { useSettingsStore.setState({ proInterface: false }); });
       expect(save).toHaveBeenCalledTimes(1);
       expect(replace).toHaveBeenCalledTimes(1);
-      stop();
     });
 
     it('stays on when the message could not be saved', async () => {
-      const stop = registerComposeFlush(async () => { throw new Error('refused'); });
+      registerComposeFlush(async () => { throw new Error('refused'); });
       render(<ProHome />);
       await act(async () => {});
       await act(async () => { useSettingsStore.setState({ proInterface: false }); });
       expect(replace).not.toHaveBeenCalled();
       expect(useSettingsStore.getState().proInterface).toBe(true);
-      stop();
     });
   });
 
@@ -228,7 +228,7 @@ describe('Pro page gate', () => {
     const split = { id: 'files', kind: 'files' as const, labelKey: 'files', closeable: true, paneId: 'split' as const };
     useProTabStore.setState({
       tabs: [main, other, split], activeTabId: main.id, activeSplitTabId: split.id, focusedPaneId: 'main',
-      splitOrientation: 'vertical', splitSide: 'right', readerTabId: null, loadedTabIds: ['home-mail', 'cal', 'files'],
+      splitOrientation: 'vertical', splitSide: 'right', loadedTabIds: ['home-mail', 'cal', 'files'],
     });
     const { container } = render(<ProHome />);
     await act(async () => {});
@@ -249,7 +249,7 @@ describe('Pro page gate', () => {
     const main = { id: 'home-mail', kind: 'mail' as const, labelKey: 'mail', closeable: false, paneId: 'main' as const };
     useProTabStore.setState({
       tabs: [main], activeTabId: main.id, activeSplitTabId: null, focusedPaneId: 'main',
-      splitOrientation: null, splitSide: 'right', readerTabId: null, loadedTabIds: ['home-mail'],
+      splitOrientation: null, splitSide: 'right', loadedTabIds: ['home-mail'],
     });
     const { container } = render(<ProHome />);
     await act(async () => {});
@@ -269,7 +269,7 @@ describe('Pro page gate', () => {
     const split = { id: 'cal', kind: 'calendar' as const, labelKey: 'calendar', closeable: true, paneId: 'split' as const };
     useProTabStore.setState({
       tabs: [main, split], activeTabId: main.id, activeSplitTabId: split.id, focusedPaneId: 'main',
-      splitOrientation: 'vertical', splitSide: 'right', readerTabId: null, loadedTabIds: [main.id, split.id],
+      splitOrientation: 'vertical', splitSide: 'right', loadedTabIds: [main.id, split.id],
     });
     const { emails } = useEmailStore.getState();
     const source = { emailId: 'm1', clientAccountId: 'login-b', accountId: 'primary' };
@@ -302,6 +302,37 @@ describe('Pro page gate', () => {
     }
   });
 
+  it('opens ten of more messages dropped at once, and says so', async () => {
+    auth.state.isAuthenticated = true;
+    auth.state.client = {};
+    const main = { id: 'home-mail', kind: 'mail' as const, labelKey: 'mail', closeable: false, paneId: 'main' as const };
+    const split = { id: 'cal', kind: 'calendar' as const, labelKey: 'calendar', closeable: true, paneId: 'split' as const };
+    useProTabStore.setState({
+      tabs: [main, split], activeTabId: main.id, activeSplitTabId: split.id, focusedPaneId: 'main',
+      splitOrientation: 'vertical', splitSide: 'right', loadedTabIds: [main.id, split.id],
+    });
+    const { emails } = useEmailStore.getState();
+    const ids = Array.from({ length: 12 }, (_, i) => `m${i}`);
+    useEmailStore.setState({ emails: ids.map((id) => ({ id, sourceClientAccountId: 'login-a', sourceAccountId: 'primary', subject: id }) as Email) });
+    const said = vi.spyOn(toast, 'info').mockImplementation(() => '');
+    try {
+      const { getByTestId } = render(<ProHome />);
+      await act(async () => {});
+      const payload = (count: number) => ({ dataTransfer: {
+        types: [EMAIL_SOURCES_DRAG_MIME],
+        getData: () => JSON.stringify(ids.slice(0, count).map((emailId) => ({ emailId, clientAccountId: 'login-a', accountId: 'primary' }))),
+      } });
+      fireEvent.drop(getByTestId('mail-app'), payload(3));
+      expect(said).not.toHaveBeenCalled();
+      fireEvent.drop(getByTestId('mail-app'), payload(12));
+      expect(useProTabStore.getState().tabs.filter((tab) => tab.kind === 'email')).toHaveLength(10);
+      expect(said).toHaveBeenCalledWith('pro_tabs.opened_some');
+    } finally {
+      said.mockRestore();
+      useEmailStore.setState({ emails });
+    }
+  });
+
   it('leaves a tab dropped on a tab strip to the strip', async () => {
     auth.state.isAuthenticated = true;
     auth.state.client = {};
@@ -310,7 +341,7 @@ describe('Pro page gate', () => {
     const split = { id: 'files', kind: 'files' as const, labelKey: 'files', closeable: true, paneId: 'split' as const };
     useProTabStore.setState({
       tabs: [main, other, split], activeTabId: main.id, activeSplitTabId: split.id, focusedPaneId: 'main',
-      splitOrientation: 'vertical', splitSide: 'right', readerTabId: null, loadedTabIds: ['home-mail', 'cal', 'files'],
+      splitOrientation: 'vertical', splitSide: 'right', loadedTabIds: ['home-mail', 'cal', 'files'],
     });
     const { container } = render(<ProHome />);
     await act(async () => {});

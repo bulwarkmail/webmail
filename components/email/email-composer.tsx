@@ -400,6 +400,8 @@ export interface EmailComposerProps {
    * hands the draft over under the same draft id, and closes here.
    */
   popOut?: () => ComposerPopOut | null;
+  /** Set to what the "Open in new window" button does, for a host that offers it elsewhere too (a tab's menu). */
+  popOutRef?: React.MutableRefObject<(() => void) | null>;
   /** The move goes back to the main window: the button says that, and shows at any width. */
   popOutToMainLabel?: string;
   /**
@@ -587,6 +589,7 @@ export function EmailComposer({
   onRestoreDiscarded,
   onDiscardStarted,
   popOut,
+  popOutRef,
   popOutToMainLabel,
   docked = false,
   onSwitchToForward,
@@ -3911,6 +3914,12 @@ export function EmailComposer({
       setIsPoppingOut(false);
     }
   };
+
+  useEffect(() => {
+    if (!popOutRef) return;
+    popOutRef.current = popOut ? () => void handlePopOut() : null;
+    return () => { popOutRef.current = null; };
+  });
 
   // Close at the top end (R4). On a phone it moves to the start, as the phone's
   // mail apps have it, with Send at the end. Beside the window's own close it

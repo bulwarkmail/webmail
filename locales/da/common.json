@@ -4524,7 +4524,8 @@
       "actions": "E-mail-handlinger",
       "global": "Globalt",
       "threads": "Tråde",
-      "composer": "Skrivevindue"
+      "composer": "Skrivevindue",
+      "tabs": "Faner"
     },
     "navigation": {
       "next_email": "Næste e-mail",
@@ -4569,7 +4570,16 @@
       "template_picker": "Åbn skabelonvælger"
     },
     "single_keys_off": "Genveje med én tast er slået fra. Genveje med Ctrl, Alt eller ⌘ virker stadig, og det gør Delete, Enter, Escape og piletasterne også.",
-    "tip_single_keys_off": "Du kan slå dem til igen under Indstillinger > Tilgængelighed."
+    "tip_single_keys_off": "Du kan slå dem til igen under Indstillinger > Tilgængelighed.",
+    "tabs": {
+      "next": "Næste fane",
+      "previous": "Forrige fane",
+      "close": "Luk fane",
+      "reopen": "Genåbn lukket fane",
+      "move": "Flyt fanen til højre eller venstre",
+      "move_side": "Flyt fanen til den anden side",
+      "other_side": "Gå til den anden side"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# besked i denne samtale} other {# beskeder i denne samtale}}",
@@ -11822,5 +11832,24 @@
     "date_of": "{field}: dato",
     "time_of": "{field}: tidspunkt",
     "invalid": "Angiv en dato som {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "{opened} af {total} meddelelser åbnet. Træk færre ad gangen for at åbne resten.",
+    "open_in_tab": "Åbn i ny fane",
+    "open_to_side": "Åbn ved siden af",
+    "strip": "Åbne faner",
+    "strip_left": "Åbne faner, venstre side",
+    "strip_right": "Åbne faner, højre side",
+    "close_tab": "Luk {title}",
+    "close": "Luk",
+    "close_others": "Luk de andre",
+    "recently_closed": "Senest lukkede",
+    "move_to_side": "Flyt til den anden side",
+    "move_to_window": "Flyt til et nyt vindue",
+    "all_tabs": "Alle faner",
+    "divider": "Fordel pladsen mellem de to sider",
+    "opened": "Åbnet i en fane: {title}",
+    "opened_behind": "Åbnet i en fane i baggrunden: {title}",
+    "closed": "Fanen blev lukket. Nu forrest: {title}"
   }
 }

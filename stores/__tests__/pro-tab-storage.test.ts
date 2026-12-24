@@ -17,7 +17,7 @@ const stored = () => ({ session: sessionStorage.getItem(PRO_TABS_KEY)!, local: l
 function open(tabs: ProTab[], active = 'home-mail') {
   useProTabStore.setState({
     tabs, activeTabId: active, activeSplitTabId: null, focusedPaneId: 'main', splitOrientation: null, splitSide: 'right',
-    readerTabId: null, loadedTabIds: tabs.map((tab) => tab.id), tabHistory: [active],
+    loadedTabIds: tabs.map((tab) => tab.id), tabHistory: [active],
   });
 }
 

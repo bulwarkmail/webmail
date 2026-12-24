@@ -4524,7 +4524,8 @@
       "actions": "E-kirja toimingud",
       "global": "Üldine",
       "threads": "Vestlused",
-      "composer": "Kirjutamine"
+      "composer": "Kirjutamine",
+      "tabs": "Vahelehed"
     },
     "navigation": {
       "next_email": "Järgmine e-kiri",
@@ -4569,7 +4570,16 @@
       "template_picker": "Ava mallivalija"
     },
     "single_keys_off": "Ühe klahviga otseteed on välja lülitatud. Otseteed Ctrl-, Alt- või ⌘-klahviga töötavad edasi, samuti Delete, Enter, Escape ja nooleklahvid.",
-    "tip_single_keys_off": "Saate need uuesti sisse lülitada jaotises Seaded > Juurdepääsetavus."
+    "tip_single_keys_off": "Saate need uuesti sisse lülitada jaotises Seaded > Juurdepääsetavus.",
+    "tabs": {
+      "next": "Järgmine vaheleht",
+      "previous": "Eelmine vaheleht",
+      "close": "Sulge vaheleht",
+      "reopen": "Ava suletud vaheleht uuesti",
+      "move": "Liiguta vahelehte paremale või vasakule",
+      "move_side": "Teisalda vaheleht teisele poolele",
+      "other_side": "Mine teisele poolele"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# sõnum selles vestluses} other {# sõnumit selles vestluses}}",
@@ -11822,5 +11832,24 @@
     "date_of": "{field}: kuupäev",
     "time_of": "{field}: kellaaeg",
     "invalid": "Sisestage kuupäev kujul {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "Avati {opened} kirja {total}-st. Ülejäänute avamiseks lohista korraga vähem.",
+    "open_in_tab": "Ava uues vahelehes",
+    "open_to_side": "Ava kõrval",
+    "strip": "Avatud vahelehed",
+    "strip_left": "Avatud vahelehed, vasak pool",
+    "strip_right": "Avatud vahelehed, parem pool",
+    "close_tab": "Sulge: {title}",
+    "close": "Sulge",
+    "close_others": "Sulge teised",
+    "recently_closed": "Hiljuti suletud",
+    "move_to_side": "Teisalda teisele poolele",
+    "move_to_window": "Teisalda uude aknasse",
+    "all_tabs": "Kõik vahelehed",
+    "divider": "Jaga ruum kahe poole vahel",
+    "opened": "Avati vahelehes: {title}",
+    "opened_behind": "Avati taustal vahelehes: {title}",
+    "closed": "Vaheleht suleti. Nüüd on ees: {title}"
   }
 }

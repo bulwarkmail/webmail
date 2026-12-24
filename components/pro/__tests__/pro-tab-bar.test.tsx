@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { useAccountStore } from '@/stores/account-store';
 import { ProTabBar, revealInStrip } from '@/components/pro/pro-tab-bar';
 import { PRO_TAB_DRAG_MIME } from '@/components/pro/pro-shell-drop';
 import { EMAIL_IDS_DRAG_MIME, EMAIL_SOURCES_DRAG_MIME } from '@/lib/email-drag-payload';
@@ -246,14 +247,14 @@ describe('ProTabBar overflow', () => {
 
   it('brings the tab that becomes active into view', () => {
     const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      if (this.getAttribute('role') === 'tablist') return rect(0, 300) as DOMRect;
+      if (this.hasAttribute('data-tab-scroller')) return rect(0, 300) as DOMRect;
       return (this.dataset.tabId === 'cal' ? rect(290, 386) : rect(0, 96)) as DOMRect;
     });
     const bar = (activeTabId: string) => (
       <ProTabBar paneId="main" tabs={[HOME, CAL]} activeTabId={activeTabId} isFocused onActivate={() => {}} onClose={() => {}} />
     );
     const { rerender } = render(bar(HOME.id));
-    const strip = screen.getByRole('tablist');
+    const strip = document.querySelector<HTMLElement>('[data-tab-scroller]')!;
     expect(strip.scrollLeft).toBe(0);
     rerender(bar(CAL.id));
     expect(strip.scrollLeft).toBe(86);
@@ -266,7 +267,7 @@ describe('ProTabBar overflow', () => {
         <ProTabBar paneId="main" tabs={[HOME, CAL]} activeTabId={HOME.id} isFocused onActivate={() => {}} onClose={() => {}} />
       </div>,
     );
-    const strip = container.querySelector<HTMLElement>('[role=tablist]')!;
+    const strip = container.querySelector<HTMLElement>('[data-tab-scroller]')!;
     strip.style.direction = 'rtl';
     fireEvent.wheel(strip, { deltaY: 40 });
     expect(strip.scrollLeft).toBe(-40);
@@ -291,5 +292,101 @@ describe('ProTabBar overflow', () => {
     fireEvent.drop(cal, { dataTransfer });
     const order = useProTabStore.getState().tabs.filter((t) => t.paneId === 'main').map((t) => t.id);
     expect(order).toEqual(['cal', 'home-mail']);
+  });
+});
+
+describe('the strip for keyboards and screen readers', () => {
+  const strip = (props: Partial<React.ComponentProps<typeof ProTabBar>> = {}) => render(
+    <ProTabBar paneId="main" tabs={[HOME, CAL]} activeTabId={HOME.id} isFocused onActivate={() => {}} onClose={() => {}} {...props} />,
+  );
+  beforeEach(() => seedStore([HOME, CAL, EM]));
+
+  it('is a named tab list that owns its tabs, with every close button outside a tab', () => {
+    strip({ side: 'left' });
+    const list = screen.getByRole('tablist', { name: 'strip_left' });
+    const tabs = screen.getAllByRole('tab');
+    expect(list.getAttribute('aria-owns')).toBe(tabs.map((tab) => tab.id).join(' '));
+    expect(list.children).toHaveLength(0);
+    const close = screen.getByRole('button', { name: 'close_tab' });
+    expect(close.closest('[role="tab"], [role="tablist"]')).toBeNull();
+    expect(tabs.map((tab) => tab.getAttribute('aria-selected'))).toEqual(['true', 'false']);
+  });
+
+  it('ties a tab to its panel only once that is there', () => {
+    act(() => useProTabStore.setState({ loadedTabIds: [HOME.id] }));
+    strip();
+    expect(screen.getAllByRole('tab').map((tab) => tab.getAttribute('aria-controls'))).toEqual(['pro-panel-home-mail', null]);
+  });
+
+  it('Home, End and the arrows move along, Delete closes what can be closed', () => {
+    const onActivate = vi.fn();
+    const onClose = vi.fn();
+    strip({ onActivate, onClose });
+    const [home, cal] = screen.getAllByRole('tab');
+    fireEvent.keyDown(home, { key: 'End' });
+    expect(onActivate).toHaveBeenLastCalledWith('cal');
+    fireEvent.keyDown(cal, { key: 'Home' });
+    expect(onActivate).toHaveBeenLastCalledWith('home-mail');
+    fireEvent.keyDown(home, { key: 'Delete' });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(cal, { key: 'Delete' });
+    expect(onClose).toHaveBeenCalledWith('cal');
+  });
+});
+
+describe('the menu of a tab', () => {
+  beforeEach(() => {
+    seedStore([HOME, CAL, EM]);
+    useProTabStore.setState({ closedTabs: [] });
+  });
+  const openMenu = (index: number, tabs = [HOME, CAL]) => {
+    render(<ProTabBar paneId={tabs[0].paneId} tabs={tabs} activeTabId={tabs[0].id} isFocused onActivate={() => {}} onClose={useProTabStore.getState().requestCloseTab} />);
+    fireEvent.contextMenu(screen.getAllByRole('tab')[index], { clientX: 5, clientY: 5 });
+  };
+
+  it('closes the tab, but not the fixed Mail tab', () => {
+    openMenu(1);
+    fireEvent.click(screen.getByTestId('pro-tab-close'));
+    expect(useProTabStore.getState().tabs.map((tab) => tab.id)).toEqual(['home-mail', 'em']);
+    cleanup();
+    openMenu(0);
+    expect(screen.getByTestId('pro-tab-close')).toBeDisabled();
+  });
+
+  it('moves the tab to the other side and back', () => {
+    openMenu(1);
+    fireEvent.click(screen.getByTestId('pro-tab-move-side'));
+    expect(useProTabStore.getState().tabs.find((tab) => tab.id === 'cal')?.paneId).toBe('split');
+  });
+
+  it('has the closed tabs by name, and opens the one picked', () => {
+    act(() => useProTabStore.getState().closeTab('em'));
+    openMenu(0);
+    fireEvent.click(screen.getByTestId('pro-tab-closed'));
+    fireEvent.click(screen.getByText('Some subject'));
+    expect(useProTabStore.getState().tabs.some((tab) => tab.emailData?.emailId === 'msg-1')).toBe(true);
+  });
+});
+
+describe('whose tab it is', () => {
+  const account = (id: string, avatarColor: string) => ({ id, email: id, label: `Label of ${id}`, avatarColor, isConnected: true }) as never;
+  const mine = { ...EM, paneId: 'main' as const, emailData: { ...EM.emailData!, clientAccountId: 'b' } };
+  const show = () => render(<ProTabBar paneId="main" tabs={[HOME, mine]} activeTabId={HOME.id} isFocused onActivate={() => {}} onClose={() => {}} />);
+  afterEach(() => useAccountStore.setState({ accounts: [] }));
+
+  it('shows with several accounts, on messages and not on apps', () => {
+    useAccountStore.setState({ accounts: [account('a', '#111111'), account('b', '#22aa22')] });
+    show();
+    const [home, message] = screen.getAllByRole('tab');
+    expect(home.querySelector('[data-account-dot]')).toBeNull();
+    expect(message.querySelector('[data-account-dot]')).not.toBeNull();
+    expect(message).toHaveAccessibleName('Some subject, Label of b');
+    expect(message.title).toBe('Some subject\nLabel of b');
+  });
+
+  it('does not with a single one', () => {
+    useAccountStore.setState({ accounts: [account('b', '#22aa22')] });
+    show();
+    expect(screen.getAllByRole('tab')[1].querySelector('[data-account-dot]')).toBeNull();
   });
 });

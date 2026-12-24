@@ -4527,7 +4527,8 @@
       "actions": "Akce zprávy",
       "global": "Globální",
       "threads": "Vlákna",
-      "composer": "Editor zpráv"
+      "composer": "Editor zpráv",
+      "tabs": "Karty"
     },
     "navigation": {
       "next_email": "Další zpráva",
@@ -4572,7 +4573,16 @@
       "template_picker": "Otevřít výběr šablon"
     },
     "single_keys_off": "Zkratky jednou klávesou jsou vypnuté. Zkratky s Ctrl, Alt nebo ⌘ dál fungují, stejně jako Delete, Enter, Esc a šipky.",
-    "tip_single_keys_off": "Znovu je zapnete v Nastavení > Přístupnost."
+    "tip_single_keys_off": "Znovu je zapnete v Nastavení > Přístupnost.",
+    "tabs": {
+      "next": "Další karta",
+      "previous": "Předchozí karta",
+      "close": "Zavřít kartu",
+      "reopen": "Znovu otevřít zavřenou kartu",
+      "move": "Přesunout kartu doprava nebo doleva",
+      "move_side": "Přesunout kartu na druhou stranu",
+      "other_side": "Přejít na druhou stranu"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# zpráva v této konverzaci} few {# zprávy v této konverzaci} many {# zprávy v této konverzaci} other {# zpráv v této konverzaci}}",
@@ -11825,5 +11835,24 @@
     "date_of": "{field}: datum",
     "time_of": "{field}: čas",
     "invalid": "Zadejte datum ve tvaru {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "Otevřeno {opened} z {total} zpráv. Zbytek otevřete přetažením menšího počtu najednou.",
+    "open_in_tab": "Otevřít na nové kartě",
+    "open_to_side": "Otevřít vedle",
+    "strip": "Otevřené karty",
+    "strip_left": "Otevřené karty, levá strana",
+    "strip_right": "Otevřené karty, pravá strana",
+    "close_tab": "Zavřít: {title}",
+    "close": "Zavřít",
+    "close_others": "Zavřít ostatní",
+    "recently_closed": "Nedávno zavřené",
+    "move_to_side": "Přesunout na druhou stranu",
+    "move_to_window": "Přesunout do nového okna",
+    "all_tabs": "Všechny karty",
+    "divider": "Rozdělit místo mezi obě strany",
+    "opened": "Otevřeno na kartě: {title}",
+    "opened_behind": "Otevřeno na kartě na pozadí: {title}",
+    "closed": "Karta zavřena. Nyní v popředí: {title}"
   }
 }

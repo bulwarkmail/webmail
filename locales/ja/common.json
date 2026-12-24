@@ -4527,7 +4527,8 @@
       "actions": "メール操作",
       "global": "全般",
       "threads": "スレッド",
-      "composer": "作成"
+      "composer": "作成",
+      "tabs": "タブ"
     },
     "navigation": {
       "next_email": "次のメール",
@@ -4572,7 +4573,16 @@
       "template_picker": "テンプレートピッカーを開く"
     },
     "single_keys_off": "1キーのショートカットはオフです。Ctrl、Alt、⌘ を使うショートカットと、Delete、Enter、Esc、矢印キーは引き続き使えます。",
-    "tip_single_keys_off": "設定 > アクセシビリティでオンに戻せます。"
+    "tip_single_keys_off": "設定 > アクセシビリティでオンに戻せます。",
+    "tabs": {
+      "next": "次のタブ",
+      "previous": "前のタブ",
+      "close": "タブを閉じる",
+      "reopen": "閉じたタブを再度開く",
+      "move": "タブを右または左に移動",
+      "move_side": "タブを反対側に移動",
+      "other_side": "反対側に切り替え"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, other {この会話の#件のメッセージ}}",
@@ -11825,5 +11835,24 @@
     "date_of": "{field}: 日付",
     "time_of": "{field}: 時刻",
     "invalid": "{example} のように日付を入力してください。"
+  },
+  "pro_tabs": {
+    "opened_some": "{total} 件中 {opened} 件のメッセージを開きました。残りを開くには、一度にドラッグする数を減らしてください。",
+    "open_in_tab": "新しいタブで開く",
+    "open_to_side": "横に開く",
+    "strip": "開いているタブ",
+    "strip_left": "開いているタブ（左側）",
+    "strip_right": "開いているタブ（右側）",
+    "close_tab": "{title}を閉じる",
+    "close": "閉じる",
+    "close_others": "他を閉じる",
+    "recently_closed": "最近閉じたタブ",
+    "move_to_side": "反対側に移動",
+    "move_to_window": "新しいウィンドウに移動",
+    "all_tabs": "すべてのタブ",
+    "divider": "左右の領域の配分",
+    "opened": "{title}をタブで開きました",
+    "opened_behind": "{title}をバックグラウンドのタブで開きました",
+    "closed": "タブを閉じました。現在前面にあるタブ: {title}"
   }
 }

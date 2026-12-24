@@ -4529,7 +4529,8 @@
       "actions": "Azioni sui messaggi",
       "global": "Globali",
       "threads": "Conversazioni",
-      "composer": "Composizione"
+      "composer": "Composizione",
+      "tabs": "Schede"
     },
     "navigation": {
       "next_email": "Messaggio successivo",
@@ -4574,7 +4575,16 @@
       "template_picker": "Apri selettore modelli"
     },
     "single_keys_off": "Le scorciatoie a tasto singolo sono disattivate. Le scorciatoie con Ctrl, Alt o ⌘ funzionano ancora, come anche Canc, Invio, Esc e le frecce.",
-    "tip_single_keys_off": "Puoi riattivarle in Impostazioni > Accessibilità."
+    "tip_single_keys_off": "Puoi riattivarle in Impostazioni > Accessibilità.",
+    "tabs": {
+      "next": "Scheda successiva",
+      "previous": "Scheda precedente",
+      "close": "Chiudi scheda",
+      "reopen": "Riapri scheda chiusa",
+      "move": "Sposta la scheda a destra o a sinistra",
+      "move_side": "Sposta la scheda sull'altro lato",
+      "other_side": "Vai all'altro lato"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# messaggio in questa conversazione} other {# messaggi in questa conversazione}}",
@@ -11827,5 +11837,24 @@
     "date_of": "{field}: data",
     "time_of": "{field}: ora",
     "invalid": "Inserisci una data come {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "Aperti {opened} messaggi su {total}. Trascinane meno alla volta per aprire gli altri.",
+    "open_in_tab": "Apri in una nuova scheda",
+    "open_to_side": "Apri a lato",
+    "strip": "Schede aperte",
+    "strip_left": "Schede aperte, lato sinistro",
+    "strip_right": "Schede aperte, lato destro",
+    "close_tab": "Chiudi {title}",
+    "close": "Chiudi",
+    "close_others": "Chiudi le altre",
+    "recently_closed": "Chiuse di recente",
+    "move_to_side": "Sposta sull'altro lato",
+    "move_to_window": "Sposta in una nuova finestra",
+    "all_tabs": "Tutte le schede",
+    "divider": "Dividi lo spazio tra i due lati",
+    "opened": "Aperto in una scheda: {title}",
+    "opened_behind": "Aperto in una scheda in background: {title}",
+    "closed": "Scheda chiusa. Ora in primo piano: {title}"
   }
 }

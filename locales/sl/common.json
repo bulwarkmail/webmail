@@ -4531,7 +4531,8 @@
       "actions": "Dejanja s sporočili",
       "global": "Splošno",
       "threads": "Pogovori",
-      "composer": "Urejevalnik sporočil"
+      "composer": "Urejevalnik sporočil",
+      "tabs": "Zavihki"
     },
     "navigation": {
       "next_email": "Naslednje sporočilo",
@@ -4576,7 +4577,16 @@
       "template_picker": "Odpri izbirnik predlog"
     },
     "single_keys_off": "Bližnjice z eno tipko so izklopljene. Bližnjice s Ctrl, Alt ali ⌘ še delujejo, prav tako Delete, Enter, Escape in puščice.",
-    "tip_single_keys_off": "Bližnjice z eno tipko lahko znova vklopite v Nastavitve > Dostopnost."
+    "tip_single_keys_off": "Bližnjice z eno tipko lahko znova vklopite v Nastavitve > Dostopnost.",
+    "tabs": {
+      "next": "Naslednji zavihek",
+      "previous": "Prejšnji zavihek",
+      "close": "Zapri zavihek",
+      "reopen": "Znova odpri zaprti zavihek",
+      "move": "Premakni zavihek desno ali levo",
+      "move_side": "Premakni zavihek na drugo stran",
+      "other_side": "Pojdi na drugo stran"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# sporočilo v tem pogovoru} two {# sporočili v tem pogovoru} few {# sporočila v tem pogovoru} other {# sporočil v tem pogovoru}}",
@@ -11829,5 +11839,24 @@
     "date_of": "{field}: datum",
     "time_of": "{field}: čas",
     "invalid": "Vnesite datum, na primer {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "Odprtih {opened} od {total} sporočil. Za odpiranje preostalih jih povlecite manj naenkrat.",
+    "open_in_tab": "Odpri v novem zavihku",
+    "open_to_side": "Odpri ob strani",
+    "strip": "Odprti zavihki",
+    "strip_left": "Odprti zavihki, leva stran",
+    "strip_right": "Odprti zavihki, desna stran",
+    "close_tab": "Zapri: {title}",
+    "close": "Zapri",
+    "close_others": "Zapri druge",
+    "recently_closed": "Nedavno zaprti",
+    "move_to_side": "Premakni na drugo stran",
+    "move_to_window": "Premakni v novo okno",
+    "all_tabs": "Vsi zavihki",
+    "divider": "Razdeli prostor med obe strani",
+    "opened": "Odprto v zavihku: {title}",
+    "opened_behind": "Odprto v zavihku v ozadju: {title}",
+    "closed": "Zavihek je zaprt. Zdaj je spredaj: {title}"
   }
 }

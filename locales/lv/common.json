@@ -4526,7 +4526,8 @@
       "actions": "Vēstules darbības",
       "global": "Globālie",
       "threads": "Sarunas",
-      "composer": "Redaktors"
+      "composer": "Redaktors",
+      "tabs": "Cilnes"
     },
     "navigation": {
       "next_email": "Nākamā vēstule",
@@ -4571,7 +4572,16 @@
       "template_picker": "Atvērt veidņu izvēli"
     },
     "single_keys_off": "Īsinājumtaustiņi ar vienu taustiņu ir izslēgti. Īsinājumtaustiņi ar Ctrl, Alt vai ⌘ joprojām darbojas, tāpat Delete, Enter, Escape un bulttaustiņi.",
-    "tip_single_keys_off": "Tos var atkal ieslēgt sadaļā Iestatījumi > Pieejamība."
+    "tip_single_keys_off": "Tos var atkal ieslēgt sadaļā Iestatījumi > Pieejamība.",
+    "tabs": {
+      "next": "Nākamā cilne",
+      "previous": "Iepriekšējā cilne",
+      "close": "Aizvērt cilni",
+      "reopen": "Atvērt aizvērto cilni atkārtoti",
+      "move": "Pārvietot cilni pa labi vai pa kreisi",
+      "move_side": "Pārvietot cilni uz otru pusi",
+      "other_side": "Pāriet uz otru pusi"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, zero {# ziņojumu šajā sarunā} one {# ziņojums šajā sarunā} other {# ziņojumi šajā sarunā}}",
@@ -11824,5 +11834,24 @@
     "date_of": "{field}: datums",
     "time_of": "{field}: laiks",
     "invalid": "Ievadiet datumu, piemēram, {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "Atvērti {opened} no {total} ziņojumiem. Lai atvērtu pārējos, velciet mazāk vienlaikus.",
+    "open_in_tab": "Atvērt jaunā cilnē",
+    "open_to_side": "Atvērt blakus",
+    "strip": "Atvērtās cilnes",
+    "strip_left": "Atvērtās cilnes, kreisā puse",
+    "strip_right": "Atvērtās cilnes, labā puse",
+    "close_tab": "Aizvērt: {title}",
+    "close": "Aizvērt",
+    "close_others": "Aizvērt pārējās",
+    "recently_closed": "Nesen aizvērtās",
+    "move_to_side": "Pārvietot uz otru pusi",
+    "move_to_window": "Pārvietot uz jaunu logu",
+    "all_tabs": "Visas cilnes",
+    "divider": "Sadalīt vietu starp abām pusēm",
+    "opened": "Atvērts cilnē: {title}",
+    "opened_behind": "Atvērts cilnē fonā: {title}",
+    "closed": "Cilne aizvērta. Tagad priekšplānā: {title}"
   }
 }

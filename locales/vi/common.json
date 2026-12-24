@@ -4529,7 +4529,8 @@
       "actions": "Tác vụ email",
       "global": "Toàn ứng dụng",
       "threads": "Cuộc trò chuyện",
-      "composer": "Khung soạn thư"
+      "composer": "Khung soạn thư",
+      "tabs": "Tab"
     },
     "navigation": {
       "next_email": "Email tiếp theo",
@@ -4574,7 +4575,16 @@
       "template_picker": "Mở bộ chọn mẫu"
     },
     "single_keys_off": "Phím tắt một phím đang tắt. Các tổ hợp có Ctrl, Alt hoặc ⌘ vẫn hoạt động, cũng như Delete, Enter, Escape và các phím mũi tên.",
-    "tip_single_keys_off": "Bạn có thể bật lại các phím tắt một phím trong Cài đặt > Hỗ trợ tiếp cận."
+    "tip_single_keys_off": "Bạn có thể bật lại các phím tắt một phím trong Cài đặt > Hỗ trợ tiếp cận.",
+    "tabs": {
+      "next": "Tab tiếp theo",
+      "previous": "Tab trước",
+      "close": "Đóng tab",
+      "reopen": "Mở lại tab đã đóng",
+      "move": "Di chuyển tab sang phải hoặc trái",
+      "move_side": "Chuyển tab sang bên kia",
+      "other_side": "Đi tới bên kia"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# thư trong cuộc trò chuyện này} other {# thư trong cuộc trò chuyện này}}",
@@ -11827,5 +11837,24 @@
     "date_of": "{field}: ngày",
     "time_of": "{field}: giờ",
     "invalid": "Nhập ngày như {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "Đã mở {opened} trên {total} thư. Kéo ít thư hơn mỗi lần để mở phần còn lại.",
+    "open_in_tab": "Mở trong tab mới",
+    "open_to_side": "Mở ở bên cạnh",
+    "strip": "Các tab đang mở",
+    "strip_left": "Các tab đang mở, bên trái",
+    "strip_right": "Các tab đang mở, bên phải",
+    "close_tab": "Đóng {title}",
+    "close": "Đóng",
+    "close_others": "Đóng các tab khác",
+    "recently_closed": "Đã đóng gần đây",
+    "move_to_side": "Chuyển sang bên kia",
+    "move_to_window": "Chuyển sang cửa sổ mới",
+    "all_tabs": "Tất cả các tab",
+    "divider": "Chia không gian giữa hai bên",
+    "opened": "Đã mở trong tab: {title}",
+    "opened_behind": "Đã mở trong tab ở nền: {title}",
+    "closed": "Đã đóng tab. Hiện đang ở phía trước: {title}"
   }
 }

@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { focusTemporarily } from "@/lib/keyboard";
 import { PaneIdContext, ProTabFocusContext, ProTabInFrontContext } from "@/hooks/use-pane-context";
 import { PaneSizeContext } from "@/hooks/use-pane-size";
 import type { ProPaneId, ProSplitSide, ProTab } from "@/stores/pro-tab-store";
+
+/** A composer focuses its first field a moment after it opened. */
+const FOCUS_AFTER_MS = 150;
 
 interface ProTabBodiesProps {
   tabs: ProTab[];
@@ -12,6 +16,8 @@ interface ProTabBodiesProps {
   activeSplitTabId: string | null;
   focusedPaneId: ProPaneId;
   splitSide: ProSplitSide;
+  /** The left side's share of the width (stores/pro-tab-store.ts). */
+  splitRatio: number;
   loadedTabIds: string[];
   /** Something else is shown over all of them (a sidebar app): none is in front. */
   covered?: boolean;
@@ -23,11 +29,15 @@ interface ProTabBodiesProps {
  * Where a pane lies in the body area. Physical sides on purpose: the split's
  * side is one, and the drop zones resolve against it, in RTL too.
  */
-function paneStyle(paneId: ProPaneId, isSplit: boolean, splitSide: ProSplitSide): CSSProperties {
+export function paneStyle(paneId: ProPaneId, isSplit: boolean, splitSide: ProSplitSide, ratio: number): CSSProperties {
   if (!isSplit) return { left: 0, width: "100%" };
   const onLeft = (paneId === "split") === (splitSide === "left");
-  return onLeft ? { left: 0, width: "50%" } : { left: "50%", width: "50%" };
+  return onLeft ? { left: 0, width: `${ratio * 100}%` } : { left: `${ratio * 100}%`, width: `${(1 - ratio) * 100}%` };
 }
+
+/** Ids that tie a tab in the strip to its body, for screen readers. */
+export const proTabElementId = (id: string) => `pro-tab-${id}`;
+export const proPanelElementId = (id: string) => `pro-panel-${id}`;
 
 /** The width of an element, kept up to date. Null until it is measured. */
 function useMeasuredWidth(): [(el: HTMLDivElement | null) => void, number | null] {
@@ -60,7 +70,7 @@ function useMeasuredWidth(): [(el: HTMLDivElement | null) => void, number | null
  * position, and a frame its document (one that moves in the page loads again).
  */
 export function ProTabBodies({
-  tabs, activeTabId, activeSplitTabId, focusedPaneId, splitSide, loadedTabIds, covered = false, onPaneFocus, renderBody,
+  tabs, activeTabId, activeSplitTabId, focusedPaneId, splitSide, splitRatio, loadedTabIds, covered = false, onPaneFocus, renderBody,
 }: ProTabBodiesProps) {
   const isSplit = tabs.some((tab) => tab.paneId === "split");
   const [mainFrame, mainWidth] = useMeasuredWidth();
@@ -73,12 +83,30 @@ export function ProTabBodies({
     [tabs, loadedTabIds],
   );
 
+  // A tab that comes to the front takes the focus along when what had it is gone or behind
+  // it now: else the next key would go to the page, and a screen reader start at its top.
+  // A body that puts the focus somewhere itself (a composer) comes first.
+  const frontId = covered ? null : focusedPaneId === "split" ? activeSplitTabId : activeTabId;
+  const shownBefore = useRef(frontId);
+  useEffect(() => {
+    if (shownBefore.current === frontId) return;
+    shownBefore.current = frontId;
+    if (!frontId) return;
+    const timer = window.setTimeout(() => {
+      const active = document.activeElement;
+      if (active && active !== document.body && !active.closest('[aria-hidden="true"]')) return;
+      const panel = document.getElementById(proPanelElementId(frontId));
+      if (panel) focusTemporarily(panel, { preventScroll: true });
+    }, FOCUS_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [frontId]);
+
   return (
     <div className="relative flex-1 min-h-0 min-w-0 overflow-hidden">
       {/* The panes' places, measured: a page in a narrow pane uses its narrow layout. */}
-      <div ref={mainFrame} aria-hidden="true" className="absolute inset-y-0 pointer-events-none" style={paneStyle("main", isSplit, splitSide)} />
+      <div ref={mainFrame} aria-hidden="true" className="absolute inset-y-0 pointer-events-none" style={paneStyle("main", isSplit, splitSide, splitRatio)} />
       {isSplit && (
-        <div ref={splitFrame} aria-hidden="true" className="absolute inset-y-0 pointer-events-none" style={paneStyle("split", isSplit, splitSide)} />
+        <div ref={splitFrame} aria-hidden="true" className="absolute inset-y-0 pointer-events-none" style={paneStyle("split", isSplit, splitSide, splitRatio)} />
       )}
       {bodies.map((tab) => {
         const inFront = !covered && tab.id === (tab.paneId === "split" ? activeSplitTabId : activeTabId);
@@ -89,9 +117,12 @@ export function ProTabBodies({
             key={tab.id}
             data-pro-tab-body={tab.id}
             data-pro-tab-focused={inFront && paneFocused ? "" : undefined}
-            className={cn("absolute inset-y-0 overflow-hidden", !inFront && "hidden")}
-            style={paneStyle(tab.paneId, isSplit, splitSide)}
+            className={cn("absolute inset-y-0 overflow-hidden outline-none", !inFront && "hidden")}
+            style={paneStyle(tab.paneId, isSplit, splitSide, splitRatio)}
             aria-hidden={!inFront}
+            role="tabpanel"
+            id={proPanelElementId(tab.id)}
+            aria-labelledby={proTabElementId(tab.id)}
             onMouseDownCapture={takeFocus}
             // The keyboard too: Tab into the other pane makes it the active one.
             onFocusCapture={takeFocus}

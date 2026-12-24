@@ -4528,7 +4528,8 @@
       "actions": "E-posta işlemleri",
       "global": "Genel",
       "threads": "İleti dizileri",
-      "composer": "İleti düzenleyici"
+      "composer": "İleti düzenleyici",
+      "tabs": "Sekmeler"
     },
     "navigation": {
       "next_email": "Sonraki e-posta",
@@ -4573,7 +4574,16 @@
       "template_picker": "Şablon seçiciyi aç"
     },
     "single_keys_off": "Tek tuşlu kısayollar kapalı. Ctrl, Alt veya ⌘ ile kullanılan kısayollar çalışmaya devam eder; Delete, Enter, Escape ve ok tuşları da çalışır.",
-    "tip_single_keys_off": "Bunları Ayarlar > Erişilebilirlik bölümünden yeniden açabilirsiniz."
+    "tip_single_keys_off": "Bunları Ayarlar > Erişilebilirlik bölümünden yeniden açabilirsiniz.",
+    "tabs": {
+      "next": "Sonraki sekme",
+      "previous": "Önceki sekme",
+      "close": "Sekmeyi kapat",
+      "reopen": "Kapatılan sekmeyi yeniden aç",
+      "move": "Sekmeyi sağa veya sola taşı",
+      "move_side": "Sekmeyi diğer tarafa taşı",
+      "other_side": "Diğer tarafa geç"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {Bu konuşmada # ileti} other {Bu konuşmada # ileti}}",
@@ -11826,5 +11836,24 @@
     "date_of": "{field}: tarih",
     "time_of": "{field}: saat",
     "invalid": "{example} gibi bir tarih girin."
+  },
+  "pro_tabs": {
+    "opened_some": "{total} iletiden {opened} tanesi açıldı. Kalanları açmak için her seferinde daha azını sürükleyin.",
+    "open_in_tab": "Yeni sekmede aç",
+    "open_to_side": "Yanda aç",
+    "strip": "Açık sekmeler",
+    "strip_left": "Açık sekmeler, sol taraf",
+    "strip_right": "Açık sekmeler, sağ taraf",
+    "close_tab": "Kapat: {title}",
+    "close": "Kapat",
+    "close_others": "Diğerlerini kapat",
+    "recently_closed": "Son kapatılanlar",
+    "move_to_side": "Diğer tarafa taşı",
+    "move_to_window": "Yeni pencereye taşı",
+    "all_tabs": "Tüm sekmeler",
+    "divider": "İki taraf arasındaki alanı paylaştır",
+    "opened": "Sekmede açıldı: {title}",
+    "opened_behind": "Arka plandaki sekmede açıldı: {title}",
+    "closed": "Sekme kapatıldı. Şimdi önde: {title}"
   }
 }

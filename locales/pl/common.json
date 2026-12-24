@@ -4527,7 +4527,8 @@
       "actions": "Akcje wiadomości",
       "global": "Globalne",
       "threads": "Wątki",
-      "composer": "Edytor wiadomości"
+      "composer": "Edytor wiadomości",
+      "tabs": "Karty"
     },
     "navigation": {
       "next_email": "Następna wiadomość",
@@ -4572,7 +4573,16 @@
       "template_picker": "Otwórz wybór szablonu"
     },
     "single_keys_off": "Skróty jednoklawiszowe są wyłączone. Skróty z Ctrl, Alt lub ⌘ nadal działają, podobnie jak Delete, Enter, Esc i strzałki.",
-    "tip_single_keys_off": "Możesz je ponownie włączyć w Ustawienia > Dostępność."
+    "tip_single_keys_off": "Możesz je ponownie włączyć w Ustawienia > Dostępność.",
+    "tabs": {
+      "next": "Następna karta",
+      "previous": "Poprzednia karta",
+      "close": "Zamknij kartę",
+      "reopen": "Otwórz ponownie zamkniętą kartę",
+      "move": "Przesuń kartę w prawo lub w lewo",
+      "move_side": "Przenieś kartę na drugą stronę",
+      "other_side": "Przejdź na drugą stronę"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# wiadomość w tej konwersacji} few {# wiadomości w tej konwersacji} many {# wiadomości w tej konwersacji} other {# wiadomości w tej konwersacji}}",
@@ -11825,5 +11835,24 @@
     "date_of": "{field}: data",
     "time_of": "{field}: godzina",
     "invalid": "Wpisz datę w formacie {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "Otwarto {opened} z {total} wiadomości. Aby otworzyć resztę, przeciągaj mniej naraz.",
+    "open_in_tab": "Otwórz w nowej karcie",
+    "open_to_side": "Otwórz obok",
+    "strip": "Otwarte karty",
+    "strip_left": "Otwarte karty, lewa strona",
+    "strip_right": "Otwarte karty, prawa strona",
+    "close_tab": "Zamknij: {title}",
+    "close": "Zamknij",
+    "close_others": "Zamknij pozostałe",
+    "recently_closed": "Ostatnio zamknięte",
+    "move_to_side": "Przenieś na drugą stronę",
+    "move_to_window": "Przenieś do nowego okna",
+    "all_tabs": "Wszystkie karty",
+    "divider": "Podziel miejsce między obie strony",
+    "opened": "Otwarto w karcie: {title}",
+    "opened_behind": "Otwarto w karcie w tle: {title}",
+    "closed": "Karta zamknięta. Teraz na wierzchu: {title}"
   }
 }

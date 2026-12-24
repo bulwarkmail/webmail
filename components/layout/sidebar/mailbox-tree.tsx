@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useState, useMemo, Fragment } from "react";
+import { memo, useContext, useState, useMemo, Fragment } from "react";
 import { useTranslations } from "next-intl";
 import {
   ChevronDown,
@@ -22,6 +22,8 @@ import { type EmailRestoreBatch, type CrossAccountMoveReceipt } from "@/stores/e
 import { toast } from "@/stores/toast-store";
 import { toastWithUndo, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
+import { usePaneId } from "@/hooks/use-pane-context";
+import { FolderTabMenuContext, openFolderInTab } from "./folder-tabs";
 import {
   isMailboxMuted,
 } from "@/lib/notification-mutes";
@@ -224,6 +226,19 @@ function MailboxTreeItemRow({
   // onto a tab strip / pane and open as its own tab. Native HTML5 DnD - the
   // Pro shell's drop targets live outside any dnd-kit context.
   const tabDrag = isEmbedded && !isVirtualNode && !pickOnly;
+  const paneId = usePaneId();
+  const openTabMenu = useContext(FolderTabMenuContext);
+  const folderRef = { mailboxId: node.id, name: label, accountId: dragAccountId ?? null };
+  // A middle click opens the folder in a tab in front, with Shift behind this one, and
+  // leaves the list on the folder it shows. Its press would start the browser's autoscroll.
+  const middleClickHandlers = tabDrag ? {
+    onMouseDown: (e: React.MouseEvent) => { if (e.button === 1) e.preventDefault(); },
+    onAuxClick: (e: React.MouseEvent) => {
+      if (e.button !== 1) return;
+      e.preventDefault();
+      openFolderInTab(folderRef, paneId, e.shiftKey ? "background" : "front");
+    },
+  } : undefined;
   const folderDragHandlers: Record<string, unknown> | undefined =
     tabDrag || onRowDragStart
       ? {
@@ -285,12 +300,16 @@ function MailboxTreeItemRow({
           folderDragHandlers || (globalDragging && !pickOnly)
             ? {
                 ...(folderDragHandlers ?? {}),
+                ...(middleClickHandlers ?? {}),
                 ...(globalDragging && !pickOnly ? (dropHandlers as Record<string, unknown>) : {}),
               }
             : undefined
         }
         isValidDropTarget={isValidDropTarget && !pickOnly}
-        onContextMenu={onContextMenu && !isVirtualNode ? (e) => onContextMenu(e, node) : undefined}
+        onContextMenu={isVirtualNode ? undefined
+          : onContextMenu ? (e) => onContextMenu(e, node)
+          : tabDrag && dragAccountId && openTabMenu ? (e) => openTabMenu(e, folderRef)
+          : undefined}
         muted={muted}
         subfolderUnread={hasChildren && (isCollapsed || !isExpanded) ? subtreeUnread(node) : 0}
       />

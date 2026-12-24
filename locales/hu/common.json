@@ -4523,7 +4523,8 @@
       "actions": "E-mail műveletek",
       "global": "Globális",
       "threads": "Beszélgetések",
-      "composer": "Szerkesztő"
+      "composer": "Szerkesztő",
+      "tabs": "Lapok"
     },
     "navigation": {
       "next_email": "Következő e-mail",
@@ -4568,7 +4569,16 @@
       "template_picker": "Sablonválasztó megnyitása"
     },
     "single_keys_off": "Az egybillentyűs gyorsbillentyűk ki vannak kapcsolva. A Ctrl, Alt vagy ⌘ billentyűvel kombinált gyorsbillentyűk továbbra is működnek, ahogy a Delete, az Enter, az Esc és a nyílbillentyűk is.",
-    "tip_single_keys_off": "A Beállítások > Kisegítő lehetőségek alatt újra bekapcsolhatja őket."
+    "tip_single_keys_off": "A Beállítások > Kisegítő lehetőségek alatt újra bekapcsolhatja őket.",
+    "tabs": {
+      "next": "Következő lap",
+      "previous": "Előző lap",
+      "close": "Lap bezárása",
+      "reopen": "Bezárt lap újranyitása",
+      "move": "Lap mozgatása jobbra vagy balra",
+      "move_side": "Lap áthelyezése a másik oldalra",
+      "other_side": "Ugrás a másik oldalra"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# üzenet ebben a beszélgetésben} other {# üzenet ebben a beszélgetésben}}",
@@ -11821,5 +11831,24 @@
     "date_of": "{field}: dátum",
     "time_of": "{field}: időpont",
     "invalid": "Adjon meg egy dátumot így: {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "{opened} üzenet megnyitva a(z) {total} közül. A többi megnyitásához húzzon át egyszerre kevesebbet.",
+    "open_in_tab": "Megnyitás új lapon",
+    "open_to_side": "Megnyitás oldalt",
+    "strip": "Megnyitott lapok",
+    "strip_left": "Megnyitott lapok, bal oldal",
+    "strip_right": "Megnyitott lapok, jobb oldal",
+    "close_tab": "{title} bezárása",
+    "close": "Bezárás",
+    "close_others": "A többi bezárása",
+    "recently_closed": "Nemrég bezártak",
+    "move_to_side": "Áthelyezés a másik oldalra",
+    "move_to_window": "Áthelyezés új ablakba",
+    "all_tabs": "Összes lap",
+    "divider": "A hely elosztása a két oldal között",
+    "opened": "Megnyitva egy lapon: {title}",
+    "opened_behind": "Megnyitva egy lapon a háttérben: {title}",
+    "closed": "Lap bezárva. Most elöl: {title}"
   }
 }

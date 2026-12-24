@@ -4531,7 +4531,8 @@
       "actions": "Actions email",
       "global": "Global",
       "threads": "Conversations",
-      "composer": "Rédaction"
+      "composer": "Rédaction",
+      "tabs": "Onglets"
     },
     "navigation": {
       "next_email": "Email suivant",
@@ -4576,7 +4577,16 @@
       "template_picker": "Ouvrir le sélecteur de modèles"
     },
     "single_keys_off": "Les raccourcis à une touche sont désactivés. Les raccourcis avec Ctrl, Alt ou ⌘ fonctionnent toujours, tout comme Suppr, Entrée, Échap et les flèches.",
-    "tip_single_keys_off": "Vous pouvez les réactiver dans Paramètres > Accessibilité."
+    "tip_single_keys_off": "Vous pouvez les réactiver dans Paramètres > Accessibilité.",
+    "tabs": {
+      "next": "Onglet suivant",
+      "previous": "Onglet précédent",
+      "close": "Fermer l'onglet",
+      "reopen": "Rouvrir l'onglet fermé",
+      "move": "Déplacer l'onglet vers la droite ou la gauche",
+      "move_side": "Déplacer l'onglet de l'autre côté",
+      "other_side": "Aller de l'autre côté"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# message dans cette conversation} other {# messages dans cette conversation}}",
@@ -11829,5 +11839,24 @@
     "date_of": "{field}: date",
     "time_of": "{field}: heure",
     "invalid": "Saisissez une date comme {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "{opened} messages sur {total} ouverts. Faites-en glisser moins à la fois pour ouvrir les autres.",
+    "open_in_tab": "Ouvrir dans un nouvel onglet",
+    "open_to_side": "Ouvrir à côté",
+    "strip": "Onglets ouverts",
+    "strip_left": "Onglets ouverts, côté gauche",
+    "strip_right": "Onglets ouverts, côté droit",
+    "close_tab": "Fermer {title}",
+    "close": "Fermer",
+    "close_others": "Fermer les autres",
+    "recently_closed": "Récemment fermés",
+    "move_to_side": "Déplacer de l'autre côté",
+    "move_to_window": "Déplacer dans une nouvelle fenêtre",
+    "all_tabs": "Tous les onglets",
+    "divider": "Répartir l'espace entre les deux côtés",
+    "opened": "Ouvert dans un onglet : {title}",
+    "opened_behind": "Ouvert dans un onglet en arrière-plan : {title}",
+    "closed": "Onglet fermé. Maintenant au premier plan : {title}"
   }
 }

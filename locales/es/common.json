@@ -4533,7 +4533,8 @@
       "actions": "Acciones de correo",
       "global": "Global",
       "threads": "Conversaciones",
-      "composer": "Redacción"
+      "composer": "Redacción",
+      "tabs": "Pestañas"
     },
     "navigation": {
       "next_email": "Siguiente correo",
@@ -4578,7 +4579,16 @@
       "template_picker": "Abrir selector de plantillas"
     },
     "single_keys_off": "Los atajos de una sola tecla están desactivados. Los atajos con Ctrl, Alt o ⌘ siguen funcionando, igual que Supr, Intro, Esc y las flechas.",
-    "tip_single_keys_off": "Puedes volver a activarlos en Configuración > Accesibilidad."
+    "tip_single_keys_off": "Puedes volver a activarlos en Configuración > Accesibilidad.",
+    "tabs": {
+      "next": "Pestaña siguiente",
+      "previous": "Pestaña anterior",
+      "close": "Cerrar pestaña",
+      "reopen": "Reabrir pestaña cerrada",
+      "move": "Mover la pestaña a la derecha o a la izquierda",
+      "move_side": "Mover la pestaña al otro lado",
+      "other_side": "Ir al otro lado"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# mensaje en esta conversación} other {# mensajes en esta conversación}}",
@@ -11831,5 +11841,24 @@
     "date_of": "{field}: fecha",
     "time_of": "{field}: hora",
     "invalid": "Introduce una fecha como {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "Se han abierto {opened} de {total} mensajes. Arrastra menos a la vez para abrir el resto.",
+    "open_in_tab": "Abrir en una pestaña nueva",
+    "open_to_side": "Abrir al lado",
+    "strip": "Pestañas abiertas",
+    "strip_left": "Pestañas abiertas, lado izquierdo",
+    "strip_right": "Pestañas abiertas, lado derecho",
+    "close_tab": "Cerrar {title}",
+    "close": "Cerrar",
+    "close_others": "Cerrar las demás",
+    "recently_closed": "Cerradas recientemente",
+    "move_to_side": "Mover al otro lado",
+    "move_to_window": "Mover a una ventana nueva",
+    "all_tabs": "Todas las pestañas",
+    "divider": "Repartir el espacio entre los dos lados",
+    "opened": "Abierto en una pestaña: {title}",
+    "opened_behind": "Abierto en una pestaña en segundo plano: {title}",
+    "closed": "Pestaña cerrada. Ahora en primer plano: {title}"
   }
 }

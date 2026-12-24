@@ -4529,7 +4529,8 @@
       "actions": "Email actions",
       "global": "Global",
       "threads": "Threads",
-      "composer": "Composer"
+      "composer": "Composer",
+      "tabs": "Tabs"
     },
     "navigation": {
       "next_email": "Next email",
@@ -4574,7 +4575,16 @@
       "template_picker": "Open template picker"
     },
     "single_keys_off": "Single-key shortcuts are off. Shortcuts with Ctrl, Alt or ⌘ still work, and so do Delete, Enter, Escape and the arrow keys.",
-    "tip_single_keys_off": "You can turn single-key shortcuts back on in Settings > Accessibility."
+    "tip_single_keys_off": "You can turn single-key shortcuts back on in Settings > Accessibility.",
+    "tabs": {
+      "next": "Next tab",
+      "previous": "Previous tab",
+      "close": "Close tab",
+      "reopen": "Reopen closed tab",
+      "move": "Move tab right or left",
+      "move_side": "Move tab to the other side",
+      "other_side": "Go to the other side"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# message in this conversation} other {# messages in this conversation}}",
@@ -11827,5 +11837,24 @@
     "date_of": "{field}: date",
     "time_of": "{field}: time",
     "invalid": "Enter a date like {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "Opened {opened} of {total} messages. Drag fewer at a time to open the rest.",
+    "open_in_tab": "Open in new tab",
+    "open_to_side": "Open to the side",
+    "strip": "Open tabs",
+    "strip_left": "Open tabs, left side",
+    "strip_right": "Open tabs, right side",
+    "close_tab": "Close {title}",
+    "close": "Close",
+    "close_others": "Close others",
+    "recently_closed": "Recently closed",
+    "move_to_side": "Move to the other side",
+    "move_to_window": "Move to a new window",
+    "all_tabs": "All tabs",
+    "divider": "Divide the space between the two sides",
+    "opened": "{title} opened in a tab",
+    "opened_behind": "{title} opened in a tab in the background",
+    "closed": "Tab closed. Now in front: {title}"
   }
 }

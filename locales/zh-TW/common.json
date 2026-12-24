@@ -4526,7 +4526,8 @@
       "actions": "郵件動作",
       "global": "全域",
       "threads": "對話串",
-      "composer": "郵件撰寫"
+      "composer": "郵件撰寫",
+      "tabs": "分頁"
     },
     "navigation": {
       "next_email": "下一封郵件",
@@ -4571,7 +4572,16 @@
       "template_picker": "開啟範本選取器"
     },
     "single_keys_off": "單鍵快速鍵已關閉。搭配 Ctrl、Alt 或 ⌘ 的快速鍵仍可使用，Delete、Enter、Esc 和方向鍵也一樣。",
-    "tip_single_keys_off": "可以在 設定 > 無障礙 中重新開啟。"
+    "tip_single_keys_off": "可以在 設定 > 無障礙 中重新開啟。",
+    "tabs": {
+      "next": "下一個分頁",
+      "previous": "上一個分頁",
+      "close": "關閉分頁",
+      "reopen": "重新開啟關閉的分頁",
+      "move": "向右或向左移動分頁",
+      "move_side": "將分頁移到另一側",
+      "other_side": "前往另一側"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {此對話串有 # 封郵件} other {此對話串有 # 封郵件}}",
@@ -11824,5 +11834,24 @@
     "date_of": "{field}: 日期",
     "time_of": "{field}: 時間",
     "invalid": "請輸入類似 {example} 的日期。"
+  },
+  "pro_tabs": {
+    "opened_some": "已開啟 {total} 封郵件中的 {opened} 封。每次少拖曳一些即可開啟其餘郵件。",
+    "open_in_tab": "在新分頁開啟",
+    "open_to_side": "在側邊開啟",
+    "strip": "開啟的分頁",
+    "strip_left": "開啟的分頁，左側",
+    "strip_right": "開啟的分頁，右側",
+    "close_tab": "關閉 {title}",
+    "close": "關閉",
+    "close_others": "關閉其他",
+    "recently_closed": "最近關閉",
+    "move_to_side": "移到另一側",
+    "move_to_window": "移到新視窗",
+    "all_tabs": "所有分頁",
+    "divider": "分配兩側之間的空間",
+    "opened": "已在分頁中開啟 {title}",
+    "opened_behind": "已在背景分頁中開啟 {title}",
+    "closed": "分頁已關閉。目前在最前面的是：{title}"
   }
 }

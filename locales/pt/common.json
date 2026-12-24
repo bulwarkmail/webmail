@@ -4530,7 +4530,8 @@
       "actions": "Ações de e-mail",
       "global": "Global",
       "threads": "Conversas",
-      "composer": "Redação"
+      "composer": "Redação",
+      "tabs": "Abas"
     },
     "navigation": {
       "next_email": "Próximo e-mail",
@@ -4575,7 +4576,16 @@
       "template_picker": "Abrir seletor de modelos"
     },
     "single_keys_off": "Os atalhos de uma tecla estão desativados. Os atalhos com Ctrl, Alt ou ⌘ continuam funcionando, assim como Delete, Enter, Escape e as setas.",
-    "tip_single_keys_off": "Você pode reativar os atalhos de uma tecla em Configurações > Acessibilidade."
+    "tip_single_keys_off": "Você pode reativar os atalhos de uma tecla em Configurações > Acessibilidade.",
+    "tabs": {
+      "next": "Próxima aba",
+      "previous": "Aba anterior",
+      "close": "Fechar aba",
+      "reopen": "Reabrir aba fechada",
+      "move": "Mover a aba para a direita ou para a esquerda",
+      "move_side": "Mover a aba para o outro lado",
+      "other_side": "Ir para o outro lado"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# mensagem nesta conversa} other {# mensagens nesta conversa}}",
@@ -11828,5 +11838,24 @@
     "date_of": "{field}: data",
     "time_of": "{field}: hora",
     "invalid": "Introduza uma data como {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "{opened} de {total} mensagens abertas. Arraste menos de cada vez para abrir as restantes.",
+    "open_in_tab": "Abrir em uma nova aba",
+    "open_to_side": "Abrir ao lado",
+    "strip": "Abas abertas",
+    "strip_left": "Abas abertas, lado esquerdo",
+    "strip_right": "Abas abertas, lado direito",
+    "close_tab": "Fechar {title}",
+    "close": "Fechar",
+    "close_others": "Fechar as outras",
+    "recently_closed": "Fechadas recentemente",
+    "move_to_side": "Mover para o outro lado",
+    "move_to_window": "Mover para uma nova janela",
+    "all_tabs": "Todas as abas",
+    "divider": "Dividir o espaço entre os dois lados",
+    "opened": "Aberto em uma aba: {title}",
+    "opened_behind": "Aberto em uma aba em segundo plano: {title}",
+    "closed": "Aba fechada. Agora na frente: {title}"
   }
 }

@@ -33,7 +33,7 @@ beforeEach(() => {
   useProTabStore.setState({
     tabs: [tab('mail', 'mail'), tab('cal', 'calendar'), tab('msg', 'email', 'split')],
     activeTabId: 'mail', activeSplitTabId: 'msg', focusedPaneId: 'main', splitOrientation: 'vertical', splitSide: 'right',
-    readerTabId: null, loadedTabIds: ['mail', 'cal', 'msg'], tabHistory: ['mail'],
+    loadedTabIds: ['mail', 'cal', 'msg'], tabHistory: ['mail'],
   });
   useProMailPlaceStore.setState({ place: null });
   stop = registerProMailRestore(restoreMail);

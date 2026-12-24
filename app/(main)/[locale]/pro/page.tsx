@@ -24,13 +24,15 @@ import { PolicyMissingNotice } from "@/components/org/policy-missing-notice";
 import { ImpersonationReturnBar } from "@/components/impersonation/impersonation-return-bar";
 import { useDeepLinkUrl } from "@/hooks/use-deep-link-url";
 import { useProHistory } from "@/hooks/use-pro-history";
-import { useDesktopCommands } from "@/lib/desktop/commands";
+import { useProTabLogins } from "@/hooks/use-pro-tab-logins";
+import { useProTabAnnouncements, useProTabKeys } from "@/hooks/use-pro-tab-keys";
+import { ResizeHandle } from "@/components/layout/resize-handle";
 import { appPath, buildMailPath } from "@/lib/deep-links";
 import { GlobalSearchPalette } from "@/components/global-search/global-search-palette";
 import { SearchTabBody } from "@/components/global-search/search-tab-body";
 import { useGlobalSearchStore } from "@/stores/global-search-store";
 import { ProTabBar } from "@/components/pro/pro-tab-bar";
-import { ProTabBodies } from "@/components/pro/pro-tab-bodies";
+import { ProTabBodies, paneStyle } from "@/components/pro/pro-tab-bodies";
 import { droppedEmailTabs, droppedFolderTab, emailTabPath, mailTabPath, standardPathLeavingPro } from "@/components/pro/pro-tab-address";
 import { tabLogin } from "@/components/pro/pro-tab-login";
 import { EMAIL_SOURCES_DRAG_MIME, parseEmailSourcesPayload, type EmailDragSource } from "@/lib/email-drag-payload";
@@ -43,7 +45,7 @@ import {
   type BodyDropTarget,
   type MailboxDragPayload,
 } from "@/components/pro/pro-shell-drop";
-import { handOffComposeTab, useProTabStore, type ProTab, type ProTabKind, type ProPaneId, type ProSplitSide } from "@/stores/pro-tab-store";
+import { handOffComposeTab, MIN_SPLIT_RATIO, useProTabStore, type ProTab, type ProTabKind, type ProPaneId, type ProSplitSide } from "@/stores/pro-tab-store";
 import { useRouter } from "@/i18n/navigation";
 import { cn } from "@/lib/cn";
 import { getPathPrefix } from "@/lib/browser-navigation";
@@ -104,9 +106,8 @@ function renderTabBody(tab: ProTab): React.ReactNode {
 const MAX_DROPPED = 10;
 
 /**
- * Open dragged emails as Pro tabs in `pane`. A single email reuses the
- * shared reader tab (so repeated drags/double-clicks drive one tab); a
- * multi-selection opens one tab per message, up to MAX_DROPPED so a stray
+ * Open dragged emails as Pro tabs in `pane`, one per message, up to
+ * MAX_DROPPED so a stray
  * select-all drag can't explode the tab strip. `onCut` hears when that left some out.
  */
 function openDroppedEmails(
@@ -122,8 +123,8 @@ function openDroppedEmails(
   if (targets.length === 0) return;
   if (dropped.length > targets.length) onCut(targets.length, dropped.length);
   if (side) setSplitSide(side);
-  const reuseReader = targets.length === 1;
-  for (const data of targets) openEmailTab(data, { pane, reuseReader });
+  // The first one in front, the others behind it: nothing of them loads until it is opened.
+  targets.forEach((data, index) => openEmailTab(data, { pane, background: index > 0 }));
 }
 
 /** Open a dragged sidebar folder as a folder tab in `pane`. */
@@ -169,6 +170,7 @@ export default function ProHome() {
   const activeSplitTabId = useProTabStore((s) => s.activeSplitTabId);
   const focusedPaneId = useProTabStore((s) => s.focusedPaneId);
   const splitSide = useProTabStore((s) => s.splitSide);
+  const splitRatio = useProTabStore((s) => s.splitRatio);
   const loadedTabIds = useProTabStore((s) => s.loadedTabIds);
   const openTab = useProTabStore((s) => s.openTab);
   const requestCloseTab = useProTabStore((s) => s.requestCloseTab);
@@ -176,6 +178,9 @@ export default function ProHome() {
   const setFocusedPane = useProTabStore((s) => s.setFocusedPane);
   const moveTabToPane = useProTabStore((s) => s.moveTabToPane);
 
+  /** The width of both panes and where the divider was when a drag began. */
+  const areaRef = useRef<HTMLDivElement | null>(null);
+  const dividerStart = useRef({ ratio: 0.5, width: 0 });
   /** The shell has been on screen: see the gate above its markup. */
   const shownRef = useRef(false);
   /** Tab id currently being dragged from either strip, if any. */
@@ -300,12 +305,9 @@ export default function ProHome() {
   }, [isAuthenticated, client, focusedActiveTab, selectedMailbox, selectedEmail, viewingAccountId, activeAccountId, mailboxes, accountMailboxes]);
   useDeepLinkUrl(reflectedPath);
   useProHistory(isAuthenticated && !!client && isDesktop);
-
-  // File > Close in the desktop app (Ctrl+W): the tab in front. The fixed Mail tab stays.
-  // Said only while there are other tabs: with Mail alone the app closes the window.
-  useDesktopCommands({
-    'file.close': () => { if (focusedActiveTab?.closeable) requestCloseTab(focusedActiveTab.id); },
-  }, { 'file.close': true }, isAuthenticated && tabs.length > 1);
+  useProTabLogins(isAuthenticated && !!client);
+  useProTabKeys(isAuthenticated && !inlineApp);
+  useProTabAnnouncements(isAuthenticated);
 
   // Global search shortcuts: Ctrl/⌘+K toggles the palette, Ctrl+Shift+F
   // opens it (features doc §"Focus global search"). Window-level so they fire
@@ -359,6 +361,7 @@ export default function ProHome() {
       xFrac,
       isSplit,
       splitSide,
+      splitRatio,
       kind,
       // A tab can only create a split if another tab stays behind; emails
       // and folders always can (their source surface keeps existing).
@@ -480,7 +483,9 @@ export default function ProHome() {
   const renderStrip = (paneId: ProPaneId) => (
     <ProTabBar
       key={`strip-${paneId}`}
-      className="flex-1 basis-0 min-w-0"
+      className="min-w-0"
+      style={{ width: paneStyle(paneId, isSplit, splitSide, splitRatio).width }}
+      side={isSplit ? ((paneId === 'split') === (splitSide === 'left') ? 'left' : 'right') : undefined}
       paneId={paneId}
       tabs={paneId === 'main' ? mainTabs : splitTabs}
       activeTabId={paneId === 'main' ? activeMainTabId : activeSplitTabId}
@@ -495,7 +500,7 @@ export default function ProHome() {
 
   // Drop-zone overlay: a half-body preview of where the dragged tab/email
   // would land, driven by the same resolver that performs the drop.
-  const dropZone = bodyDropTarget ? <DropZone side={bodyDropTarget.side} /> : null;
+  const dropZone = bodyDropTarget ? <DropZone side={bodyDropTarget.side} ratio={splitRatio} /> : null;
 
   return (
     <EmbeddedContext.Provider value={true}>
@@ -540,6 +545,7 @@ export default function ProHome() {
               the drop zones are physical (left, right), so the row must not flip in RTL: a drop
               on the right went left. */}
             <div
+              ref={areaRef}
               className={cn("relative flex flex-col flex-1 overflow-hidden min-w-0", inlineApp && "hidden")}
               onDragOverCapture={handleBodyDragOverCapture}
               onDropCapture={handleBodyDropCapture}
@@ -560,17 +566,30 @@ export default function ProHome() {
                 activeSplitTabId={activeSplitTabId}
                 focusedPaneId={focusedPaneId}
                 splitSide={splitSide}
+                splitRatio={splitRatio}
                 loadedTabIds={loadedTabIds}
                 covered={!!inlineApp}
                 onPaneFocus={setFocusedPane}
                 renderBody={renderTabBody}
               />
               {isSplit && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2"
-                  style={{ borderLeft: '1px solid rgba(128, 128, 128, 0.3)' }}
-                />
+                <div className="absolute inset-y-0 w-0" style={{ left: `${splitRatio * 100}%` }}>
+                  <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 -left-px w-px" style={{ background: 'rgba(128, 128, 128, 0.3)' }} />
+                  <ResizeHandle
+                    label={t('pro_tabs.divider')}
+                    className="absolute inset-y-0 -left-0.5 mx-0"
+                    testId="pro-divider"
+                    value={splitRatio * 100}
+                    min={MIN_SPLIT_RATIO * 100}
+                    max={(1 - MIN_SPLIT_RATIO) * 100}
+                    onResizeStart={() => { dividerStart.current = { ratio: useProTabStore.getState().splitRatio, width: areaRef.current?.clientWidth ?? 0 }; }}
+                    onResize={(delta) => {
+                      const { ratio, width } = dividerStart.current;
+                      if (width > 0) useProTabStore.getState().setSplitRatio(ratio + delta / width);
+                    }}
+                    onDoubleClick={() => useProTabStore.getState().setSplitRatio(0.5)}
+                  />
+                </div>
               )}
 
               {dropZone}
@@ -591,15 +610,16 @@ export default function ProHome() {
   );
 }
 
-function DropZone({ side }: { side: 'left' | 'right' }) {
+function DropZone({ side, ratio }: { side: 'left' | 'right'; ratio: number }) {
   return (
     <div
       aria-hidden="true"
       className={cn(
-        "pointer-events-none absolute top-0 bottom-0 w-1/2 z-10",
+        "pointer-events-none absolute top-0 bottom-0 z-10",
         "bg-primary/15 ring-2 ring-primary/40 ring-inset",
         side === 'left' ? "left-0" : "right-0",
       )}
+      style={{ width: `${(side === 'left' ? ratio : 1 - ratio) * 100}%` }}
     />
   );
 }

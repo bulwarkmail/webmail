@@ -104,6 +104,34 @@ export function renderMailList({
   setRescheduleTarget, t, toastUpdateFailure, toggleStarWithUndo, viewMailboxes, viewingAccountId,
   windowDoubleClick, onRetry,
 }: MailListProps) {
+  // Tabs: a message in a tab of its own, or the tab it has already. A draft is written on
+  // in the composer. "side" is the pane beside this list, made when there is only one.
+  const openInTab = (email: Email, where: "background" | "front" | "side") => {
+    if (email.keywords?.$draft) {
+      void handleEditDraft(email).catch(reportDraftOpenFailure);
+      return;
+    }
+    // The tab reads the row again through the login and account it was listed from.
+    const source = listRowSource(email, {
+      isScheduledView,
+      viewingAccountId,
+      activeAccountId,
+      accountId: resolveUnstampedEmailAccountId({
+        mailboxes: viewMailboxes,
+        selectedMailbox,
+        searchActive: !!searchQuery || !isFilterEmpty(searchFilters),
+        searchMailboxId,
+      }),
+    });
+    const here = proPaneId ?? "main";
+    useProTabStore.getState().openEmailTab({
+      accountId: source.accountId ?? "",
+      clientAccountId: source.localAccountId,
+      emailId: email.id,
+      mailboxId: selectedMailbox,
+      title: email.subject?.trim() || t("email_composer.new_message"),
+    }, { pane: where === "side" ? (here === "main" ? "split" : "main") : here, background: where === "background" });
+  };
   return (
     <ErrorBoundary fallback={EmailListErrorFallback}>
       <EmailList
@@ -157,42 +185,12 @@ export function renderMailList({
         } : handleEmailSelect}
         onOpenSearchResult={handleEmailSelect}
         onEmailPrefetch={handleEmailPrefetch}
-        onEmailDoubleClick={!isEmbedded ? (windowDoubleClick ? (email) => {
+        onEmailDoubleClick={isEmbedded ? (email) => openInTab(email, "front") : (windowDoubleClick ? (email) => {
           // A draft goes back in the composer, as it does from a single click.
           if (email.keywords?.$draft) void handleEditDraft(email);
           else openEmailInWindow?.(email);
-        } : undefined) : ((email) => {
-          const store = useProTabStore.getState();
-          const hasSplit = store.tabs.some((tab) => tab.paneId === 'split');
-          // In a split, open on the *other* side so this list stays
-          // visible; the shared reader tab keeps repeated
-          // double-clicks driving a single tab instead of piling up.
-          const sourcePane = proPaneId ?? 'main';
-          const targetPane = hasSplit
-            ? (sourcePane === 'main' ? 'split' : 'main')
-            : sourcePane;
-          // The tab reads the row again through the login and account
-          // it was listed from, and a draft reopened there is saved
-          // over and removed through them.
-          const source = listRowSource(email, {
-            isScheduledView,
-            viewingAccountId,
-            activeAccountId,
-            accountId: resolveUnstampedEmailAccountId({
-              mailboxes: viewMailboxes,
-              selectedMailbox,
-              searchActive: !!searchQuery || !isFilterEmpty(searchFilters),
-              searchMailboxId,
-            }),
-          });
-          store.openEmailTab({
-            accountId: source.accountId ?? '',
-            clientAccountId: source.localAccountId,
-            emailId: email.id,
-            mailboxId: selectedMailbox,
-            title: email.subject?.trim() || t('email_composer.new_message'),
-          }, { pane: targetPane, reuseReader: hasSplit });
-        })}
+        } : undefined)}
+        onOpenInTab={isEmbedded ? openInTab : undefined}
         onOpenConversation={handleOpenConversation}
         conversationInReader={paneConversationView}
         // Context menu handlers

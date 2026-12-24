@@ -33,6 +33,7 @@ function Shell({ covered }: { covered?: boolean }) {
       activeSplitTabId={state.activeSplitTabId}
       focusedPaneId={state.focusedPaneId}
       splitSide={state.splitSide}
+      splitRatio={state.splitRatio}
       loadedTabIds={state.loadedTabIds}
       covered={covered}
       onPaneFocus={state.setFocusedPane}

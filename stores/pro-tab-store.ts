@@ -7,7 +7,6 @@ import type { SearchScope } from '@/lib/global-search/query-parser';
 import { useOfflineStore } from '@/lib/offline/state';
 import { openComposerInWindow } from '@/lib/popout/compose-in-window';
 import type { ComposePopoutPayload } from '@/lib/popout/compose-payload';
-import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import type { OpenDraft } from '@/lib/desktop/window-restore';
 import { PRO_TABS_KEY, proTabStorage } from '@/lib/pro-tab-storage';
@@ -190,20 +189,28 @@ export function storedTabs(tabs: ProTab[]): ProTab[] {
   });
 }
 
-export interface OpenEmailTabOptions {
+export interface OpenTabOptions {
   /**
-   * Force the tab into a specific pane. Passing 'split' when no split exists
-   * creates one (used by the shell's drop zones and by double-click routing).
+   * The pane the tab opens in; the focused one when absent. 'split' makes a
+   * split when there is none.
    */
   pane?: ProPaneId;
-  /**
-   * Reuse the shared "reader" email tab in the target pane instead of piling
-   * up a new tab per opened message (VS Code preview-tab behaviour). The
-   * reader tab is whatever email tab this flow created last; explicit flows
-   * that want a durable tab simply don't pass this.
-   */
-  reuseReader?: boolean;
+  /** Opens behind the tab in front, which stays there (a middle click on a message). */
+  background?: boolean;
 }
+
+/** How far the divider goes to either side. */
+export const MIN_SPLIT_RATIO = 0.2;
+
+function splitRatioWithin(ratio: unknown): number {
+  return typeof ratio === 'number' && Number.isFinite(ratio) ? Math.min(1 - MIN_SPLIT_RATIO, Math.max(MIN_SPLIT_RATIO, ratio)) : 0.5;
+}
+
+/** How many closed tabs "Recently closed" has. */
+export const MAX_CLOSED_TABS = 10;
+
+/** A closed tab as it can be opened again: what it showed, never a text of its own. */
+export type ClosedTab = Pick<ProTab, 'id' | 'kind' | 'labelKey' | 'title' | 'paneId' | 'emailData' | 'folderData' | 'searchData'>;
 
 /**
  * The data half of the store - everything `normalizeProTabState` operates on.
@@ -219,31 +226,34 @@ export interface ProTabCoreState {
   /** Derived: non-null exactly when the split pane has tabs. */
   splitOrientation: ProSplitOrientation | null;
   splitSide: ProSplitSide;
-  /** The reusable double-click/drop "reader" email tab, if it still exists. */
-  readerTabId: string | null;
   loadedTabIds: string[];
   /** Most-recently-activated tab ids, newest first (position 0). */
   tabHistory?: string[];
 }
 
 interface ProTabState extends ProTabCoreState {
+  /** The tabs closed last, newest first. In memory only: their names are subjects. */
+  closedTabs: ClosedTab[];
+  /** The left side's share of the width while there are two panes. */
+  splitRatio: number;
+  setSplitRatio: (ratio: number) => void;
   openTab: (kind: ProAppTabKind) => string;
   /** A compose tab, or a window of its own with "Always write messages in a new window": then ''. */
   openComposeTab: (data: ProComposeTabData) => string;
   /** A compose tab, whatever that setting says. */
   openComposeTabHere: (data: ProComposeTabData) => string;
-  openEmailTab: (data: ProEmailTabData, opts?: OpenEmailTabOptions) => string;
+  openEmailTab: (data: ProEmailTabData, opts?: OpenTabOptions) => string;
   /**
    * Open a mailbox in its own tab (sidebar folder dragged onto a tab strip
    * or a pane). One tab per folder: opening an already-open folder focuses
    * its tab instead of duplicating it.
    */
-  openFolderTab: (data: ProFolderTabData, opts?: { pane?: ProPaneId }) => string;
+  openFolderTab: (data: ProFolderTabData, opts?: OpenTabOptions) => string;
   /**
    * Opens a search-results tab (global search, #641). One tab per submitted
    * query: re-submitting an identical query focuses the existing tab.
    */
-  openSearchTab: (data: ProSearchTabData, opts?: { pane?: ProPaneId }) => string;
+  openSearchTab: (data: ProSearchTabData, opts?: OpenTabOptions) => string;
   /** Refining the query inside a search tab renames and re-scopes that tab. */
   updateSearchTab: (id: string, data: Partial<ProSearchTabData>) => void;
   closeTab: (id: string) => void;
@@ -253,7 +263,13 @@ interface ProTabState extends ProTabCoreState {
    * draft?" dialog first). Falls back to `closeTab` when none is registered.
    */
   requestCloseTab: (id: string) => void;
+  /** Asks to close every other tab of the same pane; each may ask about its own unsaved text. */
+  requestCloseOthers: (id: string) => void;
+  /** Opens a tab closed before again, in front: the newest one without an `id`. False when there is none. */
+  reopenClosedTab: (id?: string) => boolean;
   setActiveTab: (id: string) => void;
+  /** The tab `by` places further along the focused pane's strip, round its ends. */
+  activateNeighbor: (by: 1 | -1) => void;
   setFocusedPane: (paneId: ProPaneId) => void;
   setSplitSide: (side: ProSplitSide) => void;
 
@@ -297,7 +313,7 @@ interface ProTabState extends ProTabCoreState {
 }
 
 /** The login a tab's content belongs to. Null for apps, which show whichever login is picked in them. */
-export function loginOfTab(tab: ProTab): string | null {
+export function loginOfTab(tab: Pick<ProTab, 'kind' | 'emailData' | 'folderData' | 'searchData' | 'composeData' | 'draft'>): string | null {
   switch (tab.kind) {
     case 'email': return tab.emailData?.clientAccountId ?? null;
     case 'folder': return tab.folderData?.accountId ?? null;
@@ -440,7 +456,6 @@ export function normalizeProTabState(input: ProTabCoreState): ProTabCoreState {
       focusedPaneId: 'main',
       splitOrientation: null,
       splitSide: input.splitSide === 'left' ? 'left' : 'right',
-      readerTabId: null,
       loadedTabIds: [HOME_TAB.id],
       tabHistory: [HOME_TAB.id],
     };
@@ -475,11 +490,6 @@ export function normalizeProTabState(input: ProTabCoreState): ProTabCoreState {
   const splitOrientation: ProSplitOrientation | null = hasSplit ? 'vertical' : null;
   const focusedPaneId: ProPaneId =
     input.focusedPaneId === 'split' && hasSplit ? 'split' : 'main';
-
-  // Reader tab must still exist and still be an email tab.
-  const readerTabId = tabs.some((t) => t.id === input.readerTabId && t.kind === 'email')
-    ? input.readerTabId
-    : null;
 
   // I6: prune ghosts, keep both actives renderable.
   const ids = new Set(tabs.map((t) => t.id));
@@ -517,7 +527,6 @@ export function normalizeProTabState(input: ProTabCoreState): ProTabCoreState {
     focusedPaneId,
     splitOrientation,
     splitSide: input.splitSide === 'left' ? 'left' : 'right',
-    readerTabId,
     loadedTabIds,
     tabHistory,
   };
@@ -536,7 +545,6 @@ function core(state: ProTabState): ProTabCoreState {
     focusedPaneId: state.focusedPaneId,
     splitOrientation: state.splitOrientation,
     splitSide: state.splitSide,
-    readerTabId: state.readerTabId,
     loadedTabIds: state.loadedTabIds,
     tabHistory: state.tabHistory,
   };
@@ -578,6 +586,13 @@ export const useProTabStore = create<ProTabState>()(
         set(normalizeProTabState(mutate(core(get()))));
       };
 
+      /** Adds a tab at the end of the strip, in front unless it opens in the background. */
+      const addTab = (tab: ProTab, opts?: OpenTabOptions) => {
+        // Behind the others only where there are others: a new pane shows its first tab.
+        const background = opts?.background && get().tabs.some((t) => t.paneId === tab.paneId);
+        commit((s) => (background ? { ...s, tabs: [...s.tabs, tab] } : withTabActivated({ ...s, tabs: [...s.tabs, tab] }, tab)));
+      };
+
       return {
         tabs: [HOME_TAB],
         activeTabId: HOME_TAB.id,
@@ -585,9 +600,15 @@ export const useProTabStore = create<ProTabState>()(
         focusedPaneId: 'main',
         splitOrientation: null,
         splitSide: 'right',
-        readerTabId: null,
         loadedTabIds: [HOME_TAB.id],
         tabHistory: [HOME_TAB.id],
+        closedTabs: [],
+        splitRatio: 0.5,
+
+        setSplitRatio: (ratio) => {
+          const next = splitRatioWithin(ratio);
+          if (next !== get().splitRatio) set({ splitRatio: next });
+        },
 
         openTab: (kind) => {
           const state = core(get());
@@ -645,26 +666,6 @@ export const useProTabStore = create<ProTabState>()(
             return existing.id;
           }
 
-          const targetPane: ProPaneId = opts?.pane ?? state.focusedPaneId;
-
-          // Reuse the reader tab in the target pane: replace its content
-          // in place so double-click / drop flows drive a single tab
-          // instead of accumulating one per message.
-          if (opts?.reuseReader && state.readerTabId) {
-            const reader = state.tabs.find(
-              (t) => t.id === state.readerTabId && t.kind === 'email' && t.paneId === targetPane,
-            );
-            if (reader) {
-              commit((s) => withTabActivated({
-                ...s,
-                tabs: s.tabs.map((t) => t.id === reader.id
-                  ? { ...t, emailData: data, title: data.title }
-                  : t),
-              }, reader));
-              return reader.id;
-            }
-          }
-
           const newTab: ProTab = {
             id: makeId(),
             kind: 'email',
@@ -672,13 +673,9 @@ export const useProTabStore = create<ProTabState>()(
             title: data.title,
             closeable: true,
             emailData: data,
-            paneId: targetPane,
+            paneId: opts?.pane ?? state.focusedPaneId,
           };
-          commit((s) => withTabActivated({
-            ...s,
-            tabs: [...s.tabs, newTab],
-            readerTabId: opts?.reuseReader ? newTab.id : s.readerTabId,
-          }, newTab));
+          addTab(newTab, opts);
           return newTab.id;
         },
 
@@ -705,7 +702,7 @@ export const useProTabStore = create<ProTabState>()(
             folderData: data,
             paneId: opts?.pane ?? state.focusedPaneId,
           };
-          commit((s) => withTabActivated({ ...s, tabs: [...s.tabs, newTab] }, newTab));
+          addTab(newTab, opts);
           return newTab.id;
         },
 
@@ -733,7 +730,7 @@ export const useProTabStore = create<ProTabState>()(
             searchData: data,
             paneId: opts?.pane ?? state.focusedPaneId,
           };
-          commit((s) => withTabActivated({ ...s, tabs: [...s.tabs, newTab] }, newTab));
+          addTab(newTab, opts);
           return newTab.id;
         },
 
@@ -763,6 +760,11 @@ export const useProTabStore = create<ProTabState>()(
 
           // Drop any registered close interceptor for this tab.
           closeInterceptors.delete(id);
+          // Not a message being written: its text is in Drafts, or was discarded.
+          if (tab.kind !== 'compose') {
+            const { kind, labelKey, title, paneId, emailData, folderData, searchData } = tab;
+            set({ closedTabs: [{ id, kind, labelKey, title, paneId, emailData, folderData, searchData }, ...get().closedTabs].slice(0, MAX_CLOSED_TABS) });
+          }
 
           commit((s) => ({
             ...s,
@@ -778,6 +780,35 @@ export const useProTabStore = create<ProTabState>()(
               : s.activeSplitTabId,
             tabHistory: (s.tabHistory ?? []).filter((entry) => entry !== id),
           }));
+        },
+
+        requestCloseOthers: (id) => {
+          const { tabs, requestCloseTab } = get();
+          const kept = tabs.find((tab) => tab.id === id);
+          if (!kept) return;
+          get().setActiveTab(id);
+          for (const tab of tabs) if (tab.id !== id && tab.closeable && tab.paneId === kept.paneId) requestCloseTab(tab.id);
+        },
+
+        reopenClosedTab: (id) => {
+          const { closedTabs, tabs } = get();
+          const closed = id ? closedTabs.find((tab) => tab.id === id) : closedTabs[0];
+          if (!closed) return false;
+          set({ closedTabs: closedTabs.filter((tab) => tab !== closed) });
+          // The other pane may be gone since.
+          const pane: ProPaneId = closed.paneId === 'split' && hasSplitPane({ tabs }) ? 'split' : 'main';
+          if (closed.emailData) get().openEmailTab(closed.emailData, { pane });
+          else if (closed.folderData) get().openFolderTab(closed.folderData, { pane });
+          else if (closed.searchData) get().openSearchTab(closed.searchData, { pane });
+          else get().openTab(closed.kind as ProAppTabKind);
+          return true;
+        },
+
+        activateNeighbor: (by) => {
+          const { tabs, focusedPaneId, activeTabId, activeSplitTabId, setActiveTab } = get();
+          const strip = tabs.filter((tab) => tab.paneId === focusedPaneId);
+          const at = strip.findIndex((tab) => tab.id === (focusedPaneId === 'split' ? activeSplitTabId : activeTabId));
+          if (strip.length > 1) setActiveTab(strip[(at + by + strip.length) % strip.length].id);
         },
 
         setActiveTab: (id) => {
@@ -911,6 +942,10 @@ export const useProTabStore = create<ProTabState>()(
         },
 
         closeLoginTabs: (login) => {
+          // Nor can they come back: the account is no longer here.
+          if (get().closedTabs.some((tab) => loginOfTab(tab) === login)) {
+            set({ closedTabs: get().closedTabs.filter((tab) => loginOfTab(tab) !== login) });
+          }
           const gone = new Set(get().tabs.filter((tab) => tab.closeable && loginOfTab(tab) === login).map((tab) => tab.id));
           if (gone.size === 0) return;
           for (const id of gone) closeInterceptors.delete(id);
@@ -968,7 +1003,7 @@ export const useProTabStore = create<ProTabState>()(
         focusedPaneId: state.focusedPaneId,
         splitOrientation: state.splitOrientation,
         splitSide: state.splitSide,
-        readerTabId: state.readerTabId,
+        splitRatio: state.splitRatio,
         tabHistory: state.tabHistory,
       }),
       // Any stored copy is taken as it is: normalize() on rehydrate repairs
@@ -984,7 +1019,6 @@ export const useProTabStore = create<ProTabState>()(
           focusedPaneId: state.focusedPaneId ?? 'main',
           splitOrientation: state.splitOrientation ?? null,
           splitSide: state.splitSide ?? 'right',
-          readerTabId: state.readerTabId ?? null,
           loadedTabIds: [],
           tabHistory: Array.isArray(state.tabHistory) ? state.tabHistory : [],
         });
@@ -994,7 +1028,7 @@ export const useProTabStore = create<ProTabState>()(
         state.focusedPaneId = normalized.focusedPaneId;
         state.splitOrientation = normalized.splitOrientation;
         state.splitSide = normalized.splitSide;
-        state.readerTabId = normalized.readerTabId;
+        state.splitRatio = splitRatioWithin(state.splitRatio);
         state.loadedTabIds = normalized.loadedTabIds;
         state.tabHistory = normalized.tabHistory;
       },
@@ -1005,14 +1039,4 @@ export const useProTabStore = create<ProTabState>()(
 // Turned on just now: the stored copy loses its searches at once, not at the next tab change.
 useOfflineStore.subscribe((state, prev) => {
   if (state.enabled !== prev.enabled && state.enabled.length > 0) useProTabStore.setState({});
-});
-
-// Signed out, by hand or by an admin: the login's tabs have nothing to show any more. One
-// that only has to sign in again stays in the account list, and so do its tabs.
-useAccountStore.subscribe((state, prev) => {
-  if (state.accounts === prev.accounts) return;
-  const left = new Set(state.accounts.map((account) => account.id));
-  for (const account of prev.accounts) {
-    if (!left.has(account.id)) useProTabStore.getState().closeLoginTabs(account.id);
-  }
 });

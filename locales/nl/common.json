@@ -4527,7 +4527,8 @@
       "actions": "E-mailacties",
       "global": "Globaal",
       "threads": "Gesprekken",
-      "composer": "Opstellen"
+      "composer": "Opstellen",
+      "tabs": "Tabbladen"
     },
     "navigation": {
       "next_email": "Volgende e-mail",
@@ -4572,7 +4573,16 @@
       "template_picker": "Sjabloonkiezer openen"
     },
     "single_keys_off": "Sneltoetsen met één toets staan uit. Sneltoetsen met Ctrl, Alt of ⌘ werken nog, net als Delete, Enter, Escape en de pijltjestoetsen.",
-    "tip_single_keys_off": "Je kunt ze weer aanzetten via Instellingen > Toegankelijkheid."
+    "tip_single_keys_off": "Je kunt ze weer aanzetten via Instellingen > Toegankelijkheid.",
+    "tabs": {
+      "next": "Volgend tabblad",
+      "previous": "Vorig tabblad",
+      "close": "Tabblad sluiten",
+      "reopen": "Gesloten tabblad opnieuw openen",
+      "move": "Tabblad naar rechts of links verplaatsen",
+      "move_side": "Tabblad naar de andere kant verplaatsen",
+      "other_side": "Naar de andere kant gaan"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# bericht in dit gesprek} other {# berichten in dit gesprek}}",
@@ -11825,5 +11835,24 @@
     "date_of": "{field}: datum",
     "time_of": "{field}: tijd",
     "invalid": "Voer een datum in zoals {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "{opened} van {total} berichten geopend. Sleep er minder tegelijk om de rest te openen.",
+    "open_in_tab": "Openen in nieuw tabblad",
+    "open_to_side": "Ernaast openen",
+    "strip": "Geopende tabbladen",
+    "strip_left": "Geopende tabbladen, linkerkant",
+    "strip_right": "Geopende tabbladen, rechterkant",
+    "close_tab": "{title} sluiten",
+    "close": "Sluiten",
+    "close_others": "Andere sluiten",
+    "recently_closed": "Onlangs gesloten",
+    "move_to_side": "Naar de andere kant verplaatsen",
+    "move_to_window": "Naar een nieuw venster verplaatsen",
+    "all_tabs": "Alle tabbladen",
+    "divider": "De ruimte over de twee kanten verdelen",
+    "opened": "Geopend in een tabblad: {title}",
+    "opened_behind": "Geopend in een tabblad op de achtergrond: {title}",
+    "closed": "Tabblad gesloten. Nu vooraan: {title}"
   }
 }

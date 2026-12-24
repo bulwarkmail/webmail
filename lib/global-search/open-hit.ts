@@ -59,7 +59,7 @@ export async function openHit(hit: GlobalSearchHit, options: OpenHitOptions): Pr
           emailId: hit.id,
           mailboxId: null,
           title: hit.title,
-        }, { pane, reuseReader: true });
+        }, { pane });
         return;
       case 'contacts':
         tabs.openTab('contacts');

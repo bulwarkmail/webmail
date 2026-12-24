@@ -47,7 +47,7 @@ export function paneOnSide(side: ProSplitSide, splitSide: ProSplitSide): ProPane
 /**
  * Pure resolution of a body-level drag position to a drop outcome.
  *
- *  - Split active: each half of the body targets the pane rendered there.
+ *  - Split active: each side of the divider targets the pane rendered there.
  *    A tab hovering its own pane resolves to null (moving a tab onto the
  *    pane it's already in is a no-op, so no drop affordance is shown).
  *  - No split: only the left/right edge zones are live - dropping there
@@ -61,6 +61,8 @@ export function resolveBodyDropTarget(args: {
   xFrac: number;
   isSplit: boolean;
   splitSide: ProSplitSide;
+  /** Where the divider is, as the left side's share. */
+  splitRatio?: number;
   kind: ShellDragKind;
   canCreateSplit: boolean;
   /** For tab drags: the pane the dragged tab currently lives in. */
@@ -69,7 +71,7 @@ export function resolveBodyDropTarget(args: {
   const x = Math.min(1, Math.max(0, args.xFrac));
 
   if (args.isSplit) {
-    const side: ProSplitSide = x < 0.5 ? "left" : "right";
+    const side: ProSplitSide = x < (args.splitRatio ?? 0.5) ? "left" : "right";
     const pane = paneOnSide(side, args.splitSide);
     if (args.kind === "tab" && args.draggedTabPane === pane) return null;
     return { type: "pane", pane, side };

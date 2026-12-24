@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { useSavedDraft } from "@/hooks/use-saved-draft";
 import type { OpenDraft } from "@/lib/desktop/window-restore";
 import { claimForWindow } from "@/lib/tab-claim";
+import { registerComposerPopOut } from "@/components/pro/pro-tab-windows";
 
 interface ProComposeTabBodyProps {
   tabId: string;
@@ -259,6 +260,11 @@ function ComposeTab({ tabId, data }: { tabId: string; data: ProComposeTabData })
   }, [updateTabTitle, newMessageTitle]);
 
   const popoutsOn = usePopoutsAvailable();
+  const popOutRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!popoutsOn) return;
+    return registerComposerPopOut(tabIdRef.current, () => popOutRef.current?.());
+  }, [popoutsOn]);
 
   // Mirrors the standard shell (see the same prop in `components/mail/mail-app.tsx`).
   // Without it `mode === 'compose'` resolves `findComposeIdentityId(identities,
@@ -320,6 +326,7 @@ function ComposeTab({ tabId, data }: { tabId: string; data: ProComposeTabData })
           onSaveState={handleSaveState}
           onOpenDraft={handleOpenDraft}
           popOut={popoutsOn ? popOut : undefined}
+          popOutRef={popOutRef}
           onSubjectChange={handleSubjectChange}
           className="flex-1"
         />

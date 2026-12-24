@@ -4381,7 +4381,8 @@
       "actions": "פעולות אימייל",
       "global": "גלובלי",
       "threads": "שרשורים",
-      "composer": "עורך"
+      "composer": "עורך",
+      "tabs": "לשוניות"
     },
     "navigation": {
       "next_email": "המייל הבא",
@@ -4426,7 +4427,16 @@
       "schedule_send": "תזמן שליחה"
     },
     "single_keys_off": "קיצורי מקש יחיד כבויים. קיצורים עם Ctrl,‏ Alt או ⌘ עדיין עובדים, וכך גם Delete,‏ Enter,‏ Escape ומקשי החיצים.",
-    "tip_single_keys_off": "אפשר להפעיל אותם שוב בהגדרות > נגישות."
+    "tip_single_keys_off": "אפשר להפעיל אותם שוב בהגדרות > נגישות.",
+    "tabs": {
+      "next": "הלשונית הבאה",
+      "previous": "הלשונית הקודמת",
+      "close": "סגירת הלשונית",
+      "reopen": "פתיחה מחדש של לשונית שנסגרה",
+      "move": "הזזת הלשונית ימינה או שמאלה",
+      "move_side": "העברת הלשונית לצד השני",
+      "other_side": "מעבר לצד השני"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {הודעה אחת בשיחה זו} two {שתי הודעות בשיחה זו} other {# הודעות בשיחה זו}}",
@@ -11824,5 +11834,24 @@
     "date_of": "{field}: תאריך",
     "time_of": "{field}: שעה",
     "invalid": "הזינו תאריך כמו {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "נפתחו {opened} מתוך {total} הודעות. גררו פחות בכל פעם כדי לפתוח את השאר.",
+    "open_in_tab": "פתח בלשונית חדשה",
+    "open_to_side": "פתיחה בצד",
+    "strip": "לשוניות פתוחות",
+    "strip_left": "לשוניות פתוחות, צד שמאל",
+    "strip_right": "לשוניות פתוחות, צד ימין",
+    "close_tab": "סגירת {title}",
+    "close": "סגירה",
+    "close_others": "סגירת האחרות",
+    "recently_closed": "נסגרו לאחרונה",
+    "move_to_side": "העברה לצד השני",
+    "move_to_window": "העברה לחלון חדש",
+    "all_tabs": "כל הלשוניות",
+    "divider": "חלוקת השטח בין שני הצדדים",
+    "opened": "נפתח בלשונית: {title}",
+    "opened_behind": "נפתח בלשונית ברקע: {title}",
+    "closed": "הלשונית נסגרה. כעת בחזית: {title}"
   }
 }

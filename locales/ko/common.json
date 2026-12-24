@@ -4525,7 +4525,8 @@
       "actions": "메일 작업",
       "global": "공통",
       "threads": "대화(스레드)",
-      "composer": "메일 쓰기"
+      "composer": "메일 쓰기",
+      "tabs": "탭"
     },
     "navigation": {
       "next_email": "다음 메일",
@@ -4570,7 +4571,16 @@
       "template_picker": "템플릿 선택기 열기"
     },
     "single_keys_off": "단일 키 단축키가 꺼져 있습니다. Ctrl, Alt, ⌘를 쓰는 단축키와 Delete, Enter, Esc, 화살표 키는 계속 작동합니다.",
-    "tip_single_keys_off": "설정 > 접근성에서 다시 켤 수 있습니다."
+    "tip_single_keys_off": "설정 > 접근성에서 다시 켤 수 있습니다.",
+    "tabs": {
+      "next": "다음 탭",
+      "previous": "이전 탭",
+      "close": "탭 닫기",
+      "reopen": "닫은 탭 다시 열기",
+      "move": "탭을 오른쪽이나 왼쪽으로 이동",
+      "move_side": "탭을 반대쪽으로 이동",
+      "other_side": "반대쪽으로 가기"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, other {이 대화에 #개의 메시지가 있어요}}",
@@ -11823,5 +11833,24 @@
     "date_of": "{field}: 날짜",
     "time_of": "{field}: 시간",
     "invalid": "{example}처럼 날짜를 입력하세요."
+  },
+  "pro_tabs": {
+    "opened_some": "메시지 {total}개 중 {opened}개를 열었습니다. 나머지를 열려면 한 번에 더 적게 끌어다 놓으세요.",
+    "open_in_tab": "새 탭에서 열기",
+    "open_to_side": "옆에 열기",
+    "strip": "열린 탭",
+    "strip_left": "열린 탭, 왼쪽",
+    "strip_right": "열린 탭, 오른쪽",
+    "close_tab": "{title} 닫기",
+    "close": "닫기",
+    "close_others": "다른 탭 닫기",
+    "recently_closed": "최근에 닫은 탭",
+    "move_to_side": "반대쪽으로 이동",
+    "move_to_window": "새 창으로 이동",
+    "all_tabs": "모든 탭",
+    "divider": "양쪽의 공간 나누기",
+    "opened": "탭에서 열림: {title}",
+    "opened_behind": "백그라운드 탭에서 열림: {title}",
+    "closed": "탭을 닫았습니다. 지금 앞에 있는 탭: {title}"
   }
 }

@@ -29,7 +29,10 @@ import {
   ArrowDown,
   Star,
   StarOff, TrashX, CursorText, Share, Icons,
+  AppWindow,
+  Columns2,
 } from "@/components/icons";
+import type { FolderRef } from "@/components/layout/sidebar/folder-tabs";
 import { FolderRulesSubMenu, UnifiedRulesSubMenu } from "@/components/email/rules-menu";
 import { openMailExport } from "@/stores/mail-transfer-store";
 import { useDevicePolicy } from "@/hooks/use-device-policy";
@@ -51,6 +54,8 @@ export type MailboxContextTarget =
   /** The app's own virtual Scheduled view of the user's own account (#2027):
    *  it can be a favourite, and moves there when `favorite` is set. */
   | { kind: "scheduled"; favorite?: boolean }
+  /** Tabs only: a folder of another login. What can be done here is open it (folder-tabs.ts). */
+  | { kind: "account-folder"; folder: FolderRef }
   // A unified/cross-account row ("All Trash", "All Inbox", ...) - a virtual
   // aggregate, not a single mailbox, so only actions that make sense across
   // every account's copy (empty, rules, refresh) apply; rename/delete/share/etc. don't.
@@ -129,6 +134,8 @@ interface MailboxContextMenuProps {
   onClose: () => void;
   menuRef: React.RefObject<HTMLDivElement | null>;
   mailboxes: Mailbox[];
+  /** Tabs only: opens the folder in a tab, in this pane or in the one beside it. */
+  onOpenInTab?: (folder: FolderRef, side: boolean) => void;
   onMarkFolderRead?: (mailboxId: string) => void;
   onMarkFolderTreeRead?: (mailboxId: string) => void;
   onMarkAllFoldersRead?: () => void;
@@ -176,6 +183,7 @@ export function MailboxContextMenu({
   onClose,
   menuRef,
   mailboxes,
+  onOpenInTab,
   onMarkFolderRead,
   onMarkFolderTreeRead,
   onMarkAllFoldersRead,
@@ -206,6 +214,7 @@ export function MailboxContextMenu({
   // where the account keeps its mail on this device.
   const { offline, canChangeMail } = useConnectionState();
   const tMenu = useTranslations("menuAudit");
+  const tTabs = useTranslations("pro_tabs");
   const offlineHeader = offline ? <ContextMenuHeader>{tMenu("offline_header")}</ContextMenuHeader> : null;
 
   const handleAction = (action: () => void) => {
@@ -366,6 +375,22 @@ export function MailboxContextMenu({
     );
   }
 
+  const tabItems = (folder: FolderRef) => onOpenInTab && (
+    <>
+      <ContextMenuItem icon={AppWindow} label={tTabs("open_in_tab")} onClick={() => handleAction(() => onOpenInTab(folder, false))} testId="mailbox-open-tab" />
+      <ContextMenuItem icon={Columns2} label={tTabs("open_to_side")} onClick={() => handleAction(() => onOpenInTab(folder, true))} testId="mailbox-open-side" />
+    </>
+  );
+
+  if (target.kind === "account-folder") {
+    return (
+      <ContextMenu ref={menuRef} isOpen={isOpen} position={position} onClose={onClose}>
+        <ContextMenuHeader>{target.folder.name}</ContextMenuHeader>
+        {tabItems(target.folder)}
+      </ContextMenu>
+    );
+  }
+
   if (target.kind === "scheduled") {
     // A view, not a folder: nothing to rename, empty or file rules on.
     return (
@@ -449,6 +474,12 @@ export function MailboxContextMenu({
       </ContextMenuHeader>
       {offlineHeader}
 
+      {onOpenInTab && (
+        <>
+          {tabItems({ mailboxId: mailbox.id, name: fullPath, accountId: null })}
+          <ContextMenuSeparator />
+        </>
+      )}
       <ContextMenuItem
         icon={CheckCheck}
         label={t("mark_folder_read")}

@@ -4526,7 +4526,8 @@
       "actions": "邮件操作",
       "global": "全局",
       "threads": "会话",
-      "composer": "邮件撰写"
+      "composer": "邮件撰写",
+      "tabs": "标签页"
     },
     "navigation": {
       "next_email": "下一封邮件",
@@ -4571,7 +4572,16 @@
       "template_picker": "打开模板选择器"
     },
     "single_keys_off": "单键快捷键已关闭。带 Ctrl、Alt 或 ⌘ 的快捷键仍然可用，Delete、Enter、Esc 和方向键也一样。",
-    "tip_single_keys_off": "可以在 设置 > 无障碍 中重新打开。"
+    "tip_single_keys_off": "可以在 设置 > 无障碍 中重新打开。",
+    "tabs": {
+      "next": "下一个标签页",
+      "previous": "上一个标签页",
+      "close": "关闭标签页",
+      "reopen": "重新打开关闭的标签页",
+      "move": "向右或向左移动标签页",
+      "move_side": "将标签页移到另一侧",
+      "other_side": "转到另一侧"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {此会话中有 # 条消息} other {此会话中有 # 条消息}}",
@@ -11824,5 +11834,24 @@
     "date_of": "{field}: 日期",
     "time_of": "{field}: 时间",
     "invalid": "请输入类似 {example} 的日期。"
+  },
+  "pro_tabs": {
+    "opened_some": "已打开 {total} 封邮件中的 {opened} 封。每次少拖动一些即可打开其余邮件。",
+    "open_in_tab": "在新标签页中打开",
+    "open_to_side": "在侧边打开",
+    "strip": "打开的标签页",
+    "strip_left": "打开的标签页，左侧",
+    "strip_right": "打开的标签页，右侧",
+    "close_tab": "关闭 {title}",
+    "close": "关闭",
+    "close_others": "关闭其他",
+    "recently_closed": "最近关闭",
+    "move_to_side": "移到另一侧",
+    "move_to_window": "移到新窗口",
+    "all_tabs": "所有标签页",
+    "divider": "分配两侧之间的空间",
+    "opened": "已在标签页中打开 {title}",
+    "opened_behind": "已在后台标签页中打开 {title}",
+    "closed": "标签页已关闭。当前在前面的是：{title}"
   }
 }

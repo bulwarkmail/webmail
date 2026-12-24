@@ -4526,7 +4526,8 @@
       "actions": "Akcie správy",
       "global": "Globálne",
       "threads": "Vlákna",
-      "composer": "Editor správ"
+      "composer": "Editor správ",
+      "tabs": "Karty"
     },
     "navigation": {
       "next_email": "Ďalší e-mail",
@@ -4571,7 +4572,16 @@
       "template_picker": "Otvoriť výber šablón"
     },
     "single_keys_off": "Skratky na jednu klávesu sú vypnuté. Skratky s Ctrl, Alt alebo ⌘ naďalej fungujú, rovnako ako Delete, Enter, Esc a šípky.",
-    "tip_single_keys_off": "Znova ich zapnete v Nastavenia > Prístupnosť."
+    "tip_single_keys_off": "Znova ich zapnete v Nastavenia > Prístupnosť.",
+    "tabs": {
+      "next": "Ďalšia karta",
+      "previous": "Predchádzajúca karta",
+      "close": "Zavrieť kartu",
+      "reopen": "Znova otvoriť zatvorenú kartu",
+      "move": "Presunúť kartu doprava alebo doľava",
+      "move_side": "Presunúť kartu na druhú stranu",
+      "other_side": "Prejsť na druhú stranu"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# správa v tejto konverzácii} few {# správy v tejto konverzácii} many {# správy v tejto konverzácii} other {# správ v tejto konverzácii}}",
@@ -11824,5 +11834,24 @@
     "date_of": "{field}: dátum",
     "time_of": "{field}: čas",
     "invalid": "Zadajte dátum v tvare {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "Otvorených {opened} z {total} správ. Zvyšok otvoríte presunutím menšieho počtu naraz.",
+    "open_in_tab": "Otvoriť v novej karte",
+    "open_to_side": "Otvoriť vedľa",
+    "strip": "Otvorené karty",
+    "strip_left": "Otvorené karty, ľavá strana",
+    "strip_right": "Otvorené karty, pravá strana",
+    "close_tab": "Zavrieť: {title}",
+    "close": "Zavrieť",
+    "close_others": "Zavrieť ostatné",
+    "recently_closed": "Nedávno zatvorené",
+    "move_to_side": "Presunúť na druhú stranu",
+    "move_to_window": "Presunúť do nového okna",
+    "all_tabs": "Všetky karty",
+    "divider": "Rozdeliť miesto medzi obe strany",
+    "opened": "Otvorené na karte: {title}",
+    "opened_behind": "Otvorené na karte na pozadí: {title}",
+    "closed": "Karta zatvorená. Teraz v popredí: {title}"
   }
 }

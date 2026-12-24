@@ -4525,7 +4525,8 @@
       "actions": "E-posthandlingar",
       "global": "Globalt",
       "threads": "Trådar",
-      "composer": "Skriving"
+      "composer": "Skriving",
+      "tabs": "Faner"
     },
     "navigation": {
       "next_email": "Neste e-post",
@@ -4570,7 +4571,16 @@
       "template_picker": "Opne malvelgaren"
     },
     "single_keys_off": "Snarvegar med éin tast er av. Snarvegar med Ctrl, Alt eller ⌘ verkar framleis, og det same gjer Delete, Enter, Escape og piltastane.",
-    "tip_single_keys_off": "Du kan slå på snarvegar med éin tast igjen under Innstillingar > Tilgjenge."
+    "tip_single_keys_off": "Du kan slå på snarvegar med éin tast igjen under Innstillingar > Tilgjenge.",
+    "tabs": {
+      "next": "Neste fane",
+      "previous": "Førre fane",
+      "close": "Lukk fane",
+      "reopen": "Opne lukka fane att",
+      "move": "Flytt fana til høgre eller venstre",
+      "move_side": "Flytt fana til den andre sida",
+      "other_side": "Gå til den andre sida"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# melding i denne samtalen} other {# meldingar i denne samtalen}}",
@@ -11823,5 +11833,24 @@
     "date_of": "{field}: dato",
     "time_of": "{field}: klokkeslett",
     "invalid": "Skriv inn ein dato som {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "Opna {opened} av {total} meldingar. Dra færre om gongen for å opne resten.",
+    "open_in_tab": "Opne i ny fane",
+    "open_to_side": "Opne ved sida av",
+    "strip": "Opne faner",
+    "strip_left": "Opne faner, venstre side",
+    "strip_right": "Opne faner, høgre side",
+    "close_tab": "Lukk {title}",
+    "close": "Lukk",
+    "close_others": "Lukk dei andre",
+    "recently_closed": "Nyleg lukka",
+    "move_to_side": "Flytt til den andre sida",
+    "move_to_window": "Flytt til eit nytt vindauge",
+    "all_tabs": "Alle faner",
+    "divider": "Fordel plassen mellom dei to sidene",
+    "opened": "Opna i ei fane: {title}",
+    "opened_behind": "Opna i ei fane i bakgrunnen: {title}",
+    "closed": "Fana vart lukka. No fremst: {title}"
   }
 }

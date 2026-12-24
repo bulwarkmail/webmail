@@ -147,6 +147,8 @@ interface EmailContextMenuProps {
   copyOwn?: { accountId: string; label: string } | null;
   onCopyToAccount?: (accountId: string, mailboxId: string) => void;
   onBatchForwardAsAttachment?: () => void;
+  /** Tabs only: opens the message in a tab, in this pane or in the one beside it (single message). */
+  onOpenInTab?: (side: boolean) => void;
   /** Opens the message in its own window (single message). */
   onOpenInWindow?: () => void;
   /** Save the message as .eml, print it, show its source (single message). */
@@ -249,6 +251,7 @@ export function EmailContextMenu({
   copyTargets,
   copyOwn,
   onCopyToAccount,
+  onOpenInTab,
   onOpenInWindow,
   onExport,
   onPrint,
@@ -384,6 +387,7 @@ export function EmailContextMenu({
     onRescheduleScheduled,
     onCancelScheduledForEdit,
     onCancelScheduledSend,
+    onOpenInTab,
     onOpenInWindow,
     onExport,
     onPrint,

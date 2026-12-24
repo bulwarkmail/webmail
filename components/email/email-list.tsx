@@ -6,7 +6,7 @@ import { Email, ThreadGroup } from "@/lib/jmap/types";
 import { MemoizedThreadListItem, type ListFolder } from "./thread-list-item";
 import { useRowSlots } from "./list-row-slots";
 import { ListColumnsHeader } from "./list-columns";
-import { useListboxFocus } from "./list-a11y";
+import { useListboxFocus, ROW_KEY_ATTR } from "./list-a11y";
 import { useListHeadHint } from "./use-list-head-hint";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 import type { Attachment } from "@/lib/jmap/types";
@@ -111,6 +111,11 @@ interface EmailListProps {
   /** A mouse was pressed on a row: the click that follows will open it. */
   onEmailPrefetch?: (email: Email) => void;
   onEmailDoubleClick?: (email: Email) => void;
+  /**
+   * Tabs only: opens a message in a tab of its own, behind this one for a middle click, or
+   * in the pane beside. The list and its selection stay as they are.
+   */
+  onOpenInTab?: (email: Email, where: "background" | "front" | "side") => void;
   /** Mountain View: search for the mail a sender has sent, from the row menu. */
   onFindFromSender?: (sender: { name: string; email: string }) => void;
   className?: string;
@@ -226,6 +231,7 @@ export const EmailList = memo(function EmailList({
   onOpenSearchResult,
   onEmailPrefetch,
   onEmailDoubleClick,
+  onOpenInTab,
   onFindFromSender,
   className,
   isLoading = false,
@@ -571,6 +577,15 @@ export const EmailList = memo(function EmailList({
   // The live copy of the row the menu was opened on, by its key: in a merged
   // view the bare id is also another account's message, and every action of
   // the menu would go to that namesake instead.
+  // The message of the row an element is in: of a conversation its newest, as a double click opens.
+  const emailOfRowAt = (target: EventTarget): Email | undefined => {
+    const key = target instanceof Element ? target.closest(`[${ROW_KEY_ATTR}]`)?.getAttribute(ROW_KEY_ATTR) : null;
+    if (!key) return undefined;
+    const isRow = (email: Email) => emailKeyFor(email) === key;
+    return threadGroups.map((group) => group.latestEmail).find(isRow)
+      ?? emails.find(isRow)
+      ?? [...threadEmailsCache.values()].flat().find(isRow);
+  };
   const contextMenuEmail = contextMenu.data
     ? emails.find((email) => emailKeyFor(email) === emailKeyFor(contextMenu.data!)) ?? contextMenu.data
     : null;
@@ -1607,6 +1622,15 @@ export const EmailList = memo(function EmailList({
         data-focus-fallback=""
         className="flex-1 min-h-0 overflow-y-auto bg-background relative outline-none"
         data-tour="email-list"
+        // A middle click opens the row in a tab behind this one and changes nothing here.
+        // Its press would start the browser's autoscroll.
+        onMouseDown={onOpenInTab ? (e) => { if (e.button === 1 && emailOfRowAt(e.target)) e.preventDefault(); } : undefined}
+        onAuxClick={onOpenInTab ? (e) => {
+          const email = e.button === 1 ? emailOfRowAt(e.target) : undefined;
+          if (!email) return;
+          e.preventDefault();
+          onOpenInTab(email, e.shiftKey ? "front" : "background");
+        } : undefined}
         // The column header above keeps the same gutter, so its titles stay over the columns.
         style={listColumns ? { scrollbarGutter: 'stable' } : undefined}
       >
@@ -1843,6 +1867,7 @@ export const EmailList = memo(function EmailList({
               : contextMenuConversation ? rowMessages(contextMenuConversation.emails, 'copy', rowWhere()) : [contextMenuEmail!];
             await copyToAccount(emails, accountId, mailboxId);
           }}
+          onOpenInTab={onOpenInTab && contextMenuEmail ? (side) => onOpenInTab(contextMenuEmail, side ? "side" : "front") : undefined}
           onOpenInWindow={openInWindow && contextMenuEmail ? () => openInWindow(contextMenuEmail) : undefined}
           // Export, print and View source follow the device policy of the row's own account.
           onExport={contextMenuEmail && !canExport(contextMenuEmail) ? undefined : () => {

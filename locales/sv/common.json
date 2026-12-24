@@ -4532,7 +4532,8 @@
       "actions": "E-poståtgärder",
       "global": "Globala",
       "threads": "Trådar",
-      "composer": "Skrivfönster"
+      "composer": "Skrivfönster",
+      "tabs": "Flikar"
     },
     "navigation": {
       "next_email": "Nästa e-postmeddelande",
@@ -4577,7 +4578,16 @@
       "template_picker": "Öppna mallväljaren"
     },
     "single_keys_off": "Enkelknappsgenvägar är av. Genvägar med Ctrl, Alt eller ⌘ fungerar fortfarande, och det gör även Delete, Enter, Escape och piltangenterna.",
-    "tip_single_keys_off": "Du kan slå på enkelknappsgenvägar igen i Inställningar > Tillgänglighet."
+    "tip_single_keys_off": "Du kan slå på enkelknappsgenvägar igen i Inställningar > Tillgänglighet.",
+    "tabs": {
+      "next": "Nästa flik",
+      "previous": "Föregående flik",
+      "close": "Stäng flik",
+      "reopen": "Öppna stängd flik igen",
+      "move": "Flytta fliken åt höger eller vänster",
+      "move_side": "Flytta fliken till andra sidan",
+      "other_side": "Gå till andra sidan"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# meddelande i den här konversationen} other {# meddelanden i den här konversationen}}",
@@ -11830,5 +11840,24 @@
     "date_of": "{field}: datum",
     "time_of": "{field}: tid",
     "invalid": "Ange ett datum som {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "{opened} av {total} meddelanden öppnades. Dra färre åt gången för att öppna resten.",
+    "open_in_tab": "Öppna i ny flik",
+    "open_to_side": "Öppna bredvid",
+    "strip": "Öppna flikar",
+    "strip_left": "Öppna flikar, vänster sida",
+    "strip_right": "Öppna flikar, höger sida",
+    "close_tab": "Stäng {title}",
+    "close": "Stäng",
+    "close_others": "Stäng övriga",
+    "recently_closed": "Nyligen stängda",
+    "move_to_side": "Flytta till andra sidan",
+    "move_to_window": "Flytta till ett nytt fönster",
+    "all_tabs": "Alla flikar",
+    "divider": "Fördela utrymmet mellan de två sidorna",
+    "opened": "Öppnades i en flik: {title}",
+    "opened_behind": "Öppnades i en flik i bakgrunden: {title}",
+    "closed": "Fliken stängdes. Nu längst fram: {title}"
   }
 }

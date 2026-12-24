@@ -4527,7 +4527,8 @@
       "actions": "Acțiuni de e-mail",
       "global": "Global",
       "threads": "Subiecte",
-      "composer": "Redactare"
+      "composer": "Redactare",
+      "tabs": "File"
     },
     "navigation": {
       "next_email": "Următorul e-mail",
@@ -4572,7 +4573,16 @@
       "template_picker": "Deschide selectorul de șabloane"
     },
     "single_keys_off": "Comenzile rapide cu o singură tastă sunt dezactivate. Comenzile cu Ctrl, Alt sau ⌘ funcționează în continuare, la fel Delete, Enter, Escape și săgețile.",
-    "tip_single_keys_off": "Le puteți reactiva din Setări > Accesibilitate."
+    "tip_single_keys_off": "Le puteți reactiva din Setări > Accesibilitate.",
+    "tabs": {
+      "next": "Fila următoare",
+      "previous": "Fila anterioară",
+      "close": "Închide fila",
+      "reopen": "Redeschide fila închisă",
+      "move": "Mută fila la dreapta sau la stânga",
+      "move_side": "Mută fila în cealaltă parte",
+      "other_side": "Treci în cealaltă parte"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# mesaj în această conversație} few {# mesaje în această conversație} other {# de mesaje în această conversație}}",
@@ -11825,5 +11835,24 @@
     "date_of": "{field}: data",
     "time_of": "{field}: ora",
     "invalid": "Introduceți o dată precum {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "S-au deschis {opened} din {total} mesaje. Trageți mai puține odată pentru a le deschide pe celelalte.",
+    "open_in_tab": "Deschide într-o filă nouă",
+    "open_to_side": "Deschide alături",
+    "strip": "File deschise",
+    "strip_left": "File deschise, partea stângă",
+    "strip_right": "File deschise, partea dreaptă",
+    "close_tab": "Închide {title}",
+    "close": "Închide",
+    "close_others": "Închide celelalte",
+    "recently_closed": "Închise recent",
+    "move_to_side": "Mută în cealaltă parte",
+    "move_to_window": "Mută într-o fereastră nouă",
+    "all_tabs": "Toate filele",
+    "divider": "Împarte spațiul între cele două părți",
+    "opened": "S-a deschis într-o filă: {title}",
+    "opened_behind": "S-a deschis într-o filă în fundal: {title}",
+    "closed": "Fila a fost închisă. Acum în față: {title}"
   }
 }

@@ -4528,7 +4528,8 @@
       "actions": "E-Mail-Aktionen",
       "global": "Global",
       "threads": "Unterhaltungen",
-      "composer": "Verfassen"
+      "composer": "Verfassen",
+      "tabs": "Tabs"
     },
     "navigation": {
       "next_email": "Nächste E-Mail",
@@ -4573,7 +4574,16 @@
       "template_picker": "Vorlagenauswahl öffnen"
     },
     "single_keys_off": "Tastenkürzel mit einer Taste sind ausgeschaltet. Kürzel mit Strg, Alt oder ⌘ funktionieren weiter, ebenso Entf, Eingabe, Esc und die Pfeiltasten.",
-    "tip_single_keys_off": "Sie können sie unter Einstellungen > Barrierefreiheit wieder einschalten."
+    "tip_single_keys_off": "Sie können sie unter Einstellungen > Barrierefreiheit wieder einschalten.",
+    "tabs": {
+      "next": "Nächster Tab",
+      "previous": "Vorheriger Tab",
+      "close": "Tab schließen",
+      "reopen": "Geschlossenen Tab wieder öffnen",
+      "move": "Tab nach rechts oder links verschieben",
+      "move_side": "Tab auf die andere Seite verschieben",
+      "other_side": "Zur anderen Seite wechseln"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# Nachricht in dieser Unterhaltung} other {# Nachrichten in dieser Unterhaltung}}",
@@ -11826,5 +11836,24 @@
     "date_of": "{field}: Datum",
     "time_of": "{field}: Uhrzeit",
     "invalid": "Geben Sie ein Datum wie {example} ein."
+  },
+  "pro_tabs": {
+    "opened_some": "{opened} von {total} Nachrichten geöffnet. Ziehen Sie weniger auf einmal, um die übrigen zu öffnen.",
+    "open_in_tab": "In neuem Tab öffnen",
+    "open_to_side": "Daneben öffnen",
+    "strip": "Offene Tabs",
+    "strip_left": "Offene Tabs, linke Seite",
+    "strip_right": "Offene Tabs, rechte Seite",
+    "close_tab": "{title} schließen",
+    "close": "Schließen",
+    "close_others": "Andere schließen",
+    "recently_closed": "Zuletzt geschlossen",
+    "move_to_side": "Auf die andere Seite verschieben",
+    "move_to_window": "In neues Fenster verschieben",
+    "all_tabs": "Alle Tabs",
+    "divider": "Platz zwischen den beiden Seiten aufteilen",
+    "opened": "{title} in einem Tab geöffnet",
+    "opened_behind": "{title} in einem Tab im Hintergrund geöffnet",
+    "closed": "Tab geschlossen. Jetzt vorne: {title}"
   }
 }

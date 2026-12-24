@@ -87,6 +87,7 @@ export {
   IconColumnInsertRight as ColumnInsertRight,
   IconColumnRemove as ColumnRemove,
   IconColumns1 as Columns1,
+  IconColumns2 as Columns2,
   IconColumns3 as Columns3,
   IconCopy as Copy,
   IconCopyPlus as CopyPlus,

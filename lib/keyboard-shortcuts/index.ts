@@ -40,6 +40,25 @@ export const GENERAL_SHORTCUTS: readonly ShortcutEntry[] = [
   { key: "Alt + Shift + N", description: "shortcuts.global.focus_notification" },
 ];
 
+/**
+ * The tabs' own keys (hooks/use-pro-tab-keys.ts), in every app of the Pro shell. The desktop
+ * app has the usual ones too, as lines of its menu.
+ */
+export const TAB_SHORTCUTS: ShortcutSection = {
+  id: "tabs",
+  title: "shortcuts.sections.tabs",
+  wide: true,
+  entries: [
+    { key: "Alt + Page Down", description: "shortcuts.tabs.next", shell: "pro", desktopKey: "Ctrl + Tab" },
+    { key: "Alt + Page Up", description: "shortcuts.tabs.previous", shell: "pro", desktopKey: "Ctrl + Shift + Tab" },
+    { key: "Alt + Shift + W", description: "shortcuts.tabs.close", shell: "pro", desktopKey: "Mod + W" },
+    { key: "Alt + Shift + Z", description: "shortcuts.tabs.reopen", shell: "pro", desktopKey: "Mod + Shift + T" },
+    { key: "Alt + Shift + Page Down / Page Up", description: "shortcuts.tabs.move", shell: "pro" },
+    { key: "Alt + Shift + M", description: "shortcuts.tabs.move_side", shell: "pro" },
+    { key: "Alt + Shift + O", description: "shortcuts.tabs.other_side", shell: "pro" },
+  ],
+};
+
 /** An app's sections with the general keys added (see GENERAL_SHORTCUTS). */
 /**
  * What a row lists where the help is shown: the desktop app's key first, then the
@@ -57,9 +76,9 @@ export function shortcutKeyFor(entry: ShortcutEntry, host: ShortcutHost): string
 
 export function sectionsWithGeneral(sections: readonly ShortcutSection[]): ShortcutSection[] {
   if (sections.some((s) => s.id === "global")) {
-    return sections.map((s) => (s.id === "global" ? { ...s, entries: [...s.entries, ...GENERAL_SHORTCUTS] } : s));
+    return [...sections.map((s) => (s.id === "global" ? { ...s, entries: [...s.entries, ...GENERAL_SHORTCUTS] } : s)), TAB_SHORTCUTS];
   }
-  return [...sections, { id: "global", title: "shortcuts.sections.global", entries: GENERAL_SHORTCUTS, wide: true }];
+  return [...sections, { id: "global", title: "shortcuts.sections.global", entries: GENERAL_SHORTCUTS, wide: true }, TAB_SHORTCUTS];
 }
 
 /** The app a path belongs to; everything that isn't another app is Mail. */
