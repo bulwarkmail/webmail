@@ -140,7 +140,7 @@ export function ContactActivity({ contact }: ContactActivityProps) {
         // fall back to the own account, as before.
         const accounts = unified.length > 0
           ? unified
-          : buildTagViewAccountClients(client).filter((a) => !a.isShared);
+          : buildTagViewAccountClients(useEmailStore.getState, client).filter((a) => !a.isShared);
         const own = accounts.find((a) => !a.isShared && a.client === client);
         // Messages are stamped with their account's `accountId`; label every
         // account but the one being viewed.
@@ -257,7 +257,7 @@ export function ContactActivity({ contact }: ContactActivityProps) {
   const eventGroups = events ? Array.from(groupEventsByDate(events).entries()) : [];
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-8">
+    <div className="grid grid-cols-1 @xl:grid-cols-2 @xl:gap-x-8">
       <Section title={t("recent_emails")}>
         {emailsLoading ? (
           <LoadingRow />
@@ -279,14 +279,14 @@ export function ContactActivity({ contact }: ContactActivityProps) {
                   <Avatar name={sender.name} email={sender.address} size="sm" />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-sm font-medium truncate">
+                      <span className="text-sm font-medium truncate" title={sender.name || undefined}>
                         {sender.name || t("unknown_sender")}
                       </span>
                       <span className="text-xs text-muted-foreground flex-shrink-0">
                         {formatEmailDate(emailDisplayDate(email))}
                       </span>
                     </div>
-                    <div className="text-sm truncate">
+                    <div className="text-sm truncate" title={displayText(email.subject) || undefined}>
                       {displayText(email.subject) || t("no_subject")}
                     </div>
                     {email.accountId && otherAccountLabels[email.accountId] && (
@@ -332,7 +332,7 @@ export function ContactActivity({ contact }: ContactActivityProps) {
                       <span className="text-xs text-muted-foreground tabular-nums w-20 flex-shrink-0">
                         {formatEventTime(event)}
                       </span>
-                      <span className="text-sm truncate flex-1 min-w-0">
+                      <span className="text-sm truncate flex-1 min-w-0" title={event.title || undefined}>
                         {event.title || t("no_title")}
                       </span>
                     </button>

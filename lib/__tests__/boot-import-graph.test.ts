@@ -131,7 +131,7 @@ describe('what a cold start imports', () => {
     for (const part of [
       'components/email/thread-conversation-view.tsx',
       'components/files/file-preview-modal.tsx',
-      'components/files/wopi-editor.tsx',
+      'components/documents/document-host.tsx',
       'components/keyboard-shortcuts-modal.tsx',
       'components/global-search/global-search-palette.tsx',
       'components/filters/quick-rule-dialogs.tsx',

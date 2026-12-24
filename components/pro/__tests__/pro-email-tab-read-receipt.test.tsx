@@ -22,6 +22,7 @@ vi.mock('@/components/email/rules-menu', () => ({
   useRulesAvailability: () => ({ availability: 'hidden', target: null }),
 }));
 vi.mock('@/hooks/use-media-query', () => ({
+  useIsMobile: () => false,
   useDeviceDetection: () => ({ isMobile: false, isTablet: false, isDesktop: true }),
   useMediaQuery: () => false,
   useIsDesktop: () => true,

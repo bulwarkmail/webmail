@@ -422,6 +422,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
           className
         )}
         title={`${name || email || ""} (${senderWarning})`}
+        data-avatar=""
         data-sender-warning=""
       >
         <AlertTriangle className={warningIconClasses[size]} aria-hidden />
@@ -434,6 +435,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   return (
     <div
       ref={observe}
+      data-avatar=""
       className={cn(
         "rounded-full flex items-center justify-center font-semibold text-white overflow-hidden",
         waitsForLoad && "relative",

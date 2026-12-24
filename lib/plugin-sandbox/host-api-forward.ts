@@ -22,7 +22,7 @@ import { withOwnConfirms } from './confirm-memory';
 import { doEmailUpdateKeywords } from './host-api-keywords';
 import type { Attachment, Email } from '../jmap/types';
 import { useIdentityStore } from '@/stores/identity-store';
-import { useEmailStore } from '@/stores/email-store';
+import { frontMailView } from '@/stores/email/front-view';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useLocaleStore } from '@/stores/locale-store';
 import { detectBrowserLocale } from '@/i18n/detect-locale';
@@ -261,7 +261,7 @@ export async function doEmailForward(
   const delayedUntil = delaySeconds > 0 && client.hasDelayedSend()
     ? undoDelayUntil(delaySeconds)
     : undefined;
-  const result = await useEmailStore.getState().sendEmail(
+  const result = await frontMailView().getState().sendEmail(
     client, to, labelled.subject, body, undefined, undefined, identity.id, identity.email, undefined,
     identity.name || undefined, undefined,
     attachments.map((a, i) => ({

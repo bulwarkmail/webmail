@@ -14,20 +14,20 @@ import { FILES_ACTIVITY_KEY } from '@/lib/files-sync/activity-store';
 import { AVATARS_PREFIX, SIDEBAR_ROWS_PREFIX } from '@/lib/plugin-sandbox/host-keys';
 
 /**
- * Subjects and senders: a list snapshot for a fast start, and the Pro tabs' names. And which
+ * Subjects and senders: a list snapshot for a fast start. And which
  * opened messages passed the sender check (lib/receipt-answers.ts), by login, account and blob id.
  * The folder last open in Files, by name.
  */
-const LOCAL_KEYS = ['email-snapshot', 'pro-tabs', 'bulwark-receipt-checked', 'files-path-stack', 'files-last-parent-id'];
+const LOCAL_KEYS = ['email-snapshot', 'bulwark-receipt-checked', 'files-path-stack', 'files-last-parent-id'];
 /** What plugins showed last time, asked for again when it's gone: senders' addresses with their pictures, and sidebar rows. */
 const LOCAL_PREFIXES = [AVATARS_PREFIX, SIDEBAR_ROWS_PREFIX];
 /**
- * People's names, what notices said, what was searched for, and the names of files a sync moved.
+ * People's names, what notices said, what was searched for (in the Pro tabs too), and the names of files a sync moved.
  * They wait sealed for the unlock, and go when they can't be sealed.
  */
-const SEALED_LOCAL_KEYS = ['contact-storage', 'notification-center', 'search-history-storage', FILES_ACTIVITY_KEY];
+const SEALED_LOCAL_KEYS = ['pro-tabs', 'contact-storage', 'notification-center', 'search-history-storage', FILES_ACTIVITY_KEY];
 /** The event draft is a message's text on its way to the calendar (lib/event-from-mail.ts). */
-const SESSION_KEYS = ['bulwark-offline-lost', 'bulwark:pending-event-draft'];
+const SESSION_KEYS = ['pro-tabs', 'bulwark-offline-lost', 'bulwark:pending-event-draft'];
 const SESSION_PREFIXES = ['bulwark-popout-compose:'];
 const RESCUED_KEY = 'bulwark-rescued-drafts';
 
@@ -170,6 +170,8 @@ export async function reloadSealedStores(): Promise<void> {
     reloadNotificationCenter();
     const { useContactStore } = await import('@/stores/contact-store');
     await useContactStore.persist?.rehydrate();
+    const { useProTabStore } = await import('@/stores/pro-tab-store');
+    await useProTabStore.persist?.rehydrate();
   } catch {
     // What's on disk is there at the next load.
   }

@@ -1,3 +1,5 @@
+import type { OwnLayout, ThemeLayout } from '@/lib/theme-layout';
+import { DEFAULT_TABLE_COLUMNS, type TableColumn } from '@/lib/table-columns';
 import type { Density } from '@/lib/density';
 import type { SettingsPolicy } from '@/lib/admin/types';
 import type { NotificationSoundChoice } from '@/lib/notification-sound';
@@ -7,6 +9,7 @@ import type { BirthdayAddressBookChoices } from '@/lib/birthday-address-books';
 import { DEFAULT_EVENT_LENGTH, type EventLength } from '@/lib/calendar-event-length';
 import type { MapsProvider } from '@/lib/event-links';
 import type { FolderCountMode } from '@/lib/folder-counts';
+import type { FolderMode } from '@/lib/folder-modes';
 import { DEFAULT_FILES_SETTINGS, type FilesSettings } from '@/lib/files-settings';
 import type { MessageListOrderScope, SortLevel } from '@/lib/message-list-order';
 import type { SearchDefaultScope } from '@/lib/search-default-scope';
@@ -65,9 +68,14 @@ export type FirstDayOfWeek = 0 | 1 | 6; // 0 = Sunday, 1 = Monday, 6 = Saturday
 type TimeZoneSetting = 'auto' | (string & {});
 type ExternalContentPolicy = 'ask' | 'block' | 'allow';
 type MailAttachmentAction = 'preview' | 'download';
-export type ToolbarPosition = 'top' | 'below-subject';
+export type ToolbarPosition = 'top' | 'below-subject' | 'header';
 export type ArchiveMode = 'single' | 'year' | 'month';
-export type MailLayout = 'split' | 'focus' | 'horizontal';
+export type MailLayout = 'split' | 'focus' | 'horizontal' | 'wide';
+/** Lines of a stacked row: 0 is Bulwark's own row, 2 and 3 are cards. */
+export type CardLines = 0 | 2 | 3;
+export type KeySet = 'bulwark' | 'thunderbird';
+/** Pixels: the width of the folders and of the list, and the list's height above a reading pane. */
+export interface PaneSizes { folders?: number; list?: number; listHeight?: number }
 
 /**
  * The mail layout the mail view actually uses.
@@ -129,7 +137,13 @@ export type StartApp = typeof START_APPS[number];
  * a value already stored on the server (from a prior build) is ignored on
  * import.
  */
-export const DEVICE_LOCAL_SETTING_KEYS = new Set<string>(['proInterface']);
+export const DEVICE_LOCAL_SETTING_KEYS = new Set<string>([
+  // The columns fit this screen.
+  'proInterface', 'tableColumns', 'themeOverrides', 'themeLayerId', 'ownLayout',
+  // What only a theme sets (lib/theme-layout.ts).
+  'cardLines', 'desktopClicks', 'listHeader', 'quickFilter', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'folderModes', 'railFolded', 'paneSizes', 'emptyPane', 'attachmentsBelow',
+  'messageMenuIcons', 'selectionSummary', 'composeInWindow', 'keySet',
+]);
 
 /**
  * Maps keyed by account id. Every account's server copy carries one, and a
@@ -262,7 +276,8 @@ export interface SettingsState extends AccessibilitySettings {
   showTagChips: boolean; // Show tag badges in the message list
   groupListByDate: boolean; // Date headers (Today, Yesterday, Last week...) while the list is sorted by date
   mailLayout: MailLayout;
-  listColumns: boolean; // One-line list rows as a table: From, Subject, Date and Size columns under a header (#262)
+  listColumns: boolean; // The list as a table, under a header with a title per column (#262)
+  tableColumns: TableColumn[]; // The table's columns in their order, with the widths they were given
   emailsPerPage: number;
   externalContentPolicy: ExternalContentPolicy;
   messageSpacing: MessageSpacing; // Gutter around the message body in the reader
@@ -425,6 +440,30 @@ export interface SettingsState extends AccessibilitySettings {
   sidebarAccountSwitcher: boolean;
   showRailAccountList: boolean;
   proInterface: boolean;
+  // Parts of the layout that have no switch in Settings: a theme's layout block turns them on (lib/theme-layout.ts).
+  cardLines: CardLines;
+  desktopClicks: boolean; // As in a desktop mail program: a click opens a row alone, unticks the others and unfolds no conversation
+  listHeader: boolean; // Folder name, counts, quick filter and display menu above the list
+  quickFilter: boolean; // The quick filter bar is open below that header
+  topBar: boolean; // Search and the app menu above the tabs
+  statusBar: boolean;
+  hideSingleTab: boolean; // No tab strip while Mail is the only tab
+  folderHeader: boolean; // Get messages, New message and the folder modes above the folders
+  folderModes: FolderMode[] | null; // The sections of the folder pane; null: Bulwark's own arrangement (lib/folder-modes.ts)
+  railFolded: boolean;
+  paneSizes: PaneSizes | null; // A theme's own (hooks/use-column-widths.ts); null for the user's
+  emptyPane: boolean; // The reading pane below the list stays while no message is open
+  attachmentsBelow: boolean; // Attachments in a bar below the message
+  messageMenuIcons: boolean; // The main actions as a row of icons on top of a message's menu
+  selectionSummary: boolean; // Several selected messages are listed in the reading pane
+  composeInWindow: boolean;
+  keySet: KeySet;
+  /** The active theme whose layout block is in force, null without one (stores/settings-layer.ts). */
+  themeLayerId: string | null;
+  /** The user's own values of the settings a theme's layer or tabs cover. In memory only. */
+  ownLayout: OwnLayout;
+  /** Layout settings changed while a theme was on, by theme. They stay on this device and go with the theme. */
+  themeOverrides: Record<string, ThemeLayout>;
   // Settings marked `advanced` (power-user and integrator rows) stay hidden
   // until this is on. Synced like the rest: it is a preference, not a device.
   showAdvancedSettings: boolean;
@@ -605,7 +644,8 @@ export interface SettingsState extends AccessibilitySettings {
   updateSetting: <K extends keyof SettingsState>(
     key: K,
     value: SettingsState[K],
-    opts?: { internal?: boolean }
+    /** `own`: the user's own value, also while a theme's layout is over it. */
+    opts?: { internal?: boolean; own?: boolean }
   ) => void;
   resetToDefaults: () => void;
   /**
@@ -719,6 +759,7 @@ export const DEFAULT_SETTINGS = {
   groupListByDate: false,
   mailLayout: 'split' as MailLayout,
   listColumns: false,
+  tableColumns: DEFAULT_TABLE_COLUMNS as TableColumn[],
   emailsPerPage: 50,
   externalContentPolicy: 'ask' as ExternalContentPolicy,
   messageSpacing: 'auto' as MessageSpacing,
@@ -838,6 +879,26 @@ export const DEFAULT_SETTINGS = {
   sidebarAccountSwitcher: true,
   showRailAccountList: false,
   proInterface: false,
+  cardLines: 0 as CardLines,
+  desktopClicks: false,
+  listHeader: false,
+  quickFilter: false,
+  topBar: false,
+  statusBar: false,
+  hideSingleTab: false,
+  folderHeader: false,
+  folderModes: null as FolderMode[] | null,
+  railFolded: false,
+  paneSizes: null as PaneSizes | null,
+  emptyPane: false,
+  attachmentsBelow: false,
+  messageMenuIcons: false,
+  selectionSummary: false,
+  composeInWindow: false,
+  keySet: 'bulwark' as KeySet,
+  themeLayerId: null as string | null,
+  ownLayout: {} as OwnLayout,
+  themeOverrides: {} as Record<string, ThemeLayout>,
   showAdvancedSettings: false,
 
   // Unified Mailbox

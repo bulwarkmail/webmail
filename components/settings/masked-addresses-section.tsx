@@ -50,10 +50,10 @@ function MaskedAddressRow({ address, expanded, busy, canUpdate, canDelete, onExp
   };
   return (
     <li>
-      <div className="flex flex-wrap items-center gap-2 px-3 py-2 md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1.5fr)_auto_auto] md:gap-3">
-        <span className="min-w-0 flex-1 break-all text-sm font-medium md:truncate" title={address.email}>{address.email}</span>
-        <div className="order-last flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground md:contents">
-          <span className="min-w-0 max-w-full truncate md:text-sm" title={address.description || undefined}>{address.description || t('no_description')}</span>
+      <div className="flex flex-wrap items-center gap-2 px-3 py-2 @2xl:grid @2xl:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1.5fr)_auto_auto] @2xl:gap-3">
+        <span className="min-w-0 flex-1 break-all text-sm font-medium @2xl:truncate" title={address.email}>{address.email}</span>
+        <div className="order-last flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground @2xl:contents">
+          <span className="min-w-0 max-w-full truncate @2xl:text-sm" title={address.description || undefined}>{address.description || t('no_description')}</span>
           {/* Website metadata stays text, never an executable or loaded URL. */}
           <span className="min-w-0 max-w-full truncate" title={address.forDomain || undefined}>{address.forDomain || t('no_website')}</span>
           <span className={address.enabled ? 'text-foreground' : 'text-muted-foreground'}>{t(address.enabled ? 'enabled' : 'disabled')}</span>
@@ -222,7 +222,7 @@ export function MaskedAddressesSection() {
           <p className="text-xs text-muted-foreground">{t('count', { count: current.addresses.length })}</p>
           {!current.addresses.length && <p className="text-sm text-muted-foreground">{t('empty')}</p>}
           {!!current.addresses.length && <div className="min-w-0">
-            <div aria-hidden="true" className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1.5fr)_auto_auto] gap-3 px-3 pb-1 text-xs text-muted-foreground md:grid">
+            <div aria-hidden="true" className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1.5fr)_auto_auto] gap-3 px-3 pb-1 text-xs text-muted-foreground @2xl:grid">
               <span>{t('address')}</span><span>{t('description_column')}</span><span>{t('website_column')}</span><span>{t('state')}</span><span>{t('actions')}</span>
             </div>
             <ul className="divide-y divide-border rounded-md border border-border">

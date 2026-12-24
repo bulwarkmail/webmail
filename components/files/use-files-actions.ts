@@ -14,7 +14,7 @@ import type { FilesUploads } from "./use-files-uploads";
 
 /** Undo, delete, trash, rename, download, new files, moving, pasting, previews and opening in a desktop app. */
 export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
-  const { accounts, activeAccountId, addRecentFile, clipboard, confirmDialog, createFile, deleteResource, deleteResources, downloadResource, downloadResources, downloadToFolder, downloadZip, duplicateResource, emptyTrash, getFileContent, isOfficeEditable, moveNode, moveToFolderId, pasteResources, purgeResources, renameResource, resources, restoreResources, setEditFile, setInfoFile, setPreviewFile, setPreviewImage, t, tPc, trashResources, undoLastAction, wopiStatus } = shell;
+  const { accounts, activeAccountId, addRecentFile, clipboard, confirmDialog, createFile, deleteResource, deleteResources, downloadResource, downloadResources, downloadToFolder, downloadZip, duplicateResource, emptyTrash, getFileContent, isOfficeEditable, moveNode, moveToFolderId, pasteResources, purgeResources, renameResource, resources, restoreResources, documents, setInfoFile, setPreviewFile, setPreviewImage, t, tPc, trashResources, undoLastAction, wopiStatus } = shell;
   const { failureReason } = uploads;
   const handleUndo = useCallback(async (action?: UndoAction) => {
     try {
@@ -220,8 +220,10 @@ export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
   // A document format the editor can create starts from a blank template
   // and opens in the editor (#1393); any other name is an empty text file.
   const handleCreateFile = useCallback(async (name: string) => {
+    const ext = fileExtension(name);
+    // Now, in the click: by the time the file is there, a browser opens no window for it.
+    const place = wopiStatus?.newExtensions.includes(ext) && isOfficeEditable(name) ? documents.reserve() : null;
     try {
-      const ext = fileExtension(name);
       let template: Blob | undefined;
       if (wopiStatus?.newExtensions.includes(ext)) {
         const res = await apiFetch(`/api/wopi/template?ext=${encodeURIComponent(ext)}`);
@@ -230,12 +232,14 @@ export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
       }
       const created = await createFile(name, template);
       toast.success(t("create_file_success"));
-      if (template && created && isOfficeEditable(created)) setEditFile(created);
+      if (created) place?.openNamed(created);
+      else place?.cancel();
     } catch (err) {
+      place?.cancel();
       console.error("Failed to create file:", err);
       toast.error(t("create_file_error"), failureReason(err));
     }
-  }, [createFile, wopiStatus, isOfficeEditable, t, failureReason, setEditFile]);
+  }, [createFile, wopiStatus, isOfficeEditable, t, failureReason, documents]);
 
   const handleDuplicate = useCallback(async (name: string) => {
     try {

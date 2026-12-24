@@ -41,6 +41,7 @@ vi.mock('@/components/keyboard-shortcuts-modal', () => ({
 function selectorStore<T extends object>(state: T) {
   const hook = (sel?: (s: T) => unknown) => (typeof sel === 'function' ? sel(state) : state);
   hook.getState = () => state;
+  hook.subscribe = () => () => {};
   return hook;
 }
 
@@ -71,7 +72,7 @@ vi.mock('@/stores/pro-tab-store', () => ({
   useProTabStore: selectorStore({ openComposeTab: () => {}, closeTab: () => {}, updateTabTitle: () => {} }),
 }));
 
-import { ProEmailView } from '../pro-email-tab-body';
+import { ProEmailView } from '../pro-email-view';
 
 const OLDER = {
   id: 'm1', threadId: 't1', mailboxIds: { inbox: true }, keywords: { $seen: true },

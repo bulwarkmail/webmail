@@ -22,6 +22,7 @@ vi.mock('@/components/keyboard-shortcuts-modal', () => ({
 const { CommandPaletteHost } = await import('../command-palette');
 const { useAuthStore } = await import('@/stores/auth-store');
 const { useThemeStore } = await import('@/stores/theme-store');
+const { useGlobalSearchStore } = await import('@/stores/global-search-store');
 const { usePolicyStore } = await import('@/stores/policy-store');
 const { DEFAULT_POLICY, DEFAULT_THEME_POLICY } = await import('@/lib/admin/types');
 const appCommands = await import('@/lib/app-commands');
@@ -41,6 +42,7 @@ beforeAll(async () => {
 }, 15_000);
 
 beforeEach(() => {
+  useGlobalSearchStore.setState({ isOpen: false });
   nav.pathname = '/';
   nav.push.mockClear();
   resetActions();
@@ -77,20 +79,15 @@ describe('command palette', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
-  it('leaves Ctrl+K alone while typing in a field', () => {
-    render(<><input aria-label="other field" /><CommandPaletteHost /></>);
-    pressCtrlK(screen.getByLabelText('other field'));
+  it('opens from inside a field, but not when that took the key: Insert link in the composer', () => {
+    render(<><input aria-label="other field" /><div data-testid="editor" onKeyDown={(e) => e.preventDefault()} /><CommandPaletteHost /></>);
+    pressCtrlK(screen.getByTestId('editor'));
     expect(screen.queryByRole('dialog')).toBeNull();
+    pressCtrlK(screen.getByLabelText('other field'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
-  it('leaves Ctrl+K to global search in the Pro shell, and does nothing signed out', () => {
-    nav.pathname = '/pro';
-    const { unmount } = render(<CommandPaletteHost />);
-    pressCtrlK();
-    expect(screen.queryByRole('dialog')).toBeNull();
-    unmount();
-
-    nav.pathname = '/';
+  it('does nothing signed out', () => {
     useAuthStore.setState({ isAuthenticated: false } as never);
     render(<CommandPaletteHost />);
     pressCtrlK();

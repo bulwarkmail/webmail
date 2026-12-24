@@ -15,6 +15,7 @@ import { usePaneWidth } from "@/hooks/use-pane-width";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useKeepFileOffline } from "@/hooks/use-keep-file-offline";
 import { useRegisterCommands } from "@/lib/command-registry";
+import { useDocumentPlaces, type DocumentPlaceEntry } from "@/hooks/use-document-places";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
@@ -38,6 +39,7 @@ import { INTERNAL_DRAG_TYPE, isInternalDrag, readDraggedNames } from "@/componen
 import { ResizeHandle } from "@/components/layout/resize-handle";
 import { AppMain } from "@/components/layout/app-landmarks";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
+import { useOwnsKeyboard } from "@/hooks/use-pane-context";
 import { useMountainViewShell } from "@/hooks/use-mountain-view-shell";
 import { EdgeDrawer } from "@/components/layout/edge-drawer";
 import { getDroppedFilesAndFolders } from "@/lib/webdav/drop-utils";
@@ -127,6 +129,10 @@ interface FileBrowserProps {
   /** WOPI document editing (#425): whether a file can open in the document editor. */
   isOfficeEditable?: (name: string) => boolean;
   onEditFile?: (name: string) => void;
+  /** Opens a PDF or an image in a tab or window of its own; false where its preview opens over the page. */
+  onOpenElsewhere?: (resource: FileResource) => boolean;
+  /** Opens a document, a PDF or an image in the place its menu names. */
+  onOpenAt?: (resource: FileResource, options: DocumentPlaceEntry["options"]) => void;
   /** "New file": empty text, or a blank document of a format in `newFileFormats`. */
   onCreateFile: (name: string) => Promise<void>;
   /** Document formats a WOPI editor can create besides .txt (#1393). */
@@ -231,6 +237,8 @@ export function FileBrowser({
   onPreviewFile,
   isOfficeEditable,
   onEditFile,
+  onOpenElsewhere,
+  onOpenAt,
   onCreateFile,
   newFileFormats = NO_FORMATS,
   onDuplicate,
@@ -555,6 +563,7 @@ export function FileBrowser({
     scrollAreaRef.current?.querySelector<HTMLElement>(`[data-resource="${CSS.escape(next)}"]`)?.focus({ preventScroll: true });
   }, [displayResources, currentPath, focusedName, onSetSelection]);
 
+  const placesOf = useDocumentPlaces();
   // ---- Opening ---------------------------------------------------------------
   const openResource = useCallback((resource: FileResource) => {
     // A symlink has nothing to open (Stalwart 1.0).
@@ -565,6 +574,8 @@ export function FileBrowser({
       onNavigate(pathOf(resource), resource.id);
     } else if (isOfficeEditable?.(resource.name) && onEditFile) {
       onEditFile(resource.name);
+    } else if (onOpenElsewhere?.(resource)) {
+      return;
     } else if (isImageFile(resource.name)) {
       onPreviewImage(resource.name);
     } else if (isPreviewable(resource.name)) {
@@ -574,7 +585,7 @@ export function FileBrowser({
     } else {
       void onDownload(resource.name);
     }
-  }, [onNavigate, pathOf, isOfficeEditable, onEditFile, onPreviewImage, onPreviewFile, onShowFileInfo, onDownload]);
+  }, [onNavigate, pathOf, isOfficeEditable, onEditFile, onOpenElsewhere, onPreviewImage, onPreviewFile, onShowFileInfo, onDownload]);
 
   const previewResource = useCallback((resource: FileResource) => {
     if (isImageFile(resource.name)) onPreviewImage(resource.name);
@@ -786,7 +797,11 @@ export function FileBrowser({
     "file.uploadFiles": () => { if (canCreate) fileInputRef.current?.click(); },
   }, { "edit.search": !accountPickerMode, "file.newFolder": canCreate, "file.uploadFiles": canCreate });
 
+  // Behind another Pro tab these keys are not for Files: Delete there moved the
+  // files selected here to the trash, out of sight.
+  const ownsKeyboard = useOwnsKeyboard();
   useEffect(() => {
+    if (!ownsKeyboard) return;
     const handler = (e: KeyboardEvent) => {
       if (isTypingTarget(e.target) || isAppShortcutBlocked(e)) return;
       if (showNewFolder || showNewTextFile || renameTarget || renameFolder || shareTargetId || moveTarget) return;
@@ -893,7 +908,7 @@ export function FileBrowser({
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [
-    showNewFolder, showNewTextFile, renameTarget, renameFolder, shareTargetId, moveTarget, accountPickerMode, selectedList, singleSelected, inTrash,
+    ownsKeyboard, showNewFolder, showNewTextFile, renameTarget, renameFolder, shareTargetId, moveTarget, accountPickerMode, selectedList, singleSelected, inTrash,
     showDetails, isNarrow, toggleDetails, narrowSidebarOpen,
     selectAllVisible, onCopy, onCut, onPaste, clipboard, pasteBlocked, searchQuery, onClearSelection, deleteNames, openResource,
     focusedName, onToggleSelect, currentPath, navigateUp, viewMode, gridColumns, moveFocus, displayResources,
@@ -995,6 +1010,11 @@ export function FileBrowser({
             {isOfficeEditable?.(resource.name) && onEditFile && (
               <ContextMenuItem icon={Pencil} label={t("office_edit")} onClick={() => { closeMenu(); onEditFile(resource.name); }} />
             )}
+            {onOpenAt && placesOf({
+              name: resource.name, type: resource.contentType, inEditor: !!isOfficeEditable?.(resource.name), readOnly: resource.myRights?.mayModifyContent === false,
+            }).map((entry) => (
+              <ContextMenuItem key={entry.key} icon={entry.icon} label={entry.label} onClick={() => { closeMenu(); onOpenAt(resource, entry.options); }} testId={`files-open-${entry.key}`} />
+            ))}
             {/* Neither previewed nor edited here: Open shows what there is (pim-16). */}
             {!isPreviewable(resource.name) && !(isOfficeEditable?.(resource.name) && onEditFile) && onShowFileInfo && (
               <ContextMenuItem icon={File} label={t("open")} onClick={() => { closeMenu(); onShowFileInfo(resource.name); }} />
@@ -1154,6 +1174,7 @@ export function FileBrowser({
       onRemoveRecent={onRemoveRecent}
       trashCount={trashCount}
       onOpenTrash={fromDrawer(() => onNavigate(TRASH_PATH, TRASH_LOCATION))}
+      onEmptyTrash={onEmptyTrash ? fromDrawer(onEmptyTrash) : undefined}
       onDropToTrash={(names) => deleteNames(names)}
     />
   );
@@ -1439,7 +1460,7 @@ export function FileBrowser({
         <div ref={sidePanel.rowRef} className="relative flex flex-1 min-h-0">
           <div
             ref={scrollAreaRef}
-            className="relative flex-1 min-w-0 overflow-y-auto max-md:pb-20"
+            className="@container relative flex-1 min-w-0 overflow-y-auto max-md:pb-20"
             onMouseDown={handleMarqueeMouseDown}
             onContextMenu={(e) => {
               if (accountPickerMode || (e.target as HTMLElement).closest("[data-resource]")) return;

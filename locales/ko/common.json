@@ -484,9 +484,19 @@
       "yesterday": "어제",
       "last_week": "지난주",
       "last_month": "지난달",
-      "older": "이전"
+      "older": "이전",
+      "tagged": "태그 있음",
+      "untagged": "태그 없음",
+      "size_small": "100KB 미만",
+      "size_medium": "100KB~1MB",
+      "size_large": "1~10MB",
+      "size_huge": "10MB 초과",
+      "none": "없음",
+      "unread": "읽지 않음",
+      "read": "읽음",
+      "starred": "별표 있음",
+      "not_starred": "별표 없음"
     },
-    "group_by_date": "날짜별로 그룹화",
     "sections": {
       "unread": "읽지 않음",
       "everything_else": "기타 모든 메일",
@@ -722,7 +732,6 @@
     "source_load_failed": "메시지 원본을 불러오지 못했어요. 다시 시도하거나 .eml로 내보내세요.",
     "source_copy_failed": "원본을 복사하지 못했어요",
     "source_truncated": "처음 {size}만 표시해요. 나머지는 메시지를 내보내세요.",
-    "source_copied": "원본이 클립보드에 복사되었어요",
     "attachments": "첨부파일",
     "attachments_count": "{count, plural, other {첨부파일 #개}}",
     "attachments_show_more": "{count}개 더 보기",
@@ -1891,7 +1900,18 @@
       "default_badge": "기본",
       "admin_enforced": "관리자가 지정함",
       "show_all": "테마 {count}개 모두 표시",
-      "show_fewer": "간략히 보기"
+      "show_fewer": "간략히 보기",
+      "changes": "{parts}도 바뀝니다. 다른 테마를 선택하면 내 설정이 다시 적용됩니다.",
+      "part": {
+        "tabs": "탭",
+        "layout": "레이아웃",
+        "list": "메시지 목록",
+        "spacing": "간격",
+        "reading": "읽기",
+        "writing": "작성",
+        "keys": "단축키"
+      },
+      "changes_much": "창, 메시지 목록, 단축키 구성도 바뀝니다. 다른 테마를 선택하면 내 설정이 다시 적용됩니다."
     },
     "tab_groups": {
       "apps": "앱",
@@ -1981,7 +2001,9 @@
         "label": "인터페이스 레이아웃",
         "description": "검색, 탐색, 도구 모음의 위치",
         "default": "기본",
-        "mountain_view": "검색창은 위"
+        "mountain_view": "전체 너비",
+        "tabs": "탭",
+        "tabs_narrow": "더 넓은 창이 필요합니다"
       },
       "animations": {
         "label": "애니메이션 켜기",
@@ -2052,12 +2074,6 @@
         "label": "공유 메일함 간단히 보기",
         "description": "각 공유 메일함을 받은편지함을 여는 한 줄로 표시하고, 그 아래에 폴더를 표시합니다. 임시보관함이나 휴지통 같은 빈 폴더는 숨깁니다."
       },
-      "pro_interface": {
-        "label": "Pro 인터페이스 (실험적)",
-        "description": "데스크톱 전용 파워 유저 레이아웃으로, 다중 탭 메시지 탐색과 계정 간 워크플로우를 지원합니다. 표준 인터페이스에는 영향이 없으며 언제든지 되돌릴 수 있습니다.",
-        "open_label": "Pro 인터페이스 열기",
-        "back_to_standard": "표준으로 돌아가기"
-      },
       "cross_unread": {
         "label": "모든 계정: 읽지 않음",
         "description": "모든 계정 섹션에 모든 계정의 읽지 않은 메일을 나열하는 항목을 표시합니다. 스팸, 보낸편지함, 보관함, 휴지통, 임시보관함을 제외한 모든 폴더가 대상입니다."
@@ -2085,8 +2101,7 @@
         "layout": "레이아웃",
         "sidebar": "사이드바",
         "accounts": "여러 계정",
-        "accounts_description": "계정과 공유 사서함을 함께 표시하는 방식입니다.",
-        "experimental": "실험적 기능"
+        "accounts_description": "계정과 공유 사서함을 함께 표시하는 방식입니다."
       },
       "account_marker": {
         "label": "계정 구분",
@@ -2407,11 +2422,12 @@
         "focus": "집중형 목록",
         "focus_description": "목록, 그다음 메시지를 전체 너비로",
         "horizontal": "읽기 창 하단 표시",
-        "horizontal_description": "목록 아래에 메시지"
+        "horizontal_description": "목록 아래에 메시지",
+        "wide": "읽기 창 하단 표시, 전체 너비"
       },
       "list_columns": {
-        "label": "목록을 열로 표시",
-        "description": "한 줄 행을 머리글 아래 보낸 사람, 제목, 날짜, 크기 열이 있는 표로 표시합니다."
+        "label": "목록을 표로 표시",
+        "description": "메시지마다 한 줄로 표시하며, 열을 정렬하고 옮기고 크기를 조절할 수 있습니다."
       },
       "show_preview": {
         "label": "미리보기 텍스트 표시",
@@ -2670,8 +2686,8 @@
         "description": "편집기 도구 모음에 방향 버튼을 추가하여 단락을 왼쪽에서 오른쪽 또는 오른쪽에서 왼쪽으로 설정할 수 있습니다"
       },
       "group_by_date": {
-        "label": "날짜별로 그룹화",
-        "description": "메시지를 오늘, 어제, 지난주 같은 날짜 머리글 아래에 표시합니다. 목록이 날짜순으로 정렬된 경우에만 적용됩니다."
+        "label": "그룹 제목",
+        "description": "오늘, 어제 또는 보낸 사람 이름처럼 정렬 순서에 맞는 머리글을 표시합니다."
       },
       "group_conversations": {
         "label": "메시지를 대화별로 묶기",
@@ -4086,7 +4102,9 @@
       "reading_pane": "읽기 창 미리 보기 창 분할 보기",
       "week_start": "주 시작 첫째 요일 월요일 일요일",
       "empty_trash": "휴지통 비우기 휴지통 삭제된 항목",
-      "do_not_disturb": "방해 금지 시간 음소거 무음"
+      "do_not_disturb": "방해 금지 시간 음소거 무음",
+      "search_bar_top": "검색창은 위",
+      "tabs": "Pro 인터페이스 Tabs 탭 나란히 보기 분할 보기 Thunderbird"
     },
     "desktop_notifications": {
       "title": "이 컴퓨터에서",
@@ -4111,7 +4129,8 @@
   },
   "layout_preview": {
     "default_description": "앱과 폴더는 왼쪽, 검색은 목록 위",
-    "mountain_view_description": "검색은 맨 위에, 메시지는 전체 너비로 열림"
+    "mountain_view_description": "목록이 창을 채우고, 메일은 그 자리에서 열리며, 검색은 맨 위에 있음",
+    "tabs_description": "메시지, 폴더, 앱이 탭으로 열리며, 원하면 두 개를 나란히 볼 수 있습니다. 이 기기에만 적용됩니다."
   },
   "setup": {
     "title": "Bulwark Webmail 설정",
@@ -4525,7 +4544,8 @@
       "actions": "메일 작업",
       "global": "공통",
       "threads": "대화(스레드)",
-      "composer": "메일 쓰기"
+      "composer": "메일 쓰기",
+      "tabs": "탭"
     },
     "navigation": {
       "next_email": "다음 메일",
@@ -4570,7 +4590,16 @@
       "template_picker": "템플릿 선택기 열기"
     },
     "single_keys_off": "단일 키 단축키가 꺼져 있습니다. Ctrl, Alt, ⌘를 쓰는 단축키와 Delete, Enter, Esc, 화살표 키는 계속 작동합니다.",
-    "tip_single_keys_off": "설정 > 접근성에서 다시 켤 수 있습니다."
+    "tip_single_keys_off": "설정 > 접근성에서 다시 켤 수 있습니다.",
+    "tabs": {
+      "next": "다음 탭",
+      "previous": "이전 탭",
+      "close": "탭 닫기",
+      "reopen": "닫은 탭 다시 열기",
+      "move": "탭을 오른쪽이나 왼쪽으로 이동",
+      "move_side": "탭을 반대쪽으로 이동",
+      "other_side": "반대쪽으로 가기"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, other {이 대화에 #개의 메시지가 있어요}}",
@@ -6417,7 +6446,9 @@
     "quota_desc": "편지함 용량을 여기서 확인하세요. 공간을 많이 쓸수록 원이 점점 채워질 거예요.",
     "settings_section": "시작하기",
     "email_list_desc_phone": "여기에 이메일이 표시돼요. 탭하면 읽을 수 있고, 길게 누르면 더 많은 작업이 표시돼요.",
-    "contacts_list_desc_phone": "여기에 연락처가 있어요. 연락처를 탭하면 모든 세부 정보를 볼 수 있어요. 새 연락처를 만들거나 vCard를 가져오거나 연락처를 그룹으로 정리할 수도 있어요."
+    "contacts_list_desc_phone": "여기에 연락처가 있어요. 연락처를 탭하면 모든 세부 정보를 볼 수 있어요. 새 연락처를 만들거나 vCard를 가져오거나 연락처를 그룹으로 정리할 수도 있어요.",
+    "tabs_title": "내 탭",
+    "tabs_desc": "메시지를 두 번 클릭하면 탭에 계속 열려 있어요. 앱도 탭에서 열려요. 탭을 창의 왼쪽이나 오른쪽 가장자리로 끌면 두 개를 한 번에 볼 수 있어요."
   },
   "unified_mailbox": {
     "search_unavailable": "통합 보기에서는 검색을 사용할 수 없습니다"
@@ -7765,7 +7796,6 @@
     "recent_searches": "최근 검색",
     "recurring": "반복",
     "no_subject": "(no subject)",
-    "empty_hint": "모든 계정의 메일, 연락처, 일정, 파일을 검색하세요. from:, subject:, has:attachment, after:2026-01-01 도 사용할 수 있습니다.",
     "flat_by_date": "날짜순 평뱀 보기",
     "grouped": "그룹 보기",
     "load_more": "더 불러오기",
@@ -7857,11 +7887,8 @@
   "command_palette": {
     "title": "명령 팔레트",
     "open": "명령 팔레트 열기",
-    "placeholder": "명령을 입력하세요",
-    "placeholder_folders": "명령 또는 폴더 입력",
     "group_general": "일반",
     "in_place": "{name} 안",
-    "no_results": "일치하는 명령이 없습니다",
     "go_to": "{name}(으)로 이동",
     "go_to_settings_page": "{name} 설정으로 이동",
     "compose": "메일 쓰기",
@@ -7873,7 +7900,8 @@
     "group_actions": "작업",
     "group_plugins": "플러그인",
     "group_account": "계정",
-    "switch_to": "{account}(으)로 전환"
+    "switch_to": "{account}(으)로 전환",
+    "placeholder_search": "검색하거나 명령을 입력하세요"
   },
   "menuAudit": {
     "offline_header": "오프라인 상태입니다. 일부 작업에는 연결이 필요합니다.",
@@ -11823,5 +11851,199 @@
     "date_of": "{field}: 날짜",
     "time_of": "{field}: 시간",
     "invalid": "{example}처럼 날짜를 입력하세요."
+  },
+  "pro_tabs": {
+    "opened_some": "메시지 {total}개 중 {opened}개를 열었습니다. 나머지를 열려면 한 번에 더 적게 끌어다 놓으세요.",
+    "open_in_tab": "새 탭에서 열기",
+    "open_to_side": "옆에 열기",
+    "strip": "열린 탭",
+    "strip_left": "열린 탭, 왼쪽",
+    "strip_right": "열린 탭, 오른쪽",
+    "close_tab": "{title} 닫기",
+    "close": "닫기",
+    "close_others": "다른 탭 닫기",
+    "recently_closed": "최근에 닫은 탭",
+    "move_to_side": "반대쪽으로 이동",
+    "move_to_window": "새 창으로 이동",
+    "all_tabs": "모든 탭",
+    "divider": "양쪽의 공간 나누기",
+    "opened": "탭에서 열림: {title}",
+    "opened_behind": "백그라운드 탭에서 열림: {title}",
+    "closed": "탭을 닫았습니다. 지금 앞에 있는 탭: {title}",
+    "draft_elsewhere_title": "이 임시 보관 메일은 다른 창에서 열려 있습니다",
+    "draft_elsewhere_body": "그 창에서 계속 작성하거나 먼저 그 창에서 닫으세요.",
+    "open_in_browser_tab": "새 브라우저 탭에서 열기"
+  },
+  "documents": {
+    "setting_title": "문서",
+    "open_in": {
+      "label": "문서를 열 위치",
+      "here": "현재 보기",
+      "tab": "탭",
+      "browser_tab": "브라우저의 새 탭",
+      "window": "새 창"
+    },
+    "edit_in_browser_tab": "새 브라우저 탭에서 편집",
+    "view_in_browser_tab": "새 브라우저 탭에서 보기",
+    "edit_in_window": "새 창에서 편집",
+    "view_in_window": "새 창에서 보기",
+    "blocked_here": "브라우저가 새 창을 차단하여 여기에서 열었습니다.",
+    "elsewhere_title": "“{name}” 문서가 다른 창에서 열려 있습니다",
+    "elsewhere_body": "그 창에서 계속하거나 먼저 그 창에서 닫으세요.",
+    "access_ends": "편집은 {time}에 종료됩니다. 계속하려면 저장한 후 문서를 다시 여세요.",
+    "access_over": "편집 세션이 종료되었습니다. 계속하려면 문서를 다시 여세요.",
+    "save_reopen": "저장 후 다시 열기",
+    "reopen": "다시 열기",
+    "close_title": "“{name}” 문서를 닫을까요?",
+    "unsaved_failed": "마지막 변경 사항을 저장하지 못했습니다.",
+    "unsaved_unknown": "이 편집기는 마지막 변경 사항이 저장되었는지 알려주지 않습니다.",
+    "close_anyway": "그래도 닫기",
+    "keep_open": "열어 두기",
+    "try_again": "다시 시도",
+    "not_loaded": "지금은 이 문서를 열 수 없습니다",
+    "gone": "이 문서는 더 이상 없습니다",
+    "not_confirmed": "저장이 확인되지 않음: {names}",
+    "locked_unconfirmed": "열려 있는 문서의 저장이 확인되기 전에 앱이 잠겼습니다. 마지막 변경 사항을 확인하세요."
+  },
+  "mail_list": {
+    "columns": "열",
+    "choose_columns": "열 선택",
+    "reset_columns": "열 초기화",
+    "move_earlier": "앞쪽으로 이동",
+    "move_later": "뒤쪽으로 이동",
+    "sorted": {
+      "asc": "{column}, 오름차순 정렬됨",
+      "desc": "{column}, 내림차순 정렬됨"
+    },
+    "column": {
+      "select": "선택",
+      "thread": "대화",
+      "star": "별표",
+      "correspondent": "주고받는 사람",
+      "unreadCount": "대화의 읽지 않은 메시지",
+      "total": "대화의 메시지 수",
+      "attachment": "첨부 파일",
+      "subject": "제목",
+      "unread": "읽지 않음",
+      "sender": "보낸 사람",
+      "recipient": "받는 사람",
+      "junk": "스팸함",
+      "date": "날짜",
+      "received": "받은 시각",
+      "status": "상태",
+      "size": "크기",
+      "tags": "태그",
+      "account": "계정",
+      "priority": "우선순위",
+      "folder": "폴더",
+      "delete": "삭제"
+    },
+    "selected": "{count, plural, other {#개 선택됨}}",
+    "replies": "{count, plural, other {답장 #개}}",
+    "display": "표시 옵션",
+    "group_by_sort": "그룹 제목",
+    "view": {
+      "cards": "카드",
+      "right": "오른쪽",
+      "wide": "아래, 전체 너비",
+      "conversations": "대화로 묶기",
+      "table": "표",
+      "pane": "읽기 창",
+      "below": "목록 아래",
+      "off": "끔"
+    },
+    "quick_filter": {
+      "label": "빠른 필터",
+      "pin": "다른 폴더를 열어도 필터 유지",
+      "placeholder": "이 메시지 필터링",
+      "where": "검색 위치:",
+      "tags_match": "태그 일치 조건",
+      "match": {
+        "any": "하나라도 포함",
+        "all": "모두 포함",
+        "none": "모두 제외"
+      },
+      "unread": "읽지 않음",
+      "starred": "별표 있음",
+      "contact": "내 연락처에서 보낸 메일",
+      "tags": "태그",
+      "attachment": "첨부 파일",
+      "count": "{count, plural, other {메시지 #개}}",
+      "field": {
+        "sender": "보낸 사람",
+        "recipients": "수신자",
+        "subject": "제목",
+        "body": "본문"
+      },
+      "more": "필터 기준…"
+    },
+    "status": {
+      "read": "읽음",
+      "unread": "읽지 않음",
+      "replied": "답장함",
+      "forwarded": "전달함"
+    },
+    "mark_read": "읽은 상태로 표시",
+    "mark_unread": "읽지 않은 상태로 표시",
+    "junk": "스팸으로 표시",
+    "not_junk": "정상 메일",
+    "delete": "삭제",
+    "messages": "{count, plural, other {메시지 #개}}"
+  },
+  "mail_parts": {
+    "get_messages": "메시지 가져오기",
+    "get_messages_for": "메시지를 가져올 계정…",
+    "folder_options": "폴더 창 옵션",
+    "total_messages": "전체 메시지 수",
+    "hide_folder_header": "이 막대 숨기기",
+    "show_folder_header": "폴더 위 막대 표시",
+    "selection_more": "{count, plural, other {#개 더}}"
+  },
+  "key_sets": {
+    "bulwark_on": "Bulwark 단축키가 켜져 있습니다.",
+    "thunderbird_on": "Thunderbird 단축키가 켜져 있습니다.",
+    "use_bulwark": "Bulwark 단축키 사용",
+    "use_thunderbird": "Thunderbird 단축키 사용",
+    "previous_unread": "이전 읽지 않은 메일",
+    "no_unread_above": "목록 위쪽에 읽지 않은 메일이 없습니다",
+    "next_unread_conversation": "다음 읽지 않은 대화",
+    "scroll": "스크롤한 다음 읽지 않은 메일로 이동",
+    "panes": "다음 / 이전 창",
+    "reading_pane": "읽기 창 표시 또는 숨기기",
+    "side_panel": "측면 패널 표시 또는 숨기기",
+    "toggle_read": "읽음 또는 읽지 않음으로 표시",
+    "tag": "태그 1~9 설정 또는 제거",
+    "remove_tags": "모든 태그 제거",
+    "quick_filter": "빠른 필터",
+    "search_filters": "필터로 검색",
+    "select_conversation": "대화 선택",
+    "rename_folder": "폴더 이름 바꾸기",
+    "expand_all": "모든 대화 펼치기",
+    "collapse_all": "모든 대화 접기",
+    "select_tab": "탭 1~8 또는 마지막 탭으로 이동",
+    "find": "메시지에서 찾기",
+    "find_place": "{of}개 중 {at}번째",
+    "find_none": "찾을 수 없음",
+    "find_next": "다음 일치 항목",
+    "find_previous": "이전 일치 항목",
+    "conversation_read": "대화 전체를 읽음으로 표시",
+    "find_close": "검색 닫기"
+  },
+  "shell_bars": {
+    "app_menu": "앱 메뉴",
+    "new": "새로 만들기",
+    "go_to": "이동",
+    "status_bar": "상태 표시줄",
+    "online": "연결됨",
+    "reconnecting": "다시 연결 중…",
+    "hide_rail": "탐색 막대 숨기기",
+    "show_rail": "탐색 막대 표시",
+    "offline": "오프라인"
+  },
+  "first_run": {
+    "layout_title": "레이아웃 선택",
+    "change_later": "나중에 설정 > 화면 설정에서 바꿀 수 있습니다.",
+    "skip": "건너뛰기",
+    "continue": "계속"
   }
 }

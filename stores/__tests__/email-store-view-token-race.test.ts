@@ -154,7 +154,7 @@ describe('viewToken guards against late-resolving unified fetches (#1102)', () =
     // mail-app selects the unified row, then awaits the account list before
     // it calls fetchUnifiedEmails.
     useEmailStore.getState().selectMailbox('__unified_inbox__');
-    const isSameView = captureViewToken();
+    const isSameView = captureViewToken(useEmailStore.getState);
     expect(isSameView()).toBe(true);
 
     useEmailStore.getState().exitUnifiedView();
@@ -165,7 +165,7 @@ describe('viewToken guards against late-resolving unified fetches (#1102)', () =
 
   it('captureViewToken stays current when nothing navigated', () => {
     useEmailStore.getState().selectMailbox('__unified_inbox__');
-    const isSameView = captureViewToken();
+    const isSameView = captureViewToken(useEmailStore.getState);
     useEmailStore.setState({ emails: [makeEmail('a')] });
     expect(isSameView()).toBe(true);
   });

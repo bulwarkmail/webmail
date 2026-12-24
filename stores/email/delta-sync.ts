@@ -30,7 +30,7 @@ const EMAIL_DELTA_MAX_CANDIDATES = 50;
  * changed ids, and the unified / cross-account views fan out over several
  * accounts; a client without Email/changes can't send one.
  */
-function deltaTarget(s: EmailStore, client: IJMAPClient): { sync: NonNullable<EmailStore['emailListSync']>; mailboxes: Mailbox[]; mailbox: Mailbox | undefined; effectiveClient: IJMAPClient } | null {
+function deltaTarget(get: StoreGet, s: EmailStore, client: IJMAPClient): { sync: NonNullable<EmailStore['emailListSync']>; mailboxes: Mailbox[]; mailbox: Mailbox | undefined; effectiveClient: IJMAPClient } | null {
   const sync = s.emailListSync;
   if (!sync) return null;
   if (
@@ -43,10 +43,10 @@ function deltaTarget(s: EmailStore, client: IJMAPClient): { sync: NonNullable<Em
   ) {
     return null;
   }
-  const mailboxes = resolveActionMailboxes();
+  const mailboxes = resolveActionMailboxes(get);
   const mailbox = mailboxes.find((mb) => mb.id === sync.mailboxId);
-  if (folderListFilter(mailbox, s)) return null;
-  const effectiveClient = resolveActionClient(client);
+  if (folderListFilter(get, mailbox, s)) return null;
+  const effectiveClient = resolveActionClient(get, client);
   if (!effectiveClient.hasClientFeature('emailChanges')) return null;
   // A baseline holds only for the account it was taken in. Folder ids repeat
   // across accounts (every Stalwart Inbox is "a"), so rows restored for the
@@ -94,9 +94,9 @@ function deltaListPatch(state: EmailStore, current: Email[], next: Email[], chan
 }
 
 export async function applyEmailDeltaNow(client: IJMAPClient, newState: string | null, get: StoreGet, set: StoreSet): Promise<boolean> {
-  const isCurrentView = captureEmailListQuery();
+  const isCurrentView = captureEmailListQuery(get);
   const s = get();
-  const target = deltaTarget(s, client);
+  const target = deltaTarget(get, s, client);
   if (!target) return false;
   const { sync, mailboxes, mailbox, effectiveClient } = target;
   // The push carries the state we already hold (our own Email/set raised it,

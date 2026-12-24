@@ -8,7 +8,7 @@ import { SettingsSection, SettingItem, RadioGroup } from './settings-section';
 import { Button } from '@/components/ui/button';
 import { ChevronRight } from '@/components/icons';
 import { ThemesSettings } from './themes-settings';
-import { LayoutSection, SidebarSection, ExperimentalSection } from './layout-settings';
+import { LayoutSection, SidebarSection } from './layout-settings';
 import { PrintingSection } from './printing-settings';
 import { cn } from '@/lib/cn';
 import { usePolicyStore } from '@/stores/policy-store';
@@ -56,7 +56,7 @@ function DensityPreview({ density }: { density: Density }) {
               <span className={cn("truncate", row.unread ? "font-semibold text-foreground" : "text-muted-foreground")}>
                 {row.sender}
               </span>
-              <span className="text-[0.625rem] text-muted-foreground flex-shrink-0 tabular-nums">12:00</span>
+              <span className="text-3xs text-muted-foreground flex-shrink-0 tabular-nums">12:00</span>
             </div>
             <div className={cn("truncate", row.unread ? "font-medium text-foreground" : "text-foreground")}>
               {row.subject}
@@ -73,9 +73,8 @@ function DensityPreview({ density }: { density: Density }) {
 
 /**
  * The Appearance page: theme, text and motion, layout, sidebar, how several
- * accounts show together, and the experimental Pro interface. The former
- * Layout and Themes tabs live here as sections, and Printing (the print
- * style add-ons can offer).
+ * accounts show together. The former Layout and Themes tabs live here as
+ * sections, and Printing (the print style add-ons can offer).
  */
 export function AppearanceSettings() {
   const t = useTranslations('settings.appearance');
@@ -140,8 +139,6 @@ export function AppearanceSettings() {
       <SidebarSection />
 
       <PrintingSection />
-
-      <ExperimentalSection />
     </div>
   );
 }

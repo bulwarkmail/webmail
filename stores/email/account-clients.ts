@@ -8,6 +8,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
 import { loginClient, resolveActionClient, resolveActionMailboxes, sourceMailboxesKey } from "@/stores/email/routing";
 import { emailState, setEmailState } from "@/stores/email/store-handle";
+import type { StoreGet } from "@/stores/email/types";
 
 /**
  * Folder lists of the logins in the unified scope, shared between builds.
@@ -300,10 +301,10 @@ export async function buildUnifiedAccountClients(
  * Every entry reaches the server through the same login client; shared
  * entries are flagged so JMAP requests target the owner's accountId.
  */
-export function buildTagViewAccountClients(passedClient: IJMAPClient): UnifiedAccountClient[] {
-  const client = resolveActionClient(passedClient);
-  const mailboxes = resolveActionMailboxes();
-  const state = emailState();
+export function buildTagViewAccountClients(get: StoreGet, passedClient: IJMAPClient): UnifiedAccountClient[] {
+  const client = resolveActionClient(get, passedClient);
+  const mailboxes = resolveActionMailboxes(get);
+  const state = get();
   const auth = useAuthStore.getState();
   // AccountEntry.id of the login this client belongs to (`getClientForAccount`
   // key), stamped as `sourceClientAccountId` so actions resolve the client.
@@ -351,8 +352,8 @@ export function buildTagViewAccountClients(passedClient: IJMAPClient): UnifiedAc
  * The accounts a tag view lists: all of them, or only the group account
  * whose shared tag was picked in the sidebar (selectedKeywordAccountId).
  */
-export function tagViewAccounts(passedClient: IJMAPClient): UnifiedAccountClient[] {
-  const built = buildTagViewAccountClients(passedClient);
-  const scoped = emailState().selectedKeywordAccountId;
+export function tagViewAccounts(get: StoreGet, passedClient: IJMAPClient): UnifiedAccountClient[] {
+  const built = buildTagViewAccountClients(get, passedClient);
+  const scoped = get().selectedKeywordAccountId;
   return scoped ? built.filter((account) => account.jmapAccountId === scoped) : built;
 }

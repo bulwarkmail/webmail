@@ -20,7 +20,7 @@ import { displayNameById } from '@/lib/plugin-sandbox/plugin-display';
 // The `side-panel` slot: one panel per plugin beside the mail and beside a
 // plugin's pages (plugin-page-app.tsx), opened from
 // its button in the rail at the right edge. Mountain View puts the buttons
-// in its own side panel's rail (mv-side-panel.tsx); the default layout
+// in its own side panel's rail (mv-side-panel.tsx), as does Pro; the default layout
 // shows PluginSidePanel. At most one panel is open; which one is
 // remembered in this browser. A plugin that set `rail: false` has no
 // button: its panel opens only on its request; a rail without buttons is
@@ -158,6 +158,8 @@ export function PluginSidePanelBody({ entry, focusRequest, onClose }: {
     <button
       type="button"
       onClick={onClose}
+      data-button="ghost"
+      data-button-size="icon-sm"
       className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
       title={tCommon('close')}
       aria-label={tCommon('close')}
@@ -167,9 +169,9 @@ export function PluginSidePanelBody({ entry, focusRequest, onClose }: {
   );
   return (
     <>
-      <div ref={setHead} data-window-pane-head="" className={cn("flex shrink-0 items-center gap-1 pt-3 pb-1", closeFirst ? "ps-2 pe-4" : "ps-4 pe-2")}>
+      <div ref={setHead} data-window-pane-head="" data-side-panel-head="" className={cn("flex shrink-0 items-center gap-1 pt-3 pb-1", closeFirst ? "ps-2 pe-4" : "ps-4 pe-2")}>
         {closeFirst && close}
-        <div className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{entry.title}</div>
+        <div data-side-panel-title="" className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{entry.title}</div>
         {!closeFirst && close}
       </div>
       <div
@@ -201,6 +203,7 @@ export function PluginSidePanel() {
       {active && (
         <aside
           data-plugin-side-panel={active.pluginId}
+          data-side-panel="plugin"
           data-window-end-column=""
           className="flex shrink-0 flex-col overflow-hidden border-s border-border bg-background"
           style={{ width }}
@@ -211,6 +214,7 @@ export function PluginSidePanel() {
       )}
       {inRail.length > 0 && <nav
         data-plugin-side-rail=""
+        data-side-rail=""
         data-window-end-column=""
         className="flex w-12 shrink-0 flex-col items-center gap-1 border-s border-border bg-background pt-2"
         aria-label={t('mv_side_panel')}

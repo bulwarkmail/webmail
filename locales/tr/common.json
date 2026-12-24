@@ -484,9 +484,19 @@
       "yesterday": "Dün",
       "last_week": "Geçen hafta",
       "last_month": "Geçen ay",
-      "older": "Daha eski"
+      "older": "Daha eski",
+      "tagged": "Etiketli",
+      "untagged": "Etiketsiz",
+      "size_small": "100 KB altı",
+      "size_medium": "100 KB - 1 MB",
+      "size_large": "1 - 10 MB",
+      "size_huge": "10 MB üzeri",
+      "none": "Yok",
+      "unread": "Okunmamış",
+      "read": "Okundu",
+      "starred": "Yıldızlı",
+      "not_starred": "Yıldızsız"
     },
-    "group_by_date": "Tarihe göre grupla",
     "sections": {
       "unread": "Okunmamış",
       "everything_else": "Diğer her şey",
@@ -722,7 +732,6 @@
     "source_load_failed": "İleti kaynağı yüklenemedi. Yeniden deneyin veya .eml olarak dışa aktarın.",
     "source_copy_failed": "Kaynak kopyalanamadı",
     "source_truncated": "İlk {size} gösteriliyor. Gerisi için iletiyi dışa aktarın.",
-    "source_copied": "Kaynak panoya kopyalandı",
     "attachments": "Ekler",
     "attachments_count": "{count, plural, one {# ek} other {# ek}}",
     "attachments_show_more": "{count} tane daha göster",
@@ -1894,7 +1903,18 @@
       "default_badge": "Varsayılan",
       "admin_enforced": "Yönetici tarafından zorunlu",
       "show_all": "Tüm {count} temayı göster",
-      "show_fewer": "Daha az göster"
+      "show_fewer": "Daha az göster",
+      "changes": "Şunlar da değişir: {parts}. Başka bir tema seçtiğinizde kendi ayarlarınız geri gelir.",
+      "part": {
+        "tabs": "sekmeler",
+        "layout": "düzen",
+        "list": "ileti listesi",
+        "spacing": "boşluklar",
+        "reading": "okuma",
+        "writing": "yazma",
+        "keys": "klavye kısayolları"
+      },
+      "changes_much": "Pencere, ileti listesi ve klavye kısayolları da yeniden düzenlenir. Başka bir tema seçtiğinizde kendi ayarlarınız geri gelir."
     },
     "tab_groups": {
       "apps": "Uygulamalar",
@@ -1984,7 +2004,9 @@
         "label": "Arayüz düzeni",
         "description": "Arama, gezinme ve araç çubuklarının konumu",
         "default": "Varsayılan",
-        "mountain_view": "Arama üstte"
+        "mountain_view": "Tam genişlik",
+        "tabs": "Sekmeler",
+        "tabs_narrow": "Daha geniş bir pencere gerekir"
       },
       "animations": {
         "label": "Animasyonları Etkinleştir",
@@ -2055,12 +2077,6 @@
         "label": "Kompakt paylaşılan posta kutuları",
         "description": "Her paylaşılan posta kutusunu, gelen kutusunu açan tek bir satır olarak ve klasörleri altında olacak şekilde göster. Taslaklar veya Çöp Kutusu gibi boş klasörler gösterilmez."
       },
-      "pro_interface": {
-        "label": "Pro Arayüz (Deneysel)",
-        "description": "Yalnızca masaüstü için güçlü kullanıcı düzeni: çoklu sekmede ileti gezme ve hesaplar arası iş akışları. Standart arayüz etkilenmez; istediğiniz zaman geri dönebilirsiniz.",
-        "open_label": "Pro Arayüzü Aç",
-        "back_to_standard": "Standarda dön"
-      },
       "cross_unread": {
         "label": "Tüm hesaplar: Okunmamış",
         "description": "Tüm hesaplar bölümünde, tüm hesaplardaki okunmamış postaları listeleyen bir giriş gösterir; önemsiz, gönderilmiş, arşiv, çöp ve taslaklar dışındaki tüm klasörleri kapsar."
@@ -2088,8 +2104,7 @@
         "layout": "Düzen",
         "sidebar": "Kenar çubuğu",
         "accounts": "Birden çok hesap",
-        "accounts_description": "Hesaplarınızın ve paylaşılan posta kutularının birlikte nasıl göründüğü.",
-        "experimental": "Deneysel"
+        "accounts_description": "Hesaplarınızın ve paylaşılan posta kutularının birlikte nasıl göründüğü."
       },
       "account_marker": {
         "label": "Hesapları ayırt etme",
@@ -2410,11 +2425,12 @@
         "focus": "Odaklı liste",
         "focus_description": "Önce liste, sonra tam genişlikte ileti",
         "horizontal": "Okuma bölmesi altta",
-        "horizontal_description": "İleti listenin altında"
+        "horizontal_description": "İleti listenin altında",
+        "wide": "Okuma bölmesi altta, tam genişlik"
       },
       "list_columns": {
-        "label": "Listeyi sütunlar halinde göster",
-        "description": "Tek satırlık satırları bir başlık altında Kimden, Konu, Tarih ve Boyut sütunlarıyla tablo olarak gösterir."
+        "label": "Listeyi tablo olarak göster",
+        "description": "Her ileti için tek satır; sütunları sıralayabilir, taşıyabilir ve boyutlandırabilirsiniz."
       },
       "show_preview": {
         "label": "Önizleme Metnini Göster",
@@ -2673,8 +2689,8 @@
         "description": "Düzenleyici araç çubuğuna paragrafları soldan sağa veya sağdan sola ayarlayabileceğiniz bir yön düğmesi ekler"
       },
       "group_by_date": {
-        "label": "Tarihe göre grupla",
-        "description": "İletileri Bugün, Dün ve Geçen hafta gibi tarih başlıkları altında gösterir. Yalnızca liste tarihe göre sıralandığında geçerlidir."
+        "label": "Grup başlıkları",
+        "description": "Sıralamaya uyan başlıkları gösterir; örneğin Bugün ve Dün ya da gönderenin adı."
       },
       "group_conversations": {
         "label": "İletileri konuşmaya göre grupla",
@@ -4089,7 +4105,9 @@
       "reading_pane": "okuma bölmesi önizleme bölmesi bölünmüş görünüm",
       "week_start": "hafta başlangıcı ilk gün pazartesi pazar",
       "empty_trash": "çöp kutusunu boşalt çöp kutusu silinen öğeler",
-      "do_not_disturb": "sessiz saatler sessize al sessizlik"
+      "do_not_disturb": "sessiz saatler sessize al sessizlik",
+      "search_bar_top": "Arama üstte",
+      "tabs": "Pro arayüzü Tabs sekmeler yan yana bölünmüş görünüm Thunderbird"
     },
     "desktop_notifications": {
       "title": "Bu bilgisayarda",
@@ -4114,7 +4132,8 @@
   },
   "layout_preview": {
     "default_description": "Uygulamalar ve klasörler solda, arama listenin üstünde",
-    "mountain_view_description": "Arama en üstte, iletiler tam genişlikte açılır"
+    "mountain_view_description": "Liste pencereyi doldurur, ileti listenin yerinde açılır, arama üsttedir",
+    "tabs_description": "İletiler, klasörler ve uygulamalar sekmelerde açılır, isterseniz ikisi yan yana. Yalnızca bu cihazda."
   },
   "setup": {
     "title": "Bulwark Webmail kurulumu",
@@ -4528,7 +4547,8 @@
       "actions": "E-posta işlemleri",
       "global": "Genel",
       "threads": "İleti dizileri",
-      "composer": "İleti düzenleyici"
+      "composer": "İleti düzenleyici",
+      "tabs": "Sekmeler"
     },
     "navigation": {
       "next_email": "Sonraki e-posta",
@@ -4573,7 +4593,16 @@
       "template_picker": "Şablon seçiciyi aç"
     },
     "single_keys_off": "Tek tuşlu kısayollar kapalı. Ctrl, Alt veya ⌘ ile kullanılan kısayollar çalışmaya devam eder; Delete, Enter, Escape ve ok tuşları da çalışır.",
-    "tip_single_keys_off": "Bunları Ayarlar > Erişilebilirlik bölümünden yeniden açabilirsiniz."
+    "tip_single_keys_off": "Bunları Ayarlar > Erişilebilirlik bölümünden yeniden açabilirsiniz.",
+    "tabs": {
+      "next": "Sonraki sekme",
+      "previous": "Önceki sekme",
+      "close": "Sekmeyi kapat",
+      "reopen": "Kapatılan sekmeyi yeniden aç",
+      "move": "Sekmeyi sağa veya sola taşı",
+      "move_side": "Sekmeyi diğer tarafa taşı",
+      "other_side": "Diğer tarafa geç"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {Bu konuşmada # ileti} other {Bu konuşmada # ileti}}",
@@ -6778,7 +6807,9 @@
     "quota_desc": "Posta kutusu boyutunuzu buradan takip edin. Daha fazla alan kullandıkça daire dolmaya başlar.",
     "settings_section": "Başlarken",
     "email_list_desc_phone": "E-postalarınız burada görünür. Okumak için birine dokunun ya da daha fazla işlem için basılı tutun.",
-    "contacts_list_desc_phone": "Kişileriniz burada. Tüm ayrıntılarını görmek için bir kişiye dokunun. Ayrıca yeni kişiler oluşturabilir, vCard içe aktarabilir veya kişileri gruplara ayırabilirsiniz."
+    "contacts_list_desc_phone": "Kişileriniz burada. Tüm ayrıntılarını görmek için bir kişiye dokunun. Ayrıca yeni kişiler oluşturabilir, vCard içe aktarabilir veya kişileri gruplara ayırabilirsiniz.",
+    "tabs_title": "Sekmeleriniz",
+    "tabs_desc": "Bir iletiyi sekmede açık tutmak için çift tıklayın. Uygulamalar da sekmelerde açılır. İkisini aynı anda görmek için bir sekmeyi pencerenin sol veya sağ kenarına sürükleyin."
   },
   "unified_mailbox": {
     "search_unavailable": "Birleşik görünümde arama kullanılamaz"
@@ -7768,7 +7799,6 @@
     "recent_searches": "Son aramalar",
     "recurring": "Yinelenen",
     "no_subject": "(no subject)",
-    "empty_hint": "Tüm hesaplarda posta, kişi, etkinlik ve dosya arayın. Şunları deneyin: from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Tarihe göre düz",
     "grouped": "Gruplandırılmış",
     "load_more": "Daha fazla yükle",
@@ -7860,11 +7890,8 @@
   "command_palette": {
     "title": "Komut paleti",
     "open": "Komut paletini aç",
-    "placeholder": "Bir komut yazın",
-    "placeholder_folders": "Bir komut veya klasör yazın",
     "group_general": "Genel",
     "in_place": "{name} içinde",
-    "no_results": "Eşleşen komut yok",
     "go_to": "{name} bölümüne git",
     "go_to_settings_page": "{name} ayarlarına git",
     "compose": "Yeni E-posta",
@@ -7876,7 +7903,8 @@
     "group_actions": "Eylemler",
     "group_plugins": "Eklentiler",
     "group_account": "Hesap",
-    "switch_to": "{account} hesabına geç"
+    "switch_to": "{account} hesabına geç",
+    "placeholder_search": "Arayın veya bir komut yazın"
   },
   "menuAudit": {
     "offline_header": "Çevrimdışısınız. Bazı işlemler bağlantı gerektirir.",
@@ -11826,5 +11854,199 @@
     "date_of": "{field}: tarih",
     "time_of": "{field}: saat",
     "invalid": "{example} gibi bir tarih girin."
+  },
+  "pro_tabs": {
+    "opened_some": "{total} iletiden {opened} tanesi açıldı. Kalanları açmak için her seferinde daha azını sürükleyin.",
+    "open_in_tab": "Yeni sekmede aç",
+    "open_to_side": "Yanda aç",
+    "strip": "Açık sekmeler",
+    "strip_left": "Açık sekmeler, sol taraf",
+    "strip_right": "Açık sekmeler, sağ taraf",
+    "close_tab": "Kapat: {title}",
+    "close": "Kapat",
+    "close_others": "Diğerlerini kapat",
+    "recently_closed": "Son kapatılanlar",
+    "move_to_side": "Diğer tarafa taşı",
+    "move_to_window": "Yeni pencereye taşı",
+    "all_tabs": "Tüm sekmeler",
+    "divider": "İki taraf arasındaki alanı paylaştır",
+    "opened": "Sekmede açıldı: {title}",
+    "opened_behind": "Arka plandaki sekmede açıldı: {title}",
+    "closed": "Sekme kapatıldı. Şimdi önde: {title}",
+    "draft_elsewhere_title": "Bu taslak başka bir pencerede açık",
+    "draft_elsewhere_body": "Yazmaya orada devam edin veya önce orada kapatın.",
+    "open_in_browser_tab": "Yeni tarayıcı sekmesinde aç"
+  },
+  "documents": {
+    "setting_title": "Belgeler",
+    "open_in": {
+      "label": "Belgeleri açma yeri",
+      "here": "Geçerli görünümde",
+      "tab": "Bir sekmede",
+      "browser_tab": "Yeni bir tarayıcı sekmesinde",
+      "window": "Yeni bir pencerede"
+    },
+    "edit_in_browser_tab": "Yeni tarayıcı sekmesinde düzenle",
+    "view_in_browser_tab": "Yeni tarayıcı sekmesinde görüntüle",
+    "edit_in_window": "Yeni pencerede düzenle",
+    "view_in_window": "Yeni pencerede görüntüle",
+    "blocked_here": "Tarayıcı yeni pencereyi engellediği için burada açıldı.",
+    "elsewhere_title": "“{name}” başka bir pencerede açık",
+    "elsewhere_body": "Orada devam edin veya önce orada kapatın.",
+    "access_ends": "Düzenleme saat {time} itibarıyla sona erecek. Devam etmek için belgeyi kaydedip yeniden açın.",
+    "access_over": "Düzenleme oturumu sona erdi. Devam etmek için belgeyi yeniden açın.",
+    "save_reopen": "Kaydet ve yeniden aç",
+    "reopen": "Yeniden aç",
+    "close_title": "“{name}” kapatılsın mı?",
+    "unsaved_failed": "Son değişiklikleriniz kaydedilemedi.",
+    "unsaved_unknown": "Bu düzenleyici son değişikliklerinizin kaydedilip kaydedilmediğini bildirmiyor.",
+    "close_anyway": "Yine de kapat",
+    "keep_open": "Açık tut",
+    "try_again": "Yeniden dene",
+    "not_loaded": "Bu belge şu anda açılamıyor",
+    "gone": "Bu belge artık yok",
+    "not_confirmed": "Kaydedildiği doğrulanmadı: {names}",
+    "locked_unconfirmed": "Uygulama, açık bir belgenin kaydedildiği doğrulanmadan kilitlendi. Son değişikliklerinizi kontrol edin."
+  },
+  "mail_list": {
+    "columns": "Sütunlar",
+    "choose_columns": "Sütunları seç",
+    "reset_columns": "Sütunları sıfırla",
+    "move_earlier": "Başa doğru taşı",
+    "move_later": "Sona doğru taşı",
+    "sorted": {
+      "asc": "{column}, artan sırada",
+      "desc": "{column}, azalan sırada"
+    },
+    "column": {
+      "select": "Seçim",
+      "thread": "Konuşmalar",
+      "star": "Yıldız",
+      "correspondent": "Yazışılan kişiler",
+      "unreadCount": "Konuşmadaki okunmamışlar",
+      "total": "Konuşmadaki iletiler",
+      "attachment": "Ek",
+      "subject": "Konu",
+      "unread": "Okunmamış",
+      "sender": "Kimden",
+      "recipient": "Kime",
+      "junk": "Spam",
+      "date": "Tarih",
+      "received": "Alındı",
+      "status": "Durum",
+      "size": "Boyut",
+      "tags": "Etiketler",
+      "account": "Hesap",
+      "priority": "Öncelik",
+      "folder": "Klasör",
+      "delete": "Sil"
+    },
+    "selected": "{count, plural, one {# seçili} other {# seçili}}",
+    "replies": "{count, plural, one {# yanıt} other {# yanıt}}",
+    "display": "Görüntüleme seçenekleri",
+    "group_by_sort": "Grup başlıkları",
+    "view": {
+      "cards": "Kartlar",
+      "right": "Sağda",
+      "wide": "Altta, tam genişlik",
+      "conversations": "Konuşmaları grupla",
+      "table": "Tablo",
+      "pane": "Okuma Bölmesi",
+      "below": "Listenin Altında",
+      "off": "Kapalı"
+    },
+    "quick_filter": {
+      "label": "Hızlı filtre",
+      "pin": "Başka bir klasör açılınca filtreyi koru",
+      "placeholder": "Bu iletileri filtrele",
+      "where": "Arama yeri:",
+      "tags_match": "Etiket eşleştirme",
+      "match": {
+        "any": "Bunlardan herhangi biri",
+        "all": "Bunların tümü",
+        "none": "Bunların hiçbiri"
+      },
+      "unread": "Okunmamış",
+      "starred": "Yıldızlı",
+      "contact": "Kişilerimden",
+      "tags": "Etiketler",
+      "attachment": "Ek",
+      "count": "{count, plural, one {# ileti} other {# ileti}}",
+      "field": {
+        "sender": "Gönderen",
+        "recipients": "Alıcılar",
+        "subject": "Konu",
+        "body": "Gövde"
+      },
+      "more": "Şuna göre filtrele…"
+    },
+    "status": {
+      "read": "Okundu",
+      "unread": "Okunmamış",
+      "replied": "Yanıtlandı",
+      "forwarded": "İletildi"
+    },
+    "mark_read": "Okundu olarak işaretle",
+    "mark_unread": "Okunmadı olarak işaretle",
+    "junk": "Spam olarak işaretle",
+    "not_junk": "Spam değil",
+    "delete": "Sil",
+    "messages": "{count, plural, one {# ileti} other {# ileti}}"
+  },
+  "mail_parts": {
+    "get_messages": "İletileri al",
+    "get_messages_for": "Şunun için iletileri al…",
+    "folder_options": "Klasör bölmesi seçenekleri",
+    "total_messages": "Toplam ileti sayısı",
+    "hide_folder_header": "Bu çubuğu gizle",
+    "show_folder_header": "Klasörlerin üstündeki çubuğu göster",
+    "selection_more": "{count, plural, one {# tane daha} other {# tane daha}}"
+  },
+  "key_sets": {
+    "bulwark_on": "Bulwark tuşları etkin.",
+    "thunderbird_on": "Thunderbird tuşları etkin.",
+    "use_bulwark": "Bulwark tuşlarını kullan",
+    "use_thunderbird": "Thunderbird tuşlarını kullan",
+    "previous_unread": "Önceki okunmamış e-posta",
+    "no_unread_above": "Listenin yukarısında okunmamış e-posta yok",
+    "next_unread_conversation": "Sonraki okunmamış konuşma",
+    "scroll": "Kaydır, sonra okunmamış e-postaya git",
+    "panes": "Sonraki / önceki bölme",
+    "reading_pane": "Okuma bölmesini göster veya gizle",
+    "side_panel": "Yan paneli göster veya gizle",
+    "toggle_read": "Okundu veya okunmadı olarak işaretle",
+    "tag": "1-9 arası etiketi ekle veya kaldır",
+    "remove_tags": "Tüm etiketleri kaldır",
+    "quick_filter": "Hızlı filtre",
+    "search_filters": "Filtrelerle ara",
+    "select_conversation": "Konuşmayı seç",
+    "rename_folder": "Klasörü yeniden adlandır",
+    "expand_all": "Tüm konuşmaları genişlet",
+    "collapse_all": "Tüm konuşmaları daralt",
+    "select_tab": "1-8 arası sekmeye veya sonuncuya git",
+    "find": "İletide bul",
+    "find_place": "{at} / {of}",
+    "find_none": "Bulunamadı",
+    "find_next": "Sonraki eşleşme",
+    "find_previous": "Önceki eşleşme",
+    "conversation_read": "Konuşmayı okundu olarak işaretle",
+    "find_close": "Aramayı kapat"
+  },
+  "shell_bars": {
+    "app_menu": "Uygulama menüsü",
+    "new": "Yeni",
+    "go_to": "Git",
+    "status_bar": "Durum çubuğu",
+    "online": "Bağlı",
+    "reconnecting": "Yeniden bağlanılıyor…",
+    "hide_rail": "Gezinme çubuğunu gizle",
+    "show_rail": "Gezinme çubuğunu göster",
+    "offline": "Çevrimdışı"
+  },
+  "first_run": {
+    "layout_title": "Bir düzen seçin",
+    "change_later": "Bunu daha sonra Ayarlar > Görünüm bölümünden değiştirebilirsiniz.",
+    "skip": "Atla",
+    "continue": "Devam"
   }
 }

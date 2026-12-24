@@ -2,7 +2,8 @@
 
 import { useIsFocusedProTab } from "@/hooks/use-pane-context";
 import { useFileStore, isSharedLocation, resourceToView, type FileResource, isSharedFilesPage } from "@/stores/file-store";
-import { appPath, buildSharedFilesPath, buildFilesPath } from "@/lib/deep-links";
+import { appPath, buildSharedFilesPath, buildFilesPath, withFilesLogin } from "@/lib/deep-links";
+import { severalLogins } from "@/lib/sole-login";
 import { useMemo, useCallback, useRef, useEffect } from "react";
 import { isImageFile } from "@/components/files/file-icons";
 import { isFilePreviewable } from "@/lib/file-preview";
@@ -29,9 +30,12 @@ export function useFilesSharing(shell: FilesShell, links: FilesLinks, uploads: F
   const isFocusedProTab = useIsFocusedProTab();
   // A shared drive's folders and pages are linked by id (see openSharedLink).
   const currentParentId = useFileStore((s) => s.currentParentId);
-  const filesLinkPath = appPath(isSharedLocation(currentParentId)
+  const currentFilesAccountId = useFileStore((s) => s.currentAccountId);
+  const drivePath = isSharedLocation(currentParentId)
     ? buildSharedFilesPath(currentParentId, previewFile)
-    : buildFilesPath(currentPath, previewFile));
+    : buildFilesPath(currentPath, previewFile);
+  // Which of several logins' drives it is, for a reload to open the same one.
+  const filesLinkPath = appPath(isEmbedded && severalLogins() ? withFilesLogin(drivePath, currentFilesAccountId) : drivePath);
 
   // The previewed file as plugins see it (file-preview-section).
   const previewedName = previewFile ?? previewImage;
@@ -69,8 +73,6 @@ export function useFilesSharing(shell: FilesShell, links: FilesLinks, uploads: F
       ? (isFocusedProTab ? filesLinkPath : null)
       : proInterfaceActive ? null : filesLinkPath,
   );
-
-  const currentFilesAccountId = useFileStore((s) => s.currentAccountId);
 
   // Sharing: the browsing client (store-attached) drives the principal picker
   // and share mutations. supportsPrincipals() gates the whole Share affordance.
@@ -153,6 +155,7 @@ export function useFilesSharing(shell: FilesShell, links: FilesLinks, uploads: F
       folder,
       take: ({ files, asFolder }) => void (asFolder ? dropUploadRef.current.folder(files) : dropUploadRef.current.files(files)),
       visible: () => !!dropRootRef.current?.isConnected && dropRootRef.current.getClientRects().length > 0,
+      root: () => dropRootRef.current,
     });
   }, [canTakeDrops, currentPath]);
   useEffect(() => {

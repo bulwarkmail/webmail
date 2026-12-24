@@ -1,8 +1,7 @@
 import { withSearchSnippets, type DeferredSnippetBatch } from "@/lib/search-snippet";
 import { provideSearchResults, type ProvidedSearchResult } from "@/lib/plugin-search-results";
 import { captureEmailListRequest } from "@/stores/email/list-requests";
-import { emailState, setEmailState } from "@/stores/email/store-handle";
-import type { EmailStore } from "@/stores/email/types";
+import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 /**
  * Plugins' results for the search that is running (onProvideSearchResults).
@@ -11,7 +10,7 @@ import type { EmailStore } from "@/stores/email/types";
  * Each plugin's entries show as soon as it answers, in the plugins' order; the
  * ones still asked are kept as pending.
  */
-let providedSearchRun: object | null = null;
+const providedSearchRuns = new WeakMap<StoreGet, object>();
 
 export function startProvidedSearchResults(
   query: string,
@@ -19,13 +18,13 @@ export function startProvidedSearchResults(
   store: { get: () => EmailStore; set: (partial: Partial<EmailStore>) => void },
 ): void {
   const run = {};
-  const isCurrentView = captureEmailListRequest();
-  providedSearchRun = run;
+  const isCurrentView = captureEmailListRequest(store.get);
+  providedSearchRuns.set(store.get, run);
   const answers = new Map<string, ProvidedSearchResult[]>();
   let asked: string[] = [];
   // Written only when it changes: a search without plugin results renders as before.
   const show = () => {
-    if (providedSearchRun !== run || !isCurrentView()) return;
+    if (providedSearchRuns.get(store.get) !== run || !isCurrentView()) return;
     const results = asked.flatMap((id) => answers.get(id) ?? []);
     const pending = asked.filter((id) => !answers.has(id));
     const shown = store.get();
@@ -35,7 +34,7 @@ export function startProvidedSearchResults(
   };
   show();
   asked = provideSearchResults(query, filters, (pluginId, results) => {
-    if (providedSearchRun !== run) return;
+    if (providedSearchRuns.get(store.get) !== run) return;
     answers.set(pluginId, results);
     show();
   });
@@ -49,28 +48,28 @@ export function startProvidedSearchResults(
  * matching ids would not do, since a folder opened in the meantime can hold
  * the same messages and must not show search excerpts.
  */
-export function highlightWhenSnippetsArrive(snippets: Promise<DeferredSnippetBatch[]> | undefined): void {
+export function highlightWhenSnippetsArrive(get: StoreGet, set: StoreSet, snippets: Promise<DeferredSnippetBatch[]> | undefined): void {
   if (!snippets) return;
-  const { searchQuery, searchFilters, searchMailboxId } = emailState();
-  const isSameView = captureEmailListRequest();
+  const { searchQuery, searchFilters, searchMailboxId } = get();
+  const isSameView = captureEmailListRequest(get);
   void snippets.then((batches) => {
-    const state = emailState();
+    const state = get();
     if (!isSameView() || state.isLoading) return;
     if (state.searchQuery !== searchQuery || state.searchFilters !== searchFilters || state.searchMailboxId !== searchMailboxId) return;
     const emails = withSearchSnippets(state.emails, batches);
-    if (emails !== state.emails) setEmailState({ emails });
+    if (emails !== state.emails) set({ emails });
   });
 }
 
 /** Stop a search's deferred loading/response writes when its input is left. */
-export function cancelEmailSearch(state: EmailStore): Partial<EmailStore> {
-  providedSearchRun = null;
+export function cancelEmailSearch(get: StoreGet, state: EmailStore): Partial<EmailStore> {
+  providedSearchRuns.delete(get);
   if (!state.searchAbortController) return {};
   state.searchAbortController.abort();
   return { searchAbortController: null, isLoading: false };
 }
 
 /** Drops the plugins' answers still to come for the search that ran: a new search or view replaces it. */
-export function forgetProvidedSearchResults(): void {
-  providedSearchRun = null;
+export function forgetProvidedSearchResults(get: StoreGet): void {
+  providedSearchRuns.delete(get);
 }

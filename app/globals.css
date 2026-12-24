@@ -543,6 +543,19 @@ html[data-window-controls] [data-pane-strip] {
 }
 
 /*
+ * With the bar above the tabs on (components/layout/mv-top-bar.tsx), that is the top row, and
+ * the strip and the side panel below it are as without the controls.
+ */
+html[data-window-controls] [data-top-bar] {
+  height: max(var(--titlebar-row-height), 2.75rem);
+}
+
+html[data-window-controls] [data-top-bar] ~ * [data-pane-strip] {
+  height: 2.25rem;
+  align-items: stretch;
+}
+
+/*
  * As far as the traffic lights reach into the row, which lib/window-controls-overlay.ts
  * sets on each: a row right of the rail needs only the part past the rail.
  */
@@ -561,7 +574,8 @@ html[data-menu-bar] {
   --titlebar-inset: var(--menu-bar-height);
 }
 
-html[data-menu-bar][data-window-controls] [data-window-end-column] {
+html[data-menu-bar][data-window-controls] [data-window-end-column],
+html[data-window-controls] [data-top-bar] ~ * [data-window-end-column] {
   padding-top: 0;
 }
 
@@ -691,6 +705,17 @@ html[data-window-controls-left][data-window-controls]:not([data-menu-bar])[dir="
 
 html[data-window-controls-left] [data-window-rail] {
   padding-top: 0;
+}
+
+/* In a right-to-left page the rail is under the controls at the right (Windows, Linux), beside the bar above the tabs too. */
+html[data-window-controls][dir="rtl"]:not([data-window-controls-left]):not([data-menu-bar]) [data-window-rail] {
+  padding-top: var(--titlebar-row-height);
+}
+
+/* Pro's tab strip under that strip, or the bar above it: its empty part drags the window as well. */
+html[data-window-controls-left] :is([data-pane-strip], [data-top-bar]) {
+  app-region: drag;
+  -webkit-app-region: drag;
 }
 
 html[data-window-controls-left][data-window-controls]:not([data-interface-layout="mountain-view"]) [data-window-end-column] {
@@ -1285,6 +1310,11 @@ html[dir="rtl"] [data-menu-row][data-hover-actions-shown] [data-row-header] ~ * 
 [data-pointer-unarmed] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):hover {
   background-color: transparent;
 }
+/* On the way to an open submenu (hooks/use-menu-aim.ts) the entries crossed don't light up, whatever the theme. */
+[data-menu-aiming] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):hover:not([aria-expanded="true"]) {
+  background-color: transparent !important;
+  color: inherit !important;
+}
 /* Print root wrapper is hidden outside print media, and device-policy print
    blocking hides the app on Ctrl+P before any PrintRoot mounts. */
 [data-print-root] {
@@ -1306,4 +1336,11 @@ html[dir="rtl"] [data-menu-row][data-hover-actions-shown] [data-row-header] ~ * 
     color: #111;
     font: 14pt/1.4 var(--font-sans, system-ui, sans-serif);
   }
+}
+
+/* A frame swallows a drag: while a tab, a message or a folder is dragged over the window
+   (components/pro/pro-tab-drag.ts), what lies around the frame gets it instead. Apps and
+   documents are laid over their pane, so there the whole layer steps aside. */
+html[data-tab-drag] :is(iframe, [data-sidebar-app-frames], [data-sidebar-app-frames] *, [data-document-frame]) {
+  pointer-events: none;
 }

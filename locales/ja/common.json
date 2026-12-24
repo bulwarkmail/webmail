@@ -484,9 +484,19 @@
       "yesterday": "昨日",
       "last_week": "先週",
       "last_month": "先月",
-      "older": "それ以前"
+      "older": "それ以前",
+      "tagged": "タグ付き",
+      "untagged": "タグなし",
+      "size_small": "100 KB未満",
+      "size_medium": "100 KB～1 MB",
+      "size_large": "1～10 MB",
+      "size_huge": "10 MB超",
+      "none": "なし",
+      "unread": "未読",
+      "read": "既読",
+      "starred": "スター付き",
+      "not_starred": "スターなし"
     },
-    "group_by_date": "日付でグループ化",
     "sections": {
       "unread": "未読",
       "everything_else": "その他すべて",
@@ -722,7 +732,6 @@
     "source_load_failed": "メッセージのソースを読み込めませんでした。もう一度試すか、.eml としてエクスポートしてください。",
     "source_copy_failed": "ソースをコピーできませんでした",
     "source_truncated": "最初の {size} を表示しています。残りはメッセージをエクスポートしてください。",
-    "source_copied": "ソースをクリップボードにコピーしました",
     "attachments": "添付ファイル",
     "attachments_count": "{count, plural, other {# 件の添付ファイル}}",
     "attachments_show_more": "さらに {count} 件を表示",
@@ -1893,7 +1902,18 @@
       "default_badge": "デフォルト",
       "admin_enforced": "管理者により固定",
       "show_all": "すべてのテーマ（{count}件）を表示",
-      "show_fewer": "表示を減らす"
+      "show_fewer": "表示を減らす",
+      "changes": "{parts}も変更されます。別のテーマを選ぶと、ご自身の設定に戻ります。",
+      "part": {
+        "tabs": "タブ",
+        "layout": "レイアウト",
+        "list": "メッセージ一覧",
+        "spacing": "間隔",
+        "reading": "読み方",
+        "writing": "書き方",
+        "keys": "キーボードショートカット"
+      },
+      "changes_much": "ウィンドウ、メッセージ一覧、キーボードショートカットの配置も変わります。別のテーマを選ぶと、ご自身の設定に戻ります。"
     },
     "tab_groups": {
       "apps": "アプリ",
@@ -1983,7 +2003,9 @@
         "label": "インターフェースのレイアウト",
         "description": "検索・ナビゲーション・ツールバーの配置",
         "default": "デフォルト",
-        "mountain_view": "検索バーを上に配置"
+        "mountain_view": "全幅表示",
+        "tabs": "タブ",
+        "tabs_narrow": "より幅の広いウィンドウが必要です"
       },
       "animations": {
         "label": "アニメーションを有効にする",
@@ -2054,12 +2076,6 @@
         "label": "共有メールボックスをコンパクトに表示",
         "description": "各共有メールボックスを、受信トレイを開く1行として表示し、その下にフォルダを並べます。下書きやゴミ箱などの空のフォルダは表示しません。"
       },
-      "pro_interface": {
-        "label": "Pro インターフェイス（実験的）",
-        "description": "デスクトップ専用のパワーユーザー向けレイアウトで、マルチタブのメッセージ閲覧やアカウント横断のワークフローに対応します。標準インターフェイスには影響せず、いつでも元に戻せます。",
-        "open_label": "Pro インターフェイスを開く",
-        "back_to_standard": "標準に戻る"
-      },
       "cross_unread": {
         "label": "すべてのアカウント: 未読",
         "description": "「すべてのアカウント」セクションに、すべてのアカウントの未読メールを一覧表示する項目を表示します。迷惑メール、送信済み、アーカイブ、ゴミ箱、下書きを除くすべてのフォルダーが対象です。"
@@ -2087,8 +2103,7 @@
         "layout": "レイアウト",
         "sidebar": "サイドバー",
         "accounts": "複数のアカウント",
-        "accounts_description": "複数のアカウントと共有メールボックスをまとめて表示する方法。",
-        "experimental": "実験的な機能"
+        "accounts_description": "複数のアカウントと共有メールボックスをまとめて表示する方法。"
       },
       "account_marker": {
         "label": "アカウントの見分け方",
@@ -2409,11 +2424,12 @@
         "focus": "集中リスト",
         "focus_description": "一覧の次にメッセージを全幅で表示",
         "horizontal": "閲覧ペインを下に表示",
-        "horizontal_description": "一覧の下にメッセージ"
+        "horizontal_description": "一覧の下にメッセージ",
+        "wide": "閲覧ペインを下に全幅で表示"
       },
       "list_columns": {
-        "label": "リストを列で表示",
-        "description": "1行表示の行を、見出しの下に差出人・件名・日付・サイズの列を持つ表として表示します。"
+        "label": "一覧を表形式で表示",
+        "description": "1件のメッセージを1行で表示し、列の並べ替え、移動、幅の調整ができます。"
       },
       "plain_text_mode": {
         "label": "プレーンテキストのみ",
@@ -2672,8 +2688,8 @@
         "description": "エディターのツールバーに文字方向ボタンを追加し、段落を左から右または右から左に設定できます"
       },
       "group_by_date": {
-        "label": "日付でグループ化",
-        "description": "メッセージを「今日」「昨日」「先週」などの日付見出しの下に表示します。リストが日付順のときのみ適用されます。"
+        "label": "グループの見出し",
+        "description": "今日や昨日、送信者名など、並べ替え順に応じた見出しを表示します。"
       },
       "group_conversations": {
         "label": "メッセージをスレッドにまとめる",
@@ -4088,7 +4104,9 @@
       "reading_pane": "閲覧ウィンドウ プレビューウィンドウ 分割表示",
       "week_start": "週の始まり 週の最初の日 月曜日 日曜日",
       "empty_trash": "ごみ箱を空にする ごみ箱 削除済み",
-      "do_not_disturb": "おやすみ時間 ミュート 消音"
+      "do_not_disturb": "おやすみ時間 ミュート 消音",
+      "search_bar_top": "検索バーを上に配置",
+      "tabs": "Pro インターフェース Tabs タブ 並べて表示 分割表示 Thunderbird"
     },
     "desktop_notifications": {
       "title": "このコンピューター",
@@ -4113,7 +4131,8 @@
   },
   "layout_preview": {
     "default_description": "アプリとフォルダーは左、検索はリストの上",
-    "mountain_view_description": "検索は上部に表示、メッセージは全幅で開きます"
+    "mountain_view_description": "一覧がウィンドウ全体に広がり、メールは同じ場所で開きます。検索は上部にあります",
+    "tabs_description": "メッセージ、フォルダー、アプリがタブで開き、2つを並べて表示することもできます。この端末のみ。"
   },
   "setup": {
     "title": "Bulwark Webmail のセットアップ",
@@ -4527,7 +4546,8 @@
       "actions": "メール操作",
       "global": "全般",
       "threads": "スレッド",
-      "composer": "作成"
+      "composer": "作成",
+      "tabs": "タブ"
     },
     "navigation": {
       "next_email": "次のメール",
@@ -4572,7 +4592,16 @@
       "template_picker": "テンプレートピッカーを開く"
     },
     "single_keys_off": "1キーのショートカットはオフです。Ctrl、Alt、⌘ を使うショートカットと、Delete、Enter、Esc、矢印キーは引き続き使えます。",
-    "tip_single_keys_off": "設定 > アクセシビリティでオンに戻せます。"
+    "tip_single_keys_off": "設定 > アクセシビリティでオンに戻せます。",
+    "tabs": {
+      "next": "次のタブ",
+      "previous": "前のタブ",
+      "close": "タブを閉じる",
+      "reopen": "閉じたタブを再度開く",
+      "move": "タブを右または左に移動",
+      "move_side": "タブを反対側に移動",
+      "other_side": "反対側に切り替え"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, other {この会話の#件のメッセージ}}",
@@ -6419,7 +6448,9 @@
     "quota_desc": "メールボックスのサイズをここで確認できます。使用量が増えるとサークルが満たされます。",
     "settings_section": "はじめに",
     "email_list_desc_phone": "ここにメールが表示されます。タップすると読めます。長押しするとその他の操作が表示されます。",
-    "contacts_list_desc_phone": "ここに連絡先が表示されます。連絡先をタップすると詳細がすべて表示されます。新しい連絡先の作成、vCard のインポート、グループでの整理もできます。"
+    "contacts_list_desc_phone": "ここに連絡先が表示されます。連絡先をタップすると詳細がすべて表示されます。新しい連絡先の作成、vCard のインポート、グループでの整理もできます。",
+    "tabs_title": "タブ",
+    "tabs_desc": "メッセージをダブルクリックすると、タブで開いたままになります。アプリもタブで開きます。タブをウィンドウの左端か右端にドラッグすると、2つを同時に表示できます。"
   },
   "unified_mailbox": {
     "search_unavailable": "統合ビューでは検索を利用できません"
@@ -7767,7 +7798,6 @@
     "recent_searches": "最近の検索",
     "recurring": "繰り返し",
     "no_subject": "(no subject)",
-    "empty_hint": "すべてのアカウントのメール、連絡先、予定、ファイルを検索できます。from:、subject:、has:attachment、after:2026-01-01 なども試せます。",
     "flat_by_date": "日付順のフラット表示",
     "grouped": "グループ表示",
     "load_more": "さらに読み込む",
@@ -7859,11 +7889,8 @@
   "command_palette": {
     "title": "コマンドパレット",
     "open": "コマンドパレットを開く",
-    "placeholder": "コマンドを入力",
-    "placeholder_folders": "コマンドまたはフォルダーを入力",
     "group_general": "一般",
     "in_place": "{name} 内",
-    "no_results": "一致するコマンドはありません",
     "go_to": "{name}に移動",
     "go_to_settings_page": "{name}の設定に移動",
     "compose": "作成",
@@ -7875,7 +7902,8 @@
     "group_actions": "操作",
     "group_plugins": "プラグイン",
     "group_account": "アカウント",
-    "switch_to": "{account} に切り替え"
+    "switch_to": "{account} に切り替え",
+    "placeholder_search": "検索またはコマンドを入力"
   },
   "menuAudit": {
     "offline_header": "オフラインです。一部の操作には接続が必要です。",
@@ -11825,5 +11853,199 @@
     "date_of": "{field}: 日付",
     "time_of": "{field}: 時刻",
     "invalid": "{example} のように日付を入力してください。"
+  },
+  "pro_tabs": {
+    "opened_some": "{total} 件中 {opened} 件のメッセージを開きました。残りを開くには、一度にドラッグする数を減らしてください。",
+    "open_in_tab": "新しいタブで開く",
+    "open_to_side": "横に開く",
+    "strip": "開いているタブ",
+    "strip_left": "開いているタブ（左側）",
+    "strip_right": "開いているタブ（右側）",
+    "close_tab": "{title}を閉じる",
+    "close": "閉じる",
+    "close_others": "他を閉じる",
+    "recently_closed": "最近閉じたタブ",
+    "move_to_side": "反対側に移動",
+    "move_to_window": "新しいウィンドウに移動",
+    "all_tabs": "すべてのタブ",
+    "divider": "左右の領域の配分",
+    "opened": "{title}をタブで開きました",
+    "opened_behind": "{title}をバックグラウンドのタブで開きました",
+    "closed": "タブを閉じました。現在前面にあるタブ: {title}",
+    "draft_elsewhere_title": "この下書きは別のウィンドウで開いています",
+    "draft_elsewhere_body": "そのウィンドウで続きを書くか、先にそこで閉じてください。",
+    "open_in_browser_tab": "ブラウザーの新しいタブで開く"
+  },
+  "documents": {
+    "setting_title": "ドキュメント",
+    "open_in": {
+      "label": "ドキュメントを開く場所",
+      "here": "現在の画面",
+      "tab": "タブ",
+      "browser_tab": "ブラウザーの新しいタブ",
+      "window": "新しいウィンドウ"
+    },
+    "edit_in_browser_tab": "ブラウザーの新しいタブで編集",
+    "view_in_browser_tab": "ブラウザーの新しいタブで表示",
+    "edit_in_window": "新しいウィンドウで編集",
+    "view_in_window": "新しいウィンドウで表示",
+    "blocked_here": "ブラウザーが新しいウィンドウをブロックしたため、ここで開きました。",
+    "elsewhere_title": "「{name}」は別のウィンドウで開いています",
+    "elsewhere_body": "そちらで作業を続けるか、先にそちらで閉じてください。",
+    "access_ends": "編集は{time}に終了します。続けるには、保存してドキュメントを開き直してください。",
+    "access_over": "編集セッションが終了しました。続けるには、ドキュメントを開き直してください。",
+    "save_reopen": "保存して開き直す",
+    "reopen": "開き直す",
+    "close_title": "「{name}」を閉じますか？",
+    "unsaved_failed": "最後の変更を保存できませんでした。",
+    "unsaved_unknown": "このエディターからは、最後の変更が保存されたかどうかがわかりません。",
+    "close_anyway": "このまま閉じる",
+    "keep_open": "開いたままにする",
+    "try_again": "再試行",
+    "not_loaded": "このドキュメントは今は開けません",
+    "gone": "このドキュメントはもう存在しません",
+    "not_confirmed": "保存を確認できていません: {names}",
+    "locked_unconfirmed": "開いているドキュメントの保存が確認される前に、アプリがロックされました。最後の変更を確認してください。"
+  },
+  "mail_list": {
+    "columns": "列",
+    "choose_columns": "列を選択",
+    "reset_columns": "列をリセット",
+    "move_earlier": "先頭側へ移動",
+    "move_later": "末尾側へ移動",
+    "sorted": {
+      "asc": "{column}、昇順で並べ替え",
+      "desc": "{column}、降順で並べ替え"
+    },
+    "column": {
+      "select": "選択",
+      "thread": "会話",
+      "star": "スター",
+      "correspondent": "通信相手",
+      "unreadCount": "会話内の未読",
+      "total": "会話内のメッセージ数",
+      "attachment": "添付ファイル",
+      "subject": "件名",
+      "unread": "未読",
+      "sender": "差出人",
+      "recipient": "宛先",
+      "junk": "迷惑メール",
+      "date": "日付",
+      "received": "受信日時",
+      "status": "状態",
+      "size": "サイズ",
+      "tags": "タグ",
+      "account": "アカウント",
+      "priority": "優先度",
+      "folder": "フォルダー",
+      "delete": "削除"
+    },
+    "selected": "{count, plural, other {#件選択中}}",
+    "replies": "{count, plural, other {返信#件}}",
+    "display": "表示オプション",
+    "group_by_sort": "グループの見出し",
+    "view": {
+      "cards": "カード",
+      "right": "右",
+      "wide": "下（全幅）",
+      "conversations": "会話でまとめる",
+      "table": "表",
+      "pane": "閲覧ウインドウ",
+      "below": "リストの下",
+      "off": "オフ"
+    },
+    "quick_filter": {
+      "label": "クイックフィルター",
+      "pin": "別のフォルダーを開いてもフィルターを維持",
+      "placeholder": "これらのメッセージを絞り込む",
+      "where": "検索対象:",
+      "tags_match": "タグの一致条件",
+      "match": {
+        "any": "いずれかを含む",
+        "all": "すべてを含む",
+        "none": "いずれも含まない"
+      },
+      "unread": "未読",
+      "starred": "スター付き",
+      "contact": "連絡先からのメール",
+      "tags": "タグ",
+      "attachment": "添付ファイル",
+      "count": "{count, plural, other {# 件のメッセージ}}",
+      "field": {
+        "sender": "送信者",
+        "recipients": "宛先",
+        "subject": "件名",
+        "body": "本文"
+      },
+      "more": "絞り込み条件…"
+    },
+    "status": {
+      "read": "既読",
+      "unread": "未読",
+      "replied": "返信済み",
+      "forwarded": "転送済み"
+    },
+    "mark_read": "既読にする",
+    "mark_unread": "未読にする",
+    "junk": "迷惑メールに設定",
+    "not_junk": "迷惑メールでない",
+    "delete": "削除",
+    "messages": "{count, plural, other {# 件のメッセージ}}"
+  },
+  "mail_parts": {
+    "get_messages": "メッセージを受信",
+    "get_messages_for": "受信するアカウント…",
+    "folder_options": "フォルダーペインのオプション",
+    "total_messages": "メッセージの総数",
+    "hide_folder_header": "このバーを隠す",
+    "show_folder_header": "フォルダー上部のバーを表示",
+    "selection_more": "{count, plural, other {他#件}}"
+  },
+  "key_sets": {
+    "bulwark_on": "Bulwarkのキー割り当てが有効です。",
+    "thunderbird_on": "Thunderbirdのキー割り当てが有効です。",
+    "use_bulwark": "Bulwarkのキー割り当てを使う",
+    "use_thunderbird": "Thunderbirdのキー割り当てを使う",
+    "previous_unread": "前の未読メール",
+    "no_unread_above": "一覧のこれより上に未読メールはありません",
+    "next_unread_conversation": "次の未読の会話",
+    "scroll": "スクロールして、次に未読メールへ移動",
+    "panes": "次 / 前のペイン",
+    "reading_pane": "閲覧ペインの表示/非表示",
+    "side_panel": "サイドパネルの表示/非表示",
+    "toggle_read": "既読または未読にする",
+    "tag": "タグ1～9を付ける/外す",
+    "remove_tags": "すべてのタグを削除",
+    "quick_filter": "クイックフィルター",
+    "search_filters": "フィルターを使って検索",
+    "select_conversation": "会話を選択",
+    "rename_folder": "フォルダー名を変更",
+    "expand_all": "すべての会話を展開",
+    "collapse_all": "すべての会話を折りたたむ",
+    "select_tab": "タブ1～8または最後のタブに移動",
+    "find": "メッセージ内を検索",
+    "find_place": "{of}件中{at}件目",
+    "find_none": "見つかりません",
+    "find_next": "次の一致",
+    "find_previous": "前の一致",
+    "conversation_read": "会話を既読にする",
+    "find_close": "検索を閉じる"
+  },
+  "shell_bars": {
+    "app_menu": "アプリメニュー",
+    "new": "新規作成",
+    "go_to": "移動",
+    "status_bar": "ステータスバー",
+    "online": "接続済み",
+    "reconnecting": "再接続中…",
+    "hide_rail": "ナビゲーションバーを隠す",
+    "show_rail": "ナビゲーションバーを表示",
+    "offline": "オフライン"
+  },
+  "first_run": {
+    "layout_title": "レイアウトを選ぶ",
+    "change_later": "あとから「設定 > 外観」で変更できます。",
+    "skip": "スキップ",
+    "continue": "続行"
   }
 }

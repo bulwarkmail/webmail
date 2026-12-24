@@ -3,10 +3,10 @@
 import { useCallback, useRef, useState } from "react";
 import type { Email, ThreadGroup } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
-import { useEmailStore } from "@/stores/email-store";
 import { resolveEmailBlobContext, trashIdsInView } from "@/stores/email/routing";
 import { withoutTrashed } from "@/lib/thread-utils";
 import type { EmailBlobContext } from "@/stores/email/types";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 /**
  * A phone's conversation view: the thread on screen, its messages, and where
@@ -14,6 +14,7 @@ import type { EmailBlobContext } from "@/stores/email/types";
  * conversation already left must not come back over another.
  */
 export function usePhoneConversation(setActiveView: (view: 'list' | 'viewer') => void) {
+  const emailStore = useEmailStoreApi();
   const [conversationThread, setConversationThread] = useState<ThreadGroup | null>(null);
   const [conversationEmails, setConversationEmails] = useState<Email[]>([]);
   const [conversationBlobSource, setConversationBlobSource] = useState<EmailBlobContext | undefined>();
@@ -40,12 +41,12 @@ export function usePhoneConversation(setActiveView: (view: 'list' | 'viewer') =>
   // unrelated one), its messages stamped as the row is.
   const openPhoneConversation = async (thread: ThreadGroup, client: IJMAPClient | null) => {
     if (!client) return;
-    const source = resolveEmailBlobContext(thread.latestEmail, client);
+    const source = resolveEmailBlobContext(emailStore.getState, thread.latestEmail, client);
     // Never fetch a stamped thread through an unrelated login.
     if (!source.client) return;
     const openSeq = ++conversationOpenSeqRef.current;
 
-    useEmailStore.getState().holdListRow(thread.threadKey);
+    emailStore.getState().holdListRow(thread.threadKey);
     showPhoneConversation(thread, [], source);
     setIsLoadingConversation(true);
 
@@ -54,7 +55,7 @@ export function usePhoneConversation(setActiveView: (view: 'list' | 'viewer') =>
       if (openSeq !== conversationOpenSeqRef.current) return;
       // Preserve UI identity stamps; direct-folder messages stay unstamped.
       const ref = thread.latestEmail;
-      const shown = withoutTrashed(emails, emails.find((e) => e.id === ref.id) ?? ref, trashIdsInView(useEmailStore.getState()));
+      const shown = withoutTrashed(emails, emails.find((e) => e.id === ref.id) ?? ref, trashIdsInView(emailStore.getState()));
       setConversationEmails(shown.map(e => ({
         ...e,
         accountId: ref.accountId,

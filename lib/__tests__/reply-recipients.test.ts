@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildReplyRecipients, isSelfSent, ownReplyAddresses } from '@/lib/reply-recipients';
+import { buildReplyRecipients, isSelfSent, ownReplyAddresses, replyAllReachesMore } from '@/lib/reply-recipients';
 
 const OWN = ['me@example.com', 'info@example.com'];
 
@@ -193,5 +193,15 @@ describe('ownReplyAddresses', () => {
 
   it('skips a login name without a domain', () => {
     expect(ownReplyAddresses([], ['linus', null, undefined])).toEqual([]);
+  });
+});
+
+describe('replyAllReachesMore', () => {
+  const own = ['me@example.com'];
+  it('is false for a message only we got, also when it lists us twice', () => {
+    expect(replyAllReachesMore({ from: [{ email: 'bob@other.com' }], to: [{ email: 'me@example.com' }], cc: [{ email: 'Me@example.com' }] }, own)).toBe(false);
+  });
+  it('is true once somebody else got it', () => {
+    expect(replyAllReachesMore({ from: [{ email: 'bob@other.com' }], to: [{ email: 'me@example.com' }], cc: [{ email: 'carol@other.com' }] }, own)).toBe(true);
   });
 });

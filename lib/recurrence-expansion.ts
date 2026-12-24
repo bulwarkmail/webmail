@@ -72,6 +72,17 @@ export function expandRecurringEvents(
   return result;
 }
 
+/** How far from its planned time an occurrence that was moved is looked for. */
+const MOVED_DAYS = 60;
+
+/** The occurrence of `series` planned for `recurrenceId`, wherever it was moved to. Null when there is none. */
+export function occurrenceOf(series: CalendarEvent, recurrenceId: string): CalendarEvent | null {
+  const planned = parseISO(recurrenceId);
+  if (isNaN(planned.getTime())) return null;
+  const day = (offset: number) => format(addDays(planned, offset), "yyyy-MM-dd'T'HH:mm:ss");
+  return expandRecurringEvents([series], day(-MOVED_DAYS), day(MOVED_DAYS)).find((event) => event.recurrenceId === recurrenceId) ?? null;
+}
+
 /**
  * How many occurrences `rule` gives a series that starts at `start` before
  * `before`, both LocalDateTimes on the series' own wall clock, its start

@@ -231,7 +231,7 @@ export function EventModal(input: EventModalProps) {
         <div className="h-1 w-full flex-shrink-0" style={{ backgroundColor: color }} />
 
         {/* Header */}
-        <div ref={setHeader} data-window-top-row="" className="flex items-start justify-between gap-2 px-6 py-4 border-b border-border flex-shrink-0">
+        <div ref={setHeader} data-window-top-row="" data-side-panel-head="" className="flex items-start justify-between gap-2 px-6 py-4 border-b border-border flex-shrink-0">
           {closeFirst && viewClose}
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
@@ -299,7 +299,7 @@ export function EventModal(input: EventModalProps) {
 
   return (
     <div ref={modalRef} role="dialog" aria-modal={isModal || undefined} aria-label={isEdit ? t("events.edit") : t("events.create")} data-tour="event-modal" className={isMobile ? mobileRootClass : "flex flex-col h-full bg-background"}>
-      <div ref={setHeader} data-window-top-row="" className="flex items-center gap-2 px-6 py-4 border-b border-border flex-shrink-0">
+      <div ref={setHeader} data-window-top-row="" data-side-panel-head="" className="flex items-center gap-2 px-6 py-4 border-b border-border flex-shrink-0">
         {closeFirst && editClose}
         <h2 className="min-w-0 flex-1 text-lg font-semibold">
           {isEdit ? t("events.edit") : t("events.create")}

@@ -24,7 +24,7 @@ vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key, useLo
 vi.mock('@/hooks/use-confirm-dialog', () => ({ useConfirmDialog: () => ({ dialogProps: {}, confirm: async () => true }) }));
 vi.mock('@/components/ui/confirm-dialog', () => ({ ConfirmDialog: () => null }));
 
-import { ProEmailView } from '../pro-email-tab-body';
+import { ProEmailView } from '../pro-email-view';
 
 const message = (id: string, subject: string) => ({
   id, threadId: `t-${id}`, mailboxIds: { inbox: true }, keywords: { $seen: true },

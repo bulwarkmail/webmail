@@ -4,6 +4,8 @@ import { useConversationDrag } from "@/hooks/use-email-file-drag";
 import { Fragment, useState, useEffect, useMemo, useRef } from "react";
 import { Email, ContactCard } from "@/lib/jmap/types";
 import { ConversationMessageMenu, useConversationMessageSource } from "./conversation-message-menu";
+import { EmailSourceView } from "./email-source-view";
+import { useSourceView } from "@/hooks/use-source-view";
 import { CONVERSATION_MESSAGE_ATTR, printConversationMessage, printLabels } from "./conversation-print";
 import { Avatar } from "@/components/ui/avatar";
 import { type MessageActionKey } from "./message-actions";
@@ -133,7 +135,8 @@ export function ConversationDate({ date, timeFormat, variant, className }: { dat
   const shown = variant === 'mv' ? mvSenderDate(date, timeFormat) : variant === 'list' ? formatDate(date) : conversationShortDate(date, timeFormat);
   return (
     <time dateTime={date} title={conversationFullDate(date, timeFormat)} className={cn("text-xs text-muted-foreground whitespace-nowrap", className ?? "ms-auto ps-2")} data-conversation-date="">
-      {shown}
+      {/* In the browser's language, which can run the other way than the interface's. */}
+      <bdi>{shown}</bdi>
     </time>
   );
 }
@@ -170,14 +173,14 @@ export function MvConversationCard({ email, onOpen, timeFormat, compact, shortDa
             {sender?.name || sender?.email || ''}
           </span>
           {email.isScheduled && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[0.6875rem] font-medium bg-primary/10 text-primary shrink-0">
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-2xs font-medium bg-primary/10 text-primary shrink-0">
               <CalendarClock className="w-3 h-3" />
               {email.scheduledSendAt ? formatScheduledSendAt(email.scheduledSendAt, timeFormat) : tSidebar('scheduled')}
             </span>
           )}
           <ConversationDate date={emailListDate(email)} timeFormat={timeFormat} variant={compact ? 'list' : shortDates ? 'short' : 'mv'} />
         </span>
-        <span className="block text-sm text-muted-foreground truncate">{cleanMailListPreview(email.preview)}</span>
+        <span dir="auto" className="block text-sm text-muted-foreground truncate text-start">{cleanMailListPreview(email.preview)}</span>
       </span>
     </button>
   );
@@ -267,6 +270,8 @@ export function MvExpandedConversationCard({
   const devices = useDevicePolicy(email);
   const { source, canViewSource } = useConversationMessageSource(email, blobSource);
   const drag = useConversationDrag(email, source, canViewSource);
+  const sourceView = useSourceView();
+  const sourceShown = canViewSource && sourceView.shownId === email.id;
   const onPrint = devices.noPrint || !hasBody
     ? undefined
     : () => { printConversationMessage(email.id, printLabels(t)); };
@@ -309,7 +314,7 @@ export function MvExpandedConversationCard({
               badge={<BrandVerifiedBadge domain={brandDomain} exact={brandExact} />}
             />
             {email.isScheduled && (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[0.6875rem] font-medium bg-primary/10 text-primary shrink-0">
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-2xs font-medium bg-primary/10 text-primary shrink-0">
                 <CalendarClock className="w-3 h-3" />
                 {email.scheduledSendAt ? formatScheduledSendAt(email.scheduledSendAt, timeFormat) : tSidebar('scheduled')}
               </span>
@@ -393,7 +398,9 @@ export function MvExpandedConversationCard({
       )}
       <SenderCheckNotice email={email} padding={compact ? "px-4" : "ps-[80px] pe-6"} />
       {noticesWanted && <PluginReaderNotices email={email} padding={compact ? "px-4" : "ps-[80px] pe-6"} />}
-      {hasBody ? (
+      {sourceShown ? (
+        <EmailSourceView email={email} source={source} onClose={sourceView.close} />
+      ) : hasBody ? (
         <ConversationEmailBody
           email={email}
           allowExternal={externalContent.isAllowed(email)}

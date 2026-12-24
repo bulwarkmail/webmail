@@ -83,7 +83,9 @@ describe('openHit for Files', () => {
   it('hands the shared link to the Files tab in the Pro shell', async () => {
     await openHit(sharedFile, { proShell: true });
     expect(tabState.openTab).toHaveBeenCalledWith('files');
-    expect(setPendingDeepLink).toHaveBeenCalledWith('files', [], '?shared=owner1%3An5&preview=Q3%20plan.pdf');
+    // With the login it was found in: the tab shows one of several, and the id is
+    // another file in every other one.
+    expect(setPendingDeepLink).toHaveBeenCalledWith('files', [], `?shared=owner1%3An5&preview=Q3%20plan.pdf&login=${encodeURIComponent(sharedFile.localAccountId)}`);
   });
 
   it('hands the link to a Files page that is already open instead of navigating, in the standard layout', async () => {
@@ -119,7 +121,7 @@ describe('openHit for mail in the Pro shell', () => {
     await openHit(mailHit('login-a'), { proShell: true, pane: 'main' });
     expect(tabState.openEmailTab).toHaveBeenCalledWith(
       { accountId: 'c', clientAccountId: 'login-a', emailId: 'eaaaaab', mailboxId: null, title: 'Hello' },
-      { pane: 'main', reuseReader: true },
+      { pane: 'main' },
     );
   });
 });

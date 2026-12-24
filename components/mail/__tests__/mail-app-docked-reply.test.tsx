@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
+import { EmbeddedContext } from '@/hooks/use-is-embedded';
+import { takeHandedOffComposeDraft, useProTabStore } from '@/stores/pro-tab-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePluginStore } from '@/stores/plugin-store';
 import { useThemeStore } from '@/stores/theme-store';
@@ -15,7 +17,10 @@ import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 // With Replies under the message off it takes the pane, as a new message does.
 
 const device = vi.hoisted(() => ({ current: { isMobile: false, isTablet: false, isDesktop: true } }));
-const stub = vi.hoisted(() => ({ requestClose: null as null | ((afterClose?: () => void) => void) }));
+const stub = vi.hoisted(() => ({
+  requestClose: null as null | ((afterClose?: () => void) => void),
+  openInTab: null as null | (() => { handOver: (state: unknown) => Promise<boolean> } | null),
+}));
 
 vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
 vi.mock('@/components/layout/sidebar', () => ({
@@ -26,11 +31,13 @@ vi.mock('@/components/layout/sidebar', () => ({
 vi.mock('@/components/email/email-composer', async () => {
   const { useEffect } = await import('react');
   return {
-    EmailComposer: ({ onSaveState, requestCloseRef, replyTo }: {
+    EmailComposer: ({ onSaveState, requestCloseRef, replyTo, openInTab }: {
+      openInTab?: never;
       onSaveState: (data: Record<string, unknown>) => void;
       requestCloseRef?: { current: unknown };
       replyTo?: { quoteHeaderHtml?: string };
     }) => {
+      stub.openInTab = openInTab ?? null;
       useEffect(() => {
         if (requestCloseRef && stub.requestClose) requestCloseRef.current = stub.requestClose;
         return () => {
@@ -129,6 +136,45 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   useToastStore.getState().clearToasts();
+});
+
+describe("a reply in Pro's Mail tab", () => {
+  const composeTabs = () => useProTabStore.getState().tabs.filter((tab) => tab.kind === 'compose');
+  const inPro = () => render(<EmbeddedContext.Provider value><MailApp /></EmbeddedContext.Provider>);
+  beforeEach(() => useProTabStore.setState({
+    tabs: [{ id: 'home-mail', kind: 'mail', labelKey: 'mail', closeable: false, paneId: 'main' }],
+    activeTabId: 'home-mail', activeSplitTabId: null, focusedPaneId: 'main', tabHistory: ['home-mail'], closedTabs: [],
+  }));
+
+  it('docks under the message as well, and Open in tab moves it out', async () => {
+    inPro();
+    fireEvent.click(await screen.findByText('stub reply'));
+    const composer = await screen.findByText('stub composer');
+    expect(composer.closest('[data-reply-dock]')).not.toBeNull();
+    expect(composeTabs()).toHaveLength(0);
+    await act(async () => { await stub.openInTab!()!.handOver({ subject: 'Re: Plans', mode: 'reply' }); });
+    expect(composeTabs()).toMatchObject([{ title: 'Re: Plans', composeData: { sourceEmailId: 'm1', initialData: { subject: 'Re: Plans' } } }]);
+  });
+
+  it('opens a new message in a tab, and a reply too with Replies under the message off', async () => {
+    useSettingsStore.setState({ replyUnderMessage: false } as never);
+    inPro();
+    fireEvent.click(await screen.findByText('stub reply'));
+    await waitFor(() => expect(composeTabs()).toHaveLength(1));
+    expect(screen.queryByText('stub composer')).toBeNull();
+    fireEvent.click(screen.getByText('stub compose'));
+    await waitFor(() => expect(composeTabs()).toHaveLength(2));
+  });
+
+  // The window narrows: the standard page takes the reply over from the tab (takeHandedOffComposeDraft).
+  it('goes on in the standard page when the shell gives way to it', async () => {
+    const view = inPro();
+    fireEvent.click(await screen.findByText('stub reply'));
+    await screen.findByText('stub composer');
+    view.unmount();
+    expect(takeHandedOffComposeDraft()).toMatchObject({ draft: { subject: 'Parked', draftId: 'draft-7' }, sourceEmailId: 'm1' });
+    expect(composeTabs()).toHaveLength(0);
+  });
 });
 
 describe('a reply in the standard layout', () => {

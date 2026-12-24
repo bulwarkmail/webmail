@@ -12,9 +12,9 @@ describe('global-search-store', () => {
     expect(useGlobalSearchStore.getState()).toMatchObject({ isOpen: true, query: 'report' });
     useGlobalSearchStore.getState().closePalette();
     expect(useGlobalSearchStore.getState()).toMatchObject({ isOpen: false, query: 'report' });
-    // Re-opening without an initial query keeps the previous one.
+    // It holds commands too now, so each opening starts empty.
     useGlobalSearchStore.getState().openPalette();
-    expect(useGlobalSearchStore.getState().query).toBe('report');
+    expect(useGlobalSearchStore.getState().query).toBe('');
   });
 
   it('rejects unknown scopes', () => {

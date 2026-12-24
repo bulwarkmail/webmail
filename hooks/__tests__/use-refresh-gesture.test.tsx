@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
 import { useRefreshGesture, PULL_THRESHOLD } from '@/hooks/use-refresh-gesture';
+import { useSettingsStore } from '@/stores/settings-store';
 
 /**
  * Pull-to-refresh feedback (#826): the indicator has to follow the finger,
@@ -262,6 +263,28 @@ describe('useRefreshGesture pull-to-refresh indicator', () => {
 
     pull(row, PULL_THRESHOLD + 40);
     touch('touchend', row, PULL_THRESHOLD + 40);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Ctrl+R under Thunderbird\'s keys', () => {
+  afterEach(() => useSettingsStore.setState({ keySet: 'bulwark' }));
+
+  it('is the reply\'s when something takes it, and refreshes otherwise, never the page', () => {
+    useSettingsStore.setState({ keySet: 'thunderbird' });
+    const onRefresh = vi.fn();
+    render(<Harness onRefresh={onRefresh} />);
+    const press = () => {
+      const event = new KeyboardEvent('keydown', { key: 'r', ctrlKey: true, bubbles: true, cancelable: true });
+      act(() => { document.body.dispatchEvent(event); });
+      return event.defaultPrevented;
+    };
+    const reply = (event: KeyboardEvent) => event.preventDefault();
+    window.addEventListener('keydown', reply);
+    expect(press()).toBe(true);
+    expect(onRefresh).not.toHaveBeenCalled();
+    window.removeEventListener('keydown', reply);
+    expect(press()).toBe(true);
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });
 });

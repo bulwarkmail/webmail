@@ -4,6 +4,9 @@ import { useEffect, useMemo, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { useDesktopCommands } from "@/lib/desktop/commands";
+import { currentPlatform } from "@/lib/keyboard-shortcuts";
+import { useSettingsStore } from "@/stores/settings-store";
+import { useOwnsKeyboard } from "@/hooks/use-pane-context";
 import {
   PullToRefreshIndicator,
   createPullToRefreshStore,
@@ -12,6 +15,8 @@ import {
 export interface UseRefreshGestureOptions {
   onRefresh: () => void | Promise<void>;
   enabled?: boolean;
+  /** Also while another Pro tab is in front: that one has nothing of its own to refresh. */
+  forTabsWithout?: boolean;
 }
 
 export interface UseRefreshGestureResult {
@@ -90,7 +95,10 @@ function isAtTop(target: EventTarget | null): boolean {
  * an indicator follows the finger down from the top edge and keeps spinning
  * until the refresh resolves.
  */
-export function useRefreshGesture({ onRefresh, enabled = true }: UseRefreshGestureOptions): UseRefreshGestureResult {
+export function useRefreshGesture({ onRefresh, enabled: wanted = true, forTabsWithout = false }: UseRefreshGestureOptions): UseRefreshGestureResult {
+  // In the Pro shell every open tab is mounted, and F5 refreshed them all.
+  const ownsKeyboard = useOwnsKeyboard();
+  const enabled = wanted && (ownsKeyboard || forTabsWithout);
   const t = useTranslations("common");
   const onRefreshRef = useRef(onRefresh);
   const runningRef = useRef(false);
@@ -143,11 +151,25 @@ export function useRefreshGesture({ onRefresh, enabled = true }: UseRefreshGestu
     triggerRef.current = trigger;
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      const thunderbird = useSettingsStore.getState().keySet === "thunderbird";
       const isReloadKey =
         event.key === "F5" ||
+        (thunderbird && event.key === "F9" && currentPlatform() === "linux") ||
         // The desktop app has no page reload: there Ctrl+R replies, from its Message menu.
         (!getDesktopBridge() && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "r");
       if (!isReloadKey) return;
+      if (thunderbird && event.key.toLowerCase() === "r") {
+        // Thunderbird's Ctrl+R replies. A refresh only where nobody took the key: heard
+        // last on the window, as this listener is added while the press is on its way.
+        const last = (press: KeyboardEvent) => {
+          if (press !== event || press.defaultPrevented) return;
+          press.preventDefault();
+          trigger();
+        };
+        window.addEventListener("keydown", last);
+        setTimeout(() => window.removeEventListener("keydown", last), 0);
+        return;
+      }
 
       event.preventDefault();
       event.stopPropagation();

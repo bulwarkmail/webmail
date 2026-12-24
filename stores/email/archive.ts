@@ -15,8 +15,8 @@ import { isClientOnScreen, loginClient, resolveActionClient, resolveActionMailbo
 import { dropFromSelection } from "@/stores/email/row-patches";
 import type { BatchFailure, SourceBatch } from "@/stores/email/source-batches";
 import { batchFailureMessage, groupBySource, isOneOfRows, notFoundFailures, sourceBatchClient, sourceRowKey } from "@/stores/email/source-batches";
-import { emailState, setEmailState } from "@/stores/email/store-handle";
-import type { BatchActionTarget, EmailStore } from "@/stores/email/types";
+import { setEmailState } from "@/stores/email/store-handle";
+import type { BatchActionTarget, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 /**
  * Thrown by archive actions when no archive folder exists in the target
@@ -97,7 +97,7 @@ export async function ensureArchiveMailbox(opts: {
  * Archive found or made like for the selection, archiveMode honoured, the
  * move hooks asked and told. The moved rows leave the open list.
  */
-export async function archiveTarget(client: IJMAPClient, target: BatchActionTarget): Promise<boolean> {
+export async function archiveTarget(get: StoreGet, client: IJMAPClient, target: BatchActionTarget): Promise<boolean> {
   // The answer is about this login: after an account switch it touches nothing.
   const write = setForThisLogin(setEmailState);
   const emails = target.emails ?? [];
@@ -115,7 +115,7 @@ export async function archiveTarget(client: IJMAPClient, target: BatchActionTarg
     throw new Error('The Archive folder is shared with other people');
   }
   const hookMailboxes = [...mailboxes.filter(m => m.id !== archive.id), archive];
-  const move = { emailIds: [...new Set(emails.map(e => e.id))], fromMailboxId: moveSourceMailboxId(emails, mailboxes), toMailboxId: archive.id };
+  const move = { emailIds: [...new Set(emails.map(e => e.id))], fromMailboxId: moveSourceMailboxId(get, emails, mailboxes), toMailboxId: archive.id };
   if (!(await allowEmailMove(move, hookMailboxes))) return false;
   await target.client.batchArchiveEmails(
     emails.map(e => ({ id: e.id, receivedAt: e.receivedAt })),
@@ -126,7 +126,7 @@ export async function archiveTarget(client: IJMAPClient, target: BatchActionTarg
   // The rows leave the open list only where they no longer belong: not the
   // Archive itself (or a year or month folder in it), not a search, which
   // still finds them. Elsewhere the refresh below settles the rest.
-  const state = emailState();
+  const state = get();
   const archiveTree = new Set([archive.id]);
   for (let grew = true; grew;) {
     grew = false;
@@ -142,9 +142,9 @@ export async function archiveTarget(client: IJMAPClient, target: BatchActionTarg
       selectedEmailKeys: dropFromSelection(current, e => moved.has(e.id)),
     }));
   }
-  if (!emailState().isUnifiedView) await emailState().refreshCurrentMailbox(client);
+  if (!get().isUnifiedView) await get().refreshCurrentMailbox(client);
   // The folders' message and unread counts changed.
-  await emailState().fetchMailboxes(client);
+  await get().fetchMailboxes(client);
   return true;
 }
 
@@ -156,8 +156,8 @@ export async function archiveTarget(client: IJMAPClient, target: BatchActionTarg
  * archive that failed part way names the messages it did move) and whether
  * a plugin stopped it.
  */
-async function archiveBatch(batch: SourceBatch<Email>, passedClient: IJMAPClient, selectedMailbox: string | null, mode: ArchiveMode): Promise<{ archived: Email[]; failure: BatchFailure | null; stopped: boolean }> {
-  const client = sourceBatchClient(batch, passedClient);
+async function archiveBatch(get: StoreGet, set: StoreSet, batch: SourceBatch<Email>, passedClient: IJMAPClient, selectedMailbox: string | null, mode: ArchiveMode): Promise<{ archived: Email[]; failure: BatchFailure | null; stopped: boolean }> {
+  const client = sourceBatchClient(get, batch, passedClient);
   let move: Parameters<typeof allowEmailMove>[0] | null = null;
   let hookMailboxes: Mailbox[] = [];
   try {
@@ -167,8 +167,8 @@ async function archiveBatch(batch: SourceBatch<Email>, passedClient: IJMAPClient
     // there, not by the store's namespaced one.
     const folders = async (refresh: boolean): Promise<Mailbox[]> => {
       if (!batch.accountId) {
-        if (refresh) await refreshMailboxesForViewingAccount(passedClient);
-        return resolveActionMailboxes();
+        if (refresh) await refreshMailboxesForViewingAccount(get, set, passedClient);
+        return resolveActionMailboxes(get);
       }
       return (await client.getMailboxes(batch.accountId)).map((m) => (m.originalId && m.accountId ? {
         ...m, id: m.originalId,
@@ -185,7 +185,7 @@ async function archiveBatch(batch: SourceBatch<Email>, passedClient: IJMAPClient
     hookMailboxes = [...mailboxes, archive];
     move = {
       emailIds: [...new Set(batch.ids)],
-      fromMailboxId: moveSourceMailboxId(batch.messages, hookMailboxes),
+      fromMailboxId: moveSourceMailboxId(get, batch.messages, hookMailboxes),
       toMailboxId: archive.id,
     };
     if (!(await allowEmailMove(move, hookMailboxes))) return { archived: [], failure: null, stopped: true };
@@ -251,19 +251,19 @@ function withoutSourceRows(state: EmailStore, rows: Email[], keys: Set<string>):
  * when the account has none, as the folder view does (Stalwart makes no
  * Archive). Plugins are asked per group, each about its own Archive.
  */
-export async function archiveAggregateSelection(passedClient: IJMAPClient, selected: Email[], notFound: string[] = []): Promise<boolean> {
+export async function archiveAggregateSelection(get: StoreGet, set: StoreSet, passedClient: IJMAPClient, selected: Email[], notFound: string[] = []): Promise<boolean> {
   // The answer is about this login: after an account switch it touches nothing.
   const write = setForThisLogin(setEmailState);
   if (selected.length === 0 && notFound.length === 0) return true;
   const mode = useSettingsStore.getState().archiveMode;
-  const { selectedMailbox } = emailState();
-  setEmailState({ isLoading: true, error: null });
+  const { selectedMailbox } = get();
+  set({ isLoading: true, error: null });
 
   const archived: Email[] = [];
   const failures: BatchFailure[] = [];
   let stoppedByPlugin = false;
   await Promise.all(groupBySource(selected).map(async (batch) => {
-    const outcome = await archiveBatch(batch, passedClient, selectedMailbox, mode);
+    const outcome = await archiveBatch(get, set, batch, passedClient, selectedMailbox, mode);
     archived.push(...outcome.archived);
     if (outcome.failure) failures.push(outcome.failure);
     if (outcome.stopped) stoppedByPlugin = true;
@@ -280,8 +280,8 @@ export async function archiveAggregateSelection(passedClient: IJMAPClient, selec
   write((state) => ({ ...withoutSourceRows(state, archived, archivedKeys), isLoading: false, error }));
 
   // A year/month archive can create new sub-folders.
-  await refreshMailboxesForViewingAccount(passedClient);
-  await emailState().refreshCurrentMailbox(passedClient);
+  await refreshMailboxesForViewingAccount(get, set, passedClient);
+  await get().refreshCurrentMailbox(passedClient);
   return !stoppedByPlugin;
 }
 
@@ -291,21 +291,21 @@ export async function archiveAggregateSelection(passedClient: IJMAPClient, selec
  * standard `mailboxes` slot for the active account, or the per-account
  * cache for non-active accounts so the Pro sidebar stays in sync.
  */
-export async function refreshMailboxesForViewingAccount(fallbackClient: IJMAPClient): Promise<void> {
+export async function refreshMailboxesForViewingAccount(get: StoreGet, set: StoreSet, fallbackClient: IJMAPClient): Promise<void> {
   // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
-  if (!isClientOnScreen(fallbackClient)) return;
+  if (!isClientOnScreen(get, fallbackClient)) return;
   // The answer is about this login: after an account switch it touches nothing.
   const write = setForThisLogin(setEmailState);
-  const viewingId = emailState().viewingAccountId;
+  const viewingId = get().viewingAccountId;
   try {
     // Never another login's folders under the browsed login's name.
-    const client = resolveActionClient(fallbackClient);
+    const client = resolveActionClient(get, fallbackClient);
     const mailboxes = await client.getMailboxes();
     if (viewingId) {
       // Kept per login, so it is written under that login also after an
       // account switch, as long as that login is still signed in.
       if (loginClient(viewingId) !== client) return;
-      setEmailState((state) => ({
+      set((state) => ({
         accountMailboxes: { ...state.accountMailboxes, [viewingId]: mailboxes },
       }));
     } else {

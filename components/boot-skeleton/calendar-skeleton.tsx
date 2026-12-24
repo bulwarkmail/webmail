@@ -166,7 +166,7 @@ function ToolbarSkeleton({ text }: { text?: CalendarSkeletonText }) {
   const views = text?.views;
   return (
     <>
-      <div data-window-row-right="" className="hidden desk:flex items-center gap-1 px-3 h-14 box-content border-b border-border flex-shrink-0">
+      <div data-app-bar="" data-window-row-right="" className="hidden desk:flex items-center gap-1 px-3 h-14 box-content border-b border-border flex-shrink-0">
         <ToolbarIcon className="me-1">
           <Menu />
         </ToolbarIcon>
@@ -199,7 +199,7 @@ function ToolbarSkeleton({ text }: { text?: CalendarSkeletonText }) {
           ) : (
             <Bar className="h-2.5" w="6rem" />
           )}
-          <span className="absolute end-1 top-1/2 -translate-y-1/2 mx-1 rounded border border-border px-1.5 font-sans text-[0.6875rem] leading-4 text-muted-foreground pointer-coarse:hidden">
+          <span className="absolute end-1 top-1/2 -translate-y-1/2 mx-1 rounded border border-border px-1.5 font-sans text-2xs leading-4 text-muted-foreground pointer-coarse:hidden">
             /
           </span>
         </span>
@@ -256,7 +256,7 @@ function SidebarSkeleton({ text }: { text?: CalendarSkeletonText }) {
       style={{ width: "var(--boot-cal-sidebar-w, 256px)" }}
     >
       {/* CalendarSidebarHeader */}
-      <div className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
+      <div data-app-bar="" className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
         {text?.title ? (
           <span className="text-sm font-semibold truncate">{text.title}</span>
         ) : (

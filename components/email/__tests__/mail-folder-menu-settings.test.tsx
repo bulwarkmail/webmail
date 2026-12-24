@@ -86,13 +86,13 @@ describe('Group by date', () => {
       policy: { ...state.policy, restrictions: { ...state.policy.restrictions, groupListByDate: rule } },
     }));
 
-  describe('Group by date in the list ⋮', () => {
+  describe('Grouping in the list ⋮', () => {
     it('sits right after Sort and shows the setting', () => {
       openMenu();
       const item = screen.getByTestId('mail-group-by-date');
       expect(item.getAttribute('role')).toBe('menuitemcheckbox');
       expect(item.getAttribute('aria-checked')).toBe('false');
-      expect(item.textContent).toContain('group_by_date');
+      expect(item.textContent).toContain('group_by_sort');
       const entries = [...screen.getByRole('menu').querySelectorAll('[role^="menuitem"]')];
       expect(entries.indexOf(item)).toBe(entries.indexOf(screen.getByTestId('mail-sort')) + 1);
     });

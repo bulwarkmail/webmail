@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { addDays, endOfDay, format, isSameDay, startOfDay } from "date-fns";
-import { taskDueDisplayDate } from "@/lib/calendar-tasks";
+import { addDays, isSameDay, startOfDay } from "date-fns";
 import {
+  CalendarDot,
   CalendarEvent as CalendarIcon,
   ChevronLeft,
   ChevronRight,
@@ -21,7 +21,6 @@ import { useContactStore, getContactDisplayName, getContactPrimaryEmail } from "
 import { usePolicyStore } from "@/stores/policy-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useTaskStore } from "@/stores/task-store";
-import { asListedTask } from "@/lib/calendar-tasks";
 import { getTimedEventBoundsForDay } from "@/lib/calendar-utils";
 import { requestInternalMailto } from "@/lib/protocol-handlers/mailto";
 import { formatDateTime } from "@/lib/date-format";
@@ -29,107 +28,237 @@ import { cn } from "@/lib/cn";
 import { readableTextOn } from "@/lib/color-transform";
 import { Avatar } from "@/components/ui/avatar";
 import type { CalendarEvent } from "@/lib/jmap/types";
-import { isUnsubscribedShare } from "@/lib/calendar-visibility";
-import { useCvdColor } from "@/hooks/use-cvd-color";
+import { writeSideStripHint } from "@/lib/boot-skeleton/hints";
+import { onLayoutCommand } from "@/lib/layout-commands";
+import { openAppLink } from "@/lib/open-from-panel";
+import { navigateInApp } from "@/lib/plugin-sandbox/page-navigation";
+import { savePendingMailto } from "@/lib/protocol-handlers/session";
+import { usePanelAccounts, usePanelEventColor, usePanelEvents } from "@/hooks/use-panel-events";
+import { usePersistedState, type StoredFormat } from "@/hooks/use-persisted-state";
+import { usePanelEventMenu } from "@/components/layout/panel-event-menu";
+import { useAddressMenu } from "@/components/email/address-context-menu";
+import { PanelTaskRows } from "@/components/layout/panel-task-rows";
+import { useSidePanelState } from "@/components/layout/side-panel-toggle";
+import { TodayView } from "@/components/layout/today-view";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 import { PluginSidePanelBody, SidePanelButton, usePluginSidePanel, useSidePanelWidth } from "@/components/plugins/plugin-side-panels";
 
-export type MvSidePanelId = "calendar" | "tasks" | "contacts";
+const PANEL_IDS = ["today", "calendar", "tasks", "contacts"] as const;
+export type MvSidePanelId = (typeof PANEL_IDS)[number];
 
 const HOUR_PX = 48;
 
 /**
- * Mountain View's side panel: the strip of app icons down the right edge
- * that Gmail has, each opening a narrow panel next to the mail - today's
- * calendar, the task list, the address book - without leaving the inbox.
+ * What the panel showed last on this device. `view` is the app's view last open.
+ * `shown`: that view is `open`, the strip stands alone (`strip`), or the user hid both
+ * (`hidden`), with what was there in `back`: the view, the strip alone, or a plugin's panel.
+ * `shut` is the start, and what earlier versions stored for a closed panel: no strip unless a
+ * plugin has a button in it, and the button opens the view.
+ */
+interface StoredPanel {
+  view: MvSidePanelId;
+  shown: "open" | "strip" | "shut" | "hidden";
+  back?: string;
+}
+const BACK_TO_VIEW = "view";
+const BACK_TO_STRIP = "strip";
+const BACK_TO_PLUGIN = "plugin/";
+
+const PANEL_KEY = "sidePanelView";
+/** `view:shown`, and `view:hidden:back`. */
+const PANEL_FORMAT: StoredFormat<StoredPanel> = {
+  parse: (raw) => {
+    const [view, shown, ...back] = raw.split(":");
+    if (!(PANEL_IDS as readonly string[]).includes(view)) return undefined;
+    if (shown === "hidden") return { view: view as MvSidePanelId, shown, back: back.join(":") };
+    return { view: view as MvSidePanelId, shown: shown === "open" || shown === "strip" ? shown : "shut" };
+  },
+  serialize: ({ view, shown, back }) => (shown === "hidden" ? `${view}:${shown}:${back ?? BACK_TO_VIEW}` : `${view}:${shown}`),
+};
+
+/** When what had the focus went with the panel, it goes to the panel's icon, or to the button that shows the strip. */
+let focusFrame = 0;
+function keepFocus(icon?: string): void {
+  // The last one closed decides.
+  cancelAnimationFrame(focusFrame);
+  focusFrame = requestAnimationFrame(() => {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const target = (icon && document.querySelector<HTMLElement>(icon)) || document.querySelector<HTMLElement>("[data-side-panel-toggle], [data-side-rail] button");
+    target?.focus({ preventScroll: true });
+  });
+}
+const appIcon = (view: MvSidePanelId) => `[data-side-panel-button="${view}"]`;
+const pluginIcon = (pluginId: string) => `[data-plugin-side-panel-button="${CSS.escape(pluginId)}"]`;
+
+/**
+ * The one side panel, at the window's end next to the mail: today, the calendar, the task
+ * list, the address book and the plugins' panels, one at a time. Mountain View always has
+ * its strip of buttons, as Gmail does. In the Pro shell (`pro`) the panel stands beside both
+ * panes, and a button of its own (side-panel-toggle.tsx) shows and hides it with its strip.
+ * Closing the panel leaves the strip. A plugin with a button in it shows the strip too,
+ * unless the user hid it.
  * `pluginsOnly` leaves the apps' panels out (a plugin page: they act on
  * the mail view, which isn't there) and keeps the plugins' side panels.
  */
-export function MvSidePanel({ pluginsOnly = false }: { pluginsOnly?: boolean } = {}) {
+export function MvSidePanel({ pluginsOnly = false, pro = false }: { pluginsOnly?: boolean; pro?: boolean } = {}) {
   const t = useTranslations("sidebar");
+  const tCal = useTranslations("calendar");
   const client = useAuthStore((s) => s.client);
   const supportsCalendar = useCalendarStore((s) => s.supportsCalendar);
   const calendarEnabled = usePolicyStore((s) => s.isFeatureEnabled("calendarEnabled"));
   const contactsEnabled = usePolicyStore((s) => s.isFeatureEnabled("contactsEnabled"));
+  const tasksAllowed = usePolicyStore((s) => s.isFeatureEnabled("calendarTasksEnabled"));
   const tasksEnabled = useSettingsStore((s) => s.enableCalendarTasks);
-  const [open, setOpen] = useState<MvSidePanelId | null>(null);
+  // Simple mode hides the apps' panels (app/accessibility.css): no button for them either.
+  const simpleMode = useSettingsStore((s) => s.simpleMode);
+  const [panel, setPanel] = usePersistedState<StoredPanel>(PANEL_KEY, { view: "today", shown: "shut" }, PANEL_FORMAT);
+  // Without its panel: in the Pro shell the strip stays, Mountain View has it anyway.
+  const withoutPanel = (now: StoredPanel): StoredPanel => ({ view: now.view, shown: pro ? "strip" : "shut" });
+  const close = () => { setPanel(withoutPanel); keepFocus(appIcon(panel.view)); };
   // Plugins' panels (the side-panel slot), their buttons below the apps'.
   // A plugin's panel opening (a click, or the plugin's openPanel) shuts the app's, and the other way round.
-  const plugins = usePluginSidePanel(() => setOpen(null));
+  const plugins = usePluginSidePanel(() => setPanel(withoutPanel));
   // One width for the apps' and the plugins' panels: they open in the same place.
   const { width, handle } = useSidePanelWidth();
   const pluginOpen = plugins.entries.find((e) => e.pluginId === plugins.open) ?? null;
-  const openApp = (id: MvSidePanelId | null) => {
-    if (id) plugins.choose(null);
-    setOpen(id);
+  const closePlugin = () => {
+    if (pluginOpen) keepFocus(pluginIcon(pluginOpen.pluginId));
+    plugins.choose(null);
+    if (pro) setPanel(withoutPanel);
   };
-  const openPlugin = (pluginId: string | null) => {
-    if (pluginId) setOpen(null);
+  const openApp = (view: MvSidePanelId) => {
+    plugins.choose(null);
+    setPanel({ view, shown: "open" });
+  };
+  const openPlugin = (pluginId: string) => {
+    setPanel(withoutPanel);
     plugins.choose(pluginId);
   };
 
-  const showCalendar = !pluginsOnly && supportsCalendar && calendarEnabled;
-  const showContacts = !pluginsOnly && (client?.supportsContacts() ?? false) && contactsEnabled;
-  const showTasks = showCalendar && tasksEnabled;
+  const showApps = !pluginsOnly && !(pro && simpleMode);
+  const showCalendar = showApps && supportsCalendar && calendarEnabled;
+  const showContacts = showApps && (client?.supportsContacts() ?? false) && contactsEnabled;
+  const showTasks = showCalendar && tasksEnabled && tasksAllowed;
 
-  const buttons: Array<{ id: MvSidePanelId; label: string; icon: typeof CalendarIcon; color: string }> = [
-    ...(showCalendar ? [{ id: "calendar" as const, label: t("calendar"), icon: CalendarIcon, color: "text-[#1a73e8]" }] : []),
-    ...(showTasks ? [{ id: "tasks" as const, label: t("mv_tasks"), icon: ListCheck, color: "text-[#1a73e8]" }] : []),
-    ...(showContacts ? [{ id: "contacts" as const, label: t("contacts"), icon: Users, color: "text-[#1a73e8]" }] : []),
+  const buttons: Array<{ id: MvSidePanelId; label: string; icon: typeof CalendarIcon }> = [
+    ...(showCalendar ? [{ id: "today" as const, label: tCal("views.today"), icon: CalendarDot }] : []),
+    ...(showCalendar ? [{ id: "calendar" as const, label: t("calendar"), icon: CalendarIcon }] : []),
+    ...(showTasks ? [{ id: "tasks" as const, label: t("mv_tasks"), icon: ListCheck }] : []),
+    ...(showContacts ? [{ id: "contacts" as const, label: t("contacts"), icon: Users }] : []),
   ];
-
-  if (buttons.length === 0 && plugins.entries.length === 0) return null;
   // A plugin's panel without a rail button (setSidePanel's rail: false) opens on its request only.
   const pluginButtons = plugins.entries.filter((e) => e.inRail);
   // A panel whose app went away (policy change, account switch) stays shut.
-  const active = open && !pluginOpen && buttons.some((b) => b.id === open) ? open : null;
+  const active = panel.shown === "open" && !pluginOpen && buttons.some((b) => b.id === panel.view) ? panel.view : null;
+  const open = active !== null || pluginOpen !== null;
+  const available = open || buttons.length > 0 || pluginButtons.length > 0;
+
+  const hasButtons = buttons.length + pluginButtons.length > 0;
+  const railShown = hasButtons && (!pro || open || panel.shown === "strip" || panel.shown === "open" || (panel.shown === "shut" && pluginButtons.length > 0));
+
+  const next = buttons.find((b) => b.id === panel.view) ?? buttons[0];
+  const showView = () => { if (next) openApp(next.id); else setPanel({ view: panel.view, shown: "strip" }); };
+  // Mountain View has its strip always: there it opens and closes the panel alone.
+  const togglePanel = () => {
+    if (pluginOpen) closePlugin();
+    else if (active) close();
+    else if (next) openApp(next.id);
+    else if (pluginButtons.length > 0) openPlugin(pluginButtons[0].pluginId);
+  };
+  const toggleStrip = () => {
+    if (open || railShown) {
+      setPanel({ view: panel.view, shown: "hidden", back: pluginOpen ? `${BACK_TO_PLUGIN}${pluginOpen.pluginId}` : active ? BACK_TO_VIEW : BACK_TO_STRIP });
+      if (pluginOpen) plugins.choose(null);
+      keepFocus();
+      return;
+    }
+    const back = panel.shown === "hidden" ? panel.back ?? BACK_TO_VIEW : BACK_TO_VIEW;
+    const plugin = back.startsWith(BACK_TO_PLUGIN) ? plugins.entries.find((e) => e.pluginId === back.slice(BACK_TO_PLUGIN.length)) : undefined;
+    if (plugin) openPlugin(plugin.pluginId);
+    else if (back === BACK_TO_VIEW) showView();
+    else setPanel({ view: panel.view, shown: "strip" });
+  };
+  const toggle = pro ? toggleStrip : togglePanel;
+  const latestToggle = useRef(toggle);
+  useEffect(() => { latestToggle.current = toggle; });
+  useEffect(() => (available ? onLayoutCommand("side-panel", () => latestToggle.current()) : undefined), [available]);
+  const shown = open || (pro && railShown);
+  const name = showCalendar ? tCal("views.today") : t("mv_side_panel");
+  useEffect(() => {
+    useSidePanelState.setState({ available, shown, name });
+    return () => useSidePanelState.setState({ available: false, shown: false, name: "" });
+  }, [available, shown, name]);
+  // What the next page load's skeleton draws at the window's end.
+  const drawnButtons = railShown ? buttons.length + pluginButtons.length : 0;
+  useEffect(() => {
+    if (pro && available) writeSideStripHint({ buttons: drawnButtons, panel: open });
+  }, [pro, available, drawnButtons, open]);
+
+  if (!available) return null;
+
+  const panelProps = {
+    "data-pane": "",
+    "data-window-end-column": pro ? "" : undefined,
+    className: pro
+      ? "flex shrink-0 flex-col overflow-hidden border-s border-border bg-background"
+      : "mb-4 me-2 flex shrink-0 flex-col overflow-hidden rounded-2xl bg-background",
+    style: { width },
+  };
+  const buttonLook = pro ? "h-9 w-9 rounded-md hover:bg-muted" : "h-10 w-10 rounded-full hover:bg-[var(--mv-nav-hover)]";
+  const pressedLook = pro ? "bg-muted text-foreground" : "bg-[var(--mv-nav-selected)]";
 
   return (
     <>
-      {(active || pluginOpen) && handle}
+      {open && handle}
       {active && (
         <aside
+          {...panelProps}
           data-simple-hide=""
+          data-side-panel={active}
           data-mv-side-panel={active}
-          className="mb-4 me-2 flex shrink-0 flex-col overflow-hidden rounded-2xl bg-background"
-          style={{ width }}
           aria-label={buttons.find((b) => b.id === active)?.label}
         >
-          {active === "calendar" && <CalendarPanel onClose={() => setOpen(null)} />}
-          {active === "tasks" && <TasksPanel onClose={() => setOpen(null)} />}
-          {active === "contacts" && <ContactsPanel onClose={() => setOpen(null)} />}
+          {active === "today" && (
+            <>
+              <PanelHeader title={tCal("views.today")} href="/calendar" onClose={close} />
+              <TodayView showTasks={showTasks} />
+            </>
+          )}
+          {active === "calendar" && <CalendarPanel onClose={close} />}
+          {active === "tasks" && <TasksPanel onClose={close} />}
+          {active === "contacts" && <ContactsPanel onClose={close} />}
         </aside>
       )}
       {pluginOpen && (
         <aside
-          data-simple-hide=""
+          {...panelProps}
+          data-simple-hide={pro ? undefined : ""}
+          data-side-panel="plugin"
           data-plugin-side-panel={pluginOpen.pluginId}
-          className="mb-4 me-2 flex shrink-0 flex-col overflow-hidden rounded-2xl bg-background"
-          style={{ width }}
           aria-label={pluginOpen.title}
         >
-          <PluginSidePanelBody entry={pluginOpen} focusRequest={plugins.focusRequest} onClose={() => plugins.choose(null)} />
+          <PluginSidePanelBody entry={pluginOpen} focusRequest={plugins.focusRequest} onClose={closePlugin} />
         </aside>
       )}
-      {(buttons.length > 0 || pluginButtons.length > 0) && <nav
-        data-mv-side-rail=""
-        className="flex w-14 shrink-0 flex-col items-center gap-2 pt-3"
+      {railShown && <nav
+        data-side-rail=""
+        data-mv-side-rail={pro ? undefined : ""}
+        data-window-end-column={pro ? "" : undefined}
+        className={cn("flex shrink-0 flex-col items-center", pro ? "w-12 gap-1 border-s border-border bg-background pt-2" : "w-14 gap-2 pt-3")}
         aria-label={t("mv_side_panel")}
       >
-        {buttons.map(({ id, label, icon: Icon, color }) => (
+        {buttons.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             type="button"
-            onClick={() => openApp(active === id ? null : id)}
-            className={cn(
-              "relative grid h-10 w-10 place-items-center rounded-full transition-colors hover:bg-[var(--mv-nav-hover)]",
-              active === id && "bg-[var(--mv-nav-selected)]",
-            )}
+            data-side-panel-button={id}
+            onClick={() => (active === id ? close() : openApp(id))}
+            className={cn("relative grid place-items-center transition-colors", pro ? "text-muted-foreground" : "text-[#1a73e8]", buttonLook, active === id && pressedLook)}
             title={label}
             aria-label={label}
             aria-pressed={active === id}
           >
-            <Icon className={cn("h-5 w-5", color)} />
+            <Icon className="h-5 w-5" />
           </button>
         ))}
         {pluginButtons.map((entry) => (
@@ -137,12 +266,12 @@ export function MvSidePanel({ pluginsOnly = false }: { pluginsOnly?: boolean } =
             key={entry.pluginId}
             entry={entry}
             pressed={pluginOpen?.pluginId === entry.pluginId}
-            onClick={() => openPlugin(pluginOpen?.pluginId === entry.pluginId ? null : entry.pluginId)}
-            className="h-10 w-10 rounded-full hover:bg-[var(--mv-nav-hover)]"
-            pressedClassName="bg-[var(--mv-nav-selected)] text-foreground"
+            onClick={() => (pluginOpen?.pluginId === entry.pluginId ? closePlugin() : openPlugin(entry.pluginId))}
+            className={buttonLook}
+            pressedClassName={cn(pressedLook, "text-foreground")}
           />
         ))}
-        <div className="my-1 h-px w-5 bg-border" aria-hidden />
+        {!pro && <div className="my-1 h-px w-5 bg-border" aria-hidden />}
       </nav>}
     </>
   );
@@ -164,6 +293,8 @@ function PanelHeader({ title, subtitle, href, onClose, children }: {
     <button
       type="button"
       onClick={onClose}
+      data-button="ghost"
+      data-button-size="icon-sm"
       className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
       title={tCommon("close")}
       aria-label={tCommon("close")}
@@ -172,15 +303,18 @@ function PanelHeader({ title, subtitle, href, onClose, children }: {
     </button>
   );
   return (
-    <div ref={setHead} data-window-pane-head="" className={cn("flex items-start gap-1 pt-4 pb-2", closeFirst ? "ps-2 pe-4" : "px-4")}>
+    <div ref={setHead} data-window-pane-head="" data-side-panel-head="" className={cn("flex items-start gap-1 pt-4 pb-2", closeFirst ? "ps-2 pe-4" : "px-4")}>
       {closeFirst && close}
       <div className="min-w-0 flex-1">
-        <div className={cn(subtitle ? "text-[0.6875rem] font-medium text-muted-foreground" : "text-[1.375rem] leading-7")}>{title}</div>
-        {subtitle && <div className="text-sm font-medium text-primary">{subtitle}</div>}
+        <div data-side-panel-title="" className={cn(subtitle ? "text-2xs font-medium text-muted-foreground" : "text-[1.375rem] leading-7")}>{title}</div>
+        {subtitle && <div data-side-panel-subtitle="" className="text-sm font-medium text-primary">{subtitle}</div>}
       </div>
       {children}
       <Link
         href={href}
+        onClick={(e) => openAppLink(e, href)}
+        data-button="ghost"
+        data-button-size="icon-sm"
         className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
         title={t("mv_open_full")}
         aria-label={t("mv_open_full")}
@@ -196,25 +330,15 @@ function PanelHeader({ title, subtitle, href, onClose, children }: {
 function CalendarPanel({ onClose }: { onClose: () => void }) {
   const t = useTranslations("sidebar");
   const tCal = useTranslations("calendar");
-  const client = useAuthStore((s) => s.client);
-  const calendars = useCalendarStore((s) => s.calendars);
-  const events = useCalendarStore((s) => s.events);
-  const selectedCalendarIds = useCalendarStore((s) => s.selectedCalendarIds);
-  const fetchCalendars = useCalendarStore((s) => s.fetchCalendars);
-  const fetchEvents = useCalendarStore((s) => s.fetchEvents);
   const timeFormat = useSettingsStore((s) => s.timeFormat);
   const [day, setDay] = useState(() => startOfDay(new Date()));
   const [now, setNow] = useState(() => new Date());
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (client && calendars.length === 0) void fetchCalendars(client);
-  }, [client, calendars.length, fetchCalendars]);
-
-  useEffect(() => {
-    if (!client || calendars.length === 0) return;
-    void fetchEvents(client, format(day, "yyyy-MM-dd'T'00:00:00"), format(endOfDay(day), "yyyy-MM-dd'T'23:59:59"), { silent: true });
-  }, [client, calendars.length, day, fetchEvents]);
+  const accounts = usePanelAccounts();
+  const { events: visible } = usePanelEvents(accounts, day, day);
+  const colorOf = usePanelEventColor();
+  const eventMenu = usePanelEventMenu();
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 60_000);
@@ -227,20 +351,6 @@ function CalendarPanel({ onClose }: { onClose: () => void }) {
     if (scrollRef.current) scrollRef.current.scrollTop = hour * HOUR_PX;
   }, [day]);
 
-  const paint = useCvdColor();
-  const colorOf = (event: CalendarEvent) => {
-    const calId = Object.keys(event.calendarIds ?? {})[0];
-    return paint(event.color || calendars.find((c) => c.id === calId)?.color || "var(--color-primary)");
-  };
-
-  // Leaves out the shared calendars the user hasn't subscribed to, as the calendar does (#1731).
-  const hideUnsubscribed = useSettingsStore((s) => s.hideUnsubscribedCalendars);
-  const hiddenShares = hideUnsubscribed ? new Set(calendars.filter(isUnsubscribedShare).map((c) => c.id)) : null;
-  const visible = events.filter((e) => {
-    const ids = Object.keys(e.calendarIds ?? {});
-    if (hiddenShares?.size && ids.length > 0 && ids.every((id) => hiddenShares.has(id))) return false;
-    return selectedCalendarIds.length === 0 || ids.some((id) => selectedCalendarIds.includes(id));
-  });
   const timed = visible
     .map((e) => ({ e, b: getTimedEventBoundsForDay(e, day) }))
     .filter((x): x is { e: CalendarEvent; b: NonNullable<typeof x.b> } => x.b !== null);
@@ -253,25 +363,27 @@ function CalendarPanel({ onClose }: { onClose: () => void }) {
   return (
     <>
       <PanelHeader title={t("calendar")} subtitle={formatDateTime(day, timeFormat, { weekday: "short", month: "short", day: "numeric", dateOnly: true })} href="/calendar" onClose={onClose} />
-      <div className="flex items-center gap-1 px-3 pb-2">
+      <div data-side-panel-bar="" className="flex items-center gap-1 px-3 pb-2">
         <button
           type="button"
           onClick={() => setDay(startOfDay(new Date()))}
+          data-button="outline"
+          data-button-size="sm"
           className="h-9 rounded-full border border-border px-4 text-sm font-medium hover:bg-muted"
         >
           {tCal("views.today")}
         </button>
-        <button type="button" onClick={() => setDay((d) => addDays(d, -1))} className="grid h-9 w-9 place-items-center rounded-full hover:bg-muted" aria-label={t("mv_previous_day")} title={t("mv_previous_day")}>
+        <button type="button" data-button="ghost" data-button-size="icon-sm" onClick={() => setDay((d) => addDays(d, -1))} className="grid h-9 w-9 place-items-center rounded-full hover:bg-muted" aria-label={t("mv_previous_day")} title={t("mv_previous_day")}>
           <ChevronLeft className="h-5 w-5" />
         </button>
-        <button type="button" onClick={() => setDay((d) => addDays(d, 1))} className="grid h-9 w-9 place-items-center rounded-full hover:bg-muted" aria-label={t("mv_next_day")} title={t("mv_next_day")}>
+        <button type="button" data-button="ghost" data-button-size="icon-sm" onClick={() => setDay((d) => addDays(d, 1))} className="grid h-9 w-9 place-items-center rounded-full hover:bg-muted" aria-label={t("mv_next_day")} title={t("mv_next_day")}>
           <ChevronRight className="h-5 w-5" />
         </button>
       </div>
       {allDay.length > 0 && (
         <div className="space-y-1 border-b border-border px-3 pb-2">
           {allDay.map((e) => (
-            <div key={e.id} className="truncate rounded px-2 py-0.5 text-xs font-medium" style={{ backgroundColor: colorOf(e), color: readableTextOn(colorOf(e)) }}>
+            <div key={e.id} {...eventMenu.event(e)} className="truncate rounded px-2 py-0.5 text-xs font-medium" style={{ backgroundColor: colorOf(e), color: readableTextOn(colorOf(e)) }}>
               {e.title || tCal("tasks.no_title")}
             </div>
           ))}
@@ -281,7 +393,7 @@ function CalendarPanel({ onClose }: { onClose: () => void }) {
         <div className="relative" style={{ height: 24 * HOUR_PX }}>
           {Array.from({ length: 24 }, (_, h) => (
             <div key={h} className="absolute inset-x-0 flex" style={{ top: h * HOUR_PX }}>
-              <span className="w-14 shrink-0 -translate-y-2 pe-2 text-end text-[0.625rem] text-muted-foreground">
+              <span className="w-14 shrink-0 -translate-y-2 pe-2 text-end text-3xs text-muted-foreground">
                 {h === 0 ? "" : new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: "numeric", hour12: timeFormat === "12h" })}
               </span>
               <span className="flex-1 border-t border-border" />
@@ -291,6 +403,7 @@ function CalendarPanel({ onClose }: { onClose: () => void }) {
             <div
               key={e.id}
               data-mv-panel-event=""
+              {...eventMenu.event(e)}
               className="absolute end-2 overflow-hidden rounded px-1.5 py-0.5 text-xs leading-tight"
               style={{
                 top: (b.startMinutes / 60) * HOUR_PX,
@@ -315,6 +428,7 @@ function CalendarPanel({ onClose }: { onClose: () => void }) {
         {timed.length === 0 && allDay.length === 0 && (
           <p className="sr-only">{tCal("events.no_events")}</p>
         )}
+        {eventMenu.menu}
       </div>
     </>
   );
@@ -335,20 +449,13 @@ function TasksPanel({ onClose }: { onClose: () => void }) {
   const client = useAuthStore((s) => s.client);
   const calendars = useCalendarStore((s) => s.calendars);
   const fetchCalendars = useCalendarStore((s) => s.fetchCalendars);
-  const tasks = useTaskStore((s) => s.tasks);
-  const fetchTasks = useTaskStore((s) => s.fetchTasks);
   const createTask = useTaskStore((s) => s.createTask);
-  const toggleTaskComplete = useTaskStore((s) => s.toggleTaskComplete);
   const [draft, setDraft] = useState("");
 
   useEffect(() => {
-    if (!client) return;
-    if (calendars.length === 0) void fetchCalendars(client);
-    void fetchTasks(client);
-  }, [client, calendars.length, fetchCalendars, fetchTasks]);
+    if (client && calendars.length === 0) void fetchCalendars(client);
+  }, [client, calendars.length, fetchCalendars]);
 
-  // A series is listed as its first open occurrence.
-  const pending = tasks.map(asListedTask).filter((task) => task.progress !== "completed" && task.progress !== "cancelled");
   const taskCalendar = calendars.find((c) => c.isTasksOnly) ?? calendars[0];
 
   return (
@@ -356,6 +463,7 @@ function TasksPanel({ onClose }: { onClose: () => void }) {
       <PanelHeader title={t("mv_tasks")} href="/calendar" onClose={onClose} />
       {client && taskCalendar && (
         <form
+          data-side-panel-bar=""
           className="px-4 pb-2"
           onSubmit={async (e) => {
             e.preventDefault();
@@ -367,7 +475,7 @@ function TasksPanel({ onClose }: { onClose: () => void }) {
             if (!created) setDraft(title);
           }}
         >
-          <label className="flex items-center gap-3 rounded-full px-1 py-1.5 text-sm text-primary hover:bg-muted/60">
+          <label data-side-panel-add="" className="flex items-center gap-3 rounded-full px-1 py-1.5 text-sm text-primary hover:bg-muted/60">
             <Plus className="h-5 w-5 shrink-0" />
             <input
               value={draft}
@@ -379,28 +487,17 @@ function TasksPanel({ onClose }: { onClose: () => void }) {
         </form>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-        {pending.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted-foreground">{tCal("tasks.no_tasks")}</p>}
-        {pending.map((task) => {
-          const due = taskDueDisplayDate(task);
-          return (
-            <div key={task.id} className="flex items-start gap-3 rounded-lg px-2 py-2 hover:bg-muted/50" data-mv-panel-task="">
-              <button
-                type="button"
-                onClick={() => client && void toggleTaskComplete(client, task)}
-                className="mt-0.5 h-5 w-5 shrink-0 rounded-full border-2 border-muted-foreground/60 hover:border-primary"
-                aria-label={tCal("tasks.mark_complete")}
-                title={tCal("tasks.mark_complete")}
-              />
-              <div className="min-w-0 flex-1">
-                <div className="text-sm">{task.title || tCal("tasks.no_title")}</div>
-                {due && <div className="text-xs text-muted-foreground">{format(due, "PP")}</div>}
-              </div>
-            </div>
-          );
-        })}
+        <PanelTaskRows />
       </div>
     </>
   );
+}
+
+/** A new message to `email`, by the mail page, or once that has loaded in its tab. */
+function writeTo(email: string): void {
+  if (!email || requestInternalMailto(`mailto:${email}`)) return;
+  savePendingMailto({ to: [email], cc: [], bcc: [], subject: "", body: "", inApp: true });
+  navigateInApp("/");
 }
 
 /** The address book, searchable; a contact opens a new message to them. */
@@ -410,6 +507,7 @@ function ContactsPanel({ onClose }: { onClose: () => void }) {
   const client = useAuthStore((s) => s.client);
   const contacts = useContactStore((s) => s.contacts);
   const fetchContacts = useContactStore((s) => s.fetchContacts);
+  const { person, menu: addressMenu } = useAddressMenu();
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
 
@@ -433,6 +531,8 @@ function ContactsPanel({ onClose }: { onClose: () => void }) {
         <button
           type="button"
           onClick={() => setSearching((v) => !v)}
+          data-button="ghost"
+          data-button-size="icon-sm"
           className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
           aria-label={tContacts("search_placeholder")}
           title={tContacts("search_placeholder")}
@@ -441,7 +541,7 @@ function ContactsPanel({ onClose }: { onClose: () => void }) {
         </button>
       </PanelHeader>
       {searching && (
-        <div className="px-4 pb-2">
+        <div data-side-panel-bar="" className="px-4 pb-2">
           <input
             aria-label={tContacts("search_placeholder")}
             autoFocus
@@ -453,7 +553,7 @@ function ContactsPanel({ onClose }: { onClose: () => void }) {
           />
         </div>
       )}
-      <Link href="/contacts" className="mx-4 mb-2 flex items-center gap-3 rounded-full py-1.5 text-sm font-medium text-primary hover:bg-muted/60">
+      <Link href="/contacts" data-side-panel-add="" onClick={(e) => openAppLink(e, "/contacts")} className="mx-4 mb-2 flex items-center gap-3 rounded-full py-1.5 text-sm font-medium text-primary hover:bg-muted/60">
         <Plus className="h-5 w-5" />
         {tContacts("create_new")}
       </Link>
@@ -463,10 +563,12 @@ function ContactsPanel({ onClose }: { onClose: () => void }) {
             key={c.id}
             type="button"
             disabled={!email}
-            onClick={() => email && requestInternalMailto(`mailto:${email}`)}
+            onClick={() => writeTo(email)}
             className="flex w-full items-center gap-3 px-4 py-2 text-start hover:bg-muted/50 disabled:cursor-default"
             title={email || undefined}
             data-mv-panel-contact=""
+            {...(email ? person({ name, email }) : {})}
+            data-side-panel-person=""
           >
             <Avatar name={name} email={email} size="md" className="h-9 w-9 shrink-0" />
             <span className="min-w-0 flex-1">
@@ -475,6 +577,7 @@ function ContactsPanel({ onClose }: { onClose: () => void }) {
             </span>
           </button>
         ))}
+        {addressMenu}
       </div>
     </>
   );

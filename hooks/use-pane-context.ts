@@ -30,6 +30,32 @@ export function useIsFocusedProTab(): boolean {
 }
 
 /**
+ * Whether the current subtree is the tab in front of its pane. With a split
+ * there are two, and only one of them is focused. True outside the Pro shell.
+ */
+export const ProTabInFrontContext = createContext<boolean>(true);
+
+/**
+ * True while the user can see this tab. What happens by itself because a
+ * message is on screen (marking it read, a read receipt, their timers) runs
+ * only then and stops when the tab is hidden: tabs stay mounted behind others.
+ */
+export function useIsTabInFront(): boolean {
+  return useContext(ProTabInFrontContext);
+}
+
+/**
+ * True when keys, menu commands and a refresh are for this subtree: the
+ * focused tab in the Pro shell, the page itself outside it. Every listener on
+ * the window needs this, or it answers from a tab nobody sees.
+ */
+export function useOwnsKeyboard(): boolean {
+  const paneId = useContext(PaneIdContext);
+  const focused = useContext(ProTabFocusContext);
+  return paneId === null || focused;
+}
+
+/**
  * True when the current subtree renders inside a Pro pane.
  *
  * Overlays that go `fixed inset-0` in a mobile layout must switch to

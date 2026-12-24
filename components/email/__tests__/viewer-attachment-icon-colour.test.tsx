@@ -61,7 +61,7 @@ describe('attachment icons in the reader', () => {
     expect(chips.length).toBeGreaterThan(0);
     for (const chip of chips) {
       const icon = chip.querySelector('svg')!;
-      expect(icon.getAttribute('class')).toContain('text-amber-600');
+      expect(icon.getAttribute('class')).toContain('text-amber-700');
       expect(icon.getAttribute('class')).not.toContain('text-muted-foreground');
     }
   });

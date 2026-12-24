@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState, type DragEvent, type ReactNode } from "react";
+import type { DocumentPlaceEntry } from "@/hooks/use-document-places";
+import { useEffect, useId, useState, type DragEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronDown, ChevronUp, CloudUpload, Copy, Download, FolderInput, Loader2, Paperclip, Eye, Pencil, Save, CursorText } from "@/components/icons";
+import { ChevronDown, ChevronRight, ChevronUp, CloudUpload, Copy, Download, FolderInput, Loader2, Paperclip, Eye, Pencil, Save, CursorText } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuItem } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
+import { useMenuTarget } from "@/hooks/use-menu-target";
 import { isDesktopApp } from "@/lib/desktop/bridge";
 import { IconButton } from "@/components/ui/icon-button";
 import { getAttachmentDisplayName, splitFileName } from "@/lib/attachment-name";
@@ -48,8 +50,8 @@ interface ReaderAttachmentsProps<T extends ReaderAttachmentItem> {
   /** Object URLs of image attachments, keyed by attachment id. */
   thumbUrls: Record<string, string>;
   /**
-   * Copies the file to the clipboard. Comes with the right-click menu the desktop app
-   * has on an attachment; a browser has its own menu there and never gets this one.
+   * Copies the file to the clipboard, from the right-click menu the desktop app has on an
+   * attachment. A browser's own menu stays, except where `placesOf` has something to offer.
    */
   onCopyFile?: (attachment: T) => void;
   /**
@@ -58,6 +60,9 @@ interface ReaderAttachmentsProps<T extends ReaderAttachmentItem> {
    */
   onEdit?: (attachment: T) => void;
   canEdit?: (attachment: T) => boolean;
+  /** Where else a document, a PDF or an image opens: a tab, the other side, a window. */
+  placesOf?: (attachment: T) => DocumentPlaceEntry[];
+  onOpenAt?: (attachment: T, options: DocumentPlaceEntry["options"]) => void;
   /** Whether a click on the attachment previews it instead of downloading it. */
   opensPreview: (attachment: T) => boolean;
   onOpen: (attachment: T) => void;
@@ -87,6 +92,8 @@ interface ReaderAttachmentsProps<T extends ReaderAttachmentItem> {
    * The right-click menu keeps every action.
    */
   actions?: readonly AttachmentAction[];
+  /** At the foot of the message pane: one line, folded at first, that unfolds to every file. */
+  bar?: boolean;
   className?: string;
 }
 
@@ -116,6 +123,8 @@ export function ReaderAttachments<T extends ReaderAttachmentItem>({
   onCopyFile,
   onEdit,
   canEdit,
+  placesOf,
+  onOpenAt,
   downloadingAll,
   downloadsOff = false,
   onSaveToFiles,
@@ -123,6 +132,7 @@ export function ReaderAttachments<T extends ReaderAttachmentItem>({
   pluginMenu,
   renderItem,
   actions,
+  bar = false,
   className,
 }: ReaderAttachmentsProps<T>) {
   const t = useTranslations("email_viewer");
@@ -133,6 +143,7 @@ export function ReaderAttachments<T extends ReaderAttachmentItem>({
   const tEdit = useTranslations("desktopEdit");
   const tRename = useTranslations("attachment_rename");
   const menu = useContextMenu<T>();
+  const target = useMenuTarget(menu);
   const [desktopMenu, setDesktopMenu] = useState(false);
   useEffect(() => setDesktopMenu(isDesktopApp()), []);
   const menuTarget = menu.contextMenu.data;
@@ -146,12 +157,13 @@ export function ReaderAttachments<T extends ReaderAttachmentItem>({
   const listKey = attachments.map((a) => a.id).join("|");
   const [expandedFor, setExpandedFor] = useState<string | null>(null);
   const expanded = expandedFor === listKey;
-  const row = useFirstRowLimit(attachments.length, !expanded);
+  const row = useFirstRowLimit(attachments.length, !expanded && !bar);
+  const listId = useId();
 
   if (attachments.length === 0) return null;
 
   const totalSize = attachments.reduce((sum, a) => sum + (a.size || 0), 0);
-  const limit = expanded ? null : row.limit;
+  const limit = expanded || bar ? null : row.limit;
   const shown = limit === null ? attachments : attachments.slice(0, limit);
   const hidden = limit === null ? [] : attachments.slice(limit);
 
@@ -221,39 +233,67 @@ export function ReaderAttachments<T extends ReaderAttachmentItem>({
     );
   };
 
+  const summary = (
+    <span className="truncate">
+      <span className="font-medium text-foreground">{t("attachments_count", { count: attachments.length })}</span>
+      {" · "}
+      {bar && attachments.length === 1 && <><bdi data-attachment-bar-name="">{getAttachmentDisplayName(attachments[0].name, attachments[0].type)}</bdi>{" · "}</>}
+      <bdi data-attachment-bar-size={bar ? "" : undefined}>{formatFileSize(totalSize)}</bdi>
+    </span>
+  );
+  const downloadLabel = attachments.length > 1 ? t("download_all") : t("download");
+
   return (
-    <section aria-label={t("attachments")} className={cn("@container flex flex-col gap-3", className)} data-testid="reader-attachments" {...noMediaSavingProps(downloadsOff)}>
+    <section
+      aria-label={t("attachments")}
+      className={cn("@container flex flex-col", bar ? "max-h-[45%] shrink-0 border-t border-border bg-background px-4 py-1.5 lg:px-6" : "gap-3", className)}
+      data-testid="reader-attachments"
+      data-attachment-bar={bar ? (expanded ? "open" : "folded") : undefined}
+      {...noMediaSavingProps(downloadsOff)}
+    >
       {/* One file: its tile already shows its name and size, so a summary
           line saying "1 attachment" with the same size adds nothing. */}
-      {(attachments.length > 1 || downloadsOff) && (
-      <div className="flex min-h-8 items-center gap-3">
+      {(bar || attachments.length > 1 || downloadsOff) && (
+      <div className="flex min-h-8 shrink-0 items-center gap-3" data-attachment-bar-line={bar ? "" : undefined}>
+        {bar ? (
+          <button
+            type="button"
+            onClick={() => setExpandedFor(expanded ? null : listKey)}
+            aria-expanded={expanded}
+            aria-controls={expanded ? listId : undefined}
+            className="flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-md text-start text-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            data-attachment-bar-toggle=""
+          >
+            {expanded ? <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" /> : <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />}
+            <Paperclip className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {summary}
+          </button>
+        ) : (
         <div className="flex min-w-0 flex-1 items-center gap-2 text-sm text-muted-foreground">
           <Paperclip className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="truncate">
-            <span className="font-medium text-foreground">{t("attachments_count", { count: attachments.length })}</span>
-            {" · "}
-            <bdi>{formatFileSize(totalSize)}</bdi>
-          </span>
+          {summary}
         </div>
+        )}
         {downloadsOff && (
           <span className="text-xs text-muted-foreground" data-testid="attachments-downloads-off">{tDevice("downloads_off")}</span>
         )}
-        {attachments.length > 1 && !downloadsOff && (
+        {(bar || attachments.length > 1) && !downloadsOff && (
           <div className="flex shrink-0 items-center gap-1">
           <Button
             variant="ghost"
             size="sm"
-            onClick={onDownloadAll}
+            onClick={attachments.length > 1 ? onDownloadAll : () => onDownload(attachments[0])}
             disabled={downloadingAll}
-            title={t("download_all")}
-            aria-label={t("download_all")}
+            title={downloadLabel}
+            aria-label={downloadLabel}
+            data-attachment-bar-save={bar ? "" : undefined}
             className="shrink-0 gap-1.5 whitespace-nowrap disabled:cursor-wait"
           >
             {downloadingAll ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
             {/* Just the icon in a narrow pane, so the row stays one row. */}
-            <span className={onSaveAllToFolder ? "hidden @md:inline" : undefined}>{t("download_all")}</span>
+            <span className={onSaveAllToFolder ? "hidden @md:inline" : undefined}>{downloadLabel}</span>
           </Button>
-          {onSaveAllToFolder && (
+          {onSaveAllToFolder && attachments.length > 1 && (
           <Button
             variant="ghost"
             size="sm"
@@ -273,9 +313,10 @@ export function ReaderAttachments<T extends ReaderAttachmentItem>({
       </div>
       )}
 
-      <div ref={row.ref} className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2" data-testid="reader-attachments-row">
+      {(!bar || expanded) && (
+      <div ref={row.ref} id={bar ? listId : undefined} className={cn("grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2", bar && "min-h-0 overflow-y-auto pb-1.5 pt-1.5")} data-testid="reader-attachments-row" data-attachment-bar-files={bar ? "" : undefined}>
         {shown.map((attachment) => (
-          <div key={attachment.id} {...{ [ROW_ITEM_ATTR]: "" }} className="flex min-w-0 flex-col gap-1" onContextMenu={desktopMenu ? (event) => menu.openContextMenu(event, attachment) : undefined}>
+          <div key={attachment.id} {...{ [ROW_ITEM_ATTR]: "" }} className="flex min-w-0 flex-col gap-1" {...(locked(attachment) ? {} : target(attachment))}>
             {renderItem
               ? renderItem(attachment, (drag) => tile(attachment, drag))
               : tile(attachment, NO_DRAG)}
@@ -297,7 +338,7 @@ export function ReaderAttachments<T extends ReaderAttachmentItem>({
             <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </button>
         )}
-        {expanded && (
+        {expanded && !bar && (
           <button
             type="button"
             onClick={() => setExpandedFor(null)}
@@ -308,13 +349,17 @@ export function ReaderAttachments<T extends ReaderAttachmentItem>({
           </button>
         )}
       </div>
-      {desktopMenu && menuTarget && (
+      )}
+      {menuTarget && (
         <ContextMenu ref={menu.menuRef} isOpen={menu.contextMenu.isOpen} position={menu.contextMenu.position} onClose={menu.closeContextMenu}>
           {!locked(menuTarget) && (
             <ContextMenuItem icon={Eye} label={tDesktop("open")} onClick={() => { menu.closeContextMenu(); onOpen(menuTarget); }} />
           )}
+          {placesOf?.(menuTarget).map((entry) => (
+            <ContextMenuItem key={entry.key} icon={entry.icon} label={entry.label} onClick={() => { menu.closeContextMenu(); onOpenAt?.(menuTarget, entry.options); }} testId={`attachment-open-${entry.key}`} />
+          ))}
           {!downloadsOff && (
-            <ContextMenuItem icon={Save} label={tDesktop("save_as")} onClick={() => { menu.closeContextMenu(); onDownload(menuTarget); }} />
+            <ContextMenuItem icon={desktopMenu ? Save : Download} label={desktopMenu ? tDesktop("save_as") : t("download")} onClick={() => { menu.closeContextMenu(); onDownload(menuTarget); }} />
           )}
           {!downloadsOff && onRename && (
             <ContextMenuItem icon={CursorText} label={tRename("rename_menu")} onClick={() => { menu.closeContextMenu(); onRename(menuTarget); }} />

@@ -428,9 +428,19 @@
       "yesterday": "אתמול",
       "last_week": "בשבוע שעבר",
       "last_month": "בחודש שעבר",
-      "older": "ישנים יותר"
+      "older": "ישנים יותר",
+      "tagged": "עם תגים",
+      "untagged": "ללא תגים",
+      "size_small": "פחות מ-100 KB",
+      "size_medium": "100 KB עד 1 MB",
+      "size_large": "1 עד 10 MB",
+      "size_huge": "מעל 10 MB",
+      "none": "ללא",
+      "unread": "לא נקראו",
+      "read": "קרא",
+      "starred": "מסומן בכוכב",
+      "not_starred": "ללא כוכב"
     },
-    "group_by_date": "קיבוץ לפי תאריך",
     "sections": {
       "unread": "לא נקראו",
       "everything_else": "כל השאר",
@@ -648,7 +658,6 @@
     "source_load_failed": "לא ניתן היה לטעון את מקור ההודעה. נסו שוב או ייצאו אותה כ‑.eml.",
     "source_copy_failed": "לא ניתן היה להעתיק את המקור",
     "source_truncated": "מוצגים {size} הראשונים. ייצאו את ההודעה כדי לראות את השאר.",
-    "source_copied": "המקור הועתק ללוח",
     "attachments": "קבצים מצורפים",
     "attachments_count": "{count, plural, one {קובץ מצורף אחד} two {# קבצים מצורפים} other {# קבצים מצורפים}}",
     "attachments_show_more": "הצג עוד {count}",
@@ -1835,7 +1844,18 @@
       "default_badge": "ברירת מחדל",
       "admin_enforced": "נאכף על ידי המנהל",
       "show_all": "הצגת כל {count} ערכות הנושא",
-      "show_fewer": "הצגת פחות"
+      "show_fewer": "הצגת פחות",
+      "changes": "משנה גם: {parts}. ההגדרות שלך יחזרו כשתבחר ערכת נושא אחרת.",
+      "part": {
+        "tabs": "לשוניות",
+        "layout": "הפריסה",
+        "list": "רשימת ההודעות",
+        "spacing": "המרווחים",
+        "reading": "הקריאה",
+        "writing": "הכתיבה",
+        "keys": "קיצורי המקשים"
+      },
+      "changes_much": "מסדר מחדש גם את החלון, את רשימת ההודעות ואת קיצורי המקשים. ההגדרות שלך יחזרו כשתבחר ערכת נושא אחרת."
     },
     "tab_groups": {
       "apps": "אפליקציות",
@@ -1925,7 +1945,9 @@
         "label": "פריסת הממשק",
         "description": "היכן ממוקמים החיפוש, הניווט וסרגלי הכלים",
         "default": "ברירת מחדל",
-        "mountain_view": "שורת חיפוש למעלה"
+        "mountain_view": "רוחב מלא",
+        "tabs": "לשוניות",
+        "tabs_narrow": "נדרש חלון רחב יותר"
       },
       "animations": {
         "label": "הפעל אנימציות",
@@ -1996,12 +2018,6 @@
         "label": "תיבות דואר משותפות בתצוגה מצומצמת",
         "description": "הצגת כל תיבת דואר משותפת כשורה אחת שפותחת את הדואר הנכנס שלה, עם התיקיות שלה מתחתיה. תיקיות ריקות כמו טיוטות או אשפה מוסתרות."
       },
-      "pro_interface": {
-        "label": "ממשק Pro (ניסיוני)",
-        "description": "פריסה של משתמש כוח לשולחן עבודה בלבד עם גלישה מרובת-הודעות וזרימות עבודה חוצות-חשבונות. הממשק הסטנדרטי אינו מושפע; תוכל להחזור בכל עת.",
-        "open_label": "פתח ממשק Pro",
-        "back_to_standard": "חזור לתקן"
-      },
       "cross_unread": {
         "label": "כל החשבונות: שלא נקראו",
         "description": "הצג ערך בסעיף כל החשבונות המפרט דוא״ל שלא נקראו בכל חשבון, המשתרע על כל התיקיות למעט זבל, נשלח, ארכיון, אשפה וטיוטות."
@@ -2029,8 +2045,7 @@
         "layout": "פריסה",
         "sidebar": "סרגל צד",
         "accounts": "כמה חשבונות",
-        "accounts_description": "איך החשבונות ותיבות הדואר המשותפות שלך מוצגים יחד.",
-        "experimental": "ניסיוני"
+        "accounts_description": "איך החשבונות ותיבות הדואר המשותפות שלך מוצגים יחד."
       },
       "account_marker": {
         "label": "הבחנה בין חשבונות",
@@ -2332,11 +2347,12 @@
         "focus": "רשימה ממוקדת",
         "focus_description": "הרשימה, ואז ההודעה ברוחב מלא",
         "horizontal": "חלונית קריאה בתחתית",
-        "horizontal_description": "ההודעה מתחת לרשימה"
+        "horizontal_description": "ההודעה מתחת לרשימה",
+        "wide": "חלונית קריאה בתחתית, לכל הרוחב"
       },
       "list_columns": {
-        "label": "הצגת הרשימה בעמודות",
-        "description": "הצגת שורות בנות שורה אחת כטבלה עם העמודות מאת, נושא, תאריך וגודל מתחת לכותרת."
+        "label": "הצגת הרשימה כטבלה",
+        "description": "שורה אחת לכל הודעה, עם עמודות שאפשר למיין, להזיז ולשנות את רוחבן."
       },
       "show_preview": {
         "label": "הצג טקסט תצוגה מקדימה",
@@ -2614,8 +2630,8 @@
         "description": "מוסיף כפתור כיווניות לסרגל הכלים של העורך כדי להגדיר פסקאות משמאל לימין או מימין לשמאל"
       },
       "group_by_date": {
-        "label": "קיבוץ לפי תאריך",
-        "description": "הצגת הודעות תחת כותרות תאריך כמו היום, אתמול ובשבוע שעבר. חל רק כשהרשימה ממוינת לפי תאריך."
+        "label": "כותרות קבוצה",
+        "description": "הצגת כותרות לפי סדר המיון, כמו היום ואתמול, או שם השולח."
       },
       "group_conversations": {
         "label": "קיבוץ הודעות לפי שיחה",
@@ -4031,7 +4047,9 @@
       "reading_pane": "חלונית קריאה חלונית תצוגה מקדימה תצוגה מפוצלת",
       "week_start": "תחילת השבוע היום הראשון ראשון שני",
       "empty_trash": "ריקון האשפה אשפה פריטים שנמחקו",
-      "do_not_disturb": "שעות שקט השתקה שקט"
+      "do_not_disturb": "שעות שקט השתקה שקט",
+      "search_bar_top": "שורת חיפוש למעלה",
+      "tabs": "ממשק Pro Tabs לשוניות זו לצד זו תצוגה מפוצלת Thunderbird"
     },
     "desktop_notifications": {
       "title": "במחשב הזה",
@@ -4056,7 +4074,8 @@
   },
   "layout_preview": {
     "default_description": "אפליקציות ותיקיות בצד, חיפוש מעל הרשימה",
-    "mountain_view_description": "חיפוש לאורך החלק העליון, הודעות נפתחות ברוחב מלא"
+    "mountain_view_description": "הרשימה ממלאת את החלון, הודעה נפתחת במקומה והחיפוש למעלה",
+    "tabs_description": "הודעות, תיקיות ואפליקציות נפתחות בלשוניות, ואפשר גם שתיים זו לצד זו. במכשיר הזה בלבד."
   },
   "setup": {
     "title": "הגדרת Bulwark Webmail",
@@ -4381,7 +4400,8 @@
       "actions": "פעולות אימייל",
       "global": "גלובלי",
       "threads": "שרשורים",
-      "composer": "עורך"
+      "composer": "עורך",
+      "tabs": "לשוניות"
     },
     "navigation": {
       "next_email": "המייל הבא",
@@ -4426,7 +4446,16 @@
       "schedule_send": "תזמן שליחה"
     },
     "single_keys_off": "קיצורי מקש יחיד כבויים. קיצורים עם Ctrl,‏ Alt או ⌘ עדיין עובדים, וכך גם Delete,‏ Enter,‏ Escape ומקשי החיצים.",
-    "tip_single_keys_off": "אפשר להפעיל אותם שוב בהגדרות > נגישות."
+    "tip_single_keys_off": "אפשר להפעיל אותם שוב בהגדרות > נגישות.",
+    "tabs": {
+      "next": "הלשונית הבאה",
+      "previous": "הלשונית הקודמת",
+      "close": "סגירת הלשונית",
+      "reopen": "פתיחה מחדש של לשונית שנסגרה",
+      "move": "הזזת הלשונית ימינה או שמאלה",
+      "move_side": "העברת הלשונית לצד השני",
+      "other_side": "מעבר לצד השני"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {הודעה אחת בשיחה זו} two {שתי הודעות בשיחה זו} other {# הודעות בשיחה זו}}",
@@ -6222,7 +6251,7 @@
     "incorrect_passphrase": "ביטוי סיסמה שגוי"
   },
   "tour": {
-    "step_counter": "שלב{current}של{total}",
+    "step_counter": "שלב {current} של {total}",
     "skip": "דלג על סיור",
     "back": "חזרה",
     "next": "הבא",
@@ -6273,7 +6302,9 @@
     "show_on_new_devices_desc": "הפעל מחדש את בר הברכה ושיוך את הסיור בפעם הראשונה שאתה נכנס בהתקן חדש, גם אם כבר השלמת אותו במקום אחר",
     "settings_section": "צעדים ראשונים",
     "email_list_desc_phone": "ההודעות שלך מופיעות כאן. הקש על הודעה כדי לקרוא אותה, או לחץ עליה לחיצה ארוכה לפעולות נוספות.",
-    "contacts_list_desc_phone": "אלה אנשי הקשר שלך. הקש על איש קשר כדי לראות את כל הפרטים שלו. אפשר גם ליצור אנשי קשר חדשים, לייבא vCard או לארגן אנשי קשר בקבוצות."
+    "contacts_list_desc_phone": "אלה אנשי הקשר שלך. הקש על איש קשר כדי לראות את כל הפרטים שלו. אפשר גם ליצור אנשי קשר חדשים, לייבא vCard או לארגן אנשי קשר בקבוצות.",
+    "tabs_title": "הלשוניות שלך",
+    "tabs_desc": "לחץ לחיצה כפולה על הודעה כדי להשאיר אותה פתוחה בלשונית. גם אפליקציות נפתחות בלשוניות. גרור לשונית לקצה השמאלי או הימני של החלון כדי לראות שתיים בבת אחת."
   },
   "meta_description": "דואר רשת באירוח עצמי לדואר, יומן, אנשי קשר וקבצים, מבוסס JMAP",
   "protocol_handlers": {
@@ -7766,7 +7797,6 @@
     "recent_searches": "חיפושים אחרונים",
     "recurring": "חוזר",
     "no_subject": "(no subject)",
-    "empty_hint": "חפשו דואר, אנשי קשר, אירועים וקבצים בכל החשבונות. נסו: from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "שטוח לפי תאריך",
     "grouped": "מקובץ",
     "load_more": "טען עוד",
@@ -7858,11 +7888,8 @@
   "command_palette": {
     "title": "לוח פקודות",
     "open": "פתיחת לוח הפקודות",
-    "placeholder": "הקלידו פקודה",
-    "placeholder_folders": "הקלידו פקודה או תיקייה",
     "group_general": "כללי",
     "in_place": "ב-{name}",
-    "no_results": "אין פקודות תואמות",
     "go_to": "מעבר אל {name}",
     "go_to_settings_page": "מעבר להגדרות {name}",
     "compose": "כתיבה",
@@ -7874,7 +7901,8 @@
     "group_actions": "פעולות",
     "group_plugins": "תוספים",
     "group_account": "חשבון",
-    "switch_to": "מעבר אל {account}"
+    "switch_to": "מעבר אל {account}",
+    "placeholder_search": "חיפוש או הקלדת פקודה"
   },
   "menuAudit": {
     "offline_header": "אין חיבור. חלק מהפעולות צריכות חיבור.",
@@ -11824,5 +11852,199 @@
     "date_of": "{field}: תאריך",
     "time_of": "{field}: שעה",
     "invalid": "הזינו תאריך כמו {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "נפתחו {opened} מתוך {total} הודעות. גררו פחות בכל פעם כדי לפתוח את השאר.",
+    "open_in_tab": "פתח בלשונית חדשה",
+    "open_to_side": "פתיחה בצד",
+    "strip": "לשוניות פתוחות",
+    "strip_left": "לשוניות פתוחות, צד שמאל",
+    "strip_right": "לשוניות פתוחות, צד ימין",
+    "close_tab": "סגירת {title}",
+    "close": "סגירה",
+    "close_others": "סגירת האחרות",
+    "recently_closed": "נסגרו לאחרונה",
+    "move_to_side": "העברה לצד השני",
+    "move_to_window": "העברה לחלון חדש",
+    "all_tabs": "כל הלשוניות",
+    "divider": "חלוקת השטח בין שני הצדדים",
+    "opened": "נפתח בלשונית: {title}",
+    "opened_behind": "נפתח בלשונית ברקע: {title}",
+    "closed": "הלשונית נסגרה. כעת בחזית: {title}",
+    "draft_elsewhere_title": "הטיוטה הזאת פתוחה בחלון אחר",
+    "draft_elsewhere_body": "אפשר להמשיך לכתוב שם, או לסגור אותה שם קודם.",
+    "open_in_browser_tab": "פתיחה בלשונית חדשה בדפדפן"
+  },
+  "documents": {
+    "setting_title": "מסמכים",
+    "open_in": {
+      "label": "פתיחת מסמכים",
+      "here": "התצוגה הנוכחית",
+      "tab": "בלשונית",
+      "browser_tab": "בלשונית חדשה בדפדפן",
+      "window": "בחלון חדש"
+    },
+    "edit_in_browser_tab": "עריכה בלשונית חדשה בדפדפן",
+    "view_in_browser_tab": "הצגה בלשונית חדשה בדפדפן",
+    "edit_in_window": "עריכה בחלון חדש",
+    "view_in_window": "הצגה בחלון חדש",
+    "blocked_here": "הדפדפן חסם את החלון החדש, ולכן הפתיחה נעשתה כאן.",
+    "elsewhere_title": "״{name}״ פתוח בחלון אחר",
+    "elsewhere_body": "אפשר להמשיך שם, או לסגור אותו שם קודם.",
+    "access_ends": "העריכה מסתיימת בשעה {time}. כדי להמשיך, יש לשמור ולפתוח את המסמך מחדש.",
+    "access_over": "הפעלת העריכה הסתיימה. כדי להמשיך, יש לפתוח את המסמך מחדש.",
+    "save_reopen": "שמירה ופתיחה מחדש",
+    "reopen": "פתיחה מחדש",
+    "close_title": "לסגור את ״{name}״?",
+    "unsaved_failed": "לא ניתן היה לשמור את השינויים האחרונים שלך.",
+    "unsaved_unknown": "העורך הזה לא מדווח אם השינויים האחרונים שלך נשמרו.",
+    "close_anyway": "לסגור בכל זאת",
+    "keep_open": "להשאיר פתוח",
+    "try_again": "ניסיון חוזר",
+    "not_loaded": "אי אפשר לפתוח את המסמך הזה כרגע",
+    "gone": "המסמך הזה כבר לא קיים",
+    "not_confirmed": "השמירה לא אושרה: {names}",
+    "locked_unconfirmed": "האפליקציה ננעלה לפני שאושרה השמירה של מסמך פתוח. כדאי לבדוק את השינויים האחרונים שלך."
+  },
+  "mail_list": {
+    "columns": "עמודות",
+    "choose_columns": "בחירת עמודות",
+    "reset_columns": "איפוס עמודות",
+    "move_earlier": "הזזה לכיוון ההתחלה",
+    "move_later": "הזזה לכיוון הסוף",
+    "sorted": {
+      "asc": "{column}, ממוין בסדר עולה",
+      "desc": "{column}, ממוין בסדר יורד"
+    },
+    "column": {
+      "select": "בחירה",
+      "thread": "שיחות",
+      "star": "כוכב",
+      "correspondent": "מתכתבים",
+      "unreadCount": "לא נקראו בשיחה",
+      "total": "הודעות בשיחה",
+      "attachment": "קובץ מצורף",
+      "subject": "נושא",
+      "unread": "לא נקראו",
+      "sender": "מאת",
+      "recipient": "אל",
+      "junk": "ספאם",
+      "date": "תאריך",
+      "received": "התקבל",
+      "status": "מצב",
+      "size": "גודל",
+      "tags": "תגים",
+      "account": "חשבון",
+      "priority": "עדיפות",
+      "folder": "תיקיה",
+      "delete": "לִמְחוֹק"
+    },
+    "selected": "{count, plural, one {# נבחר} two {# נבחרו} other {# נבחרו}}",
+    "replies": "{count, plural, one {תגובה אחת} two {שתי תגובות} other {# תגובות}}",
+    "display": "אפשרויות תצוגה",
+    "group_by_sort": "כותרות קבוצה",
+    "view": {
+      "cards": "כרטיסים",
+      "right": "מימין",
+      "wide": "למטה, לכל הרוחב",
+      "conversations": "קיבוץ לשיחות",
+      "table": "טבלה",
+      "pane": "חלונית קריאה",
+      "below": "מתחת לרשימה",
+      "off": "כבוי"
+    },
+    "quick_filter": {
+      "label": "סינון מהיר",
+      "pin": "שמירת הסינון בעת פתיחת תיקייה אחרת",
+      "placeholder": "סינון ההודעות האלה",
+      "where": "חיפוש ב:",
+      "tags_match": "התאמת תגים",
+      "match": {
+        "any": "אחד מאלה",
+        "all": "כל אלה",
+        "none": "אף אחד מאלה"
+      },
+      "unread": "לא נקראו",
+      "starred": "מסומן בכוכב",
+      "contact": "מאנשי הקשר שלי",
+      "tags": "תגים",
+      "attachment": "קובץ מצורף",
+      "count": "{count, plural, one {הודעה אחת} two {# הודעות} other {# הודעות}}",
+      "field": {
+        "sender": "שולח",
+        "recipients": "נמענים",
+        "subject": "נושא",
+        "body": "גוף"
+      },
+      "more": "סינון לפי…"
+    },
+    "status": {
+      "read": "קרא",
+      "unread": "לא נקראו",
+      "replied": "נענה",
+      "forwarded": "הועבר"
+    },
+    "mark_read": "סמן כנקרא",
+    "mark_unread": "סמן כלא נקרא",
+    "junk": "סמן כספאם",
+    "not_junk": "לא ספאם",
+    "delete": "לִמְחוֹק",
+    "messages": "{count, plural, one {הודעה אחת} two {# הודעות} other {# הודעות}}"
+  },
+  "mail_parts": {
+    "get_messages": "קבלת הודעות",
+    "get_messages_for": "קבלת הודעות עבור…",
+    "folder_options": "אפשרויות חלונית התיקיות",
+    "total_messages": "מספר ההודעות הכולל",
+    "hide_folder_header": "הסתרת הסרגל הזה",
+    "show_folder_header": "הצגת הסרגל שמעל התיקיות",
+    "selection_more": "{count, plural, one {עוד אחד} two {עוד שניים} other {עוד #}}"
+  },
+  "key_sets": {
+    "bulwark_on": "המקשים של Bulwark פעילים.",
+    "thunderbird_on": "המקשים של Thunderbird פעילים.",
+    "use_bulwark": "שימוש במקשים של Bulwark",
+    "use_thunderbird": "שימוש במקשים של Thunderbird",
+    "previous_unread": "הדוא״ל הקודם שלא נקרא",
+    "no_unread_above": "אין דוא״ל שלא נקרא בהמשך הרשימה למעלה",
+    "next_unread_conversation": "השיחה הבאה שלא נקראה",
+    "scroll": "גלילה, ואז מעבר לדוא״ל שלא נקרא",
+    "panes": "החלונית הבאה / הקודמת",
+    "reading_pane": "הצגה או הסתרה של חלונית הקריאה",
+    "side_panel": "הצגה או הסתרה של חלונית הצד",
+    "toggle_read": "סימון כנקרא או כלא נקרא",
+    "tag": "הוספה או הסרה של תג 1 עד 9",
+    "remove_tags": "הסרת כל התגים",
+    "quick_filter": "סינון מהיר",
+    "search_filters": "חיפוש עם מסננים",
+    "select_conversation": "בחירת השיחה",
+    "rename_folder": "שינוי שם התיקייה",
+    "expand_all": "הרחבת כל השיחות",
+    "collapse_all": "כיווץ כל השיחות",
+    "select_tab": "מעבר ללשונית 1 עד 8, או לאחרונה",
+    "find": "חיפוש בהודעה",
+    "find_place": "{at} מתוך {of}",
+    "find_none": "לא נמצא",
+    "find_next": "ההתאמה הבאה",
+    "find_previous": "ההתאמה הקודמת",
+    "conversation_read": "סמן את השיחה כקריאה",
+    "find_close": "סגירת החיפוש"
+  },
+  "shell_bars": {
+    "app_menu": "תפריט היישום",
+    "new": "חדש",
+    "go_to": "מעבר אל",
+    "status_bar": "שורת המצב",
+    "online": "מחובר",
+    "reconnecting": "מתחבר מחדש…",
+    "hide_rail": "הסתרת סרגל הניווט",
+    "show_rail": "הצגת סרגל הניווט",
+    "offline": "אין חיבור"
+  },
+  "first_run": {
+    "layout_title": "בחירת פריסה",
+    "change_later": "אפשר לשנות זאת מאוחר יותר בהגדרות > מראה.",
+    "skip": "דילוג",
+    "continue": "המשך"
   }
 }

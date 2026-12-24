@@ -12,6 +12,8 @@ import { useSwipeActions } from "@/hooks/use-swipe-actions";
 import { usePluginSender } from "@/hooks/use-plugin-sender";
 import { useSenderWarning } from "@/hooks/use-sender-warning";
 import { useBrandLogo } from "@/hooks/use-brand-domain";
+import { useSettingsStore } from "@/stores/settings-store";
+import type { StoreGet } from "@/stores/email/types";
 
 /**
  * What a list row (a message's or a conversation's) and a conversation's
@@ -42,6 +44,15 @@ export function pickRowsOnClick(e: React.MouseEvent, pick: { toggle: () => void;
     return true;
   }
   return false;
+}
+
+/**
+ * Where a click opens a row and unticks the others, the open message counts as picked:
+ * Ctrl or Shift click on another row starts from it.
+ */
+export function pickFromOpen(get: StoreGet): void {
+  const { selectedEmailKeys, selectedEmail, toggleEmailSelection } = get();
+  if (selectedEmail && selectedEmailKeys.size === 0 && useSettingsStore.getState().desktopClicks) toggleEmailSelection(selectedEmail);
 }
 
 /** The checkbox of the densities without an avatar, while rows are being picked. */

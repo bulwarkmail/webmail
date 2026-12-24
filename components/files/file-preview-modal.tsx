@@ -104,9 +104,12 @@ interface FilePreviewModalProps {
    * ("Opened by the plugin X", for a file a plugin opened or printed).
    */
   source?: string;
-  /** Over plugin dialogs, for a file a plugin opened (PreviewShell's `layer`). */
+  /** Over plugin dialogs, for a file a plugin opened, or in a pane of its own (PreviewShell's `layer`). */
   layer?: PreviewLayer;
+  nested?: boolean;
 }
+
+const noClose = () => {};
 
 function SimpleMarkdown({ content, containerRef }: { content: string; containerRef?: React.Ref<HTMLDivElement> }) {
   const lines = content.split("\n");
@@ -166,7 +169,7 @@ function processInline(text: string): React.ReactNode {
   return parts.length === 1 ? parts[0] : <>{parts}</>;
 }
 
-export function FilePreviewModal({ name, onClose, onDownload, getFileContent, file, neighbours, linksOff, policyAccount, extraAction, autoPrint, source, layer }: FilePreviewModalProps) {
+export function FilePreviewModal({ name, onClose, onDownload, getFileContent, file, neighbours, linksOff, policyAccount, extraAction, autoPrint, source, layer, nested }: FilePreviewModalProps) {
   const t = useTranslations("files");
   const tCommon = useTranslations("common");
   const tViewer = useTranslations("email_viewer");
@@ -239,10 +242,12 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
   }, []);
 
   // Back closes the preview instead of leaving Files.
-  useCloseOnBack({ onBack: onClose });
-  const closeFromBackdrop = useBackdropClose(onClose);
+  useCloseOnBack({ onBack: onClose, active: layer !== "pane" || nested === true });
+  const closeFromBackdrop = useBackdropClose(layer === "pane" ? noClose : onClose);
 
   const fileType = resolvedFileType;
+  // The browser's own tab for it has no watermark, and prints.
+  const newTabAllowed = !devices.noDownloads && !devices.noPrint && !devices.watermark;
   // The browser's own PDF viewer has Download and Print buttons of its own.
   const pdfViaPdfJs = devices.noDownloads || devices.noPrint;
   // Print in the header too, the same in every browser and in the desktop
@@ -386,6 +391,8 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
         getFileContent={nestedContent}
         linksOff={linksOff}
         policyAccount={policyAccount}
+        layer={layer}
+        nested
       />
     );
   }
@@ -433,6 +440,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
       neighbours={neighbours}
       source={source}
       layer={layer}
+      nested={nested}
       // An installed app hands the new window to the system browser, which
       // cannot load our blob: URL (#865): no dead button there.
       actions={(
@@ -452,7 +460,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
               <Printer />
             </IconButton>
           )}
-          {objectUrl && newTabBlob && isInlineSafeBlob(newTabBlob) && !downloadsOff && canOpenUrlInNewWindow(objectUrl) && (
+          {objectUrl && newTabBlob && isInlineSafeBlob(newTabBlob) && newTabAllowed && canOpenUrlInNewWindow(objectUrl) && (
             <IconButton label={t("open_in_new_tab")} onClick={() => { if (isInlineSafeBlob(newTabBlob)) window.open(objectUrl, "_blank", "noopener,noreferrer"); }}>
               <ExternalLink />
             </IconButton>
@@ -531,7 +539,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
             className="w-full max-w-3xl h-full overflow-auto rounded-lg bg-neutral-200 dark:bg-neutral-800 p-2"
             onClick={(e) => e.stopPropagation()}
           >
-            <PdfMobileViewer url={objectUrl} blob={pdfBlob} allowNewTab={!downloadsOff} />
+            <PdfMobileViewer url={objectUrl} blob={pdfBlob} allowNewTab={newTabAllowed} />
           </div>
         )}
 

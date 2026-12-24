@@ -3,7 +3,7 @@
 import { AlignLeft, Building2, Clock, ExternalLink, FileText, Folder, Mail, MapPin, Phone, Repeat, Users, CalendarEvent } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { Avatar } from "@/components/ui/avatar";
-import { ProEmailView } from "@/components/pro/pro-email-tab-body";
+import { ProEmailView } from "@/components/pro/pro-email-view";
 import type { CalendarHit, ContactHit, FileHit, GlobalSearchHit } from "@/lib/global-search/types";
 import { getContactDisplayName, getContactPhotoRef, getContactPrimaryEmail } from "@/stores/contact-store";
 import { useAuthStore } from "@/stores/auth-store";

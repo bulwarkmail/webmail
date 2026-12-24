@@ -484,9 +484,19 @@
       "yesterday": "Tegnap",
       "last_week": "Múlt héten",
       "last_month": "Múlt hónapban",
-      "older": "Régebbi"
+      "older": "Régebbi",
+      "tagged": "Címkézett",
+      "untagged": "Címke nélküli",
+      "size_small": "100 KB alatt",
+      "size_medium": "100 KB – 1 MB",
+      "size_large": "1–10 MB",
+      "size_huge": "10 MB felett",
+      "none": "Nincs",
+      "unread": "Olvasatlan",
+      "read": "Olvasott",
+      "starred": "Csillagozott",
+      "not_starred": "Csillag nélkül"
     },
-    "group_by_date": "Csoportosítás dátum szerint",
     "sections": {
       "unread": "Olvasatlan",
       "everything_else": "Minden más",
@@ -722,7 +732,6 @@
     "source_load_failed": "Nem sikerült betölteni az üzenet forrását. Próbálja újra, vagy exportálja .eml fájlként.",
     "source_copy_failed": "Nem sikerült másolni a forrást",
     "source_truncated": "Az első {size} látható. A többihez exportálja az üzenetet.",
-    "source_copied": "Forrás a vágólapra másolva",
     "attachments": "Csatolmányok",
     "attachments_count": "{count, plural, one {# melléklet} other {# melléklet}}",
     "attachments_show_more": "{count} további megjelenítése",
@@ -1892,7 +1901,18 @@
       "default_badge": "Alapértelmezett",
       "admin_enforced": "Rendszergazda által előírva",
       "show_all": "Mind a(z) {count} téma megjelenítése",
-      "show_fewer": "Kevesebb megjelenítése"
+      "show_fewer": "Kevesebb megjelenítése",
+      "changes": "A következőket is módosítja: {parts}. A saját beállításai visszatérnek, ha másik témát választ.",
+      "part": {
+        "tabs": "lapok",
+        "layout": "elrendezés",
+        "list": "üzenetlista",
+        "spacing": "térközök",
+        "reading": "olvasás",
+        "writing": "írás",
+        "keys": "billentyűparancsok"
+      },
+      "changes_much": "Az ablakot, az üzenetlistát és a billentyűparancsokat is átrendezi. A saját beállításai visszatérnek, ha másik témát választ."
     },
     "tab_groups": {
       "apps": "Alkalmazások",
@@ -1982,7 +2002,9 @@
         "label": "Felület elrendezése",
         "description": "Hol helyezkedik el a keresés, a navigáció és az eszköztárak",
         "default": "Alapértelmezett",
-        "mountain_view": "Keresősáv felül"
+        "mountain_view": "Teljes szélesség",
+        "tabs": "Lapok",
+        "tabs_narrow": "Szélesebb ablak szükséges"
       },
       "animations": {
         "label": "Animációk engedélyezése",
@@ -2053,12 +2075,6 @@
         "label": "Tömör megosztott postafiókok",
         "description": "Minden megosztott postafiók egyetlen sorként jelenik meg, amely a beérkező leveleit nyitja meg, alatta a mappáival. Az üres mappák, például a Piszkozatok vagy a Kuka, rejtve maradnak."
       },
-      "pro_interface": {
-        "label": "Pro felület (Kísérleti)",
-        "description": "Asztali számítógépes erőfelhasználói elrendezés több lapos üzenetböngészéssel és fiókok közötti munkafolyamatokkal. A szabványos felületet nem érinti; bármikor visszaválthatsz.",
-        "open_label": "Pro felület megnyitása",
-        "back_to_standard": "Vissza a szabványoshoz"
-      },
       "cross_unread": {
         "label": "Összes fiók: Olvasatlan",
         "description": "Megjelenít egy bejegyzést az Összes fiók szakaszban, amely az összes fiók olvasatlan leveleit listázza, a levélszemét, elküldött, archívum, kuka és piszkozatok mappák kivételével minden mappára kiterjedően."
@@ -2086,8 +2102,7 @@
         "layout": "Elrendezés",
         "sidebar": "Oldalsáv",
         "accounts": "Több fiók",
-        "accounts_description": "Hogyan jelennek meg együtt a fiókjai és a megosztott postaládák.",
-        "experimental": "Kísérleti"
+        "accounts_description": "Hogyan jelennek meg együtt a fiókjai és a megosztott postaládák."
       },
       "account_marker": {
         "label": "Fiókok megkülönböztetése",
@@ -2408,11 +2423,12 @@
         "focus": "Fókuszált lista",
         "focus_description": "A lista, aztán az üzenet teljes szélességben",
         "horizontal": "Olvasóablak alul",
-        "horizontal_description": "Üzenet a lista alatt"
+        "horizontal_description": "Üzenet a lista alatt",
+        "wide": "Olvasóablak alul, teljes szélességben"
       },
       "list_columns": {
-        "label": "Lista megjelenítése oszlopokban",
-        "description": "Az egysoros sorokat táblázatként jeleníti meg Feladó, Tárgy, Dátum és Méret oszlopokkal egy fejléc alatt."
+        "label": "A lista megjelenítése táblázatként",
+        "description": "Üzenetenként egy sor, rendezhető, áthelyezhető és átméretezhető oszlopokkal."
       },
       "show_preview": {
         "label": "Előnézeti szöveg mutatása",
@@ -2671,8 +2687,8 @@
         "description": "Iránygombot ad a szerkesztő eszköztárához, amellyel a bekezdések balról jobbra vagy jobbról balra állíthatók"
       },
       "group_by_date": {
-        "label": "Csoportosítás dátum szerint",
-        "description": "Az üzenetek dátumfejlécek, például Ma, Tegnap és Múlt héten alatt jelennek meg. Csak akkor érvényes, ha a lista dátum szerint van rendezve."
+        "label": "Csoportfejlécek",
+        "description": "A rendezést követő fejlécek megjelenítése, például Ma és Tegnap, vagy a feladó neve."
       },
       "group_conversations": {
         "label": "Üzenetek csoportosítása beszélgetés szerint",
@@ -4084,7 +4100,9 @@
       "reading_pane": "olvasóablak előnézeti ablak osztott nézet",
       "week_start": "hét kezdete első nap hétfő vasárnap",
       "empty_trash": "kuka ürítése kuka törölt elemek",
-      "do_not_disturb": "csendes órák némítás csend"
+      "do_not_disturb": "csendes órák némítás csend",
+      "search_bar_top": "Keresősáv felül",
+      "tabs": "Pro felület Tabs lapok egymás mellett osztott nézet Thunderbird"
     },
     "desktop_notifications": {
       "title": "Ezen a számítógépen",
@@ -4109,7 +4127,8 @@
   },
   "layout_preview": {
     "default_description": "Alkalmazások és mappák bal oldalt, keresés a lista felett",
-    "mountain_view_description": "Keresés felül, az üzenetek teljes szélességben nyílnak meg"
+    "mountain_view_description": "A lista kitölti az ablakot, az üzenet a helyén nyílik meg, a keresés felül van",
+    "tabs_description": "Az üzenetek, mappák és alkalmazások lapokon nyílnak meg, igény szerint kettő egymás mellett. Csak ezen az eszközön."
   },
   "setup": {
     "title": "A Bulwark Webmail beállítása",
@@ -4523,7 +4542,8 @@
       "actions": "E-mail műveletek",
       "global": "Globális",
       "threads": "Beszélgetések",
-      "composer": "Szerkesztő"
+      "composer": "Szerkesztő",
+      "tabs": "Lapok"
     },
     "navigation": {
       "next_email": "Következő e-mail",
@@ -4568,7 +4588,16 @@
       "template_picker": "Sablonválasztó megnyitása"
     },
     "single_keys_off": "Az egybillentyűs gyorsbillentyűk ki vannak kapcsolva. A Ctrl, Alt vagy ⌘ billentyűvel kombinált gyorsbillentyűk továbbra is működnek, ahogy a Delete, az Enter, az Esc és a nyílbillentyűk is.",
-    "tip_single_keys_off": "A Beállítások > Kisegítő lehetőségek alatt újra bekapcsolhatja őket."
+    "tip_single_keys_off": "A Beállítások > Kisegítő lehetőségek alatt újra bekapcsolhatja őket.",
+    "tabs": {
+      "next": "Következő lap",
+      "previous": "Előző lap",
+      "close": "Lap bezárása",
+      "reopen": "Bezárt lap újranyitása",
+      "move": "Lap mozgatása jobbra vagy balra",
+      "move_side": "Lap áthelyezése a másik oldalra",
+      "other_side": "Ugrás a másik oldalra"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# üzenet ebben a beszélgetésben} other {# üzenet ebben a beszélgetésben}}",
@@ -6773,7 +6802,9 @@
     "quota_desc": "Kövesd nyomon a postafiókod méretét itt. A kör kitöltődik, ahogy egyre több helyet használsz.",
     "settings_section": "Első lépések",
     "email_list_desc_phone": "Itt jelennek meg a leveleid. Koppints egyre az elolvasásához, vagy tartsd rajta az ujjad a további műveletekhez.",
-    "contacts_list_desc_phone": "Itt vannak a névjegyeid. Koppints egy névjegyre az összes adatának megtekintéséhez. Új névjegyeket is létrehozhatsz, vCardokat importálhatsz, vagy csoportokba rendezheted a névjegyeket."
+    "contacts_list_desc_phone": "Itt vannak a névjegyeid. Koppints egy névjegyre az összes adatának megtekintéséhez. Új névjegyeket is létrehozhatsz, vCardokat importálhatsz, vagy csoportokba rendezheted a névjegyeket.",
+    "tabs_title": "A lapjaid",
+    "tabs_desc": "Kattints duplán egy üzenetre, hogy lapon nyitva maradjon. Az alkalmazások is lapokon nyílnak meg. Húzz egy lapot az ablak bal vagy jobb szélére, ha egyszerre kettőt szeretnél látni."
   },
   "unified_mailbox": {
     "search_unavailable": "A keresés nem érhető el az egységes nézetben"
@@ -7763,7 +7794,6 @@
     "recent_searches": "Legutóbbi keresések",
     "recurring": "Ismétlődő",
     "no_subject": "(no subject)",
-    "empty_hint": "Keressen levelet, névjegyet, eseményt és fájlt minden fiókban. Próbálja ki: from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Lapos, dátum szerint",
     "grouped": "Csoportosított",
     "load_more": "Továbbiak betöltése",
@@ -7855,11 +7885,8 @@
   "command_palette": {
     "title": "Parancspaletta",
     "open": "Parancspaletta megnyitása",
-    "placeholder": "Írjon be egy parancsot",
-    "placeholder_folders": "Írjon be egy parancsot vagy mappát",
     "group_general": "Általános",
     "in_place": "itt: {name}",
-    "no_results": "Nincs egyező parancs",
     "go_to": "Ugrás ide: {name}",
     "go_to_settings_page": "Ugrás ide: {name} beállításai",
     "compose": "Új levél",
@@ -7871,7 +7898,8 @@
     "group_actions": "Műveletek",
     "group_plugins": "Bővítmények",
     "group_account": "Fiók",
-    "switch_to": "Váltás erre: {account}"
+    "switch_to": "Váltás erre: {account}",
+    "placeholder_search": "Keressen, vagy írjon be egy parancsot"
   },
   "menuAudit": {
     "offline_header": "Nincs kapcsolat. Néhány művelethez kapcsolat kell.",
@@ -11821,5 +11849,199 @@
     "date_of": "{field}: dátum",
     "time_of": "{field}: időpont",
     "invalid": "Adjon meg egy dátumot így: {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "{opened} üzenet megnyitva a(z) {total} közül. A többi megnyitásához húzzon át egyszerre kevesebbet.",
+    "open_in_tab": "Megnyitás új lapon",
+    "open_to_side": "Megnyitás oldalt",
+    "strip": "Megnyitott lapok",
+    "strip_left": "Megnyitott lapok, bal oldal",
+    "strip_right": "Megnyitott lapok, jobb oldal",
+    "close_tab": "{title} bezárása",
+    "close": "Bezárás",
+    "close_others": "A többi bezárása",
+    "recently_closed": "Nemrég bezártak",
+    "move_to_side": "Áthelyezés a másik oldalra",
+    "move_to_window": "Áthelyezés új ablakba",
+    "all_tabs": "Összes lap",
+    "divider": "A hely elosztása a két oldal között",
+    "opened": "Megnyitva egy lapon: {title}",
+    "opened_behind": "Megnyitva egy lapon a háttérben: {title}",
+    "closed": "Lap bezárva. Most elöl: {title}",
+    "draft_elsewhere_title": "Ez a piszkozat egy másik ablakban van megnyitva",
+    "draft_elsewhere_body": "Folytassa ott az írást, vagy előbb zárja be ott.",
+    "open_in_browser_tab": "Megnyitás új böngészőlapon"
+  },
+  "documents": {
+    "setting_title": "Dokumentumok",
+    "open_in": {
+      "label": "Dokumentumok megnyitása",
+      "here": "A jelenlegi nézet",
+      "tab": "Lapon",
+      "browser_tab": "Új böngészőlapon",
+      "window": "Új ablakban"
+    },
+    "edit_in_browser_tab": "Szerkesztés új böngészőlapon",
+    "view_in_browser_tab": "Megtekintés új böngészőlapon",
+    "edit_in_window": "Szerkesztés új ablakban",
+    "view_in_window": "Megtekintés új ablakban",
+    "blocked_here": "A böngésző letiltotta az új ablakot, ezért itt nyílt meg.",
+    "elsewhere_title": "A(z) „{name}” egy másik ablakban van megnyitva",
+    "elsewhere_body": "Folytassa ott, vagy előbb zárja be ott.",
+    "access_ends": "A szerkesztés ekkor ér véget: {time}. A folytatáshoz mentse, majd nyissa meg újra a dokumentumot.",
+    "access_over": "A szerkesztési munkamenet véget ért. A folytatáshoz nyissa meg újra a dokumentumot.",
+    "save_reopen": "Mentés és újranyitás",
+    "reopen": "Újranyitás",
+    "close_title": "Bezárja ezt: „{name}”?",
+    "unsaved_failed": "A legutóbbi módosításokat nem sikerült menteni.",
+    "unsaved_unknown": "Ez a szerkesztő nem jelzi, hogy a legutóbbi módosítások mentve vannak-e.",
+    "close_anyway": "Bezárás mindenképp",
+    "keep_open": "Maradjon nyitva",
+    "try_again": "Újrapróbálás",
+    "not_loaded": "Ez a dokumentum most nem nyitható meg",
+    "gone": "Ez a dokumentum már nem létezik",
+    "not_confirmed": "Nincs megerősítve a mentés: {names}",
+    "locked_unconfirmed": "Az alkalmazás zárolódott, mielőtt egy megnyitott dokumentum mentése megerősítést kapott volna. Ellenőrizze a legutóbbi módosításokat."
+  },
+  "mail_list": {
+    "columns": "Oszlopok",
+    "choose_columns": "Oszlopok kiválasztása",
+    "reset_columns": "Oszlopok visszaállítása",
+    "move_earlier": "Mozgatás az eleje felé",
+    "move_later": "Mozgatás a vége felé",
+    "sorted": {
+      "asc": "{column}, növekvő sorrendben",
+      "desc": "{column}, csökkenő sorrendben"
+    },
+    "column": {
+      "select": "Kijelölés",
+      "thread": "Beszélgetések",
+      "star": "Csillag",
+      "correspondent": "Levelezőpartnerek",
+      "unreadCount": "Olvasatlan a beszélgetésben",
+      "total": "Üzenetek a beszélgetésben",
+      "attachment": "Melléklet",
+      "subject": "Tárgy",
+      "unread": "Olvasatlan",
+      "sender": "Feladó",
+      "recipient": "Címzett",
+      "junk": "Spam",
+      "date": "Dátum",
+      "received": "Fogadva",
+      "status": "Állapot",
+      "size": "Méret",
+      "tags": "Címkék",
+      "account": "Fiók",
+      "priority": "Prioritás",
+      "folder": "Mappa",
+      "delete": "Törlés"
+    },
+    "selected": "{count, plural, one {# kijelölve} other {# kijelölve}}",
+    "replies": "{count, plural, one {# válasz} other {# válasz}}",
+    "display": "Megjelenítési beállítások",
+    "group_by_sort": "Csoportfejlécek",
+    "view": {
+      "cards": "Kártyák",
+      "right": "Jobbra",
+      "wide": "Alul, teljes szélességben",
+      "conversations": "Beszélgetések csoportosítása",
+      "table": "Táblázat",
+      "pane": "Olvasópanel",
+      "below": "A lista alatt",
+      "off": "Kikapcsolva"
+    },
+    "quick_filter": {
+      "label": "Gyorsszűrő",
+      "pin": "Szűrő megtartása másik mappa megnyitásakor",
+      "placeholder": "Ezen üzenetek szűrése",
+      "where": "Keresés itt:",
+      "tags_match": "Címkék egyeztetése",
+      "match": {
+        "any": "Ezek bármelyike",
+        "all": "Ezek mindegyike",
+        "none": "Ezek egyike sem"
+      },
+      "unread": "Olvasatlan",
+      "starred": "Csillagozott",
+      "contact": "A névjegyeimtől",
+      "tags": "Címkék",
+      "attachment": "Melléklet",
+      "count": "{count, plural, one {# üzenet} other {# üzenet}}",
+      "field": {
+        "sender": "Feladó",
+        "recipients": "Címzettek",
+        "subject": "Tárgy",
+        "body": "Törzs"
+      },
+      "more": "Szűrés…"
+    },
+    "status": {
+      "read": "Olvasott",
+      "unread": "Olvasatlan",
+      "replied": "Megválaszolva",
+      "forwarded": "Továbbítva"
+    },
+    "mark_read": "Megjelölés olvasottként",
+    "mark_unread": "Megjelölés olvasatlanként",
+    "junk": "Megjelölés spamként",
+    "not_junk": "Nem spam",
+    "delete": "Törlés",
+    "messages": "{count, plural, one {# üzenet} other {# üzenet}}"
+  },
+  "mail_parts": {
+    "get_messages": "Üzenetek letöltése",
+    "get_messages_for": "Üzenetek letöltése ehhez…",
+    "folder_options": "A mappapanel beállításai",
+    "total_messages": "Üzenetek teljes száma",
+    "hide_folder_header": "A sáv elrejtése",
+    "show_folder_header": "A mappák feletti sáv megjelenítése",
+    "selection_more": "{count, plural, one {# további} other {# további}}"
+  },
+  "key_sets": {
+    "bulwark_on": "A Bulwark billentyűi aktívak.",
+    "thunderbird_on": "A Thunderbird billentyűi aktívak.",
+    "use_bulwark": "A Bulwark billentyűinek használata",
+    "use_thunderbird": "A Thunderbird billentyűinek használata",
+    "previous_unread": "Előző olvasatlan e-mail",
+    "no_unread_above": "Feljebb a listában nincs olvasatlan e-mail",
+    "next_unread_conversation": "Következő olvasatlan beszélgetés",
+    "scroll": "Görgetés, majd ugrás az olvasatlan e-mailre",
+    "panes": "Következő / előző panel",
+    "reading_pane": "Olvasóablak megjelenítése vagy elrejtése",
+    "side_panel": "Az oldalsó panel megjelenítése vagy elrejtése",
+    "toggle_read": "Megjelölés olvasottként vagy olvasatlanként",
+    "tag": "1–9. címke beállítása vagy eltávolítása",
+    "remove_tags": "Összes címke eltávolítása",
+    "quick_filter": "Gyorsszűrő",
+    "search_filters": "Keresés szűrőkkel",
+    "select_conversation": "A beszélgetés kijelölése",
+    "rename_folder": "Mappa átnevezése",
+    "expand_all": "Összes beszélgetés kibontása",
+    "collapse_all": "Összes beszélgetés összecsukása",
+    "select_tab": "Ugrás az 1–8. vagy az utolsó lapra",
+    "find": "Keresés az üzenetben",
+    "find_place": "{at} / {of}",
+    "find_none": "Nincs találat",
+    "find_next": "Következő találat",
+    "find_previous": "Előző találat",
+    "conversation_read": "Beszélgetés olvasottnak jelölése",
+    "find_close": "Keresés bezárása"
+  },
+  "shell_bars": {
+    "app_menu": "Alkalmazás menüje",
+    "new": "Új",
+    "go_to": "Ugrás",
+    "status_bar": "Állapotsor",
+    "online": "Csatlakozva",
+    "reconnecting": "Újracsatlakozás…",
+    "hide_rail": "Navigációs sáv elrejtése",
+    "show_rail": "Navigációs sáv megjelenítése",
+    "offline": "Offline"
+  },
+  "first_run": {
+    "layout_title": "Válasszon elrendezést",
+    "change_later": "Ezt később a Beállítások > Megjelenés alatt módosíthatja.",
+    "skip": "Kihagyás",
+    "continue": "Tovább"
   }
 }

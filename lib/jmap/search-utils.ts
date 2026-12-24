@@ -22,12 +22,37 @@ export interface SearchFilters {
    * into the search like the fields above and cleared with them.
    */
   pluginFilter?: PluginSearchFilter | null;
+  /** The quick filter bar above the list, on top of all of these. */
+  quick?: QuickFilter | null;
+}
+
+export const QUICK_FILTER_FIELDS = ["sender", "recipients", "subject", "body"] as const;
+export type QuickFilterField = (typeof QUICK_FILTER_FIELDS)[number];
+
+/** What the quick filter bar narrows the open folder to. */
+export interface QuickFilter {
+  unread?: boolean;
+  starred?: boolean;
+  attachment?: boolean;
+  /** Only mail from these addresses: the ones of the address book. */
+  contacts?: string[];
+  /** Whose address book that is (stores/email/asked-filters.ts). */
+  contactsLogin?: string;
+  tags?: { ids: string[]; match: "any" | "all" | "none" };
+  text?: string;
+  where?: QuickFilterField[];
+  /** It stays when another folder is opened. */
+  pinned?: boolean;
+}
+
+export function isQuickFilterOn(quick: QuickFilter | null | undefined): quick is QuickFilter {
+  return !!quick && !!(quick.unread || quick.starred || quick.attachment || quick.contacts || quick.tags || quick.text?.trim());
 }
 
 /** The criteria needed to replay an account search through Advanced Search. */
 export interface SearchCriteria {
   query: string;
-  filters: Omit<SearchFilters, "pluginFilter">;
+  filters: Omit<SearchFilters, "pluginFilter" | "quick">;
   mailboxId: string;
 }
 
@@ -74,12 +99,13 @@ export const DEFAULT_SEARCH_FILTERS: SearchFilters = {
   maxSizeKb: "",
   untagged: false,
   pluginFilter: null,
+  quick: null,
 };
 
 /** Settings can come from another client or an imported file. */
 export function sanitizeSavedSearches(value: unknown): Record<string, SavedSearch[]> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-  const { pluginFilter: _pluginFilter, ...defaults } = DEFAULT_SEARCH_FILTERS;
+  const { pluginFilter: _pluginFilter, quick: _quick, ...defaults } = DEFAULT_SEARCH_FILTERS;
   return Object.fromEntries(Object.entries(value).flatMap(([accountId, list]) => {
     if (!Array.isArray(list)) return [];
     const searches: SavedSearch[] = [];
@@ -165,7 +191,7 @@ export function sizeFilterBytes(value: string | undefined): number | null {
 }
 
 /** Filter properties whose value the server reads as free text. */
-export type SearchTextProperty = "text" | "from" | "to" | "subject" | "body";
+export type SearchTextProperty = "text" | "from" | "to" | "cc" | "subject" | "body";
 
 // A "quoted phrase" (the closing quote may still be missing while the user
 // types) or a run of non-space characters.
@@ -245,6 +271,35 @@ const TAG_KEYWORD_PREFIXES = ["$label:", "$color:"] as const;
  */
 export function untaggedConditions(tagIds: readonly string[]): Record<string, string>[] {
   return tagIds.flatMap((id) => TAG_KEYWORD_PREFIXES.map((prefix) => ({ notKeyword: `${prefix}${id}` })));
+}
+
+/** The quick filter as conditions, all of which a message has to meet. */
+function quickConditions(quick: QuickFilter): Record<string, unknown>[] {
+  const conditions: Record<string, unknown>[] = [];
+  if (quick.unread) conditions.push({ notKeyword: "$seen" });
+  if (quick.starred) conditions.push({ hasKeyword: "$flagged" });
+  if (quick.attachment) conditions.push({ hasAttachment: true });
+  if (quick.contacts) {
+    // Nobody in the address book: no mail is from a contact.
+    conditions.push(anyOf(quick.contacts.length > 0 ? quick.contacts.map((from) => ({ from })) : [{ hasKeyword: "$bulwark-none" }]));
+  }
+  if (quick.tags) {
+    const tagged = quick.tags.ids.map((id) => anyOf(TAG_KEYWORD_PREFIXES.map((prefix) => ({ hasKeyword: `${prefix}${id}` }))));
+    if (quick.tags.match === "none") conditions.push(...untaggedConditions(quick.tags.ids));
+    else if (quick.tags.match === "all") conditions.push(...tagged);
+    else conditions.push(anyOf(tagged));
+  }
+  const text = quick.text?.trim();
+  if (text) {
+    const properties = (quick.where?.length ? quick.where : QUICK_FILTER_FIELDS)
+      .flatMap((field): ("from" | "to" | "cc" | "subject" | "body")[] => (field === "sender" ? ["from"] : field === "recipients" ? ["to", "cc"] : [field]));
+    conditions.push(anyOf(properties.map((property) => textFilter(text, property))));
+  }
+  return conditions;
+}
+
+function anyOf(conditions: Record<string, unknown>[]): Record<string, unknown> {
+  return conditions.length === 1 ? conditions[0] : { operator: "OR", conditions };
 }
 
 /**
@@ -333,6 +388,8 @@ export function buildJMAPFilter(
     conditions.push(filters.pluginFilter.filter);
   }
 
+  if (isQuickFilterOn(filters.quick)) conditions.push(...quickConditions(filters.quick));
+
   if (mailboxId) {
     conditions.push({ inMailbox: mailboxId });
   }
@@ -377,7 +434,8 @@ export function isFilterEmpty(filters: SearchFilters): boolean {
     sizeFilterBytes(filters.minSizeKb) === null &&
     sizeFilterBytes(filters.maxSizeKb) === null &&
     !filters.untagged &&
-    !filters.pluginFilter
+    !filters.pluginFilter &&
+    !isQuickFilterOn(filters.quick)
   );
 }
 

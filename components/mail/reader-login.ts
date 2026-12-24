@@ -1,14 +1,14 @@
 import type { Email } from "@/lib/jmap/types";
 import { loginClientOf } from "@/lib/login-client";
 import { useAuthStore } from "@/stores/auth-store";
-import { useEmailStore } from "@/stores/email-store";
+import type { StoreGet } from "@/stores/email/types";
 
 /**
  * The login a message in the reader is read and written through: its stamp,
  * else the login whose folder is browsed. Null when no login is named.
  */
-export function readerLoginOf(email: Pick<Email, 'sourceClientAccountId'> | null | undefined): string | null {
-  return email?.sourceClientAccountId ?? useEmailStore.getState().viewingAccountId ?? useAuthStore.getState().activeAccountId ?? null;
+export function readerLoginOf(get: StoreGet, email: Pick<Email, 'sourceClientAccountId'> | null | undefined): string | null {
+  return email?.sourceClientAccountId ?? get().viewingAccountId ?? useAuthStore.getState().activeAccountId ?? null;
 }
 
 /**
@@ -17,7 +17,7 @@ export function readerLoginOf(email: Pick<Email, 'sourceClientAccountId'> | null
  * away takes its messages with it, since through any other login their ids
  * name other messages.
  */
-export function stillLoginsMessage(email: Pick<Email, 'sourceClientAccountId'> | null | undefined, login: string | null): boolean {
-  if (readerLoginOf(email) !== login) return false;
+export function stillLoginsMessage(get: StoreGet, email: Pick<Email, 'sourceClientAccountId'> | null | undefined, login: string | null): boolean {
+  if (readerLoginOf(get, email) !== login) return false;
   return login ? !!loginClientOf(login) : !!useAuthStore.getState().client;
 }

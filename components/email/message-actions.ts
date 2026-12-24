@@ -43,6 +43,8 @@ import {
   Copy,
   Search,
   Pencil,
+  AppWindow,
+  Columns2,
   Download,
   Save,
   Printer,
@@ -53,6 +55,7 @@ import {
 } from "@/components/icons";
 import { useCreateEventFromMail } from "./use-create-event-from-mail";
 import { useSaveAsTemplate } from "./use-save-as-template";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 type Icon = ComponentType<{ className?: string }>;
 
@@ -86,6 +89,8 @@ export type MessageActionKey =
   | "spam"
   | "report_phishing"
   | "find_from_sender"
+  | "open_tab"
+  | "open_side"
   | "open_window"
   | "export"
   | "print"
@@ -167,6 +172,8 @@ export interface MessageActionOptions {
   onRescheduleScheduled?: () => void;
   onCancelScheduledForEdit?: () => void;
   onCancelScheduledSend?: () => void;
+  /** Tabs only: opens the message in a tab of its own, in this pane or in the one beside it. */
+  onOpenInTab?: (side: boolean) => void;
   /** Opens the message in its own window (installed app, desktop app). */
   onOpenInWindow?: () => void;
   /** Save the message as .eml. */
@@ -222,11 +229,13 @@ export function tidySeparators(entries: MessageActionEntry[]): MessageActionEntr
  * Mountain View the order is Gmail's.
  */
 export function useMessageActionList(o: MessageActionOptions): MessageActionEntry[] {
+  const emailStore = useEmailStoreApi();
   const t = useTranslations("context_menu");
   const tViewer = useTranslations("email_viewer");
   const tDeepLink = useTranslations("deep_link");
   const tPhishing = useTranslations("phishing_report");
   const tWindows = useTranslations("pwaWindows");
+  const tTabs = useTranslations("pro_tabs");
   const tRecover = useTranslations("recover_deleted");
   const tActions = useTranslations("reader_actions");
   const tP3 = useTranslations("mail_p3_actions");
@@ -323,11 +332,11 @@ export function useMessageActionList(o: MessageActionOptions): MessageActionEntr
     // belongs to a thread worth linking to.
     const links = [
       item("copy_message_link", LinkIcon, tDeepLink("copy_message"), () => {
-        void copyLink(buildMailPath({ mailboxId: null, emailId: email.id, threadId: null, ...emailLinkSource(email) }));
+        void copyLink(buildMailPath({ mailboxId: null, emailId: email.id, threadId: null, ...emailLinkSource(emailStore.getState, email) }));
       }),
       ...(email.threadId
         ? [item("copy_conversation_link", MessagesSquare, tDeepLink("copy_conversation"), () => {
-            void copyLink(buildMailPath({ mailboxId: null, emailId: null, threadId: email.threadId!, ...emailLinkSource(email) }));
+            void copyLink(buildMailPath({ mailboxId: null, emailId: null, threadId: email.threadId!, ...emailLinkSource(emailStore.getState, email) }));
           })]
         : []),
     ];
@@ -396,9 +405,16 @@ export function useMessageActionList(o: MessageActionOptions): MessageActionEntr
     const find = o.onFindFromSender && sender?.email
       ? [SEPARATOR, item("find_from_sender", Search, t("find_emails_from", { name: sender.name || sender.email }), o.onFindFromSender, { testId: "ctx-find-from" })]
       : [];
-    const openWindow = o.onOpenInWindow
-      ? [item("open_window", ExternalLink, tWindows("open_in_window"), o.onOpenInWindow, { testId: "ctx-open-window" })]
-      : [];
+    const { onOpenInTab } = o;
+    const openWindow = [
+      ...(onOpenInTab ? [
+        item("open_tab", AppWindow, tTabs("open_in_tab"), () => onOpenInTab(false), { testId: "ctx-open-tab" }),
+        item("open_side", Columns2, tTabs("open_to_side"), () => onOpenInTab(true), { testId: "ctx-open-side" }),
+      ] : []),
+      ...(o.onOpenInWindow
+        ? [item("open_window", ExternalLink, tWindows("open_in_window"), o.onOpenInWindow, { testId: "ctx-open-window" })]
+        : []),
+    ];
     // How the host shows it, then Download/Export, Print, View source, at the end.
     const views = o.views ?? [];
     const file = [
@@ -452,7 +468,7 @@ export const ROW_MENU_KEYS: ReadonlySet<MessageActionKey> = new Set<MessageActio
   "restore", "archive", "delete", "move",
   "read", "star", "tag",
   "spam",
-  "open_window",
+  "open_tab", "open_side", "open_window",
   // Team mailboxes (components/team-mailboxes): one click from the menu.
   "extra:team_note",
   "extra:team_assign_me", "extra:team_assign_to", "extra:team_unassign", "extra:team_done", "extra:team_reopen",

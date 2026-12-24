@@ -78,8 +78,8 @@ export async function runBatchSpamAction(
   // Outside a list that mixes accounts the viewed folder names the account of
   // its unstamped rows. Throw rather than guess when it is gone: the caller
   // reports the mail as moved. (#695)
-  if (role === 'junk' && !isAggregateListView() && targets.some(e => !e.sourceAccountId)
-    && !resolveActionMailboxes().some(m => m.id === state.selectedMailbox)) {
+  if (role === 'junk' && !isAggregateListView(get) && targets.some(e => !e.sourceAccountId)
+    && !resolveActionMailboxes(get).some(m => m.id === state.selectedMailbox)) {
     throw new Error('Mailbox not found - cannot mark as spam');
   }
   const spam = role === 'junk';
@@ -98,7 +98,7 @@ export async function runBatchSpamAction(
       failures.push(new Error('Not connected'));
       continue;
     }
-    const { client: actionClient, mailboxes, accountId } = resolveEmailActionContext(email, client);
+    const { client: actionClient, mailboxes, accountId } = resolveEmailActionContext(get, email, client);
     const destination = findRoleMailbox(mailboxes, role, accountId);
     if (!destination && role === 'inbox') {
       failures.push(new Error('Inbox not found'));

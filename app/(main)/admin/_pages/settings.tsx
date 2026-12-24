@@ -16,8 +16,8 @@ import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 // Renderers for t.rich in the notes, styled as the notes had them.
 const strong = (chunks: ReactNode) => <strong>{chunks}</strong>;
-const code = (chunks: ReactNode) => <code className="text-[0.6875rem] bg-muted px-1 py-0.5 rounded">{chunks}</code>;
-const warningCode = (chunks: ReactNode) => <code className="text-[0.6875rem] bg-amber-100 dark:bg-amber-900/50 px-1 py-0.5 rounded">{chunks}</code>;
+const code = (chunks: ReactNode) => <code className="text-2xs bg-muted px-1 py-0.5 rounded">{chunks}</code>;
+const warningCode = (chunks: ReactNode) => <code className="text-2xs bg-amber-100 dark:bg-amber-900/50 px-1 py-0.5 rounded">{chunks}</code>;
 
 export function SettingsPage() {
   const nav = useAdminNavText();

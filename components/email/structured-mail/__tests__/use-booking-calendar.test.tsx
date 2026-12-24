@@ -1,3 +1,4 @@
+import { menuBox } from '@/lib/__tests__/helpers/menu-box';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Calendar, CalendarEvent, Email } from '@/lib/jmap/types';
@@ -449,9 +450,9 @@ describe('BookingCalendarActions', () => {
       button.getBoundingClientRect = () => ({ left: 300, right: 382, top: 500, bottom: 536, width: 82, height: 36, x: 300, y: 500, toJSON: () => ({}) });
       fireEvent.click(button);
       const menu = screen.getByRole('menu');
-      const left = parseFloat(menu.style.left);
+      const { left, right } = menuBox(menu, { width: 208, height: 120 });
       expect(left).toBeGreaterThanOrEqual(8);
-      expect(left + 208).toBeLessThanOrEqual(390 - 8);
+      expect(right).toBeLessThanOrEqual(390 - 8);
     } finally {
       measure.mockRestore();
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });

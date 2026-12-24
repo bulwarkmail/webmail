@@ -236,7 +236,7 @@ export function SectionNav() {
   }, []);
 
   return (
-    <div ref={ref} hidden={sections.length < 2} data-testid="settings-section-nav" className="flex flex-wrap gap-1.5 mb-6">
+    <div ref={ref} hidden={sections.length < 2} data-testid="settings-section-nav" data-segments="" className="flex flex-wrap gap-1.5 mb-6">
       {sections.map((section) => (
         <Button
           key={section.id}
@@ -257,7 +257,7 @@ export function SectionNav() {
 function AdvancedBadge() {
   const t = useTranslations('settings.advanced_switch');
   return (
-    <span className="text-[0.625rem] px-1.5 py-0.5 rounded bg-accent text-accent-foreground font-medium">
+    <span className="text-3xs px-1.5 py-0.5 rounded bg-accent text-accent-foreground font-medium">
       {t('badge')}
     </span>
   );
@@ -305,7 +305,8 @@ export function SettingsSection({ title, description, children, advanced, id, te
         </div>
         {action}
       </div>
-      <div className="space-y-4">{children}</div>
+      {/* Rows go by the width of the page and not of the window: it may stand in one half of it. */}
+      <div className="@container space-y-4">{children}</div>
     </div>
   );
 }
@@ -364,7 +365,7 @@ export function SettingItem({ label, description, children, locked, advanced, ne
         // last:border-b-0, not last:border-0: a nested row that is the last
         // in its wrapper keeps its bar on the start side.
         "flex gap-2 sm:items-start sm:justify-between sm:gap-4 py-3 border-b border-border last:border-b-0",
-        inlineSwitch ? "flex-row items-start justify-between gap-4" : "flex-col sm:flex-row",
+        inlineSwitch ? "flex-row items-start justify-between gap-4" : "flex-col sm:flex-row @max-lg:flex-col @max-lg:items-start @max-lg:gap-2",
         nested && "ms-4 ps-3 border-s-2 border-s-border border-b-transparent py-2",
       )}
     >
@@ -382,7 +383,7 @@ export function SettingItem({ label, description, children, locked, advanced, ne
       </div>
       <SettingLabelContext.Provider value={labelId}>
         {/* The admin's value stays readable; inert keeps mouse and keyboard off it. */}
-        <div ref={controlsRef} className={cn("flex-shrink-0 min-w-0 max-w-full sm:max-w-[70%] wrap-anywhere", locked && "opacity-60")} inert={locked || undefined}>{children}</div>
+        <div ref={controlsRef} className={cn("flex-shrink-0 min-w-0 max-w-full sm:max-w-[70%] @max-lg:max-w-full wrap-anywhere", locked && "opacity-60")} inert={locked || undefined}>{children}</div>
       </SettingLabelContext.Provider>
     </div>
   );
@@ -464,13 +465,14 @@ export function CheckboxRow({ checked, onChange, icon, children }: CheckboxRowPr
 interface RadioGroupProps {
   value: string;
   onChange: (value: string) => void;
-  options: { value: string; label: string }[];
+  /** `disabled`: can't be picked now, `title` says why. */
+  options: { value: string; label: string; disabled?: boolean; title?: string }[];
 }
 
 export function RadioGroup({ value, onChange, options }: RadioGroupProps) {
   const labelledBy = useContext(SettingLabelContext);
   return (
-    <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby={labelledBy}>
+    <div data-segments="" className="flex flex-wrap gap-1.5" role="group" aria-labelledby={labelledBy}>
       {options.map((option) => (
         <button
           key={option.value}
@@ -478,12 +480,15 @@ export function RadioGroup({ value, onChange, options }: RadioGroupProps) {
           aria-pressed={value === option.value}
           // Read by useOptionPreview, which draws the option under the pointer.
           data-option-value={option.value}
-          onClick={() => onChange(option.value)}
+          aria-disabled={option.disabled || undefined}
+          title={option.title}
+          onClick={() => { if (!option.disabled) onChange(option.value); }}
           className={cn(
             'px-3 py-1.5 text-xs rounded-md transition-colors duration-150',
             value === option.value
               ? 'bg-primary text-primary-foreground font-medium'
-              : 'bg-muted hover:bg-accent text-foreground'
+              : 'bg-muted hover:bg-accent text-foreground',
+            option.disabled && 'cursor-not-allowed opacity-60',
           )}
         >
           {option.label}
@@ -511,6 +516,7 @@ export function Select({ value, onChange, options, disabled, className, ariaLabe
   const labelledBy = useContext(SettingLabelContext);
   return (
     <select
+      data-field=""
       value={value}
       onChange={(e) => onChange(e.target.value)}
       disabled={disabled}

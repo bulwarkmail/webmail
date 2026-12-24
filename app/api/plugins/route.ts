@@ -100,6 +100,7 @@ export const GET = noStore(async function GET(request: NextRequest) {
         variants: t.variants,
         forceEnabled: t.forceEnabled || false,
         hasSkin: t.hasSkin || false,
+        ...(t.layout ? { layout: t.layout } : {}),
         contentHash: t.contentHash,
       }));
 

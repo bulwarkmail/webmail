@@ -28,6 +28,7 @@ import { MultipleAccountsSection } from './layout-settings';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { useConfig } from '@/hooks/use-config';
+import { passSignOutGates } from '@/lib/sign-out-cleanup';
 
 function hostnameOf(serverUrl: string): string {
   try { return toUnicodeDomain(new URL(serverUrl).hostname); } catch { return serverUrl; }
@@ -97,7 +98,8 @@ export function AccountSettings() {
       confirmText: tSidebar('remove_account'),
       variant: 'destructive',
     });
-    if (ok) removeAccount(target.id);
+    // Its open drafts are saved first, as before a sign-out: its tabs close with it.
+    if (ok && await passSignOutGates(target.id)) removeAccount(target.id);
   }, [confirm, removeAccount, tSidebar]);
 
   const handleAddAccount = useCallback(() => {

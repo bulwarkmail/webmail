@@ -13,11 +13,12 @@ export const MAX_PAGE_PATH_LENGTH = 2000;
 
 export type PageNavigationHandler = (href: string) => void;
 
-let handler: PageNavigationHandler | null = null;
+// The newest answers: the Pro shell opens a tab where the router would leave the page.
+let handlers: PageNavigationHandler[] = [];
 
 export function onPageNavigation(next: PageNavigationHandler): () => void {
-  handler = next;
-  return () => { if (handler === next) handler = null; };
+  handlers = [...handlers, next];
+  return () => { handlers = handlers.filter((handler) => handler !== next); };
 }
 
 /**
@@ -44,11 +45,12 @@ export function requestPageNavigation(pluginId: string, pageId: unknown, path: u
 
 /** Whether something can move the tab now (the router is mounted). */
 export function canNavigateInApp(): boolean {
-  return handler !== null;
+  return handlers.length > 0;
 }
 
 /** Moves the tab to an in-app href the host built: false while nothing can. */
 export function navigateInApp(href: string): boolean {
+  const handler = handlers.at(-1);
   if (!handler) return false;
   handler(href);
   return true;
@@ -66,5 +68,5 @@ export function goInApp(routerHref: string, fullHref: string): void {
 
 /** Test helper. */
 export function resetPageNavigation(): void {
-  handler = null;
+  handlers = [];
 }

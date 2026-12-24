@@ -336,6 +336,32 @@ describe('composer flush before an automatic sign-out', () => {
     }
   });
 
+  it('saves again what was typed while the save ran', async () => {
+    const saves: Array<() => void> = [];
+    createDraft.mockImplementation(() => new Promise<string>((resolve) => { saves.push(() => resolve(`draft-${saves.length}`)); }));
+    render(<EmailComposer initialData={DRAFT} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByDisplayValue('Half-written'), { target: { value: 'Half-written more' } });
+    let result: Awaited<ReturnType<typeof flushComposers>> | undefined;
+    void flushComposers(5000).then((r) => { result = r; });
+    await waitFor(() => expect(saves).toHaveLength(1));
+    fireEvent.change(screen.getByDisplayValue('Half-written more'), { target: { value: 'Half-written to the end' } });
+    await act(async () => { saves[0](); });
+    expect(result).toBeUndefined();
+    await waitFor(() => expect(saves).toHaveLength(2));
+    await act(async () => { saves[1](); });
+    await waitFor(() => expect(result).toMatchObject({ failed: 0, timedOut: false }));
+    expect(createDraft.mock.calls[1][1]).toBe('Half-written to the end');
+  });
+
+  it('says so when its account has no connection to save through', async () => {
+    useAuthStore.setState({ client: null });
+    render(<EmailComposer initialData={DRAFT} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByDisplayValue('Half-written'), { target: { value: 'Half-written more' } });
+    let result: Awaited<ReturnType<typeof flushComposers>> | undefined;
+    await act(async () => { result = await flushComposers(5000); });
+    expect(result).toMatchObject({ total: 1, failed: 1 });
+  });
+
   it('hands an already-saved state back as saved', async () => {
     const onSaveState = vi.fn();
     const view = render(<EmailComposer initialData={DRAFT} onClose={vi.fn()} onSaveState={onSaveState} />);

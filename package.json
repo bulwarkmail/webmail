@@ -33,6 +33,7 @@
     "test:pqc-browser": "playwright test -c scripts/perf-guard/pqc-browser.config.ts",
     "test:css-chrome": "playwright test -c scripts/perf-guard/css-chrome.config.ts",
     "test:a11y-guard": "playwright test -c scripts/a11y-guard/playwright.config.ts",
+    "test:tabs-guard": "playwright test -c scripts/tabs-guard/playwright.config.ts",
     "test:boot-skeleton-guard": "playwright test -c scripts/boot-skeleton-guard/playwright.config.ts",
     "start": "node scripts/start.mjs",
     "lint": "eslint .",

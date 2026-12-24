@@ -103,7 +103,7 @@ function emptyDraft(): RowDraft {
   };
 }
 
-const fieldLabelClass = 'block text-[0.6875rem] font-medium text-muted-foreground mb-1';
+const fieldLabelClass = 'block text-2xs font-medium text-muted-foreground mb-1';
 const fieldClass = cn(inputClass, 'w-full');
 
 export function JmapServersSection({ value, source, onChange, onRevert }: Props) {
@@ -156,7 +156,7 @@ export function JmapServersSection({ value, source, onChange, onRevert }: Props)
         <div className="min-w-0 sm:pe-4">
           <span className="text-sm font-medium text-foreground">{t('title')}</span>
           <p className="text-xs text-muted-foreground mt-1">
-            {t.rich('intro', { code: (chunks) => <code className="text-[0.6875rem]">{chunks}</code> })}
+            {t.rich('intro', { code: (chunks) => <code className="text-2xs">{chunks}</code> })}
           </p>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -188,7 +188,7 @@ export function JmapServersSection({ value, source, onChange, onRevert }: Props)
                   placeholder="main"
                   className={cn(fieldClass, isDuplicate && 'border-destructive')}
                 />
-                {isDuplicate && <p className="text-[0.625rem] text-destructive mt-0.5">{t('duplicate_id')}</p>}
+                {isDuplicate && <p className="text-3xs text-destructive mt-0.5">{t('duplicate_id')}</p>}
               </div>
               <div className="sm:col-span-4">
                 <label htmlFor={labelFor(i)("label")} className={fieldLabelClass}>{t('label')}</label>
@@ -249,7 +249,7 @@ export function JmapServersSection({ value, source, onChange, onRevert }: Props)
                 placeholder="http://stalwart:8080"
                 className={fieldClass}
               />
-              <p className="mt-1 text-[0.6875rem] text-muted-foreground">
+              <p className="mt-1 text-2xs text-muted-foreground">
                 {t('internal_url_hint')}
               </p>
             </div>
@@ -258,7 +258,7 @@ export function JmapServersSection({ value, source, onChange, onRevert }: Props)
                 <span className="block text-xs font-medium text-foreground">
                   {tAdminAccess('label')}
                 </span>
-                <p className="mt-0.5 text-[0.6875rem] text-muted-foreground">
+                <p className="mt-0.5 text-2xs text-muted-foreground">
                   {tAdminAccess('help')}
                 </p>
               </div>
@@ -272,7 +272,7 @@ export function JmapServersSection({ value, source, onChange, onRevert }: Props)
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <span className="block text-xs font-medium text-foreground">{t('extra_only')}</span>
-                <p className="mt-0.5 text-[0.6875rem] text-muted-foreground">
+                <p className="mt-0.5 text-2xs text-muted-foreground">
                   {t('extra_only_hint', { variable: 'LOGIN_GRANT_SECRET' })}
                 </p>
               </div>
@@ -336,7 +336,7 @@ export function JmapServersSection({ value, source, onChange, onRevert }: Props)
                     maxLength={64}
                     className={fieldClass}
                   />
-                  <p className="mt-1 text-[0.6875rem] text-muted-foreground">
+                  <p className="mt-1 text-2xs text-muted-foreground">
                     {t('button_hint')}
                   </p>
                 </div>
@@ -350,7 +350,7 @@ export function JmapServersSection({ value, source, onChange, onRevert }: Props)
                     placeholder="https://auth.example.com/logout"
                     className={fieldClass}
                   />
-                  <p className="mt-1 text-[0.6875rem] text-muted-foreground">
+                  <p className="mt-1 text-2xs text-muted-foreground">
                     {t('logout_hint', { endpoint: 'end_session_endpoint' })}
                   </p>
                 </div>

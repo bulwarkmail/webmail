@@ -66,8 +66,8 @@ describe('commands an app registers', () => {
     const { rerender } = render(<><CalendarApp /><CommandPaletteHost /></>);
     pressCtrlK();
     const ids = optionIds();
-    expect(ids.slice(0, 5)).toEqual(['app:Calendar:new-event', 'app:Calendar:today', 'compose', 'search', 'search-everything']);
-    expect(ids.indexOf('search-everything')).toBeLessThan(ids.indexOf('go-mail'));
+    expect(ids.slice(0, 4)).toEqual(['app:Calendar:new-event', 'app:Calendar:today', 'compose', 'search']);
+    expect(ids.indexOf('search')).toBeLessThan(ids.indexOf('go-mail'));
     // One Actions heading over the app's and the global actions.
     expect(screen.getAllByText('group_actions')).toHaveLength(1);
     act(() => { fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' }); });
@@ -124,7 +124,7 @@ describe('the order in Mail', () => {
     render(<><MailApp /><CommandPaletteHost /></>);
     pressCtrlK();
     const ids = optionIds();
-    expect(ids.slice(0, 4)).toEqual(['compose', 'search', 'search-everything', 'app:Mail:reply']);
+    expect(ids.slice(0, 3)).toEqual(['compose', 'search', 'app:Mail:reply']);
     expect(screen.getAllByRole('option')[0]).toHaveAttribute('aria-selected', 'true');
     // Registered after the folders' app, listed after them all the same.
     expect(ids.indexOf('app:Accessibility:panel')).toBeGreaterThan(ids.indexOf('app:Mail:go-2025'));
@@ -135,7 +135,6 @@ describe('the order in Mail', () => {
     // An app by its name; a subfolder with its parent after it.
     expect(screen.getByRole('option', { name: 'mail' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: '2025 in Archive' })).toBeInTheDocument();
-    expect(screen.getByRole('combobox')).toHaveAttribute('placeholder', 'placeholder_folders');
   });
 
   it('still finds apps and folders by "go to" and a folder by its parent', () => {
@@ -146,22 +145,9 @@ describe('the order in Mail', () => {
     search('2025 archive');
     expect(optionIds()).toEqual(['app:Mail:go-2025']);
   });
-
-  it('says "a command" alone where no folders are listed', () => {
-    render(<CommandPaletteHost />);
-    pressCtrlK();
-    expect(screen.getByRole('combobox')).toHaveAttribute('placeholder', 'placeholder');
-  });
 });
 
 describe('global commands', () => {
-  it('opens the global search from "Search everything"', () => {
-    render(<CommandPaletteHost />);
-    pressCtrlK();
-    act(() => { fireEvent.click(screen.getByRole('option', { name: 'title' })); });
-    expect(useGlobalSearchStore.getState().isOpen).toBe(true);
-  });
-
   it('switches to another account and signs out', () => {
     const switchAccount = vi.fn().mockResolvedValue(undefined);
     const logout = vi.fn().mockResolvedValue(undefined);

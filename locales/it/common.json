@@ -484,9 +484,19 @@
       "yesterday": "Ieri",
       "last_week": "La settimana scorsa",
       "last_month": "Il mese scorso",
-      "older": "Meno recenti"
+      "older": "Meno recenti",
+      "tagged": "Con etichetta",
+      "untagged": "Senza etichetta",
+      "size_small": "Meno di 100 KB",
+      "size_medium": "Da 100 KB a 1 MB",
+      "size_large": "Da 1 a 10 MB",
+      "size_huge": "Oltre 10 MB",
+      "none": "Nessuno",
+      "unread": "Da leggere",
+      "read": "Letto",
+      "starred": "Preferiti",
+      "not_starred": "Non preferiti"
     },
-    "group_by_date": "Raggruppa per data",
     "sections": {
       "unread": "Da leggere",
       "everything_else": "Tutto il resto",
@@ -722,7 +732,6 @@
     "source_load_failed": "Impossibile caricare il sorgente del messaggio. Riprova o esportalo come .eml.",
     "source_copy_failed": "Impossibile copiare il sorgente",
     "source_truncated": "Sono mostrati i primi {size}. Esporta il messaggio per il resto.",
-    "source_copied": "Sorgente copiata negli appunti",
     "attachments": "Allegati",
     "attachments_count": "{count, plural, one {# allegato} other {# allegati}}",
     "attachments_show_more": "Mostra altri {count}",
@@ -1895,7 +1904,18 @@
       "default_badge": "Predefinito",
       "admin_enforced": "Imposto dall'amministratore",
       "show_all": "Mostra tutti i {count} temi",
-      "show_fewer": "Mostra meno"
+      "show_fewer": "Mostra meno",
+      "changes": "Modifica anche {parts}. Le tue impostazioni tornano quando scegli un altro tema.",
+      "part": {
+        "tabs": "le schede",
+        "layout": "il layout",
+        "list": "l'elenco dei messaggi",
+        "spacing": "la spaziatura",
+        "reading": "la lettura",
+        "writing": "la scrittura",
+        "keys": "le scorciatoie da tastiera"
+      },
+      "changes_much": "Riorganizza anche la finestra, l'elenco dei messaggi e le scorciatoie da tastiera. Le tue impostazioni tornano quando scegli un altro tema."
     },
     "tab_groups": {
       "apps": "Applicazioni",
@@ -1985,7 +2005,9 @@
         "label": "Layout dell'interfaccia",
         "description": "Dove si trovano ricerca, navigazione e barre degli strumenti",
         "default": "Predefinito",
-        "mountain_view": "Ricerca in alto"
+        "mountain_view": "Larghezza intera",
+        "tabs": "Schede",
+        "tabs_narrow": "Richiede una finestra più larga"
       },
       "animations": {
         "label": "Abilita animazioni",
@@ -2056,12 +2078,6 @@
         "label": "Caselle condivise compatte",
         "description": "Mostra ogni casella condivisa come una sola riga che apre la sua posta in arrivo, con le sue cartelle sotto. Quelle vuote, come Bozze o Cestino, vengono omesse."
       },
-      "pro_interface": {
-        "label": "Interfaccia Pro (sperimentale)",
-        "description": "Layout per utenti esperti solo desktop con esplorazione messaggi a più schede e flussi tra account. L'interfaccia standard non è influenzata; puoi tornare indietro in qualsiasi momento.",
-        "open_label": "Apri interfaccia Pro",
-        "back_to_standard": "Torna allo standard"
-      },
       "cross_unread": {
         "label": "Tutti gli account: Non letti",
         "description": "Mostra una voce nella sezione Tutti gli account che elenca la posta non letta di tutti gli account, in tutte le cartelle tranne posta indesiderata, inviata, archivio, cestino e bozze."
@@ -2089,8 +2105,7 @@
         "layout": "Layout",
         "sidebar": "Barra laterale",
         "accounts": "Più account",
-        "accounts_description": "Come appaiono insieme i tuoi account e le caselle condivise.",
-        "experimental": "Sperimentale"
+        "accounts_description": "Come appaiono insieme i tuoi account e le caselle condivise."
       },
       "account_marker": {
         "label": "Distinguere gli account",
@@ -2411,11 +2426,12 @@
         "focus": "Lista focalizzata",
         "focus_description": "L'elenco, poi il messaggio a tutta larghezza",
         "horizontal": "Riquadro di lettura in basso",
-        "horizontal_description": "Messaggio sotto l'elenco"
+        "horizontal_description": "Messaggio sotto l'elenco",
+        "wide": "Riquadro di lettura in basso, a tutta larghezza"
       },
       "list_columns": {
-        "label": "Mostra l'elenco in colonne",
-        "description": "Mostra le righe su una sola riga come tabella con le colonne Da, Oggetto, Data e Dimensione sotto un'intestazione."
+        "label": "Mostra l'elenco come tabella",
+        "description": "Una riga per messaggio, con colonne da ordinare, spostare e ridimensionare."
       },
       "plain_text_mode": {
         "label": "Solo testo normale",
@@ -2674,8 +2690,8 @@
         "description": "Aggiunge un pulsante di direzione alla barra degli strumenti dell'editor per impostare i paragrafi da sinistra a destra o da destra a sinistra"
       },
       "group_by_date": {
-        "label": "Raggruppa per data",
-        "description": "Mostra i messaggi sotto intestazioni di data come Oggi, Ieri e La settimana scorsa. Vale solo quando l'elenco è ordinato per data."
+        "label": "Intestazioni di gruppo",
+        "description": "Mostra intestazioni che seguono l'ordinamento, come Oggi e Ieri, o il nome del mittente."
       },
       "group_conversations": {
         "label": "Raggruppa i messaggi per conversazione",
@@ -4090,7 +4106,9 @@
       "reading_pane": "riquadro di lettura riquadro anteprima vista divisa",
       "week_start": "inizio settimana primo giorno lunedì domenica",
       "empty_trash": "svuota il cestino cestino elementi eliminati",
-      "do_not_disturb": "ore di silenzio muto silenzio"
+      "do_not_disturb": "ore di silenzio muto silenzio",
+      "search_bar_top": "Ricerca in alto",
+      "tabs": "interfaccia Pro Tabs schede affiancate vista divisa Thunderbird"
     },
     "desktop_notifications": {
       "title": "Su questo computer",
@@ -4115,7 +4133,8 @@
   },
   "layout_preview": {
     "default_description": "App e cartelle a sinistra, ricerca sopra l'elenco",
-    "mountain_view_description": "Ricerca in alto, i messaggi si aprono a tutta larghezza"
+    "mountain_view_description": "L'elenco riempie la finestra, un messaggio si apre al suo posto, la ricerca è in alto",
+    "tabs_description": "Messaggi, cartelle e app si aprono in schede, anche due affiancate. Solo su questo dispositivo."
   },
   "setup": {
     "title": "Configurazione di Bulwark Webmail",
@@ -4529,7 +4548,8 @@
       "actions": "Azioni sui messaggi",
       "global": "Globali",
       "threads": "Conversazioni",
-      "composer": "Composizione"
+      "composer": "Composizione",
+      "tabs": "Schede"
     },
     "navigation": {
       "next_email": "Messaggio successivo",
@@ -4574,7 +4594,16 @@
       "template_picker": "Apri selettore modelli"
     },
     "single_keys_off": "Le scorciatoie a tasto singolo sono disattivate. Le scorciatoie con Ctrl, Alt o ⌘ funzionano ancora, come anche Canc, Invio, Esc e le frecce.",
-    "tip_single_keys_off": "Puoi riattivarle in Impostazioni > Accessibilità."
+    "tip_single_keys_off": "Puoi riattivarle in Impostazioni > Accessibilità.",
+    "tabs": {
+      "next": "Scheda successiva",
+      "previous": "Scheda precedente",
+      "close": "Chiudi scheda",
+      "reopen": "Riapri scheda chiusa",
+      "move": "Sposta la scheda a destra o a sinistra",
+      "move_side": "Sposta la scheda sull'altro lato",
+      "other_side": "Vai all'altro lato"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# messaggio in questa conversazione} other {# messaggi in questa conversazione}}",
@@ -6421,7 +6450,9 @@
     "quota_desc": "Monitora le dimensioni della tua casella qui. Il cerchio si riempie man mano che utilizzi più spazio.",
     "settings_section": "Per iniziare",
     "email_list_desc_phone": "Qui compaiono le tue email. Tocca un messaggio per leggerlo o tienilo premuto per altre azioni.",
-    "contacts_list_desc_phone": "Ecco i tuoi contatti. Tocca un contatto per vederne tutti i dettagli. Puoi anche creare nuovi contatti, importare vCard o organizzare i contatti in gruppi."
+    "contacts_list_desc_phone": "Ecco i tuoi contatti. Tocca un contatto per vederne tutti i dettagli. Puoi anche creare nuovi contatti, importare vCard o organizzare i contatti in gruppi.",
+    "tabs_title": "Le tue schede",
+    "tabs_desc": "Fai doppio clic su un messaggio per tenerlo aperto in una scheda. Anche le app si aprono in schede. Trascina una scheda sul bordo sinistro o destro della finestra per vederne due insieme."
   },
   "unified_mailbox": {
     "search_unavailable": "La ricerca non è disponibile nella vista unificata"
@@ -7769,7 +7800,6 @@
     "recent_searches": "Ricerche recenti",
     "recurring": "Ricorrente",
     "no_subject": "(no subject)",
-    "empty_hint": "Cerca email, contatti, eventi e file in tutti gli account. Prova from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Piatto per data",
     "grouped": "Raggruppato",
     "load_more": "Carica altri",
@@ -7861,11 +7891,8 @@
   "command_palette": {
     "title": "Tavolozza comandi",
     "open": "Apri la tavolozza comandi",
-    "placeholder": "Digita un comando",
-    "placeholder_folders": "Digita un comando o una cartella",
     "group_general": "Generale",
     "in_place": "in {name}",
-    "no_results": "Nessun comando corrispondente",
     "go_to": "Vai a {name}",
     "go_to_settings_page": "Vai alle impostazioni di {name}",
     "compose": "Scrivi",
@@ -7877,7 +7904,8 @@
     "group_actions": "Azioni",
     "group_plugins": "Plugin",
     "group_account": "Account",
-    "switch_to": "Passa a {account}"
+    "switch_to": "Passa a {account}",
+    "placeholder_search": "Cerchi o digiti un comando"
   },
   "menuAudit": {
     "offline_header": "Sei offline. Alcune azioni richiedono una connessione.",
@@ -11827,5 +11855,199 @@
     "date_of": "{field}: data",
     "time_of": "{field}: ora",
     "invalid": "Inserisci una data come {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "Aperti {opened} messaggi su {total}. Trascinane meno alla volta per aprire gli altri.",
+    "open_in_tab": "Apri in una nuova scheda",
+    "open_to_side": "Apri a lato",
+    "strip": "Schede aperte",
+    "strip_left": "Schede aperte, lato sinistro",
+    "strip_right": "Schede aperte, lato destro",
+    "close_tab": "Chiudi {title}",
+    "close": "Chiudi",
+    "close_others": "Chiudi le altre",
+    "recently_closed": "Chiuse di recente",
+    "move_to_side": "Sposta sull'altro lato",
+    "move_to_window": "Sposta in una nuova finestra",
+    "all_tabs": "Tutte le schede",
+    "divider": "Dividi lo spazio tra i due lati",
+    "opened": "Aperto in una scheda: {title}",
+    "opened_behind": "Aperto in una scheda in background: {title}",
+    "closed": "Scheda chiusa. Ora in primo piano: {title}",
+    "draft_elsewhere_title": "Questa bozza è aperta in un'altra finestra",
+    "draft_elsewhere_body": "Continui a scrivere lì oppure la chiuda prima lì.",
+    "open_in_browser_tab": "Apri in una nuova scheda del browser"
+  },
+  "documents": {
+    "setting_title": "Documenti",
+    "open_in": {
+      "label": "Apri i documenti",
+      "here": "La vista attuale",
+      "tab": "In una scheda",
+      "browser_tab": "In una nuova scheda del browser",
+      "window": "In una nuova finestra"
+    },
+    "edit_in_browser_tab": "Modifica in una nuova scheda del browser",
+    "view_in_browser_tab": "Visualizza in una nuova scheda del browser",
+    "edit_in_window": "Modifica in una nuova finestra",
+    "view_in_window": "Visualizza in una nuova finestra",
+    "blocked_here": "Il browser ha bloccato la nuova finestra, quindi è stato aperto qui.",
+    "elsewhere_title": "“{name}” è aperto in un’altra finestra",
+    "elsewhere_body": "Continua lì, oppure prima chiudilo lì.",
+    "access_ends": "La modifica termina alle {time}. Salva e riapri il documento per continuare.",
+    "access_over": "La sessione di modifica è terminata. Riapri il documento per continuare.",
+    "save_reopen": "Salva e riapri",
+    "reopen": "Riapri",
+    "close_title": "Chiudere “{name}”?",
+    "unsaved_failed": "Non è stato possibile salvare le tue ultime modifiche.",
+    "unsaved_unknown": "Questo editor non indica se le tue ultime modifiche sono salvate.",
+    "close_anyway": "Chiudi comunque",
+    "keep_open": "Lascia aperto",
+    "try_again": "Riprova",
+    "not_loaded": "Questo documento non può essere aperto ora",
+    "gone": "Questo documento non esiste più",
+    "not_confirmed": "Salvataggio non confermato: {names}",
+    "locked_unconfirmed": "L’app si è bloccata prima che il salvataggio di un documento aperto fosse confermato. Controlla le tue ultime modifiche."
+  },
+  "mail_list": {
+    "columns": "Colonne",
+    "choose_columns": "Scegli colonne",
+    "reset_columns": "Ripristina colonne",
+    "move_earlier": "Sposta verso l'inizio",
+    "move_later": "Sposta verso la fine",
+    "sorted": {
+      "asc": "{column}, ordine crescente",
+      "desc": "{column}, ordine decrescente"
+    },
+    "column": {
+      "select": "Selezione",
+      "thread": "Conversazioni",
+      "star": "Stella",
+      "correspondent": "Corrispondenti",
+      "unreadCount": "Non letti nella conversazione",
+      "total": "Messaggi nella conversazione",
+      "attachment": "Allegato",
+      "subject": "Oggetto",
+      "unread": "Da leggere",
+      "sender": "Da",
+      "recipient": "A",
+      "junk": "Spam",
+      "date": "Data",
+      "received": "Ricevuto",
+      "status": "Stato",
+      "size": "Dimensione",
+      "tags": "Etichette",
+      "account": "Account",
+      "priority": "Priorità",
+      "folder": "Cartella",
+      "delete": "Elimina"
+    },
+    "selected": "{count, plural, one {# selezionato} other {# selezionati}}",
+    "replies": "{count, plural, one {# risposta} other {# risposte}}",
+    "display": "Opzioni di visualizzazione",
+    "group_by_sort": "Intestazioni di gruppo",
+    "view": {
+      "cards": "Schede a riquadri",
+      "right": "A destra",
+      "wide": "In basso, a tutta larghezza",
+      "conversations": "Raggruppa conversazioni",
+      "table": "Tabella",
+      "pane": "Pannello di lettura",
+      "below": "Sotto l’elenco",
+      "off": "Disattivato"
+    },
+    "quick_filter": {
+      "label": "Filtro rapido",
+      "pin": "Mantieni il filtro quando apri un'altra cartella",
+      "placeholder": "Filtra questi messaggi",
+      "where": "Cerca in:",
+      "tags_match": "Corrispondenza etichette",
+      "match": {
+        "any": "Una di queste",
+        "all": "Tutte queste",
+        "none": "Nessuna di queste"
+      },
+      "unread": "Da leggere",
+      "starred": "Preferiti",
+      "contact": "Dai miei contatti",
+      "tags": "Etichette",
+      "attachment": "Allegato",
+      "count": "{count, plural, one {# messaggio} other {# messaggi}}",
+      "field": {
+        "sender": "Mittente",
+        "recipients": "Destinatari",
+        "subject": "Oggetto",
+        "body": "Corpo"
+      },
+      "more": "Filtra per…"
+    },
+    "status": {
+      "read": "Letto",
+      "unread": "Da leggere",
+      "replied": "Risposto",
+      "forwarded": "Inoltrato"
+    },
+    "mark_read": "Segna come letto",
+    "mark_unread": "Segna come non letto",
+    "junk": "Segna come spam",
+    "not_junk": "Non spam",
+    "delete": "Elimina",
+    "messages": "{count, plural, one {# messaggio} other {# messaggi}}"
+  },
+  "mail_parts": {
+    "get_messages": "Scarica messaggi",
+    "get_messages_for": "Scarica messaggi per…",
+    "folder_options": "Opzioni del riquadro cartelle",
+    "total_messages": "Numero totale di messaggi",
+    "hide_folder_header": "Nascondi questa barra",
+    "show_folder_header": "Mostra la barra sopra le cartelle",
+    "selection_more": "{count, plural, one {# altro} other {# altri}}"
+  },
+  "key_sets": {
+    "bulwark_on": "I tasti di Bulwark sono attivi.",
+    "thunderbird_on": "I tasti di Thunderbird sono attivi.",
+    "use_bulwark": "Usa i tasti di Bulwark",
+    "use_thunderbird": "Usa i tasti di Thunderbird",
+    "previous_unread": "Email non letta precedente",
+    "no_unread_above": "Nessuna email non letta più in alto nell'elenco",
+    "next_unread_conversation": "Conversazione non letta successiva",
+    "scroll": "Scorri, poi vai all'email non letta",
+    "panes": "Riquadro successivo / precedente",
+    "reading_pane": "Mostra o nascondi il riquadro di lettura",
+    "side_panel": "Mostra o nascondi il riquadro laterale",
+    "toggle_read": "Segna come letto o non letto",
+    "tag": "Imposta o rimuovi l'etichetta da 1 a 9",
+    "remove_tags": "Rimuovi tutte le etichette",
+    "quick_filter": "Filtro rapido",
+    "search_filters": "Ricerca con filtri",
+    "select_conversation": "Seleziona la conversazione",
+    "rename_folder": "Rinomina cartella",
+    "expand_all": "Espandi tutte le conversazioni",
+    "collapse_all": "Comprimi tutte le conversazioni",
+    "select_tab": "Vai alla scheda da 1 a 8 o all'ultima",
+    "find": "Trova nel messaggio",
+    "find_place": "{at} di {of}",
+    "find_none": "Non trovato",
+    "find_next": "Risultato successivo",
+    "find_previous": "Risultato precedente",
+    "conversation_read": "Segna conversazione come letta",
+    "find_close": "Chiudi ricerca"
+  },
+  "shell_bars": {
+    "app_menu": "Menu dell'app",
+    "new": "Nuovo",
+    "go_to": "Vai a",
+    "status_bar": "Barra di stato",
+    "online": "Connesso",
+    "reconnecting": "Riconnessione…",
+    "hide_rail": "Nascondi la barra di navigazione",
+    "show_rail": "Mostra la barra di navigazione",
+    "offline": "Offline"
+  },
+  "first_run": {
+    "layout_title": "Scegli un layout",
+    "change_later": "Puoi cambiarlo in seguito in Impostazioni > Aspetto.",
+    "skip": "Salta",
+    "continue": "Continua"
   }
 }

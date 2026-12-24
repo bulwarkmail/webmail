@@ -172,9 +172,6 @@
       "show_shared_mail_accounts": {
         "description": "Hiển thị thư mục của các hộp thư được chia sẻ với bạn trong mục Đã chia sẻ của danh sách thư mục. Tắt để ẩn tất cả hoặc ẩn từng tài khoản bên dưới. Lịch và danh bạ của các tài khoản đó vẫn được giữ lại."
       },
-      "pro_interface": {
-        "description": "Bố cục cho màn hình lớn, hỗ trợ nhiều tab và nhiều tài khoản cùng lúc. Bạn có thể trở về bố cục thông thường bất cứ lúc nào."
-      },
       "account_marker": {
         "description": "Trong các thư mục hợp nhất, đánh dấu từng thư bằng màu của tài khoản tương ứng."
       }
@@ -280,7 +277,7 @@
         "description": "Hỏi trước khi chuyển nhiều thư đã chọn vào Thùng rác. Luôn hỏi trước khi xóa vĩnh viễn."
       },
       "list_columns": {
-        "description": "Hiển thị danh sách dưới dạng bảng với các cột Từ, Tiêu đề, Ngày và Kích thước."
+        "description": "Hiển thị danh sách dưới dạng bảng. Bạn có thể sắp xếp các cột và thay đổi độ rộng của chúng."
       },
       "show_verification_codes": {
         "description": "Khi thư chứa mã đăng nhập hoặc mã xác nhận, hiển thị nút sao chép mã. Trong danh sách thư, nút này hiển thị trong một ngày."

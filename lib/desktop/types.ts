@@ -33,6 +33,8 @@ export interface DesktopWindowsBridge {
    */
   /** `quick`: a composer at quick compose's size and place (a new message from outside, an Undo). */
   open?: (url: string, options: { name: string; width: number; height: number; quick?: boolean }) => void;
+  /** The kinds of windows this shell knows beyond a message and a composer. Absent in an older one. */
+  kinds?: readonly string[];
   /** One window per message: opening it again focuses it. */
   openMessage?: (target: { url: string; emailId: string }) => void;
   openComposer?: (target: { url: string; name?: string }) => void;
@@ -46,7 +48,7 @@ export interface DesktopWindowsBridge {
    * so bounds get stored and no second save runs. Works however the window opened.
    */
   closeSelf?: () => void;
-  /** What this window's open drafts come back as at the next start: pop-out composer addresses. */
+  /** What this window comes back as at the next start: the addresses of its open drafts, or of its document. */
   setRestore?: (urls: string[]) => void;
   setRestoreEnabled?: (enabled: boolean) => void;
   /** This window's name in the Window menu: lib/desktop/window-name.ts. */
@@ -140,6 +142,8 @@ export interface DesktopMenuBarMenu extends DesktopMenuBarEntry {
 /** What a page answers when asked to save before a window goes. */
 export interface DesktopFlushAnswer {
   failed?: number;
+  /** The documents among them, by name. */
+  documents?: string[];
   timedOut?: boolean;
   /** Mail waiting to be sent. */
   unsent?: number;
@@ -1321,6 +1325,16 @@ export interface DesktopSaveAsBridge {
   end: (id: string) => Promise<{ saved: number; failed: number }>;
 }
 
+/**
+ * The app's first run: nobody was signed in to it before. The page asks then, once, how the
+ * app should look (components/desktop/first-run-host.tsx). Main keeps this for the run in
+ * which somebody first signs in, and forgets it with `done`.
+ */
+export interface DesktopFirstRunBridge {
+  due: () => Promise<boolean>;
+  done: () => void;
+}
+
 export interface BulwarkDesktopBridge {
   version: number;
   platform: 'win32' | 'darwin' | 'linux';
@@ -1358,6 +1372,8 @@ export interface BulwarkDesktopBridge {
   recentFiles?: DesktopRecentFilesBridge;
   /** File > Save as… and the message's own Save as: native dialogs. Absent on older shells. */
   saveAs?: DesktopSaveAsBridge;
+  /** Absent on older shells: nothing is asked. */
+  firstRun?: DesktopFirstRunBridge;
 }
 
 declare global {

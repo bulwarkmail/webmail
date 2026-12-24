@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import { IconButton } from "@/components/ui/icon-button";
@@ -16,9 +16,10 @@ import { EmailContextMenu } from "./email-context-menu";
 import { MoveFolderList, moveMenuIsEmpty, useMoveMenu } from "./move-target-list";
 import { useChooseMoveFolder } from "./move-to-dialog";
 import { pointAnchorRect } from "@/components/ui/anchored-popover";
-import { ViewSourceDialog } from "./view-source-dialog";
-import { canExport } from "@/lib/device-policy";
+import { useSourceView } from "@/hooks/use-source-view";
+import { canExport, deviceSubjectOf } from "@/lib/device-policy";
 import type { MessageActionKey } from "./message-actions";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 /**
  * What the phone conversation header does with the conversation's newest
@@ -54,6 +55,8 @@ const OMIT: ReadonlySet<MessageActionKey> = new Set<MessageActionKey>(["archive"
 
 /** Archive, Delete, Move and ⋮ (the message's action list, R6) for the phone conversation header. */
 export function ConversationHeaderActions({ email, actions }: { email: Email; actions: ConversationActions }) {
+  const emailStore = useEmailStoreApi();
+  const mayExport = canExport(deviceSubjectOf(email, emailStore.getState));
   const t = useTranslations();
   const client = useAuthStore((s) => s.client);
   const archiveEnabled = useArchiveActionEnabled();
@@ -61,7 +64,7 @@ export function ConversationHeaderActions({ email, actions }: { email: Email; ac
   const moreMenu = useContextMenu<null>();
   const { ownTarget, copyTargets, copyToAccount } = useCopyToAccount(email, moreMenu.contextMenu.isOpen);
   const exportEmail = useEmailExport();
-  const [showSource, setShowSource] = useState(false);
+  const sourceView = useSourceView();
   const { mailboxes, moveHeading, selectedMailbox, onArchive, onDelete, onMoveToMailbox } = actions;
 
   const ownerAccountId = resolveMoveOwnerAccountId(email, mailboxes, selectedMailbox);
@@ -71,7 +74,7 @@ export function ConversationHeaderActions({ email, actions }: { email: Email; ac
   const chooseMoveFolder = useChooseMoveFolder();
 
   const exportFollowUp = { onArchive, onDelete, archiveEnabled };
-  const source = resolveEmailBlobContext(email, client);
+  const source = resolveEmailBlobContext(emailStore.getState, email, client);
 
   return (
     <div className="flex items-center flex-shrink-0 -me-2" data-testid="conversation-actions" data-plugin-list-avoid="">
@@ -151,20 +154,10 @@ export function ConversationHeaderActions({ email, actions }: { email: Email; ac
           copyOwn={ownTarget}
           onCopyToAccount={(accountId, mailboxId) => void copyToAccount([email], accountId, mailboxId)}
           // Not under the device policy "No export" of the message's account.
-          onExport={canExport(email) ? () => void exportEmail(email, exportFollowUp, source) : undefined}
-          onViewSource={canExport(email) ? () => setShowSource(true) : undefined}
+          onExport={mayExport ? () => void exportEmail(email, exportFollowUp, source) : undefined}
+          onViewSource={mayExport ? () => sourceView.toggle(email.id) : undefined}
           omit={OMIT}
           rowPlugins={false}
-        />
-      )}
-      {showSource && (
-        <ViewSourceDialog
-          isOpen
-          onClose={() => setShowSource(false)}
-          blobId={email.blobId}
-          client={source.client}
-          accountId={source.accountId}
-          onDownload={() => void exportEmail(email, exportFollowUp, source)}
         />
       )}
     </div>

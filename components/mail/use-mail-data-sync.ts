@@ -16,6 +16,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { debug } from "@/lib/debug";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { preloadEmailViewer } from "@/components/mail/mail-reader";
+import { useEmailStoreApi, useIsFolderTab } from "@/hooks/use-email-store-api";
+import { mailboxesInView } from "@/stores/email/routing";
 
 /** The unified views list every login's mail, so a background login's push reaches the list (#1350). */
 const UNIFIED_LIST_PUSH = {
@@ -42,6 +44,8 @@ interface UseMailDataSyncOptions {
   showCrossStarred: boolean;
   showCrossUnread: boolean;
   unifiedCrossAccount: boolean;
+  /** This view loads the folders and follows the pushes for the page (useMailDuty). Without it, only its own list. */
+  onDuty: boolean;
   /** The shared accounts left out of the unified mailbox, as JSON. */
   unifiedExclusions: string;
 }
@@ -54,9 +58,11 @@ interface UseMailDataSyncOptions {
  * join. The effects run in this order, as they always did.
  */
 export function useMailDataSync(page: UseMailDataSyncOptions) {
+  const emailStore = useEmailStoreApi();
   const {
-    activeAccountId, buildPopulatedUnifiedAccounts, client, connectedAccountsSignature, emails, enableUnifiedMailbox, includeGroupInUnified, isAuthenticated, isEmbedded, mailboxes, showCrossAll, showCrossStarred, showCrossUnread, unifiedCrossAccount, unifiedExclusions,
+    activeAccountId, buildPopulatedUnifiedAccounts, client, connectedAccountsSignature, emails, enableUnifiedMailbox, includeGroupInUnified, isAuthenticated, isEmbedded, mailboxes, onDuty, showCrossAll, showCrossStarred, showCrossUnread, unifiedCrossAccount, unifiedExclusions,
   } = page;
+  const isFolderTab = useIsFolderTab();
   const {
     fetchMailboxes, fetchEmails, fetchQuota, fetchTagCounts, refreshScheduledMetadata, handleStateChange,
     refreshUnifiedCounts, refreshCrossCounts, fetchUnifiedEmails: fetchUnifiedEmailsAction,
@@ -84,7 +90,7 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
       return;
     }
 
-    if (initialMailLoadClientRef.current === client) return;
+    if (!onDuty || initialMailLoadClientRef.current === client) return;
     initialMailLoadClientRef.current = client;
 
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -99,13 +105,13 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
         if (inFlight) {
           if (inFlight !== 'done') await inFlight.catch(() => {});
           if (cancelled) return;
-          if (useEmailStore.getState().mailboxes.length > 0) {
+          if (emailStore.getState().mailboxes.length > 0) {
             void refreshScheduledMetadata(client, { skipPrune: true });
             setInitialMailLoadDone(true);
             return;
           }
         }
-        const beforeState = useEmailStore.getState();
+        const beforeState = emailStore.getState();
         const accountId = client.getAccountId?.();
         const streamLive = !!client.isPushStreamLive?.();
         const mailboxUnchanged = streamLive
@@ -127,7 +133,7 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
           }
         }
 
-        const state = useEmailStore.getState();
+        const state = emailStore.getState();
         const selectedMailboxId = state.selectedMailbox;
 
         if (state.mailboxes.length === 0 && attempt <= 5 && !cancelled) {
@@ -141,6 +147,12 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
         // live list when it lands, so it must not gate the first mail fetch
         // with its own serial round trips.
         void refreshScheduledMetadata(client, { skipPrune: true });
+
+        // A folder's own tab loads its list below, once its login's folders are there.
+        if (isFolderTab) {
+          fetchTagCounts(client);
+          return;
+        }
 
         const selectedMb = state.mailboxes.find((mb) => mb.id === selectedMailboxId);
         const emailUnchanged = streamLive
@@ -188,7 +200,19 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
       cancelled = true;
       if (retryTimer) clearTimeout(retryTimer);
     };
-  }, [isAuthenticated, client, fetchMailboxes, fetchEmails, fetchQuota, fetchTagCounts, refreshScheduledMetadata]);
+  }, [isAuthenticated, client, onDuty, isFolderTab, emailStore, fetchMailboxes, fetchEmails, fetchQuota, fetchTagCounts, refreshScheduledMetadata]);
+
+  // A folder's own tab: the folder's list, when its login has its folders. A shared one is
+  // only known by them. Another active login changes nothing here (createTabEmailStore).
+  const foldersKnown = useEmailStore((state) => isFolderTab && mailboxesInView(state).length > 0);
+  const hasClient = !!client;
+  useEffect(() => {
+    if (!isFolderTab || !foldersKnown || !hasClient) return;
+    const { client: activeClient } = useAuthStore.getState();
+    if (!activeClient) return;
+    void fetchEmails(activeClient, emailStore.getState().selectedMailbox).finally(() => setInitialMailLoadDone(true));
+    // Once: from then on the pushes keep it current.
+  }, [isFolderTab, foldersKnown, hasClient, emailStore, fetchEmails]);
 
   // Warm the code-split viewer/composer chunks once the browser is idle so the
   // first message open or compose click doesn't wait on a chunk fetch. Only
@@ -226,7 +250,7 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
   // closure and never has to be re-created because a callback changed identity.
   const pushHandlersRef = useRef({ handleStateChange, invalidateUnifiedMailboxes, buildPopulatedUnifiedAccounts, refreshCrossCounts, refreshUnifiedCounts, ...UNIFIED_LIST_PUSH });
   pushHandlersRef.current = { handleStateChange, invalidateUnifiedMailboxes, buildPopulatedUnifiedAccounts, refreshCrossCounts, refreshUnifiedCounts, ...UNIFIED_LIST_PUSH };
-  useEffect(() => subscribePushStateChanges(createMailPushListener(() => pushHandlersRef.current)), []);
+  useEffect(() => (onDuty ? subscribePushStateChanges(createMailPushListener(() => pushHandlersRef.current)) : undefined), [onDuty]);
 
   // Keep unified mailbox counts in sync when the feature is enabled and more
   // than one account is connected. Runs whenever the set of connected accounts
@@ -235,7 +259,7 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
   // regardless of the user setting, so refresh when embedded too.
   useEffect(() => {
     const anyCross = showCrossUnread || showCrossStarred || showCrossAll;
-    if (!enableUnifiedMailbox && !isEmbedded && !anyCross) return;
+    if (!onDuty || (!enableUnifiedMailbox && !isEmbedded && !anyCross)) return;
     if (!isAuthenticated || !client) return;
     buildPopulatedUnifiedAccounts().then((built) => {
       const hasGroupEntry = built.some((b) => b.isShared);
@@ -243,7 +267,7 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
       if (built.length < 2 && !hasGroupEntry && !isEmbedded) return;
       refreshUnifiedCounts(built);
     });
-  }, [enableUnifiedMailbox, includeGroupInUnified, unifiedExclusions, unifiedCrossAccount, activeAccountId, isEmbedded, isAuthenticated, client, mailboxes, connectedAccountsSignature, buildPopulatedUnifiedAccounts, refreshUnifiedCounts, refreshCrossCounts, showCrossUnread, showCrossStarred, showCrossAll]);
+  }, [onDuty, enableUnifiedMailbox, includeGroupInUnified, unifiedExclusions, unifiedCrossAccount, activeAccountId, isEmbedded, isAuthenticated, client, mailboxes, connectedAccountsSignature, buildPopulatedUnifiedAccounts, refreshUnifiedCounts, refreshCrossCounts, showCrossUnread, showCrossStarred, showCrossAll]);
 
   // Refetch the open unified/cross list whenever an account joins the connected
   // set. Only growth matters - a shrink (sign-out, disconnect) is already
@@ -262,7 +286,7 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
 
     // Read the view at fire time: this effect is keyed on the account set, not
     // on the view, so the deps stay free of fast-changing state.
-    const state = useEmailStore.getState();
+    const state = emailStore.getState();
     if (!state.isUnifiedView) return;
     const { unifiedRole, crossView } = state;
     if (!unifiedRole && !crossView) return;
@@ -270,7 +294,7 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
     // replace the user's results with the folder contents.
     if (state.searchQuery || !isFilterEmpty(state.searchFilters)) return;
 
-    const isSameView = captureViewToken();
+    const isSameView = captureViewToken(emailStore.getState);
     void buildPopulatedUnifiedAccounts()
       .then((populated) => {
         // The user left the view while the accounts loaded (#1102).
@@ -280,7 +304,7 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
           : fetchCrossViewAction(populated, crossView!);
       })
       .catch(() => { /* per-account failures surface through unifiedErrors */ });
-  }, [connectedAccountsSignature, unifiedExclusions, isAuthenticated, client, buildPopulatedUnifiedAccounts, fetchUnifiedEmailsAction, fetchCrossViewAction]);
+  }, [emailStore, connectedAccountsSignature, unifiedExclusions, isAuthenticated, client, buildPopulatedUnifiedAccounts, fetchUnifiedEmailsAction, fetchCrossViewAction]);
 
   return {
     initialMailLoadDone,

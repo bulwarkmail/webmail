@@ -1,3 +1,4 @@
+import { menuBox } from '@/lib/__tests__/helpers/menu-box';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
@@ -68,8 +69,10 @@ function rect(left: number, top: number, width: number, height: number): DOMRect
 
 afterEach(() => vi.restoreAllMocks());
 
-/** Opens the Tag submenu with its entry at `entryLeft` (192 px wide) in a 1280 px window; returns the flyout. */
-function openTagFlyout(entryLeft: number, direction = 'ltr'): HTMLElement {
+const FLYOUT = { width: 288, height: 200 };
+
+/** Opens the Tag submenu with its entry at `entryLeft` (192 px wide) in a 1280 px window; returns the flyout's box. */
+function openTagFlyout(entryLeft: number, direction = 'ltr'): DOMRect {
   render(<EmailViewer email={email} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" />);
   fireEvent.click(screen.getByRole('button', { name: 'more_actions' }));
   const entry = screen.getByTestId('ctx-tag').parentElement!;
@@ -79,32 +82,32 @@ function openTagFlyout(entryLeft: number, direction = 'ltr'): HTMLElement {
   vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     if (this === entry) return rect(entryLeft, 120, 192, 32);
-    if (this.getAttribute('aria-label') === 'tag') return rect(0, 0, 288, 200);
+    if (this.getAttribute('aria-label') === 'tag') return menuBox(this, FLYOUT);
     return rect(0, 0, 0, 0);
   });
   fireEvent.click(screen.getByTestId('ctx-tag'));
-  return screen.getByRole('menu', { name: 'tag' });
+  return menuBox(screen.getByRole('menu', { name: 'tag' }), FLYOUT);
 }
 
 describe('reader More menu flyouts (#1261)', () => {
   it('opens on the right when there is no room on the left', () => {
     const flyout = openTagFlyout(100);
-    expect(flyout.style.left).toBe('292px');
-    expect(flyout.style.top).toBe('120px');
+    expect(flyout.left).toBe(292);
+    expect(flyout.top).toBe(120);
   });
 
   it('opens on the right when both sides have room', () => {
     const flyout = openTagFlyout(600);
-    expect(flyout.style.left).toBe('792px');
+    expect(flyout.left).toBe(792);
   });
 
   it('opens on the left when both sides have room in a right-to-left layout', () => {
     const flyout = openTagFlyout(600, 'rtl');
-    expect(flyout.style.left).toBe('312px');
+    expect(flyout.left).toBe(312);
   });
 
   it('opens on the left when there is no room on the right', () => {
     const flyout = openTagFlyout(1000);
-    expect(flyout.style.left).toBe('712px');
+    expect(flyout.left).toBe(712);
   });
 });

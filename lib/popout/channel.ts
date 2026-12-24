@@ -13,6 +13,7 @@
 
 import type { ComposerDraftData } from '@/components/email/email-composer';
 import { isAppLockedNow } from '@/lib/app-lock/state';
+import type { DocumentRef } from '@/lib/documents/types';
 import type { MessagePriority } from '@/lib/message-priority';
 import type { EmailRestorePoint } from '@/stores/email/types';
 import type { ComposePopoutPayload } from './compose-payload';
@@ -125,7 +126,18 @@ export type PopoutMessage =
   | { type: 'main-ping' }
   | { type: 'main-pong'; windowId: string; accountIds: string[] }
   | { type: 'main-gone'; windowId: string }
-  | { type: 'account-removed'; accountId: string };
+  | { type: 'account-removed'; accountId: string }
+  /** A sign-out is about to end every window (lib/save-drafts-everywhere.ts). */
+  | { type: 'save-drafts'; requestId: string; timeoutMs: number }
+  | { type: 'drafts-saving'; requestId: string; windowId: string }
+  /** `documents`: by name, the ones that weren't confirmed. */
+  | { type: 'drafts-saved'; requestId: string; windowId: string; ok: boolean; documents?: string[] }
+  /** Another window was asked for a document that is open here (lib/documents/across-windows.ts). */
+  | { type: 'document-show'; key: string }
+  | { type: 'document-closed'; key: string }
+  /** What a window shows that was opened in the click, before it was known (lib/documents/open-document.ts). */
+  | { type: 'document-awaited'; waitId: string }
+  | { type: 'document-given'; waitId: string; doc: DocumentRef | null };
 
 /** A pop-out closed and kept its draft: the main window says so, with Discard. */
 export interface DraftKeptNotice {

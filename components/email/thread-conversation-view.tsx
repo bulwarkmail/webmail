@@ -65,6 +65,8 @@ import { useInvitationPrint } from "@/lib/print/invitation-print";
 import { buildMessagePrintFields } from "./message-print-fields";
 import { CONVERSATION_MESSAGE_ATTR, conversationPrintSource, focusedConversationMessageId, printConversationMessage, printLabels, useConversationPrintSource } from "./conversation-print";
 import { ConversationMessageMenu, useConversationMessageSource } from "./conversation-message-menu";
+import { EmailSourceView } from "./email-source-view";
+import { SourceViewContext, useSourceView, useSourceViewState } from "@/hooks/use-source-view";
 import { MessagePrint } from "./message-print";
 import { usePrintListener, usePrinting } from "@/components/print/print-root";
 
@@ -128,6 +130,7 @@ import { DEVICE_ACCOUNT_ATTR } from "@/lib/device-frame";
 import { Watermark, useWatermarkText } from "@/components/device/watermark";
 import { NotesAfter, NotesSummaryLine, TeamNoteArea, TeamNotesProvider } from "@/components/team-mailboxes/team-conversation";
 import { TeamAssigneeLine } from "@/components/team-mailboxes/team-actions";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 export type ConversationAttachmentHandler = (
   blobId: string, name: string, type: string | undefined, source: EmailBlobContext,
@@ -260,6 +263,15 @@ export function ThreadConversationView({
     });
   };
 
+  // The source of one message, in the place of its body. It ends with the conversation.
+  const sourceView = useSourceViewState();
+  const { shownId: sourceId, close: closeSource } = sourceView;
+  useEffect(() => closeSource, [thread.threadKey, closeSource]);
+  // Asked for in the header, for a message that may be folded.
+  useEffect(() => {
+    if (sourceId) setExpandedIds((prev) => (prev.has(sourceId) ? prev : new Set(prev).add(sourceId)));
+  }, [sourceId]);
+
   if (isLoading) {
     // The conversation's shape (the page skeleton's), with one status message.
     return (
@@ -271,6 +283,7 @@ export function ThreadConversationView({
   }
 
   return (
+    <SourceViewContext.Provider value={sourceView}>
     <TeamNotesProvider email={thread.latestEmail} messages={ordered}>
     <div data-reader-pane="" className="relative flex flex-col h-full bg-background">
       {/* Header */}
@@ -335,6 +348,7 @@ export function ThreadConversationView({
       {focusedPrint && !focusedPrint.noPrint && <MessagePrint fields={focusedPrint.fields} />}
     </div>
     </TeamNotesProvider>
+    </SourceViewContext.Provider>
   );
 }
 
@@ -486,10 +500,12 @@ function EmailCard({
   // The details the single reader shows behind "Show details", from the ⋮.
   const [detailsShown, setDetailsShown] = useState(false);
 
+  const emailStore = useEmailStoreApi();
   // Mark as read when email is expanded
   useMarkReadWhenShown(email, isExpanded, onMarkAsRead);
   const { source, canViewSource } = useConversationMessageSource(email, blobSource);
   const drag = useConversationDrag(email, source, canViewSource);
+  const sourceView = useSourceView();
   // Print in its own ⋮: this message alone.
   const devices = useDevicePolicy(email);
   const onPrint = devices.noPrint
@@ -500,7 +516,7 @@ function EmailCard({
     // Unfolded, focusable by a click (tabIndex -1), so Ctrl+P knows which
     // message the user is in.
     // Its pictures follow its account's "No downloads" (DevicePolicyHost).
-    <div {...(isExpanded ? { [CONVERSATION_MESSAGE_ATTR]: email.id, tabIndex: -1 } : {})} {...{ [DEVICE_ACCOUNT_ATTR]: deviceSubjectOf(email) ?? '' }} className={cn(
+    <div {...(isExpanded ? { [CONVERSATION_MESSAGE_ATTR]: email.id, tabIndex: -1 } : {})} {...{ [DEVICE_ACCOUNT_ATTR]: deviceSubjectOf(email, emailStore.getState) ?? '' }} className={cn(
       "overflow-hidden bg-background outline-none",
       isUnread && !isExpanded && "start-bar [--start-bar-width:2px] [--start-bar:var(--color-primary)]"
     )}>
@@ -604,6 +620,9 @@ function EmailCard({
           <PluginSlot name="reader-below-subject" className="w-full" extraProps={plugin.emailProps} />
           <PluginSlot name="email-banner" className="w-full" extraProps={plugin.emailProps} />
           {plugin.noticesWanted && <PluginReaderNotices email={email} padding="px-4" />}
+          {canViewSource && sourceView.shownId === email.id ? (
+            <EmailSourceView email={email} source={source} onClose={sourceView.close} />
+          ) : (
           <ConversationEmailBody
             email={email}
             allowExternal={allowExternal}
@@ -614,6 +633,7 @@ function EmailCard({
             onDownloadAttachment={onDownloadAttachment}
             blobSource={blobSource}
           />
+          )}
           <PluginSlot name="email-footer" className="w-full" extraProps={plugin.idProps} />
 
           {/* Action Buttons; plugin reader actions behind a "more" button, as
@@ -711,7 +731,7 @@ function ConversationMessageDetails({ email, brandDomain, brandExact }: { email:
 }
 
 /** A conversation message's Reply, Reply all, Forward (and draft) buttons. */
-const MESSAGE_ACTION_CLASS = "flex-auto px-2 whitespace-nowrap @max-md/actions:flex-1 @max-md/actions:basis-0 @max-md/actions:min-w-0 @max-md/actions:h-auto @max-md/actions:flex-col @max-md/actions:justify-start @max-md/actions:gap-1 @max-md/actions:px-1 @max-md/actions:py-2 @max-md/actions:text-[0.6875rem] @max-md/actions:whitespace-normal @max-md/actions:text-center";
+const MESSAGE_ACTION_CLASS = "flex-auto px-2 whitespace-nowrap @max-md/actions:flex-1 @max-md/actions:basis-0 @max-md/actions:min-w-0 @max-md/actions:h-auto @max-md/actions:flex-col @max-md/actions:justify-start @max-md/actions:gap-1 @max-md/actions:px-1 @max-md/actions:py-2 @max-md/actions:text-2xs @max-md/actions:whitespace-normal @max-md/actions:text-center";
 const MESSAGE_ACTION_ICON_CLASS = "w-4 h-4 me-1.5 shrink-0 @max-md/actions:me-0";
 
 interface ConversationEmailBodyProps {
@@ -769,6 +789,7 @@ export function ConversationEmailBody({
   className,
   onCard = false,
 }: ConversationEmailBodyProps) {
+  const emailStore = useEmailStoreApi();
   const remoteBlockedByOrg = useRemoteContentBlockedByOrg(email.sourceClientAccountId);
   const t = useTranslations();
   const resolvedTheme = useThemeStore((state) => state.resolvedTheme);
@@ -805,10 +826,10 @@ export function ConversationEmailBody({
   const { client, isDemoMode } = useAuthStore(useShallow((state) => ({
     client: state.client, revision: state.connectedAccountsRevision, isDemoMode: state.isDemoMode,
   })));
-  const fallbackSource = useEmailStore(useShallow(() => resolveEmailBlobContext(email, client)));
+  const fallbackSource = useEmailStore(useShallow(() => resolveEmailBlobContext(emailStore.getState, email, client)));
   const source = blobSource ?? fallbackSource;
   const { client: blobClient, accountId } = source;
-  const editAccount = source.clientAccountId ?? editAccountOf(email);
+  const editAccount = source.clientAccountId ?? editAccountOf(email, emailStore.getState);
   const { canEdit: canEditAttachment, edit: editAttachment } = useEditAttachment(editAccount);
   // Save to Files, as in the reader (email-viewer): the login's own mail or a
   // shared or group account of it, whose blob is copied over. Not with

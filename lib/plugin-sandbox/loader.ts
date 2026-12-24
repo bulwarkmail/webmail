@@ -15,7 +15,7 @@ import {
 } from '../plugin-hooks';
 import { pluginErrorTracker, setConfirmGatherer, setHookDialogGate } from '../plugin-hook-bus';
 import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
-import { useEmailStore } from '@/stores/email-store';
+import { frontMailView } from '@/stores/email/front-view';
 import { openAnnouncementPending } from '@/stores/email/slices/selection';
 import { emailToReadView } from '../plugin-projection';
 import { verifyBundle } from './bundle-integrity';
@@ -459,7 +459,7 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
     // on later) would otherwise not see it until the next one; one whose hook
     // was already wired when it opened has it (queued until the frame ran).
     const openHandler = wiring.openHandler();
-    const openEmail = openHandler ? useEmailStore.getState().selectedEmail : null;
+    const openEmail = openHandler ? frontMailView().getState().selectedEmail : null;
     if (openHandler && openEmail && !wiring.sawOpen(openEmail.id) && !openAnnouncementPending(openEmail.id)) {
       Promise.resolve(openHandler(emailToReadView(openEmail))).catch((err) => pluginErrorTracker.record(plugin.id, err));
     }

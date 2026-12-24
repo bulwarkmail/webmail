@@ -284,7 +284,7 @@ export function DetailsCategorySlot({ email, category }: { email: EmailReadView 
 /** The small heading over each block of the details panel. */
 function SectionHeader({ children }: { children: React.ReactNode }) {
   return (
-    <div className="text-[0.6875rem] font-semibold text-muted-foreground mb-1.5">
+    <div className="text-2xs font-semibold text-muted-foreground mb-1.5">
       {children}
     </div>
   );

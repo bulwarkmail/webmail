@@ -7,8 +7,6 @@ import { fetchTagCountsForPush } from "@/stores/email/refresh-coalescing";
 import { isUnscopedSearchActive } from "@/stores/email/search-helpers";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
-let emailDeltaQueue: Promise<void> = Promise.resolve();
-
 /** Overlapping state-change runs share one syncing/idle cycle (onSyncStateChange). */
 let syncRuns = 0;
 
@@ -34,6 +32,14 @@ async function followEmailChange(client: IJMAPClient, change: StateChange, accou
     );
   }
 
+  if (await followListChange(client, change, get)) fetchTagCountsForPush(client, change, get);
+}
+
+/**
+ * The list one store shows, after a push of the login `client` is of: patched, or asked
+ * for again. False when the change is about other mail.
+ */
+export async function followListChange(client: IJMAPClient, change: StateChange, get: StoreGet): Promise<boolean> {
   const sync = get().emailListSync;
   const syncedAccountEmailState = sync ? change.changed[sync.accountId]?.Email : undefined;
   // A tag view and the sidebar tag badges span the own AND the group/shared
@@ -45,7 +51,7 @@ async function followEmailChange(client: IJMAPClient, change: StateChange, accou
   // And the unified and cross-account views, which include group and
   // shared accounts (#1350).
   const unifiedViewChanged = get().isUnifiedView && anyEmailChanged;
-  if (!(change.changed[accountId]?.Email || syncedAccountEmailState || tagViewChanged || unscopedSearchChanged || unifiedViewChanged)) return;
+  if (!(change.changed[client.getAccountId()]?.Email || syncedAccountEmailState || tagViewChanged || unscopedSearchChanged || unifiedViewChanged)) return false;
   // A delta that could not be read falls back to the full refresh.
   const applied = syncedAccountEmailState
     ? await get().applyEmailDelta(client, syncedAccountEmailState).catch(() => false)
@@ -53,9 +59,7 @@ async function followEmailChange(client: IJMAPClient, change: StateChange, accou
   if (!applied) {
     await get().refreshCurrentMailbox(client);
   }
-  if (anyEmailChanged) {
-    fetchTagCountsForPush(client, change, get);
-  }
+  return true;
 }
 
 /** Calendars or events changed: this account's events, the calendars when they changed, and the tasks shown. */
@@ -148,6 +152,7 @@ async function followStateChange(client: IJMAPClient, change: StateChange, set: 
 }
 
 export function createPushSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'setPushConnected' | 'applyEmailDelta' | 'handleStateChange' | 'handleNewEmailNotification' | 'clearNewEmailNotification'> {
+  let emailDeltaQueue: Promise<void> = Promise.resolve();
   return {
     // Push notification handlers
     setPushConnected: (connected) => {
@@ -156,7 +161,7 @@ export function createPushSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
 
     applyEmailDelta: (client, newState) => {
       // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
-      if (!isClientOnScreen(client)) return Promise.resolve(false);
+      if (!isClientOnScreen(get, client)) return Promise.resolve(false);
       // Serialise deltas: two pushes in quick succession must apply in order,
       // each against the sync state the previous one advanced to.
       const run = emailDeltaQueue.then(() => applyEmailDeltaNow(client, newState, get, set), () => applyEmailDeltaNow(client, newState, get, set));

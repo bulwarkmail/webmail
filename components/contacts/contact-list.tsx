@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
-import { Search, Users, X, UserPlus, Filter, Mail, Phone, Image as ImageIcon, RotateCcw, Menu, Upload, Printer, ArrowUpDown } from "@/components/icons";
+import { Search, Users, X, UserPlus, Filter, Mail, Phone, Image as ImageIcon, RotateCcw, Menu, Upload, Printer, ArrowUpDown, CheckSquare } from "@/components/icons";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -10,6 +10,8 @@ import { IconButton } from "@/components/ui/icon-button";
 import { ToolbarButton, ToolbarSearch, ToolbarSearchAction } from "@/components/ui/toolbar";
 import { ContactListItem } from "./contact-list-item";
 import { ContactContextMenu } from "./contact-context-menu";
+import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
+import { useMenuTarget } from "@/hooks/use-menu-target";
 import { ContactListPrint } from "./contact-print-views";
 import { SelectBox } from "@/components/ui/select-box";
 import { useIsMobile, useMediaQuery } from "@/hooks/use-media-query";
@@ -21,6 +23,7 @@ import { getContactDisplayName, getContactSortName, hasContactPhoto } from "@/st
 import { useSettingsStore } from "@/stores/settings-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { isAppShortcutBlocked, shortcutKey } from "@/lib/keyboard";
+import { useOwnsKeyboard } from "@/hooks/use-pane-context";
 import { isSingleKeyShortcutOff } from "@/lib/single-key-shortcuts";
 import { useDesktopCommands } from "@/lib/desktop/commands";
 import { ContactRowsSkeleton } from "@/components/boot-skeleton/contacts-skeleton";
@@ -152,6 +155,7 @@ interface ContactListProps {
   emptyView?: boolean;
   onImport?: () => void;
   /** Contacts' own entries in the phone header's ⋮. */
+  /** Also the menu of the empty space below the contacts, after New contact. */
   phoneMenuItems?: (close: () => void) => React.ReactNode;
   /** The first fetch is still running: show placeholders, not "No contacts yet". */
   isLoading?: boolean;
@@ -209,6 +213,8 @@ export function ContactList({
   const sortHidden = usePolicyStore((state) => state.isSettingHidden("sortContactsByLastName"));
   const updateSetting = useSettingsStore((state) => state.updateSetting);
   const { contextMenu, openContextMenu, openContextMenuFrom, closeContextMenu, menuRef } = useContextMenu<ContactCard>();
+  const spaceMenu = useContextMenu<null>();
+  const space = useMenuTarget(spaceMenu);
   // Opened by a long-press: the menu also offers Select, as touch has no Ctrl+click.
   const [menuByTouch, setMenuByTouch] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -391,7 +397,9 @@ export function ContactList({
   };
 
   // "/" goes to the search from anywhere in Contacts, as in Mail.
+  const ownsKeyboard = useOwnsKeyboard();
   useEffect(() => {
+    if (!ownsKeyboard) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
       if (isAppShortcutBlocked(e) || isSingleKeyShortcutOff(e)) return;
@@ -401,7 +409,7 @@ export function ContactList({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [ownsKeyboard]);
   // Edit > Search contacts in the desktop app's menus.
   useDesktopCommands({ "edit.search": () => searchRef.current?.focus() }, { "edit.search": true });
 
@@ -409,7 +417,7 @@ export function ContactList({
     <div className={cn("flex flex-col h-full", className)}>
       {/* Toolbar: select / search / filter */}
       <div className="border-b border-border bg-background">
-        <div className="px-3 h-14 flex items-center">
+        <div data-app-bar="" className="px-3 h-14 flex items-center">
           <div className="flex items-center gap-1 w-full">
             {onMenuClick && (
               <ToolbarButton label={t("open_categories")} onClick={onMenuClick}>
@@ -447,7 +455,7 @@ export function ContactList({
                 >
                   <Filter className="w-4 h-4" />
                   {!filtersOpen && activeFilters > 0 && (
-                    <span className="absolute -top-1 -end-1 flex items-center justify-center w-4 h-4 text-[0.625rem] font-bold rounded-full bg-primary text-primary-foreground">
+                    <span className="absolute -top-1 -end-1 flex items-center justify-center w-4 h-4 text-3xs font-bold rounded-full bg-primary text-primary-foreground">
                       {activeFilters}
                     </span>
                   )}
@@ -598,7 +606,7 @@ export function ContactList({
           contacts, and above the scroll area it pushed the whole list down.
           The loading rows stand in for the list, not inside it, so the list
           that replaces them is new and nothing on screen moves. */}
-      <div ref={listRef} className="flex-1 overflow-y-auto max-md:pb-20">
+      <div ref={listRef} className="flex-1 overflow-y-auto max-md:pb-20" {...space.area(null)}>
       {sorted.length === 0 && isLoading && !searchQuery && activeFilters === 0 ? (
         // The rows the page skeleton drew, at the same density.
         <ContactRowsSkeleton density={density} letters={groupByLetter} />
@@ -699,7 +707,7 @@ export function ContactList({
               <div>
                 {groupedSections.map(({ letter, items }) => (
                   <section key={letter} role="group" aria-label={letter}>
-                    <div aria-hidden className="sticky top-0 z-10 px-4 py-0.5 bg-background/90 backdrop-blur-sm text-[0.6875rem] font-medium text-muted-foreground">
+                    <div aria-hidden className="sticky top-0 z-10 px-4 py-0.5 bg-background/90 backdrop-blur-sm text-2xs font-medium text-muted-foreground">
                       {letter}
                     </div>
                     {items.map(renderItem)}
@@ -723,6 +731,17 @@ export function ContactList({
           searchQuery={searchQuery}
         />
       )}
+
+      <ContextMenu ref={spaceMenu.menuRef} isOpen={spaceMenu.contextMenu.isOpen} position={spaceMenu.contextMenu.position} onClose={spaceMenu.closeContextMenu}>
+        <ContextMenuItem icon={UserPlus} label={t("create_new")} onClick={() => { spaceMenu.closeContextMenu(); onCreateNew(); }} />
+        {phoneMenuItems?.(spaceMenu.closeContextMenu)}
+        {sorted.length > 0 && (
+          <>
+            <ContextMenuSeparator />
+            <ContextMenuItem icon={CheckSquare} label={t("bulk.select_all")} shortcut="Mod + A" onClick={() => { spaceMenu.closeContextMenu(); onSelectAll(sortedIds); }} />
+          </>
+        )}
+      </ContextMenu>
 
       {contextMenu.data && (
         <ContactContextMenu

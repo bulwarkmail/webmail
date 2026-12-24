@@ -10,8 +10,9 @@ import { isDocumentRTL } from "@/i18n/direction";
  * - `below-start`: under it, 4px down, lined up with its start edge.
  * - `below-end`: under it, lined up with its end edge, kept 8px inside the
  *   window (a top bar's menus at the window's end).
+ * - `above-end`: over it, 4px up, lined up with its end edge (the status bar's).
  */
-export type AnchorPlacement = "beside" | "below-start" | "below-end";
+export type AnchorPlacement = "beside" | "below-start" | "below-end" | "above-end";
 
 /** The fixed position of a popover opened from an element with this rect. */
 export function anchoredStyle(rect: DOMRect, placement: AnchorPlacement, rtl: boolean): CSSProperties {
@@ -26,6 +27,12 @@ export function anchoredStyle(rect: DOMRect, placement: AnchorPlacement, rtl: bo
       return rtl
         ? { position: "fixed", right: window.innerWidth - rect.right, top: rect.bottom + 4 }
         : { position: "fixed", left: rect.left, top: rect.bottom + 4 };
+    case "above-end": {
+      const bottom = window.innerHeight - rect.top + 4;
+      return rtl
+        ? { position: "fixed", left: Math.max(8, rect.left), bottom }
+        : { position: "fixed", right: Math.max(8, window.innerWidth - rect.right), bottom };
+    }
     case "below-end":
       return rtl
         ? { position: "fixed", left: Math.max(8, rect.left), top: rect.bottom + 4 }

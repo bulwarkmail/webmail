@@ -16,7 +16,7 @@
  * | Draft body images in the composer (TipTap, inline attachments) | the page-wide blocker, strictest account (the composer has no marker) | Ctrl+P blanked |
  * | Plugin HTML in the app page (sanitizePluginBodyHtml), structured-mail cards | the page-wide blocker | Ctrl+P blanked; ui.print refused |
  * | Plugin slot frames (host-bridge.ts, the sandbox runtime inside) | the runtime refuses the context menu and dragging and adds the no-save CSS when the host says "No downloads" (strictest account), for every tier. That stops the person using the frame, not the plugin's own code, which can turn it off (plugins are trusted code), and a frame a plugin builds inside its own escapes it | ui.print refused; Ctrl+P blanked |
- * | Office editor (wopi-editor.tsx), the operator's sidebar apps (sidebar-app-frames-host.tsx) | the server tells the editor (DisableExport and the like); sidebar apps are the operator's own sites, not mail | the same |
+ * | Office editor (document-host.tsx), the operator's sidebar apps (sidebar-app-frames-host.tsx) | the server tells the editor (DisableExport and the like); sidebar apps are the operator's own sites, not mail | the same |
  * | PDF preview frame (file-preview-modal.tsx) | not used under No downloads or No printing (pdf.js instead) | the same |
  * | Print copies (print-file.ts, the plugin print frame) | not needed: the print path; with only No downloads on, saving as PDF stays possible (documented) | never opened under No printing |
  * | Desktop app | Electron loads the same web app; no own document | the same |
@@ -43,7 +43,7 @@ const FRAMES: Record<string, { holds: RegExp; why: string }> = {
   'components/email/thread-conversation-view.tsx': { holds: /buildEmailFrameDocument\(/, why: 'the conversation view' },
   'components/files/eml-preview.tsx': { holds: /attachmentFrameDocument\(/, why: 'an attached message' },
   'components/files/file-preview-modal.tsx': { holds: /attachmentFrameDocument\(/, why: 'an HTML attachment; its PDF frame is only used while neither No downloads nor No printing is on (pdfViaPdfJs)' },
-  'components/files/wopi-editor.tsx': { holds: /useStrictestDevices\(\)\.noDownloads/, why: 'the office editor: the server tells it the policy' },
+  'components/documents/document-host.tsx': { holds: /useStrictestDevices\(\)\.noDownloads/, why: 'the office editor: the server tells it the policy' },
   'components/layout/sidebar-app-frames-host.tsx': { holds: /useStrictestDevices\(\)\.noDownloads/, why: "the operator's sidebar apps, not mail" },
   'lib/plugin-sandbox/declared-fetch.ts': { holds: /iframe\.hidden = true/, why: "no content: a hidden frame whose document is the plugin's own list of servers, to send its requests from" },
   'lib/plugin-sandbox/host-bridge.ts': { holds: /noDownloads: getStrictestDevices\(\)\.noDownloads/, why: "a plugin's frame: its runtime follows No downloads (SlotInit.noDownloads)" },

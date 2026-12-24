@@ -371,6 +371,21 @@ it('preserves a Pro tab handoff and the edited snapshot handed back to Pro', asy
   expect(data?.sourceEmailId).toBe('source-A');
   expect(data?.sourceEmailSource).toEqual({ clientAccountId: 'login-a', accountId: 'shared' });
 });
+// Its draft was saved before the window narrowed, and nothing was written since: the composer
+// has nothing new to report, and the message was gone from the screen when the window widened.
+it('takes a message nobody wrote on back to Pro as well, once', async () => {
+  const id = useProTabStore.getState().openComposeTab({ sessionId: 1, mode: 'compose', title: 'From Pro',
+    initialData: { ...recoveryData('From Pro'), draftId: 'saved-draft', unsaved: false }, sourceEmailId: 'source-A', sourceEmailSource: { clientAccountId: 'login-a', accountId: 'shared' } });
+  handOffComposeTab(id);
+  resize(500);
+  const view = render(<MailApp />);
+  await waitFor(() => expect(subject()).toHaveValue('From Pro'));
+  act(() => useSettingsStore.setState({ proInterface: true }));
+  resize(1200, view.unmount);
+  await waitFor(() => expect(useProTabStore.getState().tabs.filter(tab => tab.kind === 'compose')).toHaveLength(1));
+  const data = useProTabStore.getState().tabs.find(tab => tab.kind === 'compose')?.composeData;
+  expect(data).toMatchObject({ title: 'From Pro', sourceEmailId: 'source-A', initialData: { subject: 'From Pro', draftId: 'saved-draft' } });
+});
 it('moves the authoritative snapshot to a pop-out without resurrecting inline recovery', async () => {
   await replaceWithB(false, true);
   resize(500);

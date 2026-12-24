@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { isDesktopApp } from "@/lib/desktop/bridge";
+import { useFirstRunStore } from "@/lib/desktop/first-run";
 import { LEGACY_DB_NAME } from "@/lib/offline/legacy-db-name";
 import { OFFLINE_EVICTED_KEY, useOfflineStore } from "@/lib/offline/state";
 import { STORE_DB_NAME, STORE_OPENED_KEY } from "@/lib/store/client/keys";
@@ -35,6 +36,7 @@ const EditedFilesHost = dynamic(() => import("@/components/desktop/edited-files-
 const FilesSyncHost = dynamic(() => import("@/components/providers/files-sync-host").then((m) => m.FilesSyncHost), { ssr: false });
 const FilesSyncPrompts = dynamic(() => import("@/components/files-sync/files-sync-prompts").then((m) => m.FilesSyncPrompts), { ssr: false });
 const WindowMenuBar = dynamic(() => import("@/components/layout/window-menu-bar").then((m) => m.WindowMenuBar), { ssr: false });
+const FirstRunHost = dynamic(() => import("@/components/desktop/first-run-host").then((m) => m.FirstRunHost), { ssr: false });
 const DesktopHost = dynamic(() => import("@/components/desktop/desktop-host").then((m) => m.DesktopHost), { ssr: false });
 
 const MailTransferHost = dynamic(() => import("@/components/mail-transfer/mail-transfer-host").then((m) => m.MailTransferHost), { ssr: false });
@@ -141,6 +143,8 @@ export function DeferredEditedFilesHost() { return <DesktopOnly name="EditedFile
 export function DeferredFilesSyncHost() { return <DesktopOnly name="FilesSyncHost"><FilesSyncHost /></DesktopOnly>; }
 export function DeferredFilesSyncPrompts() { return <DesktopOnly name="FilesSyncPrompts"><FilesSyncPrompts /></DesktopOnly>; }
 export function DeferredWindowMenuBar() { return <DesktopOnly name="WindowMenuBar"><WindowMenuBar /></DesktopOnly>; }
+/** Its code comes only where the app says that something may be left to ask. */
+export function DeferredFirstRunHost() { return useFirstRunStore((s) => s.phase) === "over" ? null : <DesktopOnly name="FirstRunHost"><FirstRunHost /></DesktopOnly>; }
 export function DeferredDesktopHost() { return <DesktopOnly name="DesktopHost"><DesktopHost /></DesktopOnly>; }
 
 export function DeferredMailTransferHost() { return <AfterBoot name="MailTransferHost"><MailTransferHost /></AfterBoot>; }

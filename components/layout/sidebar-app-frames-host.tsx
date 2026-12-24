@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { useManagedSidebarApps, useResolvedSidebarApps } from '@/hooks/use-resolved-sidebar-apps';
 import { useStrictestDevices } from '@/hooks/use-device-policy';
+import { quietWhileTyping, useQuietFrames } from '@/hooks/use-quiet-frames';
+import { useViewportBox } from '@/hooks/use-viewport-box';
 import { appFrameRights } from '@/lib/sidebar-apps';
 import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
@@ -15,40 +17,18 @@ import {
   type AppBadgeStatus,
 } from '@/stores/sidebar-app-frames-store';
 
-interface Box {
-  top: number;
-  left: number;
-  width: number;
-  height: number;
-}
-
-/** Follows an element's place in the viewport while there is one. */
-function useViewportBox(el: HTMLElement | null): Box | null {
-  const [box, setBox] = useState<Box | null>(null);
-  useLayoutEffect(() => {
-    if (!el) {
-      setBox(null);
-      return;
-    }
-    const measure = () => {
-      const r = el.getBoundingClientRect();
-      setBox((prev) =>
-        prev && prev.top === r.top && prev.left === r.left && prev.width === r.width && prev.height === r.height
-          ? prev
-          : { top: r.top, left: r.left, width: r.width, height: r.height }
-      );
-    };
-    measure();
-    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
-    observer?.observe(el);
-    observer?.observe(document.documentElement);
-    window.addEventListener('resize', measure);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, [el]);
-  return box;
+/** Lays an app's frame over its place on the page, out of sight while it has none. */
+function FramePlace({ appId, slot, children }: { appId: string; slot: HTMLElement | null; children: ReactNode }) {
+  const box = useViewportBox(slot);
+  return (
+    <div
+      data-app-frame={appId}
+      className={cn('fixed', !box && 'hidden')}
+      style={box ? { top: box.top, left: box.left, width: box.width, height: box.height } : undefined}
+    >
+      {children}
+    </div>
+  );
 }
 
 /** The least time between two loads of a frame anew (the badge's states). */
@@ -97,20 +77,20 @@ function useWindowReturn(onReturn: () => void) {
 
 /**
  * The frames of inline sidebar apps, for the whole tab. A page shows an app by
- * giving its pane to the store (InlineAppView) and the frame is laid over that
- * pane, so moving between Mail, Calendar and the other pages keeps the app's
- * document: its session, its socket and whatever was typed into it.
+ * giving its pane to the store (InlineAppView, ProAppTabBody) and the frame is
+ * laid over that pane, so moving between Mail, Calendar and the other pages keeps
+ * the app's document: its session, its socket and whatever was typed into it.
  *
  * Apps may report an unread count to the rail with a `bulwark:app-badge`
  * message. Only the app's own frame is heard, and only from the app's origin.
  */
 export function SidebarAppFramesHost() {
+  useQuietFrames('[data-sidebar-app-frames] iframe');
   const frames = useSidebarAppFramesStore((s) => s.frames);
   const shown = useSidebarAppFramesStore((s) => s.shown);
   const managedApps = useManagedSidebarApps();
   const resolvedApps = useResolvedSidebarApps();
   const downloadsOff = useStrictestDevices().noDownloads;
-  const box = useViewportBox(shown?.slot ?? null);
   const frameRefs = useRef(new Map<string, HTMLIFrameElement>());
   /** Each app's frame element as last made, to tell a new frame from a render. */
   const made = useRef(new Map<string, HTMLIFrameElement>());
@@ -279,44 +259,40 @@ export function SidebarAppFramesHost() {
 
   if (frames.length === 0) return null;
 
-  const activeAppId = shown && box ? shown.appId : null;
-
   return (
-    <div
-      data-sidebar-app-frames=""
-      className={cn('fixed', !activeAppId && 'hidden')}
-      style={box ? { top: box.top, left: box.left, width: box.width, height: box.height } : undefined}
-    >
-      {frames.map((app) => {
+    <div data-sidebar-app-frames="">
+      {/* By id, not by when they were opened: React moves nodes to follow the list's
+          order, and a frame that moves in the page loads again. */}
+      {[...frames].sort((a, b) => (a.id < b.id ? -1 : 1)).map((app) => {
         const rights = appFrameRights(app, managedApps, { downloadsOff });
         return (
-          <iframe
-            key={app.id}
-            ref={(el) => {
-              if (!el) {
-                frameRefs.current.delete(app.id);
-                return;
-              }
-              frameRefs.current.set(app.id, el);
-              // A new frame is waited for from now: Firefox fires no `load` for a
-              // frame whose address refuses the connection. (React calls an inline
-              // ref again on every render, with null first: only a frame not seen.)
-              if (made.current.get(app.id) === el) return;
-              made.current.set(app.id, el);
-              listen(app.id);
-            }}
-            src={app.src ?? app.url}
-            title={app.name}
-            className={cn(
-              'absolute inset-0 w-full h-full border-0',
-              app.id !== activeAppId && 'hidden',
-              !loadedAppIds.has(app.id) && 'invisible'
-            )}
-            sandbox={rights.sandbox}
-            allow={rights.allow}
-            referrerPolicy="no-referrer"
-            onLoad={() => markLoaded(app.id)}
-          />
+          <FramePlace key={app.id} appId={app.id} slot={shown.find((place) => place.appId === app.id)?.slot ?? null}>
+            <iframe
+              ref={(el) => {
+                if (!el) {
+                  frameRefs.current.delete(app.id);
+                  return;
+                }
+                frameRefs.current.set(app.id, el);
+                // A new frame is waited for from now: Firefox fires no `load` for a
+                // frame whose address refuses the connection. (React calls an inline
+                // ref again on every render, with null first: only a frame not seen.)
+                if (made.current.get(app.id) === el) return;
+                made.current.set(app.id, el);
+                listen(app.id);
+              }}
+              src={app.src ?? app.url}
+              title={app.name}
+              className={cn('absolute inset-0 w-full h-full border-0', !loadedAppIds.has(app.id) && 'invisible')}
+              sandbox={rights.sandbox}
+              allow={rights.allow}
+              referrerPolicy="no-referrer"
+              onLoad={(event) => {
+                quietWhileTyping(event.currentTarget);
+                markLoaded(app.id);
+              }}
+            />
+          </FramePlace>
         );
       })}
     </div>

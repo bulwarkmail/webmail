@@ -70,7 +70,7 @@ export function SearchResultList({ outcome, kinds, flat, selectedKey, onSelect, 
           <section key={kind} className="pb-2">
             <h3 className="flex items-center gap-2 px-3 pt-3 pb-1.5 text-xs font-semibold text-muted-foreground sticky top-0 z-10 bg-background">
               {t(`scope_${kind}`)}
-              <span className="inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-muted px-1.5 text-[0.625rem] font-semibold tabular-nums normal-case">
+              <span className="inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-muted px-1.5 text-3xs font-semibold tabular-nums normal-case">
                 {hits.length}{status.hasMore ? '+' : ''}
               </span>
               {status.status === 'loading' && <Loader2 className="w-3 h-3 animate-spin" aria-label={t('searching')} />}

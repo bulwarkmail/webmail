@@ -365,6 +365,7 @@ export async function POST(request: NextRequest) {
         author: manifest.author || 'Unknown',
         description: manifest.description || '',
         variants: manifest.variants,
+        ...(manifest.layout ? { layout: manifest.layout } : {}),
         enabled: existingTheme?.enabled ?? true,
         ...(existingTheme?.forceEnabled !== undefined
           ? { forceEnabled: existingTheme.forceEnabled }

@@ -55,7 +55,6 @@ describe('list-row tag suffix classes', () => {
     { name: 'individual / focus', layout: 'focus' },
     { name: 'collapsed / Mountain View / RTL', count: 3, layout: 'mountain', rtl: true },
     { name: 'expanded child', child: true },
-    { name: 'expanded child / columns / RTL', child: true, layout: 'columns', rtl: true },
   ])('$name wraps tags in one bounded flex line, outside controls', options => {
     const { container } = render(rows(options));
     const suffixes = container.querySelectorAll<HTMLElement>('.flex-wrap.overflow-hidden');
@@ -90,7 +89,7 @@ describe('list-row tag suffix classes', () => {
     }
   });
 
-  it.each(['split', 'focus', 'mountain', 'columns'])('leaves tagged and untagged subjects uncapped in %s', layout => {
+  it.each(['split', 'focus', 'mountain'])('leaves tagged and untagged subjects uncapped in %s', layout => {
     for (const count of [1, 3]) for (const tagged of [false, true]) {
       const { container, unmount } = render(rows({ layout, count, tagged, placement: 'subject' }));
       const subject = Array.from(container.querySelectorAll('.truncate')).find(node => node.textContent === 'Synthetic subject');
@@ -132,9 +131,9 @@ describe('list-row tag suffix classes', () => {
     }
   });
 
-  it.each([1, 3])('retains the explicit From column constraint for %i messages', count => {
+  it.each([1, 3])('keeps the tags with the subject in a table without a Tags column for %i messages', count => {
     const { container } = render(rows({ layout: 'columns', count }));
-    expect(container.querySelector('.w-40')).toHaveClass('shrink-0', 'lg:w-56');
+    expect(container.querySelector('[data-cell="subject"]')!.querySelectorAll('[data-tag-dot]')).toHaveLength(2);
   });
 
   it.each(['split', 'focus'])('keeps thread count, status and date in a protected wrapping suffix in %s', layout => {

@@ -23,7 +23,7 @@ import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
  * their Inbox through their client; else the account of the folder on screen.
  */
 function spamRestoreTarget(get: StoreGet, client: IJMAPClient, emailId: string, emailKey: string | undefined, isTarget: (email: Email) => boolean, selectedMailbox: string, mailboxes: Mailbox[]): { undoClient: IJMAPClient; targetMailboxId: string; accountId: string | undefined } {
-  let undoClient: IJMAPClient = resolveActionClient(client);
+  let undoClient: IJMAPClient = resolveActionClient(get, client);
   const cachedData = get().spamUndoCache.get(emailKey ?? emailId);
   if (cachedData) {
     if (cachedData.sourceClientAccountId) undoClient = stampedClient(cachedData.sourceClientAccountId);
@@ -60,12 +60,12 @@ function spamRestoreTarget(get: StoreGet, client: IJMAPClient, emailId: string, 
  */
 async function refreshShownList(get: StoreGet, client: IJMAPClient, selectedMailbox: string): Promise<void> {
   if (get().isUnifiedView && get().crossView) {
-    const isSameView = captureViewToken();
+    const isSameView = captureViewToken(get);
     const view = get().crossView!;
     const accounts = await buildUnifiedAccountClients(unifiedScopeOptions());
     if (isSameView()) await get().fetchCrossView(accounts, view);
   } else if (get().isUnifiedView && get().unifiedRole) {
-    const isSameView = captureViewToken();
+    const isSameView = captureViewToken(get);
     const role = get().unifiedRole!;
     const accounts = await buildUnifiedAccountClients(unifiedScopeOptions());
     if (isSameView()) await get().fetchUnifiedEmails(accounts, role);
@@ -98,12 +98,12 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
 
       // In unified view route to the email's own account (client + that account's
       // mailbox list); otherwise the active/viewing context. (#281)
-      const { client: actionClient, mailboxes, accountId } = resolveEmailActionContext(email, client);
+      const { client: actionClient, mailboxes, accountId } = resolveEmailActionContext(get, email, client);
 
       // The email's current mailbox is what undo restores it to. In unified view
       // derive it from the email's own folders (preferring the unified role),
       // otherwise the active account's selected mailbox.
-      const currentMailbox = isAggregateListView()
+      const currentMailbox = isAggregateListView(get)
         ? (mailboxes.find(mb => emailInMailbox(email, mb) && mb.role === get().unifiedRole)
             ?? mailboxes.find(mb => emailInMailbox(email, mb)))
         : mailboxes.find(m => m.id === get().selectedMailbox);
@@ -158,7 +158,7 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         return false;
       }
       const { selectedMailbox } = get();
-      const mailboxes = resolveActionMailboxes();
+      const mailboxes = resolveActionMailboxes(get);
 
       const { undoClient, targetMailboxId, accountId } = spamRestoreTarget(get, client, emailId, emailKey, isTarget, selectedMailbox, mailboxes);
 

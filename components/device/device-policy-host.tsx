@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { useDevicePolicy, useStrictestDevices } from '@/hooks/use-device-policy';
@@ -81,7 +81,10 @@ export function DevicePolicyHost() {
     else discard();
   }, [activeNoExport]);
 
-  if (!strictest.noPrint || typeof document === 'undefined') return null;
+  // Not in the page's first draw, which has to be what the server sent.
+  const [drawn, setDrawn] = useState(false);
+  useEffect(() => setDrawn(true), []);
+  if (!strictest.noPrint || !drawn) return null;
   return createPortal(
     <div data-print-blocked="" aria-hidden="true">
       <p>{t('print_blocked')}</p>

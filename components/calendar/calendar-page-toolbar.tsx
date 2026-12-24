@@ -70,7 +70,7 @@ export function CalendarPageToolbar({ page }: { page: CalendarPage }) {
           ref={searchInputRef}
           value={searchQuery}
           onChange={setSearchQuery}
-          className="w-40 lg:w-56 xl:w-64 me-1"
+          className="w-40 lg:w-56 xl:w-64 min-w-32 shrink me-1"
         />
       )}
       onOpenSearch={normalizedViewMode === "tasks" ? undefined : () => setMobileSearchOpen(true)}

@@ -19,6 +19,7 @@ import { useEmailStore } from '@/stores/email-store';
 import { mailboxesInView, resolveEmailBlobContext } from '@/stores/email/routing';
 import { useSaveAsTemplateStore } from '@/stores/save-as-template-store';
 import { toast } from '@/stores/toast-store';
+import { mainMailView } from '@/stores/email/store-handle';
 
 function folderRolesOf(email: Email): string[] {
   const mailboxes = mailboxesInView(useEmailStore.getState());
@@ -39,7 +40,7 @@ function quickData({ subject, body, isHTML }: TemplateDraftFromEmail, name: stri
  */
 async function readTemplateDraft(email: Email): Promise<{ draft: TemplateDraftFromEmail; accountId: string | null } | 'not_connected'> {
   const auth = useAuthStore.getState();
-  const context = resolveEmailBlobContext(email, auth.client);
+  const context = resolveEmailBlobContext(mainMailView(), email, auth.client);
   const client = context.client;
   if (!client) return 'not_connected';
   let full = email;

@@ -1,5 +1,9 @@
 "use client";
 
+import { useIsEmbedded } from "@/hooks/use-is-embedded";
+import { usePopoutsAvailable } from "@/hooks/use-popouts-available";
+import { getDesktopBridge } from "@/lib/desktop/bridge";
+import { documentWindowsAvailable } from "@/lib/popout/support";
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { Folder, FileText, FileCode, ImageIcon, FileAudio, File } from "@/components/icons";
@@ -92,7 +96,7 @@ function FilesSettingsPreview({ settings }: { settings: FilesSettings }) {
 
   const listView = (
     <div className="flex-1 min-w-0 overflow-hidden">
-      <div className="flex items-center gap-3 px-2 py-1 text-[0.625rem] font-medium text-muted-foreground border-b border-border bg-muted/50">
+      <div className="flex items-center gap-3 px-2 py-1 text-3xs font-medium text-muted-foreground border-b border-border bg-muted/50">
         <span className="flex-1 min-w-0">{tFiles("name")}</span>
         <span className="w-14 text-end">{tFiles("size")}</span>
         <span className="w-16 text-end">{tFiles("modified")}</span>
@@ -110,13 +114,13 @@ function FilesSettingsPreview({ settings }: { settings: FilesSettings }) {
           ) : settings.showIcons ? (
             getPreviewIcon(file, settings.coloredIcons, "sm")
           ) : null}
-          <span className={cn("flex-1 min-w-0 truncate text-[0.6875rem]", file.isFolder && "font-medium")}>
+          <span className={cn("flex-1 min-w-0 truncate text-2xs", file.isFolder && "font-medium")}>
             {file.name}
           </span>
-          <span className="w-14 text-end text-[0.625rem] text-muted-foreground tabular-nums">
+          <span className="w-14 text-end text-3xs text-muted-foreground tabular-nums">
             {formatSize(file.size)}
           </span>
-          <span className="w-16 text-end text-[0.625rem] text-muted-foreground tabular-nums">
+          <span className="w-16 text-end text-3xs text-muted-foreground tabular-nums">
             {file.modified.slice(5)}
           </span>
         </div>
@@ -160,9 +164,27 @@ function FilesSettingsPreview({ settings }: { settings: FilesSettings }) {
   );
 }
 
+/**
+ * Where documents can open here: only with an editor to open them, or with windows for
+ * the PDFs and images, too. The desktop app has no browser tabs.
+ */
+function useDocumentPlaceChoices(): { value: FilesSettings["openDocumentsIn"]; label: string }[] {
+  const t = useTranslations("documents.open_in");
+  const inPro = useIsEmbedded();
+  const windows = usePopoutsAvailable("compose");
+  if (!windows || !documentWindowsAvailable()) return [];
+  return [
+    { value: "here", label: t(inPro ? "tab" : "here") },
+    ...(getDesktopBridge() ? [] : [{ value: "browser-tab" as const, label: t("browser_tab") }]),
+    { value: "window", label: t("window") },
+  ];
+}
+
 export function FilesSettingsComponent() {
   const t = useTranslations("settings.files");
+  const tDocuments = useTranslations("documents");
   const [settings, update] = useFilesSettings();
+  const places = useDocumentPlaceChoices();
 
   return (
     <div>
@@ -205,6 +227,18 @@ export function FilesSettingsComponent() {
           />
         </SettingItem>
       </SettingsSection>
+
+      {places.length > 1 && (
+        <SettingsSection id="documents" title={tDocuments("setting_title")}>
+          <SettingItem label={tDocuments("open_in.label")}>
+            <RadioGroup
+              value={places.some((place) => place.value === settings.openDocumentsIn) ? settings.openDocumentsIn : places[places.length - 1].value}
+              onChange={(v) => update({ openDocumentsIn: v as FilesSettings["openDocumentsIn"] })}
+              options={places}
+            />
+          </SettingItem>
+        </SettingsSection>
+      )}
 
       <SettingsSection id="icons" title={t("icons.title")} description={t("icons.description")}>
         <SettingItem label={t("show_icons.label")} description={t("show_icons.description")}>

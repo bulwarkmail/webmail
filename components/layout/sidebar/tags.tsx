@@ -81,6 +81,8 @@ interface TagItemProps {
   onToggleExpand: (keywordId: string) => void;
   tagCounts: Record<string, { total: number; unread: number }>;
   colorful: boolean;
+  /** The menu of a tag of the user's own; the tags of a shared account have none. */
+  onContextMenu?: (event: React.MouseEvent, tagId: string) => void;
 }
 
 export const TagItem = memo(TagItemRow, sameTagItemProps);
@@ -94,6 +96,7 @@ function TagItemRow({
   onToggleExpand,
   tagCounts,
   colorful,
+  onContextMenu,
 }: TagItemProps) {
   const t = useTranslations('notifications');
   const { tagNameCandidates, tagColor } = useKeywordFormat();
@@ -151,6 +154,7 @@ function TagItemRow({
         dropHandlers={globalDragging ? (dropHandlers as Record<string, unknown>) : undefined}
         isValidDropTarget={isValidDropTarget}
         railKey={`tag:${node.id}`}
+        onContextMenu={onContextMenu ? (e) => onContextMenu(e, node.id) : undefined}
       />
 
       {hasChildren && isExpanded && !isCollapsed && node.children.map((child) => (
@@ -164,6 +168,7 @@ function TagItemRow({
           onToggleExpand={onToggleExpand}
           tagCounts={tagCounts}
           colorful={colorful}
+          onContextMenu={onContextMenu}
         />
       ))}
     </>
@@ -185,7 +190,7 @@ function useSharedTagCounts(accountId: string, ids: string[], enabled: boolean):
   const [counts, setCounts] = useState<TagCounts>(NO_TAG_COUNTS);
   useEffect(() => {
     if (!enabled || !client || !idsKey) return;
-    const account = buildTagViewAccountClients(client).find((a) => a.jmapAccountId === accountId);
+    const account = buildTagViewAccountClients(useEmailStore.getState, client).find((a) => a.jmapAccountId === accountId);
     if (!account) return;
     let cancelled = false;
     client.getTagCounts(idsKey.split('\n'), accountId, trashAndJunkIds(account))

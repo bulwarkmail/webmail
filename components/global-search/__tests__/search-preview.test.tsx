@@ -8,7 +8,7 @@ import React from 'react';
 // `e` on the 0.16.23 and the 1.0 test server alike.
 
 const viewProps = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }));
-vi.mock('@/components/pro/pro-email-tab-body', () => ({
+vi.mock('@/components/pro/pro-email-view', () => ({
   ProEmailView: (props: Record<string, unknown>) => {
     viewProps.current = props;
     return null;

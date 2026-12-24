@@ -17,6 +17,7 @@ import { messageActionShortcut } from '../message-action-shortcuts';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { loadSharedTags, resetSharedTags, sharedTagsKey, useSharedTagsStore } from '@/stores/shared-tags-store';
+import { useEmailStore } from '@/stores/email-store';
 
 describe('batch forward and scheduled messages', () => {
   const email: Email = {
@@ -236,7 +237,7 @@ describe('the row menu', () => {
     const trashed = { ...email, mailboxIds: { trash: true } } as Email;
 
     it('puts a message back in the folder it was deleted from', () => {
-      rememberTrashOrigins([{ id: 'e1', mailboxIds: { work: true } }], mailboxes);
+      rememberTrashOrigins(useEmailStore.getState, [{ id: 'e1', mailboxIds: { work: true } }], mailboxes);
       const onMoveToMailbox = vi.fn();
       renderMenu({ email: trashed, selectedMailbox: 'trash', currentMailboxRole: 'trash', onMoveToMailbox });
       expect(topLevel()).toContain('restore');
@@ -271,7 +272,7 @@ describe('the row menu', () => {
     });
 
     it('is in the selection menu too', () => {
-      rememberTrashOrigins([{ id: 'e1', mailboxIds: { work: true } }, { id: 'e2', mailboxIds: { work: true } }], mailboxes);
+      rememberTrashOrigins(useEmailStore.getState, [{ id: 'e1', mailboxIds: { work: true } }, { id: 'e2', mailboxIds: { work: true } }], mailboxes);
       const onBatchMoveToMailbox = vi.fn();
       renderMenu({
         email: trashed, selectedMailbox: 'trash', currentMailboxRole: 'trash', isMultiSelect: true, selectedCount: 2,

@@ -53,7 +53,7 @@ const appId = (id: string): RegExp => new RegExp(`id: "${id}",[^\\n]*?icon: (\\w
 /** The folder role icons the sidebar, the Move lists and the Rules menu all read. */
 const ROLES = 'components/icons/mailbox-role-icon.ts';
 const FOLDERS = 'components/settings/folder-settings.tsx';
-const MENU_BAR = 'components/layout/window-menu-bar.tsx';
+const MENU_BAR = 'components/layout/menu-bar-icons.ts';
 const ACTIONS = 'components/email/message-actions.ts';
 const HOVER = 'components/email/email-hover-actions.tsx';
 const SWIPE = 'components/email/list-row-parts.tsx';
@@ -61,7 +61,7 @@ const RAIL = 'components/layout/navigation-rail.tsx';
 const TOP_BAR = 'components/layout/mv-top-bar.tsx';
 const SHELL = 'components/boot-skeleton/shell.tsx';
 const PALETTE = 'components/command-palette/command-palette-modal.tsx';
-const TABS = 'components/pro/pro-tab-bar.tsx';
+const TABS = 'components/pro/pro-tab-looks.tsx';
 
 const MEANINGS: { meaning: string; glyph: string; sites: Site[] }[] = [
   { meaning: 'Inbox', glyph: 'inbox', sites: [[ROLES, prop('inbox')], [FOLDERS, prop('inbox')], [MENU_BAR, key('go.inbox')]] },

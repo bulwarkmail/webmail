@@ -3,7 +3,7 @@
 
 import type { InstalledPlugin, MessageListTabsConfig } from '../plugin-types';
 import { WRITE_RATES, type ApiMethods } from './api-method';
-import { useEmailStore } from '@/stores/email-store';
+import { frontMailView } from '@/stores/email/front-view';
 import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 import { DEFAULT_SEARCH_FILTERS, isFilterEmpty, normalizePluginFilter, type PluginListedEmail } from '../jmap/search-utils';
 import { readId, readObject, requireClient } from './host-api-input';
@@ -18,7 +18,7 @@ import { displayName } from './plugin-display';
  * store ids).
  */
 function resolveSelectedMailboxForQuery(): { jmapMailboxId: string; accountId?: string } | null {
-  const { selectedMailbox, mailboxes } = useEmailStore.getState();
+  const { selectedMailbox, mailboxes } = frontMailView().getState();
   if (!selectedMailbox) return null;
   const mailbox = mailboxes.find((mb) => mb.id === selectedMailbox);
   if (!mailbox) return null;
@@ -66,7 +66,7 @@ async function doSearchRun(plugin: InstalledPlugin, query: unknown, options: unk
   const label = (rawLabel?.trim() || displayName(plugin)).slice(0, MAX_SEARCH_LABEL_LENGTH);
 
   const client = requireClient();
-  const store = useEmailStore.getState();
+  const store = frontMailView().getState();
   store.setSearchQuery('');
   store.setSearchFilters({
     ...DEFAULT_SEARCH_FILTERS,
@@ -106,7 +106,7 @@ async function doSearchShowMessages(plugin: InstalledPlugin, emails: unknown, op
   const label = (rawLabel?.trim() || displayName(plugin)).slice(0, MAX_SEARCH_LABEL_LENGTH);
 
   const client = requireClient();
-  const store = useEmailStore.getState();
+  const store = frontMailView().getState();
   store.setSearchQuery('');
   store.setSearchFilters({
     ...DEFAULT_SEARCH_FILTERS,
@@ -123,13 +123,13 @@ async function doSearchShowMessages(plugin: InstalledPlugin, emails: unknown, op
  * whether it ended one.
  */
 async function doSearchClear(plugin: InstalledPlugin): Promise<boolean> {
-  const store = useEmailStore.getState();
+  const store = frontMailView().getState();
   if (store.searchFilters.pluginFilter?.pluginId !== plugin.id) return false;
   const client = requireClient();
   store.setSearchFilters({ pluginFilter: null });
-  const rest = useEmailStore.getState();
+  const rest = frontMailView().getState();
   if (!rest.searchQuery.trim() && isFilterEmpty(rest.searchFilters)) rest.clearSearchFilters();
-  await useEmailStore.getState().advancedSearch(client);
+  await frontMailView().getState().advancedSearch(client);
   return true;
 }
 

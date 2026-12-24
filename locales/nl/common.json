@@ -484,9 +484,19 @@
       "yesterday": "Gisteren",
       "last_week": "Vorige week",
       "last_month": "Vorige maand",
-      "older": "Ouder"
+      "older": "Ouder",
+      "tagged": "Met label",
+      "untagged": "Zonder label",
+      "size_small": "Kleiner dan 100 KB",
+      "size_medium": "100 KB tot 1 MB",
+      "size_large": "1 tot 10 MB",
+      "size_huge": "Groter dan 10 MB",
+      "none": "Geen",
+      "unread": "Ongelezen",
+      "read": "Gelezen",
+      "starred": "Met ster",
+      "not_starred": "Zonder ster"
     },
-    "group_by_date": "Groeperen op datum",
     "sections": {
       "unread": "Ongelezen",
       "everything_else": "Al het andere",
@@ -722,7 +732,6 @@
     "source_load_failed": "Kon de bron van het bericht niet laden. Probeer het opnieuw of exporteer het als .eml.",
     "source_copy_failed": "Kon de bron niet kopiëren",
     "source_truncated": "De eerste {size} worden getoond. Exporteer het bericht voor de rest.",
-    "source_copied": "Bron gekopieerd naar klembord",
     "attachments": "Bijlagen",
     "attachments_count": "{count, plural, one {# bijlage} other {# bijlagen}}",
     "attachments_show_more": "Nog {count} tonen",
@@ -1893,7 +1902,18 @@
       "default_badge": "Standaard",
       "admin_enforced": "Afgedwongen door beheerder",
       "show_all": "Alle {count} thema's tonen",
-      "show_fewer": "Minder tonen"
+      "show_fewer": "Minder tonen",
+      "changes": "Wijzigt ook {parts}. Je eigen instellingen komen terug als je een ander thema kiest.",
+      "part": {
+        "tabs": "tabbladen",
+        "layout": "de indeling",
+        "list": "de berichtenlijst",
+        "spacing": "de witruimte",
+        "reading": "het lezen",
+        "writing": "het schrijven",
+        "keys": "de sneltoetsen"
+      },
+      "changes_much": "Deelt ook het venster, de berichtenlijst en de sneltoetsen anders in. Je eigen instellingen komen terug als je een ander thema kiest."
     },
     "tab_groups": {
       "apps": "Apps",
@@ -1983,7 +2003,9 @@
         "label": "Interface-indeling",
         "description": "Waar zoeken, navigatie en werkbalken staan",
         "default": "Standaard",
-        "mountain_view": "Zoekbalk boven"
+        "mountain_view": "Volledige breedte",
+        "tabs": "Tabbladen",
+        "tabs_narrow": "Vereist een breder venster"
       },
       "animations": {
         "label": "Animaties inschakelen",
@@ -2054,12 +2076,6 @@
         "label": "Compacte gedeelde postvakken",
         "description": "Toon elk gedeeld postvak als één regel die het Postvak IN opent, met de mappen eronder. Lege mappen zoals Concepten of Prullenbak worden weggelaten."
       },
-      "pro_interface": {
-        "label": "Pro-interface (experimenteel)",
-        "description": "Power user-indeling alleen voor desktop met meertabs berichtweergave en accountoverschrijdende workflows. De standaardinterface blijft onveranderd; u kunt op elk moment terugkeren.",
-        "open_label": "Pro-interface openen",
-        "back_to_standard": "Terug naar standaard"
-      },
       "cross_unread": {
         "label": "Alle accounts: Ongelezen",
         "description": "Toont een item in de sectie Alle accounts met ongelezen e-mail van alle accounts, in alle mappen behalve ongewenst, verzonden, archief, prullenbak en concepten."
@@ -2087,8 +2103,7 @@
         "layout": "Indeling",
         "sidebar": "Zijbalk",
         "accounts": "Meerdere accounts",
-        "accounts_description": "Hoe uw accounts en gedeelde postvakken samen worden getoond.",
-        "experimental": "Experimenteel"
+        "accounts_description": "Hoe uw accounts en gedeelde postvakken samen worden getoond."
       },
       "account_marker": {
         "label": "Accounts onderscheiden",
@@ -2409,11 +2424,12 @@
         "focus": "Gefocuste lijst",
         "focus_description": "De lijst, dan het bericht over de volle breedte",
         "horizontal": "Leesvenster onderaan",
-        "horizontal_description": "Bericht onder de lijst"
+        "horizontal_description": "Bericht onder de lijst",
+        "wide": "Leesvenster onderaan, volle breedte"
       },
       "list_columns": {
-        "label": "Lijst in kolommen weergeven",
-        "description": "Toont rijen van één regel als tabel met de kolommen Van, Onderwerp, Datum en Grootte onder een kop."
+        "label": "Lijst als tabel tonen",
+        "description": "Eén regel per bericht, met kolommen die je kunt sorteren, verplaatsen en in grootte aanpassen."
       },
       "plain_text_mode": {
         "label": "Alleen platte tekst",
@@ -2672,8 +2688,8 @@
         "description": "Voegt een richtingsknop toe aan de werkbalk van de editor waarmee alinea's links-naar-rechts of rechts-naar-links kunnen worden ingesteld"
       },
       "group_by_date": {
-        "label": "Groeperen op datum",
-        "description": "Toon berichten onder datumkoppen zoals Vandaag, Gisteren en Vorige week. Geldt alleen als de lijst op datum is gesorteerd."
+        "label": "Groepskoppen",
+        "description": "Koppen tonen die de sorteervolgorde volgen, zoals Vandaag en Gisteren, of de naam van de afzender."
       },
       "group_conversations": {
         "label": "Berichten groeperen per gesprek",
@@ -4088,7 +4104,9 @@
       "reading_pane": "leesvenster voorbeeldvenster gesplitste weergave",
       "week_start": "begin van de week eerste dag maandag zondag",
       "empty_trash": "prullenbak legen prullenbak verwijderde items",
-      "do_not_disturb": "stille uren dempen stilte"
+      "do_not_disturb": "stille uren dempen stilte",
+      "search_bar_top": "Zoekbalk boven",
+      "tabs": "Pro-interface Tabs tabbladen naast elkaar gesplitste weergave Thunderbird"
     },
     "desktop_notifications": {
       "title": "Op deze computer",
@@ -4113,7 +4131,8 @@
   },
   "layout_preview": {
     "default_description": "Apps en mappen links, zoeken boven de lijst",
-    "mountain_view_description": "Zoeken bovenaan, berichten openen over de volle breedte"
+    "mountain_view_description": "De lijst vult het venster, een bericht opent op die plek, zoeken staat bovenaan",
+    "tabs_description": "Berichten, mappen en apps openen in tabbladen, desgewenst twee naast elkaar. Alleen op dit apparaat."
   },
   "setup": {
     "title": "Bulwark Webmail instellen",
@@ -4527,7 +4546,8 @@
       "actions": "E-mailacties",
       "global": "Globaal",
       "threads": "Gesprekken",
-      "composer": "Opstellen"
+      "composer": "Opstellen",
+      "tabs": "Tabbladen"
     },
     "navigation": {
       "next_email": "Volgende e-mail",
@@ -4572,7 +4592,16 @@
       "template_picker": "Sjabloonkiezer openen"
     },
     "single_keys_off": "Sneltoetsen met één toets staan uit. Sneltoetsen met Ctrl, Alt of ⌘ werken nog, net als Delete, Enter, Escape en de pijltjestoetsen.",
-    "tip_single_keys_off": "Je kunt ze weer aanzetten via Instellingen > Toegankelijkheid."
+    "tip_single_keys_off": "Je kunt ze weer aanzetten via Instellingen > Toegankelijkheid.",
+    "tabs": {
+      "next": "Volgend tabblad",
+      "previous": "Vorig tabblad",
+      "close": "Tabblad sluiten",
+      "reopen": "Gesloten tabblad opnieuw openen",
+      "move": "Tabblad naar rechts of links verplaatsen",
+      "move_side": "Tabblad naar de andere kant verplaatsen",
+      "other_side": "Naar de andere kant gaan"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# bericht in dit gesprek} other {# berichten in dit gesprek}}",
@@ -6419,7 +6448,9 @@
     "quota_desc": "Volg de grootte van uw mailbox hier. De cirkel vult zich naarmate u meer ruimte gebruikt.",
     "settings_section": "Aan de slag",
     "email_list_desc_phone": "Hier verschijnen je e-mails. Tik op een e-mail om hem te lezen, of houd hem vast voor meer acties.",
-    "contacts_list_desc_phone": "Hier staan je contacten. Tik op een contact om alle gegevens te zien. Je kunt ook nieuwe contacten maken, vCards importeren of contacten in groepen ordenen."
+    "contacts_list_desc_phone": "Hier staan je contacten. Tik op een contact om alle gegevens te zien. Je kunt ook nieuwe contacten maken, vCards importeren of contacten in groepen ordenen.",
+    "tabs_title": "Uw tabbladen",
+    "tabs_desc": "Dubbelklik op een bericht om het in een tabblad open te houden. Ook apps openen in tabbladen. Sleep een tabblad naar de linker- of rechterrand van het venster om er twee tegelijk te zien."
   },
   "unified_mailbox": {
     "search_unavailable": "Zoeken is niet beschikbaar in de gecombineerde weergave"
@@ -7767,7 +7798,6 @@
     "recent_searches": "Recente zoekopdrachten",
     "recurring": "Terugkerend",
     "no_subject": "(no subject)",
-    "empty_hint": "Doorzoek mail, contacten, afspraken en bestanden van alle accounts. Probeer from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Plat op datum",
     "grouped": "Gegroepeerd",
     "load_more": "Meer laden",
@@ -7859,11 +7889,8 @@
   "command_palette": {
     "title": "Opdrachtenpalet",
     "open": "Opdrachtenpalet openen",
-    "placeholder": "Typ een opdracht",
-    "placeholder_folders": "Typ een opdracht of een map",
     "group_general": "Algemeen",
     "in_place": "in {name}",
-    "no_results": "Geen overeenkomende opdrachten",
     "go_to": "Naar {name}",
     "go_to_settings_page": "Naar instellingen voor {name}",
     "compose": "Nieuw bericht",
@@ -7875,7 +7902,8 @@
     "group_actions": "Acties",
     "group_plugins": "Plug-ins",
     "group_account": "Account",
-    "switch_to": "Overschakelen naar {account}"
+    "switch_to": "Overschakelen naar {account}",
+    "placeholder_search": "Zoek of typ een opdracht"
   },
   "menuAudit": {
     "offline_header": "U bent offline. Sommige acties hebben een verbinding nodig.",
@@ -11825,5 +11853,199 @@
     "date_of": "{field}: datum",
     "time_of": "{field}: tijd",
     "invalid": "Voer een datum in zoals {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "{opened} van {total} berichten geopend. Sleep er minder tegelijk om de rest te openen.",
+    "open_in_tab": "Openen in nieuw tabblad",
+    "open_to_side": "Ernaast openen",
+    "strip": "Geopende tabbladen",
+    "strip_left": "Geopende tabbladen, linkerkant",
+    "strip_right": "Geopende tabbladen, rechterkant",
+    "close_tab": "{title} sluiten",
+    "close": "Sluiten",
+    "close_others": "Andere sluiten",
+    "recently_closed": "Onlangs gesloten",
+    "move_to_side": "Naar de andere kant verplaatsen",
+    "move_to_window": "Naar een nieuw venster verplaatsen",
+    "all_tabs": "Alle tabbladen",
+    "divider": "De ruimte over de twee kanten verdelen",
+    "opened": "Geopend in een tabblad: {title}",
+    "opened_behind": "Geopend in een tabblad op de achtergrond: {title}",
+    "closed": "Tabblad gesloten. Nu vooraan: {title}",
+    "draft_elsewhere_title": "Dit concept is geopend in een ander venster",
+    "draft_elsewhere_body": "Schrijf daar verder of sluit het daar eerst.",
+    "open_in_browser_tab": "Openen in nieuw browsertabblad"
+  },
+  "documents": {
+    "setting_title": "Documenten",
+    "open_in": {
+      "label": "Documenten openen",
+      "here": "In de huidige weergave",
+      "tab": "In een tabblad",
+      "browser_tab": "In een nieuw browsertabblad",
+      "window": "In een nieuw venster"
+    },
+    "edit_in_browser_tab": "Bewerken in nieuw browsertabblad",
+    "view_in_browser_tab": "Bekijken in nieuw browsertabblad",
+    "edit_in_window": "Bewerken in nieuw venster",
+    "view_in_window": "Bekijken in nieuw venster",
+    "blocked_here": "De browser heeft het nieuwe venster geblokkeerd, daarom is het hier geopend.",
+    "elsewhere_title": "“{name}” is geopend in een ander venster",
+    "elsewhere_body": "Ga daar verder of sluit het daar eerst.",
+    "access_ends": "Het bewerken eindigt om {time}. Sla het document op en open het opnieuw om verder te gaan.",
+    "access_over": "De bewerksessie is beëindigd. Open het document opnieuw om verder te gaan.",
+    "save_reopen": "Opslaan en opnieuw openen",
+    "reopen": "Opnieuw openen",
+    "close_title": "“{name}” sluiten?",
+    "unsaved_failed": "Je laatste wijzigingen konden niet worden opgeslagen.",
+    "unsaved_unknown": "Deze editor meldt niet of je laatste wijzigingen zijn opgeslagen.",
+    "close_anyway": "Toch sluiten",
+    "keep_open": "Open houden",
+    "try_again": "Probeer opnieuw",
+    "not_loaded": "Dit document kan nu niet worden geopend",
+    "gone": "Dit document bestaat niet meer",
+    "not_confirmed": "Opslaan niet bevestigd: {names}",
+    "locked_unconfirmed": "De app is vergrendeld voordat was bevestigd dat een geopend document was opgeslagen. Controleer je laatste wijzigingen."
+  },
+  "mail_list": {
+    "columns": "Kolommen",
+    "choose_columns": "Kolommen kiezen",
+    "reset_columns": "Kolommen herstellen",
+    "move_earlier": "Naar het begin verplaatsen",
+    "move_later": "Naar het einde verplaatsen",
+    "sorted": {
+      "asc": "{column}, oplopend gesorteerd",
+      "desc": "{column}, aflopend gesorteerd"
+    },
+    "column": {
+      "select": "Selectie",
+      "thread": "Gesprekken",
+      "star": "Ster",
+      "correspondent": "Correspondenten",
+      "unreadCount": "Ongelezen in gesprek",
+      "total": "Berichten in gesprek",
+      "attachment": "Bijlage",
+      "subject": "Onderwerp",
+      "unread": "Ongelezen",
+      "sender": "Van",
+      "recipient": "Aan",
+      "junk": "Spam",
+      "date": "Datum",
+      "received": "Ontvangen",
+      "status": "Status",
+      "size": "Grootte",
+      "tags": "Labels",
+      "account": "Account",
+      "priority": "Prioriteit",
+      "folder": "Map",
+      "delete": "Verwijderen"
+    },
+    "selected": "{count, plural, one {# geselecteerd} other {# geselecteerd}}",
+    "replies": "{count, plural, one {# antwoord} other {# antwoorden}}",
+    "display": "Weergaveopties",
+    "group_by_sort": "Groepskoppen",
+    "view": {
+      "cards": "Kaarten",
+      "right": "Rechts",
+      "wide": "Onder, volle breedte",
+      "conversations": "Gesprekken groeperen",
+      "table": "Tabel",
+      "pane": "Leesvenster",
+      "below": "Onder de lijst",
+      "off": "Uit"
+    },
+    "quick_filter": {
+      "label": "Snelfilter",
+      "pin": "Filter behouden bij openen van een andere map",
+      "placeholder": "Deze berichten filteren",
+      "where": "Zoeken in:",
+      "tags_match": "Labels vergelijken",
+      "match": {
+        "any": "Een van deze",
+        "all": "Al deze",
+        "none": "Geen van deze"
+      },
+      "unread": "Ongelezen",
+      "starred": "Met ster",
+      "contact": "Van mijn contacten",
+      "tags": "Labels",
+      "attachment": "Bijlage",
+      "count": "{count, plural, one {# bericht} other {# berichten}}",
+      "field": {
+        "sender": "Afzender",
+        "recipients": "Ontvangers",
+        "subject": "Onderwerp",
+        "body": "Inhoud"
+      },
+      "more": "Filteren op…"
+    },
+    "status": {
+      "read": "Gelezen",
+      "unread": "Ongelezen",
+      "replied": "Beantwoord",
+      "forwarded": "Doorgestuurd"
+    },
+    "mark_read": "Markeren als gelezen",
+    "mark_unread": "Markeren als ongelezen",
+    "junk": "Markeren als spam",
+    "not_junk": "Geen spam",
+    "delete": "Verwijderen",
+    "messages": "{count, plural, one {# bericht} other {# berichten}}"
+  },
+  "mail_parts": {
+    "get_messages": "Berichten ophalen",
+    "get_messages_for": "Berichten ophalen voor…",
+    "folder_options": "Opties voor mappenvenster",
+    "total_messages": "Totaal aantal berichten",
+    "hide_folder_header": "Deze balk verbergen",
+    "show_folder_header": "De balk boven de mappen tonen",
+    "selection_more": "{count, plural, one {nog #} other {nog #}}"
+  },
+  "key_sets": {
+    "bulwark_on": "De sneltoetsen van Bulwark zijn actief.",
+    "thunderbird_on": "De sneltoetsen van Thunderbird zijn actief.",
+    "use_bulwark": "Sneltoetsen van Bulwark gebruiken",
+    "use_thunderbird": "Sneltoetsen van Thunderbird gebruiken",
+    "previous_unread": "Vorige ongelezen e-mail",
+    "no_unread_above": "Hoger in de lijst staan geen ongelezen e-mails",
+    "next_unread_conversation": "Volgend ongelezen gesprek",
+    "scroll": "Scrollen, daarna naar ongelezen e-mail",
+    "panes": "Volgend / vorig deelvenster",
+    "reading_pane": "Leesvenster tonen of verbergen",
+    "side_panel": "Zijpaneel tonen of verbergen",
+    "toggle_read": "Markeren als gelezen of ongelezen",
+    "tag": "Label 1 tot 9 toevoegen of verwijderen",
+    "remove_tags": "Alle labels verwijderen",
+    "quick_filter": "Snelfilter",
+    "search_filters": "Zoeken met filters",
+    "select_conversation": "Gesprek selecteren",
+    "rename_folder": "Map hernoemen",
+    "expand_all": "Alle gesprekken uitklappen",
+    "collapse_all": "Alle gesprekken inklappen",
+    "select_tab": "Naar tabblad 1 tot 8 of het laatste gaan",
+    "find": "Zoeken in bericht",
+    "find_place": "{at} van {of}",
+    "find_none": "Niet gevonden",
+    "find_next": "Volgende resultaat",
+    "find_previous": "Vorige resultaat",
+    "conversation_read": "Gesprek markeren als gelezen",
+    "find_close": "Zoeken sluiten"
+  },
+  "shell_bars": {
+    "app_menu": "Appmenu",
+    "new": "Nieuw",
+    "go_to": "Ga naar",
+    "status_bar": "Statusbalk",
+    "online": "Verbonden",
+    "reconnecting": "Opnieuw verbinden…",
+    "hide_rail": "Navigatiebalk verbergen",
+    "show_rail": "Navigatiebalk tonen",
+    "offline": "Offline"
+  },
+  "first_run": {
+    "layout_title": "Kies een indeling",
+    "change_later": "Je kunt dit later wijzigen in Instellingen > Uiterlijk.",
+    "skip": "Overslaan",
+    "continue": "Doorgaan"
   }
 }

@@ -177,10 +177,10 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
               {/* A long name takes two lines, then ends in "…" with the whole name on hover. */}
               <h2 title={name || undefined} className={cn("font-semibold line-clamp-2 break-words", isMobile ? "text-lg" : "text-xl")}>{name || "-"}</h2>
               {hasNickname && (
-                <p className="text-sm text-muted-foreground truncate">&ldquo;{nicknames.map(n => n.name).join(", ")}&rdquo;</p>
+                <p className="text-sm text-muted-foreground truncate" title={nicknames.map(n => n.name).join(", ")}>&ldquo;{nicknames.map(n => n.name).join(", ")}&rdquo;</p>
               )}
               {subtitleParts.length > 0 && (
-                <p className="text-sm text-muted-foreground truncate">{subtitleParts.join(" · ")}</p>
+                <p className="text-sm text-muted-foreground truncate" title={subtitleParts.join(" · ")}>{subtitleParts.join(" · ")}</p>
               )}
             </div>
           </div>
@@ -195,6 +195,8 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
             {phone && (
               <a
                 href={`tel:${phone}`}
+                data-button="outline"
+                data-button-size="xs"
                 className="inline-flex items-center justify-center gap-1.5 rounded-md font-medium h-8 px-2.5 text-sm border border-input bg-background hover:bg-accent hover:text-accent-foreground transition-colors touch-manipulation"
               >
                 <Phone className="w-4 h-4" />
@@ -571,7 +573,7 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
           <PluginSlot name="contact-detail-section" className="w-full py-6" extraProps={pluginContactProps} />
         )}
 
-        <ContactActivity contact={contact} />
+        <div className="@container"><ContactActivity contact={contact} /></div>
 
         {(contact.created || contact.updated) && (
           <div className="py-4 text-xs text-muted-foreground space-y-1">

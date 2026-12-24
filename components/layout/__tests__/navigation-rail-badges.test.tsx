@@ -40,7 +40,7 @@ describe('an inline sidebar app\'s count', () => {
     useSettingsStore.setState({ unreadCountStyle: 'count', sidebarApps: [chat] });
     useSidebarAppFramesStore.setState({
       frames: [{ id: chat.id, url: chat.url, name: chat.name }],
-      shown: null,
+      shown: [],
       badges: {},
     });
   });

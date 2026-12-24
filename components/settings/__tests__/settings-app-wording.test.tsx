@@ -67,7 +67,8 @@ async function textOf(page: React.ReactNode): Promise<string> {
   const parts: string[] = [];
   const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) parts.push(node.textContent ?? '');
-  const text = parts.join(' ');
+  // Bulwark's own tabs, the layout, are no browser's.
+  const text = parts.filter((part) => part !== en.settings.appearance.interface_layout.tabs && part !== en.layout_preview.tabs_description).join(' ');
   unmount();
   return text;
 }

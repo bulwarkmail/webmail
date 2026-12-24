@@ -105,6 +105,8 @@ export const STAY_RETRY_MS = 30_000;
 /** How long a forgotten PIN waits for the sign-out, on top of the cookies' own wait. Nothing depends on it by then. */
 const FORGET_LOGOUT_MS = 5_000;
 const DRAFTS_SAVED_KEY = 'bulwark-app-lock-drafts-saved';
+/** The lock came before an editor confirmed its document. No name: this is readable while locked. */
+const DOCUMENT_UNCONFIRMED_KEY = 'bulwark-app-lock-document-unconfirmed';
 
 let booted = false;
 let phase: AppLockPhase = 'open';
@@ -546,7 +548,7 @@ async function saveComposers(): Promise<{ closing: boolean; saved: number }> {
   const after = composeSnapshots();
   let closing = false;
   let saved = 0;
-  const trouble = flushed.failed > 0 || flushed.timedOut;
+  const trouble = flushed.failed > (flushed.documents?.length ?? 0) || flushed.timedOut;
   for (const snapshot of after) {
     const state = snapshot.state();
     const draft = snapshot.draft();
@@ -563,6 +565,13 @@ async function saveComposers(): Promise<{ closing: boolean; saved: number }> {
       window.history.replaceState(window.history.state, '', restoreUrlFor(draft));
     } else {
       closing = true;
+    }
+  }
+  if (flushed.documents?.length) {
+    try {
+      sessionStorage.setItem(DOCUMENT_UNCONFIRMED_KEY, '1');
+    } catch {
+      // Only the notice goes.
     }
   }
   if (snapshots.length > 0 && saved > 0) {
@@ -1355,15 +1364,24 @@ export async function forgetEverything(): Promise<boolean> {
   return true;
 }
 
-/** A saved draft's notice, once, after the lock that saved it. */
-export function takeDraftsSavedNotice(): boolean {
+function takeNotice(key: string): boolean {
   try {
-    if (sessionStorage.getItem(DRAFTS_SAVED_KEY) === null) return false;
-    sessionStorage.removeItem(DRAFTS_SAVED_KEY);
+    if (sessionStorage.getItem(key) === null) return false;
+    sessionStorage.removeItem(key);
     return true;
   } catch {
     return false;
   }
+}
+
+/** A saved draft's notice, once, after the lock that saved it. */
+export function takeDraftsSavedNotice(): boolean {
+  return takeNotice(DRAFTS_SAVED_KEY);
+}
+
+/** Once, after a lock that couldn't wait for a document to be saved. */
+export function takeDocumentUnconfirmedNotice(): boolean {
+  return takeNotice(DOCUMENT_UNCONFIRMED_KEY);
 }
 
 // ---- The tab's life ----

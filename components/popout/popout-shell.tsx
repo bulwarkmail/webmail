@@ -10,6 +10,7 @@ import { withBasePath } from "@/lib/browser-navigation";
 import { flushComposers } from "@/lib/compose-flush-registry";
 import { openPopoutChannel, requestWindowSession } from "@/lib/popout/channel";
 import { closePopoutWindow } from "@/lib/popout/window-role";
+import { answerSaveRequests } from "@/lib/save-drafts-everywhere";
 import { onSignedOutElsewhere } from "@/lib/sign-out-cleanup";
 
 /** How long a closing pop-out waits for its composer to save, when the account went away elsewhere. */
@@ -19,12 +20,13 @@ const STILL_HELD_MS = 800;
 
 /** The session gate and page frame of a pop-out window. Takes the session from the main window (lib/popout). */
 export function PopoutShell({ kind, accountId, children }: {
-  kind: "message" | "compose";
+  kind: "message" | "compose" | "document";
   /** The login to open; left out, the main window's active one. */
   accountId?: string;
   children: React.ReactNode;
 }) {
   const t = useTranslations("pwaWindows");
+  const tDocuments = useTranslations("documents");
   // Fetches the organisation's policy, which device policies and send rules read.
   useConfig();
   const [status, setStatus] = useState<"loading" | "ready" | "no-session">("loading");
@@ -40,10 +42,13 @@ export function PopoutShell({ kind, accountId, children }: {
   }, [accountId]);
 
   // The session ended elsewhere: save what can be saved, and go. A composer
-  // whose text didn't make it stays, as the only place that text still is.
+  // whose text didn't make it stays, as the only place that text still is. A
+  // document goes in any case, and the window says when it wasn't confirmed as saved.
+  const [unconfirmed, setUnconfirmed] = useState<string[]>([]);
   const endSession = useCallback(async () => {
     const flushed = await flushComposers(CLOSE_FLUSH_MS);
-    if (kind === "compose" && (flushed.failed > 0 || flushed.timedOut)) setStatus("no-session");
+    if (flushed.documents) setUnconfirmed(flushed.documents);
+    if (kind !== "message" && (flushed.failed > 0 || flushed.timedOut)) setStatus("no-session");
     else closePopoutWindow();
   }, [kind]);
 
@@ -64,13 +69,18 @@ export function PopoutShell({ kind, accountId, children }: {
     };
   }, [endSession]);
 
+  useEffect(() => answerSaveRequests(), []);
+
   // The session can't be renewed and no main window is left to do it. A
-  // message stops showing; a composer stays, its text still worth copying.
+  // message or a document stops showing; a composer stays, its text still worth copying.
   useEffect(() => {
-    const onEnded = () => setStatus("no-session");
+    const onEnded = async () => {
+      if (kind === "document") setUnconfirmed((await flushComposers(CLOSE_FLUSH_MS)).documents ?? []);
+      setStatus("no-session");
+    };
     window.addEventListener(SHARED_SESSION_ENDED_EVENT, onEnded);
     return () => window.removeEventListener(SHARED_SESSION_ENDED_EVENT, onEnded);
-  }, []);
+  }, [kind]);
 
   const actions = (
     <>
@@ -82,8 +92,8 @@ export function PopoutShell({ kind, accountId, children }: {
   return (
     <div data-popout-window={kind} data-popout-status={status} className="flex h-dvh flex-col overflow-hidden bg-background pt-[var(--app-top-inset)]">
       {status === "loading" && <PopoutSkeleton label={t("opening")} />}
-      {status === "no-session" && kind === "message" && (
-        <PopoutNotice title={t("session_ended_title")} body={t("session_ended_body")}>{actions}</PopoutNotice>
+      {status === "no-session" && kind !== "compose" && (
+        <PopoutNotice title={t("session_ended_title")} body={[t("session_ended_body"), ...(unconfirmed.length > 0 ? [tDocuments("not_confirmed", { names: unconfirmed.join(", ") })] : [])].join(" ")}>{actions}</PopoutNotice>
       )}
       {status === "no-session" && kind === "compose" && (
         // The window's top row: room for the window's controls, and no second close beside its own.

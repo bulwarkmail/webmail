@@ -127,9 +127,11 @@ export function PluginPageApp({ linkSegments = [] }: PluginPageAppProps) {
           <Puzzle className="w-10 h-10 text-muted-foreground mx-auto" />
           <p className="text-sm font-medium text-foreground">{t("not_available_title")}</p>
           <p className="text-xs text-muted-foreground">{t("not_available_description")}</p>
-          <Link href="/" className="inline-block text-sm text-primary hover:underline underline-offset-2">
-            {t("back_to_mail")}
-          </Link>
+          {!isEmbedded && (
+            <Link href="/" className="inline-block text-sm text-primary hover:underline underline-offset-2">
+              {t("back_to_mail")}
+            </Link>
+          )}
         </div>
       </div>
     );

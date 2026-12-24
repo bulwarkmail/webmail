@@ -18,6 +18,7 @@ export function PolicyMissingNotice() {
       role="status"
       data-testid="policy-missing-notice"
       data-window-top-row=""
+      data-notice-bar=""
       className="flex shrink-0 items-start gap-2 border-b border-border bg-muted px-3 py-2 text-sm text-foreground sm:px-4"
     >
       <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />

@@ -59,6 +59,7 @@ vi.mock('@/hooks/use-pro-multi-account-mailboxes', () => ({ useProMultiAccountMa
 vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => null, canWopiOpen: () => false }));
 vi.mock('@/hooks/use-browser-navigation', () => ({ useBrowserNavigation: () => {} }));
 vi.mock('@/hooks/use-media-query', () => ({
+  useIsMobile: () => false,
   useDeviceDetection: () => ({ isMobile: device.mobile, isTablet: false, isDesktop: !device.mobile }),
   useMediaQuery: () => false,
   useIsDesktop: () => true,
@@ -93,7 +94,6 @@ const { MailApp } = await import('../mail-app');
 const { ConversationEmailBody } = await import('@/components/email/thread-conversation-view');
 const { EmailViewer } = await import('@/components/email/email-viewer');
 const { ProEmailTabBody } = await import('@/components/pro/pro-email-tab-body');
-const { ProFolderTabBody } = await import('@/components/pro/pro-folder-tab-body');
 
 const sharedMailbox = { id: 'nrichmond:inbox', originalId: 'inbox', name: 'Shared', isShared: true, accountId: 'nrichmond' } as Mailbox;
 const primaryMailbox = { id: 'inbox', name: 'Inbox', role: 'inbox' } as Mailbox;
@@ -797,13 +797,12 @@ describe('conversation blob routing', () => {
 type ProBlobAction = 'download' | 'preview click' | 'CID' | 'export';
 const proBlobActions: ProBlobAction[] = ['download', 'preview click', 'CID', 'export'];
 const proRoutes = [
-  { label: 'direct shared folder', secondary: false, owner: 'nrichmond', selection: 'null', unified: false },
+  { label: 'shared folder', secondary: false, owner: 'nrichmond', selection: 'null', unified: false },
   { label: 'secondary shared folder', secondary: true, owner: 'nrichmond', selection: 'unrelated', unified: false },
-  { label: 'primary folder', secondary: false, owner: 'postal12345', selection: 'null', unified: false },
-  { label: 'secondary primary folder', secondary: true, owner: 'secondary-primary', selection: 'unrelated', unified: false },
+  { label: 'own folder', secondary: false, owner: 'postal12345', selection: 'null', unified: false },
+  { label: 'secondary own folder', secondary: true, owner: 'secondary-primary', selection: 'unrelated', unified: false },
   { label: 'Unified tab, null selection', secondary: true, owner: 'nrichmond', selection: 'null', unified: true },
   { label: 'Unified tab, unrelated selection', secondary: true, owner: 'nrichmond', selection: 'unrelated', unified: true },
-  { label: 'explicit secondary email tab', secondary: true, owner: 'nrichmond', selection: 'null', unified: false, emailTab: true },
 ];
 
 async function openProMessage(route: typeof proRoutes[number], action: ProBlobAction) {
@@ -827,16 +826,8 @@ async function openProMessage(route: typeof proRoutes[number], action: ProBlobAc
     isUnifiedView: route.unified, selectedMailbox: route.unified ? '__unified_inbox__' : sharedMailbox.id,
     accountMailboxes: { 'login-primary': [primaryMailbox, sharedMailbox], 'login-other': [primaryMailbox, sharedMailbox] },
   });
-  if (route.unified || route.emailTab) {
-    // The unified list opens a row's tab with the login the row names, as
-    // the list's open handler does.
-    render(<ProEmailTabBody tabId="reader" data={{ accountId: route.owner, clientAccountId: 'login-other', emailId: full.id, mailboxId: '__unified_inbox__', title: full.subject! }} />);
-  } else {
-    const mailbox = route.owner === 'nrichmond' ? sharedMailbox : primaryMailbox;
-    vi.spyOn(origin, 'getEmails').mockResolvedValue({ emails: [full], total: 1, hasMore: false });
-    render(<ProFolderTabBody tabId="folder" data={{ accountId: route.secondary ? 'login-other' : 'login-primary', mailboxId: mailbox.id, title: mailbox.name }} />);
-    fireEvent.click(await screen.findByText('Pro message'));
-  }
+  // A list opens a row's tab with the login and account the row is from.
+  render(<ProEmailTabBody tabId="reader" data={{ accountId: route.owner, clientAccountId: route.secondary ? 'login-other' : 'login-primary', emailId: full.id, mailboxId: route.unified ? '__unified_inbox__' : null, title: full.subject! }} />);
   if (action === 'CID') await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
   else await findAttachmentOpener('photo.png');
   return { a, b, origin, fetchMock, full };
@@ -846,7 +837,6 @@ async function actOnProBlob(action: ProBlobAction) {
   if (action === 'download') await downloadAttachment();
   if (action === 'preview click') {
     fireEvent.click(await findAttachmentOpener('photo.png'));
-    // Preserve Pro's existing action: Preview clicks download, with no modal.
     expect(screen.queryByText('Preview fetch')).not.toBeInTheDocument();
   }
   if (action === 'export') await exportEmail();
@@ -857,33 +847,52 @@ function expectProBlob(route: typeof proRoutes[number], action: ProBlobAction, i
   expectBlobRequest(`https://${host}.example.com/download/${route.owner}/${blobPath}`, `${host}-login`, index);
 }
 
+// In Pro a preview is a tab, which fetches with what it was given and nothing else.
+async function expectPreviewTab(route: typeof proRoutes[number]) {
+  const { useProTabStore } = await import('@/stores/pro-tab-store');
+  await waitFor(() => expect(useProTabStore.getState().tabs.find((tab) => tab.kind === 'document')?.documentData).toMatchObject({
+    kind: 'attachment', id: 'same-blob', owner: route.owner, login: route.secondary ? 'login-other' : 'login-primary', name: 'photo.png', preview: true,
+  }));
+}
+
 describe('Pro blob routing', () => {
-  it("opens a compose tab with the typed text for a notification's Reply, once, when the message is in", async () => {
+  let shellGone = () => {};
+  beforeEach(async () => {
+    shellGone = (await import('@/lib/pro-shell')).noteProShell();
+    (await import('@/stores/pro-tab-store')).useProTabStore.setState({ tabs: [] });
+  });
+  afterEach(() => shellGone());
+
+  it("opens the reply with the typed text for a notification's Reply, once, when the message is in", async () => {
     const { requestTabReply } = await import('@/lib/pwa-notify/tab-reply');
     const { useProTabStore } = await import('@/stores/pro-tab-store');
     const { a } = await conversationClients();
     vi.spyOn(a, 'getEmail').mockResolvedValue(message());
     useEmailStore.setState({ emails: [], selectedEmail: null, isUnifiedView: false, selectedMailbox: 'inbox' });
     useAuthStore.setState({ client: a, activeAccountId: 'login-primary' });
-    const composeTabs = () => useProTabStore.getState().tabs.filter((tab) => tab.kind === 'compose');
-    const before = composeTabs().length;
+    const data = { accountId: '', emailId: 'email', mailboxId: null, title: 'Loading' };
+    useProTabStore.setState({ tabs: [{ id: 'reader', kind: 'email', labelKey: '', closeable: true, paneId: 'main', emailData: data }] });
+    const reply = () => useProTabStore.getState().tabs.find((tab) => tab.id === 'reader')?.composeData;
 
     requestTabReply('email', 'Typed on the toast');
-    const view = render(<ProEmailTabBody tabId="reader" data={{ accountId: '', emailId: 'email', mailboxId: null, title: 'Loading' }} />);
-    await waitFor(() => expect(composeTabs()).toHaveLength(before + 1));
-    expect(composeTabs().at(-1)?.composeData).toMatchObject({ mode: 'reply', sourceEmailId: 'email', initialDraftText: 'Typed on the toast' });
+    const view = render(<ProEmailTabBody tabId="reader" data={data} />);
+    await waitFor(() => expect(reply()).toMatchObject({ mode: 'reply', sourceEmailId: 'email', initialDraftText: 'Typed on the toast' }));
 
-    view.rerender(<ProEmailTabBody tabId="reader" data={{ accountId: '', emailId: 'email', mailboxId: null, title: 'Hello' }} />);
-    expect(composeTabs()).toHaveLength(before + 1);
+    act(() => useProTabStore.getState().undockReply('reader'));
+    view.rerender(<ProEmailTabBody tabId="reader" data={{ ...data, title: 'Hello' }} />);
+    expect(reply()).toBeUndefined();
   });
 
   it.each(proRoutes.flatMap(route => proBlobActions.map(action => ({ ...route, action }))))(
     '$label: $action uses the message owner and authenticated client', async route => {
       const { origin, fetchMock } = await openProMessage(route, route.action);
       await actOnProBlob(route.action);
-      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-      expectProBlob(route, route.action);
-      if (route.owner === 'nrichmond') expect(origin.getEmail).toHaveBeenCalledWith('email', route.owner);
+      if (route.action === 'preview click') await expectPreviewTab(route);
+      else {
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+        expectProBlob(route, route.action);
+      }
+      if (route.owner === 'nrichmond') expect(origin.getEmail).toHaveBeenCalledWith('email', route.owner, { throwOnError: true });
     },
   );
 
@@ -901,6 +910,7 @@ describe('Pro blob routing', () => {
       act(() => useAuthStore.setState({ client: route.secondary ? a : b, activeAccountId: route.secondary ? 'login-primary' : 'login-other' }));
       await act(async () => {});
       await actOnProBlob(route.action);
+      if (route.action === 'preview click') { await expectPreviewTab(route); return; }
       await waitFor(() => expect(fetchMock).toHaveBeenCalled());
       for (let index = 0; index < fetchMock.mock.calls.length; index++) expectProBlob(route, route.action, index);
     },
@@ -913,7 +923,7 @@ describe('Pro blob routing', () => {
     const wrongClient = vi.spyOn(a, 'getEmail');
     useEmailStore.setState({ emails: [message({ sourceClientAccountId: 'login-other', sourceAccountId: 'nrichmond' })], selectedEmail: null, isUnifiedView: true });
     render(<ProEmailTabBody tabId="reader" data={{ accountId: 'nrichmond', clientAccountId: 'login-other', emailId: 'email', mailboxId: null, title: 'Loading' }} />);
-    await waitFor(() => expect(b.getEmail).toHaveBeenCalledWith('email', 'nrichmond'));
+    await waitFor(() => expect(b.getEmail).toHaveBeenCalledWith('email', 'nrichmond', { throwOnError: true }));
     act(() => {
       useEmailStore.setState({ emails: [], selectedEmail: message({ id: 'unrelated' }), isUnifiedView: false, selectedMailbox: 'inbox' });
       useAuthStore.setState({ client: b, activeAccountId: 'login-other' });

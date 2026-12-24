@@ -6,7 +6,7 @@
 
 import type { Email } from '../../jmap/types';
 import type { IJMAPClient } from '../../jmap/client-interface';
-import { useEmailStore } from '@/stores/email-store';
+import { frontMailView } from '@/stores/email/front-view';
 import { type EmailRestoreBatch, type BatchActionTarget } from '@/stores/email/types';
 import { useSettingsStore } from '@/stores/settings-store';
 import { isArchiveActionEnabled } from '../../archive-gate';
@@ -68,7 +68,7 @@ export async function doEmailBatch(pluginId: string, input: unknown): Promise<Ma
   if (action !== 'move' && data.mailboxId !== undefined) throw new Error(`${method}: mailboxId is only for move`);
   if (action !== 'tag' && action !== 'untag' && data.tagId !== undefined) throw new Error(`${method}: tagId is only for tag and untag`);
   const client = sessionClient(method);
-  const store = useEmailStore.getState();
+  const store = frontMailView().getState();
 
   let mailboxId = '';
   if (action === 'move') {
@@ -116,7 +116,7 @@ export async function doEmailBatch(pluginId: string, input: unknown): Promise<Ma
       : await store.batchMoveToMailbox(client, mailboxId, target);
     if (!ok) return none;
     done = found.length;
-    undo = () => useEmailStore.getState().undoMove(client, batches, []);
+    undo = () => frontMailView().getState().undoMove(client, batches, []);
     label = `${action} ${done}`;
   } else if (action === 'read' || action === 'unread') {
     const read = action === 'read';
@@ -124,7 +124,7 @@ export async function doEmailBatch(pluginId: string, input: unknown): Promise<Ma
     if (changed.length > 0 && !(await store.batchMarkAsRead(client, read, { emailIds: changed, client }))) return none;
     done = found.length;
     undo = async () => {
-      if (changed.length > 0 && !(await useEmailStore.getState().batchMarkAsRead(client, !read, { emailIds: changed, client }))) {
+      if (changed.length > 0 && !(await frontMailView().getState().batchMarkAsRead(client, !read, { emailIds: changed, client }))) {
         throw new Error('stopped');
       }
     };
@@ -136,7 +136,7 @@ export async function doEmailBatch(pluginId: string, input: unknown): Promise<Ma
     done = found.length;
     const after = changed.map((e) => withTag(e, tagId, add));
     undo = async () => {
-      if (after.length > 0 && !(await useEmailStore.getState().batchSetTag(client, tagId, !add, { emailIds: after.map((e) => e.id), client, emails: after }))) {
+      if (after.length > 0 && !(await frontMailView().getState().batchSetTag(client, tagId, !add, { emailIds: after.map((e) => e.id), client, emails: after }))) {
         throw new Error('stopped');
       }
     };

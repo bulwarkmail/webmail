@@ -314,7 +314,7 @@ export function ComposerPanelButton({ side, open, name, shortcut = null, onToggl
       data-composer-panel-toggle={side}
       data-composer-panel-hide={open ? side : undefined}
     >
-      <Icon className="h-4 w-4 rtl:-scale-x-100" />
+      <Icon className="h-4 w-4" />
     </button>
   );
 }

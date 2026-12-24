@@ -1,51 +1,36 @@
-import { create } from "zustand";
+import { useContext } from "react";
+import { createStore, useStore, type StoreApi, type UseBoundStore } from "zustand";
 import { useAuthStore } from "@/stores/auth-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { idsFromSelectionKeys, quotaToView } from "@/lib/plugin-mail-hooks";
 import { defaultSearchScopeFor } from "@/lib/search-scope-folders";
+import { createEmailActions } from "@/stores/email/actions";
+import { EmailStoreContext } from "@/stores/email/context";
 import { bindEmailStore } from "@/stores/email/store-handle";
-import { createSelectionSlice, announceOpenEmail } from "@/stores/email/slices/selection";
-import { createSearchSlice } from "@/stores/email/slices/search";
-import { createFlagsSlice } from "@/stores/email/slices/flags";
-import { createMoveSlice } from "@/stores/email/slices/move";
-import { createDeleteSlice } from "@/stores/email/slices/delete";
-import { createArchiveSlice } from "@/stores/email/slices/archive";
-import { createMailboxesSlice } from "@/stores/email/slices/mailboxes";
-import { createRefreshSlice } from "@/stores/email/slices/refresh";
-import { createListSlice, followShownFolderList } from "@/stores/email/slices/list";
-import { createSendSlice } from "@/stores/email/slices/send";
-import { createSpamSlice } from "@/stores/email/slices/spam";
-import { createPushSlice } from "@/stores/email/slices/push";
-import { createScheduledSlice } from "@/stores/email/slices/scheduled";
-import { createUnifiedSlice } from "@/stores/email/slices/unified";
-import { createThreadsSlice } from "@/stores/email/slices/threads";
+import { announceOpenEmail } from "@/stores/email/slices/selection";
+import { followShownFolderList } from "@/stores/email/slices/list";
 import { prepareFetchedRows } from "@/stores/email/scheduled";
-import { listRowKey } from "@/stores/email/folder-list";
+import { holdOpenedRows } from "@/stores/email/folder-list";
 import { mailboxesInView } from "@/stores/email/routing";
 import { followUnifiedCounts } from "@/stores/email/unified-projection";
 import { bootEmailSnapshot } from "@/stores/email/snapshot";
 import { initialEmailState } from "@/stores/email/initial-state";
 import type { EmailStore } from "@/stores/email/types";
 
-export const useEmailStore = create<EmailStore>((set, get) => ({
-  ...initialEmailState(),
-  ...createListSlice(set, get),
-  ...createRefreshSlice(set, get),
-  ...createMailboxesSlice(set, get),
-  ...createArchiveSlice(set, get),
-  ...createDeleteSlice(set, get),
-  ...createMoveSlice(set, get),
-  ...createFlagsSlice(set, get),
-  ...createSearchSlice(set, get),
-  ...createSelectionSlice(set, get),
-  ...createThreadsSlice(set, get),
-  ...createUnifiedSlice(set, get),
-  ...createScheduledSlice(set, get),
-  ...createPushSlice(set, get),
-  ...createSpamSlice(set, get),
-  ...createSendSlice(set, get),
-}));
+/** The Mail tab's store, and the only one outside Pro. A folder's tab has one of its own (stores/email/tab-store.ts). */
+const mainStore = createStore<EmailStore>((set, get) => ({ ...initialEmailState(), ...createEmailActions(set, get) }));
+
+/**
+ * What a component draws: from the store of the mail view it is in. The rest of it
+ * (getState, setState, subscribe) is the main store's; a component in a mail view gets its
+ * view's from useEmailStoreApi.
+ */
+function useViewedEmailStore<T>(selector?: (state: EmailStore) => T): T {
+  return useStore(useContext(EmailStoreContext) ?? mainStore, selector as (state: EmailStore) => T);
+}
+
+export const useEmailStore = Object.assign(useViewedEmailStore, mainStore) as UseBoundStore<StoreApi<EmailStore>>;
 
 bindEmailStore(useEmailStore);
 
@@ -87,14 +72,7 @@ useEmailStore.subscribe((state, prev) => {
 
 followUnifiedCounts(useEmailStore);
 
-// Opening a message holds its list row (see listHold), however it was opened:
-// a click, next/previous, or the pick after a delete. This runs before the
-// message is marked read, so the hold records it unread.
-useEmailStore.subscribe((state, prev) => {
-  const email = state.selectedEmail;
-  if (!email || email.id === prev.selectedEmail?.id) return;
-  state.holdListRow(listRowKey(email, state.isScheduledView));
-});
+holdOpenedRows(useEmailStore);
 
 // Changing "Search in" moves the open folder's scope along with it, unless
 // the user picked a scope in the search panel (#1485). Otherwise the old

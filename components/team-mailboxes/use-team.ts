@@ -29,6 +29,8 @@ import {
   type PendingNote,
   type TeamState,
 } from '@/stores/team-mailbox-store';
+import { useEmailStoreApi } from '@/hooks/use-email-store-api';
+import type { StoreGet } from '@/stores/email/types';
 
 type Stamped = Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'> | null | undefined;
 
@@ -41,9 +43,9 @@ export interface TeamContext {
  * The login and account a message is read through. Never throws: a badge or
  * a button must not take a list row or the reader down.
  */
-function safeContext(email: NonNullable<Stamped>, authClient: IJMAPClient | null): { client: IJMAPClient | null; accountId?: string; clientAccountId?: string } | null {
+function safeContext(get: StoreGet, email: NonNullable<Stamped>, authClient: IJMAPClient | null): { client: IJMAPClient | null; accountId?: string; clientAccountId?: string } | null {
   try {
-    return resolveEmailBlobContext(email, authClient);
+    return resolveEmailBlobContext(get, email, authClient);
   } catch {
     return null;
   }
@@ -51,6 +53,7 @@ function safeContext(email: NonNullable<Stamped>, authClient: IJMAPClient | null
 
 /** The team mailbox a message belongs to (login + account), or null. Starts loading its notes. */
 export function useTeamOf(email: Stamped): TeamContext | null {
+  const emailStore = useEmailStoreApi();
   const authClient = useAuthStore((s) => s.client);
   const rawPolicy = usePolicyStore((s) => s.rawPolicy);
   const groupsRevision = useConfirmedGroups((s) => s.revision);
@@ -61,7 +64,7 @@ export function useTeamOf(email: Stamped): TeamContext | null {
   const owner = email?.sourceAccountId ?? '';
   const resolved = useMemo(() => {
     void selectedMailbox; void viewingAccountId;
-    return email ? safeContext(email, authClient) : null;
+    return email ? safeContext(emailStore.getState, email, authClient) : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by the stamps, not the object
   }, [source, owner, !!email, authClient, selectedMailbox, viewingAccountId]);
   const context = useMemo(() => {

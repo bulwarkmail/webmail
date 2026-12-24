@@ -1,10 +1,10 @@
 "use client";
 
-import { useRef, useCallback, useState } from "react";
+import { useEffect, useRef, useCallback, useState } from "react";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { type NavSnapshot, useBrowserNavigation } from "@/hooks/use-browser-navigation";
-import { useEmailStore } from "@/stores/email-store";
 import { useAuthStore } from "@/stores/auth-store";
+import { registerProMailRestore, useProMailPlaceStore } from "@/stores/pro-mail-place-store";
 import { soleLogin, severalLogins } from "@/lib/sole-login";
 import { SCHEDULED_MAILBOX_ID, appPath, buildMailPath } from "@/lib/deep-links";
 import { debug } from "@/lib/debug";
@@ -13,6 +13,7 @@ import { useProInterfaceActive } from "@/components/pro/pro-interface-redirect";
 import { crossViewForId, UNIFIED_ROLE_BY_ID, type Email, type ThreadGroup, type Mailbox } from "@/lib/jmap/types";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
 import { type ActiveView } from "@/stores/ui-store";
+import { useEmailStoreApi, useIsFolderTab } from "@/hooks/use-email-store-api";
 
 export interface MailHistoryInput {
   activeAccountId: string | null;
@@ -26,8 +27,12 @@ export interface MailHistoryInput {
   fetchScheduledEmails: (client: IJMAPClient) => Promise<void>;
   isAuthenticated: boolean;
   isEmbedded: boolean;
+  /** Going back to the list leaves the message's row marked. */
+  keepsRow: boolean;
+  setCursorOnly: (cursorOnly: boolean) => void;
+  /** What shows may change again at once: nothing is noted yet. */
+  settling: boolean;
   mailboxes: Mailbox[];
-  mvShell: boolean;
   selectEmail: (email: Email | null) => void;
   selectMailbox: (mailboxId: string) => void;
   selectedEmail: Email | null;
@@ -49,10 +54,14 @@ export interface MailHistoryInput {
  */
 export function useMailHistory({
   activeAccountId, activeEmails, client, closePhoneConversation, conversationThread, cursorOnly, emails,
-  fetchEmails, fetchScheduledEmails, isAuthenticated, isEmbedded, mailboxes, mvShell, selectEmail,
+  fetchEmails, fetchScheduledEmails, isAuthenticated, isEmbedded, keepsRow, setCursorOnly, settling, mailboxes, selectEmail,
   selectMailbox, selectedEmail, selectedMailbox, setActiveView, setScheduledView, setShowComposer,
   setSidebarOpen, showComposer, sidebarOpen, startLinkPending, viewingAccountId,
 }: MailHistoryInput) {
+  const emailStore = useEmailStoreApi();
+  // The shell's history goes to the Mail tab. A folder's own tab only comes to the front.
+  const isFolderTab = useIsFolderTab();
+  const isMailTab = isEmbedded && !isFolderTab;
   // Browser back / forward integration. The restore handler reads the
   // latest values from a ref so we don't have to recreate the callback on
   // every render (and so the popstate listener is never stale).
@@ -61,16 +70,19 @@ export function useMailHistory({
     emails,
     mailboxes,
     selectedMailbox,
-    selectedEmailId: selectedEmail?.id ?? null,
-    selectedEmailKey: selectedEmail ? emailKeyFor(selectedEmail) : null,
+    keepsRow,
+    // The open message: a row that is only marked is none.
+    selectedEmailId: null as string | null,
+    selectedEmailKey: null as string | null,
     conversationThreadId: null as string | null,
   });
   navRestoreStateRef.current.client = client;
   navRestoreStateRef.current.emails = activeEmails;
   navRestoreStateRef.current.mailboxes = mailboxes;
   navRestoreStateRef.current.selectedMailbox = selectedMailbox;
-  navRestoreStateRef.current.selectedEmailId = selectedEmail?.id ?? null;
-  navRestoreStateRef.current.selectedEmailKey = selectedEmail ? emailKeyFor(selectedEmail) : null;
+  navRestoreStateRef.current.keepsRow = keepsRow;
+  navRestoreStateRef.current.selectedEmailId = selectedEmail && !cursorOnly ? selectedEmail.id : null;
+  navRestoreStateRef.current.selectedEmailKey = selectedEmail && !cursorOnly ? emailKeyFor(selectedEmail) : null;
   navRestoreStateRef.current.conversationThreadId = conversationThread?.threadId ?? null;
 
   const navRestoreSeqRef = useRef(0);
@@ -82,7 +94,7 @@ export function useMailHistory({
     // the restore stops there instead of overriding it when its answer comes.
     const restoreSeq = ++navRestoreSeqRef.current;
     const shownNow = () => {
-      const { selectedMailbox: mailboxNow, selectedEmail: emailNow } = useEmailStore.getState();
+      const { selectedMailbox: mailboxNow, selectedEmail: emailNow } = emailStore.getState();
       return { mailbox: mailboxNow, email: emailNow ? emailKeyFor(emailNow) : null };
     };
     const stillWanted = (before: ReturnType<typeof shownNow>) => {
@@ -103,7 +115,7 @@ export function useMailHistory({
     // taken in another login than the one on screen (the login was switched
     // since) brings back none of them, and one that names no login only
     // where a single login can own it.
-    const shownLogin = useEmailStore.getState().viewingAccountId ?? useAuthStore.getState().activeAccountId ?? null;
+    const shownLogin = emailStore.getState().viewingAccountId ?? useAuthStore.getState().activeAccountId ?? null;
     const entryIsShownLogins = state.login !== undefined
       ? (state.login ?? null) === shownLogin
       : !shownLogin || soleLogin() === shownLogin;
@@ -131,7 +143,7 @@ export function useMailHistory({
         const before = shownNow();
         try {
           await fetchScheduledEmails(ctx.client);
-          restoredEmails = useEmailStore.getState().scheduledEmails;
+          restoredEmails = emailStore.getState().scheduledEmails;
         } catch (error) {
           debug.error('Failed to fetch scheduled emails on history restore:', error);
         }
@@ -146,7 +158,7 @@ export function useMailHistory({
       const unifiedRole = Object.hasOwn(UNIFIED_ROLE_BY_ID, state.mailboxId)
         ? UNIFIED_ROLE_BY_ID[state.mailboxId] : null;
       if (crossView || unifiedRole) {
-        useEmailStore.setState({
+        emailStore.setState({
           isUnifiedView: true, crossView, unifiedRole,
           emails: [], totalEmails: 0, hasMoreEmails: false,
         });
@@ -160,7 +172,7 @@ export function useMailHistory({
           debug.error('Failed to fetch emails on history restore:', error);
         }
         if (!stillWanted(before)) return;
-        if (crossView || unifiedRole) restoredEmails = useEmailStore.getState().emails;
+        if (crossView || unifiedRole) restoredEmails = emailStore.getState().emails;
       }
     }
 
@@ -176,24 +188,30 @@ export function useMailHistory({
     const entryKey = state.emailKey ?? null;
     const alreadyOpen = entryKey !== null ? entryKey === ctx.selectedEmailKey : state.emailId === ctx.selectedEmailId;
     if (!alreadyOpen) {
+      const open = (email: Email) => {
+        const marked = emailStore.getState().selectedEmail;
+        if (!marked || emailKeyFor(marked) !== emailKeyFor(email)) selectEmail(email);
+        setCursorOnly(false);
+      };
       if (state.emailId === null) {
-        selectEmail(null);
+        if (ctx.keepsRow && emailStore.getState().selectedEmail) setCursorOnly(true);
+        else selectEmail(null);
       } else {
         // Try the in-memory list first; the existing useEffect will fetch
         // body content if it's missing.
         const found = restoredEmails.find(e => (entryKey !== null ? emailKeyFor(e) === entryKey : e.id === state.emailId));
         if (found) {
-          selectEmail(found);
-        } else if (ctx.client && !useEmailStore.getState().isUnifiedView && (entryKey === null || entryKey === state.emailId)) {
+          open(found);
+        } else if (ctx.client && !emailStore.getState().isUnifiedView && (entryKey === null || entryKey === state.emailId)) {
           // Email isn't in the current list (e.g. mailbox just changed).
           // Fetch it directly, where the list is read: through the login
           // browsed, in the account of the folder restored above. A row of
           // a list that mixes accounts is not asked for by its id alone.
           try {
-            const { client: source, accountId } = resolveEmailBlobContext(null, ctx.client);
+            const { client: source, accountId } = resolveEmailBlobContext(emailStore.getState, null, ctx.client);
             const before = shownNow();
             const fullEmail = source ? await source.getEmail(state.emailId, accountId) : null;
-            if (fullEmail && stillWanted(before)) selectEmail(fullEmail);
+            if (fullEmail && stillWanted(before)) open(fullEmail);
           } catch (error) {
             debug.error('Failed to fetch email on history restore:', error);
           }
@@ -215,17 +233,17 @@ export function useMailHistory({
 
   const buildMailUrl = useCallback((state: NavSnapshot) => {
     if (isEmbedded || proInterfaceActive) return null;
-    const open = useEmailStore.getState().selectedEmail;
+    const open = emailStore.getState().selectedEmail;
     const shown = open && (open.id === state.emailId || (!!state.threadId && open.threadId === state.threadId)) ? open : null;
     // The shared account of the open message, so a reload opens it again
     // (#1351). A message of another login is left out: a reload must not
     // switch the login, and through the active one its id names another
     // message.
-    const source = shown ? emailLinkSource(shown) : null;
+    const source = shown ? emailLinkSource(emailStore.getState, shown) : null;
     const activeLogin = useAuthStore.getState().activeAccountId;
     // The login the message or conversation is read through: the open
     // message's, else the login browsed.
-    const linkLogin = source?.loginId ?? useEmailStore.getState().viewingAccountId ?? activeLogin;
+    const linkLogin = source?.loginId ?? emailStore.getState().viewingAccountId ?? activeLogin;
     const otherLogin = !!linkLogin && linkLogin !== activeLogin;
     // With several logins signed in the address says whose message it is, as
     // a reload opens nothing from one that does not. A single login's
@@ -243,26 +261,46 @@ export function useMailHistory({
           // tab reopens the message fullscreen instead of in the normal layout.
           fullscreen: fullscreenReading,
         },
-        useEmailStore.getState().mailboxes,
+        emailStore.getState().mailboxes,
       ),
     );
-  }, [isEmbedded, proInterfaceActive, fullscreenReading]);
+  }, [emailStore, isEmbedded, proInterfaceActive, fullscreenReading]);
 
-  useBrowserNavigation({
+  // Not before the link the page was loaded on is applied: the folder and
+  // message on screen until then are not the link's yet, and the address
+  // would show them in between. Turned on with the linked message open, the
+  // first entry is its folder's list and the message is pushed on top.
+  const placeKnown = isAuthenticated && mailboxes.length > 0 && !startLinkPending;
+  const place = {
     mailboxId: selectedMailbox,
-    emailId: mvShell && cursorOnly ? null : (selectedEmail?.id ?? null),
+    emailId: cursorOnly ? null : (selectedEmail?.id ?? null),
+    // Whose folder and message the entry names (see handleNavRestore).
+    login: viewingAccountId ?? activeAccountId ?? null,
+    emailKey: selectedEmail && !cursorOnly ? emailKeyFor(selectedEmail) : null,
+  };
+  // In the Pro shell the shell has the history (hooks/use-pro-history.ts): this tab
+  // says where it is, and goes where it is sent.
+  const { mailboxId, emailId, login, emailKey } = place;
+  useEffect(() => {
+    if (!isMailTab || !placeKnown || settling) return;
+    useProMailPlaceStore.getState().setPlace({ mailboxId, emailId, login, emailKey });
+  }, [isMailTab, placeKnown, settling, mailboxId, emailId, login, emailKey]);
+  useEffect(() => {
+    if (!isMailTab) return;
+    const stop = registerProMailRestore(handleNavRestore);
+    return () => {
+      stop();
+      useProMailPlaceStore.getState().setPlace(null);
+    };
+  }, [isMailTab, handleNavRestore]);
+  useBrowserNavigation({
+    ...place,
     threadId: conversationThread?.threadId ?? null,
     composerOpen: showComposer,
     sidebarOpen,
-    // Whose folder and message the entry names (see handleNavRestore).
-    login: viewingAccountId ?? activeAccountId ?? null,
-    emailKey: selectedEmail && !(mvShell && cursorOnly) ? emailKeyFor(selectedEmail) : null,
     onRestore: handleNavRestore,
-    // Not before the link the page was loaded on is applied: the folder and
-    // message on screen until then are not the link's yet, and the address
-    // would show them in between. Turned on with the linked message open, the
-    // first entry is its folder's list and the message is pushed on top.
-    enabled: isAuthenticated && mailboxes.length > 0 && !startLinkPending,
+    enabled: placeKnown && !settling,
+    owner: !isEmbedded,
     buildUrl: buildMailUrl,
   });
   return { proInterfaceActive, fullscreenReading, setFullscreenReading };

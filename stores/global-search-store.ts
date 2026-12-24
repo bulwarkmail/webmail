@@ -3,8 +3,8 @@ import { persist } from 'zustand/middleware';
 import type { SearchScope } from '@/lib/global-search/query-parser';
 
 /**
- * State of the global search palette (#641). The palette is a single modal
- * per shell; the search tab keeps its own results per tab through
+ * State of the palette (components/command-palette), which holds the commands and the
+ * global search (#641). One modal for both layouts; the search tab keeps its own results per tab through
  * `useGlobalSearch`, so only what the palette needs lives here. The last scope
  * is remembered across reloads; the account chip and the query are not.
  */
@@ -32,12 +32,10 @@ export const useGlobalSearchStore = create<GlobalSearchState>()(
       scope: 'all',
       accountId: null,
 
-      openPalette: (initialQuery) => set({
-        isOpen: true,
-        ...(initialQuery !== undefined ? { query: initialQuery } : {}),
-      }),
+      // Fresh each time: it lists the commands until something is typed.
+      openPalette: (initialQuery = '') => set({ isOpen: true, query: initialQuery }),
       closePalette: () => set({ isOpen: false }),
-      togglePalette: () => set({ isOpen: !get().isOpen }),
+      togglePalette: () => (get().isOpen ? get().closePalette() : get().openPalette()),
       setQuery: (query) => set({ query }),
       setScope: (scope) => set({ scope: SCOPES.includes(scope) ? scope : 'all' }),
       setAccountId: (accountId) => set({ accountId }),

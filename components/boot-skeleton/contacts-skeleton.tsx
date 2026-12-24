@@ -52,7 +52,7 @@ export function ContactRowsSkeleton({
       {letters ? (
         // A block, not a flex box: the shape sits on a line of the heading's
         // own font size, so the heading is as tall as a real letter.
-        <div className="px-4 py-0.5 text-[0.6875rem] font-medium">
+        <div className="px-4 py-0.5 text-2xs font-medium">
           <span className="sk-shape inline-block align-middle w-2 h-2 rounded-sm" />
         </div>
       ) : null}
@@ -79,7 +79,7 @@ export function ContactRowsSkeleton({
 function ContactsSidebarSkeleton() {
   return (
     <div className="flex flex-col h-full bg-secondary">
-      <div className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
+      <div data-app-bar="" className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
         <Bar className="h-3.5" w="4.5rem" />
         <span className="grid place-items-center w-8 h-8 shrink-0">
           <Plus className="w-4 h-4" />
@@ -118,7 +118,7 @@ function ContactsSidebarSkeleton() {
 function ContactListToolbarSkeleton({ embedded }: { embedded: boolean }) {
   return (
     <div className="border-b border-border bg-background">
-      <div className="px-3 h-14 flex items-center">
+      <div data-app-bar="" className="px-3 h-14 flex items-center">
         <div className="flex items-center gap-1 w-full">
           <ToolIcon icon={Menu} className={embedded ? "hidden" : "lg:hidden"} />
           <span className="flex w-6 shrink-0 justify-center">
@@ -217,8 +217,8 @@ export function ContactsSkeletonBody({ embedded = false }: { embedded?: boolean 
             className={cn(
               "relative border-e border-border bg-background flex flex-col flex-shrink-0",
               embedded
-                ? "w-[var(--boot-contacts-list-w,384px)]"
-                : "max-desk:w-full max-desk:boot-open:hidden desk:w-[var(--boot-contacts-list-w,384px)]",
+                ? "w-[var(--boot-contacts-list-w,384px)] max-w-[calc(100%-18rem)]"
+                : "max-desk:w-full max-desk:boot-open:hidden desk:w-[var(--boot-contacts-list-w,384px)] desk:max-w-[calc(100%-18rem)]",
             )}
           >
             <ContactListToolbarSkeleton embedded={embedded} />

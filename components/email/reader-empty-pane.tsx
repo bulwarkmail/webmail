@@ -79,12 +79,12 @@ export function renderEmptyReader({ t, emptyPaneContent, emptyPaneFooter, onComp
   onCompose?: () => void;
 }) {
   return (
-    <div className="relative flex-1 min-w-0 flex flex-col overflow-y-auto bg-gradient-to-br from-muted/30 to-muted/50">
+    <div data-reader-empty="" className="relative flex-1 min-w-0 flex flex-col overflow-y-auto bg-gradient-to-br from-muted/30 to-muted/50">
       {/* An empty reading pane's top is still the window's top, to drag by. */}
       <div aria-hidden="true" data-window-top-row="" className="absolute inset-x-0 top-0 h-14" />
       {emptyPaneContent ?? (
       <div className="m-auto text-center p-8">
-        <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-background shadow-lg flex items-center justify-center">
+        <div data-reader-empty-icon="" className="w-20 h-20 mx-auto mb-6 rounded-full bg-background shadow-lg flex items-center justify-center">
           <Mail className="w-10 h-10 text-muted-foreground" />
         </div>
         <h2 className="text-xl font-semibold text-foreground mb-2">{t('no_conversation_selected')}</h2>

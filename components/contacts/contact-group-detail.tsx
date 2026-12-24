@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { UsersGroup, Pencil, Trash2, UserMinus, Mail, MoreVertical, Printer } from "@/components/icons";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
+import { useAddressMenu } from "@/components/email/address-context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,7 @@ export function ContactGroupDetail({
   const groupName = getContactDisplayName(group);
   // Delete sits in a ⋮, as on a contact's page (R6).
   const menu = useContextMenu<null>();
+  const { person, menu: addressMenu } = useAddressMenu((contact) => { if (contact) onSelectMember(contact.id); });
   const hasEmailMembers = addressMembers.length > 0 || members.some((m) => getContactPrimaryEmail(m).trim());
 
   return (
@@ -124,6 +126,8 @@ export function ContactGroupDetail({
               return (
                 <div
                   key={member.id}
+                  data-menu-row=""
+                  {...(mEmail ? person({ name: mName, email: mEmail }) : {})}
                   className="flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-muted group transition-colors"
                 >
                   <button
@@ -149,11 +153,12 @@ export function ContactGroupDetail({
               );
             })}
             {addressMembers.map((address) => (
-              <div key={address} className="flex items-center gap-3 px-3 py-2.5">
+              <div key={address} data-menu-row="" {...person({ email: address })} className="flex items-center gap-3 px-3 py-2.5">
                 <Avatar email={address} size="sm" />
                 <div dir="ltr" className="flex-1 min-w-0 text-sm truncate rtl:text-right">{address}</div>
               </div>
             ))}
+            {addressMenu}
           </div>
         )}
       </div>

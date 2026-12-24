@@ -54,6 +54,7 @@ const { openComposeTab } = vi.hoisted(() => ({ openComposeTab: vi.fn() }));
 function selectorStore<T extends object>(state: T) {
   const hook = (sel?: (s: T) => unknown) => (typeof sel === 'function' ? sel(state) : state);
   hook.getState = () => state;
+  hook.subscribe = () => () => {};
   return hook;
 }
 
@@ -99,7 +100,7 @@ vi.mock('@/stores/pro-tab-store', () => ({
   useProTabStore: selectorStore({ openComposeTab, closeTab: () => {}, updateTabTitle: () => {} }),
 }));
 
-import { ProEmailView } from '../pro-email-tab-body';
+import { ProEmailView } from '../pro-email-view';
 import { resetDesktopCommands, runDesktopCommand } from '@/lib/desktop/commands';
 
 const DRAFT = {
@@ -162,7 +163,7 @@ describe('Pro email view - editing a draft', () => {
   describe('in a window of its own', () => {
     async function editIn({ onOpenCompose, onClose }: { onOpenCompose: () => Promise<boolean>; onClose: () => void }) {
       const client = { getEmail: vi.fn().mockResolvedValue(DRAFT), getUsername: () => 'userb@example.org', getAccountId: () => 'e' };
-      render(<ProEmailView emailId="d1" client={client as never} onOpenCompose={onOpenCompose} onClose={onClose} />);
+      render(<ProEmailView emailId="eaaaaab" client={client as never} onOpenCompose={onOpenCompose} onClose={onClose} />);
       await waitFor(() => expect(viewerProps.current?.email).toBeTruthy());
       (viewerProps.current!.onEditDraft as () => void)();
     }
@@ -257,7 +258,7 @@ describe('Pro email view - editing a draft', () => {
     await waitFor(() => expect(viewerProps.current?.email).toBeTruthy());
 
     // Its own account of that login: the view names no other.
-    expect(client.getEmail).toHaveBeenCalledWith('eaaaaab', 'e');
+    expect(client.getEmail).toHaveBeenCalledWith('eaaaaab', 'e', { throwOnError: true });
     expect(store.fetchEmailContent).not.toHaveBeenCalled();
     (viewerProps.current!.onEditDraft as () => void)();
     expect(openComposeTab.mock.calls[0][0].initialData).toMatchObject({ draftLocalAccountId: 'userb@v10', draftAccountId: undefined });

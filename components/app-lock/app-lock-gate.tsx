@@ -149,6 +149,7 @@ function LockLayer() {
   const phase = useSyncExternalStore(subscribePhase, getPhaseSnapshot, serverPhase);
   const t = useTranslations("appLock");
   const tSealing = useTranslations("appLockSealing");
+  const tDocuments = useTranslations("documents");
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -210,12 +211,13 @@ function LockLayer() {
   useEffect(() => {
     if (!loadedController) return;
     if (phase === "open" && loadedController.takeDraftsSavedNotice()) toast.info(t("draft_saved_notice"));
+    if (phase === "open" && loadedController.takeDocumentUnconfirmedNotice()) toast.warning(tDocuments("locked_unconfirmed"));
     // The lock before this unlock sealed with older encryption: said once, then forgotten.
     if (phase === "open" && loadedController.takeClassicalSealNotice()) {
       toast.info(tSealing("classical_notice"));
       void loadedController.classicalSealNoticeShown();
     }
-  }, [phase, t, tSealing]);
+  }, [phase, t, tSealing, tDocuments]);
 
   if (!mounted || phase === "open" || phase === "checking") return null;
   return createPortal(<LockScreen phase={phase} />, document.body);

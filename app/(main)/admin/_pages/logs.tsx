@@ -27,7 +27,7 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
   return (
     <details className="group">
       <summary className="flex items-start gap-2 py-3 cursor-pointer list-none hover:bg-muted/20 [&::-webkit-details-marker]:hidden">
-        <ChevronRight className="mt-0.5 size-4 shrink-0 text-muted-foreground group-open:rotate-90 rtl:-scale-x-100" aria-hidden />
+        <ChevronRight className="mt-0.5 size-4 shrink-0 text-muted-foreground group-open:rotate-90 rtl:group-open:-rotate-90" aria-hidden />
         <span className="grid flex-1 min-w-0 gap-x-4 gap-y-1 text-sm sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto]">
           <span className="flex flex-wrap items-baseline gap-x-2">
             <span className="font-medium break-words" title={entry.action}>{auditActionLabel(entry.action, t, entry.detail)}</span>
