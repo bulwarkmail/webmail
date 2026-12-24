@@ -173,9 +173,9 @@ function QuickAddTask({ onQuickCreate }: { onQuickCreate: (title: string, due: s
 }
 
 function getTaskPriorityIcon(priority: number) {
-  if (priority >= 1 && priority <= 4) return <Flag className="h-3.5 w-3.5 text-red-600 dark:text-red-400" />;
-  if (priority === 5) return <Flag className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />;
-  if (priority >= 6 && priority <= 9) return <Flag className="h-3.5 w-3.5 text-muted-foreground" />;
+  if (priority >= 1 && priority <= 4) return <Flag className="h-3.5 w-3.5 shrink-0 text-red-600 dark:text-red-400" />;
+  if (priority === 5) return <Flag className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />;
+  if (priority >= 6 && priority <= 9) return <Flag className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />;
   return null;
 }
 

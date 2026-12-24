@@ -87,7 +87,7 @@ export const RESTRICTION_KEYS: readonly RestrictionKeyDef[] = [
   { key: 'showPreview', label: 'Show preview text', labelKey: 'settings.email_behavior.show_preview.label', category: 'Email', type: 'boolean', page: 'policy', defaultValue: true },
   { key: 'showAttachmentChips', label: 'Show attachments in the list', labelKey: 'settings.email_behavior.show_attachment_chips.label', category: 'Email', type: 'boolean', page: 'policy', defaultValue: true },
   { key: 'showTagChips', label: 'Show tags in the list', labelKey: 'settings.email_behavior.show_tag_chips.label', category: 'Email', type: 'boolean', page: 'policy', defaultValue: true },
-  { key: 'groupListByDate', label: 'Group the list', labelKey: 'settings.email_behavior.group_by_date.label', category: 'Email', type: 'boolean', page: 'policy', defaultValue: false },
+  { key: 'groupListByDate', label: 'Group headings', labelKey: 'settings.email_behavior.group_by_date.label', category: 'Email', type: 'boolean', page: 'policy', defaultValue: false },
   { key: 'mailLayout', label: 'Mail layout', labelKey: 'settings.email_behavior.mail_layout.label', category: 'Email', type: 'enum', allowedValues: ['split', 'focus', 'horizontal', 'wide'], page: 'policy', defaultValue: 'split' },
   { key: 'emailsPerPage', label: 'Emails per page', labelKey: 'settings.email_behavior.emails_per_page.label', category: 'Email', type: 'number', page: 'policy', defaultValue: 50 },
   { key: 'externalContentPolicy', label: 'External content', labelKey: 'settings.email_behavior.external_content.label', category: 'Email', type: 'enum', allowedValues: ['allow', 'block', 'ask'], page: 'policy', defaultValue: 'ask' },

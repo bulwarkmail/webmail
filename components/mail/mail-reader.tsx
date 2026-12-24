@@ -203,6 +203,7 @@ export function renderMailReader(get: StoreGet, {
   return (
     <ErrorBoundary fallback={EmailViewerErrorFallback}>
       <StableEmailViewer
+        replyDocked={dockedReply}
         viewer={EmailViewer}
         // A row that is only marked was not opened: no read receipt, nothing of it is read.
         email={selectionTakesReader || cursorOnly ? null : selectedEmail}
