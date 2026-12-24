@@ -203,6 +203,7 @@ export default function ProHome() {
 
   const initialCheckDone = useAuthGate(redirectToLogin);
   const tUnsaved = useTranslations('session_limits');
+  const tDocuments = useTranslations('documents');
   const leavingRef = useRef(false);
 
   useEffect(() => {
@@ -225,10 +226,11 @@ export default function ProHome() {
       const leave = (go: () => void, stay?: () => void) => {
         if (leavingRef.current) return;
         leavingRef.current = true;
-        void flushComposers(LEAVE_FLUSH_MS).then((result) => {
+        // Only turning Pro off loads the page again, and the documents with it.
+        void flushComposers(LEAVE_FLUSH_MS, { keepDocuments: proInterface }).then((result) => {
           leavingRef.current = false;
           if (result.failed > 0 || result.timedOut) {
-            toast.error(tUnsaved('drafts_not_saved'));
+            toast.error(result.documents ? tDocuments('not_confirmed', { names: result.documents.join(', ') }) : tUnsaved('drafts_not_saved'));
             if (stay) {
               stay();
               return;

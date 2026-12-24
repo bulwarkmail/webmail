@@ -846,7 +846,6 @@ async function actOnProBlob(action: ProBlobAction) {
   if (action === 'download') await downloadAttachment();
   if (action === 'preview click') {
     fireEvent.click(await findAttachmentOpener('photo.png'));
-    // Preserve Pro's existing action: Preview clicks download, with no modal.
     expect(screen.queryByText('Preview fetch')).not.toBeInTheDocument();
   }
   if (action === 'export') await exportEmail();
@@ -857,7 +856,22 @@ function expectProBlob(route: typeof proRoutes[number], action: ProBlobAction, i
   expectBlobRequest(`https://${host}.example.com/download/${route.owner}/${blobPath}`, `${host}-login`, index);
 }
 
+// In Pro a preview is a tab, which fetches with what it was given and nothing else.
+async function expectPreviewTab(route: typeof proRoutes[number]) {
+  const { useProTabStore } = await import('@/stores/pro-tab-store');
+  await waitFor(() => expect(useProTabStore.getState().tabs.find((tab) => tab.kind === 'document')?.documentData).toMatchObject({
+    kind: 'attachment', id: 'same-blob', owner: route.owner, login: route.secondary ? 'login-other' : 'login-primary', name: 'photo.png', preview: true,
+  }));
+}
+
 describe('Pro blob routing', () => {
+  let shellGone = () => {};
+  beforeEach(async () => {
+    shellGone = (await import('@/lib/pro-shell')).noteProShell();
+    (await import('@/stores/pro-tab-store')).useProTabStore.setState({ tabs: [] });
+  });
+  afterEach(() => shellGone());
+
   it("opens a compose tab with the typed text for a notification's Reply, once, when the message is in", async () => {
     const { requestTabReply } = await import('@/lib/pwa-notify/tab-reply');
     const { useProTabStore } = await import('@/stores/pro-tab-store');
@@ -881,8 +895,11 @@ describe('Pro blob routing', () => {
     '$label: $action uses the message owner and authenticated client', async route => {
       const { origin, fetchMock } = await openProMessage(route, route.action);
       await actOnProBlob(route.action);
-      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-      expectProBlob(route, route.action);
+      if (route.action === 'preview click') await expectPreviewTab(route);
+      else {
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+        expectProBlob(route, route.action);
+      }
       if (route.owner === 'nrichmond') expect(origin.getEmail).toHaveBeenCalledWith('email', route.owner);
     },
   );
@@ -901,6 +918,7 @@ describe('Pro blob routing', () => {
       act(() => useAuthStore.setState({ client: route.secondary ? a : b, activeAccountId: route.secondary ? 'login-primary' : 'login-other' }));
       await act(async () => {});
       await actOnProBlob(route.action);
+      if (route.action === 'preview click') { await expectPreviewTab(route); return; }
       await waitFor(() => expect(fetchMock).toHaveBeenCalled());
       for (let index = 0; index < fetchMock.mock.calls.length; index++) expectProBlob(route, route.action, index);
     },

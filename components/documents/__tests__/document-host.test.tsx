@@ -104,6 +104,34 @@ describe('opening a document', () => {
 });
 
 // Only its own frame is heard, and only while it still shows the editor.
+describe('an editor that takes the focus once it has loaded', () => {
+  const field = () => {
+    const input = document.body.appendChild(document.createElement('input'));
+    input.focus();
+    return input;
+  };
+  afterEach(() => { document.body.querySelectorAll('body > input').forEach((el) => el.remove()); });
+
+  it('gives it back to somebody typing elsewhere', async () => {
+    await open(report, 'pane');
+    const input = field();
+    await goInside();
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('keeps it when the user went there with Tab or the mouse', async () => {
+    const frame = await open(report, 'pane');
+    fireEvent.keyDown(field(), { key: 'Tab' });
+    await goInside();
+    expect(document.activeElement).toBe(frame);
+    field();
+    vi.spyOn(frame, 'matches').mockReturnValue(true);
+    await new Promise((r) => setTimeout(r, 520));
+    await goInside();
+    expect(document.activeElement).toBe(frame);
+  });
+});
+
 describe('a message that asks to close the editor', () => {
   it.each([CLOSE, JSON.stringify({ MessageId: 'close' })])('closes it from its own frame: %s', async (message) => {
     await open();

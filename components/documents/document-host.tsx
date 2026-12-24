@@ -17,6 +17,7 @@ import { registerDocumentFlush } from "@/lib/compose-flush-registry";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { announceDocumentClosed, claimDocument, onShowDocument } from "@/lib/documents/across-windows";
 import { EditorLink } from "@/lib/documents/editor-link";
+import { isEditableEventTarget } from "@/lib/keyboard";
 import { useAccountStore } from "@/stores/account-store";
 import { registerDocumentHandle, requestCloseDocument, useOpenDocumentsStore, type OpenDocument } from "@/stores/open-documents-store";
 
@@ -152,15 +153,31 @@ function DocumentFrame({ entry }: { entry: OpenDocument }) {
     if (!launch) return;
     const onMessage = (event: MessageEvent) => { linkRef.current?.receive(event); };
     let check: ReturnType<typeof setTimeout> | undefined;
-    const onBlur = () => {
-      check = setTimeout(() => { if (document.activeElement === frameRef.current) linkRef.current?.noteFocus(); }, 0);
+    let left: { field: HTMLElement; at: number } | null = null;
+    let tabbedAt = -Infinity;
+    const onFocusOut = (event: FocusEvent) => { left = isEditableEventTarget(event) ? { field: event.target as HTMLElement, at: event.timeStamp } : null; };
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Tab") tabbedAt = event.timeStamp; };
+    const onBlur = (event: FocusEvent) => {
+      const from = left && event.timeStamp - left.at < 100 ? left.field : null;
+      const wanted = event.timeStamp - tabbedAt < 500 || frameRef.current?.matches(":hover");
+      check = setTimeout(() => {
+        if (document.activeElement !== frameRef.current) return;
+        // An editor takes the focus once it has loaded. Whoever types somewhere else by
+        // then goes on there, not in the document.
+        if (from?.isConnected && !wanted) from.focus({ preventScroll: true });
+        else linkRef.current?.noteFocus();
+      }, 0);
     };
     window.addEventListener("message", onMessage);
     window.addEventListener("blur", onBlur);
+    document.addEventListener("focusout", onFocusOut);
+    document.addEventListener("keydown", onKeyDown, true);
     return () => {
       clearTimeout(check);
       window.removeEventListener("message", onMessage);
       window.removeEventListener("blur", onBlur);
+      document.removeEventListener("focusout", onFocusOut);
+      document.removeEventListener("keydown", onKeyDown, true);
     };
   }, [launch]);
 

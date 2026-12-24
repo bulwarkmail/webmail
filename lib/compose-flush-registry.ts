@@ -117,12 +117,15 @@ export interface FlushResult {
   documents?: string[];
 }
 
-/** Run every registered flush and wait for them, but no longer than `timeoutMs`. */
-export async function flushComposers(timeoutMs: number): Promise<FlushResult> {
+/**
+ * Run every registered flush and wait for them, but no longer than `timeoutMs`. Documents
+ * can stay out of it where the page goes on: their frames live through a change of layout.
+ */
+export async function flushComposers(timeoutMs: number, { keepDocuments = false } = {}): Promise<FlushResult> {
   const unconfirmed = new Set<string>();
   const pending = [
     ...flushes.values(),
-    ...[...documents.values()].map(({ name, flush }) => async () => {
+    ...(keepDocuments ? [] : [...documents.values()]).map(({ name, flush }) => async () => {
       const shown = name();
       unconfirmed.add(shown);
       await flush();
