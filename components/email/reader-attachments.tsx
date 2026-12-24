@@ -7,6 +7,7 @@ import { ChevronDown, ChevronRight, ChevronUp, CloudUpload, Copy, Download, Fold
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuItem } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
+import { useMenuTarget } from "@/hooks/use-menu-target";
 import { isDesktopApp } from "@/lib/desktop/bridge";
 import { IconButton } from "@/components/ui/icon-button";
 import { getAttachmentDisplayName, splitFileName } from "@/lib/attachment-name";
@@ -142,6 +143,7 @@ export function ReaderAttachments<T extends ReaderAttachmentItem>({
   const tEdit = useTranslations("desktopEdit");
   const tRename = useTranslations("attachment_rename");
   const menu = useContextMenu<T>();
+  const target = useMenuTarget(menu);
   const [desktopMenu, setDesktopMenu] = useState(false);
   useEffect(() => setDesktopMenu(isDesktopApp()), []);
   const menuTarget = menu.contextMenu.data;
@@ -314,7 +316,7 @@ export function ReaderAttachments<T extends ReaderAttachmentItem>({
       {(!bar || expanded) && (
       <div ref={row.ref} id={bar ? listId : undefined} className={cn("grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2", bar && "min-h-0 overflow-y-auto pb-1.5 pt-1.5")} data-testid="reader-attachments-row" data-attachment-bar-files={bar ? "" : undefined}>
         {shown.map((attachment) => (
-          <div key={attachment.id} {...{ [ROW_ITEM_ATTR]: "" }} className="flex min-w-0 flex-col gap-1" onContextMenu={desktopMenu || placesOf?.(attachment).length ? (event) => menu.openContextMenu(event, attachment) : undefined}>
+          <div key={attachment.id} {...{ [ROW_ITEM_ATTR]: "" }} className="flex min-w-0 flex-col gap-1" {...(locked(attachment) ? {} : target(attachment))}>
             {renderItem
               ? renderItem(attachment, (drag) => tile(attachment, drag))
               : tile(attachment, NO_DRAG)}
@@ -357,7 +359,7 @@ export function ReaderAttachments<T extends ReaderAttachmentItem>({
             <ContextMenuItem key={entry.key} icon={entry.icon} label={entry.label} onClick={() => { menu.closeContextMenu(); onOpenAt?.(menuTarget, entry.options); }} testId={`attachment-open-${entry.key}`} />
           ))}
           {!downloadsOff && (
-            <ContextMenuItem icon={Save} label={tDesktop("save_as")} onClick={() => { menu.closeContextMenu(); onDownload(menuTarget); }} />
+            <ContextMenuItem icon={desktopMenu ? Save : Download} label={desktopMenu ? tDesktop("save_as") : t("download")} onClick={() => { menu.closeContextMenu(); onDownload(menuTarget); }} />
           )}
           {!downloadsOff && onRename && (
             <ContextMenuItem icon={CursorText} label={tRename("rename_menu")} onClick={() => { menu.closeContextMenu(); onRename(menuTarget); }} />

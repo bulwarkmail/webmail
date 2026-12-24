@@ -28,6 +28,8 @@ interface MiniCalendarProps {
   firstDayOfWeek?: number;
   showWeekNumbers?: boolean;
   showPluginMarks?: boolean;
+  /** A day's right-click menu (useMenuTarget): the handlers for that day. */
+  dayMenu?: (day: Date) => React.HTMLAttributes<HTMLElement>;
 }
 
 export function MiniCalendar({
@@ -38,6 +40,7 @@ export function MiniCalendar({
   events = [],
   showWeekNumbers = false,
   showPluginMarks = true,
+  dayMenu,
 }: MiniCalendarProps) {
   const t = useTranslations("calendar");
   const {
@@ -265,6 +268,7 @@ export function MiniCalendar({
                         type="button"
                         data-mini-day={key}
                         tabIndex={key === tabStopKey ? 0 : -1}
+                        {...dayMenu?.(day)}
                         onClick={() => { setFocusedKey(key); onSelectDate(day); }}
                         onKeyDown={(e) => handleDayKeyDown(e, day, column)}
                         className="group/day inline-flex items-center justify-center w-full max-w-7 h-7 pointer-coarse:max-w-none pointer-coarse:w-full pointer-coarse:h-11 text-xs"

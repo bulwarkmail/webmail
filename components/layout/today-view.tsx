@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { addDays, endOfMonth, isSameDay, startOfDay, startOfMonth } from "date-fns";
 import { MiniCalendar } from "@/components/calendar/mini-calendar";
+import { usePanelEventMenu } from "@/components/layout/panel-event-menu";
 import { PanelTaskRows } from "@/components/layout/panel-task-rows";
 import { Button } from "@/components/ui/button";
 import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
@@ -54,6 +55,7 @@ export function TodayView({ showTasks }: { showTasks: boolean }) {
   const own = usePanelEvents(accounts, onGrid ? null : day, lastDay);
   const list = onGrid ? grid : own;
   const colorOf = usePanelEventColor();
+  const eventMenu = usePanelEventMenu();
   const days = useMemo(() => {
     const groups = groupEventsByDay(list.events, { start: day, end: addDays(day, DAYS_AHEAD) });
     // The picked day is there with nothing on it as well.
@@ -98,6 +100,7 @@ export function TodayView({ showTasks }: { showTasks: boolean }) {
                 key={event.id}
                 type="button"
                 data-today-event=""
+                {...eventMenu.event(event)}
                 onClick={() => openPanelEvent(event)}
                 title={event.title}
                 className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm hover:bg-muted"
@@ -110,6 +113,7 @@ export function TodayView({ showTasks }: { showTasks: boolean }) {
           </div>
         ))}
       </section>
+      {eventMenu.menu}
       {showTasks && (
         <section data-today-tasks="" aria-label={t("tasks.label")} className="mt-3 border-t border-border px-2 pt-2">
           <h3 className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">{t("tasks.label")}</h3>

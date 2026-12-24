@@ -48,6 +48,8 @@ export interface MailListProps {
   handleMarkAsSpam: (email: Email, conversation?: Email[]) => Promise<void>;
   handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined, conversation?: Email[]) => Promise<void>;
   handleOpenConversation: (thread: ThreadGroup) => Promise<void>;
+  /** The list's own menu, for the space below its rows. */
+  spaceMenu?: (close: () => void) => React.ReactNode;
   handleOpenListAttachment: (email: Email, attachment: Attachment) => Promise<void>;
   handleReply: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
   handleReplyAll: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
@@ -106,7 +108,7 @@ export function renderMailList(get: StoreGet, {
   reportEditAsNewFailure, revealComposer, searchFilters, searchMailboxId, searchQuery, selectEmail,
   selectedEmail, selectedMailbox, selectionPaneHost, setComposerMode, setCursorOnly, setPendingDraft,
   setRescheduleTarget, t, toastUpdateFailure, toggleStarWithUndo, viewMailboxes, viewingAccountId,
-  windowDoubleClick, onRetry,
+  windowDoubleClick, onRetry, spaceMenu,
 }: MailListProps) {
   // Tabs: a message in a tab of its own, or the tab it has already. A draft is written on
   // in the composer. "side" is the pane beside this list, made when there is only one.
@@ -141,6 +143,7 @@ export function renderMailList(get: StoreGet, {
   return (
     <ErrorBoundary fallback={EmailListErrorFallback}>
       <EmailList
+        spaceMenu={spaceMenu}
         onFindFromSender={(sender) => void handleSelectContactSuggestion(sender, 'from')}
         hideBatchToolbar={mvShell}
         selectionPaneHost={emptyPaneBesideList ? selectionPaneHost : null}

@@ -972,7 +972,10 @@ function SidebarImpl({
         data-folder-rail={isCollapsed && !mvShell ? "" : undefined}
         data-pane="folders"
         onKeyDown={isCollapsed ? moveInRail : undefined}
-        onContextMenu={headerHidden ? handleFoldersHeaderContextMenu : undefined}
+        onContextMenu={(e) => {
+          // Another login's folders: the menu here acts on the active one's.
+          if (!(e.target as Element).closest("[data-other-login]")) handleFoldersHeaderContextMenu(e);
+        }}
       >
         {favoritesShown && (
           <div data-testid="section-favorites" role="group" aria-labelledby={favoritesHeadingId}>
@@ -1226,6 +1229,7 @@ function SidebarImpl({
                   onClick={() => onOpenSavedSearch?.(search)}
                   isCollapsed={isCollapsed}
                   railKey={`saved-search:${search.id}`}
+                  onContextMenu={(event) => savedSearchMenu.openContextMenu(event, search)}
                 />
                 {!isCollapsed && (
                   <IconButton

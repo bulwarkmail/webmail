@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useShallow } from "zustand/react/shallow";
-import { ChevronDown, MoreVertical, PenSquare, RefreshCw } from "@/components/icons";
+import { ChevronDown, EyeOff, Folder, Hash, History, Mail, MoreVertical, PenSquare, RefreshCw, Stack2, Star, Tag, User, Users, type AppIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuCheckItem, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { IconButton } from "@/components/ui/icon-button";
@@ -23,6 +23,8 @@ import { usePolicyStore } from "@/stores/policy-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
 import { useRecentFolders } from "./folder-lists";
+
+const MODE_ICONS: Record<FolderMode, AppIcon> = { all: Folder, unified: Stack2, unread: Mail, favorites: Star, recent: History, tags: Tag };
 
 /** Reads one login's folders again, and the list on screen when it shows that login's mail. */
 async function getMessagesOf(get: StoreGet, loginId: string, withShared: boolean): Promise<boolean> {
@@ -160,11 +162,12 @@ export function FolderHeader({ modes, offered, withShared, open, onCompose }: Fo
         onClose={accountMenu.closeContextMenu}
         label={t("get_messages_for")}
       >
-        <ContextMenuItem label={tSidebar("all_accounts")} onClick={all} testId="get-messages-all" />
+        <ContextMenuItem icon={Users} label={tSidebar("all_accounts")} onClick={all} testId="get-messages-all" />
         <ContextMenuSeparator />
         {accounts.map((account) => (
           <ContextMenuItem
             key={account.id}
+            icon={User}
             label={toUnicodeEmail(accountDisplayLabel(account))}
             onClick={() => void getMessages([account.id])}
             testId="get-messages-account"
@@ -178,19 +181,21 @@ export function FolderHeader({ modes, offered, withShared, open, onCompose }: Fo
         onClose={optionsMenu.closeContextMenu}
         label={t("folder_options")}
       >
-        {/* It stays open: several of these are often changed together. */}
+        {/* It stays open: several of these are often changed together. The last one stays on. */}
         {offered.map((mode) => (
           <ContextMenuCheckItem
             key={mode}
+            icon={MODE_ICONS[mode]}
             label={modeLabels[mode]}
             checked={modes.includes(mode)}
-            disabled={isSettingLocked("folderModes") || (modes.length === 1 && modes[0] === mode)}
+            disabled={isSettingLocked("folderModes")}
             onClick={() => updateSetting("folderModes", toggleFolderMode(modes, mode))}
             testId={`folder-mode-${mode}`}
           />
         ))}
         <ContextMenuSeparator />
         <ContextMenuCheckItem
+          icon={Hash}
           label={t("total_messages")}
           checked={showTotals}
           disabled={isSettingLocked("showFolderTotalCount")}
@@ -199,6 +204,7 @@ export function FolderHeader({ modes, offered, withShared, open, onCompose }: Fo
         />
         <ContextMenuSeparator />
         <ContextMenuItem
+          icon={EyeOff}
           label={t("hide_folder_header")}
           disabled={isSettingLocked("folderHeader")}
           onClick={() => { optionsMenu.closeContextMenu(); updateSetting("folderHeader", false); }}

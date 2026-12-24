@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
-import { Search, Users, X, UserPlus, Filter, Mail, Phone, Image as ImageIcon, RotateCcw, Menu, Upload, Printer, ArrowUpDown } from "@/components/icons";
+import { Search, Users, X, UserPlus, Filter, Mail, Phone, Image as ImageIcon, RotateCcw, Menu, Upload, Printer, ArrowUpDown, CheckSquare } from "@/components/icons";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -10,6 +10,8 @@ import { IconButton } from "@/components/ui/icon-button";
 import { ToolbarButton, ToolbarSearch, ToolbarSearchAction } from "@/components/ui/toolbar";
 import { ContactListItem } from "./contact-list-item";
 import { ContactContextMenu } from "./contact-context-menu";
+import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
+import { useMenuTarget } from "@/hooks/use-menu-target";
 import { ContactListPrint } from "./contact-print-views";
 import { SelectBox } from "@/components/ui/select-box";
 import { useIsMobile, useMediaQuery } from "@/hooks/use-media-query";
@@ -153,6 +155,7 @@ interface ContactListProps {
   emptyView?: boolean;
   onImport?: () => void;
   /** Contacts' own entries in the phone header's ⋮. */
+  /** Also the menu of the empty space below the contacts, after New contact. */
   phoneMenuItems?: (close: () => void) => React.ReactNode;
   /** The first fetch is still running: show placeholders, not "No contacts yet". */
   isLoading?: boolean;
@@ -210,6 +213,8 @@ export function ContactList({
   const sortHidden = usePolicyStore((state) => state.isSettingHidden("sortContactsByLastName"));
   const updateSetting = useSettingsStore((state) => state.updateSetting);
   const { contextMenu, openContextMenu, openContextMenuFrom, closeContextMenu, menuRef } = useContextMenu<ContactCard>();
+  const spaceMenu = useContextMenu<null>();
+  const space = useMenuTarget(spaceMenu);
   // Opened by a long-press: the menu also offers Select, as touch has no Ctrl+click.
   const [menuByTouch, setMenuByTouch] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -601,7 +606,7 @@ export function ContactList({
           contacts, and above the scroll area it pushed the whole list down.
           The loading rows stand in for the list, not inside it, so the list
           that replaces them is new and nothing on screen moves. */}
-      <div ref={listRef} className="flex-1 overflow-y-auto max-md:pb-20">
+      <div ref={listRef} className="flex-1 overflow-y-auto max-md:pb-20" {...space.area(null)}>
       {sorted.length === 0 && isLoading && !searchQuery && activeFilters === 0 ? (
         // The rows the page skeleton drew, at the same density.
         <ContactRowsSkeleton density={density} letters={groupByLetter} />
@@ -726,6 +731,17 @@ export function ContactList({
           searchQuery={searchQuery}
         />
       )}
+
+      <ContextMenu ref={spaceMenu.menuRef} isOpen={spaceMenu.contextMenu.isOpen} position={spaceMenu.contextMenu.position} onClose={spaceMenu.closeContextMenu}>
+        <ContextMenuItem icon={UserPlus} label={t("create_new")} onClick={() => { spaceMenu.closeContextMenu(); onCreateNew(); }} />
+        {phoneMenuItems?.(spaceMenu.closeContextMenu)}
+        {sorted.length > 0 && (
+          <>
+            <ContextMenuSeparator />
+            <ContextMenuItem icon={CheckSquare} label={t("bulk.select_all")} shortcut="Mod + A" onClick={() => { spaceMenu.closeContextMenu(); onSelectAll(sortedIds); }} />
+          </>
+        )}
+      </ContextMenu>
 
       {contextMenu.data && (
         <ContactContextMenu

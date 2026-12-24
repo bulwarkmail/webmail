@@ -24,9 +24,9 @@ import { useCopyToAccount, useEmailExport, requestPrint } from "@/hooks/use-mess
 import { BatchTagButton } from "./batch-tag-button";
 import { cn } from "@/lib/cn";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
-import { Trash2, Mail, MailX, MailOpen, Loader2, SearchX, AlertTriangle, CalendarClock, ShieldCheck, ShieldAlert, Archive, MoreVertical, X, FolderX, FolderInput, FishHook } from "@/components/icons";
+import { Trash2, Mail, MailX, MailOpen, Loader2, SearchX, AlertTriangle, CalendarClock, CheckSquare, ShieldCheck, ShieldAlert, Archive, MoreVertical, X, FolderX, FolderInput, FishHook } from "@/components/icons";
 import { createPortal } from "react-dom";
-import { ContextMenu } from "@/components/ui/context-menu";
+import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { MoveFolderList, moveMenuIsEmpty, useMoveMenu } from "./move-target-list";
 import { useChooseMoveFolder } from "./move-to-dialog";
 import { pointAnchorRect } from "@/components/ui/anchored-popover";
@@ -67,6 +67,7 @@ import { emailKeyFor, groupEmailsByThread, sortThreadGroups, threadKeyFor, getTh
 import { listRowWhere } from "@/stores/email/row-where";
 import { rowMessages } from "@/lib/conversation-row";
 import { useContextMenu } from "@/hooks/use-context-menu";
+import { useMenuTarget } from "@/hooks/use-menu-target";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
 import { useTranslations } from "next-intl";
@@ -106,6 +107,8 @@ import { noteMailContentPainted } from "@/lib/plugin-sandbox/start-gate";
 import { useEmailStoreApi, useIsFolderTab } from "@/hooks/use-email-store-api";
 
 interface EmailListProps {
+  /** What a right-click on the space below the rows offers, after Select all: the list's own menu (MailListMenuEntries). */
+  spaceMenu?: (close: () => void) => React.ReactNode;
   emails: Email[];
   /** emailKeyFor of the open message: ids repeat across accounts. */
   selectedEmailKey?: string;
@@ -233,6 +236,7 @@ const LIST_PAGE_SIZE = 50;
 
 export const EmailList = memo(function EmailList({
   emails,
+  spaceMenu,
   selectedEmailKey,
   onEmailSelect,
   onOpenSearchResult,
@@ -601,6 +605,9 @@ export const EmailList = memo(function EmailList({
   // A conversation row's menu marks the whole conversation read or unread, and
   // offers what its bold type says: unread while any message is (#1683).
   const [menuConversationKey, setMenuConversationKey] = useState<string | null>(null);
+  const listSpace = useContextMenu<null>();
+  const tShortcuts = useTranslations('shortcuts.global');
+  const listSpaceTarget = useMenuTarget(listSpace);
   const openRowContextMenu = useCallback((e: ReactMouseEvent, email: Email, conversationKey?: string) => {
     setMenuConversationKey(conversationKey ?? null);
     openContextMenu(e, email);
@@ -1666,6 +1673,7 @@ export const EmailList = memo(function EmailList({
         data-focus-fallback=""
         className="flex-1 min-h-0 overflow-y-auto bg-background relative outline-none"
         data-tour="email-list"
+        {...(spaceMenu ? listSpaceTarget.area(null) : {})}
         // A middle click opens the row in a tab behind this one and changes nothing here.
         // Its press would start the browser's autoscroll.
         onMouseDown={onOpenInTab ? (e) => { if (e.button === 1 && emailOfRowAt(e.target)) e.preventDefault(); } : undefined}
@@ -1826,6 +1834,18 @@ export const EmailList = memo(function EmailList({
           )
         )}
       </div>
+
+      {spaceMenu && (
+        <ContextMenu ref={listSpace.menuRef} isOpen={listSpace.contextMenu.isOpen} position={listSpace.contextMenu.position} onClose={listSpace.closeContextMenu}>
+          {emails.length > 0 && (
+            <>
+              <ContextMenuItem icon={CheckSquare} label={tShortcuts('select_all')} shortcut="Mod + A" onClick={() => { listSpace.closeContextMenu(); emailStore.getState().selectAllEmails(); }} testId="list-select-all" />
+              <ContextMenuSeparator />
+            </>
+          )}
+          {spaceMenu(listSpace.closeContextMenu)}
+        </ContextMenu>
+      )}
 
       {/* The selection's Move menu, from the bar or the reading pane. */}
       {hasSelection && (

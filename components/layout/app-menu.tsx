@@ -11,11 +11,12 @@ import { useBuiltInAppsShown } from "@/hooks/use-built-in-apps-shown";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useStalwartAdmin } from "@/hooks/use-stalwart-admin";
 import { FONT_SIZES } from "@/lib/accessibility-settings";
-import { openKeyboardShortcuts, parkAppCommand, requestAppCommand, type AppCommand } from "@/lib/app-commands";
+import { openKeyboardShortcuts, requestAppCommand } from "@/lib/app-commands";
 import { getPathPrefix } from "@/lib/browser-navigation";
 import { cn } from "@/lib/cn";
 import { DENSITIES } from "@/lib/density";
 import { leaveWhenAllowed } from "@/lib/leave-guard";
+import { runInApp } from "@/lib/run-in-app";
 import { useAccountStore } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { openMailImport } from "@/stores/mail-transfer-store";
@@ -23,13 +24,6 @@ import { usePolicyStore } from "@/stores/policy-store";
 import { useProTabStore, type ProAppTabKind } from "@/stores/pro-tab-store";
 import type { MailLayout, SettingsState } from "@/stores/settings-state";
 import { useSettingsStore } from "@/stores/settings-store";
-
-/** Runs a command of an app in its tab, or leaves it for the app to run once it has loaded. */
-function runInApp(kind: ProAppTabKind, command: AppCommand): void {
-  useProTabStore.getState().openTab(kind);
-  // After the tab came to the front: an app behind another doesn't take every command.
-  setTimeout(() => { if (!requestAppCommand(command)) parkAppCommand(command); });
-}
 
 /** The names the list's own menu has for them (mail-list-menus.tsx). */
 const LAYOUT_LABELS = {

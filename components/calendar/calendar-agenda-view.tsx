@@ -62,6 +62,8 @@ interface CalendarAgendaViewProps extends ScrollWindowViewProps {
   weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   /** A day picked in the week strip: the list goes there. */
   onPickDay?: (day: Date) => void;
+  /** A right-click on a day beside its events: the menu a day has in the grids. */
+  onContextMenuEmpty?: (e: React.MouseEvent, date: Date, hour?: number, allDayArea?: boolean) => void;
 }
 
 /**
@@ -159,7 +161,7 @@ function useAgenda(props: CalendarAgendaViewProps) {
   const {
     events, calendars, rangeStart, rangeEnd, onExtendStart, onExtendEnd, isLoading = false, onSelectEvent,
     onHoverEvent, onHoverLeave, onContextMenuEvent, onReplyEvent, timeFormat = "24h", currentUserEmails,
-    onCreateEvent, weekStartsOn = 1, onPickDay,
+    onCreateEvent, weekStartsOn = 1, onPickDay, onContextMenuEmpty,
   } = props;
   const t = useTranslations("calendar");
   const tEvent = useTranslations("ux_pim_event");
@@ -229,7 +231,7 @@ function useAgenda(props: CalendarAgendaViewProps) {
   const loadingPast = isLoading && pendingSide === "start";
   return {
     t, tEvent, phone, events, onSelectEvent, onHoverEvent, onHoverLeave, onContextMenuEvent,
-    onReplyEvent, onCreateEvent, weekStartsOn, onPickDay, rangeStart, rangeEnd, onExtendStart,
+    onContextMenuEmpty, onReplyEvent, onCreateEvent, weekStartsOn, onPickDay, rangeStart, rangeEnd, onExtendStart,
     onExtendEnd, isLoading, tGrid, tCal, shownName, paint, replyEmailsFor, intlFormatter,
     calendarMap, scrollContainerRef, bottomSentinelRef, hasEvents, grouped, focusIndex, focusRowRef,
     requestStart, pendingSide, topDay, handleScroll, isHollow, nowMs, handleWheel, formatDateHeader,
@@ -355,6 +357,7 @@ function PhoneAgendaDay({ agenda, group, index }: AgendaDayProps) {
     <section
       ref={index === focusIndex ? focusRowRef : undefined}
       data-agenda-day={group.dateKey}
+      onContextMenu={agenda.onContextMenuEmpty ? (e) => agenda.onContextMenuEmpty!(e, group.date, undefined, true) : undefined}
       aria-label={formatDateHeader(group.date)}
       className="pb-2"
     >
@@ -462,6 +465,7 @@ function ListAgendaDay({ agenda, group, index }: AgendaDayProps) {
     <div
       ref={index === focusIndex ? focusRowRef : undefined}
       data-agenda-day={group.dateKey}
+      onContextMenu={agenda.onContextMenuEmpty ? (e) => agenda.onContextMenuEmpty!(e, group.date, undefined, true) : undefined}
       className="flex items-start gap-2 px-2 sm:px-4 py-1.5 border-b border-border"
       aria-label={formatDateHeader(group.date)}
       role="group"

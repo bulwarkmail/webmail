@@ -1,6 +1,6 @@
 "use client";
 
-import { copyWithToast } from "@/lib/clipboard";
+import { useCopyEvent } from "@/components/calendar/use-copy-event";
 import { useState, useCallback } from "react";
 import { format } from "date-fns";
 import { useAuthStore } from "@/stores/auth-store";
@@ -16,7 +16,6 @@ import { accountAddress, buildCopyToCalendarData, copyTargetsFor } from "@/lib/c
 import type { Calendar, CalendarEvent, CalendarParticipant } from "@/lib/jmap/types";
 import { getUserParticipantId } from "@/lib/calendar-participants";
 import type { AnswerTarget } from "@/lib/calendar-delegate";
-import { findMeetingLink } from "@/lib/event-links";
 import type { useCalendarShell } from "@/components/calendar/use-calendar-shell";
 import type { useCalendarData, useCalendarIdentity } from "@/components/calendar/use-calendar-data";
 import type { useCalendarEditors, useCalendarOpenEditors } from "@/components/calendar/use-calendar-editors";
@@ -98,15 +97,7 @@ export function useCalendarEventActions(
     }
   }, [t]);
 
-  const handleCopyTitle = useCallback(async (event: CalendarEvent) => {
-    await copyWithToast(event.title || "", { copied: t("notifications.title_copied"), failed: t("notifications.event_error") });
-  }, [t]);
-
-  const handleCopyMeetingLink = useCallback(async (event: CalendarEvent) => {
-    const uri = findMeetingLink(event)?.uri;
-    if (!uri) return;
-    await copyWithToast(uri, { copied: t("notifications.link_copied"), failed: t("notifications.event_error") });
-  }, [t]);
+  const { copyTitle: handleCopyTitle, copyMeetingLink: handleCopyMeetingLink } = useCopyEvent();
 
   const handleDeleteContextMenu = useCallback((event: CalendarEvent) => {
     if (detailEvent?.id === event.id) closeDetail();

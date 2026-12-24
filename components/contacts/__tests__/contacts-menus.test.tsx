@@ -51,3 +51,22 @@ describe('one action list per contact (R6)', () => {
     expect(onDelete).toHaveBeenCalled();
   });
 });
+
+describe('the space below the contacts', () => {
+  it('has New contact, what the list offers and Select all', () => {
+    const noop = vi.fn();
+    const onSelectAll = vi.fn();
+    const { container } = render(
+      <ContactList
+        contacts={[alice]} selectedContactId={null} searchQuery="" onSearchChange={noop} onSelectContact={noop}
+        onCreateNew={noop} selectedContactIds={new Set()} onToggleSelection={noop} onSelectRangeContacts={noop}
+        onSelectAll={onSelectAll} onClearSelection={noop} onBulkDelete={noop} onBulkAddToGroup={noop} onBulkExport={noop}
+        onEditContact={noop} onDeleteContact={noop} onAddContactToGroup={noop}
+      />,
+    );
+    fireEvent.contextMenu(container.querySelector('[role="listbox"]')!.parentElement!, { clientX: 5, clientY: 500 });
+    expect(menuLabels()[0]).toBe('create_new');
+    fireEvent.click(within(screen.getByRole('menu')).getByText('bulk.select_all'));
+    expect(onSelectAll).toHaveBeenCalledWith(['1']);
+  });
+});

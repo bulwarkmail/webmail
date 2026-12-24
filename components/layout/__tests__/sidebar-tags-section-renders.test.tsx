@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
 
@@ -57,6 +57,18 @@ describe('the folder list\'s Tags section', () => {
     rerender(<Sidebar mailboxes={mailboxes} selectedMailbox="news" />);
     expect(container.querySelector('[data-tour="keyword-tags"]')).toBeNull();
     expect(section.renders).toBe(0);
+  });
+
+  it('a tag has a menu for when it shows, and the heading one while tags are hidden', () => {
+    useSettingsStore.setState({ emailKeywords: [{ id: 'work', label: 'Work', color: 'blue' }] } as never);
+    const { container } = render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);
+    fireEvent.contextMenu(container.querySelector('[data-rail-key="tag:work"]')!, { clientX: 5, clientY: 5 });
+    expect(screen.getByTestId('tag-visibility-show')).toBeChecked();
+    fireEvent.click(screen.getByTestId('tag-visibility-hide'));
+    expect(useSettingsStore.getState().emailKeywords[0].visibility).toBe('hide');
+    fireEvent.contextMenu(container.querySelector('[data-section-name="tags"]')!, { clientX: 5, clientY: 5 });
+    expect(screen.queryByTestId('tag-visibility-show')).toBeNull();
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['show_all_tags', 'settings']);
   });
 
   it('is drawn when there are tags', () => {

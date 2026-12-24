@@ -77,7 +77,7 @@ import { conversationInList, emailKeyFor, threadKeyFor } from "@/lib/thread-util
 import { shownListEmails, stepListEmail } from "@/lib/list-step";
 import { clientForLogin } from "@/lib/login-client";
 import { refreshMailView } from "@/lib/manual-mail-refresh";
-import { MailFolderMenu, MailFolderMenuItems } from "@/components/email/mail-list-menus";
+import { MailFolderMenu, MailFolderMenuItems, MailListMenuEntries } from "@/components/email/mail-list-menus";
 import { ListHeader } from "@/components/mail/list-header";
 import { onLayoutCommand } from "@/lib/layout-commands";
 import { ContextMenuItem } from "@/components/ui/context-menu";
@@ -2347,6 +2347,18 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
 
             <div {...messageListPanelProps} className="flex-1 min-h-0 flex flex-col overflow-hidden">
             {renderMailList(emailStore.getState, {
+              spaceMenu: isMobile || isScheduledView ? undefined : (close) => (
+                <MailListMenuEntries
+                  viewItems={!mvShell}
+                  folderRole={conversationRole}
+                  onRefresh={() => void handleManualRefresh()}
+                  refreshDisabled={!client || isManualRefreshing}
+                  onMarkFolderRead={selectedMailbox && selectedFolderHasUnread ? folderMenuMarkRead : undefined}
+                  onMarkAllFoldersRead={folderMenuMarkAllRead}
+                  onEmptyFolder={folderIsEmptyable && selectedMailbox ? folderMenuEmpty : undefined}
+                  onPicked={close}
+                />
+              ),
               activeAccountId, activeEmails, activeHasMore, activeIsLoading, archiveActionEnabled,
               cancelScheduledForEdit, client, cursorList, cursorOnly, emptyPaneBesideList: emptyPaneBesideList || selectionListedBelow, handleArchive: handleArchiveRow,
               handleBatchForwardAsAttachment, handleCancelScheduledSend, handleClearSearch, handleCompose,

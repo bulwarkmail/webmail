@@ -2,8 +2,11 @@
 
 import { useState, useRef, useEffect, useCallback, useMemo, useId } from "react";
 import { createPortal } from "react-dom";
-import { Check, Plus, LogOut, Inbox, Star, ChevronDown, GripVertical, X, Settings, Cloud, AlertTriangle } from "@/components/icons";
+import { ArrowDown, ArrowUp, ArrowLeftRight, Check, Plus, LogOut, Inbox, Star, ChevronDown, GripVertical, X, Settings, Cloud, AlertTriangle } from "@/components/icons";
 import { useAnchoredPosition } from "@/hooks/use-anchored-position";
+import { ContextMenu, ContextMenuItem, ContextMenuSeparator, isContextMenuOpen } from "@/components/ui/context-menu";
+import { useContextMenu } from "@/hooks/use-context-menu";
+import { useMenuTarget } from "@/hooks/use-menu-target";
 import { useEscapeKey, useOutsidePress } from "@/hooks/use-dismiss";
 import { useTranslations } from "next-intl";
 import type { Mailbox } from "@/lib/jmap/types";
@@ -165,7 +168,8 @@ export function AccountSwitcher({
   );
   const popoverStyle = variant === "header" ? { ...anchoredStyle, maxWidth: "calc(100vw - 16px)" } : anchoredStyle;
 
-  useOutsidePress(open, [buttonRef, popoverRef], () => setOpen(false));
+  // A press on or beside the menu of an account is the menu's.
+  useOutsidePress(open, [buttonRef, popoverRef], () => { if (!isContextMenuOpen()) setOpen(false); });
   useEscapeKey(open, () => setOpen(false));
 
   const handleSwitch = async (accountId: string) => {
@@ -227,17 +231,31 @@ export function AccountSwitcher({
   };
   // Alt+Shift+↑ / ↓ on an account moves it, as dragging does (WCAG 2.1.1);
   // Settings > Accounts has Move up / Move down buttons for the same order.
-  const handleMoveKey = (e: React.KeyboardEvent, accountId: string) => {
-    if (!e.altKey || !e.shiftKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+  /** Moves an account one place among those that can move; undefined where there is no place. */
+  const moveOf = (accountId: string, step: -1 | 1) => {
     const movable = displayAccounts.filter((a) => !a.isDefault);
     const index = movable.findIndex((a) => a.id === accountId);
-    const other = movable[index + (e.key === "ArrowUp" ? -1 : 1)];
-    if (index < 0 || !other) return;
+    const other = index < 0 ? undefined : movable[index + step];
+    if (!other) return undefined;
+    return () => {
+      const next = reorderNonDefaultIds(accounts, accountId, other.id);
+      if (next) reorderAccounts(next);
+    };
+  };
+  const handleMoveKey = (e: React.KeyboardEvent, accountId: string) => {
+    if (!e.altKey || !e.shiftKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+    const move = moveOf(accountId, e.key === "ArrowUp" ? -1 : 1);
+    if (!move) return;
     e.preventDefault();
     e.stopPropagation();
-    const next = reorderNonDefaultIds(accounts, accountId, other.id);
-    if (next) reorderAccounts(next);
+    move();
   };
+  // An account's right-click menu: what its row, the keys and Settings > Accounts do.
+  const accountMenu = useContextMenu<AccountEntry>();
+  const accountTarget = useMenuTarget(accountMenu);
+  const menuAccount = accountMenu.contextMenu.data;
+  const menuMoves = menuAccount ? [moveOf(menuAccount.id, -1), moveOf(menuAccount.id, 1)] : [];
+  const pick = (run: () => void) => () => { accountMenu.closeContextMenu(); run(); };
 
   const handleDrop = (e: React.DragEvent, overId: string) => {
     e.preventDefault();
@@ -455,6 +473,8 @@ export function AccountSwitcher({
               return (
                 <div
                   key={account.id}
+                  data-menu-row=""
+                  {...accountTarget(account)}
                   draggable={isDraggable}
                   onDragStart={isDraggable ? (e) => handleDragStart(e, account.id) : undefined}
                   onDragOver={isDraggable ? (e) => handleDragOver(e, account.id) : undefined}
@@ -699,6 +719,22 @@ export function AccountSwitcher({
               </button>
             )}
           </div>
+          <ContextMenu ref={accountMenu.menuRef} isOpen={accountMenu.contextMenu.isOpen} position={accountMenu.contextMenu.position} onClose={accountMenu.closeContextMenu} overDialog>
+            {menuAccount && (
+              <>
+                {(menuAccount.id !== activeAccountId || allAccountsOn) && (
+                  <ContextMenuItem icon={ArrowLeftRight} label={tAccounts("switch_to")} onClick={pick(() => { void handleSwitch(menuAccount.id); })} testId="account-menu-switch" />
+                )}
+                {accounts.length > 1 && (
+                  <ContextMenuItem icon={Star} label={t("set_as_default")} disabled={menuAccount.isDefault} onClick={pick(() => handleSetDefault(menuAccount.id))} testId="account-menu-default" />
+                )}
+                {menuMoves[0] && <ContextMenuItem icon={ArrowUp} label={tAccounts("move_up")} onClick={pick(menuMoves[0])} />}
+                {menuMoves[1] && <ContextMenuItem icon={ArrowDown} label={tAccounts("move_down")} onClick={pick(menuMoves[1])} />}
+                <ContextMenuSeparator />
+                <ContextMenuItem icon={Settings} label={tFolders("manage_accounts")} onClick={pick(handleManageAccounts)} />
+              </>
+            )}
+          </ContextMenu>
         </div>,
         document.body
       )}

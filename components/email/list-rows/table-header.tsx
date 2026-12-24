@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, Columns3, Mail, MessagesSquare, Paperclip, RotateCcw, ShieldAlert, Square, Star, Trash2, type AppIcon } from "@/components/icons";
+import { ArrowDownToLine, ArrowLeft, ArrowLeftRight, ArrowRight, Calendar, ChevronDown, ChevronUp, Columns3, Database, Flag, Folder, Hash, Info, Mail, MailOpen, MessageSquare, MessagesSquare, Paperclip, RotateCcw, Send, ShieldAlert, Square, Star, Tag, Trash2, User, UserCircle, type AppIcon } from "@/components/icons";
 import { ContextMenu, ContextMenuCheckItem, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { ToolbarButton } from "@/components/ui/toolbar";
 import { useContextMenu } from "@/hooks/use-context-menu";
@@ -17,6 +17,13 @@ import {
 
 export const COLUMN_ICONS: Partial<Record<TableColumnId, AppIcon>> = {
   select: Square, thread: MessagesSquare, star: Star, attachment: Paperclip, unread: Mail, junk: ShieldAlert, delete: Trash2,
+};
+
+/** Every column's icon, for the menu that picks them: the other rows of that menu have one too. */
+const COLUMN_MENU_ICONS: Partial<Record<TableColumnId, AppIcon>> = {
+  ...COLUMN_ICONS,
+  subject: MessageSquare, correspondent: ArrowLeftRight, sender: User, recipient: Send, date: Calendar, received: ArrowDownToLine, status: Info,
+  size: Database, tags: Tag, account: UserCircle, priority: Flag, unreadCount: MailOpen, total: Hash, folder: Folder,
 };
 
 /** Where the rows read their columns from: set on the list, so a width follows the pointer without drawing a row again. */
@@ -188,6 +195,7 @@ export function TableHeader({ columns, order, sortable, onSort, threaded, onTogg
         {TABLE_COLUMN_IDS.map((id) => (
           <ContextMenuCheckItem
             key={id}
+            icon={COLUMN_MENU_ICONS[id]}
             label={t(`column.${id}`)}
             checked={columns.some((column) => column.id === id)}
             onClick={() => saveColumns(toggleColumn(columns, id))}

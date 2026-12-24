@@ -34,6 +34,8 @@ import { navigateInApp } from "@/lib/plugin-sandbox/page-navigation";
 import { savePendingMailto } from "@/lib/protocol-handlers/session";
 import { usePanelAccounts, usePanelEventColor, usePanelEvents } from "@/hooks/use-panel-events";
 import { usePersistedState, type StoredFormat } from "@/hooks/use-persisted-state";
+import { usePanelEventMenu } from "@/components/layout/panel-event-menu";
+import { useAddressMenu } from "@/components/email/address-context-menu";
 import { PanelTaskRows } from "@/components/layout/panel-task-rows";
 import { useSidePanelState } from "@/components/layout/side-panel-toggle";
 import { TodayView } from "@/components/layout/today-view";
@@ -276,6 +278,7 @@ function CalendarPanel({ onClose }: { onClose: () => void }) {
   const accounts = usePanelAccounts();
   const { events: visible } = usePanelEvents(accounts, day, day);
   const colorOf = usePanelEventColor();
+  const eventMenu = usePanelEventMenu();
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 60_000);
@@ -318,7 +321,7 @@ function CalendarPanel({ onClose }: { onClose: () => void }) {
       {allDay.length > 0 && (
         <div className="space-y-1 border-b border-border px-3 pb-2">
           {allDay.map((e) => (
-            <div key={e.id} className="truncate rounded px-2 py-0.5 text-xs font-medium" style={{ backgroundColor: colorOf(e), color: readableTextOn(colorOf(e)) }}>
+            <div key={e.id} {...eventMenu.event(e)} className="truncate rounded px-2 py-0.5 text-xs font-medium" style={{ backgroundColor: colorOf(e), color: readableTextOn(colorOf(e)) }}>
               {e.title || tCal("tasks.no_title")}
             </div>
           ))}
@@ -338,6 +341,7 @@ function CalendarPanel({ onClose }: { onClose: () => void }) {
             <div
               key={e.id}
               data-mv-panel-event=""
+              {...eventMenu.event(e)}
               className="absolute end-2 overflow-hidden rounded px-1.5 py-0.5 text-xs leading-tight"
               style={{
                 top: (b.startMinutes / 60) * HOUR_PX,
@@ -362,6 +366,7 @@ function CalendarPanel({ onClose }: { onClose: () => void }) {
         {timed.length === 0 && allDay.length === 0 && (
           <p className="sr-only">{tCal("events.no_events")}</p>
         )}
+        {eventMenu.menu}
       </div>
     </>
   );
@@ -439,6 +444,7 @@ function ContactsPanel({ onClose }: { onClose: () => void }) {
   const client = useAuthStore((s) => s.client);
   const contacts = useContactStore((s) => s.contacts);
   const fetchContacts = useContactStore((s) => s.fetchContacts);
+  const { person, menu: addressMenu } = useAddressMenu();
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
 
@@ -496,6 +502,7 @@ function ContactsPanel({ onClose }: { onClose: () => void }) {
             className="flex w-full items-center gap-3 px-4 py-2 text-start hover:bg-muted/50 disabled:cursor-default"
             title={email || undefined}
             data-mv-panel-contact=""
+            {...(email ? person({ name, email }) : {})}
           >
             <Avatar name={name} email={email} size="md" className="h-9 w-9 shrink-0" />
             <span className="min-w-0 flex-1">
@@ -504,6 +511,7 @@ function ContactsPanel({ onClose }: { onClose: () => void }) {
             </span>
           </button>
         ))}
+        {addressMenu}
       </div>
     </>
   );

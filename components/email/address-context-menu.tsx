@@ -11,6 +11,7 @@ import { ContextMenu, ContextMenuItem, ContextMenuSeparator, type ContextMenuPos
 import { Copy, Search, Mail, UserPlus, User } from "@/components/icons";
 import { copyWithToast } from "@/lib/clipboard";
 import { useContextMenu } from "@/hooks/use-context-menu";
+import { useMenuTarget } from "@/hooks/use-menu-target";
 import { addAddressToContacts } from "@/lib/contacts/add-from-address";
 import { mailSearchAvailable, requestMailSearch } from "@/lib/mail-search-request";
 import { requestInternalMailto } from "@/lib/protocol-handlers/mailto";
@@ -93,6 +94,27 @@ export function AddressContextMenu({ address, isOpen, position, onClose, menuRef
   );
 }
 
+/** The address menu for a list of people: spread `person({ name, email })` on each row and draw `menu` once. */
+export function useAddressMenu(onViewContact?: AddressContextMenuProps["onViewContact"]): {
+  person: ReturnType<typeof useMenuTarget<MenuAddress>>;
+  menu: ReactNode;
+} {
+  const menu = useContextMenu<MenuAddress>();
+  return {
+    person: useMenuTarget(menu),
+    menu: (
+      <AddressContextMenu
+        address={menu.contextMenu.data}
+        isOpen={menu.contextMenu.isOpen}
+        position={menu.contextMenu.position}
+        onClose={menu.closeContextMenu}
+        menuRef={menu.menuRef}
+        onViewContact={onViewContact}
+      />
+    ),
+  };
+}
+
 /**
  * A right-click menu for one address, for the element that shows `email`.
  * The reader keeps that element when it opens another message, so the menu
@@ -105,11 +127,7 @@ export function useAddressContextMenu(email: string, onViewContact?: (contact: C
   const { contextMenu, openContextMenu, closeContextMenu, menuRef } = useContextMenu<MenuAddress>();
   useEffect(() => closeContextMenu(), [email, closeContextMenu]);
   return {
-    onContextMenu: (e, address) => {
-      e.preventDefault();
-      e.stopPropagation();
-      openContextMenu(e, address);
-    },
+    onContextMenu: openContextMenu,
     menu: (
       <AddressContextMenu
         address={contextMenu.data}
