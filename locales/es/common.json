@@ -2060,12 +2060,6 @@
         "label": "Buzones compartidos compactos",
         "description": "Muestra cada buzón compartido como una sola fila que abre su bandeja de entrada, con sus carpetas debajo. Las vacías, como Borradores o Papelera, se omiten."
       },
-      "pro_interface": {
-        "label": "Interfaz Pro (experimental)",
-        "description": "Diseño de escritorio para usuarios avanzados con exploración de mensajes en varias pestañas y flujos de trabajo entre cuentas. La interfaz estándar no se ve afectada; puedes volver en cualquier momento.",
-        "open_label": "Abrir interfaz Pro",
-        "back_to_standard": "Volver al estándar"
-      },
       "cross_unread": {
         "label": "Todas las cuentas: No leído",
         "description": "Muestra una entrada en la sección Todas las cuentas con el correo no leído de todas las cuentas, abarcando todas las carpetas excepto spam, enviados, archivo, papelera y borradores."
@@ -2093,8 +2087,7 @@
         "layout": "Diseño",
         "sidebar": "Barra lateral",
         "accounts": "Varias cuentas",
-        "accounts_description": "Cómo se muestran juntos sus cuentas y buzones compartidos.",
-        "experimental": "Experimental"
+        "accounts_description": "Cómo se muestran juntos sus cuentas y buzones compartidos."
       },
       "account_marker": {
         "label": "Distinguir las cuentas",

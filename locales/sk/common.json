@@ -2056,12 +2056,6 @@
         "label": "Kompaktné zdieľané schránky",
         "description": "Zobraziť každú zdieľanú schránku ako jeden riadok, ktorý otvorí jej Doručené, s priečinkami pod ním. Prázdne priečinky ako Koncepty alebo Koš sa vynechajú."
       },
-      "pro_interface": {
-        "label": "Pro rozhranie (experimentálne)",
-        "description": "Rozloženie pre pokročilých používateľov iba pre stolné počítače.",
-        "open_label": "Otvoriť Pro rozhranie",
-        "back_to_standard": "Späť na štandardné"
-      },
       "cross_unread": {
         "label": "Všetky účty: Neprečítané",
         "description": "Zobraziť položku v sekcii Všetky účty so zoznamom neprečítanej pošty zo všetkých účtov."
@@ -2089,8 +2083,7 @@
         "layout": "Rozloženie",
         "sidebar": "Bočný panel",
         "accounts": "Viac účtov",
-        "accounts_description": "Ako sa vaše účty a zdieľané schránky zobrazujú spolu.",
-        "experimental": "Experimentálne"
+        "accounts_description": "Ako sa vaše účty a zdieľané schránky zobrazujú spolu."
       },
       "account_marker": {
         "label": "Rozlíšenie účtov",

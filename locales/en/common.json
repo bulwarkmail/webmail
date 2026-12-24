@@ -2009,7 +2009,8 @@
         "label": "Interface layout",
         "description": "Where search, navigation and toolbars sit",
         "default": "Default",
-        "mountain_view": "Search bar on top"
+        "mountain_view": "Search bar on top",
+        "tabs": "Tabs"
       },
       "animations": {
         "label": "Enable animations",
@@ -2080,12 +2081,6 @@
         "label": "Compact shared mailboxes",
         "description": "Show each shared mailbox as one row that opens its inbox, with its folders below it. Empty ones such as Drafts or Trash are left out."
       },
-      "pro_interface": {
-        "label": "Pro interface (experimental)",
-        "description": "Desktop-only power-user layout with multi-tab message browsing and cross-account workflows. The standard interface is unaffected; you can switch back at any time.",
-        "open_label": "Open Pro interface",
-        "back_to_standard": "Back to standard"
-      },
       "cross_unread": {
         "label": "Unread",
         "description": "Show an Unread entry in the Unified Mailbox listing unread mail across the selected folders."
@@ -2113,8 +2108,7 @@
         "layout": "Layout",
         "sidebar": "Sidebar",
         "accounts": "Multiple accounts",
-        "accounts_description": "How your accounts and shared mailboxes appear together.",
-        "experimental": "Experimental"
+        "accounts_description": "How your accounts and shared mailboxes appear together."
       },
       "account_marker": {
         "label": "Tell accounts apart",
@@ -4137,7 +4131,8 @@
   },
   "layout_preview": {
     "default_description": "Apps and folders on the left, search above the list",
-    "mountain_view_description": "Search across the top, messages open full width"
+    "mountain_view_description": "Search across the top, messages open full width",
+    "tabs_description": "Messages and apps open in tabs on this device, two side by side if you like"
   },
   "setup": {
     "title": "Bulwark Webmail setup",
@@ -6811,7 +6806,9 @@
     "quota_desc": "Track your mailbox size here. The circle fills up as you use more space.",
     "settings_section": "Getting started",
     "email_list_desc_phone": "Emails appear here. Tap one to read it, or touch and hold it for more actions.",
-    "contacts_list_desc_phone": "Here are your contacts. Tap any contact to see their full details. You can also create new contacts, import vCards, or organize contacts into groups."
+    "contacts_list_desc_phone": "Here are your contacts. Tap any contact to see their full details. You can also create new contacts, import vCards, or organize contacts into groups.",
+    "tabs_title": "Your tabs",
+    "tabs_desc": "Double-click a message or pick an app on the left to open it in a tab. Drag a tab to the side of the window to see two at once."
   },
   "unified_mailbox": {
     "search_unavailable": "Search is not available in the unified view"

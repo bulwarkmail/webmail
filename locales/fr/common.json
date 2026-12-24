@@ -2058,12 +2058,6 @@
         "label": "Boîtes partagées compactes",
         "description": "Afficher chaque boîte aux lettres partagée sur une seule ligne qui ouvre sa boîte de réception, avec ses dossiers en dessous. Les dossiers vides, comme Brouillons ou Corbeille, sont masqués."
       },
-      "pro_interface": {
-        "label": "Interface Pro (expérimental)",
-        "description": "Disposition pour utilisateurs avancés (bureau uniquement) avec navigation des messages multi-onglets et flux de travail multi-comptes. L'interface standard n'est pas affectée ; vous pouvez revenir à tout moment.",
-        "open_label": "Ouvrir l'interface Pro",
-        "back_to_standard": "Retour au standard"
-      },
       "cross_unread": {
         "label": "Tous les comptes : Non lus",
         "description": "Affiche une entrée dans la section Tous les comptes répertoriant les messages non lus de tous les comptes, couvrant tous les dossiers sauf indésirables, envoyés, archives, corbeille et brouillons."
@@ -2091,8 +2085,7 @@
         "layout": "Disposition",
         "sidebar": "Barre latérale",
         "accounts": "Plusieurs comptes",
-        "accounts_description": "Comment vos comptes et boîtes partagées apparaissent ensemble.",
-        "experimental": "Expérimental"
+        "accounts_description": "Comment vos comptes et boîtes partagées apparaissent ensemble."
       },
       "account_marker": {
         "label": "Distinguer les comptes",

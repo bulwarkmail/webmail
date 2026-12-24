@@ -2056,12 +2056,6 @@
         "label": "精簡顯示共用信箱",
         "description": "將每個共用信箱顯示為一列，點選即開啟其收件匣，資料夾列在下方。草稿、垃圾桶等空資料夾不會顯示。"
       },
-      "pro_interface": {
-        "label": "Pro 介面（實驗性）",
-        "description": "適合進階使用者的桌面版配置，支援多分頁郵件瀏覽與跨帳號工作流程。標準介面不受影響，您可隨時切換回來。",
-        "open_label": "開啟 Pro 介面",
-        "back_to_standard": "返回標準介面"
-      },
       "cross_unread": {
         "label": "未讀",
         "description": "在整合信箱顯示「未讀」項目，列出所選信件匣中的未讀郵件。"
@@ -2089,8 +2083,7 @@
         "layout": "版面配置",
         "sidebar": "側邊欄",
         "accounts": "多個帳號",
-        "accounts_description": "您的帳號與共用信箱如何一起顯示。",
-        "experimental": "實驗性"
+        "accounts_description": "您的帳號與共用信箱如何一起顯示。"
       },
       "account_marker": {
         "label": "區分帳號",

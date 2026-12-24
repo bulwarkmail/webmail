@@ -71,6 +71,7 @@ import { MvSidePanel } from "@/components/layout/mv-side-panel";
 import { MvTopBar } from "@/components/layout/mv-top-bar";
 import { SidePanelToggle } from "@/components/layout/side-panel-toggle";
 import { StatusBar } from "@/components/layout/status-bar";
+import { TabsIntro } from "@/components/tour/tabs-intro";
 import { RailUnfoldButton } from "@/components/layout/navigation-rail/rail-fold";
 import { isDocumentRTL } from "@/i18n/direction";
 
@@ -621,6 +622,7 @@ export default function ProHome() {
             onDragLeave={handleBodyDragLeave}
             onDrop={handleBodyDrop}
           >
+            {!stripHidden && <TabsIntro />}
             {!stripHidden && <div data-tab-strips="" className="flex flex-row rtl:flex-row-reverse flex-shrink-0">
               {isSplit
                 ? (splitSide === 'left'

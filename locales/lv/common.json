@@ -2053,12 +2053,6 @@
         "label": "Kompaktas koplietotās pastkastes",
         "description": "Rādīt katru koplietoto pastkasti kā vienu rindu, kas atver tās iesūtni, ar tās mapēm zem tās. Tukšas mapes, piemēram, Melnraksti, netiek rādītas."
       },
-      "pro_interface": {
-        "label": "Pro saskarne (eksperimentāla)",
-        "description": "Tikai darbvirsmas pieredzējušu lietotāju izkārtojums ar ziņojumu pārlūkošanu vairākās cilnēs un kontu pārvaldību. Standarta saskarne netiek ietekmēta; varat jebkurā brīdī pārslēgties atpakaļ.",
-        "open_label": "Atvērt Pro saskarni",
-        "back_to_standard": "Atpakaļ uz standartu"
-      },
       "cross_unread": {
         "label": "Visi konti: Nelasītie",
         "description": "Rāda ierakstu sadaļā “Visi konti”, kas uzskaita nelasītās vēstules no visiem kontiem, aptverot visas mapes, izņemot mēstules, nosūtītās, arhīvu, miskasti un melnrakstus."
@@ -2086,8 +2080,7 @@
         "layout": "Izkārtojums",
         "sidebar": "Sānjosla",
         "accounts": "Vairāki konti",
-        "accounts_description": "Kā jūsu konti un koplietotās pastkastes tiek rādītas kopā.",
-        "experimental": "Eksperimentāli"
+        "accounts_description": "Kā jūsu konti un koplietotās pastkastes tiek rādītas kopā."
       },
       "account_marker": {
         "label": "Kontu atšķiršana",

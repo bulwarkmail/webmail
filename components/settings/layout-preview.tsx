@@ -4,6 +4,8 @@ import { useState, type FocusEvent, type PointerEvent } from 'react';
 import { cn } from '@/lib/cn';
 import type { InterfaceLayout, MailLayout } from '@/stores/settings-state';
 
+type Shell = InterfaceLayout | 'tabs';
+
 /*
  * The small drawn screens under the Layout section's choices: Interface
  * layout and Mail layout share one drawing, so each shows the other's
@@ -145,8 +147,9 @@ function MailArea({ mail, header }: { mail: MailLayout; header: boolean }) {
  *   sidebar with Compose, and the search field heading the list column.
  * - mountain-view: one search bar across the top, the folders with a
  *   Compose pill on the canvas, the list on a card, the side panel's apps.
+ * - tabs: the default layout under a strip of tabs, the first one in front.
  */
-export function LayoutMock({ shell, mail }: { shell: InterfaceLayout; mail: MailLayout }) {
+export function LayoutMock({ shell, mail }: { shell: Shell; mail: MailLayout }) {
   if (shell === 'mountain-view') {
     return (
       <div className="flex h-32 flex-col bg-muted/50" data-shell="mountain-view" data-mail={mail}>
@@ -181,17 +184,31 @@ export function LayoutMock({ shell, mail }: { shell: InterfaceLayout; mail: Mail
     );
   }
   return (
-    <div className="flex h-32" data-shell="default" data-mail={mail}>
+    <div className="flex h-32" data-shell={shell} data-mail={mail}>
       <div className="flex w-5 shrink-0 flex-col items-center gap-1.5 border-e border-border bg-muted/40 pt-2" data-part="apps">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className={cn('size-2 rounded-sm', i === 0 ? 'bg-primary/60' : 'bg-foreground/20')} />
         ))}
       </div>
-      <div className="w-16 shrink-0 border-e border-border bg-muted/20 p-1" data-part="folders">
-        <div className="h-3 rounded bg-primary" />
-        <Folders pill={false} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        {shell === 'tabs' && (
+          <div className="flex h-4 shrink-0 border-b border-border bg-muted/40" data-part="tabs">
+            {['w-6', 'w-9', 'w-7'].map((width, i) => (
+              <div key={width} className={cn('flex w-14 items-center gap-1 border-e border-border px-1.5', i === 0 && 'border-t-2 border-t-primary bg-background')}>
+                <div className="size-1 shrink-0 rounded-full bg-foreground/30" />
+                <div className={cn('h-1', width, BAR, 'bg-foreground/20')} />
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="flex min-h-0 flex-1">
+          <div className="w-16 shrink-0 border-e border-border bg-muted/20 p-1" data-part="folders">
+            <div className="h-3 rounded bg-primary" />
+            <Folders pill={false} />
+          </div>
+          <MailArea mail={mail} header />
+        </div>
       </div>
-      <MailArea mail={mail} header />
     </div>
   );
 }
@@ -216,7 +233,7 @@ export function LayoutPreview({
   title: string;
   description: string;
   selectedTitle: string;
-  shell: InterfaceLayout;
+  shell: Shell;
   mail: MailLayout;
 }) {
   return (

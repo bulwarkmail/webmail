@@ -2055,12 +2055,6 @@
         "label": "Kompakte delte postkassar",
         "description": "Vis kvar delt postkasse som éi rad som opnar innboksen, med mappene under. Tomme, som Utkast eller Papirkorg, vert utelatne."
       },
-      "pro_interface": {
-        "label": "Pro-grensesnitt (eksperimentelt)",
-        "description": "Oppsett berre for skrivebord, for avanserte brukarar, med fleirfanes meldingsvising og arbeidsflyt på tvers av kontoar. Standardgrensesnittet vert ikkje påverka; du kan byte tilbake når som helst.",
-        "open_label": "Opne Pro-grensesnittet",
-        "back_to_standard": "Tilbake til standard"
-      },
       "cross_unread": {
         "label": "Ulesne",
         "description": "Vis ei oppføring for Ulesne i den samla postkassen, med ulesen e-post i dei valde mappene."
@@ -2088,8 +2082,7 @@
         "layout": "Oppsett",
         "sidebar": "Sidefelt",
         "accounts": "Fleire kontoar",
-        "accounts_description": "Korleis kontoane dine og delte postkassar vert viste saman.",
-        "experimental": "Eksperimentelt"
+        "accounts_description": "Korleis kontoane dine og delte postkassar vert viste saman."
       },
       "account_marker": {
         "label": "Skil kontoar frå kvarandre",

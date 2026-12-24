@@ -2054,12 +2054,6 @@
         "label": "Kompakte delte postkasser",
         "description": "Vis hver delt postkasse som én række, der åbner dens indbakke, med dens mapper nedenunder. Tomme mapper som Kladder eller Papirkurv udelades."
       },
-      "pro_interface": {
-        "label": "Pro-grænseflade (eksperimentel)",
-        "description": "Power user-layout kun til skrivebordet med beskedvisning på flere faner og arbejdsforløb på tværs af konti. Standardgrænsefladen påvirkes ikke; du kan skifte tilbage når som helst.",
-        "open_label": "Åbn Pro-grænsefladen",
-        "back_to_standard": "Tilbage til standard"
-      },
       "cross_unread": {
         "label": "Alle konti: Ulæste",
         "description": "Viser en post i sektionen Alle konti med ulæst post fra alle konti, på tværs af alle mapper undtagen spam, sendt, arkiv, papirkurv og kladder."
@@ -2087,8 +2081,7 @@
         "layout": "Layout",
         "sidebar": "Sidepanel",
         "accounts": "Flere konti",
-        "accounts_description": "Hvordan dine konti og delte postkasser vises sammen.",
-        "experimental": "Eksperimentelt"
+        "accounts_description": "Hvordan dine konti og delte postkasser vises sammen."
       },
       "account_marker": {
         "label": "Skeln mellem konti",

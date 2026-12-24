@@ -2054,12 +2054,6 @@
         "label": "Compacte gedeelde postvakken",
         "description": "Toon elk gedeeld postvak als één regel die het Postvak IN opent, met de mappen eronder. Lege mappen zoals Concepten of Prullenbak worden weggelaten."
       },
-      "pro_interface": {
-        "label": "Pro-interface (experimenteel)",
-        "description": "Power user-indeling alleen voor desktop met meertabs berichtweergave en accountoverschrijdende workflows. De standaardinterface blijft onveranderd; u kunt op elk moment terugkeren.",
-        "open_label": "Pro-interface openen",
-        "back_to_standard": "Terug naar standaard"
-      },
       "cross_unread": {
         "label": "Alle accounts: Ongelezen",
         "description": "Toont een item in de sectie Alle accounts met ongelezen e-mail van alle accounts, in alle mappen behalve ongewenst, verzonden, archief, prullenbak en concepten."
@@ -2087,8 +2081,7 @@
         "layout": "Indeling",
         "sidebar": "Zijbalk",
         "accounts": "Meerdere accounts",
-        "accounts_description": "Hoe uw accounts en gedeelde postvakken samen worden getoond.",
-        "experimental": "Experimenteel"
+        "accounts_description": "Hoe uw accounts en gedeelde postvakken samen worden getoond."
       },
       "account_marker": {
         "label": "Accounts onderscheiden",

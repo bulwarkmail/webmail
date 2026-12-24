@@ -337,6 +337,7 @@ export function SidebarRow({
       title={rowTitle}
       data-mv-nav-row=""
       data-folder-row=""
+      data-folder-account={rowTestId === "account-row" ? "" : undefined}
       // How deep the row sits in its tree (0 at the top), for themes: the indent
       // itself is an inline padding, which a stylesheet cannot read.
       data-depth={depth}

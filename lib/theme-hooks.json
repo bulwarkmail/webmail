@@ -36,6 +36,7 @@
     "data-folder-header-options": "The options menu",
     "data-folder-section": "The head of a section of folders",
     "data-folder-row": "A folder",
+    "data-folder-account": "On an account's row, above its folders",
     "data-folder-role": "Its role, such as inbox or drafts",
     "data-depth": "How deep it sits in the tree, 0 at the top",
     "data-selected": "true on the open folder",

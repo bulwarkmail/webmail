@@ -2057,12 +2057,6 @@
         "label": "Caixas compartilhadas compactas",
         "description": "Mostra cada caixa de correio compartilhada como uma única linha que abre sua caixa de entrada, com suas pastas abaixo. As vazias, como Rascunhos ou Lixeira, são omitidas."
       },
-      "pro_interface": {
-        "label": "Interface Pro (experimental)",
-        "description": "Layout para usuários avançados, apenas no computador, com navegação de mensagens em várias abas e fluxos entre contas. A interface padrão não é afetada; você pode voltar a qualquer momento.",
-        "open_label": "Abrir interface Pro",
-        "back_to_standard": "Voltar ao padrão"
-      },
       "cross_unread": {
         "label": "Não lidos",
         "description": "Mostrar uma entrada Não lidos na Caixa de correio unificada, listando os e-mails não lidos das pastas selecionadas."
@@ -2090,8 +2084,7 @@
         "layout": "Layout",
         "sidebar": "Barra lateral",
         "accounts": "Várias contas",
-        "accounts_description": "Como suas contas e caixas compartilhadas aparecem juntas.",
-        "experimental": "Experimental"
+        "accounts_description": "Como suas contas e caixas compartilhadas aparecem juntas."
       },
       "account_marker": {
         "label": "Distinguir as contas",

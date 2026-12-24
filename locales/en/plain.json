@@ -172,9 +172,6 @@
       "show_shared_mail_accounts": {
         "description": "Show the folders of mailboxes that others share with you, under Shared in the folder list. Turn this off to hide them all, or hide single accounts below. Their calendars and contacts stay."
       },
-      "pro_interface": {
-        "description": "A layout for large screens with many tabs and several accounts at once. You can go back to the normal layout at any time."
-      },
       "account_marker": {
         "description": "In the combined folders, mark each message with the colour of its account."
       }

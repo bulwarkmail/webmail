@@ -2054,12 +2054,6 @@
         "label": "Kompakte delte postbokser",
         "description": "Vis hver delte postboks som én rad som åpner innboksen, med mappene under. Tomme mapper som Utkast eller Papirkurv utelates."
       },
-      "pro_interface": {
-        "label": "Pro-grensesnitt (eksperimentelt)",
-        "description": "Skrivebordsoppsett for erfarne brukere, med meldinger i flere faner og arbeidsflyter på tvers av kontoer. Standardgrensesnittet påvirkes ikke, og du kan bytte tilbake når som helst.",
-        "open_label": "Åpne Pro-grensesnittet",
-        "back_to_standard": "Tilbake til standardgrensesnittet"
-      },
       "cross_unread": {
         "label": "Ulest",
         "description": "Vis Ulest i den samlede postkassen, med ulest e-post fra de valgte mappene."
@@ -2087,8 +2081,7 @@
         "layout": "Oppsett",
         "sidebar": "Sidepanel",
         "accounts": "Flere kontoer",
-        "accounts_description": "Hvordan kontoene og de delte postkassene dine vises sammen.",
-        "experimental": "Eksperimentelt"
+        "accounts_description": "Hvordan kontoene og de delte postkassene dine vises sammen."
       },
       "account_marker": {
         "label": "Skill kontoene fra hverandre",

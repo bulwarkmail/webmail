@@ -181,7 +181,7 @@ const ENTRIES: SettingSchemaEntry[] = [
   bool('hideUnsubscribedFolders', 'organize', 'settings.folders.hide_unsubscribed.label'),
   bool('sidebarAccountSwitcher', 'appearance', `${AP}sidebar_account_switcher.label`),
   bool('showRailAccountList', 'appearance', `${AP}show_rail_account_list.label`),
-  bool('proInterface', 'appearance', `${AP}pro_interface.label`),
+  bool('proInterface', 'appearance', `${AP}interface_layout.tabs`),
   bool('enableUnifiedMailbox', 'appearance', `${AP}unified_mailbox.label`),
   bool('unifiedCrossAccount', 'appearance', `${AP}unified_mailbox.cross_account.label`, { gate: 'unifiedCrossAccountEnabled' }),
   bool('includeGroupInUnified', 'appearance', `${AP}unified_mailbox.include_group.label`),

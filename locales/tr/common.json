@@ -2055,12 +2055,6 @@
         "label": "Kompakt paylaşılan posta kutuları",
         "description": "Her paylaşılan posta kutusunu, gelen kutusunu açan tek bir satır olarak ve klasörleri altında olacak şekilde göster. Taslaklar veya Çöp Kutusu gibi boş klasörler gösterilmez."
       },
-      "pro_interface": {
-        "label": "Pro Arayüz (Deneysel)",
-        "description": "Yalnızca masaüstü için güçlü kullanıcı düzeni: çoklu sekmede ileti gezme ve hesaplar arası iş akışları. Standart arayüz etkilenmez; istediğiniz zaman geri dönebilirsiniz.",
-        "open_label": "Pro Arayüzü Aç",
-        "back_to_standard": "Standarda dön"
-      },
       "cross_unread": {
         "label": "Tüm hesaplar: Okunmamış",
         "description": "Tüm hesaplar bölümünde, tüm hesaplardaki okunmamış postaları listeleyen bir giriş gösterir; önemsiz, gönderilmiş, arşiv, çöp ve taslaklar dışındaki tüm klasörleri kapsar."
@@ -2088,8 +2082,7 @@
         "layout": "Düzen",
         "sidebar": "Kenar çubuğu",
         "accounts": "Birden çok hesap",
-        "accounts_description": "Hesaplarınızın ve paylaşılan posta kutularının birlikte nasıl göründüğü.",
-        "experimental": "Deneysel"
+        "accounts_description": "Hesaplarınızın ve paylaşılan posta kutularının birlikte nasıl göründüğü."
       },
       "account_marker": {
         "label": "Hesapları ayırt etme",

@@ -1,6 +1,6 @@
 import type { StateCreator } from 'zustand';
 import { LAYOUT_CACHE_KEY } from '@/lib/boot-skeleton/keys';
-import { LAYOUT_SETTING_KEYS, readThemeLayout, type LayoutSettingKey, type ThemeLayout } from '@/lib/theme-layout';
+import { LAYOUT_SETTING_KEYS, readThemeLayout, type LayoutSettingKey, type OwnLayout, type ThemeLayout } from '@/lib/theme-layout';
 import { usePolicyStore } from './policy-store';
 import { normalizeStoredSettings } from './settings-migrations';
 import { useThemeStore } from './theme-store';
@@ -15,7 +15,13 @@ import type { SettingsState } from './settings-state';
  * user's own values of the settings the layer covers are kept beside it (`ownLayout`),
  * and they alone are stored, exported and synced (`ownSettings`). Turning the theme off
  * therefore only takes the layer away: nothing was written that needs putting back.
+ *
+ * Tabs do the same without a theme: they are a layout of their own, on this device alone,
+ * so "Search bar on top", which every device shares, waits under them.
  */
+
+/** The settings the layer can cover. */
+const COVERED_KEYS = [...LAYOUT_SETTING_KEYS, 'interfaceLayout'] as const;
 
 /** What the user's own settings are, without the theme's layer. */
 export function ownSettings(state: SettingsState): SettingsState {
@@ -26,10 +32,10 @@ export function ownSettings(state: SettingsState): SettingsState {
 
 /** Stored values of another build are put right under the theme's layer as well. */
 export function normalizeOwnLayout(state: SettingsState): void {
-  if (state.themeLayerId === null) return;
+  if (Object.keys(state.ownLayout).length === 0) return;
   const own = ownSettings(state);
   normalizeStoredSettings(own);
-  Object.assign(state.ownLayout, Object.fromEntries(Object.keys(state.ownLayout).map((key) => [key, own[key as LayoutSettingKey]])));
+  Object.assign(state.ownLayout, Object.fromEntries(Object.keys(state.ownLayout).map((key) => [key, own[key as keyof OwnLayout]])));
 }
 
 /** Phones have their own layout: a theme sets colours there, nothing else (PHONE_BELOW, hooks/use-media-query). */
@@ -44,10 +50,18 @@ function activeLayout(): { id: string; layout: ThemeLayout } | null {
   return theme && layout ? { id: theme.id, layout } : null;
 }
 
-/** What the layer puts over `own`: only what differs in where it comes from, not in value. */
-function layerOver(own: SettingsState): { id: string; values: ThemeLayout } | null {
+/** What lies over `own`: only what differs in where it comes from, not in value. */
+function layerOver(own: SettingsState): { id: string | null; values: OwnLayout } | null {
   // Simple mode (Settings > Accessibility) is a layout of its own.
   if (own.simpleMode || !isWide()) return null;
+  const theme = themeLayer(own);
+  const tabs = (theme?.values.proInterface ?? own.proInterface) && own.interfaceLayout !== 'default'
+    && !usePolicyStore.getState().isSettingLocked('interfaceLayout');
+  if (!tabs) return theme;
+  return { id: theme?.id ?? null, values: { ...theme?.values, interfaceLayout: 'default' } };
+}
+
+function themeLayer(own: SettingsState): { id: string; values: ThemeLayout } | null {
   const active = activeLayout();
   if (!active) return null;
   const { isSettingLocked } = usePolicyStore.getState();
@@ -67,7 +81,7 @@ export function layered(own: SettingsState): SettingsState {
   const layer = layerOver(own);
   if (!layer) return own.themeLayerId === null && Object.keys(own.ownLayout).length === 0 ? own : { ...own, ownLayout: {}, themeLayerId: null };
   const source = own as unknown as Record<string, unknown>;
-  const ownLayout = Object.fromEntries(Object.keys(layer.values).map((key) => [key, source[key]])) as ThemeLayout;
+  const ownLayout = Object.fromEntries(Object.keys(layer.values).map((key) => [key, source[key]])) as OwnLayout;
   return { ...own, ...layer.values, ownLayout, themeLayerId: layer.id };
 }
 
@@ -91,7 +105,7 @@ export function withoutOverrides(state: SettingsState, keys?: readonly string[])
 export function relayered(state: SettingsState): SettingsState | null {
   const next = layered(ownSettings(state));
   const same = next.themeLayerId === state.themeLayerId
-    && LAYOUT_SETTING_KEYS.every((key) => next[key] === state[key] && (key in next.ownLayout) === (key in state.ownLayout));
+    && COVERED_KEYS.every((key) => next[key] === state[key] && (key in next.ownLayout) === (key in state.ownLayout));
   return same ? null : next;
 }
 
@@ -134,8 +148,8 @@ export function followThemeLayer(relayer: () => void, uninstalled: (id: string) 
 /** The layer as the boot script lays it over the stored settings, so a reload starts in the theme's layout. */
 export function cacheLayer(state: SettingsState): void {
   try {
-    const values = state.themeLayerId === null ? null
-      : JSON.stringify(Object.fromEntries(Object.keys(state.ownLayout).map((key) => [key, state[key as LayoutSettingKey]])));
+    const covered = Object.keys(state.ownLayout) as (keyof OwnLayout)[];
+    const values = covered.length === 0 ? null : JSON.stringify(Object.fromEntries(covered.map((key) => [key, state[key]])));
     if (values === null) window.localStorage.removeItem(LAYOUT_CACHE_KEY);
     else if (window.localStorage.getItem(LAYOUT_CACHE_KEY) !== values) window.localStorage.setItem(LAYOUT_CACHE_KEY, values);
   } catch {

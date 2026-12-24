@@ -1,4 +1,4 @@
-import type { ThemeLayout } from '@/lib/theme-layout';
+import type { OwnLayout, ThemeLayout } from '@/lib/theme-layout';
 import { DEFAULT_TABLE_COLUMNS, type TableColumn } from '@/lib/table-columns';
 import type { Density } from '@/lib/density';
 import type { SettingsPolicy } from '@/lib/admin/types';
@@ -460,8 +460,8 @@ export interface SettingsState extends AccessibilitySettings {
   keySet: KeySet;
   /** The active theme whose layout block is in force, null without one (stores/settings-layer.ts). */
   themeLayerId: string | null;
-  /** The user's own values of the settings the theme's layer covers. In memory only. */
-  ownLayout: ThemeLayout;
+  /** The user's own values of the settings a theme's layer or tabs cover. In memory only. */
+  ownLayout: OwnLayout;
   /** Layout settings changed while a theme was on, by theme. They stay on this device and go with the theme. */
   themeOverrides: Record<string, ThemeLayout>;
   // Settings marked `advanced` (power-user and integrator rows) stay hidden
@@ -897,7 +897,7 @@ export const DEFAULT_SETTINGS = {
   composeInWindow: false,
   keySet: 'bulwark' as KeySet,
   themeLayerId: null as string | null,
-  ownLayout: {} as ThemeLayout,
+  ownLayout: {} as OwnLayout,
   themeOverrides: {} as Record<string, ThemeLayout>,
   showAdvancedSettings: false,
 

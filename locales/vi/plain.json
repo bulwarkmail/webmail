@@ -172,9 +172,6 @@
       "show_shared_mail_accounts": {
         "description": "Hiển thị thư mục của các hộp thư được chia sẻ với bạn trong mục Đã chia sẻ của danh sách thư mục. Tắt để ẩn tất cả hoặc ẩn từng tài khoản bên dưới. Lịch và danh bạ của các tài khoản đó vẫn được giữ lại."
       },
-      "pro_interface": {
-        "description": "Bố cục cho màn hình lớn, hỗ trợ nhiều tab và nhiều tài khoản cùng lúc. Bạn có thể trở về bố cục thông thường bất cứ lúc nào."
-      },
       "account_marker": {
         "description": "Trong các thư mục hợp nhất, đánh dấu từng thư bằng màu của tài khoản tương ứng."
       }

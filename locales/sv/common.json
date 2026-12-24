@@ -2062,12 +2062,6 @@
         "label": "Kompakta delade brevlådor",
         "description": "Visa varje delad brevlåda som en rad som öppnar dess inkorg, med mapparna under. Tomma mappar som Utkast eller Papperskorg utelämnas."
       },
-      "pro_interface": {
-        "label": "Pro-gränssnitt (experimentellt)",
-        "description": "Layout för avancerade användare, endast på dator, med flikbaserad meddelandeläsning och arbetsflöden över konton. Standardgränssnittet påverkas inte; du kan växla tillbaka när som helst.",
-        "open_label": "Öppna Pro-gränssnittet",
-        "back_to_standard": "Tillbaka till standard"
-      },
       "cross_unread": {
         "label": "Oläst",
         "description": "Visa en Oläst-post i den enhetliga brevlådan som listar oläst e-post i de valda mapparna."
@@ -2095,8 +2089,7 @@
         "layout": "Layout",
         "sidebar": "Sidofält",
         "accounts": "Flera konton",
-        "accounts_description": "Hur dina konton och delade brevlådor visas tillsammans.",
-        "experimental": "Experimentellt"
+        "accounts_description": "Hur dina konton och delade brevlådor visas tillsammans."
       },
       "account_marker": {
         "label": "Skilj konton åt",

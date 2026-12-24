@@ -49,6 +49,7 @@ vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => <n
 vi.mock('@/components/keyboard-shortcuts-modal', () => ({ KeyboardShortcutsModal: () => null }));
 vi.mock('@/components/layout/sidebar-apps-modal', () => ({ SidebarAppsModal: () => null }));
 vi.mock('@/components/layout/inline-app-view', () => ({ InlineAppView: () => null }));
+vi.mock('@/components/tour/tabs-intro', () => ({ TabsIntro: () => null }));
 vi.mock('@/components/org/org-announcement', () => ({ OrgAnnouncement: () => null }));
 vi.mock('@/components/pro/pro-tab-bar', () => ({ ProTabBar: () => <div role="tablist" /> }));
 vi.mock('@/hooks/use-sidebar-apps', () => ({

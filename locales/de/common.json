@@ -2005,7 +2005,8 @@
         "label": "Oberflächen-Layout",
         "description": "Wo Suche, Navigation und Symbolleisten liegen",
         "default": "Standard",
-        "mountain_view": "Suchleiste oben"
+        "mountain_view": "Suchleiste oben",
+        "tabs": "Tabs"
       },
       "animations": {
         "label": "Animationen aktivieren",
@@ -2076,12 +2077,6 @@
         "label": "Geteilte Postfächer kompakt",
         "description": "Jedes geteilte Postfach als eine Zeile anzeigen, die seinen Posteingang öffnet, mit seinen Ordnern darunter. Leere wie Entwürfe oder Papierkorb werden ausgelassen."
       },
-      "pro_interface": {
-        "label": "Pro-Oberfläche (experimentell)",
-        "description": "Desktop-Power-User-Layout mit Multi-Tab-Nachrichtenansicht und kontoübergreifenden Workflows. Die Standardoberfläche bleibt unverändert; Sie können jederzeit zurückwechseln.",
-        "open_label": "Pro-Oberfläche öffnen",
-        "back_to_standard": "Zurück zum Standard"
-      },
       "cross_unread": {
         "label": "Alle Konten: Ungelesen",
         "description": "Zeigt in der Sektion „Alle Konten“ einen Eintrag mit ungelesenen Mails über alle Konten und Ordner außer Junk, Gesendet, Archiv, Papierkorb und Entwürfe."
@@ -2109,8 +2104,7 @@
         "layout": "Layout",
         "sidebar": "Seitenleiste",
         "accounts": "Mehrere Konten",
-        "accounts_description": "Wie Ihre Konten und freigegebenen Postfächer gemeinsam erscheinen.",
-        "experimental": "Experimentell"
+        "accounts_description": "Wie Ihre Konten und freigegebenen Postfächer gemeinsam erscheinen."
       },
       "account_marker": {
         "label": "Konten unterscheiden",
@@ -4136,7 +4130,8 @@
   },
   "layout_preview": {
     "default_description": "Apps und Ordner links, Suche über der Liste",
-    "mountain_view_description": "Suche oben über die ganze Breite, Nachrichten öffnen in voller Breite"
+    "mountain_view_description": "Suche oben über die ganze Breite, Nachrichten öffnen in voller Breite",
+    "tabs_description": "Nachrichten und Apps öffnen sich auf diesem Gerät in Tabs, auf Wunsch zwei nebeneinander"
   },
   "setup": {
     "title": "Einrichtung von Bulwark Webmail",
@@ -6452,7 +6447,9 @@
     "quota_desc": "Verfolgen Sie Ihre Postfachgröße hier. Der Kreis füllt sich mit zunehmendem Verbrauch.",
     "settings_section": "Erste Schritte",
     "email_list_desc_phone": "Hier erscheinen Ihre E-Mails. Tippen Sie auf eine, um sie zu lesen, oder halten Sie sie gedrückt für weitere Aktionen.",
-    "contacts_list_desc_phone": "Hier sind Ihre Kontakte. Tippen Sie auf einen Kontakt, um alle Details zu sehen. Sie können auch neue Kontakte anlegen, vCards importieren oder Kontakte in Gruppen ordnen."
+    "contacts_list_desc_phone": "Hier sind Ihre Kontakte. Tippen Sie auf einen Kontakt, um alle Details zu sehen. Sie können auch neue Kontakte anlegen, vCards importieren oder Kontakte in Gruppen ordnen.",
+    "tabs_title": "Ihre Tabs",
+    "tabs_desc": "Doppelklicken Sie auf eine Nachricht oder wählen Sie links eine App, um sie in einem Tab zu öffnen. Ziehen Sie einen Tab an den Fensterrand, um zwei nebeneinander zu sehen."
   },
   "unified_mailbox": {
     "search_unavailable": "Die Suche ist in der vereinheitlichten Ansicht nicht verfügbar"

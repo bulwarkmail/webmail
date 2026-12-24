@@ -10,6 +10,8 @@ vi.mock('next-intl', () => ({
   useTranslations: (ns?: string) => (key: string) => (ns ? `${ns}.${key}` : key),
 }));
 
+vi.mock('@/hooks/use-media-query', async (importOriginal) => ({ ...(await importOriginal<object>()), useIsDesktop: () => true }));
+
 const { LayoutSection } = await import('../layout-settings');
 const { usePolicyStore } = await import('@/stores/policy-store');
 const { useSettingsStore } = await import('@/stores/settings-store');
@@ -116,5 +118,43 @@ describe('mail layout preview', () => {
     expect(shell.querySelector('[data-part="apps"]')).not.toBeNull();
     expect(shell.querySelector('[data-part="folders"]')).not.toBeNull();
     expect(shell.dataset.mail).toBe('split');
+  });
+});
+
+describe('tabs as the third layout', () => {
+  const TABS_LABEL = 'settings.appearance.interface_layout.tabs';
+  const choices = (view: ReturnType<typeof setup>) => [...view.preview('interface-layout-preview').parentElement!.querySelectorAll('[data-option-value]')].map((el) => (el as HTMLElement).dataset.optionValue);
+  const lock = (settings: Record<string, unknown>) => usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, restrictions: Object.fromEntries(Object.keys(settings).map((key) => [key, { locked: true }])) } as never });
+
+  beforeEach(() => {
+    window.matchMedia = vi.fn((query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} })) as never;
+    useSettingsStore.setState({ proInterface: false });
+  });
+
+  it('turns tabs on for this device and leaves the layout every device shares alone', () => {
+    useSettingsStore.setState({ interfaceLayout: 'mountain-view' });
+    const view = setup();
+    fireEvent.pointerOver(view.getByRole('button', { name: TABS_LABEL }));
+    expect(view.drawing('interface-layout-preview').querySelector('[data-part="tabs"]')).not.toBeNull();
+    fireEvent.click(view.getByRole('button', { name: TABS_LABEL }));
+    expect(useSettingsStore.getState()).toMatchObject({ proInterface: true, interfaceLayout: 'default', ownLayout: { interfaceLayout: 'mountain-view' } });
+    expect(view.preview('interface-layout-preview-status')).toHaveTextContent(TABS_LABEL);
+
+    fireEvent.click(view.getByRole('button', { name: DEFAULT_LABEL }));
+    expect(useSettingsStore.getState()).toMatchObject({ proInterface: false, interfaceLayout: 'default', ownLayout: {} });
+  });
+
+  it('is chosen for somebody who had tabs on already', () => {
+    useSettingsStore.setState({ proInterface: true });
+    expect(setup().preview('interface-layout-preview-status')).toHaveTextContent(TABS_LABEL);
+  });
+
+  it('is not offered where the operator turned it off, and the only one where they turned it on', () => {
+    lock({ proInterface: false });
+    const off = setup();
+    expect(choices(off)).toEqual(['default', 'mountain-view']);
+    off.unmount();
+    useSettingsStore.setState({ proInterface: true });
+    expect(choices(setup())).toEqual(['tabs']);
   });
 });

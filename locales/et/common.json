@@ -2054,12 +2054,6 @@
         "label": "Kompaktsed jagatud postkastid",
         "description": "Näita iga jagatud postkasti ühe reana, mis avab selle saabunud kirjad, kaustad selle all. Tühjad kaustad, nagu Mustandid või Prügikast, jäetakse välja."
       },
-      "pro_interface": {
-        "label": "Pro liides (eksperimentaalne)",
-        "description": "Ainult lauaarvutile mõeldud kogenud kasutaja paigutus mitme vahekaardiga kirjade sirvimiseks ja kontodeüleseks töövooks. Standardliidest see ei mõjuta ning saad igal ajal tagasi lülituda.",
-        "open_label": "Ava Pro liides",
-        "back_to_standard": "Tagasi standardliidesesse"
-      },
       "cross_unread": {
         "label": "Lugemata",
         "description": "Kuva ühendatud postkastis kirje Lugemata, mis loetleb valitud kaustade lugemata kirjad."
@@ -2087,8 +2081,7 @@
         "layout": "Paigutus",
         "sidebar": "Külgriba",
         "accounts": "Mitu kontot",
-        "accounts_description": "Kuidas sinu kontod ja jagatud postkastid koos kuvatakse.",
-        "experimental": "Katseline"
+        "accounts_description": "Kuidas sinu kontod ja jagatud postkastid koos kuvatakse."
       },
       "account_marker": {
         "label": "Kontode eristamine",

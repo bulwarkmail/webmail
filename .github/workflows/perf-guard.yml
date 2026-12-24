@@ -69,6 +69,14 @@ jobs:
           CI: "true"
         run: npm run test:a11y-guard
 
+      # Same build: what the mouse and the keys do in the mail list with tabs on
+      # and a theme that asks for a desktop program's behaviour (scripts/tabs-guard).
+      - name: Run tabs guard
+        if: success() || failure()
+        env:
+          CI: "true"
+        run: npm run test:tabs-guard
+
       # Same build: every route's server HTML shows its page skeleton with
       # scripts blocked, and the hand-off to the loaded page shifts nothing
       # (scripts/boot-skeleton-guard).

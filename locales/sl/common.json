@@ -2061,12 +2061,6 @@
         "label": "Strnjeni deljeni poštni predali",
         "description": "Vsak deljeni poštni predal prikaži kot eno vrstico, ki odpre njegovo mapo Prejeto, z mapami pod njo. Prazne mape, kot sta Osnutki ali Koš, so izpuščene."
       },
-      "pro_interface": {
-        "label": "Vmesnik Pro (preizkusno)",
-        "description": "Postavitev za zahtevne uporabnike, samo za namizje, z brskanjem po sporočilih v več zavihkih in delom prek več računov. Običajni vmesnik ostane nespremenjen; nazaj lahko preklopite kadarkoli.",
-        "open_label": "Odpri vmesnik Pro",
-        "back_to_standard": "Nazaj na običajni vmesnik"
-      },
       "cross_unread": {
         "label": "Neprebrano",
         "description": "V združenem poštnem predalu pokaži vnos Neprebrano z neprebrano pošto iz izbranih map."
@@ -2094,8 +2088,7 @@
         "layout": "Postavitev",
         "sidebar": "Stranska vrstica",
         "accounts": "Več računov",
-        "accounts_description": "Kako so vaši računi in deljeni poštni predali prikazani skupaj.",
-        "experimental": "Preizkusno"
+        "accounts_description": "Kako so vaši računi in deljeni poštni predali prikazani skupaj."
       },
       "account_marker": {
         "label": "Razlikovanje računov",

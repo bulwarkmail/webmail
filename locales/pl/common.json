@@ -2054,12 +2054,6 @@
         "label": "Kompaktowe udostępnione skrzynki",
         "description": "Pokazuj każdą udostępnioną skrzynkę jako jeden wiersz, który otwiera jej Odebrane, z folderami pod spodem. Puste foldery, takie jak Szkice czy Kosz, są pomijane."
       },
-      "pro_interface": {
-        "label": "Interfejs Pro (eksperymentalny)",
-        "description": "Układ dla zaawansowanych użytkowników (tylko na komputerze) z przeglądaniem wiadomości w wielu kartach i obiegami pracy między kontami. Standardowy interfejs pozostaje nietknięty; możesz wrócić w dowolnej chwili.",
-        "open_label": "Otwórz interfejs Pro",
-        "back_to_standard": "Powrót do standardu"
-      },
       "cross_unread": {
         "label": "Wszystkie konta: Nieprzeczytane",
         "description": "Pokazuje pozycję w sekcji Wszystkie konta z nieprzeczytaną pocztą ze wszystkich kont, obejmującą wszystkie foldery oprócz spamu, wysłanych, archiwum, kosza i roboczych."
@@ -2087,8 +2081,7 @@
         "layout": "Układ",
         "sidebar": "Pasek boczny",
         "accounts": "Wiele kont",
-        "accounts_description": "Jak Twoje konta i udostępnione skrzynki są wyświetlane razem.",
-        "experimental": "Eksperymentalne"
+        "accounts_description": "Jak Twoje konta i udostępnione skrzynki są wyświetlane razem."
       },
       "account_marker": {
         "label": "Rozróżnianie kont",

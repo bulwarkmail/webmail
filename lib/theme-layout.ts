@@ -53,6 +53,8 @@ const LAYOUT_CHECKS = {
 
 export type LayoutSettingKey = keyof typeof LAYOUT_CHECKS;
 export type ThemeLayout = Partial<Pick<SettingsState, LayoutSettingKey>>;
+/** The user's own values of what is covered: a theme's settings, and the interface layout under tabs (stores/settings-layer.ts). */
+export type OwnLayout = ThemeLayout & Partial<Pick<SettingsState, 'interfaceLayout'>>;
 
 export const LAYOUT_SETTING_KEYS = Object.keys(LAYOUT_CHECKS) as LayoutSettingKey[];
 

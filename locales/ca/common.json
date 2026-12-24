@@ -2057,12 +2057,6 @@
         "label": "Bústies compartides compactes",
         "description": "Mostra cada bústia compartida com una sola fila que obre la seva safata d'entrada, amb les seves carpetes a sota. Les buides, com Esborranys o Paperera, no es mostren."
       },
-      "pro_interface": {
-        "label": "Interfície Pro (experimental)",
-        "description": "Disposició avançada només per a escriptori amb navegació de missatges en diverses pestanyes i fluxos de treball entre comptes. La interfície estàndard no es veu afectada; podeu tornar-hi en qualsevol moment.",
-        "open_label": "Obre la interfície Pro",
-        "back_to_standard": "Torna a l'estàndard"
-      },
       "cross_unread": {
         "label": "No llegits",
         "description": "Mostra una entrada de No llegits a la bústia unificada amb el correu no llegit de les carpetes seleccionades."
@@ -2090,8 +2084,7 @@
         "layout": "Disposició",
         "sidebar": "Barra lateral",
         "accounts": "Diversos comptes",
-        "accounts_description": "Com es mostren junts els vostres comptes i bústies compartides.",
-        "experimental": "Experimental"
+        "accounts_description": "Com es mostren junts els vostres comptes i bústies compartides."
       },
       "account_marker": {
         "label": "Distingir els comptes",

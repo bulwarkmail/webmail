@@ -20,6 +20,7 @@ import { adminPolicyPatch, adminPolicyReleasePatch, emailKeywordsChosenPatch, sa
 import { settingForPlugins } from '@/lib/hover-actions';
 import { ACCESSIBILITY_DOM_KEYS, applyAccessibility, applyDensity, applyInterfaceLayout } from './settings-dom';
 import { cacheLayer, followThemeLayer, layered, normalizeOwnLayout, overridePatch, ownSettings, relayered, withThemeLayer, withoutOverrides } from './settings-layer';
+import { isLayoutSetting } from '@/lib/theme-layout';
 import { createSettingsSyncActions, startSettingsSync, withUnstampedWrites } from './settings-sync';
 import { createSettingsBlobActions } from './settings-blob';
 
@@ -204,7 +205,7 @@ export const useSettingsStore = create<SettingsState>()(
       resetSettings: (keys) => {
         const { themeOverrides, ownLayout } = get();
         // Under a theme a layout setting goes back to the theme's value; the user's own stays.
-        const covered = keys.filter((key) => hasOwn(ownLayout, key));
+        const covered = keys.filter((key) => isLayoutSetting(key) && hasOwn(ownLayout, key));
         if (covered.length > 0) {
           const kept = withoutOverrides(get(), covered);
           if (kept.themeOverrides !== themeOverrides) set(kept);

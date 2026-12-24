@@ -2056,12 +2056,6 @@
         "label": "Caselle condivise compatte",
         "description": "Mostra ogni casella condivisa come una sola riga che apre la sua posta in arrivo, con le sue cartelle sotto. Quelle vuote, come Bozze o Cestino, vengono omesse."
       },
-      "pro_interface": {
-        "label": "Interfaccia Pro (sperimentale)",
-        "description": "Layout per utenti esperti solo desktop con esplorazione messaggi a più schede e flussi tra account. L'interfaccia standard non è influenzata; puoi tornare indietro in qualsiasi momento.",
-        "open_label": "Apri interfaccia Pro",
-        "back_to_standard": "Torna allo standard"
-      },
       "cross_unread": {
         "label": "Tutti gli account: Non letti",
         "description": "Mostra una voce nella sezione Tutti gli account che elenca la posta non letta di tutti gli account, in tutte le cartelle tranne posta indesiderata, inviata, archivio, cestino e bozze."
@@ -2089,8 +2083,7 @@
         "layout": "Layout",
         "sidebar": "Barra laterale",
         "accounts": "Più account",
-        "accounts_description": "Come appaiono insieme i tuoi account e le caselle condivise.",
-        "experimental": "Sperimentale"
+        "accounts_description": "Come appaiono insieme i tuoi account e le caselle condivise."
       },
       "account_marker": {
         "label": "Distinguere gli account",

@@ -10,6 +10,7 @@ import { DEFAULT_POLICY, DEFAULT_THEME_POLICY } from '@/lib/admin/types';
 
 vi.mock('next-intl', () => ({
   useTranslations: (ns?: string) => (key: string) => (ns ? `${ns}.${key}` : key),
+  useLocale: () => 'en',
 }));
 vi.mock('@/components/tour/tour-provider', () => ({
   useTour: () => ({ startTour: vi.fn(), resetTourCompletion: vi.fn() }),

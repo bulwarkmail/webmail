@@ -127,3 +127,24 @@ describe('a manifest\'s layout block', () => {
     for (const key of LAYOUT_SETTING_KEYS) expect(themeParts({ [key]: true } as never), key).toHaveLength(1);
   });
 });
+
+describe('tabs over "Search bar on top"', () => {
+  it('take its place on this device, and the choice every device shares stays', () => {
+    settings().updateSetting('interfaceLayout', 'mountain-view');
+    settings().updateSetting('proInterface', true);
+    expect(settings().interfaceLayout).toBe('default');
+    expect(exported().interfaceLayout).toBe('mountain-view');
+    expect(stored()).toMatchObject({ interfaceLayout: 'mountain-view', proInterface: true });
+    settings().updateSetting('proInterface', false);
+    expect(settings()).toMatchObject({ interfaceLayout: 'mountain-view', ownLayout: {} });
+  });
+
+  it('do so as well when a theme brings them, but not on a phone', () => {
+    settings().updateSetting('interfaceLayout', 'mountain-view');
+    activate('bolt');
+    expect(settings().interfaceLayout).toBe('default');
+    width(false);
+    policy({});
+    expect(settings().interfaceLayout).toBe('mountain-view');
+  });
+});

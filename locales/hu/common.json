@@ -2053,12 +2053,6 @@
         "label": "Tömör megosztott postafiókok",
         "description": "Minden megosztott postafiók egyetlen sorként jelenik meg, amely a beérkező leveleit nyitja meg, alatta a mappáival. Az üres mappák, például a Piszkozatok vagy a Kuka, rejtve maradnak."
       },
-      "pro_interface": {
-        "label": "Pro felület (Kísérleti)",
-        "description": "Asztali számítógépes erőfelhasználói elrendezés több lapos üzenetböngészéssel és fiókok közötti munkafolyamatokkal. A szabványos felületet nem érinti; bármikor visszaválthatsz.",
-        "open_label": "Pro felület megnyitása",
-        "back_to_standard": "Vissza a szabványoshoz"
-      },
       "cross_unread": {
         "label": "Összes fiók: Olvasatlan",
         "description": "Megjelenít egy bejegyzést az Összes fiók szakaszban, amely az összes fiók olvasatlan leveleit listázza, a levélszemét, elküldött, archívum, kuka és piszkozatok mappák kivételével minden mappára kiterjedően."
@@ -2086,8 +2080,7 @@
         "layout": "Elrendezés",
         "sidebar": "Oldalsáv",
         "accounts": "Több fiók",
-        "accounts_description": "Hogyan jelennek meg együtt a fiókjai és a megosztott postaládák.",
-        "experimental": "Kísérleti"
+        "accounts_description": "Hogyan jelennek meg együtt a fiókjai és a megosztott postaládák."
       },
       "account_marker": {
         "label": "Fiókok megkülönböztetése",

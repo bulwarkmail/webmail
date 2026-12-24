@@ -2057,12 +2057,6 @@
         "label": "Căsuțe partajate compacte",
         "description": "Afișează fiecare căsuță poștală partajată ca un singur rând care îi deschide mesajele primite, cu dosarele dedesubt. Dosarele goale, precum Ciorne sau Coș de gunoi, sunt omise."
       },
-      "pro_interface": {
-        "label": "Interfață Pro (experimentală)",
-        "description": "Aspect destinat utilizatorilor avansați, disponibil doar pe desktop, cu navigare prin mesaje în mai multe file și fluxuri de lucru între conturi. Interfața standard nu este afectată; puteți reveni la aceasta în orice moment.",
-        "open_label": "Interfața Open Pro",
-        "back_to_standard": "Înapoi la standard"
-      },
       "cross_unread": {
         "label": "Toate conturile: Necitite",
         "description": "Afișează în secțiunea Toate conturile o intrare cu poșta necitită din toate conturile, în toate folderele cu excepția spam, trimise, arhivă, coș și ciorne."
@@ -2090,8 +2084,7 @@
         "layout": "Aspect",
         "sidebar": "Bară laterală",
         "accounts": "Mai multe conturi",
-        "accounts_description": "Cum apar împreună conturile și căsuțele partajate.",
-        "experimental": "Experimental"
+        "accounts_description": "Cum apar împreună conturile și căsuțele partajate."
       },
       "account_marker": {
         "label": "Deosebirea conturilor",
