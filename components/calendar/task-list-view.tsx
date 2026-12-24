@@ -24,18 +24,14 @@ import { useCollectionNames } from "@/hooks/use-collection-names";
 import { parseTaskDue } from "@/lib/task-due-parser";
 import { asListedTask } from "@/lib/calendar-tasks";
 import { useContextMenu } from "@/hooks/use-context-menu";
+import { useMenuTarget } from "@/hooks/use-menu-target";
 import { TaskContextMenu, type TaskDueChoice } from "./task-context-menu";
 import { nestTasks } from "@/lib/task-subtasks";
 
-interface TaskListViewProps {
-  tasks: CalendarTask[];
-  calendars: Calendar[];
-  filter: TaskViewFilter;
+/** What a task's right-click menu can do, in the list and in the grids. */
+export interface TaskMenuActions {
   onSelectTask: (task: CalendarTask) => void;
   onToggleComplete: (task: CalendarTask) => void;
-  selectedTaskId?: string | null;
-  /** `due`: the date read from the end of the title (yyyy-MM-dd), or null. */
-  onQuickCreate?: (title: string, due: string | null) => void;
   /** Right-click Delete and the Del key (pim-p3-10). */
   onDeleteTask?: (task: CalendarTask) => void;
   onSetDue?: (task: CalendarTask, choice: TaskDueChoice) => void;
@@ -44,6 +40,42 @@ interface TaskListViewProps {
   onMoveTask?: (task: CalendarTask, calendarId: string) => void;
   /** Right-click "Add subtask…" (#1048). */
   onAddSubtask?: (parent: CalendarTask) => void;
+}
+
+/** A task's menu for whatever shows tasks: spread `task(shown)` on each and draw `menu` once. `tasks` are the stored ones. */
+export function useTaskMenu(tasks: CalendarTask[], { onSelectTask, onToggleComplete, onDeleteTask, onSetDue, moveLists, onMoveTask, onAddSubtask }: TaskMenuActions) {
+  const menu = useContextMenu<CalendarTask>();
+  const task = useMenuTarget(menu);
+  const shown = menu.contextMenu.data;
+  const raw = shown ? (tasks.find((x) => x.id === shown.id) ?? shown) : null;
+  return {
+    task,
+    menu: shown && raw && (
+      <TaskContextMenu
+        task={shown}
+        position={menu.contextMenu.position}
+        isOpen={menu.contextMenu.isOpen}
+        onClose={menu.closeContextMenu}
+        menuRef={menu.menuRef}
+        onOpen={() => onSelectTask(shown)}
+        onToggleComplete={() => onToggleComplete(shown)}
+        onSetDue={onSetDue ? (choice) => onSetDue(shown, choice) : undefined}
+        lists={moveLists}
+        onMoveTo={onMoveTask ? (calendarId) => onMoveTask(raw, calendarId) : undefined}
+        onAddSubtask={onAddSubtask && (!moveLists || moveLists.some((list) => raw.calendarIds?.[list.id])) ? () => onAddSubtask(raw) : undefined}
+        onDelete={onDeleteTask ? () => onDeleteTask(shown) : undefined}
+      />
+    ),
+  };
+}
+
+interface TaskListViewProps extends TaskMenuActions {
+  tasks: CalendarTask[];
+  calendars: Calendar[];
+  filter: TaskViewFilter;
+  selectedTaskId?: string | null;
+  /** `due`: the date read from the end of the title (yyyy-MM-dd), or null. */
+  onQuickCreate?: (title: string, due: string | null) => void;
 }
 
 // A subtask's row starts further in, one step per level, up to four.
@@ -298,9 +330,7 @@ export function TaskListView({
     onToggleComplete(task);
   }, [onToggleComplete]);
 
-  const { contextMenu, openContextMenu, closeContextMenu, menuRef } = useContextMenu<CalendarTask>();
-  const listedMenuTask = contextMenu.data;
-  const rawMenuTask = listedMenuTask ? (tasks.find((x) => x.id === listedMenuTask.id) ?? listedMenuTask) : null;
+  const { task: menuTarget, menu: rowMenu } = useTaskMenu(tasks, { onSelectTask, onToggleComplete, onDeleteTask, onSetDue, moveLists, onMoveTask, onAddSubtask });
 
   // Del on a task (its row has the focus) deletes it, as in Mail and Contacts.
   const handleRowKeyDown = (e: React.KeyboardEvent, task: CalendarTask) => {
@@ -339,7 +369,7 @@ export function TaskListView({
               data-task-id={task.id}
               data-task-depth={depth}
               onClick={() => onSelectTask(task)}
-              onContextMenu={(e) => openContextMenu(e, task)}
+              {...menuTarget(task)}
               onKeyDown={(e) => handleRowKeyDown(e, task)}
               className={cn(
                 "flex items-start gap-3 pe-4 py-3 cursor-pointer hover:bg-muted/50 transition-colors",
@@ -397,22 +427,7 @@ export function TaskListView({
           );
         })}
       </div>
-      {listedMenuTask && rawMenuTask && (
-        <TaskContextMenu
-          task={listedMenuTask}
-          position={contextMenu.position}
-          isOpen={contextMenu.isOpen}
-          onClose={closeContextMenu}
-          menuRef={menuRef}
-          onOpen={() => onSelectTask(listedMenuTask)}
-          onToggleComplete={() => onToggleComplete(listedMenuTask)}
-          onSetDue={onSetDue ? (choice) => onSetDue(listedMenuTask, choice) : undefined}
-          lists={moveLists}
-          onMoveTo={onMoveTask ? (calendarId) => onMoveTask(rawMenuTask, calendarId) : undefined}
-          onAddSubtask={onAddSubtask && (!moveLists || moveLists.some((list) => rawMenuTask.calendarIds?.[list.id])) ? () => onAddSubtask(rawMenuTask) : undefined}
-          onDelete={onDeleteTask ? () => onDeleteTask(listedMenuTask) : undefined}
-        />
-      )}
+      {rowMenu}
     </div>
   );
 }

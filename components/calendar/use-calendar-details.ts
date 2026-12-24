@@ -3,6 +3,7 @@
 import { hoverOpens } from "@/lib/open-on-hover";
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { useContextMenu } from "@/hooks/use-context-menu";
+import { useMenuTarget } from "@/hooks/use-menu-target";
 import { canUserRsvp } from "@/lib/calendar-editability";
 import type { CalendarEvent, CalendarParticipant } from "@/lib/jmap/types";
 import type { AnswerTarget } from "@/lib/calendar-delegate";
@@ -91,6 +92,7 @@ export function useCalendarDetails(
   const {
     contextMenu: emptyContextMenu,
     openContextMenu: openEmptyContextMenu,
+    openContextMenuFrom: openEmptyContextMenuFrom,
     closeContextMenu: closeEmptyContextMenu,
     menuRef: emptyContextMenuRef,
   } = useContextMenu<{ date: Date; hour?: number; allDayArea?: boolean }>();
@@ -102,6 +104,10 @@ export function useCalendarDetails(
     },
     [closeDetail, openEmptyContextMenu],
   );
+
+  // A day of the sidebar's small month: the menu its cell in the month view has.
+  const dayMenuTarget = useMenuTarget({ openContextMenu: openEmptyContextMenu, openContextMenuFrom: openEmptyContextMenuFrom });
+  const dayMenu = (date: Date) => dayMenuTarget({ date, allDayArea: true });
 
   // No preview over an open editor, card or dialog, nor after one closed
   // until the pointer moves.
@@ -148,7 +154,7 @@ export function useCalendarDetails(
     hoverTimerRef, closeDetail, handleSelectEvent, eventContextMenu, openEventContextMenuFrom,
     closeEventContextMenu, eventContextMenuRef, answersOnlyMenu, setAnswersOnlyMenu,
     handleContextMenuEvent, handleMoreFromDetail, emptyContextMenu, closeEmptyContextMenu,
-    emptyContextMenuRef, handleContextMenuEmpty, handleHoverEvent, handleHoverLeave,
+    emptyContextMenuRef, dayMenu, handleContextMenuEmpty, handleHoverEvent, handleHoverLeave,
   };
 }
 
