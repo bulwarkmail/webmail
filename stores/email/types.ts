@@ -380,8 +380,10 @@ export interface EmailStore {
    * `forceDelete`: the folder it is deleted from destroys (Trash), and the
    * user was asked so; the store still destroys only a message that is in
    * nothing else, and never one the question said would go to the Trash.
+   * 'anywhere': the user was asked to delete it for good (Shift+Delete), so it is
+   * destroyed in whatever folder it is.
    */
-  deleteEmail: (client: IJMAPClient, emailId: string, forceDelete?: boolean, emailKey?: string, source?: EmailActionSource) => Promise<boolean>;
+  deleteEmail: (client: IJMAPClient, emailId: string, forceDelete?: boolean | 'anywhere', emailKey?: string, source?: EmailActionSource) => Promise<boolean>;
   /** As deleteEmail. */
   markAsRead: (client: IJMAPClient, emailId: string, read: boolean, emailKey?: string, source?: EmailActionSource) => Promise<boolean>;
   /** As deleteEmail. With `source`, `mailboxId` is one of that account's folders. */
@@ -525,8 +527,9 @@ export interface EmailStore {
    * or moved to the Trash by where it is (deleteDestroys). `mayDestroy`: the
    * keys the user's question said would be destroyed; one that went to
    * Trash while the question was open is never destroyed unasked.
+   * `anywhere`: those keys are destroyed in whatever folder they are (Shift+Delete).
    */
-  batchDelete:(client: IJMAPClient, keys?: Set<string>, mayDestroy?: ReadonlySet<string>) => Promise<boolean>;
+  batchDelete:(client: IJMAPClient, keys?: Set<string>, mayDestroy?: ReadonlySet<string>, anywhere?: boolean) => Promise<boolean>;
   /**
    * Acts on the selection, or on `target`'s messages when given; with a
    * target, `mailboxId` is the destination's JMAP id in that account.

@@ -169,6 +169,8 @@ export async function deleteMessages(get: StoreGet, set: StoreSet, o: {
   reopen?: () => void;
   /** The user's Sent copies among them that the list's folder doesn't show (a search row); said in the question and the toast. */
   sentCopies?: number;
+  /** Destroy them wherever they are (Shift+Delete), instead of moving them to the Trash. */
+  forGood?: boolean;
 }): Promise<boolean> {
   const { client, oneConversation = false, confirm, t, tRemove, undo, disableThreading } = o;
   const state = get();
@@ -180,7 +182,7 @@ export async function deleteMessages(get: StoreGet, set: StoreSet, o: {
     return false;
   }
   const messages = resolveSelectedEmails({ ...state, selectedEmailKeys: keys });
-  const plan = deletePlan(get, messages, client);
+  const plan: ReturnType<typeof deletePlan> = o.forGood ? { forever: messages, trash: [], leave: [] } : deletePlan(get, messages, client);
   const { forever, trash, leave } = plan;
   if (!isFullCatalogReady()) await waitForFullCatalog();
   // The folder as the sidebar names it ("Papierkorb", not the server's "Deleted Items").
@@ -226,7 +228,7 @@ export async function deleteMessages(get: StoreGet, set: StoreSet, o: {
   await runBatchEmailAction(get, set, async () => {
     // Decided again by where each message is now; destroyed only when the
     // question said so (`forever`).
-    const done = await get().batchDelete(client, named, new Set(forever.map(emailKeyFor)));
+    const done = await get().batchDelete(client, named, new Set(forever.map(emailKeyFor)), ...(o.forGood ? [true] : []));
     const { emails: listed, error } = get();
     if (done || !error || recoverableKeys.length === 0) return done;
     const listedNow = new Set(listed.map(emailKeyFor));

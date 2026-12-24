@@ -2,6 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useKeyboardShortcuts } from '@/hooks/use-keyboard-shortcuts';
 import { forwardFrameKeys } from '../email-frame-keys';
+import { useSettingsStore } from '@/stores/settings-store';
 
 // mail-3: after a click into an HTML message, j, k, e, # and the rest did
 // nothing, since the key presses went to the body's frame and never reached
@@ -104,5 +105,35 @@ describe('keys pressed in a message body', () => {
     const { doc } = frameWith('<p>Text</p>');
     pressIn(doc, doc.querySelector('p')!, 'e', 'KeyE');
     expect(handlers.onArchive).not.toHaveBeenCalled();
+  });
+});
+
+describe('Thunderbird\'s keys pressed in the message', () => {
+  afterEach(() => useSettingsStore.setState({ keySet: 'bulwark' }));
+
+  function mountThunderbird() {
+    useSettingsStore.setState({ keySet: 'thunderbird' });
+    const handlers = { onReply: vi.fn(), onPageOrUnread: vi.fn(), onSelectAll: vi.fn() };
+    renderHook(() => useKeyboardShortcuts({ emails: [], selectedEmailId: 'm1', handlers }));
+    return handlers;
+  }
+
+  it('Ctrl+R and Space reach the app, and the frame leaves them alone', () => {
+    const { doc } = frameWith('<p>Hello</p>');
+    const handlers = mountThunderbird();
+    const reply = pressIn(doc, doc.body, 'r', 'KeyR', { ctrlKey: true });
+    pressIn(doc, doc.body, ' ', 'Space');
+    expect(handlers.onReply).toHaveBeenCalledTimes(1);
+    expect(handlers.onPageOrUnread).toHaveBeenCalledWith(1);
+    expect(reply.defaultPrevented).toBe(true);
+  });
+
+  it('Ctrl+A still selects the message\'s text, and a form in it keeps its keys', () => {
+    const { doc } = frameWith('<input id="field">');
+    const handlers = mountThunderbird();
+    expect(pressIn(doc, doc.body, 'a', 'KeyA', { ctrlKey: true }).defaultPrevented).toBe(false);
+    pressIn(doc, doc.getElementById('field')!, 'r', 'KeyR', { ctrlKey: true });
+    expect(handlers.onSelectAll).not.toHaveBeenCalled();
+    expect(handlers.onReply).not.toHaveBeenCalled();
   });
 });

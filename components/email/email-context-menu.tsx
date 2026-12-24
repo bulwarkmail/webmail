@@ -556,7 +556,7 @@ export function EmailContextMenu({
         destructive={entry.destructive}
         iconOnly={iconOnly ? entry.key : undefined}
         // S stars the open message only, not a selection.
-        shortcut={batch && entry.key === "star" ? undefined : shortcutOf(entry.key, unread)}
+        shortcut={batch && entry.key === "star" ? undefined : shortcutOf(entry.key, unread, entry.testId === "ctx-not-spam")}
         onClick={() => handleAction(entry.run)}
       />
     );

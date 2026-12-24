@@ -143,6 +143,11 @@ export function requestPrint(key: string, subject?: DeviceSubject): boolean {
   return true;
 }
 
+// ── View source from a key ───────────────────────────────────────────────
+
+/** The message (emailKeyFor) whose source a key asked for; the reader that has the keyboard shows it. */
+export const useSourceRequestStore = create<{ key: string | null }>(() => ({ key: null }));
+
 // ── Copy to another account ─────────────────────────────────────────────
 
 /**

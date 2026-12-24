@@ -169,6 +169,23 @@ describe('delete by message folder', () => {
       expect(sets.some((s) => s.update?.opened?.mailboxIds?.trash)).toBe(true);
     });
 
+    it('Shift+Delete destroys what is in the Inbox: one message, or the ticked ones after the question for all of them', async () => {
+      view('inbox', [message('one', 'inbox'), message('b', 'inbox'), message('c', 'work')]);
+      await useEmailStore.getState().deleteEmail(client, 'one', 'anywhere');
+      useEmailStore.setState({ selectedEmailKeys: new Set(['b', 'c']) });
+      const confirm = vi.fn().mockResolvedValue(false);
+      const ask = () => deleteMessages(useEmailStore.getState, useEmailStore.setState, {
+        client, confirm, t: (key) => key, tRemove: (key) => key, disableThreading: true, forGood: true, undo: {} as never,
+      });
+      await ask();
+      expect(destroyed()).toEqual(['one']);
+      confirm.mockResolvedValue(true);
+      await ask();
+      expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({ confirmText: 'reader_actions.delete_forever' }));
+      expect(destroyed()).toEqual(['b', 'c', 'one']);
+      expect(trashed()).toEqual([]);
+    });
+
     it('never takes a shared account\'s Trash in the sidebar for the own account\'s', async () => {
       // A group's Trash shown among the own folders, whose server id is the
       // own "work" folder's.

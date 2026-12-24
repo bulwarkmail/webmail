@@ -53,7 +53,7 @@ const MENU_BAR_ICONS: Record<string, Glyph> = {
   "view.calendar.month": LayoutGrid, "view.calendar.agenda": LayoutList, "view.readingPane": PanelRight,
   "view.layout.split": PanelRight, "view.layout.horizontal": LayoutBottombar, "view.layout.focus": PanelRightClose,
   "view.zoomIn": ZoomIn, "view.zoomOut": ZoomOut, "view.zoomReset": RotateCcw,
-  "role.togglefullscreen": Maximize2, "role.toggleFullScreen": Maximize2,
+  "role.togglefullscreen": Maximize2, "role.toggleFullScreen": Maximize2, "view.fullScreen": Maximize2,
   "compose.send": Send, "compose.saveDraft": Save, "compose.attach": Paperclip,
   "message.reply": Reply, "message.replyAll": ReplyAll, "message.forward": Forward, "message.markRead": MailOpen,
   "message.markUnread": Mail, "message.star": Star, "message.move": FolderInput, "message.archive": Archive,

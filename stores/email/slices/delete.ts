@@ -377,9 +377,10 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         const listed = !!target.row && !source;
         const asked = !!forceDelete || (target.currentMailbox?.role === 'junk' && permanentlyDeleteJunk)
           || !(deleteAction === 'trash' || deleteAction === 'trash-and-read');
-        const permanent = listed
+        // Asked to delete for good (Shift+Delete), it is destroyed wherever it is.
+        const permanent = forceDelete === 'anywhere' || (listed
           ? !!forceDelete && deleteDestroys(get, target.row!, client)
-          : asked && deleteDestroysIn(email, mailboxes);
+          : asked && deleteDestroysIn(email, mailboxes));
         if (emailHooks.onBeforeEmailDelete.size > 0
           && !(await emailHooks.onBeforeEmailDelete.intercept({ emailIds: [emailId], permanent }))) {
           return false;
@@ -458,7 +459,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
     // else moves: the user is told what happened to the destroy, and nothing
     // went to the Trash unasked. A message in the Trash or Junk on screen
     // and in another folder too is taken out of that folder (folderToLeaveOnDelete).
-    batchDelete: async (client, named, mayDestroy): Promise<boolean> => {
+    batchDelete: async (client, named, mayDestroy, anywhere = false): Promise<boolean> => {
       const { selectedEmailKeys } = get();
       // The ticks as the conversation rule lets Delete take them.
       const keys = named ?? ruleKeys(get, client, 'delete');
@@ -467,7 +468,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
       const { rows, unknown } = resolveSelectionRows(get, selection);
       // A message the question said goes to the Trash isn't destroyed, even
       // when it reached the Trash meanwhile (moved there on another device).
-      const destroyKeys = new Set(rows.filter(e => deleteDestroys(get, e, client) && (!mayDestroy || mayDestroy.has(emailKeyFor(e)))).map(emailKeyFor));
+      const destroyKeys = new Set(rows.filter(e => (anywhere || deleteDestroys(get, e, client)) && (!mayDestroy || mayDestroy.has(emailKeyFor(e)))).map(emailKeyFor));
       const view = currentLeaveView(get);
       const leaving = rows.flatMap((row) => {
         if (destroyKeys.has(emailKeyFor(row))) return [];

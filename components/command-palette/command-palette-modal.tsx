@@ -39,6 +39,7 @@ import { currentAppContext } from "@/lib/plugin-sandbox/app-context";
 import { navigateInApp } from "@/lib/plugin-sandbox/page-navigation";
 import { parkAppCommand, requestAppCommand, type AppCommand } from "@/lib/app-commands";
 import { commandMatches, useRegisteredCommandGroups } from "@/lib/command-registry";
+import { mailKeyHint } from "@/lib/keyboard-shortcuts/key-table";
 import { shortcutAlternatives } from "@/lib/shortcut-keys";
 import { toUnicodeEmail } from "@/lib/idn";
 import { shortcutKey } from "@/lib/keyboard";
@@ -175,6 +176,7 @@ export function CommandPalette({ proShell = false, onClose, onShowShortcuts }: {
   const touch = useMediaQuery("(pointer: coarse)");
   // With single-key shortcuts off, "r" or "#" does nothing: no hint for it.
   const singleKeys = useSettingsStore((s) => s.singleKeyShortcuts !== false);
+  const keySet = useSettingsStore((s) => s.keySet);
   const tasksAppShown = useSettingsStore((s) => s.enableCalendarTasks && s.showTasksApp);
   const hintKeys = (shortcut: string) => shortcutAlternatives(shortcut).filter((key) => singleKeys || !isSingleKeyHint(key));
 
@@ -241,10 +243,10 @@ export function CommandPalette({ proShell = false, onClose, onShowShortcuts }: {
     // same keys its own meaning (Calendar: new event, search events), listed
     // with its own commands.
     const appKeys = new Set(appActions.map((c) => c.shortcut).filter(Boolean));
-    const mailKey = (key: string) => (inMail && !appKeys.has(key) ? key : undefined);
+    const mailKey = (key: string | undefined) => (inMail && !appKeys.has(key) ? key : undefined);
     const mailActions: PaletteCommand[] = [
-      { id: "compose", group: actions, icon: PenSquare, label: t("compose"), shortcut: mailKey("c"), run: onMail("compose") },
-      { id: "search", group: actions, icon: Search, label: t("search"), shortcut: mailKey("/"), run: onMail("search") },
+      { id: "compose", group: actions, icon: PenSquare, label: t("compose"), shortcut: mailKey(mailKeyHint("compose", keySet)), run: onMail("compose") },
+      { id: "search", group: actions, icon: Search, label: t("search"), shortcut: mailKey(mailKeyHint("focus-search", keySet)), run: onMail("search") },
     ];
     // Actions first. In Mail, New message and Search lead, then what the open
     // message or folder offers; in another app its own actions lead (New event).
@@ -303,7 +305,7 @@ export function CommandPalette({ proShell = false, onClose, onShowShortcuts }: {
       });
     }
     return list;
-  }, [client, supportsCalendar, isFeatureEnabled, tasksAppShown, colorModeLocked, resolvedTheme, pluginActions, pluginPages, registeredGroups, accounts, activeAccountId, router, pathname, proShell, t, tSidebar, onShowShortcuts, touch, appContext]);
+  }, [client, supportsCalendar, isFeatureEnabled, tasksAppShown, colorModeLocked, resolvedTheme, pluginActions, pluginPages, registeredGroups, accounts, activeAccountId, router, pathname, proShell, t, tSidebar, onShowShortcuts, touch, appContext, keySet]);
 
   const needle = query.trim();
   const visible = needle

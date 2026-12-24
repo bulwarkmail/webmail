@@ -17,6 +17,7 @@ import { StartAppRedirect } from "@/components/layout/start-app-redirect";
 import { ImpersonationReconciler } from "@/components/impersonation/impersonation-reconciler";
 import { PluginPageNavigator } from "@/components/plugins/plugin-page-navigator";
 import { PaneCycleHost } from "@/components/layout/pane-cycle";
+import { FindInMessageHost } from "@/components/email/find-in-message";
 import { SidebarAppFramesHost } from "@/components/layout/sidebar-app-frames-host";
 import { FocusRescueHost } from "@/components/layout/focus-rescue";
 import { NavigationProgress } from "@/components/layout/navigation-progress";
@@ -158,6 +159,7 @@ export default async function LocaleLayout({
                   </MainWindowOnly>
                   <AccessibilityQuickPanelHost />
                   <PaneCycleHost />
+                  <FindInMessageHost />
                   <FocusRescueHost />
                   <PluginConnectDialog />
                   <DeferredQuickRuleHost />

@@ -10,12 +10,14 @@ import { isContextMenuOpen } from "@/components/ui/context-menu";
 import { COMMAND_PALETTE_OPEN_EVENT, KEYBOARD_SHORTCUTS_OPEN_EVENT } from "@/lib/app-commands";
 import { isEditableEventTarget, isKeyboardLayerOpen, shortcutKey } from "@/lib/keyboard";
 import { isSingleKeyShortcutOff } from "@/lib/single-key-shortcuts";
+import { useSettingsStore } from "@/stores/settings-store";
 
 // Draws nothing until opened; its code stays out of the initial mail chunk.
 const CommandPalette = lazyComponent(() => import("./command-palette-modal").then((m) => m.CommandPalette));
 
 /**
- * The palette (Ctrl+K / ⌘K, in Pro also Ctrl+Shift+F): the app's own commands, the
+ * The palette (Ctrl+K / ⌘K, in Pro also Ctrl+Shift+F,
+ * which is the search filters under Thunderbird's keys): the app's own commands, the
  * entries plugins declare for `command-palette`, and a search across every account.
  * Mounted once in the locale layout, for both layouts; it only listens while signed in.
  */
@@ -36,7 +38,7 @@ export function CommandPaletteHost() {
       if (key === "k" && !event.shiftKey) {
         event.preventDefault();
         togglePalette();
-      } else if (proShell && key === "f" && event.shiftKey) {
+      } else if (proShell && key === "f" && event.shiftKey && useSettingsStore.getState().keySet !== "thunderbird") {
         event.preventDefault();
         openPalette();
       }
