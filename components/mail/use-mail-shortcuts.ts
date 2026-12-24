@@ -221,6 +221,8 @@ export function useMailShortcuts({
   // Without a reading pane the arrows of Thunderbird's keys move along the rows and open
   // none. From an open message they go on to the next one, as every other key set does.
   const keysMoveCursor = mvShell || (cursorList && thunderbirdKeys && (cursorOnly || !selectedEmail));
+  /** Where going on starts: the row on its way to the reader, else the open message. */
+  const picked = () => pickedEmail({ opening: emailStore.getState().opening, selectedEmail });
   const keyboardHandlers = useMemo(() => ({
     onNextEmail: () => {
       const next = stepFrom(1);
@@ -240,7 +242,7 @@ export function useMailShortcuts({
     // the list has loaded. Only the loaded rows count; say so when none is
     // left instead of wrapping to the top. (#514)
     onNextUnread: () => {
-      const nextIndex = findNextUnreadIndex(activeEmails, pickedEmail(emailStore.getState())?.id);
+      const nextIndex = findNextUnreadIndex(activeEmails, picked()?.id);
       if (nextIndex === -1) {
         toast.info(t('shortcuts.navigation.no_more_unread'));
         return;
@@ -549,7 +551,7 @@ export function useMailShortcuts({
     ? resolveSelectedEmails(emailStore.getState())
     : cursorRow ?? (selectedRowEmails.length > 0 ? selectedRowEmails : selectedEmail ? [selectedEmail] : []);
   const openUnread = (direction: 1 | -1, skip?: (email: Email) => boolean) => {
-    const index = findNextUnreadIndex(activeEmails, pickedEmail(emailStore.getState())?.id, direction, skip);
+    const index = findNextUnreadIndex(activeEmails, picked()?.id, direction, skip);
     if (index === -1) toast.info(t(direction === 1 ? 'shortcuts.navigation.no_more_unread' : 'key_sets.no_unread_above'));
     else void handleEmailSelect(activeEmails[index]);
   };
@@ -595,7 +597,8 @@ export function useMailShortcuts({
   const thunderbirdHandlers: KeyboardShortcutHandlers = {
     onPreviousUnread: () => openUnread(-1),
     onNextUnreadConversation: () => {
-      const here = selectedEmail?.threadId ? threadKeyFor(selectedEmail) : null;
+      const from = picked();
+      const here = from?.threadId ? threadKeyFor(from) : null;
       openUnread(1, (email) => here !== null && !!email.threadId && threadKeyFor(email) === here);
     },
     onPageOrUnread: (direction) => {

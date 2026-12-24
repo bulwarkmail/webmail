@@ -7,7 +7,7 @@ import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 
 // Every step to another message emptied the reading pane until its body was there.
 
-type Shown = { email: Email | null; isLoading?: boolean; mvConversationPending?: boolean; onNavigateNext?: () => void; onDelete: () => unknown; onToggleStar: () => unknown };
+type Shown = { email: Email | null; isLoading?: boolean; mvConversationPending?: boolean; onNavigateNext?: () => void; onDelete: () => unknown; onToggleStar: () => unknown; onQuickReply: (body: string) => Promise<boolean> };
 const seen = vi.hoisted(() => ({ viewer: null as unknown, drawn: [] as (string | null)[], list: null as unknown }));
 vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentType<Record<string, unknown>>>) => {
   const Component = lazy(async () => ({ default: await load() }));
@@ -61,6 +61,7 @@ const answers = new Map<string, { resolve: (email: Email | null) => void; reject
 const answer = (id: string) => act(async () => { answers.get(id)!.resolve(full(id)); });
 const markAsRead = vi.fn(async (..._args: unknown[]) => true);
 const toggleStar = vi.fn(async (..._args: unknown[]) => true);
+const sendEmail = vi.fn(async (..._args: unknown[]) => ({ emailId: 'sent' }));
 const viewer = () => seen.viewer as Shown;
 const list = () => seen.list as { selectedEmailKey?: string; onEmailSelect: (email: Email) => void };
 const marked = () => list().selectedEmailKey;
@@ -76,6 +77,7 @@ beforeEach(async () => {
   answers.clear();
   markAsRead.mockClear();
   toggleStar.mockClear();
+  sendEmail.mockClear();
   const client = {
     getAccountId: () => 'own', getUsername: () => 'a@example.org', getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
     getMailboxes: vi.fn().mockResolvedValue([inbox]), getSharedAccounts: () => [], getThread: vi.fn(async () => null), getSomeEmails: vi.fn(async () => []),
@@ -89,7 +91,7 @@ beforeEach(async () => {
   useEmailStore.setState({
     emails: ['a', 'b', 'c'].map(row), selectedEmail: null, opening: null, selectedMailbox: 'in', selectedKeyword: null, mailboxes: [inbox], listRows: null,
     viewingAccountId: null, accountMailboxes: {}, isUnifiedView: false, unifiedRole: null, isScheduledView: false, isLoadingEmail: false, isLoading: false,
-    searchQuery: '', searchFilters: { ...DEFAULT_SEARCH_FILTERS }, searchMailboxId: '', selectedEmailKeys: new Set(), markAsRead, toggleStar,
+    searchQuery: '', searchFilters: { ...DEFAULT_SEARCH_FILTERS }, searchMailboxId: '', selectedEmailKeys: new Set(), markAsRead, toggleStar, sendEmail,
     fetchMailboxes: vi.fn().mockResolvedValue(undefined), fetchEmails: vi.fn().mockResolvedValue(undefined), fetchQuota: vi.fn().mockResolvedValue(undefined),
     fetchTagCounts: vi.fn().mockResolvedValue(undefined), refreshScheduledMetadata: vi.fn().mockResolvedValue(undefined),
   } as never);
@@ -159,6 +161,11 @@ describe('another message in the reading pane', () => {
     expect(viewer().email?.id).toBe('a');
     await act(async () => { await deleted.onToggleStar(); });
     expect(toggleStar).not.toHaveBeenCalled();
+    // Typed under the one that left: not sent as an answer to the next one, and the text stays.
+    let sent: boolean | undefined;
+    await act(async () => { sent = await deleted.onQuickReply('Thanks'); });
+    expect(sent).toBe(false);
+    expect(sendEmail).not.toHaveBeenCalled();
     expect(markAsRead).not.toHaveBeenCalled();
     await answer('b');
     await waitFor(() => expect(viewer().email?.id).toBe('b'));
