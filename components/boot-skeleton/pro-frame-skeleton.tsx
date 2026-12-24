@@ -60,12 +60,12 @@ function TabStripSkeleton() {
 function TopBarSkeleton() {
   return (
     <div aria-hidden="true" data-top-bar="" className="hidden boot-top-bar:flex h-11 shrink-0 items-center gap-2 border-b border-border bg-secondary px-2">
-      <span className="flex-1 basis-0" />
+      <span data-top-bar-part="start" className="flex-1 basis-0" />
       <span data-top-bar-search="" className="flex h-8 min-w-24 flex-[0_1_36rem] items-center gap-2 rounded-md bg-background px-3 text-sm text-muted-foreground">
         <Search className="h-4 w-4 shrink-0" />
         <Bar className="h-3" w="8rem" />
       </span>
-      <span className="flex flex-1 basis-0 items-center justify-end">
+      <span data-top-bar-part="end" className="flex flex-1 basis-0 items-center justify-end">
         <span data-app-menu-button="" className="flex h-9 w-9 items-center justify-center text-muted-foreground">
           <Menu className="h-5 w-5" />
         </span>
@@ -98,7 +98,7 @@ function PaneSkeleton({
   return (
     <div data-sk-pro-pane={pane} className={cn("flex flex-1 flex-col overflow-hidden min-w-0 min-h-0", className)}>
       <TabStripSkeleton />
-      <div className="@container relative flex flex-1 flex-col overflow-hidden min-w-0 min-h-0">
+      <div data-tab-bodies="" className="@container relative flex flex-1 flex-col overflow-hidden min-w-0 min-h-0">
         {bodies.map((surface) => (
           <div key={surface} data-sk-pro-body={surface} className="absolute inset-0 overflow-hidden">
             <div className="flex h-full min-h-0 overflow-hidden">

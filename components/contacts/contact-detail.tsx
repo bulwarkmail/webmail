@@ -195,6 +195,8 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
             {phone && (
               <a
                 href={`tel:${phone}`}
+                data-button="outline"
+                data-button-size="xs"
                 className="inline-flex items-center justify-center gap-1.5 rounded-md font-medium h-8 px-2.5 text-sm border border-input bg-background hover:bg-accent hover:text-accent-foreground transition-colors touch-manipulation"
               >
                 <Phone className="w-4 h-4" />

@@ -372,7 +372,7 @@ function CredentialRow({ entry, onRemove, isSaving, deleteLabel }: { entry: AppP
             {entry.allowedIps.map((ip) => (
               <span
                 key={ip}
-                className="text-[0.625rem] font-mono bg-background border border-border rounded px-1.5 py-0.5 text-muted-foreground"
+                className="text-3xs font-mono bg-background border border-border rounded px-1.5 py-0.5 text-muted-foreground"
               >
                 {ip}
               </span>
@@ -532,7 +532,7 @@ function CredentialSection({ icon: Icon, i18nNamespace, entries, onCreate, onRem
               rows={2}
               className="w-full text-xs font-mono px-3 py-2 rounded-md border border-border bg-background focus:outline-hidden"
             />
-            <p className="text-[0.625rem] text-muted-foreground mt-1">{t('app_passwords.allowed_ips_hint')}</p>
+            <p className="text-3xs text-muted-foreground mt-1">{t('app_passwords.allowed_ips_hint')}</p>
           </div>
           </>)}
           <div className="flex gap-2">
@@ -804,7 +804,7 @@ function PublicKeysSection() {
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-foreground truncate">{key.description || key.id}</span>
                     {isEncryptedWithThisKey && (
-                      <span className="text-[0.625rem] bg-green-500/10 text-green-600 dark:text-green-400 font-medium px-1.5 py-0.5 rounded border border-green-500/20">
+                      <span className="text-3xs bg-green-500/10 text-green-600 dark:text-green-400 font-medium px-1.5 py-0.5 rounded border border-green-500/20">
                         {t('encryption.in_use')}
                       </span>
                     )}
@@ -814,7 +814,7 @@ function PublicKeysSection() {
                       {new Date(key.createdAt).toLocaleDateString()}
                     </span>
                   )}
-                  <code className="text-[0.625rem] font-mono bg-background border border-border rounded px-1.5 py-0.5 text-muted-foreground truncate mt-1">
+                  <code className="text-3xs font-mono bg-background border border-border rounded px-1.5 py-0.5 text-muted-foreground truncate mt-1">
                     {key.key}
                   </code>
                 </div>

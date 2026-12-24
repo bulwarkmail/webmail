@@ -68,7 +68,7 @@ export function FileDetailsPanel({
     <aside aria-label={t("details")} className={cn("flex flex-col bg-background border-s border-border", className)} data-testid="files-details-pane">
       {header && (
         // h-14 like the other side panels' headers (the contact panel, the plugin panels).
-        <div className="flex items-center justify-between px-4 h-14 box-content border-b border-border flex-shrink-0" data-details-header="">
+        <div className="flex items-center justify-between px-4 h-14 box-content border-b border-border flex-shrink-0" data-details-header="" data-side-panel-head="">
           <h2 className="text-sm font-semibold">{t("details")}</h2>
           <Button variant="ghost" size="icon" className="h-7 w-7 -me-1.5" onClick={onClose} aria-label={t("close_details")}>
             <X className="w-4 h-4" />

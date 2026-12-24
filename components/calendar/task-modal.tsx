@@ -617,7 +617,7 @@ export function TaskModal(props: TaskModalProps) {
       onKeyDown={handleKeyDown}
     >
       {/* Header */}
-      <div ref={setHeader} data-window-top-row="" className="flex items-center gap-2 px-4 py-3 border-b border-border">
+      <div ref={setHeader} data-window-top-row="" data-side-panel-head="" className="flex items-center gap-2 px-4 py-3 border-b border-border">
         {closeFirst && close}
         <h2 id={`${id}-heading`} className="min-w-0 flex-1 text-sm font-semibold">
           {isEdit ? t("tasks.edit") : t("tasks.create")}

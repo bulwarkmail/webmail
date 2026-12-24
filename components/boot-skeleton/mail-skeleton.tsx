@@ -410,7 +410,7 @@ function ListToolbarSkeleton({ embedded }: { embedded: boolean }) {
             <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <TextLine className="flex-1 text-sm" w="6rem" />
             <span className="absolute end-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5 text-muted-foreground">
-              <span className="pointer-coarse:hidden mx-1 rounded border border-border px-1.5 font-sans text-[0.6875rem] leading-4">
+              <span className="pointer-coarse:hidden mx-1 rounded border border-border px-1.5 font-sans text-2xs leading-4">
                 /
               </span>
               <span className="p-1">

@@ -366,7 +366,7 @@ export function ToastItem({ toast, onClose, held = false, stackHovered = false, 
             <p className={cn("text-[0.78125rem] mt-0.5 text-muted-foreground leading-snug", toast.behind !== undefined ? "truncate" : "wrap-anywhere")}>{toast.message}</p>
           )}
           {toast.pluginId && (
-            <p className="mt-1 flex items-center gap-1 text-[0.6875rem] text-muted-foreground" data-toast-source="">
+            <p className="mt-1 flex items-center gap-1 text-2xs text-muted-foreground" data-toast-source="">
               <Puzzle className="h-3 w-3 flex-shrink-0" aria-hidden="true" />
               <span className="min-w-0 truncate">{tPlugin("from_plugin", { name: toast.pluginName || toast.pluginId })}</span>
             </p>

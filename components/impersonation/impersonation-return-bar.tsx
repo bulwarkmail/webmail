@@ -38,6 +38,7 @@ export function ImpersonationReturnBar() {
     <div
       role="status"
       data-testid="impersonation-return-bar"
+      data-notice-bar=""
       className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-sm text-amber-800 dark:text-amber-200 sm:px-4"
     >
       <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />

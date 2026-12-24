@@ -236,7 +236,7 @@ export function SectionNav() {
   }, []);
 
   return (
-    <div ref={ref} hidden={sections.length < 2} data-testid="settings-section-nav" className="flex flex-wrap gap-1.5 mb-6">
+    <div ref={ref} hidden={sections.length < 2} data-testid="settings-section-nav" data-segments="" className="flex flex-wrap gap-1.5 mb-6">
       {sections.map((section) => (
         <Button
           key={section.id}
@@ -257,7 +257,7 @@ export function SectionNav() {
 function AdvancedBadge() {
   const t = useTranslations('settings.advanced_switch');
   return (
-    <span className="text-[0.625rem] px-1.5 py-0.5 rounded bg-accent text-accent-foreground font-medium">
+    <span className="text-3xs px-1.5 py-0.5 rounded bg-accent text-accent-foreground font-medium">
       {t('badge')}
     </span>
   );
@@ -471,7 +471,7 @@ interface RadioGroupProps {
 export function RadioGroup({ value, onChange, options }: RadioGroupProps) {
   const labelledBy = useContext(SettingLabelContext);
   return (
-    <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby={labelledBy}>
+    <div data-segments="" className="flex flex-wrap gap-1.5" role="group" aria-labelledby={labelledBy}>
       {options.map((option) => (
         <button
           key={option.value}
@@ -515,6 +515,7 @@ export function Select({ value, onChange, options, disabled, className, ariaLabe
   const labelledBy = useContext(SettingLabelContext);
   return (
     <select
+      data-field=""
       value={value}
       onChange={(e) => onChange(e.target.value)}
       disabled={disabled}

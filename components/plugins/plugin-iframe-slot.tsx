@@ -1497,7 +1497,7 @@ function FloatingDropdownPortal({
       <div
         aria-hidden="true"
         data-plugin-dropdown-source=""
-        className="sticky -top-1 z-[1] -mx-1 -mt-1 mb-1 flex items-center gap-1 border-b border-border bg-popover px-3 py-1 text-[0.6875rem] text-muted-foreground"
+        className="sticky -top-1 z-[1] -mx-1 -mt-1 mb-1 flex items-center gap-1 border-b border-border bg-popover px-3 py-1 text-2xs text-muted-foreground"
       >
         <Puzzle className="h-3 w-3 flex-shrink-0" aria-hidden="true" />
         <span className="min-w-0 truncate">{tSource('from_plugin', { name: pluginName })}</span>

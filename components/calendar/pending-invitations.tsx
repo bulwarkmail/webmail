@@ -121,7 +121,7 @@ export function PendingInvitations({ userEmailsFor, onOpen, onRespond }: Pending
           ? <ChevronDown className="w-3 h-3 text-muted-foreground flex-shrink-0" />
           : <ChevronRight className="w-3 h-3 text-muted-foreground flex-shrink-0" />}
         <span className="text-xs font-medium text-muted-foreground truncate">{t("title")}</span>
-        <span className="ms-auto rounded-full bg-primary px-1.5 text-[0.625rem] font-semibold leading-4 text-primary-foreground tabular-nums" data-testid="pending-invitations-count">
+        <span className="ms-auto rounded-full bg-primary px-1.5 text-3xs font-semibold leading-4 text-primary-foreground tabular-nums" data-testid="pending-invitations-count">
           {pending.length}
         </span>
       </button>

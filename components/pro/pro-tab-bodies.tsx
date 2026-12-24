@@ -102,7 +102,7 @@ export function ProTabBodies({
   }, [frontId]);
 
   return (
-    <div className="relative flex-1 min-h-0 min-w-0 overflow-hidden">
+    <div data-tab-bodies="" className="relative flex-1 min-h-0 min-w-0 overflow-hidden">
       {/* The panes' places, measured: a page in a narrow pane uses its narrow layout. */}
       <div ref={mainFrame} aria-hidden="true" className="absolute inset-y-0 pointer-events-none" style={paneStyle("main", isSplit, splitSide, splitRatio)} />
       {isSplit && (

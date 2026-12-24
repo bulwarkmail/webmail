@@ -17,7 +17,7 @@ type IconType = ComponentType<{ className?: string; "aria-hidden"?: boolean | "t
 
 export const ACTION_CLASS =
   "inline-flex max-w-full min-w-0 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md border border-border hover:bg-muted transition-colors min-h-[36px]";
-export const PILL_CLASS = "rounded-full px-2 py-0.5 text-[0.6875rem] font-medium whitespace-nowrap";
+export const PILL_CLASS = "rounded-full px-2 py-0.5 text-2xs font-medium whitespace-nowrap";
 /** The copy chip in an action row, as tall as the buttons beside it. */
 export const ACTION_CHIP_CLASS = "min-h-[36px] px-3 text-sm";
 
@@ -65,9 +65,9 @@ export function MetaRow({ icon: Icon, children, className }: { icon: IconType; c
 }
 
 const STATUS_TONE: Record<Exclude<ReservationStatus, "confirmed">, string> = {
-  cancelled: "bg-destructive/15 text-destructive",
-  pending: "bg-warning/15 text-warning",
-  hold: "bg-warning/15 text-warning",
+  cancelled: "bg-destructive/15 text-foreground",
+  pending: "bg-warning/15 text-foreground",
+  hold: "bg-warning/15 text-foreground",
 };
 
 /** Cancelled, Pending or On hold; nothing for a confirmed booking. */
@@ -748,6 +748,8 @@ export function CardLink({ link, label, icon: Icon = ExternalLink, emailId, send
       target="_blank"
       rel="noopener noreferrer"
       title={outside ? tTrust("outside_link_title", { host: link.host, domain: senderDomain }) : undefined}
+      data-button="outline"
+      data-button-size="sm"
       className={cn(ACTION_CLASS, "flex-wrap gap-y-0")}
       data-testid="structured-mail-link"
       data-outside={outside || undefined}
@@ -768,7 +770,7 @@ export function CardLink({ link, label, icon: Icon = ExternalLink, emailId, send
       {/* The host is how a reader judges the link: wrapped, never cut off. */}
       <span className="max-w-full [overflow-wrap:anywhere] text-muted-foreground/80">· <bdi dir="ltr">{link.host}</bdi></span>
       {outside && (
-        <span className={cn(PILL_CLASS, "bg-warning/15 text-warning")} data-testid="structured-mail-outside-link">
+        <span className={cn(PILL_CLASS, "bg-warning/15 text-foreground")} data-testid="structured-mail-outside-link">
           {tTrust("outside_link")}
         </span>
       )}

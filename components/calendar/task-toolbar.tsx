@@ -29,7 +29,7 @@ export function TaskToolbar({
   const pluginContext = useMemo(() => ({ taskIds }), [taskIds]);
 
   return (
-    <div className="flex items-center gap-2 px-4 min-h-14 box-content border-b border-border flex-wrap">
+    <div data-app-bar="" className="flex items-center gap-2 px-4 min-h-14 box-content border-b border-border flex-wrap">
       <div className="flex border border-border rounded-md overflow-hidden">
         {FILTERS.map((f) => (
           <button

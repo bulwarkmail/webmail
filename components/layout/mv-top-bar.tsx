@@ -341,7 +341,7 @@ export function MvTopBar({
           >
             <Filter className="w-5 h-5" />
             {!search.filtersOpen && search.activeFilterCount > 0 && (
-              <span className="absolute top-1.5 end-1.5 grid place-items-center w-4 h-4 text-[0.625rem] font-bold rounded-full bg-primary text-primary-foreground">
+              <span className="absolute top-1.5 end-1.5 grid place-items-center w-4 h-4 text-3xs font-bold rounded-full bg-primary text-primary-foreground">
                 {search.activeFilterCount}
               </span>
             )}

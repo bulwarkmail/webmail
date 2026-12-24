@@ -68,7 +68,7 @@ export function ReadReceiptBanner({ requestedBy, onSend, onIgnore }: ReadReceipt
       )}
     >
       {t('prompt')}
-      <span className="block text-xs break-all">{t('requested_by', { address: requestedBy })}</span>
+      <span data-notice-detail="" className="block text-xs break-all">{t('requested_by', { address: requestedBy })}</span>
     </ReaderNotice>
   );
 }

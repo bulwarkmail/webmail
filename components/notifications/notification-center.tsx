@@ -118,12 +118,12 @@ export function NotificationPanel({ onClose, className, sheet = false }: { onClo
                   <span className="flex items-baseline gap-2">
                     {/* The whole text, wrapped: an entry has nothing that shows more (#1834). */}
                     <span className={cn("flex-1 min-w-0 wrap-anywhere text-sm", !entry.read && "font-semibold")}>{entry.title}</span>
-                    <time dateTime={new Date(entry.time).toISOString()} className="flex-shrink-0 text-[0.6875rem] text-muted-foreground tabular-nums">
+                    <time dateTime={new Date(entry.time).toISOString()} className="flex-shrink-0 text-2xs text-muted-foreground tabular-nums">
                       {format.relativeTime(new Date(entry.time), now)}
                     </time>
                   </span>
                   {entry.body && <span className="block text-xs text-muted-foreground wrap-anywhere">{entry.body}</span>}
-                  <span className="block text-[0.6875rem] text-muted-foreground truncate">
+                  <span className="block text-2xs text-muted-foreground truncate">
                     {entry.level !== "info" && <span className="sr-only">{t(entry.level === "error" ? "level_error" : "level_warning")}: </span>}
                     {source}
                   </span>
@@ -275,8 +275,9 @@ export function NotificationBell({ placement, className }: { placement: "side" |
         <Bell className={placement === "side" ? "w-[18px] h-[18px]" : "w-5 h-5"} />
         {unread > 0 && (
           <span
+            data-rail-badge=""
             className={cn(
-              "absolute flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[0.625rem] font-bold",
+              "absolute flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-3xs font-bold",
               placement === "side" ? "-top-0.5 -end-0.5" : "top-1.5 end-1.5",
             )}
             aria-hidden="true"

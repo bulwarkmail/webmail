@@ -3,14 +3,37 @@
     "data-theme-skin": "On <body>: the id of the theme whose stylesheet is loaded",
     "data-density": "On <html>: extra-compact, compact, regular or comfortable",
     "data-top-bar": "The bar above the tabs",
+    "data-top-bar-part": "What stands in it: start, menu-bar or end",
     "data-top-bar-search": "Its search field",
     "data-app-menu-button": "Its app menu button",
     "data-status-bar": "The bar at the bottom of the window",
     "data-status-part": "A part of it: connection, activity or quota",
-    "data-side-panel": "The panel at the end: today, calendar, tasks, contacts or plugin",
-    "data-side-panel-head": "Its first line",
+    "data-side-panel": "A panel at the side: today, calendar, tasks, contacts, plugin, or contact beside a message",
+    "data-side-panel-head": "Its first line, also of the editors of Calendar and the details in Files",
+    "data-side-panel-title": "The name in it",
+    "data-side-panel-subtitle": "What stands beside the name",
+    "data-side-panel-bar": "A row of controls below it",
+    "data-side-panel-add": "The row that adds something",
+    "data-side-panel-person": "A person in it",
+    "data-person": "The person the contact panel is about",
+    "data-person-name": "Their name",
+    "data-person-actions": "The buttons for them",
+    "data-person-note": "The line for somebody who is not in the contacts",
     "data-side-rail": "The strip of panel icons beside it",
     "data-side-panel-toggle": "The button that opens and closes it"
+  },
+  "controls": {
+    "data-button": "A button, by its look: default (the filled one), outline, ghost or destructive",
+    "data-button-size": "Its size: xs, sm, md, lg, icon, icon-sm or icon-lg",
+    "data-field": "A text field or a drop-down in a form",
+    "data-segments": "A row of buttons to choose one from",
+    "data-app-bar": "The first row of an app's sidebar, list or view",
+    "data-app-title": "The app's name in it",
+    "data-nav-row": "A row of an app's sidebar: a calendar filter, an address book, a folder of Files, a page of Settings",
+    "data-reader-empty": "The reading pane with no message open",
+    "data-reader-empty-icon": "The picture in it",
+    "data-empty-state": "A list or pane with nothing in it",
+    "data-field-icon": "The icon before a field that stands for its name"
   },
   "tabs": {
     "data-tab-strips": "The row of the tab strips",
@@ -19,7 +42,8 @@
     "data-pro-tab": "A tab",
     "data-active": "On the tab in front",
     "data-tab-close": "A tab's close button",
-    "data-tab-line": "The line that marks the tab in front"
+    "data-tab-line": "The line that marks the tab in front",
+    "data-tab-bodies": "The panes below the strips"
   },
   "rail": {
     "data-pro-rail": "The rail of the apps",
@@ -30,6 +54,7 @@
     "data-rail-badge": "The number of unread messages on an app",
     "data-rail-line": "A line between them",
     "data-rail-accounts": "The accounts below the apps",
+    "data-account-button": "The button of the account switcher: rail, expanded or header",
     "data-rail-fold": "The button that folds the rail away"
   },
   "folders": {
@@ -45,7 +70,11 @@
     "data-depth": "How deep it sits in the tree, 0 at the top",
     "data-selected": "true on the open folder",
     "data-has-unread": "On a folder with unread mail",
-    "data-folder-unread": "The number of unread messages"
+    "data-folder-unread": "The number of unread messages",
+    "data-folder-rail": "On the list while it is folded to a strip",
+    "data-rail-icon": "A folder's icon in the strip",
+    "data-rail-labels": "On a folder's button while the strip shows the names",
+    "data-folder-mark": "The bar beside the open folder in the strip"
   },
   "list": {
     "data-list-header": "The bar above the list",
@@ -61,6 +90,8 @@
     "data-unread": "true on the row of an unread message",
     "data-checked": "On a selected row",
     "data-card": "A message as a card: 2 or 3 lines",
+    "data-card-level": "1, or 2 for a reply below its first message",
+    "data-card-last": "On the last reply",
     "data-card-line": "A line of it: sender, subject or info",
     "data-card-name": "The sender",
     "data-card-subject": "The subject",
@@ -91,6 +122,12 @@
     "data-selection-summary": "The reading pane while several messages are selected",
     "data-selection-summary-list": "The list shown for several selected messages",
     "data-selection-summary-line": "A message in it",
-    "data-menu-icon-row": "The row of icons at the top of a message's menu"
+    "data-menu-icon-row": "The row of icons at the top of a message's menu",
+    "data-composer-header": "The first line of a message being written",
+    "data-notice-bar": "A bar above a message or a list: blocked pictures, a read receipt, a draft, offline …",
+    "data-reader-notice": "One notice in it: an icon, its words and its buttons",
+    "data-notice-detail": "The second, smaller line of a notice",
+    "data-selection-line": "A row of the buttons for several selected messages",
+    "data-composer-from": "The line with the sender of a message being written"
   }
 }

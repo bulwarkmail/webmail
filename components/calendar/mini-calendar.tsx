@@ -231,7 +231,7 @@ export function MiniCalendar({
                   key={d}
                   scope="col"
                   abbr={weeks[0]?.[index] ? intlFormatter.dateTime(weeks[0][index], { weekday: "long" }) : undefined}
-                  className="overflow-hidden text-center text-[0.625rem] font-medium text-muted-foreground py-1"
+                  className="overflow-hidden text-center text-3xs font-medium text-muted-foreground py-1"
                 >
                   {t(`days.${d}`)}
                 </th>

@@ -84,7 +84,7 @@ function PermissionText({ perm }: { perm: string }) {
   return (
     <span className="min-w-0 flex-1">
       <span className="text-sm text-foreground">{tPermissions(`${permissionKey(perm)}.title`)}</span>{' '}
-      <code className="font-mono text-[0.6875rem] text-muted-foreground">{perm}</code>
+      <code className="font-mono text-2xs text-muted-foreground">{perm}</code>
     </span>
   );
 }

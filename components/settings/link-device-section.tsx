@@ -480,9 +480,9 @@ export function LinkDeviceSection() {
               {copied ? <Check className="w-3 h-3 me-1" /> : <Copy className="w-3 h-3 me-1" />}
               <span aria-live="polite">{copied ? t('link_device.copied') : t('link_device.copy_link')}</span>
             </Button>
-            <p className="text-[0.6875rem] text-muted-foreground">{t('link_device.copy_hint')}</p>
+            <p className="text-2xs text-muted-foreground">{t('link_device.copy_hint')}</p>
           </div>
-          <p className="text-[0.6875rem] text-muted-foreground text-center">
+          <p className="text-2xs text-muted-foreground text-center">
             {t('link_device.expires_in', { seconds: remaining })}
           </p>
         </div>

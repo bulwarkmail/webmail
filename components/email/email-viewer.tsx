@@ -1815,7 +1815,7 @@ export function EmailViewer({
                   </IconButton>
                 )}
                 {isImportant && (
-                  <span className="px-1.5 lg:px-2 py-0.5 bg-warning/15 text-warning rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 self-center">
+                  <span className="px-1.5 lg:px-2 py-0.5 bg-warning/15 text-foreground rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 self-center">
                     {t('important')}
                   </span>
                 )}
@@ -2037,7 +2037,7 @@ export function EmailViewer({
           hasCalendarInvitation ||
           (askForReadReceipt && shouldOfferReadReceipt) ||
           structuredCards.length > 0) && (
-          <div className="border-b border-border bg-muted/30 isolate" data-reader-notices="" data-plugin-list-avoid="">
+          <div className="border-b border-border bg-muted/30 isolate" data-notice-bar="" data-reader-notices="" data-plugin-list-avoid="">
             <div className="px-6 py-1.5">
               <div className="flex flex-col gap-3 isolate">
                 {/* External Content Controls */}

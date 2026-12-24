@@ -16,6 +16,13 @@
   }
 }
 
+/* The two sizes below Tailwind's own scale. As tokens a theme can set them with the
+   rest of the scale (--text-xs, --text-sm ...). */
+@theme {
+  --text-2xs: 0.6875rem;
+  --text-3xs: 0.625rem;
+}
+
 @theme inline {
   --color-border: var(--color-border);
   --color-input: var(--color-input);

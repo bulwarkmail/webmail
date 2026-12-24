@@ -24,7 +24,7 @@ export interface EmptyStateProps {
  */
 export function EmptyState({ icon: Icon, title, description, actions, compact = false, className }: EmptyStateProps) {
   return (
-    <div className={cn("flex items-center justify-center", compact ? "p-6" : "min-h-[18rem] p-8", className)}>
+    <div data-empty-state="" className={cn("flex items-center justify-center", compact ? "p-6" : "min-h-[18rem] p-8", className)}>
       <div className="flex flex-col items-center text-center max-w-sm">
         {Icon && (
           <Icon className="w-12 h-12 mb-4 text-muted-foreground/60" stroke={1.5} aria-hidden="true" />
