@@ -484,9 +484,19 @@
       "yesterday": "Včera",
       "last_week": "Minulý týden",
       "last_month": "Minulý měsíc",
-      "older": "Starší"
+      "older": "Starší",
+      "tagged": "Se štítkem",
+      "untagged": "Bez štítku",
+      "size_small": "Méně než 100 KB",
+      "size_medium": "100 KB až 1 MB",
+      "size_large": "1 až 10 MB",
+      "size_huge": "Více než 10 MB",
+      "none": "Žádné",
+      "unread": "Nepřečtené",
+      "read": "Přečtené",
+      "starred": "S hvězdičkou",
+      "not_starred": "Bez hvězdičky"
     },
-    "group_by_date": "Seskupit podle data",
     "sections": {
       "unread": "Nepřečtené",
       "everything_else": "Vše ostatní",
@@ -1893,7 +1903,17 @@
       "default_badge": "Výchozí",
       "admin_enforced": "Vynuceno správcem",
       "show_all": "Zobrazit všechny motivy ({count})",
-      "show_fewer": "Zobrazit méně"
+      "show_fewer": "Zobrazit méně",
+      "changes": "Mění také {parts}. Vaše vlastní nastavení se vrátí s jiným motivem.",
+      "part": {
+        "tabs": "karty",
+        "layout": "rozvržení",
+        "list": "seznam zpráv",
+        "spacing": "rozestupy",
+        "reading": "způsob čtení zpráv",
+        "writing": "místo, kde se píšou zprávy",
+        "keys": "klávesové zkratky"
+      }
     },
     "tab_groups": {
       "apps": "Aplikace",
@@ -1983,7 +2003,8 @@
         "label": "Rozvržení rozhraní",
         "description": "Kde se nachází hledání, navigace a panely nástrojů",
         "default": "Výchozí",
-        "mountain_view": "Vyhledávání nahoře"
+        "mountain_view": "Vyhledávání nahoře",
+        "tabs": "Karty"
       },
       "animations": {
         "label": "Povolit animace",
@@ -2402,11 +2423,12 @@
         "focus": "Soustředěný seznam",
         "focus_description": "Seznam, pak zpráva na celou šířku",
         "horizontal": "Čtecí panel dole",
-        "horizontal_description": "Zpráva pod seznamem"
+        "horizontal_description": "Zpráva pod seznamem",
+        "wide": "Čtecí panel dole, na celou šířku"
       },
       "list_columns": {
-        "label": "Zobrazit seznam ve sloupcích",
-        "description": "Zobrazí jednořádkové řádky jako tabulku se sloupci Od, Předmět, Datum a Velikost pod záhlavím."
+        "label": "Zobrazit seznam jako tabulku",
+        "description": "Jeden řádek na zprávu se sloupci, které lze řadit, přesouvat a měnit jejich šířku."
       },
       "show_preview": {
         "label": "Zobrazit náhledový text",
@@ -2665,8 +2687,8 @@
         "description": "Přidá do panelu nástrojů editoru tlačítko směru textu, kterým lze odstavce nastavit zleva doprava nebo zprava doleva"
       },
       "group_by_date": {
-        "label": "Seskupit podle data",
-        "description": "Zobrazí zprávy pod záhlavími data, jako Dnes, Včera a Minulý týden. Platí jen tehdy, když je seznam řazen podle data."
+        "label": "Seskupit seznam",
+        "description": "Zobrazí záhlaví podle řazení, například Dnes a Včera nebo jméno odesílatele."
       },
       "group_conversations": {
         "label": "Seskupovat zprávy podle konverzace",
@@ -4106,7 +4128,8 @@
   },
   "layout_preview": {
     "default_description": "Aplikace a složky vlevo, hledání nad seznamem",
-    "mountain_view_description": "Hledání přes celou horní lištu, zprávy se otevírají na celou šířku"
+    "mountain_view_description": "Hledání přes celou horní lištu, zprávy se otevírají na celou šířku",
+    "tabs_description": "Zprávy a aplikace se na tomto zařízení otevírají v kartách, chcete-li i dvě vedle sebe"
   },
   "setup": {
     "title": "Nastavení Bulwark Webmail",
@@ -6422,7 +6445,9 @@
     "quota_desc": "Zde můžete sledovat velikost své poštovní schránky. Kruh se plní podle využití kapacity.",
     "settings_section": "Začínáme",
     "email_list_desc_phone": "Zde se zobrazují e-maily. Klepnutím e-mail otevřete, podržením zobrazíte další akce.",
-    "contacts_list_desc_phone": "Zde jsou vaše kontakty. Klepnutím na kontakt zobrazíte všechny jeho údaje. Můžete také vytvářet nové kontakty, importovat vCard nebo kontakty třídit do skupin."
+    "contacts_list_desc_phone": "Zde jsou vaše kontakty. Klepnutím na kontakt zobrazíte všechny jeho údaje. Můžete také vytvářet nové kontakty, importovat vCard nebo kontakty třídit do skupin.",
+    "tabs_title": "Vaše karty",
+    "tabs_desc": "Dvojklikem na zprávu nebo výběrem aplikace vlevo ji otevřete v kartě. Přetažením karty k okraji okna uvidíte dvě najednou."
   },
   "unified_mailbox": {
     "search_unavailable": "Vyhledávání není ve sjednoceném zobrazení k dispozici"
@@ -11877,5 +11902,143 @@
     "gone": "Tento dokument už neexistuje",
     "not_confirmed": "Uložení nepotvrzeno: {names}",
     "locked_unconfirmed": "Aplikace se zamkla dřív, než bylo potvrzeno uložení otevřeného dokumentu. Zkontrolujte své poslední změny."
+  },
+  "mail_list": {
+    "columns": "Sloupce",
+    "choose_columns": "Vybrat sloupce",
+    "reset_columns": "Obnovit výchozí sloupce",
+    "move_earlier": "Posunout směrem k začátku",
+    "move_later": "Posunout směrem ke konci",
+    "sorted": {
+      "asc": "{column}, seřazeno vzestupně",
+      "desc": "{column}, seřazeno sestupně"
+    },
+    "column": {
+      "select": "Výběr",
+      "thread": "Konverzace",
+      "star": "Hvězdička",
+      "correspondent": "Korespondenti",
+      "unreadCount": "Nepřečtené v konverzaci",
+      "total": "Zprávy v konverzaci",
+      "attachment": "Příloha",
+      "subject": "Předmět",
+      "unread": "Nepřečtené",
+      "sender": "Od",
+      "recipient": "Komu",
+      "junk": "Spam",
+      "date": "Datum",
+      "received": "Přijato",
+      "status": "Stav",
+      "size": "Velikost",
+      "tags": "Štítky",
+      "account": "Účet",
+      "priority": "Priorita",
+      "folder": "Složka",
+      "delete": "Odstranit"
+    },
+    "selected": "{count, plural, one {# vybraná} few {# vybrané} many {# vybrané} other {# vybraných}}",
+    "replies": "{count, plural, one {# odpověď} few {# odpovědi} many {# odpovědi} other {# odpovědí}}",
+    "display": "Možnosti zobrazení",
+    "group_by_sort": "Seskupit podle řazení",
+    "view": {
+      "cards": "Karty",
+      "right": "Vpravo",
+      "wide": "Dole, na celou šířku",
+      "conversations": "Seskupovat konverzace",
+      "table": "Tabulka",
+      "pane": "Podokno čtení",
+      "below": "Pod seznamem",
+      "off": "Vypnuto"
+    },
+    "quick_filter": {
+      "label": "Rychlý filtr",
+      "pin": "Ponechat filtr při otevření jiné složky",
+      "placeholder": "Filtrovat tyto zprávy",
+      "where": "Hledat v:",
+      "tags_match": "Štítky zprávy",
+      "match": {
+        "any": "Některý z",
+        "all": "Všechny z",
+        "none": "Žádný z"
+      },
+      "unread": "Nepřečtené",
+      "starred": "S hvězdičkou",
+      "contact": "Kontakt",
+      "tags": "Štítky",
+      "attachment": "Příloha",
+      "count": "{count, plural, one {# zpráva} few {# zprávy} many {# zprávy} other {# zpráv}}",
+      "field": {
+        "sender": "Odesílatel",
+        "recipients": "Příjemci",
+        "subject": "Předmět",
+        "body": "Tělo zprávy"
+      },
+      "more": "Filtry"
+    },
+    "status": {
+      "read": "Přečtené",
+      "unread": "Nepřečtené",
+      "replied": "Zodpovězeno",
+      "forwarded": "Přeposláno"
+    },
+    "mark_read": "Označit jako přečtené",
+    "mark_unread": "Označit jako nepřečtené",
+    "junk": "Označit jako spam",
+    "not_junk": "Není spam",
+    "delete": "Odstranit",
+    "messages": "{count, plural, one {# zpráva} few {# zprávy} many {# zprávy} other {# zpráv}}"
+  },
+  "mail_parts": {
+    "get_messages": "Stáhnout zprávy",
+    "get_messages_for": "Stáhnout zprávy pro…",
+    "folder_options": "Možnosti panelu složek",
+    "total_messages": "Celkový počet zpráv",
+    "hide_folder_header": "Skrýt tuto lištu",
+    "show_folder_header": "Zobrazit lištu nad složkami",
+    "selection_more": "{count, plural, one {# další} few {# další} many {# dalšího} other {# dalších}}"
+  },
+  "key_sets": {
+    "bulwark_on": "Klávesy Bulwarku jsou zapnuté.",
+    "thunderbird_on": "Klávesy Thunderbirdu jsou zapnuté.",
+    "use_bulwark": "Používat klávesy Bulwarku",
+    "use_thunderbird": "Používat klávesy Thunderbirdu",
+    "previous_unread": "Předchozí nepřečtený e-mail",
+    "no_unread_above": "Výše v seznamu žádný nepřečtený e-mail není",
+    "next_unread_conversation": "Další nepřečtená konverzace",
+    "scroll": "Posunout a pak přejít na nepřečtený e-mail",
+    "panes": "Další / předchozí panel",
+    "reading_pane": "Zobrazit nebo skrýt čtecí panel",
+    "side_panel": "Zobrazit nebo skrýt dnešní přehled",
+    "toggle_read": "Označit jako přečtené nebo nepřečtené",
+    "tag": "Přidat nebo odebrat štítek 1 až 9",
+    "remove_tags": "Odebrat všechny štítky",
+    "quick_filter": "Rychlý filtr",
+    "search_filters": "Hledat s filtry",
+    "select_conversation": "Vybrat konverzaci",
+    "rename_folder": "Přejmenovat složku",
+    "expand_all": "Rozbalit všechny konverzace",
+    "collapse_all": "Sbalit všechny konverzace",
+    "select_tab": "Přejít na kartu 1 až 8 nebo na poslední",
+    "find": "Najít ve zprávě",
+    "find_place": "{at} z {of}",
+    "find_none": "Nenalezeno",
+    "find_next": "Další shoda",
+    "find_previous": "Předchozí shoda",
+    "conversation_read": "Označit konverzaci jako přečtenou",
+    "find_close": "Zavřít hledání"
+  },
+  "shell_bars": {
+    "app_menu": "Nabídka aplikací",
+    "new": "Nový",
+    "go_to": "Přejít na",
+    "cards": "Karty",
+    "layout_wide": "Zpráva dole na celou šířku",
+    "status_bar": "Stavový řádek",
+    "online": "Připojeno",
+    "reconnecting": "Obnovování připojení…",
+    "hide_rail": "Skrýt navigační panel",
+    "show_rail": "Zobrazit navigační panel",
+    "table": "Tabulka",
+    "offline": "Offline"
   }
 }

@@ -484,9 +484,19 @@
       "yesterday": "I går",
       "last_week": "Sidste uge",
       "last_month": "Sidste måned",
-      "older": "Ældre"
+      "older": "Ældre",
+      "tagged": "Med tag",
+      "untagged": "Uden tag",
+      "size_small": "Under 100 KB",
+      "size_medium": "100 KB til 1 MB",
+      "size_large": "1 til 10 MB",
+      "size_huge": "Over 10 MB",
+      "none": "Ingen",
+      "unread": "Ulæste",
+      "read": "Læst",
+      "starred": "Stjernemarkerede",
+      "not_starred": "Uden stjerne"
     },
-    "group_by_date": "Gruppér efter dato",
     "sections": {
       "unread": "Ulæste",
       "everything_else": "Alt andet",
@@ -1893,7 +1903,17 @@
       "default_badge": "Standard",
       "admin_enforced": "Gennemtvunget af administrator",
       "show_all": "Vis alle {count} temaer",
-      "show_fewer": "Vis færre"
+      "show_fewer": "Vis færre",
+      "changes": "Ændrer også {parts}. Dine egne indstillinger vender tilbage med et andet tema.",
+      "part": {
+        "tabs": "faner",
+        "layout": "layoutet",
+        "list": "beskedlisten",
+        "spacing": "afstanden",
+        "reading": "hvordan beskeder læses",
+        "writing": "hvor beskeder skrives",
+        "keys": "tastaturgenvejene"
+      }
     },
     "tab_groups": {
       "apps": "Apps",
@@ -1983,7 +2003,8 @@
         "label": "Grænsefladelayout",
         "description": "Hvor søgning, navigation og værktøjslinjer er placeret",
         "default": "Standard",
-        "mountain_view": "Søgefelt øverst"
+        "mountain_view": "Søgefelt øverst",
+        "tabs": "Faner"
       },
       "animations": {
         "label": "Aktivér animationer",
@@ -2402,11 +2423,12 @@
         "focus": "Fokuseret liste",
         "focus_description": "Listen, derefter meddelelsen i fuld bredde",
         "horizontal": "Læserude i bunden",
-        "horizontal_description": "Meddelelsen under listen"
+        "horizontal_description": "Meddelelsen under listen",
+        "wide": "Læserude i bunden, fuld bredde"
       },
       "list_columns": {
-        "label": "Vis listen som kolonner",
-        "description": "Vis enkeltlinjerækker som en tabel med kolonnerne Fra, Emne, Dato og Størrelse under en overskrift."
+        "label": "Vis listen som tabel",
+        "description": "Én linje pr. besked med kolonner, du kan sortere, flytte og ændre bredden på."
       },
       "show_preview": {
         "label": "Vis forhåndsvisningstekst",
@@ -2665,8 +2687,8 @@
         "description": "Tilføjer en retningsknap til værktøjslinjen i editoren, så afsnit kan sættes venstre-mod-højre eller højre-mod-venstre"
       },
       "group_by_date": {
-        "label": "Gruppér efter dato",
-        "description": "Vis beskeder under datooverskrifter som I dag, I går og Sidste uge. Gælder kun, når listen er sorteret efter dato."
+        "label": "Gruppér listen",
+        "description": "Vis overskrifter, der følger sorteringen, f.eks. I dag og I går eller afsenderens navn."
       },
       "group_conversations": {
         "label": "Gruppér beskeder efter samtale",
@@ -4103,7 +4125,8 @@
   },
   "layout_preview": {
     "default_description": "Apps og mapper til venstre, søgning over listen",
-    "mountain_view_description": "Søgning hen over toppen, beskeder åbner i fuld bredde"
+    "mountain_view_description": "Søgning hen over toppen, beskeder åbner i fuld bredde",
+    "tabs_description": "Beskeder og apps åbner i faner på denne enhed, to side om side, hvis du vil"
   },
   "setup": {
     "title": "Opsætning af Bulwark Webmail",
@@ -6777,7 +6800,9 @@
     "quota_desc": "Spor din postkassestørrelse her. Cirklen fyldes op, efterhånden som du bruger mere plads.",
     "settings_section": "Kom godt i gang",
     "email_list_desc_phone": "Dine e-mails vises her. Tryk på en for at læse den, eller hold fingeren på den for flere handlinger.",
-    "contacts_list_desc_phone": "Her er dine kontakter. Tryk på en kontakt for at se alle detaljer. Du kan også oprette nye kontakter, importere vCards eller ordne kontakter i grupper."
+    "contacts_list_desc_phone": "Her er dine kontakter. Tryk på en kontakt for at se alle detaljer. Du kan også oprette nye kontakter, importere vCards eller ordne kontakter i grupper.",
+    "tabs_title": "Dine faner",
+    "tabs_desc": "Dobbeltklik på en besked, eller vælg en app til venstre for at åbne den i en fane. Træk en fane ud til siden af vinduet for at se to på én gang."
   },
   "unified_mailbox": {
     "search_unavailable": "Søgning er ikke tilgængelig i den samlede visning"
@@ -11874,5 +11899,143 @@
     "gone": "Dette dokument findes ikke længere",
     "not_confirmed": "Ikke bekræftet som gemt: {names}",
     "locked_unconfirmed": "Appen blev låst, før et åbent dokument var bekræftet gemt. Tjek dine seneste ændringer."
+  },
+  "mail_list": {
+    "columns": "Kolonner",
+    "choose_columns": "Vælg kolonner",
+    "reset_columns": "Nulstil kolonner",
+    "move_earlier": "Flyt mod starten",
+    "move_later": "Flyt mod slutningen",
+    "sorted": {
+      "asc": "{column}, sorteret stigende",
+      "desc": "{column}, sorteret faldende"
+    },
+    "column": {
+      "select": "Markering",
+      "thread": "Samtaler",
+      "star": "Stjerne",
+      "correspondent": "Korrespondenter",
+      "unreadCount": "Ulæste i samtalen",
+      "total": "Beskeder i samtalen",
+      "attachment": "Vedhæftet fil",
+      "subject": "Emne",
+      "unread": "Ulæste",
+      "sender": "Fra",
+      "recipient": "Til",
+      "junk": "Spam",
+      "date": "Dato",
+      "received": "Modtaget",
+      "status": "Status",
+      "size": "Størrelse",
+      "tags": "Tags",
+      "account": "Konto",
+      "priority": "Prioritet",
+      "folder": "Mappe",
+      "delete": "Slet"
+    },
+    "selected": "{count, plural, one {# valgt} other {# valgt}}",
+    "replies": "{count, plural, one {# svar} other {# svar}}",
+    "display": "Visningsindstillinger",
+    "group_by_sort": "Gruppér efter sortering",
+    "view": {
+      "cards": "Kort",
+      "right": "Til højre",
+      "wide": "Nedenunder, fuld bredde",
+      "conversations": "Gruppér samtaler",
+      "table": "Tabel",
+      "pane": "Læserude",
+      "below": "Under listen",
+      "off": "Fra"
+    },
+    "quick_filter": {
+      "label": "Hurtigfilter",
+      "pin": "Behold filteret, når en anden mappe åbnes",
+      "placeholder": "Filtrer disse beskeder",
+      "where": "Søg i:",
+      "tags_match": "Tags på en besked",
+      "match": {
+        "any": "En af",
+        "all": "Alle",
+        "none": "Ingen af"
+      },
+      "unread": "Ulæste",
+      "starred": "Stjernemarkerede",
+      "contact": "Kontakt",
+      "tags": "Tags",
+      "attachment": "Vedhæftet fil",
+      "count": "{count, plural, one {# besked} other {# beskeder}}",
+      "field": {
+        "sender": "Afsender",
+        "recipients": "Modtagere",
+        "subject": "Emne",
+        "body": "Brødtekst"
+      },
+      "more": "Filtre"
+    },
+    "status": {
+      "read": "Læst",
+      "unread": "Ulæste",
+      "replied": "Besvaret",
+      "forwarded": "Videresendt"
+    },
+    "mark_read": "Markér som læst",
+    "mark_unread": "Markér som ulæst",
+    "junk": "Markér som spam",
+    "not_junk": "Ikke spam",
+    "delete": "Slet",
+    "messages": "{count, plural, one {# besked} other {# beskeder}}"
+  },
+  "mail_parts": {
+    "get_messages": "Hent beskeder",
+    "get_messages_for": "Hent beskeder for…",
+    "folder_options": "Indstillinger for mapperuden",
+    "total_messages": "Samlet antal beskeder",
+    "hide_folder_header": "Skjul denne bjælke",
+    "show_folder_header": "Vis bjælken over mapperne",
+    "selection_more": "{count, plural, one {# mere} other {# mere}}"
+  },
+  "key_sets": {
+    "bulwark_on": "Bulwarks taster er slået til.",
+    "thunderbird_on": "Thunderbirds taster er slået til.",
+    "use_bulwark": "Brug Bulwarks taster",
+    "use_thunderbird": "Brug Thunderbirds taster",
+    "previous_unread": "Forrige ulæste e-mail",
+    "no_unread_above": "Der er ingen ulæst e-mail længere oppe på listen",
+    "next_unread_conversation": "Næste ulæste samtale",
+    "scroll": "Rul, og gå derefter til ulæst e-mail",
+    "panes": "Næste / forrige rude",
+    "reading_pane": "Vis eller skjul læseruden",
+    "side_panel": "Vis eller skjul dagens overblik",
+    "toggle_read": "Markér som læst eller ulæst",
+    "tag": "Sæt eller fjern tag 1 til 9",
+    "remove_tags": "Fjern alle tags",
+    "quick_filter": "Hurtigfilter",
+    "search_filters": "Søg med filtre",
+    "select_conversation": "Markér samtalen",
+    "rename_folder": "Omdøb mappe",
+    "expand_all": "Udvid alle samtaler",
+    "collapse_all": "Skjul alle samtaler",
+    "select_tab": "Gå til fane 1 til 8 eller den sidste",
+    "find": "Find i beskeden",
+    "find_place": "{at} af {of}",
+    "find_none": "Ikke fundet",
+    "find_next": "Næste match",
+    "find_previous": "Forrige match",
+    "conversation_read": "Markér samtale som læst",
+    "find_close": "Luk søgning"
+  },
+  "shell_bars": {
+    "app_menu": "Appmenu",
+    "new": "Ny",
+    "go_to": "Gå til",
+    "cards": "Kort",
+    "layout_wide": "Beskeden nedenunder i fuld bredde",
+    "status_bar": "Statuslinje",
+    "online": "Forbundet",
+    "reconnecting": "Genopretter forbindelse…",
+    "hide_rail": "Skjul navigationslinjen",
+    "show_rail": "Vis navigationslinjen",
+    "table": "Tabel",
+    "offline": "Offline"
   }
 }

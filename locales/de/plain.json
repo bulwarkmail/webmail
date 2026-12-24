@@ -275,7 +275,7 @@
         "description": "Fragen, bevor mehrere ausgewählte E-Mails in den Papierkorb kommen. Beim endgültigen Löschen wird immer gefragt."
       },
       "list_columns": {
-        "description": "Die Liste als Tabelle mit den Spalten Von, Betreff, Datum und Größe zeigen."
+        "description": "Die Liste als Tabelle zeigen. Sie können die Spalten sortieren und breiter oder schmaler machen."
       },
       "show_verification_codes": {
         "description": "Wenn eine E-Mail einen Anmelde- oder Bestätigungscode enthält, gibt es einen Knopf zum Kopieren. In der Liste bleibt der Knopf einen Tag lang."

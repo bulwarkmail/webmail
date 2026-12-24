@@ -497,7 +497,6 @@
       "size_huge": "Over 10 MB",
       "none": "None"
     },
-    "group_by_date": "Group by date",
     "sections": {
       "unread": "Unread",
       "everything_else": "Everything else",
@@ -2433,8 +2432,8 @@
         "wide": "Reading pane at bottom, full width"
       },
       "list_columns": {
-        "label": "Show the list as columns",
-        "description": "Draw one-line rows as a table with From, Subject, Date and Size columns under a header."
+        "label": "Show the list as a table",
+        "description": "One line per message, with columns you can sort, move and resize."
       },
       "show_preview": {
         "label": "Show preview text",
@@ -2693,8 +2692,8 @@
         "description": "Adds a direction button to the composer toolbar so you can set paragraphs left-to-right or right-to-left"
       },
       "group_by_date": {
-        "label": "Group by date",
-        "description": "Show messages under date headers such as Today, Yesterday and Last week. Only applies while the list is sorted by date."
+        "label": "Group the list",
+        "description": "Show headers that follow the sort order, such as Today and Yesterday, or the sender's name."
       },
       "group_conversations": {
         "label": "Group messages by conversation",

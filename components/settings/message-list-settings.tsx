@@ -194,8 +194,7 @@ export function MessageListSettings() {
         </SettingItem>
         )}
 
-        {/* Only the layouts with one-line rows can draw them as a table. */}
-        {!isSettingHidden('listColumns') && !mountainView && mailLayout !== 'split' && (
+        {!isSettingHidden('listColumns') && !mountainView && (
         <SettingItem label={t('list_columns.label')} description={t('list_columns.description')} locked={isSettingLocked('listColumns')}>
           <ToggleSwitch
             checked={listColumns}

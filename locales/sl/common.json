@@ -484,9 +484,19 @@
       "yesterday": "Včeraj",
       "last_week": "Prejšnji teden",
       "last_month": "Prejšnji mesec",
-      "older": "Starejše"
+      "older": "Starejše",
+      "tagged": "Z oznako",
+      "untagged": "Brez oznake",
+      "size_small": "Manj kot 100 KB",
+      "size_medium": "Od 100 KB do 1 MB",
+      "size_large": "Od 1 do 10 MB",
+      "size_huge": "Več kot 10 MB",
+      "none": "Brez",
+      "unread": "Neprebrano",
+      "read": "Prebrano",
+      "starred": "Z zvezdico",
+      "not_starred": "Brez zvezdice"
     },
-    "group_by_date": "Združi po datumu",
     "sections": {
       "unread": "Neprebrano",
       "everything_else": "Vse ostalo",
@@ -1900,7 +1910,17 @@
       "default_badge": "Privzeta",
       "admin_enforced": "Določil skrbnik",
       "show_all": "Pokaži vse teme ({count})",
-      "show_fewer": "Pokaži manj"
+      "show_fewer": "Pokaži manj",
+      "changes": "Spremeni tudi {parts}. Vaše nastavitve se vrnejo z drugo temo.",
+      "part": {
+        "tabs": "zavihke",
+        "layout": "postavitev",
+        "list": "seznam sporočil",
+        "spacing": "razmike",
+        "reading": "način branja sporočil",
+        "writing": "mesto pisanja sporočil",
+        "keys": "bližnjice na tipkovnici"
+      }
     },
     "tab_groups": {
       "apps": "Aplikacije",
@@ -1990,7 +2010,8 @@
         "label": "Postavitev vmesnika",
         "description": "Kje so iskanje, navigacija in orodne vrstice",
         "default": "Privzeto",
-        "mountain_view": "Iskalna vrstica na vrhu"
+        "mountain_view": "Iskalna vrstica na vrhu",
+        "tabs": "Zavihki"
       },
       "animations": {
         "label": "Vklopi animacije",
@@ -2409,11 +2430,12 @@
         "focus": "Osredotočen seznam",
         "focus_description": "Seznam, nato sporočilo čez celo širino",
         "horizontal": "Bralno okno spodaj",
-        "horizontal_description": "Sporočilo pod seznamom"
+        "horizontal_description": "Sporočilo pod seznamom",
+        "wide": "Bralno okno spodaj, polna širina"
       },
       "list_columns": {
-        "label": "Prikaži seznam v stolpcih",
-        "description": "Enovrstične vrstice prikaži kot tabelo s stolpci Od, Zadeva, Datum in Velikost pod glavo."
+        "label": "Prikaži seznam kot tabelo",
+        "description": "Ena vrstica na sporočilo, s stolpci, ki jih lahko razvrščate, premikate in spreminjate jim širino."
       },
       "show_preview": {
         "label": "Pokaži predogled besedila",
@@ -2672,8 +2694,8 @@
         "description": "Orodni vrstici urejevalnika doda gumb za smer, s katerim lahko odstavke nastavite od leve proti desni ali od desne proti levi"
       },
       "group_by_date": {
-        "label": "Združi po datumu",
-        "description": "Sporočila prikaži pod datumskimi glavami, kot so Danes, Včeraj in Prejšnji teden. Velja samo, ko je seznam razvrščen po datumu."
+        "label": "Združevanje seznama",
+        "description": "Prikaži glave, ki sledijo razvrščanju, na primer Danes in Včeraj ali ime pošiljatelja."
       },
       "group_conversations": {
         "label": "Združi sporočila v pogovore",
@@ -4110,7 +4132,8 @@
   },
   "layout_preview": {
     "default_description": "Aplikacije in mape na levi, iskanje nad seznamom",
-    "mountain_view_description": "Iskanje na vrhu, sporočila se odprejo čez celo širino"
+    "mountain_view_description": "Iskanje na vrhu, sporočila se odprejo čez celo širino",
+    "tabs_description": "Sporočila in aplikacije se na tej napravi odpirajo v zavihkih, po želji dva drug ob drugem"
   },
   "setup": {
     "title": "Namestitev Bulwark Webmail",
@@ -6784,7 +6807,9 @@
     "quota_desc": "Tukaj spremljate velikost poštnega predala. Krog se polni, ko porabite več prostora.",
     "settings_section": "Prvi koraki",
     "email_list_desc_phone": "Tukaj so prikazana sporočila. Tapnite sporočilo, da ga preberete, ali se ga dotaknite in pridržite za več dejanj.",
-    "contacts_list_desc_phone": "To so vaši stiki. Tapnite katerikoli stik, da vidite vse njegove podrobnosti. Ustvarjate lahko tudi nove stike, uvažate vCard ali stike razvrščate v skupine."
+    "contacts_list_desc_phone": "To so vaši stiki. Tapnite katerikoli stik, da vidite vse njegove podrobnosti. Ustvarjate lahko tudi nove stike, uvažate vCard ali stike razvrščate v skupine.",
+    "tabs_title": "Vaši zavihki",
+    "tabs_desc": "Dvokliknite sporočilo ali na levi izberite aplikacijo, da jo odprete v zavihku. Povlecite zavihek ob rob okna, da vidite dva hkrati."
   },
   "unified_mailbox": {
     "search_unavailable": "Iskanje v združenem pogledu ni na voljo"
@@ -11881,5 +11906,143 @@
     "gone": "Ta dokument ne obstaja več",
     "not_confirmed": "Shranjevanje ni potrjeno: {names}",
     "locked_unconfirmed": "Aplikacija se je zaklenila, preden je bilo potrjeno shranjevanje odprtega dokumenta. Preverite svoje zadnje spremembe."
+  },
+  "mail_list": {
+    "columns": "Stolpci",
+    "choose_columns": "Izberi stolpce",
+    "reset_columns": "Ponastavi stolpce",
+    "move_earlier": "Premakni proti začetku",
+    "move_later": "Premakni proti koncu",
+    "sorted": {
+      "asc": "{column}, razvrščeno naraščajoče",
+      "desc": "{column}, razvrščeno padajoče"
+    },
+    "column": {
+      "select": "Izbor",
+      "thread": "Pogovori",
+      "star": "Zvezdica",
+      "correspondent": "Dopisniki",
+      "unreadCount": "Neprebrana v pogovoru",
+      "total": "Sporočila v pogovoru",
+      "attachment": "Priloga",
+      "subject": "Zadeva",
+      "unread": "Neprebrano",
+      "sender": "Od",
+      "recipient": "Za",
+      "junk": "Neželeno",
+      "date": "Datum",
+      "received": "Prejeto",
+      "status": "Stanje",
+      "size": "Velikost",
+      "tags": "Oznake",
+      "account": "Račun",
+      "priority": "Prednost",
+      "folder": "Mapa",
+      "delete": "Izbriši"
+    },
+    "selected": "{count, plural, one {# izbrano} two {# izbrani} few {# izbrana} other {# izbranih}}",
+    "replies": "{count, plural, one {# odgovor} two {# odgovora} few {# odgovori} other {# odgovorov}}",
+    "display": "Možnosti prikaza",
+    "group_by_sort": "Združi po vrstnem redu razvrščanja",
+    "view": {
+      "cards": "Kartice",
+      "right": "Desno",
+      "wide": "Spodaj, polna širina",
+      "conversations": "Združi pogovore",
+      "table": "Tabela",
+      "pane": "Bralno okno",
+      "below": "Pod seznamom",
+      "off": "Izklopljeno"
+    },
+    "quick_filter": {
+      "label": "Hitri filter",
+      "pin": "Ohrani filter ob odpiranju druge mape",
+      "placeholder": "Filtriraj ta sporočila",
+      "where": "Išči v:",
+      "tags_match": "Oznake sporočila",
+      "match": {
+        "any": "Katera koli od",
+        "all": "Vse od",
+        "none": "Nobena od"
+      },
+      "unread": "Neprebrano",
+      "starred": "Z zvezdico",
+      "contact": "Stik",
+      "tags": "Oznake",
+      "attachment": "Priloga",
+      "count": "{count, plural, one {# sporočilo} two {# sporočili} few {# sporočila} other {# sporočil}}",
+      "field": {
+        "sender": "Pošiljatelj",
+        "recipients": "Prejemniki",
+        "subject": "Zadeva",
+        "body": "Besedilo"
+      },
+      "more": "Filtri"
+    },
+    "status": {
+      "read": "Prebrano",
+      "unread": "Neprebrano",
+      "replied": "Odgovorjeno",
+      "forwarded": "Posredovano"
+    },
+    "mark_read": "Označi kot prebrano",
+    "mark_unread": "Označi kot neprebrano",
+    "junk": "Označi kot neželeno",
+    "not_junk": "Ni neželeno",
+    "delete": "Izbriši",
+    "messages": "{count, plural, one {# sporočilo} two {# sporočili} few {# sporočila} other {# sporočil}}"
+  },
+  "mail_parts": {
+    "get_messages": "Prejmi sporočila",
+    "get_messages_for": "Prejmi sporočila za …",
+    "folder_options": "Možnosti podokna z mapami",
+    "total_messages": "Skupno število sporočil",
+    "hide_folder_header": "Skrij to vrstico",
+    "show_folder_header": "Pokaži vrstico nad mapami",
+    "selection_more": "{count, plural, one {še #} two {še #} few {še #} other {še #}}"
+  },
+  "key_sets": {
+    "bulwark_on": "Vklopljene so bližnjice Bulwark.",
+    "thunderbird_on": "Vklopljene so bližnjice Thunderbird.",
+    "use_bulwark": "Uporabi bližnjice Bulwark",
+    "use_thunderbird": "Uporabi bližnjice Thunderbird",
+    "previous_unread": "Prejšnje neprebrano sporočilo",
+    "no_unread_above": "Višje na seznamu ni neprebranega sporočila",
+    "next_unread_conversation": "Naslednji neprebrani pogovor",
+    "scroll": "Pomik, nato na neprebrano sporočilo",
+    "panes": "Naslednje / prejšnje podokno",
+    "reading_pane": "Pokaži ali skrij bralno okno",
+    "side_panel": "Pokaži ali skrij pogled Danes",
+    "toggle_read": "Označi kot prebrano ali neprebrano",
+    "tag": "Nastavi ali odstrani oznako od 1 do 9",
+    "remove_tags": "Odstrani vse oznake",
+    "quick_filter": "Hitri filter",
+    "search_filters": "Iskanje s filtri",
+    "select_conversation": "Izberi pogovor",
+    "rename_folder": "Preimenuj mapo",
+    "expand_all": "Razširi vse pogovore",
+    "collapse_all": "Strni vse pogovore",
+    "select_tab": "Pojdi na zavihek od 1 do 8 ali na zadnjega",
+    "find": "Najdi v sporočilu",
+    "find_place": "{at} od {of}",
+    "find_none": "Ni najdeno",
+    "find_next": "Naslednji zadetek",
+    "find_previous": "Prejšnji zadetek",
+    "conversation_read": "Označi pogovor kot prebran",
+    "find_close": "Zapri iskanje"
+  },
+  "shell_bars": {
+    "app_menu": "Meni aplikacije",
+    "new": "Novo",
+    "go_to": "Pojdi na",
+    "cards": "Kartice",
+    "layout_wide": "Sporočilo spodaj čez celotno širino",
+    "status_bar": "Vrstica stanja",
+    "online": "Povezano",
+    "reconnecting": "Ponovno povezovanje …",
+    "hide_rail": "Skrij navigacijsko vrstico",
+    "show_rail": "Pokaži navigacijsko vrstico",
+    "table": "Tabela",
+    "offline": "Brez povezave"
   }
 }

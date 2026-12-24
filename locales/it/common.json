@@ -484,9 +484,19 @@
       "yesterday": "Ieri",
       "last_week": "La settimana scorsa",
       "last_month": "Il mese scorso",
-      "older": "Meno recenti"
+      "older": "Meno recenti",
+      "tagged": "Con etichetta",
+      "untagged": "Senza etichetta",
+      "size_small": "Meno di 100 KB",
+      "size_medium": "Da 100 KB a 1 MB",
+      "size_large": "Da 1 a 10 MB",
+      "size_huge": "Oltre 10 MB",
+      "none": "Nessuno",
+      "unread": "Da leggere",
+      "read": "Letto",
+      "starred": "Preferiti",
+      "not_starred": "Non preferiti"
     },
-    "group_by_date": "Raggruppa per data",
     "sections": {
       "unread": "Da leggere",
       "everything_else": "Tutto il resto",
@@ -1895,7 +1905,17 @@
       "default_badge": "Predefinito",
       "admin_enforced": "Imposto dall'amministratore",
       "show_all": "Mostra tutti i {count} temi",
-      "show_fewer": "Mostra meno"
+      "show_fewer": "Mostra meno",
+      "changes": "Modifica anche {parts}. Le tue impostazioni tornano con un altro tema.",
+      "part": {
+        "tabs": "le schede",
+        "layout": "il layout",
+        "list": "l'elenco dei messaggi",
+        "spacing": "la spaziatura",
+        "reading": "il modo di leggere i messaggi",
+        "writing": "il punto in cui si scrivono i messaggi",
+        "keys": "le scorciatoie da tastiera"
+      }
     },
     "tab_groups": {
       "apps": "Applicazioni",
@@ -1985,7 +2005,8 @@
         "label": "Layout dell'interfaccia",
         "description": "Dove si trovano ricerca, navigazione e barre degli strumenti",
         "default": "Predefinito",
-        "mountain_view": "Ricerca in alto"
+        "mountain_view": "Ricerca in alto",
+        "tabs": "Schede"
       },
       "animations": {
         "label": "Abilita animazioni",
@@ -2404,11 +2425,12 @@
         "focus": "Lista focalizzata",
         "focus_description": "L'elenco, poi il messaggio a tutta larghezza",
         "horizontal": "Riquadro di lettura in basso",
-        "horizontal_description": "Messaggio sotto l'elenco"
+        "horizontal_description": "Messaggio sotto l'elenco",
+        "wide": "Riquadro di lettura in basso, a tutta larghezza"
       },
       "list_columns": {
-        "label": "Mostra l'elenco in colonne",
-        "description": "Mostra le righe su una sola riga come tabella con le colonne Da, Oggetto, Data e Dimensione sotto un'intestazione."
+        "label": "Mostra l'elenco come tabella",
+        "description": "Una riga per messaggio, con colonne da ordinare, spostare e ridimensionare."
       },
       "plain_text_mode": {
         "label": "Solo testo normale",
@@ -2667,8 +2689,8 @@
         "description": "Aggiunge un pulsante di direzione alla barra degli strumenti dell'editor per impostare i paragrafi da sinistra a destra o da destra a sinistra"
       },
       "group_by_date": {
-        "label": "Raggruppa per data",
-        "description": "Mostra i messaggi sotto intestazioni di data come Oggi, Ieri e La settimana scorsa. Vale solo quando l'elenco è ordinato per data."
+        "label": "Raggruppa l'elenco",
+        "description": "Mostra intestazioni che seguono l'ordinamento, come Oggi e Ieri, o il nome del mittente."
       },
       "group_conversations": {
         "label": "Raggruppa i messaggi per conversazione",
@@ -4108,7 +4130,8 @@
   },
   "layout_preview": {
     "default_description": "App e cartelle a sinistra, ricerca sopra l'elenco",
-    "mountain_view_description": "Ricerca in alto, i messaggi si aprono a tutta larghezza"
+    "mountain_view_description": "Ricerca in alto, i messaggi si aprono a tutta larghezza",
+    "tabs_description": "Messaggi e app si aprono in schede su questo dispositivo, anche due affiancate"
   },
   "setup": {
     "title": "Configurazione di Bulwark Webmail",
@@ -6424,7 +6447,9 @@
     "quota_desc": "Monitora le dimensioni della tua casella qui. Il cerchio si riempie man mano che utilizzi più spazio.",
     "settings_section": "Per iniziare",
     "email_list_desc_phone": "Qui compaiono le tue email. Tocca un messaggio per leggerlo o tienilo premuto per altre azioni.",
-    "contacts_list_desc_phone": "Ecco i tuoi contatti. Tocca un contatto per vederne tutti i dettagli. Puoi anche creare nuovi contatti, importare vCard o organizzare i contatti in gruppi."
+    "contacts_list_desc_phone": "Ecco i tuoi contatti. Tocca un contatto per vederne tutti i dettagli. Puoi anche creare nuovi contatti, importare vCard o organizzare i contatti in gruppi.",
+    "tabs_title": "Le tue schede",
+    "tabs_desc": "Fai doppio clic su un messaggio o scegli un'app a sinistra per aprirla in una scheda. Trascina una scheda sul lato della finestra per vederne due insieme."
   },
   "unified_mailbox": {
     "search_unavailable": "La ricerca non è disponibile nella vista unificata"
@@ -11879,5 +11904,143 @@
     "gone": "Questo documento non esiste più",
     "not_confirmed": "Salvataggio non confermato: {names}",
     "locked_unconfirmed": "L’app si è bloccata prima che il salvataggio di un documento aperto fosse confermato. Controlla le tue ultime modifiche."
+  },
+  "mail_list": {
+    "columns": "Colonne",
+    "choose_columns": "Scegli colonne",
+    "reset_columns": "Ripristina colonne",
+    "move_earlier": "Sposta verso l'inizio",
+    "move_later": "Sposta verso la fine",
+    "sorted": {
+      "asc": "{column}, ordine crescente",
+      "desc": "{column}, ordine decrescente"
+    },
+    "column": {
+      "select": "Selezione",
+      "thread": "Conversazioni",
+      "star": "Stella",
+      "correspondent": "Corrispondenti",
+      "unreadCount": "Non letti nella conversazione",
+      "total": "Messaggi nella conversazione",
+      "attachment": "Allegato",
+      "subject": "Oggetto",
+      "unread": "Da leggere",
+      "sender": "Da",
+      "recipient": "A",
+      "junk": "Spam",
+      "date": "Data",
+      "received": "Ricevuto",
+      "status": "Stato",
+      "size": "Dimensione",
+      "tags": "Etichette",
+      "account": "Account",
+      "priority": "Priorità",
+      "folder": "Cartella",
+      "delete": "Elimina"
+    },
+    "selected": "{count, plural, one {# selezionato} other {# selezionati}}",
+    "replies": "{count, plural, one {# risposta} other {# risposte}}",
+    "display": "Opzioni di visualizzazione",
+    "group_by_sort": "Raggruppa in base all'ordinamento",
+    "view": {
+      "cards": "Schede a riquadri",
+      "right": "A destra",
+      "wide": "In basso, a tutta larghezza",
+      "conversations": "Raggruppa conversazioni",
+      "table": "Tabella",
+      "pane": "Pannello di lettura",
+      "below": "Sotto l’elenco",
+      "off": "Disattivato"
+    },
+    "quick_filter": {
+      "label": "Filtro rapido",
+      "pin": "Mantieni il filtro quando apri un'altra cartella",
+      "placeholder": "Filtra questi messaggi",
+      "where": "Cerca in:",
+      "tags_match": "Etichette di un messaggio",
+      "match": {
+        "any": "Almeno una",
+        "all": "Tutte",
+        "none": "Nessuna"
+      },
+      "unread": "Da leggere",
+      "starred": "Preferiti",
+      "contact": "Contatto",
+      "tags": "Etichette",
+      "attachment": "Allegato",
+      "count": "{count, plural, one {# messaggio} other {# messaggi}}",
+      "field": {
+        "sender": "Mittente",
+        "recipients": "Destinatari",
+        "subject": "Oggetto",
+        "body": "Corpo"
+      },
+      "more": "Filtri"
+    },
+    "status": {
+      "read": "Letto",
+      "unread": "Da leggere",
+      "replied": "Risposto",
+      "forwarded": "Inoltrato"
+    },
+    "mark_read": "Segna come letto",
+    "mark_unread": "Segna come non letto",
+    "junk": "Segna come spam",
+    "not_junk": "Non spam",
+    "delete": "Elimina",
+    "messages": "{count, plural, one {# messaggio} other {# messaggi}}"
+  },
+  "mail_parts": {
+    "get_messages": "Scarica messaggi",
+    "get_messages_for": "Scarica messaggi per…",
+    "folder_options": "Opzioni del riquadro cartelle",
+    "total_messages": "Numero totale di messaggi",
+    "hide_folder_header": "Nascondi questa barra",
+    "show_folder_header": "Mostra la barra sopra le cartelle",
+    "selection_more": "{count, plural, one {# altro} other {# altri}}"
+  },
+  "key_sets": {
+    "bulwark_on": "I tasti di Bulwark sono attivi.",
+    "thunderbird_on": "I tasti di Thunderbird sono attivi.",
+    "use_bulwark": "Usa i tasti di Bulwark",
+    "use_thunderbird": "Usa i tasti di Thunderbird",
+    "previous_unread": "Email non letta precedente",
+    "no_unread_above": "Nessuna email non letta più in alto nell'elenco",
+    "next_unread_conversation": "Conversazione non letta successiva",
+    "scroll": "Scorri, poi vai all'email non letta",
+    "panes": "Riquadro successivo / precedente",
+    "reading_pane": "Mostra o nascondi il riquadro di lettura",
+    "side_panel": "Mostra o nascondi la vista Oggi",
+    "toggle_read": "Segna come letto o non letto",
+    "tag": "Imposta o rimuovi l'etichetta da 1 a 9",
+    "remove_tags": "Rimuovi tutte le etichette",
+    "quick_filter": "Filtro rapido",
+    "search_filters": "Ricerca con filtri",
+    "select_conversation": "Seleziona la conversazione",
+    "rename_folder": "Rinomina cartella",
+    "expand_all": "Espandi tutte le conversazioni",
+    "collapse_all": "Comprimi tutte le conversazioni",
+    "select_tab": "Vai alla scheda da 1 a 8 o all'ultima",
+    "find": "Trova nel messaggio",
+    "find_place": "{at} di {of}",
+    "find_none": "Non trovato",
+    "find_next": "Risultato successivo",
+    "find_previous": "Risultato precedente",
+    "conversation_read": "Segna conversazione come letta",
+    "find_close": "Chiudi ricerca"
+  },
+  "shell_bars": {
+    "app_menu": "Menu dell'app",
+    "new": "Nuovo",
+    "go_to": "Vai a",
+    "cards": "Schede a riquadri",
+    "layout_wide": "Messaggio in basso a tutta larghezza",
+    "status_bar": "Barra di stato",
+    "online": "Connesso",
+    "reconnecting": "Riconnessione…",
+    "hide_rail": "Nascondi la barra di navigazione",
+    "show_rail": "Mostra la barra di navigazione",
+    "table": "Tabella",
+    "offline": "Offline"
   }
 }

@@ -277,7 +277,7 @@
         "description": "Hỏi trước khi chuyển nhiều thư đã chọn vào Thùng rác. Luôn hỏi trước khi xóa vĩnh viễn."
       },
       "list_columns": {
-        "description": "Hiển thị danh sách dưới dạng bảng với các cột Từ, Tiêu đề, Ngày và Kích thước."
+        "description": "Hiển thị danh sách dưới dạng bảng. Bạn có thể sắp xếp các cột và thay đổi độ rộng của chúng."
       },
       "show_verification_codes": {
         "description": "Khi thư chứa mã đăng nhập hoặc mã xác nhận, hiển thị nút sao chép mã. Trong danh sách thư, nút này hiển thị trong một ngày."

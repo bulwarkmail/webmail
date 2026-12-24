@@ -484,9 +484,19 @@
       "yesterday": "Tegnap",
       "last_week": "Múlt héten",
       "last_month": "Múlt hónapban",
-      "older": "Régebbi"
+      "older": "Régebbi",
+      "tagged": "Címkézett",
+      "untagged": "Címke nélküli",
+      "size_small": "100 KB alatt",
+      "size_medium": "100 KB – 1 MB",
+      "size_large": "1–10 MB",
+      "size_huge": "10 MB felett",
+      "none": "Nincs",
+      "unread": "Olvasatlan",
+      "read": "Olvasott",
+      "starred": "Csillagozott",
+      "not_starred": "Csillag nélkül"
     },
-    "group_by_date": "Csoportosítás dátum szerint",
     "sections": {
       "unread": "Olvasatlan",
       "everything_else": "Minden más",
@@ -1892,7 +1902,17 @@
       "default_badge": "Alapértelmezett",
       "admin_enforced": "Rendszergazda által előírva",
       "show_all": "Mind a(z) {count} téma megjelenítése",
-      "show_fewer": "Kevesebb megjelenítése"
+      "show_fewer": "Kevesebb megjelenítése",
+      "changes": "A következőket is módosítja: {parts}. A saját beállításai egy másik témával visszatérnek.",
+      "part": {
+        "tabs": "lapok",
+        "layout": "elrendezés",
+        "list": "üzenetlista",
+        "spacing": "térközök",
+        "reading": "üzenetek olvasásának módja",
+        "writing": "üzenetek írásának helye",
+        "keys": "billentyűparancsok"
+      }
     },
     "tab_groups": {
       "apps": "Alkalmazások",
@@ -1982,7 +2002,8 @@
         "label": "Felület elrendezése",
         "description": "Hol helyezkedik el a keresés, a navigáció és az eszköztárak",
         "default": "Alapértelmezett",
-        "mountain_view": "Keresősáv felül"
+        "mountain_view": "Keresősáv felül",
+        "tabs": "Lapok"
       },
       "animations": {
         "label": "Animációk engedélyezése",
@@ -2401,11 +2422,12 @@
         "focus": "Fókuszált lista",
         "focus_description": "A lista, aztán az üzenet teljes szélességben",
         "horizontal": "Olvasóablak alul",
-        "horizontal_description": "Üzenet a lista alatt"
+        "horizontal_description": "Üzenet a lista alatt",
+        "wide": "Olvasóablak alul, teljes szélességben"
       },
       "list_columns": {
-        "label": "Lista megjelenítése oszlopokban",
-        "description": "Az egysoros sorokat táblázatként jeleníti meg Feladó, Tárgy, Dátum és Méret oszlopokkal egy fejléc alatt."
+        "label": "A lista megjelenítése táblázatként",
+        "description": "Üzenetenként egy sor, rendezhető, áthelyezhető és átméretezhető oszlopokkal."
       },
       "show_preview": {
         "label": "Előnézeti szöveg mutatása",
@@ -2664,8 +2686,8 @@
         "description": "Iránygombot ad a szerkesztő eszköztárához, amellyel a bekezdések balról jobbra vagy jobbról balra állíthatók"
       },
       "group_by_date": {
-        "label": "Csoportosítás dátum szerint",
-        "description": "Az üzenetek dátumfejlécek, például Ma, Tegnap és Múlt héten alatt jelennek meg. Csak akkor érvényes, ha a lista dátum szerint van rendezve."
+        "label": "A lista csoportosítása",
+        "description": "A rendezést követő fejlécek megjelenítése, például Ma és Tegnap, vagy a feladó neve."
       },
       "group_conversations": {
         "label": "Üzenetek csoportosítása beszélgetés szerint",
@@ -4102,7 +4124,8 @@
   },
   "layout_preview": {
     "default_description": "Alkalmazások és mappák bal oldalt, keresés a lista felett",
-    "mountain_view_description": "Keresés felül, az üzenetek teljes szélességben nyílnak meg"
+    "mountain_view_description": "Keresés felül, az üzenetek teljes szélességben nyílnak meg",
+    "tabs_description": "Az üzenetek és alkalmazások lapokon nyílnak meg ezen az eszközön, igény szerint kettő egymás mellett"
   },
   "setup": {
     "title": "A Bulwark Webmail beállítása",
@@ -6776,7 +6799,9 @@
     "quota_desc": "Kövesd nyomon a postafiókod méretét itt. A kör kitöltődik, ahogy egyre több helyet használsz.",
     "settings_section": "Első lépések",
     "email_list_desc_phone": "Itt jelennek meg a leveleid. Koppints egyre az elolvasásához, vagy tartsd rajta az ujjad a további műveletekhez.",
-    "contacts_list_desc_phone": "Itt vannak a névjegyeid. Koppints egy névjegyre az összes adatának megtekintéséhez. Új névjegyeket is létrehozhatsz, vCardokat importálhatsz, vagy csoportokba rendezheted a névjegyeket."
+    "contacts_list_desc_phone": "Itt vannak a névjegyeid. Koppints egy névjegyre az összes adatának megtekintéséhez. Új névjegyeket is létrehozhatsz, vCardokat importálhatsz, vagy csoportokba rendezheted a névjegyeket.",
+    "tabs_title": "A lapjaid",
+    "tabs_desc": "Kattints duplán egy üzenetre, vagy válassz egy alkalmazást a bal oldalon, hogy lapon nyíljon meg. Húzz egy lapot az ablak szélére, ha egyszerre kettőt szeretnél látni."
   },
   "unified_mailbox": {
     "search_unavailable": "A keresés nem érhető el az egységes nézetben"
@@ -11873,5 +11898,143 @@
     "gone": "Ez a dokumentum már nem létezik",
     "not_confirmed": "Nincs megerősítve a mentés: {names}",
     "locked_unconfirmed": "Az alkalmazás zárolódott, mielőtt egy megnyitott dokumentum mentése megerősítést kapott volna. Ellenőrizze a legutóbbi módosításokat."
+  },
+  "mail_list": {
+    "columns": "Oszlopok",
+    "choose_columns": "Oszlopok kiválasztása",
+    "reset_columns": "Oszlopok visszaállítása",
+    "move_earlier": "Mozgatás az eleje felé",
+    "move_later": "Mozgatás a vége felé",
+    "sorted": {
+      "asc": "{column}, növekvő sorrendben",
+      "desc": "{column}, csökkenő sorrendben"
+    },
+    "column": {
+      "select": "Kijelölés",
+      "thread": "Beszélgetések",
+      "star": "Csillag",
+      "correspondent": "Levelezőpartnerek",
+      "unreadCount": "Olvasatlan a beszélgetésben",
+      "total": "Üzenetek a beszélgetésben",
+      "attachment": "Melléklet",
+      "subject": "Tárgy",
+      "unread": "Olvasatlan",
+      "sender": "Feladó",
+      "recipient": "Címzett",
+      "junk": "Spam",
+      "date": "Dátum",
+      "received": "Fogadva",
+      "status": "Állapot",
+      "size": "Méret",
+      "tags": "Címkék",
+      "account": "Fiók",
+      "priority": "Prioritás",
+      "folder": "Mappa",
+      "delete": "Törlés"
+    },
+    "selected": "{count, plural, one {# kijelölve} other {# kijelölve}}",
+    "replies": "{count, plural, one {# válasz} other {# válasz}}",
+    "display": "Megjelenítési beállítások",
+    "group_by_sort": "Csoportosítás a rendezés szerint",
+    "view": {
+      "cards": "Kártyák",
+      "right": "Jobbra",
+      "wide": "Alul, teljes szélességben",
+      "conversations": "Beszélgetések csoportosítása",
+      "table": "Táblázat",
+      "pane": "Olvasópanel",
+      "below": "A lista alatt",
+      "off": "Kikapcsolva"
+    },
+    "quick_filter": {
+      "label": "Gyorsszűrő",
+      "pin": "Szűrő megtartása másik mappa megnyitásakor",
+      "placeholder": "Ezen üzenetek szűrése",
+      "where": "Keresés itt:",
+      "tags_match": "Az üzenet címkéi",
+      "match": {
+        "any": "Bármelyik",
+        "all": "Mindegyik",
+        "none": "Egyik sem"
+      },
+      "unread": "Olvasatlan",
+      "starred": "Csillagozott",
+      "contact": "Névjegy",
+      "tags": "Címkék",
+      "attachment": "Melléklet",
+      "count": "{count, plural, one {# üzenet} other {# üzenet}}",
+      "field": {
+        "sender": "Feladó",
+        "recipients": "Címzettek",
+        "subject": "Tárgy",
+        "body": "Törzs"
+      },
+      "more": "Szűrők"
+    },
+    "status": {
+      "read": "Olvasott",
+      "unread": "Olvasatlan",
+      "replied": "Megválaszolva",
+      "forwarded": "Továbbítva"
+    },
+    "mark_read": "Megjelölés olvasottként",
+    "mark_unread": "Megjelölés olvasatlanként",
+    "junk": "Megjelölés spamként",
+    "not_junk": "Nem spam",
+    "delete": "Törlés",
+    "messages": "{count, plural, one {# üzenet} other {# üzenet}}"
+  },
+  "mail_parts": {
+    "get_messages": "Üzenetek letöltése",
+    "get_messages_for": "Üzenetek letöltése ehhez…",
+    "folder_options": "A mappapanel beállításai",
+    "total_messages": "Üzenetek teljes száma",
+    "hide_folder_header": "A sáv elrejtése",
+    "show_folder_header": "A mappák feletti sáv megjelenítése",
+    "selection_more": "{count, plural, one {# további} other {# további}}"
+  },
+  "key_sets": {
+    "bulwark_on": "A Bulwark billentyűi aktívak.",
+    "thunderbird_on": "A Thunderbird billentyűi aktívak.",
+    "use_bulwark": "A Bulwark billentyűinek használata",
+    "use_thunderbird": "A Thunderbird billentyűinek használata",
+    "previous_unread": "Előző olvasatlan e-mail",
+    "no_unread_above": "Feljebb a listában nincs olvasatlan e-mail",
+    "next_unread_conversation": "Következő olvasatlan beszélgetés",
+    "scroll": "Görgetés, majd ugrás az olvasatlan e-mailre",
+    "panes": "Következő / előző panel",
+    "reading_pane": "Olvasóablak megjelenítése vagy elrejtése",
+    "side_panel": "A Mai nézet megjelenítése vagy elrejtése",
+    "toggle_read": "Megjelölés olvasottként vagy olvasatlanként",
+    "tag": "1–9. címke beállítása vagy eltávolítása",
+    "remove_tags": "Összes címke eltávolítása",
+    "quick_filter": "Gyorsszűrő",
+    "search_filters": "Keresés szűrőkkel",
+    "select_conversation": "A beszélgetés kijelölése",
+    "rename_folder": "Mappa átnevezése",
+    "expand_all": "Összes beszélgetés kibontása",
+    "collapse_all": "Összes beszélgetés összecsukása",
+    "select_tab": "Ugrás az 1–8. vagy az utolsó lapra",
+    "find": "Keresés az üzenetben",
+    "find_place": "{at} / {of}",
+    "find_none": "Nincs találat",
+    "find_next": "Következő találat",
+    "find_previous": "Előző találat",
+    "conversation_read": "Beszélgetés olvasottnak jelölése",
+    "find_close": "Keresés bezárása"
+  },
+  "shell_bars": {
+    "app_menu": "Alkalmazás menüje",
+    "new": "Új",
+    "go_to": "Ugrás",
+    "cards": "Kártyák",
+    "layout_wide": "Üzenet alul, teljes szélességben",
+    "status_bar": "Állapotsor",
+    "online": "Csatlakozva",
+    "reconnecting": "Újracsatlakozás…",
+    "hide_rail": "Navigációs sáv elrejtése",
+    "show_rail": "Navigációs sáv megjelenítése",
+    "table": "Táblázat",
+    "offline": "Offline"
   }
 }

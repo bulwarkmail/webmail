@@ -94,19 +94,19 @@ function ComposeTabSkeleton() {
 }
 
 function ComposeTabNotice({ title, body, onRetry }: { title: string; body: string; onRetry: () => void }) {
-  const t = useTranslations("desktopUi.restore");
+  const tRestore = useTranslations("desktopUi.restore");
   return (
     <div role="alert" className="flex h-full flex-col items-center justify-center gap-3 bg-background p-6 text-center">
       <p className="text-base font-medium text-foreground">{title}</p>
       <p className="max-w-md text-sm text-muted-foreground">{body}</p>
-      <Button onClick={onRetry}>{t("try_again")}</Button>
+      <Button onClick={onRetry}>{tRestore("try_again")}</Button>
     </div>
   );
 }
 
 function DraftElsewhere({ onRetry }: { onRetry: () => void }) {
-  const t = useTranslations("pro_tabs");
-  return <ComposeTabNotice title={t("draft_elsewhere_title")} body={t("draft_elsewhere_body")} onRetry={onRetry} />;
+  const tTabs = useTranslations("pro_tabs");
+  return <ComposeTabNotice title={tTabs("draft_elsewhere_title")} body={tTabs("draft_elsewhere_body")} onRetry={onRetry} />;
 }
 
 function RestoredComposeTab({ tabId, draft, docked }: { tabId: string; draft: OpenDraft; docked?: boolean }) {

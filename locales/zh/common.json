@@ -484,9 +484,19 @@
       "yesterday": "昨天",
       "last_week": "上周",
       "last_month": "上个月",
-      "older": "更早"
+      "older": "更早",
+      "tagged": "有标签",
+      "untagged": "无标签",
+      "size_small": "小于 100 KB",
+      "size_medium": "100 KB 到 1 MB",
+      "size_large": "1 到 10 MB",
+      "size_huge": "大于 10 MB",
+      "none": "无",
+      "unread": "未读",
+      "read": "已读",
+      "starred": "加星标",
+      "not_starred": "未加星标"
     },
-    "group_by_date": "按日期分组",
     "sections": {
       "unread": "未读",
       "everything_else": "其他所有邮件",
@@ -1892,7 +1902,17 @@
       "default_badge": "默认",
       "admin_enforced": "管理员强制",
       "show_all": "显示全部 {count} 个主题",
-      "show_fewer": "收起"
+      "show_fewer": "收起",
+      "changes": "同时更改{parts}。换用其他主题后，您自己的设置会恢复。",
+      "part": {
+        "tabs": "标签页",
+        "layout": "布局",
+        "list": "邮件列表",
+        "spacing": "间距",
+        "reading": "邮件阅读方式",
+        "writing": "邮件撰写位置",
+        "keys": "键盘快捷键"
+      }
     },
     "tab_groups": {
       "apps": "应用",
@@ -1982,7 +2002,8 @@
         "label": "界面布局",
         "description": "搜索、导航和工具栏的位置",
         "default": "默认",
-        "mountain_view": "搜索栏在上"
+        "mountain_view": "搜索栏在上",
+        "tabs": "标签页"
       },
       "animations": {
         "label": "启用动画",
@@ -2401,11 +2422,12 @@
         "focus": "沉浸模式",
         "focus_description": "先列表，再全宽显示邮件",
         "horizontal": "底部阅读窗格",
-        "horizontal_description": "邮件在列表下方"
+        "horizontal_description": "邮件在列表下方",
+        "wide": "底部阅读窗格，全宽"
       },
       "list_columns": {
-        "label": "以列显示列表",
-        "description": "将单行列表显示为表格，表头下方为发件人、主题、日期和大小列。"
+        "label": "以表格显示列表",
+        "description": "每封邮件一行，各列可排序、移动和调整宽度。"
       },
       "show_preview": {
         "label": "显示预览文本",
@@ -2664,8 +2686,8 @@
         "description": "在编辑器工具栏中添加方向按钮，可将段落设置为从左到右或从右到左"
       },
       "group_by_date": {
-        "label": "按日期分组",
-        "description": "在“今天”“昨天”“上周”等日期标题下显示邮件。仅在列表按日期排序时适用。"
+        "label": "列表分组",
+        "description": "显示随排序方式变化的分组标题，例如“今天”和“昨天”，或发件人姓名。"
       },
       "group_conversations": {
         "label": "按会话分组邮件",
@@ -4105,7 +4127,8 @@
   },
   "layout_preview": {
     "default_description": "应用和文件夹在左侧，搜索在列表上方",
-    "mountain_view_description": "搜索栏横跨顶部，邮件以全宽打开"
+    "mountain_view_description": "搜索栏横跨顶部，邮件以全宽打开",
+    "tabs_description": "邮件和应用在此设备上以标签页打开，可两个并排显示"
   },
   "setup": {
     "title": "Bulwark Webmail 设置",
@@ -6421,7 +6444,9 @@
     "quota_desc": "在这里查看邮箱的存储使用情况。随着空间使用增加，进度圆环会逐渐填满。",
     "settings_section": "新手入门",
     "email_list_desc_phone": "你的邮件显示在这里。轻点一封邮件即可阅读，长按可查看更多操作。",
-    "contacts_list_desc_phone": "这里是你的联系人。轻点任一联系人即可查看全部详细信息。你还可以新建联系人、导入 vCard，或将联系人整理成组。"
+    "contacts_list_desc_phone": "这里是你的联系人。轻点任一联系人即可查看全部详细信息。你还可以新建联系人、导入 vCard，或将联系人整理成组。",
+    "tabs_title": "你的标签页",
+    "tabs_desc": "双击邮件或在左侧选择应用，即可在标签页中打开。将标签页拖到窗口侧边，可同时查看两个。"
   },
   "unified_mailbox": {
     "search_unavailable": "统一视图中无法使用搜索"
@@ -11876,5 +11901,143 @@
     "gone": "此文档已不存在",
     "not_confirmed": "未确认已保存：{names}",
     "locked_unconfirmed": "在确认打开的文档已保存之前，应用已锁定。请检查你的最新更改。"
+  },
+  "mail_list": {
+    "columns": "列",
+    "choose_columns": "选择列",
+    "reset_columns": "重置列",
+    "move_earlier": "向前移动",
+    "move_later": "向后移动",
+    "sorted": {
+      "asc": "{column}，升序排列",
+      "desc": "{column}，降序排列"
+    },
+    "column": {
+      "select": "选择",
+      "thread": "会话",
+      "star": "星标",
+      "correspondent": "往来联系人",
+      "unreadCount": "会话中的未读邮件",
+      "total": "会话中的邮件",
+      "attachment": "附件",
+      "subject": "主题",
+      "unread": "未读",
+      "sender": "发件人",
+      "recipient": "收件人",
+      "junk": "垃圾邮件",
+      "date": "日期",
+      "received": "接收时间",
+      "status": "状态",
+      "size": "大小",
+      "tags": "标签",
+      "account": "账户",
+      "priority": "优先级",
+      "folder": "文件夹",
+      "delete": "删除"
+    },
+    "selected": "{count, plural, other {已选择 # 项}}",
+    "replies": "{count, plural, other {# 条回复}}",
+    "display": "显示选项",
+    "group_by_sort": "按排序方式分组",
+    "view": {
+      "cards": "卡片",
+      "right": "右侧",
+      "wide": "下方，全宽",
+      "conversations": "按会话分组",
+      "table": "表格",
+      "pane": "阅读窗格",
+      "below": "在列表下方",
+      "off": "关闭"
+    },
+    "quick_filter": {
+      "label": "快速筛选",
+      "pin": "打开其他文件夹时保留筛选",
+      "placeholder": "筛选这些邮件",
+      "where": "搜索范围：",
+      "tags_match": "邮件带有的标签",
+      "match": {
+        "any": "任一",
+        "all": "全部",
+        "none": "都不含"
+      },
+      "unread": "未读",
+      "starred": "加星标",
+      "contact": "联系人",
+      "tags": "标签",
+      "attachment": "附件",
+      "count": "{count, plural, other {# 封邮件}}",
+      "field": {
+        "sender": "发件人",
+        "recipients": "收件人",
+        "subject": "主题",
+        "body": "正文"
+      },
+      "more": "筛选"
+    },
+    "status": {
+      "read": "已读",
+      "unread": "未读",
+      "replied": "已回复",
+      "forwarded": "已转发"
+    },
+    "mark_read": "标记为已读",
+    "mark_unread": "标记为未读",
+    "junk": "标记为垃圾邮件",
+    "not_junk": "不是垃圾邮件",
+    "delete": "删除",
+    "messages": "{count, plural, other {# 封邮件}}"
+  },
+  "mail_parts": {
+    "get_messages": "收取邮件",
+    "get_messages_for": "收取以下账户的邮件…",
+    "folder_options": "文件夹窗格选项",
+    "total_messages": "邮件总数",
+    "hide_folder_header": "隐藏此栏",
+    "show_folder_header": "显示文件夹上方的栏",
+    "selection_more": "{count, plural, other {另外 # 项}}"
+  },
+  "key_sets": {
+    "bulwark_on": "当前使用 Bulwark 的快捷键。",
+    "thunderbird_on": "当前使用 Thunderbird 的快捷键。",
+    "use_bulwark": "使用 Bulwark 的快捷键",
+    "use_thunderbird": "使用 Thunderbird 的快捷键",
+    "previous_unread": "上一封未读邮件",
+    "no_unread_above": "列表上方没有未读邮件了",
+    "next_unread_conversation": "下一个未读会话",
+    "scroll": "滚动，然后转到未读邮件",
+    "panes": "下一个/上一个窗格",
+    "reading_pane": "显示或隐藏阅读窗格",
+    "side_panel": "显示或隐藏今日视图",
+    "toggle_read": "标记为已读或未读",
+    "tag": "添加或移除标签 1 到 9",
+    "remove_tags": "移除所有标签",
+    "quick_filter": "快速筛选",
+    "search_filters": "使用筛选器搜索",
+    "select_conversation": "选择会话",
+    "rename_folder": "重命名文件夹",
+    "expand_all": "展开所有会话",
+    "collapse_all": "收起所有会话",
+    "select_tab": "转到标签页 1 到 8 或最后一个",
+    "find": "在邮件中查找",
+    "find_place": "第 {at} 个，共 {of} 个",
+    "find_none": "未找到",
+    "find_next": "下一个匹配项",
+    "find_previous": "上一个匹配项",
+    "conversation_read": "将会话标记为已读",
+    "find_close": "关闭搜索"
+  },
+  "shell_bars": {
+    "app_menu": "应用菜单",
+    "new": "新建",
+    "go_to": "前往",
+    "cards": "卡片",
+    "layout_wide": "邮件在下方全宽显示",
+    "status_bar": "状态栏",
+    "online": "已连接",
+    "reconnecting": "正在重新连接…",
+    "hide_rail": "隐藏导航栏",
+    "show_rail": "显示导航栏",
+    "table": "表格",
+    "offline": "离线"
   }
 }

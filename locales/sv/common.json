@@ -484,9 +484,19 @@
       "yesterday": "I går",
       "last_week": "Förra veckan",
       "last_month": "Förra månaden",
-      "older": "Äldre"
+      "older": "Äldre",
+      "tagged": "Med etikett",
+      "untagged": "Utan etikett",
+      "size_small": "Under 100 KB",
+      "size_medium": "100 KB till 1 MB",
+      "size_large": "1 till 10 MB",
+      "size_huge": "Över 10 MB",
+      "none": "Ingen",
+      "unread": "Olästa",
+      "read": "Läst",
+      "starred": "Stjärnmärkt",
+      "not_starred": "Inte stjärnmärkt"
     },
-    "group_by_date": "Gruppera efter datum",
     "sections": {
       "unread": "Olästa",
       "everything_else": "Allt annat",
@@ -1901,7 +1911,17 @@
       "default_badge": "Standard",
       "admin_enforced": "Påtvingat av administratören",
       "show_all": "Visa alla {count} teman",
-      "show_fewer": "Visa färre"
+      "show_fewer": "Visa färre",
+      "changes": "Ändrar även {parts}. Dina egna inställningar kommer tillbaka med ett annat tema.",
+      "part": {
+        "tabs": "flikarna",
+        "layout": "layouten",
+        "list": "meddelandelistan",
+        "spacing": "avstånden",
+        "reading": "hur meddelanden läses",
+        "writing": "var meddelanden skrivs",
+        "keys": "tangentbordsgenvägarna"
+      }
     },
     "tab_groups": {
       "apps": "Appar",
@@ -1991,7 +2011,8 @@
         "label": "Gränssnittslayout",
         "description": "Var sökfältet, navigeringen och verktygsfälten ligger",
         "default": "Standard",
-        "mountain_view": "Sökfält högst upp"
+        "mountain_view": "Sökfält högst upp",
+        "tabs": "Flikar"
       },
       "animations": {
         "label": "Aktivera animeringar",
@@ -2410,11 +2431,12 @@
         "focus": "Fokuserad lista",
         "focus_description": "Lista, sedan meddelandet i full bredd",
         "horizontal": "Läsruta längst ner",
-        "horizontal_description": "Meddelande under listan"
+        "horizontal_description": "Meddelande under listan",
+        "wide": "Läsruta längst ner, full bredd"
       },
       "list_columns": {
-        "label": "Visa listan som kolumner",
-        "description": "Rita enradiga rader som en tabell med kolumnerna Från, Ämne, Datum och Storlek under en rubrik."
+        "label": "Visa listan som tabell",
+        "description": "En rad per meddelande, med kolumner som du kan sortera, flytta och ändra storlek på."
       },
       "show_preview": {
         "label": "Visa förhandsgranskningstext",
@@ -2673,8 +2695,8 @@
         "description": "Lägger till en riktningsknapp i skrivfönstrets verktygsfält så att du kan ställa in stycken från vänster till höger eller höger till vänster"
       },
       "group_by_date": {
-        "label": "Gruppera efter datum",
-        "description": "Visa meddelanden under datumrubriker som I dag, I går och Förra veckan. Gäller bara medan listan är sorterad efter datum."
+        "label": "Gruppera listan",
+        "description": "Visa rubriker som följer sorteringen, till exempel I dag och I går, eller avsändarens namn."
       },
       "group_conversations": {
         "label": "Gruppera meddelanden efter konversation",
@@ -4111,7 +4133,8 @@
   },
   "layout_preview": {
     "default_description": "Appar och mappar till vänster, sökning ovanför listan",
-    "mountain_view_description": "Sökning överst, meddelanden öppnas i full bredd"
+    "mountain_view_description": "Sökning överst, meddelanden öppnas i full bredd",
+    "tabs_description": "Meddelanden och appar öppnas i flikar på den här enheten, två sida vid sida om du vill"
   },
   "setup": {
     "title": "Installation av Bulwark Webmail",
@@ -6785,7 +6808,9 @@
     "quota_desc": "Följ din brevlådas storlek här. Cirkeln fylls när du använder mer plats.",
     "settings_section": "Kom igång",
     "email_list_desc_phone": "E-post visas här. Tryck på ett för att läsa det, eller håll kvar på det för fler åtgärder.",
-    "contacts_list_desc_phone": "Här är dina kontakter. Tryck på en kontakt för att se alla uppgifter. Du kan också skapa nya kontakter, importera vCard-filer eller organisera kontakter i grupper."
+    "contacts_list_desc_phone": "Här är dina kontakter. Tryck på en kontakt för att se alla uppgifter. Du kan också skapa nya kontakter, importera vCard-filer eller organisera kontakter i grupper.",
+    "tabs_title": "Dina flikar",
+    "tabs_desc": "Dubbelklicka på ett meddelande eller välj en app till vänster för att öppna det i en flik. Dra en flik till fönstrets kant för att se två samtidigt."
   },
   "unified_mailbox": {
     "search_unavailable": "Sökning är inte tillgänglig i den enhetliga vyn"
@@ -11882,5 +11907,143 @@
     "gone": "Det här dokumentet finns inte längre",
     "not_confirmed": "Inte bekräftade som sparade: {names}",
     "locked_unconfirmed": "Appen låstes innan ett öppet dokument hade bekräftats som sparat. Kontrollera dina senaste ändringar."
+  },
+  "mail_list": {
+    "columns": "Kolumner",
+    "choose_columns": "Välj kolumner",
+    "reset_columns": "Återställ kolumner",
+    "move_earlier": "Flytta mot början",
+    "move_later": "Flytta mot slutet",
+    "sorted": {
+      "asc": "{column}, stigande sortering",
+      "desc": "{column}, fallande sortering"
+    },
+    "column": {
+      "select": "Markering",
+      "thread": "Konversationer",
+      "star": "Stjärna",
+      "correspondent": "Korrespondenter",
+      "unreadCount": "Olästa i konversationen",
+      "total": "Meddelanden i konversationen",
+      "attachment": "Bilaga",
+      "subject": "Ämne",
+      "unread": "Olästa",
+      "sender": "Från",
+      "recipient": "Till",
+      "junk": "Skräppost",
+      "date": "Datum",
+      "received": "Mottaget",
+      "status": "Status",
+      "size": "Storlek",
+      "tags": "Etiketter",
+      "account": "Konto",
+      "priority": "Prioritet",
+      "folder": "Mapp",
+      "delete": "Ta bort"
+    },
+    "selected": "{count, plural, one {# markerat} other {# markerade}}",
+    "replies": "{count, plural, one {# svar} other {# svar}}",
+    "display": "Visningsalternativ",
+    "group_by_sort": "Gruppera efter sorteringsordning",
+    "view": {
+      "cards": "Kort",
+      "right": "Till höger",
+      "wide": "Nedanför, full bredd",
+      "conversations": "Gruppera konversationer",
+      "table": "Tabell",
+      "pane": "Läsfönster",
+      "below": "Under listan",
+      "off": "Av"
+    },
+    "quick_filter": {
+      "label": "Snabbfilter",
+      "pin": "Behåll filtret när en annan mapp öppnas",
+      "placeholder": "Filtrera dessa meddelanden",
+      "where": "Sök i:",
+      "tags_match": "Etiketter på ett meddelande",
+      "match": {
+        "any": "Någon av",
+        "all": "Alla",
+        "none": "Ingen av"
+      },
+      "unread": "Olästa",
+      "starred": "Stjärnmärkt",
+      "contact": "Kontakt",
+      "tags": "Etiketter",
+      "attachment": "Bilaga",
+      "count": "{count, plural, one {# meddelande} other {# meddelanden}}",
+      "field": {
+        "sender": "Avsändare",
+        "recipients": "Mottagare",
+        "subject": "Ämne",
+        "body": "Brödtext"
+      },
+      "more": "Filter"
+    },
+    "status": {
+      "read": "Läst",
+      "unread": "Olästa",
+      "replied": "Besvarat",
+      "forwarded": "Vidarebefordrat"
+    },
+    "mark_read": "Markera som läst",
+    "mark_unread": "Markera som oläst",
+    "junk": "Markera som skräppost",
+    "not_junk": "Inte skräppost",
+    "delete": "Ta bort",
+    "messages": "{count, plural, one {# meddelande} other {# meddelanden}}"
+  },
+  "mail_parts": {
+    "get_messages": "Hämta meddelanden",
+    "get_messages_for": "Hämta meddelanden för…",
+    "folder_options": "Alternativ för mapprutan",
+    "total_messages": "Totalt antal meddelanden",
+    "hide_folder_header": "Dölj det här fältet",
+    "show_folder_header": "Visa fältet ovanför mapparna",
+    "selection_more": "{count, plural, one {# till} other {# till}}"
+  },
+  "key_sets": {
+    "bulwark_on": "Bulwarks tangenter är på.",
+    "thunderbird_on": "Thunderbirds tangenter är på.",
+    "use_bulwark": "Använd Bulwarks tangenter",
+    "use_thunderbird": "Använd Thunderbirds tangenter",
+    "previous_unread": "Föregående olästa e-postmeddelande",
+    "no_unread_above": "Inget oläst e-postmeddelande längre upp i listan",
+    "next_unread_conversation": "Nästa olästa konversation",
+    "scroll": "Bläddra, gå sedan till oläst e-postmeddelande",
+    "panes": "Nästa / föregående ruta",
+    "reading_pane": "Visa eller dölj läsrutan",
+    "side_panel": "Visa eller dölj Idag-vyn",
+    "toggle_read": "Markera som läst eller oläst",
+    "tag": "Ange eller ta bort etikett 1 till 9",
+    "remove_tags": "Ta bort alla etiketter",
+    "quick_filter": "Snabbfilter",
+    "search_filters": "Sök med filter",
+    "select_conversation": "Markera konversationen",
+    "rename_folder": "Byt namn på mapp",
+    "expand_all": "Expandera alla konversationer",
+    "collapse_all": "Fäll ihop alla konversationer",
+    "select_tab": "Gå till flik 1 till 8 eller den sista",
+    "find": "Sök i meddelandet",
+    "find_place": "{at} av {of}",
+    "find_none": "Hittades inte",
+    "find_next": "Nästa träff",
+    "find_previous": "Föregående träff",
+    "conversation_read": "Markera konversationen som läst",
+    "find_close": "Stäng sökning"
+  },
+  "shell_bars": {
+    "app_menu": "Appmeny",
+    "new": "Nytt",
+    "go_to": "Gå till",
+    "cards": "Kort",
+    "layout_wide": "Meddelandet nedanför i full bredd",
+    "status_bar": "Statusfält",
+    "online": "Ansluten",
+    "reconnecting": "Återansluter…",
+    "hide_rail": "Dölj navigeringsfältet",
+    "show_rail": "Visa navigeringsfältet",
+    "table": "Tabell",
+    "offline": "Offline"
   }
 }

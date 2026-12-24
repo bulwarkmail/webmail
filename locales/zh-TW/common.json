@@ -484,9 +484,19 @@
       "yesterday": "昨天",
       "last_week": "上週",
       "last_month": "上個月",
-      "older": "更早"
+      "older": "更早",
+      "tagged": "有標籤",
+      "untagged": "無標籤",
+      "size_small": "小於 100 KB",
+      "size_medium": "100 KB 至 1 MB",
+      "size_large": "1 至 10 MB",
+      "size_huge": "大於 10 MB",
+      "none": "無",
+      "unread": "未讀",
+      "read": "已讀",
+      "starred": "已加星號",
+      "not_starred": "未加星號"
     },
-    "group_by_date": "依日期分組",
     "sections": {
       "unread": "未讀",
       "everything_else": "其他所有郵件",
@@ -1895,7 +1905,17 @@
       "default_badge": "預設",
       "admin_enforced": "管理員強制",
       "show_all": "顯示全部 {count} 個主題",
-      "show_fewer": "收合"
+      "show_fewer": "收合",
+      "changes": "同時變更{parts}。改用其他主題後，您自己的設定會恢復。",
+      "part": {
+        "tabs": "分頁",
+        "layout": "版面配置",
+        "list": "郵件清單",
+        "spacing": "間距",
+        "reading": "郵件閱讀方式",
+        "writing": "郵件撰寫位置",
+        "keys": "鍵盤快速鍵"
+      }
     },
     "tab_groups": {
       "apps": "應用程式",
@@ -1985,7 +2005,8 @@
         "label": "介面版面配置",
         "description": "搜尋、導覽與工具列的位置",
         "default": "預設",
-        "mountain_view": "搜尋列在上方"
+        "mountain_view": "搜尋列在上方",
+        "tabs": "分頁"
       },
       "animations": {
         "label": "啟用動畫",
@@ -2404,11 +2425,12 @@
         "focus": "專注清單",
         "focus_description": "先清單，再以全寬顯示郵件",
         "horizontal": "底部閱讀窗格",
-        "horizontal_description": "郵件在清單下方"
+        "horizontal_description": "郵件在清單下方",
+        "wide": "底部閱讀窗格，全寬"
       },
       "list_columns": {
-        "label": "以欄位顯示清單",
-        "description": "將單行列表顯示為表格，標題下方為寄件者、主旨、日期和大小欄位。"
+        "label": "以表格顯示清單",
+        "description": "每封郵件一行，各欄可排序、移動及調整寬度。"
       },
       "show_preview": {
         "label": "顯示預覽文字",
@@ -2667,8 +2689,8 @@
         "description": "在編輯器工具列中新增方向按鈕，可將段落設定為從左到右或從右到左"
       },
       "group_by_date": {
-        "label": "依日期分組",
-        "description": "在「今天」「昨天」「上週」等日期標題下顯示郵件。僅在清單依日期排序時適用。"
+        "label": "清單分組",
+        "description": "顯示隨排序方式變化的分組標題，例如「今天」和「昨天」，或寄件者名稱。"
       },
       "group_conversations": {
         "label": "依對話分組郵件",
@@ -4105,7 +4127,8 @@
   },
   "layout_preview": {
     "default_description": "應用程式和資料夾在左側，搜尋在清單上方",
-    "mountain_view_description": "搜尋列橫跨頂端，郵件以全寬開啟"
+    "mountain_view_description": "搜尋列橫跨頂端，郵件以全寬開啟",
+    "tabs_description": "郵件和應用程式在此裝置上以分頁開啟，也可兩個並排"
   },
   "setup": {
     "title": "Bulwark Webmail 設定",
@@ -6779,7 +6802,9 @@
     "quota_desc": "在這裡查看信箱的儲存空間使用量。使用的空間越多，圓形指示器就會填得越滿。",
     "settings_section": "新手入門",
     "email_list_desc_phone": "你的郵件會顯示在這裡。點一下郵件即可閱讀，長按可查看更多動作。",
-    "contacts_list_desc_phone": "這裡是你的聯絡人。點一下任一聯絡人即可查看完整詳細資料。你也可以新增聯絡人、匯入 vCard，或將聯絡人整理成群組。"
+    "contacts_list_desc_phone": "這裡是你的聯絡人。點一下任一聯絡人即可查看完整詳細資料。你也可以新增聯絡人、匯入 vCard，或將聯絡人整理成群組。",
+    "tabs_title": "您的分頁",
+    "tabs_desc": "點兩下郵件或在左側選擇應用程式，即可在分頁中開啟。將分頁拖曳到視窗側邊，可同時檢視兩個。"
   },
   "unified_mailbox": {
     "search_unavailable": "整合檢視中無法使用搜尋"
@@ -11876,5 +11901,143 @@
     "gone": "此文件已不存在",
     "not_confirmed": "尚未確認已儲存：{names}",
     "locked_unconfirmed": "在確認開啟中的文件已儲存之前，應用程式已鎖定。請檢查你最新的變更。"
+  },
+  "mail_list": {
+    "columns": "欄",
+    "choose_columns": "選擇欄",
+    "reset_columns": "重設欄",
+    "move_earlier": "往前移",
+    "move_later": "往後移",
+    "sorted": {
+      "asc": "{column}，遞增排序",
+      "desc": "{column}，遞減排序"
+    },
+    "column": {
+      "select": "選取",
+      "thread": "對話串",
+      "star": "星號",
+      "correspondent": "往來聯絡人",
+      "unreadCount": "對話串中的未讀郵件",
+      "total": "對話串中的郵件",
+      "attachment": "附件",
+      "subject": "主旨",
+      "unread": "未讀",
+      "sender": "寄件者",
+      "recipient": "收件者",
+      "junk": "垃圾郵件",
+      "date": "日期",
+      "received": "接收時間",
+      "status": "狀態",
+      "size": "大小",
+      "tags": "標籤",
+      "account": "帳號",
+      "priority": "優先順序",
+      "folder": "信件匣",
+      "delete": "刪除"
+    },
+    "selected": "{count, plural, other {已選取 # 個}}",
+    "replies": "{count, plural, other {# 則回覆}}",
+    "display": "顯示選項",
+    "group_by_sort": "依排序方式分組",
+    "view": {
+      "cards": "卡片",
+      "right": "右側",
+      "wide": "下方，全寬",
+      "conversations": "依對話串分組",
+      "table": "表格",
+      "pane": "閱讀窗格",
+      "below": "在清單下方",
+      "off": "關閉"
+    },
+    "quick_filter": {
+      "label": "快速篩選",
+      "pin": "開啟其他信件匣時保留篩選條件",
+      "placeholder": "篩選這些郵件",
+      "where": "搜尋範圍：",
+      "tags_match": "郵件具有的標籤",
+      "match": {
+        "any": "任一",
+        "all": "全部",
+        "none": "皆不含"
+      },
+      "unread": "未讀",
+      "starred": "已加星號",
+      "contact": "聯絡人",
+      "tags": "標籤",
+      "attachment": "附件",
+      "count": "{count, plural, other {# 封郵件}}",
+      "field": {
+        "sender": "寄件者",
+        "recipients": "收件者",
+        "subject": "主旨",
+        "body": "內文"
+      },
+      "more": "篩選"
+    },
+    "status": {
+      "read": "已讀",
+      "unread": "未讀",
+      "replied": "已回覆",
+      "forwarded": "已轉寄"
+    },
+    "mark_read": "標示為已讀",
+    "mark_unread": "標示為未讀",
+    "junk": "標示為垃圾郵件",
+    "not_junk": "非垃圾郵件",
+    "delete": "刪除",
+    "messages": "{count, plural, other {# 封郵件}}"
+  },
+  "mail_parts": {
+    "get_messages": "收取郵件",
+    "get_messages_for": "收取下列帳號的郵件…",
+    "folder_options": "信件匣窗格選項",
+    "total_messages": "郵件總數",
+    "hide_folder_header": "隱藏此列",
+    "show_folder_header": "顯示信件匣上方的列",
+    "selection_more": "{count, plural, other {另外 # 個}}"
+  },
+  "key_sets": {
+    "bulwark_on": "目前使用 Bulwark 的快速鍵。",
+    "thunderbird_on": "目前使用 Thunderbird 的快速鍵。",
+    "use_bulwark": "使用 Bulwark 的快速鍵",
+    "use_thunderbird": "使用 Thunderbird 的快速鍵",
+    "previous_unread": "上一封未讀郵件",
+    "no_unread_above": "清單上方沒有未讀郵件了",
+    "next_unread_conversation": "下一個未讀對話串",
+    "scroll": "捲動，然後前往未讀郵件",
+    "panes": "下一個/上一個窗格",
+    "reading_pane": "顯示或隱藏閱讀窗格",
+    "side_panel": "顯示或隱藏今日檢視",
+    "toggle_read": "標示為已讀或未讀",
+    "tag": "加上或移除標籤 1 至 9",
+    "remove_tags": "移除所有標籤",
+    "quick_filter": "快速篩選",
+    "search_filters": "使用篩選器搜尋",
+    "select_conversation": "選取對話串",
+    "rename_folder": "重新命名信件匣",
+    "expand_all": "展開所有對話串",
+    "collapse_all": "收合所有對話串",
+    "select_tab": "前往分頁 1 至 8 或最後一個",
+    "find": "在郵件中尋找",
+    "find_place": "第 {at} 個，共 {of} 個",
+    "find_none": "找不到",
+    "find_next": "下一個相符項目",
+    "find_previous": "上一個相符項目",
+    "conversation_read": "將對話串標示為已讀",
+    "find_close": "關閉搜尋"
+  },
+  "shell_bars": {
+    "app_menu": "應用程式選單",
+    "new": "新增",
+    "go_to": "前往",
+    "cards": "卡片",
+    "layout_wide": "郵件在下方以全寬顯示",
+    "status_bar": "狀態列",
+    "online": "已連線",
+    "reconnecting": "正在重新連線…",
+    "hide_rail": "隱藏導覽列",
+    "show_rail": "顯示導覽列",
+    "table": "表格",
+    "offline": "離線"
   }
 }

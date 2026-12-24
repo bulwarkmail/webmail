@@ -484,9 +484,19 @@
       "yesterday": "Eile",
       "last_week": "Eelmisel nädalal",
       "last_month": "Eelmisel kuul",
-      "older": "Vanemad"
+      "older": "Vanemad",
+      "tagged": "Sildiga",
+      "untagged": "Sildita",
+      "size_small": "Alla 100 KB",
+      "size_medium": "100 KB kuni 1 MB",
+      "size_large": "1 kuni 10 MB",
+      "size_huge": "Üle 10 MB",
+      "none": "Puudub",
+      "unread": "Lugemata",
+      "read": "Loetud",
+      "starred": "Tähistatud",
+      "not_starred": "Tähistamata"
     },
-    "group_by_date": "Rühmita kuupäeva järgi",
     "sections": {
       "unread": "Lugemata",
       "everything_else": "Kõik muu",
@@ -1893,7 +1903,17 @@
       "default_badge": "Vaikimisi",
       "admin_enforced": "Administraatori määratud",
       "show_all": "Kuva kõik {count} teemat",
-      "show_fewer": "Kuva vähem"
+      "show_fewer": "Kuva vähem",
+      "changes": "Muudab ka {parts}. Sinu enda seaded tulevad teise teemaga tagasi.",
+      "part": {
+        "tabs": "vahekaarte",
+        "layout": "paigutust",
+        "list": "kirjade loendit",
+        "spacing": "vahekaugusi",
+        "reading": "kirjade lugemise viisi",
+        "writing": "kirjade kirjutamise kohta",
+        "keys": "kiirklahve"
+      }
     },
     "tab_groups": {
       "apps": "Rakendused",
@@ -1983,7 +2003,8 @@
         "label": "Liidese paigutus",
         "description": "Kus asuvad otsing, navigeerimine ja tööriistaribad",
         "default": "Vaikimisi",
-        "mountain_view": "Otsinguriba üleval"
+        "mountain_view": "Otsinguriba üleval",
+        "tabs": "Vahelehed"
       },
       "animations": {
         "label": "Luba animatsioonid",
@@ -2402,11 +2423,12 @@
         "focus": "Fokuseeritud loend",
         "focus_description": "Loend, siis kiri kogu laiuses",
         "horizontal": "Lugemispaan all",
-        "horizontal_description": "Kiri loendi all"
+        "horizontal_description": "Kiri loendi all",
+        "wide": "Lugemispaan all, kogu laiuses"
       },
       "list_columns": {
-        "label": "Näita loendit veergudena",
-        "description": "Näitab üherealisi ridu tabelina, mille päise all on veerud Saatja, Teema, Kuupäev ja Suurus."
+        "label": "Näita loendit tabelina",
+        "description": "Üks rida kirja kohta veergudega, mida saab sortida, liigutada ja mille laiust muuta."
       },
       "show_preview": {
         "label": "Kuva eelvaate tekst",
@@ -2665,8 +2687,8 @@
         "description": "Lisab koostamise tööriistaribale suunanupu, millega saad määrata lõigud vasakult paremale või paremalt vasakule"
       },
       "group_by_date": {
-        "label": "Rühmita kuupäeva järgi",
-        "description": "Näita kirju kuupäevapäiste all, nagu Täna, Eile ja Eelmisel nädalal. Kehtib ainult siis, kui loend on sorditud kuupäeva järgi."
+        "label": "Rühmita loend",
+        "description": "Näitab sortimisjärjestusele vastavaid pealkirju, näiteks Täna ja Eile või saatja nimi."
       },
       "group_conversations": {
         "label": "Rühmita kirjad vestluse kaupa",
@@ -4103,7 +4125,8 @@
   },
   "layout_preview": {
     "default_description": "Rakendused ja kaustad vasakul, otsing loendi kohal",
-    "mountain_view_description": "Otsing üleval üle kogu laiuse, kirjad avanevad täislaiuses"
+    "mountain_view_description": "Otsing üleval üle kogu laiuse, kirjad avanevad täislaiuses",
+    "tabs_description": "Kirjad ja rakendused avanevad selles seadmes vahekaartidel, soovi korral kaks kõrvuti"
   },
   "setup": {
     "title": "Bulwark Webmaili seadistamine",
@@ -6777,7 +6800,9 @@
     "quota_desc": "Jälgi siin oma postkasti suurust. Ring täitub, mida rohkem ruumi kasutad.",
     "settings_section": "Alustamine",
     "email_list_desc_phone": "Siin kuvatakse sinu kirjad. Toksa kirja lugemiseks või hoia sõrme kirjal, et näha rohkem toiminguid.",
-    "contacts_list_desc_phone": "Siin on sinu kontaktid. Toksa kontakti, et näha kõiki selle andmeid. Saad ka luua uusi kontakte, importida vCard-faile või jagada kontakte gruppidesse."
+    "contacts_list_desc_phone": "Siin on sinu kontaktid. Toksa kontakti, et näha kõiki selle andmeid. Saad ka luua uusi kontakte, importida vCard-faile või jagada kontakte gruppidesse.",
+    "tabs_title": "Sinu vahekaardid",
+    "tabs_desc": "Topeltklõpsa kirjal või vali vasakult rakendus, et see vahekaardil avada. Lohista vahekaart akna serva, et näha kahte korraga."
   },
   "unified_mailbox": {
     "search_unavailable": "Otsing pole ühendatud vaates saadaval"
@@ -11874,5 +11899,143 @@
     "gone": "Seda dokumenti enam ei ole",
     "not_confirmed": "Salvestamine kinnitamata: {names}",
     "locked_unconfirmed": "Rakendus lukustati enne, kui avatud dokumendi salvestamine oli kinnitatud. Kontrolli oma viimaseid muudatusi."
+  },
+  "mail_list": {
+    "columns": "Veerud",
+    "choose_columns": "Vali veerud",
+    "reset_columns": "Lähtesta veerud",
+    "move_earlier": "Liiguta alguse poole",
+    "move_later": "Liiguta lõpu poole",
+    "sorted": {
+      "asc": "{column}, sorditud kasvavalt",
+      "desc": "{column}, sorditud kahanevalt"
+    },
+    "column": {
+      "select": "Valik",
+      "thread": "Vestlused",
+      "star": "Täht",
+      "correspondent": "Kirjavahetuse osapooled",
+      "unreadCount": "Lugemata vestluses",
+      "total": "Kirju vestluses",
+      "attachment": "Manus",
+      "subject": "Teema",
+      "unread": "Lugemata",
+      "sender": "Saatja",
+      "recipient": "Saaja",
+      "junk": "Rämpspost",
+      "date": "Kuupäev",
+      "received": "Vastu võetud",
+      "status": "Olek",
+      "size": "Suurus",
+      "tags": "Sildid",
+      "account": "Konto",
+      "priority": "Prioriteet",
+      "folder": "Kaust",
+      "delete": "Kustuta"
+    },
+    "selected": "{count, plural, one {# valitud} other {# valitud}}",
+    "replies": "{count, plural, one {# vastus} other {# vastust}}",
+    "display": "Kuvamisvalikud",
+    "group_by_sort": "Rühmita sortimisjärjestuse järgi",
+    "view": {
+      "cards": "Kaardid",
+      "right": "Paremal",
+      "wide": "All, kogu laiuses",
+      "conversations": "Rühmita vestlused",
+      "table": "Tabel",
+      "pane": "Lugemisvaade",
+      "below": "Loendi all",
+      "off": "Väljas"
+    },
+    "quick_filter": {
+      "label": "Kiirfilter",
+      "pin": "Säilita filter teise kausta avamisel",
+      "placeholder": "Filtreeri neid kirju",
+      "where": "Otsi väljalt:",
+      "tags_match": "Kirja sildid",
+      "match": {
+        "any": "Mõni neist",
+        "all": "Kõik neist",
+        "none": "Mitte ükski neist"
+      },
+      "unread": "Lugemata",
+      "starred": "Tähistatud",
+      "contact": "Kontakt",
+      "tags": "Sildid",
+      "attachment": "Manus",
+      "count": "{count, plural, one {# kiri} other {# kirja}}",
+      "field": {
+        "sender": "Saatja",
+        "recipients": "Adressaadid",
+        "subject": "Teema",
+        "body": "Sisu"
+      },
+      "more": "Filtrid"
+    },
+    "status": {
+      "read": "Loetud",
+      "unread": "Lugemata",
+      "replied": "Vastatud",
+      "forwarded": "Edastatud"
+    },
+    "mark_read": "Märgi loetuks",
+    "mark_unread": "Märgi lugemata",
+    "junk": "Märgi rämpspostiks",
+    "not_junk": "Pole rämpspost",
+    "delete": "Kustuta",
+    "messages": "{count, plural, one {# kiri} other {# kirja}}"
+  },
+  "mail_parts": {
+    "get_messages": "Too kirjad",
+    "get_messages_for": "Too kirjad kontole…",
+    "folder_options": "Kaustapaani valikud",
+    "total_messages": "Kirjade koguarv",
+    "hide_folder_header": "Peida see riba",
+    "show_folder_header": "Näita riba kaustade kohal",
+    "selection_more": "{count, plural, one {# veel} other {# veel}}"
+  },
+  "key_sets": {
+    "bulwark_on": "Bulwarki klahvid on kasutusel.",
+    "thunderbird_on": "Thunderbirdi klahvid on kasutusel.",
+    "use_bulwark": "Kasuta Bulwarki klahve",
+    "use_thunderbird": "Kasuta Thunderbirdi klahve",
+    "previous_unread": "Eelmine lugemata e-kiri",
+    "no_unread_above": "Loendis eespool pole lugemata e-kirju",
+    "next_unread_conversation": "Järgmine lugemata vestlus",
+    "scroll": "Keri, seejärel liigu lugemata e-kirjale",
+    "panes": "Järgmine / eelmine paan",
+    "reading_pane": "Näita või peida lugemispaan",
+    "side_panel": "Näita või peida tänane vaade",
+    "toggle_read": "Märgi loetuks või lugemata",
+    "tag": "Lisa või eemalda silt 1 kuni 9",
+    "remove_tags": "Eemalda kõik sildid",
+    "quick_filter": "Kiirfilter",
+    "search_filters": "Otsi filtritega",
+    "select_conversation": "Vali vestlus",
+    "rename_folder": "Nimeta kaust ümber",
+    "expand_all": "Laienda kõik vestlused",
+    "collapse_all": "Ahenda kõik vestlused",
+    "select_tab": "Ava vahekaart 1 kuni 8 või viimane",
+    "find": "Otsi kirjast",
+    "find_place": "{at}/{of}",
+    "find_none": "Ei leitud",
+    "find_next": "Järgmine vaste",
+    "find_previous": "Eelmine vaste",
+    "conversation_read": "Märgi vestlus loetuks",
+    "find_close": "Sulge otsing"
+  },
+  "shell_bars": {
+    "app_menu": "Rakenduste menüü",
+    "new": "Uus",
+    "go_to": "Liigu",
+    "cards": "Kaardid",
+    "layout_wide": "Kiri all kogu laiuses",
+    "status_bar": "Olekuriba",
+    "online": "Ühendatud",
+    "reconnecting": "Ühenduse taastamine…",
+    "hide_rail": "Peida navigeerimisriba",
+    "show_rail": "Näita navigeerimisriba",
+    "table": "Tabel",
+    "offline": "Võrguta"
   }
 }

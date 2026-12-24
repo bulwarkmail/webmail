@@ -484,9 +484,19 @@
       "yesterday": "Ahir",
       "last_week": "La setmana passada",
       "last_month": "El mes passat",
-      "older": "Més antics"
+      "older": "Més antics",
+      "tagged": "Amb etiqueta",
+      "untagged": "Sense etiqueta",
+      "size_small": "Menys de 100 KB",
+      "size_medium": "De 100 KB a 1 MB",
+      "size_large": "D'1 a 10 MB",
+      "size_huge": "Més de 10 MB",
+      "none": "Cap",
+      "unread": "No llegits",
+      "read": "Llegit",
+      "starred": "Destacat",
+      "not_starred": "Sense destacar"
     },
-    "group_by_date": "Agrupa per data",
     "sections": {
       "unread": "No llegits",
       "everything_else": "Tota la resta",
@@ -1896,7 +1906,17 @@
       "default_badge": "Predeterminat",
       "admin_enforced": "Imposat per l'administrador",
       "show_all": "Mostra els {count} temes",
-      "show_fewer": "Mostra'n menys"
+      "show_fewer": "Mostra'n menys",
+      "changes": "També canvia {parts}. La vostra configuració torna amb un altre tema.",
+      "part": {
+        "tabs": "les pestanyes",
+        "layout": "la disposició",
+        "list": "la llista de missatges",
+        "spacing": "l'espaiat",
+        "reading": "la manera de llegir els missatges",
+        "writing": "el lloc on s'escriuen els missatges",
+        "keys": "les dreceres de teclat"
+      }
     },
     "tab_groups": {
       "apps": "Aplicacions",
@@ -1986,7 +2006,8 @@
         "label": "Disposició de la interfície",
         "description": "On se situen la cerca, la navegació i les barres d'eines",
         "default": "Predeterminat",
-        "mountain_view": "Barra de cerca a dalt"
+        "mountain_view": "Barra de cerca a dalt",
+        "tabs": "Pestanyes"
       },
       "animations": {
         "label": "Activa les animacions",
@@ -2405,11 +2426,12 @@
         "focus": "Llista centrada",
         "focus_description": "La llista i després el missatge a tota amplada",
         "horizontal": "Subfinestra de lectura a baix",
-        "horizontal_description": "Missatge sota la llista"
+        "horizontal_description": "Missatge sota la llista",
+        "wide": "Subfinestra de lectura a baix, a tota l'amplada"
       },
       "list_columns": {
-        "label": "Mostra la llista en columnes",
-        "description": "Mostra les files d'una línia com una taula amb les columnes De, Assumpte, Data i Mida sota una capçalera."
+        "label": "Mostra la llista com a taula",
+        "description": "Una línia per missatge, amb columnes que podeu ordenar, moure i redimensionar."
       },
       "show_preview": {
         "label": "Mostra el text de previsualització",
@@ -2668,8 +2690,8 @@
         "description": "Afegeix un botó de direcció a la barra d'eines del redactor perquè pugueu establir els paràgrafs d'esquerra a dreta o de dreta a esquerra"
       },
       "group_by_date": {
-        "label": "Agrupa per data",
-        "description": "Mostra els missatges sota capçaleres de data com Avui, Ahir i La setmana passada. Només s'aplica quan la llista està ordenada per data."
+        "label": "Agrupa la llista",
+        "description": "Mostra capçaleres que segueixen l'ordenació, com ara Avui i Ahir, o el nom del remitent."
       },
       "group_conversations": {
         "label": "Agrupa els missatges per conversa",
@@ -4106,7 +4128,8 @@
   },
   "layout_preview": {
     "default_description": "Aplicacions i carpetes a l'esquerra, cerca sobre la llista",
-    "mountain_view_description": "Cerca a dalt de tot, els missatges s'obren a tota l'amplada"
+    "mountain_view_description": "Cerca a dalt de tot, els missatges s'obren a tota l'amplada",
+    "tabs_description": "Els missatges i les aplicacions s'obren en pestanyes en aquest dispositiu, dues de costat si voleu"
   },
   "setup": {
     "title": "Configuració de Bulwark Webmail",
@@ -6780,7 +6803,9 @@
     "quota_desc": "Feu un seguiment de la mida de la bústia aquí. El cercle s'omple a mesura que utilitzeu més espai.",
     "settings_section": "Primers passos",
     "email_list_desc_phone": "Els correus apareixen aquí. Toca'n un per llegir-lo, o mantén-lo premut per veure més accions.",
-    "contacts_list_desc_phone": "Aquests són els teus contactes. Toca qualsevol contacte per veure'n tots els detalls. També pots crear contactes nous, importar vCards o organitzar els contactes en grups."
+    "contacts_list_desc_phone": "Aquests són els teus contactes. Toca qualsevol contacte per veure'n tots els detalls. També pots crear contactes nous, importar vCards o organitzar els contactes en grups.",
+    "tabs_title": "Les vostres pestanyes",
+    "tabs_desc": "Feu doble clic en un missatge o trieu una aplicació a l'esquerra per obrir-la en una pestanya. Arrossegueu una pestanya al costat de la finestra per veure'n dues alhora."
   },
   "unified_mailbox": {
     "search_unavailable": "La cerca no està disponible a la vista unificada"
@@ -11877,5 +11902,143 @@
     "gone": "Aquest document ja no existeix",
     "not_confirmed": "No s’ha confirmat que s’hagin desat: {names}",
     "locked_unconfirmed": "L’aplicació s’ha blocat abans que es confirmés que un document obert s’havia desat. Comprova els darrers canvis."
+  },
+  "mail_list": {
+    "columns": "Columnes",
+    "choose_columns": "Trieu les columnes",
+    "reset_columns": "Restableix les columnes",
+    "move_earlier": "Mou cap al principi",
+    "move_later": "Mou cap al final",
+    "sorted": {
+      "asc": "{column}, en ordre ascendent",
+      "desc": "{column}, en ordre descendent"
+    },
+    "column": {
+      "select": "Selecció",
+      "thread": "Converses",
+      "star": "Estrella",
+      "correspondent": "Corresponsals",
+      "unreadCount": "No llegits a la conversa",
+      "total": "Missatges a la conversa",
+      "attachment": "Fitxer adjunt",
+      "subject": "Assumpte",
+      "unread": "No llegits",
+      "sender": "De",
+      "recipient": "Per a",
+      "junk": "Correu brossa",
+      "date": "Data",
+      "received": "Rebut",
+      "status": "Estat",
+      "size": "Mida",
+      "tags": "Etiquetes",
+      "account": "Compte",
+      "priority": "Prioritat",
+      "folder": "Carpeta",
+      "delete": "Suprimeix"
+    },
+    "selected": "{count, plural, one {# seleccionat} other {# seleccionats}}",
+    "replies": "{count, plural, one {# resposta} other {# respostes}}",
+    "display": "Opcions de visualització",
+    "group_by_sort": "Agrupa segons l'ordenació",
+    "view": {
+      "cards": "Targetes",
+      "right": "A la dreta",
+      "wide": "A sota, a tota l'amplada",
+      "conversations": "Agrupa les converses",
+      "table": "Taula",
+      "pane": "Tauler de lectura",
+      "below": "Sota la llista",
+      "off": "Desactivat"
+    },
+    "quick_filter": {
+      "label": "Filtre ràpid",
+      "pin": "Mantén el filtre en obrir una altra carpeta",
+      "placeholder": "Filtra aquests missatges",
+      "where": "Cerca a:",
+      "tags_match": "Etiquetes d'un missatge",
+      "match": {
+        "any": "Qualsevol de",
+        "all": "Totes",
+        "none": "Cap de"
+      },
+      "unread": "No llegits",
+      "starred": "Destacat",
+      "contact": "Contacte",
+      "tags": "Etiquetes",
+      "attachment": "Fitxer adjunt",
+      "count": "{count, plural, one {# missatge} other {# missatges}}",
+      "field": {
+        "sender": "Remitent",
+        "recipients": "Destinataris",
+        "subject": "Assumpte",
+        "body": "Cos"
+      },
+      "more": "Filtres"
+    },
+    "status": {
+      "read": "Llegit",
+      "unread": "No llegits",
+      "replied": "Respost",
+      "forwarded": "Reenviat"
+    },
+    "mark_read": "Marca com a llegit",
+    "mark_unread": "Marca com a no llegit",
+    "junk": "Marca com a brossa",
+    "not_junk": "No és brossa",
+    "delete": "Suprimeix",
+    "messages": "{count, plural, one {# missatge} other {# missatges}}"
+  },
+  "mail_parts": {
+    "get_messages": "Rep els missatges",
+    "get_messages_for": "Rep els missatges de…",
+    "folder_options": "Opcions del panell de carpetes",
+    "total_messages": "Nombre total de missatges",
+    "hide_folder_header": "Amaga aquesta barra",
+    "show_folder_header": "Mostra la barra sobre les carpetes",
+    "selection_more": "{count, plural, one {# més} other {# més}}"
+  },
+  "key_sets": {
+    "bulwark_on": "Les tecles del Bulwark estan activades.",
+    "thunderbird_on": "Les tecles del Thunderbird estan activades.",
+    "use_bulwark": "Fes servir les tecles del Bulwark",
+    "use_thunderbird": "Fes servir les tecles del Thunderbird",
+    "previous_unread": "Correu no llegit anterior",
+    "no_unread_above": "No hi ha cap correu no llegit més amunt a la llista",
+    "next_unread_conversation": "Conversa no llegida següent",
+    "scroll": "Desplaça i després vés al correu no llegit",
+    "panes": "Panell següent / anterior",
+    "reading_pane": "Mostra o amaga la subfinestra de lectura",
+    "side_panel": "Mostra o amaga la vista d'avui",
+    "toggle_read": "Marca com a llegit o no llegit",
+    "tag": "Posa o treu l'etiqueta 1 a 9",
+    "remove_tags": "Elimina totes les etiquetes",
+    "quick_filter": "Filtre ràpid",
+    "search_filters": "Cerca amb filtres",
+    "select_conversation": "Selecciona la conversa",
+    "rename_folder": "Canvia el nom de la carpeta",
+    "expand_all": "Desplega totes les converses",
+    "collapse_all": "Replega totes les converses",
+    "select_tab": "Vés a la pestanya 1 a 8 o a l'última",
+    "find": "Cerca al missatge",
+    "find_place": "{at} de {of}",
+    "find_none": "No s'ha trobat",
+    "find_next": "Coincidència següent",
+    "find_previous": "Coincidència anterior",
+    "conversation_read": "Marca la conversa com a llegida",
+    "find_close": "Tanca la cerca"
+  },
+  "shell_bars": {
+    "app_menu": "Menú d'aplicacions",
+    "new": "Nou",
+    "go_to": "Vés a",
+    "cards": "Targetes",
+    "layout_wide": "Missatge a sota, a tota l'amplada",
+    "status_bar": "Barra d'estat",
+    "online": "Connectat",
+    "reconnecting": "S'està reconnectant…",
+    "hide_rail": "Amaga la barra de navegació",
+    "show_rail": "Mostra la barra de navegació",
+    "table": "Taula",
+    "offline": "Sense connexió"
   }
 }

@@ -277,7 +277,7 @@
         "description": "Ask before several selected messages go to the Trash. Deleting for good always asks."
       },
       "list_columns": {
-        "description": "Show the list as a table with the columns From, Subject, Date and Size."
+        "description": "Show the list as a table. You can sort the columns and change their width."
       },
       "show_verification_codes": {
         "description": "When a message contains a sign-in or confirmation code, show a button to copy it. In the list, the button stays for one day."

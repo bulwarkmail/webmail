@@ -484,9 +484,19 @@
       "yesterday": "Hôm qua",
       "last_week": "Tuần trước",
       "last_month": "Tháng trước",
-      "older": "Cũ hơn"
+      "older": "Cũ hơn",
+      "tagged": "Có gắn thẻ",
+      "untagged": "Không gắn thẻ",
+      "size_small": "Dưới 100 KB",
+      "size_medium": "100 KB đến 1 MB",
+      "size_large": "1 đến 10 MB",
+      "size_huge": "Trên 10 MB",
+      "none": "Không có",
+      "unread": "Chưa đọc",
+      "read": "Đã đọc",
+      "starred": "Đã gắn dấu sao",
+      "not_starred": "Không được gắn dấu sao"
     },
-    "group_by_date": "Nhóm theo ngày",
     "sections": {
       "unread": "Chưa đọc",
       "everything_else": "Các thư còn lại",
@@ -1898,7 +1908,17 @@
       "default_badge": "Mặc định",
       "admin_enforced": "Do quản trị viên áp dụng",
       "show_all": "Hiển thị cả {count} tiêu đề",
-      "show_fewer": "Thu gọn"
+      "show_fewer": "Thu gọn",
+      "changes": "Cũng thay đổi {parts}. Cài đặt riêng của bạn sẽ trở lại khi dùng chủ đề khác.",
+      "part": {
+        "tabs": "tab",
+        "layout": "bố cục",
+        "list": "danh sách thư",
+        "spacing": "khoảng cách",
+        "reading": "cách đọc thư",
+        "writing": "nơi soạn thư",
+        "keys": "phím tắt"
+      }
     },
     "tab_groups": {
       "apps": "Ứng dụng",
@@ -1988,7 +2008,8 @@
         "label": "Bố cục giao diện",
         "description": "Vị trí của tìm kiếm, điều hướng và thanh công cụ",
         "default": "Mặc định",
-        "mountain_view": "Thanh tìm kiếm ở trên"
+        "mountain_view": "Thanh tìm kiếm ở trên",
+        "tabs": "Tab"
       },
       "animations": {
         "label": "Bật hiệu ứng chuyển động",
@@ -2407,11 +2428,12 @@
         "focus": "Danh sách tập trung",
         "focus_description": "Danh sách, rồi thư toàn chiều rộng",
         "horizontal": "Khung đọc phía dưới",
-        "horizontal_description": "Thư bên dưới danh sách"
+        "horizontal_description": "Thư bên dưới danh sách",
+        "wide": "Khung đọc phía dưới, toàn chiều rộng"
       },
       "list_columns": {
-        "label": "Hiển thị danh sách dạng cột",
-        "description": "Hiển thị mỗi thư trên một hàng trong bảng, với các cột Người gửi, Tiêu đề, Ngày và Kích thước dưới hàng tiêu đề."
+        "label": "Hiện danh sách dạng bảng",
+        "description": "Mỗi thư một dòng, với các cột có thể sắp xếp, di chuyển và đổi kích thước."
       },
       "show_preview": {
         "label": "Hiển thị nội dung xem trước",
@@ -2670,8 +2692,8 @@
         "description": "Thêm nút chọn hướng vào thanh công cụ soạn thư để đặt hướng đoạn văn từ trái sang phải hoặc từ phải sang trái"
       },
       "group_by_date": {
-        "label": "Nhóm theo ngày",
-        "description": "Hiển thị thư dưới các tiêu đề ngày như Hôm nay, Hôm qua và Tuần trước. Chỉ áp dụng khi danh sách được sắp xếp theo ngày."
+        "label": "Nhóm danh sách",
+        "description": "Hiện tiêu đề theo thứ tự sắp xếp, chẳng hạn Hôm nay và Hôm qua, hoặc tên người gửi."
       },
       "group_conversations": {
         "label": "Nhóm thư theo cuộc trò chuyện",
@@ -4108,7 +4130,8 @@
   },
   "layout_preview": {
     "default_description": "Ứng dụng và thư mục ở bên trái, tìm kiếm phía trên danh sách",
-    "mountain_view_description": "Tìm kiếm ở trên cùng, thư mở rộng toàn màn hình"
+    "mountain_view_description": "Tìm kiếm ở trên cùng, thư mở rộng toàn màn hình",
+    "tabs_description": "Thư và ứng dụng mở trong các tab trên thiết bị này, có thể đặt hai tab cạnh nhau"
   },
   "setup": {
     "title": "Thiết lập webmail Bulwark",
@@ -6782,7 +6805,9 @@
     "quota_desc": "Theo dõi kích thước hộp thư của bạn tại đây. Vòng tròn sẽ đầy lên khi bạn sử dụng nhiều không gian hơn.",
     "settings_section": "Bắt đầu",
     "email_list_desc_phone": "Email xuất hiện ở đây. Nhấn vào một mục để đọc hoặc chạm và giữ nút đó để thực hiện thêm hành động.",
-    "contacts_list_desc_phone": "Đây là địa chỉ liên lạc của bạn. Nhấn vào bất kỳ liên hệ nào để xem chi tiết đầy đủ của họ. Bạn cũng có thể tạo liên hệ mới, nhập vCard hoặc sắp xếp liên hệ thành nhóm."
+    "contacts_list_desc_phone": "Đây là địa chỉ liên lạc của bạn. Nhấn vào bất kỳ liên hệ nào để xem chi tiết đầy đủ của họ. Bạn cũng có thể tạo liên hệ mới, nhập vCard hoặc sắp xếp liên hệ thành nhóm.",
+    "tabs_title": "Các tab của bạn",
+    "tabs_desc": "Nhấp đúp vào một thư hoặc chọn một ứng dụng ở bên trái để mở trong tab. Kéo một tab sang cạnh cửa sổ để xem hai tab cùng lúc."
   },
   "unified_mailbox": {
     "search_unavailable": "Tìm kiếm không có sẵn trong chế độ xem hợp nhất"
@@ -11879,5 +11904,143 @@
     "gone": "Tài liệu này không còn tồn tại",
     "not_confirmed": "Chưa xác nhận đã lưu: {names}",
     "locked_unconfirmed": "Ứng dụng đã khóa trước khi xác nhận một tài liệu đang mở được lưu. Hãy kiểm tra các thay đổi mới nhất của bạn."
+  },
+  "mail_list": {
+    "columns": "Cột",
+    "choose_columns": "Chọn cột",
+    "reset_columns": "Đặt lại cột",
+    "move_earlier": "Di chuyển về phía đầu",
+    "move_later": "Di chuyển về phía cuối",
+    "sorted": {
+      "asc": "{column}, sắp xếp tăng dần",
+      "desc": "{column}, sắp xếp giảm dần"
+    },
+    "column": {
+      "select": "Lựa chọn",
+      "thread": "Cuộc trò chuyện",
+      "star": "Dấu sao",
+      "correspondent": "Người trao đổi thư",
+      "unreadCount": "Chưa đọc trong cuộc trò chuyện",
+      "total": "Số thư trong cuộc trò chuyện",
+      "attachment": "Tệp đính kèm",
+      "subject": "Tiêu đề",
+      "unread": "Chưa đọc",
+      "sender": "Từ",
+      "recipient": "Đến",
+      "junk": "Thư rác",
+      "date": "Ngày",
+      "received": "Đã nhận",
+      "status": "Trạng thái",
+      "size": "Kích thước",
+      "tags": "Thẻ",
+      "account": "Tài khoản",
+      "priority": "Ưu tiên",
+      "folder": "Thư mục",
+      "delete": "Xóa"
+    },
+    "selected": "{count, plural, other {Đã chọn #}}",
+    "replies": "{count, plural, other {# thư trả lời}}",
+    "display": "Tùy chọn hiển thị",
+    "group_by_sort": "Nhóm theo thứ tự sắp xếp",
+    "view": {
+      "cards": "Dạng thẻ",
+      "right": "Bên phải",
+      "wide": "Phía dưới, toàn chiều rộng",
+      "conversations": "Nhóm cuộc trò chuyện",
+      "table": "Bảng",
+      "pane": "Ô đọc thư",
+      "below": "Bên dưới danh sách",
+      "off": "Tắt"
+    },
+    "quick_filter": {
+      "label": "Lọc nhanh",
+      "pin": "Giữ bộ lọc khi mở thư mục khác",
+      "placeholder": "Lọc các thư này",
+      "where": "Tìm trong:",
+      "tags_match": "Thẻ của thư",
+      "match": {
+        "any": "Bất kỳ thẻ nào trong",
+        "all": "Tất cả các thẻ",
+        "none": "Không thẻ nào trong"
+      },
+      "unread": "Chưa đọc",
+      "starred": "Đã gắn dấu sao",
+      "contact": "Liên hệ",
+      "tags": "Thẻ",
+      "attachment": "Tệp đính kèm",
+      "count": "{count, plural, other {# thư}}",
+      "field": {
+        "sender": "Người gửi",
+        "recipients": "Người nhận",
+        "subject": "Tiêu đề",
+        "body": "Nội dung thư"
+      },
+      "more": "Bộ lọc"
+    },
+    "status": {
+      "read": "Đã đọc",
+      "unread": "Chưa đọc",
+      "replied": "Đã trả lời",
+      "forwarded": "Đã chuyển tiếp"
+    },
+    "mark_read": "Đánh dấu là đã đọc",
+    "mark_unread": "Đánh dấu là chưa đọc",
+    "junk": "Đánh dấu là thư rác",
+    "not_junk": "Không phải thư rác",
+    "delete": "Xóa",
+    "messages": "{count, plural, other {# thư}}"
+  },
+  "mail_parts": {
+    "get_messages": "Nhận thư",
+    "get_messages_for": "Nhận thư cho…",
+    "folder_options": "Tùy chọn khung thư mục",
+    "total_messages": "Tổng số thư",
+    "hide_folder_header": "Ẩn thanh này",
+    "show_folder_header": "Hiện thanh phía trên thư mục",
+    "selection_more": "{count, plural, other {thêm # mục}}"
+  },
+  "key_sets": {
+    "bulwark_on": "Đang dùng phím tắt của Bulwark.",
+    "thunderbird_on": "Đang dùng phím tắt của Thunderbird.",
+    "use_bulwark": "Dùng phím tắt của Bulwark",
+    "use_thunderbird": "Dùng phím tắt của Thunderbird",
+    "previous_unread": "Thư chưa đọc trước đó",
+    "no_unread_above": "Không còn thư chưa đọc nào ở phía trên trong danh sách",
+    "next_unread_conversation": "Cuộc trò chuyện chưa đọc tiếp theo",
+    "scroll": "Cuộn, rồi đến thư chưa đọc",
+    "panes": "Khung tiếp theo / trước đó",
+    "reading_pane": "Hiện hoặc ẩn khung đọc",
+    "side_panel": "Hiện hoặc ẩn chế độ xem Hôm nay",
+    "toggle_read": "Đánh dấu là đã đọc hoặc chưa đọc",
+    "tag": "Gắn hoặc gỡ thẻ từ 1 đến 9",
+    "remove_tags": "Gỡ tất cả thẻ",
+    "quick_filter": "Lọc nhanh",
+    "search_filters": "Tìm kiếm bằng bộ lọc",
+    "select_conversation": "Chọn cuộc trò chuyện",
+    "rename_folder": "Đổi tên thư mục",
+    "expand_all": "Mở rộng tất cả cuộc trò chuyện",
+    "collapse_all": "Thu gọn tất cả cuộc trò chuyện",
+    "select_tab": "Đến tab 1 đến 8 hoặc tab cuối",
+    "find": "Tìm trong thư",
+    "find_place": "{at} trên {of}",
+    "find_none": "Không tìm thấy",
+    "find_next": "Kết quả khớp tiếp theo",
+    "find_previous": "Kết quả khớp trước đó",
+    "conversation_read": "Đánh dấu cuộc trò chuyện là đã đọc",
+    "find_close": "Đóng tìm kiếm"
+  },
+  "shell_bars": {
+    "app_menu": "Menu ứng dụng",
+    "new": "Mới",
+    "go_to": "Đi tới",
+    "cards": "Dạng thẻ",
+    "layout_wide": "Thư ở phía dưới, trải toàn chiều rộng",
+    "status_bar": "Thanh trạng thái",
+    "online": "Đã kết nối",
+    "reconnecting": "Đang kết nối lại…",
+    "hide_rail": "Ẩn thanh điều hướng",
+    "show_rail": "Hiện thanh điều hướng",
+    "table": "Bảng",
+    "offline": "Ngoại tuyến"
   }
 }

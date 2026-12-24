@@ -497,7 +497,6 @@
       "size_huge": "Über 10 MB",
       "none": "Ohne"
     },
-    "group_by_date": "Nach Datum gruppieren",
     "sections": {
       "unread": "Ungelesen",
       "everything_else": "Alles andere",
@@ -2429,8 +2428,8 @@
         "wide": "Lesebereich unten, volle Breite"
       },
       "list_columns": {
-        "label": "Liste als Spalten anzeigen",
-        "description": "Zeigt einzeilige Zeilen als Tabelle mit den Spalten Von, Betreff, Datum und Größe unter einer Kopfzeile."
+        "label": "Liste als Tabelle anzeigen",
+        "description": "Eine Zeile je Nachricht, mit Spalten zum Sortieren, Verschieben und Anpassen."
       },
       "show_preview": {
         "label": "Vorschautext anzeigen",
@@ -2689,8 +2688,8 @@
         "description": "Fügt der Editor-Symbolleiste eine Schreibrichtungs-Schaltfläche hinzu, mit der Absätze auf links-nach-rechts oder rechts-nach-links gestellt werden können"
       },
       "group_by_date": {
-        "label": "Nach Datum gruppieren",
-        "description": "Zeigt Nachrichten unter Datumsüberschriften wie Heute, Gestern und Letzte Woche. Gilt nur, solange die Liste nach Datum sortiert ist."
+        "label": "Liste gruppieren",
+        "description": "Zeigt Überschriften, die der Sortierung folgen, etwa Heute und Gestern oder den Namen des Absenders."
       },
       "group_conversations": {
         "label": "Nachrichten nach Unterhaltung gruppieren",
