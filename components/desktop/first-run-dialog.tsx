@@ -157,8 +157,6 @@ export function FirstRunDialog({ pages, onAnswered, onEnd }: {
       onSubmit={(e) => { e.preventDefault(); goOn(); }}
       initialFocus={heading}
       testId="first-run"
-      // Both pages are as tall, so nothing jumps between them.
-      bodyClassName="min-h-[24rem]"
       title={
         <span
           ref={heading}
@@ -180,6 +178,8 @@ export function FirstRunDialog({ pages, onAnswered, onEnd }: {
         </>
       }
     >
+      {/* Both pages are as tall, so nothing jumps between them. In here, so that a large text scrolls above the buttons. */}
+      <div className="min-h-[21rem]">
       {page === "theme" ? (
         <PictureOptions
           key="theme"
@@ -208,6 +208,7 @@ export function FirstRunDialog({ pages, onAnswered, onEnd }: {
           }))}
         />
       )}
+      </div>
     </Dialog>
   );
 }
