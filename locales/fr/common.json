@@ -11381,7 +11381,6 @@
       },
       "delegates": {
         "description": "Les utilisateurs peuvent donner à un collègue l'accès à leurs e-mails, calendriers et carnets d'adresses en une seule étape.",
-        "none_ticked": "Si aucune des deux n'est cochée, rien n'est limité : les utilisateurs peuvent donc accorder les deux. Cochez « {option} » pour n'autoriser que l'accès en lecture.",
         "note": "Les deux ne limitent que ce que propose Bulwark : les autres applications peuvent toujours partager."
       },
       "value_on": "activé",

@@ -11373,7 +11373,6 @@
       },
       "delegates": {
         "description": "A felhasználók egy lépésben hozzáférést adhatnak egy kollégájuknak a leveleikhez, naptáraikhoz és címjegyzékeikhez.",
-        "none_ticked": "Ha egyik sincs bejelölve, semmi sincs korlátozva, így a felhasználók mindkettőt megadhatják. Jelölje be ezt: „{option}”, ha csak olvasási hozzáférést szeretne engedélyezni.",
         "note": "Mindkettő csak azt korlátozza, amit a Bulwark felkínál: más alkalmazások továbbra is megoszthatnak."
       },
       "value_on": "be",

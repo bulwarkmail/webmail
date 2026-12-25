@@ -11382,7 +11382,6 @@
       },
       "delegates": {
         "description": "Användarna kan ge en kollega åtkomst till sin e-post, sina kalendrar och adressböcker i ett steg.",
-        "none_ticked": "Om ingen är markerad begränsas ingenting, så användarna kan ge båda. Markera ”{option}” för att bara tillåta läsåtkomst.",
         "note": "Båda begränsar bara vad Bulwark erbjuder: andra appar kan fortfarande dela."
       },
       "value_on": "på",

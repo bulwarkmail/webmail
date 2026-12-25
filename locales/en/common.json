@@ -11379,7 +11379,6 @@
       },
       "delegates": {
         "description": "Users can give a colleague access to their mail, calendars and address books in one step.",
-        "none_ticked": "With neither ticked nothing is limited, so users can give both. Tick \"{option}\" to allow read access only.",
         "note": "Both only limit what Bulwark offers: other apps can still share."
       },
       "value_on": "on",

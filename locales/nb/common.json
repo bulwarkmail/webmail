@@ -11374,7 +11374,6 @@
       },
       "delegates": {
         "description": "Brukerne kan gi en kollega tilgang til e-post, kalendere og adressebøker i ett steg.",
-        "none_ticked": "Når ingen er krysset av, er ingenting begrenset, så brukerne kan gi begge. Kryss av for «{option}» for å bare tillate lesetilgang.",
         "note": "Begge begrenser bare det Bulwark tilbyr: andre apper kan fortsatt dele."
       },
       "value_on": "på",

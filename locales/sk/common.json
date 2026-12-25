@@ -11376,7 +11376,6 @@
       },
       "delegates": {
         "description": "Používatelia môžu kolegovi jedným krokom dať prístup k svojej pošte, kalendárom a adresárom.",
-        "none_ticked": "Keď nie je začiarknuté ani jedno, nič nie je obmedzené a používatelia môžu udeliť oboje. Začiarknite „{option}“, ak chcete povoliť iba prístup na čítanie.",
         "note": "Obe nastavenia obmedzujú iba to, čo ponúka Bulwark: iné aplikácie môžu naďalej zdieľať."
       },
       "value_on": "zapnuté",

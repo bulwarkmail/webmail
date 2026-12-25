@@ -11378,7 +11378,6 @@
       },
       "delegates": {
         "description": "Benutzer können einer anderen Person in einem Schritt Zugriff auf ihre E-Mails, Kalender und Adressbücher geben.",
-        "none_ticked": "Ist keines angehakt, ist nichts beschränkt, und Benutzer können beides vergeben. Haken Sie „{option}“ an, um nur Lesezugriff zu erlauben.",
         "note": "Beides beschränkt nur, was Bulwark anbietet: Andere Apps können weiterhin freigeben."
       },
       "value_on": "an",

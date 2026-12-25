@@ -11379,7 +11379,6 @@
       },
       "delegates": {
         "description": "Gli utenti possono dare a un collega l'accesso alla propria posta, ai calendari e alle rubriche in un solo passaggio.",
-        "none_ticked": "Se nessuna delle due è spuntata, nulla è limitato, quindi gli utenti possono concedere entrambe. Spunta «{option}» per consentire solo l'accesso in lettura.",
         "note": "Entrambe limitano solo ciò che offre Bulwark: le altre app possono comunque condividere."
       },
       "value_on": "attivo",

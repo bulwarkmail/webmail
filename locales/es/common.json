@@ -11383,7 +11383,6 @@
       },
       "delegates": {
         "description": "Los usuarios pueden dar a un compañero acceso a su correo, calendarios y libretas de direcciones en un solo paso.",
-        "none_ticked": "Si no hay ninguna marcada, no se limita nada, así que los usuarios pueden dar ambas. Marca «{option}» para permitir solo acceso de lectura.",
         "note": "Ambos solo limitan lo que ofrece Bulwark: otras aplicaciones pueden seguir compartiendo."
       },
       "value_on": "activado",

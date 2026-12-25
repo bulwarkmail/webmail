@@ -11374,7 +11374,6 @@
       },
       "delegates": {
         "description": "Brugerne kan give en kollega adgang til deres mail, kalendere og adressebøger i ét trin.",
-        "none_ticked": "Er ingen af dem markeret, er intet begrænset, så brugerne kan give begge dele. Markér \"{option}\" for kun at tillade læseadgang.",
         "note": "Begge begrænser kun, hvad Bulwark tilbyder: andre apps kan stadig dele."
       },
       "value_on": "til",

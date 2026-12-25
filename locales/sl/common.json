@@ -11381,7 +11381,6 @@
       },
       "delegates": {
         "description": "Uporabniki lahko sodelavcu v enem koraku dodelijo dostop do svoje pošte, koledarjev in imenikov.",
-        "none_ticked": "Če ni označeno nobeno, ni nič omejeno, zato lahko uporabniki dodelijo oboje. Označite »{option}«, da dovolite samo dostop za branje.",
         "note": "Obe nastavitvi omejujeta le to, kar ponuja Bulwark: druge aplikacije lahko še vedno delijo."
       },
       "value_on": "vklopljeno",

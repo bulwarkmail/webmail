@@ -11377,7 +11377,6 @@
       },
       "delegates": {
         "description": "Uživatelé mohou kolegovi jedním krokem dát přístup ke své poště, kalendářům a adresářům.",
-        "none_ticked": "Když není zaškrtnuto ani jedno, nic není omezeno a uživatelé mohou udělit obojí. Zaškrtněte „{option}“, abyste povolili jen přístup pro čtení.",
         "note": "Obě nastavení omezují jen to, co nabízí Bulwark: jiné aplikace mohou sdílet dál."
       },
       "value_on": "zapnuto",

@@ -11377,7 +11377,6 @@
       },
       "delegates": {
         "description": "Gebruikers kunnen een collega in één stap toegang geven tot hun mail, agenda's en adresboeken.",
-        "none_ticked": "Als geen van beide is aangevinkt, is niets beperkt en kunnen gebruikers beide geven. Vink \"{option}\" aan om alleen leestoegang toe te staan.",
         "note": "Beide beperken alleen wat Bulwark aanbiedt: andere apps kunnen nog steeds delen."
       },
       "value_on": "aan",

@@ -11376,7 +11376,6 @@
       },
       "delegates": {
         "description": "Lietotāji vienā solī var dot kolēģim piekļuvi savam pastam, kalendāriem un adrešu grāmatām.",
-        "none_ticked": "Ja nekas nav atzīmēts, nekas nav ierobežots, tāpēc lietotāji var piešķirt abus. Atzīmējiet “{option}”, lai atļautu tikai lasīšanas piekļuvi.",
         "note": "Abi ierobežo tikai to, ko piedāvā Bulwark: citas lietotnes joprojām var kopīgot."
       },
       "value_on": "ieslēgts",

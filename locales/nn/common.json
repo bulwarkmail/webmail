@@ -11375,7 +11375,6 @@
       },
       "delegates": {
         "description": "Brukarane kan gi ein kollega tilgang til e-posten, kalendrane og adressebøkene sine i éi omgang.",
-        "none_ticked": "Når ingen er kryssa av, er ingenting avgrensa, så brukarane kan gi begge. Kryss av for «{option}» for å berre tillate lesetilgang.",
         "note": "Begge avgrensar berre det Bulwark tilbyr: andre appar kan framleis dele."
       },
       "value_on": "på",

@@ -11380,7 +11380,6 @@
       },
       "delegates": {
         "description": "Os usuários podem dar a um colega acesso aos seus e-mails, calendários e catálogos de endereços em um só passo.",
-        "none_ticked": "Sem nenhuma das duas marcada, nada é limitado, então os usuários podem dar as duas. Marque “{option}” para permitir só acesso de leitura.",
         "note": "Ambas só limitam o que o Bulwark oferece: outros aplicativos ainda podem compartilhar."
       },
       "value_on": "ativado",

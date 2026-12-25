@@ -11377,7 +11377,6 @@
       },
       "delegates": {
         "description": "Użytkownicy mogą w jednym kroku dać współpracownikowi dostęp do swojej poczty, kalendarzy i książek adresowych.",
-        "none_ticked": "Gdy żadne pole nie jest zaznaczone, nic nie jest ograniczone i użytkownicy mogą nadawać oba uprawnienia. Zaznacz „{option}”, aby zezwolić tylko na dostęp do odczytu.",
         "note": "Oba ustawienia ograniczają tylko to, co oferuje Bulwark: inne aplikacje nadal mogą udostępniać."
       },
       "value_on": "włączone",

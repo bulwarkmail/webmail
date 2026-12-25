@@ -11378,7 +11378,6 @@
       },
       "delegates": {
         "description": "Kullanıcılar bir iş arkadaşına postalarına, takvimlerine ve adres defterlerine tek adımda erişim verebilir.",
-        "none_ticked": "Hiçbiri işaretli değilse hiçbir şey sınırlanmaz, bu yüzden kullanıcılar ikisini de verebilir. Yalnızca okuma erişimine izin vermek için “{option}” seçeneğini işaretleyin.",
         "note": "İkisi de yalnızca Bulwark’ın sunduklarını sınırlar: diğer uygulamalar yine de paylaşabilir."
       },
       "value_on": "açık",

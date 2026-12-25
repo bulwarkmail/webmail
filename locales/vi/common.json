@@ -11379,7 +11379,6 @@
       },
       "delegates": {
         "description": "Người dùng có thể cấp cho đồng nghiệp quyền truy cập thư, lịch và sổ địa chỉ của họ chỉ trong một bước.",
-        "none_ticked": "Khi không chọn ô nào, không có gì bị giới hạn, nên người dùng có thể cấp cả hai. Chọn “{option}” để chỉ cho phép quyền đọc.",
         "note": "Cả hai chỉ giới hạn những gì Bulwark cung cấp: các ứng dụng khác vẫn có thể chia sẻ."
       },
       "value_on": "bật",

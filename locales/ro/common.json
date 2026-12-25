@@ -11377,7 +11377,6 @@
       },
       "delegates": {
         "description": "Utilizatorii pot oferi unui coleg acces la e-mailurile, calendarele și agendele lor într-un singur pas.",
-        "none_ticked": "Dacă niciuna nu este bifată, nimic nu este limitat, deci utilizatorii le pot acorda pe amândouă. Bifați „{option}” pentru a permite doar acces de citire.",
         "note": "Ambele limitează doar ce oferă Bulwark: alte aplicații pot în continuare să partajeze."
       },
       "value_on": "activat",

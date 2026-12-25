@@ -11377,7 +11377,6 @@
       },
       "delegates": {
         "description": "Els usuaris poden donar a un company accés al seu correu, calendaris i llibretes d'adreces en un sol pas.",
-        "none_ticked": "Si no n'hi ha cap de marcada, no es limita res i els usuaris poden donar tots dos permisos. Marqueu «{option}» per permetre només l'accés de lectura.",
         "note": "Totes dues opcions només limiten el que ofereix Bulwark: altres aplicacions encara poden compartir."
       },
       "value_on": "activat",

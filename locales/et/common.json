@@ -11374,7 +11374,6 @@
       },
       "delegates": {
         "description": "Kasutajad saavad ühe sammuga anda kolleegile juurdepääsu oma kirjadele, kalendritele ja aadressiraamatutele.",
-        "none_ticked": "Kui kumbki pole märgitud, pole midagi piiratud ja kasutajad saavad anda mõlemat. Märgi „{option}“, et lubada ainult lugemisõigust.",
         "note": "Mõlemad piiravad ainult seda, mida Bulwark pakub: teised rakendused saavad endiselt jagada."
       },
       "value_on": "sees",
