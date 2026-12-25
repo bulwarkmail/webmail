@@ -7,6 +7,7 @@ import { resolveEmailBlobContext, trashIdsInView } from "@/stores/email/routing"
 import { withoutTrashed } from "@/lib/thread-utils";
 import type { EmailBlobContext } from "@/stores/email/types";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
+import { sourceStamps } from "@/lib/source-stamps";
 
 /**
  * A phone's conversation view: the thread on screen, its messages, and where
@@ -58,13 +59,7 @@ export function usePhoneConversation(setActiveView: (view: 'list' | 'viewer') =>
       // Preserve UI identity stamps; direct-folder messages stay unstamped.
       const ref = thread.latestEmail;
       const shown = withoutTrashed(emails, emails.find((e) => e.id === ref.id) ?? ref, trashIdsInView(emailStore.getState()));
-      setConversationEmails(shown.map(e => ({
-        ...e,
-        accountId: ref.accountId,
-        accountLabel: ref.accountLabel,
-        sourceClientAccountId: ref.sourceClientAccountId,
-        sourceAccountId: ref.sourceAccountId,
-      })));
+      setConversationEmails(shown.map(e => ({ ...e, ...sourceStamps(ref) })));
     } catch (error) {
       if (openSeq !== conversationOpenSeqRef.current) return;
       console.error('Failed to fetch thread emails:', error);
