@@ -50,4 +50,14 @@ describe('ProtocolAccountPicker', () => {
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(onCancel).not.toHaveBeenCalled();
   });
+
+  it('stays open on a click beside it or on its X while it switches accounts', () => {
+    const onCancel = vi.fn();
+    render(
+      <ProtocolAccountPicker kind="mailto" accounts={[account('a', 'ann@example.org')]} activeAccountId="a" isSwitching onSelect={() => {}} onCancel={onCancel} />,
+    );
+    fireEvent.click(document.querySelector('[data-modal-backdrop]')!);
+    fireEvent.click(screen.getByRole('button', { name: 'close' }));
+    expect(onCancel).not.toHaveBeenCalled();
+  });
 });
