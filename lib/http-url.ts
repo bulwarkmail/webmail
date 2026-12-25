@@ -18,3 +18,12 @@ export function httpOrigin(value: string): string | null {
   const url = parseHttpUrl(value);
   return url && !url.username && !url.password ? url.origin : null;
 }
+
+/** The host name in `url` in lower case, null when it is no URL. */
+export function hostnameOf(url: string): string | null {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}

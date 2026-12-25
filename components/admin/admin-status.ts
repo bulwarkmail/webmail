@@ -2,6 +2,7 @@ import type { AdminPageId } from '@/lib/admin/admin-nav';
 import { apiFetch } from '@/lib/browser-navigation';
 import { EXPIRY_NOTICE_DAYS, type LicenseAdminStatus } from '@/lib/license/types';
 import type { UpdateStatus } from '@/lib/version-check/types';
+import { hostnameOf } from '@/lib/http-url';
 
 /**
  * What the admin sidebar shows next to its entries, and what needs the
@@ -81,10 +82,6 @@ export interface AdminAttention {
 
 function configValue(data: AdminStatusData, key: string): unknown {
   return data.config?.[key]?.value;
-}
-
-function jmapHost(url: string): string {
-  try { return new URL(url).hostname || url; } catch { return url; }
 }
 
 function jmapServerCount(data: AdminStatusData): number {
@@ -172,7 +169,7 @@ export function adminPageStates(data: AdminStatusData | null, update: UpdateStat
   if (data?.config) {
     const url = configValue(data, 'jmapServerUrl');
     const servers = jmapServerCount(data);
-    if (typeof url === 'string' && url.trim()) states.settings = { text: jmapHost(url.trim()), tone: 'muted' };
+    if (typeof url === 'string' && url.trim()) states.settings = { text: hostnameOf(url) || url.trim(), tone: 'muted' };
     else if (servers > 0) states.settings = { text: t('state_servers', { count: servers }), tone: 'muted' };
     else states.settings = { text: t('state_not_set'), tone: tone('settings') };
 
