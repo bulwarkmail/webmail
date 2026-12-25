@@ -9,7 +9,7 @@ vi.mock("@/i18n/catalog-ready", () => ({ isFullCatalogReady: () => true, waitFor
 
 const answers: boolean[] = [];
 
-function Rows({ placed = true }: { placed?: boolean }) {
+function Rows({ placed = true, listed = true }: { placed?: boolean; listed?: boolean }) {
   const ask = useAskInPlace();
   const [note, setNote] = useState("");
   const remove = async () => {
@@ -21,7 +21,7 @@ function Rows({ placed = true }: { placed?: boolean }) {
       <button onClick={() => void remove()}>Remove</button>
     </div>
   );
-  return <>{placed ? ask.place("team", row) : row}{ask.fallback}</>;
+  return <>{listed && (placed ? ask.place("team", row) : row)}{ask.fallback}</>;
 }
 
 function Editor({ onClose }: { onClose: () => void }) {
@@ -51,7 +51,16 @@ describe("a question asked in the row it is about", () => {
     await waitFor(() => expect(answers).toEqual([false]));
     expect(screen.queryByRole("group")).toBeNull();
     expect(screen.getByLabelText("note")).toHaveValue("half a word");
-    await waitFor(() => expect(removeButton()).toHaveFocus());
+    expect(removeButton()).toHaveFocus();
+  });
+
+  it("answers no when its row goes away while it asks", async () => {
+    const { rerender } = render(<Rows />);
+    await askNow();
+    rerender(<Rows listed={false} />);
+    await waitFor(() => expect(answers).toEqual([false]));
+    rerender(<Rows />);
+    expect(screen.queryByRole("group")).toBeNull();
   });
 
   it("answers yes to the confirm button", async () => {

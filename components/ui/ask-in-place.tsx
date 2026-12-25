@@ -8,6 +8,7 @@ import type { ConfirmOptions } from "@/hooks/use-confirm-dialog";
 import { usePromiseDialog } from "@/hooks/use-promise-dialog";
 import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
 import { cn } from "@/lib/cn";
+import { isShown } from "@/lib/keyboard";
 
 /**
  * How long a question that just appeared ignores the mouse and the finger: the second
@@ -173,11 +174,24 @@ export function useAskInPlace(): AskInPlace {
     close();
   }, [answer, close]);
 
+  // The row went away while it asked (a search, another page of the list): nobody can
+  // answer any more, so it's a no. A tick later, as the row may only be drawn again.
+  const latestRequest = useRef(request);
+  useLayoutEffect(() => {
+    latestRequest.current = request;
+  });
+  const withdraw = useCallback((question: AskInPlaceOptions) => {
+    setTimeout(() => {
+      if (!shown.current && latestRequest.current === question) settle(false);
+    }, 0);
+  }, [settle]);
+
   const place = (at: string, children: ReactNode, className?: string) => (
     <Place
       question={request?.at === at ? request : null}
       className={className}
       onAnswer={settle}
+      onGone={withdraw}
       opener={opener}
       shown={shown}
     >
@@ -208,37 +222,48 @@ interface PlaceProps {
   question: AskInPlaceOptions | null;
   className?: string;
   onAnswer: (yes: boolean) => void;
+  onGone: (question: AskInPlaceOptions) => void;
   opener: { current: HTMLElement | null };
   shown: { current: boolean };
   children: ReactNode;
 }
 
-function Place({ question, className, onAnswer, opener, shown, children }: PlaceProps) {
+/** Focuses the first of these that takes it. */
+function focusFirst(candidates: Array<HTMLElement | null>): void {
+  for (const el of candidates) {
+    if (!el || el === document.body || !isShown(el)) continue;
+    el.focus({ preventScroll: true });
+    if (document.activeElement === el) return;
+  }
+}
+
+function Place({ question, className, onAnswer, onGone, opener, shown, children }: PlaceProps) {
   const rowRef = useRef<HTMLDivElement>(null);
-  const asking = question !== null;
+  const asked = useRef(false);
 
   // Before the hook's own effect looks whether anyone shows the question.
   useLayoutEffect(() => {
-    if (!asking) return;
-    shown.current = true;
-    const row = rowRef.current;
-    const from = opener.current;
-    return () => {
-      shown.current = false;
-      // Back to the button that asked, else to the row: a menu it was opened from is gone.
-      requestAnimationFrame(() => {
-        const active = document.activeElement;
-        if (active && active !== document.body) return;
-        if (from?.isConnected && from !== document.body) from.focus();
-        else if (row?.isConnected) row.querySelector<HTMLElement>(FOCUSABLE)?.focus();
-      });
-    };
-  }, [asking, opener, shown]);
+    if (question) {
+      asked.current = true;
+      shown.current = true;
+      return () => {
+        shown.current = false;
+        onGone(question);
+      };
+    }
+    if (!asked.current) return;
+    asked.current = false;
+    // Back to the button that asked, else to the row: a menu it was opened from is gone.
+    // At once, before the page looks for a place for the lost focus (focus-rescue.tsx).
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    focusFirst([opener.current, ...Array.from(rowRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])]);
+  }, [question, onGone, opener, shown]);
 
   return (
     <>
       {/* Hidden, not removed: what is typed or unfolded in the row stays. */}
-      <div ref={rowRef} className={asking ? "hidden" : "contents"}>{children}</div>
+      <div ref={rowRef} className={question ? "hidden" : "contents"}>{children}</div>
       {question && (
         <InlineQuestion
           title={question.messageOnly ? undefined : question.title}
