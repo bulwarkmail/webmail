@@ -114,6 +114,8 @@ export class CheckSession {
     // An answer still on its way is dropped when it lands.
     this.lastApplied = this.seq;
     this.issued.clear();
+    // The answers go, so every paragraph needs a check again.
+    this.sent.clear();
     const had = this.annotations.size > 0 || this.status !== 'off';
     this.annotations.clear();
     this.status = 'off';
@@ -177,8 +179,13 @@ export class CheckSession {
 
   /** An answer for `revision`; returns how many annotations were kept. */
   apply(revision: string, raw: unknown): number {
+    return this.use(revision, raw) ?? 0;
+  }
+
+  /** apply(), with null for an answer that was dropped (stale or switched off). */
+  private use(revision: string, raw: unknown): number | null {
     const issued = this.issued.get(revision);
-    if (this.disposed || !issued || issued.n < this.lastApplied || !this.deps.allowed()) return 0;
+    if (this.disposed || !issued || issued.n < this.lastApplied || !this.deps.allowed()) return null;
     this.lastApplied = issued.n;
     const { annotations } = validateAnnotations(raw, issued.texts, this.deps.spec().kinds);
     const bySegment = new Map<string, Annotation[]>();
@@ -282,10 +289,12 @@ export class CheckSession {
     } else {
       const outcome = readCheckResult(result);
       if (outcome.status === 'ok') {
-        for (const s of chunk) this.sent.add(s.id);
-        if (!this.apply(revision, outcome.annotations)) {
-          // Dropped (stale or switched off); the status still moves on.
-          if (this.status === 'checking') { this.status = 'ok'; this.deps.onChange(); }
+        if (this.use(revision, outcome.annotations) !== null) {
+          for (const s of chunk) this.sent.add(s.id);
+        } else if (this.status === 'checking') {
+          // Dropped; the status still moves on.
+          this.status = 'ok';
+          this.deps.onChange();
         }
       } else {
         this.fail(outcome.status, outcome.message, outcome.retryAfterMs ?? (outcome.status === 'paused' ? DEFAULT_PAUSE_MS : RETRY_AFTER_FAILURE_MS), full);
