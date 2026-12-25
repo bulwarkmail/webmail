@@ -1451,6 +1451,20 @@ describe('what else goes with a wipe', () => {
     expect(localStorage.getItem('theme-storage')).toBe('device preference');
   });
 
+  it('is off the list before Web Push ends, as the sign-out may take the page along meanwhile', async () => {
+    const listed: unknown[] = [];
+    const registration = {
+      getNotifications: async () => [],
+      pushManager: { getSubscription: async () => { listed.push(wipeState.readPendingWipes()); return null; } },
+    };
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { getRegistration: async () => registration, controller: null } });
+    await wipe.wipeAccountFromDevice(ALICE, 'admin');
+    expect(listed.at(-1)).toEqual({});
+    listed.length = 0;
+    await wipe.wipeWholeDevice('user');
+    expect(listed.at(-1)).toEqual({});
+  });
+
   it('an account that only waits for a sign-in leaves nobody: the last signed-in one ends Web Push', async () => {
     useAccountStore.setState({ accounts: [entry(ALICE, 0), { ...entry(BOB, 1), awaitingSignIn: true }] } as never);
     await wipe.wipeAccountFromDevice(ALICE, 'admin');

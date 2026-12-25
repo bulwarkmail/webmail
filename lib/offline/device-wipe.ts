@@ -702,11 +702,13 @@ async function eraseAccount(account: string, reason: WipeReason, options: WipeAc
   if (!ownOnly && !retry) {
     await forgetLockIfNobodyStays(account).catch(() => {});
     await signOutAccount(account);
-    await endWebPushIfNobodyLeft().catch(() => {});
   }
+  // Before anything else is waited for: the sign-out may be taking this page along, and what
+  // is still on the list then runs again, over whatever the next sign-in made.
+  endWipe(account, failed);
+  if (!ownOnly && !retry) await endWebPushIfNobodyLeft().catch(() => {});
   if (!ownOnly && deleted) forgetStoreOwners((id) => id === account);
   tellWorkerAppLock();
-  endWipe(account, failed);
   if (!retry) tellOtherWindows(account, 'end');
   if (deleted && nobodyLeft && shellControls()?.finishLocalWipe) {
     await finishInMain();
@@ -785,10 +787,11 @@ async function eraseDevice(reason: WipeReason, atStart?: boolean): Promise<void>
     signalSignedOut();
     await forgetLockIfNobodyStays(null).catch(() => {});
     await useAuthStore.getState().logoutAll({ endProviderSession: false });
-    await endWebPushIfNobodyLeft().catch(() => {});
   }
-  tellWorkerAppLock();
+  // As in eraseAccount: before anything else is waited for.
   endWipe(WHOLE_DEVICE, failed);
+  if (!retry) await endWebPushIfNobodyLeft().catch(() => {});
+  tellWorkerAppLock();
   if (!retry) tellOtherWindows(null, 'end');
   if (deleted) await finishInMain();
 }
