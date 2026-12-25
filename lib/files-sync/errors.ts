@@ -27,7 +27,7 @@ export function errorKey(name: FilesSyncErrorName): string {
 
 /** A disk answer the engine can't go on from for this item. */
 export class LocalError extends Error {
-  constructor(readonly error: FilesError) {
+  constructor(readonly error: FilesError, readonly reason?: 'shortcut') {
     super(`files:${error}`);
     this.name = 'LocalError';
   }
@@ -47,8 +47,6 @@ export function localErrorName(error: FilesError): FilesSyncErrorName {
       return 'name_invalid';
     case 'policy':
       return 'policy';
-    case 'shortcut':
-      return 'shortcut';
     case 'missing':
       return 'not_found';
     default:

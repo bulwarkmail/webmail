@@ -128,12 +128,17 @@ function expectOf(entry: FilesLocalEntry): FilesExpect {
 }
 
 function unwrap<T>(result: FilesResult<T>): T {
-  if (!result.ok) throw new LocalError(result.error);
+  if (!result.ok) throw new LocalError(result.error, result.reason);
   return result.value;
 }
 
 function errorOfLocal(error: unknown): FilesError | null {
   return (error as { name?: string })?.name === 'LocalError' ? (error as LocalError).error : null;
+}
+
+/** Main kept it off the disk: a shortcut that names another computer. */
+function isShortcutRefusal(error: unknown): boolean {
+  return (error as { name?: string })?.name === 'LocalError' && (error as LocalError).reason === 'shortcut';
 }
 
 function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
@@ -568,13 +573,17 @@ export class RootSync {
   /** @internal */ isHeldBack(id: string, version: string): boolean {
     return !!this.record_.heldBack[id]?.includes(version);
   }
-  /** @internal Main keeps it off this computer: said once per version. Its path isn't skipped, so an edit made here still goes up. */
+  /** @internal Main keeps it off this computer: said once per version. After a refused rename an edit made here still goes up, so the path isn't skipped. */
   noteHeldBack(id: string, version: string, path: string, direction: 'up' | 'down' | null): void {
     this.failed.add(id);
     if (this.isHeldBack(id, version)) return;
     // Two: a refused rename of what's here, and a refused new content.
     this.record_.heldBack[id] = [...(this.record_.heldBack[id] ?? []), version].slice(-2);
     this.logFailure(path, 'shortcut', direction);
+  }
+  /** @internal Nothing more with it in this pass. */
+  skip(path: string): void {
+    this.skipPaths.add(path);
   }
   /** @internal */ isSkipped(path: string): boolean {
     return this.skipPaths.has(path);
@@ -736,12 +745,14 @@ class Round {
     this.base.set(item.id, item);
   }
 
+  /** Only what is in the file here: a rename or move here that Files hasn't heard of yet stays to be sent. */
   private adoptLocal(item: BaseItem, entry: FilesLocalEntry): BaseItem {
-    return { ...item, path: entry.path, fileId: entry.fileId, localSize: entry.size, mtimeMs: entry.mtimeMs };
+    return { ...item, fileId: entry.fileId, localSize: entry.size, mtimeMs: entry.mtimeMs };
   }
 
-  private adoptRemote(item: BaseItem, node: RemoteNode): BaseItem {
-    return { ...item, name: node.name, parentId: node.parentId, blobId: node.blobId, size: node.size, modifiedMs: node.modifiedMs };
+  /** Only the place in Files: content that changed there or here too stays to be synced. */
+  private adoptPlace(item: BaseItem, node: RemoteNode): BaseItem {
+    return { ...item, name: node.name, parentId: node.parentId };
   }
 
   /** Only the content: a rename or move in Files that didn't happen here yet stays to be done. */
@@ -785,7 +796,7 @@ class Round {
         this.sync.markRetry(path);
         return 0;
       }
-      if (local === 'shortcut' && id) {
+      if (id && isShortcutRefusal(error)) {
         this.sync.noteHeldBack(id, version ?? versionOf(this.view.get(id)?.blobId, path), path, direction);
         return 0;
       }
@@ -831,7 +842,7 @@ class Round {
           const moved = await this.remote.move(item.id, change);
           this.tree.put(moved);
           this.view.set(moved.id, moved);
-          this.remember({ ...this.adoptRemote(item, moved), path: entry.path });
+          this.remember({ ...this.adoptPlace(item, moved), path: entry.path });
           this.sync.logActivity(change.parentId !== undefined ? 'moved' : 'renamed', 'up', entry.path, { detail: item.path });
           return true;
         });
@@ -843,7 +854,7 @@ class Round {
       const wanted = freeLocalName(node.name, this.local.taken(folder, entry.path), this.naming);
       const target = joinPath(folder, wanted);
       if (target === entry.path) {
-        this.remember({ ...this.adoptRemote(item, node), path: entry.path });
+        this.remember({ ...this.adoptPlace(item, node), path: entry.path });
         continue;
       }
       const version = versionOf(item.blobId, target);
@@ -859,7 +870,7 @@ class Round {
           if (next) this.matched.set(id, next);
         }
         this.claim(moved);
-        this.remember({ ...this.adoptLocal(this.adoptRemote(item, node), moved) });
+        this.remember({ ...this.adoptPlace(item, node), path: moved.path });
         this.sync.logActivity(folder !== parentPath(entry.path) ? 'moved' : 'renamed', 'down', target, { detail: entry.path });
         if (wanted !== node.name) this.sync.logDiskName(folder, node.name, wanted);
         return true;
@@ -892,7 +903,8 @@ class Round {
       }
       if (localChanged && !remoteChanged) {
         did += await this.step(item.id, entry.path, 'up', () => this.uploadOver(item, entry, node));
-      } else if (!localChanged && this.sync.isHeldBack(item.id, versionOf(node.blobId, entry.path))) {
+      } else if (this.sync.isHeldBack(item.id, versionOf(node.blobId, entry.path))) {
+        // Files' version can't come: what's here stays as it is, also when it changed.
         this.sync.noteError(item.id);
       } else if (!localChanged && remoteChanged) {
         did += await this.step(item.id, entry.path, 'down', () => this.downloadOver(item, entry, node));
@@ -989,7 +1001,7 @@ class Round {
       chain = chain.then(async () => {
         if (failure) return;
         const result = await controls.writeChunk(writeId, piece);
-        if (!result.ok) failure = new LocalError(result.error);
+        if (!result.ok) failure = new LocalError(result.error, result.reason);
       });
     };
     try {
@@ -1080,10 +1092,48 @@ class Round {
       return true;
     }
     if (this.drive && entry.placeholder && !entry.placeholder.hydrated) return false;
-    const aside = await this.moveAside(entry);
-    this.matched.delete(item.id);
-    this.sync.logActivity('conflict', null, entry.path, { detail: baseName(aside) });
-    await this.bringDown(item.id, node, entry.path);
+    if (!(await this.takePlace(node, entry))) return false;
+    // A rename or move on either side that isn't carried out yet stays to be done.
+    const placed = this.base.get(item.id) as BaseItem;
+    this.remember({ ...placed, path: item.path, name: item.name, parentId: item.parentId });
+    return true;
+  }
+
+  /**
+   * The disk's copy moves aside as a conflict copy and Files' version takes its place. In a
+   * folder Files' version is written next to it first: until it is on the disk nobody knows
+   * whether main takes it, and nothing here may move for one it refuses. False: a file the
+   * computer keeps for itself (desktop.ini) stays, whatever Files has.
+   */
+  private async takePlace(node: RemoteNode, entry: FilesLocalEntry): Promise<boolean> {
+    const { path } = entry;
+    if (this.drive || node.kind === 'directory') {
+      const aside = await this.moveAside(entry);
+      this.matched.delete(node.id);
+      this.sync.logActivity('conflict', null, path, { detail: baseName(aside) });
+      await this.bringDown(node.id, node, path);
+      return true;
+    }
+    if (entry.kind === 'file' && isSystemFileName(baseName(path))) return false;
+    const controls = this.host.controls;
+    const folder = parentPath(path);
+    const asideName = baseName(this.conflictPath(path));
+    const spare = freeLocalName(asideName, this.local.taken(folder).add(nameKey(asideName, this.naming)), this.naming);
+    const staged = await this.write(joinPath(folder, spare), node, null);
+    let placed: FilesLocalEntry;
+    try {
+      const aside = await this.moveAside(entry);
+      this.matched.delete(node.id);
+      this.sync.logActivity('conflict', null, path, { detail: baseName(aside) });
+      placed = unwrap(await controls.move(this.root.id, staged.path, path, expectOf(staged)));
+    } catch (error) {
+      await controls.remove(this.root.id, staged.path, expectOf(staged)).catch(() => null);
+      throw error;
+    }
+    this.local.add(placed);
+    this.claim(placed);
+    this.matched.set(node.id, placed);
+    this.remember(this.itemOf(node, placed, path));
     return true;
   }
 
@@ -1124,7 +1174,13 @@ class Round {
       const there = this.local.get(wantedPath);
       if (there && !this.isClaimed(there)) {
         // Both sides have something new under this name: the first sync, mostly.
-        did += await this.step(node.id, there.path, 'down', () => this.pair(node, there));
+        const version = versionOf(node.blobId, wantedPath);
+        if (!this.sync.isHeldBack(node.id, version)) did += await this.step(node.id, there.path, 'down', () => this.pair(node, there), version);
+        if (this.sync.isHeldBack(node.id, version)) {
+          // The one here stays under its name, which Files has taken.
+          this.sync.noteError(node.id);
+          this.sync.skip(there.path);
+        }
         continue;
       }
       const name = freeLocalName(node.name, this.local.taken(folder), this.naming);
@@ -1224,10 +1280,7 @@ class Round {
       return true;
     }
     if (this.drive && entry.placeholder && !entry.placeholder.hydrated) return false;
-    const aside = await this.moveAside(entry);
-    this.sync.logActivity('conflict', null, entry.path, { detail: baseName(aside) });
-    await this.bringDown(node.id, node, entry.path);
-    return true;
+    return this.takePlace(node, entry);
   }
 
   // ─── New on this computer ───────────────────────────────────

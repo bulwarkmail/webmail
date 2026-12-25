@@ -1132,11 +1132,14 @@ export type FilesError =
   /** The root is paused, gone, or the app is locked. */
   | 'inactive'
   | 'unsupported'
-  /** A shortcut that points to another computer: main keeps it off this one. From commitWrite and move. */
-  | 'shortcut'
   | 'failed';
 
-export type FilesResult<T> = { ok: true; value: T } | { ok: false; error: FilesError };
+/**
+ * `shortcut`, on Windows, from beginWrite, commitWrite and move: a shortcut that names another
+ * computer, which main keeps off this one. The error beside it is `denied` the first time and
+ * `changed` after that. Absent in older shells.
+ */
+export type FilesResult<T> = { ok: true; value: T } | { ok: false; error: FilesError; reason?: 'shortcut' };
 
 /** Something on disk under a root changed. `paths: null`: too much at once, scan it all. */
 export interface FilesChangeEvent {

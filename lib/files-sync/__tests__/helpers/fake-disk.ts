@@ -68,6 +68,7 @@ export class FakeDisk implements FilesControls {
   onRead: ((rootId: string, path: string) => void) | null = null;
   /** What main calls a shortcut to another computer, by path and content: kept off the disk. */
   isShortcut: ((path: string, content: string) => boolean) | null = null;
+  private readonly toldShortcuts = new Set<string>();
   readonly heldBackListeners = new Set<(event: { rootId: string; path: string }) => void>();
   /** Bytes supplied per fetch. */
   readonly supplied = new Map<string, { offset: number; length: number; parts: Uint8Array[] }>();
@@ -343,10 +344,18 @@ export class FakeDisk implements FilesControls {
     const old = stored ? tree.get(stored) : undefined;
     if (!this.matches(old, write.expect)) return fail(write.expect ? 'changed' : 'exists');
     const data = concatBytes(...write.parts);
-    if (this.isShortcut?.(write.path, str(data))) return fail('shortcut');
+    if (this.isShortcut?.(write.path, str(data))) return this.holdBack(write.path, str(data));
     const node: DiskNode = { kind: 'file', data, size, fileId: `f${fileIds++}`, mtimeMs: write.mtimeMs };
     tree.set(stored ?? write.path, node);
     return ok(this.entry(stored ?? write.path, node));
+  }
+
+  /** `denied` the first time, `changed` after that, as main answers. */
+  private holdBack(path: string, content: string): FilesResult<never> {
+    const key = `${path}\n${content}`;
+    const told = this.toldShortcuts.has(key);
+    this.toldShortcuts.add(key);
+    return { ok: false, error: told ? 'changed' : 'denied', reason: 'shortcut' };
   }
 
   async abortWrite(writeId: string): Promise<void> {
@@ -380,7 +389,7 @@ export class FakeDisk implements FilesControls {
     const target = this.find(rootId, to);
     if (target && this.key(target) !== this.key(source)) return fail('exists');
     if (!this.parentOk(rootId, to)) return fail('missing');
-    if (this.isShortcut?.(to, str(node.data))) return fail('shortcut');
+    if (this.isShortcut?.(to, str(node.data)) && !this.isShortcut(source, str(node.data))) return this.holdBack(to, str(node.data));
     const moved = this.moveTree(rootId, source, to);
     return moved ? ok(this.entry(to, moved)) : fail('failed');
   }

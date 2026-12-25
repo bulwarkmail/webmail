@@ -133,6 +133,117 @@ describe('renames and moves', () => {
     expect(s.server.downloads.length).toBe(downloads);
   });
 
+  it('brings a rename and an edit made in Files at once, also into a new folder, with one download', async () => {
+    const s = await setup({ seed: (server) => { const sync = server.find('Sync')!; server.file('a.txt', sync.id, 'a'); server.file('b.txt', sync.id, 'b'); } });
+    const [a, b] = [s.server.find('Sync/a.txt')!.id, s.server.find('Sync/b.txt')!.id];
+    const downloads = s.server.downloads.length;
+    s.server.rename(a, 'a2.txt');
+    s.server.edit(a, 'a edited');
+    s.server.rename(b, 'b2.txt', s.server.folder('New', s.server.find('Sync')!.id).id);
+    s.server.edit(b, 'b edited');
+    await s.sync();
+    await s.sync();
+    expect(s.disk.listing('r1')).toEqual(['New/', 'New/b2.txt', 'a2.txt']);
+    expect([s.disk.read('r1', 'a2.txt'), s.disk.read('r1', 'New/b2.txt')]).toEqual(['a edited', 'b edited']);
+    expect(remoteUnder(s.server)).toEqual(['New/', 'New/b2.txt', 'a2.txt']);
+    expect([s.server.find('Sync/a2.txt')!.id, s.server.find('Sync/New/b2.txt')!.id]).toEqual([a, b]);
+    expect(s.server.downloads.length).toBe(downloads + 2);
+    expect(s.server.uploads).toEqual([]);
+  });
+
+  it('sends an edit made here to a file that was renamed in Files meanwhile, and brings one the other way', async () => {
+    const s = await setup({ seed: (server) => { const sync = server.find('Sync')!; server.file('a.txt', sync.id, 'a'); server.file('b.txt', sync.id, 'b'); } });
+    const [a, b] = [s.server.find('Sync/a.txt')!.id, s.server.find('Sync/b.txt')!.id];
+    s.server.rename(a, 'a2.txt');
+    s.disk.write('r1', 'a.txt', 'a edited here');
+    s.disk.moveUser('r1', 'b.txt', 'b2.txt');
+    s.server.edit(b, 'b edited there');
+    await s.sync();
+    await s.sync();
+    expect(s.disk.listing('r1')).toEqual(['a2.txt', 'b2.txt']);
+    expect(remoteUnder(s.server)).toEqual(['a2.txt', 'b2.txt']);
+    expect([s.server.content(a), s.disk.read('r1', 'a2.txt')]).toEqual(['a edited here', 'a edited here']);
+    expect([s.server.content(b), s.disk.read('r1', 'b2.txt')]).toEqual(['b edited there', 'b edited there']);
+    expect(s.server.uploads).toHaveLength(1);
+    expect(s.server.downloads).toHaveLength(3);
+  });
+
+  it('gives the placeholder on the drive the new name and the new size of a file renamed and edited in Files', async () => {
+    const s = await setup({ drive: true, seed: (server) => server.file('a.txt', null, 'a') });
+    const id = s.server.find('a.txt')!.id;
+    s.server.rename(id, 'a2.txt', s.server.folder('New').id);
+    s.server.edit(id, 'a edited');
+    await s.sync();
+    await s.sync();
+    expect(s.disk.listing('r1')).toEqual(['New/', 'New/a2.txt']);
+    expect(s.disk.node('r1', 'New/a2.txt').size).toBe('a edited'.length);
+    expect(s.server.listing()).toEqual(['New/', 'New/a2.txt']);
+    expect(s.server.uploads).toEqual([]);
+  });
+
+  it('sends a rename and an edit made here at once into a new folder, with one upload', async () => {
+    const s = await setup({ seed: (server) => server.file('a.txt', server.find('Sync')!.id, 'a') });
+    const id = s.server.find('Sync/a.txt')!.id;
+    s.disk.mkdirUser('r1', 'New');
+    s.disk.moveUser('r1', 'a.txt', 'New/a2.txt');
+    s.disk.write('r1', 'New/a2.txt', 'edited here');
+    await s.sync();
+    await s.sync();
+    expect(remoteUnder(s.server)).toEqual(['New/', 'New/a2.txt']);
+    expect(s.server.find('Sync/New/a2.txt')!.id).toBe(id);
+    expect(s.disk.listing('r1')).toEqual(['New/', 'New/a2.txt']);
+    expect(s.server.uploads).toHaveLength(1);
+    expect(s.server.downloads).toHaveLength(1);
+  });
+
+  it("takes Files' name when both sides renamed a file, without a copy or a transfer", async () => {
+    const s = await setup({ seed: (server) => server.file('a.txt', server.find('Sync')!.id, 'a') });
+    s.disk.moveUser('r1', 'a.txt', 'here.txt');
+    s.server.rename(s.server.find('Sync/a.txt')!.id, 'files.txt');
+    await s.sync();
+    await s.sync();
+    expect(s.disk.listing('r1')).toEqual(['files.txt']);
+    expect(remoteUnder(s.server)).toEqual(['files.txt']);
+    expect(s.server.uploads).toEqual([]);
+    expect(s.server.downloads).toHaveLength(1);
+    expect(s.kinds().some((line) => line.startsWith('conflict'))).toBe(false);
+  });
+
+  it('keeps a move in Files into a new folder when the file changed on both sides', async () => {
+    const s = await setup({ seed: (server) => server.file('a.txt', server.find('Sync')!.id, 'a') });
+    const id = s.server.find('Sync/a.txt')!.id;
+    s.server.rename(id, 'a2.txt', s.server.folder('New', s.server.find('Sync')!.id).id);
+    s.server.edit(id, 'from files');
+    s.disk.write('r1', 'a.txt', 'from here');
+    await s.sync();
+    await s.sync();
+    expect(s.server.find('Sync/New/a2.txt')!.id).toBe(id);
+    expect(s.disk.read('r1', 'New/a2.txt')).toBe('from files');
+    const copies = s.disk.listing('r1').filter((path) => path.includes('(conflict'));
+    expect(copies).toHaveLength(1);
+    expect(s.disk.read('r1', copies[0])).toBe('from here');
+    expect(remoteUnder(s.server)).toEqual(s.disk.listing('r1'));
+    expect(s.server.downloads).toHaveLength(2);
+  });
+
+  it('takes a file moved out of the synced folder away on the other side, edited or not, and nothing comes back', async () => {
+    const s = await setup({ seed: (server) => { const sync = server.find('Sync')!; for (const name of ['kept.txt', 'plain.txt', 'edited.txt', 'here.txt']) server.file(name, sync.id, name); } });
+    const other = s.server.folder('Other').id;
+    s.server.rename(s.server.find('Sync/plain.txt')!.id, 'plain.txt', other);
+    const edited = s.server.find('Sync/edited.txt')!.id;
+    s.server.rename(edited, 'renamed.txt', other);
+    s.server.edit(edited, 'new content');
+    s.disk.deleteUser('r1', 'here.txt');
+    await s.sync();
+    await s.sync();
+    expect(s.disk.listing('r1')).toEqual(['kept.txt']);
+    expect(s.disk.trashed.sort()).toEqual(['edited.txt', 'plain.txt']);
+    expect(remoteUnder(s.server)).toEqual(['kept.txt']);
+    expect(remoteUnder(s.server, 'Other')).toEqual(['plain.txt', 'renamed.txt']);
+    expect(s.server.uploads).toEqual([]);
+    expect(s.server.downloads).toHaveLength(4);
+  });
+
   it('moves a whole folder either way with what is in it', async () => {
     const s = await setup({ seed: (server, disk, rootId) => { disk.write(rootId, 'A/one.txt', '1'); disk.write(rootId, 'A/B/two.txt', '2'); } });
     s.disk.moveUser('r1', 'A', 'Renamed');
@@ -433,6 +544,46 @@ describe('reading and uploading', () => {
     expect(s.server.content(id)).toBe('edited here');
     expect(remoteUnder(s.server)).toEqual(['note.lnk']);
     expect(s.disk.listing('r1')).toEqual(['note.lnk']);
+  });
+
+  it('leaves a local file alone when the one in Files under its name is held back', async () => {
+    const isShortcut = (path: string, content: string) => path.endsWith('.lnk') && content.startsWith('remote');
+    const moves: string[] = [];
+    const watch = (disk: FakeDisk) => {
+      disk.isShortcut = isShortcut;
+      const move = disk.move.bind(disk);
+      disk.move = (rootId, from, to, expect_) => { moves.push(`${from} > ${to}`); return move(rootId, from, to, expect_); };
+    };
+    // New on both sides under one name.
+    const s = await setup({ seed: (server, disk, rootId) => { watch(disk); server.file('a.lnk', server.find('Sync')!.id, 'remote a'); disk.write(rootId, 'a.lnk', 'mine'); } });
+    const fileId = s.disk.node('r1', 'a.lnk').fileId;
+    await s.sync();
+    // Synced, then changed on both sides.
+    s.disk.write('r1', 'b.lnk', 'b');
+    await s.sync();
+    s.disk.write('r1', 'b.lnk', 'b here');
+    s.server.edit(s.server.find('Sync/b.lnk')!.id, 'remote b');
+    await s.sync();
+    await s.sync();
+    expect(s.disk.listing('r1')).toEqual(['a.lnk', 'b.lnk']);
+    expect([s.disk.read('r1', 'a.lnk'), s.disk.read('r1', 'b.lnk')]).toEqual(['mine', 'b here']);
+    expect(s.disk.node('r1', 'a.lnk').fileId).toBe(fileId);
+    expect(moves).toEqual([]);
+    expect(remoteUnder(s.server)).toEqual(['a.lnk', 'b.lnk']);
+    expect(s.engine.activity.filter((entry) => entry.kind === 'error' || entry.kind === 'conflict').map((entry) => `${entry.path} ${entry.messageKey}`)).toEqual(['b.lnk errors.shortcut', 'a.lnk errors.shortcut']);
+    expect(s.server.downloads).toHaveLength(2);
+    // Renamed in Files to something that is no shortcut: it comes down.
+    s.server.rename(s.server.find('Sync/a.lnk')!.id, 'a.txt');
+    await s.sync();
+    expect(s.disk.read('r1', 'a.txt')).toBe('remote a');
+    expect(s.disk.read('r1', 'a.lnk')).toBe('mine');
+  });
+
+  it("keeps the computer's own desktop.ini when Files has another", async () => {
+    const s = await setup({ seed: (server, disk, rootId) => { server.file('desktop.ini', server.find('Sync')!.id, 'from files'); disk.write(rootId, 'desktop.ini', 'own'); } });
+    await s.sync();
+    expect(s.disk.listing('r1')).toEqual(['desktop.ini']);
+    expect(s.disk.read('r1', 'desktop.ini')).toBe('own');
   });
 
   it('says once per file that the drive held one back, until the engine stops', async () => {
