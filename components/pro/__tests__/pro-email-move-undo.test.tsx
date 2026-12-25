@@ -21,13 +21,14 @@ vi.mock('@/components/error', () => ({
   EmailViewerErrorFallback: () => null,
 }));
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key, useLocale: () => 'en' }));
-vi.mock('@/stores/toast-store', () => ({ toast: { error: () => {}, success: () => {} } }));
+const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
+vi.mock('@/stores/toast-store', () => ({ toast }));
 vi.mock('@/lib/mail-removal-confirm', () => ({ confirmMailRemoval: async () => true }));
 // A delete for good asks first (mail-p3-1); here the answer is yes.
 vi.mock('@/hooks/use-confirm-dialog', () => ({ useConfirmDialog: () => ({ dialogProps: {}, confirm: async () => true }) }));
 vi.mock('@/components/ui/confirm-dialog', () => ({ ConfirmDialog: () => null }));
 
-const calls = vi.hoisted(() => ({ order: [] as string[], offer: [] as unknown[][], refuseMove: false }));
+const calls = vi.hoisted(() => ({ order: [] as string[], offer: [] as unknown[][], refuseMove: false, failMove: false }));
 vi.mock('@/lib/popout/moved-undo', () => ({
   offerMoveUndo: async (...args: unknown[]) => {
     calls.order.push(`offer:${args[0]}`);
@@ -67,7 +68,7 @@ vi.mock('@/stores/email-store', () => ({
   useEmailStore: selectorStore({
     fetchEmailContent: async () => MESSAGE,
     deleteEmail: async () => { calls.order.push('deleted'); return true; },
-    moveToMailbox: async (_client: unknown, _id: string, target: string) => { if (calls.refuseMove) return false; calls.order.push(target === 'junk' ? 'to junk' : 'moved'); return true; },
+    moveToMailbox: async (_client: unknown, _id: string, target: string) => { if (calls.failMove) throw new Error('forbidden'); if (calls.refuseMove) return false; calls.order.push(target === 'junk' ? 'to junk' : 'moved'); return true; },
     patchEmailKeywords: async (_client: unknown, _id: string, changes: Record<string, boolean>) => { calls.order.push(JSON.stringify(changes)); return true; },
     markAsRead: async () => true,
     toggleStar: async () => true,
@@ -102,6 +103,8 @@ beforeEach(() => {
   calls.order = [];
   calls.offer = [];
   calls.refuseMove = false;
+  calls.failMove = false;
+  toast.error.mockClear();
   role.popout = true;
 });
 
@@ -134,6 +137,15 @@ describe('a move out of a message window', () => {
     calls.refuseMove = true;
     (viewerProps.current!.onMarkAsSpam as () => void)();
     await waitFor(() => expect(calls.order).toEqual(['{"$junk":true,"$notjunk":false}', '{"$junk":false,"$notjunk":false}']));
+  });
+
+  it.each([['onArchive', undefined], ['onMoveToMailbox', 'archive']])('says so when %s fails, and stays open', async (action, target) => {
+    await open();
+    calls.failMove = true;
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await (viewerProps.current![action] as (id?: string) => Promise<void>)(target);
+    expect(toast.error).toHaveBeenCalledWith('move_failed', 'move_error');
+    expect(calls.order).toEqual([]);
   });
 
   it('in a tab of the main window the Undo stays in this window', async () => {

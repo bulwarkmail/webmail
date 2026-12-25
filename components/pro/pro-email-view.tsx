@@ -715,11 +715,15 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
         leave(shownKey);
       } catch (err) {
         console.error('Move to Inbox failed:', err);
+        toast.error(tNotifications('move_failed'), tNotifications('move_error'));
       }
       return;
     }
     const archiveMb = sourceFolders.find((m) => m.role === 'archive');
-    if (!archiveMb) return;
+    if (!archiveMb) {
+      toast.error(t('email_viewer.archive_mailbox_not_found'));
+      return;
+    }
     if (!(await confirmMailRemoval('archive', 1, confirmDialog, tRemove))) return;
     const restore = restoreBatchesFor(useEmailStore.getState, [email], client, restoreSource);
     try {
@@ -728,8 +732,9 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       leave(shownKey);
     } catch (err) {
       console.error('Archive failed:', err);
+      toast.error(tNotifications('move_failed'), tNotifications('move_error'));
     }
-  }, [client, email, actionSource, sourceFolders, restoreSource, moveToMailbox, leave, shownKey, t, confirmDialog, tRemove]);
+  }, [client, email, actionSource, sourceFolders, restoreSource, moveToMailbox, leave, shownKey, t, tNotifications, confirmDialog, tRemove]);
 
   // To Spam, and from there back to the Inbox. The main list's own action looks the message
   // up in the list on screen, where a tab's message need not be.
@@ -887,8 +892,9 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       }
     } catch (err) {
       console.error('Move failed:', err);
+      toast.error(tNotifications('move_failed'), tNotifications('move_error'));
     }
-  }, [client, email, actionSource, restoreSource, moveToMailbox, leave, shownKey, t]);
+  }, [client, email, actionSource, restoreSource, moveToMailbox, leave, shownKey, t, tNotifications]);
 
   // This view's message answers the same keys as a message in the mail tab,
   // while its tab is the one in front. c comes from the mail page, as on any tab.
