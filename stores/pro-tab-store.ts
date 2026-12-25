@@ -64,6 +64,8 @@ export interface ProReplyContext {
   messageId?: string;
   inReplyTo?: string[];
   references?: string[];
+  /** The original's keywords: its tags go on the reply. */
+  keywords?: Record<string, boolean>;
   quoteHeaderHtml?: string;
   quoteHeaderText?: string;
   quoteWrapInBlockquote?: boolean;

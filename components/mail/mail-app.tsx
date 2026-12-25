@@ -95,11 +95,8 @@ import { useIdentitySync } from "@/hooks/use-identity-sync";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
 import { handOffComposeTab, takeHandedOffComposeDraft, useProTabStore, type ProComposeTabData } from "@/stores/pro-tab-store";
 import { useProMultiAccountMailboxes } from "@/hooks/use-pro-multi-account-mailboxes";
-import { phishingMarkedNow } from "@/hooks/use-phishing-report";
-import { senderCheckFailed } from "@/lib/sender-doubt";
-import { labelSourceHeaders } from "@/lib/outgoing/classification";
 import { openMailImport } from "@/stores/mail-transfer-store";
-import { deliveryAddresses, resolveComposeAccountEmail, resolveSharedMailboxEmail } from "@/lib/reply-identity";
+import { resolveComposeAccountEmail } from "@/lib/reply-identity";
 import { useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
 import { Mail, MailOpen, CheckSquare, RefreshCw, Reply, ReplyAll, Forward, Archive, Trash2, FolderInput, ShieldAlert, ShieldCheck, SlidersHorizontal, Upload, Star } from "@/components/icons";
 import { useRegisterCommands } from "@/lib/command-registry";
@@ -121,7 +118,7 @@ import { usePopoutsAvailable } from "@/hooks/use-popouts-available";
 import { openComposerWindow } from "@/lib/popout/open";
 import { openComposerInWindow } from "@/lib/popout/compose-in-window";
 import { keepRescuedDraft, onRescuedDraft, takeRescuedDraft } from "@/lib/popout/rescued-drafts";
-import { getQuoteBodies } from "@/lib/email-composer-utils";
+import { mailPageReplyContext } from "@/components/mail/reply-context";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 // Resets that run on every open, folder switch and search (cursorOnly, openFailure, the
 // conversation and reply draft) used to draw the whole page once more for nothing.
@@ -962,36 +959,10 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     // silently drop that intent (e.g. the synthetic message/rfc822
     // attachment "Forward as attachment" stages), falling back to a normal
     // quoted forward instead.
-    const replyTo = pendingDraft?.replyTo ?? (selectedEmail ? {
-      from: selectedEmail.from,
-      replyToAddresses: selectedEmail.replyTo,
-      to: selectedEmail.to,
-      cc: selectedEmail.cc,
-      bcc: selectedEmail.bcc,
-      deliveredTo: deliveryAddresses(selectedEmail.headers),
-      subject: selectedEmail.subject,
-      phishingMarked: phishingMarkedNow(selectedEmail),
-      senderCheckFailed: senderCheckFailed(selectedEmail),
-      ...getQuoteBodies(selectedEmail),
-      receivedAt: selectedEmail.receivedAt,
-      // The login that holds the message, so the reply defaults to that
-      // account's identity (#1104). Same resolution as the invitation banner.
-      accountId: selectedEmail.sourceClientAccountId ?? viewingAccountId ?? undefined,
-      ...(composerMode === 'forward' || composerAttachOriginals ? {
-        sourceAccountId: selectedSource?.accountId,
-        sourceClientAccountId: selectedSource?.clientAccountId,
-      } : {}),
-      ...(composerAttachOriginals ? { attachOriginals: true } : {}),
-      attachments: selectedEmail.attachments,
-      messageId: selectedEmail.messageId,
-      inReplyTo: selectedEmail.inReplyTo,
-      references: selectedEmail.references,
-      // Its label, for the reply's or forward's classification label.
-      headers: labelSourceHeaders(selectedEmail.headers),
-      quoteHeaderHtml: composerQuoteHeader?.html,
-      quoteHeaderText: composerQuoteHeader?.text,
-      quoteWrapInBlockquote: composerQuoteHeader?.wrapInBlockquote,
-    } : undefined);
+    const replyTo = pendingDraft?.replyTo ?? (selectedEmail ? mailPageReplyContext(selectedEmail, {
+      mailboxes: viewMailboxes, selectedMailbox, viewingAccountId, source: selectedSource,
+      mode: composerMode, attachOriginals: composerAttachOriginals, quoteHeader: composerQuoteHeader,
+    }) : undefined);
 
     const handedOff = handedOffSource?.session === composerSessionId ? handedOffSource : null;
     const effectiveMode = pendingDraft?.mode ?? composerMode;
@@ -1472,37 +1443,10 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const popoutsOn = usePopoutsAvailable();
 
   // What the composer answers: the draft's own, or the message it was opened on.
-  const takesOverFiles = composerMode === 'forward' || composerAttachOriginals;
-  const inlineComposerReplyTo = pendingDraft !== null ? pendingDraft.replyTo : (composerSourceEmail ? {
-    from: composerSourceEmail.from,
-    replyToAddresses: composerSourceEmail.replyTo,
-    to: composerSourceEmail.to,
-    cc: composerSourceEmail.cc,
-    bcc: composerSourceEmail.bcc,
-    deliveredTo: deliveryAddresses(composerSourceEmail.headers),
-    sharedMailboxEmail: resolveSharedMailboxEmail(viewMailboxes, { selectedMailbox, email: composerSourceEmail }),
-    subject: composerSourceEmail.subject,
-    phishingMarked: phishingMarkedNow(composerSourceEmail),
-    senderCheckFailed: senderCheckFailed(composerSourceEmail),
-    ...getQuoteBodies(composerSourceEmail),
-    receivedAt: composerSourceEmail.receivedAt,
-    // The login that holds the message, so the reply
-    // defaults to that account's identity (#1104).
-    accountId: composerSourceEmail.sourceClientAccountId ?? viewingAccountId ?? undefined,
-    sourceAccountId: composerSourceEmail.sourceAccountId ?? (takesOverFiles ? composerSource?.accountId : undefined),
-    sourceClientAccountId: composerSourceEmail.sourceClientAccountId ?? (takesOverFiles ? composerSource?.clientAccountId : undefined),
-    ...(composerAttachOriginals ? { attachOriginals: true } : {}),
-    attachments: composerSourceEmail.attachments,
-    messageId: composerSourceEmail.messageId,
-    inReplyTo: composerSourceEmail.inReplyTo,
-    references: composerSourceEmail.references,
-    keywords: composerSourceEmail.keywords,
-    // Its label, for the reply's or forward's classification label.
-    headers: labelSourceHeaders(composerSourceEmail.headers),
-    quoteHeaderHtml: composerQuoteHeader?.html,
-    quoteHeaderText: composerQuoteHeader?.text,
-    quoteWrapInBlockquote: composerQuoteHeader?.wrapInBlockquote,
-  } : undefined);
+  const inlineComposerReplyTo = pendingDraft !== null ? pendingDraft.replyTo : (composerSourceEmail ? mailPageReplyContext(composerSourceEmail, {
+    mailboxes: viewMailboxes, selectedMailbox, viewingAccountId, source: composerSource,
+    mode: composerMode, attachOriginals: composerAttachOriginals, quoteHeader: composerQuoteHeader,
+  }) : undefined);
 
   // "Always write messages in a new window" (desktop app): a composer opening here opens in
   // a window of its own instead. Before paint, so it never shows here first. Should the

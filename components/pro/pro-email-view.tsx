@@ -204,6 +204,7 @@ export function buildReplyContext(email: Email, source: EmailWriteSource): ProRe
     messageId: email.messageId,
     inReplyTo: email.inReplyTo,
     references: email.references,
+    keywords: email.keywords,
     headers: labelSourceHeaders(email.headers),
   };
 }
