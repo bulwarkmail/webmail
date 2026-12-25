@@ -8,7 +8,7 @@ import { notifyParent } from '@/lib/iframe-bridge';
 import { IS_LITE, IS_LITE_STALWART } from '@/lib/lite';
 import { checkStoreOwner, clearEvicted, dropEvictedOwner } from '@/lib/offline/state';
 import { toAsciiEmail } from '@/lib/idn';
-import { nameLiteRefreshToken, retireLiteRefreshToken, retireLiteSlot } from '@/lib/auth/lite-tokens';
+import { nameLiteRefreshToken, retireLiteRefreshToken } from '@/lib/auth/lite-tokens';
 import { readLiteOAuthFlow } from '@/lib/auth/lite-oauth';
 import { clearParkedSlotAndRemember, clearSignInTarget, readParkedCookieSlot, readParkedRemember, readSignInTarget } from '@/lib/auth/parked-sign-in';
 import type { AuthState, AuthSet, AuthGet } from './types';
@@ -367,10 +367,6 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
 
         const accountId = generateAccountId(username, serverUrl);
         boundAccountId = accountId;
-        // The slot of an account Lite already had, before it moves to `slot`.
-        const priorSlot = accountStore.hasAccount(username, serverUrl)
-          ? accountStore.getAccountById(accountId)?.cookieSlot
-          : undefined;
 
         await activateSession(set, get, {
           client,
@@ -387,13 +383,6 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
           token: { accessToken: access_token, expiresIn: expires_in },
           emailStore,
         });
-        // Signed in again to an account Lite already had: its old slot is
-        // no one's now, so its refresh token is revoked rather than left
-        // behind as one more grant on the server (#1571).
-        if (IS_LITE && priorSlot !== undefined && priorSlot !== slot
-          && !useAccountStore.getState().accounts.some((a) => a.cookieSlot === priorSlot)) {
-          void retireLiteSlot(priorSlot, liteRevokesTokens());
-        }
         notifyParent('sso:auth-success', { username });
 
         clearParkedSlotAndRemember();

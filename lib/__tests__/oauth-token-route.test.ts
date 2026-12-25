@@ -600,6 +600,18 @@ describe('oauth token route - sign-out (#905)', () => {
     expect(url.searchParams.has('post_logout_redirect_uri')).toBe(false);
   });
 
+  it('clears a slot its account left for another without ending the grant at the provider', async () => {
+    cookieStore.set('jmap_rt', 'rt');
+    cookieStore.set('jmap_at', 'at');
+
+    const { status } = await callRoute('DELETE', { slot: '0', revoke: 'false' });
+
+    expect(status).toBe(200);
+    expect(cookieStore.get('jmap_rt')).toBeUndefined();
+    expect(cookieStore.get('jmap_at')).toBeUndefined();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('revokes and clears the slot before answering', async () => {
     seedSlot(0);
 

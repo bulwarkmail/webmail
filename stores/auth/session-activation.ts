@@ -20,7 +20,7 @@ import { clients, holdClient } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { syncAccountDisplayName, type OrderedIdentities, orderIdentities, storeIdentities, resumeSettingsSync, identityFields } from './identities';
 import { clearRefreshTimer, scheduleRefresh } from './refresh-schedule';
-import { buildServerIdentifiers, signInTarget, slotHolder, verifySignInTarget } from './session-ownership';
+import { buildServerIdentifiers, signInTarget, slotHolder, storedSlotOwner, verifySignInTarget } from './session-ownership';
 
 /** The rest of every sign-in once its client is connected. */
 
@@ -313,6 +313,11 @@ export async function activateSession(
   // feature flags and drop the loads just started (#1618).
   initializeFeatureStores(client);
 
+  // The slot the account has had until now. Another tab may have given it to
+  // another account, which only the stored list knows, until it is written below.
+  const earlierSlot = accountStore.getAccountById(accountId)?.cookieSlot;
+  const earlierSlotTaken = earlierSlot !== undefined && storedSlotOwner(earlierSlot, accountId) === 'other';
+
   // addAccount updates an existing entry's sign-in fields and keeps its slot.
   // It refuses a new one past the account limit: the client held for it goes.
   try {
@@ -346,6 +351,11 @@ export async function activateSession(
     providerSession,
     ...(serverIdentifiers.length > 0 ? { serverIdentifiers } : {}),
   });
+  // What the account left in its earlier slot is no one's now: signing out
+  // wouldn't clear it, and the next person here could open it.
+  if (earlierSlot !== undefined && earlierSlot !== cookieSlot && !earlierSlotTaken && !slotHolder(earlierSlot)) {
+    void clearSlotCredentials(earlierSlot, { accountMoved: true });
+  }
   accountStore.setActiveAccount(accountId);
   void syncAccountDisplayName(accountId, client, primaryIdentity?.name);
 

@@ -13,7 +13,7 @@ import { clearSessionEnd, rememberSessionEnd } from '@/lib/session-policy/sign-o
 import { OTHER_SIGN_IN, SESSION_TOO_OLD, SIGNED_IN_AT_HEADER } from '@/lib/session-policy/constants';
 import { IS_LITE } from '@/lib/lite';
 import { withTokenLock } from '@/lib/auth/token-lock';
-import { LiteLoginError, getLiteClientId, liteExchangeAuthorizationCode, liteRefreshTokens, liteSlotSignIn, liteTokenLogin, readLiteAccessToken, readLiteBasicSession, replaceLiteRefreshToken, retireLiteRefreshToken, revokeAllLiteSessions, revokeLiteSlot, saveLiteAccessToken, saveLiteBasicSession } from '@/lib/auth/lite-tokens';
+import { LiteLoginError, getLiteClientId, liteExchangeAuthorizationCode, liteRefreshTokens, liteSlotSignIn, liteTokenLogin, readLiteAccessToken, readLiteBasicSession, replaceLiteRefreshToken, retireLiteRefreshToken, retireLiteSlot, revokeAllLiteSessions, revokeLiteSlot, saveLiteAccessToken, saveLiteBasicSession } from '@/lib/auth/lite-tokens';
 import { clearLiteOAuthFlow, readLiteOAuthFlow } from '@/lib/auth/lite-oauth';
 import { storedSlotOwner } from './session-ownership';
 
@@ -628,18 +628,21 @@ async function clearClosingSlots(
  * Revoke and clear a slot's credentials: the remembered session and the
  * tokens. An account on its password can have tokens there too, from a sign-in
  * with a code that broke off. With `endSession`, resolves to the URL that ends
- * the identity provider's session, when there is one.
+ * the identity provider's session, when there is one. `accountMoved`: the
+ * account signed in again to another slot. A provider may tie the tokens it
+ * left here to the new ones and end both, so they are dropped and not revoked
+ * (Lite revokes the ones Stalwart itself issued, retireLiteSlot).
  */
-export function clearSlotCredentials(slot: number, { endSession = false }: { endSession?: boolean } = {}): Promise<string | null> {
+export function clearSlotCredentials(slot: number, { endSession = false, accountMoved = false }: { endSession?: boolean; accountMoved?: boolean } = {}): Promise<string | null> {
   closingSlots.add(slot);
   return clearClosingSlots(new Set([slot]), async () => {
     if (IS_LITE) {
-      await revokeLiteSlot(slot, liteRevokesTokens());
+      await (accountMoved ? retireLiteSlot : revokeLiteSlot)(slot, liteRevokesTokens());
       return null;
     }
     const [, token] = await Promise.all([
       deleteCredentials(`/api/auth/session?slot=${slot}`),
-      deleteCredentials(`/api/auth/token?slot=${slot}${endSession ? '&end_session=true' : ''}`),
+      deleteCredentials(`/api/auth/token?slot=${slot}${endSession ? '&end_session=true' : ''}${accountMoved ? '&revoke=false' : ''}`),
     ]);
     return readEndSessionUrl(token);
   });

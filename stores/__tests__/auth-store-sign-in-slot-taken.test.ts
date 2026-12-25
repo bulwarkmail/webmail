@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createConfig } from '@/lib/__tests__/fixtures/config';
 
 // A "sign in again" for account T on slot s, while another tab removes T and
@@ -27,6 +27,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 import { useEmailStore } from '@/stores/email-store';
 import { requireAccountSignIn } from '@/stores/auth/account-eviction';
+import { waitForCredentialCleanup } from '@/stores/auth/slot-credentials';
 import { useIdentityStore } from '@/stores/identity-store';
 
 const SERVER = 'https://mail.example.com';
@@ -181,4 +182,37 @@ it('renews nothing for an account that isn\'t in the list yet', async () => {
   addAccount(B);
   expect(await useAuthStore.getState().refreshAccessToken({ accountId: 'new@example.com@mail.example.com' })).toBeNull();
   expect(requests.filter((request) => request.startsWith('PUT /api/auth/token'))).toEqual([]);
+});
+
+describe('an account signed in with its password that signs in again through the provider, without a target', () => {
+  const again = {
+    OAuth: () => useAuthStore.getState().loginWithOAuth(SERVER, 'fake-code', 'fake-verifier', `${SERVER}/callback`),
+    'server-side SSO': () => useAuthStore.getState().loginWithServerSso('fake-code', 'fake-state'),
+  };
+  const deletes = () => requests.filter((request) => request.startsWith('DELETE'));
+
+  it.each(Object.entries(again))('leaves nothing in its earlier slot: %s', async (_name, signIn) => {
+    expect(await useAuthStore.getState().login(SERVER, T, 'fake-password', undefined, true)).toBe(true);
+    requests = [];
+
+    expect(await signIn()).toBe(true);
+
+    expect(useAccountStore.getState().accounts).toMatchObject([{ username: T, cookieSlot: 1 }]);
+    // The provider may count the earlier tokens and the new ones as one session: they are not revoked there.
+    await vi.waitFor(() => expect(deletes().sort()).toEqual(['DELETE /api/auth/session?slot=0', 'DELETE /api/auth/token?slot=0&revoke=false']));
+  });
+
+  it('leaves its earlier slot alone when another tab gave it to another account', async () => {
+    expect(await useAuthStore.getState().login(SERVER, T, 'fake-password', undefined, true)).toBe(true);
+    const stored = JSON.parse(localStorage.getItem('account-registry')!);
+    stored.state.accounts = [{ ...stored.state.accounts[0], id: `${B}@mail.example.com`, username: B, email: B }];
+    localStorage.setItem('account-registry', JSON.stringify(stored));
+    requests = [];
+
+    expect(await again['server-side SSO']()).toBe(true);
+
+    expect(useAccountStore.getState().accounts).toMatchObject([{ username: T, cookieSlot: 1 }]);
+    await waitForCredentialCleanup(0);
+    expect(deletes()).toEqual([]);
+  });
 });
