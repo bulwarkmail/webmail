@@ -371,6 +371,17 @@ describe('Combobox', () => {
     expect(onChange).toHaveBeenCalledWith('banana');
   });
 
+  it('highlights the first match of typed text, so Enter picks it', () => {
+    const onChange = vi.fn();
+    const many = [...options, { value: 'date', label: 'Date' }, { value: 'sour', label: 'Sour cherry' }];
+    render(<kit.Combobox options={many} value="date" onChange={onChange} />);
+    const input = screen.getByRole('combobox');
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: 'cher' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onChange).toHaveBeenCalledWith('cherry');
+  });
+
   it('clears selection when clear button is clicked without opening dropdown', () => {
     const onChange = vi.fn();
     render(<kit.Combobox options={options} value="banana" onChange={onChange} />);
@@ -816,6 +827,19 @@ describe('Text: warning tone and inline form', () => {
     expect(inner.textContent).toBe('23:40');
     expect(inner.className).toContain('text-warning');
     expect(rulesFor(await builtKitCss(), 'text-warning')).toContain('--color-warning');
+  });
+});
+
+describe('ListRow keys', () => {
+  it('leaves the keys of the controls in a row to them', () => {
+    const onClick = vi.fn();
+    render(<kit.List><kit.ListRow title="a.pdf" checked={false} onCheck={() => {}} onClick={onClick} actions={<kit.RowAction icon="trash" label="Delete a" />} /></kit.List>);
+    // Not prevented: the browser then clicks the button or ticks the box.
+    expect(fireEvent.keyDown(screen.getByRole('button', { name: 'Delete a' }), { key: 'Enter' })).toBe(true);
+    expect(fireEvent.keyDown(screen.getByRole('checkbox'), { key: ' ' })).toBe(true);
+    expect(onClick).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole('listitem'), { key: 'Enter' });
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });
 
