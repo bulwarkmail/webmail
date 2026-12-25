@@ -986,6 +986,48 @@ describe('DateField and TimeField', () => {
     expect(screen.queryByRole('grid')).toBeNull();
   });
 
+  it('opens the month it is in the time zone of the app', async () => {
+    g.__PLUGIN_REGIONAL__ = { locale: 'en', dateLocale: 'en-US', hour12: true, firstDayOfWeek: 0, timeZone: 'Australia/Sydney' };
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-31T21:00:00Z') });
+    try {
+      render(<kit.DateField value="" onChange={() => {}} ariaLabel="Due" />);
+      await screen.findByRole('textbox', { name: 'Due' });
+      fireEvent.click(screen.getByRole('button', { name: 'Pick a date' }));
+      expect(screen.getByRole('grid', { name: 'November 2026' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { current: 'date' })).toHaveTextContent('1');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the focus on a day with Page Up and Page Down', async () => {
+    g.__PLUGIN_REGIONAL__ = { locale: 'en', dateLocale: 'en-US', hour12: true, firstDayOfWeek: 0, timeZone: 'UTC' };
+    render(<kit.DateField value="2026-10-31" onChange={() => {}} ariaLabel="Due" max="2027-01-15" />);
+    await screen.findByRole('textbox', { name: 'Due' });
+    fireEvent.click(screen.getByRole('button', { name: 'Pick a date' }));
+    const press = (key: string) => {
+      fireEvent.keyDown(document.activeElement!, { key });
+      return document.activeElement!.getAttribute('data-day');
+    };
+    expect(press('PageDown')).toBe('2026-11-30');
+    expect(press('PageDown')).toBe('2026-12-30');
+    expect(press('PageDown')).toBe('2027-01-15');
+    expect(press('PageDown')).toBe('2027-01-15');
+    expect(press('PageUp')).toBe('2026-12-15');
+    expect(press('ArrowRight')).toBe('2026-12-16');
+  });
+
+  it('gives an empty value once the text of a filled field is cleared', async () => {
+    g.__PLUGIN_REGIONAL__ = { locale: 'en', dateLocale: 'en-US', hour12: true, firstDayOfWeek: 0, timeZone: 'UTC' };
+    const onChange = vi.fn();
+    render(<kit.DateField value="2026-11-05" onChange={onChange} ariaLabel="Due" />);
+    const input = await screen.findByRole('textbox', { name: 'Due' });
+    fireEvent.change(input, { target: { value: '' } });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.blur(input);
+    expect(onChange.mock.calls).toEqual([['']]);
+  });
+
   it('reads times in the user\'s clock', async () => {
     g.__PLUGIN_REGIONAL__ = { locale: 'en', dateLocale: 'en-US', hour12: true, firstDayOfWeek: 0, timeZone: 'UTC' };
     const onChange = vi.fn();
