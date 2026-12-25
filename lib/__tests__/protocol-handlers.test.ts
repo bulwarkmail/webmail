@@ -188,6 +188,11 @@ describe("protocol handlers", () => {
       expect(parseWebcal("ftp://example.com/calendar.ics")).toBeNull();
     });
 
+    it("rejects a link without an address", () => {
+      expect(parseWebcal("webcal://")).toBeNull();
+      expect(parseWebcal("webcal:")).toBeNull();
+    });
+
     it("suggests a name from the path", () => {
       expect(parseWebcal("webcal://example.com/team.ics")?.suggestedName).toBe("team");
     });
