@@ -24,6 +24,7 @@
  * lib/pqc loads only when a window asks or answers, never at boot.
  */
 
+import { base64ToBytes } from '@/lib/base64url';
 import { fromBase64 as fromCanonicalBase64 } from '@/lib/pqc/bytes';
 import { ALG_P256_AESGCM, ALG_XWING, isKnownSealFormat, type SealedBox, type SealKeyOffer } from '@/lib/pqc/ids';
 
@@ -41,13 +42,6 @@ function toBase64(bytes: ArrayBuffer | Uint8Array): string {
   let binary = '';
   for (let i = 0; i < view.length; i++) binary += String.fromCharCode(view[i]);
   return btoa(binary);
-}
-
-function fromBase64(text: string): Uint8Array<ArrayBuffer> {
-  const binary = atob(text);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
 }
 
 /** `p256-aesgcm`: older windows' answers and app lock rows from before X-Wing carry no `alg`. */
@@ -90,7 +84,7 @@ export function isLegacySealedAnswer(sealed: unknown): sealed is LegacySealedAns
 export async function openLegacySealed<T>(privateKey: CryptoKey, sealed: SealedAnswer): Promise<T> {
   if (!isLegacySealedAnswer(sealed)) throw new Error('Not a P-256 sealed value');
   const key = await deriveKey(privateKey, sealed.publicKey);
-  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64(sealed.iv) }, key, fromBase64(sealed.data));
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: base64ToBytes(sealed.iv) }, key, base64ToBytes(sealed.data));
   return JSON.parse(new TextDecoder().decode(plain)) as T;
 }
 

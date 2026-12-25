@@ -1,3 +1,5 @@
+import { base64ToBytes } from '@/lib/base64url';
+
 /**
  * Parts the browser decoded itself rather than fetched as a blob: the
  * attachments of an unwrapped message/rfc822 (postal-mime) and the parts a
@@ -9,12 +11,7 @@ function decodeBase64Bytes(input: string): Uint8Array | null {
   if (!cleaned) return null;
 
   try {
-    const binary = atob(cleaned);
-    const bytes = new Uint8Array(binary.length);
-    for (let index = 0; index < binary.length; index++) {
-      bytes[index] = binary.charCodeAt(index);
-    }
-    return bytes;
+    return base64ToBytes(cleaned);
   } catch {
     return null;
   }

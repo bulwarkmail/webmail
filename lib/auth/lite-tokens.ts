@@ -1,5 +1,6 @@
 import { generateCodeVerifier, generateCodeChallenge, generateState } from '@/lib/oauth/pkce';
 import { IS_LITE_STALWART, getLiteInjectedClientId } from '@/lib/lite';
+import { base64ToBytes } from '@/lib/base64url';
 import { withoutTrailingSlashes } from '@/lib/http-url';
 import { discoveredStalwartFloor } from '@/lib/oauth/stalwart-floor';
 import {
@@ -377,13 +378,6 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(text);
 }
 
-function fromBase64(text: string): Uint8Array<ArrayBuffer> {
-  const raw = atob(text);
-  const bytes = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-  return bytes;
-}
-
 /** `text` sealed with the key (IV first), or null when this browser can't seal. */
 function seal(text: string): Promise<string | null> {
   if (!canSeal()) return Promise.resolve(null);
@@ -412,7 +406,7 @@ function unseal(sealed: string): Promise<string | null> {
     const key = await tokenKey(false);
     if (!key) return null;
     try {
-      const bytes = fromBase64(sealed);
+      const bytes = base64ToBytes(sealed);
       return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, key, bytes.slice(12)));
     } catch {
       return null;

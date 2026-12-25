@@ -73,6 +73,7 @@ import { ALG_XWING, isKnownSealFormat, type SealedBox } from '@/lib/pqc/ids';
 import { preloadSealing, sealingNow, waitForSealing, type Pqc } from './sealing-code';
 import { isVaultBusy, withVaultLock, withVaultLockIfFree } from './vault-lock';
 import { bitsFromPin, keyFromHello, keyFromPin, keyFromPinStep, keyFromPrf, mainProof, ObviousPinError, open, PBKDF2_ITERATIONS, pinIsObvious, randomBytes, seal, type WrappedBytes } from './crypto';
+import { base64ToBytes } from '@/lib/base64url';
 
 export { VAULT_DB };
 const DB_VERSION = 1;
@@ -176,10 +177,6 @@ function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
   for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
   return btoa(binary);
-}
-
-function base64ToBytes(text: string): Uint8Array {
-  return Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
 }
 
 function ivTag(iv: Uint8Array): string {
