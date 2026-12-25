@@ -4,10 +4,9 @@ import { useCallback } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { useAuthStore } from "@/stores/auth-store";
-import { useCalendarStore } from "@/stores/calendar-store";
-import { resolveMutationTarget } from "@/stores/calendar/occurrences";
 import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
+import { loadSeries } from "@/components/calendar/load-series";
 import { resolveTimeZone } from "@/lib/timezone";
 import { buildInvitationForward, invitationForwardText } from "@/lib/calendar-forward";
 import { requestInternalCompose } from "@/lib/protocol-handlers/mailto";
@@ -31,11 +30,7 @@ export function useForwardInvitation(): (event: CalendarEvent) => Promise<void> 
     const client = useAuthStore.getState().client;
     if (!client) return;
     try {
-      const target = resolveMutationTarget(useCalendarStore.getState().events, event.id, "series");
-      const series = target.realId !== event.id || event.recurrenceId
-        ? await client.getCalendarEvent(target.realId, target.targetAccountId).catch(() => null)
-        : null;
-      const forwarded = series ?? event;
+      const forwarded = await loadSeries(event);
       const text = invitationForwardText(forwarded, {
         subjectPrefix: tComposer("prefix.forward"),
         heading: t("heading"),

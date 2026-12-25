@@ -7,6 +7,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
 import { toast } from "@/stores/toast-store";
 import { downloadEventICS } from "@/lib/calendar-ics-export";
+import { loadSeries } from "@/components/calendar/load-series";
 import { useForwardInvitation } from "@/components/calendar/use-forward-invitation";
 import { answerTargetId } from "@/lib/calendar-pending-invitations";
 import { descriptionWithNote } from "@/lib/calendar-description";
@@ -96,9 +97,9 @@ export function useCalendarEventActions(
     openEditModal(event);
   }, [jumpTo, openEditModal, setNarrowSidebarOpen]);
 
-  const handleExportICS = useCallback((event: CalendarEvent) => {
+  const handleExportICS = useCallback(async (event: CalendarEvent) => {
     try {
-      downloadEventICS(event);
+      downloadEventICS(await loadSeries(event));
       toast.success(t("notifications.event_exported"));
     } catch {
       toast.error(t("notifications.event_error"));
