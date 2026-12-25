@@ -1850,8 +1850,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
         return t('sidebar.mailboxes.inbox');
       })();
   const isFocusedMailLayout = mailLayout === 'focus';
-  // Below the list; in the wide one below the folders too.
-  const isWideMailLayout = mailLayout === 'wide' && !isMobile && !isFolderTab;
+  // Below the list; in the wide one below the folders too. An app opened inline takes the whole width.
+  const isWideMailLayout = mailLayout === 'wide' && !isMobile && !isFolderTab && !inlineApp;
   const isHorizontalMailLayout = (mailLayout === 'horizontal' || mailLayout === 'wide') && !isMobile;
   // Under Mountain View on desktop the composer floats over the list in a
   // docked window instead of taking the reading pane. A reply, and a reply
@@ -2207,25 +2207,24 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
           setShowShortcutsModal, spansAccounts: listSpansAccounts, browsedAccountLabel, tCommon, toggleAdvancedSearch,
         })}
         <div
-          // Wide: a grid with the folders and the list in the first row and the message in
-          // the last. What stands between them in the page gives way (`contents`), so
+          // Wide: a grid with the app rail and the plugins' panel at its sides from top to
+          // bottom, and between them the folders and the list in the first row and the message
+          // in the last. What stands between them in the page gives way (`contents`), so
           // changing the layout draws nothing anew.
-          className={cn("flex-1 overflow-hidden", isWideMailLayout ? "grid grid-cols-[auto_minmax(0,1fr)]" : "flex")}
+          className={cn("flex-1 overflow-hidden", isWideMailLayout ? "grid grid-cols-[auto_auto_minmax(0,1fr)_auto]" : "flex")}
           data-mail-layout={isMobile ? undefined : mailLayout}
           style={isWideMailLayout ? { gridTemplateRows: shouldHideHorizontalViewerPane || fullscreenReading ? "minmax(0,1fr)" : `${listPaneCssSize(emailListHeight, EMAIL_LIST_HEIGHT_MIN, showComposer ? COMPOSER_PANE_MIN_HEIGHT : READING_PANE_MIN_HEIGHT)} auto minmax(0,1fr)` } : undefined}
         >
-        <div className={isWideMailLayout ? cn("flex min-h-0", fullscreenReading && "hidden") : "contents"}>
         {!isFolderTab && renderMailFolderColumn({
           accountMailboxes, accountSharedMailboxes, closeFolderDrawer, closeInlineApp, closeSidebarDrawer,
           crossAccountActive, crossUnreadCount, delayedSendSupported, dragStartWidth, fullscreenReading,
           handleCompose, handleFolderDrawerChange, handleInlineApp, handleLogout, handleManageApps,
-          heldSendView, inlineApp, isEmbedded, isMobile, isResizing, mvShell,
+          heldSendView, inlineApp, isEmbedded, isMobile, isResizing, isWideMailLayout, mvShell,
           persistColumnWidths, quota, resetSidebarWidth, savedSearches, scheduledAccountScope,
           scheduledTotalByAccount, selectedKeyword, selectedMailbox, setIsResizing, setShowShortcutsModal,
           setSidebarWidth, showCrossAll, showCrossStarred, showCrossUnread, sidebarCollapsed,
           sidebarContainerRef, sidebarHandlers, sidebarId, sidebarOpen, sidebarWidth, viewingAccountId,
         })}
-        </div>
 
         {/* Main Content Area. Under Mountain View it is the rounded card
             inset from the canvas. */}
@@ -2248,6 +2247,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
             onClickCapture={opensOverList && (isEmbedded || windowDoubleClick) ? listHold.onClickCapture : undefined}
             className={cn(
               "relative flex flex-col bg-background min-w-0",
+              isWideMailLayout && "col-start-3 row-start-1",
               isHorizontalMailLayout
                 ? (shouldHideHorizontalViewerPane ? "desk:w-full desk:min-h-0" : "desk:w-full desk:h-auto")
                 : "h-full border-e border-border",
@@ -2436,7 +2436,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
             />
           )}
           {!isMobile && isHorizontalMailLayout && !shouldHideHorizontalViewerPane && !fullscreenReading && (
-            <div className={isWideMailLayout ? "col-span-full" : "contents"}>
+            <div className={isWideMailLayout ? "col-start-2 col-span-2" : "contents"}>
             <StableResizeHandle
               orientation="horizontal"
               pane="messageList"
@@ -2458,7 +2458,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
             className={cn(
               "flex flex-col bg-background flex-1 min-w-0",
               isHorizontalMailLayout ? "min-h-0" : "h-full",
-              isWideMailLayout && "col-span-full",
+              isWideMailLayout && "col-start-2 col-span-2",
               // Mobile: full screen overlay when active
               "max-desk:fixed max-desk:inset-0 max-desk:z-30",
               "max-desk:h-full max-desk:pt-[var(--app-top-inset)]",
@@ -2550,7 +2550,9 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
         {/* The default layout: plugins' panels beside the mail (the
             side-panel slot), with their buttons in a rail at the right edge.
             Desktop only; Mountain View has them in its side panel. */}
-        {!mvShell && !isMobile && !isEmbedded && !inlineApp && !fullscreenReading && <PluginSidePanel />}
+        <div className={isWideMailLayout ? "col-start-4 row-start-1 row-end-[-1] flex min-h-0" : "contents"}>
+          {!mvShell && !isMobile && !isEmbedded && !inlineApp && !fullscreenReading && <PluginSidePanel />}
+        </div>
         </div>
 
         {renderMailDialogs(emailStore.getState, {
