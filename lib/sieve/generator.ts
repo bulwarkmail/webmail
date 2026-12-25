@@ -128,9 +128,12 @@ function generateCondition(condition: FilterCondition): string {
   // name and the angle brackets play no part. `header :contains` would let
   // "anna@acme.com" match joanna@acme.com, and `header :matches "*@acme.com"`
   // never matches "Anna <anna@acme.com>" because of the closing ">".
-  if ((comparator === 'address_is' || comparator === 'domain_is') && ADDRESS_FIELDS.has(field)) {
-    const part = comparator === 'domain_is' ? ':domain ' : '';
-    return `address ${part}:is "${headerName}" ${formatStringArg(values)}`;
+  if (ADDRESS_FIELDS.has(field)) {
+    if (comparator === 'address_is' || comparator === 'domain_is') {
+      const part = comparator === 'domain_is' ? ':domain ' : '';
+      return `address ${part}:is "${headerName}" ${formatStringArg(values)}`;
+    }
+    if (comparator === 'address_contains') return `address :contains "${headerName}" ${formatStringArg(values)}`;
   }
 
   return matchTest(`header :`, ` "${headerName}"`, comparator, values);

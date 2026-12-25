@@ -3345,6 +3345,7 @@
         "greater_than": "är större än",
         "less_than": "är mindre än",
         "address_is": "är adressen",
+        "address_contains": "adressen innehåller",
         "domain_is": "har domänen"
       },
       "action_types": {

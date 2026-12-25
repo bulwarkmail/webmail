@@ -3339,6 +3339,7 @@
         "greater_than": "es mayor que",
         "less_than": "es menor que",
         "address_is": "es la dirección",
+        "address_contains": "la dirección contiene",
         "domain_is": "tiene el dominio"
       },
       "action_types": {

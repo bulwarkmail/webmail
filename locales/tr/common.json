@@ -3334,6 +3334,7 @@
         "greater_than": "büyüktür",
         "less_than": "küçüktür",
         "address_is": "adresi şudur",
+        "address_contains": "adresi şunu içerir",
         "domain_is": "alan adı şudur"
       },
       "action_types": {

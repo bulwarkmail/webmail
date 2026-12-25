@@ -3337,6 +3337,7 @@
         "greater_than": "est supérieur à",
         "less_than": "est inférieur à",
         "address_is": "est l'adresse",
+        "address_contains": "l'adresse contient",
         "domain_is": "a pour domaine"
       },
       "action_types": {

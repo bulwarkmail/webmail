@@ -3335,6 +3335,7 @@
         "greater_than": " нь",
         "less_than": " нь",
         "address_is": "хаяг нь",
+        "address_contains": "хаяг нь агуулна",
         "domain_is": "домэйн нь"
       },
       "action_types": {

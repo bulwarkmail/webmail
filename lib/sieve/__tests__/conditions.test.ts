@@ -140,6 +140,57 @@ describe('address comparators', () => {
       expect(parsed.rules.map(r => r.origin)).toEqual(['opaque', 'opaque', 'opaque']);
     });
   });
+
+  describe('address_contains (#2227)', () => {
+    function metadataVersion(script: string): number {
+      return JSON.parse(script.slice(script.indexOf('{'), script.indexOf('\n@metadata:end'))).version;
+    }
+
+    it('writes an address :contains test, which leaves the display name out', () => {
+      const script = generateScript([
+        makeRule([{ field: 'from', comparator: 'address_contains', value: 'example' }]),
+        makeRule([{ field: 'cc', comparator: 'address_contains', value: ['one', 'two'] }], { id: 'rule-2', name: 'Cc' }),
+      ]);
+      expect(script).toContain('if address :contains "From" "example" {');
+      expect(script).toContain('if address :contains "Cc" ["one", "two"] {');
+      expect(script).not.toContain('header :contains');
+    });
+
+    it('stays version 1: an older version writes it as header :contains, only less strictly', () => {
+      expect(metadataVersion(generateScript([makeRule([{ field: 'to', comparator: 'address_contains', value: 'x' }])]))).toBe(1);
+    });
+
+    it('round-trips through the metadata block', () => {
+      const rules = [makeRule([{ field: 'to', comparator: 'address_contains', value: ['sales', 'example.org'] }])];
+      const parsed = parseScript(generateScript(rules));
+      expect(parsed.isOpaque).toBe(false);
+      expect(parsed.rules).toEqual(rules);
+    });
+
+    it('reads address :contains in a script without metadata, with :all on either side', () => {
+      const parsed = parseScript([
+        'require ["fileinto"];',
+        'if address :contains "from" "example" { fileinto "A"; }',
+        'if address :all :contains "To" ["sales", "billing"] { fileinto "B"; }',
+        'if address :contains :all "cc" "example.org" { fileinto "C"; }',
+      ].join('\n'));
+      expect(parsed.rules.map(r => r.conditions[0])).toEqual([
+        { field: 'from', comparator: 'address_contains', value: 'example' },
+        { field: 'to', comparator: 'address_contains', value: ['sales', 'billing'] },
+        { field: 'cc', comparator: 'address_contains', value: 'example.org' },
+      ]);
+      expect(parsed.rules.every(r => r.origin === 'external')).toBe(true);
+    });
+
+    it('leaves the address :contains forms it has no builder form for as preserved blocks', () => {
+      const parsed = parseScript([
+        'if address :domain :contains "from" "example" { discard; }',
+        'if not address :contains "from" "example" { discard; }',
+        'if address :contains "subject" "example" { discard; }',
+      ].join('\n'));
+      expect(parsed.rules.map(r => r.origin)).toEqual(['opaque', 'opaque', 'opaque']);
+    });
+  });
 });
 
 describe('Delivered to', () => {

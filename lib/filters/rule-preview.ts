@@ -62,7 +62,7 @@ export const PREVIEW_SCAN = 1000;
 export const PREVIEW_SHOWN = 50;
 /** Folders whose mail is never previewed or sorted: it was not received, or is on its way out. */
 export const NOT_RECEIVED = new Set(['trash', 'junk', 'sent', 'drafts']);
-const WORD_SEARCH = new Set<FilterCondition['comparator']>(['contains', 'is', 'starts_with', 'ends_with']);
+const WORD_SEARCH = new Set<FilterCondition['comparator']>(['contains', 'is', 'starts_with', 'ends_with', 'address_contains']);
 const EXACT_SEARCH = new Set<FilterCondition['comparator']>(['address_is', 'domain_is']);
 const SEARCH_FIELD: Partial<Record<FilterCondition['field'], string>> = {
   from: 'from', to: 'to', cc: 'cc', subject: 'subject',

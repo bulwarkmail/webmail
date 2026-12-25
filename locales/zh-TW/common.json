@@ -3339,6 +3339,7 @@
         "greater_than": "大於",
         "less_than": "小於",
         "address_is": "地址為",
+        "address_contains": "地址包含",
         "domain_is": "網域為"
       },
       "action_types": {

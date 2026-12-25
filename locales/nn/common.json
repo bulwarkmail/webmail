@@ -3338,6 +3338,7 @@
         "greater_than": "er større enn",
         "less_than": "er mindre enn",
         "address_is": "er adressa",
+        "address_contains": "adressa inneheld",
         "domain_is": "har domenet"
       },
       "action_types": {

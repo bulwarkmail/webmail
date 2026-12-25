@@ -3333,6 +3333,7 @@
         "greater_than": "より大きい",
         "less_than": "より小さい",
         "address_is": "のアドレスが次と一致",
+        "address_contains": "のアドレスが次を含む",
         "domain_is": "のドメインが次と一致"
       },
       "action_types": {

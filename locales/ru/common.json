@@ -3336,6 +3336,7 @@
         "greater_than": "больше чем",
         "less_than": "меньше чем",
         "address_is": "— это адрес",
+        "address_contains": "адрес содержит",
         "domain_is": "имеет домен"
       },
       "action_types": {

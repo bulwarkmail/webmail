@@ -408,6 +408,18 @@ describe('RuleEditor', () => {
     expect(screen.queryByText(filters.editor.trash_title)).toBeNull();
   });
 
+  it('offers "address contains" for From after "is the address", and saves it (#2227)', () => {
+    const onSave = vi.fn();
+    render(<RuleEditor rule={existing()} mailboxes={[]} onSave={onSave} onClose={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Condition 1'), { target: { value: 'from' } });
+    const comparator = screen.getByLabelText('Comparison') as HTMLSelectElement;
+    expect([...comparator.options].map((o) => o.value).slice(-3)).toEqual(['address_is', 'address_contains', 'domain_is']);
+    fireEvent.change(comparator, { target: { value: 'address_contains' } });
+    fireEvent.change(screen.getByLabelText('Condition value'), { target: { value: 'example' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave.mock.calls[0][0].conditions).toEqual([{ field: 'from', comparator: 'address_contains', value: 'example' }]);
+  });
+
   it('offers "Delivered to" with address, domain and contains, and saves it (#726)', () => {
     const onSave = vi.fn();
     render(<RuleEditor rule={existing()} mailboxes={[]} onSave={onSave} onClose={() => {}} />);

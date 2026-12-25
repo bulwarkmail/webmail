@@ -3340,6 +3340,7 @@
         "greater_than": "este mai mare decât",
         "less_than": "este mai mic decât",
         "address_is": "este adresa",
+        "address_contains": "adresa conține",
         "domain_is": "are domeniul"
       },
       "action_types": {

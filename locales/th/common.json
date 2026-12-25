@@ -6820,6 +6820,7 @@
         "greater_than": "มากกว่า",
         "less_than": "น้อยกว่า",
         "address_is": "เป็นที่อยู่อีเมล",
+        "address_contains": "ที่อยู่อีเมลมี",
         "domain_is": "เป็นโดเมน"
       },
       "action_types": {

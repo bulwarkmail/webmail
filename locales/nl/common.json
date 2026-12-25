@@ -3333,6 +3333,7 @@
         "greater_than": "is groter dan",
         "less_than": "is kleiner dan",
         "address_is": "is het adres",
+        "address_contains": "het adres bevat",
         "domain_is": "heeft het domein"
       },
       "action_types": {

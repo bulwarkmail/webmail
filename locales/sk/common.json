@@ -3339,6 +3339,7 @@
         "greater_than": "je väčšia ako",
         "less_than": "je menšia ako",
         "address_is": "je adresa",
+        "address_contains": "adresa obsahuje",
         "domain_is": "má doménu"
       },
       "action_types": {

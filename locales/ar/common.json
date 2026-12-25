@@ -3335,6 +3335,7 @@
         "greater_than": "أكبر من",
         "less_than": "أصغر من",
         "address_is": "هو العنوان",
+        "address_contains": "العنوان يحتوي على",
         "domain_is": "نطاقه"
       },
       "action_types": {

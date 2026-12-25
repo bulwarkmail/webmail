@@ -3342,6 +3342,7 @@
         "greater_than": "Lớn hơn",
         "less_than": "Ít hơn",
         "address_is": "Là địa chỉ",
+        "address_contains": "Địa chỉ chứa",
         "domain_is": "Có tên miền"
       },
       "action_types": {

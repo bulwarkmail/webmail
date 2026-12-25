@@ -65,6 +65,9 @@ CONDITIONS.push(
   { field: 'all', comparator: 'any', value: '' },
   { field: 'header', comparator: 'contains', value: 'x' },
 );
+for (const field of ['from', 'to', 'cc', 'subject'] as const) {
+  CONDITIONS.push({ field, comparator: 'address_contains', value: ['one', 'two*'] });
+}
 
 const ACTIONS: FilterAction[] = [
   { type: 'move', value: 'Inbox/News "x"', mailboxId: 'm1' },
