@@ -89,20 +89,6 @@ export default [
     },
   },
   {
-    files: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"],
-    languageOptions: {
-      globals: {
-        describe: "readonly",
-        it: "readonly",
-        expect: "readonly",
-        beforeEach: "readonly",
-        afterEach: "readonly",
-        vi: "readonly",
-        test: "readonly",
-      },
-    },
-  },
-  {
     // lib/jmap/core is the JMAP client without the app around it, kept so it
     // can be published on its own: it imports only from itself and npm
     // packages, and whatever it needs from the app comes in as a hook

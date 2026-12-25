@@ -12,7 +12,7 @@ import { dirname, join } from "node:path";
 import {
   STALWART_BOOT_FILE, STALWART_EXCLUDED_DIRS, STALWART_EXCLUDED_FILES, STALWART_ZIP_NAME,
   buildCaddyExample, buildConnectorCapabilities, buildHeaders, buildLiteConfig, buildLitePolicy, buildManifest, buildNginxExample, buildNotFoundShim, buildReadme, readNotFoundMessages, buildRedirects, buildRootRedirect,
-  buildStalwartAppManifest, buildStalwartBootScript, buildStalwartEntry, buildStalwartManifest,buildStalwartReadme, buildZip, collectZipEntries, discoverBuiltLocales, discoverShellDirs, findSegmentPrefetchDirs, isMainModule, makeBuildId, moveShellScriptsToFiles, normalizeBasePath, parentOriginOf, parseLiteTarget, readConnectorTargets, resolveRepoRoot,
+  buildStalwartAppManifest, buildStalwartBootScript, buildStalwartEntry, buildStalwartManifest,buildStalwartReadme, buildZip, collectZipEntries, discoverBuiltLocales, discoverShellDirs, findSegmentPrefetchDirs, isMainModule, makeBuildId, moveShellScriptsToFiles, normalizeBasePath, parentOriginOf, parseLiteTarget, readBuildVersion, readConnectorTargets, resolveRepoRoot,
   withFrameGuard, withScriptHashCsp,
 } from "./lib.mjs";
 import { hintPageScripts } from "../compile-hints.mjs";
@@ -30,13 +30,7 @@ export function runPostbuild({ root = repoRoot, env = process.env, log = console
   if (locales.length === 0) throw new Error("[lite] no locale shells found under out/ (expected out/<locale>/mail/index.html)");
   const defaultLocale = (env.NEXT_PUBLIC_DEFAULT_LOCALE ?? "").trim() || "en";
 
-  let version = "0.0.0";
-  try {
-    version = readFileSync(join(root, "VERSION"), "utf8").trim();
-  } catch {
-    // no VERSION file
-  }
-  const commit = (env.GIT_COMMIT ?? "").trim().slice(0, 7) || "local";
+  const { version, commit } = readBuildVersion(root, env);
   const buildId = (env.NEXT_PUBLIC_LITE_BUILD_ID ?? "").trim() || makeBuildId({ version, commit });
 
   // A connector page for a target the export can't open would only lead to its 404.

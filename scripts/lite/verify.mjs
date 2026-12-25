@@ -86,9 +86,8 @@ export function verifyExport({ root = repoRoot, target, safeBundleBytes = STALWA
   const unexpected = unexpectedApiStrings(apiStrings);
   for (const s of unexpected) problems.push(`client chunk references undocumented server endpoint ${s} (add an IS_LITE gate or document it in scripts/lite/lib.mjs)`);
 
-  if (existsSync(outDir)) {
-    for (const file of unexpectedEngineFiles(collectZipEntries(outDir).map(({ name }) => name))) problems.push(`out/${file} is the local store's engine, which Lite must not ship`);
-  }
+  const shipped = existsSync(outDir) ? collectZipEntries(outDir) : [];
+  for (const file of unexpectedEngineFiles(shipped.map(({ name }) => name))) problems.push(`out/${file} is the local store's engine, which Lite must not ship`);
 
   let zipBytes = 0;
   if (resolvedTarget === "stalwart") {
@@ -96,7 +95,6 @@ export function verifyExport({ root = repoRoot, target, safeBundleBytes = STALWA
     if (existsSync(entry)) problems.push(...stalwartEntryProblems(readFileSync(entry, "utf8")).map((p) => `out/${p}`));
     // The entry's policy stays on the document a shell is written into: a
     // shell must not need inline script, and carries the policy itself.
-    const shipped = existsSync(outDir) ? collectZipEntries(outDir) : [];
     const names = new Set(shipped.map(({ name }) => name));
     for (const { name, data } of shipped) {
       if (!name.endsWith(".html") || name === "index.html" || name.startsWith("_next/")) continue;
@@ -110,7 +108,7 @@ export function verifyExport({ root = repoRoot, target, safeBundleBytes = STALWA
       if (existsSync(join(outDir, file))) problems.push(`out/${file} belongs to the static-host target`);
     }
     // The runtime mount rewrite skips length-prefixed RSC text rows.
-    for (const { name, data } of existsSync(outDir) ? collectZipEntries(outDir) : []) {
+    for (const { name, data } of shipped) {
       if (!name.endsWith(".txt")) continue;
       const rows = flightTextRowsWithNeedles(data.toString("utf8"));
       if (rows.length) problems.push(`out/${name}: RSC text rows ${rows.join(", ")} hold root-absolute URLs the mount rewrite cannot reach`);

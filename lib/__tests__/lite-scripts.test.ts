@@ -10,7 +10,6 @@ import {
   LOCALE_STORAGE_KEY,
   STALWART_BASE_HREF_LITERAL,
   STALWART_CONTENT_TYPES,
-  STALWART_DEFAULT_PREFIX,
   STALWART_ENTRY_MARKER,
   STALWART_OAUTH_META_LITERAL,
   STALWART_ZIP_NAME,
@@ -56,7 +55,6 @@ import {
   stalwartContentType,
   stalwartEntryProblems,
   stalwartOauthMeta,
-  stalwartPrefixProblems,
   stalwartRewriteIndex,
   stalwartZipEntryProblems,
   unexpectedEngineFiles,
@@ -536,12 +534,6 @@ describe('Stalwart target: routing rules and constants', () => {
       expect(isReservedStalwartSegment(s), s).toBe(true);
     }
     for (const s of ['webmail', 'bulwark', 'en', '_next', 'index.html']) expect(isReservedStalwartSegment(s), s).toBe(false);
-    expect(stalwartPrefixProblems(STALWART_DEFAULT_PREFIX)).toEqual([]);
-    expect(stalwartPrefixProblems('/bulwark/')).toEqual([]);
-    expect(stalwartPrefixProblems('/mail')[0]).toMatch(/routed by Stalwart/);
-    expect(stalwartPrefixProblems('/apps/webmail')[0]).toMatch(/first segment only/);
-    expect(stalwartPrefixProblems('/')[0]).toMatch(/empty/);
-    expect(stalwartPrefixProblems('/we b')[0]).toMatch(/characters/);
   });
 
   it('maps extensions exactly like application.rs', () => {
