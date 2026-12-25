@@ -25,6 +25,7 @@ import { notifySignInAgain } from './token-refresh';
 import { connectSlotClient, slotRestoreFailure, startOfflineClient, startLocalCopyClient, withoutLocalCopy } from './slot-restore';
 import { signedInState, initializeFeatureStores, getClientRateLimitState } from './session-activation';
 import { DEMO_SERVER_URL } from './demo-session';
+import { settleInPool } from '@/lib/settle-in-pool';
 
 /* Restoring every remembered login when the app starts. */
 
@@ -264,15 +265,7 @@ async function swapInRealClient(set: AuthSet, get: AuthGet, entry: AccountEntry,
  * holds up only its own slot.
  */
 async function restoreInParallel(set: AuthSet, get: AuthGet, accounts: AccountEntry[], tally: RestoreTally): Promise<void> {
-  const queue = [...accounts];
-  const worker = async () => {
-    for (let next = queue.shift(); next; next = queue.shift()) {
-      await restoreLogin(set, get, next, tally);
-    }
-  };
-  await Promise.allSettled(
-    Array.from({ length: Math.min(RESTORE_CONCURRENCY, queue.length) }, worker),
-  );
+  await settleInPool(accounts, RESTORE_CONCURRENCY, (account) => restoreLogin(set, get, account, tally));
 }
 
 /**
