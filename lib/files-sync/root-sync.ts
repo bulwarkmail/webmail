@@ -701,10 +701,12 @@ class Round {
 
   match(): void {
     const items = this.sortedBase();
-    // The drive: a moved placeholder says itself which node it is. A file saved under its old name is a new one.
+    // The drive: a moved placeholder without its content says itself which node it is, and a file
+    // saved under its old name is a new one. With its content here it can be an editor's backup:
+    // the file saved under the name is then the edit.
     const carried = new Set<string>();
     if (this.drive) {
-      for (const entry of this.local.byKey.values()) if (entry.placeholder?.identity) carried.add(entry.placeholder.identity);
+      for (const entry of this.local.byKey.values()) if (entry.placeholder?.identity && !entry.placeholder.hydrated) carried.add(entry.placeholder.identity);
     }
     for (const item of items) {
       const entry = this.local.get(item.path);

@@ -875,6 +875,22 @@ describe('reading and uploading', () => {
     expect(remoteUnder(s.server)).toEqual(s.disk.listing('r1'));
   });
 
+  it('takes a save on the drive that keeps the original as a backup as an edit of the file', async () => {
+    const s = await setup({ drive: true, seed: (server) => server.file('doc.txt', null, 'v1') });
+    const id = s.server.find('doc.txt')!.id;
+    // Opened, so its content is here. The editor renames it and writes a new file under the name.
+    s.disk.editInPlace('r1', 'doc.txt', 'v2');
+    await s.sync();
+    s.disk.moveUser('r1', 'doc.txt', 'doc.bak');
+    s.disk.write('r1', 'doc.txt', 'v3');
+    await s.sync();
+    await s.sync();
+    expect(s.server.listing()).toEqual(['doc.bak', 'doc.txt']);
+    expect(s.server.find('doc.txt')!.id).toBe(id);
+    expect(['doc.bak', 'doc.txt'].map((path) => s.server.content(s.server.find(path)!.id))).toEqual(['v2', 'v3']);
+    expect(s.disk.node('r1', 'doc.txt').placeholder).toMatchObject({ identity: id, inSync: true });
+  });
+
   it('says once per file that the drive held one back, until the engine stops', async () => {
     const s = await setup({ drive: true });
     const emit = (path: string) => { for (const listener of [...s.disk.heldBackListeners]) listener({ rootId: 'r1', path }); };
