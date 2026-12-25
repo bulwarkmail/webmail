@@ -102,4 +102,44 @@ describe('composerDataForEditAsNew', () => {
     const data = composerDataForEditAsNew(SENT, { identities, noSubject: '(no subject)', localAccountId: 'login-2', accountId: 'shared-acc' });
     expect(data.attachments?.[0]).toEqual(expect.objectContaining({ sourceAccountId: 'login-2', sourceJmapAccountId: 'shared-acc' }));
   });
+
+  // #2327: "Edit as new" outside Sent, including messages from someone else.
+  it('keeps own recipients when the sender is one of the user’s identities, even outside Sent', () => {
+    const filed = { ...SENT, mailboxIds: { project: true } } as unknown as Email;
+    const data = composerDataForEditAsNew(filed, { identities, noSubject: '(no subject)' });
+    expect(data.selectedIdentityId).toBe('id-me');
+    expect(data.to).toBe('Wrong Person <wrong@example.org>');
+    expect(data.cc).toBe('cc@example.org');
+    expect(data.showCc).toBe(true);
+    expect(data.subject).toBe('Re: Plans');
+  });
+
+  it('clears recipients for a message from someone else, but keeps subject, body and attachments as-is', () => {
+    const received = {
+      ...SENT,
+      mailboxIds: { inbox: true },
+      from: [{ name: 'Alice', email: 'alice@outside.test' }],
+      subject: 'Proposal',
+      attachments: [
+        { partId: '2', blobId: 'blob-2', name: 'plan.pdf', type: 'application/pdf', size: 1234, disposition: 'attachment' },
+        { partId: '3', blobId: 'blob-3', name: 'logo.png', type: 'image/png', size: 42, cid: 'logo@outside.test', disposition: 'inline' },
+      ],
+    } as unknown as Email;
+    const data = composerDataForEditAsNew(received, { identities, noSubject: '(no subject)' });
+    expect(data.selectedIdentityId).toBeNull();
+    expect(data.to).toBe('');
+    expect(data.cc).toBe('');
+    expect(data.bcc).toBe('');
+    expect(data.showCc).toBe(false);
+    expect(data.showBcc).toBe(false);
+    expect(data.subject).toBe('Proposal');
+    expect(data.body).toContain('See the file.');
+    expect(data.attachments).toEqual([
+      expect.objectContaining({ blobId: 'blob-2', name: 'plan.pdf', type: 'application/pdf' }),
+      expect.objectContaining({ blobId: 'blob-3', name: 'logo.png', cid: 'logo@outside.test' }),
+    ]);
+    expect(data.draftId).toBeNull();
+    expect(data.inReplyTo).toBeUndefined();
+    expect(data.references).toBeUndefined();
+  });
 });

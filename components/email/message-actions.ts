@@ -318,8 +318,8 @@ export function useMessageActionList(o: MessageActionOptions): MessageActionEntr
       item("forward_as_attachment", MailForward, tViewer("forward_as_attachment"), o.onForwardAsAttachment, {
         disabled: !o.onForwardAsAttachment || !email.blobId,
       }),
-      // Sent mail: send it again, changed (#1781).
-      ...(o.onEditAsNew && o.currentMailboxRole === "sent" && !isDraft
+      // Reuse any message as a new one (#1781, #2327).
+      ...(o.onEditAsNew && !isDraft
         ? [item("edit_as_new", Pencil, t("edit_as_new"), o.onEditAsNew, { testId: "ctx-edit-as-new" })]
         : []),
       SEPARATOR,
