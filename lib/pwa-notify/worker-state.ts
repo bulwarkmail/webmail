@@ -1,4 +1,4 @@
-import { PUSH_STATE_CACHE } from '@/lib/push-preferences';
+import { PUSH_STATE_CACHE, putPushState } from '@/lib/push-preferences';
 
 /**
  * What the service worker needs for a notification's buttons. It has no
@@ -103,17 +103,8 @@ export async function forgetRelayRegistration(accountId: string): Promise<void> 
   }
 }
 
-export async function writeNotificationActionPrefs(prefs: NotificationActionPrefs): Promise<void> {
-  try {
-    if (typeof caches === 'undefined') return;
-    const cache = await caches.open(PUSH_STATE_CACHE);
-    await cache.put(
-      notificationActionPrefsKey(window.location.origin),
-      new Response(JSON.stringify(prefs), { headers: { 'Content-Type': 'application/json' } }),
-    );
-  } catch {
-    // Without the store the worker offers no Archive, in English.
-  }
+export function writeNotificationActionPrefs(prefs: NotificationActionPrefs): Promise<void> {
+  return putPushState(notificationActionPrefsKey, prefs);
 }
 
 /** The text typed on this message's notification, once. */
