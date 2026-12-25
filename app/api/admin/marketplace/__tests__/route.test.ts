@@ -179,6 +179,24 @@ describe('POST /api/admin/marketplace', () => {
     expect(registry.size).toBe(0);
   });
 
+  it.each([['the version', false], ['the bundle', true]])('does not follow the directory to an internal address: %s', async (_what, listed) => {
+    const meta = { version: '1.0.0', channel: 'stable', minAppVersion: null, maxAppVersion: null, permissions: [], sha256: '', yanked: null };
+    const asked: string[] = [];
+    directory(new ArrayBuffer(0));
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      asked.push(new URL(String(url)).hostname);
+      return listed && !String(url).endsWith('/bundle')
+        ? Response.json({ data: meta })
+        : new Response(null, { status: 302, headers: { location: 'http://169.254.169.254/latest' } });
+    }));
+
+    const res = await install({ slug: 'pretty-dates', version: '1.0.0', type: 'plugin' });
+
+    expect(res.status).toBe(502);
+    expect((await res.json()).error).toMatch(/private address.*EXTENSION_DIRECTORY_ALLOW_PRIVATE=true/);
+    expect(new Set(asked)).toEqual(new Set(['extensions.test']));
+  });
+
   it('stops downloading a bundle once it is larger than a package may be', async () => {
     const meta = { version: '1.0.0', channel: 'stable', minAppVersion: null, maxAppVersion: null, permissions: [], sha256: '', yanked: null };
     let sent = 0;
