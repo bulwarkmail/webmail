@@ -205,6 +205,7 @@ describe('delta sync', () => {
     getAllMailboxesWithState: ReturnType<typeof vi.fn>;
     getAllMailboxes: ReturnType<typeof vi.fn>;
     getTagCounts: ReturnType<typeof vi.fn>;
+    getThreads: ReturnType<typeof vi.fn>;
   }
 
   function makeClient(overrides: Partial<ClientMocks> = {}): IJMAPClient & ClientMocks {
@@ -217,6 +218,7 @@ describe('delta sync', () => {
       getAllMailboxesWithState: vi.fn(async () => ({ mailboxes: [inbox], states: { acc: 'm9' } })),
       getAllMailboxes: vi.fn(async () => [inbox]),
       getTagCounts: vi.fn(async () => ({})),
+      getThreads: vi.fn(async () => []),
       ...overrides,
     };
     return makeClientDouble({
@@ -302,6 +304,50 @@ describe('delta sync', () => {
       expect(client.getEmails).not.toHaveBeenCalled();
       expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['a', 'b', 'c']);
       expect(useEmailStore.getState().emailListSync?.state).toBe('s2');
+    });
+
+    it('refreshes a listed conversation\'s count when a reply is filed in another folder (#2307)', async () => {
+      const listed = makeEmail('a');
+      const reply = makeEmail('reply', { threadId: 't-a', mailboxIds: { sent: true } });
+      useEmailStore.setState({
+        emails: [listed], totalEmails: 1,
+        threadEmailCounts: new Map([['t-a', 1]]),
+        threadEmailsCache: new Map([['t-a', [listed]]]),
+      });
+      const client = makeClient({
+        getEmailChanges: vi.fn(async () => delta({ created: ['reply'], updated: ['a'] })),
+        getSomeEmails: vi.fn(async () => [reply, makeEmail('a', { keywords: { $answered: true } })]),
+        getThreads: vi.fn(async () => [{ id: 't-a', emailIds: ['a', 'reply'] }]),
+      });
+
+      await useEmailStore.getState().handleStateChange(push({ acc: { Email: 's2' } }), client);
+
+      expect(useEmailStore.getState().emails[0].keywords).toEqual({ $answered: true });
+      expect(useEmailStore.getState().threadEmailsCache.has('t-a')).toBe(false);
+      await vi.waitFor(() => expect(useEmailStore.getState().threadEmailCounts.get('t-a')).toBe(2));
+      expect(client.getThreads).toHaveBeenCalledWith(['t-a'], undefined);
+    });
+
+    it('refreshes a listed conversation\'s count when only another folder changed (#2307)', async () => {
+      const listed = makeEmail('a');
+      const reply = makeEmail('reply', { threadId: 't-a', mailboxIds: { sent: true } });
+      useEmailStore.setState({
+        emails: [listed], totalEmails: 1,
+        threadEmailCounts: new Map([['t-a', 1]]),
+        threadEmailsCache: new Map([['t-a', [listed]]]),
+      });
+      const client = makeClient({
+        getEmailChanges: vi.fn(async () => delta({ created: ['reply'] })),
+        getSomeEmails: vi.fn(async () => [reply]),
+        getThreads: vi.fn(async () => [{ id: 't-a', emailIds: ['a', 'reply'] }]),
+      });
+
+      await useEmailStore.getState().handleStateChange(push({ acc: { Email: 's2' } }), client);
+
+      expect(useEmailStore.getState().emails).toEqual([listed]);
+      expect(useEmailStore.getState().threadEmailsCache.has('t-a')).toBe(false);
+      await vi.waitFor(() => expect(useEmailStore.getState().threadEmailCounts.get('t-a')).toBe(2));
+      expect(client.getThreads).toHaveBeenCalledWith(['t-a'], undefined);
     });
 
     it('drops the "Draft" marker of a reply draft moved to Trash, which keeps $draft there (#1950)', async () => {
@@ -824,6 +870,40 @@ describe('folder list cache', () => {
 
       await open(client, 'inbox');
       expect(getEmails).toHaveBeenCalledTimes(1);
+    });
+
+    it('remembers conversation counts raised while the folder is on screen (#2307)', async () => {
+      const { client } = clientWithChanges({});
+      await open(client, 'inbox');
+      useEmailStore.setState({ threadEmailCounts: new Map([['t-a', 5], ['t-b', 1]]) });
+      await open(client, 'work');
+
+      await open(client, 'inbox');
+
+      expect(useEmailStore.getState().threadEmailCounts.get('t-a')).toBe(5);
+    });
+
+    it('asks for the conversation counts a remembered list lacks (#2307)', async () => {
+      const getThreads = vi.fn(async () => [
+        { id: 't-a', emailIds: ['a', 'x', 'y'] }, { id: 't-b', emailIds: ['b', 'z'] },
+      ]);
+      const getEmailChanges = vi.fn(async () => ({
+        oldState: 's1', newState: 's2', hasMoreChanges: false, created: [], updated: [], destroyed: [],
+      }));
+      const { client, getEmails } = makeClient({
+        inbox: async () => ({ emails: [makeEmail('a'), makeEmail('b')], hasMore: false, total: 2, state: 's1', threadCounts: { 't-a': 3 } } as Page),
+        work: async () => ({ emails: [makeEmail('w')], hasMore: false, total: 1, state: 's1' }),
+      });
+      Object.assign(client, { getThreads, getEmailChanges, getSomeEmails: vi.fn(async () => []) });
+      await open(client, 'inbox');
+      await open(client, 'work');
+      getEmails.mockClear();
+
+      await open(client, 'inbox');
+
+      await vi.waitFor(() => expect(useEmailStore.getState().threadEmailCounts.get('t-b')).toBe(2));
+      expect(getThreads).toHaveBeenCalledWith(['t-a', 't-b'], undefined);
+      expect(getEmails).not.toHaveBeenCalled();
     });
   });
 });
