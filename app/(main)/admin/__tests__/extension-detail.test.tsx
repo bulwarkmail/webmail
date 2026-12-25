@@ -98,6 +98,52 @@ describe('a plugin\'s config in the admin dashboard', () => {
   });
 });
 
+describe('plugin settings with defaults', () => {
+  const show = (stored: Record<string, unknown>) => {
+    routes['/api/admin/plugins'] = [{
+      id: 'parcels', name: 'Parcels', version: '1.0.0', enabled: true, author: 'x', description: '', permissions: [],
+      configSchema: {
+        note: { type: 'string', label: 'Note' },
+        folder: { type: 'string', label: 'Folder', default: 'Parcels' },
+        dhlUrl: { type: 'string', label: 'DHL address', default: 'https://dhl.example/track' },
+        dhlKey: { type: 'secret', label: 'DHL key' },
+      },
+      credentials: { dhl: { scope: 'admin', originKey: 'dhlUrl', secretKey: 'dhlKey' } },
+    }];
+    routes['/api/admin/plugins/parcels/config'] = stored;
+    render(<ExtensionDetailPage kind="plugin" id="parcels" />);
+  };
+  const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  it('stores the changed setting, not the defaults of the others, so a later version can change them', async () => {
+    show({ dhlUrl: 'https://dhl.example/track' });
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Note' }), { target: { value: 'Hello' } });
+    save();
+    await waitFor(() => expect(screen.queryByTestId('admin-save-bar')).toBeNull());
+    expect(saves().map((c) => c.body)).toEqual([{ key: 'note', value: 'Hello' }]);
+  });
+
+  it('stores the default address a key is sent to, which the server reads from the stored settings', async () => {
+    show({});
+    fireEvent.change(await screen.findByLabelText('DHL key'), { target: { value: 'k-123' } });
+    save();
+    await waitFor(() => expect(saves()).toHaveLength(2));
+    expect(saves().map((c) => c.body)).toEqual([
+      { key: 'dhlUrl', value: 'https://dhl.example/track' }, { key: 'dhlKey', value: 'k-123' },
+    ]);
+  });
+
+  it('shows the default again at once when it is cleared', async () => {
+    show({ dhlUrl: 'https://dhl.example/track' });
+    const folder = await screen.findByRole('textbox', { name: 'Folder' });
+    await waitFor(() => expect(folder).toHaveValue('Parcels'));
+    fireEvent.change(folder, { target: { value: '' } });
+    save();
+    await waitFor(() => expect(folder).toHaveValue('Parcels'));
+    expect(screen.queryByTestId('admin-save-bar')).toBeNull();
+  });
+});
+
 describe('plugin settings with several lines', () => {
   // A plugin setting declared `multiline` (the assistant's instructions) gets a
   // text box that keeps line breaks; other strings stay one-line inputs.

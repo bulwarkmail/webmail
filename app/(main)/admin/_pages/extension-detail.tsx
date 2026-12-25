@@ -70,7 +70,7 @@ export interface ExtensionEntry {
   /** The plugin's own translations, for the labels of its settings. */
   locales?: Record<string, Record<string, string>>;
   /** Plugins: the accounts it lets users connect (manifest credentials). */
-  credentials?: Record<string, { scope?: string; label?: string; revoke?: unknown }>;
+  credentials?: Record<string, { scope?: string; label?: string; revoke?: unknown; originKey?: string; usernameKey?: string }>;
 }
 
 type Kind = 'plugin' | 'theme';
@@ -259,10 +259,16 @@ export function ExtensionDetailPage({ kind, id }: Props) {
         if (typeof data?.error === 'string') firstError = data.error;
       };
       const endpoint = `/api/admin/plugins/${encodeURIComponent(id)}/config`;
+      const credentialSettings = new Set(Object.values(entry?.credentials ?? {}).flatMap((c) => [c?.originKey, c?.usernameKey]));
       for (const [key, field] of Object.entries(schema)) {
-        const newVal = formValues[key] ?? '';
-        if (JSON.stringify(newVal) === JSON.stringify(config[key] ?? '')) continue;
-        if (field.type === 'secret' && !newVal && config[key]) continue;
+        const typed = formValues[key] ?? '';
+        // The server and user name a stored key goes with are read from the
+        // stored settings only, so their default is stored with the first save.
+        const bound = credentialSettings.has(key);
+        const newVal = bound && typed === '' && field.default !== undefined ? field.default : typed;
+        const unstored = bound && newVal !== '' && (config[key] === undefined || config[key] === null);
+        if (!unstored && JSON.stringify(newVal) === JSON.stringify(savedValues[key])) continue;
+        if (field.type === 'secret' && !newVal) continue;
 
         // Empty text or number: the setting goes back to unset (its default).
         if (newVal === '' && !field.required) {
@@ -285,6 +291,8 @@ export function ExtensionDetailPage({ kind, id }: Props) {
         if (res.ok) setConfig((prev) => ({ ...prev, [key]: field.type === 'secret' ? SECRET_MASK : value }));
         else await noteError(res);
       }
+      // A cleared field shows its default again.
+      if (!failed) setConfig((prev) => ({ ...prev }));
       setMessage(failed
         ? { type: 'error', text: firstError ?? t('settings_partial') }
         : { type: 'success', text: t('settings_saved') });
