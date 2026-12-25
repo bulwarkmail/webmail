@@ -976,3 +976,13 @@ describe('daily recurrence across a DST gap', () => {
     expect(out.map((o) => o.start.slice(11, 16))).toEqual(Array(7).fill('00:00'));
   });
 });
+
+describe('a long series with a count', () => {
+  it('still has its occurrences after more than 2000 periods', () => {
+    const daily = makeEvent({ start: '2018-01-01T09:00:00', recurrenceRules: [rule({ frequency: 'daily', count: 3000 })] });
+    expect(starts(expand(daily, '2026-03-01T00:00:00', '2026-03-03T00:00:00')).map((start) => start.slice(0, 10)))
+      .toEqual(['2026-03-01', '2026-03-02']);
+    expect(expand(daily, '2026-03-20T00:00:00', '2026-03-22T00:00:00')).toEqual([]);
+    expect(occurrencesBefore('2018-01-01T09:00:00', rule({ frequency: 'daily', count: 3000 }), '2025-01-01T09:00:00')).toBe(2557);
+  });
+});

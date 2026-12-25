@@ -364,6 +364,10 @@ function addImplicitByX(
 // ---------------------------------------------------------------------------
 // §3.3.3.1 - Generate occurrence dates
 // ---------------------------------------------------------------------------
+
+/** The most periods walked for a rule counted from its start: more than a century of days. */
+const MAX_COUNTED_PERIODS = 40_000;
+
 export function generateDates(
   eventStart: Date,
   rawRule: CalendarRecurrenceRule,
@@ -385,7 +389,7 @@ export function generateDates(
     ? new Date(eventStart)
     : fastForwardToRange(eventStart, rule.frequency, interval, rangeStart);
 
-  const maxIterations = 2000;
+  const maxIterations = rule.count || maxOccurrences === Infinity ? MAX_COUNTED_PERIODS : 2000;
   // `maxOccurrences` caps the *emitted* (in-range) dates. It must not count
   // occurrences before rangeStart, otherwise a series started long ago (e.g.
   // a daily event from two years back) exhausts the budget before reaching
