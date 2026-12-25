@@ -8,7 +8,7 @@
 
 import type { InstalledPlugin, Permission } from '../plugin-types';
 import { readId, assertWithinRate } from './host-api-input';
-import { pluginHasPermission } from './permissions';
+import { needPermission } from './permissions';
 import { latestHandler } from './latest-handler';
 
 const METHOD = 'ui.openTask';
@@ -29,9 +29,7 @@ export const onOpenTask = handlers.add;
 
 /** Checks the request and opens the task: true when the editor opened, else false. */
 export function requestOpenTask(plugin: InstalledPlugin, taskId: unknown): boolean {
-  if (!OPEN_TASK_PERMISSIONS.some((perm) => pluginHasPermission(plugin, perm))) {
-    throw new Error(`Plugin "${plugin.id}" lacks permission "${OPEN_TASK_PERMISSIONS.join('" or "')}"`);
-  }
+  needPermission(plugin, ...OPEN_TASK_PERMISSIONS);
   const id = readId(taskId, METHOD, 'taskId');
   const handler = handlers.current();
   if (!handler) return false;

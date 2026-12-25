@@ -10,7 +10,7 @@
 import type { InstalledPlugin } from '../plugin-types';
 import { buildCalendarPath } from '../deep-links';
 import { readId, readObject, assertWithinRate } from './host-api-input';
-import { pluginHasPermission } from './permissions';
+import { needPermission } from './permissions';
 import { canNavigateInApp, navigateInApp } from './page-navigation';
 import { actedRecentlyOrSoon } from './user-actions';
 import { latestHandler } from './latest-handler';
@@ -34,9 +34,7 @@ export const onOpenEvent = handlers.add;
  * event the calendar can't find shows the calendar's own "not found" note.
  */
 export async function requestOpenEvent(plugin: InstalledPlugin, input: unknown): Promise<boolean> {
-  if (!pluginHasPermission(plugin, 'calendar:read')) {
-    throw new Error(`Plugin "${plugin.id}" lacks permission "calendar:read"`);
-  }
+  needPermission(plugin, 'calendar:read');
   const data = typeof input === 'string' ? { id: input } : readObject(input, METHOD, 'event', ['id', 'accountId']);
   const id = readId(data.id, METHOD, 'id');
   const accountId = data.accountId === undefined || data.accountId === null ? undefined : readId(data.accountId, METHOD, 'accountId');

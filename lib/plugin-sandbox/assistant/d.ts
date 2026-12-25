@@ -13,7 +13,7 @@
 // it). Nothing here deletes, shares, makes a public link or moves a file to
 // another account: those calls don't exist.
 
-import type { InstalledPlugin, Permission } from '../../plugin-types';
+import type { InstalledPlugin } from '../../plugin-types';
 import type { ApiMethods } from '../api-method';
 import type { IJMAPClient } from '../../jmap/client-interface';
 import type { FileNode } from '../../jmap/types';
@@ -31,7 +31,7 @@ import { invalidateFileSearchCache, nodesById, pathOfNode } from '@/lib/global-s
 import { saveBlobsToFiles } from '@/lib/files-save';
 import { emailHooks, fileHooks } from '@/lib/plugin-hooks';
 import { fileToView } from '@/lib/plugin-projection';
-import { pluginHasPermission } from '../permissions';
+import { needPermission } from '../permissions';
 import { readNamedEmail } from '../host-api-mail';
 import { doComposeOpen } from '../host-api-compose';
 import { composerHandle } from '../composer-registry';
@@ -131,10 +131,6 @@ function needFiles(method: string): IJMAPClient {
   const client = sessionClient(method);
   if (!filesAvailable()) throw new Error(`${method}: Files is not available`);
   return client;
-}
-
-function needPermission(plugin: InstalledPlugin, method: string, permission: Permission): void {
-  if (!pluginHasPermission(plugin, permission)) throw new Error(`Plugin "${plugin.id}" lacks permission "${permission}"`);
 }
 
 /** Counts a change to Files against the plugin's limit, refusing past it. */
@@ -326,7 +322,7 @@ export async function doFilesAttach(plugin: InstalledPlugin, idsArg: unknown, ta
   if (!isRecord(targetArg)) throw new Error(`${method}: say where: { composerId } or { newDraft }`);
   const target = readObject(targetArg, method, 'target', ['composerId', 'newDraft']);
   if ((target.composerId === undefined) === (target.newDraft === undefined)) throw new Error(`${method}: give either composerId or newDraft`);
-  needPermission(plugin, method, target.composerId !== undefined ? 'compose:write' : 'compose:open');
+  needPermission(plugin, target.composerId !== undefined ? 'compose:write' : 'compose:open');
   const client = needFiles(method);
   if (!withinRate(method, plugin.id, MAX_FILES_AT_ONCE)) throw new Error(`${method}: at most ${MAX_FILES_AT_ONCE} times a minute`);
   const nodes = visibleNodes(await allNodes(client));
@@ -471,7 +467,7 @@ const STOPPED = 'another plugin stopped this';
  */
 export async function doFilesSaveAttachments(plugin: InstalledPlugin, emailArg: unknown, blobsArg: unknown, folderArg?: unknown, optionsArg?: unknown): Promise<{ saved: FileInfo[]; stopped: string[] }> {
   const method = 'files.saveAttachments';
-  needPermission(plugin, method, 'email:read');
+  needPermission(plugin, 'email:read');
   const emailId = readId(emailArg, method, 'emailId');
   if (!Array.isArray(blobsArg) || blobsArg.length === 0) throw new Error(`${method}: blobIds must be a list of attachment blob ids`);
   if (blobsArg.length > MAX_FILES_AT_ONCE) throw new Error(`${method}: at most ${MAX_FILES_AT_ONCE} attachments at once`);
