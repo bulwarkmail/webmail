@@ -280,17 +280,36 @@ async function forgetLockIfNobodyStays(leaving: string | null): Promise<void> {
   await forgetAppLockAtSignOut();
 }
 
-/** What's the account's own: a deletion after a refused login goes no further than this. */
-async function scrubAccount(account: string): Promise<boolean> {
-  const complete = await runWipeCleaners(account);
-  await forgetLocalImportOf(account).catch(() => {});
-  await forgetPluginAccounts(account).catch(() => {});
-  clearPluginStorageForAccount(account);
-  forgetLoginLeftovers(account);
-  await forgetTemplates(account).catch(() => {});
-  // The same, sealed by a lock.
-  await clearSealed((row) => ownerOfRow(row) !== account).catch(() => {});
+/**
+ * Each step on its own and in this order, whatever became of the ones before it. False when one
+ * failed: the wipe then isn't done, and runs again at the next start. Storage the browser refuses
+ * this page (a private window, blocked site data) holds nothing.
+ */
+async function runSteps(steps: Array<() => unknown>): Promise<boolean> {
+  let complete = true;
+  for (const step of steps) {
+    try {
+      await step();
+    } catch (error) {
+      if ((error as Error | undefined)?.name !== 'SecurityError') complete = false;
+    }
+  }
   return complete;
+}
+
+/** What's the account's own: a deletion after a refused login goes no further than this. False when a step failed. */
+async function scrubAccount(account: string): Promise<boolean> {
+  const cleaned = await runWipeCleaners(account);
+  const scrubbed = await runSteps([
+    () => forgetLocalImportOf(account),
+    () => forgetPluginAccounts(account),
+    () => clearPluginStorageForAccount(account),
+    () => forgetLoginLeftovers(account),
+    () => forgetTemplates(account),
+    // The same, sealed by a lock.
+    () => clearSealed((row) => ownerOfRow(row) !== account),
+  ]);
+  return cleaned && scrubbed;
 }
 
 /**
@@ -407,32 +426,33 @@ function tellWorkerAppLock(): void {
 
 /**
  * Everything accounts share, or that can't be told apart by account. `account`: the one a
- * wipe of one account takes, null for everyone.
+ * wipe of one account takes, null for everyone. False when a step failed.
  */
-async function scrubShared(account: string | null, leaving?: LeavingLogin, nobodyStays = account === null): Promise<void> {
-  await clearShellFiles().catch(() => {});
-  // Before clearAllCheckpoints takes the job records: they're how the shell's paths get named.
-  await forgetLocalImportOf('all').catch(() => {});
-  await deletePluginDatabases();
-  await forgetPluginSettings().catch(() => {});
-  // Before the keys below go: stopping the plugins makes other stores write theirs once more.
-  if (nobodyStays) await forgetPluginSystem().catch(() => {});
-  await fileStorage.clearFiles().catch(() => {});
-  await clearAllCheckpoints().catch(() => {});
-  await sweepPrivateExports({ force: true }).catch(() => {});
-  void deleteAnyway('bulwark-company-calendars');
-  clearHandoffs();
-  clearSessionHandoffs();
-  clearRescuedDrafts();
-  // Sealed like what scrubAccount leaves the others: their templates, starred folders and plugin values.
-  await clearSealed((row) => !nobodyStays && ownerOfRow(row) !== null && ownerOfRow(row) !== account).catch(() => {});
-  const { useNotificationCenterStore } = await import('@/stores/notification-center-store');
-  useNotificationCenterStore.getState().clear();
-  await closeShownNotifications().catch(() => {});
-  await scrubPushState(account, leaving).catch(() => {});
-  if (nobodyStays) await forgetTemplates(null).catch(() => {});
+async function scrubShared(account: string | null, leaving?: LeavingLogin, nobodyStays = account === null): Promise<boolean> {
   const keys = nobodyStays ? [...SHARED_LOCAL_KEYS, ...KEYS_BY_LOGIN, 'account-templates'] : SHARED_LOCAL_KEYS;
-  removeKeys((key) => keys.includes(key) || SHARED_LOCAL_PREFIXES.some((prefix) => key.startsWith(prefix)));
+  return runSteps([
+    clearShellFiles,
+    // Before clearAllCheckpoints takes the job records: they're how the shell's paths get named.
+    () => forgetLocalImportOf('all'),
+    deletePluginDatabases,
+    forgetPluginSettings,
+    // Before the keys below go: stopping the plugins makes other stores write theirs once more.
+    () => (nobodyStays ? forgetPluginSystem() : undefined),
+    () => fileStorage.clearFiles(),
+    clearAllCheckpoints,
+    () => sweepPrivateExports({ force: true }),
+    () => { void deleteAnyway('bulwark-company-calendars'); },
+    clearHandoffs,
+    clearSessionHandoffs,
+    clearRescuedDrafts,
+    // Sealed like what scrubAccount leaves the others: their templates, starred folders and plugin values.
+    () => clearSealed((row) => !nobodyStays && ownerOfRow(row) !== null && ownerOfRow(row) !== account),
+    async () => (await import('@/stores/notification-center-store')).useNotificationCenterStore.getState().clear(),
+    closeShownNotifications,
+    () => scrubPushState(account, leaving),
+    () => (nobodyStays ? forgetTemplates(null) : undefined),
+    () => removeKeys((key) => keys.includes(key) || SHARED_LOCAL_PREFIXES.some((prefix) => key.startsWith(prefix))),
+  ]);
 }
 
 /**
@@ -577,11 +597,11 @@ async function eraseAccount(account: string, reason: WipeReason, options: WipeAc
   }
   clearEvicted(account);
   dropRefusedLogin(account);
-  // A copy a program still holds: tried again at the next start, like the store.
-  if (!(await scrubAccount(account).catch(() => true))) deleted = false;
+  // A copy a program still holds, a script that didn't load: tried again at the next start, like the store.
+  if (!(await scrubAccount(account))) deleted = false;
   // A refused login takes what's the account's own, also when it was the last one.
   const nobodyLeft = !ownOnly && !useAccountStore.getState().accounts.some((entry) => entry.id !== account && isSignedIn(entry));
-  if (!ownOnly) await scrubShared(account, leaving, nobodyLeft).catch(() => {});
+  if (!ownOnly && !(await scrubShared(account, leaving, nobodyLeft))) deleted = false;
 
   await deleteDeviceRecord(account).catch(() => {});
   await putRowsBack(records, account);
@@ -655,11 +675,9 @@ async function eraseDevice(reason: WipeReason): Promise<void> {
   }
 
   (await offlineMode()).confirmLoss('all');
-  const cleaned = await runWipeCleaners(null);
-  await forgetPluginAccounts(null).catch(() => {});
-  clearAllPluginStorage();
-  await scrubShared(null).catch(() => {});
-  let deleted = cleaned;
+  let deleted = await runWipeCleaners(null);
+  if (!(await runSteps([() => forgetPluginAccounts(null), clearAllPluginStorage]))) deleted = false;
+  if (!(await scrubShared(null))) deleted = false;
   await (await offlineMode()).wipeEverything().catch(() => { deleted = false; });
   for (const account of Object.keys(readEvicted())) clearEvicted(account);
   for (const account of Object.keys(readRefusedLogins())) dropRefusedLogin(account);

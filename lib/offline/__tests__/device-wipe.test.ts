@@ -1051,6 +1051,40 @@ describe('the report and the deletion', () => {
     expect(sent.find((call) => call.url.endsWith('/wiped'))?.body).toMatchObject({ id: ROW, reason: 'admin' });
   });
 
+  it.each([
+    ['one account', ALICE, () => wipe.wipeAccountFromDevice(ALICE, 'admin')],
+    ['the whole device', '*', () => wipe.wipeWholeDevice('admin')],
+  ])('a wipe of %s with a clean-up step that fails goes on with the rest and stays pending', async (_name, pending, run) => {
+    const { useNotificationCenterStore } = await import('@/stores/notification-center-store');
+    const { clear } = useNotificationCenterStore.getState();
+    useNotificationCenterStore.setState({ clear: () => { throw new Error('ChunkLoadError'); } });
+    localStorage.setItem('template-storage', 'hers');
+    await run();
+    expect(localStorage.getItem('template-storage')).not.toBe('hers');
+    expect(sent.filter((call) => call.url.endsWith('/wiped'))).toEqual([]);
+    expect(wipeState.readPendingWipes()).toEqual({ [pending]: 'admin' });
+    expect(useAccountStore.getState().accounts).toEqual([]);
+
+    useNotificationCenterStore.setState({ clear });
+    await wipe.finishInterruptedWipes();
+    expect(wipeState.readPendingWipes()).toEqual({});
+    expect(sent.find((call) => call.url.endsWith('/wiped'))?.body).toMatchObject({ id: ROW });
+  });
+
+  it('a step for the account\'s own data that fails keeps the wipe pending too', async () => {
+    const { useAccountTemplatesStore } = await import('@/stores/account-templates-store');
+    vi.spyOn(useAccountTemplatesStore.getState(), 'forgetTemplates').mockImplementationOnce(() => { throw new Error('no'); });
+    await wipe.wipeAccountFromDevice(ALICE, 'admin');
+    expect(wipeState.readPendingWipes()).toEqual({ [ALICE]: 'admin' });
+  });
+
+  it('storage the browser refuses this page holds nothing, and doesn\'t keep a wipe pending', async () => {
+    const { fileStorage } = await import('@/lib/plugin-storage');
+    vi.spyOn(fileStorage, 'clearFiles').mockRejectedValue(new DOMException('denied', 'SecurityError'));
+    await wipe.wipeAccountFromDevice(ALICE, 'admin');
+    expect(wipeState.readPendingWipes()).toEqual({});
+  });
+
   it('a plugin database a frame holds open isn\'t reported as wiped until it\'s gone', async () => {
     const held = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('smime-plugin-store', 1);
