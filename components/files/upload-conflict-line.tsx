@@ -3,7 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useTranslations } from "next-intl";
 import { X } from "@/components/icons";
-import { ANSWER_GUARD_MS } from "@/components/ui/ask-in-place";
+import { ANSWER_GUARD_MS, useSecondClickGuard } from "@/components/ui/ask-in-place";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import type { UploadConflictQuestion } from "@/components/files/upload-conflict-dialog";
@@ -26,6 +26,7 @@ export function UploadConflictLine({ question, className }: { question: UploadCo
   const skipRef = useRef<HTMLButtonElement>(null);
   const shownAt = useRef(0);
   const { conflict, into, remaining, answer, placed } = question;
+  useSecondClickGuard(rootRef, question);
 
   useLayoutEffect(() => {
     placed.current = !!rootRef.current && isShown(rootRef.current);

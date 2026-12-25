@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { useTranslations } from "next-intl";
-import { ANSWER_GUARD_MS, InlineQuestion } from "@/components/ui/ask-in-place";
+import { ANSWER_GUARD_MS, InlineQuestion, useSecondClickGuard } from "@/components/ui/ask-in-place";
 import { isContextMenuOpen } from "@/components/ui/context-menu";
 import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
 import { useOwnsKeyboard } from "@/hooks/use-pane-context";
@@ -90,6 +90,7 @@ function ChoiceQuestion({ title, children, choices, destructive = false, onAnswe
   const labelId = useId();
   const shownAt = useRef(0);
   useQuestionInHost(rootRef, () => onAnswer(null));
+  useSecondClickGuard(rootRef);
   useEffect(() => {
     shownAt.current = performance.now();
     rootRef.current?.scrollIntoView?.({ block: "nearest" });

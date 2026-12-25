@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -15,6 +15,36 @@ import { isShown } from "@/lib/keyboard";
  * half of a double click on "Delete" must not answer it.
  */
 export const ANSWER_GUARD_MS = 500;
+
+/**
+ * A question that comes or goes moves what is around it, so the second half of a double
+ * click lands on something else than the first: on the next message, on another file. It
+ * does nothing there. A new click counts at once.
+ */
+export function useSecondClickGuard(ref: RefObject<HTMLElement | null>, question?: unknown) {
+  useLayoutEffect(() => {
+    const doc = ref.current?.ownerDocument;
+    if (!doc) return;
+    ignoreSecondClick(doc);
+    return () => ignoreSecondClick(doc);
+  }, [ref, question]);
+}
+
+const CLICK_EVENTS = ["mousedown", "click", "dblclick"] as const;
+
+function ignoreSecondClick(doc: Document) {
+  const onClick = (e: globalThis.MouseEvent) => {
+    if (e.detail > 1) {
+      e.preventDefault();
+      e.stopPropagation();
+    } else if (e.type === "mousedown") {
+      stop();
+    }
+  };
+  const stop = () => CLICK_EVENTS.forEach((type) => doc.removeEventListener(type, onClick, true));
+  CLICK_EVENTS.forEach((type) => doc.addEventListener(type, onClick, true));
+  setTimeout(stop, ANSWER_GUARD_MS);
+}
 
 export interface InlineQuestionProps {
   /** The question. Left out where the message asks it already. */
@@ -48,6 +78,7 @@ export function InlineQuestion({ title, message, confirmText, cancelText, varian
     latest.current = onAnswer;
   });
   const startOnCancel = variant === "destructive";
+  useSecondClickGuard(rootRef);
 
   useEffect(() => {
     shownAt.current = performance.now();

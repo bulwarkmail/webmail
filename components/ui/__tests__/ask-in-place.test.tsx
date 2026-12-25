@@ -78,6 +78,30 @@ describe("a question asked in the row it is about", () => {
     expect(answers).toEqual([]);
   });
 
+  it("keeps the second half of a double click off what moved under it, when it comes and when it goes", async () => {
+    const opened = vi.fn();
+    render(<><Rows /><button onMouseDown={opened} onClick={opened} onDoubleClick={opened}>Next message</button></>);
+    const next = screen.getByRole("button", { name: "Next message" });
+    const secondHalf = () => {
+      fireEvent.mouseDown(next, { detail: 2 });
+      fireEvent.click(next, { detail: 2 });
+      fireEvent.doubleClick(next, { detail: 2 });
+    };
+    await askNow();
+    secondHalf();
+    expect(opened).not.toHaveBeenCalled();
+    fireEvent.mouseDown(next, { detail: 1 });
+    expect(opened).toHaveBeenCalledTimes(1);
+    secondHalf();
+    expect(opened).toHaveBeenCalledTimes(4);
+
+    opened.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "cancel" }));
+    await waitFor(() => expect(answers).toEqual([false]));
+    secondHalf();
+    expect(opened).not.toHaveBeenCalled();
+  });
+
   it("closes only itself with Escape, not the editor around it", async () => {
     const onClose = vi.fn();
     render(<Editor onClose={onClose} />);
