@@ -32,9 +32,13 @@ export function UseProxy({ route, label, onSaved, atOnce, start, replaces }: {
   const tCommon = useTranslations('common');
   const tAdmin = useTranslations('admin.settings');
   const tAuth = useTranslations('admin.auth');
+  const tServers = useTranslations('admin.servers');
+  const tLogin = useTranslations('login');
   const [asking, setAsking] = useState(false);
   const [address, setAddress] = useState('');
   const [problem, setProblem] = useState<'route' | 'address' | 'save' | null>(null);
+  /** Why the OAuth sign-ins of a listed server would stop; nothing was saved then. */
+  const [provider, setProvider] = useState<{ code: string; server?: string; issuer?: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function use(confirmed = !replaces) {
@@ -47,6 +51,7 @@ export function UseProxy({ route, label, onSaved, atOnce, start, replaces }: {
         return;
       }
       setProblem(null);
+      setProvider(null);
       if (!confirmed) {
         setAsking(true);
         return;
@@ -56,9 +61,14 @@ export function UseProxy({ route, label, onSaved, atOnce, start, replaces }: {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ publicUrl }),
       });
-      if (res.ok) onSaved();
+      if (res.ok) {
+        onSaved();
+        return;
+      }
+      const refused = await res.json().catch(() => null);
       // Something answers there, but it is another mail server of the list.
-      else if ((await res.json().catch(() => null))?.code === 'address_taken') setProblem(own ? 'address' : 'route');
+      if (refused?.code === 'address_taken') setProblem(own ? 'address' : 'route');
+      else if (refused?.code === 'issuer_mismatch' || refused?.code === 'provider_unavailable') setProvider(refused);
       else setProblem('save');
     } catch {
       setProblem('save');
@@ -71,6 +81,7 @@ export function UseProxy({ route, label, onSaved, atOnce, start, replaces }: {
     ...(replaces?.stalwartFeatures ? [tAdmin('stalwart_features')] : []),
     ...(replaces?.oauth ? ['OAuth2 / OpenID Connect'] : []),
     ...(replaces?.oauthOnly ? [tAuth('oauth_only')] : []),
+    ...(replaces?.autoSso ? [tAuth('auto_sso')] : []),
   ];
 
   const started = useRef(false);
@@ -85,6 +96,12 @@ export function UseProxy({ route, label, onSaved, atOnce, start, replaces }: {
   return (
     <form onSubmit={(e: FormEvent) => { e.preventDefault(); void use(); }} className="space-y-4" noValidate>
       {problem === 'save' && <Notice tone="error" title={t('error_failed')} />}
+      {provider?.code === 'provider_unavailable' && <Notice tone="error" title={tLogin('error.oauth_discovery_failed')} />}
+      {provider?.code === 'issuer_mismatch' && (
+        <Notice tone="error" title={tLogin('error.oauth_issuer_mismatch')}>
+          <p className="break-words">{`${provider.server}, ${tServers('oauth_issuer')}: ${provider.issuer}`}</p>
+        </Notice>
+      )}
       {(problem === 'route' || problem === 'address') && (
         <>
           <Notice tone="error" title={t('route_title')}>

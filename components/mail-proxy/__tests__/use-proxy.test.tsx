@@ -36,8 +36,8 @@ it('asks before it replaces another server', async () => {
 });
 
 it('says that people sign in with passwords again, before it saves', async () => {
-  open({ server: null, stalwartFeatures: false, oauth: false, oauthOnly: true });
-  expect((await screen.findByText(/switches off/)).textContent).toContain(en.admin.auth.oauth_only);
+  open({ server: null, stalwartFeatures: false, oauth: false, oauthOnly: true, autoSso: true });
+  expect((await screen.findByText(/switches off/)).textContent).toContain(`${en.admin.auth.oauth_only}, ${en.admin.auth.auto_sso}`);
   expect(saved).not.toHaveBeenCalled();
 });
 
@@ -45,6 +45,14 @@ it('reports no success when another server has the address', async () => {
   saved.mockResolvedValueOnce(Response.json({ code: 'address_taken' }, { status: 409 }));
   open(null);
   expect(await screen.findByText(t.route_title)).toBeTruthy();
+  expect(onSaved).not.toHaveBeenCalled();
+});
+
+it('names the issuer to enter when OAuth sign-ins would stop', async () => {
+  saved.mockResolvedValueOnce(Response.json({ code: 'issuer_mismatch', server: 'Stalwart', issuer: 'https://id.example.com' }, { status: 409 }));
+  open(null);
+  expect(await screen.findByText(en.login.error.oauth_issuer_mismatch)).toBeTruthy();
+  expect(screen.getByText(/^Stalwart.*https:\/\/id\.example\.com$/)).toBeTruthy();
   expect(onSaved).not.toHaveBeenCalled();
 });
 

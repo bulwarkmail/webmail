@@ -75,6 +75,8 @@ export interface SignInNow {
   oauth: boolean;
   /** Only OAuth signs in now; the proxy needs passwords. */
   oauthOnly?: boolean;
+  /** The sign-in page goes straight to the provider now; with a second server to pick it can't. */
+  autoSso?: boolean;
 }
 
 /** The answer to GET. */
