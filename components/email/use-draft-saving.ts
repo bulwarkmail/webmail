@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
+import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { emailStoreIfCreated } from '@/stores/email/store-handle';
 import { isAppLockedNow } from '@/lib/app-lock/state';
 import { registerComposeFlush, registerComposeSnapshot } from '@/lib/compose-flush-registry';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { noteOpenDraft, type OpenDraft } from '@/lib/desktop/window-restore';
+import { loginIsHere } from '@/lib/login-client';
 import { isStandInId } from '@/lib/jmap/stand-in-ids';
 import { noteDraftReplacedElsewhere } from '@/lib/offline/queue';
 import { draftSaved } from '@/lib/plugin-composer-hooks';
@@ -96,6 +98,9 @@ interface Session {
   changeVersionRef: RefObject<number>;
   savedVersionRef: RefObject<number>;
   attachmentsRef: RefObject<ComposerAttachment[]>;
+  onClose: EmailComposerProps['onClose'];
+  /** The login the composer was opened in. */
+  login: string | null;
 }
 
 export function useDraftSession(version: Version, session: Session) {
@@ -106,7 +111,7 @@ export function useDraftSession(version: Version, session: Session) {
   const {
     effectiveSessionKey, ownWindow, onSaveState, hostGone, onOpenDraft, initialData, explicitCloseRef, hasEditsRef,
     uneditedRef, sentRef, closedRef, isDirtyRef, snapshotStateRef, changeVersionRef, savedVersionRef,
-    attachmentsRef,
+    attachmentsRef, onClose, login,
   } = session;
   const t = useTranslations('email_composer');
   // Saves what the server doesn't have yet, with the same save the close and
@@ -138,7 +143,7 @@ export function useDraftSession(version: Version, session: Session) {
 
   // The page that holds this composer goes with it (another app, another
   // page): the draft is saved on the way out, as closing it does. One that
-  // can't be saved waits for the mail page, unless its login is gone too.
+  // can't be saved waits for the mail page, and for its login should that be gone.
   const saveOnLeaving = async () => {
     if (!useAuthStore.getState().isAuthenticated || isAppLockedNow()) return;
     // The draft goes without the files still on their way up, so it says which.
@@ -151,18 +156,36 @@ export function useDraftSession(version: Version, session: Session) {
       const state = snapshotStateRef.current();
       const auth = useAuthStore.getState();
       if (!auth.isAuthenticated || isAppLockedNow()) return;
-      if (state.composerLogin && !auth.getClientForAccount(state.composerLogin)) return;
       keepRescuedDraft(state);
       toast.error(t('save_failed'));
     }
   };
+  // The composer's own login was signed out, removed or refused: the message is
+  // no other login's. It closes, and what the server doesn't have waits under
+  // "Continue draft" until that login is back. A window of its own is closed by
+  // its shell. An empty account list says nothing (demo mode has none).
+  const ownLoginGone = () => !!login && !ownWindow && useAuthStore.getState().isAuthenticated
+    && useAccountStore.getState().accounts.length > 0 && !loginIsHere(login);
+  const giveBackRef = useRef<() => boolean>(() => false);
+  giveBackRef.current = () => {
+    if (explicitCloseRef.current || sentRef.current || !ownLoginGone()) return false;
+    explicitCloseRef.current = true;
+    const waiting = rescueRequestRef.current()?.state;
+    if (waiting?.unsaved) keepRescuedDraft(waiting);
+    onClose?.();
+    return true;
+  };
+  // The composer draws again with every change of the account list.
+  const loginGone = ownLoginGone();
+  useEffect(() => { if (loginGone) giveBackRef.current(); }, [loginGone]);
   const goneRef = useRef(false);
   const leavingRef = useRef<Promise<void> | null>(null);
   // Keep the latest edits or a newly assigned draft id in the host's
   // memory across a remount. Without a host left to keep them, save them.
   const handOffOnUnmount = () => {
     goneRef.current = true;
-    if (explicitCloseRef.current) return;
+    // Its login went with it, such as with its tab.
+    if (explicitCloseRef.current || giveBackRef.current()) return;
     if (onSaveState && (hasEditsRef.current || uneditedRef.current || draftIdRef.current !== (initialData?.draftId ?? null))) {
       onSaveState(snapshotStateRef.current());
     }

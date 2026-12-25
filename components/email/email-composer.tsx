@@ -720,12 +720,9 @@ export function EmailComposer({
   // account's message with the same id. So the identities (and, below, the
   // client) stop following the active account once it changes.
   const activeAccountIdNow = useAuthStore((s) => s.activeAccountId);
-  // A message that is brought back keeps its login, unless that one was signed out.
-  const [openedIn] = useState(() => {
-    const login = initialData?.composerLogin;
-    return login && useAccountStore.getState().getAccountById(login) ? login : null;
-  });
-  const composerAccountIdRef = useRef(openedIn ?? activeAccountIdNow);
+  // A message that is brought back keeps its login, also one that was signed out:
+  // then it has no addresses and no client, and is never the active login's.
+  const composerAccountIdRef = useRef(initialData?.composerLogin ?? activeAccountIdNow);
   if (composerAccountIdRef.current === null) composerAccountIdRef.current = activeAccountIdNow;
   const onComposerAccount = activeAccountIdNow === composerAccountIdRef.current;
   // More than one connected account: surface identities from every one,
@@ -2066,6 +2063,7 @@ export function EmailComposer({
   const draftSession = useDraftSession(draftVersion, {
     effectiveSessionKey, ownWindow, onSaveState, hostGone, onOpenDraft, initialData, explicitCloseRef, hasEditsRef,
     uneditedRef, sentRef, closedRef, isDirtyRef, snapshotStateRef, changeVersionRef, savedVersionRef, attachmentsRef,
+    onClose, login: composerAccountIdRef.current,
   });
   const { ownWindowRef } = draftSession;
 
@@ -4827,6 +4825,11 @@ export function EmailComposer({
                   {/* The chosen address of a login that left the list: still
                       shown as the sender, and not to be picked again. And the
                       sender while its login's addresses are still read. */}
+                  {!currentIdentity && composerAccountIdRef.current && (
+                    <option value="" disabled dir="ltr">
+                      {toUnicodeEmail(accountEntries.find((a) => a.id === composerAccountIdRef.current)?.email ?? composerAccountIdRef.current)}
+                    </option>
+                  )}
                   {currentIdentity && !identities.some((identity) => identity.id === fromFieldId) && (
                     <option value={currentIdentity.id} disabled={composerFrom.unlisted} dir="ltr" data-composer-from-unlisted="">
                       {currentIdentity.email

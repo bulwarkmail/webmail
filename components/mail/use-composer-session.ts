@@ -7,17 +7,15 @@ import type { ComposePrefill } from "@/lib/plugin-compose-gate";
 import type { QuoteHeader } from "@/lib/plugin-types";
 import { draftWasDeleted, onDraftsDeleted } from "@/lib/compose/deleted-drafts";
 import { keepRescuedDraft, takeRescuedDraft } from "@/lib/popout/rescued-drafts";
-import { useAccountStore } from "@/stores/account-store";
-import { useAuthStore } from "@/stores/auth-store";
+import { loginIsHere } from "@/lib/login-client";
 
 /**
- * Whether the login `draft` was written in is still here. A composer takes the
- * active login where it is not, so such a draft is not opened: it waits
- * (keepRescuedDraft) until that login is back.
+ * Whether the login `draft` was written in is still here. Without it the draft
+ * could not be saved or sent, so it is not opened: it waits (keepRescuedDraft)
+ * until that login is back.
  */
 export function draftLoginIsHere({ composerLogin }: ComposerDraftData): boolean {
-  return !composerLogin || composerLogin === useAuthStore.getState().activeAccountId
-    || !!useAccountStore.getState().getAccountById(composerLogin);
+  return !composerLogin || loginIsHere(composerLogin);
 }
 
 export type ComposerMode = 'compose' | 'reply' | 'replyAll' | 'forward';

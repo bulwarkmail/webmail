@@ -435,6 +435,81 @@ describe('text waiting under Continue draft', () => {
     }
   });
 
+  describe('and an open message of an account that goes', () => {
+    const before = useAccountStore.getState().accounts;
+    const accounts = (...ids: string[]) => useAccountStore.setState({ accounts: ids.map((id) => ({ id, label: id, email: id, username: id, serverUrl: 'https://mail.example', isConnected: false }) as never) });
+    const own = makeClient();
+    const activate = (login: string, loginClient: unknown) => useAuthStore.setState({
+      activeAccountId: login, client: loginClient as JMAPClient, getClientForAccount: (id) => (id === 'login-a' ? client : own) as unknown as JMAPClient,
+    });
+    beforeEach(() => {
+      accounts('login-a', 'login-b');
+      own.createDraft.mockReset().mockRejectedValue(new Error('refused'));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      activate('login-b', own);
+    });
+    afterEach(() => {
+      cleanup();
+      useAccountStore.setState({ accounts: before });
+    });
+    const expectHeldFor = async (text: string) => {
+      await waitFor(() => expect(screen.queryByTestId('composer-subject')).toBeNull());
+      expect(screen.queryByTestId('continue-draft-bar')).toBeNull();
+      await act(async () => { await flushComposers(500); });
+      expect(client.createDraft).not.toHaveBeenCalled();
+      act(() => accounts('login-a', 'login-b'));
+      expect(within(await bar()).getByText(text)).toBeInTheDocument();
+      expect(takeRescuedDraft()).toBeNull();
+    };
+
+    it('takes a waiting text back that the sign-out opened and could not save', async () => {
+      render(<MailApp />);
+      waiting('Of account B', { composerLogin: 'login-b' });
+      await bar();
+      let saved: Promise<unknown> = Promise.resolve();
+      act(() => { saved = flushComposers(3000); });
+      await waitFor(() => expect(subject()).toHaveValue('Of account B'));
+      await act(async () => { await saved; });
+      expect(own.createDraft).toHaveBeenCalled();
+      // As a sign-out does it: no client first, then the next account.
+      await act(async () => { useAuthStore.setState({ client: null }); accounts('login-a'); });
+      await act(async () => activate('login-a', client));
+      await expectHeldFor('Of account B');
+    });
+
+    it('closes one being written in it when it is removed from another account', async () => {
+      render(<MailApp />);
+      fireEvent.click(screen.getByText('stub compose'));
+      await screen.findByTestId('composer-subject', {}, { timeout: 5000 });
+      edit('Written in B', 'Body');
+      await act(async () => activate('login-a', client));
+      expect(subject()).toHaveValue('Written in B');
+      await act(async () => accounts('login-a'));
+      await expectHeldFor('Written in B');
+    });
+  });
+
+  it('is all there after a reload, each once, and not any more once opened', async () => {
+    const afterReload = async () => {
+      vi.resetModules();
+      const page = await import('@/lib/popout/rescued-drafts');
+      const kept: unknown[] = [];
+      for (let draft = page.takeRescuedDraft(); draft; draft = page.takeRescuedDraft()) kept.push(draft.subject);
+      return kept;
+    };
+    const stored = () => sessionStorage.getItem('bulwark-rescued-drafts');
+    render(<MailApp />);
+    waiting('First');
+    waiting('Second');
+    expect(within(await bar()).getByText('First')).toBeInTheDocument();
+    const list = stored()!;
+    expect(await afterReload()).toEqual(['First', 'Second']);
+    sessionStorage.setItem('bulwark-rescued-drafts', list);
+    await goOn();
+    await waitFor(() => expect(subject()).toHaveValue('First'), { timeout: 5000 });
+    expect(await afterReload()).toEqual(['Second']);
+  });
+
   it.each([
     ['full width', { interfaceLayout: 'mountain-view' }, 1200, 'list'],
     ['focused list', { interfaceLayout: 'default', mailLayout: 'focus' }, 1200, 'list'],
