@@ -90,7 +90,7 @@ export function EmlPreview({ message, onOpenAttachment, linksOff, downloadsOff =
     : message.text
       ? `<div dir="auto" style="white-space:pre-wrap;word-break:break-word;margin:0;padding:8px">${escapeHtml(message.text)}</div>`
       : "";
-  // The reader's font (.email-content), for a plain-text body and as the
+  // The reader's font, for a plain-text body and as the
   // default under an HTML one.
   const bodyStyle = `<style>body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:0.9375rem;line-height:1.6;color:#1a1a1a}</style>`;
   // The strict CSP is the network backstop for whatever the DOM walk misses.

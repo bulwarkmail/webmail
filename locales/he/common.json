@@ -1292,7 +1292,6 @@
     "file_in_reply_elsewhere": "ההודעה המקורית הועברה ל-{folder}. התשובה נשארת בפריטים שנשלחו, כי נשלחה מחשבון אחר.",
     "validation": {
       "recipient_required": "הוסף נמען לשליחה",
-      "body_required": "כתוב הודעה או צרף קובץ",
       "invalid_recipients": "לא נשלח - בדקו את הכתובות האלה: {addresses}",
       "attachments_uploading": "קבצים מצורפים עדיין בהעלאה - ההודעה תישלח מיד בסיום",
       "attachment_upload_failed": "לא נשלח - העלאת קובץ מצורף נכשלה. הסירו אותו ונסו שוב."
@@ -4533,7 +4532,6 @@
     "badge": {
       "sent_via": "דרך",
       "sub_address_tag": "נשלח באמצעות כתובת משנה:{tag}",
-      "identity_name": "נשלח באמצעות זהות:{name}",
       "identity_short": "דרך{name}",
       "subaddress_tag": "+{tag}"
     }

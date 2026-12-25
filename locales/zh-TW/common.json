@@ -1369,7 +1369,6 @@
     "file_in_reply_elsewhere": "原始郵件已移到 {folder}。回覆是從其他帳號寄出的，因此保留在寄件備份中。",
     "validation": {
       "recipient_required": "請新增收件者",
-      "body_required": "請輸入郵件內容或新增附件",
       "invalid_recipients": "未寄出 - 請檢查這些地址：{addresses}",
       "attachments_uploading": "附件仍在上傳中，上傳完成後將自動傳送",
       "attachment_upload_failed": "未傳送 — 附件上傳失敗。請移除該附件後再試一次。"
@@ -4678,7 +4677,6 @@
     "badge": {
       "sent_via": "透過",
       "sub_address_tag": "使用子地址傳送：{tag}",
-      "identity_name": "使用寄件身分傳送：{name}",
       "identity_short": "透過 {name}",
       "subaddress_tag": "+{tag}"
     }

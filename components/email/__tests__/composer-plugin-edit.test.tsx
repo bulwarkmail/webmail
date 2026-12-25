@@ -4,7 +4,7 @@ import React from 'react';
 import type { Editor } from '@tiptap/core';
 import { undoDepth } from '@tiptap/pm/history';
 import { EmailComposer, type ComposerDraftData } from '../email-composer';
-import { buildSignatureBlock } from '../signature-block';
+import { buildSignatureBlock } from '../signature-markers';
 import { buildQuotedHtmlBlock, serializeEditorContent } from '../quoted-html';
 import { composerHandle } from '@/lib/plugin-sandbox/composer-registry';
 import { resetActions, setActionDispatcher, setPluginActions } from '@/lib/plugin-sandbox/actions';

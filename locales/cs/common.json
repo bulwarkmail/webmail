@@ -1366,7 +1366,6 @@
     "file_in_reply_elsewhere": "Originál přesunut do {folder}. Odpověď zůstává v Odeslaných, protože odešla z jiného účtu.",
     "validation": {
       "recipient_required": "Chcete-li zprávu odeslat, přidejte příjemce",
-      "body_required": "Napište zprávu nebo připojte soubor",
       "invalid_recipients": "Neodesláno - zkontrolujte tyto adresy: {addresses}",
       "attachments_uploading": "Přílohy se stále nahrávají – odeslání proběhne po dokončení",
       "attachment_upload_failed": "Neodesláno - přílohu se nepodařilo nahrát. Odeberte ji a zkuste to znovu."
@@ -4679,7 +4678,6 @@
     "badge": {
       "sent_via": "přes",
       "sub_address_tag": "Odesláno pomocí subadresy: {tag}",
-      "identity_name": "Odesláno pomocí identity: {name}",
       "identity_short": "přes {name}",
       "subaddress_tag": "+{tag}"
     }

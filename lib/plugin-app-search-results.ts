@@ -27,6 +27,27 @@ export interface ProvidedAppSearchResult {
   location?: string;
 }
 
+interface ResultGroup<R> {
+  id: string;
+  heading: string;
+  results: R[];
+}
+
+/** One group per plugin and source, in the order the entries came. */
+export function groupPluginResults<R extends ProvidedAppSearchResult>(results: R[], pluginName: (id: string) => string): ResultGroup<R>[] {
+  const groups = new Map<string, ResultGroup<R>>();
+  for (const r of results) {
+    const id = `${r.pluginId}\u0000${r.source ?? ""}`;
+    let group = groups.get(id);
+    if (!group) {
+      group = { id, heading: r.source ?? pluginName(r.pluginId), results: [] };
+      groups.set(id, group);
+    }
+    group.results.push(r);
+  }
+  return [...groups.values()];
+}
+
 /**
  * An app's search hook as the core asks it: how many plugins answer, asking
  * each of them on its own with `[]` and a context (the app's bus's

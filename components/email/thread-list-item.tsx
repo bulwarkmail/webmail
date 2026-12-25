@@ -536,9 +536,6 @@ interface SingleEmailItemProps {
   onDoubleClick?: () => void;
   onPrefetch?: () => void;
   onContextMenu?: (e: React.MouseEvent, email: Email) => void;
-  /** Given by a conversation row; a row of its own reads the setting. */
-  showPreview?: boolean;
-  rowTint: string | null;
   onToggleStar?: () => void;
   onMarkAsRead?: (read: boolean) => void;
   onDelete?: () => void;
@@ -558,14 +555,14 @@ function DraftMarker({ label }: { label: string }) {
 }
 
 const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
-  function SingleEmailItem({ email, selected, onClick, onTick, onDoubleClick, onPrefetch, onContextMenu, showPreview: showPreviewProp, rowTint, onToggleStar, onMarkAsRead, onDelete, onArchive, onSetTag, onMarkAsSpam, onUndoSpam, onOpenAttachment, loadAttachments, listFolder, hasReplyDraft = false }, ref) {
+  function SingleEmailItem({ email, selected, onClick, onTick, onDoubleClick, onPrefetch, onContextMenu, onToggleStar, onMarkAsRead, onDelete, onArchive, onSetTag, onMarkAsSpam, onUndoSpam, onOpenAttachment, loadAttachments, listFolder, hasReplyDraft = false }, ref) {
     const { viewer: t, batch: tBatch, hover: tHover, list: tStatus } = useRowTranslators()!;
     const tUnknown = t('unknown_sender');
     const tNoSubject = t('no_subject');
     // One subscription for the row's settings instead of one per setting: a
     // list draws fourteen or so of these rows at a time.
     const {
-      showPreview: showPreviewSetting, showTagChips, tintListRowsByTag, tintListRowsByAccount, density, timeFormat, showAvatarsInJunk,
+      showPreview, showTagChips, tintListRowsByTag, tintListRowsByAccount, density, timeFormat, showAvatarsInJunk,
       interfaceLayout, announceRowPreview, showRowActionButton, swipeRightAction, swipeLeftAction, tableColumns, desktopClicks,
     } = useSettingsStore(useShallow((state) => ({
       showPreview: state.showPreview,
@@ -584,7 +581,6 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
       desktopClicks: state.desktopClicks,
     })));
     const emailStore = useEmailStoreApi();
-    const showPreview = showPreviewProp ?? showPreviewSetting;
     const isUnread = !email.keywords?.$seen;
     const isStarred = email.keywords?.$flagged;
     const flagColor = flagColorOf(email.keywords);
@@ -662,7 +658,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
       ? accountRowTintFor(accountTintSource, colorBlindPalette)
       : null;
     const resolvedRowTint = accountRowTint
-      ?? (!tintListRowsByTag ? null : (rowTint ?? (tagIds[0] ? tagColor(tagIds[0]).rowTint : null)));
+      ?? (tintListRowsByTag && tagIds[0] ? tagColor(tagIds[0]).rowTint : null);
 
     const { dragHandlers, isDragging } = useEmailDrag({
       email,
@@ -934,14 +930,8 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                   <PriorityMark priority={priority} label={priorityLabel(priority, tStatus) || ''} />
                   {isPinned && <StatusIcon icon={Pin} label={tStatus('pinned')} className="w-3.5 h-3.5 text-primary" />}
                   {isStarred && !mvRow && <StatusIcon icon={Star} label={tStatus('starred')} className={cn("w-3.5 h-3.5", flagStarClass(flagColor))} />}
-                  {isAnswered && !isForwarded && !mvRow && <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />}
-                  {isForwarded && !isAnswered && !mvRow && <StatusIcon icon={Forward} label={tStatus('forwarded')} className="w-3.5 h-3.5 text-muted-foreground" />}
-                  {isAnswered && isForwarded && !mvRow && (
-                    <>
-                      <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />
-                      <StatusIcon icon={Forward} label={tStatus('forwarded')} className="w-3.5 h-3.5 text-muted-foreground" />
-                    </>
-                  )}
+                  {isAnswered && !mvRow && <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />}
+                  {isForwarded && !mvRow && <StatusIcon icon={Forward} label={tStatus('forwarded')} className="w-3.5 h-3.5 text-muted-foreground" />}
                   {showPaperclip && <StatusIcon icon={Paperclip} label={tStatus('has_attachment')} className="w-3.5 h-3.5 text-muted-foreground" />}
                   {showSourceFolder && <SourceFolderTag name={email.sourceFolder!} role={email.sourceFolderRole} tight={senderLineTight} />}
                   {scheduledSendLabel ? (
@@ -1002,17 +992,11 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                       {isStarred && !mvMobileRow && (
                         <StatusIcon icon={Star} label={tStatus('starred')} className={cn("w-3.5 h-3.5", flagStarClass(flagColor))} />
                       )}
-                      {isAnswered && !isForwarded && (
+                      {isAnswered && (
                         <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />
                       )}
-                      {isForwarded && !isAnswered && (
+                      {isForwarded && (
                         <StatusIcon icon={Forward} label={tStatus('forwarded')} className="w-3.5 h-3.5 text-muted-foreground" />
-                      )}
-                      {isAnswered && isForwarded && (
-                        <>
-                          <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />
-                          <StatusIcon icon={Forward} label={tStatus('forwarded')} className="w-3.5 h-3.5 text-muted-foreground" />
-                        </>
                       )}
                       {showPaperclip && (
                         <StatusIcon icon={Paperclip} label={tStatus('has_attachment')} className="w-3.5 h-3.5 text-muted-foreground" />
@@ -1073,11 +1057,8 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                 {showPreview && density !== 'extra-compact' && density !== 'compact' && (
                   <div className={cn("flex min-w-0 items-center gap-1", !mvMobileRow && "contents")}>
                     <p dir="auto" className={cn(
-                      "text-sm leading-relaxed",
+                      "text-sm leading-relaxed text-muted-foreground",
                       mvMobileRow ? "line-clamp-1 min-w-0 flex-1" : density === 'comfortable' ? "line-clamp-2" : "line-clamp-1",
-                      isUnread
-                        ? "text-muted-foreground"
-                        : "text-muted-foreground"
                     )}>
                       {previewSnippet ? <SearchSnippetText snippet={previewSnippet} /> : (trimmedPreview || t('no_preview_available'))}
                     </p>
@@ -1149,8 +1130,6 @@ const ThreadListItemRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
         onDoubleClick={onEmailDoubleClick ? () => onEmailDoubleClick(latestEmail) : undefined}
         onPrefetch={onPrefetch ? () => onPrefetch(latestEmail) : undefined}
         onContextMenu={props.onContextMenu}
-        // SingleEmailItem tints the row the same way (account, then tag).
-        rowTint={null}
         onToggleStar={onToggleStar ? () => onToggleStar(latestEmail) : undefined}
         onMarkAsRead={onMarkAsRead ? (read) => onMarkAsRead(latestEmail, read) : undefined}
         onDelete={onDelete ? () => onDelete(latestEmail) : undefined}
@@ -1678,14 +1657,8 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                     <PriorityMark priority={priority} label={priorityLabel(priority, tStatus) || ''} />
                     {hasPinned && <StatusIcon icon={Pin} label={tStatus('pinned')} className="w-3.5 h-3.5 text-primary" />}
                     {hasStarred && !mvRow && <StatusIcon icon={Star} label={tStatus('starred')} className={cn("w-3.5 h-3.5", flagStarClass(flagColor))} />}
-                    {hasAnswered && !hasForwarded && !mvRow && <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />}
-                    {hasForwarded && !hasAnswered && !mvRow && <StatusIcon icon={Forward} label={tStatus('forwarded')} className="w-3.5 h-3.5 text-muted-foreground" />}
-                    {hasAnswered && hasForwarded && !mvRow && (
-                      <>
-                        <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />
-                        <StatusIcon icon={Forward} label={tStatus('forwarded')} className="w-3.5 h-3.5 text-muted-foreground" />
-                      </>
-                    )}
+                    {hasAnswered && !mvRow && <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />}
+                    {hasForwarded && !mvRow && <StatusIcon icon={Forward} label={tStatus('forwarded')} className="w-3.5 h-3.5 text-muted-foreground" />}
                     {hasAttachment && <StatusIcon icon={Paperclip} label={tStatus('has_attachment')} className="w-3.5 h-3.5 text-muted-foreground" />}
                     {showSourceFolder && <SourceFolderTag name={latestEmail.sourceFolder!} role={latestEmail.sourceFolderRole} tight={senderLineTight} />}
                     {scheduledSendLabel ? (
@@ -1759,17 +1732,11 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                         {hasStarred && !mvMobileRow && (
                           <StatusIcon icon={Star} label={tStatus('starred')} className={cn("w-3.5 h-3.5", flagStarClass(flagColor))} />
                         )}
-                        {hasAnswered && !hasForwarded && (
+                        {hasAnswered && (
                           <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />
                         )}
-                        {hasForwarded && !hasAnswered && (
+                        {hasForwarded && (
                           <StatusIcon icon={Forward} label={tStatus('forwarded')} className="w-3.5 h-3.5 text-muted-foreground" />
-                        )}
-                        {hasAnswered && hasForwarded && (
-                          <>
-                            <StatusIcon icon={Reply} label={tStatus('replied')} className="w-3.5 h-3.5 text-muted-foreground" />
-                            <StatusIcon icon={Forward} label={tStatus('forwarded')} className="w-3.5 h-3.5 text-muted-foreground" />
-                          </>
                         )}
                         {hasAttachment && (
                           <StatusIcon icon={Paperclip} label={tStatus('has_attachment')} className="w-3.5 h-3.5 text-muted-foreground" />
@@ -1828,11 +1795,8 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                   {showPreview && density !== 'extra-compact' && density !== 'compact' && (
                     <div className={cn("flex min-w-0 items-center gap-1", !mvMobileRow && "contents")}>
                       <p dir="auto" className={cn(
-                        "text-sm leading-relaxed",
+                        "text-sm leading-relaxed text-muted-foreground",
                         mvMobileRow ? "line-clamp-1 min-w-0 flex-1" : density === 'comfortable' ? "line-clamp-2" : "line-clamp-1",
-                        hasUnread
-                          ? "text-muted-foreground"
-                          : "text-muted-foreground"
                       )}>
                         {previewSnippet ? <SearchSnippetText snippet={previewSnippet} /> : (trimmedPreview || tEmailViewer('no_preview_available'))}
                       </p>

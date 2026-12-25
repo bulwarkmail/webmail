@@ -5,13 +5,12 @@ import Paragraph from '@tiptap/extension-paragraph';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 
 import {
-  SignatureBlock,
   buildSignatureBlock,
   containsEmbeddedSignature,
-  unlockSignatureBlock,
   SIGNATURE_BLOCK_MARKER,
   SIGNATURE_RANGE_MARKER,
-} from '../signature-block';
+} from '../signature-markers';
+import { SignatureBlock, unlockSignatureBlock } from '../signature-block';
 import { serializeEditorContent } from '../quoted-html';
 import { sanitizeSignatureHtml } from '@/lib/email-sanitization';
 import { styledBlockAttributes } from '../styled-block-attributes';

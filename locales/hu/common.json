@@ -1369,7 +1369,6 @@
     "file_in_reply_elsewhere": "Az eredeti áthelyezve ide: {folder}. A válasz az Elküldöttek között marad, mert másik fiókból ment ki.",
     "validation": {
       "recipient_required": "Adj meg egy címzettet a küldéshez",
-      "body_required": "Írj üzenetet vagy csatolj fájlt",
       "invalid_recipients": "Nincs elküldve - ellenőrizd ezeket a címeket: {addresses}",
       "attachments_uploading": "A mellékletek még feltöltés alatt vannak – küldés a feltöltés befejezése után",
       "attachment_upload_failed": "Nincs elküldve - egy melléklet feltöltése nem sikerült. Távolítsa el, és próbálja újra."
@@ -4675,7 +4674,6 @@
     "badge": {
       "sent_via": "ezen keresztül",
       "sub_address_tag": "Küldve alcím használatával: {tag}",
-      "identity_name": "Küldve azonossággal: {name}",
       "identity_short": "{name} néven",
       "subaddress_tag": "+{tag}"
     }

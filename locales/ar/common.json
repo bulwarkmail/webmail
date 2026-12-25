@@ -1369,7 +1369,6 @@
     "file_in_reply_elsewhere": "نُقلت الرسالة الأصلية إلى {folder}. يبقى ردك في المرسلة لأنه أُرسل من حساب آخر.",
     "validation": {
       "recipient_required": "أضف مستلمًا للإرسال",
-      "body_required": "اكتب رسالة أو أرفق ملفًا",
       "invalid_recipients": "لم يُرسل - تحقق من هذه العناوين: {addresses}",
       "attachments_uploading": "المرفقات لا تزال قيد الرفع — سيتم الإرسال فور انتهائها",
       "attachment_upload_failed": "لم يتم الإرسال — فشل رفع أحد المرفقات. أزله وحاول مرة أخرى."
@@ -4674,7 +4673,6 @@
     "badge": {
       "sent_via": "عبر",
       "sub_address_tag": "أُرسلت باستخدام عنوان فرعي: {tag}",
-      "identity_name": "أُرسلت باستخدام هوية: {name}",
       "identity_short": "عبر {name}",
       "subaddress_tag": "+{tag}"
     }

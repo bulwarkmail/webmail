@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import React from 'react';
 import { EmailComposer } from '../email-composer';
 import { useSettingsStore } from '@/stores/settings-store';
-import { SIGNATURE_BLOCK_MARKER } from '../signature-block';
+import { SIGNATURE_BLOCK_MARKER } from '../signature-markers';
 
 // ─── Heavy component mocks (mirrors composer-reopened-draft-signature.test.tsx) ─
 

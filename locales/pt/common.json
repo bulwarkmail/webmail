@@ -1366,7 +1366,6 @@
     "file_in_reply_elsewhere": "Original movido para {folder}. A sua resposta fica em Enviados, porque saiu de outra conta.",
     "validation": {
       "recipient_required": "Adicione um destinatário para enviar",
-      "body_required": "Escreva uma mensagem ou anexe um arquivo",
       "invalid_recipients": "Não enviado - verifique estes endereços: {addresses}",
       "attachments_uploading": "Os anexos ainda estão sendo enviados — a mensagem será enviada assim que terminarem",
       "attachment_upload_failed": "Não enviado — falha ao enviar um anexo. Remova-o e tente novamente."
@@ -4682,7 +4681,6 @@
     "badge": {
       "sent_via": "via",
       "sub_address_tag": "Enviado usando o subendereço: {tag}",
-      "identity_name": "Enviado usando a identidade: {name}",
       "identity_short": "via {name}",
       "subaddress_tag": "+{tag}"
     }

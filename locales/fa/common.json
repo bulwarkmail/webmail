@@ -1369,7 +1369,6 @@
     "file_in_reply_elsewhere": "پیام اصلی به {folder} منتقل شد. پاسخ شما در ارسال‌شده‌ها می‌ماند، چون از حساب دیگری ارسال شد.",
     "validation": {
       "recipient_required": "یک گیرنده اضافه کنید",
-      "body_required": "پیامی بنویسید یا فایلی پیوست کنید",
       "invalid_recipients": "ارسال نشد - این نشانی‌ها را بررسی کنید: {addresses}",
       "attachments_uploading": "پیوست‌ها هنوز در حال بارگذاری هستند — پس از اتمام ارسال می‌شود",
       "attachment_upload_failed": "ارسال نشد - بارگذاری یک پیوست ناموفق بود. آن را حذف کنید و دوباره تلاش کنید."
@@ -4673,7 +4672,6 @@
     "badge": {
       "sent_via": "از طریق",
       "sub_address_tag": "ارسال با زیرآدرس: {tag}",
-      "identity_name": "ارسال با هویت: {name}",
       "identity_short": "از طریق {name}",
       "subaddress_tag": "+{tag}"
     }

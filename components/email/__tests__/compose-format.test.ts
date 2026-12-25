@@ -11,7 +11,7 @@ import {
   replacePlainTextSignatureAboveQuote,
   stripEmbeddedSignature,
 } from '../compose-format';
-import { SIGNATURE_BLOCK_MARKER, SIGNATURE_RANGE_MARKER, containsEmbeddedSignature } from '../signature-block';
+import { SIGNATURE_BLOCK_MARKER, SIGNATURE_RANGE_MARKER, containsEmbeddedSignature } from '../signature-markers';
 import { plainTextBodyHasSignature } from '@/lib/signature-utils';
 import { extractUserAuthoredText } from '@/lib/email-composer-utils';
 import { buildQuotedHtmlBlock } from '../quoted-html';

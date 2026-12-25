@@ -10,7 +10,7 @@ import { formatDate } from "@/lib/date-format";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { runPluginAction } from "@/lib/plugin-sandbox/actions";
 import type { ProvidedSearchResult } from "@/lib/plugin-search-results";
-import { PENDING_GRACE_MS } from "@/lib/plugin-app-search-results";
+import { groupPluginResults, PENDING_GRACE_MS } from "@/lib/plugin-app-search-results";
 import { parseSearchSnippet } from "@/lib/search-snippet";
 import type { SearchResultEmail } from "@/lib/plugin-types";
 import type { Email } from "@/lib/jmap/types";
@@ -19,27 +19,6 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { usePluginStore } from "@/stores/plugin-store";
 import { displayName } from '@/lib/plugin-sandbox/plugin-display';
-
-interface Group {
-  id: string;
-  heading: string;
-  results: ProvidedSearchResult[];
-}
-
-/** One group per plugin and source, in the order the entries came. */
-function groupResults(results: ProvidedSearchResult[], pluginName: (id: string) => string): Group[] {
-  const groups = new Map<string, Group>();
-  for (const r of results) {
-    const id = `${r.pluginId}\u0000${r.source ?? ""}`;
-    let group = groups.get(id);
-    if (!group) {
-      group = { id, heading: r.source ?? pluginName(r.pluginId), results: [] };
-      groups.set(id, group);
-    }
-    group.results.push(r);
-  }
-  return [...groups.values()];
-}
 
 /** The active login's own account. */
 function ownAccountId(): string | undefined {
@@ -57,9 +36,6 @@ function isOpen(email: SearchResultEmail | undefined, open: Email | null): boole
   const own = ownAccountId();
   return (open.sourceAccountId ?? own) === (email.accountId ?? own);
 }
-
-// ms a plugin may take before the block holds its place, shared with the apps' search blocks.
-export { PENDING_GRACE_MS };
 
 /**
  * Whether the block holds its place for this search: a plugin asked had not
@@ -160,9 +136,10 @@ function useBox(ref: RefObject<HTMLDivElement | null>, shown: boolean): { height
   return box;
 }
 
+/** Entries plugins return from onProvideSearchResults; a click is the plugin's onAction. */
+const surface = "search-results";
+
 interface PluginSearchResultsProps {
-  /** Entries plugins return from onProvideSearchResults; a click is the plugin's onAction. */
-  surface: "search-results";
   /** Opens a message in the reader, as a click on a list row does; without it every click is onAction. */
   onOpenEmail?: (email: OpenableEmail) => void;
 }
@@ -187,7 +164,7 @@ interface PluginSearchResultsProps {
  * under the entry open in the reader), kept as the share is. A click on an entry naming a message the user reaches opens it; any
  * other goes back to the plugin that gave the entry.
  */
-export function PluginSearchResults({ surface, onOpenEmail }: PluginSearchResultsProps) {
+export function PluginSearchResults({ onOpenEmail }: PluginSearchResultsProps) {
   const results = useEmailStore((s) => s.externalSearchResults);
   const openEmail = useEmailStore((s) => s.selectedEmail);
   const query = useEmailStore((s) => s.searchQuery);
@@ -219,7 +196,7 @@ export function PluginSearchResults({ surface, onOpenEmail }: PluginSearchResult
   const blockRef = useRef<HTMLDivElement>(null);
 
   const groups = useMemo(
-    () => groupResults(results, (id) => { const p = plugins.find((x) => x.id === id); return p ? displayName(p) : id; }),
+    () => groupPluginResults(results, (id) => { const p = plugins.find((x) => x.id === id); return p ? displayName(p) : id; }),
     [results, plugins],
   );
 

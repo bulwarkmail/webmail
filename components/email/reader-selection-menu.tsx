@@ -77,7 +77,6 @@ export interface BodySelectionWatch {
   onSelection?: (text: string) => void;
   /** A right-click on selected text. Return true when a menu was opened (the browser's is then suppressed). */
   onContextMenu?: (point: Point, text: string, link?: ReaderSelectionTarget["link"]) => boolean;
-  delayMs?: number;
 }
 
 function announce(text: string, emailId: string | undefined): void {
@@ -91,7 +90,6 @@ function announce(text: string, emailId: string | undefined): void {
  * watching; the listeners also die with the document.
  */
 export function watchBodySelection(doc: Document, frame: HTMLIFrameElement | null, opts: BodySelectionWatch): () => void {
-  const delay = opts.delayMs ?? BODY_SELECTION_DELAY_MS;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let last = "";
   const read = () => doc.getSelection()?.toString() ?? "";
@@ -108,7 +106,7 @@ export function watchBodySelection(doc: Document, frame: HTMLIFrameElement | nul
   };
   const onSelectionChange = () => {
     if (timer) clearTimeout(timer);
-    timer = setTimeout(publish, delay);
+    timer = setTimeout(publish, BODY_SELECTION_DELAY_MS);
   };
   const onContextMenu = (e: MouseEvent) => {
     if (!opts.onContextMenu) return;
@@ -140,8 +138,7 @@ export function selectedTextIn(el: Element): string {
 }
 
 /** Watch a plain-text body that sits in the page itself (no iframe). */
-export function watchElementSelection(el: HTMLElement, opts: Pick<BodySelectionWatch, "emailId" | "onSelection" | "delayMs">): () => void {
-  const delay = opts.delayMs ?? BODY_SELECTION_DELAY_MS;
+export function watchElementSelection(el: HTMLElement, opts: Pick<BodySelectionWatch, "emailId" | "onSelection">): () => void {
   const doc = el.ownerDocument;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let last = "";
@@ -158,7 +155,7 @@ export function watchElementSelection(el: HTMLElement, opts: Pick<BodySelectionW
   };
   const onSelectionChange = () => {
     if (timer) clearTimeout(timer);
-    timer = setTimeout(publish, delay);
+    timer = setTimeout(publish, BODY_SELECTION_DELAY_MS);
   };
   doc.addEventListener("selectionchange", onSelectionChange);
   return () => {

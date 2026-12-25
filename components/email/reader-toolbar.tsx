@@ -495,23 +495,17 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
       {...hook('spam')}
       variant="ghost"
       size="sm"
-      onClick={isInJunkFolder ? onUndoSpam : onMarkAsSpam}
+      onClick={onMarkAsSpam}
       data-overflow-item
       data-overflow-priority="7"
       className={cn(
         "flex-col items-center gap-0.5 h-auto py-1.5 px-2 sm:flex-row sm:h-8 sm:gap-1.5 sm:py-0",
-        mvViewer
-          ? "order-2"
-          : isInJunkFolder ? "hover:bg-emerald-50 dark:hover:bg-emerald-950/30" : "hover:bg-red-50 dark:hover:bg-red-950/30"
+        mvViewer ? "order-2" : "hover:bg-red-50 dark:hover:bg-red-950/30"
       )}
-      title={isInJunkFolder ? t('spam.not_spam_title') : t('spam.button_title')}
+      title={t('spam.button_title')}
     >
-      {isInJunkFolder ? (
-        <ShieldCheck className={cn("h-4 w-4", !mvViewer && "text-emerald-600 dark:text-emerald-400")} />
-      ) : (
-        <ShieldAlert className={cn("h-4 w-4", !mvViewer && "text-red-600 dark:text-red-400")} />
-      )}
-      {showToolbarLabels && <span data-toolbar-label="" className="text-3xs leading-tight sm:hidden sm:text-sm sm:whitespace-nowrap sm:@[30rem]/reader-toolbar:inline">{isInJunkFolder ? t('spam.not_spam_title') : header ? tSidebar('mailboxes.spam') : t('spam.button_title')}</span>}
+      <ShieldAlert className={cn("h-4 w-4", !mvViewer && "text-red-600 dark:text-red-400")} />
+      {showToolbarLabels && <span data-toolbar-label="" className="text-3xs leading-tight sm:hidden sm:text-sm sm:whitespace-nowrap sm:@[30rem]/reader-toolbar:inline">{header ? tSidebar('mailboxes.spam') : t('spam.button_title')}</span>}
     </Button>
   );
   const steps = ((showBackButton && mvMobileViewer) || (listSteps && (barActions.previous.run || barActions.next.run))) && (

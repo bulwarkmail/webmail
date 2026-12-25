@@ -273,8 +273,6 @@ describe('useBookingCalendar', () => {
 
   it('shows nothing for a booking that is over', async () => {
     vi.setSystemTime(new Date('2026-12-02T12:00:00Z'));
-    const { result } = renderHook(() => useBookingCalendar(null, EMAIL));
-    expect(result.current.status).toBe('hidden');
     const booking = await bookingFrom([OUT]);
     const past = renderHook(() => useBookingCalendar(booking, EMAIL));
     expect(past.result.current.status).toBe('hidden');

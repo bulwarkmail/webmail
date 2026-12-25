@@ -1366,7 +1366,6 @@
     "file_in_reply_elsewhere": "Oryginał przeniesiono do {folder}. Odpowiedź zostaje w Wysłanych, bo wyszła z innego konta.",
     "validation": {
       "recipient_required": "Dodaj odbiorcę, aby wysłać",
-      "body_required": "Napisz wiadomość lub załącz plik",
       "invalid_recipients": "Nie wysłano - sprawdź te adresy: {addresses}",
       "attachments_uploading": "Załączniki wciąż się przesyłają — wiadomość zostanie wysłana po zakończeniu",
       "attachment_upload_failed": "Nie wysłano - nie udało się przesłać załącznika. Usuń go i spróbuj ponownie."
@@ -4679,7 +4678,6 @@
     "badge": {
       "sent_via": "przez",
       "sub_address_tag": "Wysłano przy użyciu podadresu: {tag}",
-      "identity_name": "Wysłano przy użyciu tożsamości: {name}",
       "identity_short": "przez {name}",
       "subaddress_tag": "+{tag}"
     }

@@ -240,25 +240,13 @@ const NO_EXTRA_ACTIONS: ToolbarExtraAction[] = [];
 /** Before the toolbar is measured: nothing folded, every plugin button in the row. */
 const NO_FOLD = { groups: 0, extras: Number.POSITIVE_INFINITY };
 
-type AltRequest = { src: string } | { pos: number };
+type AltRequest = { pos: number };
 
-/** The image an alt-text request is about: a new one by its src (no alt yet), an existing one by position. */
+/** The image an alt-text request is about; null once it is gone. */
 function findAltTarget(editor: Editor, request: AltRequest | undefined): { pos: number; alt: string | null; src: string } | null {
   if (!request) return null;
-  const { doc } = editor.state;
-  if ("pos" in request) {
-    const node = doc.nodeAt(request.pos);
-    return node?.type.name === "image" ? { pos: request.pos, alt: node.attrs.alt, src: node.attrs.src } : null;
-  }
-  let found: { pos: number; alt: string | null; src: string } | null = null;
-  doc.descendants((node, pos) => {
-    if (found) return false;
-    if (node.type.name === "image" && node.attrs.src === request.src && node.attrs.alt == null) {
-      found = { pos, alt: null, src: node.attrs.src };
-    }
-    return !found;
-  });
-  return found;
+  const node = editor.state.doc.nodeAt(request.pos);
+  return node?.type.name === "image" ? { pos: request.pos, alt: node.attrs.alt, src: node.attrs.src } : null;
 }
 
 /**
@@ -451,8 +439,7 @@ export function RichTextEditor({
   const onShowToolbarRef = useRef(onShowToolbar);
   onShowToolbarRef.current = onShowToolbar;
   const focusToolbarOnShowRef = useRef(false);
-  // Images waiting for a description, one dialog at a time: a new image is
-  // found by its src (it has no alt yet), an existing one by its position.
+  // Images waiting for a description, one dialog at a time.
   const [altQueue, setAltQueue] = useState<AltRequest[]>([]);
   // Insert link, for the key handler set up with the editor.
   const addLinkRef = useRef<(() => void) | null>(null);

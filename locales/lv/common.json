@@ -1366,7 +1366,6 @@
     "file_in_reply_elsewhere": "Oriģināls pārvietots uz {folder}. Atbilde paliek mapē Nosūtītie, jo tā tika nosūtīta no cita konta.",
     "validation": {
       "recipient_required": "Norādiet vismaz vienu saņēmēju",
-      "body_required": "Ierakstiet ziņojumu vai pievienojiet failu",
       "invalid_recipients": "Nav nosūtīts - pārbaudiet šīs adreses: {addresses}",
       "attachments_uploading": "Pielikumi joprojām tiek augšupielādēti — nosūtīs, tiklīdz tas pabeigts",
       "attachment_upload_failed": "Nav nosūtīts - pielikumu neizdevās augšupielādēt. Noņemiet to un mēģiniet vēlreiz."
@@ -4678,7 +4677,6 @@
     "badge": {
       "sent_via": "caur",
       "sub_address_tag": "Sūtīts caur apakšadresi: {tag}",
-      "identity_name": "Sūtīts caur identitāti: {name}",
       "identity_short": "caur {name}",
       "subaddress_tag": "+{tag}"
     }

@@ -346,11 +346,9 @@ function ContextFolderItems({
   const render = (nodes: MailboxNode[]): React.ReactNode => nodes.map((node) => {
     const Icon = mailboxIcon(node.role);
     const label = localizeMailboxName(node.role, node.name, (k) => tSidebar(`mailboxes.${k}`));
-    // Greyed, not plain text, so the desktop app's native copy keeps it as
-    // the head of its subfolders' submenu (data-native-submenu).
     const enabled = model.targetIds.has(node.id);
     return (
-      <div key={node.id} data-native-submenu={node.children.length > 0 ? "" : undefined}>
+      <div key={node.id}>
         <ContextMenuItem
           icon={Icon}
           label={label}

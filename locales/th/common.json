@@ -1458,7 +1458,6 @@
     "badge": {
       "sent_via": "ผ่าน",
       "sub_address_tag": "ส่งโดยใช้ที่อยู่ย่อย: {tag}",
-      "identity_name": "ส่งโดยใช้ข้อมูลประจำตัว: {name}",
       "identity_short": "ผ่าน {name}",
       "subaddress_tag": "+{tag}"
     }
@@ -1769,7 +1768,6 @@
     "file_in_reply_elsewhere": "ย้ายต้นฉบับไปที่ {folder} แล้ว คำตอบยังอยู่ในรายการที่ส่ง เพราะส่งจากบัญชีอื่น",
     "validation": {
       "recipient_required": "กรุณาระบุผู้รับก่อนส่ง",
-      "body_required": "กรุณาเขียนข้อความหรือแนบไฟล์",
       "invalid_recipients": "ไม่สามารถส่งได้ - กรุณาตรวจสอบที่อยู่เหล่านี้: {addresses}",
       "attachments_uploading": "ไฟล์แนบยังคงกำลังอัปโหลดอยู่ — จะส่งทันทีเมื่อเสร็จสิ้น",
       "attachment_upload_failed": "ไม่สามารถส่งได้ — มีไฟล์แนบที่อัปโหลดไม่สำเร็จ กรุณาลบออกแล้วลองใหม่อีกครั้ง"

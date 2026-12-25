@@ -133,8 +133,6 @@ const CORNER_CLASSES = {
   'bottom-left': 'bottom-1 left-1',
 } as const;
 
-/** Roughly the picker's height; used to flip it above the row near the viewport bottom. */
-
 /** How far the inline strip keeps off the row's edges: the width of the row's outline. */
 const STRIP_INSET = "var(--focus-ring-width, 2px)";
 
@@ -297,22 +295,17 @@ export function EmailHoverActions({
     const isNotSpam = actionId === "spam" && isInJunk;
     const DisplayIcon = actionId === "markRead"
       ? (isUnread ? MailOpen : Mail)
-      : actionId === "star" && isStarred
-        ? Star
-        : isNotSpam
-          ? ShieldCheck
-          : actionId === "archive" && archiveMovesToInbox
-            ? Inbox
-            : Icon;
+      : isNotSpam
+        ? ShieldCheck
+        : actionId === "archive" && archiveMovesToInbox
+          ? Inbox
+          : Icon;
     const title = isNotSpam ? t("not_spam")
       : actionId === "markRead" ? t(isUnread ? "mark_read" : "mark_unread")
       : actionId === "star" ? t(isStarred ? "unstar" : "star")
       : actionId === "spam" ? t("mark_as_spam")
       : actionId === "archive" && archiveMovesToInbox ? tP3("move_to_inbox")
       : t(config.titleKey);
-    const className = isNotSpam
-      ? "hover:text-foreground"
-      : config.className;
 
     return (
       <button
@@ -332,7 +325,7 @@ export function EmailHoverActions({
           // (28 or 32px) holds them whole and centred (#2018).
           mountainView
             ? cn("rounded-full hover:text-foreground", pinToFirstLine && hoverActionsMode !== 'floating' ? "grid place-items-center h-full max-h-10 aspect-square" : "p-2")
-            : cn("p-1.5 rounded-md", className),
+            : cn("p-1.5 rounded-md", config.className),
         )}
       >
         <DisplayIcon

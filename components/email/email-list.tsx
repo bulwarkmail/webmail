@@ -308,7 +308,6 @@ export const EmailList = memo(function EmailList({
   })));
   const {
     selectedEmailKeys,
-    selectAllEmails: _selectAllEmails,
     clearSelection,
     loadMoreEmails,
     hasMoreEmails,
@@ -338,7 +337,6 @@ export const EmailList = memo(function EmailList({
     unifiedErrors,
   } = useEmailStore(useShallow((state) => ({
     selectedEmailKeys: state.selectedEmailKeys,
-    selectAllEmails: state.selectAllEmails,
     clearSelection: state.clearSelection,
     loadMoreEmails: state.loadMoreEmails,
     hasMoreEmails: state.hasMoreEmails,
@@ -762,8 +760,6 @@ export const EmailList = memo(function EmailList({
   }, [emails, threadGroups, expandedThreadIds, threadEmailsCache, isMobile, conversationInReader, setListRows]);
   useEffect(() => () => setListRows(null, null), [setListRows]);
 
-  // The virtualizer's guesses follow the rows' shape (see useListRowShape).
-
   // What kind of row an item is, as far as its height goes; null for the
   // section headers and notes.
   const rowShapeOf = useCallback((index: number): { key: string; emptyPreview: boolean; chips: boolean } | null => {
@@ -1041,7 +1037,6 @@ export const EmailList = memo(function EmailList({
           onToggle={handleBatchToggleTag}
           active={hasSelection && !isScheduledView}
           disabled={isProcessing}
-          testId="batch-tag"
         />
       </>
   );
@@ -1647,7 +1642,7 @@ export const EmailList = memo(function EmailList({
 
       <PluginSlot name="message-list-header" className="w-full" extraProps={listSlotProps} />
 
-      <PluginSearchResults surface="search-results" onOpenEmail={onOpenSearchResult} />
+      <PluginSearchResults onOpenEmail={onOpenSearchResult} />
 
       {table && (
         <TableHeader
@@ -2023,11 +2018,7 @@ export const EmailList = memo(function EmailList({
           onBatchRemoveFromFolder={() => void handleBatchRemoveFromFolder()}
           onBatchMoveToMailbox={(mailboxId) => void handleBatchMoveToMailbox(mailboxId)}
           onBatchMarkAsSpam={() => void handleBatchMarkAsSpam()}
-          onBatchUndoSpam={async () => {
-            if (client) {
-              await handleBatchUndoSpam();
-            }
-          }}
+          onBatchUndoSpam={() => void handleBatchUndoSpam()}
         />
       )}
 

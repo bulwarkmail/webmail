@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { ReaderAttachments, splitFileName, type ReaderAttachmentItem } from '../reader-attachments';
+import { ReaderAttachments, type ReaderAttachmentItem } from '../reader-attachments';
+import { splitFileName } from '@/lib/attachment-name';
 
 // The reader's attachment bar: equal tiles that keep the extension in view,
 // a download button that needs no hover, and one row of them: the files that

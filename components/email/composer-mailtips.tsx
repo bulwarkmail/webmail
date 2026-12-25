@@ -18,7 +18,7 @@ interface Props {
   bcc: Recipient[];
   missingLabel: boolean;
   /** Puts `fixed` in place of the recipient `address` (a misspelt provider domain). */
-  onFixAddress?: (address: string, fixed: string) => void;
+  onFixAddress: (address: string, fixed: string) => void;
 }
 
 export function ComposerMailTips({ accountId, senderEmail, to, cc, bcc, missingLabel, onFixAddress }: Props) {
@@ -85,11 +85,9 @@ export function ComposerMailTips({ accountId, senderEmail, to, cc, bcc, missingL
       )}
       {typos.map(([address, fixed]) => (
         <p key={address}>
-          {onFixAddress ? (
-            <button type="button" className="text-primary underline underline-offset-2 [overflow-wrap:anywhere]" onClick={() => onFixAddress(address, fixed)}>
-              {t('email_composer.domain_typo_hint', { address: fixed })}
-            </button>
-          ) : t('email_composer.domain_typo_hint', { address: fixed })}
+          <button type="button" className="text-primary underline underline-offset-2 [overflow-wrap:anywhere]" onClick={() => onFixAddress(address, fixed)}>
+            {t('email_composer.domain_typo_hint', { address: fixed })}
+          </button>
         </p>
       ))}
       {missingLabel && <p>{t('classification.required_toast')}</p>}

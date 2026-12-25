@@ -1366,7 +1366,6 @@
     "file_in_reply_elsewhere": "Origineel verplaatst naar {folder}. Je antwoord blijft in Verzonden, omdat het vanaf een ander account is verstuurd.",
     "validation": {
       "recipient_required": "Voeg een ontvanger toe om te verzenden",
-      "body_required": "Schrijf een bericht of voeg een bestand toe",
       "invalid_recipients": "Niet verzonden - controleer deze adressen: {addresses}",
       "attachments_uploading": "Bijlagen worden nog geüpload — wordt verzonden zodra dit klaar is",
       "attachment_upload_failed": "Niet verzonden - een bijlage kon niet worden geüpload. Verwijder deze en probeer het opnieuw."
@@ -4679,7 +4678,6 @@
     "badge": {
       "sent_via": "via",
       "sub_address_tag": "Verzonden met sub-adres: {tag}",
-      "identity_name": "Verzonden met identiteit: {name}",
       "identity_short": "via {name}",
       "subaddress_tag": "+{tag}"
     }

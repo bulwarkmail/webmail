@@ -1366,7 +1366,6 @@
     "file_in_reply_elsewhere": "Original nach {folder} verschoben. Ihre Antwort bleibt in Gesendet, da sie von einem anderen Konto verschickt wurde.",
     "validation": {
       "recipient_required": "Fügen Sie einen Empfänger hinzu, um zu senden",
-      "body_required": "Nachricht schreiben oder Datei anhängen",
       "invalid_recipients": "Nicht gesendet - prüfen Sie diese Adressen: {addresses}",
       "attachments_uploading": "Anhänge werden noch hochgeladen – wird gesendet, sobald sie fertig sind",
       "attachment_upload_failed": "Nicht gesendet - ein Anhang konnte nicht hochgeladen werden. Entfernen Sie ihn und versuchen Sie es erneut."
@@ -4680,7 +4679,6 @@
     "badge": {
       "sent_via": "über",
       "sub_address_tag": "Gesendet mit Sub-Adresse: {tag}",
-      "identity_name": "Gesendet mit Identität: {name}",
       "identity_short": "über {name}",
       "subaddress_tag": "+{tag}"
     }

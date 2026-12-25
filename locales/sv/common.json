@@ -1370,7 +1370,6 @@
     "file_in_reply_elsewhere": "Originalet flyttades till {folder}. Ditt svar finns kvar i Skickat eftersom det skickades från ett annat konto.",
     "validation": {
       "recipient_required": "Lägg till en mottagare för att skicka",
-      "body_required": "Skriv ett meddelande eller bifoga en fil",
       "invalid_recipients": "Inte skickat – kontrollera de här adresserna: {addresses}",
       "attachments_uploading": "Bilagorna laddas fortfarande upp – meddelandet skickas så snart de är klara",
       "attachment_upload_failed": "Inte skickat – en bilaga kunde inte laddas upp. Ta bort den och försök igen."
@@ -4684,7 +4683,6 @@
     "badge": {
       "sent_via": "via",
       "sub_address_tag": "Skickat med underadress: {tag}",
-      "identity_name": "Skickat med identitet: {name}",
       "identity_short": "via {name}",
       "subaddress_tag": "+{tag}"
     }

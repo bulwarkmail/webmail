@@ -1366,7 +1366,6 @@
     "file_in_reply_elsewhere": "Original déplacé vers {folder}. Votre réponse reste dans Envoyés, car elle est partie d'un autre compte.",
     "validation": {
       "recipient_required": "Ajoutez un destinataire pour envoyer",
-      "body_required": "Rédigez un message ou joignez un fichier",
       "invalid_recipients": "Non envoyé - vérifiez ces adresses : {addresses}",
       "attachments_uploading": "Les pièces jointes sont en cours d'envoi — le message partira une fois terminé",
       "attachment_upload_failed": "Non envoyé - le téléversement d'une pièce jointe a échoué. Supprimez-la et réessayez."
@@ -4683,7 +4682,6 @@
     "badge": {
       "sent_via": "via",
       "sub_address_tag": "Envoyé avec le sous-adresse: {tag}",
-      "identity_name": "Envoyé avec l'identité: {name}",
       "identity_short": "via {name}",
       "subaddress_tag": "+{tag}"
     }
