@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useId, type ReactNode } from "react";
+import { useCornerInUse } from "@/hooks/use-corner-in-use";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 import { useTranslations, useLocale } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -201,6 +202,7 @@ export type EventForm = ReturnType<typeof useEventForm>;
 export type EventDraft = Omit<EventForm, "save" | "keyboard" | "schedule">;
 
 export function EventModal(input: EventModalProps) {
+  useCornerInUse();
   const form = useEventForm(input);
   const { event, calendars, onDelete, onDuplicate, onRsvp, onClose, onMore, isMobile, expanded, onToggleExpand, question } = form.props;
   const { t, paint, tCommon, shownName, setHeader, closeFirst, mobileRootClass, isEdit, mode, setMode } = form.display;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo, useId, type ReactNode } from "react";
+import { useCornerInUse } from "@/hooks/use-corner-in-use";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -670,6 +671,7 @@ function TaskOptions({ form }: { form: TaskForm }) {
 }
 
 export function TaskModal(props: TaskModalProps) {
+  useCornerInUse();
   const form = useTaskFields(props);
   const { handleSave, handleKeyDown } = useTaskActions(form);
   const {

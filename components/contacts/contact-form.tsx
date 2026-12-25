@@ -2,6 +2,7 @@
 
 import { useCollectionDefaults } from '@/stores/collection-defaults';
 import { useState, useMemo, useRef, useEffect, useId } from "react";
+import { useCornerInUse } from "@/hooks/use-corner-in-use";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 import { useLocale, useTranslations } from "next-intl";
 import { X, Plus, User, Building, Camera } from "@/components/icons";
@@ -147,6 +148,7 @@ function Select({ value, onChange, children, className, id, disabled, "aria-labe
 }
 
 export function ContactForm({ contact: editedContact, addressBooks, allKeywords, allOrganizations, defaultAddressBookId, prefill, onSave, onCancel, loadCurrentMedia, restore, onDraftChange }: ContactFormProps) {
+  useCornerInUse();
   const shownName = useCollectionNames();
   const t = useTranslations("contacts.form");
   const tx = useTranslations("ux_pim_contact");

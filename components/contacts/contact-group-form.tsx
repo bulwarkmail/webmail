@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/cn";
+import { useCornerInUse } from "@/hooks/use-corner-in-use";
 import { useBottomControls } from "@/hooks/use-bottom-controls";
 import type { ContactCard } from "@/lib/jmap/types";
 import { getContactDisplayName, getContactPrimaryEmail } from "@/stores/contact-store";
@@ -41,6 +42,7 @@ export function ContactGroupForm({
   restore,
   onDraftChange,
 }: ContactGroupFormProps) {
+  useCornerInUse();
   const t = useTranslations("contacts");
   const isEditing = !!group;
 

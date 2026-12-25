@@ -11,7 +11,7 @@ import { useAccountStore } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useSettingsStore } from "@/stores/settings-store";
-import { useUIStore } from "@/stores/ui-store";
+import { useCornerCardsWait } from "@/hooks/use-corner-in-use";
 import {
   enableWebPush,
   isWebPushEnabled,
@@ -108,8 +108,8 @@ export function PushNotificationPrompt() {
   // Organisation > Devices > No notification prompt for the active account:
   // no card. Push itself is untouched, and Settings can still turn it on.
   const noNotificationPrompt = useDevicePolicy().noNotificationPrompt;
-  // Sits where the install card does: keep off an open composer's Send button.
-  const composing = useUIStore((state) => state.composingCount > 0);
+  // Sits where the install card does: keep off the buttons of an open composer, form or preview.
+  const waiting = useCornerCardsWait();
 
   const [showPrompt, setShowPrompt] = useState(false);
   const [isEnabling, setIsEnabling] = useState(false);
@@ -330,7 +330,7 @@ export function PushNotificationPrompt() {
     setShowPrompt(false);
   };
 
-  if (!showPrompt || composing) return null;
+  if (!showPrompt || waiting) return null;
 
   return (
     <div className="fixed bottom-4 end-4 z-50 max-w-sm rounded-lg border border-border bg-popover text-popover-foreground shadow-lg p-4 animate-in slide-in-from-bottom-4 max-sm:inset-x-3 max-sm:max-w-none max-sm:bottom-[calc(var(--bottom-controls-height,3.75rem)+0.75rem)]">
