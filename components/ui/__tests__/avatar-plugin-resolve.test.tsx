@@ -6,8 +6,9 @@ vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ devMode: false }) }))
 
 import { Avatar } from '../avatar';
 import { avatarHooks } from '@/lib/plugin-hooks';
+import { pluginErrorTracker } from '@/lib/plugin-hook-bus';
 import { setKnownPlugins } from '@/lib/plugin-sandbox/known-plugins';
-import { MAX_ENTRIES, pluginAvatarFor, resetAvatarResolve, watchAvatar } from '@/lib/plugin-sandbox/avatar-resolve';
+import { FAILED_TTL_MS, MAX_ENTRIES, pluginAvatarFor, resetAvatarResolve, watchAvatar } from '@/lib/plugin-sandbox/avatar-resolve';
 import { AVATARS_PREFIX, forgetHostKeysOf } from '@/lib/plugin-sandbox/host-keys';
 import { useAuthStore } from '@/stores/auth-store';
 
@@ -34,6 +35,7 @@ beforeEach(() => {
 
 afterEach(() => {
   avatarHooks.onAvatarResolve.clear();
+  pluginErrorTracker.resetAll();
   setKnownPlugins([]);
   resetAvatarResolve();
   vi.useRealTimers();
@@ -162,6 +164,54 @@ describe('plugin avatars', () => {
     release();
     await wait(20);
     expect(src(container)).toBe('https://www.gravatar.com/avatar/zoe?s=200');
+  });
+
+  /** An avatar for zoe comes on screen and goes again. */
+  const show = async () => {
+    render(<Avatar name="Zoe" email="zoe@corp.example.net" disableFavicon />).unmount();
+    await wait(6000);
+  };
+
+  it.each([
+    ['failed', () => Promise.reject(new Error('network'))],
+    ['ran out of time', () => new Promise(() => {})],
+  ])('are asked for again minutes after a lookup that %s, also on the next page', async (_name, noAnswer) => {
+    setKnownPlugins([plugin('gravatar')]);
+    const handler = vi.fn<() => Promise<unknown>>(noAnswer);
+    avatarHooks.onAvatarResolve.register('gravatar', handler as never);
+    await wait(400);
+    await show();
+    expect(localStorage.getItem(AVATARS_PREFIX + 'acc-1')).toBeNull();
+    await show();
+    expect(handler).toHaveBeenCalledTimes(1);
+
+    handler.mockImplementation(async () => 'https://www.gravatar.com/avatar/zoe');
+    await wait(FAILED_TTL_MS);
+    await show();
+    expect(handler).toHaveBeenCalledTimes(2);
+    expect(pluginAvatarFor('acc-1', 'zoe@corp.example.net')).toBe('https://www.gravatar.com/avatar/zoe');
+  });
+
+  it.each([null, undefined])('are not asked for again within the day after the answer %s', async (none) => {
+    setKnownPlugins([plugin('gravatar')]);
+    const handler = vi.fn(async () => none);
+    avatarHooks.onAvatarResolve.register('gravatar', handler as never);
+    await wait(400);
+    await show();
+    await wait(FAILED_TTL_MS);
+    await show();
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('stay when asking for them again fails', async () => {
+    await remembered('acc-1', 'gravatar', { size: 80 });
+    setKnownPlugins([plugin('gravatar', { size: 200 })]);
+    const handler = vi.fn(async () => { throw new Error('network'); });
+    avatarHooks.onAvatarResolve.register('gravatar', handler as never);
+    await wait(400);
+    await show();
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(pluginAvatarFor('acc-1', 'zoe@corp.example.net')).toBe('https://gravatar.example/zoe');
   });
 
   it('keep at most MAX_ENTRIES addresses per account', async () => {

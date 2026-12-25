@@ -7,6 +7,8 @@
 // - remembered per account in this browser, at most MAX_ENTRIES addresses
 //   for a week (an address without a picture for a day), so the next page
 //   load draws the picture with the row, before the plugins have started;
+// - asked again after a few minutes when a plugin failed or took too long,
+//   which says nothing about the picture: only this page remembers that;
 // - asked again when the plugins that resolve avatars change (one starts,
 //   stops, is updated) or one of them gets new settings. Until the new
 //   answer comes the old picture stays, so nothing flashes to initials and
@@ -34,6 +36,8 @@ export const MAX_ENTRIES = 500;
 export const PICTURE_TTL_MS = 7 * 24 * 60 * 60_000;
 /** How long "no picture" is kept. */
 export const NONE_TTL_MS = 24 * 60 * 60_000;
+/** How long an address isn't asked for again after a lookup that failed. */
+export const FAILED_TTL_MS = 5 * 60_000;
 /** Writes to storage wait this long, so a list of answers is one write. */
 const WRITE_DELAY_MS = 2000;
 /** After the plugins change, asks wait this long for the rest of them to start. */
@@ -56,11 +60,14 @@ interface AccountRecord {
   stale: Set<string>;
 }
 
+/** Answers with the picture's address, or nothing when there is none; rejects when that can't be told. */
 type Asker = (email: string, name: string | undefined) => Promise<unknown>;
 
 const records = new Map<string, AccountRecord | null>();
 const watched = new Map<string, { account: string; email: string; name?: string; count: number }>();
 const inflight = new Set<string>();
+/** The lookups that failed, by keyOf: when, and with which plugins (signatureOf). */
+const failures = new Map<string, { sig: string; at: number }>();
 const listeners = createListeners();
 let asker: Asker | null = null;
 let handlerIds: string[] = [];
@@ -233,18 +240,26 @@ function ask(account: string, email: string, name: string | undefined): void {
   if (!due(load(account), email, Date.now())) return;
   const sig = signatureOf(handlerIds);
   if (sig === null) return;
+  const failure = failures.get(key);
+  if (failure && failure.sig === sig && Date.now() - failure.at < FAILED_TTL_MS) return;
   inflight.add(key);
   const resolvers = [...handlerIds];
   const epoch = `${forgottenAll}:${epochs.get(account) ?? 0}`;
   asker(email, name).then(
     (answer) => (typeof answer === 'string' && answer ? answer : null),
-    () => null,
+    () => undefined,
   ).then((url) => {
     inflight.delete(key);
     // The account signed out meanwhile: nothing of it is written again.
     if (`${forgottenAll}:${epochs.get(account) ?? 0}` !== epoch) return;
     // The plugins changed meanwhile: a new ask follows.
     if (signatureOf(resolvers) !== sig) return;
+    // What is remembered stays as it is.
+    if (url === undefined) {
+      setBounded(failures, key, { sig, at: Date.now() }, MAX_ENTRIES);
+      return;
+    }
+    failures.delete(key);
     let rec = load(account);
     if (!rec || rec.sig !== sig) {
       rec = { sig, resolvers, entries: rec?.entries ?? new Map(), stale: rec?.stale ?? new Set() };
@@ -348,7 +363,9 @@ export function forgetAvatars(account: string | null): void {
     records.delete(a);
     epochs.set(a, (epochs.get(a) ?? 0) + 1);
   }
-  for (const key of [...inflight]) if (account === null || key.startsWith(`${account}\u0000`)) inflight.delete(key);
+  for (const keys of [inflight, failures]) {
+    for (const key of [...keys.keys()]) if (account === null || key.startsWith(`${account}\u0000`)) keys.delete(key);
+  }
   removeKeys((key) => (account === null ? key.startsWith(AVATARS_PREFIX) : key === AVATARS_PREFIX + account));
   listeners.notify();
 }
@@ -360,6 +377,7 @@ export function resetAvatarResolve(): void {
   records.clear();
   watched.clear();
   inflight.clear();
+  failures.clear();
   handlerIds = [];
   if (settleTimer) clearTimeout(settleTimer);
   settleTimer = null;
