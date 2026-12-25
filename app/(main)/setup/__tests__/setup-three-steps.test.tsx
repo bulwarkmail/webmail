@@ -124,6 +124,22 @@ describe('setup wizard in three steps', () => {
     expect(calls.list.some((c) => c.url === '/api/setup/finish')).toBe(false);
   });
 
+  it('drops the error of a failed step once it is saved', async () => {
+    calls.failStep = 'auth';
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <SetupWizardPage />
+      </NextIntlClientProvider>,
+    );
+    await screen.findByRole('heading', { name: en.setup.steps.auth });
+    fireEvent.submit(screen.getByRole('button', { name: en.setup.next }).closest('form')!);
+    await screen.findByRole('alert');
+    calls.failStep = '';
+    fireEvent.submit(screen.getByRole('button', { name: en.setup.next }).closest('form')!);
+    await screen.findByText(en.setup.review.password_title);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('refuses a session secret the server would refuse, and says how to fix it', async () => {
     await toPasswordStep();
     fireEvent.click(moreButton());

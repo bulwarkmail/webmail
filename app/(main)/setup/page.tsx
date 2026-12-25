@@ -223,6 +223,7 @@ export default function SetupWizardPage() {
               config={config}
               setConfig={setConfig}
               onNext={async (step, values) => {
+                setError(null);
                 try {
                   await saveStep(step, values);
                   setStepIndex((i) => Math.min(i + 1, STEPS.length - 1));
