@@ -34,6 +34,7 @@ import { stripBidiControls } from '@/lib/bidi';
 import { matchSurface } from '@/lib/deep-links';
 import { cleanMailtoBody, cleanMailtoSubject } from '@/lib/protocol-handlers/mailto';
 import { isLinkParamName, linkParamsFrom, type LinkParams } from '@/lib/plugin-link-params';
+import { createListeners } from '@/lib/listeners';
 
 export type HandoffKind = 'compose' | 'eml' | 'calendar' | 'contacts';
 
@@ -68,7 +69,7 @@ const queue: Handoff[] = [];
 const stored = new Map<string, Promise<void>>();
 const kindListeners = new Map<HandoffKind, Set<Listener>>();
 const anyListeners = new Set<Listener>();
-const lossListeners = new Set<(loss: HandoffLoss) => void>();
+const lossListeners = createListeners<[loss: HandoffLoss]>();
 let lastNewMessageAt = 0;
 let expiryTimer: ReturnType<typeof setTimeout> | null = null;
 /** Bumped by clearHandoffs: a store still under way when it ran takes itself back. */
@@ -230,7 +231,7 @@ function notify(kind: HandoffKind): void {
 }
 
 function reportLoss(loss: HandoffLoss): void {
-  for (const listener of [...lossListeners]) listener(loss);
+  lossListeners.notify(loss);
 }
 
 function dropFromQueue(index: number): Handoff {
@@ -386,10 +387,7 @@ export function subscribeHandoff(kind: HandoffKind | 'any', listener: Listener):
 }
 
 /** Hears about a handoff that went without arriving, so the user can be told. */
-export function subscribeHandoffLost(listener: (loss: HandoffLoss) => void): () => void {
-  lossListeners.add(listener);
-  return () => { lossListeners.delete(listener); };
-}
+export const subscribeHandoffLost = lossListeners.subscribe;
 
 /** Subject and body of a draft from what the OS shared, under the same rules as a mailto: link. */
 export function shareDraft(shared: { title?: string; text?: string; url?: string }): { subject: string; body: string } {

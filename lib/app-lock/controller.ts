@@ -79,6 +79,7 @@ import {
 } from './vault';
 import { preloadSealing, waitForSealing, whenSealingLoaded } from './sealing-code';
 import { isVaultBusy } from './vault-lock';
+import { createListeners } from '@/lib/listeners';
 
 export type AppLockPhase =
   /** Off, or on and unlocked. */
@@ -111,7 +112,7 @@ const DOCUMENT_UNCONFIRMED_KEY = 'bulwark-app-lock-document-unconfirmed';
 
 let booted = false;
 let phase: AppLockPhase = 'open';
-const listeners = new Set<() => void>();
+const listeners = createListeners();
 let hold: { promise: Promise<void>; release: () => void } | null = null;
 
 /** Only ever in this tab's memory. Can't be read back out. */
@@ -132,19 +133,14 @@ const desktopControls = shellControls;
 function setPhase(next: AppLockPhase): void {
   if (phase === next) return;
   phase = next;
-  for (const listener of [...listeners]) listener();
+  listeners.notify();
 }
 
 export function getAppLockPhase(): AppLockPhase {
   return phase;
 }
 
-export function subscribeAppLockPhase(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribeAppLockPhase = listeners.subscribe;
 
 function newHold(): { promise: Promise<void>; release: () => void } {
   let release = () => {};

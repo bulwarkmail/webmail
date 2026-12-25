@@ -1,3 +1,5 @@
+import { createListeners } from '@/lib/listeners';
+
 /**
  * A login ended with nobody asking. `refused`: the server refused it, by
  * `invalid_grant` or a lasting 401 after a fresh try (both `certain`), or a 401 at a
@@ -11,21 +13,11 @@
 
 export type ForcedSignOutKind = 'refused' | 'session';
 
-type Listener = (accountId: string, certain: boolean, kind: ForcedSignOutKind) => void;
+const listeners = createListeners<[accountId: string, certain: boolean, kind: ForcedSignOutKind]>();
 
-const listeners = new Set<Listener>();
-
-export function onCredentialsRejected(listener: Listener): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+export const onCredentialsRejected = listeners.subscribe;
 
 export function noteCredentialsRejected(accountId: string, certain = true, kind: ForcedSignOutKind = 'refused'): void {
-  for (const listener of [...listeners]) {
-    try {
-      listener(accountId, certain, kind);
-    } catch {
-      // A sign-out must go on whatever a listener does.
-    }
-  }
+  // A sign-out goes on whatever a listener does: notify only reports its error.
+  listeners.notify(accountId, certain, kind);
 }

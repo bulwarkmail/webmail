@@ -12,6 +12,7 @@ import { resolveTimeZone } from "@/lib/timezone";
 import { cn } from "@/lib/cn";
 import { useSettingsStore } from "@/stores/settings-store";
 import { ReaderNotice } from "@/components/email/reader-banners";
+import { createListeners } from "@/lib/listeners";
 
 type IconType = ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>;
 
@@ -378,15 +379,14 @@ let topLevelDomains: ReadonlySet<string> | undefined;
 let topLevelDomainsLoad: Promise<void> | undefined;
 let registrable: ((host: string) => string) | undefined;
 let publicSuffixesLoad: Promise<void> | undefined;
-const listListeners = new Set<() => void>();
-const listLoaded = () => { for (const listener of listListeners) listener(); };
+const listListeners = createListeners();
 
 /** Loads the whole list of public suffixes (lib/public-suffixes.ts), once, when a card first compares two domains. */
 export function loadPublicSuffixes(): Promise<void> {
   publicSuffixesLoad ??= import("@/lib/public-suffixes").then(
     (mod) => {
       registrable = mod.registrableDomain;
-      listLoaded();
+      listListeners.notify();
     },
     (error: unknown) => {
       publicSuffixesLoad = undefined;
@@ -405,7 +405,7 @@ export function loadTopLevelDomains(): Promise<void> {
   topLevelDomainsLoad ??= import("@/lib/top-level-domains").then(
     (mod) => {
       topLevelDomains = mod.TOP_LEVEL_DOMAINS;
-      listLoaded();
+      listListeners.notify();
     },
     (error: unknown) => {
       topLevelDomainsLoad = undefined;
@@ -417,17 +417,11 @@ export function loadTopLevelDomains(): Promise<void> {
 // Started with the card code, so the list is there by the time a card is drawn.
 loadTopLevelDomains().catch(() => {});
 
-function subscribeLists(onLoad: () => void): () => void {
-  listListeners.add(onLoad);
-  return () => {
-    listListeners.delete(onLoad);
-  };
-}
 const listsLoaded = () => (topLevelDomains ? 1 : 0) + (registrable ? 1 : 0);
 
 /** How many of the lists of top-level domains and public suffixes have loaded; the component draws again with each. */
 export function useDomainListsLoaded(): number {
-  return useSyncExternalStore(subscribeLists, listsLoaded, listsLoaded);
+  return useSyncExternalStore(listListeners.subscribe, listsLoaded, listsLoaded);
 }
 
 /**

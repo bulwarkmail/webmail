@@ -6,16 +6,14 @@ import { forgetDesktopServer } from '@/lib/desktop/bridge';
 import { generateAccountId, getMaxAccounts, pickAccountColor, reassignClashingAccountColors } from '@/lib/account-utils';
 import { authHooks } from '@/lib/plugin-hooks';
 import { clearEvicted, dropEvictedOwner, isEvicted, mailServerKey, markEvicted, rememberEvictedOwner } from '@/lib/offline/state';
+import { createListeners } from '@/lib/listeners';
 
 export type AccountRemovalReason = 'explicit' | 'evicted' | 'wiped';
 
-const removalListeners = new Set<(accountId: string, reason: AccountRemovalReason) => void>();
+const removalListeners = createListeners<[accountId: string, reason: AccountRemovalReason]>();
 
 /** Told when an account's session is evicted or its entry leaves the registry. */
-export function onAccountRemoved(listener: (accountId: string, reason: AccountRemovalReason) => void): () => void {
-  removalListeners.add(listener);
-  return () => removalListeners.delete(listener);
-}
+export const onAccountRemoved = removalListeners.subscribe;
 
 function sameServerOrigin(a: string, b: string): boolean {
   try {
@@ -195,7 +193,7 @@ export const useAccountStore = create<AccountState>()(
         }
         if (!isEvicted(accountId)) markEvicted(accountId);
         if (IS_DESKTOP_BUILD && isEvicted(accountId)) rememberEvictedOwner(accountId, account);
-        for (const listener of [...removalListeners]) listener(accountId, 'evicted');
+        removalListeners.notify(accountId, 'evicted');
         get().updateAccount(accountId, {
           awaitingSignIn: true, isConnected: false, hasError: false, errorMessage: undefined,
           providerSession: false,
@@ -210,7 +208,7 @@ export const useAccountStore = create<AccountState>()(
           markEvicted(accountId);
           if (IS_DESKTOP_BUILD && leaving && isEvicted(accountId)) rememberEvictedOwner(accountId, leaving);
         }
-        for (const listener of [...removalListeners]) listener(accountId, reason);
+        removalListeners.notify(accountId, reason);
         set((s) => {
           const remaining = s.accounts.filter((a) => a.id !== accountId);
           const wasDefault = s.defaultAccountId === accountId;

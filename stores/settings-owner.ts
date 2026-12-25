@@ -1,3 +1,5 @@
+import { createListeners } from '@/lib/listeners';
+
 // Which account the local settings mirror, and whose settings load from
 // the server has finished in this page.
 
@@ -25,13 +27,10 @@ export function settingsLoadOutcome(accountId: string): SettingsLoadOutcome | un
   return settledLoads.get(accountId);
 }
 
-const settledListeners = new Set<(accountId: string) => void>();
+const settledListeners = createListeners<[accountId: string]>();
 
 /** Called whenever an account's settings load finishes (with or without a copy). */
-export function onSettingsLoadSettled(listener: (accountId: string) => void): () => void {
-  settledListeners.add(listener);
-  return () => settledListeners.delete(listener);
-}
+export const onSettingsLoadSettled = settledListeners.subscribe;
 
 /** The account whose server copy the local settings (and template list) mirror; null if none. */
 export function readSettingsOwner(): string | null {
@@ -55,5 +54,5 @@ export function writeSettingsOwner(accountId: string | null): void {
 /** The settings load of this account finished, with or without a copy. */
 export function settleSettingsLoad(accountId: string, outcome: SettingsLoadOutcome): void {
   settledLoads.set(accountId, outcome);
-  for (const listener of settledListeners) listener(accountId);
+  settledListeners.notify(accountId);
 }

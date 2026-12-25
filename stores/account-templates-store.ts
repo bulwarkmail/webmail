@@ -17,6 +17,7 @@ import { persist } from 'zustand/middleware';
 import { onSealedStorageBack } from '@/lib/app-lock/sealed-stores';
 import type { EmailTemplate } from '@/lib/template-types';
 import type { PersonalCopy } from '@/lib/templates/metadata-templates';
+import { createListeners } from '@/lib/listeners';
 
 /** Why a personal template could not go to the server and stays in this browser. */
 export type LocalOnlyReason = 'too-large' | 'no-room';
@@ -160,16 +161,10 @@ export const useAccountTemplatesStore = create<AccountTemplatesState>()(
 
 // A change made here (not one a sync wrote) asks for a sync. The sync
 // module registers the listener, so this store doesn't import it.
-const changeListeners = new Set<(accountId: string) => void>();
+const changeListeners = createListeners<[accountId: string]>();
 
-export function onPersonalChange(listener: (accountId: string) => void): () => void {
-  changeListeners.add(listener);
-  return () => changeListeners.delete(listener);
-}
-
-export function notifyPersonalChange(accountId: string): void {
-  for (const listener of changeListeners) listener(accountId);
-}
+export const onPersonalChange = changeListeners.subscribe;
+export const notifyPersonalChange = changeListeners.notify;
 
 // Every tab writes the whole state back on a change; pick up another tab's.
 if (typeof window !== 'undefined') {
