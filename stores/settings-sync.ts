@@ -494,12 +494,16 @@ async function syncSettingsJob(job: SettingsSyncJob, retries = 1, opts?: { keepa
     syncWarn('Settings sync could not reach the server; the changes stay marked to send:', error);
     return;
   }
+  // An account switched to meanwhile keeps syncing: the answer is not about it.
+  const stopSync = () => {
+    if (syncUsername === job.username && syncServerUrl === job.serverUrl) syncEnabled = false;
+  };
   if (res.status === 404) {
     syncWarn('Settings sync endpoint returned 404, disabling sync');
-    syncEnabled = false;
+    stopSync();
   } else if (res.status === 403) {
     syncWarn('Settings sync rejected (identity mismatch), disabling sync');
-    syncEnabled = false;
+    stopSync();
   } else if (res.status >= 500 && retries > 0) {
     const body = await res.json().catch(() => ({}));
     syncWarn('Settings sync got server error:', body.error || `status ${res.status}`, '- retrying...');
