@@ -1,3 +1,7 @@
+import { attachmentsFromForward } from "@/components/email/composer-attachments";
+import { collectReferencedCids } from "@/lib/attachment-visibility";
+import { addBodyMediaToAttachments } from "@/lib/jmap/body-media-attachments";
+import type { Attachment } from "@/lib/jmap/types";
 import { describe, expect, it, vi } from "vitest";
 import {
   rewriteCidImagesForEditor,
@@ -662,6 +666,21 @@ describe("getQuoteBodies", () => {
     });
     expect(body).toBe(text);
     expect(htmlBody).toBeUndefined();
+  });
+
+  it("quotes every part of a message with a picture between two texts, and forwards the picture once", () => {
+    const parts = [part("1", "text/plain"), { ...part("2", "image/png"), blobId: "photo", name: "photo.png", disposition: "inline" }, part("3", "text/plain")];
+    const email = addBodyMediaToAttachments({
+      textBody: parts, htmlBody: [...parts], attachments: [] as Attachment[], preview: "",
+      bodyValues: { "1": { value: "Before" }, "3": { value: "After" } },
+    });
+    const { body, htmlBody } = getQuoteBodies(email);
+    expect(body).toBe("Before\nAfter");
+    expect(htmlBody).toMatch(/Before.*<img src="cid:body-part-2".*After/);
+    const forwarded = (html: string) => attachmentsFromForward(email.attachments!, { embeddedCids: collectReferencedCids(html), phishingMarked: false });
+    expect(forwarded(htmlBody!)).toEqual([]);
+    // A plain-text forward has no place for it: it goes along as a file.
+    expect(forwarded("").map((att) => att.name)).toEqual(["photo.png"]);
   });
 
   it("falls back to the preview when body values are missing", () => {
