@@ -115,7 +115,3 @@ export function confirmUndone(text: string): void {
   if (onScreen(deck)) announce(text);
   else toast.success(text, { group: UNDO_TOAST_GROUP });
 }
-
-export function resetUndoDeck(): void {
-  deck = null;
-}

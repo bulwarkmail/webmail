@@ -705,7 +705,6 @@ function childGrammar(parent: Grammar, name: string): Grammar | null {
 
 /** Whether a token other than a function, a bracket or a url() stands where `grammar` allows it. */
 function allows(grammar: Grammar, s: string, t: CssToken): boolean {
-  if (t.type === 'whitespace' || t.type === 'comment') return true;
   const delim = t.type === 'delim' ? s[t.start] : '';
   switch (grammar) {
     case 'image':

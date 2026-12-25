@@ -489,12 +489,6 @@ export function stripQuotedHtml(html: string): string {
   return doc.body.textContent?.trim() || doc.body.querySelector('img') ? doc.body.innerHTML : html;
 }
 
-/**
- * A text message without its quoted original: a forwarded message from its
- * separator line on, or the trailing run of ">" lines with the attribution
- * line before it. A "-- " signature after the quote stays. Kept whole when
- * the quote is all there is.
- */
 const HEADER_LINE = /^\s*\p{L}[\p{L}\p{M} .-]{0,30}:\s*\S/u;
 
 /**
@@ -512,6 +506,12 @@ function startsHeaderBlock(lines: string[], from: number): boolean {
   return count >= 3 || (count >= 2 && address);
 }
 
+/**
+ * A text message without its quoted original: a forwarded message from its
+ * separator line on, or the trailing run of ">" lines with the attribution
+ * line before it. A "-- " signature after the quote stays. Kept whole when
+ * the quote is all there is.
+ */
 export function stripPlainTextQuotes(text: string): string {
   if (!text) return text;
   const lines = text.split(/\r?\n/);

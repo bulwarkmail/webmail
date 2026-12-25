@@ -91,7 +91,6 @@ vi.mock("@/hooks/use-device-policy", () => ({
 }));
 
 vi.mock("@/lib/web-push", () => ({
-  DEFAULT_RELAY_BASE_URL: "https://notifications.relay.bulwarkmail.org",
   enableWebPush: mocks.enableWebPush,
   isWebPushSupported: () => mocks.supported,
   isWebPushEnabled: mocks.isWebPushEnabled,

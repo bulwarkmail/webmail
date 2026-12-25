@@ -13,7 +13,6 @@ vi.mock('@/lib/plugin-storage', () => ({
     getThemeCSS: vi.fn().mockResolvedValue(null),
     deleteThemeCSS: vi.fn().mockResolvedValue(undefined),
     savePreview: vi.fn().mockResolvedValue(undefined),
-    getPreview: vi.fn().mockResolvedValue(null),
     deletePreview: vi.fn().mockResolvedValue(undefined),
   },
   fileStorage: { clearFiles: vi.fn().mockResolvedValue(undefined) },
@@ -492,7 +491,7 @@ describe('installPlugin', () => {
     usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, features: { ...DEFAULT_POLICY.features, pluginsUploadEnabled: true } } });
     const { extractPlugin } = await import('@/lib/plugin-validator');
     vi.mocked(extractPlugin).mockResolvedValueOnce({
-      valid: true, errors: [], warnings: [], preview: null, code: 'module.exports = {}',
+      valid: true, errors: [], warnings: [], code: 'module.exports = {}',
       manifest: {
         id: 'translated', name: 'T', version: '1.0.0', author: 'a', description: '', type: 'hook',
         permissions: [], entrypoint: 'index.js', locales: { de: { hello: 'Hallo' } },
@@ -521,7 +520,7 @@ describe('plugins the user installs', () => {
   async function mockExtract() {
     const { extractPlugin } = await import('@/lib/plugin-validator');
     vi.mocked(extractPlugin).mockResolvedValue({
-      valid: true, errors: [], warnings: [], preview: null, code: 'module.exports = {}', manifest: MANIFEST,
+      valid: true, errors: [], warnings: [], code: 'module.exports = {}', manifest: MANIFEST,
     });
   }
 
@@ -605,7 +604,7 @@ describe('plugins the user installs', () => {
     async function update(manifest: Record<string, unknown>) {
       const { extractPlugin } = await import('@/lib/plugin-validator');
       vi.mocked(extractPlugin).mockResolvedValueOnce({
-        valid: true, errors: [], warnings: [], preview: null, code: 'module.exports = { v: 2 }',
+        valid: true, errors: [], warnings: [], code: 'module.exports = { v: 2 }',
         manifest: { ...MANIFEST, version: '2.0.0', permissions: ['email:read', 'http:fetch'], httpOrigins: ['https://a.example'], ...manifest },
       } as never);
       return usePluginStore.getState().installPlugin(new File(['x'], 'p.zip'));
@@ -699,7 +698,7 @@ describe('plugins the user installs', () => {
   it('says which Bulwark version a plugin needs', async () => {
     await setFeatures({ pluginsUploadEnabled: true });
     const { extractPlugin } = await import('@/lib/plugin-validator');
-    vi.mocked(extractPlugin).mockResolvedValueOnce({ valid: false, errors: ['Needs Bulwark 1.30.0 or later (this is 1.23.0)'], warnings: [], preview: null, code: '', manifest: null });
+    vi.mocked(extractPlugin).mockResolvedValueOnce({ valid: false, errors: ['Needs Bulwark 1.30.0 or later (this is 1.23.0)'], warnings: [], code: '', manifest: null });
 
     const result = await usePluginStore.getState().installPlugin(new File(['x'], 'p.zip'));
 

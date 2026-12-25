@@ -735,9 +735,7 @@ function searchRequestOptions(options: AcrossAccountsSearchOptions): [] | [Searc
   return options.deferSnippets ? [{ deferSnippets: true }] : [];
 }
 
-function newestFirst(a: Email, b: Email): number {
-  return new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime();
-}
+const newestFirst = compareEmails([]);
 
 /**
  * Runs one folder-less request per account (own entries against the client's

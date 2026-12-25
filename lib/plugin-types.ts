@@ -423,21 +423,6 @@ export type SlotName = CatalogSlotName;
 
 // ─── Plugin API Types ────────────────────────────────────────
 
-export interface SettingsSection {
-  id: string;
-  label: string;
-  icon?: string;
-  render: React.ComponentType;
-}
-
-export interface ContextMenuItem {
-  id: string;
-  label: string;
-  icon?: string;
-  onClick: (emailIds: string[]) => void;
-  order?: number;
-}
-
 export interface CalendarEventFormView {
   title: string;
   description: string;
@@ -1007,16 +992,6 @@ export type CalendarAlertView =
   | { id: string; eventId: string; eventTitle: string; triggerTime: string }
   | { id: string; taskId: string; taskTitle: string; triggerTime: string };
 
-export interface SearchFilters {
-  from?: string;
-  to?: string;
-  subject?: string;
-  hasAttachment?: boolean;
-  after?: string;
-  before?: string;
-  inMailbox?: string;
-}
-
 export interface VacationView {
   isEnabled: boolean;
   subject: string;
@@ -1139,12 +1114,6 @@ export interface SettingsSearchResult {
 
 /** The user's preferences `api.app.getSettings()` shares: plain values by setting name. */
 export type AppSettingsView = Record<string, string | number | boolean | number[] | string[]>;
-
-export interface FileInfo {
-  name: string;
-  size: number;
-  type: string;
-}
 
 export interface ComposerContext {
   mode: 'new' | 'reply' | 'reply-all' | 'forward';
@@ -1364,12 +1333,6 @@ export interface MailtoContext {
   body?: string;
 }
 
-/**
- * Passed to onTransformOutgoingEmail handlers as a transform value.
- * Handlers receive the email about to be sent and return a (possibly mutated)
- * copy. Use to inject signatures, rewrite links, strip tracking pixels from
- * forwards, encrypt the body, etc. Return undefined to pass through unchanged.
- */
 /** An attachment of an OutgoingEmail. */
 export interface OutgoingAttachment {
   name: string;
@@ -1606,14 +1569,11 @@ export type ComposerAttachmentData = {
 
 /**
  * Initial value passed to the onAttachmentPreview transform hook. A handler
- * may return a different `previewUrl` (e.g. a proxied/sanitised URL) or a
- * React component descriptor identified by `customRenderer`. Return undefined
- * to pass through.
+ * may return a different `previewUrl` (e.g. a proxied/sanitised URL). Return
+ * undefined to pass through.
  */
 export interface AttachmentPreview {
   previewUrl?: string;
-  /** Optional plugin-supplied renderer key. The host resolves the renderer. */
-  customRenderer?: string;
 }
 
 /**
@@ -1742,45 +1702,6 @@ export interface RouteContext {
   path: string;
   /** Previous path (only on onNavigate) */
   from?: string;
-}
-
-// ─── Plugin i18n API ─────────────────────────────────────────
-
-/**
- * Localisation API exposed as `api.i18n` inside every plugin.
- *
- * Plugins ship their own translation tables; the app locale is tracked
- * automatically so `t()` always returns the right string without any
- * extra setup from the plugin side.
- */
-export interface PluginI18n {
-  /**
-   * Register translations for one locale.
-   * Multiple calls for the same locale are merged (last-write-wins per key).
-   *
-   * @param locale  BCP-47 tag, e.g. "en", "de", "fr-CA"
-   * @param strings Key → translated string map. Use {paramName} for interpolation.
-   *
-   * @example
-   * api.i18n.addTranslations('en', { 'banner.title': 'Tracking blocked' });
-   * api.i18n.addTranslations('de', { 'banner.title': 'Tracking blockiert' });
-   */
-  addTranslations(locale: string, strings: Record<string, string>): void;
-
-  /**
-   * Return the translated string for `key` using the current app locale,
-   * with optional {param} interpolation.
-   *
-   * Falls back: exact locale → language prefix → "en" → raw key.
-   *
-   * @example
-   * api.i18n.t('banner.title')
-   * api.i18n.t('items_found', { count: 3 })  // 'Found {count} items' → 'Found 3 items'
-   */
-  t(key: string, params?: Record<string, string | number>): string;
-
-  /** The current app locale string (e.g. "en", "de", "fr") */
-  getLocale(): string;
 }
 
 // ─── Permission Reference ────────────────────────────────────

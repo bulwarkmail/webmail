@@ -17,8 +17,3 @@ export function cachedLibreLanguages(): LibreLanguages | null {
 export function cacheLibreLanguages(value: LibreLanguages): void {
   cached = value;
 }
-
-/** Forget the cached LibreTranslate languages (tests). */
-export function resetTranslateLanguageCache(): void {
-  cached = null;
-}

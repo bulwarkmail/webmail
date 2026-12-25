@@ -15,7 +15,7 @@ import { useFirstRunStore } from "@/lib/desktop/first-run";
 import { mailKeyHint } from "@/lib/keyboard-shortcuts/key-table";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
 
-import { ONBOARDING_KEY } from "@/lib/welcome-tips";
+import { markWelcomeTipsSeen, ONBOARDING_KEY } from "@/lib/welcome-tips";
 
 /** Whether the welcome tips are due on this device. Read after mount: localStorage. */
 export function useWelcomeBannerDue(): boolean {
@@ -102,11 +102,8 @@ export function WelcomeBanner({ variant = "list" }: { variant?: "list" | "pane" 
 
   const dismiss = useCallback(() => {
     setDismissed(true);
-    updateSetting("onboardingCompleted", true);
-    try {
-      localStorage.setItem(ONBOARDING_KEY, "true");
-    } catch { /* localStorage unavailable */ }
-  }, [updateSetting]);
+    markWelcomeTipsSeen();
+  }, []);
 
   // No Escape handler: Escape closes whatever has the focus (a message, a
   // dialog, a selection) and must not hide these tips for good (R8). The X

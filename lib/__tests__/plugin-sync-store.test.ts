@@ -12,7 +12,6 @@ vi.mock('@/lib/plugin-storage', () => ({
     codeIds: vi.fn().mockResolvedValue([]),
     deleteCode: vi.fn().mockResolvedValue(undefined),
     savePreview: vi.fn().mockResolvedValue(undefined),
-    getPreview: vi.fn().mockResolvedValue(null),
     deletePreview: vi.fn().mockResolvedValue(undefined),
   },
   fileStorage: { clearFiles: vi.fn().mockResolvedValue(undefined) },

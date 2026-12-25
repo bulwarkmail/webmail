@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { holdSend, replaceHeldSend, resetHeldSends, releaseHeldSend, takeHeldSend } from '../held-registry';
-import { announceSent, resetAnnouncedSends } from '@/lib/plugin-after-send';
+import { announceSent } from '@/lib/plugin-after-send';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { HELD_ANSWER_SETTLE_MS, resetHeldAnswers, resumeHeldAnswers } from '../held-answers';
 
@@ -18,7 +18,6 @@ describe('a held send', () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => {
       resetHeldSends();
-      resetAnnouncedSends();
       clearAllHooks();
       vi.useRealTimers();
     });

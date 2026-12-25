@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keepUnsentQuickReply, noticeExcerpt, saveUnsentQuickReply } from '../unsent-quick-reply';
-import { registerQuickReplyBox, resetQuickReplyBoxes } from '@/lib/quick-reply-boxes';
+import { registerQuickReplyBox } from '@/lib/quick-reply-boxes';
 import { useAuthStore } from '@/stores/auth-store';
 import { toast } from '@/stores/toast-store';
 
@@ -14,7 +14,6 @@ describe('a quick reply that did not go out', () => {
     vi.spyOn(toast, 'error').mockReturnValue('t' as never);
   });
   afterEach(() => {
-    resetQuickReplyBoxes();
     vi.restoreAllMocks();
     useAuthStore.setState({ isAuthenticated: false } as never);
   });
@@ -28,11 +27,12 @@ describe('a quick reply that did not go out', () => {
 
   it('a box under the same message that holds other text keeps it, and the reply becomes a draft', async () => {
     const put = vi.fn();
-    registerQuickReplyBox({ key: () => 'k', text: () => 'newer text', keep: put });
+    const unregister = registerQuickReplyBox({ key: () => 'k', text: () => 'newer text', keep: put });
     const save = vi.fn().mockResolvedValue('d1');
     expect(await keepUnsentQuickReply({ key: 'k', text: 'older text', reason: quota, save, labels })).toBe('draft');
     expect(put).not.toHaveBeenCalled();
     expect(save).toHaveBeenCalledOnce();
+    unregister();
   });
 
   it('nowhere to save (that login is gone): the notice offers the text to copy', async () => {

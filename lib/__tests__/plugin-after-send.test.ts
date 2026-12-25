@@ -2,15 +2,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { undoDelayUntil } from '../outgoing/undo-delay';
 import { emailHooks, clearAllHooks } from '../plugin-hooks';
-import { takeHeldSend, releaseHeldSend } from '../outgoing/held-registry';
-import { announceSent, resetAnnouncedSends } from '../plugin-after-send';
+import { takeHeldSend, releaseHeldSend, resetHeldSends } from '../outgoing/held-registry';
+import { announceSent } from '../plugin-after-send';
 
 const message = { to: ['bob@example.com'], cc: [], bcc: [], subject: 'Hi' };
 
 beforeEach(() => {
   vi.useFakeTimers();
   clearAllHooks();
-  resetAnnouncedSends();
+  resetHeldSends();
 });
 afterEach(() => vi.useRealTimers());
 

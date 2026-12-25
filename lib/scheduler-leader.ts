@@ -46,10 +46,6 @@ function globals(): LeaderGlobals {
   return (g[KEY] ??= { jobs: [], started: new Set(), leading: false });
 }
 
-function message(error: unknown): string {
-  return errorMessage(error);
-}
-
 /** True while this process runs the background jobs. */
 export function isSchedulerLeader(): boolean {
   return globals().leading;
@@ -64,7 +60,7 @@ async function startJobs(g: LeaderGlobals): Promise<void> {
       if (g.leading) g.started.add(job.name);
       else await job.stop();
     } catch (error) {
-      logger.warn('scheduler: could not start a job; retrying', { job: job.name, error: message(error) });
+      logger.warn('scheduler: could not start a job; retrying', { job: job.name, error: errorMessage(error) });
     }
   }
 }
@@ -75,7 +71,7 @@ async function stopJobs(g: LeaderGlobals): Promise<void> {
     try {
       await job.stop();
     } catch (error) {
-      logger.warn('scheduler: could not stop a job', { job: job.name, error: message(error) });
+      logger.warn('scheduler: could not stop a job', { job: job.name, error: errorMessage(error) });
     }
   }
 }
@@ -113,7 +109,7 @@ export async function tryLead(): Promise<boolean> {
         holds = await getStore().leases.acquire(LEADER_LEASE, replicaId(), LEADER_TTL_MS);
       } catch (error) {
         holds = false;
-        reason = `could not reach the shared store: ${message(error)}`;
+        reason = `could not reach the shared store: ${errorMessage(error)}`;
       }
     }
     if (holds && !g.leading) await becomeLeader(g);

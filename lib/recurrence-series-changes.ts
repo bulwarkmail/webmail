@@ -347,9 +347,9 @@ const firstOf = (map: Record<string, { name?: string | null; uri?: string | null
 function changedEditorFields(
   occurrence: CalendarEvent,
   updates: Partial<CalendarEvent>,
-  editor?: Pick<EventEditorState, 'ruleChanged'>,
+  editor: Pick<EventEditorState, 'ruleChanged'>,
 ): Partial<CalendarEvent> {
-  const ruleChanged = editor ? !!editor.ruleChanged : !sameRecurrenceRules(occurrence.recurrenceRules, updates.recurrenceRules);
+  const ruleChanged = !!editor.ruleChanged;
   const changed: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(updates)) {
     if (NOT_EDITOR_FIELDS.has(key)) continue;

@@ -2,14 +2,13 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { sanitizePrintThemeCss } from '../print/print-theme';
 import {
   readStylesheet,
+  restrictThemeSelectors,
   sanitizeThemeCSS,
   sanitizeSkinCSS,
-  validateThemeSelectors,
   injectThemeCSS,
   removeThemeCSS,
   injectThemeSkinCSS,
   removeThemeSkinCSS,
-  validateThemeCSSSafety,
 } from '../theme-loader';
 
 const BS = '\\';
@@ -67,39 +66,39 @@ describe('theme-loader', () => {
 
   });
 
-  describe('validateThemeSelectors', () => {
+  describe('restrictThemeSelectors', () => {
     it('accepts :root selector', () => {
-      const warnings = validateThemeSelectors(':root { --color-primary: red; }');
+      const warnings = restrictThemeSelectors(':root { --color-primary: red; }').warnings;
       expect(warnings).toHaveLength(0);
     });
 
     it('accepts .dark selector', () => {
-      const warnings = validateThemeSelectors('.dark { --color-primary: blue; }');
+      const warnings = restrictThemeSelectors('.dark { --color-primary: blue; }').warnings;
       expect(warnings).toHaveLength(0);
     });
 
     it('accepts @media queries', () => {
       const css = '@media (prefers-color-scheme: dark) { :root { --color-bg: #000; } }';
-      const warnings = validateThemeSelectors(css);
+      const warnings = restrictThemeSelectors(css).warnings;
       expect(warnings).toHaveLength(0);
     });
 
     it('accepts @font-face', () => {
       const css = '@font-face { font-family: "Test"; src: local("Test"); }';
-      const warnings = validateThemeSelectors(css);
+      const warnings = restrictThemeSelectors(css).warnings;
       expect(warnings).toHaveLength(0);
     });
 
     it('warns about body selector', () => {
       const css = 'body { background: red; }';
-      const warnings = validateThemeSelectors(css);
+      const warnings = restrictThemeSelectors(css).warnings;
       expect(warnings.length).toBeGreaterThan(0);
       expect(warnings[0]).toContain('body');
     });
 
     it('warns about class selectors other than .dark', () => {
       const css = '.my-class { color: red; }';
-      const warnings = validateThemeSelectors(css);
+      const warnings = restrictThemeSelectors(css).warnings;
       expect(warnings.length).toBeGreaterThan(0);
     });
   });
@@ -203,7 +202,6 @@ describe('theme-loader', () => {
       const { css: cleaned } = sanitizeThemeCSS(css);
       expect(cleaned).not.toContain('evil.example');
       expect(sanitizeSkinCSS(css).css).not.toContain('evil.example');
-      expect(validateThemeCSSSafety(css).valid).toBe(false);
     });
 
     it('drops rules for any selector but :root and .dark', () => {
@@ -317,7 +315,6 @@ describe('the sheet as the browser reads it', () => {
     expect(skin.css).toBe('');
     expect(skin.warnings.join()).toMatch(/could not be read cleanly/);
     expect(sanitizeThemeCSS(`:root { --color-primary: #123; } ${css}`).css).toBe('');
-    expect(validateThemeCSSSafety(`:root { --color-primary: #123; } ${css}`).valid).toBe(false);
   });
 
   it('keeps a sheet without escapes exactly as written', () => {
@@ -523,7 +520,6 @@ describe('a sheet with an unterminated string, comment or block is refused whole
       expect(sanitised.css).toBe('');
       expect(sanitised.warnings.join(' ')).toMatch(/could not be read cleanly/);
     }
-    expect(validateThemeCSSSafety(css).valid).toBe(false);
     expect(readStylesheet(css)).toBeNull();
   });
 
@@ -561,7 +557,6 @@ describe('what the filters keep, read from tokens', () => {
     const css = ':root{--color-a:"/*";--font:"Inter", sans-serif}\n@font-face{font-family:"X";src:local("Arial")}\n@media screen{.dark{--color-b:"*/"}}';
     const once = sanitizeThemeCSS(css).css;
     expect(sanitizeThemeCSS(once).css).toBe(once);
-    expect(validateThemeCSSSafety(css).errors).toEqual([]);
   });
 
   it('a print style: every selector of a list is moved inside the scope', () => {

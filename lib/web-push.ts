@@ -62,11 +62,6 @@ function endpointKey(accountId: string): string {
   return ENDPOINT_PREFIX + accountId;
 }
 
-
-// Re-exported for callers that already import the relay default from here.
-// The relay list itself lives in lib/push-relays.ts.
-export { DEFAULT_RELAY_BASE_URL };
-
 // Match the mobile app's lifetime hint. The JMAP server may clamp this down.
 const SUBSCRIPTION_EXPIRES_DAYS = 90;
 const SUBSCRIPTION_REFRESH_THRESHOLD_DAYS = 7;
@@ -1059,7 +1054,6 @@ export interface PushDevice {
   // Client-chosen id the relay keys its endpoint mapping on.
   deviceClientId: string;
   expires: string | null;
-  types: string[] | null;
   // True when this registration belongs to the browser you're looking at.
   isThisDevice: boolean;
   relayStatus: PushRelayStatus;
@@ -1091,7 +1085,6 @@ export async function listPushDevices(params: {
       id: s.id,
       deviceClientId: s.deviceClientId,
       expires: s.expires ?? null,
-      types: s.types ?? null,
       isThisDevice: thisDeviceClientId !== null && s.deviceClientId === thisDeviceClientId,
       relayStatus: await relayStatusFor(relayBaseUrl, s.deviceClientId),
     })),

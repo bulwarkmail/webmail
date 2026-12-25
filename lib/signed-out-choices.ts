@@ -12,7 +12,8 @@
 
 const KEY = 'signed-out-choices';
 
-function read(): string[] {
+/** The settings chosen while signed out, since the last sign-in. */
+export function signedOutChoices(): string[] {
   try {
     if (typeof window === 'undefined') return [];
     const raw = JSON.parse(window.localStorage.getItem(KEY) ?? '[]');
@@ -26,15 +27,10 @@ function read(): string[] {
 export function noteSignedOutChoice(...keys: string[]): void {
   try {
     if (typeof window === 'undefined' || keys.length === 0) return;
-    window.localStorage.setItem(KEY, JSON.stringify([...new Set([...read(), ...keys])]));
+    window.localStorage.setItem(KEY, JSON.stringify([...new Set([...signedOutChoices(), ...keys])]));
   } catch {
     /* storage unavailable */
   }
-}
-
-/** The settings chosen while signed out, since the last sign-in. */
-export function signedOutChoices(): string[] {
-  return read();
 }
 
 /** A sign-in has taken them over. */

@@ -8,7 +8,7 @@
 // own hook, permission, surface and the field naming what it opens (Files:
 // `file`); only this core is shared.
 
-import { checkSearchResults, MAX_RESULTS_PER_PLUGIN } from './plugin-search-results';
+import { checkSearchResults, MAX_RESULTS_PER_PLUGIN, text } from './plugin-search-results';
 
 /** ms a plugin may take before a results block holds its place for the entries to come (mail's and the apps'). */
 export const PENDING_GRACE_MS = 300;
@@ -41,12 +41,6 @@ export interface AppSearchHook<R extends ProvidedAppSearchResult = ProvidedAppSe
 
 const MAX_LOCATION = 200;
 
-function line(value: unknown, max: number): string {
-  if (typeof value !== 'string') return '';
-  const flat = value.replace(/\s+/g, ' ').trim();
-  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
-}
-
 /**
  * One plugin's answer, checked as a mail search's (key, title, snippet with
  * its marks, source, keys unique, at most MAX_RESULTS_PER_PLUGIN), plus a
@@ -70,7 +64,7 @@ export function checkAppSearchResults<E extends object = object>(
     seen.add(checked.key);
     const entry = raw as Record<string, unknown>;
     const { key, title, snippet, source } = checked;
-    const location = line(entry.location, MAX_LOCATION);
+    const location = text(entry.location, MAX_LOCATION);
     out.push({
       pluginId, key, title, snippet,
       ...(source ? { source } : {}),

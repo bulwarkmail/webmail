@@ -48,7 +48,7 @@ describe('push relays', () => {
 
   it('never get a request to the built-in relay in the mode', async () => {
     const client = { destroyPushSubscription: vi.fn(async () => {}) } as unknown as IJMAPClient;
-    const device: PushDevice = { id: 'p1', deviceClientId: 'abc', expires: null, types: null, isThisDevice: false, relayStatus: 'unknown' };
+    const device: PushDevice = { id: 'p1', deviceClientId: 'abc', expires: null, isThisDevice: false, relayStatus: 'unknown' };
 
     setNoThirdPartyTraffic(true);
     await revokePushDevice({ client, device, relayBaseUrl: DEFAULT_RELAY_BASE_URL });

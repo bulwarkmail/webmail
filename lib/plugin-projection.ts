@@ -46,10 +46,6 @@ export function plainTextFromEmail(email: Email): string {
     || (email.preview || '').trim();
 }
 
-/**
- * `accountId` names the JMAP account the message is in; rows of merged views
- * carry it, others only the caller knows (see EmailReadView.accountId).
- */
 /** A property worked out the first time it is read (and then kept), enumerable like a plain one. */
 function defineLazy<T extends object>(target: T, key: string, compute: () => unknown): void {
   let done = false;
@@ -190,8 +186,8 @@ export function eventToView(event: CalendarEvent): CalendarEventView {
     participants: Object.values(event.participants || {}).map((p) => ({
       name: p.name || '',
       email: p.email || '',
-      role: trueKeys((p as { roles?: Record<string, boolean> }).roles).join(','),
-      status: (p as { participationStatus?: string }).participationStatus || '',
+      role: trueKeys(p.roles).join(','),
+      status: p.participationStatus || '',
     })),
     isRecurring: !!(event.recurrenceRules && event.recurrenceRules.length > 0),
     keywords: trueKeys(event.keywords),
