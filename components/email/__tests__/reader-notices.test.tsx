@@ -29,7 +29,10 @@ describe.each(notices)('%s', (_name, notice) => {
     expect(row).not.toBeNull();
     const icon = row.firstElementChild as SVGElement;
     expect(icon.tagName.toLowerCase()).toBe('svg');
-    expect(icon.getAttribute('class')).toMatch(/\bw-4\b.*\bmt-0\.5\b/);
+    // Level with the first line: 2 px down, or with the label of a button beside it.
+    const besideButton = !!row.querySelector('button');
+    expect(icon).toHaveClass('w-4', besideButton ? 'mt-2.5' : 'mt-0.5');
+    expect(row.children[1].firstElementChild!.classList.contains('py-2')).toBe(besideButton);
     expect(container.querySelector('.rounded-full.shadow-sm')).toBeNull();
     expect(container.querySelector('.shadow-sm')).toBeNull();
   });
