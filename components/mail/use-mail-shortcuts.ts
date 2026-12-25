@@ -61,11 +61,7 @@ export function scrollVisibleReaderPane(direction: 1 | -1, root: ParentNode = do
   if (!pane) return false;
   const page = Math.max(100, Math.round((pane.clientHeight || 400) * 0.85));
   const delta = page * direction;
-  if (typeof pane.scrollBy === "function") {
-    pane.scrollBy({ top: delta, behavior: "smooth" });
-  } else {
-    pane.scrollTop += delta;
-  }
+  pane.scrollBy({ top: delta, behavior: "smooth" });
   return true;
 }
 

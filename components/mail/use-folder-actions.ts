@@ -52,8 +52,6 @@ export function useFolderActions({
     refreshUnifiedCounts: state.refreshUnifiedCounts,
   })));
 
-  const tCtxMenu = t;
-
   const handleMarkFolderRead = async (mailboxId: string) => {
     if (!client) return;
     try {
@@ -62,12 +60,12 @@ export function useFolderActions({
       await fetchMailboxes(client);
       if (selectedMailbox === mailboxId) await fetchEmails(client, mailboxId);
       if (count > 0) {
-        toast.success(tCtxMenu('mailbox_context_menu.toast_marked_read_count', { count }));
+        toast.success(t('mailbox_context_menu.toast_marked_read_count', { count }));
       } else {
-        toast.success(tCtxMenu('mailbox_context_menu.toast_already_read'));
+        toast.success(t('mailbox_context_menu.toast_already_read'));
       }
     } catch {
-      toast.error(tCtxMenu('mailbox_context_menu.toast_error_mark_read'));
+      toast.error(t('mailbox_context_menu.toast_error_mark_read'));
     }
   };
 
@@ -102,12 +100,12 @@ export function useFolderActions({
       await fetchMailboxes(client);
       if (selectedMailbox && ids.includes(selectedMailbox)) await fetchEmails(client, selectedMailbox);
       if (total > 0) {
-        toast.success(tCtxMenu('mailbox_context_menu.toast_marked_read_count', { count: total }));
+        toast.success(t('mailbox_context_menu.toast_marked_read_count', { count: total }));
       } else {
-        toast.success(tCtxMenu('mailbox_context_menu.toast_already_read'));
+        toast.success(t('mailbox_context_menu.toast_already_read'));
       }
     } catch {
-      toast.error(tCtxMenu('mailbox_context_menu.toast_error_mark_read'));
+      toast.error(t('mailbox_context_menu.toast_error_mark_read'));
     }
   };
 
@@ -116,9 +114,9 @@ export function useFolderActions({
     if (!isFullCatalogReady()) await waitForFullCatalog();
 
     const confirmed = await confirmDialog({
-      title: tCtxMenu('mailbox_context_menu.mark_all_confirm_title'),
-      message: tCtxMenu('mailbox_context_menu.mark_all_confirm_message'),
-      confirmText: tCtxMenu('mailbox_context_menu.mark_all_folders_read'),
+      title: t('mailbox_context_menu.mark_all_confirm_title'),
+      message: t('mailbox_context_menu.mark_all_confirm_message'),
+      confirmText: t('mailbox_context_menu.mark_all_folders_read'),
       variant: "default",
     });
     if (!confirmed) return;
@@ -129,12 +127,12 @@ export function useFolderActions({
       await fetchMailboxes(client);
       if (selectedMailbox) await fetchEmails(client, selectedMailbox);
       if (total > 0) {
-        toast.success(tCtxMenu('mailbox_context_menu.toast_marked_read_count', { count: total }));
+        toast.success(t('mailbox_context_menu.toast_marked_read_count', { count: total }));
       } else {
-        toast.success(tCtxMenu('mailbox_context_menu.toast_already_read'));
+        toast.success(t('mailbox_context_menu.toast_already_read'));
       }
     } catch {
-      toast.error(tCtxMenu('mailbox_context_menu.toast_error_mark_read'));
+      toast.error(t('mailbox_context_menu.toast_error_mark_read'));
     }
   };
 
@@ -160,18 +158,18 @@ export function useFolderActions({
     const prompt = emptyFolderPrompt({ ...mailbox, totalEmails: emptyCount }, emptyFolderMovesToTrash(mailbox), folderName);
     if (!isFullCatalogReady()) await waitForFullCatalog();
     const confirmed = await confirmDialog({
-      title: tCtxMenu(prompt.title),
-      message: tCtxMenu(prompt.message, prompt.values),
-      confirmText: tCtxMenu(prompt.confirm),
+      title: t(prompt.title),
+      message: t(prompt.message, prompt.values),
+      confirmText: t(prompt.confirm),
       variant: "destructive",
     });
     if (!confirmed || currentStoreEpoch() !== epoch) return;
 
     try {
       const emptied = await emptyMailbox(client, mailboxId);
-      if (emptied && currentStoreEpoch() === epoch) toast.success(tCtxMenu('mailbox_context_menu.toast_emptied'));
+      if (emptied && currentStoreEpoch() === epoch) toast.success(t('mailbox_context_menu.toast_emptied'));
     } catch {
-      if (currentStoreEpoch() === epoch) toast.error(tCtxMenu('mailbox_context_menu.toast_error_empty'));
+      if (currentStoreEpoch() === epoch) toast.error(t('mailbox_context_menu.toast_error_empty'));
     }
   };
 
@@ -180,7 +178,7 @@ export function useFolderActions({
     try {
       accounts = await buildPopulatedUnifiedAccounts();
     } catch {
-      toast.error(tCtxMenu('mailbox_context_menu.toast_error_empty_all'));
+      toast.error(t('mailbox_context_menu.toast_error_empty_all'));
       return;
     }
     // The user's own logins, and the group and delegated accounts whose Trash
@@ -189,15 +187,15 @@ export function useFolderActions({
     if (!isFullCatalogReady()) await waitForFullCatalog();
     const names = (list: string[]) => new Intl.ListFormat(locale, { type: 'conjunction' }).format(list);
     const message = [
-      tCtxMenu('mailbox_context_menu.empty_all_confirm_message', { count }),
-      shared.length > 0 ? tCtxMenu('mailbox_context_menu.empty_all_confirm_shared', { accounts: names(shared) }) : '',
-      kept.length > 0 ? tCtxMenu('mailbox_context_menu.empty_all_confirm_kept', { accounts: names(kept) }) : '',
+      t('mailbox_context_menu.empty_all_confirm_message', { count }),
+      shared.length > 0 ? t('mailbox_context_menu.empty_all_confirm_shared', { accounts: names(shared) }) : '',
+      kept.length > 0 ? t('mailbox_context_menu.empty_all_confirm_kept', { accounts: names(kept) }) : '',
     ].filter(Boolean).join(' ');
 
     const confirmed = await confirmDialog({
-      title: tCtxMenu('mailbox_context_menu.empty_all_confirm_title'),
+      title: t('mailbox_context_menu.empty_all_confirm_title'),
       message,
-      confirmText: tCtxMenu('mailbox_context_menu.empty_folder_all_accounts'),
+      confirmText: t('mailbox_context_menu.empty_folder_all_accounts'),
       variant: "destructive",
     });
     if (!confirmed) return;
@@ -205,11 +203,11 @@ export function useFolderActions({
     try {
       const { errors, emptied } = await emptyUnifiedMailbox(accounts, role);
       if (errors.size > 0) {
-        toast.error(tCtxMenu(emptied.length > 0
+        toast.error(t(emptied.length > 0
           ? 'mailbox_context_menu.toast_error_empty_all_partial'
           : 'mailbox_context_menu.toast_error_empty_all'));
       } else if (emptied.length > 0) {
-        toast.success(tCtxMenu('mailbox_context_menu.toast_emptied_all'));
+        toast.success(t('mailbox_context_menu.toast_emptied_all'));
       }
       // The badge on All Trash comes from the cached folder lists, which
       // still hold the old totals. An account that failed may have lost part
@@ -219,39 +217,39 @@ export function useFolderActions({
         void buildPopulatedUnifiedAccounts().then(refreshUnifiedCounts).catch(() => {});
       }
     } catch {
-      toast.error(tCtxMenu('mailbox_context_menu.toast_error_empty_all'));
+      toast.error(t('mailbox_context_menu.toast_error_empty_all'));
     }
   };
 
   const handleCreateSubfolderFromContextMenu = async (parentId: string) => {
     if (!client) return;
     const name = await promptDialog({
-      title: tCtxMenu('mail_list_extra.new_subfolder_title'),
-      message: tCtxMenu('mailbox_context_menu.prompt_new_subfolder'),
-      placeholder: tCtxMenu('mailbox_context_menu.placeholder_folder_name'),
-      confirmText: tCtxMenu('mailbox_context_menu.create'),
+      title: t('mail_list_extra.new_subfolder_title'),
+      message: t('mailbox_context_menu.prompt_new_subfolder'),
+      placeholder: t('mailbox_context_menu.placeholder_folder_name'),
+      confirmText: t('mailbox_context_menu.create'),
     });
     if (!name) return;
     try {
-      if (await createMailbox(client, name, parentId)) toast.success(tCtxMenu('mailbox_context_menu.toast_folder_created'));
+      if (await createMailbox(client, name, parentId)) toast.success(t('mailbox_context_menu.toast_folder_created'));
     } catch {
-      toast.error(tCtxMenu('mailbox_context_menu.toast_error_create'));
+      toast.error(t('mailbox_context_menu.toast_error_create'));
     }
   };
 
   const handleCreateFolderFromContextMenu = async (accountId?: string) => {
     if (!client) return;
     const name = await promptDialog({
-      title: tCtxMenu('mail_list_extra.new_folder_title'),
-      message: tCtxMenu('mailbox_context_menu.prompt_new_folder'),
-      placeholder: tCtxMenu('mailbox_context_menu.placeholder_folder_name'),
-      confirmText: tCtxMenu('mailbox_context_menu.create'),
+      title: t('mail_list_extra.new_folder_title'),
+      message: t('mailbox_context_menu.prompt_new_folder'),
+      placeholder: t('mailbox_context_menu.placeholder_folder_name'),
+      confirmText: t('mailbox_context_menu.create'),
     });
     if (!name) return;
     try {
-      if (await createMailbox(client, name, undefined, accountId)) toast.success(tCtxMenu('mailbox_context_menu.toast_folder_created'));
+      if (await createMailbox(client, name, undefined, accountId)) toast.success(t('mailbox_context_menu.toast_folder_created'));
     } catch {
-      toast.error(tCtxMenu('mailbox_context_menu.toast_error_create'));
+      toast.error(t('mailbox_context_menu.toast_error_create'));
     }
   };
 
@@ -260,17 +258,17 @@ export function useFolderActions({
     const mailbox = mailboxes.find(mb => mb.id === mailboxId);
     if (!mailbox) return;
     const name = await promptDialog({
-      title: tCtxMenu('mailbox_context_menu.rename'),
-      message: tCtxMenu('mailbox_context_menu.prompt_rename'),
-      placeholder: tCtxMenu('mailbox_context_menu.placeholder_folder_name'),
+      title: t('mailbox_context_menu.rename'),
+      message: t('mailbox_context_menu.prompt_rename'),
+      placeholder: t('mailbox_context_menu.placeholder_folder_name'),
       defaultValue: mailbox.name,
-      confirmText: tCtxMenu('mailbox_context_menu.rename_confirm'),
+      confirmText: t('mailbox_context_menu.rename_confirm'),
     });
     if (!name || name === mailbox.name) return;
     try {
-      if (await renameMailbox(client, mailboxId, name)) toast.success(tCtxMenu('mailbox_context_menu.toast_folder_renamed'));
+      if (await renameMailbox(client, mailboxId, name)) toast.success(t('mailbox_context_menu.toast_folder_renamed'));
     } catch {
-      toast.error(tCtxMenu('mailbox_context_menu.toast_error_rename'));
+      toast.error(t('mailbox_context_menu.toast_error_rename'));
     }
   };
 
@@ -291,37 +289,37 @@ export function useFolderActions({
     if (!isFullCatalogReady()) await waitForFullCatalog();
 
     const confirmed = await confirmDialog({
-      title: tCtxMenu('mailbox_context_menu.delete_confirm_title'),
-      message: tCtxMenu('mailbox_context_menu.delete_confirm_message', { name: mailbox.name }),
-      confirmText: tCtxMenu('mailbox_context_menu.delete_folder'),
+      title: t('mailbox_context_menu.delete_confirm_title'),
+      message: t('mailbox_context_menu.delete_confirm_message', { name: mailbox.name }),
+      confirmText: t('mailbox_context_menu.delete_folder'),
       variant: "destructive",
     });
     if (!confirmed) return;
 
     try {
-      if (await deleteMailbox(client, mailboxId)) toast.success(tCtxMenu('mailbox_context_menu.toast_folder_deleted'));
+      if (await deleteMailbox(client, mailboxId)) toast.success(t('mailbox_context_menu.toast_folder_deleted'));
     } catch (err: unknown) {
       const jmapType = jmapErrorType(err);
       if (jmapType === 'mailboxHasChild') {
-        toast.error(tCtxMenu('mailbox_context_menu.toast_error_delete_has_children'));
+        toast.error(t('mailbox_context_menu.toast_error_delete_has_children'));
       } else if (jmapType === 'mailboxHasEmail') {
         // The server refuses to drop a folder that still holds mail. Offer to
         // take the messages with it (onDestroyRemoveEmails) after a second,
         // explicit confirmation that names the count.
         const withContents = await confirmDialog({
-          title: tCtxMenu('mailbox_context_menu.delete_with_contents_title'),
-          message: tCtxMenu('mailbox_context_menu.delete_with_contents_message', { name: mailbox.name, count: mailbox.totalEmails }),
-          confirmText: tCtxMenu('mailbox_context_menu.delete_with_contents_confirm'),
+          title: t('mailbox_context_menu.delete_with_contents_title'),
+          message: t('mailbox_context_menu.delete_with_contents_message', { name: mailbox.name, count: mailbox.totalEmails }),
+          confirmText: t('mailbox_context_menu.delete_with_contents_confirm'),
           variant: "destructive",
         });
         if (!withContents) return;
         try {
-          if (await deleteMailbox(client, mailboxId, { removeEmails: true })) toast.success(tCtxMenu('mailbox_context_menu.toast_folder_deleted'));
+          if (await deleteMailbox(client, mailboxId, { removeEmails: true })) toast.success(t('mailbox_context_menu.toast_folder_deleted'));
         } catch {
-          toast.error(tCtxMenu('mailbox_context_menu.toast_error_delete'));
+          toast.error(t('mailbox_context_menu.toast_error_delete'));
         }
       } else {
-        toast.error(tCtxMenu('mailbox_context_menu.toast_error_delete'));
+        toast.error(t('mailbox_context_menu.toast_error_delete'));
       }
     }
   };

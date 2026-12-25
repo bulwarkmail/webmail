@@ -41,7 +41,6 @@ export interface MailFolderColumnProps {
   inlineApp: InlineAppState | null;
   isEmbedded: boolean;
   isMobile: boolean;
-  isPushConnected: boolean;
   isResizing: boolean;
   mvShell: boolean;
   persistColumnWidths: () => void;
@@ -75,7 +74,7 @@ export function renderMailFolderColumn({
   accountMailboxes, accountSharedMailboxes, closeFolderDrawer, closeInlineApp, closeSidebarDrawer,
   crossAccountActive, crossUnreadCount, delayedSendSupported, dragStartWidth, fullscreenReading, handleCompose,
   handleFolderDrawerChange, handleInlineApp, handleLogout, handleManageApps, heldSendView, inlineApp,
-  isEmbedded, isMobile, isPushConnected, isResizing, mvShell, persistColumnWidths, quota, resetSidebarWidth,
+  isEmbedded, isMobile, isResizing, mvShell, persistColumnWidths, quota, resetSidebarWidth,
   savedSearches, scheduledAccountScope, scheduledTotalByAccount, selectedKeyword, selectedMailbox,
   setIsResizing, setShowShortcutsModal, setSidebarWidth, showCrossAll, showCrossStarred, showCrossUnread,
   sidebarCollapsed, sidebarContainerRef, sidebarHandlers, sidebarId, sidebarOpen, sidebarWidth,
@@ -91,7 +90,6 @@ export function renderMailFolderColumn({
             collapsed
             onCompose={() => void handleCompose()}
             quota={quota}
-            isPushConnected={isPushConnected}
             onLogout={handleLogout}
             onShowShortcuts={() => setShowShortcutsModal(true)}
             onManageApps={handleManageApps}

@@ -333,9 +333,6 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     reloadCurrentList(hasVisibleEmails ? { background: true } : undefined);
   }, [emailStore, client, isAuthenticated, isRateLimited, reloadCurrentList]);
 
-  // Window, selection and navigation events for plugins are fired app-wide
-  // by components/providers/plugin-app-events.tsx.
-
   // Phone, compact desktop or desktop (classifyWidth). A phone on its side is
   // a compact desktop: the rail at the side costs no height.
   const { isMobile, isCompact } = useDeviceDetection();
@@ -475,7 +472,6 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     selectedEmail,
     selectedMailbox,
     quota,
-    isPushConnected,
     selectEmail,
     selectMailbox,
     selectedEmailKeys,
@@ -531,7 +527,6 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     selectedEmail: state.selectedEmail,
     selectedMailbox: state.selectedMailbox,
     quota: state.quota,
-    isPushConnected: state.isPushConnected,
     selectEmail: state.selectEmail,
     selectMailbox: state.selectMailbox,
     selectedEmailKeys: state.selectedEmailKeys,
@@ -1273,13 +1268,6 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const messageShown = !!selectedEmail?.bodyValues && !(readerConversationView && mvConversationLoading === selectedEmail.threadId);
   // Handle mark-as-read with delay based on settings
   useEffect(() => {
-    // Clear any existing timeout when email changes
-    if (markAsReadTimeoutRef.current) {
-      debug.log('email', '[Mark as Read] Clearing previous timeout');
-      clearTimeout(markAsReadTimeoutRef.current);
-      markAsReadTimeoutRef.current = null;
-    }
-
     // Only set timeout if there's a selected email, it's unread, and we have a client
     // Nor before the message itself is on screen, with its conversation: its row alone is not read.
     if (!selectedEmail || !client || selectedEmail.keywords?.$seen || isScheduledView || !messageShown) {
@@ -1360,9 +1348,6 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     };
   }, [isMobile, sidebarOpen]);
 
-  // Move focus into the sidebar when it opens as an overlay, and back to the
-  // toggle when it closes, so keyboard and screen reader users end up where the
-  // `aria-expanded` state says they should (#721).
   // Pro can mount two mail panes at once, so the sidebar id must be per-instance.
   const sidebarId = useId();
   const listHeadingId = useId();
@@ -1370,7 +1355,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // the focus goes back to the toggle however it closes (Escape, X, a pick,
   // the scrim), unless it has moved on to something outside the drawer. The
   // toggle lives in whichever MobileHeader the current view renders, so it is
-  // looked up inside this app instance when the one that opened it is gone.
+  // looked up inside this app instance when the one that opened it is gone (#721).
   const phoneDrawerOpen = isMobile && sidebarOpen;
   const closeSidebarDrawer = useCallback(() => setSidebarOpen(false), [setSidebarOpen]);
   const sidebarContainerRef = useEdgeDrawer({
@@ -2198,10 +2183,6 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     setShowComposer, showComposerRef, suppressComposerStateSaveSessionRef, viewingAccountId, carryToTab, openInTab,
   });
 
-  if (!isAuthenticated) {
-    return <MailSkeleton label={skeletonLabels.label} labels={skeletonLabels.labels} embedded={isEmbedded} />;
-  }
-
   return (
     <DragDropProvider>
       <div ref={appRootRef} className={cn("flex flex-col overflow-hidden pt-[var(--app-top-inset)]", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh")}>
@@ -2238,7 +2219,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
           accountMailboxes, accountSharedMailboxes, closeFolderDrawer, closeInlineApp, closeSidebarDrawer,
           crossAccountActive, crossUnreadCount, delayedSendSupported, dragStartWidth, fullscreenReading,
           handleCompose, handleFolderDrawerChange, handleInlineApp, handleLogout, handleManageApps,
-          heldSendView, inlineApp, isEmbedded, isMobile, isPushConnected, isResizing, mvShell,
+          heldSendView, inlineApp, isEmbedded, isMobile, isResizing, mvShell,
           persistColumnWidths, quota, resetSidebarWidth, savedSearches, scheduledAccountScope,
           scheduledTotalByAccount, selectedKeyword, selectedMailbox, setIsResizing, setShowShortcutsModal,
           setSidebarWidth, showCrossAll, showCrossStarred, showCrossUnread, sidebarCollapsed,

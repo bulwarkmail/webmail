@@ -35,13 +35,7 @@ export function startExport(input: StartExportInput): void {
     finished,
     progress: { phase: "running", exported: 0, failed: 0, failures: [], total: 0, fraction: 0 },
   });
-  void (async () => {
-    try {
-      await run();
-    } finally {
-      ended();
-    }
-  })();
+  void run().finally(ended);
   async function run() {
     let folders: ExportFolder[];
     try {

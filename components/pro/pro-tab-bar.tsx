@@ -27,8 +27,6 @@ import {
   type MailboxDragPayload,
 } from "@/components/pro/pro-shell-drop";
 
-export { PRO_TAB_DRAG_MIME };
-
 interface ProTabBarProps {
   /** The pane this strip belongs to - it renders only that pane's tabs. */
   paneId: ProPaneId;

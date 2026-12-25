@@ -15,7 +15,6 @@ import type { ImportFile, ImportProgress } from "@/lib/mail-import/engine";
 import { durationWords, importHours, WORTH_SAYING_HOURS } from "@/lib/mail-import/estimate";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { isOstFile, LOCAL_FILE_UNAVAILABLE, toImportFile } from "@/lib/desktop/local-import";
-import type { Mailbox } from "@/lib/jmap/types";
 import { cn } from "@/lib/cn";
 import { formatFileSize } from "@/lib/file-size";
 import { getMailboxPath } from "@/lib/mailbox-tree";
@@ -35,10 +34,6 @@ interface Picked {
   file: File;
   format: ImportFormat;
   folders: boolean;
-}
-
-function mailboxValue(m: Mailbox): string {
-  return m.id;
 }
 
 export function MailImportDialog({ request }: { request: ImportRequest }) {
@@ -324,7 +319,7 @@ export function MailImportDialog({ request }: { request: ImportRequest }) {
             data-testid="mail-import-target"
           >
             {anyFolders && <option value={TOP}>{t("target_top")}</option>}
-            {targets.map((x) => <option key={x.mailbox.id} value={mailboxValue(x.mailbox)}>{x.label}</option>)}
+            {targets.map((x) => <option key={x.mailbox.id} value={x.mailbox.id}>{x.label}</option>)}
           </select>
         </div>
 
