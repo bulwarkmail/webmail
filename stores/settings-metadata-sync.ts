@@ -19,7 +19,8 @@
  * newer here. Rounds run when sync starts for an account, 2 s after a change
  * here, when the account's mailboxes change on the server (at most every
  * 30 s: new mail changes them too), when the page is shown again or back
- * online, and ten minutes after one that failed.
+ * online, and ten minutes after one that failed unless one of these comes
+ * first.
  */
 
 import { create } from 'zustand';
@@ -171,6 +172,8 @@ function localSettings(): LocalSetting[] {
 }
 
 let timer: ReturnType<typeof setTimeout> | null = null;
+// Whether `timer` only waits to try a failed round again: anything that asks for a round may come first.
+let waitsToRetry = false;
 let running: Promise<void> | null = null;
 let again = false;
 let lastRoundAt = 0;
@@ -184,6 +187,7 @@ let retriedPatch = false;
 /** Ask for a round `delayMs` from now; requests in between fold into it. */
 export function requestSettingsMetadataSync(delayMs = 0): void {
   if (timer) clearTimeout(timer);
+  waitsToRetry = false;
   timer = setTimeout(() => {
     timer = null;
     void runRound();
@@ -212,7 +216,9 @@ function runRound(): Promise<void> {
 
 function failed(): void {
   useSettingsMetadataSyncStore.setState({ status: 'unreachable' });
-  if (!timer) requestSettingsMetadataSync(RETRY_MS);
+  if (timer) return;
+  requestSettingsMetadataSync(RETRY_MS);
+  waitsToRetry = true;
 }
 
 async function round(): Promise<void> {
@@ -391,11 +397,11 @@ export function startSettingsMetadataSync(): void {
     const target = currentTarget();
     if (!target || client !== target.client) return;
     const state = change.changed[target.accountId]?.Mailbox;
-    if (!state || ownStates.delete(state) || timer) return;
+    if (!state || ownStates.delete(state) || (timer && !waitsToRetry)) return;
     requestSettingsMetadataSync(Math.max(CHANGE_DELAY_MS, lastRoundAt + SERVER_CHANGE_GAP_MS - Date.now()));
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible' || !syncAccount() || timer) return;
+    if (document.visibilityState !== 'visible' || !syncAccount() || (timer && !waitsToRetry)) return;
     if (Date.now() - lastRoundAt >= SERVER_CHANGE_GAP_MS) requestSettingsMetadataSync(0);
   });
   window.addEventListener('online', () => {
@@ -408,6 +414,7 @@ export function startSettingsMetadataSync(): void {
 export function resetSettingsMetadataSyncForTests(): void {
   if (timer) clearTimeout(timer);
   timer = null;
+  waitsToRetry = false;
   running = null;
   again = false;
   lastRoundAt = 0;

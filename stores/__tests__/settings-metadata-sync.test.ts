@@ -96,6 +96,9 @@ type Modules = {
   errors: typeof import('@/lib/jmap/bulwark-metadata');
 };
 
+const emitPush: typeof import('@/lib/push-events').emitPushStateChange = (...args) => push.emitPushStateChange(...args);
+let push: typeof import('@/lib/push-events');
+
 /** A fresh module graph over the same localStorage, as a page load gets. */
 async function load(): Promise<Modules> {
   vi.resetModules();
@@ -120,6 +123,7 @@ let initial: { settings: object; theme: object; policy: object };
 
 beforeAll(async () => {
   base = await load();
+  push = await import('@/lib/push-events');
   initial = {
     settings: base.settings.useSettingsStore.getState(),
     theme: base.theme.useThemeStore.getState(),
@@ -215,6 +219,25 @@ describe('settings in the account metadata', () => {
     expect(at).toBeGreaterThan(0);
     expect(shard('showPreview')).toEqual({ firstDayOfWeek: { v: 0, at: 1000 }, showPreview: { v: false, at } });
     expect(writes).toContainEqual({ key: shardKey(0), member: 'showPreview', value: { v: false, at } });
+  });
+
+  it.each([
+    ['the page is shown again', () => document.dispatchEvent(new Event('visibilitychange'))],
+    ['the account reports a change', () => emitPush({ changed: { [ACCOUNT]: { Mailbox: 'elsewhere' } } } as never, client as never, 'active')],
+  ])('syncs after a failed round as soon as %s, not ten minutes later', async (_when, event) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    await signIn();
+    await vi.advanceTimersByTimeAsync(5000);
+    client.getBulwarkMetadata.mockResolvedValueOnce(null as never);
+    await round();
+    expect(m.sync.useSettingsMetadataSyncStore.getState().status).toBe('unreachable');
+    await vi.advanceTimersByTimeAsync(3 * 60_000);
+    expect(m.sync.useSettingsMetadataSyncStore.getState().status).toBe('unreachable');
+    event();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(m.sync.useSettingsMetadataSyncStore.getState().status).toBe('synced');
+    vi.restoreAllMocks();
   });
 
   it('keeps a change made here that is newer than the account’s', async () => {
