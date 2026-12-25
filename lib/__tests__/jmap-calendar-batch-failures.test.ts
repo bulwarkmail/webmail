@@ -71,6 +71,17 @@ describe('calendar batch failures surface (#434)', () => {
     await expect(client.batchDeleteCalendarEvents(['ev1'])).rejects.toThrow(/You do not own this calendar/);
   });
 
+  it('batchDeleteCalendarEvents hands back what was deleted when a later request is refused', async () => {
+    const client = await connectedClient();
+    vi.spyOn(client, 'getMaxObjectsInSet').mockReturnValue(1);
+    fetchSpy
+      .mockResolvedValueOnce(jsonResponse({ methodResponses: [['CalendarEvent/set', { destroyed: ['ev1'] }, '0']] }))
+      .mockResolvedValueOnce(jsonResponse({ methodResponses: [['error', { type: 'serverFail', description: 'Disk is full' }, '0']] }));
+    const result = await client.batchDeleteCalendarEvents(['ev1', 'ev2']);
+    expect(result.destroyed).toEqual(['ev1']);
+    expect(result.failure?.message).toMatch(/Disk is full/);
+  });
+
   it('batchDeleteCalendarEvents rejects on a method-level error', async () => {
     const client = await connectedClient();
     fetchSpy.mockResolvedValueOnce(

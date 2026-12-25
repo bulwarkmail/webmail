@@ -73,7 +73,8 @@ async function readSubscription(client: IJMAPClient, sub: ICalSubscription) {
 async function removeStaleEvents(client: IJMAPClient, sub: ICalSubscription, staleEvents: CalendarEvent[]) {
   const { idsToDelete, eventsToUnlink } = planEventRemoval(staleEvents, sub.calendarId);
   if (idsToDelete.length > 0) {
-    await client.batchDeleteCalendarEvents(idsToDelete);
+    const { failure } = await client.batchDeleteCalendarEvents(idsToDelete);
+    if (failure) throw failure;
   }
   for (const { id, calendarIds } of eventsToUnlink) {
     try {

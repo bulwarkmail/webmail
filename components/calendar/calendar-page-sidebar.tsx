@@ -13,6 +13,7 @@ import { BIRTHDAY_CALENDAR_ID } from "@/lib/birthday-calendar";
 import { sharedCalendarColorKey } from "@/lib/shared-calendar-colors";
 import type { CalendarPage } from "@/components/calendar/use-calendar-page";
 import { shownErrorText } from "@/lib/error-message";
+import { CalendarPartlyClearedError } from "@/stores/calendar/event-removal";
 
 export function CalendarPageSidebar({ page }: { page: CalendarPage }) {
   const { tasksSurface, shownName, appName, canSubscribe, isNarrow, setNarrowSidebarOpen, client } = page.shell;
@@ -110,7 +111,7 @@ export function CalendarPageSidebar({ page }: { page: CalendarPage }) {
             toast.success(tMgmt("events_cleared", { count }));
           } catch (err) {
             // The store rethrows the server's reason (#434).
-            toast.error(shownErrorText(err, tMgmt("error_clear")));
+            toast.error(shownErrorText(err, tMgmt("error_clear")), err instanceof CalendarPartlyClearedError ? tMgmt("events_cleared", { count: err.removed }) : undefined);
           }
         } : undefined}
         onDeleteCalendar={client ? async (cal: Calendar) => {

@@ -47,3 +47,19 @@ describe('updateEvent in a shared calendar', () => {
     expect(stored?.calendarIds).toEqual({ 'ei:b': true });
   });
 });
+
+describe('clearCalendarEvents', () => {
+  it('takes what was deleted out of the view when a later request fails, and says how many', async () => {
+    const event = (id: string, extra: Partial<CalendarEvent> = {}) => ({ ...shared, id: `ei:${id}`, originalId: id, ...extra }) as CalendarEvent;
+    const own = { ...shared, id: 'e1', originalId: 'e1', calendarIds: { b: true }, accountId: 'me', isShared: false } as CalendarEvent;
+    useCalendarStore.setState({ events: [event('e1'), event('occ1', { baseEventId: 'series' }), event('e2'), own] });
+    const client = {
+      getCalendarsAccountId: () => 'me',
+      getCalendarEvents: async () => ['e1', 'series', 'e2'].map((id) => ({ id, calendarIds: { b: true } })),
+      batchDeleteCalendarEvents: async () => ({ destroyed: ['e1', 'series'], notDestroyed: {}, failure: new Error('Disk is full') }),
+    } as unknown as IJMAPClient;
+
+    await expect(useCalendarStore.getState().clearCalendarEvents(client, 'ei:b')).rejects.toMatchObject({ message: 'Disk is full', removed: 2 });
+    expect(useCalendarStore.getState().events.map((e) => e.id)).toEqual(['ei:e2', 'e1']);
+  });
+});

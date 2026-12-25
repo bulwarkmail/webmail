@@ -4,6 +4,7 @@ import { useCollectionDefaults } from '@/stores/collection-defaults';
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { useCalendarStore } from '@/stores/calendar-store';
+import { CalendarPartlyClearedError } from '@/stores/calendar/event-removal';
 import { useEscapeKey, useOutsidePress } from '@/hooks/use-dismiss';
 import { CALENDAR_KIND_COMPONENTS, CalendarKindPicker, type CalendarKind } from '@/components/calendar/calendar-kind-picker';
 import type { Calendar, CalendarComponentType } from '@/lib/jmap/types';
@@ -616,8 +617,8 @@ export function CalendarManagementSettings() {
       const count = await clearCalendarEvents(client, calendarId);
       setClearingId(null);
       toast.success(t('events_cleared', { count }));
-    } catch {
-      toast.error(t('error_clear'));
+    } catch (err) {
+      toast.error(t('error_clear'), err instanceof CalendarPartlyClearedError ? t('events_cleared', { count: err.removed }) : undefined);
     } finally {
       setIsLoading(false);
     }

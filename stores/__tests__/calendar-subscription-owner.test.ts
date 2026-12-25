@@ -20,7 +20,7 @@ function fakeClient(server: string, username: string, jmapAccountId: string, cal
     uploadBlob: async () => ({ blobId: 'blob-feed' }),
     parseCalendarEvents: async () => [{ uid: 'feed-holiday-1', title: 'Public holiday', start: '2026-10-03T00:00:00' }],
     getCalendarEvents: async () => B_EVENTS,
-    batchDeleteCalendarEvents: async (ids: string[]) => { deleted.push(ids); },
+    batchDeleteCalendarEvents: async (ids: string[]) => { deleted.push(ids); return { destroyed: ids, notDestroyed: {} }; },
     updateCalendarEvent: async () => {},
     deleteCalendar: async (id: string) => { destroyedCalendars.push(id); },
   };
