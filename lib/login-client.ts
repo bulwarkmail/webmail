@@ -1,3 +1,4 @@
+import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
@@ -20,6 +21,13 @@ export function clientForLogin<T extends IJMAPClient | null | undefined>(
   fallback: T,
 ): IJMAPClient | undefined | T {
   return login ? loginClientOf(login) : fallback;
+}
+
+/** Whether `login` is signed in here: not removed, and not waiting for a new sign-in. */
+export function loginIsHere(login: string): boolean {
+  if (login === useAuthStore.getState().activeAccountId) return true;
+  const entry = useAccountStore.getState().getAccountById(login);
+  return !!entry && !entry.awaitingSignIn;
 }
 
 /** Whether `login` is another signed-in account than the active one. */

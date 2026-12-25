@@ -12,7 +12,7 @@ import { MessageListTabs, useMessageListPanelProps } from "@/components/email/me
 import type { ComposerDraftData } from "@/components/email/email-composer";
 import { ReplyDock, type DockedMessage } from "@/components/mail/reply-dock";
 import { toUnicodeEmail } from "@/lib/idn";
-import { useComposerSession } from "@/components/mail/use-composer-session";
+import { draftLoginIsHere, useComposerSession } from "@/components/mail/use-composer-session";
 import { useComposeEntries, type DraftRequest } from "@/components/mail/use-compose-entries";
 import { useMailDataSync } from "@/components/mail/use-mail-data-sync";
 import { usePhoneConversation } from "@/components/mail/use-phone-conversation";
@@ -118,7 +118,7 @@ import { onOpenEmail, type OpenEmailHandler, type OpenEmailOutcome } from "@/lib
 import { usePopoutsAvailable } from "@/hooks/use-popouts-available";
 import { openComposerWindow } from "@/lib/popout/open";
 import { openComposerInWindow } from "@/lib/popout/compose-in-window";
-import { keepRescuedDraft, onRescuedDraft, takeRescuedDraft } from "@/lib/popout/rescued-drafts";
+import { keepRescuedDraft, noteShownRescuedDraft, onRescuedDraft, takeRescuedDraft } from "@/lib/popout/rescued-drafts";
 import { mailPageReplyContext } from "@/components/mail/reply-context";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 // Resets that run on every open, folder switch and search (cursorOnly, openFailure, the
@@ -438,7 +438,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     resumedReplySession, setResumedReplySession, showComposerRef, composerStaysHereRef, composerHereSessionRef,
     composerPrefill, setComposerPrefill, composerQuoteHeader, setComposerQuoteHeader,
     suppressComposerStateSaveSessionRef, composerInitialFiles, setComposerInitialFiles, composerRequestCloseRef,
-    mvReplyPoppedOut, handleMvPopOut, closeOpenComposer,
+    mvReplyPoppedOut, handleMvPopOut, closeOpenComposer, keepWaitingDraft, takeWaitingDraft, offerDraft,
     revealComposer, openFreshComposer, clearComposer,
   } = useComposerSession(isMobile, setActiveView);
   const {
@@ -1077,7 +1077,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const {
     composeAgain, handleBatchForwardAsAttachment, handleCompose, handleEditAsNew, handleEditDraft, handleForward, handleForwardAsAttachment, handleReply, handleReplyAll, handleReplyWithAttachments, openMailtoForAccount, proTakingOver, reportEditAsNewFailure, viewTrashIds,
   } = useComposeEntries({
-    activeAccountId, client, closeOpenComposer, composerRequestCloseRef, composerSessionId, composerSessionRef, composerStaysHereRef, conversationEmails, discardingDraftIdsRef, getMailtoProtocolAccounts, identities, isAuthenticated, isEmbedded, isMobile, isScheduledView, multiAccountIdentities, openFreshComposer, pendingDraft, pendingMailtoAccountChoice, proInterfaceActive, replyDraft, revealComposer, selectedEmail, selectedMailbox, setComposerInitialFiles, setComposerPrefill, setComposerQuoteHeader, setComposerSessionId, setHandedOffSource, setIsProtocolAccountSwitching, setPendingDraft, setPendingMailtoAccountChoice, setResumedReplySession, showComposer, suppressComposerStateSaveSessionRef, viewMailboxes, viewingAccountId,
+    activeAccountId, client, closeOpenComposer, composerRequestCloseRef, composerSessionId, composerSessionRef, composerStaysHereRef, conversationEmails, discardingDraftIdsRef, getMailtoProtocolAccounts, identities, isAuthenticated, isEmbedded, isMobile, isScheduledView, keepWaitingDraft, multiAccountIdentities, openFreshComposer, pendingDraft, pendingMailtoAccountChoice, proInterfaceActive, replyDraft, revealComposer, selectedEmail, selectedMailbox, setComposerInitialFiles, setComposerPrefill, setComposerQuoteHeader, setComposerSessionId, setHandedOffSource, setIsProtocolAccountSwitching, setPendingDraft, setPendingMailtoAccountChoice, setResumedReplySession, showComposer, suppressComposerStateSaveSessionRef, takeWaitingDraft, viewMailboxes, viewingAccountId,
   });
 
   const {
@@ -1495,6 +1495,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
         setComposerMode(kept.mode);
         setComposerDraftText(kept.draftText);
         setComposerAttachOriginals(kept.attachOriginals);
+        keepWaitingDraft();
         setPendingDraft(kept.draft);
         setComposerPrefill(kept.prefill);
         setComposerInitialFiles(kept.files);
@@ -1520,18 +1521,32 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     canOpenWindow: !!openEmailInWindow, isMobile, desktopApp: hasDesktopWindows(),
     desktopOpenOnDoubleClick, messageDoubleClick,
   });
-  // Text from a closing pop-out that couldn't be saved: the "Continue draft"
-  // slot, once it is free.
+  // Text that couldn't be saved: the "Continue draft" slot, once it is free. Not
+  // while its login is gone, when it would go on as a message of this one.
   useEffect(() => {
     if (isFolderTab) return;
     const adopt = () => {
-      if (pendingDraft || showComposer) return;
-      const draft = takeRescuedDraft();
+      if (pendingDraft || showComposerRef.current) return;
+      const draft = takeRescuedDraft(draftLoginIsHere);
       if (draft) setPendingDraft(draft);
     };
     adopt();
     return onRescuedDraft(adopt);
-  }, [isFolderTab, pendingDraft, showComposer, setPendingDraft]);
+  }, [isFolderTab, pendingDraft, showComposer, showComposerRef, setPendingDraft, accounts, activeAccountId]);
+  // The slot is only in this page's memory: a reload finds its text on the list again.
+  const shownWaiting = !isFolderTab && !showComposer && pendingDraft?.unsaved ? pendingDraft : null;
+  useEffect(() => {
+    if (!shownWaiting) return;
+    noteShownRescuedDraft(shownWaiting);
+    return () => noteShownRescuedDraft(null);
+  }, [shownWaiting]);
+  // The login of the text in the slot was signed out: back in line until it is here again.
+  const waitingLoginGone = !showComposer && !!pendingDraft && !draftLoginIsHere(pendingDraft);
+  useEffect(() => {
+    if (!waitingLoginGone || !pendingDraft || !useAuthStore.getState().isAuthenticated) return;
+    setPendingDraft(null);
+    if (pendingDraft.unsaved) keepRescuedDraft(pendingDraft);
+  }, [waitingLoginGone, pendingDraft, setPendingDraft]);
   const composerPopOut = (login: string | null) => {
     const target = openComposerWindow(login ?? activeAccountId);
     if (!target) return null;
@@ -1554,7 +1569,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
 
   // A minimised composer's edits live only in pendingDraft. Before an
   // automatic sign-out it is opened again and saves them itself.
-  useMinimisedComposerFlush(!showComposer && pendingDraft?.unsaved === true, () => {
+  useMinimisedComposerFlush(!showComposer && pendingDraft?.unsaved === true && !waitingLoginGone, () => {
     composerStaysHereRef.current = true;
     setShowComposer(true);
   });
@@ -1927,6 +1942,11 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const showListHeader = listHeader && !isMobile && !mvShell;
   const shouldHideViewerPane = !isMobile && !hasViewerContent && isFocusedMailLayout;
   const shouldHideHorizontalViewerPane = isHorizontalMailLayout && !hasViewerContent && !emptyPane;
+  // "Continue draft" is over the message, or over the list where that pane is hidden.
+  const readerHidden = isMobile ? (paneMobile ? activeView : mobileView) !== 'viewer' : shouldHideViewerPane || shouldHideHorizontalViewerPane;
+  const continueDraftBanner = renderContinueDraftBanner({
+    handleDiscardDraft, offerDraft, pendingDraft: waitingLoginGone ? null : pendingDraft, revealComposer, setPendingDraft, showComposer, t, tComposeUx,
+  });
   // Where the empty reading pane shows beside the list, it holds the
   // first-run tips (mail-15) and a selection's actions (mail-10).
   const emptyPaneBesideList = !isMobile && !isFocusedMailLayout && (!isHorizontalMailLayout || emptyPane);
@@ -2189,7 +2209,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     isScheduledView, mailboxes, noteDiscardingDraft, openFreshComposer, pendingDraft, popoutsOn,
     refreshScheduledMetadata, revealComposer, scanReplyDrafts, selectedEmail, selectedMailbox, setActiveView,
     setComposerMode, setComposerPrefill, setComposerQuoteHeader, setComposerRemount, setPendingDraft,
-    setShowComposer, showComposerRef, suppressComposerStateSaveSessionRef, viewingAccountId, carryToTab, hostGone, openInTab,
+    setShowComposer, showComposerRef, suppressComposerStateSaveSessionRef, viewingAccountId, carryToTab, hostGone, keepWaitingDraft, openInTab,
   });
 
   return (
@@ -2331,6 +2351,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
                 </>
               )}
             />
+
+            {readerHidden && continueDraftBanner}
 
             {showListHeader && (
               <ListHeader
@@ -2487,9 +2509,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
                 Pro tab (see the effect below), so we never render it inline. */}
             {(showComposer && !isEmbedded && !floatingComposer && !mvInlineReply && !dockedReply) ? composerNode : (
             <>
-            {renderContinueDraftBanner({
-              dockedReply, handleDiscardDraft, pendingDraft, revealComposer, setPendingDraft, t, tComposeUx,
-            })}
+            {!readerHidden && continueDraftBanner}
             {/* Mobile Conversation View - shown when thread is selected on mobile */}
             {isMobile && !conversationThread && deepLinkPane === 'thread' ? (
               // A linked conversation on a phone, still loading: the shape the

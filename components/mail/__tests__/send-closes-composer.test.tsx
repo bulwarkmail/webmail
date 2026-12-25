@@ -1,7 +1,9 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ComposerDraftData } from '@/components/email/email-composer';
 import type { Mailbox } from '@/lib/jmap/types';
+import { clearRescuedDrafts, keepRescuedDraft, takeRescuedDraft } from '@/lib/popout/rescued-drafts';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -89,6 +91,7 @@ beforeEach(() => {
   } as never);
 });
 afterEach(() => {
+  clearRescuedDrafts();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -131,6 +134,27 @@ describe('sending', () => {
     expect(await screen.findByText('stub subject: Hi', {}, { timeout: 5000 })).toBeInTheDocument();
     expect(toastTitled('compose_send.sending')).toBeUndefined();
     expect(toastTitled('compose_send.sent')).toBeUndefined();
+  });
+
+  it('leaves text waiting under Continue draft there, sent or refused', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const waiting = { subject: 'Waiting', body: 'Not saved yet', to: '', cc: '', bcc: '', mode: 'compose', draftId: null } as unknown as ComposerDraftData;
+    let answer: { sent: (result: unknown) => void; refused: (error: Error) => void } = { sent: () => {}, refused: () => {} };
+    sendEmail.mockImplementation(() => new Promise((sent, refused) => { answer = { sent, refused }; }));
+    await openComposer();
+    act(() => keepRescuedDraft(waiting));
+    fireEvent.click(screen.getByText('stub send'));
+    expect(await screen.findByText('Waiting')).toBeInTheDocument();
+    await act(async () => { answer.sent({ scheduled: false, emailId: 'sent-1' }); });
+    await waitFor(() => expect(toastTitled('compose_send.sent')).toBeDefined());
+    expect(screen.getByText('Waiting')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'sidebar.compose' }));
+    fireEvent.click(await screen.findByText('stub send'));
+    expect(await screen.findByText('Waiting')).toBeInTheDocument();
+    await act(async () => { answer.refused(new Error('refused')); });
+    expect(await screen.findByText('stub subject: Hi')).toBeInTheDocument();
+    expect(takeRescuedDraft()).toMatchObject({ subject: 'Waiting' });
   });
 
   it('leaves a delayed send to the undo toast', async () => {
