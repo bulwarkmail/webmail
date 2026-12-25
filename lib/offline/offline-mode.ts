@@ -38,6 +38,7 @@ import { emitStoreEvent } from '@/lib/offline/store-events';
 import { STORAGE_ERROR_AREA, type StoreScope, type StoreUsage } from '@/lib/store/area';
 import type { DraftError } from '@/lib/store/drafts/pending';
 import { configureStore, getStore, type StorePageHooks } from '@/lib/store/client/api';
+import { headerValue, type RawHeader } from '@/lib/store/mail/headers';
 import { purgeStoreFiles } from '@/lib/store/client/purge';
 import type { StoreSession } from '@/lib/store/engine/transport';
 import { onAccountRemoved, useAccountStore } from '@/stores/account-store';
@@ -612,27 +613,18 @@ const outbox: OutboxHooks = {
 async function rawSummary(raw: Blob): Promise<{ summary: OutboxSummary; labelled: boolean; messageId?: string }> {
   const head = await raw.slice(0, 64 * 1024).text();
   const end = head.search(/\r?\n\r?\n/);
-  const block = (end >= 0 ? head.slice(0, end) : head).replace(/\r?\n[ \t]+/g, ' ');
-  const header = (name: string) => block.split(/\r?\n/).find((line) => line.toLowerCase().startsWith(`${name}:`))?.slice(name.length + 1).trim() ?? '';
-  const to = ['to', 'cc'].flatMap((name) => header(name).split(',')).map((s) => s.trim()).filter(Boolean);
-  return {
-    summary: { subject: decodeMimeWords(header('subject')), to },
-    labelled: header('sio-label') !== '',
-    messageId: header('message-id').match(/<([^>\s]+)>/)?.[1],
-  };
-}
-
-function decodeMimeWords(value: string): string {
-  return value.replace(/=\?([^?]+)\?([bBqQ])\?([^?]*)\?=/g, (whole, charset: string, encoding: string, text: string) => {
-    try {
-      const bytes = encoding.toUpperCase() === 'B'
-        ? Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
-        : Uint8Array.from(text.replace(/_/g, ' ').replace(/=([0-9A-Fa-f]{2})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16))), (c) => c.charCodeAt(0));
-      return new TextDecoder(charset).decode(bytes);
-    } catch {
-      return whole;
-    }
+  const headers: RawHeader[] = (end >= 0 ? head.slice(0, end) : head).split(/\r?\n(?![ \t])/).map((field) => {
+    const colon = field.indexOf(':');
+    return { name: field.slice(0, colon).trim(), value: field.slice(colon + 1) };
   });
+  const text = (name: string) => (headerValue({ name, form: 'asText', all: false }, headers) as string | null) ?? '';
+  const to = ['to', 'cc'].flatMap((name) => (headerValue({ name, form: 'asAddresses', all: false }, headers) as Array<{ name: string | null; email: string }> | null) ?? [])
+    .map((address) => (address.name ? `${address.name} <${address.email}>` : address.email));
+  return {
+    summary: { subject: text('subject'), to },
+    labelled: text('sio-label') !== '',
+    messageId: text('message-id').match(/<([^>\s]+)>/)?.[1],
+  };
 }
 
 /** Reads the queue into the store, for the outbox view and the banner. */

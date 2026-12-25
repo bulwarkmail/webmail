@@ -184,6 +184,29 @@ describe('3: every sign-out the user didn’t agree to names the lost messages',
   });
 });
 
+describe('the outbox line of a raw (signed) message', () => {
+  it('reads names, quoted commas and split subjects', async () => {
+    writeEnabled(['acc']);
+    stop = startOfflineMode();
+    const raw = new Blob([[
+      'From: alice@example.org',
+      'To: =?UTF-8?Q?J=C3=B6rg_M=C3=BCller?= <joerg@example.org>, "Doe, Jane"',
+      ' <jane@example.org>',
+      'Cc: bob@example.org',
+      'Subject: =?UTF-8?B?UsO8Y2tmcmFnZSB6dW0gQW5n?=',
+      ' =?UTF-8?B?ZWJvdCBmw7xyIE3DvG5jaGVu?=',
+      'Message-ID: <m1@example.org>',
+      '',
+      'body',
+    ].join('\r\n')]);
+    await getOutboxHooks()!.queueRaw(fakeClient() as never, raw, {} as never);
+    expect((await readQueue('acc')).outbox[0].summary).toEqual({
+      subject: 'Rückfrage zum Angebot für München',
+      to: ['Jörg Müller <joerg@example.org>', 'Doe, Jane <jane@example.org>', 'bob@example.org'],
+    });
+  });
+});
+
 describe('4: no queueing while a plugin isn’t running', () => {
   const plugin = (status: InstalledPlugin['status']) => ({ id: 'smime', name: 'S/MIME', status, permissions: [] }) as unknown as InstalledPlugin;
   const source = (plugins: InstalledPlugin[]) => ({ snapshot: () => ({ plugins, forced: () => false }), subscribe: () => () => {} });
