@@ -998,7 +998,8 @@ async function disableWebPushForThisTab(params: DisableWebPushParams, accountId:
     && 'serviceWorker' in navigator
   ) {
     const registration = await navigator.serviceWorker.getRegistration(SW_SCOPE);
-    const sub = await registration?.pushManager.getSubscription();
+    // Firefox rejects the lookup when its local record is stale; there is nothing to end then.
+    const sub = await registration?.pushManager.getSubscription().catch(() => null);
     if (sub) await sub.unsubscribe().catch(() => undefined);
   }
 
@@ -1125,7 +1126,7 @@ export async function isWebPushEnabled(accountId: string): Promise<boolean> {
   if (Notification.permission !== 'granted') return false;
   const registration = await navigator.serviceWorker.getRegistration(SW_SCOPE);
   if (!registration) return false;
-  const sub = await registration.pushManager.getSubscription();
+  const sub = await registration.pushManager.getSubscription().catch(() => null);
   return sub !== null && localStorage.getItem(subscriptionIdKey(accountId)) !== null;
 }
 

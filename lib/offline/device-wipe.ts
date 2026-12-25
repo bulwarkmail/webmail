@@ -289,7 +289,7 @@ function isSignedIn(entry: { awaitingSignIn?: boolean }): boolean {
 async function endWebPushIfNobodyLeft(): Promise<void> {
   if (useAccountStore.getState().accounts.some(isSignedIn)) return;
   const registration = await pushRegistration();
-  const subscription = await registration?.pushManager?.getSubscription();
+  const subscription = await registration?.pushManager?.getSubscription().catch(() => null);
   await subscription?.unsubscribe();
   removeLocalKeys([], ['bulwark.push.']);
 }
