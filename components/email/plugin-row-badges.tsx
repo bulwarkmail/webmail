@@ -16,6 +16,7 @@ import { useNamedIcon } from "@/components/icons/use-named-icon";
 import { TAG_GROUP_CLASS, TAG_LOZENGE_CLASS } from "./tag-badge";
 import { allKeywordBadges, keywordBadgesFor, subscribeKeywordBadges } from "@/lib/plugin-sandbox/keyword-badges";
 import { TONE_TEXT_CLASS, type PluginTone } from "@/lib/plugin-sandbox/surface-data";
+import { setBounded } from '@/lib/bounded-map';
 
 // The catalogue's name for the keyword badges (lib/plugin-slot-catalog.ts).
 const surface = 'keyword-badges';
@@ -124,21 +125,13 @@ export function normalizeBadges(raw: unknown): EmailListBadge[] {
   return out;
 }
 
-function remember(key: string, badges: EmailListBadge[]): void {
-  if (cache.size >= CACHE_LIMIT) {
-    const oldest = cache.keys().next().value;
-    if (oldest !== undefined) cache.delete(oldest);
-  }
-  cache.set(key, badges);
-}
-
 function resolveBadges(email: Email, key: string): Promise<EmailListBadge[]> {
   const pending = inflight.get(key);
   if (pending) return pending;
   const promise = renderHooks.onEmailListItemRender.transform<EmailListBadge[]>([], { email: emailSummary(email) })
     .then(normalizeBadges, () => [])
     .then((badges) => {
-      remember(key, badges);
+      setBounded(cache, key, badges, CACHE_LIMIT);
       return badges;
     })
     .finally(() => inflight.delete(key));

@@ -1,3 +1,5 @@
+import { setBounded } from '@/lib/bounded-map';
+
 /**
  * Company calendar feeds as the server last fetched them, by address: the
  * body, its validators and when it was fetched. In memory, once per process
@@ -41,11 +43,7 @@ export const companyFeedCache = {
     return store().get(url);
   },
   set(url: string, entry: CachedFeed): void {
-    const map = store();
-    map.delete(url);
-    map.set(url, entry);
-    // The oldest entry goes first.
-    while (map.size > MAX_ENTRIES) map.delete(map.keys().next().value as string);
+    setBounded(store(), url, entry, MAX_ENTRIES);
   },
   /** The error a feed failed with less than a minute ago, if it did. */
   failure(url: string): { status: number; error: string } | null {

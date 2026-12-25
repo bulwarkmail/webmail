@@ -2,6 +2,7 @@ import { IS_LITE_STALWART, getLiteMount } from '@/lib/lite';
 import { discoverOAuth, type OAuthMetadata } from '@/lib/oauth/discovery';
 import { withProviderDataScopes } from '@/lib/oauth/scopes';
 import { withoutTrailingSlashes } from '@/lib/http-url';
+import { setBounded } from '@/lib/bounded-map';
 
 /**
  * OAuth sign-in (authorization code + PKCE) for Lite served by Stalwart.
@@ -123,13 +124,7 @@ export async function liteDiscoverOAuth(
   const cached = discoveryCache.get(cacheKey);
   if (cached) return cached;
   const found = await fetchDiscovery(base, account, signal);
-  if (found) {
-    if (discoveryCache.size >= DISCOVERY_CACHE_MAX) {
-      const oldest = discoveryCache.keys().next().value;
-      if (oldest !== undefined) discoveryCache.delete(oldest);
-    }
-    discoveryCache.set(cacheKey, found);
-  }
+  if (found) setBounded(discoveryCache, cacheKey, found, DISCOVERY_CACHE_MAX);
   return found;
 }
 

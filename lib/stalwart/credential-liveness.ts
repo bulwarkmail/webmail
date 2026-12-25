@@ -8,6 +8,7 @@ import { sessionRedirectAllowed } from '@/lib/stalwart/jmap-api';
 import { isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
 import { acquireStoredCredential, isStoredCredentialRefused, storedCredentialRefusedLately, storedCredentialWorkedLately } from '@/lib/stalwart/stored-credential-budget';
 import { fetchJmapServerWithin } from '@/lib/stalwart/timed-fetch';
+import { setBounded } from '@/lib/bounded-map';
 
 /**
  * What the mail server says about a stored credential right now. `refused`
@@ -84,17 +85,12 @@ const checkKey = (serverUrl: string, authHeader: string) =>
 function remember(key: string, answer: CredentialLiveness, now: number, ttlMs: number): void {
   const { checks } = state();
   const refusedSince = checks.get(key)?.refusedSince;
-  checks.delete(key);
-  if (checks.size >= MAX_TRACKED) {
-    const oldest = checks.keys().next().value;
-    if (oldest !== undefined) checks.delete(oldest);
-  }
-  checks.set(key, {
+  setBounded(checks, key, {
     answer,
     until: now + ttlMs,
     ...(answer === 'refused' ? { refusedSince: refusedSince ?? now }
       : answer === 'unreachable' && refusedSince !== undefined ? { refusedSince } : {}),
-  });
+  }, MAX_TRACKED);
 }
 
 /** When a token says it ends: a JWT's `exp`, read without checking (it only shortens a wait). */

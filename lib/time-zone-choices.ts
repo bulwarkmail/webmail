@@ -1,4 +1,5 @@
 import { canonicalTimeZone } from './timezone';
+import { setBounded } from './bounded-map';
 
 /**
  * The time zone list in Settings: each zone by its city and UTC offset
@@ -179,12 +180,8 @@ export function timeZoneChoices(
     if (choice && !common.includes(choice)) common.push({ ...choice, common: true });
   }
 
-  if (choicesCache.size >= MAX_CHOICES_CACHE) {
-    const oldest = choicesCache.keys().next().value;
-    if (oldest !== undefined) choicesCache.delete(oldest);
-  }
   const result = { common, all };
-  choicesCache.set(cacheKey, result);
+  setBounded(choicesCache, cacheKey, result, MAX_CHOICES_CACHE);
   return { common: common.slice(), all: all.slice() };
 }
 

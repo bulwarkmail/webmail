@@ -8,6 +8,7 @@
 // message, as row badges are. Deliberately free of store imports.
 
 import type { Email } from '../jmap/types';
+import { setBounded } from '@/lib/bounded-map';
 
 /** A sender as a plugin may return it. */
 export interface ResolvedSender {
@@ -82,11 +83,7 @@ export function resolveSender(key: string, ask: () => Promise<unknown>): Promise
   const promise = ask()
     .then(normalizeSender, () => null)
     .then((sender) => {
-      if (cache.size >= CACHE_LIMIT) {
-        const oldest = cache.keys().next().value;
-        if (oldest !== undefined) cache.delete(oldest);
-      }
-      cache.set(key, sender);
+      setBounded(cache, key, sender, CACHE_LIMIT);
       return sender;
     })
     .finally(() => inflight.delete(key));

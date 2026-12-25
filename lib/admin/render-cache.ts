@@ -1,4 +1,5 @@
 import { onSharedChange } from '@/lib/shared-store/changes';
+import { setBounded } from '@/lib/bounded-map';
 
 /**
  * Images rendered from the branding (og-image, pwa-icon, pwa-screenshot),
@@ -74,12 +75,7 @@ export function renderCache(name: string): RenderCache {
     if (!cache) all.set(name, (cache = new Map()));
     return cache;
   };
-  const set = (key: string, value: Blob) => {
-    const cache = entries();
-    cache.delete(key);
-    cache.set(key, value);
-    while (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value!);
-  };
+  const set = (key: string, value: Blob) => setBounded(entries(), key, value, MAX_ENTRIES);
   return {
     has: (key) => entries().has(key),
     get(key) {
@@ -110,8 +106,7 @@ export function renderCache(name: string): RenderCache {
         return blob;
       }, (error) => {
         if (running.get(id) === work) {
-          failed.set(id, Date.now() + FAILURE_TTL_MS);
-          while (failed.size > MAX_ENTRIES) failed.delete(failed.keys().next().value!);
+          setBounded(failed, id, Date.now() + FAILURE_TTL_MS, MAX_ENTRIES);
         }
         throw error;
       }).finally(() => {

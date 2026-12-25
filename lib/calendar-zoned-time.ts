@@ -1,4 +1,5 @@
 import { parseDurationParts } from './calendar-duration';
+import { setBounded } from './bounded-map';
 
 /** The wall-clock fields of a parsed LocalDateTime, read as UTC. */
 export function wallClockFieldsAsUtc(wall: Date): number {
@@ -32,10 +33,7 @@ function getTzFormatter(timeZone: string): Intl.DateTimeFormat | null {
     } catch {
       formatter = null;
     }
-    if (tzFormatterCache.size >= TZ_FORMATTER_CACHE_MAX) {
-      tzFormatterCache.delete(tzFormatterCache.keys().next().value as string);
-    }
-    tzFormatterCache.set(timeZone, formatter);
+    setBounded(tzFormatterCache, timeZone, formatter, TZ_FORMATTER_CACHE_MAX);
   }
   return formatter;
 }

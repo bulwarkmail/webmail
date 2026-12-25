@@ -1,6 +1,7 @@
 import type { Attachment, Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { debug } from "@/lib/debug";
+import { setBounded } from '@/lib/bounded-map';
 
 /**
  * Lazy attachment metadata for message-list rows (#1089).
@@ -59,15 +60,6 @@ function cacheFor(source: ListAttachmentSource): Map<string, Attachment[]> {
   return cache;
 }
 
-function remember(cache: Map<string, Attachment[]>, key: string, attachments: Attachment[]) {
-  cache.delete(key);
-  cache.set(key, attachments);
-  if (cache.size > CACHE_LIMIT) {
-    const oldest = cache.keys().next().value;
-    if (oldest !== undefined) cache.delete(oldest);
-  }
-}
-
 function queueFor(source: ListAttachmentSource, accountId: string | undefined): Queue {
   let perAccount = queues.get(source);
   if (!perAccount) {
@@ -100,7 +92,7 @@ function flush(source: ListAttachmentSource, accountId: string | undefined, queu
         // An id the server did not return is gone; remember that too so a
         // stale row does not ask again on every remount.
         const attachments = found.get(id) ?? [];
-        remember(cache, cacheKey(accountId, id), attachments);
+        setBounded(cache, cacheKey(accountId, id), attachments, CACHE_LIMIT);
         for (const listener of listeners) listener(attachments);
       }
     })

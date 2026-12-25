@@ -3,6 +3,7 @@ import { isNoThirdPartyTrafficOn, thirdPartyRefusal } from '@/lib/admin/third-pa
 import { registrableDomain } from '@/lib/public-suffixes';
 import { readBodyCapped } from '@/lib/security/capped-body';
 import { lookupLease, NO_STORE, NOT_NOW_PNG, senderIconAccess, TRANSPARENT_PNG } from '@/lib/sender-icon-access';
+import { setBounded } from '@/lib/bounded-map';
 
 // In-memory LRU cache: domain -> { data, contentType, fetchedAt }
 const CACHE_MAX_SIZE = 1000;
@@ -66,20 +67,6 @@ function isValidDomain(domain: string): boolean {
   return true;
 }
 
-function evictOldest() {
-  if (cache.size < CACHE_MAX_SIZE) return;
-  // Evict the oldest entry
-  let oldestKey: string | null = null;
-  let oldestTime = Infinity;
-  for (const [key, entry] of cache) {
-    if (entry.fetchedAt < oldestTime) {
-      oldestTime = entry.fetchedAt;
-      oldestKey = key;
-    }
-  }
-  if (oldestKey) cache.delete(oldestKey);
-}
-
 export async function GET(request: NextRequest) {
   // Sender icons come from DuckDuckGo: off, before anything else, while the
   // server must not contact outside services (#903).
@@ -140,8 +127,7 @@ export async function GET(request: NextRequest) {
 
     if (!upstream.ok && !NO_ICON_STATUSES.has(upstream.status)) throw new Error(`HTTP ${upstream.status}`);
     if (!upstream.ok) {
-      evictNegativeOldest();
-      negativeCache.set(normalizedDomain, { fetchedAt: Date.now() });
+      setBounded(negativeCache, normalizedDomain, { fetchedAt: Date.now() }, NEGATIVE_CACHE_MAX_SIZE);
       return new NextResponse(TRANSPARENT_PNG, { headers: MISSING_FAVICON_HEADERS });
     }
 
@@ -150,8 +136,7 @@ export async function GET(request: NextRequest) {
     // script as the webmail.
     const contentType = rasterFaviconType(upstream.headers.get('content-type'));
     if (!contentType) {
-      evictNegativeOldest();
-      negativeCache.set(normalizedDomain, { fetchedAt: Date.now() });
+      setBounded(negativeCache, normalizedDomain, { fetchedAt: Date.now() }, NEGATIVE_CACHE_MAX_SIZE);
       return new NextResponse(TRANSPARENT_PNG, { headers: MISSING_FAVICON_HEADERS });
     }
     const data = await readBodyCapped(upstream, MAX_ICON_BYTES);
@@ -159,15 +144,13 @@ export async function GET(request: NextRequest) {
     // Don't cache empty/tiny responses (likely no real favicon), nor one too
     // large to be an icon.
     if (!data || data.byteLength < 10) {
-      evictNegativeOldest();
-      negativeCache.set(normalizedDomain, { fetchedAt: Date.now() });
+      setBounded(negativeCache, normalizedDomain, { fetchedAt: Date.now() }, NEGATIVE_CACHE_MAX_SIZE);
       return new NextResponse(TRANSPARENT_PNG, { headers: MISSING_FAVICON_HEADERS });
     }
 
     // Cache the result
     negativeCache.delete(normalizedDomain);
-    evictOldest();
-    cache.set(normalizedDomain, { data, contentType, fetchedAt: Date.now() });
+    setBounded(cache, normalizedDomain, { data, contentType, fetchedAt: Date.now() }, CACHE_MAX_SIZE);
 
     return new NextResponse(data, {
       headers: faviconHeaders(contentType),
@@ -223,17 +206,4 @@ function faviconHeaders(contentType: string): Record<string, string> {
     'X-Content-Type-Options': 'nosniff',
     'Content-Security-Policy': "default-src 'none'; sandbox",
   };
-}
-
-function evictNegativeOldest() {
-  if (negativeCache.size < NEGATIVE_CACHE_MAX_SIZE) return;
-  let oldestKey: string | null = null;
-  let oldestTime = Infinity;
-  for (const [key, entry] of negativeCache) {
-    if (entry.fetchedAt < oldestTime) {
-      oldestTime = entry.fetchedAt;
-      oldestKey = key;
-    }
-  }
-  if (oldestKey) negativeCache.delete(oldestKey);
 }

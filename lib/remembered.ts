@@ -15,6 +15,7 @@
  * is emptied when everyone signs out.
  */
 
+import { setBounded } from '@/lib/bounded-map';
 import { onFullSignOut } from '@/lib/sign-out-cleanup';
 
 export interface RememberedOptions<V> {
@@ -138,13 +139,7 @@ export function remembered<V>(options: RememberedOptions<V>): Remembered<V> {
       const existing = entries.get(key);
       if (existing && !expired(existing, now) && sameValue(existing.value, value)
         && (options.maxAgeMs === undefined || now - existing.at < options.maxAgeMs / 2)) return;
-      entries.delete(key);
-      entries.set(key, { value, at: now });
-      while (entries.size > options.max) {
-        const oldest = entries.keys().next().value;
-        if (oldest === undefined) break;
-        entries.delete(oldest);
-      }
+      setBounded(entries, key, { value, at: now }, options.max);
       queueFlush();
     },
     delete(scope, id) {

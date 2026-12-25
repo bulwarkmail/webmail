@@ -3,6 +3,7 @@ import { getStore, isSharedMode, isStoreUnavailableError } from '@/lib/shared-st
 import { getSessionSecret } from '@/lib/auth/session-secret';
 import { errorMessage } from '@/lib/error-message';
 import { logger } from '@/lib/logger';
+import { setBounded } from '@/lib/bounded-map';
 
 /**
  * Failure budget for the credentials the context cookies hold (extends
@@ -136,16 +137,6 @@ function currentWindow(now: number) {
   return s.failureWindow;
 }
 
-function remember(map: Map<string, number>, key: string, value: number): void {
-  map.delete(key);
-  // Insertion order is age order: drop the oldest when full.
-  if (map.size >= MAX_TRACKED) {
-    const oldest = map.keys().next().value;
-    if (oldest !== undefined) map.delete(oldest);
-  }
-  map.set(key, value);
-}
-
 // ─── this process ──────────────────────────────────────────────────────────
 
 function isRefusedLocally(key: string, now: number): boolean {
@@ -164,12 +155,12 @@ function recordLocally(key: string, status: number, now: number): void {
   const { refused, succeeded, unsynced } = state();
   if (status === 401) {
     succeeded.delete(key);
-    remember(refused, key, now + REFUSE_MS);
+    setBounded(refused, key, now + REFUSE_MS, MAX_TRACKED);
     currentWindow(now).failures++;
   } else if (accepted(status)) {
     refused.delete(key);
     unsynced.delete(key);
-    remember(succeeded, key, now);
+    setBounded(succeeded, key, now, MAX_TRACKED);
   }
 }
 
@@ -195,7 +186,7 @@ async function isRefusedShared(key: string, now: number): Promise<boolean> {
   const refusedUntil = Number(until);
   if (until !== null && refusedUntil > now) {
     // Kept here too, for when the store is down.
-    remember(s.refused, key, refusedUntil);
+    setBounded(s.refused, key, refusedUntil, MAX_TRACKED);
     return true;
   }
   // Refused here while the store was down, and not written there yet.
@@ -214,7 +205,7 @@ async function recordShared(key: string, status: number, now: number): Promise<v
   const s = state();
   if (status === 401) {
     s.sharedSuccess.delete(key);
-    remember(s.unsynced, key, now + REFUSE_MS);
+    setBounded(s.unsynced, key, now + REFUSE_MS, MAX_TRACKED);
     await Promise.all([
       store.kv.set(refusedKey(key), String(now + REFUSE_MS), { ttlMs: REFUSE_MS + SHARED_GRACE_MS }),
       store.kv.del(succeededKey(key)),
@@ -227,7 +218,7 @@ async function recordShared(key: string, status: number, now: number): Promise<v
     const last = s.sharedSuccess.get(key);
     // Only the "worked recently" mark is written at most once a minute.
     if (last === undefined || now - last < 0 || now - last >= SHARED_SUCCESS_EVERY_MS) {
-      remember(s.sharedSuccess, key, now);
+      setBounded(s.sharedSuccess, key, now, MAX_TRACKED);
       writes.push(store.kv.set(succeededKey(key), String(now), { ttlMs: WINDOW_MS + SHARED_GRACE_MS }));
     }
     await Promise.all(writes);

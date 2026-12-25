@@ -24,6 +24,7 @@ import { knownPlugins, knownPluginsRead, subscribeKnownPlugins } from './known-p
 import { AVATARS_PREFIX } from './host-keys';
 import { onForgetPluginAccount } from './storage-scope';
 import { listenerSet } from './listener-set';
+import { setBounded } from '@/lib/bounded-map';
 
 /** Addresses remembered per account. */
 export const MAX_ENTRIES = 500;
@@ -243,14 +244,8 @@ function ask(account: string, email: string, name: string | undefined): void {
       records.set(account, rec);
     }
     const before = rec.entries.get(email)?.url ?? null;
-    rec.entries.delete(email);
-    rec.entries.set(email, { url, at: Date.now() });
+    setBounded(rec.entries, email, { url, at: Date.now() }, MAX_ENTRIES);
     rec.stale.delete(email);
-    while (rec.entries.size > MAX_ENTRIES) {
-      const oldest = rec.entries.keys().next().value;
-      if (oldest === undefined) break;
-      rec.entries.delete(oldest);
-    }
     save(account);
     if (url !== before) listeners.notify();
   });

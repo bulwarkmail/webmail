@@ -4,6 +4,7 @@ import { createFailureBudget, type BudgetRefund } from '@/lib/auth/verify-budget
 import { decryptPayload, encryptPayload } from '@/lib/auth/crypto';
 import { getStore, isSharedMode } from '@/lib/shared-store';
 import { logger } from '@/lib/logger';
+import { setBounded } from '@/lib/bounded-map';
 
 // One-time codes for the browser sign-in hand-off to the mobile app
 // (lib/auth/mobile-handoff.ts, bulwarkmail.org/docs/development/mobile-handoff). The app opens the
@@ -218,14 +219,7 @@ export async function stashHandoff(
     return code;
   }
   sweep(now);
-  const codes = store();
-  // Map keeps insertion order, so the first key is the oldest.
-  while (codes.size >= MAX_RECORDS) {
-    const oldest = codes.keys().next().value;
-    if (oldest === undefined) break;
-    codes.delete(oldest);
-  }
-  codes.set(code, record);
+  setBounded(store(), code, record, MAX_RECORDS);
   wipeWhenDue(record.expiresAt, now);
   return code;
 }
