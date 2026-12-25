@@ -778,7 +778,8 @@ export class MailListSteps {
         for (const r of [...(email.to || []), ...(email.cc || [])]) {
           if (!r.email) continue;
           const key = r.email.toLowerCase().trim();
-          if (!key || byEmail.has(key)) continue;
+          // `.invalid` stands in for an address an import didn't have (lib/mail-import/pst/extract.ts).
+          if (!key || key.endsWith(".invalid") || byEmail.has(key)) continue;
           // The query matched *some* recipient of the message; keep only the
           // addresses that actually match, not every co-recipient.
           if (key.includes(lower) || (r.name && r.name.toLowerCase().includes(lower))) {

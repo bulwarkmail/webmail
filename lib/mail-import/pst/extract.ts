@@ -139,8 +139,22 @@ function senderOf(m: PstObject): MailAddress | undefined {
     safeString(m, PR_SENT_REPRESENTING_SMTP_ADDRESS),
     str(m.senderEmailAddress),
   ];
-  const email = candidates.find(looksLikeEmail);
-  return email ? { name, email } : undefined;
+  return addressOf(name, candidates.find(looksLikeEmail));
+}
+
+/**
+ * A person of a message. An Exchange user can be stored with a name and no
+ * SMTP address: a stand-in under `.invalid` (RFC 2606, reaches nobody) keeps
+ * the name readable in every mail program, one address per name.
+ */
+function addressOf(name: string, email: string | undefined): MailAddress | undefined {
+  if (email) return { name, email };
+  if (!name.trim()) return undefined;
+  const slug = name.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+  const local = /^[a-z0-9-]+$/.test(slug)
+    ? slug.slice(0, 60)
+    : Array.from(slug, (ch) => ch.codePointAt(0)!.toString(16)).join("").slice(0, 60);
+  return { name, email: `${local || "unknown"}@unknown.invalid` };
 }
 
 function safeString(m: PstObject, id: number): string {
@@ -168,8 +182,8 @@ function recipients(m: PstObject): { to: MailAddress[]; cc: MailAddress[]; bcc: 
     try { r = m.getRecipient(i); } catch { continue; }
     if (!r) continue;
     const email = [str(r.smtpAddress), str(r.emailAddress)].find(looksLikeEmail);
-    if (!email) continue;
-    const entry = { name: str(r.displayName), email };
+    const entry = addressOf(str(r.displayName), email);
+    if (!entry) continue;
     if (r.recipientType === 2) out.cc.push(entry);
     else if (r.recipientType === 3) out.bcc.push(entry);
     else out.to.push(entry);

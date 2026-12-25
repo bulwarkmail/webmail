@@ -180,6 +180,20 @@ describe('PST safety', () => {
     expect(big.readCompletely).not.toHaveBeenCalled();
   });
 
+  it('keeps the names of a sender and recipients stored without an SMTP address', async () => {
+    const people = [
+      { displayName: 'Jörg Müller', emailAddress: '/O=EXCH/CN=RECIPIENTS/CN=JMUELLER', recipientType: 1 },
+      { displayName: '山田', emailAddress: '', recipientType: 1 },
+      { displayName: 'Ann', smtpAddress: 'ann@example.org', recipientType: 2 },
+      { displayName: '', emailAddress: '', recipientType: 1 },
+    ];
+    const read = readPstMessage({ ...message([]), senderName: 'Eva Sender', senderAddrtype: 'EX', numberOfRecipients: people.length, getRecipient: (i: number) => people[i] });
+    const parsed = await parse(buildMime(read.mail));
+    expect(parsed.from).toMatchObject({ name: 'Eva Sender', address: 'eva-sender@unknown.invalid' });
+    expect(parsed.to).toMatchObject([{ name: 'Jörg Müller', address: 'jorg-muller@unknown.invalid' }, { name: '山田', address: '5c717530@unknown.invalid' }]);
+    expect(parsed.cc).toMatchObject([{ name: 'Ann', address: 'ann@example.org' }]);
+  });
+
   it('counts what is left of a folder after a broken item as unreadable', () => {
     let n = 0;
     const folder = {
