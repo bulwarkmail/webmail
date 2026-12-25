@@ -5645,6 +5645,12 @@
       "subscribe_named": "Naroči se na {name}",
       "unsubscribe_named": "Prekliči naročnino na {name}",
       "error_subscription": "Naročnine ni bilo mogoče spremeniti",
+      "availability": {
+        "label": "Upoštevaj pri moji razpoložljivosti",
+        "all": "Vsi dogodki",
+        "attending": "Samo dogodki, ki se jih udeležim",
+        "none": "Noben"
+      },
       "name": "Ime",
       "name_placeholder": "Ime koledarja",
       "color": "Barva",

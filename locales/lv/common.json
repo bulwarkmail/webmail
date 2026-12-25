@@ -5610,6 +5610,12 @@
       "subscribe_named": "Abonēt {name}",
       "unsubscribe_named": "Atteikties no {name}",
       "error_subscription": "Abonementu neizdevās mainīt",
+      "availability": {
+        "label": "Ņemt vērā manā pieejamībā",
+        "all": "Visi notikumi",
+        "attending": "Tikai notikumi, kuros piedalos",
+        "none": "Neviens"
+      },
       "name": "Nosaukums",
       "name_placeholder": "Kalendāra nosaukums",
       "color": "Krāsa",

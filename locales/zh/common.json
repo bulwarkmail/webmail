@@ -5611,6 +5611,12 @@
       "subscribe_named": "订阅 {name}",
       "unsubscribe_named": "取消订阅 {name}",
       "error_subscription": "无法更改订阅",
+      "availability": {
+        "label": "计入我的空闲状态",
+        "all": "所有日程",
+        "attending": "仅我参加的日程",
+        "none": "无"
+      },
       "name": "名称",
       "name_placeholder": "日历名称",
       "color": "颜色",

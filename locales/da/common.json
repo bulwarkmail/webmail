@@ -5635,6 +5635,12 @@
       "subscribe_named": "Abonner på {name}",
       "unsubscribe_named": "Afmeld {name}",
       "error_subscription": "Abonnementet kunne ikke ændres",
+      "availability": {
+        "label": "Tæl med i min tilgængelighed",
+        "all": "Alle begivenheder",
+        "attending": "Kun begivenheder, jeg deltager i",
+        "none": "Ingen"
+      },
       "name": "Navn",
       "name_placeholder": "Kalendernavn",
       "color": "Farve",

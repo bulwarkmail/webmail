@@ -5641,6 +5641,12 @@
       "subscribe_named": "Subscriu-me a {name}",
       "unsubscribe_named": "Cancel·la la subscripció a {name}",
       "error_subscription": "No s'ha pogut canviar la subscripció",
+      "availability": {
+        "label": "Compta en la meva disponibilitat",
+        "all": "Tots els esdeveniments",
+        "attending": "Només els esdeveniments als quals assisteixo",
+        "none": "Cap"
+      },
       "name": "Nom",
       "name_placeholder": "Nom del calendari",
       "color": "Color",

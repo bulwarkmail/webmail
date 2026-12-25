@@ -5612,6 +5612,12 @@
       "subscribe_named": "Odebírat {name}",
       "unsubscribe_named": "Zrušit odběr {name}",
       "error_subscription": "Odběr se nepodařilo změnit",
+      "availability": {
+        "label": "Započítat do mé dostupnosti",
+        "all": "Všechny události",
+        "attending": "Jen události, kterých se účastním",
+        "none": "Žádné"
+      },
       "name": "Název",
       "name_placeholder": "Název kalendáře",
       "color": "Barva",

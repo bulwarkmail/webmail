@@ -5643,6 +5643,12 @@
       "subscribe_named": "Subscribe to {name}",
       "unsubscribe_named": "Unsubscribe from {name}",
       "error_subscription": "Couldn't change the subscription",
+      "availability": {
+        "label": "Count in my availability",
+        "all": "All events",
+        "attending": "Only events I attend",
+        "none": "None"
+      },
       "name": "Name",
       "name_placeholder": "Calendar name",
       "color": "Color",

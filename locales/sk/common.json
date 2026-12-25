@@ -5640,6 +5640,12 @@
       "subscribe_named": "Odoberať {name}",
       "unsubscribe_named": "Zrušiť odber {name}",
       "error_subscription": "Odber sa nepodarilo zmeniť",
+      "availability": {
+        "label": "Započítať do mojej dostupnosti",
+        "all": "Všetky udalosti",
+        "attending": "Len udalosti, na ktorých sa zúčastňujem",
+        "none": "Žiadne"
+      },
       "name": "Názov",
       "name_placeholder": "Názov kalendára",
       "color": "Farba",

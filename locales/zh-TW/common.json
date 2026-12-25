@@ -5640,6 +5640,12 @@
       "subscribe_named": "訂閱 {name}",
       "unsubscribe_named": "取消訂閱 {name}",
       "error_subscription": "無法變更訂閱",
+      "availability": {
+        "label": "計入我的空閒狀態",
+        "all": "所有活動",
+        "attending": "僅我參加的活動",
+        "none": "無"
+      },
       "name": "名稱",
       "name_placeholder": "行事曆名稱",
       "color": "顏色",

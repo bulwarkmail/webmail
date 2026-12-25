@@ -5638,6 +5638,12 @@
       "subscribe_named": "Telli {name}",
       "unsubscribe_named": "Lõpeta {name} tellimus",
       "error_subscription": "Tellimust ei õnnestunud muuta",
+      "availability": {
+        "label": "Arvesta minu saadavuses",
+        "all": "Kõik sündmused",
+        "attending": "Ainult sündmused, milles osalen",
+        "none": "Mitte ükski"
+      },
       "name": "Nimi",
       "name_placeholder": "Kalendri nimi",
       "color": "Värv",

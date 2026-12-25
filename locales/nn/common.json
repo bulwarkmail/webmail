@@ -5639,6 +5639,12 @@
       "subscribe_named": "Abonner på {name}",
       "unsubscribe_named": "Sei opp abonnementet på {name}",
       "error_subscription": "Kunne ikkje endre abonnementet",
+      "availability": {
+        "label": "Tel med når andre ser om eg er ledig",
+        "all": "Alle hendingar",
+        "attending": "Berre hendingar eg deltek på",
+        "none": "Ingen"
+      },
       "name": "Namn",
       "name_placeholder": "Kalendernamn",
       "color": "Farge",

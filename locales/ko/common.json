@@ -5610,6 +5610,12 @@
       "subscribe_named": "{name} 구독",
       "unsubscribe_named": "{name} 구독 해지",
       "error_subscription": "구독을 변경하지 못했어요",
+      "availability": {
+        "label": "내 참석 가능 여부에 반영",
+        "all": "모든 일정",
+        "attending": "내가 참석하는 일정만",
+        "none": "없음"
+      },
       "name": "이름",
       "name_placeholder": "캘린더 이름",
       "color": "색상",

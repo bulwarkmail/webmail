@@ -5646,6 +5646,12 @@
       "subscribe_named": "Prenumerera på {name}",
       "unsubscribe_named": "Avsluta prenumerationen på {name}",
       "error_subscription": "Det gick inte att ändra prenumerationen",
+      "availability": {
+        "label": "Räkna med i min tillgänglighet",
+        "all": "Alla händelser",
+        "attending": "Bara händelser jag deltar i",
+        "none": "Inga"
+      },
       "name": "Namn",
       "name_placeholder": "Kalenderns namn",
       "color": "Färg",

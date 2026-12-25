@@ -5636,6 +5636,12 @@
       "subscribe_named": "{name}-г захиалах",
       "unsubscribe_named": "{name}-н захиалгыг цуцлах",
       "error_subscription": "Захиалгыг өөрчилж чадсангүй",
+      "availability": {
+        "label": "Миний завтай эсэхэд тооцох",
+        "all": "Бүх үйл явдал",
+        "attending": "Зөвхөн миний оролцох үйл явдал",
+        "none": "Аль нь ч биш"
+      },
       "name": "Нэр",
       "name_placeholder": "Календарийн нэр",
       "color": "Өнгө",

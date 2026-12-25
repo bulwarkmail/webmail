@@ -5021,6 +5021,12 @@
       "subscribe_named": "สมัครรับ {name}",
       "unsubscribe_named": "เลิกสมัครรับ {name}",
       "error_subscription": "เปลี่ยนการสมัครรับไม่ได้",
+      "availability": {
+        "label": "นับรวมในเวลาว่างของฉัน",
+        "all": "กิจกรรมทั้งหมด",
+        "attending": "เฉพาะกิจกรรมที่ฉันเข้าร่วม",
+        "none": "ไม่มี"
+      },
       "name": "ชื่อ",
       "name_placeholder": "ชื่อปฏิทิน",
       "color": "สี",

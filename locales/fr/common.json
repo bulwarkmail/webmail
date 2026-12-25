@@ -5642,6 +5642,12 @@
       "subscribe_named": "S'abonner à {name}",
       "unsubscribe_named": "Se désabonner de {name}",
       "error_subscription": "Impossible de modifier l'abonnement",
+      "availability": {
+        "label": "Compter dans ma disponibilité",
+        "all": "Tous les événements",
+        "attending": "Seulement les événements auxquels je participe",
+        "none": "Aucun"
+      },
       "name": "Nom",
       "name_placeholder": "Nom du calendrier",
       "color": "Couleur",

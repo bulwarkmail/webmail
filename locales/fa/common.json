@@ -5635,6 +5635,12 @@
       "subscribe_named": "اشتراک در {name}",
       "unsubscribe_named": "لغو اشتراک {name}",
       "error_subscription": "تغییر اشتراک ممکن نشد",
+      "availability": {
+        "label": "محاسبه در وضعیت دسترسی من",
+        "all": "همهٔ رویدادها",
+        "attending": "فقط رویدادهایی که در آن‌ها شرکت می‌کنم",
+        "none": "هیچ‌کدام"
+      },
       "name": "نام",
       "name_placeholder": "نام تقویم",
       "color": "رنگ",

@@ -5612,6 +5612,12 @@
       "subscribe_named": "Subskrybuj {name}",
       "unsubscribe_named": "Anuluj subskrypcję {name}",
       "error_subscription": "Nie udało się zmienić subskrypcji",
+      "availability": {
+        "label": "Uwzględniaj w mojej dostępności",
+        "all": "Wszystkie wydarzenia",
+        "attending": "Tylko wydarzenia, w których uczestniczę",
+        "none": "Żadne"
+      },
       "name": "Nazwa",
       "name_placeholder": "Nazwa kalendarza",
       "color": "Kolor",

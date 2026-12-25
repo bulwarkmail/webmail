@@ -5614,6 +5614,12 @@
       "subscribe_named": "Iscriviti a {name}",
       "unsubscribe_named": "Annulla l'iscrizione a {name}",
       "error_subscription": "Impossibile modificare l'iscrizione",
+      "availability": {
+        "label": "Conta nella mia disponibilità",
+        "all": "Tutti gli eventi",
+        "attending": "Solo gli eventi a cui partecipo",
+        "none": "Nessuno"
+      },
       "name": "Nome",
       "name_placeholder": "Nome del calendario",
       "color": "Colore",

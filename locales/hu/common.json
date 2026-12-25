@@ -5637,6 +5637,12 @@
       "subscribe_named": "Előfizetés erre: {name}",
       "unsubscribe_named": "Leiratkozás erről: {name}",
       "error_subscription": "Nem sikerült módosítani az előfizetést",
+      "availability": {
+        "label": "Beszámítás az elérhetőségembe",
+        "all": "Minden esemény",
+        "attending": "Csak azok az események, amelyeken részt veszek",
+        "none": "Egyik sem"
+      },
       "name": "Név",
       "name_placeholder": "Naptár neve",
       "color": "Szín",
