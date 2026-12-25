@@ -44,6 +44,7 @@ import { addressOf, readAddressList, readId, readObject, readString, sessionClie
 import { undoDelayUntil } from '@/lib/outgoing/undo-delay';
 import { displayName } from './plugin-display';
 import { getByPath } from '@/lib/get-by-path';
+import { formatAddressList } from '@/lib/quote-header';
 
 /** Most recipients of one forward. */
 export const MAX_FORWARD_RECIPIENTS = 10;
@@ -69,11 +70,6 @@ export interface ForwardDeps {
   confirm: (input: { title: string; message: string; confirmLabel: string; cancelLabel: string }) => Promise<boolean>;
   /** Sets keywords on the original the way api.email.updateKeywords does. */
   markForwarded: (emailId: string, accountId: string | undefined) => Promise<unknown>;
-}
-
-function formatAddress(entry: { name?: string | null; email?: string | null } | undefined): string {
-  if (!entry?.email) return '';
-  return entry.name ? `${entry.name} <${entry.email}>` : entry.email;
 }
 
 function attachmentsOf(email: Email): Attachment[] {
@@ -103,11 +99,11 @@ export function forwardBody(email: Email, note: string, messages: Messages, loca
   const date = email.receivedAt ? new Date(email.receivedAt) : null;
   const lines = [
     label('forwarded_separator'),
-    `${label('from_label')}: ${(email.from ?? []).map(formatAddress).join(', ')}`,
+    `${label('from_label')}: ${formatAddressList(email.from)}`,
     `${label('date_label')}: ${date && !Number.isNaN(date.getTime()) ? date.toLocaleString(locale) : ''}`,
     `${label('subject_label')}: ${email.subject ?? ''}`,
   ];
-  const to = (email.to ?? []).map(formatAddress).filter(Boolean).join(', ');
+  const to = formatAddressList(email.to);
   if (to) lines.push(`${text(messages, 'email_viewer.to')}: ${to}`);
   const head = note.trim() ? `${note.trim()}\n\n` : '';
   return `${head}${lines.join('\n')}\n\n${plainTextFromEmail(email)}`;
