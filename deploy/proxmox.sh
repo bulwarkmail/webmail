@@ -59,10 +59,13 @@ bulwark_proxmox() {
 		if [ "$status" -ne 0 ] && [ "${created:-0}" = 1 ]; then
 			say "Removing VM $vmid, which this run created."
 			qm stop "$vmid" --skiplock 1 >/dev/null 2>&1 || true
-			qm destroy "$vmid" --purge 1 --destroy-unreferenced-disks 1 >/dev/null 2>&1 ||
+			# A VM that stays needs its cloud-init file to start.
+			if qm destroy "$vmid" --purge 1 --destroy-unreferenced-disks 1 >/dev/null 2>&1; then
+				if [ -n "${snippet:-}" ]; then rm -f "$snippet"; fi
+			else
 				say "  Could not remove it; remove it in the web UI (VM $vmid > More > Remove)."
+			fi
 		fi
-		if [ "$status" -ne 0 ] && [ -n "${snippet:-}" ]; then rm -f "$snippet"; fi
 		if [ -n "${work:-}" ]; then rm -rf "$work"; fi
 		exit "$status"
 	}
