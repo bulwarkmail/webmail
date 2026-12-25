@@ -872,7 +872,9 @@ class Round {
       if (localMoved && !remoteMoved) {
         if (localParent === undefined) continue;
         did += await this.step(item.id, entry.path, 'up', async () => {
-          const name = localNameChanged ? this.remote.acceptedName(baseName(entry.path)) : item.name;
+          let name = localNameChanged ? this.remote.acceptedName(baseName(entry.path)) : item.name;
+          const there = [...this.view.values()].find((other) => other.id !== item.id && other.parentId === localParent && other.name === name);
+          if (there && !this.leaves(there.id)) name = this.freeInFiles(localParent, name);
           const change: { name?: string; parentId?: string | null } = {};
           if (name !== node.name) change.name = name;
           if (localParent !== node.parentId) change.parentId = localParent;
@@ -1372,6 +1374,12 @@ class Round {
 
   // ─── New on this computer ───────────────────────────────────
 
+  /** A name no other item has in a folder of Files. */
+  private freeInFiles(parentId: string | null, name: string): string {
+    const taken = new Set([...this.view.values()].filter((node) => node.parentId === parentId).map((node) => nameKey(node.name, this.naming)));
+    return freeLocalName(name, taken, this.naming);
+  }
+
   /** Whether a synced item is on its way from its place in Files: moved, renamed or deleted here, and not sent yet. */
   private leaves(id: string): boolean {
     const item = this.base.get(id);
@@ -1398,8 +1406,7 @@ class Round {
         if (sibling !== undefined) {
           // Files refuses two of one name. Moved or deleted here: the name is free in the next round.
           if (this.leaves(sibling)) return false;
-          const taken = new Set([...this.view.values()].filter((node) => node.parentId === parentId).map((node) => nameKey(node.name, this.naming)));
-          name = freeLocalName(name, taken, this.naming);
+          name = this.freeInFiles(parentId, name);
         }
         if (entry.kind === 'directory') {
           const node = await this.remote.createFolder(name, parentId);

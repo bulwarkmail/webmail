@@ -800,6 +800,23 @@ describe('reading and uploading', () => {
     expect(s.engine.activity.filter((entry) => entry.kind === 'error')).toEqual([]);
   });
 
+  it('sends a move here under a free name when Files gave the name to another file', async () => {
+    const s = await setup({ seed: (server) => { const sync = server.find('Sync')!; server.folder('F', sync.id); server.file('a.txt', sync.id, 'a'); } });
+    const id = s.server.find('Sync/a.txt')!.id;
+    s.disk.moveUser('r1', 'a.txt', 'F/c.txt');
+    s.disk.write('r1', 'F/c.txt', 'a edited');
+    s.server.file('c.txt', s.server.find('Sync/F')!.id, 'c');
+    await s.sync();
+    const sets = s.server.sets.length;
+    await s.sync();
+    expect(s.server.sets).toHaveLength(sets);
+    expect(remoteUnder(s.server)).toEqual(['F/', 'F/c (2).txt', 'F/c.txt']);
+    expect(s.server.find('Sync/F/c (2).txt')!.id).toBe(id);
+    expect(s.server.content(id)).toBe('a edited');
+    expect(s.disk.listing('r1').filter((path) => path.startsWith('F/c')).map((path) => s.disk.read('r1', path)).sort()).toEqual(['a edited', 'c']);
+    expect(s.engine.activity.filter((entry) => entry.kind === 'error')).toEqual([]);
+  });
+
   it('says once per file that the drive held one back, until the engine stops', async () => {
     const s = await setup({ drive: true });
     const emit = (path: string) => { for (const listener of [...s.disk.heldBackListeners]) listener({ rootId: 'r1', path }); };
