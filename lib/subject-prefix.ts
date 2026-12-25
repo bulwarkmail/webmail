@@ -39,7 +39,6 @@ const FORWARD_TOKENS = [
   "Fw",      // English short / Polish / German short
   "WG",      // German (Weitergeleitet)
   "Tr",      // French (Transfert)
-  "Vs",      // Danish (Videresend)
   "Enc",     // Portuguese (Encaminhar)
   "ENC",     // Portuguese caps
   "Rv",      // Spanish (Reenviar)
@@ -62,6 +61,10 @@ const FORWARD_TOKENS = [
   "轉寄",    // Chinese traditional
   "전달",    // Korean
 ];
+
+// A forward in Danish and Norwegian (Videresend), a reply in Estonian and
+// Finnish (Vastus, Vastaus): stripped, but no proof of either.
+const AMBIGUOUS_TOKENS = ["Vs"];
 
 // Match a single prefix token + optional [N] counter (Outlook) or *N (Eudora)
 // + colon + whitespace. Case-insensitive. The non-capturing groups keep the
@@ -98,7 +101,7 @@ export function subjectPrefixStripper(words: string): (subject: string) => strin
   };
 }
 
-const ANY_PREFIX_RE = buildPrefixRegex([...REPLY_TOKENS, ...FORWARD_TOKENS]);
+const ANY_PREFIX_RE = buildPrefixRegex([...REPLY_TOKENS, ...FORWARD_TOKENS, ...AMBIGUOUS_TOKENS]);
 
 /**
  * Strip any leading sequence of reply/forward prefixes (across languages) from
@@ -112,7 +115,7 @@ const ANY_PREFIX_RE = buildPrefixRegex([...REPLY_TOKENS, ...FORWARD_TOKENS]);
  *   stripSubjectPrefixes("")                       === ""
  */
 const FORWARD_RE = buildPrefixRegex(FORWARD_TOKENS);
-const REPLY_RE = buildPrefixRegex(REPLY_TOKENS);
+const NOT_FORWARD_RE = buildPrefixRegex([...REPLY_TOKENS, ...AMBIGUOUS_TOKENS]);
 
 /**
  * Whether the subject's leading prefix chain marks a forward anywhere in it
@@ -125,7 +128,7 @@ export function hasForwardPrefix(subject: string | undefined | null): boolean {
   for (let i = 0; i < 20; i++) {
     const forward = FORWARD_RE.exec(rest);
     if (forward && forward[0].length > 0) return true;
-    const reply = REPLY_RE.exec(rest);
+    const reply = NOT_FORWARD_RE.exec(rest);
     if (!reply || reply[0].length === 0) return false;
     rest = rest.slice(reply[0].length).trimStart();
   }

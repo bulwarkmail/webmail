@@ -63,7 +63,10 @@ describe("every language's own prefixes", () => {
     const { reply, forward } = JSON.parse(readFileSync(`locales/${locale}/common.json`, 'utf8')).email_composer.prefix;
     expect(buildReplySubject(`${reply} foo`, reply)).toBe(`${reply} foo`);
     expect(buildForwardSubject(`${forward} foo`, forward)).toBe(`${forward} foo`);
-    expect(hasForwardPrefix(`${forward} foo`)).toBe(true);
+    // "Vs:" is a forward in Danish and a reply in Estonian and Finnish.
+    expect(hasForwardPrefix(`${forward} foo`)).toBe(forward !== 'Vs:');
+    expect(hasForwardPrefix(`${reply} foo`)).toBe(false);
+    expect(hasForwardPrefix(`${reply} Fwd: foo`)).toBe(true);
   });
 });
 
