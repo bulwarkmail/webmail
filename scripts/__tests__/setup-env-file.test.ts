@@ -28,7 +28,7 @@ function bash(): string {
 const HARNESS = String.raw`
 set -euo pipefail
 SETUP="$1"; shift
-FUNCTIONS="env_value_problem env_format_line env_line prompt_value write_env_file load_existing_config update_docker_compose_port node_is_unsafe node_is_too_old refuse_unsafe_node screen_deployment show_docker_run spinner run_step in_source_dir run_deployment"
+FUNCTIONS="env_value_problem env_format_line env_line prompt_value write_env_file load_existing_config update_docker_compose_port node_is_unsafe node_is_too_old refuse_unsafe_node screen_deployment show_docker_run spinner run_step note_written cleanup in_source_dir run_deployment"
 eval "$(tr -d '\r' < "$SETUP" | awk -v names="$FUNCTIONS" '
   BEGIN { n = split(names, a, " "); for (i = 1; i <= n; i++) want[a[i] "() {"] = 1 }
   /^CFG_APP_NAME=/ { defaults = 1 }
@@ -39,6 +39,8 @@ eval "$(tr -d '\r' < "$SETUP" | awk -v names="$FUNCTIONS" '
 BOLD= DIM= RESET= RED= GREEN= YELLOW= CYAN= OK= FAIL= WARN=
 show_cursor() { :; }; hide_cursor() { :; }
 DRY_RUN=false
+WRITTEN=""
+clear_screen() { :; }
 
 # write <env file> <method>, with "CFG_NAME<tab>value" lines on stdin. (On
 # stdin, because Git's bash on Windows drops a lone ' from its arguments.)
@@ -82,6 +84,11 @@ deployment() {
   menu_select() { MENU_RESULT="\${CHOICES[0]}"; CHOICES=("\${CHOICES[@]:1}"); }
   screen_deployment </dev/null || true
   printf '\nMETHOD=%s LEFT=%s\n' "$CFG_DEPLOY_METHOD" "\${#CHOICES[@]}"
+}
+# interrupt [env file]: Ctrl+C, after .env.local was written when a file is given.
+interrupt() {
+  if [[ $# -gt 0 ]]; then ENV_FILE="$1"; write_env_file; fi
+  cleanup
 }
 "$@"
 `.replace(/\\\$\{/g, '${');
@@ -344,6 +351,16 @@ describe('setup.sh build', SLOW, () => {
     const { code, out } = run(['build', '0']);
     expect(code, out).toBe(0);
     expect(out).toContain('Build complete!');
+  });
+});
+
+describe('setup.sh interrupted', SLOW, () => {
+  it('says that nothing changed only while nothing was written', () => {
+    expect(run(['interrupt']).out).toContain('No changes were made');
+    const file = posix(path.join(scratch(), '.env.local'));
+    const { out } = run(['interrupt', file]);
+    expect(out).not.toContain('No changes were made');
+    expect(out).toContain(`Already written:\n\n    ${file}\n`);
   });
 });
 

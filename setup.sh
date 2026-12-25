@@ -1210,12 +1210,14 @@ write_env_file() {
     # Backup existing if present
     if [[ -f "$ENV_FILE" ]]; then
         local backup="${ENV_FILE}.backup.$(date +%Y%m%d_%H%M%S)"
+        note_written "$backup (your previous .env.local)"
         cp "$ENV_FILE" "$backup"
         echo -e "    ${OK} Backed up existing .env.local --> $(basename "$backup")"
     fi
 
     # The file holds the session secret and the OAuth client secret: readable
     # by this user only, whatever the umask says.
+    note_written "$ENV_FILE"
     (umask 077; : > "$ENV_FILE")
     chmod 600 "$ENV_FILE"
     cat > "$ENV_FILE" << ENVEOF
@@ -1343,6 +1345,7 @@ update_docker_compose_port() {
     # A port entry for the container's 3000, up to the host port; an address
     # in front of it stays.
     local entry="^([[:space:]]*-[[:space:]]*[\"']?([0-9.]+:|\[[^]]*\]:)?)"
+    note_written "$file"
     # -i.bak works with GNU and BSD sed alike; the copy goes right after.
     sed -E -i.bak "s/${entry}[0-9]+:3000([^0-9]|\$)/\1${CFG_PORT}:3000\3/" "$file" || true
     rm -f "${file}.bak"
@@ -1393,6 +1396,7 @@ ensure_repo() {
             exit 1
         fi
     else
+        note_written "$target"
         run_step "Cloning ${REPO_URL}" git clone --depth 1 "$REPO_URL" "$target"
         if [[ ! -f "$target/package.json" ]]; then
             echo -e "    ${FAIL} ${RED}Clone failed -- ${target}/package.json not found.${RESET}"
@@ -1548,11 +1552,25 @@ screen_complete() {
 
 # -- Signal Handling ----------------------------------------------------------
 
+# What the setup has written so far, one line each, for an interrupted run.
+WRITTEN=""
+note_written() {
+    WRITTEN+="    $1"$'\n'
+}
+
 cleanup() {
     show_cursor
     clear_screen
     echo ""
-    echo -e "  ${YELLOW}Setup interrupted. No changes were made.${RESET}"
+    if [[ -z "$WRITTEN" ]]; then
+        echo -e "  ${YELLOW}Setup interrupted. No changes were made.${RESET}"
+    else
+        echo -e "  ${YELLOW}Setup interrupted before it was finished. Already written:${RESET}"
+        echo ""
+        printf '%s' "$WRITTEN"
+        echo ""
+        echo -e "  Run ${CYAN}bash setup.sh${RESET} again to finish."
+    fi
     echo ""
     exit 1
 }
