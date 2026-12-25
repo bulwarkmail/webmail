@@ -3382,6 +3382,8 @@
         "save": "儲存",
         "overwrite_title": "要取代視覺化規則嗎？",
         "overwrite_message": "此指令碼已不包含您在視覺化編輯器中建立的規則。儲存後這些規則將被取代，且無法復原。",
+        "show_current": "顯示目前的指令碼",
+        "show_mine": "顯示我的文字",
         "validation_failed": "驗證請求失敗"
       },
       "and_more": "以及另外 {count} 個",

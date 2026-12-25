@@ -3377,6 +3377,8 @@
         "save": "Kaydet",
         "overwrite_title": "Görsel kurallar değiştirilsin mi?",
         "overwrite_message": "Bu betik artık görsel düzenleyicide oluşturduğunuz kuralları içermiyor. Kaydederseniz bu kuralların yerini alır ve bu geri alınamaz.",
+        "show_current": "Geçerli betiği göster",
+        "show_mine": "Metnimi göster",
         "validation_failed": "Doğrulama isteği başarısız"
       },
       "and_more": "ve {count} tane daha",

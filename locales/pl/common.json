@@ -3376,6 +3376,8 @@
         "save": "Zapisz",
         "overwrite_title": "Zastąpić reguły wizualne?",
         "overwrite_message": "Ten skrypt nie zawiera już reguł utworzonych w edytorze wizualnym. Zapisanie go zastąpi je i nie można tego cofnąć.",
+        "show_current": "Pokaż bieżący skrypt",
+        "show_mine": "Pokaż mój tekst",
         "validation_failed": "Żądanie walidacji nie powiodło się"
       },
       "and_more": "i {count} więcej",

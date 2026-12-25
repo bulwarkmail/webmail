@@ -3380,6 +3380,8 @@
         "save": "Salvesta",
         "overwrite_title": "Kas asendada visuaalsed reeglid?",
         "overwrite_message": "See skript ei sisalda enam visuaalses redaktoris loodud reegleid. Salvestamine asendab need ja seda ei saa tagasi võtta.",
+        "show_current": "Näita praegust skripti",
+        "show_mine": "Näita minu teksti",
         "validation_failed": "Valideerimispäring ebaõnnestus"
       },
       "and_more": "ja veel {count}",

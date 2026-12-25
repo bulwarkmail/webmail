@@ -3383,6 +3383,8 @@
         "save": "Desa",
         "overwrite_title": "Voleu substituir les regles visuals?",
         "overwrite_message": "Aquest script no conté les regles que heu creat a l'editor visual. Si el deseu, les substituirà, i no es pot desfer.",
+        "show_current": "Mostra l'script actual",
+        "show_mine": "Mostra el meu text",
         "validation_failed": "Ha fallat la sol·licitud de validació"
       },
       "and_more": "i {count} més",

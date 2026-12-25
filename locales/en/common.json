@@ -3385,6 +3385,8 @@
         "save": "Save",
         "overwrite_title": "Replace your visual rules?",
         "overwrite_message": "This script no longer holds the rules you made in the visual builder. Saving it replaces them, and this can't be undone.",
+        "show_current": "Show the current script",
+        "show_mine": "Show my text",
         "validation_failed": "Validation request failed"
       },
       "and_more": "and {count} more",

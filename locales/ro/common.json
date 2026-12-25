@@ -3383,6 +3383,8 @@
         "save": "Salvare",
         "overwrite_title": "Înlocuiți regulile vizuale?",
         "overwrite_message": "Acest script nu mai conține regulile create în editorul vizual. Salvarea lui le înlocuiește și nu poate fi anulată.",
+        "show_current": "Afișează scriptul actual",
+        "show_mine": "Afișează textul meu",
         "validation_failed": "Solicitarea de validare a eșuat"
       },
       "and_more": "și încă {count}",

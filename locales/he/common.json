@@ -3254,6 +3254,8 @@
         "save": "שמור",
         "overwrite_title": "להחליף את הכללים החזותיים?",
         "overwrite_message": "הסקריפט הזה כבר לא מכיל את הכללים שיצרת בעורך החזותי. שמירה תחליף אותם, ואי אפשר לבטל זאת.",
+        "show_current": "הצגת הסקריפט הנוכחי",
+        "show_mine": "הצגת הטקסט שלי",
         "validation_failed": "בקשת האימות נכשלה"
       },
       "attachment_type_placeholder": "למשל pdf, doc, jpg",

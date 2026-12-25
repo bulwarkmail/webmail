@@ -3377,6 +3377,8 @@
         "save": "Speichern",
         "overwrite_title": "Visuelle Regeln ersetzen?",
         "overwrite_message": "Dieses Skript enthält die im visuellen Editor erstellten Regeln nicht mehr. Wenn Sie es speichern, ersetzt es diese Regeln. Das lässt sich nicht rückgängig machen.",
+        "show_current": "Aktuelles Skript anzeigen",
+        "show_mine": "Meinen Text anzeigen",
         "validation_failed": "Validierungsanfrage fehlgeschlagen"
       },
       "and_more": "und {count} weitere",

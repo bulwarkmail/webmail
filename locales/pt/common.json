@@ -3379,6 +3379,8 @@
         "save": "Salvar",
         "overwrite_title": "Substituir as regras visuais?",
         "overwrite_message": "Este script não contém mais as regras criadas no editor visual. Ao salvá-lo, elas serão substituídas, e isso não pode ser desfeito.",
+        "show_current": "Mostrar o script atual",
+        "show_mine": "Mostrar meu texto",
         "validation_failed": "Falha na solicitação de validação"
       },
       "and_more": "e mais {count}",

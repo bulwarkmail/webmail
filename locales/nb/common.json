@@ -3380,6 +3380,8 @@
         "save": "Lagre",
         "overwrite_title": "Erstatte de visuelle reglene?",
         "overwrite_message": "Dette skriptet inneholder ikke lenger reglene du laget i den visuelle redigereren. Hvis du lagrer det, erstattes de, og det kan ikke angres.",
+        "show_current": "Vis gjeldende skript",
+        "show_mine": "Vis teksten min",
         "validation_failed": "Kunne ikke validere skriptet"
       },
       "and_more": "og {count} til",

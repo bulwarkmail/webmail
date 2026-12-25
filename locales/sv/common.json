@@ -3388,6 +3388,8 @@
         "save": "Spara",
         "overwrite_title": "Ersätta dina visuella regler?",
         "overwrite_message": "Det här skriptet innehåller inte längre reglerna du skapade i den visuella byggaren. Om du sparar det ersätts de, och det går inte att ångra.",
+        "show_current": "Visa det aktuella skriptet",
+        "show_mine": "Visa min text",
         "validation_failed": "Valideringsbegäran misslyckades"
       },
       "and_more": "och {count} till",

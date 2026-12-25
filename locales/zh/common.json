@@ -3375,6 +3375,8 @@
         "save": "保存",
         "overwrite_title": "替换可视化规则？",
         "overwrite_message": "此脚本已不包含你在可视化编辑器中创建的规则。保存后它们将被替换，且无法撤销。",
+        "show_current": "显示当前脚本",
+        "show_mine": "显示我的文本",
         "validation_failed": "验证请求失败"
       },
       "and_more": "以及另外 {count} 个",

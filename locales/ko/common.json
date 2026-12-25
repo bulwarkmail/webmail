@@ -3374,6 +3374,8 @@
         "save": "저장",
         "overwrite_title": "시각적 규칙을 바꿀까요?",
         "overwrite_message": "이 스크립트에는 시각적 편집기에서 만든 규칙이 더 이상 없어요. 저장하면 그 규칙이 바뀌며 되돌릴 수 없어요.",
+        "show_current": "현재 스크립트 보기",
+        "show_mine": "내 텍스트 보기",
         "validation_failed": "검증 요청에 실패했어요"
       },
       "and_more": "외 {count}개",
