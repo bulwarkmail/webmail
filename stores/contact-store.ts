@@ -1972,7 +1972,7 @@ export const useContactStore = create<ContactStore>()(
         if (!kept.every(filedElsewhere)) {
           const books = (await client.getAddressBooks({ throwOnError: true }))
             .filter((b) => b.name !== TRUSTED_SENDERS_BOOK_NAME && b.id !== trustedSendersBookId && b.myRights?.mayWrite !== false);
-          home = (books.find((b) => b.isDefault) ?? books[0])?.id;
+          home = (books.find((b) => b.isDefault) ?? books.find((b) => !isCollectedAddressesBook(b)) ?? books[0])?.id;
           if (!home) throw new Error('There is no other address book to keep the contact in. Create one, then take the sender off the list.');
         }
         for (const match of matches) {

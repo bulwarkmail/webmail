@@ -257,6 +257,28 @@ describe('cards that hold more than an address', () => {
     expect(useContactStore.getState().trustedSenderEmails).toEqual(['b@example.org']);
   });
 
+  it('files it among the collected addresses only when there is no other book', async () => {
+    const collected = { id: 'collected', name: 'Collected Addresses' };
+    const trusted = { id: 'book', name: TRUSTED_SENDERS_BOOK_NAME };
+    for (const [books, home] of [[[collected, trusted, { id: 'work', name: 'Work' }], 'work'], [[collected, trusted], 'collected']] as const) {
+      const server = makeServer([full('c1', 'a@example.org')], { getAddressBooks: vi.fn(async () => books) });
+      useContactStore.setState({ trustedSendersBookId: 'book', trustedSenderEmails: ['a@example.org'] });
+      await remove(server, 'a@example.org');
+      expect(server.client.updateContact.mock.calls).toEqual([['c1', { addressBookIds: { [home]: true } }]]);
+    }
+  });
+
+  it('moves a card without an address out of a second trusted senders book', async () => {
+    const books: Record<string, ContactCard[]> = { book: [], book2: [{ id: 'c2', name: { full: 'Anna' }, addressBookIds: { book2: true } } as unknown as ContactCard] };
+    const server = makeServer([], {
+      getAddressBooks: vi.fn(async () => Object.keys(books).map((id) => ({ id, name: TRUSTED_SENDERS_BOOK_NAME }))),
+      getContacts: vi.fn(async (id: string) => books[id]),
+    });
+    await useContactStore.getState().loadTrustedSendersBook(server.client as never);
+    expect(server.client.deleteContact).not.toHaveBeenCalled();
+    expect(server.client.updateContact).toHaveBeenCalledWith('c2', { addressBookIds: { book: true } });
+  });
+
   it('keeps the sender on the list when the book cannot be read', async () => {
     const server = makeServer([], {
       getContacts: vi.fn(async (_id: string, options?: { throwOnError?: boolean }) => {

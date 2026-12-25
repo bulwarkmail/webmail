@@ -23,7 +23,7 @@ const TRUST_CARD_FIELDS = new Set([
 /** Whether a card is only an entry of the trusted senders list, with nothing else to lose. */
 export function isBareTrustCard(card: ContactCard): boolean {
   if (card.kind && card.kind !== 'individual') return false;
-  if (Object.keys(card.emails ?? {}).length > 1) return false;
+  if (Object.keys(card.emails ?? {}).length !== 1 || collectContactEmails([card]).length !== 1) return false;
   return Object.entries(card).every(([key, value]) => TRUST_CARD_FIELDS.has(key) || value == null
     || (typeof value === 'object' && Object.keys(value).length === 0));
 }
