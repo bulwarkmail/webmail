@@ -28,6 +28,7 @@ vi.mock('@/lib/plugin-sandbox/bundle-fetch', () => ({
 }));
 
 import { usePluginStore } from '@/stores/plugin-store';
+import { useAccountStore } from '@/stores/account-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { generateAccountId } from '@/lib/account-utils';
 
@@ -56,7 +57,8 @@ function pull(pluginSync: unknown): void {
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
-  usePluginStore.setState({ plugins: [adminPlugin()], initialized: true });
+  useAccountStore.setState({ accounts: [], activeAccountId: null });
+  usePluginStore.setState({ plugins: [adminPlugin()], settingsAccount: null, initialized: true });
   useSettingsStore.getState().enableSync(USER, SERVER);
 });
 
@@ -154,6 +156,79 @@ describe("another browser's choices", () => {
   it('are not pushed back as changes made here', () => {
     pull({ 'paperless|on': { at: 5, v: false } });
     expect(pushed()['paperless|on']).toEqual({ at: 5, v: false });
+  });
+});
+
+describe('several accounts', () => {
+  const OTHER_USER = 'bob@example.com';
+  const OTHER = generateAccountId(OTHER_USER, SERVER);
+  const shown = () => usePluginStore.getState().plugins[0].settings;
+  const signedIn = (activeAccountId: string) => useAccountStore.setState({ accounts: [{ id: ACCOUNT }, { id: OTHER }] as never, activeAccountId });
+
+  /** The order of a switch: sync goes off, the other account is active, its settings are loaded, sync goes on. */
+  function switchTo(user: string, server: unknown = {}): void {
+    const accountId = generateAccountId(user, SERVER);
+    useSettingsStore.getState().disableSync();
+    useAccountStore.setState({ activeAccountId: accountId });
+    useSettingsStore.getState().importSettings(JSON.stringify({ pluginSync: server }), { serverAccountId: accountId });
+    useSettingsStore.getState().enableSync(user, SERVER);
+  }
+
+  it("start a new one with the plugin's defaults, and save nothing of the other's as its own", () => {
+    signedIn(ACCOUNT);
+    usePluginStore.getState().updatePluginSettings('paperless', { url: 'https://alice.example' });
+    usePluginStore.getState().disablePlugin('paperless');
+    switchTo(OTHER_USER);
+    expect(shown()).toEqual({});
+    expect(pushed()).toEqual({});
+  });
+
+  it("keep a change through a switch there and back, with the other's settings in between", () => {
+    signedIn(ACCOUNT);
+    switchTo(OTHER_USER, { 'paperless|settings': { at: 5, v: { url: 'https://bob.example' } } });
+    switchTo(USER);
+    usePluginStore.getState().updatePluginSettings('paperless', { url: 'https://alice.example' });
+    const saved = pushed();
+    switchTo(OTHER_USER);
+    expect(shown()).toEqual({ url: 'https://bob.example' });
+    switchTo(USER, saved);
+    expect(shown()).toEqual({ url: 'https://alice.example' });
+  });
+
+  it('keep them apart without Settings Sync, secrets too', () => {
+    useSettingsStore.getState().disableSync();
+    usePluginStore.setState({ plugins: [adminPlugin({ settingsSchema: { key: { type: 'secret', label: 'Key', default: '' } } })] });
+    signedIn(ACCOUNT);
+    usePluginStore.getState().updatePluginSettings('paperless', { key: 'of-alice' });
+    useAccountStore.setState({ activeAccountId: OTHER });
+    expect(shown()).toEqual({});
+    useAccountStore.setState({ activeAccountId: ACCOUNT });
+    expect(shown()).toEqual({ key: 'of-alice' });
+  });
+
+  it("put what comes late for one account into that one's settings, not on screen", () => {
+    signedIn(OTHER);
+    pull({ 'paperless|settings': { at: 5, v: { url: 'https://alice.example' } } });
+    expect(shown()).toEqual({});
+    useAccountStore.setState({ activeAccountId: ACCOUNT });
+    expect(shown()).toEqual({ url: 'https://alice.example' });
+  });
+
+  it('give the settings from before they were kept per account to the active one alone', () => {
+    usePluginStore.setState({ plugins: [adminPlugin({ settings: { url: 'https://alice.example' } })] });
+    signedIn(ACCOUNT);
+    expect(shown()).toEqual({ url: 'https://alice.example' });
+    switchTo(OTHER_USER);
+    expect(shown()).toEqual({});
+    switchTo(USER);
+    expect(shown()).toEqual({ url: 'https://alice.example' });
+  });
+
+  it("give the active one what it saved, where an older version left another account's on screen", () => {
+    localStorage.setItem(`plugin-sync:@${encodeURIComponent(ACCOUNT)}`, JSON.stringify({ 'paperless|settings': { at: 9, v: { url: 'https://alice.example' } } }));
+    usePluginStore.setState({ plugins: [adminPlugin({ settings: { url: 'https://bob.example' } })] });
+    signedIn(ACCOUNT);
+    expect(shown()).toEqual({ url: 'https://alice.example' });
   });
 });
 

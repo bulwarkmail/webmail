@@ -14,6 +14,8 @@
 
 import { AVATARS_PREFIX } from './host-keys';
 import { removeKeys } from '@/lib/browser-storage';
+import { isRecord } from '@/lib/is-record';
+import { readStoredJson, writeStoredJson } from '@/lib/stored-record';
 
 const PLUGIN_PREFIX = 'plugin:';
 /** Where plugin sync keeps its record per account (synced-prefs.ts). */
@@ -67,6 +69,16 @@ export function claimLegacyPluginStorage(pluginId: string, accountId: string): v
  */
 export function hostOnlyPluginKey(pluginId: string, accountId: string, name: string): string {
   return `${PLUGIN_PREFIX}${pluginId}:!${name}:${accountTag(accountId)}`;
+}
+
+/** An account's own settings for a plugin in this browser, its secrets included; null when it has none here. */
+export function readAccountSettings(pluginId: string, accountId: string): Record<string, unknown> | null {
+  const stored = readStoredJson<unknown>(hostOnlyPluginKey(pluginId, accountId, 'settings'));
+  return isRecord(stored) ? stored : null;
+}
+
+export function writeAccountSettings(pluginId: string, accountId: string, settings: Record<string, unknown>): void {
+  writeStoredJson(hostOnlyPluginKey(pluginId, accountId, 'settings'), settings);
 }
 
 /**

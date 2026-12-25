@@ -707,13 +707,14 @@ describe('a refused login (lib/offline/credentials-rejected.ts)', () => {
       const clearFiles = vi.spyOn(fileStorage, 'clearFiles').mockResolvedValue();
       const handoffs = await import('@/lib/launch-handoff');
       const clearHandoffs = vi.spyOn(handoffs, 'clearHandoffs');
-      const { pluginStoragePrefix } = await import('@/lib/plugin-sandbox/storage-scope');
+      const { pluginStoragePrefix, writeAccountSettings } = await import('@/lib/plugin-sandbox/storage-scope');
       localStorage.setItem(`${pluginStoragePrefix('notes', ALICE)}note`, 'hers');
       localStorage.setItem(`${pluginStoragePrefix('notes', BOB)}note`, 'his');
       localStorage.setItem('notification-center', '[{"title":"From Eve"}]');
       localStorage.setItem('template-storage', '{"templates":[]}');
       const { usePluginStore } = await import('@/stores/plugin-store');
-      usePluginStore.setState({ plugins: [{ id: 'managed', settings: { apiKey: 'k' } }] as never });
+      usePluginStore.setState({ plugins: [{ id: 'managed', settings: { apiKey: 'hers' } }] as never });
+      writeAccountSettings('managed', BOB, { apiKey: 'his' });
 
       wipe.registerDeviceWipe();
       refuse();
@@ -722,7 +723,7 @@ describe('a refused login (lib/offline/credentials-rejected.ts)', () => {
 
       expect(store.removed).toEqual([ALICE]);
       expect(await databases()).toEqual(expect.arrayContaining(['smime-plugin-store', 'bulwark-openpgp']));
-      expect(usePluginStore.getState().plugins[0].settings).toEqual({ apiKey: 'k' });
+      expect(usePluginStore.getState().plugins[0].settings).toEqual({ apiKey: 'his' });
       expect(localStorage.getItem(`${pluginStoragePrefix('notes', ALICE)}note`)).toBeNull();
       expect(localStorage.getItem(`${pluginStoragePrefix('notes', BOB)}note`)).toBe('his');
       expect(localStorage.getItem('notification-center')).not.toBeNull();
