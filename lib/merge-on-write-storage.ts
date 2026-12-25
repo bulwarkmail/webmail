@@ -1,5 +1,6 @@
 import type { PersistStorage, StorageValue } from 'zustand/middleware';
 import { browserStorage } from '@/lib/stored-record';
+import { sameJson } from '@/lib/same-json';
 
 /**
  * localStorage for a persisted store that is open in several browser tabs.
@@ -34,8 +35,6 @@ function readStored<S>(name: string): StorageValue<S> | null {
   }
 }
 
-const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
-
 export function mergeOnWriteStorage<S>(): MergeOnWriteStorage<S> {
   // Per stored name: this tab's copy of each field at its last read or write.
   const baselines = new Map<string, Fields>();
@@ -69,7 +68,7 @@ export function mergeOnWriteStorage<S>(): MergeOnWriteStorage<S> {
       const next: Fields = { ...(theirs ?? {}) };
       for (const key of Object.keys(ours)) {
         const changed = !theirs || !(key in theirs) || claimed.has(key)
-          || !(key in baseline) || !same(ours[key], baseline[key]);
+          || !(key in baseline) || !sameJson(ours[key], baseline[key]);
         if (changed) next[key] = ours[key];
         baseline[key] = ours[key];
       }

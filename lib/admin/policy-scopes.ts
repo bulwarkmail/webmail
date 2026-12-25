@@ -26,6 +26,7 @@ import {
 } from './organisation-policy';
 import { sanitizePolicyDefaults } from './policy-defaults';
 import { sanitizeDefaultSidebarApps } from '@/lib/sidebar-apps';
+import { sameJson } from '@/lib/same-json';
 
 export interface PolicyScopeOverrides {
   features?: Partial<FeatureGates>;
@@ -234,8 +235,6 @@ function organisationLeaves(value: DeepPartial<OrganisationPolicy>): Record<stri
   }
   return out;
 }
-
-export const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export function organisationDefaultLeaf(path: string): unknown {
   const [section, key] = path.split('.');

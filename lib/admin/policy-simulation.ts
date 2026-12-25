@@ -19,7 +19,6 @@ import {
   matchingScopes,
   organisationDefaultLeaf,
   resolvePolicy,
-  sameJson,
   sanitizeScopes,
   type PolicyScope,
   type PolicySource,
@@ -30,6 +29,7 @@ import { hasOwn, presettableSetting } from './policy-settings';
 import { summarizePolicyChange } from './policy-diff';
 import { UNLOCKABLE_SETTING_KEYS } from '@/lib/accessibility-settings';
 import { adminPolicyPatch } from '@/stores/settings-policy';
+import { sameJson } from '@/lib/same-json';
 
 const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 const ADDRESS_RE = /^[^\s@]+@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
