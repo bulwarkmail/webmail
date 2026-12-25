@@ -25,6 +25,8 @@ export class FakeJmapMail extends FakeJmap {
   readonly refuse = new Map<string, { type: string; description?: string }>();
   /** A method answered with a per-call error once. */
   readonly failNext = new Map<string, string>();
+  /** The most records one Email/set takes. */
+  maxObjectsInSet = 500;
   identityState = 0;
   nextSubmission = 1;
 
@@ -110,6 +112,9 @@ export class FakeJmapMail extends FakeJmap {
         };
       }
       case 'Email/set': {
+        if (Object.keys(args.update ?? {}).length + ((args.destroy as string[] | undefined)?.length ?? 0) > this.maxObjectsInSet) {
+          throw Object.assign(new Error('requestTooLarge'), { jmapError: 'requestTooLarge' });
+        }
         const out: Record<string, unknown> = { accountId: args.accountId };
         if (args.update) {
           const updated: Record<string, null> = {};

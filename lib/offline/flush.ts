@@ -276,6 +276,7 @@ async function sendPatches(account: string, client: JMAPClient, deps: FlushDeps,
   if (pending.length === 0) return true;
   const io: PatchIo = {
     request: (calls: MethodCall[], using: string[]) => client.requestNetworkOnly(calls, using),
+    maxObjects: Math.min(client.getMaxObjectsInGet(), client.getMaxObjectsInSet()),
   };
   return flushPatches(io, pending, async (outcomes: PatchOutcome[]) => {
     const conflicts = await getStore().area<number>(account, 'outbox.patchResults', { outcomes });

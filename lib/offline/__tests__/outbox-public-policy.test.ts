@@ -39,6 +39,8 @@ function fakeClient() {
     sendEmail: vi.fn(async () => ({ scheduled: false, emailId: 'sent-1', emailSubmissionId: 'sub-1' })),
     uploadBlob: vi.fn(async (file: File) => ({ blobId: `server-${file.name}`, size: file.size, type: file.type })),
     requestNetworkOnly: vi.fn((calls: never) => server.request(calls)),
+    getMaxObjectsInGet: () => 500,
+    getMaxObjectsInSet: () => 500,
     resolveSendAccountId: vi.fn(async () => 'acc1'),
     submissionAccountFor: () => 'acc1',
     pruneEmailSubmissions: vi.fn(async () => {}),
