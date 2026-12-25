@@ -100,7 +100,8 @@ export interface AuthState {
   /**
    * Keep a Basic-auth session working after the user turned two-step sign-in
    * on: the server refuses the password alone from then on, so the session
-   * goes over to tokens, as a sign-in with that password and code would.
+   * goes over to tokens, as a sign-in with that password and code would. A
+   * session on another password (an app password) still works and stays.
    * Rejects when the server gave none.
    */
   moveBasicSessionToTokens: (password: string, code: string) => Promise<void>;

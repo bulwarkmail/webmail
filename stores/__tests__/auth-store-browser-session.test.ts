@@ -26,6 +26,7 @@ vi.mock('@/lib/jmap/client', async () => {
   class Client extends JMAPClient {
     static withBearer(serverUrl: string, _token: string, username: string) { return new this(serverUrl, username || tokenUser.name); }
     getAuthHeader() { return this.password ? 'Basic eA==' : 'Bearer at'; }
+    getBasicPassword() { return this.password || null; }
     upgradeToBearer() { this.password = ''; }
     updateBasicAuth(password: string) { this.password = password; }
     updateAccessToken() {}
@@ -199,6 +200,16 @@ describe('signing in with the box unticked', () => {
     expect(useAccountStore.getState().getAccountById(ID)).toMatchObject({ authMode: 'oauth', providerSession: false });
     expect(useAuthStore.getState().getClientForAccount(ID)).toBe(client);
     expect(await useAuthStore.getState().refreshAccessToken({ accountId: ID })).toBe('at');
+  });
+
+  it('stays on its app password when two-step sign-in was turned on', async () => {
+    await useAuthStore.getState().login(SERVER, USER, 'app-pw', undefined, false);
+    calls.length = 0;
+
+    await useAuthStore.getState().moveBasicSessionToTokens('pw', '123456');
+
+    expect(calls.filter((c) => c.url === '/api/auth/totp-token-exchange')).toEqual([]);
+    expect(useAuthStore.getState().authMode).toBe('basic');
   });
 
   it('writes the new password into the browser-session cookie after a password change', async () => {

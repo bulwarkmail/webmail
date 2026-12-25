@@ -578,6 +578,8 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       const { client, activeAccountId, isDemoMode } = get();
       const account = activeAccountId ? useAccountStore.getState().getAccountById(activeAccountId) : undefined;
       if (!client || !account || account.authMode !== 'basic' || isDemoMode || IS_LITE) return;
+      // A session on an app password goes on working, with its right to the settings.
+      if (client.getBasicPassword() !== password) return;
       const { id: accountId, serverUrl, username, cookieSlot, rememberMe } = account;
       const exchange = await exchangePassword({
         serverUrl, username, password, totp: code, rememberMe, cookieSlot, accountId, onTokens: () => {},
