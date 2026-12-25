@@ -23,7 +23,7 @@ import { useCalendarNotificationStore } from '@/stores/calendar-notification-sto
 import { authHooks } from '@/lib/plugin-hooks';
 import { forgetStoreOwners, readEvicted, useOfflineStore } from '@/lib/offline/state';
 import type { AuthState, AuthSet, AuthGet, LogoutOptions, LogoutReason } from './types';
-import { closingSlots, clearSlotCredentials, clearAllCredentials, shouldEndProviderSession, pickEndSessionSlot } from './slot-credentials';
+import { closingSlots, clearReleasedSlot, clearSlotCredentials, clearAllCredentials, shouldEndProviderSession, pickEndSessionSlot } from './slot-credentials';
 import { clients } from './connected-clients';
 import { noteRefusedLogin } from './client-events';
 import { forgetLoginRows, forgetCalendarSubscriptions } from './account-eviction';
@@ -31,7 +31,7 @@ import { resumeSettingsSync, identityFields } from './identities';
 import { finishSignOut } from './login-redirect';
 import { clearRefreshTimer, clearAllRefreshTimers } from './refresh-schedule';
 import { initializeFeatureStores, signedInState } from './session-activation';
-import { forgetSlotSignIn } from './session-ownership';
+import { lastSignInSlot, releaseSlot, unlistedSignInSlots } from './session-ownership';
 import { DEMO_SERVER_URL } from './demo-session';
 
 /** Signing out of one account or of all. */
@@ -150,7 +150,6 @@ function letGoOfActiveLogin(
   evictAccount(accountId);
   if (keepLocalData && !demo) useAccountStore.getState().requireSignIn(accountId);
   else useAccountStore.getState().removeAccount(accountId);
-  forgetSlotSignIn(accountId);
   forgetPrincipals(accountId);
   if (!demo) clearPluginStorageForAccount(accountId);
   if (!keepLocalData) {
@@ -222,7 +221,9 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
 
       // From here on nothing may renew this slot's session; the cleanup
       // below reopens it once the credentials are gone.
-      if (!wasDemoMode) closingSlots.add(slot);
+      const released = account && !wasDemoMode ? releaseSlot(account, { evicted: keepLocalData }) : slot;
+      if (!wasDemoMode && released !== null) closingSlots.add(released);
+      const clearReleased = () => (account ? clearReleasedSlot(account, released) : clearSlotCredentials(slot));
       letGoOfActiveLogin(set, state.client, accountId, { demo: wasDemoMode, keepLocalData });
 
       await useSettingsStore.getState().flushSync();
@@ -259,7 +260,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
           // would take the user away from the accounts still signed in
           // here, which may share that session. Revoking the token ends
           // Bulwark's grant.
-          void clearSlotCredentials(slot);
+          void clearReleased();
           return;
         }
 
@@ -271,7 +272,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
         if (!nextAccount.hasError) {
           accountStore.setActiveAccount(nextAccount.id);
           set({ activeAccountId: nextAccount.id, serverUrl: nextAccount.serverUrl, username: nextAccount.username });
-          await clearSlotCredentials(slot);
+          await clearReleased();
           replaceWindowLocation(`${getPathPrefix()}/${getLocaleFromPath()}`);
           return;
         }
@@ -285,10 +286,14 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
       // once signed out, the pages' auth guards head for the login page and
       // would cut the cleanup short. Awaiting it also means the provider's
       // logout URL is known before navigating, and nothing is left to
-      // resume the session when the browser comes back.
+      // resume the session when the browser comes back. Nor may another
+      // tab's sign-in that this list doesn't have: every tab signs out.
+      const endingSlot = released ?? slot;
+      const otherSlots = new Set([slot, ...droppedAccounts.map((dropped) => lastSignInSlot(dropped.id) ?? dropped.cookieSlot), ...unlistedSignInSlots()]);
+      otherSlots.delete(endingSlot);
       const [endSessionUrl] = wasDemoMode ? [null] : await Promise.all([
-        clearSlotCredentials(slot, { endSession: endProviderSession && state.authMode === 'oauth' }),
-        ...droppedAccounts.map((dropped) => clearSlotCredentials(dropped.cookieSlot ?? 0)),
+        clearSlotCredentials(endingSlot, { endSession: endProviderSession && state.authMode === 'oauth' }),
+        ...[...otherSlots].map((other) => clearSlotCredentials(other)),
       ]);
 
       performFullLogout(set, { keepLocalStore: keepLocalData, activeAccountId: accountId });
@@ -308,11 +313,11 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
       const accountStore = useAccountStore.getState();
       const account = accountStore.getAccountById(accountId);
       if (!account) return;
-      const slot = account.cookieSlot ?? 0;
       const client = clients.get(accountId);
       // The slot is closing from here on: a renewal in flight cannot bring the
       // session back.
-      closingSlots.add(slot);
+      const released = releaseSlot(account, { evicted: reason === 'evicted' });
+      if (released !== null) closingSlots.add(released);
       clearRefreshTimer(accountId);
       if (client) forgetCalendarSubscriptions(client);
       // The login's push goes first: a client that disconnected has no account
@@ -320,13 +325,12 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
       const pushEnded = client && reason === 'explicit' ? endPushForSignOut([client]) : Promise.resolve();
       void pushEnded.finally(() => {
         try { client?.disconnect(); } catch { /* noop */ }
-        return clearSlotCredentials(slot);
+        return clearReleasedSlot(account, released);
       });
       clients.delete(accountId);
       evictAccount(accountId);
       forgetLoginRows(set, accountId, get().client);
       accountStore.removeAccount(accountId, reason);
-      forgetSlotSignIn(accountId);
       clearDesktopCertificateChoices({ account: accountId });
       forgetPrincipals(accountId);
       clearPluginStorageForAccount(accountId);

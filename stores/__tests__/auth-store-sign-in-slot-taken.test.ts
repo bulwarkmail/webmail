@@ -207,6 +207,7 @@ describe('an account signed in with its password that signs in again through the
     const stored = JSON.parse(localStorage.getItem('account-registry')!);
     stored.state.accounts = [{ ...stored.state.accounts[0], id: `${B}@mail.example.com`, username: B, email: B }];
     localStorage.setItem('account-registry', JSON.stringify(stored));
+    localStorage.setItem('account-sign-ins', JSON.stringify([{ id: `${B}@mail.example.com`, cookieSlot: 0, authMode: 'basic' }]));
     requests = [];
 
     expect(await again['server-side SSO']()).toBe(true);

@@ -695,6 +695,15 @@ export function clearSlotCredentials(slot: number, { endSession = false, account
 }
 
 /**
+ * Clears what releaseSlot said goes with a signed-out account, and opens the
+ * slot its entry named again when that is not the one.
+ */
+export function clearReleasedSlot(account: AccountEntry, released: number | null): Promise<string | null> {
+  if (released !== account.cookieSlot) closingSlots.delete(account.cookieSlot);
+  return released === null ? Promise.resolve(null) : clearSlotCredentials(released);
+}
+
+/**
  * Revoke and clear every slot's credentials. With `endSessionSlot`, resolves
  * to the URL that ends that slot's identity provider session, when there is one.
  */

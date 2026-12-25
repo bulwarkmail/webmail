@@ -57,6 +57,7 @@ exports[`add account > OAuth while another account is active 1`] = `
   ],
   "localStorage": [
     "account-registry",
+    "account-sign-ins",
     "auth-storage",
     "bulwark-offline-owners",
     "bulwark-offline-owners-format",
@@ -146,6 +147,7 @@ exports[`add account > password while another account is active 1`] = `
   ],
   "localStorage": [
     "account-registry",
+    "account-sign-ins",
     "auth-storage",
     "bulwark-offline-owners",
     "bulwark-offline-owners-format",
@@ -236,6 +238,7 @@ exports[`add account > token while another account is active 1`] = `
   ],
   "localStorage": [
     "account-registry",
+    "account-sign-ins",
     "auth-storage",
     "bulwark-offline-owners",
     "bulwark-offline-owners-format",
@@ -516,6 +519,7 @@ exports[`sign-in > OAuth 1`] = `
   ],
   "localStorage": [
     "account-registry",
+    "account-sign-ins",
     "auth-storage",
     "bulwark-offline-owners",
     "bulwark-offline-owners-format",
@@ -586,6 +590,7 @@ exports[`sign-in > password 1`] = `
   ],
   "localStorage": [
     "account-registry",
+    "account-sign-ins",
     "auth-storage",
     "bulwark-offline-owners",
     "bulwark-offline-owners-format",
@@ -660,6 +665,7 @@ exports[`sign-in > password without remember me 1`] = `
   ],
   "localStorage": [
     "account-registry",
+    "account-sign-ins",
     "auth-storage",
     "bulwark-offline-owners",
     "bulwark-offline-owners-format",
@@ -729,6 +735,7 @@ exports[`sign-in > server-side SSO 1`] = `
   ],
   "localStorage": [
     "account-registry",
+    "account-sign-ins",
     "auth-storage",
     "bulwark-offline-owners",
     "bulwark-offline-owners-format",
@@ -800,6 +807,7 @@ exports[`sign-in > token 1`] = `
   ],
   "localStorage": [
     "account-registry",
+    "account-sign-ins",
     "auth-storage",
     "bulwark-offline-owners",
     "bulwark-offline-owners-format",
@@ -912,6 +920,7 @@ exports[`sign-out > of one of two accounts 1`] = `
   ],
   "localStorage": [
     "account-registry",
+    "account-sign-ins",
     "auth-storage",
     "bulwark-offline-owners",
     "bulwark-offline-owners-format",
@@ -1044,6 +1053,7 @@ exports[`switch > to a connected account 1`] = `
   ],
   "localStorage": [
     "account-registry",
+    "account-sign-ins",
     "auth-storage",
     "bulwark-offline-owners",
     "bulwark-offline-owners-format",
@@ -1129,6 +1139,7 @@ exports[`switch > to an account that has to be restored first 1`] = `
   ],
   "localStorage": [
     "account-registry",
+    "account-sign-ins",
     "auth-storage",
     "bulwark-offline-owners",
     "bulwark-offline-owners-format",

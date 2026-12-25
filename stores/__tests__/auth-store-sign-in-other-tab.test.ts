@@ -13,6 +13,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 import { useEmailStore } from '@/stores/email-store';
 import { clients } from '@/stores/auth/connected-clients';
+import { requireAccountSignIn } from '@/stores/auth/account-eviction';
 import { closingSlots } from '@/stores/auth/slot-credentials';
 
 const SERVER = 'https://mail.example.com';
@@ -276,5 +277,71 @@ describe('an account another tab signed in again to another slot, with the list 
     expect(stored()).toContain(B);
     await useAuthStore.getState().logout();
     expect(stored()).not.toContain(B);
+  });
+});
+
+describe('an account signed out here after another tab signed it out and gave its slot to a new one', () => {
+  const Y = 'y@example.com';
+  const tId = `${T}@mail.example.com`;
+  const deletes = () => requests.filter((r) => r.startsWith('DELETE')).sort();
+  const BOTH = (slot: number) => [`DELETE /api/auth/session?slot=${slot}`, `DELETE /api/auth/token?slot=${slot}`];
+
+  /** T in slot 0 and B in slot 1. T signs out, Y signs in through SSO and gets slot 0. This tab still has T and B, T on screen. */
+  async function slotGoneToY(): Promise<void> {
+    const auth = useAuthStore.getState();
+    expect(await auth.login(SERVER, T, 'fake-password', undefined, true)).toBe(true);
+    expect(await auth.login(SERVER, B, 'fake-password', undefined, true)).toBe(true);
+    const { accounts } = useAccountStore.getState();
+    auth.removeAccount(tId);
+    await vi.waitFor(() => expect(closingSlots.size).toBe(0));
+    ssoUser = Y;
+    expect(await auth.loginWithServerSso('fake-code', 'fake-state')).toBe(true);
+    expect(useAccountStore.getState().getAccountById(`${Y}@mail.example.com`)?.cookieSlot).toBe(0);
+    clients.delete(`${Y}@mail.example.com`);
+    useAccountStore.setState({ accounts, activeAccountId: tId });
+    useAuthStore.setState({ activeAccountId: tId });
+    requests = [];
+  }
+
+  it.each([
+    ['signs out', () => useAuthStore.getState().logout()],
+    ['signs out before the next account is connected', () => {
+      clients.clear();
+      return useAuthStore.getState().logout();
+    }],
+    ['is removed', async () => {
+      useAuthStore.setState({ activeAccountId: `${B}@mail.example.com` });
+      useAuthStore.getState().removeAccount(tId);
+    }],
+    ['is refused', () => requireAccountSignIn(tId, null)],
+  ])('leaves the new one signed in when it %s', async (_name, signOut) => {
+    await slotGoneToY();
+    await signOut();
+    await vi.waitFor(() => expect(closingSlots.size).toBe(0));
+    expect(deletes()).toEqual([]);
+    expect(useAccountStore.getState().accounts.filter((account) => !account.awaitingSignIn)).toMatchObject([{ username: B }]);
+  });
+
+  it('leaves nobody\'s sign-in behind when no account stays', async () => {
+    await slotGoneToY();
+    await useAuthStore.getState().logout();
+    await useAuthStore.getState().logout();
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    expect(deletes()).toEqual([...BOTH(0), ...BOTH(1)].sort());
+  });
+
+  it('ends its sign-in in the slot it moved to', async () => {
+    const auth = useAuthStore.getState();
+    expect(await auth.login(SERVER, T, 'fake-password', undefined, true)).toBe(true);
+    const [t] = useAccountStore.getState().accounts;
+    expect(await auth.loginWithServerSso('fake-code', 'fake-state')).toBe(true);
+    expect(await auth.login(SERVER, B, 'fake-password', undefined, true)).toBe(true);
+    await vi.waitFor(() => expect(closingSlots.size).toBe(0));
+    useAccountStore.getState().updateAccount(tId, t);
+    requests = [];
+
+    auth.removeAccount(tId);
+
+    await vi.waitFor(() => expect(deletes()).toEqual(BOTH(1)));
   });
 });

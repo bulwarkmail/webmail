@@ -20,7 +20,7 @@ import { clients, holdClient } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { syncAccountDisplayName, type OrderedIdentities, orderIdentities, storeIdentities, resumeSettingsSync, identityFields } from './identities';
 import { clearRefreshTimer, scheduleRefresh } from './refresh-schedule';
-import { buildServerIdentifiers, noteSlotSignIn, signInTarget, slotHolder, storedSlotOwner, verifySignInTarget } from './session-ownership';
+import { buildServerIdentifiers, lastSignInSlot, noteSlotSignIn, signInTarget, slotHolder, storedSlotOwner, verifySignInTarget } from './session-ownership';
 
 /** The rest of every sign-in once its client is connected. */
 
@@ -315,7 +315,7 @@ export async function activateSession(
 
   // The slot the account has had until now. Another tab may have given it to
   // another account, which only the stored list knows, until it is written below.
-  const earlierSlot = accountStore.getAccountById(accountId)?.cookieSlot;
+  const earlierSlot = lastSignInSlot(accountId) ?? accountStore.getAccountById(accountId)?.cookieSlot;
   const earlierSlotTaken = earlierSlot !== undefined && storedSlotOwner(earlierSlot, accountId) === 'other';
 
   // addAccount updates an existing entry's sign-in fields and keeps its slot.

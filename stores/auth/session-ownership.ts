@@ -186,10 +186,30 @@ export function noteSlotSignIn(accountId: string): void {
   ]);
 }
 
-/** The account signed out. */
-export function forgetSlotSignIn(accountId: string): void {
+/** The slot the account signed in to last, in any tab. */
+export function lastSignInSlot(accountId: string): number | undefined {
+  return slotSignIns().find((entry) => entry.id === accountId)?.cookieSlot;
+}
+
+/**
+ * This page signs `account` out: the slot whose credentials go with it, read
+ * before the account list changes. Null when there is none to clear: another
+ * tab gave the slot to another account, or (`evicted`, a sign-out nobody
+ * asked for) signed the account in again elsewhere, which stays.
+ */
+export function releaseSlot(account: AccountEntry, { evicted = false }: { evicted?: boolean } = {}): number | null {
+  if (evicted && signInElsewhere(account)) return null;
+  const slot = lastSignInSlot(account.id) ?? account.cookieSlot;
+  if (storedSlotOwner(slot, account.id) === 'other') return null;
   const entries = slotSignIns();
-  if (entries.some((entry) => entry.id === accountId)) writeSlotSignIns(entries.filter((entry) => entry.id !== accountId));
+  if (entries.some((entry) => entry.id === account.id)) writeSlotSignIns(entries.filter((entry) => entry.id !== account.id));
+  return slot;
+}
+
+/** The slots of sign-ins from other tabs that this page's list doesn't have. */
+export function unlistedSignInSlots(): number[] {
+  const { accounts } = useAccountStore.getState();
+  return slotSignIns().filter((entry) => !accounts.some((account) => account.id === entry.id)).map((entry) => entry.cookieSlot);
 }
 
 /**
@@ -217,8 +237,10 @@ function otherSlotOwner(slot: number, targetId: string | undefined): SlotHolder 
   return stored && stored.id !== targetId ? stored : undefined;
 }
 
-/** Whose the stored list says `slot` is: `accountId`'s, another account's, or neither (null). */
+/** Whose `slot` is by its last sign-in, or else by the stored list: `accountId`'s, another account's, or neither (null). */
 export function storedSlotOwner(slot: number, accountId: string): 'own' | 'other' | null {
+  const last = slotSignIns().find((entry) => entry.cookieSlot === slot);
+  if (last) return last.id === accountId ? 'own' : 'other';
   const holders = storedAccounts()?.filter((account) => account.cookieSlot === slot) ?? [];
   if (holders.some((account) => account.id === accountId)) return 'own';
   return holders.length > 0 ? 'other' : null;

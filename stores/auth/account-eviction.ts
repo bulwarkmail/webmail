@@ -6,10 +6,10 @@ import { evictAccount, forgetAccountRows, forgetRegisteredLogins } from '@/lib/a
 import { clearPluginStorageForAccount } from '@/lib/plugin-sandbox/storage-scope';
 import { forgetPrincipals } from '@/lib/delegation/known-principals';
 import type { AuthSet } from './types';
-import { closingSlots, clearSlotCredentials } from './slot-credentials';
+import { closingSlots, clearReleasedSlot } from './slot-credentials';
 import { clients } from './connected-clients';
 import { clearRefreshTimer } from './refresh-schedule';
-import { forgetSlotSignIn } from './session-ownership';
+import { releaseSlot } from './session-ownership';
 
 /**
  * A login that is removed, or has no client for longer: its mail rows, cards,
@@ -51,10 +51,10 @@ export async function requireAccountSignIn(accountId: string, activeClient: IJMA
   clients.delete(accountId);
   evictAccount(accountId);
   forgetAccountRows(accountId, activeClient);
+  const released = releaseSlot(account, { evicted: true });
   accountStore.requireSignIn(accountId);
-  forgetSlotSignIn(accountId);
   forgetPrincipals(accountId);
   clearPluginStorageForAccount(accountId);
-  closingSlots.add(account.cookieSlot);
-  void clearSlotCredentials(account.cookieSlot);
+  if (released !== null) closingSlots.add(released);
+  void clearReleasedSlot(account, released);
 }
