@@ -26,7 +26,7 @@ import type { Mailbox } from "@/lib/jmap/types";
 import { forwardsAround, inRunOrder, worstCaseForwards } from "@/lib/filters/forward-limit";
 import { isPeriodBoundary, periodStatus, supportsPeriods } from "@/lib/sieve/period";
 import { supportsRegex } from "@/lib/sieve/regex";
-import { isManagedScriptName } from "@/lib/sieve/generator";
+import { isManagedScriptName, stripRuleForMetadata } from "@/lib/sieve/generator";
 import { parseScript } from "@/lib/sieve/parser";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/date-format";
@@ -44,10 +44,9 @@ function isReadonlyRule(r: FilterRule): boolean {
   return r.origin === "external" || r.origin === "opaque";
 }
 
-/** Whether the rule reads the same in both scripts. */
-function sameRuleIn(before: string, now: string, ruleId: string): boolean {
-  const [a, b] = [before, now].map((script) => JSON.stringify(parseScript(script).rules.find((r) => r.id === ruleId)));
-  return !!b && a === b;
+/** Whether both are the same rule with the same content. */
+function isSameRule(a: FilterRule, b: FilterRule): boolean {
+  return JSON.stringify(stripRuleForMetadata(a)) === JSON.stringify(stripRuleForMetadata(b));
 }
 
 /** The app a rule was made in (lib/sieve/parser.ts names the ones it knows), or null. */
@@ -546,14 +545,21 @@ export function FilterSettings() {
       // The rule goes in by its id, next to what changed since the dialog
       // opened, unless that very rule changed.
       const fits = () => {
-        const { isOpaque: byHand, rawScript: now } = useFilterStore.getState();
+        const { isOpaque: byHand, rawScript: now, rules: current } = useFilterStore.getState();
         if (byHand) return false;
-        return !editingRule || now === dialogScript.current || sameRuleIn(dialogScript.current, now, editingRule.id);
+        if (!editingRule || now === dialogScript.current) return true;
+        const rule = current.find((r) => r.id === editingRule.id);
+        if (!rule) return false;
+        // The dialog may have opened on a change that was still being saved:
+        // the rule is then as it was shown, or as before when that save failed.
+        const before = parseScript(dialogScript.current).rules.find((r) => r.id === editingRule.id);
+        return isSameRule(rule, editingRule) || (!!before && isSameRule(rule, before));
       };
       if (!(await readyForDialogSave(fits))) return;
       const { rules: previousRules } = useFilterStore.getState();
       const stillThere = watchFilterReads();
-      if (editingRule) {
+      // A rule whose first save failed while its dialog was open is not there to be changed.
+      if (editingRule && previousRules.some((r) => r.id === rule.id)) {
         updateRule(rule.id, rule);
       } else {
         addRule(rule);

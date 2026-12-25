@@ -290,7 +290,8 @@ function computeRequires(
   return [...extensions];
 }
 
-function stripRuleForMetadata(r: FilterRule): Omit<FilterRule, 'origin' | 'originLabel' | 'rawBlock'> {
+/** The rule as the script's metadata holds it. */
+export function stripRuleForMetadata(r: FilterRule): Omit<FilterRule, 'origin' | 'originLabel' | 'rawBlock'> {
   return {
     id: r.id,
     name: r.name,

@@ -386,6 +386,69 @@ describe('a change made while the filters are read again', () => {
     }
   });
 
+  describe('a rule opened while its own save is still running', () => {
+    /** Holds the next write; it ends as told. */
+    function holdWrite() {
+      let end = (_outcome: 'done' | 'fail') => {};
+      const gate = new Promise<'done' | 'fail'>((resolve) => { end = resolve; });
+      const write = server.client.updateSieveScript.getMockImplementation()!;
+      server.client.updateSieveScript.mockImplementationOnce(async (...args) => {
+        if (await gate === 'fail') throw new Error('offline');
+        return write(...args);
+      });
+      return (outcome: 'done' | 'fail') => act(async () => end(outcome));
+    }
+
+    const toggleRuleB = () => fireEvent.click(within(screen.getByText('Rule b').closest('li')!).getByRole('switch'));
+
+    function addRuleNew() {
+      fireEvent.click(screen.getByTestId('filter-new-rule'));
+      const dialog = within(screen.getByRole('dialog'));
+      fireEvent.click(dialog.getByText('intent_star'));
+      fireEvent.change(dialog.getByLabelText('rule_name'), { target: { value: 'New' } });
+      fireEvent.change(dialog.getByLabelText('condition_value'), { target: { value: 'x@example.org' } });
+      fireEvent.click(dialog.getByText('save'));
+    }
+
+    it.each([
+      ['switched off', 'done', toggleRuleB, 'Rule b', ['Rule a', 'Typed']],
+      ['switched off, which fails', 'fail', toggleRuleB, 'Rule b', ['Rule a', 'Typed']],
+      ['added', 'done', addRuleNew, 'New', ['Rule a', 'Rule b', 'Typed']],
+      ['added, which fails', 'fail', addRuleNew, 'New', ['Rule a', 'Rule b', 'Typed']],
+    ] as const)('is saved with what was typed: %s', async (_name, outcome, change, name, expected) => {
+      await openPage();
+      const endWrite = holdWrite();
+      change();
+      await waitFor(() => expect(server.client.updateSieveScript).toHaveBeenCalledTimes(1));
+      const save = rename(name, 'Typed');
+      await endWrite(outcome);
+      toastError.mockClear();
+      save();
+
+      await waitFor(() => expect(stored()).toEqual(expected));
+      expect(toastError).not.toHaveBeenCalled();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('is refused when another device changed it after that save', async () => {
+      await openPage();
+      const endWrite = holdWrite();
+      toggleRuleB();
+      await waitFor(() => expect(server.client.updateSieveScript).toHaveBeenCalledTimes(1));
+      const save = rename('Rule b', 'Typed');
+      await endWrite('done');
+      const elsewhere = script(a, { ...b, enabled: false, name: 'Theirs' });
+      server.put('filters', elsewhere);
+      const endRead = await startRead();
+      save();
+      await endRead();
+
+      await waitFor(() => expect(toastError).toHaveBeenCalledWith('filters_save_failed', 'changed'));
+      expect(server.content()).toBe(elsewhere);
+      expect(screen.getByLabelText('rule_name')).toHaveValue('Typed');
+    });
+  });
+
   it('saves the raw script over the one it was opened with, never over another', async () => {
     await openPage();
     const typed = `${script(a, b)}\n# mine\n`;
