@@ -135,7 +135,9 @@ const UNAVAILABLE_REPLY = /^(NOAUTH|WRONGPASS|LOADING|READONLY|MASTERDOWN|BUSY|C
 export function unavailable(error: unknown): never {
   if (isStoreUnavailableError(error)) throw error;
   const name = (error as Error)?.name;
-  const message = (error as Error)?.message ?? '';
+  // A transaction is refused as a whole; the first refused command has the reason.
+  const refused = (error as { previousErrors?: Error[] })?.previousErrors?.[0];
+  const message = (refused ?? (error as Error))?.message ?? '';
   if (name === 'ReplyError' && !UNAVAILABLE_REPLY.test(message)) throw error;
   throw new StoreUnavailableError(`The shared store is unavailable: ${message}`, { cause: error });
 }

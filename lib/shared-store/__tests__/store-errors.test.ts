@@ -26,6 +26,17 @@ describe('redis store error mapping', () => {
     }
   });
 
+  it('goes by the refused command when a transaction was discarded', async () => {
+    const { unavailable } = await import('../redis');
+    const { isStoreUnavailableError } = await import('../types');
+    const thrownFor = (previous: string) => {
+      const aborted = Object.assign(reply('EXECABORT Transaction discarded because of previous errors.'), { previousErrors: [reply(previous)] });
+      try { unavailable(aborted); } catch (e) { return e; }
+    };
+    expect(isStoreUnavailableError(thrownFor('OOM command not allowed when used memory > \'maxmemory\'.'))).toBe(true);
+    expect(isStoreUnavailableError(thrownFor('ERR wrong number of arguments for \'rpush\' command'))).toBe(false);
+  });
+
   it('rethrows script and command errors as they are', async () => {
     const { unavailable } = await import('../redis');
     const bug = reply('ERR Error running script (call to f_x): attempt to compare nil');
