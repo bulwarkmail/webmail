@@ -1,9 +1,8 @@
 name: "Deploy: Demo"
 
-# Keeps https://demo.bulwarkmail.org on the published release image. It used to
-# follow ghcr.io/bulwarkmail/webmail:latest through Watchtower; now the deploy
-# is a step of its own, so it shows up under Deployments, can be triggered by
-# hand and can be rolled back.
+# Keeps https://demo.bulwarkmail.org on the published release image.
+# The deploy shows up under Deployments, can be triggered by hand and can be
+# rolled back.
 #
 # Runs after "Publish Docker Image on Release" succeeds (the image has to exist
 # before the server can pull it), or on demand:
