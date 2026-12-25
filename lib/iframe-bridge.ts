@@ -1,17 +1,8 @@
-function normalizeOrigin(value: string): string | null {
-  if (!value) return null;
-  try {
-    const u = new URL(value);
-    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
-    return u.origin;
-  } catch {
-    return null;
-  }
-}
+import { parseHttpUrl } from '@/lib/http-url';
 
 const PARENT_ORIGIN = typeof window !== 'undefined'
-  ? normalizeOrigin(document.querySelector('meta[name="parent-origin"]')?.getAttribute('content') || '')
-  : null;
+  ? parseHttpUrl(document.querySelector('meta[name="parent-origin"]')?.getAttribute('content') ?? '')?.origin
+  : undefined;
 
 export function isEmbedded(): boolean {
   try {
@@ -42,7 +33,7 @@ export function listenFromParent(
   // Reject installation entirely when the caller cannot pin an origin.
   // Without this gate any cross-origin frame could forge
   // { source: 'portal', type: 'sso:trigger-logout' } and ride the session.
-  const normalized = normalizeOrigin(allowedOrigin);
+  const normalized = parseHttpUrl(allowedOrigin)?.origin;
   if (!normalized) {
     if (typeof console !== 'undefined') {
       console.error('[iframe-bridge] listenFromParent requires a valid http(s) allowedOrigin; listener not installed');

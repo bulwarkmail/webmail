@@ -25,6 +25,7 @@ import {
   type SidebarApp,
 } from './settings-state';
 import { KEYWORD_PALETTE, type KeywordDefinition } from './settings-keywords';
+import { parseHttpUrl } from '@/lib/http-url';
 
 // What an admin policy may set, and the values it and other clients may put
 // into the settings.
@@ -168,11 +169,7 @@ function syncedSidebarApps(value: unknown): SidebarApp[] | null {
   const apps: SidebarApp[] = [];
   for (const raw of value) {
     if (!isPlainRecord(raw) || typeof raw.id !== 'string' || !raw.id || typeof raw.name !== 'string' || typeof raw.url !== 'string') return null;
-    try {
-      if (!['http:', 'https:'].includes(new URL(raw.url).protocol)) return null;
-    } catch {
-      return null;
-    }
+    if (!parseHttpUrl(raw.url)) return null;
     apps.push({
       id: raw.id,
       name: raw.name,

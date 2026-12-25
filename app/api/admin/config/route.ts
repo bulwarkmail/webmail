@@ -18,6 +18,7 @@ import { invalidTrustedAuthservIds } from '@/lib/trusted-authserv';
 import { checkThemeFonts } from '@/lib/theme-fonts';
 import { readJsonBody } from '@/lib/api/json-body';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
+import { parseHttpUrl } from '@/lib/http-url';
 
 // Strings that count as "no real secret configured" - used so the dashboard
 // can warn about a placeholder session secret without us ever returning the
@@ -193,14 +194,7 @@ export async function PATCH(request: NextRequest) {
     // Bulwark's server sends JMAP requests there (#1294): an http(s) URL or nothing.
     if ('jmapInternalServerUrl' in updates) {
       const value = updates.jmapInternalServerUrl;
-      let ok = value === '' || value === null;
-      if (typeof value === 'string' && value.trim()) {
-        try {
-          ok = ['http:', 'https:'].includes(new URL(value.trim()).protocol);
-        } catch {
-          ok = false;
-        }
-      }
+      const ok = value === '' || value === null || (typeof value === 'string' && parseHttpUrl(value.trim()) !== null);
       if (!ok) return NextResponse.json({ error: 'jmapInternalServerUrl must be an http(s) URL' }, { status: 400 });
     }
 

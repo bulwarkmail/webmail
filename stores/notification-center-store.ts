@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { onFullSignOut } from '@/lib/sign-out-cleanup';
 import { generateUUID } from '@/lib/uuid';
 import { writeStoredJson } from '@/lib/stored-record';
+import { parseHttpUrl } from '@/lib/http-url';
 
 // The in-app notification list behind the bell: what plugins showed with
 // api.notifications.show and the app's own error and warning toasts. Kept in
@@ -69,13 +70,7 @@ function isInternalPath(value: unknown): value is string {
 function isLink(value: unknown): value is { label: string; url: string } {
   if (!value || typeof value !== 'object') return false;
   const { label, url } = value as Record<string, unknown>;
-  if (typeof label !== 'string' || typeof url !== 'string') return false;
-  try {
-    const { protocol } = new URL(url);
-    return protocol === 'https:' || protocol === 'http:';
-  } catch {
-    return false;
-  }
+  return typeof label === 'string' && typeof url === 'string' && parseHttpUrl(url) !== null;
 }
 
 const load = () => readStoredList(STORAGE_KEY, isEntry).slice(0, MAX_ENTRIES);

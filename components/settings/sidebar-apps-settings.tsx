@@ -20,6 +20,7 @@ import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/cn";
 import { generateUUID } from "@/lib/uuid";
+import { parseHttpUrl } from "@/lib/http-url";
 
 interface SidebarAppFormData {
   name: string;
@@ -57,15 +58,8 @@ function AppForm({
     }
     if (!formData.url.trim()) {
       newErrors.url = t("url_required");
-    } else {
-      try {
-        const parsed = new URL(formData.url);
-        if (!["http:", "https:"].includes(parsed.protocol)) {
-          newErrors.url = t("url_invalid");
-        }
-      } catch {
-        newErrors.url = t("url_invalid");
-      }
+    } else if (!parseHttpUrl(formData.url)) {
+      newErrors.url = t("url_invalid");
     }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;

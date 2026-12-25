@@ -1,5 +1,6 @@
 import type { ConfigData } from '@/hooks/use-config';
 import type { PublicJmapServerEntry } from '@/lib/admin/jmap-servers';
+import { parseHttpUrl } from '@/lib/http-url';
 
 type Validator<T> = (value: unknown) => value is T;
 type Validators<T> = { [Key in keyof T]-?: Validator<T[Key]> };
@@ -103,12 +104,7 @@ const configValidators = {
 export function httpUrlOrEmpty(value: unknown): string {
   if (typeof value !== 'string') return '';
   const trimmed = value.trim();
-  try {
-    const { protocol } = new URL(trimmed);
-    return protocol === 'http:' || protocol === 'https:' ? trimmed : '';
-  } catch {
-    return '';
-  }
+  return parseHttpUrl(trimmed) ? trimmed : '';
 }
 
 const EMAIL_RE = /^[^\s@<>()"',;:\\/?#]+@[^\s@<>()"',;:\\/?#]+\.[^\s@<>()"',;:\\/?#]+$/;

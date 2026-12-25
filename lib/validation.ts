@@ -1,4 +1,5 @@
 import { decodeSegment } from '@/lib/decode-segment';
+import { parseHttpUrl } from '@/lib/http-url';
 
 /**
  * Whether typed text has the shape of an address (something@domain.tld),
@@ -69,12 +70,7 @@ export function isValidUnsubscribeUrl(url: string): boolean {
     return isValidEmail(emailPart);
   }
 
-  try {
-    const parsed = new URL(url);
-    return ['http:', 'https:'].includes(parsed.protocol);
-  } catch {
-    return false;
-  }
+  return parseHttpUrl(url) !== null;
 }
 
 /**

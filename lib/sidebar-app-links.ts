@@ -6,19 +6,15 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { useSidebarAppFramesStore } from '@/stores/sidebar-app-frames-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useUIStore } from '@/stores/ui-store';
+import { parseHttpUrl } from '@/lib/http-url';
 
 /**
  * A web address as the browser parses it, or null for anything else, nothing
  * parseable, or one with a user name or password (never an app's link).
  */
 function webUrl(href: string): URL | null {
-  try {
-    const url = new URL(href);
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
-    return url.username || url.password ? null : url;
-  } catch {
-    return null;
-  }
+  const url = parseHttpUrl(href);
+  return url?.username || url?.password ? null : url;
 }
 
 /** Whether a path lies at or below an app's path, by whole segments. */
