@@ -36,6 +36,7 @@ import { cleanMailtoBody, cleanMailtoSubject } from '@/lib/protocol-handlers/mai
 import { isLinkParamName, linkParamsFrom, type LinkParams } from '@/lib/plugin-link-params';
 import { createListeners } from '@/lib/listeners';
 import { writeStoredJson } from '@/lib/stored-record';
+import { generateUUID } from '@/lib/uuid';
 
 export type HandoffKind = 'compose' | 'eml' | 'calendar' | 'contacts';
 
@@ -75,12 +76,6 @@ let lastNewMessageAt = 0;
 let expiryTimer: ReturnType<typeof setTimeout> | null = null;
 /** Bumped by clearHandoffs: a store still under way when it ran takes itself back. */
 let clearCount = 0;
-
-function newId(): string {
-  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-    ? crypto.randomUUID()
-    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-}
 
 function cacheApi(): CacheStorage | null {
   return typeof caches !== 'undefined' && caches && typeof caches.open === 'function' ? caches : null;
@@ -292,7 +287,7 @@ export function kindForFile(file: { name: string; type?: string }): HandoffKind 
 export function handOffFiles(files: File[], kind: HandoffKind): void {
   if (files.length === 0) return;
   // A .eml opens at once and needs no sign-in, so it never waits for one.
-  enqueue({ id: newId(), kind, files, createdAt: Date.now() }, kind !== 'eml');
+  enqueue({ id: generateUUID(), kind, files, createdAt: Date.now() }, kind !== 'eml');
 }
 
 /** Opens a new draft with this text and these files. Trusted: what came from outside was asked about first. */
@@ -300,7 +295,7 @@ export function handOffDraft(draft: { subject?: string; body?: string; files?: F
   const subject = cleanMailtoSubject(draft.subject ?? '');
   const body = cleanMailtoBody(draft.body ?? '');
   enqueue({
-    id: newId(),
+    id: generateUUID(),
     kind: 'compose',
     files: draft.files ?? [],
     ...(draft.fromOs ? { fromOs: true } : {}),
@@ -315,7 +310,7 @@ export function handOffNewMessage(linkParams?: LinkParams): void {
   const now = Date.now();
   if (now - lastNewMessageAt < NEW_MESSAGE_REPEAT_MS) return;
   lastNewMessageAt = now;
-  enqueue({ id: newId(), kind: 'compose', files: [], ...(linkParams ? { linkParams } : {}), createdAt: now }, false);
+  enqueue({ id: generateUUID(), kind: 'compose', files: [], ...(linkParams ? { linkParams } : {}), createdAt: now }, false);
 }
 
 /**

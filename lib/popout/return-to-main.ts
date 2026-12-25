@@ -11,8 +11,9 @@
  */
 
 import { onComposerOpened } from '@/lib/compose-flush-registry';
-import { newPopoutId, openPopoutChannel } from './channel';
+import { openPopoutChannel } from './channel';
 import type { ComposePopoutPayload } from './compose-payload';
+import { generateUUID } from '@/lib/uuid';
 
 /** Longer than a route change to the mail page takes; then the pop-out keeps the draft. */
 export const RETURN_WAIT_MS = 20_000;
@@ -32,7 +33,7 @@ export function returnComposerToMain(
   waitMs = RETURN_WAIT_MS,
 ): Promise<ReturnResult> {
   return new Promise((resolve) => {
-    const returnId = newPopoutId();
+    const returnId = generateUUID();
     let aliveTimer: ReturnType<typeof setInterval> | null = null;
     const finish = (result: ReturnResult) => {
       clearTimeout(timer);

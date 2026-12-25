@@ -14,6 +14,7 @@ import { apiErrorFields } from './api-errors';
 import { SANDBOX_PATH, SANDBOX_PRIVILEGED_PATH, type BundleSignature, type RegionalSnapshot } from './protocol';
 import { privilegedFramePlace } from './frame-origin';
 import { FRAME_ESCAPE_EVENT } from './frame-escape';
+import { generateUUID } from '../uuid';
 export type { RegionalSnapshot };
 import { withBasePath } from '../browser-navigation';
 import { MIRRORED_ROOT_ATTRIBUTES, snapshotHostTheme, type ThemeSnapshot } from './host-theme';
@@ -153,7 +154,7 @@ function encodeCallbacks(
   if (value === null || value === undefined) return value;
   const t = typeof value;
   if (t === 'function') {
-    const id = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const id = generateUUID();
     table.set(id, value as (...args: unknown[]) => unknown);
     return { __pluginCallback: id };
   }
@@ -806,7 +807,7 @@ export class SandboxInstance {
     // posted before the frame has run the bundle is lost). Its activate()
     // may still be running.
     if (!this.hooksCallable) return this.hooksDeclared.then(() => this.invokeHook(hookName, args));
-    const id = uid();
+    const id = generateUUID();
     const p = new Promise<unknown>((resolve, reject) => {
       // The bus gives up on a slow handler, but the entry used to stay here
       // until the iframe answered, which a hung plugin never does.
@@ -836,7 +837,7 @@ export class SandboxInstance {
     if (!this.initialized) {
       return this.initPromise.then(() => this.evaluateShouldShow(slot, context), () => false);
     }
-    const id = uid();
+    const id = generateUUID();
     const p = new Promise<boolean>((resolve, reject) => {
       // A frame that never answers (busy, hung) would leave the slot waiting
       // and its entry here for ever.
@@ -1102,10 +1103,6 @@ export class ShouldShowTimeoutError extends Error { readonly code = 'should-show
 const HOOK_INVOKE_TTL_MS = 11 * 60_000;
 /** How long a frame on the plugin origin has, after its document loaded, to say it is ready. */
 const FRAME_START_GRACE_MS = 20_000;
-
-function uid(): string {
-  return Math.random().toString(36).slice(2) + Date.now().toString(36);
-}
 
 // ─── Factory helpers ─────────────────────────────────────────
 

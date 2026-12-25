@@ -6,9 +6,10 @@
  * screen, with the text in it.
  */
 
-import { openPopoutChannel, newPopoutId, type PopoutChannel } from './channel';
+import { openPopoutChannel, type PopoutChannel } from './channel';
 import type { ComposePopoutPayload } from './compose-payload';
 import { readStoredJson } from '@/lib/stored-record';
+import { generateUUID } from '@/lib/uuid';
 
 /** A handoff nobody asked for after this long is dropped. Above the time a save can take. */
 const PENDING_TTL_MS = 120_000;
@@ -79,7 +80,7 @@ export function createComposeHandoff(): ComposeHandoff | null {
   });
   if (!channel) return null;
 
-  const id = newPopoutId();
+  const id = generateUUID();
   pending.set(id, { requested: false, timer: setTimeout(() => forget(id), PENDING_TTL_MS) });
   return {
     id,

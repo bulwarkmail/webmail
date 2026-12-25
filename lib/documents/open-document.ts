@@ -1,7 +1,7 @@
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import type { DocumentsOpenIn } from '@/lib/files-settings';
 import { getFilePreviewKind } from '@/lib/file-preview';
-import { newPopoutId, openPopoutChannel } from '@/lib/popout/channel';
+import { openPopoutChannel } from '@/lib/popout/channel';
 import { openDocumentWindow } from '@/lib/popout/open';
 import { documentWindowsAvailable } from '@/lib/popout/support';
 import { isProShellUp } from '@/lib/pro-shell';
@@ -11,6 +11,7 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { toast } from '@/stores/toast-store';
 import { documentKey, type DocumentRef, type OpenableDocument } from './types';
 import { hasWindowAddress } from './window-url';
+import { generateUUID } from '@/lib/uuid';
 
 /** A place a document can open in: what Settings > Files offers, and what a menu asks for by name. */
 export type DocumentPlace = DocumentsOpenIn;
@@ -98,7 +99,7 @@ export interface ReservedDocumentPlace {
  * waits to hear which.
  */
 export function reserveDocumentPlace({ place = documentsOpenIn(), tab, closeOnBack, blockedText }: OpenDocumentOptions): ReservedDocumentPlace {
-  const waitId = newPopoutId();
+  const waitId = generateUUID();
   const opened = place !== 'here' && openDocumentWindow({ waitId }, place);
   if (!opened) {
     return {

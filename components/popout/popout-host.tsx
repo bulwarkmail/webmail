@@ -13,13 +13,14 @@ import { discardWithUndo, openKeptDraft, showDraftSavedToast } from "@/lib/compo
 import { noteDraftsDeleted } from "@/lib/compose/deleted-drafts";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { keepDiscarded, notifyDiscarded, reopenDiscarded, trashDiscardedDraft } from "@/lib/popout/discarded-undo";
-import { newPopoutId, openPopoutChannel, type PopoutChannel, type PopoutMessage, type PopoutSentNotice, type RescuedDraft, type SharedAccountSession } from "@/lib/popout/channel";
+import { openPopoutChannel, type PopoutChannel, type PopoutMessage, type PopoutSentNotice, type RescuedDraft, type SharedAccountSession } from "@/lib/popout/channel";
 import { holdPopoutReply, cancelPopoutReply } from "@/lib/outgoing/popout-reply";
 import { takeOverMoved } from "@/lib/popout/moved-undo";
 import { keepRescuedDraft } from "@/lib/popout/rescued-drafts";
 import { commitReturnedComposer, dropReturnedComposer, offerReturnedComposer } from "@/lib/popout/return-to-main";
 import { credentialFingerprint, sealFor } from "@/lib/popout/sealed";
 import { changesAnyType, subscribePushStateChanges } from "@/lib/push-events";
+import { generateUUID } from "@/lib/uuid";
 
 /** At most this often: a pop-out's autosave reports every few seconds. */
 const REFRESH_THROTTLE_MS = 1500;
@@ -90,7 +91,7 @@ export function PopoutHost() {
   useEffect(() => {
     if (!available) return;
     let channel: PopoutChannel | null = null;
-    const windowId = newPopoutId();
+    const windowId = generateUUID();
     let closing = false;
     const rescues = new Map<string, Promise<string | null>>();
 
@@ -190,7 +191,7 @@ export function PopoutHost() {
     };
 
     const startRescue = (draft: RescuedDraft) => {
-      const claim = draft.rescueKey ?? newPopoutId();
+      const claim = draft.rescueKey ?? generateUUID();
       claimOnce(`bulwark-popout-rescue:${claim}`, async () => {
         const saved = saveRescuedDraft(draft);
         if (draft.rescueKey) {
