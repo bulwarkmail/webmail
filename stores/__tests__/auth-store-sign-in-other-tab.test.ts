@@ -434,6 +434,14 @@ describe('an account this tab drops after another tab signed it in again to the 
     expect(deletes()).toEqual([]);
   });
 
+  it('keeps its new sign-in when this tab has the account from before sign-ins had an id', async () => {
+    await signedInAgainElsewhere();
+    useAccountStore.getState().updateAccount(tId, { signInId: undefined });
+    await requireAccountSignIn(tId, null);
+    await settled();
+    expect(deletes()).toEqual([]);
+  });
+
   it('keeps its new sign-in when this tab only heard of it and is refused later', async () => {
     await signedInAgainElsewhere();
     // This tab ran on tokens until now, and an open message keeps it from starting again.

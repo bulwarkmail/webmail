@@ -182,7 +182,8 @@ export function lastSignInSlot(accountId: string): number | undefined {
  */
 export function releaseSlots(account: AccountEntry, { evicted = false }: { evicted?: boolean } = {}): number[] {
   const recorded = slotSignIns().find((entry) => entry.id === account.id);
-  const signedInSince = !!recorded?.signInId && !!account.signInId && recorded.signInId !== account.signInId;
+  // An entry without an id is from before sign-ins had one: a recorded one came later.
+  const signedInSince = !!recorded?.signInId && recorded.signInId !== account.signInId;
   const newer = evicted ? signInElsewhere(account) ?? (signedInSince ? recorded : null) : null;
   const slots = new Set<number>();
   if (!newer) slots.add(recorded?.cookieSlot ?? account.cookieSlot);
