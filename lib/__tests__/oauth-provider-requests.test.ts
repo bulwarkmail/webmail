@@ -136,6 +136,23 @@ describe('a server the user typed', () => {
     expect(pinned.calls.map(({ body }) => String(body ?? '')).join(' ')).not.toContain('configured-secret');
   });
 
+  it('never gets the token of a declined desktop sign-in to a server that is no longer listed', async () => {
+    const { revokeParkedTokens } = await import('@/lib/auth/desktop-handoff-revoke');
+    const parked = {
+      flow: 'desktop-tokens' as const, server_url: 'https://listed.example', server_id: 'listed', custom: false,
+      access_token: 'AT', refresh_token: 'RT-LISTED', expires_in: 300, signed_in_at: Date.now(),
+    };
+    config.jmapServers = [{ id: 'listed', label: 'Listed', url: 'https://listed.example' }];
+    await revokeParkedTokens(parked);
+    expect(plainUrls()).toContain('https://listed.example/revoke');
+
+    plain.mockClear();
+    config.jmapServers = [];
+    await revokeParkedTokens(parked);
+    expect(plainUrls()).toEqual([]);
+    expect(pinnedUrls()).toEqual([]);
+  });
+
   it('gets no private endpoints from the setting for the configured provider', async () => {
     config.oauthAllowPrivateEndpoints = true;
     endpoints = 'https://token.own.example';

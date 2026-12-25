@@ -1,5 +1,6 @@
 import { logger } from '@/lib/logger';
 import { configManager } from '@/lib/admin/config-manager';
+import { findServerById, parseJmapServers } from '@/lib/admin/jmap-servers';
 import type { ParkedHandoff } from '@/lib/auth/handoff-store';
 import { stalwartDefaultClientId } from '@/lib/auth/stalwart-password-login';
 import { resolveCustomUpstream, type CustomUpstream } from '@/lib/oauth/custom-upstream';
@@ -35,6 +36,9 @@ export async function revokeParkedTokens(parked: ParkedHandoff): Promise<void> {
         logger.warn('Declined token not revoked: its server is not allowed here any more');
         return;
       }
+    } else if (parked.server_id && !findServerById(parseJmapServers(configManager.get<unknown>('jmapServers', [])), parked.server_id)) {
+      logger.warn('Declined token not revoked: its server is no longer listed', { serverId: parked.server_id });
+      return;
     }
     const options = { fallbackClientId: DEFAULT_CLIENT_ID, upstream };
     const { discoveryUrl } = getRequiredConfig(parked.server_id, options);
