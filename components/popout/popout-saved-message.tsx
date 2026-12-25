@@ -1,10 +1,12 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { EmailViewer } from "@/components/email/email-viewer";
 import { ErrorBoundary, EmailViewerErrorFallback } from "@/components/error";
+import { useOpenAttachment } from "@/components/mail/use-open-attachment";
 import { buildReplyContext } from "@/components/pro/pro-email-view";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useDesktopCommands } from "@/lib/desktop/commands";
@@ -26,6 +28,8 @@ import type { ProComposeTabData } from "@/stores/pro-tab-store";
 import { toast } from "@/stores/toast-store";
 import { PopoutNotice, PopoutSkeleton } from "./popout-shell";
 import { importKeywords } from "@/lib/file-drop/import-keywords";
+
+const FilePreviewModal = dynamic(() => import("@/components/files/file-preview-modal").then((m) => m.FilePreviewModal), { ssr: false });
 
 type ComposeData = Omit<ProComposeTabData, "sessionId">;
 
@@ -92,6 +96,7 @@ export function PopoutSavedMessage({ blobId, name, accountId, openCompose, onImp
   }, [client, blobId]);
 
   const blobSource = useMemo(() => ({ client: client ?? null, accountId: client?.getAccountId?.(), clientAccountId: login }), [client, login]);
+  const { openAttachment, previewAttachment, setPreviewAttachment, handlePreviewAttachmentDownload, getPreviewAttachmentContent } = useOpenAttachment();
   const writeSource = useMemo(() => ({ clientAccountId: login }), [login]);
 
   // A plugin's onBeforeCompose may stop or prefill it, as from any message.
@@ -189,10 +194,8 @@ export function PopoutSavedMessage({ blobId, name, accountId, openCompose, onImp
           onReplyWithAttachments={(all) => reply(all ? "replyAll" : "reply", undefined, true)}
           onForward={forward}
           onQuickReply={async (body) => reply("reply", body)}
-          onDownloadAttachment={(attachmentBlobId, attachmentName, type) => {
-            void client?.downloadBlob(attachmentBlobId, attachmentName, type).catch((error: unknown) => {
-              console.error("Download failed:", error);
-            });
+          onDownloadAttachment={(attachmentBlobId, attachmentName, type, forceDownload, source, place) => {
+            void openAttachment({ blobId: attachmentBlobId, name: attachmentName, type }, { ...(source ?? blobSource), policyAccount: login }, { forceDownload, place });
           }}
           onMoveToMailbox={(mailboxId) => void importInto(mailboxId)}
           currentUserEmail={client?.getUsername()}
@@ -202,6 +205,15 @@ export function PopoutSavedMessage({ blobId, name, accountId, openCompose, onImp
           withListSelection={false}
         />
       </ErrorBoundary>
+      {previewAttachment && (
+        <FilePreviewModal
+          name={previewAttachment.name}
+          onClose={() => setPreviewAttachment(null)}
+          onDownload={handlePreviewAttachmentDownload}
+          getFileContent={getPreviewAttachmentContent}
+          policyAccount={previewAttachment.policyAccount ?? null}
+        />
+      )}
     </div>
   );
 }
