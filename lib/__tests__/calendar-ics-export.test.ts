@@ -179,8 +179,8 @@ describe('eventToICS', () => {
   it('writes every rule of a series, and the rules that take days out', () => {
     const rule = (byDay: string) => ({ '@type': 'RecurrenceRule', frequency: 'weekly', byDay: [{ '@type': 'NDay', day: byDay }] });
     const ics = eventToICS(event({
-      recurrenceRules: [rule('mo'), rule('tu')] as CalendarEvent['recurrenceRules'],
-      excludedRecurrenceRules: [{ ...rule('mo'), interval: 4 }] as CalendarEvent['recurrenceRules'],
+      recurrenceRules: [rule('mo'), rule('tu')] as unknown as CalendarEvent['recurrenceRules'],
+      excludedRecurrenceRules: [{ ...rule('mo'), interval: 4 }] as unknown as CalendarEvent['recurrenceRules'],
     }));
     expect(ics.match(/^(RR|EXR)ULE:.*$/gm)).toEqual([
       'RRULE:FREQ=WEEKLY;BYDAY=MO', 'RRULE:FREQ=WEEKLY;BYDAY=TU', 'EXRULE:FREQ=WEEKLY;INTERVAL=4;BYDAY=MO',

@@ -957,7 +957,7 @@ describe('daily recurrence across a DST gap', () => {
   it('keeps the week whose day skips the time of a weekly or monthly series', () => {
     process.env.TZ = 'Europe/Berlin';
     for (const frequency of ['weekly', 'monthly'] as const) {
-      const series = makeEvent({ start: '2026-03-01T02:30:00', timeZone: 'Europe/Berlin', recurrenceRules: [rule({ frequency, byDay: [{ '@type': 'NDay', day: 'su' }] })] });
+      const series = makeEvent({ start: '2026-03-01T02:30:00', timeZone: 'Europe/Berlin', recurrenceRules: [rule({ frequency, byDay: [{ day: 'su' }] })] });
       expect(starts(expand(series, '2026-03-20T00:00:00', '2026-04-06T00:00:00')))
         .toEqual(['2026-03-22T02:30:00', '2026-03-29T03:30:00', '2026-04-05T02:30:00']);
     }
