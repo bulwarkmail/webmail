@@ -17,7 +17,7 @@ import { keywordRestorePoints, recordQuietUndo, runBatchEmailAction, setConversa
 import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
 import { listBesideReader, returnToListAfterAction } from "@/lib/return-to-list";
 import { stepListEmail } from "@/lib/list-step";
-import { KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY, emailKeyFor, getThreadTagIds, starToggleTargets, threadKeyFor } from "@/lib/thread-utils";
+import { emailKeyFor, getThreadTagIds, starToggleTargets, threadKeyFor, tagChanges } from "@/lib/thread-utils";
 import { getMailboxPath } from "@/lib/mailbox-tree";
 import { debug } from "@/lib/debug";
 import { clientForLogin } from "@/lib/login-client";
@@ -828,30 +828,7 @@ export function useEmailActions({
 
       // Only the tag keywords change: writing the whole set from this row
       // would undo keywords another client set since ($seen, $answered).
-      const keywords = email.keywords ?? {};
-      const changes: Record<string, boolean> = {};
-
-      if (tagId === null) {
-        // Remove all tag keywords
-        Object.keys(keywords).forEach(key => {
-          if (keywords[key] && (key.startsWith(KEYWORD_PREFIX) || key.startsWith(KEYWORD_PREFIX_LEGACY))) {
-            changes[key] = false;
-          }
-        });
-      } else {
-        // Both prefixes name the same tag when read, so taking one off has to
-        // clear whichever spellings are actually set.
-        const activeKeys = [KEYWORD_PREFIX + tagId, KEYWORD_PREFIX_LEGACY + tagId]
-          .filter(key => keywords[key]);
-        if (activeKeys.length > 0) {
-          activeKeys.forEach(key => {
-            changes[key] = false;
-          });
-        } else {
-          // Add the tag without disturbing others
-          changes[KEYWORD_PREFIX + tagId] = true;
-        }
-      }
+      const changes = tagChanges(email.keywords ?? {}, tagId);
 
       // Routes the write to the email's own account, then patches the email in
       // place so the list keeps its scroll/pagination state instead of being
