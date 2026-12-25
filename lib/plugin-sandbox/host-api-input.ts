@@ -5,6 +5,7 @@
 
 import { useAuthStore } from '@/stores/auth-store';
 import type { IJMAPClient } from '../jmap/client-interface';
+import { isTakeoverImageId } from '../outgoing/compose-takeover';
 import { isValidEmail } from '../validation';
 
 /**
@@ -163,6 +164,7 @@ export function readBlobRefs(
   return value.map((entry, index) => {
     const field = `attachments[${index}]`;
     const ref = readObject(entry, method, field, ['blobId', 'name', 'type', 'size']);
+    if (isTakeoverImageId(ref.blobId)) throw new Error(`${method}: ${field}.blobId is not an uploaded file`);
     const type = readMediaType(ref.type, method, `${field}.type`);
     return {
       blobId: readId(ref.blobId, method, `${field}.blobId`),

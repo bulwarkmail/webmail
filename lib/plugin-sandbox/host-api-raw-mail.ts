@@ -5,7 +5,7 @@
 import { WRITE_RATES, type ApiMethods } from './api-method';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { labelRawSend } from '@/lib/outgoing/classification-raw';
-import { completesComposeTakeover, composeTakeoverOptions, trackRawSend } from '@/lib/outgoing/compose-takeover';
+import { completesComposeTakeover, composeTakeoverOptions, isTakeoverImageId, takeoverImage, trackRawSend } from '@/lib/outgoing/compose-takeover';
 import { noteUnconfirmedRawSend, rawMessageId, reconcileRawSend } from '@/lib/outgoing/unconfirmed-raw-sends';
 import { takeoverSubmission, withTakeoverHeaders } from '@/lib/outgoing/takeover-headers';
 import { getOutboxHooks } from '@/lib/offline/outbox-hooks';
@@ -23,11 +23,17 @@ import { readFileName, readMediaType, sessionClient } from './host-api-input';
  * client. The plugin decides WHICH blobId to fetch (e.g. a pkcs7-mime part, or
  * the full RFC822 message blob) and runs its own detection; the host only
  * exposes the byte-fetch primitive. Returns a Uint8Array (structured-cloneable
- * across the postMessage boundary).
+ * across the postMessage boundary). A signature image of the send the plugin
+ * is handling comes from memory; its id never goes to the server.
  */
-async function doJmapFetchBlob(blobId: string, opts?: { name?: string; type?: string, rangeHeader?: number }): Promise<Uint8Array> {
+async function doJmapFetchBlob(pluginId: string, blobId: string, opts?: { name?: string; type?: string, rangeHeader?: number }): Promise<Uint8Array> {
   if (typeof blobId !== 'string' || !blobId) throw new Error('jmap.fetchBlob: blobId required');
   const client = sessionClient('jmap.fetchBlob');
+  if (isTakeoverImageId(blobId)) {
+    const image = takeoverImage(pluginId, blobId);
+    if (!image) throw new Error('jmap.fetchBlob: this image is only readable while its message is being sent');
+    return new Uint8Array(await (opts?.rangeHeader ? image.slice(0, opts.rangeHeader) : image).arrayBuffer());
+  }
   const buf = await client.fetchBlobArrayBuffer(blobId, opts?.name, opts?.type, undefined, opts?.rangeHeader);
   return new Uint8Array(buf);
 }
@@ -274,7 +280,7 @@ export const RAW_MAIL_METHODS: ApiMethods = {
   'jmap.fetchBlob': {
     permission: 'email:blob-read',
     privileged: true,
-    run: (_plugin, args) => doJmapFetchBlob(args[0] as string, args[1] as { name?: string; type?: string, rangeHeader?: number } | undefined),
+    run: (plugin, args) => doJmapFetchBlob(plugin.id, args[0] as string, args[1] as { name?: string; type?: string, rangeHeader?: number } | undefined),
   },
   // Not privileged-only: the composer's `composer-attachment-source` slot is
   // built for untrusted plugins that upload a file (from cloud storage, say)

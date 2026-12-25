@@ -5,12 +5,13 @@ import type { ReplyThreadingHeaders } from '@/lib/email-threading';
 import type { OutgoingEmail } from '@/lib/plugin-types';
 import { emailHooks } from '@/lib/plugin-hooks';
 import { KEYWORD_PREFIX } from '@/lib/thread-utils';
+import { inlineSignatureImages } from '@/lib/data-images';
 import { debug } from '@/lib/debug';
 import { toast } from '@/stores/toast-store';
 import { finalizeOutgoing, type OutgoingContext, type OutgoingBodies } from '@/lib/outgoing/send-pipeline';
 import { classifyOutgoing, labelsPolicyFor, resolveLabel, type OriginalMessage } from '@/lib/outgoing/classification';
 import { beginLabelTakeover, endLabelTakeover, encryptedSubmissionCompleted, rejectedEncryption } from '@/lib/outgoing/classification-raw';
-import { beginComposeTakeover, endComposeTakeover } from '@/lib/outgoing/compose-takeover';
+import { beginComposeTakeover, endComposeTakeover, newTakeoverImageId } from '@/lib/outgoing/compose-takeover';
 import { cleanOutgoingKeywords } from '@/lib/outgoing/outgoing-keywords';
 import { addedText, messageChanged, runPluginSendCheck, runPluginSendCheckWithSubject, sendGuardMessageKey, type PluginSendCheckOutcome } from '@/lib/outgoing/plugin-send-check';
 import { externalRecipientsFor, inspectAttachments } from '@/lib/outgoing/send-check-payload';
@@ -134,12 +135,24 @@ async function tryTakeover(
   } = input;
   const sentAttachments = input.attachments();
 
+  // The client's sendEmail makes parts of signature images; a plugin that
+  // submits the message does without it. It may also leave the send to the
+  // host, so nothing is uploaded: it reads them from memory.
+  const images = new Map<string, Blob>();
+  const handed = sealed.html && emailHooks.onComposeSend.size
+    ? await inlineSignatureImages(sealed.html, async (file) => {
+      const blobId = newTakeoverImageId();
+      images.set(blobId, file);
+      return { blobId };
+    })
+    : { html: sealed.html, parts: [] };
+
   const labelToken = beginLabelTakeover(labelPolicy, sendLabel, currentIdentity?.id ?? '');
   const composeSendRequest = {
     labelToken: labelToken ?? undefined,
     ...copyRecipients(input.recipients),
     subject: takeoverLabelled.subject,
-    htmlBody: sealed.html || '',
+    htmlBody: handed.html || '',
     textBody: sealed.text,
     identityId: currentIdentity?.id || '',
     fromEmail,
@@ -152,7 +165,7 @@ async function tryTakeover(
     attachments: [
       ...sentAttachments
         .map(a => ({ name: a.name, type: a.type || 'application/octet-stream', size: a.size, blobId: a.blobId, cid: a.cid })),
-      ...inlineAttachments.map(a => ({ name: a.name, type: a.type, size: a.size, blobId: a.blobId, cid: a.cid })),
+      ...[...inlineAttachments, ...handed.parts].map(a => ({ name: a.name, type: a.type, size: a.size, blobId: a.blobId, cid: a.cid })),
     ],
   };
   let pluginOutcome: Awaited<ReturnType<typeof emailHooks.onComposeSend.takeOver>>;
@@ -165,12 +178,12 @@ async function tryTakeover(
     priority: priority !== 'normal' ? priority : undefined,
     requestDsn: sendDsn || undefined,
     requireTls: requireTls || undefined,
-  });
+  }, images);
   let encryptedSubmission = false;
   let rejected = false;
   const locks = emailHooks.onComposeSend.size !== 0;
-  if (locks) input.onTakeover?.(true);
   try {
+    if (locks) input.onTakeover?.(true);
     pluginOutcome = await emailHooks.onComposeSend.takeOver(composeSendRequest);
     if (sendLabel?.requireEncryption) {
       encryptedSubmission = encryptedSubmissionCompleted(labelToken);

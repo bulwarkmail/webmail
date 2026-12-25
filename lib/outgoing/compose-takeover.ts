@@ -13,6 +13,10 @@
  * for a send of its own: the plugin builds the MIME itself and is not told,
  * so the host adds it to what the plugin hands back
  * (lib/outgoing/takeover-headers.ts).
+ *
+ * And it holds the signature images of the message, in memory and only while
+ * it is open: the plugin reads them with jmap.fetchBlob if it builds the
+ * message, and nothing was uploaded if it leaves the send to the host.
  */
 
 import { SendUnconfirmedError } from '@/lib/jmap/email-submission';
@@ -44,6 +48,18 @@ interface Takeover {
   running: boolean[];
   identityId: string;
   options: TakeoverSendOptions;
+  images: ReadonlyMap<string, Blob>;
+}
+
+// A colon can't be in a JMAP id (RFC 8620 §1.2), so no server blob has one.
+const IMAGE_ID_PREFIX = 'takeover-image:';
+
+/** The stand-in blob id of an image a takeover holds. */
+export const newTakeoverImageId = (): string => IMAGE_ID_PREFIX + generateUUID();
+
+/** Whether `blobId` is such a stand-in, still held or not: the server never knows it. */
+export function isTakeoverImageId(blobId: unknown): blobId is string {
+  return typeof blobId === 'string' && blobId.startsWith(IMAGE_ID_PREFIX);
 }
 
 const open = new Map<string, Takeover>();
@@ -51,9 +67,9 @@ const open = new Map<string, Takeover>();
 const rawId = (identityId: string) => stripCrossAccountIdentityPrefix(identityId).rawId;
 
 /** Called by the composer right before it hands the send to the plugins; pass the token to endComposeTakeover. */
-export function beginComposeTakeover(identityId: string, options: TakeoverSendOptions = {}): string {
+export function beginComposeTakeover(identityId: string, options: TakeoverSendOptions = {}, images: ReadonlyMap<string, Blob> = new Map()): string {
   const token = generateUUID();
-  open.set(token, { identityId: rawId(identityId), options, running: [] });
+  open.set(token, { identityId: rawId(identityId), options, images, running: [] });
   return token;
 }
 
@@ -113,6 +129,16 @@ export function composeTakeoverOptions(pluginId: string, identityId: string): Ta
   if (matching.length === 0) return null;
   const first = JSON.stringify(matching[0].options);
   return matching.every((takeover) => JSON.stringify(takeover.options) === first) ? matching[0].options : null;
+}
+
+/** An image of an open takeover, for a plugin whose handler runs right now. */
+export function takeoverImage(pluginId: string, blobId: string): Blob | undefined {
+  if (!pluginRunsTakeOver(pluginId)) return undefined;
+  for (const { images } of open.values()) {
+    const image = images.get(blobId);
+    if (image) return image;
+  }
+  return undefined;
 }
 
 /** For tests. */

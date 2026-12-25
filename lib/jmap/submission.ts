@@ -32,6 +32,7 @@ import { outgoingKeywordMap } from "@/lib/outgoing/outgoing-keywords";
 import { draftLabelProperty } from "@/lib/classification/labels";
 import { draftSignatureProperty } from "@/lib/compose/draft-signature";
 import { attachmentParts, HTML_PART_ID, relatedBodyStructure, repointAttachments, TEXT_PART_ID, type OutgoingBodyPart, type SavedPart } from "./outgoing-body";
+import { inlineSignatureImages } from "@/lib/data-images";
 import { addBodyMediaToAttachments } from "./body-media-attachments";
 import { isThreadingMessageId, stripMessageIdBrackets } from "@/lib/email-threading";
 import { type EnvelopeAddress, NoLongerScheduledError, RecipientsRejectedError, SUBMISSION_PRUNE_INTERVAL_MS, SUBMISSION_ROOM_RECHECK_MS, SUBMISSION_SCAN_MAX_PAGES, SendUnconfirmedError, SubmissionQuotaError, type SubmissionSendOptions, createDelayedSubmissionEnvelope, requestNeverRan, submissionFailure, deliveryStatusCall, generateMessageId, identityEmailIsSubAddressOf, identityEmailIsWildcardFor, identityEmailMatchesExactly, isSmimeEmail, normalizeEnvelopeRecipients, prunableSubmissionIds, readSubmissionDestroy, rejectedRecipients, rescheduledEnvelope, sendMethodErrors, submissionCreateError, submissionDestroyCall, submissionEnvelopeParameters, takeDeliveryStatus } from "./email-submission";
@@ -446,6 +447,17 @@ export class SubmissionSteps {
 
     Object.assign(emailCreate, messagePriorityHeaders(options?.priority));
     Object.assign(emailCreate, withLabelHeaders(customHeaderProperties(options?.headers), options?.labelHeaders));
+
+    // Signature images, for every surface that sends. Here, so they go into
+    // the sending account right before the message that needs them, and the
+    // organisation's rules on attached files don't count a logo. A copy
+    // already on the server has them.
+    if (htmlBody && !options?.existingCopyId) {
+      const source = htmlBody;
+      const inlined = await this.#beforeSubmission(() => inlineSignatureImages(source, (file) => this.c.api.uploadBlob(file, { accountId: targetAccountId, noHold: true })));
+      htmlBody = inlined.html;
+      if (inlined.parts.length) attachments = [...(attachments ?? []), ...inlined.parts];
+    }
 
     // Images the HTML shows by cid: go into a multipart/related beside it,
     // or recipients don't see them (#1451).
