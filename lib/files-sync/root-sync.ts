@@ -1264,6 +1264,8 @@ class Round {
       if (folder === undefined) continue;
       const wantedPath = joinPath(folder, diskName(node.name, this.naming));
       const there = this.local.get(wantedPath);
+      // Its name is free once the one deleted in Files is gone here: the next round.
+      if (there && this.goes(there)) continue;
       if (there && !this.isClaimed(there)) {
         // Both sides have something new under this name: the first sync, mostly.
         const version = versionOf(node.blobId, wantedPath);
@@ -1304,6 +1306,12 @@ class Round {
     }
     if (places.length > 0) did += await this.placeAll(places);
     return did;
+  }
+
+  /** Whether what is here belongs to an item that was deleted, or moved out, in Files. */
+  private goes(there: FilesLocalEntry): boolean {
+    for (const [id, entry] of this.matched) if (entry === there) return !this.view.has(id);
+    return false;
   }
 
   /** The drive: where a node's folder is, counting folders placed by this round. */

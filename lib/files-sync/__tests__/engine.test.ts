@@ -860,6 +860,21 @@ describe('reading and uploading', () => {
     expect(s.disk.read('r1', listing[0])).toBe('my edit');
   });
 
+  it("gives a new item in Files its own name here when the one that had it was deleted there", async () => {
+    const s = await setup({ seed: (server) => { const sync = server.find('Sync')!; server.file('a.txt', sync.id, 'old'); server.file('b.txt', server.folder('F', sync.id).id, 'b'); } });
+    const sync = s.server.find('Sync')!.id;
+    s.server.destroyTree(s.server.find('Sync/a.txt')!.id);
+    s.server.file('a.txt', sync, 'new');
+    s.server.destroyTree(s.server.find('Sync/F')!.id);
+    s.server.file('c.txt', s.server.folder('F', sync).id, 'c');
+    await s.sync();
+    if (s.engine.status().r1.state === 'confirm-delete') s.engine.confirmMassDelete('r1', true);
+    await s.engine.settled();
+    expect(s.disk.listing('r1')).toEqual(['F/', 'F/c.txt', 'a.txt']);
+    expect(s.disk.read('r1', 'a.txt')).toBe('new');
+    expect(remoteUnder(s.server)).toEqual(s.disk.listing('r1'));
+  });
+
   it('says once per file that the drive held one back, until the engine stops', async () => {
     const s = await setup({ drive: true });
     const emit = (path: string) => { for (const listener of [...s.disk.heldBackListeners]) listener({ rootId: 'r1', path }); };
