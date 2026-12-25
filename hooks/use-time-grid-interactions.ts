@@ -12,6 +12,7 @@ import { fromDisplayDate, getEffectiveTimeZone } from "@/lib/timezone";
 import { movedEventUpdates } from "@/lib/calendar-participants";
 import { useEventUserEmails } from "@/hooks/use-event-user-emails";
 import type { CalendarEvent } from "@/lib/jmap/types";
+import { parseDayKey } from "@/lib/calendar-scroll-window";
 
 /** Where in an hour's cell a click landed: 30 in its lower half, else 0. */
 export function slotMinuteAt(e: ReactMouseEvent<HTMLElement>): number {
@@ -104,11 +105,6 @@ export function draggedMinutes(deltaY: number, hourHeight: number): number {
   return Math.round((deltaY / hourHeight) * 60 / 15) * 15 || 0;
 }
 
-function dayOfKey(key: string): Date {
-  const [y, m, d] = key.split("-").map(Number);
-  return new Date(y, m - 1, d);
-}
-
 /**
  * Where a dragged event starts after a drop: moved by the distance dragged since it was
  * grabbed (and by the days between the columns), as Google Calendar and Outlook do, not
@@ -120,7 +116,7 @@ export function movedEventStart(
   drop: { dayKey: string; columnY: number },
   hourHeight: number,
 ): Date | null {
-  const days = Math.round((dayOfKey(drop.dayKey).getTime() - dayOfKey(grab.dayKey).getTime()) / 86_400_000);
+  const days = Math.round((parseDayKey(drop.dayKey).getTime() - parseDayKey(grab.dayKey).getTime()) / 86_400_000);
   const minutes = draggedMinutes(drop.columnY - grab.columnY, hourHeight);
   if (days === 0 && minutes === 0) return null;
   const moved = new Date(eventStart);
