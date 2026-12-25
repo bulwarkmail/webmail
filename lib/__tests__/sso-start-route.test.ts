@@ -71,7 +71,7 @@ vi.mock('@/lib/auth/session-secret', () => ({
 
 const configValues = vi.hoisted(() => ({ desktopBrowserSignIn: true } as Record<string, unknown>));
 vi.mock('@/lib/admin/config-manager', () => ({
-  configManager: { get: (key: string) => (key in configValues ? configValues[key] : '') },
+  configManager: { ensureLoaded: async () => {}, get: (key: string) => (key in configValues ? configValues[key] : '') },
 }));
 
 function mockRequest(body: Record<string, unknown>): unknown {

@@ -5,6 +5,8 @@ import { redeemPairingCode } from '@/lib/auth/pairing-store';
 import { PAIR_TOKEN_PROXY_PATH, buildRedeemBundle } from '@/lib/auth/pair-bundle';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
+import { phoneSignInRefused, primarySignInRequired } from '@/lib/auth/extra-account';
+import { disposeUnusedGrant } from '@/lib/auth/pair-grant';
 
 // Phone side of "Link mobile app". The app POSTs the code it scanned and gets
 // the sign-in the desktop's step-up minted for it (see /api/auth/pair/create):
@@ -14,7 +16,9 @@ import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-u
 // unauthenticated (the scanning device has no webmail cookies).
 //
 // Failures say what happened, so the app can tell the user what to do:
-// 400 invalid_code (never issued), 410 expired_code, 410 used_code.
+// 400 invalid_code (never issued), 410 expired_code, 410 used_code, and 403
+// primary_sign_in_required for a server that is only an extra account, which
+// the phone never gets (lib/auth/extra-account.ts).
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
@@ -34,6 +38,12 @@ export async function POST(request: NextRequest) {
     if (!result.ok) {
       const status = result.reason === 'invalid' ? 400 : 410;
       return NextResponse.json({ error: `${result.reason}_code` }, { status, headers: NO_STORE });
+    }
+
+    if (await phoneSignInRefused({ serverId: result.grant.flow === 'oauth' ? result.grant.serverId : null, serverUrl: result.grant.serverUrl })) {
+      disposeUnusedGrant(result.grant);
+      logger.warn('Pair code redeem refused', { reason: 'extra_account_only' });
+      return primarySignInRequired();
     }
 
     const bundle = buildRedeemBundle(result.grant, result.webmailBase);

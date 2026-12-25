@@ -21,6 +21,7 @@ import { LOGIN_BUDGET_RETRY_AFTER_SECONDS, reserveLoginAttempt } from '@/lib/aut
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
 import { recordStoredCredentialStatus } from '@/lib/stalwart/stored-credential-budget';
 import { devicePolicyServerRefusal } from '@/lib/desktop/server-policy';
+import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
 
 function getSlot(request: NextRequest, bodySlot: unknown): number {
   const fromBody = accountSlotFromBody(bodySlot);
@@ -85,6 +86,14 @@ export async function POST(request: NextRequest) {
     }
 
     const slot = getSlot(request, bodySlot);
+    // Only as an extra account (#1687): a new sign-in needs a sign-in to
+    // another server here, and its password check carries the login grant.
+    // Renewing the slot's own sign-in to that server needs neither.
+    const extraAccount = await checkExtraAccountSignIn(upstreamUrl, username, {
+      withGrant: isBasicAuthHeader(authHeader),
+      renewing: { slot, authHeader },
+    });
+    if (!extraAccount.ok) return extraAccount.response;
     // Always verify the credential upstream and bind the cookie's `username`
     // to it (GHSA-wxcm-j4jc-9fxq). The encrypted context this route writes is
     // accepted as proof of identity by routes that never contact the mail
@@ -109,6 +118,7 @@ export async function POST(request: NextRequest) {
       ({ serverUrl: normalizedServerUrl, accountName } = await resolveJmapIdentity(upstreamUrl, authHeader, username, {
         trusted: upstreamTrusted,
         clientIp,
+        extraHeaders: extraAccount.headers,
       }));
     } catch (error) {
       // Only a credential the server rejected spends the budget; an outage

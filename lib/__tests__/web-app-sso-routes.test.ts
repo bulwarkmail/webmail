@@ -23,6 +23,10 @@ vi.mock('next/headers', () => ({
   }),
 }));
 
+vi.mock('@/lib/admin/config-manager', () => ({
+  configManager: { ensureLoaded: async () => {}, get: (_key: string, fallback?: unknown) => fallback },
+}));
+
 const exchangeCodeForTokens = vi.fn();
 vi.mock('@/lib/oauth/token-exchange', () => ({
   exchangeCodeForTokens: (...args: unknown[]) => exchangeCodeForTokens(...args),

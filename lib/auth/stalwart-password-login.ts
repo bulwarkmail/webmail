@@ -65,6 +65,11 @@ export interface StalwartPasswordLoginOptions {
    * STALWART_LOGIN_SCOPE only, so it always gets that.
    */
   scope?: string;
+  /**
+   * More headers for the request that checks the password, for a trusted
+   * server only: the login grant of an extra-only server (lib/auth/extra-account.ts).
+   */
+  extraHeaders?: Record<string, string>;
 }
 
 export interface StalwartTokens {
@@ -266,7 +271,11 @@ async function requestLoginCode(
   try {
     const loginResponse = await upstreamFetch(`${base}/api/auth`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...forwardedClientHeaders(opts.clientIp) },
+      headers: {
+        'Content-Type': 'application/json',
+        ...forwardedClientHeaders(opts.clientIp),
+        ...(opts.trusted ? opts.extraHeaders : undefined),
+      },
       body: JSON.stringify(stalwartLoginBody({
         username: opts.username,
         password: opts.password,

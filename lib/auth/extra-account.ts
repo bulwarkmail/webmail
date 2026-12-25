@@ -1,9 +1,22 @@
 /**
  * Server entries that are only an extra account (#1687): a `jmapServers`
  * entry with `extraAccountOnly`, such as a legacy-proxy for external
- * mailboxes. The sign-in page doesn't offer it, and the sign-in routes refuse
- * it unless this browser is signed in to another configured server, one that
- * isn't extra-only itself.
+ * mailboxes. The sign-in page doesn't offer it, and every route that signs
+ * this browser in refuses it unless this browser is signed in to another
+ * configured server, one that isn't extra-only itself: the password routes
+ * (session, verify, totp-token-exchange), the provider routes (token, sso
+ * complete) and the hand-offs that write this browser's cookies (web app,
+ * desktop app). The sign-in context route lets an existing sign-in of the
+ * slot renew without one.
+ *
+ * The phone app never gets such a server, with or without a primary sign-in
+ * here: the app has no extra accounts and would hold it alone, and this
+ * server can't see what else the phone is signed in to (phoneSignInRefused).
+ * Refused are the provider sign-in for the phone (sso start and complete),
+ * the password hand-off (handoff create and redeem), pairing and its step-up
+ * (pair create and redeem, sso start and reauth complete) and the renewals
+ * of a paired phone through the token proxy (pair token), which answers
+ * `invalid_grant` so the app signs the account out.
  *
  * With `LOGIN_GRANT_SECRET` set, the credential check Bulwark's server makes
  * for such a sign-in also carries a login grant in `X-Bulwark-Login-Grant`:
@@ -22,7 +35,11 @@ import { NextResponse } from 'next/server';
 import { configManager } from '@/lib/admin/config-manager';
 import { findServerByUrl, normalizeUrl, parseJmapServers, type JmapServerEntry } from '@/lib/admin/jmap-servers';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
+import { decryptSession, sessionAuthHeader } from '@/lib/auth/crypto';
+import { readSignInStamp } from '@/lib/auth/session-age';
+import { sessionCookieName } from '@/lib/auth/session-cookie';
 import { fetchJmapSessionIdentity } from '@/lib/auth/verify-jmap-auth';
+import { refreshTokenCookieName } from '@/lib/oauth/tokens';
 import { readCurrentStalwartAuthContext } from '@/lib/stalwart/auth-context';
 import { isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
 import { logger } from '@/lib/logger';
@@ -87,6 +104,46 @@ export async function primarySignIn(servers: JmapServerEntry[]): Promise<{ serve
   return null;
 }
 
+/**
+ * Whether cookie slot `slot` already holds a sign-in to `entry` that a
+ * sign-in route let in, so that `authHeader` only renews it: the slot's
+ * sealed session carries this very credential (a password or pasted token),
+ * its sign-in context is for the same login, or (for a provider's token) the
+ * sealed stamp of its refresh token names this server.
+ */
+async function slotRenews(entry: JmapServerEntry, servers: JmapServerEntry[], slot: number, username: string, authHeader: string): Promise<boolean> {
+  const cookieStore = await cookies();
+  const isEntry = (url: string | undefined) => findServerByUrl(servers, url)?.id === entry.id;
+
+  const sealed = cookieStore.get(sessionCookieName(slot))?.value;
+  const session = sealed ? decryptSession(sealed) : null;
+  if (session && isEntry(session.serverUrl) && sessionAuthHeader(session) === authHeader) return true;
+
+  const context = await readCurrentStalwartAuthContext(cookieStore, slot);
+  if (context && isEntry(context.serverUrl) && context.username.trim().toLowerCase() === username.trim().toLowerCase()) return true;
+
+  if (!/^Bearer\s/i.test(authHeader)) return false;
+  const refreshToken = cookieStore.get(refreshTokenCookieName(slot))?.value;
+  const stamp = refreshToken ? readSignInStamp(cookieStore, slot, refreshToken) : null;
+  return !!stamp && stamp.serverId === entry.id;
+}
+
+/** The refusal every route gives for a sign-in this server needs a primary sign-in for. */
+export function primarySignInRequired(): NextResponse {
+  return NextResponse.json({ error: 'primary_sign_in_required' }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
+}
+
+/**
+ * Whether a sign-in for the phone app to this server is refused: the server
+ * entry, named by id or by URL, is only an extra account.
+ */
+export async function phoneSignInRefused(target: { serverId?: string | null; serverUrl?: string | null }): Promise<boolean> {
+  await configManager.ensureLoaded();
+  const servers = parseJmapServers(configManager.get<unknown>('jmapServers', []));
+  if (target.serverId && servers.find((s) => s.id === target.serverId)?.extraAccountOnly) return true;
+  return !!target.serverUrl && !!extraAccountOnlyServer(target.serverUrl, servers);
+}
+
 export type ExtraAccountCheck =
   | { ok: true; headers: Record<string, string> }
   | { ok: false; response: NextResponse };
@@ -95,23 +152,25 @@ export type ExtraAccountCheck =
  * What a sign-in to `serverUrl` as `username` needs: nothing for an ordinary
  * server; for an extra-only one, a primary sign-in in this browser (else a
  * 403 `primary_sign_in_required`), and, with `withGrant` and a secret set,
- * the grant header for the request that checks the credential.
+ * the grant header for the request that checks the credential. With
+ * `renewing`, a credential that only renews the slot's own sign-in to that
+ * server needs neither (see slotRenews).
  */
 export async function checkExtraAccountSignIn(
   serverUrl: string,
   username: string,
-  options: { withGrant?: boolean } = {},
+  options: { withGrant?: boolean; renewing?: { slot: number; authHeader: string } } = {},
 ): Promise<ExtraAccountCheck> {
   await configManager.ensureLoaded();
   const servers = parseJmapServers(configManager.get<unknown>('jmapServers', []));
   const entry = extraAccountOnlyServer(serverUrl, servers);
   if (!entry) return { ok: true, headers: {} };
+  if (options.renewing && (await slotRenews(entry, servers, options.renewing.slot, username, options.renewing.authHeader))) {
+    return { ok: true, headers: {} };
+  }
   const primary = await primarySignIn(servers);
   if (!primary) {
-    return {
-      ok: false,
-      response: NextResponse.json({ error: 'primary_sign_in_required' }, { status: 403, headers: { 'Cache-Control': 'no-store' } }),
-    };
+    return { ok: false, response: primarySignInRequired() };
   }
   const secret = (configManager.get<string>('loginGrantSecret', '') || '').trim();
   if (!options.withGrant || !secret) return { ok: true, headers: {} };
