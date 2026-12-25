@@ -47,7 +47,7 @@ describe('addBodyMediaToAttachments (#1478)', () => {
     expect(email.attachments.map((a) => a.partId)).toEqual(['9', '2', '3']);
   });
 
-  it('keeps a Content-ID only when the HTML links to it', () => {
+  it('leaves it to the reference in the body whether a picture shown there is listed', () => {
     const linked = part('2', 'image/png', { disposition: 'inline', cid: '<a@x>' });
     const unlinked = part('3', 'image/png', { disposition: 'inline', cid: 'b@x' });
     const email = addBodyMediaToAttachments({
@@ -56,7 +56,22 @@ describe('addBodyMediaToAttachments (#1478)', () => {
       attachments: [] as EmailBodyPart[],
       bodyValues: { '1': { value: '<img src="cid:a@x">' } },
     });
-    expect(email.attachments.map((a) => [a.partId, a.cid])).toEqual([['2', '<a@x>'], ['3', undefined]]);
+    expect(email.attachments.map((a) => [a.partId, a.cid, a.disposition])).toEqual([['2', '<a@x>', 'inline'], ['3', 'b@x', undefined]]);
+  });
+
+  it('gives two pictures with the same Content-ID one each, and a picture browsers do not draw none', () => {
+    const image = (partId: string, type: string) => part(partId, type, { disposition: 'inline', cid: 'same@x' });
+    const email = addBodyMediaToAttachments({
+      textBody: [],
+      htmlBody: [part('1', 'text/html'), image('2', 'image/png'), image('3', 'image/png'), image('4', 'image/heic')],
+      attachments: [] as EmailBodyPart[],
+      bodyValues: { '1': { value: '<p>two</p>' } },
+    });
+    const [first, second, heic] = email.attachments.map((a) => a.cid);
+    expect(first).toBeTruthy();
+    expect(second).toBeTruthy();
+    expect(first).not.toBe(second);
+    expect(heic).toBeUndefined();
   });
 
   it('copes with missing lists', () => {

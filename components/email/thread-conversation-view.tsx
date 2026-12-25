@@ -776,11 +776,13 @@ interface ConversationEmailBodyProps {
  * body embeds via cid: stay out while the user hides inline images, and the
  * report parts of a bounce or read receipt never show. Shown as plain text,
  * the body embeds nothing, not even the images declared inline.
+ * `standIn` is a decoded body shown in place of the message's own: its HTML,
+ * or null when it embeds none of the message's parts.
  */
-export function conversationVisibleAttachments(email: Email, hideInlineImageAttachments: boolean, plainText: boolean) {
+export function conversationVisibleAttachments(email: Email, hideInlineImageAttachments: boolean, plainText: boolean, standIn?: string | null) {
   const attachments = (email.attachments ?? []).filter(att => !isReportPart(att.type));
   if (!hideInlineImageAttachments) return attachments;
-  const bodyCids = collectReferencedCids(plainText ? null : getRenderableHtmlBody(email));
+  const bodyCids = collectReferencedCids(plainText ? null : standIn === undefined ? getRenderableHtmlBody(email) : standIn);
   return attachments.filter(att => !isEmbeddedInBody(att, bodyCids, attachments, { plainText }));
 }
 
@@ -917,6 +919,7 @@ export function ConversationEmailBody({
   // A winmail.dat that gave up its content is replaced by its parts; those
   // and an attached message's parts open from their bytes, under the same
   // attachment setting and device policy as in the reader.
+  const standInHtml = pluginBody.html ?? (pluginBody.text || decoded.tnefHtml || decoded.tnefText ? null : undefined);
   const tnefShownApart = tnefDecoded(decoded.tnefHtml, decoded.tnefText, decoded.tnefAttachments);
   const decodedParts = useMemo(
     () => decodedAttachmentParts(decoded.tnefAttachments, decoded.embeddedAttachments),
@@ -924,11 +927,11 @@ export function ConversationEmailBody({
   );
   const visibleAttachments = useMemo<ConversationAttachment[]>(
     () => [
-      ...conversationVisibleAttachments(email, hideInlineImageAttachments, mailViewMode === 'plain')
+      ...conversationVisibleAttachments(email, hideInlineImageAttachments, mailViewMode === 'plain', standInHtml)
         .filter((att) => !tnefShownApart || !isTnefAttachment(att.name, att.type)),
       ...decodedParts.map((part) => ({ name: part.name ?? undefined, type: part.type, size: part.size, decoded: part })),
     ],
-    [email, hideInlineImageAttachments, mailViewMode, tnefShownApart, decodedParts],
+    [email, hideInlineImageAttachments, mailViewMode, standInHtml, tnefShownApart, decodedParts],
   );
   const openDecodedPart = useAttachmentActions({
     email, attachments: decodedParts, blobClient, blobAccountId: accountId, downloadsOff: devices.noDownloads, showInApp,

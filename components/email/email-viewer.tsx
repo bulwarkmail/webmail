@@ -983,6 +983,7 @@ export function EmailViewer({
     email,
     decrypted: pluginRenderedAttachments,
     decryptedHtml: pluginRenderedHtml,
+    decryptedText: pluginRenderedText,
     tnefHtml,
     tnefText,
     tnefAttachments,
@@ -1235,7 +1236,8 @@ export function EmailViewer({
   // quick reply / body don't flicker through a partial render.
   // An empty bodyValues with no referenced parts means the email has no body
   // (e.g. calendar-only invites) - not "still loading".
-  const hasBodyParts = (email?.textBody?.length ?? 0) > 0 || (email?.htmlBody?.length ?? 0) > 0;
+  // Nor does one of pictures only wait for text.
+  const hasBodyParts = [...(email?.textBody ?? []), ...(email?.htmlBody ?? [])].some((part) => !/^(?:image|audio|video)\//i.test(part.type || ''));
   const hasBody = !!email?.bodyValues && Object.keys(email.bodyValues).length > 0;
   // A message that is loaded stays on screen while the next one loads: the host hands that one
   // over once it is in.

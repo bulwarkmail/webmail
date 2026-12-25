@@ -7,7 +7,7 @@ import { escapeHtmlText } from "@/lib/html-escape";
 import { sanitizeEmailBodyForIframe } from "@/lib/email-sanitization";
 import { TRANSPARENT_BLOCKED_PIXEL } from "@/lib/email-external-resources";
 import { plainTextToSafeHtml } from "@/lib/email-text";
-import { getPlainTextBody, getRenderableHtmlBody } from "@/lib/email-body-selection";
+import { getPlainTextBody, getRenderableHtmlBody, getShownText } from "@/lib/email-body-selection";
 import { rewriteCidReferences } from "@/lib/attachment-visibility";
 import { namesTag } from "@/lib/html-nesting";
 import { collapsePlainTextQuotes, groupNativeReplyQuote } from "@/lib/quote-collapse";
@@ -116,9 +116,8 @@ export function useEmailBodyHtml({ email, cidUrls, blockExternal, decodedBlockEx
       }
 
       // Use text content if available (either as fallback or when HTML is minimal)
-      if (email.textBody?.[0]?.partId && email.bodyValues[email.textBody[0].partId]) {
-        const textContent = email.bodyValues[email.textBody[0].partId].value;
-
+      const textContent = getShownText(email);
+      if (textContent !== null) {
         return {
           // Trailing ">"-quoted block collapses behind a <details> toggle (#480).
           html: collapsePlainTextQuotes(plainTextToSafeHtml(textContent), {
