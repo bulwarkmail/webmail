@@ -71,4 +71,15 @@ describe('ImagePreviewModal', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     push.mockRestore();
   });
+
+  it('frees an image that arrives after the preview moved on', async () => {
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    let arrive: (url: string) => void = () => {};
+    const getImageUrl = (name: string) => new Promise<string>((resolve) => { if (name === 'big.jpg') arrive = resolve; });
+    const { rerender } = render(<ImagePreviewModal name="big.jpg" onClose={() => {}} getImageUrl={getImageUrl} />);
+    rerender(<ImagePreviewModal name="next.jpg" onClose={() => {}} getImageUrl={getImageUrl} />);
+    await act(async () => { arrive('blob:big'); });
+    expect(revoke).toHaveBeenCalledWith('blob:big');
+    revoke.mockRestore();
+  });
 });
