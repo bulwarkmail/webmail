@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback } from "react";
+import { samePropsExcept } from "@/lib/props-equal";
 import { spamApplicableIn } from "@/lib/spam-applicable";
 import { displayText } from "@/lib/bidi";
 import { formatDate } from "@/lib/date-format";
@@ -1933,17 +1934,10 @@ function openMessageWithin(props: ThreadListItemProps): string | undefined {
 
 /** Props equality for MemoizedThreadListItem. */
 export function areThreadRowPropsEqual(prev: ThreadListItemProps, next: ThreadListItemProps): boolean {
-  const keys = new Set([...Object.keys(prev), ...Object.keys(next)]) as Set<keyof ThreadListItemProps>;
-  for (const key of keys) {
-    if (key === 'thread') {
-      if (!isSameThread(prev.thread, next.thread)) return false;
-    } else if (key === 'selectedEmailKey') {
-      if (openMessageWithin(prev) !== openMessageWithin(next)) return false;
-    } else if (!Object.is(prev[key], next[key])) {
-      return false;
-    }
-  }
-  return true;
+  return samePropsExcept(prev, next, {
+    thread: (a, b) => isSameThread(a.thread, b.thread),
+    selectedEmailKey: (a, b) => openMessageWithin(a) === openMessageWithin(b),
+  });
 }
 
 /**

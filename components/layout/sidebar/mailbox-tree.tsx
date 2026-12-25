@@ -8,6 +8,7 @@ import {
 import { SharedAccountAvatar } from "@/components/layout/sidebar/shared-account-avatar";
 import { MailboxNode } from "@/lib/mailbox-tree";
 import { useMailboxLabels } from "@/hooks/use-mailbox-labels";
+import { samePropsExcept, selectionWithin } from "@/lib/props-equal";
 import { siblingLabels } from "@/lib/plugin-mailbox-labels";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { useDragDropContext } from "@/contexts/drag-drop-context";
@@ -39,29 +40,17 @@ function useMutedMailbox(node: MailboxNode | null): boolean {
   });
 }
 
-/** The selected folder when it is this node or below it, else ''. */
-function selectionWithin(node: MailboxNode, selected: string): string {
-  if (!selected) return '';
-  if (node.id === selected) return selected;
-  return node.children.some((child) => selectionWithin(child, selected) !== '') ? selected : '';
-}
-
 /**
  * A folder row draws again only when something it shows changed. The
  * selected folder matters to a row only when it is the row or one of the
  * folders under it: every folder click drew the whole folder list again.
  */
 export function sameTreeItemProps(a: MailboxTreeItemProps, b: MailboxTreeItemProps): boolean {
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof MailboxTreeItemProps>;
-  for (const key of keys) {
-    if (key === 'selectedMailbox') {
-      if (selectionWithin(a.node, a.selectedMailbox) !== selectionWithin(b.node, b.selectedMailbox)) return false;
-    } else if (!Object.is(a[key], b[key])) {
-      return false;
-    }
-  }
-  return true;
+  return samePropsExcept(a, b, { selectedMailbox: sameSelection });
 }
+
+const sameSelection = (a: MailboxTreeItemProps, b: MailboxTreeItemProps) =>
+  selectionWithin(a.node, a.selectedMailbox) === selectionWithin(b.node, b.selectedMailbox);
 
 interface MailboxTreeItemProps {
   displayAlias?: string;
