@@ -103,6 +103,6 @@ describe('a Pro message tab of the active login while the login table has no ent
     await waitFor(() => expect(viewerProps.current?.email).toBeTruthy());
     await act(async () => { await (viewerProps.current as { onDelete: () => Promise<void> }).onDelete(); });
     const accounts = active.moveToTrash.mock.calls.map((call: unknown[]) => call[2] ?? OWN);
-    expect(accounts).not.toContain(GROUP);
+    expect(accounts).toEqual([OWN]);
   });
 });
