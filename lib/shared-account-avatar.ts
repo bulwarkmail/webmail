@@ -8,6 +8,7 @@ const TRANSPARENT_OR_SVG_TYPES = new Set([
   'image/png',
   'image/webp',
   'image/gif',
+  'image/avif',
   'image/svg+xml',
 ]);
 
