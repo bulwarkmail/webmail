@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  csvToContacts, decodeCsvBytes, detectDelimiter, matchColumns, parseCsv, parseCsvDate, readCsv,
+  csvToContacts, detectDelimiter, matchColumns, parseCsv, parseCsvDate, readCsv,
   type CsvColumn, type CsvTable,
 } from '../csv-import';
+import { decodeText } from '@/lib/decode-text';
 
 // Exports shaped like the real ones (headers in the order Outlook and Google
 // write them), filled with made-up people.
@@ -103,7 +104,7 @@ describe('reading CSV', () => {
 
   it('drops a UTF-8 byte order mark', () => {
     const bytes = new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode('First Name,Last Name\r\nJürgen,Beispiel\r\n')]);
-    const table = readCsv(decodeCsvBytes(bytes));
+    const table = readCsv(decodeText(bytes));
     expect(table.headers[0]).toBe('First Name');
     expect(table.rows).toEqual([['Jürgen', 'Beispiel']]);
   });
@@ -113,13 +114,13 @@ describe('reading CSV', () => {
     const bytes = new Uint8Array(2 + text.length * 2);
     bytes.set([0xff, 0xfe]);
     for (let i = 0; i < text.length; i++) bytes[2 + i * 2] = text.charCodeAt(i);
-    expect(readCsv(decodeCsvBytes(bytes)).rows).toEqual([['Élodie']]);
+    expect(readCsv(decodeText(bytes)).rows).toEqual([['Élodie']]);
   });
 
   it('falls back to Windows-1252 when the bytes are not UTF-8', () => {
-    expect(decodeCsvBytes(cp1252('Straße „Hauptweg“ 5 – 10 €'))).toBe('Straße „Hauptweg“ 5 – 10 €');
+    expect(decodeText(cp1252('Straße „Hauptweg“ 5 – 10 €'))).toBe('Straße „Hauptweg“ 5 – 10 €');
     // Valid UTF-8 stays UTF-8.
-    expect(decodeCsvBytes(new TextEncoder().encode('Müller'))).toBe('Müller');
+    expect(decodeText(new TextEncoder().encode('Müller'))).toBe('Müller');
   });
 
   it('reads Outlook, Google and German dates, and none for Outlook\'s empty ones', () => {
@@ -210,13 +211,13 @@ describe('Outlook (German)', () => {
   const bytes = cp1252(text);
 
   it('reads the semicolons and the Windows-1252 bytes', () => {
-    const table = readCsv(decodeCsvBytes(bytes));
+    const table = readCsv(decodeText(bytes));
     expect(table.headers).toEqual(OUTLOOK_DE_HEADERS);
     expect(table.rows[0][OUTLOOK_DE_HEADERS.indexOf('Nachname')]).toBe('Müßig');
   });
 
   it('matches the German columns and builds the card', () => {
-    const { columns, cards } = importText(decodeCsvBytes(bytes));
+    const { columns, cards } = importText(decodeText(bytes));
     expect(target(columns, 'E-Mail-Adresse')).toBe('email');
     expect(target(columns, 'E-Mail 2: Adresse')).toBe('email');
     expect(target(columns, 'E-Mail 2: Typ')).toBe('skip');
