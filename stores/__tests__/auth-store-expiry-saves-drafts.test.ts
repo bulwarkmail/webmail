@@ -22,6 +22,7 @@ import { useAccountStore } from '../account-store';
 import * as browserNavigation from '@/lib/browser-navigation';
 import { clients as connectedClients } from '@/stores/auth/connected-clients';
 import { bindClientStatusHandlers } from '@/stores/auth/client-events';
+import { MAX_PERMANENT_REFRESH_FAILURES } from '@/stores/auth/refresh-schedule';
 import { CREDENTIALS_REFUSED_CONFIRM_MS } from '@/lib/devices/wipe-state';
 
 function response(status: number, body: unknown = {}) {
@@ -113,6 +114,14 @@ describe('an expired session saves the open drafts first', () => {
       refuse(CREDENTIALS_REFUSED_CONFIRM_MS);
 
       await vi.waitFor(() => expect(useAccountStore.getState().getAccountById('a')?.awaitingSignIn).toBe(true));
+      expectOnlyExpiredAccountEnded();
+    });
+
+    it('ends only the account whose renewal keeps failing', async () => {
+      vi.stubGlobal('fetch', vi.fn(async (_input: unknown, init?: RequestInit) => response(init?.method === 'PUT' ? 500 : 200)));
+      for (let i = 0; i < MAX_PERMANENT_REFRESH_FAILURES; i++) {
+        await useAuthStore.getState().refreshAccessToken({ accountId: 'a' });
+      }
       expectOnlyExpiredAccountEnded();
     });
   });

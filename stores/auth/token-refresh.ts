@@ -111,15 +111,18 @@ async function retryFailedRenewal(get: AuthGet, status: number, accountId: strin
     debug.error(`Token refresh failed permanently (${status}) ${MAX_PERMANENT_REFRESH_FAILURES} times - signing out`);
     resetRefreshBackoff(accountId ?? undefined);
     notifySignInAgain();
+    const isActive = () => !accountId || accountId === get().activeAccountId;
+    if (isActive()) await saveDraftsBeforeExpiry(slot);
+    // Another account may have become active while the drafts saved, and
+    // removeAccount() on the active account would sign out as if the user asked to.
+    if (accountId && !isActive()) {
+      void requireAccountSignIn(accountId, get().client).catch((error) => debug.error('Account cleanup failed:', error));
+      return;
+    }
     notifyParent('sso:session-expired');
     markSessionExpired();
-    // removeAccount() on the active account would sign out as if the user asked to.
-    if (accountId && accountId !== get().activeAccountId) void requireAccountSignIn(accountId, get().client);
-    else {
-      await saveDraftsBeforeExpiry(slot);
-      // An outage on our side says nothing against the mail on this device.
-      get().logout({ endProviderSession: false, keepLocalData: true });
-    }
+    // An outage on our side says nothing against the mail on this device.
+    get().logout({ endProviderSession: false, keepLocalData: true });
     return;
   }
   if (shouldRetryRefresh(get, slot, accountId ?? undefined)) {
