@@ -11406,6 +11406,7 @@
         "domains": "更多組織網域",
         "domains_help": "您使用者自己的網域一律視為內部網域。請在此新增合作夥伴或關係企業的網域，每行一個或以逗號分隔。網域包含其子網域：{example} 也包含 {subdomain}。",
         "domains_rejected": "已略過，不是網域：{list}",
+        "domains_over_limit": "已略過，最多允許 {max} 個網域：{list}",
         "import": "從外掛程式匯入",
         "plugin_outdated_title": "更新或移除 External Mail Warning 外掛程式",
         "plugin_title": "您可以移除 External Mail Warning 外掛程式",

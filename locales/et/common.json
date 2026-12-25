@@ -11404,6 +11404,7 @@
         "domains": "Organisatsiooni lisadomeenid",
         "domains_help": "Sinu kasutajate oma domeenid loetakse alati sisemiseks. Lisa siia partnerite või sõsarettevõtete domeenid, igaüks eraldi reale või komadega eraldatult. Domeen hõlmab oma alamdomeene: {example} hõlmab ka domeeni {subdomain}.",
         "domains_rejected": "Välja jäetud, pole domeen: {list}",
+        "domains_over_limit": "Välja jäetud, lubatud on kuni {max} domeeni: {list}",
         "import": "Impordi pistikprogrammist",
         "plugin_outdated_title": "Uuenda või eemalda pistikprogramm External Mail Warning",
         "plugin_title": "Võid pistikprogrammi External Mail Warning eemaldada",

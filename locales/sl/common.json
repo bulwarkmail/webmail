@@ -11411,6 +11411,7 @@
         "domains": "Dodatne domene organizacije",
         "domains_help": "Lastne domene vaših uporabnikov vedno štejejo kot notranje. Tukaj dodajte domene partnerjev ali sestrskih podjetij, eno v vrstico ali ločene z vejicami. Domena zajema svoje poddomene: {example} zajema tudi {subdomain}.",
         "domains_rejected": "Izpuščeno, ni domena: {list}",
+        "domains_over_limit": "Izpuščeno, največje dovoljeno število domen je {max}: {list}",
         "import": "Uvozi iz vtičnika",
         "plugin_outdated_title": "Posodobite ali odstranite vtičnik External Mail Warning",
         "plugin_title": "Vtičnik External Mail Warning lahko odstranite",

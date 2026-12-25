@@ -11404,6 +11404,7 @@
         "domains": "Flere organisasjonsdomener",
         "domains_help": "Brukernes egne domener regnes alltid som interne. Legg til domener for partnere eller søsterselskaper her, ett per linje eller skilt med komma. Et domene omfatter underdomenene sine: {example} omfatter også {subdomain}.",
         "domains_rejected": "Utelatt, ikke et domene: {list}",
+        "domains_over_limit": "Utelatt, høyst {max} domener er tillatt: {list}",
         "import": "Importer fra programtillegget",
         "plugin_outdated_title": "Oppdater eller fjern programtillegget External Mail Warning",
         "plugin_title": "Du kan fjerne programtillegget External Mail Warning",

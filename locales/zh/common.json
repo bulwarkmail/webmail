@@ -11406,6 +11406,7 @@
         "domains": "更多组织域名",
         "domains_help": "您用户自己的域名始终视为内部域名。请在此添加合作伙伴或兄弟公司的域名，每行一个或用逗号分隔。域名包括其子域名：{example} 也包括 {subdomain}。",
         "domains_rejected": "已忽略，不是域名：{list}",
+        "domains_over_limit": "已忽略，最多允许 {max} 个域名：{list}",
         "import": "从插件导入",
         "plugin_outdated_title": "更新或移除 External Mail Warning 插件",
         "plugin_title": "您可以移除 External Mail Warning 插件",

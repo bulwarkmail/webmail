@@ -11413,6 +11413,7 @@
         "domains": "Más dominios de la organización",
         "domains_help": "Los dominios propios de tus usuarios siempre cuentan como internos. Añade aquí dominios de socios o de empresas hermanas, uno por línea o separados por comas. Un dominio abarca sus subdominios: {example} también abarca {subdomain}.",
         "domains_rejected": "Omitidos, no son dominios: {list}",
+        "domains_over_limit": "Omitidos, solo se permiten {max} dominios: {list}",
         "import": "Importar desde el complemento",
         "plugin_outdated_title": "Actualiza o elimina el complemento External Mail Warning",
         "plugin_title": "Puedes eliminar el complemento External Mail Warning",

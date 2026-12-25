@@ -11407,6 +11407,7 @@
         "domains": "Meer domeinen van de organisatie",
         "domains_help": "De eigen domeinen van je gebruikers tellen altijd als intern. Voeg hier domeinen van partners of zusterbedrijven toe, één per regel of gescheiden door komma's. Een domein omvat ook zijn subdomeinen: {example} omvat ook {subdomain}.",
         "domains_rejected": "Weggelaten, geen domein: {list}",
+        "domains_over_limit": "Weggelaten, er zijn maximaal {max} domeinen toegestaan: {list}",
         "import": "Importeren uit de plug-in",
         "plugin_outdated_title": "Werk de plug-in External Mail Warning bij of verwijder hem",
         "plugin_title": "Je kunt de plug-in External Mail Warning verwijderen",

@@ -11407,6 +11407,7 @@
         "domains": "Més dominis de l'organització",
         "domains_help": "Els dominis propis dels vostres usuaris sempre compten com a interns. Afegiu aquí dominis de socis o d'empreses germanes, un per línia o separats per comes. Un domini inclou els seus subdominis: {example} també inclou {subdomain}.",
         "domains_rejected": "S'han omès perquè no són dominis: {list}",
+        "domains_over_limit": "S'han omès perquè només es permeten {max} dominis: {list}",
         "import": "Importa des del connector",
         "plugin_outdated_title": "Actualitzeu o elimineu el connector External Mail Warning",
         "plugin_title": "Podeu eliminar el connector External Mail Warning",

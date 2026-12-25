@@ -11403,6 +11403,7 @@
         "domains": "További szervezeti tartományok",
         "domains_help": "Felhasználóinak saját tartományai mindig belsőnek számítanak. Itt adhatja meg a partnerek vagy testvércégek tartományait, soronként egyet vagy vesszővel elválasztva. Egy tartomány az altartományait is lefedi: a(z) {example} a(z) {subdomain} tartományt is.",
         "domains_rejected": "Kihagyva, nem tartomány: {list}",
+        "domains_over_limit": "Kihagyva, legfeljebb {max} tartomány engedélyezett: {list}",
         "import": "Átvétel a bővítményből",
         "plugin_outdated_title": "Frissítse vagy távolítsa el az External Mail Warning bővítményt",
         "plugin_title": "Az External Mail Warning bővítmény eltávolítható",

@@ -11407,6 +11407,7 @@
         "domains": "Dodatkowe domeny organizacji",
         "domains_help": "Własne domeny Twoich użytkowników zawsze są traktowane jako wewnętrzne. Dodaj tutaj domeny partnerów lub spółek siostrzanych, po jednej w wierszu albo oddzielone przecinkami. Domena obejmuje swoje subdomeny: {example} obejmuje też {subdomain}.",
         "domains_rejected": "Pominięto (to nie są domeny): {list}",
+        "domains_over_limit": "Pominięto (dozwolona liczba domen to {max}): {list}",
         "import": "Importuj z wtyczki",
         "plugin_outdated_title": "Zaktualizuj lub usuń wtyczkę External Mail Warning",
         "plugin_title": "Możesz usunąć wtyczkę External Mail Warning",

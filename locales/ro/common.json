@@ -11407,6 +11407,7 @@
         "domains": "Alte domenii ale organizației",
         "domains_help": "Domeniile proprii ale utilizatorilor dvs. contează întotdeauna ca interne. Adăugați aici domeniile partenerilor sau ale companiilor surori, câte unul pe linie sau separate prin virgule. Un domeniu include subdomeniile sale: {example} include și {subdomain}.",
         "domains_rejected": "Omise, nu sunt domenii: {list}",
+        "domains_over_limit": "Omise, numărul maxim de domenii permise este {max}: {list}",
         "import": "Importă din plugin",
         "plugin_outdated_title": "Actualizați sau eliminați pluginul External Mail Warning",
         "plugin_title": "Puteți elimina pluginul External Mail Warning",

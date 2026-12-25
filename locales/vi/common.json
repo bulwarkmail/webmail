@@ -11409,6 +11409,7 @@
         "domains": "Tên miền khác của tổ chức",
         "domains_help": "Tên miền riêng của người dùng luôn được tính là nội bộ. Thêm tên miền của đối tác hoặc công ty chị em tại đây, mỗi dòng một tên miền hoặc phân tách bằng dấu phẩy. Một tên miền bao gồm cả các tên miền con: {example} cũng bao gồm {subdomain}.",
         "domains_rejected": "Đã bỏ qua, không phải tên miền: {list}",
+        "domains_over_limit": "Đã bỏ qua, chỉ cho phép tối đa {max} tên miền: {list}",
         "import": "Nhập từ plugin",
         "plugin_outdated_title": "Cập nhật hoặc gỡ plugin External Mail Warning",
         "plugin_title": "Bạn có thể gỡ plugin External Mail Warning",

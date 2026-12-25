@@ -5,6 +5,7 @@ import {
   MIN_FEED_REFRESH_MINUTES,
   mergeOrganisation,
   normalizeDomainList,
+  MAX_DOMAINS,
   parseDomainList,
   sanitizeOrganisationPartial,
   sanitizeOrganisationPolicy,
@@ -46,8 +47,11 @@ describe('sanitizeOrganisationPolicy', () => {
     expect(parseDomainList('Bücher.de, xn--bcher-kva.de, @partner.example, *.sub.example\nnot a domain, x')).toEqual({
       domains: ['xn--bcher-kva.de', 'partner.example', 'sub.example'],
       rejected: ['not', 'a', 'domain', 'x'],
+      overLimit: [],
     });
-    expect(parseDomainList(['bad_domain.example', 'ok.example'])).toEqual({ domains: ['ok.example'], rejected: ['bad_domain.example'] });
+    expect(parseDomainList(['bad_domain.example', 'ok.example'])).toEqual({ domains: ['ok.example'], rejected: ['bad_domain.example'], overLimit: [] });
+    const many = Array.from({ length: MAX_DOMAINS + 1 }, (_, i) => `d${i}.example`);
+    expect(parseDomainList([...many, 'd0.example'])).toEqual({ domains: many.slice(0, MAX_DOMAINS), rejected: [], overLimit: [many[MAX_DOMAINS]] });
   });
 });
 

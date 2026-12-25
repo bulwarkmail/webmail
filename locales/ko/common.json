@@ -11405,6 +11405,7 @@
         "domains": "조직의 추가 도메인",
         "domains_help": "사용자의 자체 도메인은 항상 내부로 간주됩니다. 협력사나 계열사의 도메인을 여기에 추가하세요. 한 줄에 하나씩 또는 쉼표로 구분해 입력합니다. 도메인에는 하위 도메인도 포함됩니다. {example}은(는) {subdomain}도 포함합니다.",
         "domains_rejected": "도메인이 아니어서 제외됨: {list}",
+        "domains_over_limit": "도메인은 {max}개까지만 허용되어 제외됨: {list}",
         "import": "플러그인에서 가져오기",
         "plugin_outdated_title": "External Mail Warning 플러그인 업데이트 또는 제거",
         "plugin_title": "External Mail Warning 플러그인을 제거해도 됩니다",

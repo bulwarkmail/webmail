@@ -11406,6 +11406,7 @@
         "domains": "דומיינים נוספים של הארגון",
         "domains_help": "הדומיינים של המשתמשים שלך תמיד נחשבים פנימיים. הוסף כאן דומיינים של שותפים או של חברות אחיות, אחד בכל שורה או מופרדים בפסיקים. דומיין כולל את תת-הדומיינים שלו: {example} כולל גם את {subdomain}.",
         "domains_rejected": "הושמטו, אינם דומיינים: {list}",
+        "domains_over_limit": "הושמטו, מותרים לכל היותר {max} דומיינים: {list}",
         "import": "ייבוא מהתוסף",
         "plugin_outdated_title": "עדכן או הסר את התוסף External Mail Warning",
         "plugin_title": "אפשר להסיר את התוסף External Mail Warning",

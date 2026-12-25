@@ -265,7 +265,7 @@ export type DeepPartial<T> = {
 
 const MAX_TEXT = 64 * 1024;
 const MAX_LIBRARY = 200;
-const MAX_DOMAINS = 500;
+export const MAX_DOMAINS = 500;
 const MAX_OFFLINE_DAYS = 3650;
 const MAX_OFFLINE_MB = 1024 * 1024;
 // Same shape as the branding host rule, without the wildcard: a bare domain.
@@ -291,15 +291,17 @@ function count(value: unknown, max: number): number | undefined {
 /**
  * A domain list taken apart: the usable domains, lowercased, deduplicated
  * and in ASCII form (an IDN like bücher.de becomes xn--bcher-kva.de, the
- * form mail servers use), and the entries that aren't domains.
+ * form mail servers use), the entries that aren't domains, and the domains
+ * past MAX_DOMAINS, which are left out.
  * "@example.com" and "*.example.com" are taken as example.com. Undefined for
  * anything that isn't a string or an array.
  */
-export function parseDomainList(value: unknown): { domains: string[]; rejected: string[] } | undefined {
+export function parseDomainList(value: unknown): { domains: string[]; rejected: string[]; overLimit: string[] } | undefined {
   const raw = typeof value === 'string' ? value.split(/[\s,;]+/) : Array.isArray(value) ? value : undefined;
   if (!raw) return undefined;
   const out = new Set<string>();
   const rejected: string[] = [];
+  const overLimit = new Set<string>();
   for (const item of raw) {
     if (typeof item !== 'string') continue;
     const entry = item.trim();
@@ -307,12 +309,13 @@ export function parseDomainList(value: unknown): { domains: string[]; rejected: 
     const bare = entry.toLowerCase().replace(/^\*\./, '').replace(/^@/, '').replace(/\.+$/, '');
     const domain = bare ? toAsciiDomain(bare) : null;
     if (domain && DOMAIN_RE.test(domain)) {
-      if (out.size < MAX_DOMAINS) out.add(domain);
+      if (out.size < MAX_DOMAINS || out.has(domain)) out.add(domain);
+      else overLimit.add(domain);
     } else {
       rejected.push(entry);
     }
   }
-  return { domains: [...out], rejected };
+  return { domains: [...out], rejected, overLimit: [...overLimit] };
 }
 
 /** The usable domains of a list (see parseDomainList). */

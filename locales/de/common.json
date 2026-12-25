@@ -11408,6 +11408,7 @@
         "domains": "Weitere Domains der Organisation",
         "domains_help": "Die eigenen Domains Ihrer Benutzer gelten immer als intern. Tragen Sie hier Domains von Partnern oder Schwesterfirmen ein, eine pro Zeile oder durch Kommas getrennt. Eine Domain umfasst ihre Subdomains: {example} umfasst auch {subdomain}.",
         "domains_rejected": "Ausgelassen, keine Domain: {list}",
+        "domains_over_limit": "Ausgelassen, höchstens {max} Domains sind erlaubt: {list}",
         "import": "Aus dem Plugin übernehmen",
         "plugin_outdated_title": "Plugin External Mail Warning aktualisieren oder entfernen",
         "plugin_title": "Sie können das Plugin External Mail Warning entfernen",

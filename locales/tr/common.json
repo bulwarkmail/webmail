@@ -11408,6 +11408,7 @@
         "domains": "Diğer kuruluş alan adları",
         "domains_help": "Kullanıcılarınızın kendi alan adları her zaman dahili sayılır. İş ortaklarının veya kardeş şirketlerin alan adlarını buraya her satıra bir tane ya da virgülle ayırarak ekleyin. Bir alan adı, alt alan adlarını da kapsar: {example}, {subdomain} alan adını da kapsar.",
         "domains_rejected": "Alan adı olmadığı için atlandı: {list}",
+        "domains_over_limit": "En fazla {max} alan adına izin verildiği için atlandı: {list}",
         "import": "Eklentiden içe aktar",
         "plugin_outdated_title": "External Mail Warning eklentisini güncelleyin veya kaldırın",
         "plugin_title": "External Mail Warning eklentisini kaldırabilirsiniz",

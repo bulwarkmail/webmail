@@ -11412,6 +11412,7 @@
         "domains": "Fler organisationsdomäner",
         "domains_help": "Användarnas egna domäner räknas alltid som interna. Lägg till domäner för partner eller systerbolag här, en per rad eller avgränsade med kommatecken. En domän omfattar sina underdomäner: {example} omfattar även {subdomain}.",
         "domains_rejected": "Utelämnat, inte en domän: {list}",
+        "domains_over_limit": "Utelämnat, högst {max} domäner är tillåtna: {list}",
         "import": "Importera från insticksprogrammet",
         "plugin_outdated_title": "Uppdatera eller ta bort insticksprogrammet External Mail Warning",
         "plugin_title": "Du kan ta bort insticksprogrammet External Mail Warning",

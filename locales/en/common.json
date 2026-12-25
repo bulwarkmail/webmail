@@ -11409,6 +11409,7 @@
         "domains": "More organisation domains",
         "domains_help": "Your users' own domains always count as internal. Add partner or sister-company domains here, one per line or separated by commas. A domain covers its subdomains: {example} also covers {subdomain}.",
         "domains_rejected": "Left out, not a domain: {list}",
+        "domains_over_limit": "Left out, only {max} domains are allowed: {list}",
         "import": "Import from the plugin",
         "plugin_outdated_title": "Update or remove the External Mail Warning plugin",
         "plugin_title": "You can remove the External Mail Warning plugin",

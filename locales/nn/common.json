@@ -11405,6 +11405,7 @@
         "domains": "Fleire organisasjonsdomene",
         "domains_help": "Domena til brukarane dine tel alltid som interne. Legg til domene for partnarar eller systerselskap her, eitt per linje eller skilde med komma. Eit domene omfattar underdomena sine: {example} omfattar også {subdomain}.",
         "domains_rejected": "Utelate, ikkje eit domene: {list}",
+        "domains_over_limit": "Utelate, høgst {max} domene er tillatne: {list}",
         "import": "Importer frå programtillegget",
         "plugin_outdated_title": "Oppdater eller fjern programtillegget External Mail Warning",
         "plugin_title": "Du kan fjerne programtillegget External Mail Warning",

@@ -11406,6 +11406,7 @@
         "domains": "Ďalšie domény organizácie",
         "domains_help": "Vlastné domény vašich používateľov sa vždy považujú za interné. Sem pridajte domény partnerov alebo sesterských firiem, jednu na riadok alebo oddelené čiarkami. Doména zahŕňa svoje subdomény: {example} zahŕňa aj {subdomain}.",
         "domains_rejected": "Vynechané, nejde o domény: {list}",
+        "domains_over_limit": "Vynechané, povolený počet domén je najviac {max}: {list}",
         "import": "Importovať z doplnku",
         "plugin_outdated_title": "Aktualizujte alebo odstráňte doplnok External Mail Warning",
         "plugin_title": "Doplnok External Mail Warning môžete odstrániť",

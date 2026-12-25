@@ -11404,6 +11404,7 @@
         "domains": "Flere organisationsdomæner",
         "domains_help": "Dine brugeres egne domæner tæller altid som interne. Tilføj partner- eller søsterselskabsdomæner her, ét pr. linje eller adskilt af kommaer. Et domæne dækker sine underdomæner: {example} dækker også {subdomain}.",
         "domains_rejected": "Udeladt, ikke et domæne: {list}",
+        "domains_over_limit": "Udeladt, højst {max} domæner er tilladt: {list}",
         "import": "Importer fra pluginnet",
         "plugin_outdated_title": "Opdater eller fjern pluginnet External Mail Warning",
         "plugin_title": "Du kan fjerne pluginnet External Mail Warning",

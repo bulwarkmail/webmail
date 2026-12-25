@@ -11406,6 +11406,7 @@
         "domains": "Citi organizācijas domēni",
         "domains_help": "Jūsu lietotāju pašu domēni vienmēr tiek uzskatīti par iekšējiem. Šeit pievienojiet partneru vai māsasuzņēmumu domēnus, katru savā rindā vai atdalītus ar komatiem. Domēns ietver savus apakšdomēnus: {example} ietver arī {subdomain}.",
         "domains_rejected": "Nav pievienots, tas nav domēns: {list}",
+        "domains_over_limit": "Nav pievienots, atļauti ne vairāk kā {max} domēni: {list}",
         "import": "Importēt no spraudņa",
         "plugin_outdated_title": "Atjauniniet vai noņemiet spraudni External Mail Warning",
         "plugin_title": "Spraudni External Mail Warning var noņemt",

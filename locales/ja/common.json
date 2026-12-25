@@ -11407,6 +11407,7 @@
         "domains": "組織のその他のドメイン",
         "domains_help": "ユーザー自身のドメインは常に組織内として扱われます。パートナー企業やグループ会社のドメインをここに追加してください。1 行に 1 つずつ、またはカンマ区切りで入力します。ドメインにはそのサブドメインも含まれます。{example} は {subdomain} も対象にします。",
         "domains_rejected": "ドメインではないため除外しました: {list}",
+        "domains_over_limit": "登録できるドメインは {max} 件までのため除外しました: {list}",
         "import": "プラグインから取り込む",
         "plugin_outdated_title": "External Mail Warning プラグインを更新または削除",
         "plugin_title": "External Mail Warning プラグインは削除できます",

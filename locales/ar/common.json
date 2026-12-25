@@ -11402,6 +11402,7 @@
         "domains": "نطاقات أخرى للمؤسسة",
         "domains_help": "تُعدّ النطاقات الخاصة بمستخدميك داخلية دائمًا. أضف هنا نطاقات الشركاء أو الشركات الشقيقة، نطاقًا في كل سطر أو مفصولة بفواصل. يشمل النطاق نطاقاته الفرعية: {example} يشمل أيضًا {subdomain}.",
         "domains_rejected": "استُبعدت لأنها ليست نطاقات: {list}",
+        "domains_over_limit": "استُبعدت لأن الحد الأقصى هو {max} من النطاقات: {list}",
         "import": "استيراد من الإضافة",
         "plugin_outdated_title": "حدّث إضافة External Mail Warning أو أزلها",
         "plugin_title": "يمكنك إزالة إضافة External Mail Warning",
