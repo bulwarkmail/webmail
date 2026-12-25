@@ -18,13 +18,21 @@ import { IS_LITE } from "@/lib/lite";
 import { useAccountStore } from "@/stores/account-store";
 import { toast } from "@/stores/toast-store";
 import { useTranslations } from "next-intl";
+import { ErrorState } from "@/components/error/error-fallbacks";
 
 type AppLockController = typeof import("@/lib/app-lock/controller");
 
-const LockScreen = dynamic(() => import("./lock-screen").then((m) => m.LockScreen), { ssr: false });
+const LockScreen = dynamic<{ phase: AppLockPhase }>(
+  () => import("./lock-screen").then((m) => m.LockScreen, () => LockLoadFailed),
+  { ssr: false },
+);
 
 let loadedController: AppLockController | null = null;
 let loadingController: Promise<AppLockController> | null = null;
+/** Loading failed: the app stays hidden and LockLayer offers a reload, the only retry. */
+let controllerFailed = false;
+/** What the first render waits for. A failed load must not throw into it, so then it never settles. */
+let heldUntilLoaded: Promise<unknown> | null = null;
 const pendingSubscriptions = new Map<() => void, (() => void) | undefined>();
 
 function loadController(): Promise<AppLockController> {
@@ -43,10 +51,12 @@ function loadController(): Promise<AppLockController> {
         return mod;
       },
       (err) => {
-        loadingController = null;
+        controllerFailed = true;
+        for (const listener of [...pendingSubscriptions.keys()]) listener();
         throw err;
       },
     );
+    heldUntilLoaded = loadingController.catch(() => new Promise<never>(() => {}));
   }
   return loadingController;
 }
@@ -70,6 +80,11 @@ const inServerMarkup = () => false;
 
 function getPhaseSnapshot(): AppLockPhase {
   return loadedController ? loadedController.getAppLockPhase() : "open";
+}
+
+/** Whether the lock's code is needed and couldn't be loaded. */
+function getFailedSnapshot(): boolean {
+  return controllerFailed && !canSkipController();
 }
 
 function getHeldSnapshot(): HeldSnapshot {
@@ -102,8 +117,8 @@ function Held({ children }: { children: React.ReactNode }) {
   if (typeof window !== "undefined") {
     if (!loadedController) {
       if (!canSkipController()) {
-        const modPromise = loadController();
-        if (!hydrated) use(modPromise);
+        void loadController().catch(() => {});
+        if (!hydrated && heldUntilLoaded) use(heldUntilLoaded);
         return null;
       }
     } else {
@@ -144,9 +159,28 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** In place of the lock's screen when its code couldn't be loaded, with the mail still hidden. */
+function LockLoadFailed() {
+  const t = useTranslations("errors");
+  const tHint = useTranslations("login.error");
+  const tUpdate = useTranslations("app_update");
+  return (
+    <div data-app-lock-overlay="" className="fixed inset-0 z-[100001] flex bg-background" data-testid="app-lock-load-failed">
+      <div aria-hidden="true" data-window-drag-band="" />
+      <ErrorState
+        title={t("page_error_title")}
+        description={tHint("connection_failed")}
+        onRetry={() => window.location.reload()}
+        retryLabel={tUpdate("reload")}
+      />
+    </div>
+  );
+}
+
 /** The lock's life in this tab, and its screen. Hydrates with the page's shell, whatever Held does. */
 function LockLayer() {
   const phase = useSyncExternalStore(subscribePhase, getPhaseSnapshot, serverPhase);
+  const failed = useSyncExternalStore(subscribePhase, getFailedSnapshot, inServerMarkup);
   const t = useTranslations("appLock");
   const tSealing = useTranslations("appLockSealing");
   const tDocuments = useTranslations("documents");
@@ -164,7 +198,7 @@ function LockLayer() {
         stopController = mod.startAppLock();
         mod.recheckAppLockSetup();
         stopAccounts = useAccountStore.subscribe(mod.recheckAppLockSetup);
-      });
+      }, () => {});
     };
 
     if (loadedController || !canSkipController()) {
@@ -219,6 +253,7 @@ function LockLayer() {
     }
   }, [phase, t, tSealing, tDocuments]);
 
+  if (mounted && failed) return createPortal(<LockLoadFailed />, document.body);
   if (!mounted || phase === "open" || phase === "checking") return null;
   return createPortal(<LockScreen phase={phase} />, document.body);
 }
