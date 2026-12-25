@@ -18,7 +18,7 @@ import { LEGACY_CHOICE } from './scope';
 import { useOfflineStore, writeChoice } from './state';
 
 import { LEGACY_DB_NAME } from './legacy-db-name';
-import { promisify } from '@/lib/idb';
+import { promisify, deleteDatabase } from '@/lib/idb';
 
 interface Sealed {
   iv: Uint8Array;
@@ -61,16 +61,6 @@ function openLegacy(): Promise<IDBDatabase | null> {
       else reject(request.error);
     };
     request.onblocked = () => resolve(null);
-  });
-}
-
-function deleteLegacy(): Promise<void> {
-  return new Promise((resolve) => {
-    const request = indexedDB.deleteDatabase(LEGACY_DB_NAME);
-    request.onsuccess = () => resolve();
-    request.onerror = () => resolve();
-    // An old tab still has it open: it goes when that tab does.
-    request.onblocked = () => resolve();
   });
 }
 
@@ -179,7 +169,7 @@ async function moveNow(): Promise<void> {
   } finally {
     db.close();
   }
-  await deleteLegacy();
+  await deleteDatabase(LEGACY_DB_NAME);
 }
 
 /** Runs the move once per page. A failure is kept for nobody to see: the old database stays and the next start tries again. */

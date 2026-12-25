@@ -9,6 +9,8 @@ import { promisify } from "@/lib/idb";
  * sign-out. Falls back to memory where IndexedDB isn't available.
  */
 
+import { deleteDatabase, hasIndexedDb } from "@/lib/idb";
+
 export interface ImportCheckpoint {
   key: string;
   /** The Bulwark account that ran the import. */
@@ -48,14 +50,6 @@ const jobsInMemory = new Map<string, unknown>();
 
 function forgetSeenInMemory(scope?: string): void {
   for (const [key, value] of seenInMemory) if (!scope || value === scope) seenInMemory.delete(key);
-}
-
-export function hasIdb(): boolean {
-  try {
-    return typeof indexedDB !== "undefined" && indexedDB !== null;
-  } catch {
-    return false;
-  }
 }
 
 let dbPromise: Promise<IDBDatabase> | null = null;
@@ -98,7 +92,7 @@ async function withStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStor
  */
 export async function readStoredJob<T>(scope: string): Promise<T | null> {
   const inMemory = () => (jobsInMemory.get(scope) as T | undefined) ?? null;
-  if (!hasIdb()) return inMemory();
+  if (!hasIndexedDb()) return inMemory();
   try {
     const db = await openDb();
     const found = (await promisify(db.transaction(JOB_STORE, "readonly").objectStore(JOB_STORE).get(scope))) as { value: T } | undefined;
@@ -111,7 +105,7 @@ export async function readStoredJob<T>(scope: string): Promise<T | null> {
 export async function writeStoredJob(scope: string, value: unknown): Promise<void> {
   if (value === null) jobsInMemory.delete(scope);
   else jobsInMemory.set(scope, value);
-  if (!hasIdb()) return;
+  if (!hasIndexedDb()) return;
   try {
     const db = await openDb();
     const store = db.transaction(JOB_STORE, "readwrite").objectStore(JOB_STORE);
@@ -125,7 +119,7 @@ export async function writeStoredJob(scope: string, value: unknown): Promise<voi
 /** Every account's. */
 export async function clearStoredJobs(): Promise<void> {
   jobsInMemory.clear();
-  if (!hasIdb()) return;
+  if (!hasIndexedDb()) return;
   try {
     const db = await openDb();
     await promisify(db.transaction(JOB_STORE, "readwrite").objectStore(JOB_STORE).clear());
@@ -136,7 +130,7 @@ export async function clearStoredJobs(): Promise<void> {
 
 export async function readCheckpoint(key: string, now = Date.now()): Promise<ImportCheckpoint | null> {
   let found: ImportCheckpoint | null;
-  if (!hasIdb()) {
+  if (!hasIndexedDb()) {
     found = memory.get(key) ?? null;
   } else {
     try {
@@ -154,7 +148,7 @@ export async function readCheckpoint(key: string, now = Date.now()): Promise<Imp
 
 export async function writeCheckpoint(checkpoint: ImportCheckpoint): Promise<void> {
   memory.set(checkpoint.key, checkpoint);
-  if (!hasIdb()) return;
+  if (!hasIndexedDb()) return;
   try {
     await withStore("readwrite", (s) => s.put(checkpoint));
     memory.delete(checkpoint.key);
@@ -165,7 +159,7 @@ export async function writeCheckpoint(checkpoint: ImportCheckpoint): Promise<voi
 
 export async function deleteCheckpoint(key: string): Promise<void> {
   memory.delete(key);
-  if (!hasIdb()) return;
+  if (!hasIndexedDb()) return;
   try {
     await withStore("readwrite", (s) => s.delete(key));
   } catch {
@@ -177,7 +171,7 @@ export async function deleteCheckpoint(key: string): Promise<void> {
 export async function clearCheckpointsFor(scope: string): Promise<void> {
   for (const [key, value] of memory) if (value.scope === scope) memory.delete(key);
   forgetSeenInMemory(scope);
-  if (!hasIdb()) return;
+  if (!hasIndexedDb()) return;
   try {
     const db = await openDb();
     for (const name of [STORE, SEEN_STORE]) {
@@ -196,16 +190,9 @@ export async function clearAllCheckpoints(): Promise<void> {
   memory.clear();
   jobsInMemory.clear();
   forgetSeenInMemory();
-  if (!hasIdb()) return;
+  if (!hasIndexedDb()) return;
   const db = dbPromise ? await dbPromise.catch(() => null) : null;
   db?.close();
   dbPromise = null;
-  await new Promise<void>((resolve) => {
-    try {
-      const request = indexedDB.deleteDatabase(DB_NAME);
-      request.onsuccess = request.onerror = request.onblocked = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
+  await deleteDatabase(DB_NAME);
 }

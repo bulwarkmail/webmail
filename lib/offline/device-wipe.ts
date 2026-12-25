@@ -92,6 +92,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { onCredentialsRejected, type ForcedSignOutKind } from './credentials-rejected';
 import { forgetEvictedSecrets } from './evicted-secrets';
+import { deleteDatabase as deleteAnyway } from '@/lib/idb';
 // Offline mode itself only when a wipe runs: the check that runs on every start
 // (startDeviceWipe) doesn't need it, and it's a big module.
 const offlineMode = () => import('./offline-mode');
@@ -431,11 +432,7 @@ async function scrubShared(account: string | null, leaving?: LeavingLogin, nobod
   await fileStorage.clearFiles().catch(() => {});
   await clearAllCheckpoints().catch(() => {});
   await sweepPrivateExports({ force: true }).catch(() => {});
-  try {
-    indexedDB.deleteDatabase('bulwark-company-calendars');
-  } catch {
-    /* storage unavailable */
-  }
+  void deleteAnyway('bulwark-company-calendars');
   clearHandoffs();
   clearSessionHandoffs();
   clearRescuedDrafts();

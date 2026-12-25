@@ -8,6 +8,7 @@ import { sweepPrivateExports } from '@/lib/mail-export/sinks';
 import { shownNotifications } from '@/lib/notifications/shown';
 import { clearRescuedDrafts } from '@/lib/popout/rescued-drafts';
 import { purgeStoreFiles } from '@/lib/store/client/purge';
+import { deleteDatabase } from '@/lib/idb';
 
 /**
  * What a full sign-out removes from this browser beyond the stores that
@@ -218,11 +219,7 @@ export function purgeSignedOutData(options: SignOutCleanupOptions = {}): void {
   void fileStorage.clearFiles().catch(() => {});
   // Company calendar events (lib/company-calendars.ts), also when the
   // calendar was never opened in this tab.
-  try {
-    window.indexedDB?.deleteDatabase('bulwark-company-calendars');
-  } catch {
-    /* storage unavailable */
-  }
+  void deleteDatabase('bulwark-company-calendars');
   // Where mail imports stopped: file names and folders of the accounts.
   void clearAllCheckpoints().catch(() => {});
   // Mail exports written to the browser's private files and not deleted yet.
@@ -232,11 +229,7 @@ export function purgeSignedOutData(options: SignOutCleanupOptions = {}): void {
   // database of older versions, in case it wasn't moved yet.
   if (!options.keepLocalStore) {
     void purgeStoreFiles().catch(() => {});
-    try {
-      window.indexedDB?.deleteDatabase('bulwark-offline');
-    } catch {
-      /* storage unavailable */
-    }
+    void deleteDatabase('bulwark-offline');
     forgetOfflineShell();
   }
   // With no store left, the app lock has nothing to guard, and a next person shouldn't meet it.

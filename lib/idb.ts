@@ -27,3 +27,28 @@ export async function withDb<T>(open: () => Promise<IDBDatabase>, run: (db: IDBD
     db.close();
   }
 }
+
+/** Whether IndexedDB is there to be used. Reading it can throw in a private window. */
+export function hasIndexedDb(): boolean {
+  try {
+    return typeof indexedDB !== 'undefined' && indexedDB !== null;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Deletes a database and resolves whatever comes of it. One a page still has
+ * open goes when that page lets go, and where IndexedDB is off nothing was
+ * stored either. The request is out as soon as this is called.
+ */
+export function deleteDatabase(name: string): Promise<void> {
+  return new Promise<void>((resolve) => {
+    try {
+      const request = indexedDB.deleteDatabase(name);
+      request.onsuccess = request.onerror = request.onblocked = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}

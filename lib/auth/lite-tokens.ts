@@ -14,6 +14,7 @@ import { browserStorage, readStoredJson } from '@/lib/stored-record';
 import { promisify, transactionDone } from '@/lib/idb';
 import { withTimeout } from '@/lib/timeout';
 import { randomHex } from '@/lib/hex';
+import { deleteDatabase } from '@/lib/idb';
 
 /**
  * Cookie-free sessions for the static Lite build.
@@ -376,16 +377,7 @@ function forgetKeyIfUnused(): void {
   if (!canSeal()) return;
   void inKeyQueue(async () => {
     if ([REFRESH_KEY_PREFIX, ACCESS_KEY_PREFIX, BASIC_KEY_PREFIX].some((prefix) => slotsWithRecords(prefix).length > 0)) return;
-    await new Promise<void>((resolve) => {
-      try {
-        const request = indexedDB.deleteDatabase(KEY_DB_NAME);
-        request.onsuccess = () => resolve();
-        request.onerror = () => resolve();
-        request.onblocked = () => resolve();
-      } catch {
-        resolve();
-      }
-    });
+    await deleteDatabase(KEY_DB_NAME);
   }).catch(() => {
     // Not answered in time: the key stays until the next sign-out tries again.
   });

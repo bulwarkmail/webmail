@@ -76,6 +76,7 @@ import { bitsFromPin, keyFromHello, keyFromPin, keyFromPinStep, keyFromPrf, main
 import { base64ToBytes, bytesToBase64 } from '@/lib/base64url';
 import { promisify, transactionDone, withDb } from '@/lib/idb';
 import { toHex } from '@/lib/hex';
+import { deleteDatabase } from '@/lib/idb';
 
 export { VAULT_DB };
 const DB_VERSION = 1;
@@ -749,19 +750,6 @@ export async function deleteVault(): Promise<void> {
   await withVaultLock(remove).catch(async (error: unknown) => {
     if (!isVaultBusy(error)) throw error;
     await remove();
-  });
-}
-
-function deleteDatabase(name: string): Promise<void> {
-  return new Promise<void>((resolve) => {
-    try {
-      const request = indexedDB.deleteDatabase(name);
-      request.onsuccess = () => resolve();
-      request.onerror = () => resolve();
-      request.onblocked = () => resolve();
-    } catch {
-      resolve();
-    }
   });
 }
 

@@ -18,6 +18,7 @@ import { promisify, withDb } from '@/lib/idb';
  */
 
 import { randomHex, toHex } from '@/lib/hex';
+import { deleteDatabase } from '@/lib/idb';
 
 /**
  * localStorage: accounts that have had a store here. Holds nothing but the
@@ -300,16 +301,5 @@ export class StoreKeyLayerMissingError extends Error {
 
 /** Deletes every key at sign-out. Works with no worker running, on any page. */
 export function deleteKeyDatabase(): Promise<void> {
-  return new Promise((resolve) => {
-    try {
-      const request = indexedDB.deleteDatabase(DB_NAME);
-      request.onsuccess = () => resolve();
-      request.onerror = () => resolve();
-      // A connection still open goes on its own: withDb closes after each use.
-      request.onblocked = () => resolve();
-    } catch {
-      // Private mode or similar: nothing was stored either.
-      resolve();
-    }
-  });
+  return deleteDatabase(DB_NAME);
 }
