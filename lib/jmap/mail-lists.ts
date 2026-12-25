@@ -14,6 +14,7 @@ import { type JmapMethodResponse } from "./core/protocol";
 import { answerAt, assertQuerySucceeded, methodErrorMessage, methodErrorOf, requireResult, resultOf } from "./core/calls";
 import { buildEmailSort, compareEmails, hasKeywordLevels, hasTextLevels, type KeywordSortPolarity, type SortLevel } from "@/lib/message-list-order";
 import { authenticationResultsOnReceipt, isImportedMessage, parseAuthenticationResults, parseSpamAI, parseSpamLLM, parseSpamScore, spamHeaderOnReceipt } from "@/lib/email-headers";
+import { bodyTextState, hasSeveralBodyParts } from "@/lib/body-parts";
 import { addBodyMediaToAttachments } from "./body-media-attachments";
 import { EMAIL_LIST_PROPERTIES, type JMAPEmailHeader, KEYWORD_SORT_PROBE_RETRY_MS, LIST_ATTACHMENT_BODY_PROPERTIES, OPEN_EMAIL_MAX_BODY_BYTES, TRUNCATED_BODY_REFETCH_MAX_BYTES, applyListAuthenticationResults, computeHasMore, draftThreadCalls, draftThreadsFrom, namespaceMailboxIds, threadCountsFrom } from "./email-list";
 
@@ -509,16 +510,12 @@ export class MailListSteps {
   // src cut in half), which drops the whole element and can render blank. Only
   // the parts actually shown to the user are checked — fetchAllBodyValues also
   // returns truncated text from attachment parts, which must not trigger a
-  // refetch. See #884.
+  // refetch. See #884. In a body of several parts, one the server sent no text
+  // for is asked for again as well.
   #hasTruncatedDisplayedBody(email: Email): boolean {
-    const bodyValues = email.bodyValues;
-    if (!bodyValues) return false;
-    const htmlPartId = email.htmlBody?.[0]?.partId;
-    const textPartId = email.textBody?.[0]?.partId;
-    return Boolean(
-      (htmlPartId && bodyValues[htmlPartId]?.isTruncated) ||
-      (textPartId && bodyValues[textPartId]?.isTruncated)
-    );
+    if (!email.bodyValues) return false;
+    const { truncated, missing } = bodyTextState(email);
+    return truncated || (missing && hasSeveralBodyParts(email));
   }
   async refetchTruncatedBodyValues(emails: Email[], accountId: string): Promise<void> {
     const truncated = emails.filter((email) => this.#hasTruncatedDisplayedBody(email));
