@@ -35,7 +35,7 @@ export function CompletedScreen({ adminSignedIn }: { adminSignedIn: boolean }) {
     <CenteredCard>
       <h1 className="text-xl font-semibold">{t('done.title')}</h1>
       <p className="text-sm text-muted-foreground mt-2">
-        {t('done.body', { appName: 'Bulwark Webmail' })}
+        {t('done.body')}
       </p>
       <div className="mt-6 space-y-2">
         <a
