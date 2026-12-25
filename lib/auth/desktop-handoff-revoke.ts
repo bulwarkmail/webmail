@@ -1,22 +1,44 @@
 import { logger } from '@/lib/logger';
+import { configManager } from '@/lib/admin/config-manager';
 import type { ParkedHandoff } from '@/lib/auth/handoff-store';
+import { stalwartDefaultClientId } from '@/lib/auth/stalwart-password-login';
+import { resolveCustomUpstream, type CustomUpstream } from '@/lib/oauth/custom-upstream';
 import { discoverOAuth } from '@/lib/oauth/discovery';
-import { fetchProviderEndpoint } from '@/lib/oauth/provider-fetch';
+import { discoveryFetch, fetchProviderEndpoint } from '@/lib/oauth/provider-fetch';
 import { buildOAuthParams, DEFAULT_CLIENT_ID, getDiscoveryValidator, getRequiredConfig } from '@/lib/oauth/token-exchange';
 
 const REVOCATION_TIMEOUT_MS = 3000;
 
 /**
+ * A server the user typed, for a token it issued: its address and the client the token was
+ * issued to, as the park route signed in.
+ */
+export async function typedServerClient(serverUrl: string): Promise<{ serverUrl: string; clientId: string }> {
+  const clientId = configManager.get<string>('oauthClientId', '') || process.env.OAUTH_CLIENT_ID || DEFAULT_CLIENT_ID;
+  return { serverUrl: serverUrl.replace(/\/+$/, ''), clientId: await stalwartDefaultClientId(serverUrl, clientId, false) };
+}
+
+/**
  * A refresh token that was minted and then not wanted: declined, or refused by the device's
  * policy. Revoked where the provider has an endpoint for it (Stalwart has none, and there the
- * token just stops being held). Never throws: nobody is waiting to hear about a failure.
+ * token just stops being held), and only at the server that issued it. Never throws: nobody is
+ * waiting to hear about a failure.
  */
 export async function revokeParkedTokens(parked: ParkedHandoff): Promise<void> {
   if (parked.flow !== 'desktop-tokens' || !parked.refresh_token) return;
   try {
-    const options = { fallbackClientId: DEFAULT_CLIENT_ID };
+    let upstream: CustomUpstream | null = null;
+    if (parked.custom) {
+      const typed = await typedServerClient(parked.server_url);
+      upstream = await resolveCustomUpstream(typed.serverUrl, typed.clientId);
+      if (!upstream) {
+        logger.warn('Declined token not revoked: its server is not allowed here any more');
+        return;
+      }
+    }
+    const options = { fallbackClientId: DEFAULT_CLIENT_ID, upstream };
     const { discoveryUrl } = getRequiredConfig(parked.server_id, options);
-    const metadata = await discoverOAuth(discoveryUrl, { validateEndpoint: getDiscoveryValidator(discoveryUrl) });
+    const metadata = await discoverOAuth(discoveryUrl, { validateEndpoint: getDiscoveryValidator(discoveryUrl), request: discoveryFetch(upstream) });
     if (!metadata?.revocation_endpoint) return;
     const params = buildOAuthParams({ token: parked.refresh_token, token_type_hint: 'refresh_token' }, parked.server_id, options);
     // The body holds the refresh token: no redirect is followed with it.
@@ -26,7 +48,7 @@ export async function revokeParkedTokens(parked: ParkedHandoff): Promise<void> {
       body: params.toString(),
       signal: AbortSignal.timeout(REVOCATION_TIMEOUT_MS),
       redirect: 'error',
-    }, { discoveryUrl });
+    }, { discoveryUrl, upstream });
     if (!response.ok) logger.warn('Declined token revocation returned error', { status: response.status });
   } catch (error) {
     logger.warn('Declined token revocation failed', { error: error instanceof Error ? error.message : 'Unknown error' });

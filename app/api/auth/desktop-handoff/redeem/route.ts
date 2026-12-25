@@ -5,7 +5,7 @@ import { loggableError } from '@/lib/oauth/answer-summary';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { desktopHandoffEnabled } from '@/lib/auth/desktop-handoff-server';
-import { revokeParkedTokens } from '@/lib/auth/desktop-handoff-revoke';
+import { revokeParkedTokens, typedServerClient } from '@/lib/auth/desktop-handoff-revoke';
 import { configManager } from '@/lib/admin/config-manager';
 import { isHandoffCode, isHandoffCodeVerifier, redeemHandoff, reserveHandoffRedeem } from '@/lib/auth/handoff-store';
 import { writeSignInStamp } from '@/lib/auth/session-age';
@@ -18,8 +18,6 @@ import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-con
 import { storeIdToken } from '@/lib/oauth/end-session';
 import { refreshTokenCookieName, refreshTokenServerCookieName } from '@/lib/oauth/tokens';
 import { writeCustomUpstream } from '@/lib/oauth/custom-upstream';
-import { DEFAULT_CLIENT_ID } from '@/lib/oauth/token-exchange';
-import { stalwartDefaultClientId } from '@/lib/auth/stalwart-password-login';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { rejectNonJsonBody } from '@/app/api/auth/json-request';
 import { readJsonBody } from '@/lib/api/json-body';
@@ -104,16 +102,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
       // A server the user typed is in no configured list: the refresh is told
       // where the token belongs and which client it was issued to, as the
       // park route signed in (lib/oauth/custom-upstream.ts).
-      const upstream = parked.custom
-        ? {
-            serverUrl: parked.server_url.replace(/\/+$/, ''),
-            clientId: await stalwartDefaultClientId(
-              parked.server_url,
-              configManager.get<string>('oauthClientId', '') || process.env.OAUTH_CLIENT_ID || DEFAULT_CLIENT_ID,
-              false,
-            ),
-          }
-        : null;
+      const upstream = parked.custom ? await typedServerClient(parked.server_url) : null;
       if (upstream) writeCustomUpstream(cookieStore, slot, upstream, remember);
       // The token is renewed and revoked only at the server that issued it.
       writeSignInStamp(cookieStore, slot, {
