@@ -1,6 +1,7 @@
 import type { Email, Mailbox, ScheduledEmail } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { emailHooks } from "@/lib/plugin-hooks";
+import { emailKeyFor } from "@/lib/thread-utils";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { useAuthStore } from "@/stores/auth-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
@@ -109,14 +110,15 @@ export async function prepareFetchedRows(emails: Email[], get: () => EmailStore)
 function replaceLateRows(get: StoreGet, shown: Email[], final: Email[]): void {
   const store = emailStoreOf(get);
   if (!store) return;
-  const shownById = new Map(shown.map((e) => [e.id, e]));
-  const finalById = new Map(final.map((e) => [e.id, e]));
+  const shownByKey = new Map(shown.map((e) => [emailKeyFor(e), e]));
+  const finalByKey = new Map(final.map((e) => [emailKeyFor(e), e]));
   store.setState((state) => {
     let changed = false;
     const emails: Email[] = [];
     for (const e of state.emails) {
-      if (shownById.get(e.id) !== e) { emails.push(e); continue; }
-      const next = finalById.get(e.id);
+      const key = emailKeyFor(e);
+      if (shownByKey.get(key) !== e) { emails.push(e); continue; }
+      const next = finalByKey.get(key);
       if (next !== e) changed = true;
       if (next) emails.push(next);
     }

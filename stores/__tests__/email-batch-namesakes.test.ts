@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEmailStore } from '../email-store';
 import { resolveSelectedEmails } from '@/stores/email/source-batches';
 import { useAuthStore } from '../auth-store';
-import { emailKeyFor } from '@/lib/thread-utils';
+import { mergeRetainedRows } from '@/stores/email/retained-rows';
+import { emailKeyFor, threadKeyFor } from '@/lib/thread-utils';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -132,6 +133,43 @@ describe('batch actions with a namesake in another account', () => {
     const [bySource, , , , sourceJmap] = crossAccountMoveEmails.mock.calls[0];
     expect([...bySource]).toEqual([['account-b', ['eiaaaabc']]]);
     expect(sourceJmap).toBe('account-b');
+  });
+});
+
+describe('a conversation with a namesake in another account', () => {
+  const member = (account: string) => twin(account, { id: 'member' });
+
+  it('moves only its own rows', async () => {
+    const archive = mailbox({ id: 'archive-a', role: 'archive', accountId: 'account-a' });
+    const inbox = mailbox({ id: 'inbox-account-a', role: 'inbox', accountId: 'account-a' });
+    Object.assign(clientA, {
+      getThread: vi.fn(async () => ({ id: a.threadId, emailIds: [a.id, 'member'] })),
+      getEmailFields: vi.fn(async (ids: string[]) => ids.map((id) => ({ id, mailboxIds: a.mailboxIds, keywords: {} }))),
+    });
+    useEmailStore.setState({
+      emails: [a, member('account-a'), b, member('account-b')], unifiedRole: 'inbox',
+      mailboxes: [inbox, archive], selectedEmail: b, selectedEmailKeys: new Set([emailKeyFor(b)]),
+    });
+    await useEmailStore.getState().moveThreadToMailbox(clientA, a.id, 'archive-a', emailKeyFor(a));
+
+    expect(clientA.batchMoveEmails).toHaveBeenCalledTimes(1);
+    const state = useEmailStore.getState();
+    expect(state.emails).toEqual([b, member('account-b')]);
+    expect(state.selectedEmail).toBe(b);
+    expect([...state.selectedEmailKeys]).toEqual([emailKeyFor(b)]);
+  });
+
+  it('is read on its own', async () => {
+    useEmailStore.setState({ selectedEmail: b });
+    await useEmailStore.getState().markThreadAsRead(clientA, threadKeyFor(a));
+    const state = useEmailStore.getState();
+    expect(state.emails.map((e) => e.keywords.$seen)).toEqual([true, undefined]);
+    expect(state.selectedEmail?.keywords.$seen).toBeUndefined();
+  });
+
+  it('keeps its row read in the Unread view, beside the other one that is still listed', () => {
+    const read = { ...a, keywords: { $seen: true } };
+    expect(mergeRetainedRows([read, b], [b], new Set([emailKeyFor(a)]))).toEqual([read, b]);
   });
 });
 

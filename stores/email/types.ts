@@ -135,7 +135,7 @@ export interface EmailStore {
   quota: StorageQuota | null;
   processingReadStatus: Set<string>; // Track emails being marked as read/unread
   selectedEmailKeys: Set<string>; // Track selected emails for batch operations
-  // Emails the user just read (unread view) or unstarred (starred view) that
+  // Emails (by emailKeyFor) the user just read (unread view) or unstarred (starred view) that
   // should stay visible in that self-filtering cross view until it is re-opened,
   // instead of vanishing on the next push refresh. In a folder sorted on a
   // keyword (#718): the open conversation's rows and the held ones (listHold),

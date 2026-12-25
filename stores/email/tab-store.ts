@@ -48,15 +48,16 @@ const mailViews = new Set<StoreApi<EmailStore>>();
 /** A message read, starred or tagged in one view is that in every other that lists it. */
 function shareFlags(from: StoreApi<EmailStore>, state: EmailStore, prev: EmailStore): void {
   if (mailViews.size < 2 || (state.emails === prev.emails && state.selectedEmail === prev.selectedEmail)) return;
+  const sourceOf = listRowSource(state);
+  const sourceBefore = listRowSource(prev);
+  const nameOf = (source: ReturnType<typeof sourceOf>, id: string) => JSON.stringify([source.login, source.account, id]);
   const before = new Map<string, Email>();
-  for (const email of prev.selectedEmail ? [...prev.emails, prev.selectedEmail] : prev.emails) before.set(email.id, email);
+  for (const email of prev.selectedEmail ? [...prev.emails, prev.selectedEmail] : prev.emails) before.set(nameOf(sourceBefore(email), email.id), email);
   const changed = (state.selectedEmail ? [...state.emails, state.selectedEmail] : state.emails).filter((email) => {
-    const old = before.get(email.id);
-    return old && old.keywords !== email.keywords && old.sourceClientAccountId === email.sourceClientAccountId && !sameFlags(old.keywords, email.keywords);
+    const old = before.get(nameOf(sourceOf(email), email.id));
+    return old && old.keywords !== email.keywords && !sameFlags(old.keywords, email.keywords);
   });
   if (changed.length === 0) return;
-  const sourceOf = listRowSource(state);
-  const nameOf = (source: ReturnType<typeof sourceOf>, id: string) => JSON.stringify([source.login, source.account, id]);
   const keywords = new Map(changed.map((email) => [nameOf(sourceOf(email), email.id), email.keywords ?? {}]));
   for (const view of mailViews) {
     if (view === from) continue;

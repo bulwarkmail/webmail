@@ -96,6 +96,15 @@ describe('what all of them share', () => {
     expect([starred(tab.store), starred(useEmailStore)]).toEqual([false, false]);
     stopOther();
   });
+
+  it("is what was read, also beside another account's message with the same id", async () => {
+    open('a', 'inbox');
+    await own().fetchEmails(a, 'inbox');
+    const of = (login: string) => ({ ...mail('i1', 'inbox'), sourceClientAccountId: login, sourceAccountId: `acc-${login}` });
+    useEmailStore.setState({ isUnifiedView: true, unifiedRole: 'inbox', emails: [of('a'), of('b')] });
+    await main().markAsRead(a, 'i1', true, emailKeyFor(of('a')));
+    expect(own().emails.find((e) => e.id === 'i1')!.keywords?.$seen).toBe(true);
+  });
 });
 
 // Both logins and the shared account number their messages and folders alike: only the

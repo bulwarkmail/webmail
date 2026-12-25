@@ -144,7 +144,7 @@ async function archiveGroup(get: StoreGet, group: ArchiveGroup, selectedMailbox:
 /** The list without the archived rows, their selection and the conversations they left. */
 function withoutArchivedRows(state: EmailStore, wasArchived: (email: Email) => boolean, confirmedEmails: Email[]): Partial<EmailStore> {
   const remaining = state.emails.filter(e => !wasArchived(e));
-  const remainingIds = new Set(remaining.map(e => e.id));
+  const remainingKeys = new Set(remaining.map(emailKeyFor));
   const selectedEmailKeys = new Set(state.selectedEmailKeys);
   for (const email of confirmedEmails) selectedEmailKeys.delete(emailKeyFor(email));
   const changedThreads = new Set(confirmedEmails.map(threadKeyFor));
@@ -170,8 +170,8 @@ function withoutArchivedRows(state: EmailStore, wasArchived: (email: Email) => b
     threadEmailsCache,
     expandedThreadIds: new Set([...state.expandedThreadIds].filter(key =>
       !changedThreads.has(key) || remainingThreads.has(key) || threadEmailsCache.has(key))),
-    retainedInViewIds: new Set([...state.retainedInViewIds].filter(id =>
-      !confirmedEmails.some(e => e.id === id) || remainingIds.has(id))),
+    retainedInViewIds: new Set([...state.retainedInViewIds].filter(key =>
+      !confirmedEmails.some(e => emailKeyFor(e) === key) || remainingKeys.has(key))),
   };
 }
 

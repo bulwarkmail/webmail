@@ -7,7 +7,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { scheduleAutoMarkAsRead } from "@/lib/mark-as-read-delay";
-import { threadKeyFor } from "@/lib/thread-utils";
+import { emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
 import { applyBatchMailboxCounterUpdate, applyTagCountReadDelta, knownMessages, readCounts } from "@/stores/email/counters";
 import { refillAfterKeywordChange } from "@/stores/email/folder-list";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
@@ -70,13 +70,14 @@ function threadReadPatch(state: EmailStore, threadKey: string, markedIds: string
     ));
   }
   const affectedEmails = members.filter(e => unreadSet.has(e.id));
+  const affectedKeys = new Set(affectedEmails.map(emailKeyFor));
   const known = knownMessages(state);
   const mailboxPatch = applyBatchMailboxCounterUpdate(state, affectedEmails, (mailbox, group) => readCounts(group, true, known)(mailbox));
   return {
     tagCounts: applyTagCountReadDelta(state.tagCounts, affectedEmails.map(e => ({ keywords: e.keywords, delta: -1 }))),
-    ...withRowKeywords(state, (e) => unreadSet.has(e.id), setKeyword(KEYWORD_SEEN, true)),
+    ...withRowKeywords(state, (e) => affectedKeys.has(emailKeyFor(e)), setKeyword(KEYWORD_SEEN, true)),
     retainedInViewIds: retainingCrossView(state) === 'unread'
-      ? affectedEmails.reduce((ids, e) => updateRetainedForView(ids, 'add', e.id), state.retainedInViewIds)
+      ? affectedEmails.reduce((ids, e) => updateRetainedForView(ids, 'add', emailKeyFor(e)), state.retainedInViewIds)
       : state.retainedInViewIds,
     threadEmailsCache: newCache,
     ...mailboxPatch,

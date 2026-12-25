@@ -127,7 +127,7 @@ function readStatePatch(
   if (retainingCrossView(get()) === 'unread') {
     const op = read ? 'add' : 'remove';
     for (const e of affectedEmails) {
-      retainedInViewIds = updateRetainedForView(retainedInViewIds, op, e.id);
+      retainedInViewIds = updateRetainedForView(retainedInViewIds, op, emailKeyFor(e));
     }
   }
 
@@ -180,7 +180,7 @@ function readRowPatch(state: EmailStore, target: (email: Email) => boolean, emai
     retainedInViewIds: updateRetainedForView(
       state.retainedInViewIds,
       retainingCrossView(state) === 'unread' ? (read ? 'add' : 'remove') : 'none',
-      emailId,
+      emailKeyFor(emailInState),
     ),
     ...applyMailboxCounterUpdate(state, emailInState, readCounts([emailInState], read, knownMessages(state))),
     tagCounts: applyTagCountReadDelta(state.tagCounts, [{ keywords: emailInState.keywords, delta }]),
@@ -289,6 +289,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         // Update local state: the rows that are the message in the list as it is now.
         setHere((state) => {
           const target = context ? context.matcherFor(state) : isTarget;
+          const row = state.emails.find(target);
           return {
             ...withRowKeywords(state, target, restar(!isFlagged)),
             // An unfolded conversation's messages show their own star (#1985).
@@ -298,8 +299,8 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
             // view is re-opened; re-starring makes it match again, so drop retention.
             retainedInViewIds: updateRetainedForView(
               state.retainedInViewIds,
-              retainingCrossView(state) === 'starred' ? (isFlagged ? 'add' : 'remove') : 'none',
-              emailId,
+              row && retainingCrossView(state) === 'starred' ? (isFlagged ? 'add' : 'remove') : 'none',
+              row ? emailKeyFor(row) : emailId,
             ),
           };
         });
@@ -696,7 +697,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         // In the starred cross view an un-starred row stays until the view is opened again.
         if (retainingCrossView(state) === 'starred') {
           for (const e of state.emails) {
-            if (written.has(emailKeyFor(e))) retained = updateRetainedForView(retained, starred ? 'remove' : 'add', e.id);
+            if (written.has(emailKeyFor(e))) retained = updateRetainedForView(retained, starred ? 'remove' : 'add', emailKeyFor(e));
           }
         }
         return {

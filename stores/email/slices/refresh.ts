@@ -5,7 +5,7 @@ import { orderKeywords, placeHeldRows } from "@/lib/message-list-order";
 import { buildJMAPFilter, isFilterEmpty, textFilter } from "@/lib/jmap/search-utils";
 import { askedFilters } from "@/stores/email/asked-filters";
 import { knownTagIds } from "@/lib/known-tag-ids";
-import { threadKeyFor } from "@/lib/thread-utils";
+import { emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
 import { fetchTagEmails, advancedSearchAcrossAccounts } from "@/lib/unified-mailbox";
 import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
 import { unreadSectionSize, openSectionRows, withoutReached, unreadSectionStep, type UnreadSection } from "@/lib/unread-first";
@@ -130,7 +130,7 @@ async function queryRefreshPage(client: IJMAPClient, view: RefreshView, get: Sto
   // out of that order below are not part of the head.
   if (orderKeywords(order).length > 0) {
     const { emails: loaded, retainedInViewIds, unreadSection } = get();
-    const inOrder = loaded.filter(e => !retainedInViewIds.has(e.id) && !unreadSection?.ids.has(e.id)).length;
+    const inOrder = loaded.filter(e => !retainedInViewIds.has(emailKeyFor(e)) && !unreadSection?.ids.has(e.id)).length;
     query.windowSize = Math.min(Math.max(emailsPerPage, inOrder), effectiveClient.getMaxObjectsInGet());
     query.keepOpenThread = true;
   }
@@ -155,9 +155,9 @@ async function queryRefreshPage(client: IJMAPClient, view: RefreshView, get: Sto
  */
 function withoutRowsRemovedMeanwhile(page: RefreshPage, listedBeforeQuery: string[], listed: Email[]): RefreshPage {
   const removedWhileQuerying = new Set(listedBeforeQuery);
-  for (const email of listed) removedWhileQuerying.delete(email.id);
+  for (const email of listed) removedWhileQuerying.delete(emailKeyFor(email));
   if (removedWhileQuerying.size === 0) return page;
-  const emails = page.emails.filter(e => !removedWhileQuerying.has(e.id));
+  const emails = page.emails.filter(e => !removedWhileQuerying.has(emailKeyFor(e)));
   const dropped = page.emails.length - emails.length;
   return { ...page, emails, total: Math.max(0, (page.total || 0) - dropped) };
 }
@@ -222,7 +222,7 @@ function mergeRefreshedPage(page: RefreshPage, listed: Email[], query: RefreshQu
   // already-loaded pages, which would cause the virtual list to shrink and
   // then rapidly re-load (scroll bounce).
   let merged: Email[] = [...page.emails];
-  const mergedIds = new Set(page.emails.map((e: Email) => e.id));
+  const mergedKeys = new Set(page.emails.map(emailKeyFor));
   // Derive the cutoff from the page size, not from the refreshed list's
   // length: when the folder shrank (a deletion - e.g. the draft of a just
   // sent mail), the fresh page is shorter than the stale list and a
@@ -237,16 +237,17 @@ function mergeRefreshedPage(page: RefreshPage, listed: Email[], query: RefreshQu
   // Nor are the Unread section's; they go back in front below, until
   // the section is loaded again. A row of it the fresh page has (read
   // since) is the page's now.
-  const unreadSection = withoutReached(get().unreadSection, mergedIds);
+  const unreadSection = withoutReached(get().unreadSection, page.emails.map(e => e.id));
   const sectionRows = unreadSection ? listed.filter(e => unreadSection.ids.has(e.id)) : [];
   const inOrderEmails = (keepOpenThread || sectionRows.length > 0)
-    ? listed.filter(e => !(keepOpenThread && previouslyRetained.has(e.id)) && !unreadSection?.ids.has(e.id))
+    ? listed.filter(e => !(keepOpenThread && previouslyRetained.has(emailKeyFor(e))) && !unreadSection?.ids.has(e.id))
     : listed;
 
   for (const email of inOrderEmails.slice(appendFromIndex)) {
-    if (!mergedIds.has(email.id)) {
+    const key = emailKeyFor(email);
+    if (!mergedKeys.has(key)) {
       merged.push(email);
-      mergedIds.add(email.id);
+      mergedKeys.add(key);
     }
   }
 
@@ -263,11 +264,12 @@ function mergeRefreshedPage(page: RefreshPage, listed: Email[], query: RefreshQu
     const openThread = open ? threadKeyFor(open) : null;
     retainedInViewIds = new Set();
     for (const email of listed) {
-      if (mergedIds.has(email.id)) continue;
+      const key = emailKeyFor(email);
+      if (mergedKeys.has(key)) continue;
       if (threadKeyFor(email) !== openThread && !held?.has(email.id)) continue;
       merged.push(email);
-      mergedIds.add(email.id);
-      retainedInViewIds.add(email.id);
+      mergedKeys.add(key);
+      retainedInViewIds.add(key);
     }
   }
 
@@ -297,7 +299,7 @@ function listChanged(listed: Email[], merged: Email[]): boolean {
       const curr = listed[i];
       if (!curr) return true;
       return (
-        curr.id !== email.id ||
+        emailKeyFor(curr) !== emailKeyFor(email) ||
         curr.threadId !== email.threadId ||
         JSON.stringify(curr.keywords) !== JSON.stringify(email.keywords)
       );
@@ -439,7 +441,7 @@ async function refreshView(client: IJMAPClient, set: StoreSet, get: StoreGet): P
   }
 
   // The rows shown before the query goes out; see withoutRowsRemovedMeanwhile.
-  const listedBeforeQuery = get().emails.map(e => e.id);
+  const listedBeforeQuery = get().emails.map(emailKeyFor);
 
   try {
     // Respect active search filters / query so that a push-triggered refresh

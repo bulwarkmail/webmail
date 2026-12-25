@@ -216,16 +216,16 @@ async function threadMembersInSource(get: StoreGet, client: IJMAPClient, email: 
   };
 }
 
-/** The list without a moved conversation's rows (`removedEmailIds`): out of the selection, the viewer moved on, the conversation folded. */
-function withoutMovedThread(state: EmailStore, removedEmailIds: Set<string>, threadKey: string): Partial<EmailStore> {
-  const removedKeys = new Set(state.emails.filter(e => removedEmailIds.has(e.id)).map(emailKeyFor));
+/** The list without a moved conversation's rows (`removedKeys`): out of the selection, the viewer moved on, the conversation folded. */
+function withoutMovedThread(state: EmailStore, removedKeys: Set<string>, threadKey: string): Partial<EmailStore> {
+  const isRemoved = (e: Email) => removedKeys.has(emailKeyFor(e));
   const expandedThreadIds = new Set(state.expandedThreadIds);
   expandedThreadIds.delete(threadKey);
   const threadEmailsCache = new Map(state.threadEmailsCache);
   threadEmailsCache.delete(threadKey);
   return {
-    emails: state.emails.filter(e => !removedEmailIds.has(e.id)),
-    selectedEmail: nextSelectedAfterRemoval(state, (e) => removedEmailIds.has(e.id)),
+    emails: state.emails.filter(e => !isRemoved(e)),
+    selectedEmail: nextSelectedAfterRemoval(state, isRemoved),
     selectedEmailKeys: new Set(Array.from(state.selectedEmailKeys).filter(key => !removedKeys.has(key))),
     expandedThreadIds,
     threadEmailsCache,
@@ -772,8 +772,9 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
 
         await effectiveClient.batchMoveEmails(threadEmailIds, jmapDestId, accountId);
 
-        const removedEmailIds = new Set(threadEmailIds);
-        setHere((currentState) => withoutMovedThread(currentState, removedEmailIds, threadKeyFor(email)));
+        const { sourceClientAccountId, sourceAccountId } = email;
+        const removedKeys = new Set(threadEmailIds.map((id) => emailKeyFor({ id, sourceClientAccountId, sourceAccountId })));
+        setHere((currentState) => withoutMovedThread(currentState, removedKeys, threadKeyFor(email)));
         emitEmailMove(move, mailboxes);
         if (onMoved) onMoved([movedThreadRestore(get, email, client, effectiveClient, accountId, restorePoints)]);
       } catch (error) {

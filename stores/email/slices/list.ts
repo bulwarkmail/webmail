@@ -457,7 +457,7 @@ async function nextFolderPage(effectiveClient: IJMAPClient, view: ListSnapshot, 
   const jmapMailboxId = mailbox?.originalId || selectedMailbox;
   const categoryFilter = folderListFilter(get, mailbox, get());
   const retained = get().retainedInViewIds;
-  const outOfOrder = emails.filter(e => retained.has(e.id)).length
+  const outOfOrder = emails.filter(e => retained.has(emailKeyFor(e))).length
     + unreadSectionRowCount(emails, get().unreadSection);
   const result = await effectiveClient.getEmails(
     jmapMailboxId,
@@ -474,8 +474,9 @@ async function nextFolderPage(effectiveClient: IJMAPClient, view: ListSnapshot, 
   // of the Unread section that was read since, but for the open
   // conversation's (openSectionRows).
   const reached = new Set(result.emails.map(e => e.id));
-  if (outOfOrder > 0 && [...retained].some(id => reached.has(id))) {
-    set({ retainedInViewIds: new Set([...get().retainedInViewIds].filter(id => !reached.has(id))) });
+  const reachedKeys = new Set(result.emails.map(emailKeyFor));
+  if (outOfOrder > 0 && [...retained].some(key => reachedKeys.has(key))) {
+    set({ retainedInViewIds: new Set([...get().retainedInViewIds].filter(key => !reachedKeys.has(key))) });
   }
   const open = get().selectedEmail;
   const unreadSection = withoutReached(
