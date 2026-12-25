@@ -10,6 +10,7 @@
 import type { SyncContext, Syncer } from '../area';
 import { deleteObject, putObject } from '../engine/core-schema';
 import { runChangesLoop } from '../engine/changes';
+import { requestLimits } from '../engine/limits';
 import { NOTE_KEYWORD } from '@/lib/team-mailboxes/hidden-folders';
 import { JmapMethodError, responseFor, type MethodCall } from '../engine/transport';
 import {
@@ -23,14 +24,17 @@ import {
   type EmailObject,
 } from './records';
 
-const PAGE = 500;
-const PAIRS_PER_REQUEST = 4;
+const MOST_PAIRS_PER_REQUEST = 4;
 const BODY_BATCH_IDS = 100;
 const BODY_BATCH_BYTES = 8 * 1024 * 1024;
 /** Bodies fetched before one commit. Every commit writes search index segments, so fewer is much cheaper. */
 const BODY_REQUESTS_PER_COMMIT = 5;
 const MAX_BODY_VALUE_BYTES = 1_000_000;
-const DELTA_BATCH = 500;
+
+/** Records one get may ask for: the server refuses more. */
+function pageSize(ctx: SyncContext): number {
+  return requestLimits(ctx.session).maxObjectsInGet;
+}
 
 function windowFilter(ctx: SyncContext): Record<string, unknown> | undefined {
   if (ctx.scope.days === null) return undefined;
@@ -79,8 +83,9 @@ async function syncMailboxes(ctx: SyncContext, jmap: string): Promise<void> {
     apply: async (page) => {
       const ids = [...page.created, ...page.updated];
       const list: Array<{ id: string }> = [];
-      for (let i = 0; i < ids.length; i += PAGE) {
-        const response = await ctx.transport.request([['Mailbox/get', { accountId: jmap, ids: ids.slice(i, i + PAGE) }, 'm']], MAIL_USING);
+      const size = pageSize(ctx);
+      for (let i = 0; i < ids.length; i += size) {
+        const response = await ctx.transport.request([['Mailbox/get', { accountId: jmap, ids: ids.slice(i, i + size) }, 'm']], MAIL_USING);
         list.push(...responseFor(response, 'm')[1].list);
       }
       ctx.db.transaction(() => {
@@ -125,7 +130,7 @@ async function sweepUnseen(ctx: SyncContext, jmap: string, gen: number): Promise
   for (;;) {
     if (ctx.stopped()) return false;
     // A draft saved on this device isn't on the server yet: it has no say in this.
-    const unseen = ctx.db.all<{ rowid: number; id: string }>("SELECT rowid, id FROM email WHERE jmap = ? AND gen < ? AND id NOT LIKE 'local-%' LIMIT ?", [jmap, gen, PAGE]);
+    const unseen = ctx.db.all<{ rowid: number; id: string }>("SELECT rowid, id FROM email WHERE jmap = ? AND gen < ? AND id NOT LIKE 'local-%' LIMIT ?", [jmap, gen, pageSize(ctx)]);
     if (unseen.length === 0) return true;
     const response = await ctx.transport.request([['Email/get', {
       accountId: jmap,
@@ -148,14 +153,15 @@ async function runFullList(ctx: SyncContext, jmap: string, start: ListCursor): P
   const cursor = { ...start };
   const filter = windowFilter(ctx);
   let total: number | null = null;
-  let page = PAGE;
+  let page = pageSize(ctx);
+  const pairs = Math.max(1, Math.min(MOST_PAIRS_PER_REQUEST, Math.floor(requestLimits(ctx.session).maxCallsInRequest / 2)));
   for (;;) {
     if (ctx.stopped()) return false;
     const pageArgs = (i: number): Record<string, unknown> => (cursor.anchor
       ? { anchor: cursor.anchor, anchorOffset: 1 + i * page }
       : { position: cursor.position + i * page });
     const calls: MethodCall[] = [];
-    for (let i = 0; i < PAIRS_PER_REQUEST; i += 1) {
+    for (let i = 0; i < pairs; i += 1) {
       calls.push(['Email/query', {
         accountId: jmap,
         ...(filter ? { filter } : {}),
@@ -176,7 +182,7 @@ async function runFullList(ctx: SyncContext, jmap: string, start: ListCursor): P
     let reached = cursor.position;
     const lists: EmailObject[][] = [];
     try {
-      for (let i = 0; i < PAIRS_PER_REQUEST; i += 1) {
+      for (let i = 0; i < pairs; i += 1) {
         const [, query] = responseFor(response, `q${i}`);
         if (i === 0 && typeof query.total === 'number') total = query.total;
         lists.push(responseFor(response, `g${i}`)[1].list as EmailObject[]);
@@ -194,7 +200,7 @@ async function runFullList(ctx: SyncContext, jmap: string, start: ListCursor): P
       // The anchor was deleted, or left the window. Back to positions, a page
       // earlier, since deletions before the cursor have shifted them.
       cursor.anchor = null;
-      cursor.position = Math.max(0, cursor.position - PAGE);
+      cursor.position = Math.max(0, cursor.position - page);
       continue;
     }
     cursor.position = reached;
@@ -228,10 +234,11 @@ async function syncEmailDelta(ctx: SyncContext, jmap: string, since: string, tar
     apply: async (page) => {
       const ids = [...page.created, ...page.updated];
       const fetched: EmailObject[] = [];
-      for (let i = 0; i < ids.length; i += DELTA_BATCH) {
+      const size = pageSize(ctx);
+      for (let i = 0; i < ids.length; i += size) {
         const response = await ctx.transport.request([['Email/get', {
           accountId: jmap,
-          ids: ids.slice(i, i + DELTA_BATCH),
+          ids: ids.slice(i, i + size),
           properties: EMAIL_LIST_PROPERTIES,
         }, 'g']], MAIL_USING);
         fetched.push(...responseFor(response, 'g')[1].list as EmailObject[]);
@@ -262,8 +269,9 @@ async function syncEmailDelta(ctx: SyncContext, jmap: string, since: string, tar
 
 async function fetchThreads(ctx: SyncContext, jmap: string, ids: string[]): Promise<Array<{ id: string; emailIds: string[] }>> {
   const out: Array<{ id: string; emailIds: string[] }> = [];
-  for (let i = 0; i < ids.length; i += PAGE) {
-    const response = await ctx.transport.request([['Thread/get', { accountId: jmap, ids: ids.slice(i, i + PAGE) }, 't']], MAIL_USING);
+  const size = pageSize(ctx);
+  for (let i = 0; i < ids.length; i += size) {
+    const response = await ctx.transport.request([['Thread/get', { accountId: jmap, ids: ids.slice(i, i + size) }, 't']], MAIL_USING);
     out.push(...responseFor(response, 't')[1].list);
   }
   return out;
@@ -279,9 +287,10 @@ async function syncThreads(ctx: SyncContext, jmap: string): Promise<void> {
          AND NOT EXISTS (SELECT 1 FROM thread t WHERE t.jmap = e.jmap AND t.id = e.thread_id)`,
       [jmap],
     ).map((row) => String(row.id));
-    for (let i = 0; i < known.length; i += PAGE) {
+    const size = pageSize(ctx);
+    for (let i = 0; i < known.length; i += size) {
       if (ctx.stopped()) return;
-      const list = await fetchThreads(ctx, jmap, known.slice(i, i + PAGE));
+      const list = await fetchThreads(ctx, jmap, known.slice(i, i + size));
       ctx.db.transaction(() => {
         for (const thread of list) ctx.db.run('INSERT OR REPLACE INTO thread (jmap, id, email_ids) VALUES (?, ?, ?)', [jmap, thread.id, JSON.stringify(thread.emailIds)]);
       });
@@ -323,11 +332,12 @@ async function backfillBodies(ctx: SyncContext, jmap: string): Promise<void> {
   const totalRow = ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM email WHERE jmap = ? AND body_state = 0', [jmap]);
   const total = Number(totalRow?.n ?? 0);
   if (total === 0) return;
+  const most = Math.min(BODY_BATCH_IDS, pageSize(ctx));
   for (;;) {
     if (ctx.stopped()) return;
     const candidates = ctx.db.all<{ rowid: number; id: string; size: number; json: string }>(
       'SELECT rowid, id, size, json FROM email WHERE jmap = ? AND body_state = 0 ORDER BY received_at DESC LIMIT ?',
-      [jmap, BODY_BATCH_IDS * BODY_REQUESTS_PER_COMMIT],
+      [jmap, most * BODY_REQUESTS_PER_COMMIT],
     );
     if (candidates.length === 0) return;
     const fetched = new Map<string, EmailObject>();
@@ -336,7 +346,7 @@ async function backfillBodies(ctx: SyncContext, jmap: string): Promise<void> {
     for (let request = 0; request < BODY_REQUESTS_PER_COMMIT && next < candidates.length; request += 1) {
       let bytes = 0;
       const batch: typeof candidates = [];
-      while (next < candidates.length && batch.length < BODY_BATCH_IDS) {
+      while (next < candidates.length && batch.length < most) {
         const row = candidates[next];
         if (batch.length > 0 && bytes + Number(row.size) > BODY_BATCH_BYTES) break;
         bytes += Number(row.size);
@@ -402,10 +412,12 @@ export const identitySyncer: Syncer = {
       stopped: ctx.stopped,
       apply: async (page) => {
         const ids = [...page.created, ...page.updated];
-        const response = ids.length > 0
-          ? await ctx.transport.request([['Identity/get', { accountId: jmap, ids }, 'i']], IDENTITY_USING)
-          : null;
-        const list = response ? responseFor(response, 'i')[1].list as Array<{ id: string }> : [];
+        const list: Array<{ id: string }> = [];
+        const size = pageSize(ctx);
+        for (let i = 0; i < ids.length; i += size) {
+          const response = await ctx.transport.request([['Identity/get', { accountId: jmap, ids: ids.slice(i, i + size) }, 'i']], IDENTITY_USING);
+          list.push(...responseFor(response, 'i')[1].list);
+        }
         ctx.db.transaction(() => {
           for (const identity of list) putObject(ctx.db, jmap, 'Identity', identity.id, identity);
           for (const id of page.destroyed) deleteObject(ctx.db, jmap, 'Identity', id);
