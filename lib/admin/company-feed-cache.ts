@@ -7,6 +7,8 @@ import { setBounded } from '@/lib/bounded-map';
  * starts fetches again.
  */
 
+import { processState } from '@/lib/process-state';
+
 export interface CachedFeed {
   body: ArrayBuffer;
   etag: string | null;
@@ -28,11 +30,7 @@ interface CacheState {
   inFlight: Map<string, Promise<FeedResult>>;
 }
 
-function cacheState(): CacheState {
-  const g = globalThis as typeof globalThis & { [KEY]?: CacheState };
-  g[KEY] ??= { feeds: new Map(), failures: new Map(), inFlight: new Map() };
-  return g[KEY];
-}
+const cacheState = () => processState<CacheState>(KEY, () => ({ feeds: new Map(), failures: new Map(), inFlight: new Map() }));
 
 function store(): Map<string, CachedFeed> {
   return cacheState().feeds;

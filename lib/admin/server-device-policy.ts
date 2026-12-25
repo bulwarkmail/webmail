@@ -11,6 +11,7 @@
  * scopes matched means more held back, the safe direction.
  */
 
+import { processState } from '@/lib/process-state';
 import { createHash } from 'node:crypto';
 import { configManager } from './config-manager';
 import { DEFAULT_ORGANISATION_POLICY, strictestDevices, type OrganisationPolicy } from './organisation-policy';
@@ -33,11 +34,7 @@ const TTL_MS = 5 * 60 * 1000;
 const CACHE_KEY = Symbol.for('bulwark.serverDeviceSubjects');
 
 // One cache per process, not per bundle copy.
-function cache(): Map<string, { at: number; subject: Promise<PolicySubject | null> }> {
-  const g = globalThis as typeof globalThis & { [CACHE_KEY]?: Map<string, { at: number; subject: Promise<PolicySubject | null> }> };
-  g[CACHE_KEY] ??= new Map();
-  return g[CACHE_KEY];
-}
+const cache = () => processState<Map<string, { at: number; subject: Promise<PolicySubject | null> }>>(CACHE_KEY, () => new Map());
 
 /** The subject from the login's session; null when the session couldn't be read. */
 async function readSubject(creds: DeviceCreds): Promise<PolicySubject | null> {

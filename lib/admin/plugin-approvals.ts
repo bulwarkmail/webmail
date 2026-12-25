@@ -16,6 +16,7 @@
 // all stay, then announces area `approvals`: every replica re-reads its copy,
 // which also feeds the plugin-secrets credential gate (known-plugins.ts).
 
+import { processState } from '@/lib/process-state';
 import { logger } from '@/lib/logger';
 import { isStoreUnavailableError, isSharedMode } from '@/lib/shared-store';
 import { announceChange, onSharedChange } from '@/lib/shared-store/changes';
@@ -137,10 +138,7 @@ interface ApprovalsGlobals {
 }
 const GLOBAL_KEY = Symbol.for('bulwark.admin.pluginApprovals');
 
-function approvalsGlobals(): ApprovalsGlobals {
-  const g = globalThis as typeof globalThis & { [GLOBAL_KEY]?: ApprovalsGlobals };
-  return (g[GLOBAL_KEY] ??= { cached: null, stale: false, loading: null });
-}
+const approvalsGlobals = () => processState<ApprovalsGlobals>(GLOBAL_KEY, () => ({ cached: null, stale: false, loading: null }));
 
 onSharedChange('approvals', (origin) => {
   // This process's own writes already replaced the copy.

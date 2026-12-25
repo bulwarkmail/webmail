@@ -1,3 +1,4 @@
+import { processState } from '@/lib/process-state';
 import { createHash } from 'node:crypto';
 import { forwardedClientHeaders } from '@/lib/auth/client-address';
 import { isBasicAuthHeader } from '@/lib/auth/password-sign-in';
@@ -73,11 +74,7 @@ interface LivenessState {
 // On globalThis: one copy per process, not one per bundle.
 const STATE_KEY = Symbol.for('bulwark.credentialLiveness');
 
-function state(): LivenessState {
-  const g = globalThis as typeof globalThis & { [STATE_KEY]?: LivenessState };
-  g[STATE_KEY] ??= { checks: new Map(), pending: new Map() };
-  return g[STATE_KEY];
-}
+const state = () => processState<LivenessState>(STATE_KEY, () => ({ checks: new Map(), pending: new Map() }));
 
 const checkKey = (serverUrl: string, authHeader: string) =>
   createHash('sha256').update(`${withoutTrailingSlashes(serverUrl)}\n${authHeader}`).digest('base64url');

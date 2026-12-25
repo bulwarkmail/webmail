@@ -1,3 +1,4 @@
+import { processState } from '@/lib/process-state';
 import { createHash, createHmac, hkdfSync } from 'node:crypto';
 import { getStore, isSharedMode, isStoreUnavailableError } from '@/lib/shared-store';
 import { getSessionSecret } from '@/lib/auth/session-secret';
@@ -81,21 +82,17 @@ type Decision = number | null;
 // On globalThis: one copy per process, not one per bundle.
 const STATE_KEY = Symbol.for('bulwark.storedCredentialBudget');
 
-function state(): BudgetState {
-  const g = globalThis as typeof globalThis & { [STATE_KEY]?: BudgetState };
-  g[STATE_KEY] ??= {
-    refused: new Map(),
-    succeeded: new Map(),
-    failureWindow: { failures: 0, resetAt: 0 },
-    sharedSuccess: new Map(),
-    unsynced: new Map(),
-    deciding: new Map(),
-    reserved: 0,
-    placeWaiters: [],
-    sharedFailures: 0,
-  };
-  return g[STATE_KEY];
-}
+const state = () => processState<BudgetState>(STATE_KEY, () => ({
+  refused: new Map(),
+  succeeded: new Map(),
+  failureWindow: { failures: 0, resetAt: 0 },
+  sharedSuccess: new Map(),
+  unsynced: new Map(),
+  deciding: new Map(),
+  reserved: 0,
+  placeWaiters: [],
+  sharedFailures: 0,
+}));
 
 function sessionSecret(): string {
   try {

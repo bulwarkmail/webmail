@@ -1,3 +1,4 @@
+import { processState } from '@/lib/process-state';
 import { onSharedChange } from '@/lib/shared-store/changes';
 import { setBounded } from '@/lib/bounded-map';
 
@@ -49,15 +50,9 @@ interface Runs {
   failed: Map<string, number>;
 }
 
-function caches(): Map<string, Map<string, Blob>> {
-  const g = globalThis as typeof globalThis & { [KEY]?: Map<string, Map<string, Blob>> };
-  return (g[KEY] ??= new Map());
-}
+const caches = () => processState<Map<string, Map<string, Blob>>>(KEY, () => new Map());
 
-function runs(): Runs {
-  const g = globalThis as typeof globalThis & { [RUNS_KEY]?: Runs };
-  return (g[RUNS_KEY] ??= { running: new Map(), failed: new Map() });
-}
+const runs = () => processState<Runs>(RUNS_KEY, () => ({ running: new Map(), failed: new Map() }));
 
 export function clearRenderCaches(): void {
   for (const cache of caches().values()) cache.clear();

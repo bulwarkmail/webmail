@@ -35,6 +35,7 @@
 // its public keys: its signatures would fail on clients that got the keys
 // from another replica.
 
+import { processState } from '@/lib/process-state';
 import { createHash, generateKeyPairSync, createPrivateKey, createPublicKey, sign as nodeSign, verify as nodeVerify, KeyObject } from 'node:crypto';
 import { readFile, writeFile, chmod } from 'node:fs/promises';
 import { ensureConfigDir, getConfigPath, assertWritable, isConfigReadOnly } from './paths';
@@ -95,10 +96,7 @@ interface SigningGlobals {
 }
 const GLOBAL_KEY = Symbol.for('bulwark.admin.pluginSigning');
 
-function signingGlobals(): SigningGlobals {
-  const g = globalThis as typeof globalThis & { [GLOBAL_KEY]?: SigningGlobals };
-  return (g[GLOBAL_KEY] ??= { cached: null, init: null, generation: 0 });
-}
+const signingGlobals = () => processState<SigningGlobals>(GLOBAL_KEY, () => ({ cached: null, init: null, generation: 0 }));
 
 function parseKey(pem: string, source: string): KeyPair {
   let privateKey: KeyObject;

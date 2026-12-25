@@ -1,3 +1,4 @@
+import { processState } from '@/lib/process-state';
 import { createHash } from 'node:crypto';
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { maxSessionHoursFor, someDomainLimitsSessions } from '@/lib/auth/session-age';
@@ -32,11 +33,7 @@ interface Lookup {
 // On globalThis: one copy per process, not one per bundle.
 const CACHE_KEY = Symbol.for('bulwark.policyAddresses');
 
-function cache(): Map<string, Lookup> {
-  const g = globalThis as typeof globalThis & { [CACHE_KEY]?: Map<string, Lookup> };
-  g[CACHE_KEY] ??= new Map();
-  return g[CACHE_KEY];
-}
+const cache = () => processState<Map<string, Lookup>>(CACHE_KEY, () => new Map());
 
 /** The login name; an impersonation login is `target%master`, and the policy is the target's. */
 const loginName = (login: Pick<StoredLogin, 'username' | 'accountName'>) =>

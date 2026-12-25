@@ -1,3 +1,4 @@
+import { processState } from '@/lib/process-state';
 import { apiFetch, getPathPrefix } from '@/lib/browser-navigation';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { scrubRoutePath } from '@/lib/route-groups';
@@ -52,10 +53,7 @@ interface ClientState {
 // On globalThis: the error boundary, the JMAP client and the root component
 // may each end up with their own copy of this module.
 const KEY = Symbol.for('bulwark.error-reporting.client');
-function state(): ClientState {
-  const g = globalThis as typeof globalThis & { [KEY]?: ClientState };
-  return (g[KEY] ??= { settings: undefined, pending: [], breadcrumbs: [], limiter: null, installed: false, watchingConsent: false, withdrawn: false });
-}
+const state = () => processState<ClientState>(KEY, () => ({ settings: undefined, pending: [], breadcrumbs: [], limiter: null, installed: false, watchingConsent: false, withdrawn: false }));
 
 function limiter(): ReportLimiter {
   const s = state();

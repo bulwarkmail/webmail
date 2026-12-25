@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'crypto';
+import { processState } from '@/lib/process-state';
 import type { RedeemBundle } from '@/lib/auth/pair-bundle';
 import { createFailureBudget, type BudgetRefund } from '@/lib/auth/verify-budget';
 import { decryptPayload, encryptPayload } from '@/lib/auth/crypto';
@@ -112,11 +113,7 @@ export type HandoffRedeemResult =
 
 const STORE_KEY = '__bulwarkMobileHandoffStore';
 
-function store(): Map<string, HandoffRecord> {
-  const g = globalThis as typeof globalThis & { [STORE_KEY]?: Map<string, HandoffRecord> };
-  if (!g[STORE_KEY]) g[STORE_KEY] = new Map();
-  return g[STORE_KEY];
-}
+const store = () => processState<Map<string, HandoffRecord>>(STORE_KEY, () => new Map());
 
 // Wipe sign-ins past their expiry and forget tombstones past theirs. Called on
 // every operation, and by a timer at each record's expiry: a sign-in nobody asks

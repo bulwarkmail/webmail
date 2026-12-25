@@ -14,6 +14,7 @@
 // server sign the new code. A frame signature (protocol.ts) is made on
 // request, but only for code whose install signature holds.
 
+import { processState } from '@/lib/process-state';
 import { createHash } from 'node:crypto';
 import { deleteDocIfThere, pluginDocs } from './extension-store';
 import { isStoreUnavailableError } from '@/lib/shared-store';
@@ -283,10 +284,7 @@ export async function frameSignatures(plugin: SignedPlugin, code: string, opts: 
 
 /** Hybrid signatures already verified, by their text: the proxy asks every few seconds. */
 const VERIFIED_KEY = Symbol.for('bulwark.admin.verifiedStatements');
-function verifiedStatements(): Set<string> {
-  const g = globalThis as typeof globalThis & { [VERIFIED_KEY]?: Set<string> };
-  return (g[VERIFIED_KEY] ??= new Set());
-}
+const verifiedStatements = () => processState<Set<string>>(VERIFIED_KEY, () => new Set());
 
 /**
  * Whether an installed plugin's frame origins (the host's frame-src) are the
