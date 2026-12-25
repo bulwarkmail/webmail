@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useSettingsStore } from '../settings-store';
-import { effectiveMailLayout, type SettingsState } from '../settings-state';
+import { DEFAULT_SETTINGS, DEVICE_LOCAL_SETTING_KEYS, effectiveMailLayout, type SettingsState } from '../settings-state';
 import { DEFAULT_KEYWORDS, DEV_KEYWORDS, KEYWORD_PALETTE, KEYWORD_PALETTE_ROWS, getKeywordVisibility } from '../settings-keywords';
 import { DEFAULT_DENSITY, densityVarsFor, type Density } from '@/lib/density';
 
@@ -46,6 +46,18 @@ describe('settings export', () => {
     settings().resetToDefaults();
     expect(settings().importSettings(file)).toBe(true);
     expect(settings()).toMatchObject(CHOSEN);
+  });
+
+  it('carries every setting that is not kept per device', () => {
+    const exported = JSON.parse(settings().exportSettings());
+    const missing = Object.keys(DEFAULT_SETTINGS).filter((key) => !(key in exported) && !DEVICE_LOCAL_SETTING_KEYS.has(key));
+    expect(missing).toEqual([]);
+  });
+
+  it('ignores a download setting of another type', () => {
+    expect(imports({ emailDownloadTemplate: 5, filenameLowercase: 'yes', postExportAction: 'burn' })).toBe(true);
+    const { emailDownloadTemplate, filenameLowercase, postExportAction } = DEFAULT_SETTINGS;
+    expect(settings()).toMatchObject({ emailDownloadTemplate, filenameLowercase, postExportAction });
   });
 
   it('ignores a value for deleting junk for good that is not a boolean', () => {

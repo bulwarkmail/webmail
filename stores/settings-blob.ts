@@ -50,6 +50,25 @@ type SettingsBlobActions = Pick<SettingsState, 'exportSettings' | 'importSetting
 
 const SKIP = Symbol('skip');
 
+/** The values a setting takes; null for any of its default's type. */
+const CHECKED_VALUES = new Map<string, readonly unknown[] | null>([
+  ['emailDownloadTemplate', null],
+  ['attachmentDownloadTemplate', null],
+  ['bundleDownloadTemplate', null],
+  ['filenameSpaceReplacement', ['keep', 'underscore', 'dash']],
+  ['filenameLowercase', null],
+  ['filenameStripDiacritics', null],
+  ['filenameCollapseSeparators', null],
+  ['postExportAction', ['keep', 'archive', 'trash']],
+  ['trustedSendersAddressBook', null],
+]);
+
+function isKnownValue(key: string, value: unknown): boolean {
+  const allowed = CHECKED_VALUES.get(key);
+  if (allowed === undefined) return true;
+  return allowed ? allowed.includes(value) : typeof value === typeof DEFAULT_SETTINGS[key as keyof typeof DEFAULT_SETTINGS];
+}
+
 /**
  * A blob's value for one setting as this build keeps it, or SKIP when it
  * can't take it and the current value stays.
@@ -95,6 +114,7 @@ function importedValue(key: string, value: unknown): unknown {
   if (key === 'mvUnreadSectionSize' && !isUnreadSectionSize(value)) return SKIP;
   if (key === 'replyQuoteDisplay' && !isReplyQuoteDisplay(value)) return SKIP;
   if (key === 'searchDefaultScope' && !isSearchDefaultScope(value)) return SKIP;
+  if (!isKnownValue(key, value)) return SKIP;
   // Anything but a real true must not turn on deleting junk for good.
   if (key === 'permanentlyDeleteJunk' && typeof value !== 'boolean') return SKIP;
   return value;
@@ -115,6 +135,8 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       interfaceLayout: state.interfaceLayout,
       mvInboxType: state.mvInboxType,
       mvUnreadSectionSize: state.mvUnreadSectionSize,
+      mvUnreadSectionCollapsed: state.mvUnreadSectionCollapsed,
+      mvEverythingElseCollapsed: state.mvEverythingElseCollapsed,
       messageListOrder: state.messageListOrder,
       messageListOrderScope: state.messageListOrderScope,
       dateFormat: state.dateFormat,
@@ -152,6 +174,7 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       swipeLeftAction: state.swipeLeftAction,
       disableThreading: state.disableThreading,
       trustedSenders: state.trustedSenders,
+      trustedSendersAddressBook: state.trustedSendersAddressBook,
       sendConfirmation: state.sendConfirmation,
       quickReplyEnabled: state.quickReplyEnabled,
       replyUnderMessage: state.replyUnderMessage,
@@ -279,6 +302,14 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       showConversationInReader: state.showConversationInReader,
       attachmentImagePreviewsEnabled: state.attachmentImagePreviewsEnabled,
       attachmentActions: state.attachmentActions,
+      emailDownloadTemplate: state.emailDownloadTemplate,
+      attachmentDownloadTemplate: state.attachmentDownloadTemplate,
+      bundleDownloadTemplate: state.bundleDownloadTemplate,
+      filenameSpaceReplacement: state.filenameSpaceReplacement,
+      filenameLowercase: state.filenameLowercase,
+      filenameStripDiacritics: state.filenameStripDiacritics,
+      filenameCollapseSeparators: state.filenameCollapseSeparators,
+      postExportAction: state.postExportAction,
       sidebarApps: state.sidebarApps,
       keepAppsLoaded: state.keepAppsLoaded,
       onboardingCompleted: state.onboardingCompleted,
