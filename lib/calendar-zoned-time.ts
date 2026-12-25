@@ -52,11 +52,13 @@ function wallClockAsUtcTimestamp(formatter: Intl.DateTimeFormat, instant: number
 }
 
 function instantAtWallTime(wallMs: number, formatter: Intl.DateTimeFormat): Date {
-  let guess = wallMs;
-  for (let i = 0; i < 2; i++) {
-    guess = wallMs - (wallClockAsUtcTimestamp(formatter, guess) - guess);
-  }
-  return new Date(guess);
+  const offsetAt = (instant: number) => wallClockAsUtcTimestamp(formatter, instant) - instant;
+  const first = offsetAt(wallMs);
+  const second = offsetAt(wallMs - first);
+  const instant = wallMs - second;
+  // A time the clocks skip is read with the offset from before the change
+  // (RFC 5545 §3.3.5), the smaller of the two.
+  return new Date(first !== second && offsetAt(instant) !== second ? wallMs - Math.min(first, second) : instant);
 }
 
 /**

@@ -333,14 +333,14 @@ export function groupTasksByDueDay(
         : map;
       const overrides = (task.recurrenceOverrides || {}) as Record<string, TaskOverride>;
       const seenDates = new Set<string>();
+      const given = new Set<string>();
       for (const rule of task.recurrenceRules) {
         const starts = generateDates(anchor, rule, startsFrom, startsUntil, true);
         for (const occurrenceStart of starts) {
-          const key = format(occurrenceStart, "yyyy-MM-dd");
-          if (seenDates.has(key)) continue;
-          seenDates.add(key);
-
+          seenDates.add(format(occurrenceStart, "yyyy-MM-dd"));
           const recurrenceId = taskRecurrenceId(task, occurrenceStart);
+          if (given.has(recurrenceId)) continue;
+          given.add(recurrenceId);
           const override = findTaskOverride(overrides, recurrenceId);
           if (override?.excluded) continue;
 

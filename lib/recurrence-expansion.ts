@@ -399,22 +399,11 @@ export function generateDates(
 
   while (iterations++ < maxIterations) {
     if (totalCount >= countLimit || dates.length >= maxOccurrences) break;
-    // Weekly candidates may precede the anchor within its week; the exact
-    // cut-off is applied per candidate below.
-    const untilFloor = rule.frequency === 'weekly' ? startOfRuleWeek(current, firstDayOfWeek) : current;
-    if (until && untilFloor > until) break;
     // Stop once no candidate in this or a later period can fall before
-    // rangeEnd. Weekly/monthly/yearly candidates may precede the period anchor
-    // within the same week/month/year, so floor the anchor before comparing.
-    if (rule.frequency === 'monthly') {
-      if (new Date(current.getFullYear(), current.getMonth(), 1) >= rangeEnd) break;
-    } else if (rule.frequency === 'yearly') {
-      if (new Date(current.getFullYear(), 0, 1) >= rangeEnd) break;
-    } else if (rule.frequency === 'weekly') {
-      if (startOfRuleWeek(current, firstDayOfWeek) >= rangeEnd) break;
-    } else if (current >= rangeEnd) {
-      break;
-    }
+    // `until` or rangeEnd: candidates may precede the period anchor. The
+    // exact cut-off is applied per candidate below.
+    const earliest = startOfPeriod(current, rule.frequency, firstDayOfWeek);
+    if ((until && earliest > until) || earliest >= rangeEnd) break;
 
     // Generate candidates for the current period, then filter
     const candidates = generateCandidatesForPeriod(current, rule, eventStart);
@@ -460,6 +449,38 @@ export function generateDates(
   return dates;
 }
 
+/** The first moment an occurrence of the period around `anchor` can have. */
+function startOfPeriod(anchor: Date, frequency: CalendarRecurrenceRule['frequency'], firstDayOfWeek: string): Date {
+  switch (frequency) {
+    case 'secondly': return anchor;
+    case 'minutely': return new Date(anchor.getTime() - anchor.getSeconds() * 1000);
+    case 'hourly': return new Date(anchor.getTime() - (anchor.getMinutes() * 60 + anchor.getSeconds()) * 1000);
+    case 'yearly': return new Date(anchor.getFullYear(), 0, 1);
+    case 'monthly': return new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+    case 'weekly': return startOfRuleWeek(anchor, firstDayOfWeek);
+    default: return new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
+  }
+}
+
+type TimeOfDay = [hour: number, minute: number, second: number];
+
+/** The times of day a rule names, addImplicitByX having filled in the start's. */
+function timesOfRule(rule: CalendarRecurrenceRule): TimeOfDay[] {
+  const below = (limit: number, values: number[] | null | undefined) =>
+    [...new Set(values ?? [])].filter((value) => value >= 0 && value < limit);
+  return below(24, rule.byHour).flatMap((hour) =>
+    below(60, rule.byMinute).flatMap((minute) =>
+      below(60, rule.bySecond).map((second): TimeOfDay => [hour, minute, second])));
+}
+
+/** The times an hourly or minutely rule names within the hour or minute of `at`. */
+function timesWithin(at: Date, rule: CalendarRecurrenceRule): Date[] {
+  const minutes = rule.frequency === 'hourly' ? rule.byMinute : [at.getMinutes()];
+  const seconds = rule.frequency === 'secondly' ? [at.getSeconds()] : rule.bySecond;
+  return timesOfRule({ ...rule, byHour: [at.getHours()], byMinute: minutes, bySecond: seconds })
+    .map(([, minute, second]) => new Date(at.getTime() + ((minute - at.getMinutes()) * 60 + second - at.getSeconds()) * 1000));
+}
+
 // ---------------------------------------------------------------------------
 // Generate all candidates within one period, filtered by byX properties
 // ---------------------------------------------------------------------------
@@ -469,42 +490,40 @@ function generateCandidatesForPeriod(
   eventStart: Date,
 ): Date[] {
   const freq = rule.frequency;
-  let candidates: Date[];
-
-  // Step 1: Generate base candidates based on frequency + expansion byX
-  switch (freq) {
-    case 'yearly':
-      candidates = expandYearly(periodStart, rule, eventStart);
-      break;
-    case 'monthly':
-      candidates = expandMonthly(periodStart, rule, eventStart);
-      break;
-    case 'weekly':
-      candidates = expandWeekly(periodStart, rule, eventStart);
-      break;
-    case 'daily':
-      // The start's wall-clock time on this day. The period anchor is
-      // advanced day by day and keeps whatever time a DST gap pushed it to
-      // (02:30 -> 03:30, or midnight -> 01:00 for an all-day event), so using
-      // it made every later day fail the implicit byHour and the series
-      // stopped at the gap.
-      candidates = [new Date(
-        periodStart.getFullYear(), periodStart.getMonth(), periodStart.getDate(),
-        eventStart.getHours(), eventStart.getMinutes(), eventStart.getSeconds(), eventStart.getMilliseconds(),
-      )];
-      break;
-    default:
-      candidates = [new Date(periodStart)];
+  if (freq === 'hourly' || freq === 'minutely' || freq === 'secondly') {
+    return timesWithin(periodStart, rule)
+      .filter((date) => matchesDay(date, rule) && matchesTime(date, rule))
+      .sort((a, b) => a.getTime() - b.getTime());
   }
 
-  // Step 2: Filter candidates by all applicable byX constraints. A daily
-  // candidate is judged by the time it was built for: on the day of a DST
-  // gap that time does not exist and the occurrence moves past the gap
-  // (RFC 5545 3.3.5), which is still this occurrence.
-  candidates = candidates.filter(d => matchesByX(d, rule, freq === 'daily' ? eventStart : undefined));
+  // Step 1: Generate the days based on frequency + expansion byX
+  let days: Date[];
+  switch (freq) {
+    case 'yearly':
+      days = expandYearly(periodStart, rule, eventStart);
+      break;
+    case 'monthly':
+      days = expandMonthly(periodStart, rule, eventStart);
+      break;
+    case 'weekly':
+      days = expandWeekly(periodStart, rule, eventStart);
+      break;
+    default:
+      days = [periodStart];
+  }
 
-  candidates.sort((a, b) => a.getTime() - b.getTime());
-  return candidates;
+  // Step 2: Keep the days the byX constraints allow, each at every time the
+  // rule names. The times are not checked again: on the day of a DST gap a
+  // time does not exist and the occurrence moves past the gap (RFC 5545
+  // 3.3.5), which is still this occurrence. A Date carried from day to day
+  // would keep the time the gap pushed it to.
+  const times = timesOfRule(rule);
+  return days
+    .filter((day) => matchesDay(day, rule))
+    .flatMap((day) => times.map(([hour, minute, second]) => new Date(
+      day.getFullYear(), day.getMonth(), day.getDate(), hour, minute, second, eventStart.getMilliseconds(),
+    )))
+    .sort((a, b) => a.getTime() - b.getTime());
 }
 
 // ---------------------------------------------------------------------------
@@ -629,7 +648,8 @@ function startOfRuleWeek(date: Date, firstDayOfWeek: string): Date {
 // ---------------------------------------------------------------------------
 // byX matching (Step 2 of §3.3.3.1)
 // ---------------------------------------------------------------------------
-function matchesByX(date: Date, rule: CalendarRecurrenceRule, timeOf: Date = date): boolean {
+/** Whether `rule` allows an occurrence on the day of `date`. */
+function matchesDay(date: Date, rule: CalendarRecurrenceRule): boolean {
   if (rule.byMonth?.length) {
     const month = String(date.getMonth() + 1);
     if (!rule.byMonth.some(m => m.replace('L', '') === month)) return false;
@@ -668,15 +688,14 @@ function matchesByX(date: Date, rule: CalendarRecurrenceRule, timeOf: Date = dat
       return true;
     })) return false;
   }
-  if (rule.byHour?.length) {
-    if (!rule.byHour.includes(timeOf.getHours())) return false;
-  }
-  if (rule.byMinute?.length) {
-    if (!rule.byMinute.includes(timeOf.getMinutes())) return false;
-  }
-  if (rule.bySecond?.length) {
-    if (!rule.bySecond.includes(timeOf.getSeconds())) return false;
-  }
+  return true;
+}
+
+/** Whether `rule` allows an occurrence at the time of `date`. */
+function matchesTime(date: Date, rule: CalendarRecurrenceRule): boolean {
+  if (rule.byHour?.length && !rule.byHour.includes(date.getHours())) return false;
+  if (rule.byMinute?.length && !rule.byMinute.includes(date.getMinutes())) return false;
+  if (rule.bySecond?.length && !rule.bySecond.includes(date.getSeconds())) return false;
   return true;
 }
 
@@ -812,7 +831,7 @@ function expandByDayInMonth(
 }
 
 // ---------------------------------------------------------------------------
-// Helper: expand byDay over a whole year; matchesByX picks the numbered ones
+// Helper: expand byDay over a whole year; matchesDay picks the numbered ones
 // ---------------------------------------------------------------------------
 function expandByDayInYear(
   year: number,
