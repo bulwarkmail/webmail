@@ -262,7 +262,7 @@
   border-top: 0.25mm solid var(--pr-rule);
 }
 
-.pr-month-week:first-of-type {
+.pr-weekdays + .pr-month-week {
   border-top: 0;
 }
 
