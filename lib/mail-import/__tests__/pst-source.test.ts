@@ -131,7 +131,8 @@ describe('openPstSource', () => {
 });
 
 describe('a PST the desktop app reads from disk', () => {
-  const bytes = fs.readFileSync(FIXTURE);
+  const intact = fs.readFileSync(FIXTURE);
+  let bytes = intact;
   let script: vm.Script;
   /** The status a read of the file gets, by how many went before it. */
   let answer: (read: number) => number = () => 206;
@@ -154,7 +155,7 @@ describe('a PST the desktop app reads from disk', () => {
     open() {}
     setRequestHeader(_: string, value: string) { this.range = value.replace('bytes=', '').split('-').map(Number); }
     send() {
-      this.status = answer(reads++);
+      this.status = this.range.every(Number.isInteger) && this.range.length === 2 && this.range[0] < bytes.length ? answer(reads++) : 416;
       if (this.status === 206) this.response = new Uint8Array(bytes.subarray(this.range[0], this.range[1] + 1)).buffer;
     }
   }
@@ -211,6 +212,33 @@ describe('a PST the desktop app reads from disk', () => {
       expect(result.skipped).toEqual({ contact: 1, calendar: 1, embedded: 4 });
       expect(waits).toEqual([1000]);
       expect(texts(imported)).toEqual(all);
+    }
+  });
+
+  it('goes on past a damaged block, which is no reason to stop', async () => {
+    const { all } = await whole();
+    // The leaf entries of the block tree: where each block starts, from byte 8 on.
+    const pointers: number[] = [];
+    const walk = (page: number) => {
+      for (let i = 0; i < intact[page + 488]; i++) {
+        const entry = page + i * intact[page + 490];
+        if (intact[page + 491] > 0) walk(Number(intact.readBigUInt64LE(entry + 16)));
+        else pointers.push(entry + 8);
+      }
+    };
+    walk(Number(intact.readBigUInt64LE(240)));
+    try {
+      for (const offset of [-1000n, BigInt(intact.length + 1_000_000)]) {
+        bytes = Buffer.from(intact);
+        bytes.writeBigInt64LE(offset, pointers[96]);
+        const { client, imported } = fakeClient();
+        const { result } = await importFile(client, `damaged${offset}.pst`);
+        expect(result.phase).toBe('done');
+        expect(texts(imported)).not.toEqual(all);
+        expect(imported.length).toBeGreaterThanOrEqual(10);
+      }
+    } finally {
+      bytes = intact;
     }
   });
 

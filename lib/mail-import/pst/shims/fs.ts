@@ -110,6 +110,8 @@ function page(entry: { file: PstBacking; pages: Map<number, Uint8Array> }, index
 export function readSync(fd: number, buffer: Uint8Array, offset: number, length: number, position: number): number {
   const entry = open.get(fd);
   if (!entry) throw new Error("bad file descriptor");
+  // From a damaged block pointer in the file. No read of the file, so it doesn't count as a failed one.
+  if (position < 0) throw new Error("damaged offset");
   const end = Math.min(entry.file.size, position + length);
   let at = position;
   while (at < end) {
